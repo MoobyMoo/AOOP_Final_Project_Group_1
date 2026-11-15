@@ -112,3 +112,20 @@
 .h3-ctltag{position:absolute;left:11px;top:118px;font:500 16px/1 var(--a-font);opacity:.85;transition:opacity .4s}
 .h3-ctltag.gone{opacity:0}
 @media (prefers-reduced-motion:reduce){.tut3{transition:none;transform:none}}
+
+/* ---------------------------------------------------------------- the story bible's demo plants */
+.npc3-lines p.npc3-you{color:var(--a-brass-hi);font-style:italic}
+.npc3-lines p.npc3-you::before{content:"You: “";color:var(--a-faint);font-style:normal}
+.npc3-lines p.npc3-you::after{content:"”"}
+.panel .say3{font-style:italic}
+.panel.headline .hl3{margin:6px 20px 4px;padding:12px 14px;background:#efe3c4;color:#2a2018;box-shadow:inset 0 0 0 1px #c9b48a;display:flex;flex-direction:column;gap:4px}
+.hl3-tag{font:700 13px/1 var(--a-font);text-transform:uppercase;letter-spacing:.1em;color:#b8400c}
+.hl3 b{font:700 26px/1.15 var(--a-font)}
+.hl3 small{font:600 16px/1.2 var(--a-font);color:#6a5444}
+.panel .hl3-end{margin:10px 20px 4px;font:500 16px/1.35 var(--a-font)}
+.home-money{position:relative}
+.tick3{position:absolute;right:-12px;top:-6px;font:700 16px/1 var(--a-font);font-style:normal;color:#f3ead6;pointer-events:none}
+.tape3{position:absolute;left:50%;top:330px;transform:translate(-50%,-14px);max-width:620px;padding:9px 16px;background:#f6f1e2;color:#1f1d1a;
+  font:700 17px/1.35 var(--a-mono);letter-spacing:.04em;box-shadow:0 4px 0 rgba(0,0,0,.3);opacity:0;transition:opacity .3s,transform .5s steps(6);pointer-events:none;
+  -webkit-mask:linear-gradient(90deg,transparent 0,#000 6px,#000 calc(100% - 6px),transparent 100%)}
+.tape3.on{opacity:1;transform:translate(-50%,0)}

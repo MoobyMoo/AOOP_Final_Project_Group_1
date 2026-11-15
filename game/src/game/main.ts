@@ -52,6 +52,7 @@ import { setRaidDestination, storyRaidEnd, storyPanelOpen } from "./story/raid";
 import { playIntro, introRunning } from "./story/intro";
 import { qs } from "./core/quests";
 import { beginTutorial } from "./story/tutorial";
+import "./story/tick"; // the tick (never explained)
 import { slipExtrasHtml } from "./home/econ-ui";
 
 const QS = new URLSearchParams(location.search);

@@ -10,10 +10,13 @@ import { G } from "../core/state";
 import { save } from "../core/save";
 import { sfx } from "../core/audio";
 import { floatText, burst } from "../../fx";
-import { accept, jobsOf, qs, questOf, radioIn, track, type NpcId } from "../core/quests";
+import { accept, jobsOf, qs, questEvent, questOf, radioIn, track, type NpcId } from "../core/quests";
 import { barneyPending } from "./tutorial";
 import { payQuest } from "../core/settlement";
-import { NPCS, BARKS, CHATTER, npcRig } from "./npcs";
+import { NPCS, BARKS, CHATTER, INVESTOR_HEADLINE, RESPONSES, SAL_COUNTS, npcRig } from "./npcs";
+import { panelReady } from "./plants";
+import { portrait } from "./portrait";
+const npcFace = (id: NpcId) => { const img = portrait(id); return img ? `<img src="${img}" alt="">` : ""; };
 import { dialogueHtml, esc, questLogHtml } from "./dialogue";
 import { menuOpened, menuHooks, openPage } from "../ui/menubar";
 import type { Station } from "../home/bunker";
@@ -136,11 +139,48 @@ let chat = 0;
 export type Extras = Partial<Record<NpcId, () => string>>;
 let extras: Extras = {};
 export const setExtras = (e: Extras) => { extras = e; };
-export function npcPanel(id: NpcId, lines?: string[]) {
-  const foot = id === "radio" ? `<div class="actions"><button class="ghost" data-a="npc:chatter">Any chatter?</button></div>` : "";
-  return dialogueHtml(id, G.save, { lines, extra: extras[id]?.(), foot });
+export function npcPanel(id: NpcId, lines?: string[], you?: string) {
+  const s = qs(G.save);
+  // Follow the Crate: the crate's home and its label read, Dial's hand-in lines point you at the armchair
+  if (!lines && id === "radio" && panelReady()) lines = questOf("dial_crate")!.almost;
+  // Sal's first line after Barney hands you over: the ferry manifest, quoted back at you (said once)
+  if (!lines && id === "sal" && s.tutorial !== "on" && !s.seen.includes("line:sal-counts")) { lines = [SAL_COUNTS]; s.seen.push("line:sal-counts"); save(G.save); }
+  // the Businessman's own lines, each a button once (the bible: his voice in the dialogue panel)
+  const says = RESPONSES.filter((r) => r.npc === id && !s.seen.includes(`say:${r.id}`) && r.when(G.save)).map((r) => `<button class="ghost say3" data-a="say:${r.id}">“${esc(r.you)}”</button>`);
+  const foot = [...says, ...(id === "radio" ? [`<button class="ghost" data-a="npc:chatter">Any chatter?</button>`] : [])];
+  return dialogueHtml(id, G.save, { lines, you, extra: extras[id]?.(), foot: foot.length ? `<div class="actions">${foot.join("")}</div>` : "" });
 }
-export function openNpc(id: NpcId, lines?: string[]) { api?.show(npcPanel(id, lines), "npc"); }
+export function openNpc(id: NpcId, lines?: string[], you?: string) { api?.show(npcPanel(id, lines, you), "npc"); }
+
+// ---------------------------------------------------------------- story beats that wait their turn
+const queue: (() => void)[] = [];
+export const queueStory = (f: () => void) => { queue.push(f); };
+/** run the next waiting beat (home/bunker.ts, when no panel is open). True if one ran */
+export function runStoryQueue() { const f = queue.shift(); if (!f) return false; f(); return true; }
+/** the demo's last beat (the story bible): Dial's investor headline, once "Follow the Crate" is done */
+export function showHeadline() {
+  const s = qs(G.save); if (!s.seen.includes("line:investor")) { s.seen.push("line:investor"); save(G.save); }
+  api?.show(`<header><h2>Dial</h2><small>Mainland news</small></header>
+    <div class="npc3"><span class="npc3-face">${npcFace("radio")}</span><div class="npc3-lines"><p>${esc(INVESTOR_HEADLINE)}</p></div></div>
+    <div class="hl3"><span class="hl3-tag">📻 Breaking</span><b>An investor has been asking after a certain exile.</b><small>Initials only.</small></div>
+    <p class="q3-dim hl3-end">That's where the demo's story stops. The island doesn't.</p>`, "npc headline");
+  sfx("notice");
+}
+/** after a sale at the Fence: a total that ends in 3 makes him flinch (said once) */
+export function afterSale(total: number) {
+  if (total % 10 === 3) barkById("fence", "fence-three");
+}
+export function barkById(id: NpcId, bid: string) {
+  const s = qs(G.save), b = BARKS[id].find((l) => l.id === bid), p = placed.find((q) => q.id === id);
+  if (!b || !p || s.seen.includes(`bark:${bid}`)) return;
+  s.seen.push(`bark:${bid}`); save(G.save); bark(p, b.text);
+}
+/** a wager Sal judged as won counts for "A Hedge Is Not a Betrayal" (once per raid it rode on) */
+export function checkWagerWin() {
+  const w = (G.save as { econ?: { lastWager?: { won: boolean; raid: string } | null } }).econ?.lastWager, s = qs(G.save);
+  if (!w?.won || s.seen.includes(`wager:${w.raid}`)) return;
+  s.seen.push(`wager:${w.raid}`); questEvent(G.save, { t: "act", act: "wagerwin" }); save(G.save);
+}
 /** the job log (Tab or J): the menu bar's Jobs or Notes page, as a vault plate */
 export function openQuestLog(part: "jobs" | "notes" = "jobs") {
   api?.show(`<header><h2>${part === "jobs" ? "Jobs" : "Notes"}</h2><small>Tab or J</small></header>${questLogHtml(G.save, { part })}`, "qlog");
@@ -151,7 +191,8 @@ menuHooks.page = (t) => { if (G.scene === "raid") openPage(t); else openQuestLog
 /** a dialogue or quest-log button. Returns true when handled. */
 export function questAct(a: string): boolean {
   const [k, verb, id] = a.split(":");
-  if (k === "npc" && verb === "chatter") { const line = CHATTER[chat++ % CHATTER.length]; openNpc("radio", [line]); sfx("ui"); return true; }
+  if (k === "npc" && verb === "chatter") { const list = qs(G.save).done.includes("dial_crate") ? [INVESTOR_HEADLINE, ...CHATTER] : CHATTER; const line = list[chat++ % list.length]; openNpc("radio", [line]); sfx("ui"); return true; }
+  if (k === "say") { const r = RESPONSES.find((q) => q.id === verb); if (!r) return true; const s = qs(G.save); if (!s.seen.includes(`say:${r.id}`)) { s.seen.push(`say:${r.id}`); save(G.save); } sfx("ui"); openNpc(r.npc, r.reply, r.you); return true; }
   if (k !== "q") return false;
   const q = questOf(id); if (!q) return true;
   const log = !!document.querySelector(".panel.qlog");

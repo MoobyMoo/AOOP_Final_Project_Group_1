@@ -773,8 +773,15 @@ export const STORY_SOCKETS = {
     { item: "note_alien_report", container: "tower-sack" },
     { item: "note_ferry_manifest", container: "ferry-jacket" },
     { item: "note_courier_slip", container: "ferry-locker" },
+    { item: "note_timeshare_brochure", container: "beach-junk" },
+    { item: "note_lookout_second", container: "lookout-lunch" },
     { item: "note_gang_dues", container: "boss-safe" },
     { item: "note_robot_memo", container: "barn-parts" },
     { item: "note_grove_board", x: 42.6, z: 63.4 },
   ] as { item: string; container?: string; x?: number; z?: number }[],
 };
+
+/** the story bible's two new reads (section 8 props 1 and 2): the corroded brass plate on the hatch frame, and the
+ *  Thrift & Trust paperweight on the foreman's desk beside the office safe (world/props.ts reads them) */
+export const STORY_READS = { brassPlate: { x: -10.1, z: 102.4 }, paperweight: { x: 0, z: 0 } };
+{ const safe = CONTAINER_SOCKETS.find((q) => q.id === "office-safe"); if (safe) STORY_READS.paperweight = { x: safe.x - 2.25, z: safe.z - 2.5 }; } // the office desk: clear of every container (2.4 m) and door (3.4 m), which take E first

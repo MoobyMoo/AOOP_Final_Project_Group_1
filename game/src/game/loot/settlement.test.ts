@@ -323,5 +323,29 @@ assert(advanceExit(EXIT_DEFS.hatch, 2, 1, { inside: true, alive: false, open: tr
   assert(payQuest(p5!.save, "barney_fight", { pack: [], slots: 8 }) === null, "a paid step can't pay twice");
   validateOwnership(p5!.save);
 }
+{ // the story bible's demo jobs pay once through the ledger (Bottle Post, the Hedge, Follow the Crate)
+  const { questEvent: qev } = await import("../core/quests");
+  const home = commitSave(migrate(null)); qs(home).tutorial = "skipped";
+  assert(accept(home, "barney_bottles"), "Bottle Post is on offer after the tutorial");
+  home.reserved.push(own("empty_bottle"), own("empty_bottle"), own("empty_bottle"), own("vine_rope"));
+  const m0 = home.money, b = payQuest(home, "barney_bottles");
+  assert(!!b && b.save.money === m0 + 20 && b.record.consumed.length === 4 && qs(b.save).unlocks.includes("bottles:washing") && qs(b.save).unlocks.includes("prop:bottlerack"), "Bottle Post takes 3 bottles and a rope, pays 20, starts the bottles and the rack");
+  assert(payQuest(b!.save, "barney_bottles") === null, "and pays once");
+  const h = b!.save; qs(h).done.push("sal_roadmap", "sal_payroll"); assert(accept(h, "sal_hedge"), "the Hedge is on offer after the payroll");
+  qev(h, { t: "note", note: "note_sal_receipt" }); qev(h, { t: "act", act: "wagerwin" });
+  const hp = payQuest(h, "sal_hedge"); assert(!!hp && hp.record.money === 16 && qs(hp.save).unlocks.includes("wager:partner"), "the Hedge pays 16 and opens Partner's Line");
+  assert(payQuest(hp!.save, "sal_hedge") === null, "once");
+  const c = hp!.save; qs(c).done.push("radio_static"); c.base.items.push({ uid: 77, def: "radio", x: 0, z: 0, r: 0 });
+  assert(accept(c, "dial_crate"), "Follow the Crate is on offer");
+  const crate = own("warden_crate"); c.reserved.push(crate);
+  qev(c, { t: "note", note: "note_crate_label" });
+  assert(payQuest(c, "dial_crate") === null, "not before the panel behind the armchair opens");
+  const cap = stashCapacity(c); qev(c, { t: "act", act: "panel" });
+  const cp = payQuest(c, "dial_crate");
+  assert(!!cp && cp.record.money === 80 && instanceId(cp.record.consumed[0]) === instanceId(crate), "the panel finishes it: 80 bananas, the crate goes into the filing");
+  assert(stashCapacity(cp!.save) === cap + 6 && qs(cp!.save).unlocks.includes("codex:tip9") && qs(cp!.save).unlocks.includes("codex:trust"), "Barney's shelf (+6 stash), the Trust page and the ninth tip");
+  assert(payQuest(cp!.save, "dial_crate") === null, "and it pays once");
+  validateOwnership(cp!.save);
+}
 console.log(`Settlement self-test: PASS (${checks} checks; 150 seeds × 100 operations, migration, reload, capacity, delivery, crafting, fares, atomic failure, extraction, job payouts)`);
 await import("./economy.test"); // Progression v0.2: factory, wagers, Double or Nothing, lockboxes (all conserved)

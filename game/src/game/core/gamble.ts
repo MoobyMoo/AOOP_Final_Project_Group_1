@@ -17,13 +17,16 @@ import { itemDef } from "../loot/tables";
 import { instanceId } from "../loot/instances";
 import { marketPrice } from "../loot/market";
 import { credit, debit, econ, type GambleResult } from "./wallet";
+import { unlocked } from "./quests";
 
 // ---------------------------------------------------------------- Sal's wagers
 export type WagerFacts = { extracted: boolean; value: number; feats: readonly string[]; kept: readonly string[] };
-export type WagerDef = { id: string; text: string; short: string; odds: number; judge: (f: WagerFacts) => boolean };
+/** unlock = a job key the wager needs first (Partner's Line opens with Sal's "A Hedge Is Not a Betrayal") */
+export type WagerDef = { id: string; text: string; short: string; odds: number; judge: (f: WagerFacts) => boolean; unlock?: string };
 export const WAGERS: readonly WagerDef[] = [
   { id: "haul300", text: "Extract with 🍌 300+ of loot", short: "a 300-banana haul", odds: 2, judge: (f) => f.extracted && f.value >= 300 },
   { id: "foreman", text: "KO Foreman Knucklebark and get home", short: "the foreman bonked", odds: 3, judge: (f) => f.extracted && f.feats.includes("ko:boss") },
+  { id: "partner", text: "Partner's Line: extract with 🍌 400+ of loot", short: "a 400-banana haul", odds: 3, judge: (f) => f.extracted && f.value >= 400, unlock: "wager:partner" },
   { id: "rifle", text: "Come back with a Hired Gun's rifle", short: "a rifle brought home", odds: 3, judge: (f) => f.extracted && f.kept.some((inst) => { const g = gunOf(inst); return !!g && (g.cls === "rifle" || g.cls === "lmg"); }) },
 ];
 export const STAKES = [25, 50, 100] as const;
@@ -32,7 +35,7 @@ export const payoutFor = (w: WagerDef, stake: number) => Math.floor(stake * w.od
 /** place (or change) the wager for the next raid. Nothing is paid until the pod launches */
 export function placeWager(save: SaveV1, id: string, stake: number): { ok: boolean; reason: string } {
   const w = wagerOf(id);
-  if (!w || !STAKES.includes(stake as never)) return { ok: false, reason: "Sal doesn't take that bet" };
+  if (!w || !STAKES.includes(stake as never) || (w.unlock && !unlocked(save, w.unlock))) return { ok: false, reason: "Sal doesn't take that bet" };
   if (save.activeRaid || econ(save).wager?.state === "riding") return { ok: false, reason: "A bet is already riding" };
   if (save.money < stake) return { ok: false, reason: `You need 🍌 ${stake}` };
   econ(save).wager = { id, stake, state: "placed" }; return { ok: true, reason: "" };

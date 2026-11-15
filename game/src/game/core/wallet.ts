@@ -54,6 +54,8 @@ export const freshEcon = (): EconSave => ({ v: 1, lifetime: 0, reviewed: 0, seq:
 export function econ(save: SaveV1): EconSave { return (save.econ ??= freshEcon()); }
 
 type Meta = { raid?: string; in?: string[]; out?: string[]; note?: string };
+/** read-only observers of every ledger entry (story/tick.ts listens; they must not move money) */
+export const ledgerWatchers: ((e: EconEntry, save: SaveV1) => void)[] = [];
 const whole = (n: number) => Number.isSafeInteger(n) && n >= 0;
 function entry(save: SaveV1, k: EconKind, n: number, meta: Meta): EconEntry {
   const e = econ(save);
@@ -62,6 +64,7 @@ function entry(save: SaveV1, k: EconKind, n: number, meta: Meta): EconEntry {
   const rec: EconEntry = { seq: e.seq++, k, n, earned, at: save.raids, ...(meta.raid ? { raid: meta.raid } : {}), ...(meta.in?.length ? { in: [...meta.in] } : {}), ...(meta.out?.length ? { out: [...meta.out] } : {}), ...(meta.note ? { note: meta.note } : {}) };
   e.ledger.push(rec); if (e.ledger.length > LEDGER_KEEP) e.ledger.splice(0, e.ledger.length - LEDGER_KEEP);
   e.totals[k] = (e.totals[k] ?? 0) + n; e.lifetime += earned;
+  for (const w of ledgerWatchers) w(rec, save);
   return rec;
 }
 /** bananas into the wallet. n must be a whole number >= 0 */
