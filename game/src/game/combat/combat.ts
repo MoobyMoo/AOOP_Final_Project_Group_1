@@ -5,7 +5,8 @@ import * as THREE from "three";
 import { G, V, flat, angDiff, type Enemy } from "../core/state";
 import { BRIEFCASE, ENEMY, FEEL, GEAR_CRIT_BASE } from "./weapons";
 import { rayShot, wallAt, breakWall, isWall, gate, los } from "../world/grid";
-import { sfx, gunShot } from "../core/audio";
+import { sfx, sfxAt, gunShot, shellOn } from "../core/audio";
+import { acousticAt } from "./acoustics";
 import { burst, floatText } from "../../fx";
 import { hud } from "../ui/hud";
 import { alertEnemy, hearNoise } from "../ai/enemies";
@@ -19,7 +20,7 @@ import { ARM, GUN } from "./gunstats";
 import type { GunDef } from "./guns";
 import { aimHead, headCenter } from "./headshot";
 import { damageNumber, hitMarker, clearFeedback } from "./feedback";
-import { surfaceAt } from "./surface";
+import { surfaceAt, groundAt } from "./surface";
 import { throwDemo } from "./rangfx";
 import { bossDamage, enemyHearingRange } from "./boss_hooks"; // -> ../ai/boss once Sol's row-26 commit is merged
 import { zoneAt } from "../world/grid";
@@ -36,7 +37,7 @@ const tmp = new THREE.Vector3(), to = new THREE.Vector3(), hitAt = new THREE.Vec
 // bulletHooks.hitPlayer (actors/player.ts wires it to hurtPlayer, so the roll contract still protects).
 const TRAIL_T = 0.04;
 export type Team = "player" | "enemy";
-type Bullet = { p: THREE.Vector3; d: THREE.Vector3; left: number; flown: number; alive: boolean; dieT: number; damage: number; crit: boolean; head: Enemy | null; speed: number; team: Team; owner: Enemy | null };
+type Bullet = { p: THREE.Vector3; d: THREE.Vector3; left: number; flown: number; alive: boolean; dieT: number; damage: number; crit: boolean; head: Enemy | null; speed: number; team: Team; owner: Enemy | null; /** a near miss already whizzed past the hero */ flyby?: boolean };
 const MAX_BULLETS = 128; // an SMG at 18 /s and a 5-pellet shotgun both fit with room for enemy fire
 const pool: Bullet[] = Array.from({ length: MAX_BULLETS }, () => ({ p: new THREE.Vector3(), d: new THREE.Vector3(), left: 0, flown: 0, alive: false, dieT: -1, damage: 0, crit: false, head: null, speed: 48, team: "player" as Team, owner: null }));
 export const bulletHooks = { hitPlayer: null as null | ((from: THREE.Vector3, damage: number, owner: Enemy | null) => void) };
@@ -53,7 +54,7 @@ export function fireGun(shooter: Shooter, gun: Pick<GunDef, "damage" | "pellets"
   for (const yaw of aim.yaws) {
     const b = pool.find((q) => !q.alive && q.dieT < 0) ?? pool.reduce((x, y) => (y.flown > x.flown ? y : x)); // full: recycle the oldest
     b.p.copy(shooter.from); b.d.set(Math.sin(yaw), 0, Math.cos(yaw)); b.left = gun.range; b.speed = gun.bulletSpeed; b.flown = 0; b.alive = true; b.dieT = -1;
-    b.crit = crit; b.head = aim.head ?? null; b.damage = dmg; b.team = shooter.team; b.owner = shooter.owner ?? null;
+    b.crit = crit; b.head = aim.head ?? null; b.damage = dmg; b.team = shooter.team; b.owner = shooter.owner ?? null; b.flyby = false;
   }
 }
 let bulletMesh: THREE.InstancedMesh | null = null;
@@ -93,7 +94,7 @@ export function shoot() {
   // crit at aim time (headshot.ts): the cursor on a head makes this shot critical; body shots crit only via gear perks
   const head = G.intent.aimNdc ? aimHead.enemy : null, critical = !!head || G.rng() < stats.crit;
   fireGun({ team: "player", from: to }, GUN, { yaws, crit: critical, head, critMult: critMultiplier() });
-  gunShot(ARM.sound); if (ARM.sound.set !== "zapper") sfx("shell"); // a ray gun drops no brass
+  gunShot(ARM.sound, 1, acousticAt(G.pp, true)); if (ARM.sound.set !== "zapper") shellOn(groundAt(G.pp.x, G.pp.z)); // indoor tail inside; brass by the floor (a ray gun drops none)
   G.stage.kick.add(tmp.set(-Math.sin(yaw), 0, -Math.cos(yaw)).multiplyScalar(FEEL.shotKick * ARM.kick));
   makeNoise(G.pp, GUN.noise, "shot"); // a suppressor shrinks this (combat/gunstats.ts)
 }
@@ -116,6 +117,7 @@ export function updateBullets(dt: number) {
       const ex = e.p.x - b.p.x, ez = e.p.z - b.p.z, along = ex * b.d.x + ez * b.d.z; if (along < -0.3 || along > hitD) continue;
       if (Math.abs(ex * b.d.z - ez * b.d.x) < e.rig.bounds.radius + 0.12) { hit = e; hitD = Math.max(0, along); }
     }
+    if (b.team === "enemy" && !playerHit && !b.flyby && G.alive) nearMiss(b, hitD);
     if (hit) {
       b.p.addScaledVector(b.d, hitD); b.flown += hitD; b.alive = false; b.dieT = 0; if (b.team === 'player') G.log.hits++;
       // the effect sits where the round was aimed: the head for a headshot on that enemy, else mid-body
@@ -131,8 +133,27 @@ export function updateBullets(dt: number) {
       fxk().impactOn(b.p, b.d, surf);
       sfx(IMPACT_SFX[surf], Math.max(0.15, 1 - flat(b.p, G.pp) / 28));
       const w = wallAt(b.p.x + b.d.x * 0.3, b.p.z + b.d.z * 0.3); if (w && b.team === 'player') hud.toast("Bullets won't break that. Try the briefcase!");
-    } else { b.p.addScaledVector(b.d, step); b.left -= step; b.flown += step; if (b.left <= 0) { b.alive = false; b.dieT = 0; } }
+    } else { b.p.addScaledVector(b.d, step); b.left -= step; b.flown += step; if (b.left <= 0) { b.alive = false; b.dieT = 0; groundImpact(b.p); } }
   }
+}
+/** NEAR MISSES (G1.5 council fix round D): a hostile round whose path this step passes within FLYBY_R of the hero
+ *  without hitting cracks past once, panned to the side it went by; one flyby per listener per FLYBY_GAP so a burst
+ *  reads as a burst, not a buzz. A different take each time (the sample rotation never repeats one back to back) */
+const FLYBY_R = 1.5, FLYBY_GAP = 0.1;
+let lastFlyby = -1;
+function nearMiss(b: Bullet, travel: number) {
+  const px = G.pp.x - b.p.x, pz = G.pp.z - b.p.z, along = px * b.d.x + pz * b.d.z;
+  if (along < 0 || along > travel) return;
+  const side = px * b.d.z - pz * b.d.x, off = Math.abs(side); if (off > FLYBY_R) return;
+  b.flyby = true; if (G.time - lastFlyby < FLYBY_GAP) return; lastFlyby = G.time;
+  sfxAt("flyby", 1 - 0.45 * off / FLYBY_R, acousticAt({ x: G.pp.x - Math.sign(side) * b.d.z * 6, z: G.pp.z + Math.sign(side) * b.d.x * 6 }).pan); // 6 u to that side: far enough to read on screen
+}
+/** a round that runs out of range lands on the ground: the impact by what it lands in (sand, water, mud, planks, stone,
+ *  grass or dirt), quieter with distance like the wall hits */
+const GROUND_SFX = { sand: "impactSand", water: "impactWater", mud: "impactMud", plank: "impactWood", stone: "impactStone", cave: "impactStone", grass: "impactDirt", dirt: "impactDirt" } as const;
+export function groundImpact(p: { x: number; z: number }) {
+  const v = Math.max(0, 1 - flat(p as THREE.Vector3, G.pp) / 28); if (v < 0.05) return;
+  sfx(GROUND_SFX[groundAt(p.x, p.z)], Math.max(0.15, v));
 }
 const IMPACT_SFX = { dirt: "impactDirt", wood: "impactWood", metal: "impactMetal", foliage: "impactFoliage", stone: "impactStone" } as const;
 /** draw live bullets as streaks pointing along their flight (one draw call); a stopped round's tail runs in for 0.04 s */
@@ -187,13 +208,15 @@ export function damage(e: Enemy, n: number, by: "pistol" | "briefcase" | "slam" 
   if (e.kind === "sleeper" && e.state !== "stunned") { // awake hits plink for zero (advisor 18)
     floatText("plink", e.p.clone().setY(3.4), "#8a8fa0", 18); sfx("hit", 0.4); if (e.state === "sleep") hearNoise(e, 3); return;
   }
+  const raw = n;
   if (e.armed?.faction === 'hired' && e.gear) n = protectFactionHit(e.gear, n, head);
   n = Math.max(1, Math.round(bossDamage(e, n, head ? "head" : "body")));
+  const armoured = n < raw; // a helmet, a plate or the Foreman's hide took some of it: the protected-hit confirm
   e.hp -= n; e.flash = FEEL.flash; e.hitAt = G.raidT;
   const player = by === "pistol" || by === "briefcase", kill = e.hp <= 0;
   if (player) {
     damageNumber(n, at ?? hitAt.copy(e.p).setY(e.p.y + e.rig.bounds.height * 0.6), crit);
-    hitMarker(kill ? (crit ? "critKill" : "kill") : crit ? "crit" : "hit");
+    hitMarker(kill ? (crit ? "critKill" : "kill") : crit ? "crit" : "hit", undefined, armoured);
   }
   if (by !== "pistol") sfx("bonk");
   if (e.kind !== "brute" && e.kind !== "sleeper") e.vel.addScaledVector(dir, by === "briefcase" ? BRIEFCASE.knock : 2.5);
@@ -223,4 +246,4 @@ export function makeNoise(at: THREE.Vector3, r: number, kind: string, source?: E
 }
 void isWall; void tmp; void ENEMY;
 // capture and test handle (tools/combatfeel.mjs): read-only queries, no game state changes
-(globalThis as unknown as { __combat: object }).__combat = { surfaceAt, headCenter, aimHead, critMultiplier, rayShot, throwDemo, ground: (x: number, z: number) => zoneAt(x, z)?.ground ?? null, live: () => pool.filter((b) => b.alive).length };
+(globalThis as unknown as { __combat: object }).__combat = { fireGun, groundImpact, damage, acousticAt, groundAt, surfaceAt, headCenter, aimHead, critMultiplier, rayShot, throwDemo, ground: (x: number, z: number) => zoneAt(x, z)?.ground ?? null, live: () => pool.filter((b) => b.alive).length };

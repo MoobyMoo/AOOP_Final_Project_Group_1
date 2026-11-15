@@ -74,6 +74,8 @@ const WATER_LEVELS = (x: number, z: number) => {
   for (const p of POOLS) if (Math.hypot(x - p.x, z - p.z) < Number(p.o?.r ?? 6) + 1.3) out.push(POOL_Y);
   return out;
 };
+/** is there open water over the ground here (sea, river, swamp shallows, the waterfall pool)? bullet impacts and splashes */
+export function waterAt(x: number, z: number) { const h = terrainHeight(x, z); return WATER_LEVELS(x, z).some((w) => w > h + 0.02); }
 function clearOfWater(x: number, z: number, h: number) {
   for (const w of WATER_LEVELS(x, z)) if (Math.abs(h - w) < 0.025) h = h >= w ? w + 0.025 : w - 0.025;
   return h;
