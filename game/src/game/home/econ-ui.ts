@@ -26,8 +26,12 @@ import { LOCKBOXES, canOpen, isLockbox, lockboxOf, oddsRows, openLockbox } from 
 import { marketMovers, marketPrice } from "../loot/market";
 import { claimDelivery } from "../core/settlement";
 import { portrait } from "../story/portrait";
+import * as THREE from "three";
+import { fenceRig, coinRoll, wheelRoll, restCoin, coinFace, ballColour, pocketColours, type FenceRig } from "./fence-roll";
 
-export type EconHost = { reopen(station: string, uid?: number): void; money(): void; refresh(): void; float(text: string, fac: string, color?: string): void; closePanel(): void; showPanel(html: string, cls?: string): void };
+export type EconHost = { reopen(station: string, uid?: number): void; money(): void; refresh(): void; float(text: string, fac: string, color?: string): void; closePanel(): void; showPanel(html: string, cls?: string): void;
+  /** the Fence's window object (null if it isn't built) and the vault camera's close shot (home/bunker.ts camShot) */
+  fence(): THREE.Object3D | null; cam: { w: number; focus: THREE.Vector3; dist: number; pitch: number } };
 let host: EconHost | null = null;
 export const initEconUi = (h: EconHost) => { host = h; };
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -155,13 +159,58 @@ function rollNow() {
   if (!res) { sfx("nope"); return; }
   d.busy = true; rerenderDon();
   Object.assign(G.save, res.save); save(G.save); host?.money();
-  playRoll(d.game, d.pick, res.result.landed, res.pocket, res.result.won, () => {
-    d.busy = false; rerenderDon(); stampSlip(); host?.money();
-    if (res.result.won) { sting("stingWin"); sfx("cash"); } else sting("stingLose"); // the Fence pays out / the sad trombone
+  const outcome = () => { if (res.result.won) { sting("stingWin"); sfx("cash"); } else sting("stingLose"); }; // the Fence pays out / the sad trombone
+  const back = () => { d.busy = false; rerenderDon(); stampSlip(); host?.money(); };
+  const rig = fenceRig(host?.fence() ?? null);
+  if (rig && host) playRoll3d(rig, d.game, d.pick, res.result.landed, res.pocket, res.result.won, outcome, back);
+  else playRoll(d.game, d.pick, res.result.landed, res.pocket, res.result.won, () => { back(); outcome(); });
+}
+
+// ---------------------------------------------------------------- the roll at the Fence's counter (3D)
+/** The slip steps aside, the camera eases down to the counter, the real coin flips or the real wheel spins (home/
+ *  fence-roll.ts, the outcome already decided), a caption plate carries the call, the odds and the sweating Fence, then
+ *  the camera eases back to the slip and its stamp. Reduced motion: no easing, no spin; the result pose at once. */
+let rolling: { rig: FenceRig; game: Game; phase: string } | null = null;
+function playRoll3d(rig: FenceRig, game: Game, pick: string, side: string, pocket: number | undefined, won: boolean, outcome: () => void, done: () => void) {
+  const cam = host!.cam, rm = reduced(), slip = document.querySelector<HTMLElement>("#ui > .panel.result");
+  const label = game === "coin" ? (side === "edge" ? "On its edge!" : side === "heads" ? "Heads" : "Tails") : side[0].toUpperCase() + side.slice(1);
+  slip?.classList.add("rolling");
+  const el = overlay("roll3d", `<div class="cap3"><div class="fence3 sweat">${fenceFace()}<i class="d1"></i><i class="d2"></i><i class="d3"></i></div>
+    <div><p class="call">You called <b>${pick}</b> · ${oddsLabel(game)}</p><p class="out" hidden></p></div></div>`);
+  const out = el.querySelector<HTMLElement>(".out")!, fence = el.querySelector<HTMLElement>(".fence3")!;
+  // the camera's horizontal direction (home/bunker.ts: pitch 55, yaw -30 at rest): the wheel stops with the pocket facing it
+  const yaw = G.stage.cam.yaw, wpos = rig.wheel.getWorldPosition(new THREE.Vector3()), toward = wpos.clone().add(new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)));
+  restCoin(rig);
+  const roll = game === "coin" ? coinRoll(rig, side) : wheelRoll(rig, wheelSlot(side, pocket), toward);
+  cam.focus.copy(roll.focus()); cam.dist = game === "coin" ? 3.4 : 2.6; cam.pitch = game === "coin" ? 40 : 52;
+  rolling = { rig, game, phase: "in" };
+  const ease = (k: number) => (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);
+  const tween = (secs: number, f: (k: number) => void, then: () => void) => { const t0 = performance.now(); const tick = () => { const k = Math.min(1, (performance.now() - t0) / 1000 / secs); f(k); if (k < 1) requestAnimationFrame(tick); else then(); }; requestAnimationFrame(tick); };
+  const reveal = () => {
+    out.hidden = false; out.className = `out ${won ? "won" : "lost"}`; out.innerHTML = `${label}${label.endsWith("!") ? "" : "."} ${won ? "You win!" : "The Fence wins."}`;
+    fence.classList.remove("sweat"); fence.classList.add(won ? "sulk" : "grin"); rolling!.phase = "result"; outcome();
+    let left = false;
+    const leave = () => { if (left) return; left = true; removeEventListener("keydown", key, true); rolling!.phase = "out";
+      const finish = () => { restCoin(rig); cam.w = 0; el.remove(); slip?.classList.remove("rolling"); rolling = null; done(); };
+      if (rm) finish(); else tween(0.75, (k) => { cam.w = 1 - ease(k); }, finish); };
+    const key = (e: KeyboardEvent) => { if (["e", "escape", "enter", " "].includes(e.key.toLowerCase())) { e.stopPropagation(); e.preventDefault(); leave(); } };
+    el.addEventListener("click", leave); addEventListener("keydown", key, true);
+    setTimeout(leave, rm ? 1500 : 2200);
+  };
+  if (rm) { cam.w = 1; roll.step(roll.duration); sfx(game === "coin" ? "coinLand" : "pop"); rolling.phase = "result"; reveal(); return; }
+  tween(0.8, (k) => { cam.w = ease(k); }, () => {
+    rolling!.phase = "roll"; sfx(game === "coin" ? "coinFlip" : "rouletteSpin"); // the spin take carries the ball's ticks and its drop at 3.0 s
+    const t0 = performance.now(); let landed = false;
+    const tick = () => {
+      const t = Math.min(roll.duration, (performance.now() - t0) / 1000); roll.step(t);
+      if (!landed && t >= roll.land) { landed = true; if (game === "coin") sfx("coinLand"); }
+      if (t < roll.duration) requestAnimationFrame(tick); else reveal();
+    };
+    requestAnimationFrame(tick);
   });
 }
 
-// ---------------------------------------------------------------- the roll animation (over the slip)
+// ---------------------------------------------------------------- the roll animation (over the slip; the fallback with no Fence's window)
 function overlay(cls: string, html: string) {
   const el = document.createElement("div"); el.className = `ov3 ${cls}${reduced() ? " rm" : ""}`; el.innerHTML = html;
   document.getElementById("ui")!.appendChild(el); return el;
@@ -185,7 +234,7 @@ function playRoll(game: Game, pick: string, side: string, pocket: number | undef
     <p class="call">You called <b>${pick}</b> · ${oddsLabel(game)}</p><p class="out" hidden></p></div>`);
   const out = el.querySelector<HTMLElement>(".out")!, fence = el.querySelector<HTMLElement>(".fence3")!;
   const finish = () => {
-    out.hidden = false; out.className = `out ${won ? "won" : "lost"}`; out.innerHTML = `${label}. ${won ? "You win!" : "The Fence wins."}`;
+    out.hidden = false; out.className = `out ${won ? "won" : "lost"}`; out.innerHTML = `${label}${label.endsWith("!") ? "" : "."} ${won ? "You win!" : "The Fence wins."}`;
     fence.classList.remove("sweat"); fence.classList.add(won ? "sulk" : "grin");
     const close = () => { el.remove(); removeEventListener("keydown", key, true); done(); };
     const key = (e: KeyboardEvent) => { if (["e", "escape", "enter", " "].includes(e.key.toLowerCase())) { e.stopPropagation(); e.preventDefault(); close(); } };
@@ -282,4 +331,7 @@ function act(a: string) {
   }
 }
 /** tests and captures (?dev): force the next draws, read the odds */
-if (typeof location !== "undefined" && new URLSearchParams(location.search).has("dev")) (globalThis as unknown as { __econ: object }).__econ = { force: (...u: number[]) => { forced = [...u]; }, winChance, LOCKBOXES, WAGERS };
+if (typeof location !== "undefined" && new URLSearchParams(location.search).has("dev")) (globalThis as unknown as { __econ: object }).__econ = { force: (...u: number[]) => { forced = [...u]; }, winChance, LOCKBOXES, WAGERS,
+  /** the 3D roll's state: its phase, and what the props show (the coin's face up, the colour under the ball) */
+  pockets: () => { const r = host && fenceRig(host.fence()); return r ? pocketColours(r) : null; },
+  roll: () => { const r = rolling ?? (host ? { rig: fenceRig(host.fence()), game: null, phase: "idle" } : null); return r?.rig ? { phase: r.phase, game: r.game, face: coinFace(r.rig), colour: ballColour(r.rig), camW: host!.cam.w } : null; } };

@@ -21,8 +21,11 @@ The game shows, hides, spins and bobs these nodes by name. Each is a direct chil
 | 7 | Sealed lockboxes | item | none | `lockbox_fine`, `lockbox_uncommon`, `lockbox_rare`, `lockbox_epic`: a ground model and an icon each, tinted with the tier's colour, more fittings with each tier, a brass seal, the printed odds tag |
 | 8 | New items | item | none | `paper`, `ink`, `premium_bunch`, `machine_parts`: a ground model and an icon each |
 
-`FENCE_PROPS` in `home/factory-models.ts` holds where the wheel and the coin sit on the counter. Nothing spins
-`roulette_top` or flips `fence_coin` yet: Double or Nothing plays in the payout slip's own panel.
+`FENCE_PROPS` in `home/factory-models.ts` holds where the wheel and the coin sit on the counter. Double or Nothing
+plays on them (`home/fence-roll.ts`): the camera eases to the counter, `fence_coin` is tossed and lands on the rolled
+face (or its edge), or `roulette_top` spins and a loose ball drops into a pocket of the rolled colour. The ball baked
+into the rotor (pocket 8) is collapsed at load and replaced by that loose ball; pocket k is green for k = 0, red for
+odd k, black for even k, at -k x 360/37 degrees about +y from pocket 0.
 
 Audio (ElevenLabs, research/audio/QUEUE.md): coinFlip / coinLand, rouletteSpin, lockboxOpen, stingWin / stingLose /
 stingReview (home/econ-ui.ts), and a hum loop per line (facRipen, facBottler, facScrappress, facCoupon) that the

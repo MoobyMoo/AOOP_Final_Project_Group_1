@@ -111,7 +111,7 @@ export function enterBunker(deploy: (req: DeployRequest) => void, mirror: () => 
   onDeploy = deploy; onMirror = mirror; launching = false; lift = 0; squish = 1; buildRoom();
   initVault({ show: showPanel, close: closePanel, refresh: () => sync(), money }); setExtras({ sal: () => wagerRowsHtml() + salShopHtml() }); trackT = 0;
   initEconUi({ reopen: (id, uid) => { const st = stations.find((q) => q.id === id && (uid === undefined || q.uid === uid)); if (st) open(st); else closePanel(); }, money, refresh: () => sync(), closePanel,
-    showPanel, float: (text, fac, color) => floatText(text, atFac(fac), color ?? "#fff3c4", 24) });
+    showPanel, float: (text, fac, color) => floatText(text, atFac(fac), color ?? "#fff3c4", 24), fence: () => facObj("fence"), cam: camShot });
   G.scene = "bunker"; G.stage.setScene(bunkerScene, false); bunkerScene.fog = null; initFx(bunkerScene, G.stage.camera);
   G.stage.hemi.intensity = 1.2; G.stage.sun.intensity = 2.2; G.stage.bounce.intensity = 0.5;
   if (!G.rig) { G.rig = createRig("monkey", G.save.look); G.gun = createKingpin(); G.fx = createGunFx(bunkerScene); G.rig.sockets.handR.add(G.gun.root); }
@@ -205,6 +205,8 @@ function humFactories() {
   }
   for (const kind of Object.values(HUM)) factoryHum(kind, level[kind] ?? 0);
 }
+/** the camera's close shot: a focus, a distance and a pitch (degrees), blended in by w 0..1 (home/econ-ui.ts) */
+export const camShot = { w: 0, focus: new THREE.Vector3(), dist: 3, pitch: 45 };
 export function renderBunker(dt: number) {
   G.rig.root.position.copy(pp); G.rig.root.position.y += lift; G.rig.root.rotation.y = face;
   G.rig.root.scale.set(1 / Math.sqrt(squish), squish, 1 / Math.sqrt(squish));
@@ -212,7 +214,11 @@ export function renderBunker(dt: number) {
   poseNpcs(G.time, pp);
   updateFx(dt); animateFacilities(objects.values(), dt, G.time, powered(G.save)); humFactories();
   if (buildOpen()) { placeBuildCamera(dt); return; }
-  const f = (launching ? new THREE.Vector3(0, 0, -9.5) : pp.clone()).setY(0.5).add(V(0, -1.2)); const d = G.stage.cam.dist; G.stage.cam.dist = 32; G.stage.setFov(); G.stage.place(f, dt, G.time); G.stage.cam.dist = d;
+  const f = (launching ? new THREE.Vector3(0, 0, -9.5) : pp.clone()).setY(0.5).add(V(0, -1.2)), d = G.stage.cam.dist, pitch = G.stage.cam.pitch;
+  G.stage.cam.dist = 32;
+  // a close shot (home/econ-ui.ts: Double or Nothing at the Fence's counter), blended in by camShot.w
+  if (camShot.w > 0) { const w = camShot.w; f.lerp(camShot.focus, w); G.stage.cam.dist = 32 + (camShot.dist - 32) * w; G.stage.cam.pitch = pitch + (THREE.MathUtils.degToRad(camShot.pitch) - pitch) * w; }
+  G.stage.setFov(); G.stage.place(f, dt, G.time); G.stage.cam.dist = d; G.stage.cam.pitch = pitch;
 }
 const head = (title: string, sub = "") => `<header><h2>${title}</h2>${sub ? `<small>${sub}</small>` : ""}</header>`;
 const cell = (i: string) => `<div class="cell" style="--rar:var(--rar-${itemDef(i).rarity})" title="${itemDef(i).name}">${iconHtml(i, 54)}<span class="v">${itemDef(i).value}</span></div>`;
