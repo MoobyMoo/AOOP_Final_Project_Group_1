@@ -45,6 +45,7 @@ GRID = 4
 EMIT = [
     ("laser_emit", "#ff2414", 4.0),        # the laser module's emitter dot
     ("sight_dot",  "#ff3b1c", 3.0),        # the reflex sight's aiming dot
+    ("zap_glow",   "#5dffb0", 3.5),        # the Zapper's coil (tools/blender/guns/roster.py): the alien pod's green
 ]
 class M: pass
 for _i, (_n, *_r) in enumerate(PAL): setattr(M, _n, _i)

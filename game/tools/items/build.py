@@ -15,6 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
 import kit  # noqa: E402
+import models_econ  # noqa: E402
 import models_loot  # noqa: E402
 import models_wear  # noqa: E402
 
@@ -30,7 +31,7 @@ os.makedirs(glb_dir, exist_ok=True)
 os.makedirs(out_dir, exist_ok=True)
 
 stats = {}
-for kind, fns in (("item", models_loot.ALL), ("wearable", models_wear.ALL)):
+for kind, fns in (("item", models_loot.ALL), ("item", models_econ.ALL), ("wearable", models_wear.ALL)):
     for fn in fns:
         if only and fn.__name__ not in only:
             continue

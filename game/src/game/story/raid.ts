@@ -13,7 +13,8 @@ import { hud } from "../ui/hud";
 import { lootHooks } from "../ui/lootview";
 import { commitSave } from "../core/save";
 import { sfx } from "../core/audio";
-import { checkpointInventory } from "../core/raid-journal";
+import { checkpointInventory, noteFeat } from "../core/raid-journal";
+import { debit } from "../core/wallet";
 import { accept, homeItems, qs, questEvent, questOf, questStatus, radioIn, track, trackedQuest, unlocked, wantedItems, wantsNote, type QuestNotice } from "../core/quests";
 import { payQuest } from "../core/settlement";
 import { STORY_SOCKETS, inDemo } from "../world/map/grove";
@@ -31,6 +32,7 @@ import { floatText, burst } from "../../fx";
 import { npcRig, NPCS, CHATTER } from "./npcs";
 import { keeperCampModel, cellarModel } from "./props";
 import { dialogueHtml, esc, noteTagHtml, questLogHtml, trackerHtml } from "./dialogue";
+import { menuPages, refreshPage } from "../ui/menubar";
 
 const BRK = `<i class="brk tl"></i><i class="brk tr"></i><i class="brk bl"></i><i class="brk br"></i>`;
 let dest = "beach", lastArea = "", trackT = 0, dirty = false, radioT = -1, warned = false;
@@ -115,7 +117,7 @@ export function storyStep(dt: number) {
   // visits
   if (G.area && G.area !== lastArea) { lastArea = G.area; notify(questEvent(G.save, { t: "visit", area: G.area })); }
   // knockouts (fauna don't count: no job asks for them)
-  for (const e of G.enemies) if (e.down && !koSeen.has(e.id)) { koSeen.add(e.id); if (!e.fauna) notify(questEvent(G.save, { t: "ko", kind: e.kind, boss: isBoss(e) })); }
+  for (const e of G.enemies) if (e.down && !koSeen.has(e.id)) { koSeen.add(e.id); if (!e.fauna) { if (isBoss(e)) noteFeat("ko:boss"); notify(questEvent(G.save, { t: "ko", kind: e.kind, boss: isBoss(e) })); } }
   // the Keeper
   if (keeper) {
     const d = flat(G.pp, keeper);
@@ -148,6 +150,9 @@ export function readNote(inst: string) {
 }
 lootHooks.read = readNote;
 lootHooks.note = noteTagHtml;
+// the menu bar's Jobs and Notes pages in a raid (ui/menubar.ts)
+menuPages.jobs = () => `<div class="q3-side">${questLogHtml(G.save, { pack: G.pack, part: "jobs" })}</div>`;
+menuPages.notes = () => `<div class="q3-side">${questLogHtml(G.save, { pack: G.pack, part: "notes" })}</div>`;
 lootHooks.side = () => G.scene === "raid" ? `${BRK}<header class="lv-head"><h2>Jobs</h2><small>${qs(G.save).active.length} on</small></header><div class="tie"></div><div class="lv-body q3-side">${questLogHtml(G.save, { pack: G.pack })}</div>` : "";
 
 // ---------------------------------------------------------------- the tracker line (HUD, under the minimap)
@@ -185,7 +190,7 @@ function keeperAct(a: string) {
   if (k === "trade") {
     const t = TRADES.find((q) => q.item === verb); if (!t || !(stock[t.item] > 0) || G.save.money < t.price) { sfx("nope"); return; }
     if (!giveItem(own(t.item))) { sfx("nope"); hud.toast("Your pack is full"); return; }
-    G.save.money -= t.price; stock[t.item]--; checkpointInventory(true); G.save = commitSave(G.save);
+    if (!debit(G.save, "trade", t.price, { note: t.item })) { sfx("nope"); return; } stock[t.item]--; checkpointInventory(true); G.save = commitSave(G.save);
     sfx("cash"); floatText(`−🍌 ${t.price}`, G.pp.clone().setY(2.6), "#fff3c4", 22); openKeeper(["A fair trade. The island approves."]); return;
   }
   if (k !== "q") return;
@@ -210,8 +215,8 @@ addEventListener("keydown", (e) => {
   e.preventDefault(); e.stopImmediatePropagation(); closePanel();
 }, true);
 document.addEventListener("click", (e) => { // the job log's Track buttons in the Tab screen
-  const b = (e.target as HTMLElement | null)?.closest?.(".lv [data-a^='q:track:']") as HTMLElement | null; if (!b) return;
-  track(G.save, b.dataset.a!.split(":")[2]); dirty = true; trackT = 0; sfx("ui");
+  const b = (e.target as HTMLElement | null)?.closest?.(".lv [data-a^='q:track:'], .mb3-page [data-a^='q:track:']") as HTMLElement | null; if (!b) return;
+  track(G.save, b.dataset.a!.split(":")[2]); dirty = true; trackT = 0; sfx("ui"); refreshPage();
 });
 /** the raid ended: credit an extraction to the jobs that want one (main.ts, with the settlement record) */
 export function storyRaidEnd(record: { id: string; reason: string }) {

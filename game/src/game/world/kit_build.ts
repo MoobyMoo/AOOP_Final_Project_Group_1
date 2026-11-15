@@ -73,7 +73,7 @@ export type Built = { pieces: KitPiece[]; parts: Record<string, THREE.Object3D> 
 type Meta = { footprint: number; blocksMove: boolean; blocksShot: boolean; tall: boolean; glow: number; tris: number };
 type Src = { name: string; meta: Meta; statics: { geo: THREE.BufferGeometry; mat: MatId }[]; nodes: THREE.Object3D[] };
 
-export const BUILD_GROUPS = ["loot", "camp", "walls", "ruins", "landmarks", "traversal", "bunker", "containers", "projectiles", "vault"] as const;
+export const BUILD_GROUPS = ["loot", "camp", "walls", "ruins", "landmarks", "traversal", "bunker", "containers", "projectiles", "vault", "factions"] as const;
 const LIB = new Map<string, Src>();
 let loading: Promise<void> | null = null;
 

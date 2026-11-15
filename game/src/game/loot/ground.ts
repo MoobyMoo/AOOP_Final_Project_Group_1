@@ -30,7 +30,7 @@ const GUN_GROUND_SCALE = 0.65;
 
 /** loot ids -> item GLB names (the icon set's short names; ui/itemicon.ts uses the same) */
 const ALIAS: Record<string, string> = { banana: "bunch", vine_rope: "rope", golden_banana: "golden", honey_pot: "honey", old_gear: "gear", sunset_mango: "mango", brass_compass: "compass", banana_idol: "idol", vine_key: "key", ammo45: "ammo", plantation_seal: "radio_key", oar: "plank", ...MODEL_LIKE };
-const GLBS = ["ammo", "aviators", "bandage", "banditmask", "beanie", "bigpack", "boomerang", "bowler", "bunch", "cap", "coconut", "compass", "cratepack", "crown", "extmag", "eyepatch", "fedora", "firstaid", "gear", "goggles", "golden", "hardhat", "heartglasses", "hide", "honey", "idol", "key", "mango", "meat", "monocle", "pith", "plank", "radio_key", "rope", "satchel", "shades", "smoothie", "spring", "suit", "tophat"];
+const GLBS = ["ammo", "aviators", "bandage", "banditmask", "beanie", "bigpack", "boomerang", "bowler", "bunch", "cap", "coconut", "compass", "cratepack", "crown", "extmag", "eyepatch", "fedora", "firstaid", "gear", "goggles", "golden", "hardhat", "heartglasses", "hide", "honey", "idol", "ink", "key", "lockbox_epic", "lockbox_fine", "lockbox_rare", "lockbox_uncommon", "machine_parts", "mango", "meat", "monocle", "paper", "pith", "plank", "premium_bunch", "radio_key", "rope", "satchel", "shades", "smoothie", "spring", "suit", "tophat"];
 /** the kit guns (public/models/guns/<gunId>.glb, tools/blender/guns): a gun on the ground is its own model, lying on
  *  its side at the size it has in the hand (core/raid.ts GUN_SCALE) */
 const GUN_GLBS = ["pocket_change", "golden_parachute", "peel_sprayer", "cash_flow", "insider_trader", "bootleg_rifle", "contraband_carbine", "board_meeting",

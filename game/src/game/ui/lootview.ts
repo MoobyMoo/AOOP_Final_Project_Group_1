@@ -12,6 +12,7 @@
 // and search is loot/search.ts createSearch(items) (or bodySearch(enemy)), or null when everything is already known.
 // The view keeps items and the session in step when you take or put things. Optional: near() closes the screen when
 // it returns false (walked away), onClose() runs on close, kind picks the header stripe.
+import { menuOpened, menuClosed, registerMenu } from "./menubar";
 import { G } from "../core/state";
 import { itemDef, sortPack, spawnPickup } from "../loot/raidloot";
 import { advanceSearch, take, type SearchSession, type SearchSlot } from "../loot/search";
@@ -33,6 +34,7 @@ import { GUN, fit, unfit, statsFor } from "../combat/gunstats";
 import { CALIBERS, CLASS_LABEL, gunOf, isCaliber } from "../combat/guns";
 import { placeGun, takeGun, swapSlots, freeGunSlot } from "../combat/arsenal";
 import { tierAtLeast, tierOf } from "../loot/tiers";
+import { lockboxOf, oddsRows } from "../loot/lockbox";
 import { itemType, withCount } from "../loot/instances";
 import { checkpointInventory, consumeInstance } from "../core/raid-journal";
 
@@ -401,7 +403,7 @@ function leftHtml() {
   } else {
     let cells = ""; for (let i = 0; i < G.packSlots; i++) cells += cellHtml(G.pack[i], "pack:" + i, { pouch: i < G.pouchSlots });
     body += `<div class="lv-sect">Pack <button class="b3 small" data-act="sort" data-tip="Most valuable first, so the cheek pouch keeps the best (R)">Sort <kbd>R</kbd></button></div><div class="lv-grid" data-drop="packGrid">${cells}</div>
-      <p class="lv-empty" style="font-size:16px;margin-top:8px">The first ${G.pouchSlots} slots are your cheek pouch: kept even if you get bonked.</p>`;
+      <p class="lv-empty lv-pouch">The first ${G.pouchSlots} slots are your cheek pouch: kept even if you get bonked.</p>`;
   }
   return `${BRK}<header class="lv-head"><h2>The Businessman</h2><small class="num">${home() ? `🍌 ${G.save.money}` : `${G.pack.length} of ${G.packSlots} slots`}</small></header><div class="tie"></div>
     <div class="lv-body">${body}</div>${home() ? "" : weightHtml()}`;
@@ -457,7 +459,8 @@ function tagHtml() {
   const worn = e && src.z !== "slot" ? gear()[e.slot] : null;
   const facts: string[] = [];
   const att = attachmentDef(inst);
-  if (d.kind !== "ammo" && d.kind !== "key") facts.push(`<li><span data-tip="What the Fence pays for it at home">Worth</span><span class="num">${e?.bound ? "Not for sale" : `🍌 ${d.value}`}</span></li>`);
+  if (d.kind === "lockbox") { const box = lockboxOf(itemType(inst)); if (box) { facts.push(`<li><span data-tip="The Fence opens it at home">Opening fee</span><span class="num">🍌 ${box.fee}</span></li>`); for (const r of oddsRows(box)) facts.push(`<li><span><i class="oddsdot" style="background:${r.color}"></i>${r.name} prize</span><span class="num">${r.pct}%</span></li>`); } }
+  else if (d.kind !== "ammo" && d.kind !== "key") facts.push(`<li><span data-tip="What the Fence pays for it at home, before today's market">Worth</span><span class="num">${e?.bound ? "Not for sale" : `🍌 ${d.value}`}</span></li>`);
   if (d.kind === "ammo" && src.z === "them") { const en = entries()[src.i]; facts.push(`<li><span>In this stack</span><span class="num">${en ? stackOf(en) : d.stack} rounds</span></li>`); }
   facts.push(`<li><span data-tip="Past 75% of your carry limit you slow down">Weight</span><span class="num">${(d.weight ?? 0).toFixed(1)} kg</span></li>`);
   if (e) facts.push(`<li><span>Slot</span><span>${SLOT_NAME[e.slot]}</span></li>`);
@@ -556,6 +559,7 @@ export function openLoot(t: LootTarget | null) {
   const fresh = !root;
   if (root && target && target !== t) target.onClose?.();
   target = t; sel = null; hover = null; sigLeft = sigThem = tagKey = "";
+  if (G.scene === "raid") menuOpened("pack"); // the bar across the top; closes the map or a Jobs or Notes page
   if (!root) {
     root = document.createElement("div"); root.className = "lv opening"; root.setAttribute("role", "dialog"); root.setAttribute("aria-label", t ? t.name : "Your pack");
     root.innerHTML = `<div class="dim"></div><div class="ui-ref"><section class="plate lv-panel lv-me" aria-label="You"></section><div class="ui-ref-tag lv-tagwrap" style="position:absolute"></div>
@@ -572,8 +576,10 @@ export function closeLoot() {
   if (!root) return;
   const t = target; root.remove(); root = null; target = null; sel = hover = null; closedAt = performance.now(); popped.clear();
   removeEventListener("keydown", onKey, true); tipEl?.classList.remove("on"); ghostEnd();
-  t?.onClose?.(); sfx("ui");
+  t?.onClose?.(); sfx("ui"); menuClosed("pack");
 }
+// the menu bar's Pack tab (ui/menubar.ts): in a raid the Tab screen and the loot screen are its first page
+registerMenu("pack", { open: () => { if (!root) openLoot(null); }, close: closeLoot, isOpen: () => !!root });
 /** Tab: toggle the screen without a target (or close whatever is open) */
 export function toggleInventory(open = !root) { if (open && !root) openLoot(null); else if (!open || root) closeLoot(); }
 

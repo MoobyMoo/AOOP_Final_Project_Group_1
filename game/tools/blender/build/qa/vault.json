@@ -29,6 +29,22 @@
    ],
    "ground_z": -0.0093
   },
+  "fac_bottler": {
+   "pass": true,
+   "tris": 2470,
+   "errors": [],
+   "warnings": [
+    "hidden back-to-back faces: fac_bottler__glass<->fac_bottler__machine_gloss (10 pairs) - delete to save tris"
+   ],
+   "ground_z": 0.0
+  },
+  "fac_coupon": {
+   "pass": true,
+   "tris": 1728,
+   "errors": [],
+   "warnings": [],
+   "ground_z": 0.0
+  },
   "fac_desk": {
    "pass": true,
    "tris": 2385,
@@ -102,6 +118,13 @@
    ],
    "ground_z": 0.0
   },
+  "fac_ripen": {
+   "pass": true,
+   "tris": 2308,
+   "errors": [],
+   "warnings": [],
+   "ground_z": 0.0
+  },
   "fac_sal": {
    "pass": true,
    "tris": 2276,
@@ -113,6 +136,13 @@
     "hidden back-to-back faces: fac_sal__matte<->neon (4 pairs) - delete to save tris",
     "hidden back-to-back faces: fac_sal__gloss<->fac_sal__matte (2 pairs) - delete to save tris"
    ],
+   "ground_z": 0.0
+  },
+  "fac_scrappress": {
+   "pass": true,
+   "tris": 2378,
+   "errors": [],
+   "warnings": [],
    "ground_z": 0.0
   },
   "fac_stash": {
@@ -132,6 +162,23 @@
     "hidden back-to-back faces: fac_trophy__gloss<->fac_trophy__matte (19 pairs) - delete to save tris",
     "hidden back-to-back faces: fac_trophy__matte (8 pairs) - delete to save tris"
    ],
+   "ground_z": 0.0
+  },
+  "fence_coin": {
+   "pass": true,
+   "tris": 484,
+   "errors": [],
+   "warnings": [
+    "hidden back-to-back faces: fence_coin__gloss (61 pairs) - delete to save tris",
+    "asset lowest point z=-0.025 (not resting on ground plane z=0)"
+   ],
+   "ground_z": -0.025
+  },
+  "fence_roulette": {
+   "pass": true,
+   "tris": 1688,
+   "errors": [],
+   "warnings": [],
    "ground_z": 0.0
   },
   "vault_board": {

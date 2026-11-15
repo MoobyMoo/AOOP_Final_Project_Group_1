@@ -8,7 +8,7 @@ the sockets, the flash point, and the few numbers the game needs in g.extras:
   swing    a moving part that turns instead of sliding: degrees about +x, at its pivot
 Classes share a chassis function (ar_chassis, smg_chassis ...) that takes a style and returns where things ended up.
 """
-from math import radians, sin, cos, pi
+from math import radians, sin, cos, pi, atan2
 from mathutils import Vector
 import gk
 from gk import (M, BORE, Gun, slab, strap, band_slab, tube, disc, rod, bead, plate, saddle, rail_top, rail_under, barrel, magazine, mag_body, mag_foot,
@@ -639,7 +639,52 @@ def golden_parachute(g):
     g.point("eject", (0.115, TOP - 0.02, 0.20))
     g.extras.update(moving="slide", travel=0.16, mag="mag")
 
+# ================================================================================================ Factions v0.2: the crash site
+@gun("zapper", "The Zapper", "pistol", "high")
+def zapper(g):
+    """Novelty ray-gun out of the alien pod: a fat red teardrop of a body with ivory pinstripes, a T-tail of three
+    fins, three cooling discs stepping down to a brass emitter, an ivory grip. The coil between the discs is its own
+    node on the emissive material `zap_glow` (extras glow / glowMat): the game can pulse it. It loads a teal power
+    cell where a pistol takes its magazine (`mag`, with the usual baseplate), and the brass plunger at the back kicks
+    on a shot. Signature: the brass banana on each flank, so nobody mistakes whose island it landed on."""
+    BY, TOP = 0.34, 0.505
+    body = tube("body", [(-0.44, 0), (-0.43, 0.06), (-0.36, 0.115), (-0.22, 0.148), (0.02, 0.155), (0.22, 0.135), (0.38, 0.1), (0.425, 0.088), (0.425, 0)], BY,
+                [M.steel, M.red, M.red, M.red, M.red, M.red, M.steel, M.steel], 12)
+    for p in body.data.polygons:                                                      # three ivory pinstripes, nose to tail
+        k = int((atan2(p.center.y - BY, p.center.x) % (2 * pi)) / (2 * pi / 12))
+        if k % 4 == 2 and -0.4 < p.center.z < 0.39: p.material_index = M.ivory
+    g.add("frame", body, slab("keel", [(-0.2, 0.165), (-0.225, 0.25), (0.42, 0.25), (0.42, 0.205, 0.02), (0.37, 0.165, 0.02)], 0.05, M.steel, 0.008))
+    g.add("frame", saddle("sight_base", -0.05, 0.26, TOP, M.steel, 0.075))
+    # the emitter: three cooling discs on a neck, stepping down, then the brass barrel
+    prof, mats = [(0.40, 0), (0.40, 0.05)], [M.steel]
+    for zc, R in ((0.50, 0.118), (0.60, 0.102), (0.70, 0.086)):
+        prof += [(zc - 0.024, 0.05), (zc - 0.017, R), (zc + 0.017, R), (zc + 0.024, 0.05)]; mats += [M.steel, M.ivory, M.ivory, M.ivory]
+    prof += [(0.765, 0.05), (0.765, 0)]; mats += [M.steel, M.steel]
+    g.add("frame", tube("emitter", prof, BY, mats, 10), barrel("barrel", 0.75, 0.90, 0.046, BY, M.brass, 8))
+    for i, (za, zb) in enumerate(((0.532, 0.568), (0.632, 0.668))):                    # the coil: two glowing turns between the discs
+        g.add("coil", tube("coil%d" % i, [(za, 0), (za, 0.062), ((za + zb) / 2, 0.075), (zb, 0.062), (zb, 0)], BY, M.zap_glow, 8))
+    # fins: a dorsal fin and two side fins at the tail
+    g.add("frame", slab("fin_top", [(-0.06, BY + 0.12), (-0.3, BY + 0.1), (-0.54, BY + 0.31, 0.02), (-0.42, BY + 0.34, 0.02), (-0.2, BY + 0.2)], 0.014, M.ivory, 0.006))
+    g.add("frame", both(prism("fin_side", [(0.11, -0.06), (0.09, -0.3), (0.31, -0.54), (0.34, -0.42), (0.2, -0.2)], BY - 0.014, BY + 0.014, "y", M.ivory)))
+    # the plunger kicks back on a shot
+    g.add("plunger", tube("plunger", [(-0.6, 0), (-0.6, 0.034), (-0.585, 0.05), (-0.55, 0.05), (-0.535, 0.034), (-0.535, 0.022), (-0.4, 0.022), (-0.4, 0)], BY,
+                          [M.brass, M.brass, M.brass, M.brass, M.brass, M.steel, M.steel], 8))
+    # grip, trigger, the rail block under the emitter
+    g.add("frame", pistol_grip("grip", M.ivory), grip_wrap("grip_band", M.red, -0.2, -0.13), trigger_guard("guard", M.steel, 0.078, 0.38, 0.2, -0.09, 0.022, 0.034, 0.06),
+          trigger("trigger", M.brass, 0.24, 0.155))
+    g.add("frame", plate("rail_block", (-0.056, BY - 0.17, 0.455), (0.056, BY - 0.03, 0.665), M.graphite, 0.004), rail_under("rail", 0.56, BY - 0.209, M.graphite))
+    g.add("frame", both(banana("banana", -0.06, BY - 0.005, 0.13, 0.163, M.brass, 2.0)))
+    parts, at = magazine("mag", [(-0.075 + 0.1529 * 0.395, 0.095), (-0.075 - 0.1529 * 0.016, -0.316)], 0.2, 0.046, M.lens, M.brass, 0.15, 0.085)
+    g.add("mag", parts)
+    g.socket("socket_mag", at, "mag")
+    g.socket("socket_sight", (0, TOP, 0.11))
+    g.muzzle((0, BY, 0.90))
+    g.socket("socket_rail", (0, BY - 0.209, 0.56))
+    g.point("eject", (0.17, BY + 0.03, 0.08))
+    g.extras.update(moving="plunger", travel=0.08, mag="mag", glow="coil", glowMat="zap_glow")
+
 # the roster in class order, low to high (manifest.json and the sheets follow it)
 ORDER = ["pocket_change", "golden_parachute", "peel_sprayer", "cash_flow", "insider_trader", "bootleg_rifle", "contraband_carbine", "board_meeting",
-         "pipe_dream", "coconut_cracker", "the_audit", "bean_counter", "long_ledger", "hostile_takeover"]
+         "pipe_dream", "coconut_cracker", "the_audit", "bean_counter", "long_ledger", "hostile_takeover",
+         "zapper"]                         # Factions v0.2: last, so the fourteen before it keep their place in manifest.json
 GUNS = {k: GUNS[k] for k in ORDER}
