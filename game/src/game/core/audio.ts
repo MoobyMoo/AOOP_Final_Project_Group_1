@@ -66,8 +66,9 @@ export type Sfx = "shot" | "shell" | "dry" | "reloadOut" | "reloadIn" | "slide" 
   | "kill" | "killCrit" | "impactDirt" | "impactWood" | "impactMetal" | "impactFoliage" | "impactStone" | "dash" | "ko" | "hurt" | "heal"
   | "step" | "crateTick" | "crate" | "pop" | "rare" | "pick" | "throw" | "whirr" | "windup" | "slam" | "roar" | "thunk" | "notice"
   | "snatch" | "tick" | "extract" | "cash" | "buy" | "nope" | "ui" | "door"
-  | "squawk" | "grunt" | "squeal" | "splash" | "scuttle"
-  | "coinFlip" | "coinLand" | "rouletteSpin" | "lockboxOpen"; // the Fence's games and lockboxes (home/econ-ui.ts) // wildlife (ai/fauna.ts): parrot flush, boar telegraph + charge, croc lunge, crab
+  | "squawk" | "grunt" | "squeal" | "splash" | "scuttle" // wildlife (ai/fauna.ts): parrot flush, boar telegraph + charge, croc lunge, crab
+  | "coinFlip" | "coinLand" | "rouletteSpin" | "lockboxOpen" // the Fence's games and lockboxes (home/econ-ui.ts)
+  | "pencilTick"; // the unexplained tick (story/tick.ts)
 const combo: Record<string, { n: number; t: number }> = {}, warned = new Set<string>();
 /** play a sound; vol scales it (e.g. by distance) */
 export function sfx(kind: Sfx, vol = 1) {
@@ -158,6 +159,7 @@ const MIX: Partial<Record<Sfx | GunLayer | StepKind | HumKind, Mix>> = {
   dryHeavy: { g: 0.27, cap: 1 }, dryLight: { g: 0.23, cap: 1 },
   // the economy (home/econ-ui.ts): coin -6/-5, roulette -6, lockbox -4; factory hums -20 at their closest (factoryHum)
   coinFlip: { g: 0.21, jit: 0.05, cap: 1, max: 1.0 }, coinLand: { g: 0.35, jit: 0.05, cap: 1, max: 1.2 }, rouletteSpin: { g: 0.74, cap: 1, max: 3.6 }, lockboxOpen: { g: 0.43, cap: 1, max: 2 },
+  pencilTick: { g: 0.19, jit: 0.04, cap: 1, max: 0.4 }, // the tick: a little above the UI click (role -10 vs ui -12), dry
   facRipen: { g: 0.02 }, facBottler: { g: 0.06 }, facScrappress: { g: 0.03 }, facCoupon: { g: 0.04 },
   // wildlife (ai/fauna.ts): squawk -1 (it gives you away, so it carries), grunt -2 (the charge warning), squeal -3, splash -2, scuttle -18
   squawk: { g: 0.38, jit: 0.06, cap: 2, max: 0.8 }, grunt: { g: 0.36, jit: 0.06, cap: 2, max: 0.8 }, squeal: { g: 0.18, jit: 0.05, cap: 2, max: 0.7 },
@@ -192,7 +194,7 @@ export function stepOn(ground: string | undefined, vol = 1) {
   if (!ctx || vol <= 0.01 || !BUFS[kind]?.length) { sfx("step", vol); return; }
   const m = MIX[kind]!; voice(kind, pickBuf(kind)!, vol, 1 + (Math.random() - 0.5) * 2 * (m.jit ?? 0), 0, sfxBus!);
 }
-const UI_KINDS = new Set<string>(["ui", "pick", "rare", "cash", "buy", "pop", "nope", "tick"]);
+const UI_KINDS = new Set<string>(["ui", "pick", "rare", "cash", "buy", "pop", "nope", "tick", "pencilTick"]);
 const BUFS: Record<string, AudioBuffer[]> = {};
 const last: Record<string, number> = {};
 const voices: Record<string, { src: AudioBufferSourceNode; g: GainNode }[]> = {};

@@ -3,7 +3,7 @@
 //   every Double or Nothing roll, every payout from one of Sal's wagers, every run of the coupon press, and any single
 //   sale over 100 bananas.
 // It is never explained: no tooltip, no line of text anywhere in the game mentions it. Keep it that way.
-// TODO(ElevenLabs): replace sfx("tick") with a dedicated soft pencil-tick take (a single short stroke on paper).
+// Sound: "pencilTick", three ElevenLabs takes of one pencil stroke on a ledger, dry and a little too close (core/audio.ts).
 import { sfx } from "../core/audio";
 import { ledgerWatchers, type EconEntry } from "../core/wallet";
 
@@ -12,7 +12,7 @@ const dubious = (e: EconEntry) =>
 let last = 0;
 export function tick() {
   const now = performance.now(); if (now - last < 120) return; last = now;
-  sfx("tick", 0.45);
+  sfx("pencilTick");
   const t0 = now, flash = () => {
     const chip = document.querySelector<HTMLElement>(".home-money");
     if (!chip) { if (performance.now() - t0 < 4000) requestAnimationFrame(flash); return; }
