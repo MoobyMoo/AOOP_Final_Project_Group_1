@@ -9,7 +9,9 @@ import { PLACED, WALLS } from "../world/map/grove";
 import { scattered } from "../world/world";
 import { collidersFor } from "../world/map/colliders";
 import { houseFootprints } from "../world/buildings";
-import { wallAt, edgeDist } from "../world/grid";
+import { wallAt, edgeDist, zoneAt, roadDist } from "../world/grid";
+import { waterAt } from "../world/terrain";
+import type { Ground } from "../world/map/types";
 import { segDist } from "../world/map/types";
 
 export type Surface = "dirt" | "wood" | "metal" | "foliage" | "stone";
@@ -75,4 +77,14 @@ export function surfaceAt(x: number, z: number): Surface {
   for (const b of houses) if (Math.abs(x - b.x) < b.hx && Math.abs(z - b.z) < b.hz) return b.s;
   if (edgeDist(x, z, edge as { kind: never }) < 0.5) return edge.kind === "jungle" ? "foliage" : edge.kind === "cliff" || edge.kind === "cave" ? "stone" : "dirt";
   return "dirt";
+}
+
+/** the ground itself at (x, z), for rounds that land on it and casings that drop: open water first, then the floor of a
+ *  building it is inside (by the building's material), then a painted road, then the zone's ground ("dirt" off-map) */
+export function groundAt(x: number, z: number): Ground | "water" {
+  if (waterAt(x, z)) return "water";
+  ensure(); for (const b of houses) if (Math.abs(x - b.x) < b.hx - 0.6 && Math.abs(z - b.z) < b.hz - 0.6) return b.s === "wood" ? "plank" : "stone";
+  const hit: { road: { ground: Ground } | null } = { road: null };
+  if (roadDist(x, z, hit as Parameters<typeof roadDist>[2]) <= 0 && hit.road) return hit.road.ground;
+  return zoneAt(x, z)?.ground ?? "dirt";
 }

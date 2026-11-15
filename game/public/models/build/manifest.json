@@ -624,8 +624,8 @@
    }
   },
   "factions": {
-   "glb_bytes": 413548,
-   "tris": 8898,
+   "glb_bytes": 424824,
+   "tris": 9050,
    "assets": {
     "prop_longboat": {
      "tris": 1718,
@@ -667,13 +667,14 @@
      "glow": 1.8
     },
     "npc_robot_r1": {
-     "tris": 2840,
+     "tris": 2864,
      "parts": [
       "eye",
       "panel"
      ],
      "points": [
-      "mark"
+      "mark",
+      "tape_slot"
      ],
      "footprint": 0.95,
      "blocksMove": true,
@@ -705,13 +706,36 @@
       "lid"
      ],
      "points": [
-      "mark"
+      "mark",
+      "voucher_slot"
      ],
      "footprint": 0.6,
      "blocksMove": true,
      "blocksShot": true,
      "tall": false,
      "glow": 2.6
+    },
+    "prop_tape_strip": {
+     "tris": 94,
+     "parts": [
+      "tape_label"
+     ],
+     "points": [],
+     "footprint": 0.1,
+     "blocksMove": false,
+     "blocksShot": false,
+     "tall": false,
+     "glow": 1.8
+    },
+    "prop_voucher": {
+     "tris": 34,
+     "parts": [],
+     "points": [],
+     "footprint": 0.1,
+     "blocksMove": false,
+     "blocksShot": false,
+     "tall": false,
+     "glow": 1.8
     }
    }
   },
@@ -2337,6 +2361,56 @@
     }
    }
   },
+  "story": {
+   "glb_bytes": 178428,
+   "tris": 3398,
+   "assets": {
+    "story_brass_plate": {
+     "tris": 164,
+     "parts": [],
+     "points": [],
+     "footprint": 0.2,
+     "blocksMove": false,
+     "blocksShot": false,
+     "tall": false,
+     "glow": 1.8
+    },
+    "story_paperweight": {
+     "tris": 536,
+     "parts": [],
+     "points": [],
+     "footprint": 0.08,
+     "blocksMove": false,
+     "blocksShot": false,
+     "tall": false,
+     "glow": 1.8
+    },
+    "landmark_ferris": {
+     "tris": 2072,
+     "parts": [],
+     "points": [
+      "top"
+     ],
+     "footprint": 6.0,
+     "blocksMove": true,
+     "blocksShot": false,
+     "tall": true,
+     "glow": 1.8
+    },
+    "landmark_billboard": {
+     "tris": 626,
+     "parts": [
+      "billboard_label"
+     ],
+     "points": [],
+     "footprint": 3.0,
+     "blocksMove": true,
+     "blocksShot": false,
+     "tall": true,
+     "glow": 1.8
+    }
+   }
+  },
   "traversal": {
    "glb_bytes": 980216,
    "tris": 22335,
@@ -2546,8 +2620,8 @@
    }
   },
   "vault": {
-   "glb_bytes": 2044160,
-   "tris": 40622,
+   "glb_bytes": 2184172,
+   "tris": 42692,
    "assets": {
     "vault_pod": {
      "tris": 3682,
@@ -3027,6 +3101,86 @@
      "blocksShot": false,
      "tall": false,
      "glow": 1.8
+    },
+    "fac_bottle_rack": {
+     "tris": 878,
+     "parts": [
+      "bottle_0",
+      "bottle_1",
+      "bottle_2",
+      "bottle_3",
+      "bottle_4",
+      "string_ball"
+     ],
+     "points": [],
+     "footprint": 0.45,
+     "blocksMove": false,
+     "blocksShot": false,
+     "tall": false,
+     "glow": 1.8
+    },
+    "wall_coat_hooks": {
+     "tris": 744,
+     "parts": [
+      "hook_0",
+      "hook_1",
+      "hook_2",
+      "hook_3",
+      "hook_4",
+      "tag_0",
+      "tag_0_label",
+      "tag_1",
+      "tag_1_label",
+      "tag_2",
+      "tag_2_label",
+      "tag_3",
+      "tag_3_label",
+      "tag_4",
+      "tag_4_label"
+     ],
+     "points": [],
+     "footprint": 0.5,
+     "blocksMove": false,
+     "blocksShot": false,
+     "tall": false,
+     "glow": 1.8
+    },
+    "prop_newspaper": {
+     "tris": 68,
+     "parts": [
+      "newspaper_label"
+     ],
+     "points": [],
+     "footprint": 0.25,
+     "blocksMove": false,
+     "blocksShot": false,
+     "tall": false,
+     "glow": 1.8
+    },
+    "wall_panel_newer": {
+     "tris": 286,
+     "parts": [
+      "panel_leaf",
+      "panel_recess"
+     ],
+     "points": [],
+     "footprint": 0.85,
+     "blocksMove": false,
+     "blocksShot": false,
+     "tall": true,
+     "glow": 1.8
+    },
+    "filing_crate": {
+     "tris": 94,
+     "parts": [
+      "filing_label"
+     ],
+     "points": [],
+     "footprint": 0.25,
+     "blocksMove": false,
+     "blocksShot": false,
+     "tall": false,
+     "glow": 1.8
     }
    }
   },
@@ -3259,6 +3413,6 @@
    }
   }
  },
- "total_tris": 265520,
- "total_bytes": 13354092
+ "total_tris": 271140,
+ "total_bytes": 13683808
 }

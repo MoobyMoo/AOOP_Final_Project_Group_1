@@ -1,6 +1,6 @@
 {
  "group": "factions",
- "glb_bytes": 413548,
+ "glb_bytes": 424824,
  "assets": {
   "prop_longboat": {
    "tris": 1718,
@@ -42,13 +42,14 @@
    "glow": 1.8
   },
   "npc_robot_r1": {
-   "tris": 2840,
+   "tris": 2864,
    "parts": [
     "eye",
     "panel"
    ],
    "points": [
-    "mark"
+    "mark",
+    "tape_slot"
    ],
    "footprint": 0.95,
    "blocksMove": true,
@@ -80,13 +81,36 @@
     "lid"
    ],
    "points": [
-    "mark"
+    "mark",
+    "voucher_slot"
    ],
    "footprint": 0.6,
    "blocksMove": true,
    "blocksShot": true,
    "tall": false,
    "glow": 2.6
+  },
+  "prop_tape_strip": {
+   "tris": 94,
+   "parts": [
+    "tape_label"
+   ],
+   "points": [],
+   "footprint": 0.1,
+   "blocksMove": false,
+   "blocksShot": false,
+   "tall": false,
+   "glow": 1.8
+  },
+  "prop_voucher": {
+   "tris": 34,
+   "parts": [],
+   "points": [],
+   "footprint": 0.1,
+   "blocksMove": false,
+   "blocksShot": false,
+   "tall": false,
+   "glow": 1.8
   }
  }
 }

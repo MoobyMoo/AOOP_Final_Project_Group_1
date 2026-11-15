@@ -40,6 +40,14 @@
  "dash": [
   "dash_1.mp3"
  ],
+ "distHeavy": [
+  "distHeavy_1.mp3",
+  "distHeavy_2.mp3"
+ ],
+ "distLight": [
+  "distLight_1.mp3",
+  "distLight_2.mp3"
+ ],
  "door": [
   "door_1.mp3"
  ],
@@ -70,6 +78,12 @@
  "facScrappress": [
   "facScrappress_1.ogg"
  ],
+ "flyby": [
+  "flyby_1.mp3",
+  "flyby_2.mp3",
+  "flyby_3.mp3",
+  "flyby_4.mp3"
+ ],
  "grunt": [
   "grunt_1.mp3",
   "grunt_2.mp3"
@@ -81,6 +95,12 @@
   "hit_1.mp3",
   "hit_2.mp3",
   "hit_3.mp3"
+ ],
+ "hitArmour": [
+  "hitArmour_1.mp3",
+  "hitArmour_2.mp3",
+  "hitArmour_3.mp3",
+  "hitArmour_4.mp3"
  ],
  "hitCrit": [
   "hitCrit_1.mp3",
@@ -107,11 +127,29 @@
   "impactMetal_3.mp3",
   "impactMetal_4.mp3"
  ],
+ "impactMud": [
+  "impactMud_1.mp3",
+  "impactMud_2.mp3",
+  "impactMud_3.mp3",
+  "impactMud_4.mp3"
+ ],
+ "impactSand": [
+  "impactSand_1.mp3",
+  "impactSand_2.mp3",
+  "impactSand_3.mp3",
+  "impactSand_4.mp3"
+ ],
  "impactStone": [
   "impactStone_1.mp3",
   "impactStone_2.mp3",
   "impactStone_3.mp3",
   "impactStone_4.mp3"
+ ],
+ "impactWater": [
+  "impactWater_1.mp3",
+  "impactWater_2.mp3",
+  "impactWater_3.mp3",
+  "impactWater_4.mp3"
  ],
  "impactWood": [
   "impactWood_1.mp3",
@@ -224,6 +262,14 @@
  ],
  "shellInsert": [
   "shellInsert_1.mp3"
+ ],
+ "shellSoft": [
+  "shellSoft_1.mp3",
+  "shellSoft_2.mp3"
+ ],
+ "shellWood": [
+  "shellWood_1.mp3",
+  "shellWood_2.mp3"
  ],
  "shotCore": [
   "shotCore_1.mp3",
@@ -357,6 +403,18 @@
   "swing_2.mp3",
   "swing_3.mp3",
   "swing_4.mp3"
+ ],
+ "tailInHeavy": [
+  "tailInHeavy_1.mp3",
+  "tailInHeavy_2.mp3"
+ ],
+ "tailInLight": [
+  "tailInLight_1.mp3",
+  "tailInLight_2.mp3"
+ ],
+ "tailInMid": [
+  "tailInMid_1.mp3",
+  "tailInMid_2.mp3"
  ],
  "throw": [
   "throw_1.mp3"

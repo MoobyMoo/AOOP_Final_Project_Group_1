@@ -519,6 +519,8 @@ def build():
     F.build_all()
     import vault_factory                                   # the factory lines and the Fence's wheel and coin (Progression v0.2)
     vault_factory.build_all()
+    import vault_story                                     # the story bible's vault plants (research/story/PLANT_MODELS.md)
+    vault_story.build_all()
 
 
 REVIEW = dict(cols=6, cell=4.4, dist=58, ground="#b9a47c")

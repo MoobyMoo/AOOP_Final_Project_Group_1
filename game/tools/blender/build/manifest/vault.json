@@ -1,6 +1,6 @@
 {
  "group": "vault",
- "glb_bytes": 2044160,
+ "glb_bytes": 2184172,
  "assets": {
   "vault_pod": {
    "tris": 3682,
@@ -476,6 +476,86 @@
    "parts": [],
    "points": [],
    "footprint": 0.14,
+   "blocksMove": false,
+   "blocksShot": false,
+   "tall": false,
+   "glow": 1.8
+  },
+  "fac_bottle_rack": {
+   "tris": 878,
+   "parts": [
+    "bottle_0",
+    "bottle_1",
+    "bottle_2",
+    "bottle_3",
+    "bottle_4",
+    "string_ball"
+   ],
+   "points": [],
+   "footprint": 0.45,
+   "blocksMove": false,
+   "blocksShot": false,
+   "tall": false,
+   "glow": 1.8
+  },
+  "wall_coat_hooks": {
+   "tris": 744,
+   "parts": [
+    "hook_0",
+    "hook_1",
+    "hook_2",
+    "hook_3",
+    "hook_4",
+    "tag_0",
+    "tag_0_label",
+    "tag_1",
+    "tag_1_label",
+    "tag_2",
+    "tag_2_label",
+    "tag_3",
+    "tag_3_label",
+    "tag_4",
+    "tag_4_label"
+   ],
+   "points": [],
+   "footprint": 0.5,
+   "blocksMove": false,
+   "blocksShot": false,
+   "tall": false,
+   "glow": 1.8
+  },
+  "prop_newspaper": {
+   "tris": 68,
+   "parts": [
+    "newspaper_label"
+   ],
+   "points": [],
+   "footprint": 0.25,
+   "blocksMove": false,
+   "blocksShot": false,
+   "tall": false,
+   "glow": 1.8
+  },
+  "wall_panel_newer": {
+   "tris": 286,
+   "parts": [
+    "panel_leaf",
+    "panel_recess"
+   ],
+   "points": [],
+   "footprint": 0.85,
+   "blocksMove": false,
+   "blocksShot": false,
+   "tall": true,
+   "glow": 1.8
+  },
+  "filing_crate": {
+   "tris": 94,
+   "parts": [
+    "filing_label"
+   ],
+   "points": [],
+   "footprint": 0.25,
    "blocksMove": false,
    "blocksShot": false,
    "tall": false,

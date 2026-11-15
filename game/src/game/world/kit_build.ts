@@ -73,14 +73,14 @@ export type Built = { pieces: KitPiece[]; parts: Record<string, THREE.Object3D> 
 type Meta = { footprint: number; blocksMove: boolean; blocksShot: boolean; tall: boolean; glow: number; tris: number };
 type Src = { name: string; meta: Meta; statics: { geo: THREE.BufferGeometry; mat: MatId }[]; nodes: THREE.Object3D[] };
 
-export const BUILD_GROUPS = ["loot", "camp", "walls", "ruins", "landmarks", "traversal", "bunker", "containers", "projectiles", "vault", "factions"] as const;
+export const BUILD_GROUPS = ["loot", "camp", "walls", "ruins", "landmarks", "traversal", "bunker", "containers", "projectiles", "vault", "factions", "story"] as const;
 const LIB = new Map<string, Src>();
 let loading: Promise<void> | null = null;
 
 /** position + normal + colour only, non-indexed (what mergePieces expects), colours as float RGB */
-function normalise(geo: THREE.BufferGeometry, mat: MatId, glow: number, m?: THREE.Matrix4, keepIndex = false) {
+function normalise(geo: THREE.BufferGeometry, mat: MatId, glow: number, m?: THREE.Matrix4, keepIndex = false, keepUv = false) {
   let g = geo.index && !keepIndex ? geo.toNonIndexed() : geo.clone();
-  for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal" && k !== "color") g.deleteAttribute(k);
+  for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal" && k !== "color" && !(keepUv && k === "uv")) g.deleteAttribute(k);
   const c = g.attributes.color as THREE.BufferAttribute | undefined, n = g.attributes.position.count, col = new Float32Array(n * 3), k = mat === "emissive" ? glow : 1;
   for (let i = 0; i < n; i++) { col[i * 3] = (c ? c.getX(i) : 1) * k; col[i * 3 + 1] = (c ? c.getY(i) : 1) * k; col[i * 3 + 2] = (c ? c.getZ(i) : 1) * k; }
   g.setAttribute("color", new THREE.BufferAttribute(col, 3));
@@ -100,7 +100,8 @@ function ingest(scene: THREE.Object3D) {
       ch.traverse((o) => {
         const mesh = o as THREE.Mesh; if (!mesh.isMesh) return;
         const mm = (o.userData.mat ?? "matte") as MatId;
-        mesh.geometry = normalise(mesh.geometry, mm, meta.glow, undefined, true); mesh.material = kitMaterial(mm) ?? kitMaterial("matte"); // the vault group's own mats (gloss, glass) are dressed by home/vaultkit.ts
+        // a "<name>_label" part is a quad with UVs, for a canvas texture (lib.py Asset.label): keep them
+        mesh.geometry = normalise(mesh.geometry, mm, meta.glow, undefined, true, /_label$/.test(String(o.userData.part ?? ""))); mesh.material = kitMaterial(mm) ?? kitMaterial("matte"); // the vault group's own mats (gloss, glass) are dressed by home/vaultkit.ts
         mesh.castShadow = mm !== "emissive"; mesh.receiveShadow = mm !== "emissive";
       });
       ch.name = (ch.userData.part as string) ?? ch.name;

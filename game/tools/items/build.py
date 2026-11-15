@@ -17,6 +17,7 @@ sys.path.insert(0, HERE)
 import kit  # noqa: E402
 import models_econ  # noqa: E402
 import models_loot  # noqa: E402
+import models_story  # noqa: E402
 import models_wear  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
@@ -31,7 +32,7 @@ os.makedirs(glb_dir, exist_ok=True)
 os.makedirs(out_dir, exist_ok=True)
 
 stats = {}
-for kind, fns in (("item", models_loot.ALL), ("item", models_econ.ALL), ("wearable", models_wear.ALL)):
+for kind, fns in (("item", models_loot.ALL), ("item", models_econ.ALL), ("item", models_story.ALL), ("wearable", models_wear.ALL)):
     for fn in fns:
         if only and fn.__name__ not in only:
             continue

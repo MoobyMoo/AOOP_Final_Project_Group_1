@@ -19,7 +19,7 @@
   },
   "npc_robot_r1": {
    "pass": true,
-   "tris": 2840,
+   "tris": 2864,
    "errors": [],
    "warnings": [
     "npc_robot_r1__matte: duplicate verts=6 loose verts=0",
@@ -46,6 +46,22 @@
     "asset lowest point z=-1.001 (not resting on ground plane z=0)"
    ],
    "ground_z": -1.001
+  },
+  "prop_tape_strip": {
+   "pass": true,
+   "tris": 94,
+   "errors": [],
+   "warnings": [
+    "asset lowest point z=-0.3554 (not resting on ground plane z=0)"
+   ],
+   "ground_z": -0.3554
+  },
+  "prop_voucher": {
+   "pass": true,
+   "tris": 34,
+   "errors": [],
+   "warnings": [],
+   "ground_z": 0.0
   }
  }
 }
