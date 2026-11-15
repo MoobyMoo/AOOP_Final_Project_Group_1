@@ -76,10 +76,10 @@ const easeOut = (k: number, p: number) => 1 - Math.pow(1 - Math.min(1, Math.max(
 /** the coin: tossed about 0.75 m, spinning end over end, in slow motion as it comes down, landing at `land` s on the
  *  rolled face. The edge wobbles before it settles upright. step(duration) is the final pose exactly. */
 export function coinRoll(rig: FenceRig, side: string): Roll {
-  const coin = rig.coin, p0 = rig.rest.pos.clone(), yaw = rig.rest.rot.y, H = 0.75, FLY = 2.3, SETTLE = side === "edge" ? 1.1 : 0.6;
+  const coin = rig.coin, p0 = rig.rest.pos.clone(), yaw = rig.rest.rot.y, H = 0.7, FLY = 2.3, SETTLE = side === "edge" ? 1.1 : 0.6;
   const end = Math.PI * 2 * 4 + (side === "tails" ? Math.PI : side === "edge" ? Math.PI / 2 : 0);
   const landY = side === "edge" ? p0.y - 0.025 + 0.12 : p0.y; // on its edge the centre stands a radius above the marble
-  const p1 = p0.clone().add(new THREE.Vector3(0.12, 0, 0.1)); // it lands a hand's width from where it was flipped
+  const p1 = p0.clone().add(new THREE.Vector3(-0.06, 0, 0.12)); // it lands a hand's width nearer you, away from the Fence
   coin.rotation.order = "YXZ";
   const pose = (s: number, flip: number, hop: number) => {
     coin.position.lerpVectors(p0, p1, s); coin.position.y = THREE.MathUtils.lerp(p0.y, landY, s) + H * 4 * s * (1 - s) + hop;
@@ -87,7 +87,9 @@ export function coinRoll(rig: FenceRig, side: string): Roll {
   };
   return {
     duration: FLY + SETTLE, land: FLY,
-    focus: () => coin.parent!.localToWorld(new THREE.Vector3((p0.x + p1.x) / 2, p0.y + 0.25, (p0.z + p1.z) / 2)),
+    // framed from the front: the coin's arc on the left, the Fence's head and shoulders behind the counter (his window's
+    // space: the counter top is y 1.07, he stands at z -0.55)
+    focus: () => coin.parent!.localToWorld(new THREE.Vector3(p0.x * 0.5, 1.5, -0.1)),
     step(t) {
       if (t < FLY) { const s = easeOut(t / FLY, 1.7); pose(s, end * easeOut(t / FLY, 1.25), 0); return; }
       const u = Math.min(1, (t - FLY) / SETTLE), damp = (1 - u) * (1 - u);

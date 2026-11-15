@@ -206,7 +206,7 @@ function humFactories() {
   for (const kind of Object.values(HUM)) factoryHum(kind, level[kind] ?? 0);
 }
 /** the camera's close shot: a focus, a distance and a pitch (degrees), blended in by w 0..1 (home/econ-ui.ts) */
-export const camShot = { w: 0, focus: new THREE.Vector3(), dist: 3, pitch: 45 };
+export const camShot = { w: 0, focus: new THREE.Vector3(), dist: 3, pitch: 45, yaw: null as number | null }; // yaw (radians) null = keep the vault's
 export function renderBunker(dt: number) {
   G.rig.root.position.copy(pp); G.rig.root.position.y += lift; G.rig.root.rotation.y = face;
   G.rig.root.scale.set(1 / Math.sqrt(squish), squish, 1 / Math.sqrt(squish));
@@ -214,11 +214,12 @@ export function renderBunker(dt: number) {
   poseNpcs(G.time, pp);
   updateFx(dt); animateFacilities(objects.values(), dt, G.time, powered(G.save)); humFactories();
   if (buildOpen()) { placeBuildCamera(dt); return; }
-  const f = (launching ? new THREE.Vector3(0, 0, -9.5) : pp.clone()).setY(0.5).add(V(0, -1.2)), d = G.stage.cam.dist, pitch = G.stage.cam.pitch;
+  const f = (launching ? new THREE.Vector3(0, 0, -9.5) : pp.clone()).setY(0.5).add(V(0, -1.2)), d = G.stage.cam.dist, pitch = G.stage.cam.pitch, yaw0 = G.stage.cam.yaw;
   G.stage.cam.dist = 32;
   // a close shot (home/econ-ui.ts: Double or Nothing at the Fence's counter), blended in by camShot.w
-  if (camShot.w > 0) { const w = camShot.w; f.lerp(camShot.focus, w); G.stage.cam.dist = 32 + (camShot.dist - 32) * w; G.stage.cam.pitch = pitch + (THREE.MathUtils.degToRad(camShot.pitch) - pitch) * w; }
-  G.stage.setFov(); G.stage.place(f, dt, G.time); G.stage.cam.dist = d; G.stage.cam.pitch = pitch;
+  if (camShot.w > 0) { const w = camShot.w; f.lerp(camShot.focus, w); G.stage.cam.dist = 32 + (camShot.dist - 32) * w; G.stage.cam.pitch = pitch + (THREE.MathUtils.degToRad(camShot.pitch) - pitch) * w;
+    if (camShot.yaw !== null) G.stage.cam.yaw = yaw0 + Math.atan2(Math.sin(camShot.yaw - yaw0), Math.cos(camShot.yaw - yaw0)) * w; }
+  G.stage.setFov(); G.stage.place(f, dt, G.time); G.stage.cam.dist = d; G.stage.cam.pitch = pitch; G.stage.cam.yaw = yaw0;
 }
 const head = (title: string, sub = "") => `<header><h2>${title}</h2>${sub ? `<small>${sub}</small>` : ""}</header>`;
 const cell = (i: string) => `<div class="cell" style="--rar:var(--rar-${itemDef(i).rarity})" title="${itemDef(i).name}">${iconHtml(i, 54)}<span class="v">${itemDef(i).value}</span></div>`;

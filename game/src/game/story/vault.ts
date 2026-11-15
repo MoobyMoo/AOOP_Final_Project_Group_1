@@ -56,12 +56,24 @@ export function syncNpcs(scene: THREE.Scene, facObj: (id: string) => THREE.Objec
     scene.add(rig.root);
   }
 }
+/** scripted reactions by NPC (home/econ-ui.ts sets and clears them): up = head pitched up 0..1, act and its clock t (s) */
+export const npcReact: Partial<Record<NpcId, { up: number; act: "none" | "wince" | "cheer"; t: number }>> = {};
+const RQ = new THREE.Quaternion(), RX = new THREE.Vector3(1, 0, 0);
 /** per render frame: idle, heads turned toward you when you're near */
 export function poseNpcs(time: number, pp: THREE.Vector3) {
   for (const p of placed) {
     const d = Math.hypot(pp.x - p.at.x, pp.z - p.at.z), look = Math.atan2(pp.x - p.at.x, pp.z - p.at.z);
     const dy = Math.atan2(Math.sin(look - p.yaw), Math.cos(look - p.yaw)), face = d < 7 ? p.yaw + THREE.MathUtils.clamp(dy, -1.2, 1.2) : p.yaw;
-    p.rig.pose({ time: time + p.id.length * 1.7, speed: 0, moveYaw: p.yaw, faceYaw: face, action: "idle", actionT: 0, armed: "none", flash: 0 });
+    const r = npcReact[p.id];
+    if (!r) { p.rig.pose({ time: time + p.id.length * 1.7, speed: 0, moveYaw: p.yaw, faceYaw: face, action: "idle", actionT: 0, armed: "none", flash: 0 }); p.rig.root.position.y = 0; continue; }
+    // a scripted reaction (home/econ-ui.ts: the Fence at Double or Nothing): facing front, the head following `up`,
+    // a wince (the rig's hurt clip and brows) or a cheer (two hops, head thrown back)
+    const wince = r.act === "wince" && r.t < 0.9, cheer = r.act === "cheer" && r.t < 1.1;
+    p.rig.pose({ time: time + p.id.length * 1.7, speed: 0, moveYaw: p.yaw, faceYaw: p.yaw, action: wince ? "hurt" : "idle", actionT: wince ? r.t / 0.9 : 0, armed: "none", flash: 0 });
+    const up = THREE.MathUtils.clamp(r.up + (cheer ? 0.6 * Math.sin(Math.min(1, r.t / 0.25) * Math.PI / 2) : 0) - (r.act === "wince" ? 0.25 * Math.min(1, r.t / 0.3) : 0), -0.4, 1);
+    const neck = p.rig.root.getObjectByName("neck"), head = p.rig.root.getObjectByName("head");
+    if (neck && head) { neck.quaternion.multiply(RQ.setFromAxisAngle(RX, -0.35 * up)); head.quaternion.multiply(RQ.setFromAxisAngle(RX, -0.3 * up)); }
+    p.rig.root.position.y = cheer ? 0.14 * Math.abs(Math.sin(r.t * Math.PI * 2 / 0.55)) * (1 - r.t / 1.1) : 0;
   }
   placeBubble();
 }
