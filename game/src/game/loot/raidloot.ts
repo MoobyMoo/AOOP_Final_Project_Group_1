@@ -12,7 +12,7 @@
 import * as THREE from "three";
 import { G, V, flat, type Crate, type Pickup, type Enemy } from "../core/state";
 import { itemDef, rollCrate, isUseful, type LootContext } from "./tables";
-import { bodySearch } from './bodies';
+import { bodyName, bodySearch } from './bodies';
 import { CONTAINERS, rollContainer, demoContainerType, type ContainerType } from './containers';
 import { createSearch, advanceSearch, take, type SearchSession } from './search';
 import { lootPriority } from './bot-priority';
@@ -134,12 +134,11 @@ export const currentSearch = () => searching;
 export function nearestCrate(r = 1.9) { let best: Crate | null = null, bd = r; for (const c of G.crates) { if (c.opened) continue; const d = flat(c, G.pp) - (c.kind === "body" ? 0.3 : 0); if (d < bd) { bd = d; best = c; } } return best; }
 /** what the looting screen calls a container (the lead's names, by type) */
 export const CONTAINER_NAME: Record<ContainerType, string> = { weapon: "Weapon crate", food: "Food box", ammo: "Ammo tin", parts: "Material crate", medical: "Medical box", lunchbox: "Lunchbox", toolbox: "Toolbox", medcabinet: "Medicine cabinet", safe: "Safe", trash: "Junk heap", sack: "Supply sack", jacket: "Hanging jacket" };
-const BODY_NAME: Record<Enemy["kind"], string> = { wild: "Wild monkey", bandit: "Peel Gang bandit", brute: "Plantation brute", sleeper: "The Sleeper" };
 /** the screen's view of a lootable: the live items list and its session (they stay in step: the screen splices both) */
 function lootTargetOf(c: Crate, s: SearchSession): LootTarget {
   if (c.kind === "body") c.items = s.slots.filter((q) => !q.taken).map((q) => q.item);
   c.items ??= s.slots.filter((q) => !q.taken).map((q) => q.item);
-  const name = c.fixed === "story" ? c.label ?? "Cache" : c.kind === "body" ? (c.enemy?.armed?.faction === 'hired' ? 'Hired Gun' : c.enemy?.armed?.faction === 'pirate' ? 'Rum Runner' : c.enemy?.tag === "plantation-foreman" ? "Foreman Knucklebark" : c.enemy?.fauna ? { boar: "Boar", croc: "Crocodile" }[c.enemy.fauna] : BODY_NAME[c.enemy?.kind ?? "bandit"]) : c.kind === "container" && c.type ? CONTAINER_NAME[c.type] : c.fixed === "satchel" ? "Your satchel" : c.fixed === "supply" ? "Supply gondola" : c.fixed === "key" ? "Gang strongbox" : `${c.tier[0].toUpperCase()}${c.tier.slice(1)} crate`;
+  const name = c.fixed === "story" ? c.label ?? "Cache" : c.kind === "body" ? bodyName(c.enemy) : c.kind === "container" && c.type ? CONTAINER_NAME[c.type] : c.fixed === "satchel" ? "Your satchel" : c.fixed === "supply" ? "Supply gondola" : c.fixed === "key" ? "Gang strongbox" : `${c.tier[0].toUpperCase()}${c.tier.slice(1)} crate`;
   const sub = c.kind === "body" ? (c.enemy?.fauna ? "Out cold" : "Knocked out") : c.note;
   return { name, sub, kind: c.kind === "body" ? "body" : "container", items: c.items, search: s,
     near: () => G.alive && G.rollT < 0 && flat(c, G.pp) < 2.2,
