@@ -8,14 +8,16 @@
 // the Fence never sells them, and the job that wants them takes them at turn-in.
 import type { ItemDef } from "../contracts";
 
-export type NoteDef = { id: string; title: string; where: string; text: string };
+/** reveals = a secret cache id: reading the note marks it on your map and it turns up from the next raid on
+ *  (story/raid.ts; G1.5 row 51 "secret caches revealed by reading certain notes") */
+export type NoteDef = { id: string; title: string; where: string; text: string; reveals?: string };
 /** each note is under 60 words, in LORE.md's voice: satire, short punchy lines, the island's crooked economy */
 export const NOTES: NoteDef[] = [
   { id: "note_guard_log", title: "Checkpoint Guard Log", where: "the checkpoint guard's lunchbox",
     text: "Day 41. Nothing to report. Day 42. A bandit stole my lunch. Day 43. The bandit brought my lunch back and ate it in front of me. Day 44. The foreman says guard his road map with my life. It's in my coat. My coat is on the wall. I'm at lunch." },
   { id: "note_foreman_ledger", title: "The Foreman's Ledger (the real one)", where: "the plantation office safe",
     text: "Bananas harvested: 4,000. Bananas reported: 400. Difference: \"rot.\" Paid: two Hired Guns to sit on this safe and look tough. The Warden's cut: one crate a week. My cut: the rest. Note to self: burn this ledger. Note to self: buy matches." },
-  { id: "note_pirate_iou", title: "Rum Runner IOU", where: "the smugglers' picnic at the cove",
+  { id: "note_pirate_iou", title: "Rum Runner IOU", where: "the smugglers' picnic at the cove", reveals: "saltbeard",
     text: "I.O.U. one chest of the good bananas, payable when the green flare goes up over the cove. Signed, Captain Saltbeard of the Rum Runners. Witnessed by: a parrot. Interest: also the parrot." },
   { id: "note_alien_report", title: "Lookout's Strange Report", where: "under the camp watchtower",
     text: "To the boss. At midnight a green light came down over the north jungle. It hummed. The trees went quiet. I did not drink anything. I drank a little. Requesting a transfer, or binoculars that see less." },
@@ -25,7 +27,7 @@ export const NOTES: NoteDef[] = [
     text: "Client: the Plantation Foreman. Service: two Hired Guns in matching vests, to stand by one safe and look expensive. Rate: 30 bananas a day, helmets extra. Late fee: we take the safe. Thank you for choosing Hired Guns. We're already behind you." },
   { id: "note_ferry_manifest", title: "Prison Ferry Manifest", where: "the ferry guard's coat",
     text: "Passengers: one. Crime: creative accounting, 312 counts. Luggage: one suit, one briefcase, one bowler (prisoner refused to part with it). Destination: the Island. Return trip: none scheduled. Captain's note: he tried to sell me a timeshare. I nearly bought it." },
-  { id: "note_gang_dues", title: "Peel Gang Dues Book", where: "the gang boss's safe at the camp",
+  { id: "note_gang_dues", title: "Peel Gang Dues Book", where: "the gang boss's safe at the camp", reveals: "gang",
     text: "Monthly dues: 5 bananas. Members who paid: 0. Members who say they paid: all of them. Treasury: one button, some string and an IOU from Sal. Boss says the next one who robs the gang gets thrown out of the gang. Nobody got the joke." },
   { id: "note_robot_memo", title: "Warden's Memo: Prototype R-1", where: "the barn's parts bins",
     text: "To all staff. Security prototype R-1 was shipped to the plantation barn by mistake. Do not open its panel. Do not feed it bananas. Do not say \"audit\" near it. If it starts counting, leave the barn. The Warden. P.S. Who ordered forty robots?" },
@@ -36,6 +38,22 @@ export const NOTES: NoteDef[] = [
 export const noteOf = (id: string) => NOTES.find((n) => n.id === id);
 export const isNote = (type: string) => NOTES.some((n) => n.id === type);
 
+/** Uncle Barney's tutorial note: in the crate he leaves by the hatch on your first raid (story/tutorial.ts) */
+NOTES.push({ id: "note_barney_welcome", title: "Barney's Welcome Note", where: "Barney's crate by the hatch",
+  text: "If you're reading this, you opened a crate. Congratulations: that is most of the job. Take what fits. Run from what doesn't. Get home before it gets you. The hatch ring is home. Tab is your pack. M is the map. Don't trust Sal. Do work for him. B." });
+/** the secret caches a note reveals: what the map calls them */
+export const CACHE_LABEL: Record<string, string> = { saltbeard: "Saltbeard's buried chest", gang: "The Peel Gang's rainy-day stash" };
+/** Uncle Barney's ledger of island tips: the lore codex in the Notes tab, his last tutorial reward (codex:barney) */
+export const BARNEY_LEDGER: { title: string; text: string }[] = [
+  { title: "Crates first", text: "Crates first, questions later. The second question is usually \"was that a bandit?\" The answer is usually yes." },
+  { title: "The cheek pouch", text: "The first two slots of your pack come home even if you get bonked. Put the good stuff there. Put the road maps there." },
+  { title: "Noise", text: "A crate lid draws monkeys. A gunshot draws all of them. The briefcase is quiet. So is running away." },
+  { title: "The ring", text: "The hatch ring wants five seconds of you standing in it. Getting hit doesn't stop the count. Panicking does." },
+  { title: "Weight", text: "Past three-quarters of your load you waddle. A waddling businessman is a bandit's favourite businessman." },
+  { title: "Who pays", text: "Sal pays in jobs, the Fence pays in bananas, I pay in advice. Guess which one's worth the most. Don't answer that." },
+  { title: "Notes", text: "Read every note. Half of them are lies and the other half are maps. Some are both. Those are the good ones." },
+  { title: "Further out", text: "Further from the hatch, better crates. Also further to run. The island charges interest either way." },
+];
 export const STORY_ITEMS: Record<string, ItemDef> = {
   ...Object.fromEntries(NOTES.map((n) => [n.id, { id: n.id, name: n.title, icon: "📜", rarity: "common" as const, value: 1, kind: "note" as const, weight: 0.05 }])),
   // quest items: kind "key" keeps them safe from the Fence and in the cheek pouch. Tiers (loot/tiers.ts, Duckov quality):

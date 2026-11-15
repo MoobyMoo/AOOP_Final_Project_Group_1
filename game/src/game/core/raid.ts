@@ -44,6 +44,7 @@ import { checkpointInventory } from "./raid-journal";
 import { itemType, own } from "../loot/instances";
 import { placeItem } from "../loot/raidloot";
 import { storyRaidStart, storyStep } from "../story/raid";
+import { tutorialRaid } from "./quests";
 
 const QS = new URLSearchParams(location.search);
 /** ?seed= is the world seed: map scatter, crate sockets and patrol set all derive from it (the bot has ?botseed=) */
@@ -108,6 +109,7 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   G.log = { crates: 0, kills: {}, killsBy: { pistol: 0, briefcase: 0 }, shots: 0, hits: 0, hurt: 0, rolls: 0, swaps: 0, missed: 0, firstShot: -1, firstCrate: -1, firstRoll: -1, breaks: [], value: 0 };
   G.lootCtx = { raid: G.save.raids, cratesOpened: 0, usefulFound: 0, emptyStreak: 0, ammoFound: 0, orderNeeds: G.save.order && !G.save.order.done ? Object.keys(G.save.order.progress) : [] };
   setFaunaNoise((at, r, kind) => makeNoise(at, r, kind)); // a flushed parrot's squawk is a noise event at your position
+  G.tutorialRaid = tutorialRaid(G.save); // Barney's tutorial raid: a flag the AI can read (story/tutorial.ts thins the spawn)
   if (QS.has("peace")) { for (const e of G.enemies) e.rig.dispose(); G.enemies = []; if (!QS.has("nofauna")) { let n = 90000; spawnFauna(() => n++); } } else spawnEnemies((G.save.raids + WORLD_SEED) % 2); // peace keeps the animals
   // the spawn (SYSTEMS_PORT R02): an explicit ?at=x,z wins (captures, tests), else a safe candidate of the entry group
   lastSpawn = pickEntry(entry.entryGroup ?? "beach", G.enemies.filter((e) => !e.down).map((e) => e.p), walkable, G.seed);

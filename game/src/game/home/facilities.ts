@@ -24,9 +24,9 @@ export const AREA_W = AREA.maxX - AREA.minX + 1, AREA_D = AREA.maxZ - AREA.minZ 
 
 export type FacilityId = "fence" | "bench" | "sal" | "trophy" | "med" | "stash" | "generator" | "press" | "desk" | "plant" | "radio"
   | "ripen" | "bottler" | "scrappress" | "coupon"; // factory lines (home/factory.ts; Progression v0.2)
-export type StarterId = "pod" | "board" | "locker" | "blueprints";
+export type StarterId = "pod" | "board" | "locker" | "blueprints" | "armchair";
 /** what E does at a facility (home/bunker.ts open()) */
-export type StationId = "sell" | "bench" | "sal" | "trophies" | "med" | "stash" | "generator" | "press" | "deploy" | "locker" | "blueprints" | "radio" | "talk" | "line";
+export type StationId = "sell" | "bench" | "sal" | "trophies" | "med" | "stash" | "generator" | "press" | "deploy" | "locker" | "blueprints" | "radio" | "talk" | "line" | "barney";
 export type FacilityDef = {
   id: FacilityId; name: string; does: string;   // name and one line on what it is for (catalog card)
   w: number; d: number;                         // footprint in cells at rotation 0 (w along x, d along z; front faces +z)
@@ -55,8 +55,10 @@ export const CATALOG: FacilityDef[] = [
   { id: "radio", name: "Radio Desk", does: "A desk for the Radio Operator: gang chatter, hints, raid warnings and his jobs", w: 2, d: 1, cost: 0, maxCount: 1, requires: [], station: "radio", label: "The Radio Operator", duckov: "H02 move-in NPC + E03 quest giver",
     unlock: { key: "fac:radio", reason: "Blueprint from Sal's job \"Office Supplies\"" } },
   // the factory floor (Progression v0.2; home/factory.ts runs them once per completed raid). Net-worth titles gate them
-  { id: "ripen", name: "Banana Ripening Room", does: "Ripens 2 banana bunches into a Premium Bunch after every raid. Collect from the tray", w: 3, d: 2, cost: 150, maxCount: 1, requires: [], station: "line", label: "Ripening room: tray and upgrades", netWorth: TITLE.associate, duckov: "H02 production facility + H03 recipe (per-raid run)" },
-  { id: "bottler", name: "Smoothie Bottling Line", does: "Bottles bananas and a coconut into 2 smoothies after every raid", w: 4, d: 2, cost: 180, maxCount: 1, requires: [], station: "line", label: "Bottling line: tray and upgrades", netWorth: TITLE.associate, duckov: "H02 production facility + H03 recipe (per-raid run)" },
+  { id: "ripen", name: "Banana Ripening Room", does: "Ripens 2 banana bunches into a Premium Bunch after every raid. Collect from the tray", w: 3, d: 2, cost: 150, maxCount: 1, requires: [], station: "line", label: "Ripening room: tray and upgrades", netWorth: TITLE.associate, duckov: "H02 production facility + H03 recipe (per-raid run)",
+    unlock: { key: "fac:ripen", reason: "The Grove Keeper's job \"Slow Fruit\" teaches the ripening" } },
+  { id: "bottler", name: "Smoothie Bottling Line", does: "Bottles bananas and a coconut into 2 smoothies after every raid", w: 4, d: 2, cost: 180, maxCount: 1, requires: [], station: "line", label: "Bottling line: tray and upgrades", netWorth: TITLE.associate, duckov: "H02 production facility + H03 recipe (per-raid run)",
+    unlock: { key: "fac:bottler", reason: "Blueprint from Sal's job \"Office Supplies\"" } },
   { id: "scrappress", name: "Scrap Press", does: "Presses an old gear, a spring and scrap tin into machined parts and rifle rounds. Needs the ammo press and power", w: 3, d: 2, cost: 260, maxCount: 1, requires: ["generator", "press"], station: "line", label: "Scrap press: tray and upgrades", netWorth: TITLE.manager, duckov: "H02 workshop production + H03 dismantle/craft (per-raid run)" },
   { id: "coupon", name: "Counterfeit Coupon Press", does: "A cartoon money printer: paper and ink into bananas, at a slim margin. Needs power", w: 3, d: 2, cost: 400, maxCount: 1, requires: ["generator"], station: "line", label: "Coupon press: tray and upgrades", netWorth: TITLE.seniorManager, duckov: "H02 production facility (cash output, per-raid run)" },
   { id: "desk", name: "Manager's Desk", does: "Decor. Somewhere to put your feet up", w: 4, d: 2, cost: 25, maxCount: 1, requires: [], decor: true, duckov: "H02 #26 decoration (no action)" },
@@ -71,6 +73,8 @@ export const STARTERS: Starter[] = [
   { id: "board", name: "Departures board", x: 2, z: -11, w: 2, d: 1, r: 0, station: "deploy", label: "Departures board: pick a destination" },
   { id: "blueprints", name: "Blueprint desk", x: -4, z: -11, w: 2, d: 1, r: 0, station: "blueprints", label: "Blueprint desk: build" },
   { id: "locker", name: "Locker and mirror", x: -8, z: -12, w: 3, d: 1, r: 0, station: "locker", label: "Locker and mirror: your gear and your look" },
+  // Uncle Barney's corner (G1.5 row 51): he was living down here before you arrived
+  { id: "armchair", name: "Barney's armchair", x: -16, z: -12, w: 2, d: 2, r: 0, station: "barney", label: "Uncle Barney" },
 ];
 /** where you stand when you arrive (in front of the pod) */
 export const SPAWN = { x: 0, z: -8.2 };
@@ -172,8 +176,8 @@ export function canBuild(save: SaveV1, id: string): { ok: boolean; reason: strin
   if (builtCount(save.base, id) >= def.maxCount) return { ok: false, reason: def.maxCount > 1 ? `All ${def.maxCount} built` : "Already built", free, cost };
   const missing = def.requires.filter((r) => !has(save, r));
   if (missing.length) return { ok: false, reason: `Needs the ${missing.map((m) => defOf(m)!.name).join(" and ")}`, free, cost };
-  if (def.unlock && !free && !unlocked(save, def.unlock.key)) return { ok: false, reason: def.unlock.reason, free, cost }; // a packed-up one (a token) is already yours
   if (def.netWorth && !free && title(save) < def.netWorth) return { ok: false, reason: titleReason(def.netWorth), free, cost };
+  if (def.unlock && !free && !unlocked(save, def.unlock.key)) return { ok: false, reason: def.unlock.reason, free, cost }; // a packed-up one (a token) is already yours
   if (save.money < cost) return { ok: false, reason: `Needs 🍌 ${cost}`, free, cost };
   return { ok: true, reason: "", free, cost };
 }
@@ -217,16 +221,18 @@ export const stashUsed = (save: SaveV1) => save.reserved.length + save.locker.le
 export const powered = (save: SaveV1) => has(save, "generator");
 
 /** home crafting (SYSTEMS_PORT H03: immediate craft, inputs from the stash). out "ammo:n" adds rounds. */
-export type Recipe = { id: string; at: FacilityId; name: string; inputs: Record<string, number>; out: string; n: number; power?: boolean };
+export type Recipe = { id: string; at: FacilityId; name: string; inputs: Record<string, number>; out: string; n: number; power?: boolean; unlock?: { key: string; reason: string } };
 export const RECIPES: Recipe[] = [
   { id: "bandage", at: "med", name: "2 Banana-Leaf Bandages", inputs: { vine_rope: 1 }, out: "bandage", n: 2 },
   { id: "smoothie", at: "med", name: "Banana Smoothie", inputs: { banana: 2 }, out: "smoothie", n: 1 },
+  { id: "firstaid", at: "med", name: "Jungle First-Aid Kit", inputs: { vine_rope: 1, honey_pot: 1 }, out: "firstaid", n: 1, unlock: { key: "recipe:firstaid", reason: "Recipe from Dial's job \"Static on the Line\"" } },
   { id: "rounds8", at: "press", name: "8 rounds of .45", inputs: { spring: 1 }, out: "ammo", n: 8, power: true },
   { id: "rounds16", at: "press", name: "16 rounds of .45", inputs: { old_gear: 1 }, out: "ammo", n: 16, power: true },
 ];
 export function canCraft(save: SaveV1, r: Recipe): { ok: boolean; reason: string } {
   if (!has(save, r.at)) return { ok: false, reason: `Build the ${defOf(r.at)!.name}` };
   if (r.power && !powered(save)) return { ok: false, reason: "No power: build the Vault Generator" };
+  if (r.unlock && !unlocked(save, r.unlock.key)) return { ok: false, reason: r.unlock.reason };
   for (const [id, n] of Object.entries(r.inputs)) if (save.reserved.filter((inst) => itemType(inst) === id).length < n) return { ok: false, reason: "Not enough in your stash" };
   const grow = r.out === "ammo" ? 0 : r.n - Object.values(r.inputs).reduce((a, b) => a + b, 0);
   if (grow > 0 && stashUsed(save) + grow > stashCapacity(save)) return { ok: false, reason: "Stash full: sell something or build a Safe-Deposit Wall" };

@@ -7,6 +7,8 @@
 // There is no mouse sensitivity setting: the cursor is the OS pointer itself (no virtual cursor to scale).
 import { G } from "../core/state";
 import { VOLUME, setVolume, sfx } from "../core/audio";
+import { qs, skipTutorial } from "../core/quests";
+import { save } from "../core/save";
 
 const LS = "bv_settings";
 /** player preferences outside the audio buses */
@@ -38,6 +40,7 @@ export function openSettings() {
     <div class="rows">${BUSES.map(([k, name]) => `<label class="srow"><b>${name}</b><input type="range" min="0" max="100" step="1" value="${Math.round(VOLUME[k] * 100)}" data-bus="${k}" aria-label="${name} volume"><span class="num" data-v="${k}">${Math.round(VOLUME[k] * 100)}%</span></label>`).join("")}</div>
     <h4>Screen</h4>
     <div class="rows"><div class="srow"><b>Show controls</b><small>Keep the key list on screen in a raid</small><button class="tgl" data-a="controls" aria-pressed="${prefs.controls}">${prefs.controls ? "On" : "Off"}</button></div></div>
+    ${qs(G.save).tutorial === "on" ? `<h4>Uncle Barney's tutorial</h4><div class="rows"><div class="srow"><b>Skip the tutorial</b><small>Barney's lessons stop; Sal's work opens and his ledger goes in your Notes</small><button class="tgl" data-a="skiptut">Skip</button></div></div>` : ""}
     <div class="actions"><button data-a="resume">Resume</button>${raid ? `<button class="ghost" data-a="quit">Quit to bunker</button>` : ""}</div>
     ${raid ? `<p class="dim quitnote">Quitting counts as a bonk-out: your pouch comes home, the rest of your pack and worn gear stay behind.</p>` : ""}
     <div class="foot"><kbd>Esc</kbd> to resume</div>`;
@@ -52,6 +55,7 @@ export function openSettings() {
 }
 function act(a: string, b: HTMLButtonElement) {
   if (a === "resume") closeSettings();
+  else if (a === "skiptut") { if (skipTutorial(G.save)) { save(G.save); dispatchEvent(new Event("bv:tutorial")); } b.textContent = "Skipped"; b.disabled = true; sfx("ui"); }
   else if (a === "controls") { prefs.controls = !prefs.controls; savePrefs(); b.setAttribute("aria-pressed", String(prefs.controls)); b.textContent = prefs.controls ? "On" : "Off"; sfx("ui"); }
   else if (a === "quit") {
     if (!quitArmed) { quitArmed = true; b.textContent = "Leave the pack? Click again"; b.classList.add("armed"); sfx("nope"); return; }

@@ -65,6 +65,26 @@ function wraps(root: THREE.Object3D) {
     for (let k = 0; k < 2; k++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.022, 5, 14), mat(k ? "#d8c48a" : "#b89a5a")); r.rotation.x = Math.PI / 2; r.position.y = 0.05 + k * 0.07; arm.add(r); }
   }
 }
+function halfMoons(sockets: NpcSockets) {
+  // half-moon reading glasses low on the nose: two lower-half lenses in thin gold rims, a bridge
+  const g = new THREE.Group(); g.name = "npc_halfmoons";
+  const glass = new THREE.MeshStandardMaterial({ color: "#d8ecf2", transparent: true, opacity: 0.45, roughness: 0.1, side: THREE.DoubleSide, depthWrite: false });
+  for (const x of [-0.085, 0.085]) {
+    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.062, 16, Math.PI, Math.PI), glass); lens.position.set(x, -0.03, 0.075); lens.renderOrder = 2; g.add(lens);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.008, 4, 16, Math.PI), mat("#d9b24a")); rim.rotation.z = Math.PI; rim.position.set(x, -0.03, 0.075); g.add(rim);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(0.124, 0.01, 0.01), mat("#d9b24a")); top.position.set(x, -0.03, 0.075); g.add(top);
+  }
+  const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.01, 0.01), mat("#d9b24a")); bridge.position.set(0, -0.02, 0.078); g.add(bridge);
+  sockets.face.add(g);
+}
+function pencil(sockets: NpcSockets) {
+  // a stub of pencil tucked behind the right ear
+  const g = new THREE.Group(); g.name = "npc_pencil";
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.2, 6), mat("#f2c230")); g.add(body);
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.04, 6), mat("#e8c9a0")); tip.position.y = 0.12; g.add(tip);
+  const eraser = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.03, 6), mat("#e8707a")); eraser.position.y = -0.115; g.add(eraser);
+  g.position.set(0.2, -0.02, 0.02); g.rotation.set(0.3, 0, Math.PI / 2 + 0.35); (sockets.ears ?? sockets.head).add(g);
+}
 type NpcSockets = ReturnType<typeof createRig>["sockets"] & { face: THREE.Object3D };
 
 export const NPCS: Record<NpcId, NpcDef> = {
@@ -84,6 +104,10 @@ export const NPCS: Record<NpcId, NpcDef> = {
     look: L({ fur: "#7f8a6a", face: "#e8d6ae", suit: "#d8c48a", pants: "#a88a54", tie: { style: "none", color: "#d8c48a" }, eyes: { style: "beady", spacing: 1.05 }, brows: { style: "none", tilt: 0 }, mouth: "smile", ears: { style: "round", size: 1.1 }, feet: { style: "round", color: "#6a5a3c" }, tail: { curl: 1 } },
       { build: -0.3, jacket: "vest", colors: { shirt: "#b89a5a", buttons: "#7aa84a" } }),
     gear: none, dress: (root, s) => { mask(s as NpcSockets); lantern(s as NpcSockets); wraps(root); } },
+  barney: { id: "barney", name: "Uncle Barney", role: "The island's longest-serving exile. Retired crooked accountant.",
+    look: L({ fur: "#9a948a", face: "#efd9bf", suit: "#7d7458", pants: "#4a4438", tie: { style: "none", color: "#7d7458" }, eyes: { style: "sleepy", spacing: 0.94 }, brows: { style: "bushy", tilt: -0.5 }, mouth: "smile", ears: { style: "floppy", size: 1.05 }, headSize: 0.04, feet: { style: "round", color: "#7a2a3a" }, tail: { curl: 0.3 } },
+      { build: 0.35, jacket: "open", colors: { shirt: "#e9dfc4", buttons: "#5a4a32", brows: "#f2efe8" } }),
+    gear: none, dress: (_root, s) => { halfMoons(s as NpcSockets); pencil(s as NpcSockets); } },
 };
 
 /** a dressed rig for an NPC (each call is its own rig: the vault, a portrait) */
@@ -116,6 +140,10 @@ export const GREET: Record<NpcId, Line[]> = {
     { when: (s) => done(s, "radio_flare"), text: "Rum Runners on channel nine. They like green. They like you less." },
     { when: () => true, text: "...copy that, the bandits lost another boomerang. Oh. Hey." },
   ],
+  barney: [
+    { when: (s) => qs(s).tutorial === "done" || qs(s).tutorial === "skipped", text: "Still alive? Good. Sal pays better than I do. Then again, I pay in wisdom." },
+    { when: () => true, text: "Take your time. I've got nothing but." },
+  ],
   keeper: [
     { when: (s) => done(s, "keeper_lanterns"), text: "The lanterns remember you, suit-wearer. That is rare for a suit." },
     { when: () => true, text: "Walk soft. The island was here before the walls." },
@@ -141,6 +169,11 @@ export const BARKS: Record<NpcId, (Line & { id: string })[]> = {
     { id: "radio-tech", when: (s) => s.stats.extracts > 0, text: "Breaking! BananaGPT raises another round. Nobody knows what it does. Valuation: yes." },
   ],
   keeper: [],
+  barney: [
+    { id: "barney-armchair", when: (s) => qs(s).tutorial === "done", text: "Back in my chair. The view's the same. So's the debt." },
+    { id: "barney-rich", when: (s) => s.money >= 500, text: "Five hundred bananas. I had that once. Then I had a lawyer." },
+    { id: "barney-boss", when: (s) => done(s, "sal_payroll"), text: "You bonked the foreman? I used to do his books. Badly. On purpose." },
+  ],
 };
 export const greetLine = (id: NpcId, s: SaveV1) => GREET[id].find((l) => l.when(s))?.text ?? "";
 /** the Radio Operator's lore drops when you ask for chatter (cycled) */

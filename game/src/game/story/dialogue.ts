@@ -6,14 +6,14 @@
 //   quest log every job you're on or have finished, the tracked one first, plus the notes you've read (click to reread)
 //   tracker   one line for the HUD: the tracked job and its next unfinished task
 import type { SaveV1 } from "../contracts";
-import { QUESTS, jobsOf, qs, questOf, questStatus, rewardText, taskProgress, trackedQuest, type NpcId, type QuestDef, type QuestStatus } from "../core/quests";
-import { NOTES, noteOf } from "../loot/storyitems";
+import { QUESTS, unlocked, jobsOf, qs, questOf, questStatus, rewardText, taskProgress, trackedQuest, type NpcId, type QuestDef, type QuestStatus } from "../core/quests";
+import { NOTES, noteOf, BARNEY_LEDGER, CACHE_LABEL } from "../loot/storyitems";
 import { itemType } from "../loot/instances";
 import { NPCS, greetLine } from "./npcs";
 import { portrait } from "./portrait";
 
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-const GIVER: Record<NpcId, string> = { sal: "Sal", fence: "the Fence", radio: "Dial", keeper: "the Grove Keeper" };
+const GIVER: Record<NpcId, string> = { sal: "Sal", fence: "the Fence", radio: "Dial", keeper: "the Grove Keeper", barney: "Uncle Barney" };
 const STATUS: Record<QuestStatus, string> = { locked: "Locked", available: "On offer", active: "On it", ready: "Ready to hand in", done: "Done" };
 
 /** a job's task rows. items = what fetch tasks count (home: the stash; raid: the stash for home jobs, the pack for raid jobs) */
@@ -54,8 +54,12 @@ export function questLogHtml(save: SaveV1, o: { items?: readonly string[]; pack?
   const jobsHtml = `${on.length ? on.map(job).join("") : `<p class="q3-dim">No jobs on the go. ${offered.length ? `${offered.map((q) => GIVER[q.giver]).filter((g, i, a) => a.indexOf(g) === i).join(" and ")} ${offered.length > 1 ? "have" : "has"} work for you.` : "Talk to Sal in the vault."}</p>`}
     ${done.length ? `<h4>Done</h4><ul class="q3-done">${done.map((q) => `<li>✔ ${esc(q.title)}</li>`).join("")}</ul>` : ""}`;
   const notesHtml = `<h4>Notes <span class="q3-dim num">${notes.length} of ${NOTES.length}</span></h4>${notes.length ? notes.map((n) => `<details class="q3-note"><summary>📜 ${esc(n.title)}</summary><p>${esc(n.text)}</p></details>`).join("") : `<p class="q3-dim">Notes you read in a raid are kept here.</p>`}`;
+  // Uncle Barney's ledger (his last tutorial reward, or yours on a skip): island tips, a lore codex under the notes
+  const ledger = unlocked(save, "codex:barney") ? `<h4>Barney's ledger <span class="q3-dim">island tips</span></h4>${BARNEY_LEDGER.map((t) => `<details class="q3-note ledger"><summary>✎ ${esc(t.title)}</summary><p>${esc(t.text)}</p></details>`).join("")}` : "";
+  const cachesHtml = Object.keys(CACHE_LABEL).filter((id) => unlocked(save, `cache:${id}`)).map((id) => `<li>📍 ${esc(CACHE_LABEL[id])} <span class="q3-dim">(on your map)</span></li>`).join("");
+  const notesAll = notesHtml + (cachesHtml ? `<h4>Hiding places</h4><ul class="q3-done">${cachesHtml}</ul>` : "") + ledger;
   // the menu bar's Jobs and Notes tabs show one part each; the Tab screen's side panel shows both
-  return `<div class="q3-log">${o.part === "notes" ? "" : jobsHtml}${o.part === "jobs" ? "" : notesHtml}</div>`;
+  return `<div class="q3-log">${o.part === "notes" ? "" : jobsHtml}${o.part === "jobs" ? "" : notesAll}</div>`;
 }
 
 /** the tracker line: the tracked job and its next unfinished task (or "hand it in") */

@@ -200,7 +200,7 @@ export function settleRaid(save: SaveV1, reason: string, pouchSlots: number, bon
  *  The ledger balances: before - consumed + granted = after, by instance id. */
 export function payQuest(save: SaveV1, id: string, raid?: { pack: readonly string[]; slots: number }): { save: SaveV1; record: QuestPayout; pack?: string[]; drop: string[] } | null {
   const def = questOf(id);
-  if (!def || def.turnIn !== (raid ? "raid" : "home") || !!raid !== !!save.activeRaid) return null;
+  if (!def || (def.turnIn !== "auto" && def.turnIn !== (raid ? "raid" : "home")) || !!raid !== !!save.activeRaid) return null; // "auto" (Barney's steps) pays where you are
   const items = raid ? raid.pack : homeItems(save);
   if (questStatus(save, id, items) !== "ready" || save.quests?.ledger.some(r => r.quest === id)) return null;
   const next = structuredClone(save), q = qs(next);

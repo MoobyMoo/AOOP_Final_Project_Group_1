@@ -51,3 +51,27 @@ export function cellarModel(): THREE.Group {
   for (const x of [-0.75, 0.75]) { const pod = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), glow("#9dffb0")); pod.position.set(x, 0.3, 0.2); g.add(pod); }
   return g;
 }
+
+/** Uncle Barney's corner (a vault starter fixture, 2 x 2 cells, front +z): a sagging wingback armchair, a side table with
+ *  a lamp, a teacup and a stack of old ledgers */
+export function armchairModel(): THREE.Group {
+  const g = new THREE.Group(); g.name = "fac_armchair";
+  const fab = "#6a3a3a", fab2 = "#5a3030";
+  box(1.0, 0.42, 0.9, fab, -0.3, 0.32, 0.05, g);           // seat
+  box(1.0, 0.95, 0.2, fab2, -0.3, 0.82, -0.42, g);          // back
+  for (const x of [-0.84, 0.24]) box(0.16, 0.62, 0.9, fab2, x, 0.48, 0.05, g); // arms
+  for (const x of [-0.9, 0.3]) box(0.24, 0.32, 0.22, fab, x, 1.15, -0.34, g); // wings
+  box(0.8, 0.12, 0.66, "#8a4a4a", -0.3, 0.58, 0.1, g);      // cushion
+  for (const [x, z] of [[-0.72, -0.34], [0.12, -0.34], [-0.72, 0.42], [0.12, 0.42]]) box(0.08, 0.12, 0.08, "#3a2a1a", x, 0.06, z, g);
+  // side table
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 16), mat("#7a5434")); top.position.set(0.68, 0.62, 0.1); top.castShadow = true; g.add(top);
+  const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.07, 0.6, 8), mat("#5e3f26")); leg.position.set(0.68, 0.3, 0.1); g.add(leg);
+  const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.17, 0.2, 12, 1, true), new THREE.MeshStandardMaterial({ color: "#e8d6a8", emissive: "#ffcf80", emissiveIntensity: 0.6, side: THREE.DoubleSide })); shade.position.set(0.74, 1.02, 0.02); g.add(shade);
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.36, 6), mat("#c29a5b")); stem.position.set(0.74, 0.82, 0.02); g.add(stem);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), glow("#ffd890", 1.4)); bulb.position.set(0.74, 0.96, 0.02); bulb.name = "armchair_lamp"; g.add(bulb);
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.035, 0.07, 10), mat("#f3ead6")); cup.position.set(0.6, 0.68, 0.22); g.add(cup);
+  for (let i = 0; i < 3; i++) box(0.24, 0.05, 0.3, ["#2f4a3a", "#6a2a2a", "#3a3a5a"][i], 0.66, 0.67 + i * 0.05, -0.06, g).rotation.y = i * 0.25;
+  // a threadbare rug
+  const rug = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.02, 20), mat("#8a5a3a", { rough: 1 })); rug.position.set(-0.1, 0.01, 0.35); rug.scale.set(1.2, 1, 0.8); rug.receiveShadow = true; g.add(rug);
+  return g;
+}

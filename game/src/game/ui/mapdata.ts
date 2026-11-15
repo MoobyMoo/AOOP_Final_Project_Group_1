@@ -57,6 +57,8 @@ const EXIT_NAMES: Record<string, string> = { hatch: "Hatch home", raft: "Raft", 
 export function areaLabels(l: Level) {
   return CLEARINGS.filter((c) => levelOf(c.x) === l && c.id !== "shrine" && c.name !== "???" && inDemo(c.x, c.z)).map((c) => ({ id: c.id, name: c.name, x: c.x, z: c.z }));
 }
+/** markers other systems add (story/raid.ts: the secret caches a note revealed). Each returns its marks, any level */
+export const extraMarks: (() => Mark[])[] = [];
 /** every marker on a level right now. Cheap: called when the map opens and a few times a second for the boss */
 export function marks(l: Level, pins: Pin[]): Mark[] {
   const f = frameOf(l), on = (x: number, z: number) => levelOf(x) === l && x >= f.minX && x <= f.maxX && z >= f.minZ && z <= f.maxZ;
@@ -77,6 +79,7 @@ export function marks(l: Level, pins: Pin[]): Mark[] {
     out.push({ id: "boss-" + b.id, kind, x, z, label: area ? BOSS_ARENA.label : b.label, r: area ? BOSS_ARENA.radius : undefined });
   }
   if (!live.length && on(BOSS_ARENA.x, BOSS_ARENA.z)) out.push({ id: "boss-" + BOSS_ARENA.id, kind: "danger", x: BOSS_ARENA.x, z: BOSS_ARENA.z, label: BOSS_ARENA.label, r: BOSS_ARENA.radius });
+  for (const f of extraMarks) for (const m of f()) if (on(m.x, m.z)) out.push(m);
   pins.forEach((p, i) => { if (on(p.x, p.z)) out.push({ id: "pin-" + i, kind: "pin", x: p.x, z: p.z, label: "Your marker", icon: p.i ?? 0, color: p.c ?? PIN_DEFAULT }); });
   return out;
 }

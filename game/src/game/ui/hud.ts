@@ -85,6 +85,7 @@ function wireKeys() {
   addEventListener("keydown", (e) => {
     if (G.scene !== "raid" || e.repeat) return;
     if (e.code === "KeyX" && !lootOpen()) { if (cancelAction()) sfx("ui"); return; }
+    if (e.code === "KeyO") { helpT = E.help?.classList.contains("gone") ? 1e9 : 0.0001; E.help?.classList.toggle("gone", helpT < 1); E.ctltag?.classList.toggle("gone", helpT > 1); sfx("ui"); return; } // the controls card (Duckov's "Controls [O]")
     const k = QUICK_KEYS.indexOf(e.key); if (k < 0) return;
     const id = quick[k]; if (!id) return;
     if (!useHeal(id) && !lootOpen()) { if (!G.pack.some(inst => itemType(inst) === id)) hud.toast(`No ${itemDef(id).name} left`); else if (G.hp >= G.maxHp) hud.toast("You're already at full health"); }
@@ -106,7 +107,9 @@ export const hud = {
     E.rl = el("h3-rl", `<svg viewBox="0 0 60 60"><circle class="tr" cx="30" cy="30" r="24"/><circle class="fg fgb" cx="30" cy="30" r="24" pathLength="100"/><circle class="fg" cx="30" cy="30" r="24" pathLength="100"/></svg>`, scr); actA = 0; actK = 0;
     E.clock = el("h3-clock shade", "<b></b><span></span><em></em>");
     E.help = el("h3-help shade", `<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move, <kbd>Shift</kbd> sprint, <kbd>Space</kbd> dash<br>Click to shoot, right-click to aim, <kbd>R</kbd> reload, <kbd>V</kbd> briefcase<br><kbd>E</kbd> search, <kbd>Q</kbd> or <kbd>3</kbd>–<kbd>8</kbd> heal, <kbd>Tab</kbd> pack, <kbd>M</kbd> map`);
-    helpT = G.save.raids === 0 ? 30 : 8;
+    helpT = G.save.raids === 0 ? 40 : 0; // the controls card shows itself on the first raid only; O brings it back (G1.5 row 51)
+    if (!helpT) E.help.classList.add("gone");
+    E.ctltag = el("h3-ctltag shade", `<kbd>O</kbd> Controls`); if (helpT) E.ctltag.classList.add("gone");
     E.hp = el("plate h3-hp", `${BRK}<span class="heart" aria-hidden="true">♥</span><div class="bar"><i class="lag"></i><i class="fill"></i></div><b class="num"></b>`);
     E.armor = el("plate h3-badge h3-armor", `${BRK}<span class="k">armor</span><span class="v"></span><span class="k s"></span>`);
     E.load = el("plate h3-badge h3-load", `${BRK}<span class="k">load</span><span class="v"></span><span class="k s"></span>`);
@@ -243,7 +246,7 @@ export const hud = {
       if (k !== lastWp) { lastWp = k; E.wp.style.display = w ? "" : "none"; if (w) { (E.wp.querySelector(".ic") as HTMLElement).innerHTML = w.svg; E.wp.classList.toggle("pin", w.kind === "pin"); set(E.wp.querySelector("small") as HTMLElement, w.label); set(E.wp.querySelector("b") as HTMLElement, `${String(Math.round(w.d)).padStart(2, "0")} m`); } } }
     toastT -= dt; bannerT -= dt; promptT -= dt;
     if (prefs.controls) { if (E.help.classList.contains("gone")) E.help.classList.remove("gone"); helpT = Math.max(helpT, 0.01); }
-    else if (helpT > 0) { helpT -= dt; if (helpT <= 0) E.help.classList.add("gone"); }
+    else if (helpT > 0) { helpT -= dt; if (helpT <= 0) { E.help.classList.add("gone"); E.ctltag?.classList.remove("gone"); } }
     if (toastT <= 0 && E.toast.classList.contains("on")) E.toast.classList.remove("on");
     if (bannerT <= 0 && E.banner.classList.contains("on")) E.banner.classList.remove("on");
     if (promptT <= 0 && E.prompt.classList.contains("on")) E.prompt.classList.remove("on");
