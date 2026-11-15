@@ -110,10 +110,27 @@ export function poseNpcs(time: number, pp: THREE.Vector3) {
 // ---------------------------------------------------------------- barks
 let bubble: HTMLDivElement | null = null, bubbleFor: Placed | null = null, bubbleT = 0;
 const proj = new THREE.Vector3();
+/** what a bark must never cover (council fix round B, v04: Sal's bark sat on the stash and banana count): the vault
+ *  HUD, the job tracker, build mode's panels, the tutorial card and the income and build floaters, each grown by 16 px */
+const RESERVE = ".home-top .place, .home-chips, .q3-track.home, .bld3-cat, .bld3-hud, .bld3-keys, .home-hint, .home-tip, .tut3.on, .floater, .curtain3";
+const MARGIN = 16;
 function placeBubble() {
   if (!bubble || !bubbleFor) return;
   bubbleFor.rig.sockets.head.getWorldPosition(proj); proj.y += 0.75; proj.project(G.stage.camera);
-  bubble.style.transform = `translate(${((proj.x * 0.5 + 0.5) * innerWidth).toFixed(0)}px,${((-proj.y * 0.5 + 0.5) * innerHeight).toFixed(0)}px) translate(-50%,-100%)`;
+  const ax = (proj.x * 0.5 + 0.5) * innerWidth, ay = (-proj.y * 0.5 + 0.5) * innerHeight, w = bubble.offsetWidth, h = bubble.offsetHeight + 10; // + the tail
+  const keep: DOMRect[] = [];
+  for (const el of document.querySelectorAll<HTMLElement>(RESERVE)) { const r = el.getBoundingClientRect(); if (r.width && r.height && getComputedStyle(el).opacity !== "0") keep.push(r); }
+  const clampX = (x: number) => Math.min(Math.max(x, MARGIN), innerWidth - w - MARGIN), clampY = (y: number) => Math.min(Math.max(y, MARGIN), innerHeight - h - MARGIN);
+  const cover = (x: number, y: number) => { let o = 0; for (const r of keep) { const ox = Math.min(x + w, r.right + MARGIN) - Math.max(x, r.left - MARGIN), oy = Math.min(y + h, r.bottom + MARGIN) - Math.max(y, r.top - MARGIN); if (ox > 0 && oy > 0) o += ox * oy; } return o; };
+  // over the speaker if that is clear; else stepped away from whatever it would cover: below it first (away from the
+  // top HUD), then beside it, then above; the clearest spot wins
+  const x0 = clampX(ax - w / 2), y0 = clampY(ay - h), tries: [number, number][] = [[x0, y0]];
+  for (const r of keep) tries.push([x0, r.bottom + MARGIN], [r.left - MARGIN - w, y0], [r.right + MARGIN, y0], [x0, r.top - MARGIN - h], [r.left - MARGIN - w, r.bottom + MARGIN]);
+  let best = tries[0], bestO = Infinity;
+  for (const [tx, ty] of tries) { const x = clampX(tx), y = clampY(ty), o = cover(x, y); if (o < bestO - 1) { bestO = o; best = [x, y]; } if (o === 0) break; }
+  const t = `translate(${best[0].toFixed(0)}px,${best[1].toFixed(0)}px)`;
+  bubble.style.transform = t; bubble.style.setProperty("--t", t);
+  bubble.classList.toggle("moved", Math.hypot(best[0] - (ax - w / 2), best[1] - (ay - h)) > 24); // the tail only points when it sits over the speaker
 }
 export function bark(p: Placed, text: string) {
   bubble?.remove(); bubble = document.createElement("div"); bubble.className = "npc3-bark"; bubble.innerHTML = `<b>${esc(NPCS[p.id].name)}</b>${esc(text)}`;

@@ -358,7 +358,7 @@ function knockedOut(f: Fight, e: Enemy) {
   hideDecals(f); for (const c of f.flying) { dropDecal(c.decal); c.obj.removeFromParent(); } f.flying.length = 0;
   f.koAt = G.raidT; G.slowMo = 1.4; G.stage.trauma = Math.min(1, G.stage.trauma + 0.7);
   bark(f, e, "ko", true);
-  hud.banner("Foreman bonked!", "The payroll's yours. Search him before you go");
+  hud.banner("Foreman bonked!", "The payroll's yours. Search him before you go", { force: true });
   burst(e.p.clone().setY(e.p.y + 2), 40, "#ffd84a", 2.2, 1.8);
   if (f.stars) f.stars.visible = false;
 }

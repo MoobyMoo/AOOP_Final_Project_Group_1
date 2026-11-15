@@ -135,3 +135,6 @@
   color: var(--tie); font: 700 12px/15px var(--mfont); text-align: center; font-style: normal; }
 /* a marker's middle marks the spot (map v5 markers are glyphs, not pins) */
 .mm3 .mk.pin svg { width: 16px; height: 16px; filter: drop-shadow(0 0 1px #05121c) drop-shadow(0 0 1px #05121c); }
+
+/* map label leaders (council fix round B): an offset place name keeps a short line back to its place */
+.mv3 .lab .ld{position:absolute;left:50%;top:50%;height:1.5px;margin-top:-.75px;background:rgba(255,255,255,.75);transform-origin:0 50%;box-shadow:0 0 2px rgba(0,8,16,.9);pointer-events:none}
