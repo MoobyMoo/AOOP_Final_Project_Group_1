@@ -27,17 +27,18 @@ export function tasksHtml(save: SaveV1, q: QuestDef, items?: readonly string[], 
 const rewardsHtml = (q: QuestDef) => `<p class="q3-reward"><span>Reward</span> ${q.rewards.map((r) => esc(rewardText(r))).join(" · ")}</p>`;
 
 /** the dialogue panel. lines = override (a turn-in's thanks); extra = NPC-specific rows under the jobs */
-export function dialogueHtml(id: NpcId, save: SaveV1, o: { lines?: string[]; extra?: string; items?: readonly string[]; pack?: readonly string[]; foot?: string } = {}) {
+export function dialogueHtml(id: NpcId, save: SaveV1, o: { lines?: string[]; you?: string; extra?: string; items?: readonly string[]; pack?: readonly string[]; foot?: string } = {}) {
   const npc = NPCS[id], jobs = jobsOf(save, id, o.items);
-  const ready = jobs.find((j) => j.st === "ready"), offer = jobs.find((j) => j.st === "available"), on = jobs.find((j) => j.st === "active");
+  const ready = jobs.find((j) => j.st === "ready"), offer = jobs.filter((j) => j.st === "available").at(-1) /* the newest job on offer leads with its pitch */, on = jobs.find((j) => j.st === "active");
   const lines = o.lines ?? (ready ? ["That's the stuff. Hand it over."] : offer ? offer.q.offer : on ? [on.q.progress] : [greetLine(id, save)]);
   const img = portrait(id);
   const job = (q: QuestDef, st: QuestStatus) => `<div class="q3-job ${st}"><div class="q3-jh"><b>${esc(q.title)}</b><em>${STATUS[st]}</em></div><p class="q3-brief">${esc(q.brief)}</p>
     ${st !== "available" ? tasksHtml(save, q, o.items, o.pack) : ""}${rewardsHtml(q)}
     <div class="actions">${st === "available" ? `<button data-a="q:accept:${q.id}">Take the job</button>` : st === "ready" ? `<button data-a="q:turnin:${q.id}">Hand it in</button>` : qs(save).tracked === q.id ? `<em class="q3-trk">Tracked</em>` : `<button class="ghost" data-a="q:track:${q.id}">Track it</button>`}</div></div>`;
-  const shown = [ready, on, offer].filter((j, i, a) => j && a.indexOf(j) === i) as { q: QuestDef; st: QuestStatus }[];
+  // a job ready to hand in, the one you're on, then every job on offer (a giver with three open jobs shows all three)
+  const shown = [ready, on, ...jobs.filter((j) => j.st === "available")].filter((j, i, a) => j && a.indexOf(j) === i).slice(0, 4) as { q: QuestDef; st: QuestStatus }[];
   return `<header><h2>${esc(npc.name)}</h2><small>${esc(npc.role)}</small></header>
-    <div class="npc3"><span class="npc3-face">${img ? `<img src="${img}" alt="">` : `<b>${esc(npc.name[0])}</b>`}</span><div class="npc3-lines">${lines.slice(0, 3).map((l) => `<p>${esc(l)}</p>`).join("")}</div></div>
+    <div class="npc3"><span class="npc3-face">${img ? `<img src="${img}" alt="">` : `<b>${esc(npc.name[0])}</b>`}</span><div class="npc3-lines">${o.you ? `<p class="npc3-you">${esc(o.you)}</p>` : ""}${lines.slice(0, 3).map((l) => `<p>${esc(l)}</p>`).join("")}</div></div>
     ${shown.map((j) => job(j.q, j.st)).join("")}${o.extra ?? ""}${o.foot ?? ""}`;
 }
 
@@ -55,7 +56,7 @@ export function questLogHtml(save: SaveV1, o: { items?: readonly string[]; pack?
     ${done.length ? `<h4>Done</h4><ul class="q3-done">${done.map((q) => `<li>✔ ${esc(q.title)}</li>`).join("")}</ul>` : ""}`;
   const notesHtml = `<h4>Notes <span class="q3-dim num">${notes.length} of ${NOTES.length}</span></h4>${notes.length ? notes.map((n) => `<details class="q3-note"><summary>📜 ${esc(n.title)}</summary><p>${esc(n.text)}</p></details>`).join("") : `<p class="q3-dim">Notes you read in a raid are kept here.</p>`}`;
   // Uncle Barney's ledger (his last tutorial reward, or yours on a skip): island tips, a lore codex under the notes
-  const ledger = unlocked(save, "codex:barney") ? `<h4>Barney's ledger <span class="q3-dim">island tips</span></h4>${BARNEY_LEDGER.map((t) => `<details class="q3-note ledger"><summary>✎ ${esc(t.title)}</summary><p>${esc(t.text)}</p></details>`).join("")}` : "";
+  const ledger = unlocked(save, "codex:barney") ? `<h4>Barney's ledger <span class="q3-dim">island tips</span></h4>${BARNEY_LEDGER.filter((t) => !t.unlock || unlocked(save, t.unlock)).map((t) => `<details class="q3-note ledger"><summary>✎ ${esc(t.title)}</summary><p>${esc(t.text)}</p></details>`).join("")}` : "";
   const cachesHtml = Object.keys(CACHE_LABEL).filter((id) => unlocked(save, `cache:${id}`)).map((id) => `<li>📍 ${esc(CACHE_LABEL[id])} <span class="q3-dim">(on your map)</span></li>`).join("");
   const notesAll = notesHtml + (cachesHtml ? `<h4>Hiding places</h4><ul class="q3-done">${cachesHtml}</ul>` : "") + ledger;
   // the menu bar's Jobs and Notes tabs show one part each; the Tab screen's side panel shows both

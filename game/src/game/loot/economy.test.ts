@@ -99,6 +99,8 @@ assert(batchesRun > 300 && collected > 300, `the factory property test exercised
 for (let seed = 1; seed <= 300; seed++) {
   const rng = mulberry32(seed * 104729);
   const s = home(); credit(s, "sale", Math.floor(rng() * 300));
+  if (seed === 1) assert(!placeWager(s, "partner", 25).ok, "Partner's Line is shut until Sal's \"A Hedge Is Not a Betrayal\" (story bible)");
+  s.quests!.unlocks.push("wager:partner"); // every wager open for the property run
   const w = WAGERS[Math.floor(rng() * WAGERS.length)], stake = STAKES[Math.floor(rng() * STAKES.length)];
   const placed = placeWager(s, w.id, stake);
   assert(placed.ok === s.money >= stake, "a wager is placed only if you can cover it");

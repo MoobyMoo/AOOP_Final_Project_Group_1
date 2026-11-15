@@ -291,4 +291,14 @@ const cash = (save: { money: number }) => save.money; // read through a call: TS
   const old = migrate({ v: 1, lookDone: true, quests: { v: 1, intro: true, active: [], done: ["sal_roadmap", "sal_office", "sal_supplies"], tracked: null, progress: {}, notes: [], unlocks: ["dest:plantation", "flag:salMovedIn", "fac:radio"], seen: [], counted: [], ledger: [] } });
   assert(old.quests!.unlocks.includes("fac:bottler"), "Office Supplies' newer blueprint (the bottling line) is granted to a save that already did it");
 }
+{ // the story bible's demo plants (G1.5 story bible v1): new items and jobs survive a save and an older save is untouched
+  const s = migrate({ v: 1, lookDone: true, raids: 4, reserved: ["empty_bottle", "empty_bottle", "warden_crate", "note_trust_page", "note_bottle_80"] });
+  assert(["empty_bottle", "warden_crate", "note_trust_page", "note_bottle_80"].every((id) => s.reserved.some((inst) => itemType(inst) === id)), "the new notes and items load as owned loot");
+  assert(qst(s, "barney_bottles") === "available", "Bottle Post is open for a save past the tutorial (an old save skipped it)");
+  assert(qst(s, "dial_crate") === "locked" && qst(s, "sal_hedge") === "locked", "Follow the Crate and the Hedge wait for their prerequisites");
+  const on = migrate(null); startTutorial(on);
+  assert(qst(on, "barney_bottles") === "locked", "Barney's own job waits while he teaches");
+  const back = migrate(JSON.parse(JSON.stringify(s)));
+  equal(back.reserved.map(itemType).sort(), s.reserved.map(itemType).sort(), "they round-trip");
+}
 console.log(`Save self-test: PASS (${checks} checks; migration, corrupt data, nested types, storage failures, reset)`);

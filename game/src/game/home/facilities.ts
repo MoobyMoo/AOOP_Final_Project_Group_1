@@ -26,7 +26,7 @@ export type FacilityId = "fence" | "bench" | "sal" | "trophy" | "med" | "stash" 
   | "ripen" | "bottler" | "scrappress" | "coupon"; // factory lines (home/factory.ts; Progression v0.2)
 export type StarterId = "pod" | "board" | "locker" | "blueprints" | "armchair";
 /** what E does at a facility (home/bunker.ts open()) */
-export type StationId = "sell" | "bench" | "sal" | "trophies" | "med" | "stash" | "generator" | "press" | "deploy" | "locker" | "blueprints" | "radio" | "talk" | "line" | "barney";
+export type StationId = "sell" | "bench" | "sal" | "trophies" | "med" | "stash" | "generator" | "press" | "deploy" | "locker" | "blueprints" | "radio" | "talk" | "line" | "barney" | "look";
 export type FacilityDef = {
   id: FacilityId; name: string; does: string;   // name and one line on what it is for (catalog card)
   w: number; d: number;                         // footprint in cells at rotation 0 (w along x, d along z; front faces +z)
@@ -216,7 +216,9 @@ export function packUp(save: SaveV1, uid: number): { ok: boolean; def?: Facility
 // ---------------------------------------------------------------- functions that depend on what's built
 export const STASH_BASE = 24, STASH_PER_WALL = 12;
 /** stash slots (Duckov PlayerStorage capacity + AddPlayerStorage providers): loose loot plus stored gear */
-export const stashCapacity = (save: SaveV1) => STASH_BASE + STASH_PER_WALL * builtCount(save.base, "stash");
+/** Barney clears a shelf for you after "Follow the Crate" (stash:trust) */
+export const TRUST_SHELF = 6;
+export const stashCapacity = (save: SaveV1) => STASH_BASE + STASH_PER_WALL * builtCount(save.base, "stash") + (unlocked(save, "stash:trust") ? TRUST_SHELF : 0);
 export const stashUsed = (save: SaveV1) => save.reserved.length + save.locker.length;
 export const powered = (save: SaveV1) => has(save, "generator");
 

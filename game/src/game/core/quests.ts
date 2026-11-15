@@ -42,6 +42,10 @@ export type QuestDef = {
   turnIn: "home" | "raid" | "auto";
   /** a tutorial step (Uncle Barney's intro chain): accepted and paid automatically, in order */
   tutorial?: boolean;
+  /** offered only once Barney's tutorial is finished or skipped (his own jobs after it) */
+  afterTutorial?: boolean;
+  /** lines for when every task but the last is done (a quest with a scripted last step: Follow the Crate) */
+  almost?: string[];
   tasks: TaskDef[]; rewards: RewardDef[];
   /** the Radio Operator's hint when you start a raid with this job tracked */
   hint?: string;
@@ -202,6 +206,30 @@ export const QUESTS: QuestDef[] = [
     done: ["Dark, warm, patient. Build a room like that and the fruit does the work.", "I will keep honey by the water for you now."],
     tasks: [{ t: "fetch", item: "banana", n: 4, text: "Banana Bunches in your pack (hand them over at the camp)" }, { t: "fetch", item: "coconut", n: 1, text: "A Coconut in your pack" }],
     rewards: [{ t: "unlock", key: "fac:ripen", text: "Banana Ripening Room blueprint" }, { t: "unlock", key: "keeper:honey", text: "The Keeper trades honey" }] },
+  // ---- the story bible's demo quests (research/story/STORY_BIBLE.md section 8): text as written
+  { id: "barney_bottles", giver: "barney", title: "Bottle Post", turnIn: "home", requires: [], afterTutorial: true,
+    brief: "Bring Barney 3 Empty Bottles and 1 Vine Rope.",
+    offer: ["I write a letter every quarter. I've nowhere to post it.", "Bring me three bottles and a bit of rope. The sea's slow, but it doesn't open your mail."],
+    progress: "Rinsed, mind. I'm an exile, not an animal.",
+    done: ["Lovely. I've a backlog.", "If one washes up, read it or don't. It's only arithmetic."],
+    tasks: [{ t: "fetch", item: "empty_bottle", n: 3, text: "Empty Bottles in your stash", where: "food baskets and junk heaps" }, { t: "fetch", item: "vine_rope", n: 1, text: "Vine Rope in your stash" }],
+    rewards: [{ t: "money", n: 20 }, { t: "unlock", key: "prop:bottlerack", text: "Barney's bottle rack" }, { t: "unlock", key: "bottles:washing", text: "Barney's bottles start washing up" }] },
+  { id: "sal_hedge", giver: "sal", title: "A Hedge Is Not a Betrayal", turnIn: "home", requires: ["sal_payroll"],
+    brief: "Read the receipt from Knucklebark's pockets, then win one of Sal's raid wagers.",
+    offer: ["You found the receipt. I can explain. I won't, but I can.", "I sold him the warning. I sold you the map. Somebody was getting robbed, and I was paid both ways.", "That's not betrayal. That's a hedge. Bet on yourself once, with me, and we're square."],
+    progress: "I'm rooting for you. I've also got four bananas on the foreman. Habit.",
+    done: ["Fifteen back, and one for interest. I'm not a monster. I'm a notary.", "Partner's Line is open. Three to one. Don't tell the others. There aren't any others."],
+    tasks: [{ t: "note", note: "note_sal_receipt", text: "Read the Receipt for a Warning", where: "Knucklebark's pockets, with the payroll" }, { t: "act", act: "wagerwin", n: 1, text: "Win one of Sal's raid wagers" }],
+    rewards: [{ t: "money", n: 16 }, { t: "unlock", key: "wager:partner", text: "Partner's Line: a new wager at 3 to 1" }] },
+  { id: "dial_crate", giver: "radio", title: "Follow the Crate", turnIn: "auto", requires: ["radio_static", "sal_payroll"],
+    brief: "Bring home the Warden's crate from the loading yard and read its label. Then see where it thinks it's going.",
+    offer: ["That ledger. 'The Warden's cut, one crate a week.' I've been on her channel all morning.", "She's never had a crate. Not one. Twenty years.", "There's one on the loading dock now. Bring it home. I want to see where it thinks it's going."],
+    progress: "It's heavy? It's twenty years of somebody's lunch money. Lift with your knees.",
+    almost: ["Steam's lifting the stencil. There's pencil underneath. It says... huh.", "It says here. Your vault. Behind the armchair."],
+    done: ["Ah. You found the filing.", "A crooked accountant never retires. He just stops sending invoices.", "It isn't mine. It isn't the Warden's. I've never spent a banana of it. Count it if you like. I do. Sundays."],
+    tasks: [{ t: "fetch", item: "warden_crate", n: 1, text: "The Warden's crate in your stash", where: "the loading yard, once the foreman is down" }, { t: "note", note: "note_crate_label", text: "Read the crate's label (click it in your pack)" }, { t: "act", act: "panel", n: 1, text: "Open the panel behind Barney's armchair" }],
+    rewards: [{ t: "money", n: 80 }, { t: "unlock", key: "stash:trust", text: "Barney clears a shelf: more stash space" }, { t: "unlock", key: "codex:trust", text: "The Trust (Notes)" }, { t: "unlock", key: "codex:tip9", text: "Barney's ninth tip" }],
+    hint: "The Warden's crate shows up in the loading yard once Knucklebark's down. It's heavy. Lift with your knees." },
 ];
 export const questOf = (id: string) => QUESTS.find((q) => q.id === id);
 
@@ -296,6 +324,7 @@ export function meetsPrereqs(save: SaveV1, q: QuestDef) {
   const s = qs(save);
   if (q.giver === "sal" && s.tutorial === "on") return false; // Barney hands you to Sal when he's done with you
   if (q.tutorial && s.tutorial !== "on") return false;      // his steps only run while the tutorial does
+  if (q.afterTutorial && s.tutorial === "on") return false;                 // Barney's own jobs wait until his lessons are over
   return q.requires.every((r) => s.done.includes(r)) && giverPresent(save, q.giver);
 }
 export function questStatus(save: SaveV1, id: string, items?: readonly string[]): QuestStatus {
