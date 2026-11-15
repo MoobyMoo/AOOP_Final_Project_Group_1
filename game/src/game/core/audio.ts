@@ -7,7 +7,7 @@
 //  - each kind has a voice cap; the oldest voice is cut with a short fade when the cap is hit
 //  - three buses (sfx, ui, music) into one compressor so music can duck under combat later
 import { tuneObject } from "./tune";
-let ctx: AudioContext | null = null, master: GainNode | null = null, loaded = false;
+let ctx: AudioContext | null = null, master: GainNode | null = null, loaded = false, out: DynamicsCompressorNode | null = null;
 let sfxBus: GainNode | null = null, uiBus: GainNode | null = null;
 /** the gunshot's crack and tail go through this lowpass + gain before the sfx bus, so a suppressor can make the shot
  *  quieter and duller without a second sample set (G1.5 row 36). The slide mechanism layer skips it: a suppressor
@@ -30,6 +30,8 @@ export const shotLevel = () => (SHOT_TONE.suppressed > 0 ? SHOT_TONE.level : 1);
 (globalThis as unknown as { __audio: object }).__audio = {
   tap(shotOnly = false) { const src = shotOnly ? shotGain : sfxBus; if (!ctx || !src) return null; const a = ctx.createAnalyser(); a.fftSize = 2048; src.connect(a); return a; },
   ctx: () => ctx, tone: SHOT_TONE,
+  /** the final mix as a MediaStream (tools/g15 audio clip: MediaRecorder over exactly what the speakers get) */
+  stream() { if (!ctx || !out) return null; const d = ctx.createMediaStreamDestination(); out.connect(d); return d.stream; },
 };
 export let musicBus: GainNode | null = null;
 export function audioCtx() { return ctx; }
@@ -49,7 +51,7 @@ function applyVolume() {
 export function unlockAudio() {
   if (!ctx) {
     ctx = new AudioContext(); master = ctx.createGain(); master.gain.value = 0.7;
-    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.knee.value = 8; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.15;
+    const comp = (out = ctx.createDynamicsCompressor()); comp.threshold.value = -14; comp.knee.value = 8; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.15;
     master.connect(comp).connect(ctx.destination);
     sfxBus = ctx.createGain(); uiBus = ctx.createGain(); musicBus = ctx.createGain();
     sfxBus.gain.value = 1; uiBus.gain.value = 0.8; musicBus.gain.value = 0.5;
@@ -68,7 +70,8 @@ export type Sfx = "shot" | "shell" | "dry" | "reloadOut" | "reloadIn" | "slide" 
   | "snatch" | "tick" | "extract" | "cash" | "buy" | "nope" | "ui" | "door"
   | "squawk" | "grunt" | "squeal" | "splash" | "scuttle" // wildlife (ai/fauna.ts): parrot flush, boar telegraph + charge, croc lunge, crab
   | "coinFlip" | "coinLand" | "rouletteSpin" | "lockboxOpen" // the Fence's games and lockboxes (home/econ-ui.ts)
-  | "pencilTick"; // the unexplained tick (story/tick.ts)
+  | "pencilTick" // the unexplained tick (story/tick.ts)
+  | "flyby" | "hitArmour" | "impactSand" | "impactWater" | "impactMud" | "shellWood" | "shellSoft"; // council fix round D: tactical and surface roles
 const combo: Record<string, { n: number; t: number }> = {}, warned = new Set<string>();
 /** play a sound; vol scales it (e.g. by distance) */
 export function sfx(kind: Sfx, vol = 1) {
@@ -81,7 +84,7 @@ export function sfx(kind: Sfx, vol = 1) {
 /** the layer sets: "pistol" is the Kingpin's original takes, the rest are per-class ElevenLabs takes; "zapper" is the
  *  novelty ray gun (no shell, no mechanism) */
 export type GunSet = "pistol" | "smg" | "rifle" | "shotgun" | "sniper" | "lmg" | "zapper";
-export type GunLayer = "shotCore" | "shotMech" | "shotTail" | "smgCore" | "smgMech" | "smgTail" | "rifleCore" | "rifleMech" | "rifleTail"
+export type GunLayer = "tailInLight" | "tailInMid" | "tailInHeavy" | "distLight" | "distHeavy" | "shotCore" | "shotMech" | "shotTail" | "smgCore" | "smgMech" | "smgTail" | "rifleCore" | "rifleMech" | "rifleTail"
   | "shotgunCore" | "shotgunTail" | "sniperCore" | "sniperTail" | "lmgCore" | "lmgBelt" | "lmgTail" | "zapperCore"
   | "pumpRack" | "boltCycle" | "breakClunk" | "smgMagOut" | "smgMagIn" | "rifleMagOut" | "rifleMagIn" | "shellInsert" | "lmgBoxOut" | "lmgBoxIn"
   | "dryHeavy" | "dryLight" | "dry" | "reloadOut" | "reloadIn" | "slide" | "reloadRound";
@@ -104,16 +107,54 @@ const GUN_KITS: Record<GunSet, Kit> = {
 export type GunSound = { set: GunSet; gain: number; tail: number } & Partial<Pick<Kit, "mech" | "mechAt" | "open" | "close">>;
 const kitOf = (s: GunSound): Kit => ({ ...GUN_KITS[s.set], ...(s.mech ? { mech: s.mech, mechAt: s.mechAt } : {}), ...(s.open ? { open: s.open } : {}), ...(s.close ? { close: s.close } : {}) });
 const jit = (k: string) => 1 + (Math.random() - 0.5) * 2 * (MIX[k as keyof typeof MIX]?.jit ?? 0);
-/** a gunshot voiced for one gun: core crack (rotating takes, never the same twice in a row, so auto fire doesn't
- *  machine-gun), the action a beat later, and the tail held up to `tail` s. Core and tail go through the suppressor
- *  filter; the action does not (a suppressor does not quiet the bolt) */
-export function gunShot(sound: GunSound, vol = 1) {
+/** how a sound reaches the ear (combat/acoustics.ts acousticAt): metres from the listener, screen pan -1..1, indoors,
+ *  and own = the player's own gun (only that one goes through the suppressor filter) */
+export type Acoustic = { dist: number; pan: number; interior: boolean; own?: boolean };
+const HERE: Acoustic = { dist: 0, pan: 0, interior: false, own: true };
+const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** the gun's weight, for the shared interior tails and distant layers (one set serves several classes) */
+const WEIGHT: Record<GunSet, "light" | "mid" | "heavy"> = { pistol: "light", smg: "light", zapper: "light", rifle: "mid", lmg: "mid", shotgun: "heavy", sniper: "heavy" };
+const IN_TAIL = { light: "tailInLight", mid: "tailInMid", heavy: "tailInHeavy" } as const;
+const FAR = { light: "distLight", mid: "distHeavy", heavy: "distHeavy" } as const;
+/** a place in the mix: a stereo pan, then (near) a low-pass that closes with distance. far is the pan alone */
+function placeAt(ac: Acoustic, out: AudioNode) {
+  const pan = ctx!.createStereoPanner(); pan.pan.value = ac.pan; pan.connect(out);
+  if (ac.dist < 3) return { near: pan as AudioNode, far: pan as AudioNode };
+  const lp = ctx!.createBiquadFilter(); lp.type = "lowpass"; lp.Q.value = 0.5;
+  lp.frequency.value = 18000 * Math.pow(1500 / 18000, sstep(4, 45, ac.dist)); // 18 kHz up close, 1.5 kHz at 45 u
+  lp.connect(pan); return { near: lp as AudioNode, far: pan as AudioNode };
+}
+/** a gunshot voiced for one gun, where it is: core crack (rotating takes, never the same twice running), the action a
+ *  beat later, and a tail. Indoors the class tail gives way to a short boomy interior tail. With distance the near
+ *  layers fall off and close down through a low-pass while the gun's distant layer (a muffled report with a long roll)
+ *  fades in, so a far shot sounds far rather than just quiet; the whole shot sits at its place in the stereo field.
+ *  The player's own gun (own) keeps the suppressor filter on its crack and tail; the action never goes through it */
+export function gunShot(sound: GunSound, vol = 1, ac: Acoustic = HERE) {
   if (!ctx || !master || vol <= 0.01) return;
   const kit = kitOf(sound), core = pickBuf(kit.core); if (!core) return;
-  const v = vol * sound.gain;
-  voice(kit.core, core, v, jit(kit.core), 0, shotLp ?? sfxBus!);
-  const mech = kit.mech && pickBuf(kit.mech); if (mech) voice(kit.mech!, mech, v, jit(kit.mech!), kit.mechAt ?? 0.03, sfxBus!);
-  const tail = kit.tail && pickBuf(kit.tail); if (tail) voice(kit.tail!, tail, v * (0.6 + 0.4 * vol), jit(kit.tail!), 0.01, shotLp ?? sfxBus!, sound.tail);
+  const w = WEIGHT[sound.set], at = placeAt(ac, ac.own && shotLp ? shotLp : sfxBus!);
+  const near = vol * sound.gain / (1 + (ac.dist / 12) ** 2);       // inverse-square-ish: half at 12 u, a tenth at 36 u
+  const farW = vol * sound.gain * sstep(8, 30, ac.dist) * (1 - 0.6 * sstep(40, 80, ac.dist)); // the distant report takes over
+  if (near > 0.01) {
+    voice(kit.core, core, near, jit(kit.core), 0, at.near);
+    const mech = ac.dist < 15 && kit.mech && pickBuf(kit.mech); if (mech) voice(kit.mech!, mech, near, jit(kit.mech!), kit.mechAt ?? 0.03, ac.own ? sfxBus! : at.near);
+    const tk = ac.interior ? (pickBuf(IN_TAIL[w]) ? IN_TAIL[w] : IN_TAIL.mid) : kit.tail, tail = tk && pickBuf(tk);
+    if (tail) voice(tk!, tail, near * (0.6 + 0.4 * Math.min(1, vol)) * (ac.interior ? 1 : 1 + 0.5 * sstep(6, 25, ac.dist)), jit(tk!), 0.01, at.near, ac.interior ? undefined : sound.tail);
+  }
+  const far = sound.set !== "zapper" && farW > 0.01 && pickBuf(FAR[w]); if (far) voice(FAR[w], far, farW, jit(FAR[w]), 0.02, at.far);
+}
+/** a one-shot placed in the stereo field (a flyby from the side it passed on) */
+export function sfxAt(kind: Sfx, vol: number, pan: number) {
+  if (!ctx || !master || vol <= 0.01) return;
+  const buf = pickBuf(kind); if (!buf) return;
+  const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(UI_KINDS.has(kind) ? uiBus! : sfxBus!);
+  voice(kind, buf, vol, jit(kind), 0, p);
+}
+/** the casing landing, by the ground under the shooter: brass on hard floors (stone, cave), a woody tock on planks, a
+ *  dull thud on soft ground (sand, dirt, grass, mud), a plop in water */
+export function shellOn(ground: string) {
+  const kind = ground === "plank" ? "shellWood" : ground === "stone" || ground === "cave" ? "shell" : ground === "water" ? null : "shellSoft";
+  if (kind) sfx(kind);
 }
 /** a reload stage for one gun (combat/reload.ts): "open" | "out" | "in" | "close" | "round"; a stage the kit has no
  *  layer for is silent */
@@ -159,6 +200,12 @@ const MIX: Partial<Record<Sfx | GunLayer | StepKind | HumKind, Mix>> = {
   dryHeavy: { g: 0.27, cap: 1 }, dryLight: { g: 0.23, cap: 1 },
   // the economy (home/econ-ui.ts): coin -6/-5, roulette -6, lockbox -4; factory hums -20 at their closest (factoryHum)
   coinFlip: { g: 0.21, jit: 0.05, cap: 1, max: 1.0 }, coinLand: { g: 0.35, jit: 0.05, cap: 1, max: 1.2 }, rouletteSpin: { g: 0.74, cap: 1, max: 3.6 }, lockboxOpen: { g: 0.43, cap: 1, max: 2 },
+  // council fix round D: flyby -4, armour -3, impacts -9, casings -14/-16, interior tails -6, distant layers -10/-8
+  flyby: { g: 0.25, jit: 0.06, cap: 3, max: 0.5 }, hitArmour: { g: 0.31, jit: 0.05, cap: 3, max: 0.5 },
+  impactSand: { g: 0.18, jit: 0.1, cap: 4, max: 0.45 }, impactWater: { g: 0.35, jit: 0.1, cap: 4, max: 0.55 }, impactMud: { g: 0.1, jit: 0.1, cap: 4, max: 0.45 },
+  shellWood: { g: 0.11, jit: 0.1, cap: 3, max: 0.6 }, shellSoft: { g: 0.12, jit: 0.1, cap: 3, max: 0.5 },
+  tailInLight: { g: 0.27, jit: 0.03, cap: 3, max: 1.1 }, tailInMid: { g: 0.14, jit: 0.03, cap: 3, max: 1.3 }, tailInHeavy: { g: 0.17, jit: 0.03, cap: 2, max: 1.5 },
+  distLight: { g: 0.14, jit: 0.04, cap: 4, max: 1.6 }, distHeavy: { g: 0.12, jit: 0.04, cap: 4, max: 2.1 },
   pencilTick: { g: 0.19, jit: 0.04, cap: 1, max: 0.4 }, // the tick: a little above the UI click (role -10 vs ui -12), dry
   facRipen: { g: 0.02 }, facBottler: { g: 0.06 }, facScrappress: { g: 0.03 }, facCoupon: { g: 0.04 },
   // wildlife (ai/fauna.ts): squawk -1 (it gives you away, so it carries), grunt -2 (the charge warning), squeal -3, splash -2, scuttle -18
