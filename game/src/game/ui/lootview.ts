@@ -360,8 +360,9 @@ function cellHtml(inst: string | undefined, k: string, o: { pouch?: boolean; cou
   const cls = ["c3", o.pouch ? "pouch" : "", sel && key(sel) === k ? "sel" : ""].join(" ");
   if (!inst) return `<div class="${cls} empty" data-drop="${k}"${o.pouch ? ` data-tip="Cheek pouch: kept even if you get bonked"` : ""}></div>`;
   const d = itemDef(inst), c = isEquip(inst) ? condition(inst) : null;
-  const dur = c === null ? "" : `<span class="dur ${c <= 0 ? "broken" : c < 0.35 ? "low" : ""}"><i style="width:${Math.max(4, c * 100)}%"></i></span>`;
-  return `<button class="${cls}" style="--rar:var(--rar-${d.rarity})" data-src="${k}" aria-label="${esc(d.name)}"${o.tip ? ` data-tip="${esc(o.tip)}"` : ""}>${iconHtml(inst, 66)}${o.count ? `<span class="q">${o.count}</span>` : ""}${dur}</button>`;
+  const dur = c === null ? "" : `<span class="dur ${c <= 0 ? "broken" : c < 0.35 ? "low" : ""}"><i style="width:${Math.max(4, c * 100)}%"></i></span>${c < 1 ? `<span class="pc ${c <= 0 ? "broken" : c < 0.35 ? "low" : ""}">${Math.round(c * 100)}%</span>` : ""}`;
+  // the name shows on the cell itself on hover (council fix round B: icons needed a click to be named)
+  return `<button class="${cls}" style="--rar:var(--rar-${d.rarity})" data-src="${k}" aria-label="${esc(d.name)}"${o.tip ? ` data-tip="${esc(o.tip)}"` : ""}>${iconHtml(inst, 66)}<span class="nm">${esc(d.name)}</span>${o.count ? `<span class="q">×${o.count}</span>` : ""}${dur}</button>`;
 }
 function eqHtml(s: WearSlot | "case") {
   const k = (s === "case" ? "fixed:" : "slot:") + s, isSel = sel && key(sel) === k ? " sel" : "";
@@ -396,14 +397,16 @@ function weightHtml() {
 function leftHtml() {
   const g = gearSummary(gear());
   let body = `<div class="lv-sect">Weapons <span class="note num">1 and 2 draw, V swings</span></div><div class="lv-guns">${gunHtml(0)}${gunHtml(1)}</div>
-    <div class="lv-sect">Wearing <span class="note num">armor ${g.body} body, ${g.head} head</span></div><div class="lv-eq">${EQ_ORDER.map(eqHtml).join("")}</div>`;
+    <div class="lv-sect">Wearing <span class="note num" data-tip="Body armor cuts ordinary hits, head armor cuts critical hits (Duckov's damage × 2 / (armor + 2))">armor: hits −${Math.round((g.body / (g.body + 2)) * 100)}%, crits −${Math.round((g.head / (g.head + 2)) * 100)}%</span></div><div class="lv-eq">${EQ_ORDER.map(eqHtml).join("")}</div>`;
   if (home()) {
     const stash = G.save.reserved.length;
     body += `<div class="lv-sect">At home</div><p class="lv-empty">Gear you find comes home to this locker. ${stash ? `${stash} item${stash > 1 ? "s" : ""} wait in your stash for the Fence.` : "Your stash is empty."} Pieces marked ★ are yours for good.</p>`;
   } else {
     let cells = ""; for (let i = 0; i < G.packSlots; i++) cells += cellHtml(G.pack[i], "pack:" + i, { pouch: i < G.pouchSlots });
-    body += `<div class="lv-sect">Pack <button class="b3 small" data-act="sort" data-tip="Most valuable first, so the cheek pouch keeps the best (R)">Sort <kbd>R</kbd></button></div><div class="lv-grid" data-drop="packGrid">${cells}</div>
-      <p class="lv-empty lv-pouch">The first ${G.pouchSlots} slots are your cheek pouch: kept even if you get bonked.</p>`;
+    // the safe pouch (council fix round B): a brass bracket round the first cells with its rule on a tab, so you can
+    // see what survives a bonk without hovering; the cells keep their own rarity strips
+    const pouch = Math.min(G.pouchSlots, 5), pouchBox = pouch ? `<i class="lv-pouchbox" style="width:${pouch * 90 + 1}px" data-tip="Cheek pouch: whatever sits in these ${pouch} slots comes home even if you get bonked"><span>Pouch · kept on bonk</span></i>` : "";
+    body += `<div class="lv-sect">Pack <button class="b3 small" data-act="sort" data-tip="Most valuable first, so the cheek pouch keeps the best (R)">Sort <kbd>R</kbd></button></div><div class="lv-grid" data-drop="packGrid">${cells}${pouchBox}</div>`;
   }
   return `${BRK}<header class="lv-head"><h2>The Businessman</h2><small class="num">${home() ? `🍌 ${G.save.money}` : `${G.pack.length} of ${G.packSlots} slots`}</small></header><div class="tie"></div>
     <div class="lv-body">${body}</div>${home() ? "" : weightHtml()}`;
@@ -437,6 +440,7 @@ function themHtml() {
 function tagHtml() {
   const src = sel ?? hover, inst = itemAt(src);
   if (!src || !inst) {
+    if (!helpOn()) return `<div class="tag3 blank short"><span class="hole"></span><p class="lead">Click anything to read its tag.</p><p class="more"><kbd>H</kbd>Show the controls</p></div>`;
     return `<div class="tag3 blank"><span class="hole"></span><p class="lead">Click anything to read its tag.</p><ol>
       <li><kbd>Double-click</kbd>${target ? (home() ? "Wear it, or put it back in the locker" : "Take it, or put it back") : "Wear gear, or use a heal"}</li>
       <li><kbd>Drag</kbd>Move it between panels or onto a slot</li>
@@ -498,7 +502,7 @@ function tagHtml() {
   return `<div class="tag3" style="--rar:var(--rar-${d.rarity})"><span class="hole"></span>${iconHtml(inst, 200).replace('class="ico"', 'class="ico big"')}
     <h3>${esc(d.name)}</h3><div class="rar">${esc(cp.rarityLine)}</div>${cp.blurb ? `<p class="blurb">${esc(cp.blurb)}</p>` : ""}
     ${cp.lines?.length ? `<ul class="does stats">${cp.lines.map((l) => `<li class="${l.good ? "up" : "down"}">${esc(l.text)}</li>`).join("")}</ul>` : cp.does.length ? `<ul class="does">${cp.does.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}<ul class="facts">${facts.join("")}</ul>
-    ${acts.length ? `<div class="acts">${acts.join("")}</div>` : ""}${how ? `<p class="how">${esc(how)}</p>` : ""}</div>`.replace('<span class="emo"', '<span class="emo bigemo"');
+    ${acts.length ? `<div class="acts">${acts.join("")}</div>` : ""}${how && helpOn() ? `<p class="how">${esc(how)}</p>` : ""}</div>`.replace('<span class="emo"', '<span class="emo bigemo"');
 }
 /** a gun's tag: tier, class, the numbers that matter (with its fitted parts), and loaded / reserve when it is slotted */
 function gunTagHtml(src: Src, inst: string) {
@@ -523,7 +527,7 @@ function gunTagHtml(src: Src, inst: string) {
     <h3>${esc(def.name)}</h3><div class="rar">${esc(`${t.name} ${CLASS_LABEL[def.cls].toLowerCase()}${def.bound ? ", yours for good" : ""}`)}</div><p class="blurb">${esc(def.blurb)}</p>
     <ul class="does"><li>${esc(def.trait)}</li></ul><ul class="facts">${facts}</ul>${acts ? `<div class="acts">${acts}</div>` : ""}</div>`.replace('<span class="emo"', '<span class="emo bigemo"');
 }
-const keysHtml = () => home()
+const keysHtml = () => !helpOn() ? `<span><kbd>H</kbd>Controls</span><span><kbd>${home() ? "Esc" : target ? "E" : "Tab"}</kbd>Close</span>` : home()
   ? `<span><kbd>Click</kbd>Read the tag</span><span><kbd>Double-click</kbd>Wear or store</span><span><kbd>Drag</kbd>Move</span><span><kbd>R</kbd>Sort</span><span><kbd>Esc</kbd>Close</span>`
   : `<span><kbd>Click</kbd>Read the tag</span><span><kbd>Double-click</kbd>${target ? "Take or put back" : "Wear or use"}</span><span><kbd>Drag</kbd>Move</span><span><kbd>Ctrl</kbd>Split rounds</span><span><kbd>R</kbd>Sort</span><span><kbd>${target ? "E" : "Tab"}</kbd>Close</span>`;
 
@@ -545,12 +549,18 @@ function render() {
   renderTag();
   if (focus) (root.querySelector(`[data-src="${focus}"]`) as HTMLElement | null)?.focus({ preventScroll: true });
 }
+// the controls help (council fix round B): the first three times the screen opens, the blank tag, each item tag and
+// the key row spell out the controls; after that they collapse to one line and H brings them back for the session
+const HELP_SEEN = "bv_tag_help_seen";
+let helpToggle: boolean | null = null;
+const helpOn = () => helpToggle ?? +(localStorage.getItem(HELP_SEEN) ?? 0) < 3;
+function toggleHelp() { helpToggle = !helpOn(); tagKey = ""; renderTag(); const k = root?.querySelector(".lv-keys"); if (k) k.innerHTML = keysHtml(); sfx("ui"); }
 let tagKey = "";
 function renderTag() {
   if (!root) return;
   const src = sel ?? hover, inst = itemAt(src), en = src?.z === "them" ? entries()[src.i] : undefined;
   const k = (src ? key(src) : "") + (src && src === sel ? "!" : "") + "|" + (inst ?? "") + "|" + (target?.name ?? "") + "|" + G.mag + "/" + G.ammo + "|" + (en ? stackOf(en) : "") + "|" + (src?.z === "slot" || src?.z === "pack" ? (gear() ? Object.values(gear()).join() : "") : "") + "|" + JSON.stringify(G.save.guns) + G.loaded.join();
-  if (k === tagKey) return; tagKey = k;
+  if (k + helpOn() === tagKey) return; tagKey = k + helpOn();
   (root.querySelector(".lv-tagwrap") as HTMLElement).innerHTML = tagHtml();
 }
 
@@ -558,6 +568,7 @@ function renderTag() {
 export function openLoot(t: LootTarget | null) {
   const fresh = !root;
   if (root && target && target !== t) target.onClose?.();
+  if (!root) { try { localStorage.setItem(HELP_SEEN, String(+(localStorage.getItem(HELP_SEEN) ?? 0) + 1)); } catch { /* private mode: help stays */ } }
   target = t; sel = null; hover = null; sigLeft = sigThem = tagKey = "";
   if (G.scene === "raid") menuOpened("pack"); // the bar across the top; closes the map or a Jobs or Notes page
   if (!root) {
@@ -693,6 +704,7 @@ function onKey(e: KeyboardEvent) {
   const k = e.key.toLowerCase();
   if (k === "escape" || (k === "e" && target) || (k === "tab" && home())) { e.preventDefault(); e.stopPropagation(); closeLoot(); return; }
   if (k === "r" && !e.repeat) { e.stopPropagation(); sortMine(); return; }
+  if (k === "h" && !e.repeat) { e.stopPropagation(); toggleHelp(); return; }
   if (k === "control") root.classList.add("ctrl");
 }
 /** debug / test hooks: what the screen shows, by panel */

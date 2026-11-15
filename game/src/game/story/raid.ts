@@ -186,7 +186,7 @@ export function readNote(inst: string) {
   // a note that gives away a hiding place marks it on your map (and the cache is there from the next raid)
   const reveals = NOTES.find((n) => n.id === type)?.reveals;
   if (reveals && !unlocked(G.save, `cache:${reveals}`)) { qs(G.save).unlocks.push(`cache:${reveals}`); dirty = true; if (G.scene === "raid") hud.toast(`📍 Marked on your map: <b>${esc(CACHE_LABEL[reveals])}</b>. It'll be there next raid.`); }
-  if (first) { dirty = true; sfx("ui"); if (!list.length && G.scene === "raid") hud.toast(`📜 Note read: <b>${esc(itemDef(type).name)}</b>. Kept in your job log.`); }
+  if (first) { dirty = true; sfx("ui"); if (!list.length && G.scene === "raid") hud.toast(`📜 Note read: <b>${esc(itemDef(type).name)}</b>. Kept in your job log.`, "note"); }
   notify(list);
   if (G.scene !== "raid" && dirty) { dirty = false; try { G.save = commitSave(G.save); } catch {} }
 }
