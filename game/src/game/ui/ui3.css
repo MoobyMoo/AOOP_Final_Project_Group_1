@@ -622,3 +622,5 @@ html.ui-short body:has(.mb3) .lv-tagwrap{top:108px}
 .tag3.blank.short{padding-bottom:18px}
 .tag3 .more{display:flex;align-items:center;justify-content:center;gap:8px;margin:6px 0 0;font:600 17px/1 var(--a-font);color:var(--a-dim)}
 .tag3 .more kbd{margin:0}
+/* a note merged under a banner keeps the line's size: its item name is bold, not a second title */
+.h3-banner small.n b{display:inline;font:inherit;font-weight:700;letter-spacing:0;white-space:normal;color:var(--a-ink)}
