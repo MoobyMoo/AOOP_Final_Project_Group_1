@@ -1094,5 +1094,101 @@
    1.5,
    1.034
   ]
+ },
+ "lockbox_fine": {
+  "name": "Standard Lockbox",
+  "kind": "item",
+  "tris": 950,
+  "materials": 3,
+  "dims_m": [
+   0.264,
+   0.201,
+   0.2
+  ],
+  "glb_bytes": 46348
+ },
+ "lockbox_uncommon": {
+  "name": "Premium Lockbox",
+  "kind": "item",
+  "tris": 1038,
+  "materials": 3,
+  "dims_m": [
+   0.264,
+   0.206,
+   0.204
+  ],
+  "glb_bytes": 50344
+ },
+ "lockbox_rare": {
+  "name": "Executive Lockbox",
+  "kind": "item",
+  "tris": 1162,
+  "materials": 4,
+  "dims_m": [
+   0.264,
+   0.208,
+   0.204
+  ],
+  "glb_bytes": 57124
+ },
+ "lockbox_epic": {
+  "name": "Boardroom Lockbox",
+  "kind": "item",
+  "tris": 1366,
+  "materials": 4,
+  "dims_m": [
+   0.264,
+   0.208,
+   0.204
+  ],
+  "glb_bytes": 63100
+ },
+ "paper": {
+  "name": "Office Paper",
+  "kind": "item",
+  "tris": 432,
+  "materials": 3,
+  "dims_m": [
+   0.234,
+   0.353,
+   0.069
+  ],
+  "glb_bytes": 22408
+ },
+ "ink": {
+  "name": "Ink Cartridge",
+  "kind": "item",
+  "tris": 380,
+  "materials": 4,
+  "dims_m": [
+   0.108,
+   0.057,
+   0.109
+  ],
+  "glb_bytes": 21520
+ },
+ "premium_bunch": {
+  "name": "Premium Bunch",
+  "kind": "item",
+  "tris": 1356,
+  "materials": 4,
+  "dims_m": [
+   0.401,
+   0.247,
+   0.232
+  ],
+  "glb_bytes": 43964
+ },
+ "machine_parts": {
+  "name": "Machined Parts",
+  "kind": "item",
+  "tris": 900,
+  "materials": 1,
+  "dims_m": [
+   0.264,
+   0.224,
+   0.061
+  ],
+  "glb_bytes": 54720
  }
 }

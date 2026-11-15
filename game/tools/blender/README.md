@@ -510,3 +510,61 @@ One node differs: `coil` is on its own emissive material `zap_glow` (`kp_common.
 The meshes, icons and names are in. Game data that is a design call is not: the Zapper has no entry in
 `combat/guns.ts` or `GUN_GLBS`, the new gear is in `EQUIP` and `WEARABLES` but in no loot table, and `ContainerType`
 does not list `treasure` or `alien_pod` (`asset("cont_treasure")` works; `container("treasure")` needs the type added).
+
+## The factory floor, the Fence's wheel and coin, the economy items (`build/vault_factory.py`, `tools/items/models_econ.py`, `tools/blender/factory/`)
+
+Progression v0.2. The node contract is `src/game/home/factory-models.md`; `src/game/home/factory-models.ts` dresses
+the models for the game.
+
+```
+B=/home/moo/.local/bin/blender
+cp public/models/build/vault.glb /tmp/vault_head.glb; cp tools/blender/build/manifest/vault.json /tmp/vault_manifest_head.json
+$B -b --factory-startup --python-exit-code 1 --python tools/blender/build/build.py -- --group vault            # every vault piece, vault.blend
+cp public/models/build/vault.glb /tmp/vault_new.glb
+python3 tools/blender/build/glb_graft.py /tmp/vault_new.glb /tmp/vault_head.glb public/models/build/vault.glb fac_desk   # put the committed desk back (below)
+python3 tools/blender/build/glb_diff.py /tmp/vault_head.glb public/models/build/vault.glb                    # only the pieces you meant to change may differ
+python3 tools/blender/build/merge_manifest.py
+IDS=lockbox_fine,lockbox_uncommon,lockbox_rare,lockbox_epic,paper,ink,premium_bunch,machine_parts
+$B -b --factory-startup --python-exit-code 1 --python tools/items/build.py -- --only $IDS                       # item GLBs, items_preview.blend
+$B -b spikes/items/items_preview.blend --python-exit-code 1 --python tools/items/render.py && python3 tools/items/compose.py --only $IDS
+tools/blender/factory/gate.sh                                                                                  # asset QA, coplanar, three.js checks
+npm run build && npx vite preview --host --port 5358 &
+BASE=http://127.0.0.1:5358 node tools/factorycheck.mjs --shots research/look/factory                           # the models in the running game
+$B -b --factory-startup --python-exit-code 1 -P tools/blender/factory/render_factory.py -- /tmp/factory_shots 600
+python3 tools/blender/factory/sheet_factory.py /tmp/factory_shots research/look/factory                        # review_sheet.png and its strips
+```
+
+**Rebuilding the vault group.** Every vault piece rebuilds byte-identical except `fac_desk` (its paper balls are
+hulls). `glb_graft.py` only swaps pieces that exist in both files, so a new piece cannot be grafted in: build the
+group, then graft the committed `fac_desk` back into the new file, as above. If the desk's entry in
+`manifest/vault.json` moved, restore it from the copy.
+
+**One layout for the four lines**, so they read as a family from the bunker camera: the hopper at the back left with
+what the line eats showing in it, a roller conveyor across the front, the output tray at the front right, the line's
+machine along the back. `vault_factory.py` `layout()` places the shared stations from the inside size.
+
+| Asset | Cells | Tris | Parts beyond the shared ones | Notes |
+|---|---|---|---|---|
+| `fac_ripen` | 3 x 2 | 2,308 | `ripening_racks`, `heat_lamp` | 2.14 m high. The lamp is on the `emissive` material with its origin at its centre |
+| `fac_bottler` | 4 x 2 | 2,470 | `bottle_line`, `filler_nozzle` | The jar is on `glass`. The nozzle rests at y 1.347 and travels 0.08; its rods stay 8 cm inside the manifold at the bottom |
+| `fac_scrappress` | 3 x 2 | 2,378 | `press_bed`, `press_ram` | The ram rests at y 1.13 and travels 0.22; its rod stays 4 cm inside the crosshead at the bottom |
+| `fac_coupon` | 3 x 2 | 1,728 | `printer_roller_0..1`, `coupon_stack`, `ink_tank` | The printing rollers lie along x |
+| `fence_roulette` | on the counter | 1,688 | `roulette_top` | Origin under its foot. One lathe facet a pocket, the rotor turned half a pocket so the frets fall between them |
+| `fence_coin` | on the counter | 484 | none | Origin at its centre, heads up. All `gloss` |
+
+Shared parts on every line: `hopper`, `conveyor`, `roller_0..n` (6 on a 3-wide line, 9 on the bottler), `output_tray`,
+`tray_slot0..5`, `machine`. A roller's origin is on its axle and it has two dark facets, so its turning shows. Tray
+slots are `ghost` parts: they are lit as if alone, and the tray carries no shadow of a batch that is hidden.
+
+**Names in the file.** The four lines share part names, so their assets are not `bare`: the nodes are
+`fac_ripen__roller_0` and so on, and the kit loader renames each direct child to its part name. That is why every
+driven part is a direct child of the asset. `roulette_top` is bare, like the kit's older parts.
+
+**Items** (`models_econ.py`, built by `tools/items/build.py` like the other loot): `lockbox_fine` 950 tris,
+`lockbox_uncommon` 1,038, `lockbox_rare` 1,162, `lockbox_epic` 1,366, `paper` 432, `ink` 380, `premium_bunch` 1,356,
+`machine_parts` 900. The ids are the loot ids, listed in `GLBS` (`loot/ground.ts`) and `ICON_IDS` (`ui/icons.ts`).
+
+**QA habits that bit here.** A conveyor's goods must each stand over a roller: one over a gap is a floating part. A
+lathe that starts at its outer rim and is capped lays that cap across everything inside it: run the profile pole to
+pole. A wrapper band and the stack it wraps share their bottom plane: sink the band 4 mm. A rail flush with the edge
+of the floor it frames shares that edge's plane: stand it 5 mm proud.

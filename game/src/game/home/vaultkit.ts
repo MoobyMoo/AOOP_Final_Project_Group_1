@@ -11,6 +11,9 @@
 // NODES   every moving or switchable part keeps its name: pod_door, pod_needle, pod_lamp, pod_glass, board_face,
 //         press_wheel, gen_wheel, gen_lamp, fx_mag, fx_pack, fx_heart, neon, bell, mirror_glass, bp_sheet, sconce_bulb,
 //         door_wheel, slot0..8 (trophy points).
+//         The factory lines (fac_ripen, fac_bottler, fac_scrappress, fac_coupon) and the Fence's props (fence_roulette,
+//         fence_coin) have their own list in home/factory-models.md; their part nodes are named <asset>__<part> in the
+//         file, because the four lines share part names, and are found by part name like the rest.
 // MATS    matte, gloss (polished brass and lacquer), glass, emissive. The vault is indoors, so its materials leave out
 //         the canopy cookie that the island's kit materials carry.
 import * as THREE from "three";

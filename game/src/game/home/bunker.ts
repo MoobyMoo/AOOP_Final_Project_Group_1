@@ -356,5 +356,7 @@ function cellToScreen(x: number, z: number) {
 export const homeApi = {
   act, open: (id: string) => { const s = stations.find((q) => q.id === id); if (s) open(s); }, panelOpen: () => !!panel || lootOpen() || buildOpen() || launching, pos: pp,
   refresh: () => { sync(); money(); }, stations: () => stations.map(({ id, x, z, uid }) => ({ id, x, z, uid })), launching: () => launching,
+  /** a built facility's scene object (dev checks: tools/factorycheck.mjs reads its named nodes) */
+  model: (uid: number) => objects.get(uid) ?? null,
   build: { open: () => openBuildMode(), close: closeBuild, choose, confirmAt, startMove, packSelected, state: buildState, cellToScreen, cells: (uid: number) => { const it = G.save.base.items.find((i) => i.uid === uid); const d = it && defOf(it.def); return d && it ? cellsOf(d, it.x, it.z, it.r) : []; } },
 };
