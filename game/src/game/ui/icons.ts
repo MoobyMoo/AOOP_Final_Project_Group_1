@@ -35,6 +35,8 @@ export const ICON_IDS: string[] = [
   "tricorn", "pirate_bandana", "pirate_coat", "cutlass", "zapper", "cont_treasure", "cont_alien_pod", "npc_robot_r1",
   // Progression v0.2 (tools/items/models_econ.py): the sealed lockboxes by tier, the factory's inputs and outputs
   "lockbox_fine", "lockbox_uncommon", "lockbox_rare", "lockbox_epic", "paper", "ink", "premium_bunch", "machine_parts",
+  // the story bible's plants (tools/items/models_story.py): the Warden's crate, Barney's bottles, the saucer's voucher
+  "warden_crate", "empty_bottle", "bottle_note", "voucher",
 ];
 
 const KNOWN = new Set(ICON_IDS);

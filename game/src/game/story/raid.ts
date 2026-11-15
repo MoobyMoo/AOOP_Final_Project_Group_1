@@ -27,6 +27,9 @@ import { createSearch } from "../loot/search";
 import { block } from "../world/grid";
 import { groundHeight } from "../world/terrain";
 import { isBoss } from "../ai/boss";
+import { asset as kitAsset } from "../world/kit_build";
+import { kitMaterial } from "../world/kitutil";
+import { labelMat, setLabel } from "./labels";
 import { supplyDropIn, supplyDropArea } from "../world/interact";
 import { floatText, burst } from "../../fx";
 import { npcRig, NPCS, CHATTER } from "./npcs";
@@ -277,7 +280,7 @@ function slip(c: Crate, item: string) {
   c.items?.push(inst);
 }
 function startPlants() {
-  plantSeen = new Set();
+  plantSeen = new Set(); voucherCard = null;
   // Barney's bottles: after "Bottle Post", one washes up per raid on the tide line (in order, until all three are read)
   if (unlocked(G.save, "bottles:washing")) {
     const next = BOTTLE_NOTES.find((n) => !readOrHeld(n));
@@ -303,11 +306,38 @@ function stepPlants() {
     }
   }
   for (const c of G.crates) {
-    // the saucer's sealed pod holds a laminated voucher (until you've read it)
-    if (c.socket === "alien-pod" && !plantSeen.has("voucher") && !c.started && !readOrHeld("note_alien_voucher")) { plantSeen.add("voucher"); slip(c, "note_alien_voucher"); }
-    // R-1's panel prints a strip of tape before the parts drop
-    if (c.socket === "robot-panel" && c.started && !plantSeen.has("tape")) { plantSeen.add("tape"); tape("ASSET LOCATED. 1 SUIT. 1 BRIEFCASE. 1 BOWLER. VALUE: PENDING. OWNER: PENDING. COUNTING."); }
+    // the saucer's sealed pod holds a laminated voucher (until you've read it): the card lies in the pod while it's there
+    if (c.socket === "alien-pod" && !plantSeen.has("voucher") && !c.started && !readOrHeld("note_alien_voucher")) { plantSeen.add("voucher"); slip(c, "note_alien_voucher"); voucherCard = hang(c.obj, "voucher_slot", "prop_voucher"); if (voucherCard) voucherCard.rotation.y = 0.35; }
+    if (c.socket === "alien-pod" && voucherCard && !holds(c, "note_alien_voucher")) { voucherCard.removeFromParent(); voucherCard = null; }
+    // R-1's panel prints a strip of tape before the parts drop: it hangs out of the slot on its chest, and reads on the HUD
+    if (c.socket === "robot-panel" && c.started && !plantSeen.has("tape")) {
+      plantSeen.add("tape"); tape("ASSET LOCATED. 1 SUIT. 1 BRIEFCASE. 1 BOWLER. VALUE: PENDING. OWNER: PENDING. COUNTING.");
+      const strip = hang(c.obj, "tape_slot", "prop_tape_strip");
+      if (strip) setLabel(strip, "tape_label", labelMat(64, 448, "#f6f1e2", (x, w, h) => { // printed down the strip, a line to a row
+        x.fillStyle = "#1f1d1a"; x.font = '700 15px "IBM Plex Mono", monospace';
+        ["ASSET", "LOCATED", "", "1 SUIT", "1 CASE", "1 BOWLER", "", "VALUE:", "PENDING", "OWNER:", "PENDING", "", "COUNT", "ING..."].forEach((line, i) => x.fillText(line, w / 2, 26 + i * 30, w - 6));
+        void h;
+      }));
+    }
   }
+}
+let voucherCard: THREE.Object3D | null = null;
+/** is this item still in the lootable (not yet taken out of its search)? */
+const holds = (c: Crate, type: string) => {
+  const ss = c.session as unknown as { slots: { item: string; taken: boolean }[] } | null | undefined;
+  return ss ? ss.slots.some((q) => !q.taken && itemType(q.item) === type) : !!c.items?.some((i) => itemType(i) === type);
+};
+/** a small kit prop on a raid prop's named point (R-1's tape_slot, the pod's voucher_slot: tools/blender/build/g_factions.py).
+ *  It is a child of that prop, so it goes when the prop is cleared at the next raid (ai/raid-events.ts disposeProp) */
+function hang(on: THREE.Object3D | undefined, slot: string, name: string): THREE.Object3D | null {
+  const at = (on?.userData.parts as Record<string, THREE.Object3D> | undefined)?.[slot];
+  if (!on || !at) return null;
+  try {
+    const b = kitAsset(name), root = b.parts.root;
+    for (const p of b.pieces) { const m = new THREE.Mesh(p.geo, kitMaterial(p.mat)); m.castShadow = m.receiveShadow = true; m.userData.ownedGeometry = true; root.add(m); }
+    root.position.copy(at.position); on.add(root);
+    return root;
+  } catch (e) { console.warn(`story plant ${name}: kit missing`, e); return null; }
 }
 function tape(text: string) {
   const layer = document.querySelector("#ui .ui-ref.h3"); if (!layer) return;

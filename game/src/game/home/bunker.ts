@@ -404,5 +404,7 @@ export const homeApi = {
   refresh: () => { sync(); money(); }, stations: () => stations.map(({ id, x, z, uid }) => ({ id, x, z, uid })), launching: () => launching,
   /** a built facility's scene object (dev checks: tools/factorycheck.mjs reads its named nodes) */
   model: (uid: number) => objects.get(uid) ?? null,
+  /** the vault's close-shot rig (dev captures: tools/plantcheck.mjs frames the story plants with it) */
+  cam: camShot,
   build: { open: () => openBuildMode(), close: closeBuild, choose, confirmAt, startMove, packSelected, state: buildState, cellToScreen, cells: (uid: number) => { const it = G.save.base.items.find((i) => i.uid === uid); const d = it && defOf(it.def); return d && it ? cellsOf(d, it.x, it.z, it.r) : []; } },
 };

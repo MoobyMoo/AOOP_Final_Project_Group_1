@@ -1190,5 +1190,53 @@
    0.061
   ],
   "glb_bytes": 54720
+ },
+ "warden_crate": {
+  "name": "The Warden's Crate",
+  "kind": "item",
+  "tris": 1424,
+  "materials": 1,
+  "dims_m": [
+   0.73,
+   0.47,
+   0.486
+  ],
+  "glb_bytes": 88048
+ },
+ "empty_bottle": {
+  "name": "Empty Bottle",
+  "kind": "item",
+  "tris": 248,
+  "materials": 2,
+  "dims_m": [
+   0.082,
+   0.076,
+   0.322
+  ],
+  "glb_bytes": 11488
+ },
+ "bottle_note": {
+  "name": "Bottle with a Note",
+  "kind": "item",
+  "tris": 492,
+  "materials": 2,
+  "dims_m": [
+   0.312,
+   0.173,
+   0.089
+  ],
+  "glb_bytes": 19660
+ },
+ "voucher": {
+  "name": "Laminated Voucher",
+  "kind": "item",
+  "tris": 172,
+  "materials": 3,
+  "dims_m": [
+   0.162,
+   0.112,
+   0.01
+  ],
+  "glb_bytes": 12800
  }
 }
