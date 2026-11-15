@@ -51,6 +51,7 @@ import "./story/story.css";
 import { setRaidDestination, storyRaidEnd, storyPanelOpen } from "./story/raid";
 import { playIntro, introRunning } from "./story/intro";
 import { qs } from "./core/quests";
+import { beginTutorial } from "./story/tutorial";
 import { slipExtrasHtml } from "./home/econ-ui";
 
 const QS = new URLSearchParams(location.search);
@@ -155,7 +156,9 @@ function neutral() { const i = G.intent; i.move = { x: 0, z: 0 }; i.fire = i.fir
   exits: () => exits.map((e) => ({ id: e.id, x: e.x, z: e.z, ...exitStatus(e) })), spawn: () => lastSpawn };
 
 /** the arrival plays once per save: after the creator on a new save (story/intro.ts); ?intro replays it for captures */
-const arrive = () => (!qs(G.save).intro && !G.bot) || QS.has("intro") ? playIntro(() => goHome()) : goHome();
+/** a new player: the arrival, then Uncle Barney's tutorial starts in the vault (story/tutorial.ts). ?notutorial skips it */
+const home = () => { if (!G.bot && !QS.has("notutorial")) beginTutorial(); goHome(); };
+const arrive = () => (!qs(G.save).intro && !G.bot) || QS.has("intro") ? playIntro(home) : home();
 if (QS.has("raid")) { G.save.lookDone = true; setRaidDestination("beach"); startRaid(onRaidEnd); setMusic("raid"); }
 else if (!G.save.lookDone) openCreator(() => arrive(), bunkerScene);
 else if (QS.has("intro")) arrive();

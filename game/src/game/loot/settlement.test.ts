@@ -306,5 +306,22 @@ assert(advanceExit(EXIT_DEFS.hatch, 2, 1, { inside: true, alive: false, open: tr
   assert(settled.reserved.some(inst => itemType(inst) === "keeper_carving") && settled.trophies.includes("keeper_carving"), "the raid settlement brings the carving home (and onto the trophy wall)");
   assert(payQuest(settled, "keeper_lanterns", { pack: [], slots: 8 }) === null, "a paid raid job can't be paid again");
 }
+{ // Uncle Barney's steps pay themselves once (turnIn "auto"), at home or into the live pack in a raid
+  const { startTutorial, advanceTutorial, tutorialStep, questEvent: qev } = await import("../core/quests");
+  const home = commitSave(migrate(null)); startTutorial(home);
+  for (const act of ["walk", "sprint", "dash"]) qev(home, { t: "act", act });
+  assert(questStatus(home, "barney_legs") === "ready", "walking, running and a dash make step 1 ready");
+  const p1 = payQuest(home, "barney_legs"); assert(!!p1 && p1.record.money === 0 && qs(p1.save).done.includes("barney_legs"), "step 1 pays itself at home (no money)");
+  assert(payQuest(p1!.save, "barney_legs") === null, "and only once");
+  const s2 = p1!.save; advanceTutorial(s2); assert(tutorialStep(s2)?.id === "barney_pod", "step 2 follows");
+  // a raid step with money: Self-Defence pays into the raid (the wallet), the ledger keeps the raid id
+  const raidSave = beginRaid(s2, "tut-raid", [], s2.gear);
+  qs(raidSave).done.push("barney_pod", "barney_crate", "barney_note"); qs(raidSave).active = ["barney_fight"];
+  qev(raidSave, { t: "act", act: "reload" }); qev(raidSave, { t: "ko", kind: "wild", boss: false });
+  const m0 = raidSave.money, p5 = payQuest(raidSave, "barney_fight", { pack: [], slots: 8 });
+  assert(!!p5 && p5.save.money === m0 + 10 && p5.record.raid === "tut-raid", "Self-Defence pays 🍌 10 in the raid, recorded against it");
+  assert(payQuest(p5!.save, "barney_fight", { pack: [], slots: 8 }) === null, "a paid step can't pay twice");
+  validateOwnership(p5!.save);
+}
 console.log(`Settlement self-test: PASS (${checks} checks; 150 seeds × 100 operations, migration, reload, capacity, delivery, crafting, fares, atomic failure, extraction, job payouts)`);
 await import("./economy.test"); // Progression v0.2: factory, wagers, Double or Nothing, lockboxes (all conserved)

@@ -10,7 +10,8 @@ import { G } from "../core/state";
 import { save } from "../core/save";
 import { sfx } from "../core/audio";
 import { floatText, burst } from "../../fx";
-import { accept, qs, questOf, radioIn, track, type NpcId } from "../core/quests";
+import { accept, jobsOf, qs, questOf, radioIn, track, type NpcId } from "../core/quests";
+import { barneyPending } from "./tutorial";
 import { payQuest } from "../core/settlement";
 import { NPCS, BARKS, CHATTER, npcRig } from "./npcs";
 import { dialogueHtml, esc, questLogHtml } from "./dialogue";
@@ -55,12 +56,37 @@ export function syncNpcs(scene: THREE.Scene, facObj: (id: string) => THREE.Objec
     } else continue;
     scene.add(rig.root);
   }
+  // Uncle Barney: by the pod's landing spot while he's teaching you (he met you at the bottom of the hatch), back in his
+  // armchair corner after (its starter station opens his dialogue)
+  const teaching = qs(G.save).tutorial === "on", rig = rigOf("barney");
+  const at = teaching ? new THREE.Vector3(2.1, 0, -7.1) : new THREE.Vector3(-14.1, 0, -10.6), yaw = teaching ? -0.7 : 0.55;
+  rig.root.position.copy(at); rig.root.rotation.y = yaw; placed.push({ id: "barney", rig, free: teaching, at, yaw }); scene.add(rig.root);
+  npcBlockers.push({ x: at.x, z: at.z, r: 0.45 });
+  if (teaching) stations.push({ id: "talk", npc: "barney", x: at.x, z: at.z, label: "Talk to Uncle Barney", rect: { x0: at.x - 0.4, x1: at.x + 0.4, z0: at.z - 0.4, z1: at.z + 0.4 } });
 }
+// the tutorial ended or was skipped: Barney goes back to his armchair
+addEventListener("bv:tutorial", () => api?.refresh());
+addEventListener("bv:tutorial-end", () => api?.refresh());
 /** scripted reactions by NPC (home/econ-ui.ts sets and clears them): up = head pitched up 0..1, act and its clock t (s) */
 export const npcReact: Partial<Record<NpcId, { up: number; act: "none" | "wince" | "cheer"; t: number }>> = {};
 const RQ = new THREE.Quaternion(), RX = new THREE.Vector3(1, 0, 0);
+/** the "!" over someone with work for you (Duckov's quest-giver marker: shown while a job is on offer or ready) */
+const marks = new Map<NpcId, THREE.Sprite>();
+let markTex: THREE.CanvasTexture | null = null;
+function markOf(id: NpcId) {
+  let m = marks.get(id);
+  if (!m) {
+    if (!markTex) { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d")!; x.fillStyle = "#ff8a2a"; x.beginPath(); x.arc(32, 32, 26, 0, 7); x.fill(); x.strokeStyle = "#24201c"; x.lineWidth = 5; x.stroke(); x.fillStyle = "#fff8ec"; x.font = "900 42px sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("!", 32, 35); markTex = new THREE.CanvasTexture(c); markTex.colorSpace = THREE.SRGBColorSpace; }
+    m = new THREE.Sprite(new THREE.SpriteMaterial({ map: markTex, depthTest: false, toneMapped: false })); m.scale.setScalar(0.55); m.renderOrder = 20; marks.set(id, m);
+  }
+  return m;
+}
+const hasWork = (id: NpcId) => id === "barney" ? qs(G.save).tutorial === "on" || barneyPending().length > 0 : jobsOf(G.save, id).some((j) => j.st === "available" || j.st === "ready");
+let workT = 0, work = new Set<NpcId>();
 /** per render frame: idle, heads turned toward you when you're near */
 export function poseNpcs(time: number, pp: THREE.Vector3) {
+  if ((workT -= 1 / 60) <= 0) { workT = 0.5; work = new Set(placed.map((p) => p.id).filter(hasWork)); }
+  for (const p of placed) { const m = markOf(p.id); if (work.has(p.id)) { if (m.parent !== p.rig.root.parent) p.rig.root.parent?.add(m); m.visible = true; p.rig.sockets.head.getWorldPosition(m.position); m.position.y += 0.75 + Math.sin(time * 3) * 0.06; } else m.visible = false; }
   for (const p of placed) {
     const d = Math.hypot(pp.x - p.at.x, pp.z - p.at.z), look = Math.atan2(pp.x - p.at.x, pp.z - p.at.z);
     const dy = Math.atan2(Math.sin(look - p.yaw), Math.cos(look - p.yaw)), face = d < 7 ? p.yaw + THREE.MathUtils.clamp(dy, -1.2, 1.2) : p.yaw;

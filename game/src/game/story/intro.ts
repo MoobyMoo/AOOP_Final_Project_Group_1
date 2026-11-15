@@ -25,7 +25,7 @@ const SHOTS: Shot[] = [
     focus: (k) => V(lerp(10, 2, k), 102.5), rig: (k) => ({ x: lerp(12, 1, ease(k)), z: lerp(103.4, 102.2, k), yaw: -Math.PI / 2 - 0.1, action: "run", speed: 3.6 }) },
   { dur: 3.2, caption: "Every empire starts with a hole in the ground.", cam: { pitch: 50, yaw: -30, dist: 22 },
     focus: () => V(-6, 101.5), rig: (k) => k < 0.6 ? { x: lerp(1, -6.6, ease(k / 0.6)), z: lerp(102.2, 101.6, k / 0.6), yaw: -Math.PI / 2, action: "run", speed: 3.4 } : { x: -6.6, z: 101.6, yaw: -Math.PI / 2 - 0.4, action: "idle" } },
-  { dur: 2.4, caption: "Under the sand: an empty vault. Prime real estate.", cam: { pitch: 62, yaw: -30, dist: 18 }, focus: () => V(-7.6, 101.8), rig: (k) => ({ x: lerp(-6.6, -8, k), z: lerp(101.6, 102, k), y: -k * 1.6, yaw: Math.PI, action: "idle" }) },
+  { dur: 2.4, caption: "Under the sand: an empty vault. Prime real estate. Almost empty.", cam: { pitch: 62, yaw: -30, dist: 18 }, focus: () => V(-7.6, 101.8), rig: (k) => ({ x: lerp(-6.6, -8, k), z: lerp(101.6, 102, k), y: -k * 1.6, yaw: Math.PI, action: "idle" }) },
 ];
 export const INTRO_SECONDS = SHOTS.reduce((a, s) => a + s.dur, 0);
 

@@ -14,15 +14,18 @@
 import type { SaveV1 } from "../contracts";
 import { itemType } from "../loot/instances";
 
-export type NpcId = "sal" | "fence" | "radio" | "keeper";
-export type KoKind = "wild" | "bandit" | "brute" | "boss";
+export type NpcId = "sal" | "fence" | "radio" | "keeper" | "barney";
+export type KoKind = "wild" | "bandit" | "brute" | "boss" | "any";
 export type TaskDef =
   | { t: "fetch"; item: string; n: number; text: string; where?: string }
   | { t: "extract"; dest?: string; n: number; text: string }
   | { t: "visit"; area: string; text: string }
   | { t: "ko"; kind: KoKind; n: number; text: string }
   | { t: "note"; note: string; text: string; where?: string }
-  | { t: "build"; facility: string; text: string };
+  | { t: "build"; facility: string; text: string }
+  /** a tutorial action, detected where it happens (story/tutorial.ts): walk, sprint, dash, deploy, open, take, reload,
+   *  map, sell. Duckov's tasks for its guide's intro chain are the same kind of "do the thing once" checks */
+  | { t: "act"; act: string; n: number; text: string };
 /** unlock keys: dest:<destination id>, stock:<item id> (Sal's shop), fac:<facility id>, secret:<id>. flag:salMovedIn
  *  sets the old save flag (Sal's shop opens and his neon sign lights) */
 export type RewardDef = { t: "money"; n: number } | { t: "item"; item: string; n: number } | { t: "unlock"; key: string; text: string };
@@ -34,8 +37,11 @@ export type QuestDef = {
   offer: string[]; progress: string; done: string[];
   /** finished quests this one needs (all of them) */
   requires: string[];
-  /** where you hand it in: at home (the stash) or to a raid NPC (from your pack) */
-  turnIn: "home" | "raid";
+  /** where you hand it in: at home (the stash), to a raid NPC (from your pack), or "auto": it pays itself the moment its
+   *  tasks are done, wherever you are (Duckov's Reward.AutoClaim; Uncle Barney's tutorial steps) */
+  turnIn: "home" | "raid" | "auto";
+  /** a tutorial step (Uncle Barney's intro chain): accepted and paid automatically, in order */
+  tutorial?: boolean;
   tasks: TaskDef[]; rewards: RewardDef[];
   /** the Radio Operator's hint when you start a raid with this job tracked */
   hint?: string;
@@ -45,6 +51,64 @@ export type QuestDef = {
 // Sal teaches the loop (loot, extract, sell, build) and opens the plantation road; the Radio Operator opens the cove
 // and the ammo press; Sal points at the boss; the Grove Keeper points at a secret.
 export const QUESTS: QuestDef[] = [
+  // ---- Uncle Barney's intro chain: the tutorial (Duckov's Jeff, research/duckov-re/TUTORIAL_FINDINGS.md). One concept
+  // per step, each finished by doing it; each step pays itself and hands you the next. Sal's work opens after the last.
+  { id: "barney_legs", giver: "barney", title: "Stretch Your Legs", turnIn: "auto", tutorial: true, requires: [],
+    brief: "Walk about the vault, run a little, dash once.",
+    offer: ["Well. A suit. Haven't seen one of those down here since mine.", "Name's Barney. Accountant, retired. Exile, not retired.", "Legs first. Walk about, run a bit, hop. Old bones like to watch."],
+    progress: "WASD walks. Shift runs. Space hops. That's the whole manual.",
+    done: ["Good. You move like a man with creditors."],
+    tasks: [{ t: "act", act: "walk", n: 1, text: "Walk around the vault (W A S D)" }, { t: "act", act: "sprint", n: 1, text: "Run (hold Shift while walking)" }, { t: "act", act: "dash", n: 1, text: "Dash (Space)" }],
+    rewards: [], hint: "WASD to walk, Shift to run, Space to dash." },
+  { id: "barney_pod", giver: "barney", title: "Mind the Gap", turnIn: "auto", tutorial: true, requires: ["barney_legs"],
+    brief: "Ride the Banana Express up to Exile Beach.",
+    offer: ["That brass tube is the Banana Express. It fires you up to the island.", "Walk in, press E, pick Exile Beach. It's free. The beach always is."],
+    progress: "The tube. E. Exile Beach. Launch. Keep your arms in.",
+    done: ["Up you go. Mind your head on the pipe."],
+    tasks: [{ t: "act", act: "deploy", n: 1, text: "Launch to Exile Beach from the Banana Express" }],
+    rewards: [], hint: "Walk to the pod and press E. Pick Exile Beach, then Launch." },
+  { id: "barney_crate", giver: "barney", title: "Crates First", turnIn: "auto", tutorial: true, requires: ["barney_pod"],
+    brief: "Open a crate, let the search run, and take something.",
+    offer: ["I left a crate by the hatch. Old habit."],
+    progress: "Crates first, questions later.",
+    done: ["See? Free money. Well. Free coconut."],
+    tasks: [{ t: "act", act: "open", n: 1, text: "Open a crate (walk up, press E)" }, { t: "act", act: "take", n: 1, text: "Take something from it (double-click or drag)" }],
+    rewards: [], hint: "Walk up to the crate and press E. Things show up as the search runs: double-click one to take it." },
+  { id: "barney_note", giver: "barney", title: "Read the Fine Print", turnIn: "auto", tutorial: true, requires: ["barney_crate"],
+    brief: "Read the note Barney left in the crate.",
+    offer: ["There's a note in there. Read it. I wrote it on my good paper."],
+    progress: "Tab opens your pack. Click the note.",
+    done: ["Fine print. Always read the fine print. That's how they got me."],
+    tasks: [{ t: "note", note: "note_barney_welcome", text: "Read Barney's welcome note (Tab, then click it)" }],
+    rewards: [], hint: "Take the note, press Tab, and click it to read it." },
+  { id: "barney_fight", giver: "barney", title: "Self-Defence", turnIn: "auto", tutorial: true, requires: ["barney_note"],
+    brief: "Reload once, then knock out a wild monkey: shoot it, or bonk it with the briefcase.",
+    offer: ["There's a wild one nosing about. Unarmed. Mostly."],
+    progress: "Right mouse aims, left mouse shoots, R reloads. Or the briefcase, V. Very persuasive, briefcases.",
+    done: ["Out cold. He'll wake up with a headache and a grudge. Search his pockets."],
+    tasks: [{ t: "act", act: "reload", n: 1, text: "Reload (R)" }, { t: "ko", kind: "any", n: 1, text: "Knock out a monkey (shoot, or swing the briefcase with V)" }],
+    rewards: [{ t: "money", n: 10 }], hint: "Right-click to aim, click to shoot, R to reload. Or swing the briefcase with V." },
+  { id: "barney_home", giver: "barney", title: "The Way Home", turnIn: "auto", tutorial: true, requires: ["barney_fight"],
+    brief: "Open the map, find the hatch, and stand in its ring to get home.",
+    offer: ["Now the important part. Getting home with it."],
+    progress: "M for the map. The hatch ring is home. Stand in it and count to five.",
+    done: ["Home and dry. Most people's first trip ends in a stretcher."],
+    tasks: [{ t: "act", act: "map", n: 1, text: "Open the map (M)" }, { t: "extract", n: 1, text: "Get home: stand in the hatch ring" }],
+    rewards: [{ t: "money", n: 15 }], hint: "Press M for the map. Walk back to the hatch and stand in the ring until it fills." },
+  { id: "barney_window", giver: "barney", title: "Open a Window", turnIn: "auto", tutorial: true, requires: ["barney_home"],
+    brief: "Build the Fence's teller window at the blueprint desk.",
+    offer: ["Loot's no good in a sack. You need a buyer.", "There's a fellow who'll buy anything through a window. Build him one. The blueprint desk, there."],
+    progress: "B, or the blueprint desk. The Fence's window costs nothing. Like his conscience.",
+    done: ["There he is. Don't make eye contact, he'll charge you for it."],
+    tasks: [{ t: "build", facility: "fence", text: "Build the Fence's Teller Window (B, or the blueprint desk)" }],
+    rewards: [], hint: "Press B or use the blueprint desk. Pick the Fence's window, aim at the floor, click." },
+  { id: "barney_sell", giver: "barney", title: "Cash Is King", turnIn: "auto", tutorial: true, requires: ["barney_window"],
+    brief: "Sell your haul at the Fence's window.",
+    offer: ["Now sell him something. Anything. He's not fussy."],
+    progress: "Walk up to the window, press E, sell.",
+    done: ["That's the whole lesson. The rest is just bigger numbers.", "Sal's by the departures board. He'll have work. Count your fingers after you shake his hand.", "Here: my old ledger. Island tips. It's in your Notes."],
+    tasks: [{ t: "act", act: "sell", n: 1, text: "Sell at the Fence's window" }],
+    rewards: [{ t: "money", n: 30 }, { t: "unlock", key: "codex:barney", text: "Barney's ledger of island tips (Notes)" }], hint: "Walk up to the Fence's window and press E. Sell your haul." },
   { id: "sal_roadmap", giver: "sal", title: "Scout the Plantation Road", turnIn: "home", requires: [],
     brief: "Find the foreman's road map in the beach checkpoint's guard hut and bring it home to Sal.",
     offer: ["New fish! Name's Sal. Smuggler, fixer, notary. Mostly smuggler.", "The pod only flies where we've got a map. The foreman's guards keep one in their hut up the beach road.", "Coat pocket, if I know guards. Grab it, grab anything else, and get home down the hatch."],
@@ -73,7 +137,7 @@ export const QUESTS: QuestDef[] = [
       { t: "fetch", item: "vine_rope", n: 3, text: "Vine Rope in your stash" },
       { t: "fetch", item: "old_gear", n: 1, text: "Old Gear in your stash" },
     ],
-    rewards: [{ t: "money", n: 40 }, { t: "unlock", key: "flag:salMovedIn", text: "Sal's shop opens" }, { t: "unlock", key: "fac:radio", text: "Radio Desk blueprint" }],
+    rewards: [{ t: "money", n: 40 }, { t: "unlock", key: "flag:salMovedIn", text: "Sal's shop opens" }, { t: "unlock", key: "fac:radio", text: "Radio Desk blueprint" }, { t: "unlock", key: "fac:bottler", text: "Smoothie Bottling Line blueprint" }],
     hint: "Vine rope turns up in sacks and crates. Old gears live in toolboxes." },
   { id: "radio_static", giver: "radio", title: "Static on the Line", turnIn: "home", requires: ["sal_supplies"],
     brief: "Visit the Old Plantation and read the foreman's real ledger in the plantation office.",
@@ -84,7 +148,7 @@ export const QUESTS: QuestDef[] = [
       { t: "visit", area: "plantation", text: "Set foot on the Old Plantation" },
       { t: "note", note: "note_foreman_ledger", text: "Read the foreman's ledger", where: "the plantation office safe, in the farmhouse" },
     ],
-    rewards: [{ t: "money", n: 30 }, { t: "unlock", key: "stock:firstaid", text: "Sal stocks first-aid kits" }],
+    rewards: [{ t: "money", n: 30 }, { t: "unlock", key: "stock:firstaid", text: "Sal stocks first-aid kits" }, { t: "unlock", key: "recipe:firstaid", text: "First-aid kit recipe at the kiosk" }],
     hint: "Foreman's ledger is in the office safe, in the farmhouse. Two hired guns sit on it." },
   { id: "radio_gang", giver: "radio", title: "Gang Frequencies", turnIn: "home", requires: ["radio_static"],
     brief: "Bonk three Peel Gang bandits. Quiet airwaves are happy airwaves.",
@@ -92,7 +156,7 @@ export const QUESTS: QuestDef[] = [
     progress: "Bandits wear bandanas and sacks. They like the camp west of the palms.",
     done: ["Channel four's gone quiet.", "They dropped an ammo press blueprint in the panic. Print your own rounds."],
     tasks: [{ t: "ko", kind: "bandit", n: 3, text: "Bonk Peel Gang bandits" }],
-    rewards: [{ t: "money", n: 35 }, { t: "unlock", key: "fac:press", text: "Coin-Op Ammo Press blueprint" }],
+    rewards: [{ t: "money", n: 35 }, { t: "unlock", key: "fac:press", text: "Coin-Op Ammo Press blueprint" }, { t: "unlock", key: "stock:peel_sprayer", text: "Sal sells the Peel Sprayer" }],
     hint: "Peel Gang's camp is west of the palms. They travel in threes. So do the bruises." },
   { id: "radio_flare", giver: "radio", title: "Signal Fire", turnIn: "home", requires: ["radio_static"],
     brief: "Read the Rum Runners' IOU at the cove, then bring 2 Springs and 1 Scrap Tin for a flare.",
@@ -104,7 +168,7 @@ export const QUESTS: QuestDef[] = [
       { t: "fetch", item: "spring", n: 2, text: "Springs in your stash" },
       { t: "fetch", item: "scrap_tin", n: 1, text: "Scrap Tin in your stash" },
     ],
-    rewards: [{ t: "item", item: "cove_flare", n: 1 }, { t: "money", n: 15 }],
+    rewards: [{ t: "item", item: "cove_flare", n: 1 }, { t: "money", n: 15 }, { t: "unlock", key: "stock:att_sight_holo", text: "Sal sells holo sights" }],
     hint: "The IOU is at the smugglers' picnic, far west along the beach. Scrap tin hides in junk heaps." },
   { id: "sal_payroll", giver: "sal", title: "The Foreman's Payroll", turnIn: "home", requires: ["sal_roadmap"],
     brief: "Bonk Foreman Knucklebark in his loading yard and come home.",
@@ -112,7 +176,7 @@ export const QUESTS: QuestDef[] = [
     progress: "The yard's north of the palms on the road to the plantation. He's big. Aim for the head. It's also big.",
     done: ["You bonked Knucklebark? I'm adding 'business partner' to your title. In pencil.", "I've got hard hats in stock now. Sturdy ones. Mostly."],
     tasks: [{ t: "ko", kind: "boss", n: 1, text: "Bonk Foreman Knucklebark" }],
-    rewards: [{ t: "money", n: 120 }, { t: "unlock", key: "stock:hardhat", text: "Sal stocks hard hats" }],
+    rewards: [{ t: "money", n: 120 }, { t: "unlock", key: "stock:hardhat", text: "Sal stocks hard hats" }, { t: "unlock", key: "stock:att_muzzle_comp", text: "Sal sells compensators" }],
     hint: "Knucklebark's in the loading yard north of the palms, with two monkeys on the payroll. Bring bullets." },
   { id: "keeper_lanterns", giver: "keeper", title: "Seed Lanterns", turnIn: "raid", requires: [],
     brief: "Bring the Grove Keeper two Honey Pots in the mangrove. They know a secret.",
@@ -122,6 +186,22 @@ export const QUESTS: QuestDef[] = [
     tasks: [{ t: "fetch", item: "honey_pot", n: 2, text: "Honey Pots in your pack (hand them over at the camp)" }],
     rewards: [{ t: "unlock", key: "secret:root-cellar", text: "The Keepers' root cellar" }, { t: "item", item: "keeper_carving", n: 1 }],
     hint: "There's a Keeper trader camped by the jetty in the mangrove. Friendly. Don't make them unfriendly." },
+  // ---- more of the game earned through jobs (G1.5 row 51): a gun blueprint off the boss bounty, the Keepers' fruit
+  { id: "sal_takeover", giver: "sal", title: "Hostile Takeover", turnIn: "home", requires: ["sal_payroll"],
+    brief: "Bonk Knucklebark again and bring Sal 2 Machined Parts. He knows a gunsmith.",
+    offer: ["Knucklebark's back on his feet and back on his payroll. Rude.", "Bonk him again and bring me two machined parts. My gunsmith owes me.", "The gun's called Hostile Takeover. Of course it is."],
+    progress: "The foreman, then the parts. The scrap press makes them, or the plantation barn hides them.",
+    done: ["Blueprint's mine, which means it's yours, for a fee. Friends and family rate.", "It's heavy. It's loud. It's very on-brand."],
+    tasks: [{ t: "ko", kind: "boss", n: 1, text: "Bonk Foreman Knucklebark again" }, { t: "fetch", item: "machine_parts", n: 2, text: "Machined Parts in your stash" }],
+    rewards: [{ t: "money", n: 60 }, { t: "unlock", key: "stock:hostile_takeover", text: "Hostile Takeover blueprint: Sal has one made for you" }],
+    hint: "Knucklebark's back in the loading yard. Machined parts come off the scrap press." },
+  { id: "keeper_fruit", giver: "keeper", title: "Slow Fruit", turnIn: "raid", requires: ["keeper_lanterns"],
+    brief: "Bring the Grove Keeper 4 Banana Bunches and a Coconut. They'll teach you to ripen fruit.",
+    offer: ["You pick bananas green and sell them angry.", "Bring four bunches and a coconut. I will show you how the old roots ripen fruit slowly."],
+    progress: "Four bunches, one coconut. The palms are generous. The bandits less so.",
+    done: ["Dark, warm, patient. Build a room like that and the fruit does the work.", "I will keep honey by the water for you now."],
+    tasks: [{ t: "fetch", item: "banana", n: 4, text: "Banana Bunches in your pack (hand them over at the camp)" }, { t: "fetch", item: "coconut", n: 1, text: "A Coconut in your pack" }],
+    rewards: [{ t: "unlock", key: "fac:ripen", text: "Banana Ripening Room blueprint" }, { t: "unlock", key: "keeper:honey", text: "The Keeper trades honey" }] },
 ];
 export const questOf = (id: string) => QUESTS.find((q) => q.id === id);
 
@@ -144,8 +224,11 @@ export type QuestSave = {
   /** settlement ids already credited to extract tasks (the last 40) */
   counted: string[];
   ledger: QuestPayout[];
+  /** Uncle Barney's intro chain (the tutorial): "new" = not started (it starts when a new player arrives), "on" = running,
+   *  "done" = finished, "skipped" = skipped in the settings or by a save that already had progress */
+  tutorial: "new" | "on" | "done" | "skipped";
 };
-export const freshQuests = (): QuestSave => ({ v: 1, intro: false, active: [], done: [], tracked: null, progress: {}, notes: [], unlocks: [], seen: [], counted: [], ledger: [] });
+export const freshQuests = (): QuestSave => ({ v: 1, intro: false, active: [], done: [], tracked: null, progress: {}, notes: [], unlocks: [], seen: [], counted: [], ledger: [], tutorial: "new" });
 /** the quest state on a save (a save written before quests gets an empty one) */
 export function qs(save: SaveV1): QuestSave { return (save.quests ??= freshQuests()); }
 
@@ -158,12 +241,15 @@ export function sanitizeQuests(value: unknown, legacy: { salMovedIn: boolean; ex
   const raw = obj(value), out = freshQuests();
   if (!Object.keys(raw).length) { // migration from a save with no jobs
     out.intro = legacy.lookDone || legacy.raids > 0;
+    if (out.intro) out.tutorial = "skipped"; // a played save skips Barney's tutorial
     if (legacy.extracts > 0) { out.done.push("sal_roadmap"); out.unlocks.push("dest:plantation"); }
     if (legacy.salMovedIn) { out.done.push(...(legacy.extracts > 0 ? [] : ["sal_roadmap"]), "sal_office", "sal_supplies"); out.unlocks.push("flag:salMovedIn", "fac:radio"); }
     return out;
   }
   const known = (id: string) => !!questOf(id);
   out.intro = raw.intro === true;
+  // saves from before the tutorial existed skip it; otherwise keep its state
+  out.tutorial = typeof raw.tutorial === "string" && ["new", "on", "done", "skipped"].includes(raw.tutorial) ? raw.tutorial as QuestSave["tutorial"] : "skipped";
   out.done = strs(raw.done).filter(known);
   out.active = strs(raw.active).filter((id) => known(id) && !out.done.includes(id));
   out.tracked = typeof raw.tracked === "string" && out.active.includes(raw.tracked) ? raw.tracked : out.active[0] ?? null;
@@ -175,6 +261,9 @@ export function sanitizeQuests(value: unknown, legacy: { salMovedIn: boolean; ex
   out.ledger = Array.isArray(raw.ledger) ? raw.ledger.filter((r) => typeof obj(r).quest === "string" && known(obj(r).quest as string)).map((r) => structuredClone(r) as QuestPayout) : [];
   // a paid job is done even if the done list was damaged (the ledger is the authority: it can never pay twice)
   for (const r of out.ledger) if (!out.done.includes(r.quest)) { out.done.push(r.quest); out.active = out.active.filter((id) => id !== r.quest); }
+  // a job finished before it paid a newer unlock (G1.5 row 51 added blueprints and stock to old jobs): grant the unlock
+  // now. Unlocks only: money and items were paid when the job was (the ledger keeps what was paid)
+  for (const id of out.done) for (const r of questOf(id)!.rewards) if (r.t === "unlock" && !out.unlocks.includes(r.key)) out.unlocks.push(r.key);
   return out;
 }
 
@@ -203,7 +292,12 @@ export function taskProgress(save: SaveV1, q: QuestDef, i: number, items: readon
 }
 export function giverPresent(save: SaveV1, giver: NpcId) { return giver !== "radio" || radioIn(save); }
 /** Duckov MeetsPrerequisit: every required quest finished (and the giver is around to offer it) */
-export function meetsPrereqs(save: SaveV1, q: QuestDef) { const s = qs(save); return q.requires.every((r) => s.done.includes(r)) && giverPresent(save, q.giver); }
+export function meetsPrereqs(save: SaveV1, q: QuestDef) {
+  const s = qs(save);
+  if (q.giver === "sal" && s.tutorial === "on") return false; // Barney hands you to Sal when he's done with you
+  if (q.tutorial && s.tutorial !== "on") return false;      // his steps only run while the tutorial does
+  return q.requires.every((r) => s.done.includes(r)) && giverPresent(save, q.giver);
+}
 export function questStatus(save: SaveV1, id: string, items?: readonly string[]): QuestStatus {
   const q = questOf(id), s = qs(save);
   if (!q) return "locked";
@@ -238,7 +332,8 @@ export type QuestEvent =
   | { t: "ko"; kind: string; boss: boolean }
   | { t: "visit"; area: string }
   | { t: "note"; note: string }
-  | { t: "extract"; dest: string; raid: string };
+  | { t: "extract"; dest: string; raid: string }
+  | { t: "act"; act: string };
 /** a task that moved: what to tell the player (U01 notice) */
 export type QuestNotice = { quest: string; title: string; text: string; have: number; need: number; ready: boolean };
 /** credit an event to every active job that wants it (Duckov: tasks listen only while their quest is active). Returns
@@ -252,7 +347,8 @@ export function questEvent(save: SaveV1, ev: QuestEvent): QuestNotice[] {
     q.tasks.forEach((t, i) => {
       const k = taskKey(id, i), before = taskProgress(save, q, i);
       if (before.ok) return;
-      const hit = (ev.t === "ko" && t.t === "ko" && (t.kind === "boss" ? ev.boss : !ev.boss && t.kind === ev.kind))
+      const hit = (ev.t === "ko" && t.t === "ko" && (t.kind === "any" || (t.kind === "boss" ? ev.boss : !ev.boss && t.kind === ev.kind)))
+        || (ev.t === "act" && t.t === "act" && t.act === ev.act)
         || (ev.t === "visit" && t.t === "visit" && t.area === ev.area)
         || (ev.t === "note" && t.t === "note" && t.note === ev.note)
         || (ev.t === "extract" && t.t === "extract" && (!t.dest || t.dest === ev.dest));
@@ -270,3 +366,36 @@ export function rewardText(r: RewardDef): string {
   if (r.t === "item") return `${r.n > 1 ? `${r.n} × ` : ""}${r.item === "cove_flare" ? "Cove Signal Flare" : r.item === "keeper_carving" ? "Keeper Seed Carving" : r.item}`;
   return r.text;
 }
+
+// ---------------------------------------------------------------- Uncle Barney's tutorial (story/tutorial.ts runs it)
+export const TUTORIAL = QUESTS.filter((q) => q.tutorial);
+/** the step running now (null when the tutorial isn't) */
+export function tutorialStep(save: SaveV1): QuestDef | null {
+  const s = qs(save); if (s.tutorial !== "on") return null;
+  return TUTORIAL.find((q) => s.active.includes(q.id)) ?? null;
+}
+/** start it (a new player arriving): the first step is taken and tracked */
+export function startTutorial(save: SaveV1) {
+  const s = qs(save); if (s.tutorial !== "new") return false;
+  s.tutorial = "on"; accept(save, TUTORIAL[0].id); return true;
+}
+/** the next step after a paid one (Duckov: the guide's next quest becomes available; ours is taken for you). When the
+ *  last is done the tutorial is done and Sal's first job is tracked as the next thing to do */
+export function advanceTutorial(save: SaveV1) {
+  const s = qs(save); if (s.tutorial !== "on") return null;
+  const next = TUTORIAL.find((q) => !s.done.includes(q.id));
+  if (!next) { s.tutorial = "done"; s.tracked = s.active[0] ?? null; return null; }
+  if (!s.active.includes(next.id)) accept(save, next.id);
+  return next;
+}
+/** skip it (the settings menu): the steps not yet done are dropped unpaid; Barney's ledger is yours anyway */
+export function skipTutorial(save: SaveV1) {
+  const s = qs(save); if (s.tutorial !== "on" && s.tutorial !== "new") return false;
+  s.active = s.active.filter((id) => !questOf(id)?.tutorial); s.tutorial = "skipped";
+  if (!s.unlocks.includes("codex:barney")) s.unlocks.push("codex:barney");
+  if (s.tracked && !s.active.includes(s.tracked)) s.tracked = s.active[0] ?? null;
+  return true;
+}
+/** the tutorial's first raid runs safer (story/tutorial.ts thins the monkeys near the spawn; G.tutorialRaid is the flag
+ *  the AI can read to keep them unarmed) */
+export const tutorialRaid = (save: SaveV1) => qs(save).tutorial === "on" && !!tutorialStep(save) && !["barney_legs", "barney_window", "barney_sell"].includes(tutorialStep(save)!.id);

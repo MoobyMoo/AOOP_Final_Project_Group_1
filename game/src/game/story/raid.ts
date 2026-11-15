@@ -33,6 +33,11 @@ import { npcRig, NPCS, CHATTER } from "./npcs";
 import { keeperCampModel, cellarModel } from "./props";
 import { dialogueHtml, esc, noteTagHtml, questLogHtml, trackerHtml } from "./dialogue";
 import { menuPages, refreshPage } from "../ui/menubar";
+import { tutorialRaidStart, tutorialRaidStep, tutorialRaidEnd } from "./tutorial";
+import { NOTES, CACHE_LABEL } from "../loot/storyitems";
+import { extraMarks } from "../ui/mapdata";
+import { crate as crateKit } from "../world/kit_build";
+import { mergePieces } from "../world/kitutil";
 
 const BRK = `<i class="brk tl"></i><i class="brk tr"></i><i class="brk bl"></i><i class="brk br"></i>`;
 let dest = "beach", lastArea = "", trackT = 0, dirty = false, radioT = -1, warned = false;
@@ -45,7 +50,8 @@ const TRADES = [
   { item: "bandage", price: 10, n: 3, name: "Leaf wraps", small: "Bandages, wrapped by Keeper hands. Heals a little, fast" },
   { item: "smoothie", price: 30, n: 2, name: "Seed-pod tonic", small: "Thick and sweet. Heals a lot, slowly" },
   { item: "keeper_carving", price: 90, n: 1, name: "Keeper seed carving", small: "A tiny carved lantern. Epic: it goes on your trophy wall" },
-];
+  { item: "honey_pot", price: 34, n: 2, name: "Mangrove honey", small: "For your own lanterns. Or smoothies. The Keeper doesn't judge", unlock: "keeper:honey" },
+] as { item: string; price: number; n: number; name: string; small: string; unlock?: string }[];
 let stock: Record<string, number> = {};
 
 /** where this raid was deployed to (main.ts, from the departure request) */
@@ -99,12 +105,26 @@ export function storyRaidStart() {
     const owned = items.map(own), crate: Crate = { id: 88000 + G.save.raids, x: c.x, z: c.z, tier: "gold", fixed: "story", obj, opened: false, search: 0, items: owned, kind: "crate", label: "The Keepers' root cellar", note: "Under the great mangrove", r: 0.7 };
     crate.session = createSearch(owned, { openSeconds: 1.2 }); G.crates.push(crate);
   }
+  // secret caches a note revealed (Saltbeard's chest, the gang's stash): there every raid once you've read the note
+  for (const m of caches) m.removeFromParent(); caches.length = 0;
+  for (const q of STORY_SOCKETS.caches) {
+    if (!unlocked(G.save, `cache:${q.id}`) || !inDemo(q.x, q.z)) continue;
+    const rng = mulberry32((G.seed ^ (q.id === "gang" ? 0x9a46 : 0x5a17)) >>> 0), items = [q.id === "gang" ? "banana_notes" : "brass_compass", rng() < 0.5 ? "golden_banana" : "sunset_mango", ...(rng() < 0.4 ? ["honey_pot"] : [])];
+    const b = crateKit("gold", { variant: 7 }), obj = mergePieces(b.pieces); obj.add(b.parts.root); obj.userData.lid = b.parts.lid; obj.userData.perRaid = true;
+    obj.position.set(q.x, groundHeight(q.x, q.z), q.z); obj.rotation.y = q.yaw; G.stage.scene.add(obj); caches.push(obj); block(q.x, q.z, 0.6, true);
+    const owned = items.map(own), crate: Crate = { id: 89000 + G.save.raids * 4 + caches.length, x: q.x, z: q.z, tier: "gold", fixed: "story", obj, opened: false, search: 0, items: owned, kind: "crate", label: CACHE_LABEL[q.id], note: "A note told you where to dig", r: 0.6 };
+    crate.session = createSearch(owned, { openSeconds: 1.0 }); G.crates.push(crate);
+  }
   // loot weighting: what your jobs want (the same order-needs nudge Sal's old order used)
   for (const id of wantedItems(G.save)) if (!G.lootCtx.orderNeeds.includes(id)) G.lootCtx.orderNeeds.push(id);
   // the Radio Operator: a hint for the tracked job a few seconds in
   radioT = radioIn(G.save) && !G.bot ? 3.5 : -1;
   buildTracker();
+  tutorialRaidStart(); // Uncle Barney's tutorial: the launch counts; a gentler first raid (story/tutorial.ts)
 }
+const caches: THREE.Object3D[] = [];
+/** the caches you know of, on the map (ui/mapdata.ts marks) */
+extraMarks.push(() => STORY_SOCKETS.caches.filter((q) => G.save && unlocked(G.save, `cache:${q.id}`)).map((q) => ({ id: `cache-${q.id}`, kind: "pin" as const, x: q.x, z: q.z, label: CACHE_LABEL[q.id], icon: 0, color: "#ffcf3a" })));
 
 // ---------------------------------------------------------------- per sim step
 export function storyStep(dt: number) {
@@ -125,6 +145,7 @@ export function storyStep(dt: number) {
   if (radioIn(G.save) && !warned && drop !== null && drop < 18 && drop > 0) { warned = true; const area = CLEARINGS.find((c) => c.id === supplyDropArea())?.name ?? "the island"; hud.toast(`📻 <b>Dial:</b> Bandit balloon's losing height over ${esc(area)}. Watch for red smoke.`); sfx("notice"); }
   if (dirty) { dirty = false; try { G.save = commitSave(G.save); } catch (e) { console.warn("story save", e); } }
   if ((trackT -= dt) <= 0) { trackT = 0.25; updateTracker(); }
+  tutorialRaidStep(dt);
 }
 function notify(list: QuestNotice[]) {
   if (!list.length) return;
@@ -139,6 +160,9 @@ function notify(list: QuestNotice[]) {
 export function readNote(inst: string) {
   const type = itemType(inst), first = !qs(G.save).notes.includes(type);
   const list = questEvent(G.save, { t: "note", note: type });
+  // a note that gives away a hiding place marks it on your map (and the cache is there from the next raid)
+  const reveals = NOTES.find((n) => n.id === type)?.reveals;
+  if (reveals && !unlocked(G.save, `cache:${reveals}`)) { qs(G.save).unlocks.push(`cache:${reveals}`); dirty = true; if (G.scene === "raid") hud.toast(`📍 Marked on your map: <b>${esc(CACHE_LABEL[reveals])}</b>. It'll be there next raid.`); }
   if (first) { dirty = true; sfx("ui"); if (!list.length && G.scene === "raid") hud.toast(`📜 Note read: <b>${esc(itemDef(type).name)}</b>. Kept in your job log.`); }
   notify(list);
   if (G.scene !== "raid" && dirty) { dirty = false; try { G.save = commitSave(G.save); } catch {} }
@@ -164,7 +188,7 @@ function updateTracker() {
 
 // ---------------------------------------------------------------- the Keeper's panel (raid: the world keeps moving)
 function keeperExtra() {
-  return `<h4>Trades <span class="q3-dim">🍌 ${G.save.money} in your wallet</span></h4><div class="rows">${TRADES.map((t) => {
+  return `<h4>Trades <span class="q3-dim">🍌 ${G.save.money} in your wallet</span></h4><div class="rows">${TRADES.filter((t) => !t.unlock || unlocked(G.save, t.unlock)).map((t) => {
     const left = stock[t.item] ?? 0;
     return `<div class="row"><b>${esc(t.name)}</b><small>${esc(t.small)}${left ? ` · ${left} left` : " · gone for now"}</small><button class="act" data-a="trade:${t.item}" ${left && G.save.money >= t.price ? "" : "disabled"}>🍌 ${t.price}</button></div>`;
   }).join("")}</div>`;
@@ -183,7 +207,7 @@ function closePanel(sound = true) { if (!panel) return; panel.remove(); panel = 
 function keeperAct(a: string) {
   const [k, verb, id] = a.split(":");
   if (k === "trade") {
-    const t = TRADES.find((q) => q.item === verb); if (!t || !(stock[t.item] > 0) || G.save.money < t.price) { sfx("nope"); return; }
+    const t = TRADES.find((q) => q.item === verb && (!q.unlock || unlocked(G.save, q.unlock))); if (!t || !(stock[t.item] > 0) || G.save.money < t.price) { sfx("nope"); return; }
     if (!giveItem(own(t.item))) { sfx("nope"); hud.toast("Your pack is full"); return; }
     if (!debit(G.save, "trade", t.price, { note: t.item })) { sfx("nope"); return; } stock[t.item]--; checkpointInventory(true); G.save = commitSave(G.save);
     sfx("cash"); floatText(`−🍌 ${t.price}`, G.pp.clone().setY(2.6), "#fff3c4", 22); openKeeper(["A fair trade. The island approves."]); return;
@@ -219,6 +243,7 @@ export function storyRaidEnd(record: { id: string; reason: string }) {
   if (["bonked", "quit", "reload"].includes(record.reason)) return [];
   const list = questEvent(G.save, { t: "extract", dest, raid: record.id });
   if (list.length) try { G.save = commitSave(G.save); } catch {}
+  tutorialRaidEnd(list);
   return list;
 }
 void questStatus;

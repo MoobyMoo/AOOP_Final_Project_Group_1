@@ -3,6 +3,7 @@ import { KINGPIN } from "../combat/weapons";
 import { load, migrate, reset, save, retainKeys } from "./save";
 import { CATALOG, STARTERS, build, canBuild, checkPlace, craft, defOf, legacyBase, move, packUp, stashCapacity } from "../home/facilities";
 import { canDeploy, cancelDeploy, deploy, pickEntry, settleDeploy, ENTRY_POINTS } from "./deployment";
+import { startTutorial, skipTutorial, tutorialStep, questStatus as qst, advanceTutorial, tutorialRaid } from "./quests";
 import { itemType } from "../loot/instances";
 import "../loot/equipment.test";
 import "../loot/equipment-actions.test";
@@ -267,5 +268,27 @@ const cash = (save: { money: number }) => save.money; // read through a call: TS
   save(cur); equal(load(), cur, "the economy round-trips through storage");
   assert(load().econ!.lines.ripen.tray.every((inst) => /@/.test(inst)), "tray items keep owned identities");
   assert(migrate({ v: 1, money: 5, econ: "garbage" }).econ!.lifetime === 5, "garbage economy data restarts from the wallet");
+}
+{ // Uncle Barney's tutorial in the save (G1.5 row 51): new players get it, saves with progress skip it
+  const fresh = migrate(null);
+  assert(fresh.quests!.tutorial === "new" && !tutorialStep(fresh), "a new save: the tutorial waits for the arrival");
+  assert(qst(fresh, "sal_roadmap") === "available", "before it starts (tests, ?notutorial) Sal's first job is open");
+  assert(startTutorial(fresh) && (fresh.quests!.tutorial as string) === "on" && tutorialStep(fresh)?.id === "barney_legs" && fresh.quests!.tracked === "barney_legs", "arriving starts it: step 1 taken and tracked");
+  assert(!startTutorial(fresh), "it starts once");
+  assert(qst(fresh, "sal_roadmap") === "locked", "Sal's work waits while Barney teaches");
+  assert(!tutorialRaid(fresh), "step 1 is in the vault: not a tutorial raid");
+  fresh.quests!.done.push("barney_legs"); fresh.quests!.active = []; advanceTutorial(fresh);
+  assert(tutorialStep(fresh)?.id === "barney_pod" && tutorialRaid(fresh), "the next step is taken for you; the launch step makes the next raid a tutorial raid");
+  const played = migrate({ v: 1, raids: 3, money: 80, lookDone: true, stats: { extracts: 2, bonkOuts: 0, best: 50 } });
+  assert(played.quests!.tutorial === "skipped" && !startTutorial(played), "a save from before jobs, already played: skipped");
+  const before = migrate({ v: 1, lookDone: true, quests: { v: 1, intro: true, active: ["sal_roadmap"], done: [], tracked: "sal_roadmap", progress: {}, notes: [], unlocks: [], seen: [], counted: [], ledger: [] } });
+  assert(before.quests!.tutorial === "skipped" && qst(before, "sal_roadmap") === "active", "a save with jobs from before the tutorial: skipped, its jobs untouched");
+  const on = migrate(null); startTutorial(on);
+  assert(skipTutorial(on) && on.quests!.tutorial === "skipped" && !on.quests!.active.some((id) => id.startsWith("barney_")) && on.quests!.unlocks.includes("codex:barney"), "skipping drops the steps unpaid and gives Barney's ledger");
+  assert(qst(on, "sal_roadmap") === "available", "after a skip Sal's first job is open");
+  equal(migrate(JSON.parse(JSON.stringify(on))).quests!.tutorial, "skipped", "the tutorial state round-trips");
+  // a job finished before it paid a newer unlock gets the unlock on load (money and items were paid at the time)
+  const old = migrate({ v: 1, lookDone: true, quests: { v: 1, intro: true, active: [], done: ["sal_roadmap", "sal_office", "sal_supplies"], tracked: null, progress: {}, notes: [], unlocks: ["dest:plantation", "flag:salMovedIn", "fac:radio"], seen: [], counted: [], ledger: [] } });
+  assert(old.quests!.unlocks.includes("fac:bottler"), "Office Supplies' newer blueprint (the bottling line) is granted to a save that already did it");
 }
 console.log(`Save self-test: PASS (${checks} checks; migration, corrupt data, nested types, storage failures, reset)`);

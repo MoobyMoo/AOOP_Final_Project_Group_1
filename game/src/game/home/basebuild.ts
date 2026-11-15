@@ -13,7 +13,7 @@ import {
   type FacilityDef, type Item,
 } from "./facilities";
 import { buildShell, sconce, vaultModel, SCONCES_N, SCONCES_E } from "./vaultkit";
-import { radioDeskModel } from "../story/props";
+import { radioDeskModel, armchairModel } from "../story/props";
 import { lineModel, fenceProps } from "./factory-models";
 import { isLine } from "./factory";
 
@@ -30,7 +30,8 @@ type Spinner = { o: THREE.Object3D; axis: "x" | "z"; speed: number; power: boole
  *  Named nodes: fx_mag, fx_pack, fx_heart (bench) and neon (Sal) are the visible upgrades home/bunker.ts toggles;
  *  slot0..8 (trophy wall) are the shelf points; press_wheel and gen_wheel turn (animateFacilities). */
 export function facilityModel(id: string): THREE.Group {
-  if (id === "radio") return radioDeskModel(); // the Radio Operator's desk is procedural (story/props.ts), not in the vault kit
+  if (id === "radio") return radioDeskModel();
+  if (id === "armchair") return armchairModel(); // Uncle Barney's corner (story/props.ts) // the Radio Operator's desk is procedural (story/props.ts), not in the vault kit
   if (isLine(id)) return lineModel(id); // factory lines: the vault kit's fac_<id>, with their own moving parts (home/factory-models.ts)
   const g = new THREE.Group(); g.name = `fac_${id}`;
   try {

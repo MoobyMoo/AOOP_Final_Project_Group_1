@@ -36,6 +36,7 @@ await p.waitForFunction(() => window.__G?.save, null, { timeout: 120000 });
 await G(() => {
   const s = window.__G.save, u = () => crypto.randomUUID();
   s.lookDone = true; s.money = 400; s.econ.lifetime = 1990; s.econ.reviewed = 1;
+  s.quests.unlocks.push("fac:ripen"); // the ripening room's blueprint comes from the Grove Keeper's "Slow Fruit" job (G1.5 row 51)
   s.base.items = [{ uid: 1, def: "fence", x: -13, z: -12, r: 0 }, { uid: 2, def: "sal", x: 10, z: -12, r: 0 }]; s.base.next = 3;
   s.reserved.push(...Array.from({ length: 6 }, () => `banana@${u()}`), `coconut@${u()}`, `coconut@${u()}`, `lockbox_rare@${u()}`);
   localStorage.setItem("bv_g1", JSON.stringify(s));

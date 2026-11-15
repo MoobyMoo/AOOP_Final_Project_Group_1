@@ -38,6 +38,8 @@ import { marketPrice } from "../loot/market";
 import { initEconUi, titleChipHtml, marketBoardHtml, linePanelHtml, wagerRowsHtml, lockboxRowsHtml, fenceCell, sellable, maybeReview } from "./econ-ui";
 import { isLine, lineOf, lineState, trayBatches } from "./factory";
 import { showTray } from "./factory-models";
+import { tutorialHome, tutorialAct, tutorialLeaveVault, barneyPending, clearBarneyPending } from "../story/tutorial";
+import { isLockerItem } from "../core/settlement";
 
 export const bunkerScene = new THREE.Scene();
 bunkerScene.background = new THREE.Color("#1d1a17");
@@ -122,7 +124,7 @@ export function enterBunker(deploy: (req: DeployRequest) => void, mirror: () => 
   sync(); drawHud();
   if (summary) showPanel(summary, "result");
 }
-export function leaveBunker() { stopFactoryHums(); closeBuild(); closePanel(); clearBarks(); squish = 1; lift = 0; G.rig?.root.scale.setScalar(1); // the raid shares the rig: undo the pod's stretch
+export function leaveBunker() { stopFactoryHums(); closeBuild(); closePanel(); clearBarks(); tutorialLeaveVault(); squish = 1; lift = 0; G.rig?.root.scale.setScalar(1); // the raid shares the rig: undo the pod's stretch
   G.stage.hemi.intensity = Number(new URLSearchParams(location.search).get("fill") ?? 0.9); G.stage.sun.intensity = Number(new URLSearchParams(location.search).get("sun") ?? 6); G.stage.bounce.intensity = Number(new URLSearchParams(location.search).get("bounce") ?? 1.6); }
 function drawHud() {
   const empty = !G.save.base.items.length;
@@ -176,17 +178,27 @@ function collide() {
     else { const ox = pp.x - cx, oz = pp.z - cz; if (Math.abs(ox) > Math.abs(oz)) pp.x = cx + Math.sign(ox || 1) * (0.5 + R); else pp.z = cz + Math.sign(oz || 1) * (0.5 + R); }
   }
 }
+/** where Barney's arrow points in the vault: the pod, the blueprint desk, the Fence's window (once built) */
+const starterAt = (id: string) => { const st = STARTERS.find((q) => q.id === id)!, c = centreOf(st, st.x, st.z, st.r); return new THREE.Vector3(c.x, 0, c.z); };
+const tutTargets = () => { const f = stations.find((q) => q.id === "sell"); return { pod: starterAt("pod"), desk: starterAt("blueprints"), fence: f ? new THREE.Vector3(f.x, 0, f.z) : null }; };
+let dashCd = 0;
 export function stepBunker(dt: number) {
   const i = G.intent; G.time += dt; U.uTime.value = G.time;
   if (launching) return;
-  if (buildOpen()) { stepBuild(dt); return; }
+  if (buildOpen()) { stepBuild(dt); tutorialHome(dt, 0, { sprint: false, roll: false }, tutTargets(), true); return; }
   if (lootOpen() || lootSwallowsInteract()) return; // the locker (ui/lootview.ts) owns Esc and E while open
   if (document.querySelector("#ui > .ov3")) return; // a roll or a lockbox reveal owns the keys (home/econ-ui.ts)
-  if (panel) { stepNpcs(dt, pp, true); if (i.esc || i.interact) { closePanel(); sfx("ui"); } return; }
+  if (panel) { stepNpcs(dt, pp, true); tutorialHome(dt, 0, { sprint: false, roll: false }, tutTargets(), true); if (i.esc || i.interact) { closePanel(); sfx("ui"); } return; }
+  if (barneyPending().length) { const lines = barneyPending(); clearBarneyPending(); openNpc("barney", lines); return; } // Barney has something to say (story/tutorial.ts)
   if (maybeReview()) return; // a promotion's Performance Review (home/econ-ui.ts) plays once, when no panel is open
   stepNpcs(dt, pp, false); trackerTick(dt);
   const mv = new THREE.Vector3(i.move.x, 0, i.move.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), G.stage.cam.yaw);
-  vel.lerp(mv.multiplyScalar(PLAYER.speed), Math.min(1, dt * 12)); pp.addScaledVector(vel, dt); collide();
+  // Shift runs and Space dashes at home too (Barney's first lesson; the raid's real stamina rules stay in the raid)
+  const moving = mv.lengthSq() > 0.01, was = pp.clone();
+  vel.lerp(mv.multiplyScalar(PLAYER.speed * (i.sprint && moving ? 1.55 : 1)), Math.min(1, dt * 12));
+  dashCd -= dt; if (i.roll && dashCd <= 0) { dashCd = 0.6; const d = moving ? mv.clone().normalize() : new THREE.Vector3(Math.sin(face), 0, Math.cos(face)); vel.addScaledVector(d, PLAYER.speed * 1.8); sfx("dash"); }
+  pp.addScaledVector(vel, dt); collide();
+  tutorialHome(dt, Math.hypot(pp.x - was.x, pp.z - was.z), { sprint: i.sprint, roll: i.roll }, tutTargets(), false);
   if (vel.lengthSq() > 0.1) face = Math.atan2(vel.x, vel.z);
   near = stations.reduce<Station | null>((b, s) => (rectDist(s.rect, pp) < 1.15 && (!b || rectDist(s.rect, pp) < rectDist(b.rect, pp)) ? s : b), null);
   const hp = document.getElementById("hp"); if (hp) { hp.innerHTML = near ? `<kbd>E</kbd> ${near.id === "sal" ? (G.save.salMovedIn ? "Smuggler Sal: jobs and his shop" : "Smuggler Sal: jobs") : near.label}` : ""; hp.classList.toggle("on", !!near); }
@@ -232,6 +244,7 @@ function open(s: Station) {
     <div class="stats" style="margin-top:12px"><div class="stat"><b>${sv.stats.extracts}</b><span>made it home</span></div><div class="stat"><b>${sv.stats.bonkOuts}</b><span>bonked</span></div><div class="stat"><b>🍌 ${sv.stats.best}</b><span>best haul</span></div></div>`);
   if (s.id === "talk" && s.npc) return openNpc(s.npc); // a free-standing NPC (story/vault.ts)
   if (s.id === "radio") return openNpc("radio");
+  if (s.id === "barney") return openNpc("barney"); // Uncle Barney's armchair corner
   if (s.id === "sell") { const items = sellable(sv); const v = items.reduce((a, i) => a + marketPrice(sv, i), 0);
     return showPanel(`${fenceHead(`${items.length} items in your stash`)}${items.length ? `<div class="grid">${items.map(fenceCell).join("")}</div><div class="total"><span>Stash value at today's prices</span><b>🍌 ${v}</b></div><div class="actions"><button data-a="sellAll">Sell everything for 🍌 ${v}</button></div>` : `<p class="dim">Your stash is empty. Go get some loot.</p>`}${lockboxRowsHtml()}${gearSaleHtml()}`); }
   if (s.id === "bench") return showPanel(benchHtml());
@@ -250,7 +263,13 @@ const fenceHead = (sub: string) => dialogueHtml("fence", G.save, { lines: undefi
 const STOCK = [
   { key: "stock:firstaid", item: "firstaid", price: 60, name: "Jungle first-aid kit", small: "Heals a lot. Dial told me to stock it" },
   { key: "stock:hardhat", item: "hardhat", price: 90, name: "Hard hat", small: "Head armor 1.5. Lifted off the foreman's payroll" },
+  // G1.5 row 51: parts and guns earned through jobs (priced above what the Fence pays: no buy-and-flip)
+  { key: "stock:att_sight_holo", item: "att_sight_holo", price: shopPrice("att_sight_holo"), name: "Banana Dot Sight", small: "A red-dot sight. The Rum Runners trade them for flares" },
+  { key: "stock:att_muzzle_comp", item: "att_muzzle_comp", price: shopPrice("att_muzzle_comp"), name: "Peel Compensator", small: "Less kick. Off Knucklebark's armoury" },
+  { key: "stock:peel_sprayer", item: "peel_sprayer", price: shopPrice("peel_sprayer"), name: "Peel Sprayer", small: "The Peel Gang's SMG. Dial heard where they keep the spares" },
+  { key: "stock:hostile_takeover", item: "hostile_takeover", price: shopPrice("hostile_takeover"), name: "Hostile Takeover (blueprint)", small: "Sal's gunsmith makes one to order. Heavy, loud, on-brand" },
 ];
+function shopPrice(id: string) { return Math.max(40, Math.round(itemDef(id).value * 1.5 / 10) * 10 + 20); }
 function salShopHtml() {
   const sv = G.save;
   if (!sv.salMovedIn) return "";
@@ -344,7 +363,7 @@ function act(a: string) {
   if (a === "sellAll") {
     const items = sellable(sv); const v = items.reduce((x, i) => x + marketPrice(sv, i), 0);
     const gone = new Set(items); sv.reserved = sv.reserved.filter((i) => !gone.has(i));
-    let shown = 0; const start = sv.money; credit(sv, "sale", v, { in: items }); save(sv);
+    let shown = 0; const start = sv.money; credit(sv, "sale", v, { in: items }); save(sv); if (items.length) tutorialAct("sell"); // Barney's "Cash Is King"
     const tick = () => { shown = Math.min(v, shown + Math.max(1, Math.ceil(v / 30))); const el = document.querySelector(".home-money b"); if (el) el.textContent = String(start + shown); sfx("cash"); if (shown < v) setTimeout(tick, 33); else money(); };
     tick(); closePanel(); burst(atFac("fence", 1.4), 20, "#ffd84a", 1); floatText(`+🍌 ${v}`, atFac("fence"), "#ffd84a", 30); return;
   }
@@ -367,7 +386,7 @@ function act(a: string) {
   if (a === "buyAmmo") buy(PRICES.ammo8, 0, () => { sv.ammo.ammo45 += 8; });
   if (a === "buyBandage") buy(PRICES.bandage, 1, () => { sv.reserved.push("bandage"); });
   if (a === "buySmoothie") buy(PRICES.smoothie, 1, () => { sv.reserved.push("smoothie"); });
-  if (a.startsWith("buyStock:")) { const r = STOCK.find((q) => q.item === a.slice(9)); if (r && unlocked(sv, r.key)) buy(r.price, 1, () => { if (equipDef(r.item)) sv.locker.push(own(r.item)); else sv.reserved.push(own(r.item)); }); }
+  if (a.startsWith("buyStock:")) { const r = STOCK.find((q) => q.item === a.slice(9)); if (r && unlocked(sv, r.key)) buy(r.price, 1, () => { if (isLockerItem(r.item)) sv.locker.push(own(r.item)); else sv.reserved.push(own(r.item)); }); }
 }
 /** a cell's screen position in CSS px (tests drive the build UI with the real mouse) */
 function cellToScreen(x: number, z: number) {

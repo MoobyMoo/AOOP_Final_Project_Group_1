@@ -759,6 +759,11 @@ export const START = { x: -5.5, z: 97.4 };
 export const STORY_SOCKETS = {
   keeperCamp: { x: 42.9, z: 58.7, yaw: 3.1 },
   rootCellar: { x: 84, z: 52.5, yaw: 0.4 },
+  /** secret caches a note reveals (loot/storyitems.ts NoteDef.reveals): marked on the map once read, there every raid */
+  caches: [
+    { id: "saltbeard", x: -80.5, z: 106.5, yaw: 0.3 },
+    { id: "gang", x: -50.5, z: 33.5, yaw: 1.2 },
+  ],
   items: [
     { item: "road_map", container: "hut-jacket" },
     { item: "note_guard_log", container: "bunk-lunch" },

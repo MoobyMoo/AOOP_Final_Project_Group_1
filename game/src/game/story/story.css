@@ -96,3 +96,19 @@
 .intro3 .blk{position:absolute;inset:0;background:#0d0c0e;opacity:0;transition:opacity .4s;pointer-events:none}
 .intro3 .blk.on{opacity:1}
 @media (prefers-reduced-motion:reduce){.intro3 .bar,.intro3 .blk{transition:none}.intro3 .cap.in{animation:none;opacity:1}.npc3-bark{animation:none}}
+
+/* ---------------------------------------------------------------- Uncle Barney's tutorial (story/tutorial.ts) */
+.tut3{position:absolute;left:22px;bottom:64px;width:420px;display:grid;grid-template-columns:54px 1fr;gap:10px;align-items:center;padding:10px 14px 11px 10px;
+  opacity:0;transform:translateX(-10px);transition:opacity .25s,transform .25s;pointer-events:none;z-index:4}
+.tut3.raid{left:11px;top:250px;bottom:auto}
+.tut3.on{opacity:1;transform:none}
+.tut3-face{width:54px;height:54px;overflow:hidden;display:grid;place-items:center;background:radial-gradient(circle at 50% 38%,#4a4248,#1d1c20 70%);border:1px solid var(--a-brass)}
+.tut3-face img{width:118%;height:118%;object-fit:cover;object-position:50% 35%}
+.tut3-t{display:flex;flex-direction:column;gap:2px}
+.tut3-t small{font:600 13px/1 var(--a-font);text-transform:uppercase;letter-spacing:.07em;color:var(--a-brass)}
+.tut3-t b{font:700 21px/1.1 var(--a-font)}
+.tut3-t>span{font:600 17px/1.4 var(--a-font);color:#e6dac0}
+.tut3-t kbd{margin:0 2px}
+.h3-ctltag{position:absolute;left:11px;top:118px;font:500 16px/1 var(--a-font);opacity:.85;transition:opacity .4s}
+.h3-ctltag.gone{opacity:0}
+@media (prefers-reduced-motion:reduce){.tut3{transition:none;transform:none}}

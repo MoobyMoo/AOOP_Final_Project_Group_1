@@ -72,6 +72,9 @@ export const G = {
   bot: false,
   /** this raid's rolled encounters (ai/encounters.ts): what spawned where, for the logs */
   encounters: [] as { id: string; count: number }[],
+  /** this raid is Uncle Barney's tutorial raid (story/tutorial.ts; set before the spawn): the AI may read it to keep
+   *  the monkeys near the spawn unarmed and few (the story side thins them after the spawn) */
+  tutorialRaid: false,
 };
 export const V = (x: number, z: number, y = 0) => new THREE.Vector3(x, y, z);
 export const flat = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
