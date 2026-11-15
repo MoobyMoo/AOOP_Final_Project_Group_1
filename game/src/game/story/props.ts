@@ -28,19 +28,24 @@ export function radioDeskModel(): THREE.Group {
   const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 0.5, 6), mat("#2a2a2e")); leg.position.set(0, 0.26, -0.35); g.add(leg);
   return g;
 }
-/** the Keeper's camp: a woven mat, a low trade table, seed-pod lanterns on poles, a basket of carvings */
+/** the Keeper's camp: a round plank deck on stilts by the mangrove water (story/raid.ts seats it above the water line
+ *  and the drawn ground), a woven mat, a low trade table, seed-pod lanterns on poles, a basket of carvings. Everything on
+ *  the deck stays inside its 1.5 u radius, so the deck's collider (story/raid.ts) covers what you could walk into */
+export const KEEPER_DECK_R = 1.5;
 export function keeperCampModel(): THREE.Group {
   const g = new THREE.Group(); g.name = "keeper_camp";
-  const matDisc = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.03, 20), mat("#c9b06a", { rough: 0.95 })); matDisc.position.y = 0.02; matDisc.receiveShadow = true; g.add(matDisc);
-  for (let i = 0; i < 6; i++) { const s = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.035, 0.12), mat(i % 2 ? "#a88a4a" : "#d8c48a")); s.position.set(0, 0.03, -0.75 + i * 0.3); g.add(s); }
+  const deck = new THREE.Mesh(new THREE.CylinderGeometry(KEEPER_DECK_R, KEEPER_DECK_R, 0.1, 20), mat("#8a6a42", { rough: 0.95 })); deck.position.y = -0.05; deck.name = "keeper_deck"; deck.receiveShadow = true; g.add(deck);
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2, st = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 1.2, 6), mat("#5e4426")); st.position.set(Math.cos(a) * 1.32, -0.6, Math.sin(a) * 1.32); g.add(st); } // stilts into the mud
+  const matDisc = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.25, 0.03, 20), mat("#c9b06a", { rough: 0.95 })); matDisc.position.y = 0.015; matDisc.receiveShadow = true; g.add(matDisc);
+  for (let i = 0; i < 6; i++) { const s = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.035, 0.12), mat(i % 2 ? "#a88a4a" : "#d8c48a")); s.position.set(0, 0.03, -0.75 + i * 0.3); g.add(s); }
   box(1.2, 0.08, 0.55, "#7a5a34", 0.2, 0.42, 0.75, g); for (const x of [-0.3, 0.7]) box(0.08, 0.4, 0.45, "#5e4426", x, 0.2, 0.75, g); // trade table
   for (const [x, c] of [[-0.1, "#e8b84a"], [0.25, "#b97a3a"], [0.55, "#9bc45a"]] as const) { const p = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), mat(c)); p.scale.set(0.8, 1.2, 0.8); p.position.set(x, 0.56, 0.75); g.add(p); }
-  for (const [x, z] of [[-1.5, -0.9], [1.6, -0.6], [-1.2, 1.3]]) {
+  for (const [x, z] of [[-1.15, -0.75], [1.2, -0.55], [-0.95, 0.95]]) {
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.9, 6), mat("#6a5234")); pole.position.set(x, 0.95, z); pole.castShadow = true; g.add(pole);
-    const arm = box(0.4, 0.04, 0.04, "#6a5234", x + 0.18, 1.85, z, g); void arm;
-    const pod = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), glow("#9dffb0")); pod.scale.set(0.85, 1.25, 0.85); pod.position.set(x + 0.34, 1.62, z); pod.name = "keeper_pod"; g.add(pod);
+    const out = x < 0 ? -1 : 1, arm = box(0.3, 0.04, 0.04, "#6a5234", x - out * 0.13, 1.85, z, g); void arm; // the pods hang inward, over the deck
+    const pod = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), glow("#9dffb0")); pod.scale.set(0.85, 1.25, 0.85); pod.position.set(x - out * 0.26, 1.62, z); pod.name = "keeper_pod"; g.add(pod);
   }
-  const basket = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.24, 0.3, 12), mat("#b8954a")); basket.position.set(-0.9, 0.17, 0.5); basket.castShadow = true; g.add(basket);
+  const basket = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.24, 0.3, 12), mat("#b8954a")); basket.position.set(-0.75, 0.17, 0.4); basket.castShadow = true; g.add(basket);
   return g;
 }
 /** the root cellar: a woven lid set into the roots, with two lantern pods to mark it once you know where to look */

@@ -16,6 +16,7 @@ import { breakDoorVisual } from "./buildings";
 import * as K from "./kit_build";
 import { burst } from "../../fx";
 import { EXIT_DEFS, exitCondition, type ExitDef } from "./extraction";
+import { buildStoryProps } from "./storyprops";
 
 type Chunk = { o: THREE.Object3D; p0: THREE.Vector3; q0: THREE.Quaternion; v: THREE.Vector3; w: THREE.Vector3; rest: boolean };
 type BreakWall = { id: string; parts: Record<string, THREE.Object3D>; chunks: Chunk[]; t: number; mid: THREE.Vector3 };
@@ -116,6 +117,7 @@ export function buildProps(scene: THREE.Scene) {
   for (const l of ROUTE_LOCKS) reads.push({ x: l.inside[0], z: l.inside[1], label: `Look at the ${l.label.toLowerCase()}`, text: () => l.note });
   if (!portalOpen("camp-well")) { const w = PORTALS.find((q) => q.id === "camp-well")!; reads.push({ x: w.a.x, z: w.a.z, label: "Look down the well", text: () => "The Peel Gang nailed planks over it. Something down there echoes." }); }
   { const p = byId("fusebox"); reads.push({ x: p.x - 1.2, z: p.z + 1.2, label: "Pull the lever (PULL TO OPEN)", text: pullLever }); }
+  buildStoryProps(scene); // the brass plate, the paperweight, the Ferris wheel on the horizon (world/storyprops.ts)
 }
 let leverT = -1;
 function pullLever() {

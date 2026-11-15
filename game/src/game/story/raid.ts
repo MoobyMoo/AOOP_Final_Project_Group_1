@@ -24,13 +24,16 @@ import { itemType, own } from "../loot/instances";
 import { itemDef, mulberry32 } from "../loot/tables";
 import { placeItem, giveItem, sortPack } from "../loot/raidloot";
 import { createSearch } from "../loot/search";
-import { block } from "../world/grid";
-import { groundHeight } from "../world/terrain";
+import { block, zoneAt } from "../world/grid";
+import { groundHeight, meshHeightMax } from "../world/terrain";
 import { isBoss } from "../ai/boss";
+import { asset as kitAsset } from "../world/kit_build";
+import { kitMaterial } from "../world/kitutil";
+import { labelMat, setLabel } from "./labels";
 import { supplyDropIn, supplyDropArea } from "../world/interact";
 import { floatText, burst } from "../../fx";
 import { npcRig, NPCS, CHATTER } from "./npcs";
-import { keeperCampModel, cellarModel } from "./props";
+import { keeperCampModel, cellarModel, KEEPER_DECK_R } from "./props";
 import { dialogueHtml, esc, noteTagHtml, questLogHtml, trackerHtml } from "./dialogue";
 import { menuPages, refreshPage } from "../ui/menubar";
 import { tutorialRaidStart, tutorialRaidStep, tutorialRaidEnd } from "./tutorial";
@@ -94,7 +97,12 @@ export function storyRaidStart() {
   keeper?.camp.removeFromParent(); keeper?.rig.root.removeFromParent(); keeper = null;
   const k = STORY_SOCKETS.keeperCamp;
   if (inDemo(k.x, k.z)) {
-    const camp = keeperCampModel(), gy = groundHeight(k.x, k.z); camp.position.set(k.x, gy, k.z); camp.rotation.y = k.yaw; camp.userData.perRaid = true; G.stage.scene.add(camp);
+    // the deck stands on stilts in the swamp: its top clears the water line and every bit of drawn ground under it (it sat
+    // 0.5 u under the water, G1.5 council packet). The deck is low cover you talk across, not walk onto
+    let top = (zoneAt(k.x, k.z)?.water ?? -1e9) + 0.08;
+    for (let r = 0; r <= KEEPER_DECK_R + 0.4; r += 0.4) for (let a = 0; a < 6.28; a += 0.5) top = Math.max(top, meshHeightMax(k.x + Math.cos(a) * r, k.z + Math.sin(a) * r, 0.4) + 0.15); // the 0.1 u deck slab clears it by 0.05
+    const camp = keeperCampModel(), gy = top; camp.position.set(k.x, gy, k.z); camp.rotation.y = k.yaw; camp.userData.perRaid = true; G.stage.scene.add(camp);
+    block(k.x, k.z, KEEPER_DECK_R + 0.05, false); // the deck (and the table, basket and poles on it)
     const rig = npcRig("keeper"); rig.root.position.set(k.x, gy, k.z); rig.root.rotation.y = k.yaw; rig.root.userData.perRaid = true; G.stage.scene.add(rig.root);
     block(k.x, k.z, 0.5, true); // the Keeper stands their ground: you walk round, not through
     keeper = { rig, camp, x: k.x, z: k.z, yaw: k.yaw };
@@ -149,7 +157,7 @@ export function storyStep(dt: number) {
   if (keeper) {
     const d = flat(G.pp, keeper);
     if (panel && d > 3.4) closePanel();
-    else if (!panel && !G.bot && d < 2.1 && !G.zipping) { hud.prompt("E · Talk to the Grove Keeper"); if (G.intent.interact) openKeeper(); }
+    else if (!panel && !G.bot && d < KEEPER_DECK_R + 1.0 && !G.zipping) { hud.prompt("E · Talk to the Grove Keeper"); if (G.intent.interact) openKeeper(); }
   }
   // the Radio Operator
   if (radioT > 0 && (radioT -= dt) <= 0) { const q = trackedQuest(G.save); hud.toast(`📻 <b>Dial:</b> ${esc(q?.hint ?? CHATTER[G.save.raids % CHATTER.length])}`); sfx("notice"); }
@@ -178,7 +186,7 @@ export function readNote(inst: string) {
   // a note that gives away a hiding place marks it on your map (and the cache is there from the next raid)
   const reveals = NOTES.find((n) => n.id === type)?.reveals;
   if (reveals && !unlocked(G.save, `cache:${reveals}`)) { qs(G.save).unlocks.push(`cache:${reveals}`); dirty = true; if (G.scene === "raid") hud.toast(`📍 Marked on your map: <b>${esc(CACHE_LABEL[reveals])}</b>. It'll be there next raid.`); }
-  if (first) { dirty = true; sfx("ui"); if (!list.length && G.scene === "raid") hud.toast(`📜 Note read: <b>${esc(itemDef(type).name)}</b>. Kept in your job log.`); }
+  if (first) { dirty = true; sfx("ui"); if (!list.length && G.scene === "raid") hud.toast(`📜 Note read: <b>${esc(itemDef(type).name)}</b>. Kept in your job log.`, "note"); }
   notify(list);
   if (G.scene !== "raid" && dirty) { dirty = false; try { G.save = commitSave(G.save); } catch {} }
 }
@@ -277,7 +285,7 @@ function slip(c: Crate, item: string) {
   c.items?.push(inst);
 }
 function startPlants() {
-  plantSeen = new Set();
+  plantSeen = new Set(); voucherCard = null;
   // Barney's bottles: after "Bottle Post", one washes up per raid on the tide line (in order, until all three are read)
   if (unlocked(G.save, "bottles:washing")) {
     const next = BOTTLE_NOTES.find((n) => !readOrHeld(n));
@@ -303,11 +311,38 @@ function stepPlants() {
     }
   }
   for (const c of G.crates) {
-    // the saucer's sealed pod holds a laminated voucher (until you've read it)
-    if (c.socket === "alien-pod" && !plantSeen.has("voucher") && !c.started && !readOrHeld("note_alien_voucher")) { plantSeen.add("voucher"); slip(c, "note_alien_voucher"); }
-    // R-1's panel prints a strip of tape before the parts drop
-    if (c.socket === "robot-panel" && c.started && !plantSeen.has("tape")) { plantSeen.add("tape"); tape("ASSET LOCATED. 1 SUIT. 1 BRIEFCASE. 1 BOWLER. VALUE: PENDING. OWNER: PENDING. COUNTING."); }
+    // the saucer's sealed pod holds a laminated voucher (until you've read it): the card lies in the pod while it's there
+    if (c.socket === "alien-pod" && !plantSeen.has("voucher") && !c.started && !readOrHeld("note_alien_voucher")) { plantSeen.add("voucher"); slip(c, "note_alien_voucher"); voucherCard = hang(c.obj, "voucher_slot", "prop_voucher"); if (voucherCard) voucherCard.rotation.y = 0.35; }
+    if (c.socket === "alien-pod" && voucherCard && !holds(c, "note_alien_voucher")) { voucherCard.removeFromParent(); voucherCard = null; }
+    // R-1's panel prints a strip of tape before the parts drop: it hangs out of the slot on its chest, and reads on the HUD
+    if (c.socket === "robot-panel" && c.started && !plantSeen.has("tape")) {
+      plantSeen.add("tape"); tape("ASSET LOCATED. 1 SUIT. 1 BRIEFCASE. 1 BOWLER. VALUE: PENDING. OWNER: PENDING. COUNTING.");
+      const strip = hang(c.obj, "tape_slot", "prop_tape_strip");
+      if (strip) setLabel(strip, "tape_label", labelMat(64, 448, "#f6f1e2", (x, w, h) => { // printed down the strip, a line to a row
+        x.fillStyle = "#1f1d1a"; x.font = '700 15px "IBM Plex Mono", monospace';
+        ["ASSET", "LOCATED", "", "1 SUIT", "1 CASE", "1 BOWLER", "", "VALUE:", "PENDING", "OWNER:", "PENDING", "", "COUNT", "ING..."].forEach((line, i) => x.fillText(line, w / 2, 26 + i * 30, w - 6));
+        void h;
+      }));
+    }
   }
+}
+let voucherCard: THREE.Object3D | null = null;
+/** is this item still in the lootable (not yet taken out of its search)? */
+const holds = (c: Crate, type: string) => {
+  const ss = c.session as unknown as { slots: { item: string; taken: boolean }[] } | null | undefined;
+  return ss ? ss.slots.some((q) => !q.taken && itemType(q.item) === type) : !!c.items?.some((i) => itemType(i) === type);
+};
+/** a small kit prop on a raid prop's named point (R-1's tape_slot, the pod's voucher_slot: tools/blender/build/g_factions.py).
+ *  It is a child of that prop, so it goes when the prop is cleared at the next raid (ai/raid-events.ts disposeProp) */
+function hang(on: THREE.Object3D | undefined, slot: string, name: string): THREE.Object3D | null {
+  const at = (on?.userData.parts as Record<string, THREE.Object3D> | undefined)?.[slot];
+  if (!on || !at) return null;
+  try {
+    const b = kitAsset(name), root = b.parts.root;
+    for (const p of b.pieces) { const m = new THREE.Mesh(p.geo, kitMaterial(p.mat)); m.castShadow = m.receiveShadow = true; m.userData.ownedGeometry = true; root.add(m); }
+    root.position.copy(at.position); on.add(root);
+    return root;
+  } catch (e) { console.warn(`story plant ${name}: kit missing`, e); return null; }
 }
 function tape(text: string) {
   const layer = document.querySelector("#ui .ui-ref.h3"); if (!layer) return;

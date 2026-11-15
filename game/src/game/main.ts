@@ -10,7 +10,7 @@ import { Input } from "./core/input";
 import { G } from "./core/state";
 import { commitSave, load } from "./core/save";
 import { itemType } from "./loot/instances";
-import { unlockAudio, sfx, stepOn, gunShot, factoryHum } from "./core/audio";
+import { unlockAudio, sfx, stepOn, gunShot, factoryHum, gunReload, sfxAt } from "./core/audio";
 import { musicTick, setMusic, sting, musicState } from "./core/music";
 import { interpSnap, interpApply, interpRestore } from "./core/interp";
 import { startRaid, stepRaid, renderRaid, buildRaidWorld, raidScene, quitRaid, lastSpawn, type RaidResult } from "./core/raid";
@@ -19,7 +19,7 @@ import { hideCurtain } from "./home/dispatch";
 import { exits, exitStatus } from "./world/props";
 import { initSettings, settingsOpen } from "./ui/settings";
 import { lootOpen } from "./ui/lootview";
-import { path, walkable, los, lintReport, exactReach, clearance, areaStats, gates, setGate, pathLength, collide } from "./world/grid";
+import { path, walkable, los, lintReport, exactReach, clearance, areaStats, areaAt, placeAt, gates, setGate, pathLength, collide } from "./world/grid";
 import { worldStats, countVisible, scattered } from "./world/world";
 import { blockoutSvg } from "./world/map/dump";
 import { preloadNature } from "./world/kit_nature";
@@ -65,7 +65,7 @@ G.save = load(); G.bot = QS.has("bot"); G.intent = G.input.read(0);
 { const id = QS.get("botgun"), def = id ? GUNS[id] : undefined;
   if (G.bot && QS.has("fresh") && def && !def.bound) { G.save.guns = [{ inst: own(id!), atts: { ...EMPTY_GUN } }, G.save.guns[0]]; G.save.ammo[def.caliber] += 90; G.save = commitSave(G.save); } }
 if (G.bot) { const bot = createBot({ greed: Number(QS.get("greed") ?? 0.5), reactionLag: Number(QS.get("lag") ?? 0.25), seed: Number(QS.get("botseed") ?? QS.get("seed") ?? 1) }); setBot(bot); (window as unknown as { __bot: unknown }).__bot = bot; }
-if (QS.has("dev")) Object.assign(window as unknown as object, { __G: G, __RIG_TUNE: RIG_TUNE, __music: musicState, __sfx: { sfx, stepOn, gunShot, factoryHum } }); // captures and debugging only
+if (QS.has("dev")) Object.assign(window as unknown as object, { __G: G, __RIG_TUNE: RIG_TUNE, __music: musicState, __sfx: { sfx, stepOn, gunShot, factoryHum, gunReload, sfxAt, sting } }); // captures and debugging only
 addEventListener("pointerdown", unlockAudio); addEventListener("keydown", unlockAudio);
 // Esc settings (ui/settings.ts): the loot screen, the map and the bunker panels own Esc while open and close first;
 // quitting a raid from it is a bonk-out (core/raid.ts quitRaid)
@@ -152,7 +152,7 @@ function frame() {
 function neutral() { const i = G.intent; i.move = { x: 0, z: 0 }; i.fire = i.firePressed = i.melee = i.roll = i.interact = i.reload = i.heal = false; }
 (window as unknown as { __g: unknown }).__g = { G, path, walkable, los, collide, home: homeApi, info: () => ({ calls: G.stage.renderer.info.render.calls, tris: G.stage.renderer.info.render.triangles }),
   // map v3 checks: lint report, world build stats, objects in the current frame (G1-21), teleport, gates
-  lint: lintReport, exactReach, clearance, sockets: CONTAINER_SOCKETS, fauna: faunaStats, faunaList, areas: () => areaStats(houseFootprints()), feet: () => houseFootprints(), loot: { dropItem, placeItem }, world: () => worldStats, density: () => countVisible(G.stage.camera, [...G.crates, ...G.enemies.filter((e) => !e.down).map((e) => ({ x: e.p.x, z: e.p.z }))]),
+  lint: lintReport, exactReach, clearance, sockets: CONTAINER_SOCKETS, fauna: faunaStats, faunaList, areas: () => areaStats(houseFootprints()), areaAt, placeAt, feet: () => houseFootprints(), loot: { dropItem, placeItem }, world: () => worldStats, density: () => countVisible(G.stage.camera, [...G.crates, ...G.enemies.filter((e) => !e.down).map((e) => ({ x: e.p.x, z: e.p.z }))]),
   tp: (x: number, z: number) => { G.pp.set(x, groundHeight(x, z), z); G.vel.set(0, 0, 0); }, gates, setGate, pathLength, houses, svg: () => blockoutSvg(scattered),
   exits: () => exits.map((e) => ({ id: e.id, x: e.x, z: e.z, ...exitStatus(e) })), spawn: () => lastSpawn };
 

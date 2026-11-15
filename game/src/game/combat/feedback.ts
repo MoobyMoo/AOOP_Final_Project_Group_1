@@ -71,9 +71,10 @@ function place(k: Num) {
 }
 
 /** hit marker + its sound. Kill markers have priority: an ordinary hit/crit can't interrupt one that is still playing */
-export function hitMarker(kind: HitKind, at = G.aimPoint) {
+export function hitMarker(kind: HitKind, at = G.aimPoint, armoured = false) {
   build();
-  sfx(SOUND[kind]);
+  // armour took part of a non-lethal hit: a metallic protected-hit confirm instead of the flesh hit, so the two never blur
+  sfx(armoured && (kind === "hit" || kind === "crit") ? "hitArmour" : SOUND[kind]);
   const isKill = kind === "kill" || kind === "critKill";
   if (!isKill && markT < DUR[markKind] && (markKind === "kill" || markKind === "critKill")) return;
   markKind = kind; markT = 0; markAt = at; mark!.className = "hitmark " + kind;

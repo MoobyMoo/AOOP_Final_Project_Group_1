@@ -303,6 +303,10 @@ def npc_robot_r1(name, seed):
         for k in range(5):                                # hazard chevrons under the number
             x = -0.2 + k * 0.1
             pn.paint_poly([(x - 0.04, -0.17), (x + 0.012, -0.17), (x + 0.05, -0.1), (x - 0.002, -0.1)], m, BANANA, lift=0.004)
+    with g.at(MT):                                        # the tape printer's slot, on the chest beside the hatch (story plant: ASSET LOCATED)
+        g.box(0.085, 0.03, 0.03, (0.335, -D / 2 - 0.012, 0.49), col=GOLD_D, b=0.0, jit=0.02)
+        g.box(0.06, 0.012, 0.008, (0.335, -D / 2 - 0.03, 0.501), col=CHAR, b=0.0, jit=0)
+    a.point("tape_slot", tuple(MT @ Vector((0.335, -D / 2 - 0.036, 0.505))))
     with g.at(MT):
         for x in (-0.19, 0.19):                           # hinge knuckles
             g.cyl(0.03, 0.12, (x - 0.06, -D / 2 - 0.012, H - 0.185), (0, 90, 0), col=TIN_D, n=6, b=0.0)
@@ -441,6 +445,41 @@ def cont_alien_pod(name, seed):
     lg.matname = "pod_glow"
     lg.emit(p_lathe([(0.0, 0.02), (0.155, 0.02), (0.13, 0.05), (0.0, 0.06)], 10, cap0=False, cap1=False), POD_GLOW, along(pw - nw * 0.03, pw + nw), jit=0.0, smooth=70)
     a.point("mark", (0, 0, ZR + 0.53 + 0.8))
+    a.point("voucher_slot", (-0.05, -0.24, 0.456))        # on the lit floor of the cradle, in front of the ray-gun: where prop_voucher lies
+    return a
+
+
+# ---------------------------------------------------------------- story plants that ride on these (research/story/PLANT_MODELS.md rows 8, 9)
+R1_LEAN = 35.0                               # npc_robot_r1's recline: the tape lies down its chest
+
+
+def tape_strip(name, seed):
+    """R-1's printout: 4 cm of receipt paper, 0.6 long, out of the slot beside its hatch, down the chest, over the belt
+    and curling at the end. Origin at the slot (npc_robot_r1's `tape_slot`), unrotated: it is cut to R-1's lean.
+    tape_label is the flat run on the chest, for the game's text."""
+    a = Asset(name, G, footprint=0.1, seed=seed, ground=False, ao_dist=0.2, ao_min=0.7)
+    g = a.mesh()
+    th = radians(R1_LEAN)
+    u, n = Vector((0, -sin(th), -cos(th))), Vector((0, -cos(th), sin(th)))       # down the chest, and out of it
+    run = [(0.0, 0.0), (0.03, 0.012), (0.3, 0.012), (0.34, 0.036), (0.44, 0.036)]
+    run += [(0.44 + 0.036 * sin(radians(q)), 0.072 - 0.036 * cos(radians(q))) for q in range(40, 320, 45)]
+    g.sheet([[u * s_ + n * h + Vector((x, 0, 0)) for x in (-0.02, 0.02)] for s_, h in run], PAPER, thick=0.003, jit=0.0, smooth=70)
+    c = u * 0.165 + n * 0.0165
+    a.label("tape_label", Matrix.Translation(c) @ T(rx=90 - R1_LEAN), 0.036, 0.25, col=PAPER)
+    return a
+
+
+def voucher(name, seed):
+    """the saucer's laminated voucher: a card, 0.15 x 0.10, lying flat. Origin under its centre."""
+    a = Asset(name, G, footprint=0.1, seed=seed, ground=False, ao_dist=0.2, ao_min=0.7)
+    g = a.mesh()
+    g.box(0.15, 0.1, 0.006, (0, 0, 0), col=CREAM, b=0.0, jit=0.0)
+    M = TOP(0, 0, 0.006)
+    g.paint_poly([(-0.07, 0.018), (0.07, 0.018), (0.07, 0.044), (-0.07, 0.044)], M, "#3f9a94", lift=0.003)
+    g.paint_poly(circle(0.016, 8, cx=-0.045, cy=-0.014), M, BANANA, lift=0.003)
+    for k in range(3):
+        g.paint_line([(-0.018, 0.0 - k * 0.014), (0.062 - 0.02 * (k == 2), 0.0 - k * 0.014)], 0.006, M, "#8f8676", lift=0.003)
+    g.paint_line([(-0.07, -0.045), (0.07, -0.045), (0.07, 0.045), (-0.07, 0.045)], 0.004, M, "#bfe6f2", closed=True, lift=0.0066)      # the laminate's edge
     return a
 
 
@@ -450,6 +489,8 @@ def build():
     npc_robot_r1("npc_robot_r1", 73)
     prop_saucer("prop_saucer", 74)
     cont_alien_pod("cont_alien_pod", 75)
+    tape_strip("prop_tape_strip", 76)
+    voucher("prop_voucher", 77)
 
 
 REVIEW = dict(cols=3, cell=9.0, dist=44)

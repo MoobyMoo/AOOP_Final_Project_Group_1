@@ -16,9 +16,12 @@ import { esc } from "./dialogue";
 type Shot = { dur: number; caption: string; cam: { pitch: number; yaw: number; dist: number }; focus: (k: number) => THREE.Vector3; rig?: (k: number, t: number) => { x: number; z: number; y?: number; yaw: number; action: "idle" | "run" | "roll" | "hurt"; at?: number; speed?: number } };
 const V = (x: number, z: number, y = 0) => new THREE.Vector3(x, y, z);
 const lerp = THREE.MathUtils.lerp, ease = (k: number) => k * k * (3 - 2 * k);
-/** the ferry wreck sits at x 58-72 on the beach; the hatch at (-8, 102) */
+/** the ferry wreck sits at x 58-72 on the beach; the hatch at (-8, 102); the Ferris wheel in the sea at (90, 126) */
 const SHOTS: Shot[] = [
-  { dur: 3.4, caption: "The Island. A prison with palm trees.", cam: { pitch: 34, yaw: -18, dist: 62 }, focus: (k) => V(lerp(52, 40, k), lerp(96, 92, k)) },
+  // it opens on what the island was sold as: the Ferris wheel that never turned, out on its rock in the sea, and the
+  // OPENING SOON hoarding in the shallows (world/storyprops.ts STORY_PROPS), with the wreck at the edge of the frame;
+  // holds, then travels west up the beach to the ferry. The focus rides 7.5 up at first, so the 18 m wheel is whole
+  { dur: 3.4, caption: "The Island. A prison with palm trees.", cam: { pitch: 34, yaw: -18, dist: 62 }, focus: (k) => { const q = ease(Math.max(0, (k - 0.3) / 0.7)); return V(lerp(81, 52, q), lerp(118.5, 96, q), 7.5 * (1 - q)); } },
   { dur: 3.6, caption: "Convicted: tax fraud, 312 counts. Sentence: life. No appeal. No accountant.", cam: { pitch: 38, yaw: -26, dist: 36 },
     focus: (k) => V(lerp(60, 54, k), 101.5),
     rig: (k) => k < 0.35 ? { x: 59, z: 101.6, y: 1.1, yaw: -Math.PI / 2, action: "idle" } : k < 0.7 ? (() => { const q = (k - 0.35) / 0.35; return { x: lerp(59, 52, q), z: lerp(101.6, 102.4, q), y: 1.1 * (1 - q) + Math.sin(q * Math.PI) * 2.2, yaw: -Math.PI / 2, action: "roll" as const, at: q }; })() : { x: 52, z: 102.4, yaw: -Math.PI * 0.6, action: "hurt", at: Math.min(1, (k - 0.7) / 0.3) } },
@@ -77,7 +80,7 @@ export function playIntro(done: () => void) {
       G.rig.pose({ time: G.time, speed: r.speed ?? 0, moveYaw: r.yaw, faceYaw: r.yaw, action: r.action, actionT: r.at ?? 0, armed: "none", flash: 0 });
     }
     G.stage.cam.pitch = THREE.MathUtils.degToRad(s.cam.pitch); G.stage.cam.yaw = THREE.MathUtils.degToRad(s.cam.yaw); G.stage.cam.dist = s.cam.dist;
-    const f = s.focus(k); f.y = standHeight(f.x, f.z) + 0.5; G.stage.setFov(24, 34); G.stage.place(f, dt, G.time); updateFx(dt);
+    const f = s.focus(k); f.y += standHeight(f.x, f.z) + 0.5; /* a focus's own y is a lift over the ground (shot 1) */ G.stage.setFov(24, 34); G.stage.place(f, dt, G.time); updateFx(dt);
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);

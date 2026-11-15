@@ -9,6 +9,7 @@ import { consumeInstance } from '../core/raid-journal';
 import { los, walkable } from '../world/grid';
 import { standHeight } from '../world/terrain';
 import { gunShot, sfx } from '../core/audio';
+import { acousticAt } from '../combat/acoustics';
 import { floatText } from '../../fx';
 import { hurtPlayer } from '../actors/player';
 import { sessionOf } from '../loot/raidloot';
@@ -116,7 +117,7 @@ export function stepGunner(enemy: Enemy, dt: number, navigation: Navigation) {
       brain.loaded--; brain.burst--; brain.fireT = 0;
       const from = enemy.p.clone().add(V(Math.sin(brain.yaw) * 0.65, Math.cos(brain.yaw) * 0.65, 1.1));
       fireGun({ team: 'enemy', owner: enemy, from }, { ...gun, damage: gun.damage * preset.damage }, { yaws: shotYaws(gun, preset, brain.yaw, target.id === 0 && G.sprinting, G.rng) });
-      gunShot({ ...gun.sound, gain: gun.sound.gain * Math.max(0.08, 1 - flat(enemy.p, G.pp) / 35) });
+      gunShot(gun.sound, 1, acousticAt(enemy.p)); // placed, filtered with distance, its interior tail indoors (combat/acoustics.ts)
       G.factionLog.shots[brain.faction]++;
       makeNoise(enemy.p, gun.noise, 'shot', enemy);
       enemy.t = Math.max(gun.interval, gun.fire === 'auto' || gun.fire === 'burst' ? 0.12 : 0.35);
