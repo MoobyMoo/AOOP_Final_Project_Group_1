@@ -2,6 +2,7 @@ import type { EnemyStyle, Gear } from '../contracts';
 import { createSearch, type SearchSession } from './search';
 import { isUseful } from './tables';
 import { own } from './instances';
+import { CALIBERS, gunOf } from '../combat/guns';
 
 export type LootEnemy = { kind: EnemyStyle['kind']; down: boolean; gear?: Gear; carry: string[]; stolen: string[] };
 const bodies = new WeakMap<LootEnemy, SearchSession>();
@@ -11,7 +12,9 @@ export function seedEnemyInventory(enemy: LootEnemy, rng: () => number, options:
   seeded.add(enemy);
   const weapon = options.weapon ?? (enemy.kind === 'wild' ? 'boomerang' : undefined);
   if (weapon) enemy.carry.push(weapon);
-  if (options.ammo) for (let index = 0; index < Math.min(2, Math.max(0, Math.floor(options.ammo.stacks))); index++) enemy.carry.push(options.ammo.item);
+  const gun = gunOf(weapon);
+  if (options.ammo) for (let index = 0; index < Math.min(2, Math.max(0, Math.floor(options.ammo.stacks))); index++) enemy.carry.push(gun ? gun.caliber : options.ammo.item);
+  else if (gun) enemy.carry.push(`${gun.caliber}~${gun.mag + CALIBERS[gun.caliber].stack}`);
   if (options.pockets) enemy.carry.push(...options.pockets);
   else if (rng() < 0.65) {
     const pool = ['banana', 'coconut', 'vine_rope', 'old_gear'];

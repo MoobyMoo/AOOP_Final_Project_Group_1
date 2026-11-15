@@ -117,7 +117,7 @@ assert(reset().v === 1, "Node without storage resets");
   const fresh = migrate(null);
   equal(k0(fresh), E, "a fresh save has a bare Kingpin");
   assert(itemType(fresh.guns[0]!.inst) === "kingpin" && fresh.guns[1] === null, "a fresh save holds the Kingpin in gun 1 and nothing in gun 2");
-  equal(fresh.ammo, { ammo45: KINGPIN.startAmmo, ammo_rifle: 0, ammo_shell: 0, ammo_sniper: 0 }, "a fresh save starts with .45 only");
+  equal(fresh.ammo, { ammo45: KINGPIN.startAmmo, ammo_rifle: 0, ammo_shell: 0, ammo_sniper: 0, ammo_plasma: 0 }, "a fresh save starts with .45 only");
   const vaultMag = migrate({ v: 1, fixtures: ["extended_mag", "open:wall_1"], locker: ["hardhat"] });
   assert(k0(vaultMag).mag === "att_mag_ext" && !vaultMag.fixtures.includes("extended_mag") && vaultMag.fixtures.includes("open:wall_1"), "an old vault extended mag becomes the fitted magazine attachment");
   assert(!vaultMag.locker.includes("att_mag_ext"), "the migrated mag is not duplicated into the locker");
@@ -140,11 +140,11 @@ assert(reset().v === 1, "Node without storage resets");
 { // two gun slots and calibers (POLISH_FINDINGS 17): the single .45 count becomes the per-caliber ledger; slots keep
   // any gun, re-check each gun's attachments against its own slots, and never hold two Kingpins
   const old = migrate({ v: 1, ammo: 37, gun: { sight: null, muzzle: "att_muzzle_comp", mag: null, laser: null }, boundWeapons: { kingpin: "kingpin@abc", briefcase: "briefcase@def" } });
-  equal(old.ammo, { ammo45: 37, ammo_rifle: 0, ammo_shell: 0, ammo_sniper: 0 }, "an old .45 count becomes the .45 reserve");
+  equal(old.ammo, { ammo45: 37, ammo_rifle: 0, ammo_shell: 0, ammo_sniper: 0, ammo_plasma: 0 }, "an old .45 count becomes the .45 reserve");
   assert(old.guns[0]!.inst === "kingpin@abc" && old.guns[0]!.atts.muzzle === "att_muzzle_comp" && old.guns[1] === null, "the old Kingpin, its identity and its parts land in gun 1");
   const two = migrate({ v: 1, ammo: { ammo45: 3, ammo_rifle: 40, ammo_shell: -2, ammo_sniper: "x" }, boundWeapons: { kingpin: "kingpin@abc", briefcase: "briefcase@def" },
     guns: [{ inst: "contraband_carbine@c1", atts: { grip: "att_grip_steady@g1", stock: "att_stock_crate@s1", sight: "att_sight_2x@x1" } }, { inst: "kingpin@abc", atts: { stock: "att_stock_padded@s2", mag: "att_mag_ext@m1" } }] });
-  equal(two.ammo, { ammo45: 3, ammo_rifle: 40, ammo_shell: 0, ammo_sniper: 0 }, "per-caliber rounds survive; bad counts drop to zero");
+  equal(two.ammo, { ammo45: 3, ammo_rifle: 40, ammo_shell: 0, ammo_sniper: 0, ammo_plasma: 0 }, "per-caliber rounds survive; bad counts drop to zero");
   assert(two.guns[0]!.inst === "contraband_carbine@c1" && two.guns[0]!.atts.grip === "att_grip_steady@g1" && two.guns[0]!.atts.stock === "att_stock_crate@s1", "a rifle keeps its grip and stock");
   assert(two.guns[1]!.inst === "kingpin@abc" && two.guns[1]!.atts.mag === "att_mag_ext@m1" && two.guns[1]!.atts.stock === null && two.locker.includes("att_stock_padded@s2"), "a part a gun has no slot for comes off into the locker (the Kingpin has no stock)");
   const dupes = migrate({ v: 1, guns: [{ inst: "kingpin@a", atts: {} }, { inst: "kingpin@b", atts: {} }] });

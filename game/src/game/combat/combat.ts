@@ -23,6 +23,7 @@ import { surfaceAt } from "./surface";
 import { throwDemo } from "./rangfx";
 import { bossDamage, enemyHearingRange } from "./boss_hooks"; // -> ../ai/boss once Sol's row-26 commit is merged
 import { zoneAt } from "../world/grid";
+import { AI_PRESETS, factionHostile, protectFactionHit } from '../ai/factions';
 
 const tmp = new THREE.Vector3(), to = new THREE.Vector3(), hitAt = new THREE.Vector3();
 // ---- projectile bullets (Moo 2026-11-15: "we should be able to see the bullets like Duckov"): each round is a visible
@@ -102,32 +103,34 @@ export function updateBullets(dt: number) {
     if (!b.alive) { if (b.dieT >= 0) { b.dieT += dt; if (b.dieT > TRAIL_T) b.dieT = -1; } continue; }
     const step = Math.min(b.left, b.speed * dt);
     const wallD = rayShot(b.p.x, b.p.z, b.d.x, b.d.z, step + 0.01);
-    let hit: Enemy | null = null, hitD = Math.min(step, wallD);
-    if (b.team === "enemy") { // AI rounds: the player is the only target (no friendly fire between enemies)
+    let hit: Enemy | null = null, hitD = Math.min(step, wallD), playerHit = false;
+    if (b.team === "enemy") {
       const px = G.pp.x - b.p.x, pz = G.pp.z - b.p.z, along = px * b.d.x + pz * b.d.z;
       if (G.alive && along >= -0.3 && along <= hitD && Math.abs(px * b.d.z - pz * b.d.x) < 0.45 + 0.12) {
-        b.p.addScaledVector(b.d, Math.max(0, along)); b.alive = false; b.dieT = 0; bulletHooks.hitPlayer?.(hitAt.copy(b.p).addScaledVector(b.d, -2), b.damage, b.owner); continue;
+        hitD = Math.max(0, along); playerHit = true;
       }
     }
     for (const e of G.enemies) {
-      if (b.team !== "player") break;
+      if (b.team !== 'player' && (!b.owner?.armed || e === b.owner || !factionHostile(b.owner.armed.faction, e.armed?.faction ?? 'wild'))) continue;
       if (e.down) continue;
       const ex = e.p.x - b.p.x, ez = e.p.z - b.p.z, along = ex * b.d.x + ez * b.d.z; if (along < -0.3 || along > hitD) continue;
       if (Math.abs(ex * b.d.z - ez * b.d.x) < e.rig.bounds.radius + 0.12) { hit = e; hitD = Math.max(0, along); }
     }
     if (hit) {
-      b.p.addScaledVector(b.d, hitD); b.flown += hitD; b.alive = false; b.dieT = 0; G.log.hits++;
+      b.p.addScaledVector(b.d, hitD); b.flown += hitD; b.alive = false; b.dieT = 0; if (b.team === 'player') G.log.hits++;
       // the effect sits where the round was aimed: the head for a headshot on that enemy, else mid-body
       if (b.crit && b.head === hit) headCenter(hit, hitAt); else hitAt.copy(b.p).setY(hit.p.y + hit.rig.bounds.height * 0.5);
       b.p.y = hitAt.y;
-      damage(hit, b.damage, "pistol", b.d, b.crit, hitAt, b.crit && b.head === hit);
+      damage(hit, b.damage, b.team === 'player' ? 'pistol' : 'slam', b.d, b.crit, hitAt, b.crit && b.head === hit);
       fxk().impactOn(hitAt, b.d, "enemy", b.crit);
+    } else if (playerHit) {
+      b.p.addScaledVector(b.d, hitD); b.alive = false; b.dieT = 0; bulletHooks.hitPlayer?.(hitAt.copy(b.p).addScaledVector(b.d, -2), b.damage, b.owner);
     } else if (wallD <= step) {
       b.p.addScaledVector(b.d, wallD); b.flown += wallD; b.alive = false; b.dieT = 0;
       const surf = surfaceAt(b.p.x + b.d.x * 0.2, b.p.z + b.d.z * 0.2);
       fxk().impactOn(b.p, b.d, surf);
       sfx(IMPACT_SFX[surf], Math.max(0.15, 1 - flat(b.p, G.pp) / 28));
-      const w = wallAt(b.p.x + b.d.x * 0.3, b.p.z + b.d.z * 0.3); if (w) hud.toast("Bullets won't break that. Try the briefcase!");
+      const w = wallAt(b.p.x + b.d.x * 0.3, b.p.z + b.d.z * 0.3); if (w && b.team === 'player') hud.toast("Bullets won't break that. Try the briefcase!");
     } else { b.p.addScaledVector(b.d, step); b.left -= step; b.flown += step; if (b.left <= 0) { b.alive = false; b.dieT = 0; } }
   }
 }
@@ -140,9 +143,10 @@ export function renderBullets() {
     if (n >= MAX_BULLETS) break; // capacity, not m.count (count is how many we drew last frame)
     const trail = Math.min(b.speed * TRAIL_T, b.flown + 0.2) - (b.alive ? 0 : b.speed * b.dieT);
     if (trail <= 0.02) continue;
-    bq.setFromUnitVectors(FWD, b.d); bs.set(1, 1, trail); bm.compose(b.p, bq, bs); m.setMatrixAt(n++, bm);
+    bq.setFromUnitVectors(FWD, b.d); bs.set(1, 1, trail); bm.compose(b.p, bq, bs); m.setMatrixAt(n, bm); m.setColorAt(n++, new THREE.Color(b.team === 'enemy' ? '#ff413c' : '#ffffff'));
   }
   m.count = n; m.instanceMatrix.needsUpdate = true; m.visible = n > 0;
+  if (m.instanceColor) m.instanceColor.needsUpdate = true;
 }
 export function clearBullets() { for (const b of pool) { b.alive = false; b.dieT = -1; } if (bulletMesh) { bulletMesh.count = 0; bulletMesh.removeFromParent(); } clearFeedback(); }
 export function swingBriefcase() {
@@ -183,8 +187,7 @@ export function damage(e: Enemy, n: number, by: "pistol" | "briefcase" | "slam" 
   if (e.kind === "sleeper" && e.state !== "stunned") { // awake hits plink for zero (advisor 18)
     floatText("plink", e.p.clone().setY(3.4), "#8a8fa0", 18); sfx("hit", 0.4); if (e.state === "sleep") hearNoise(e, 3); return;
   }
-  // boss resistance (ai/boss.ts, Sol row 26) after the head/crit classification; it is the only armour-like step on
-  // this path (enemies wear no armour against the player here), so nothing is applied twice
+  if (e.armed?.faction === 'hired' && e.gear) n = protectFactionHit(e.gear, n, head);
   n = Math.max(1, Math.round(bossDamage(e, n, head ? "head" : "body")));
   e.hp -= n; e.flash = FEEL.flash; e.hitAt = G.raidT;
   const player = by === "pistol" || by === "briefcase", kill = e.hp <= 0;
@@ -213,12 +216,11 @@ export function knockOut(e: Enemy, by: string) {
 }
 
 /** noise: a visible ring when loud; wakes/alerts listeners inside the radius (rule 10: predictable) */
-export function makeNoise(at: THREE.Vector3, r: number, kind: string) {
+export function makeNoise(at: THREE.Vector3, r: number, kind: string, source?: Enemy) {
   faunaHear(at, r, kind); // gunfire and the like scatter the ambient animals (ai/fauna.ts)
-  for (const e of G.enemies) { if (e.down) continue; const d = flat(at, e.p); if (d < enemyHearingRange(e, r)) hearNoise(e, kind === "shot" ? 1 : kind === "smash" ? 1 : 0.5, at); }
+  for (const e of G.enemies) { if (e.down || source && !factionHostile(source.armed?.faction ?? 'wild', e.armed?.faction ?? 'wild')) continue; const d = flat(at, e.p); if (d < (e.armed ? r * AI_PRESETS[e.armed.faction].hearing : enemyHearingRange(e, r))) hearNoise(e, kind === "shot" ? 1 : kind === "smash" ? 1 : 0.5, at); }
   if (r >= 8) hud.noiseRing(at, r);
 }
 void isWall; void tmp; void ENEMY;
 // capture and test handle (tools/combatfeel.mjs): read-only queries, no game state changes
 (globalThis as unknown as { __combat: object }).__combat = { surfaceAt, headCenter, aimHead, critMultiplier, rayShot, throwDemo, ground: (x: number, z: number) => zoneAt(x, z)?.ground ?? null, live: () => pool.filter((b) => b.alive).length };
-

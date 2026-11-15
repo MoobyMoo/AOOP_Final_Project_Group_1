@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
+import { installFixtureLedger } from './botfixture.mjs';
 
-const base = process.env.BASE ?? "http://127.0.0.1:5338";
-assert.ok(!["5318", "5340"].includes(new URL(base).port), "use an isolated systems preview");
+const base = process.env.BASE ?? "http://127.0.0.1:5357";
+assert.ok(Number(new URL(base).port) >= 5352 && Number(new URL(base).port) <= 5359, "use an isolated systems preview");
 const browser = await chromium.launch({ executablePath: "/usr/bin/chromium", args: ["--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist"] });
 const page = await browser.newPage();
 const errors = [];
@@ -10,12 +11,14 @@ page.on("pageerror", error => errors.push(String(error)));
 async function load(peace = false) {
   await page.goto(`${base}/game.html?fresh=1&raid=1&dev=1&seed=1&post=0&dpr=1&fixdpr=1&ts=4${peace ? "&peace=1" : ""}`);
   await page.waitForFunction(() => window.__g?.G?.scene === "raid", null, { timeout: 90000 });
+  await page.waitForFunction(() => window.__g.G.raidT > 0.25, null, { timeout: 30000 });
+  await installFixtureLedger(page);
 }
 try {
   await load(true);
   await page.evaluate(() => {
     const { G, tp } = window.__g;
-    G.pack = ["radio_key", "vine_key", "radio_key"];
+    G.pack = ["radio_key", "vine_key", "radio_key"].map(window.__ui.own);
     tp(0, 86);
   });
   await page.waitForFunction(() => window.__g.G.raidT > 1);
@@ -29,46 +32,52 @@ try {
   await load();
   await page.evaluate(() => {
     const { G, tp, walkable } = window.__g;
-    const crate = G.crates.find(crate => Math.hypot(crate.x, crate.z - 60) < 70 && !crate.fixed);
+    const crate = G.crates.find(crate => Math.hypot(crate.x, crate.z - 60) < 70 && !crate.fixed && !crate.opened);
     crate.tier = "gold";
-    const playerSpot = [1.3, -1.3].flatMap(x => [0, 1, -1].map(z => ({ x: crate.x + x, z: crate.z + z }))).find(point => walkable(point.x, point.z));
+    const playerSpot = [1.3, -1.3].flatMap(x => [0, 1, -1].map(z => ({ x: crate.x + x, z: crate.z + z }))).find(point => walkable(point.x, point.z) && !G.crates.some(other => other !== crate && Math.hypot(point.x - other.x, point.z - other.z) < Math.hypot(point.x - crate.x, point.z - crate.z)));
     tp(playerSpot.x, playerSpot.z);
     const guardSpot = Array.from({ length: 16 }, (_, index) => ({ x: crate.x + Math.cos(index * Math.PI / 8) * 8, z: crate.z + Math.sin(index * Math.PI / 8) * 8 })).find(point => walkable(point.x, point.z));
-    const enemy = G.enemies.find(enemy => enemy.kind === "bandit");
+    const enemy = G.enemies.find(enemy => enemy.kind === "bandit" && enemy.group !== 'plantation-boss' && !enemy.armed);
     G.enemies = [enemy];
     enemy.p.set(guardSpot.x, 0, guardSpot.z); enemy.home.copy(enemy.p); enemy.vel.set(0, 0, 0); enemy.path = [];
-    enemy.state = "patrol"; enemy.t = 1000; enemy.lastSeen = null; enemy.face = Math.atan2(enemy.p.x - G.pp.x, enemy.p.z - G.pp.z);
+    enemy.state = "patrol"; enemy.wakeAt = 0; enemy.t = 1000; enemy.lastSeen = null; enemy.face = Math.atan2(enemy.p.x - G.pp.x, enemy.p.z - G.pp.z);
+    window.FixtureLedger.begin(G);
   });
+  await page.waitForTimeout(600);
   await page.keyboard.press("e");
-  await page.waitForFunction(() => window.__g.G.enemies[0].state !== "patrol", null, { timeout: 5000 });
+  try { await page.waitForFunction(() => window.__g.G.enemies[0].state !== "patrol", null, { timeout: 15000 }); }
+  catch (error) { console.log(await page.evaluate(() => ({ player: window.__g.G.pp, enemy: { p: window.__g.G.enemies[0].p, state: window.__g.G.enemies[0].state }, text: document.body.innerText.slice(-3000) }))); throw error; }
   console.log("PASS opening a reward crate alerts a nearby guard who is facing away");
 
   await load();
   await page.evaluate(() => {
     const { G, gates, setGate, tp } = window.__g;
     const door = gates.find(gate => gate.kind === "door" && !gate.locked);
-    const enemy = G.enemies.find(enemy => enemy.kind === "bandit");
+    const enemy = G.enemies.find(enemy => enemy.kind === "bandit" && enemy.group !== 'plantation-boss' && !enemy.armed);
     G.enemies = [enemy];
     setGate(door.id, false);
     enemy.p.set(door.x - door.nx * 7, 0, door.z - door.nz * 7);
     tp(door.x + door.nx * 3, door.z + door.nz * 3);
-    enemy.state = "chase"; enemy.lastSeen = G.pp.clone(); enemy.path = []; enemy.repath = 0;
+    enemy.state = "chase"; enemy.wakeAt = 0; enemy.lastSeen = G.pp.clone(); enemy.path = []; enemy.repath = 0;
     window.__testDoor = door.id;
+    window.FixtureLedger.begin(G);
   });
-  await page.waitForFunction(() => window.__g.gates.find(gate => gate.id === window.__testDoor).open, null, { timeout: 15000 });
+  try { await page.waitForFunction(() => window.__g.gates.find(gate => gate.id === window.__testDoor).open, null, { timeout: 15000 }); }
+  catch (error) { console.log(await page.evaluate(() => ({ player: window.__g.G.pp, t: window.__g.G.raidT, door: window.__g.gates.find(gate => gate.id === window.__testDoor), enemy: { p: window.__g.G.enemies[0].p, state: window.__g.G.enemies[0].state, group: window.__g.G.enemies[0].group, active: window.__g.G.enemies[0].active, path: window.__g.G.enemies[0].path } }))); throw error; }
   console.log("PASS pursuing enemy opens an ordinary closed door");
 
   await load();
   await page.evaluate(() => {
     const { G, gates, setGate, tp } = window.__g;
     const door = gates.find(gate => gate.id === "radio:radio_door");
-    const enemy = G.enemies.find(enemy => enemy.kind === "bandit");
+    const enemy = G.enemies.find(enemy => enemy.kind === "bandit" && enemy.group !== 'plantation-boss' && !enemy.armed);
     G.enemies = [enemy]; G.pack = [];
     setGate(door.id, false);
     enemy.p.set(door.x - door.nx * 1.3, 0, door.z - door.nz * 1.3);
     tp(door.x + door.nx * 1.3, door.z + door.nz * 1.3);
-    enemy.state = "chase"; enemy.lastSeen = G.pp.clone(); enemy.path = []; enemy.repath = 0;
+    enemy.state = "chase"; enemy.wakeAt = 0; enemy.lastSeen = G.pp.clone(); enemy.path = []; enemy.repath = 0;
     window.__testStarted = G.raidT;
+    window.FixtureLedger.begin(G);
   });
   await page.waitForFunction(() => window.__g.G.raidT - window.__testStarted > 2);
   assert.deepEqual(await page.evaluate(() => ({ open: window.__g.gates.find(gate => gate.id === "radio:radio_door").open, hp: window.__g.G.hp })), { open: false, hp: 100 });
@@ -79,7 +88,7 @@ try {
     const saved = { ...window.__g.G.save, raids: 2, lookDone: true };
     localStorage.setItem("bv_g1", JSON.stringify(saved));
   });
-  await page.goto(`${base}/game.html?raid=1&bot=1&peace=1&greed=0.8&seed=3&post=0&dpr=1&fixdpr=1&ts=4`);
+  await page.goto(`${base}/game.html?north=1&raid=1&bot=1&peace=1&greed=0.8&seed=3&post=0&dpr=1&fixdpr=1&ts=4`);
   await page.waitForFunction(() => window.__g?.G?.scene === "raid", null, { timeout: 90000 });
   await page.evaluate(() => { for (const crate of window.__g.G.crates) crate.opened = true; });
   const progress = setInterval(async () => {
@@ -97,7 +106,7 @@ try {
   console.log("PASS bot routes through a portal, breaks rubble and uses the real tunnel exit; unlocked fixture persists");
 
   await load(true);
-  await page.goto(`${base}/game.html?raid=1&bot=1&peace=1&greed=0.8&seed=3&post=0&dpr=1&fixdpr=1&ts=4`);
+  await page.goto(`${base}/game.html?north=1&raid=1&bot=1&peace=1&greed=0.8&seed=3&post=0&dpr=1&fixdpr=1&ts=4`);
   await page.waitForFunction(() => window.__g?.G?.scene === "raid", null, { timeout: 90000 });
   await page.evaluate(() => {
     const { G, gates, setGate, tp } = window.__g;

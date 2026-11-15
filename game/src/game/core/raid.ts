@@ -45,6 +45,7 @@ import { itemType, own } from "../loot/instances";
 import { placeItem } from "../loot/raidloot";
 import { storyRaidStart, storyStep } from "../story/raid";
 import { tutorialRaid } from "./quests";
+import { startVisitors, updateVisitors } from '../ai/raid-events';
 
 const QS = new URLSearchParams(location.search);
 /** ?seed= is the world seed: map scatter, crate sockets and patrol set all derive from it (the bot has ?botseed=) */
@@ -107,6 +108,7 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   G.save = beginRaid(outbound, crypto.randomUUID(), G.pack, G.gear);
   G.discovered = new Set(); G.area = ""; G.lockTarget = null;
   G.log = { crates: 0, kills: {}, killsBy: { pistol: 0, briefcase: 0 }, shots: 0, hits: 0, hurt: 0, rolls: 0, swaps: 0, missed: 0, firstShot: -1, firstCrate: -1, firstRoll: -1, breaks: [], value: 0 };
+  G.factionLog = { shots: { wild: 0, hired: 0, pirate: 0 }, alerts: 0, landings: 0, damage: {}, deathCause: null };
   G.lootCtx = { raid: G.save.raids, cratesOpened: 0, usefulFound: 0, emptyStreak: 0, ammoFound: 0, orderNeeds: G.save.order && !G.save.order.done ? Object.keys(G.save.order.progress) : [] };
   setFaunaNoise((at, r, kind) => makeNoise(at, r, kind)); // a flushed parrot's squawk is a noise event at your position
   G.tutorialRaid = tutorialRaid(G.save); // Barney's tutorial raid: a flag the AI can read (story/tutorial.ts thins the spawn)
@@ -122,6 +124,7 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   for (const c of raidScene.children) if (!before.has(c)) c.userData.perRaid = true;
   resetHandling(); hud.build(); buildMinimap(); resetTrail(); clearBullets(); clearRangFx(); clearDashFx(); startInteractions(); bonkT = 0;
   storyRaidStart(); // the Keeper camp, loose notes, the root cellar, the job tracker, the radio (story/raid.ts)
+  startVisitors();
   (G.fx as KingpinFx).groundY = groundHeight; // casings land on the terrain
   // warm-up: compile every shader now (hidden enemies/props would otherwise compile mid-raid and hitch)
   const hidden: THREE.Object3D[] = []; raidScene.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } });
@@ -160,7 +163,7 @@ const HOLD = { support: new THREE.Vector3(), reach: 0, bore: 0.3, scale: GUN_SCA
 const focus = new THREE.Vector3(), chest = new THREE.Vector3(), sockQ = new THREE.Quaternion(), yawQ = new THREE.Quaternion(), UPV = new THREE.Vector3(0, 1, 0);
 export function stepRaid(dt: number) {
   G.raidT += dt; G.time += dt;
-  updatePlayer(dt); updateBullets(dt); updateEnemies(dt); updateFauna(dt); updateLoot(dt); updateInteractions(dt); storyStep(dt); recordTrail();
+  updateVisitors(dt); updatePlayer(dt); updateBullets(dt); updateEnemies(dt); updateFauna(dt); updateLoot(dt); updateInteractions(dt); storyStep(dt); recordTrail();
   checkpointInventory();
   if (!G.alive && G.hp <= 0) { bonkT += dt; if (bonkT > 1.8 && bonkT - dt <= 1.8) finish("bonked", 0); }
 }

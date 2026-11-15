@@ -125,6 +125,11 @@ export function storyRaidStart() {
 const caches: THREE.Object3D[] = [];
 /** the caches you know of, on the map (ui/mapdata.ts marks) */
 extraMarks.push(() => STORY_SOCKETS.caches.filter((q) => G.save && unlocked(G.save, `cache:${q.id}`)).map((q) => ({ id: `cache-${q.id}`, kind: "pin" as const, x: q.x, z: q.z, label: CACHE_LABEL[q.id], icon: 0, color: "#ffcf3a" })));
+export function raidEventBark(event: 'pirate-warning' | 'pirate-landing') {
+  const message = event === 'pirate-warning' ? "Longboat approaching Exile Beach. Rum Runners. They'll be ashore in twelve seconds. Extractions stay open." : "Rum Runners ashore at Exile Beach. Their chest is still in the boat.";
+  hud.toast(`📻 <b>Dial:</b> ${message}`); sfx('notice');
+  window.dispatchEvent(new CustomEvent('bananaville:raid-event', { detail: { type: event, raidT: G.raidT } }));
+}
 
 // ---------------------------------------------------------------- per sim step
 export function storyStep(dt: number) {
@@ -137,7 +142,7 @@ export function storyStep(dt: number) {
   if (keeper) {
     const d = flat(G.pp, keeper);
     if (panel && d > 3.4) closePanel();
-    else if (!panel && d < 2.1 && !G.zipping) { hud.prompt("E · Talk to the Grove Keeper"); if (G.intent.interact) openKeeper(); }
+    else if (!panel && !G.bot && d < 2.1 && !G.zipping) { hud.prompt("E · Talk to the Grove Keeper"); if (G.intent.interact) openKeeper(); }
   }
   // the Radio Operator
   if (radioT > 0 && (radioT -= dt) <= 0) { const q = trackedQuest(G.save); hud.toast(`📻 <b>Dial:</b> ${esc(q?.hint ?? CHATTER[G.save.raids % CHATTER.length])}`); sfx("notice"); }

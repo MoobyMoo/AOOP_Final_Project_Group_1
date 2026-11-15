@@ -24,7 +24,7 @@ import type { AttSlot, Rarity } from "../contracts";
 
 import type { GunSound } from "../core/audio";
 export type GunClass = "pistol" | "smg" | "rifle" | "shotgun" | "sniper" | "lmg";
-export type Caliber = "ammo45" | "ammo_rifle" | "ammo_shell" | "ammo_sniper";
+export type Caliber = "ammo45" | "ammo_rifle" | "ammo_shell" | "ammo_sniper" | "ammo_plasma";
 export type FireMode = "semi" | "auto" | "burst" | "bolt";
 export type ReloadMode = "mag" | "round";
 /** handling: scatter, recoil and ADS (combat/handling.ts reads these; units as KINGPIN_HANDLING in weapons.ts) */
@@ -105,6 +105,10 @@ function gun(r: Row): GunDef {
 const sp = (duckov: number) => Math.round(duckov * BULLET_SCALE);
 
 export const GUNS: Record<string, GunDef> = {
+  zapper: gun({ id: 'zapper', name: 'Zapper', cls: 'pistol', tier: 'legendary', caliber: 'ammo_plasma', fire: 'semi',
+    damage: 24, interval: 0.4, mag: 6, reload: 1.8, range: 22, bulletSpeed: 42, critMult: 1.5, noise: 12, move: 1,
+    value: 400, weight: 1.1, slots: 'pistol', h: { rest: 5, restAds: 2 }, snd: { set: 'zapper' },
+    trait: 'Sealed plasma cells. No earthly ammunition fits.', blurb: 'Makes a noise no accountant has a column for.' }),
   // ---------------------------------------------------------------- pistols (.45). Band: dmg 6.5/12/15, shots/s 6/7/16,
   // mag 6/13/24, reload 1/1.1/1.9, range 16.2/16.5/19, crit 1.2, ADS 0.3/0.35/0.42 s
   pocket_change: gun({ id: "pocket_change", name: "Pocket Change", cls: "pistol", tier: "common", caliber: "ammo45", fire: "semi",
@@ -228,8 +232,9 @@ export const CALIBERS: Record<Caliber, { name: string; short: string; stack: num
   ammo_rifle: { name: "Rifle Rounds", short: "RIFLE", stack: 15, icon: "🔶" },
   ammo_shell: { name: "Shotgun Shells", short: "SHELL", stack: 6, icon: "🟥" },
   ammo_sniper: { name: "Sniper Rounds", short: "SNIPER", stack: 5, icon: "🔷" },
+  ammo_plasma: { name: 'Plasma Cells', short: 'PLASMA', stack: 6, icon: '🔋' },
 };
 export const CALIBER_IDS = Object.keys(CALIBERS) as Caliber[];
 export const isCaliber = (id: string): id is Caliber => Object.hasOwn(CALIBERS, id);
 export type Rounds = Record<Caliber, number>;
-export const noRounds = (): Rounds => ({ ammo45: 0, ammo_rifle: 0, ammo_shell: 0, ammo_sniper: 0 });
+export const noRounds = (): Rounds => ({ ammo45: 0, ammo_rifle: 0, ammo_shell: 0, ammo_sniper: 0, ammo_plasma: 0 });
