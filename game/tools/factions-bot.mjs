@@ -8,6 +8,8 @@ const base = process.env.BASE ?? 'http://127.0.0.1:5357';
 assert.ok(Number(new URL(base).port) >= 5352 && Number(new URL(base).port) <= 5359);
 const output = process.env.FACTION_OUT ?? 'playlogs/encounters-2026-11-16/bot-encounters';
 const directory = process.env.BOT_DIST ?? '/tmp/bv-factions-dist';
+const wallClockMs = Number(process.env.FACTION_BOT_WALL_MS ?? 150_000);
+assert.ok(Number.isSafeInteger(wallClockMs) && wallClockMs > 0, 'positive encounter wall-clock allowance');
 const build = await captureBuild(directory, base);
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-angle=gl', '--enable-gpu', '--ignore-gpu-blocklist'] });
@@ -42,18 +44,30 @@ try {
       window.FixtureLedger.begin(G);
       window.__encounter = { faction, ids, start: G.raidT, kit: { hp: G.hp, gear: { ...G.gear }, gun: G.save.guns[G.slot]?.inst } };
     }, faction);
-    await page.waitForFunction(() => {
-      const { G } = window.__g, fixture = window.__encounter;
-      return !G.alive || G.scene !== 'raid' || G.enemies.filter(enemy => fixture.ids.includes(enemy.id)).every(enemy => enemy.down) || G.raidT - fixture.start > 75;
-    }, null, { timeout: 150000 });
+    try {
+      await page.waitForFunction(() => {
+        const { G } = window.__g, fixture = window.__encounter;
+        const enemies = G.enemies.filter(enemy => fixture.ids.includes(enemy.id));
+        const escaped = G.raidT - fixture.start >= 20 && G.factionLog.shots[fixture.faction] > 0 && enemies.every(enemy => enemy.down || ['return', 'patrol'].includes(enemy.state) && Math.hypot(enemy.p.x - G.pp.x, enemy.p.z - G.pp.z) > 24);
+        return !G.alive || G.scene !== 'raid' || enemies.every(enemy => enemy.down) || escaped || G.raidT - fixture.start > 75;
+      }, null, { timeout: wallClockMs });
+    } catch (error) {
+      const diagnostic = await Promise.race([page.evaluate(() => {
+        const { G } = window.__g, fixture = window.__encounter;
+        return { ...fixture, elapsed: G.raidT - fixture.start, scene: G.scene, hp: G.hp, intent: G.intent, player: G.pp, enemies: G.enemies.filter(enemy => fixture.ids.includes(enemy.id)).map(enemy => ({ id: enemy.id, hp: enemy.hp, state: enemy.state, position: enemy.p })) };
+      }), new Promise(resolve => setTimeout(() => resolve({ unavailable: 'renderer did not answer within five seconds' }), 5000))]);
+      await writeFile(`${output}/timeout-${faction}.json`, JSON.stringify({ build, wallClockMs, diagnostic, errors }, null, 2));
+      throw error;
+    }
     const result = await page.evaluate(() => {
       const { G } = window.__g, fixture = window.__encounter;
-      return { ...fixture, elapsed: G.raidT - fixture.start, hp: G.hp, alive: G.alive, enemies: G.enemies.filter(enemy => fixture.ids.includes(enemy.id)).map(enemy => ({ id: enemy.id, hp: enemy.hp, down: enemy.down, state: enemy.state })), log: G.factionLog, shots: G.log.shots };
+      const enemies = G.enemies.filter(enemy => fixture.ids.includes(enemy.id));
+      return { ...fixture, elapsed: G.raidT - fixture.start, hp: G.hp, alive: G.alive, enemies: enemies.map(enemy => ({ id: enemy.id, hp: enemy.hp, down: enemy.down, state: enemy.state, distance: Math.hypot(enemy.p.x - G.pp.x, enemy.p.z - G.pp.z) })), log: G.factionLog, shots: G.log.shots };
     });
     result.errors = errors;
     results.push(result);
     await page.screenshot({ path: `${output}/${faction}-outcome.png` });
-    await writeFile(`${output}/results.json`, JSON.stringify({ build, results, scope: 'Actual 250ms-lag player bot and live AI; isolated close encounters with unrelated enemies frozen. Hired pair uses a supplied prepared rifle, armour, 125HP and three smoothies. Not population or full-raid rates.' }, null, 2));
+    await writeFile(`${output}/results.json`, JSON.stringify({ build, wallClockMs, results, scope: 'Actual 250ms-lag player bot and live AI; isolated close encounters with unrelated enemies frozen. Hired pair uses a supplied prepared rifle, armour, 125HP and three smoothies. Not population or full-raid rates.' }, null, 2));
     console.log(JSON.stringify(result));
     assert.deepEqual(errors, []);
     assert.ok(result.log.shots[faction] > 0, `${faction} actually fired at the bot`);

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { G, V, flat, type Enemy } from '../core/state';
-import { AI_PRESETS, enemyRounds, factionHostile, shotYaws, spendEnemyRound, type Faction } from './factions';
+import { AI_PRESETS, enemyRounds, factionHostile, factionGear, shotYaws, spendEnemyRound, type Faction } from './factions';
 import { GUNS } from '../combat/guns';
 import { createGunView } from '../combat/gunmodels';
 import { fireGun, damage, makeNoise } from '../combat/combat';
@@ -14,19 +14,23 @@ import { hurtPlayer } from '../actors/player';
 import { sessionOf } from '../loot/raidloot';
 import { advanceSearch, take } from '../loot/search';
 import type { GunView } from '../contracts';
+import { buildWearable } from '../actors/wearables';
 
-export type ArmedEnemy = { faction: Faction; gun: string; view: GunView; glint: THREE.Mesh; loaded: number; burst: number; fireT: number; yaw: number; targetId: number; cover: { x: number; z: number } | null; relayAt: number; memoryAt: number; melee: boolean };
+export type ArmedEnemy = { faction: Faction; gun: string; view: GunView; blade: THREE.Object3D | null; glint: THREE.Mesh; loaded: number; burst: number; fireT: number; yaw: number; targetId: number; cover: { x: number; z: number } | null; relayAt: number; memoryAt: number; melee: boolean };
 type Navigation = { go: (enemy: Enemy, x: number, z: number, speed: number, dt: number) => void; patrol: (enemy: Enemy, dt: number, speed: number) => void; alert: (enemy: Enemy, direct?: boolean) => void; onScreen: (point: THREE.Vector3) => boolean };
 
 export function armEnemy(enemy: Enemy, faction: Faction, gun: string, melee = false) {
   const preset = AI_PRESETS[faction], def = GUNS[gun], view = createGunView(gun);
-  if (faction === 'hired') { enemy.gear!.head = 'guard_helmet'; enemy.gear!.body = 'guard_plate'; enemy.rig.setGear?.(enemy.gear!); }
+  enemy.gear = factionGear(faction, enemy.id, enemy.gear!); enemy.rig.setGear?.(enemy.gear);
   enemy.hp = enemy.max = preset.hp;
+  enemy.rig.root.getObjectByName('prop_boomerang')?.removeFromParent();
   enemy.rig.sockets.handR.add(view.root);
   const glint = new THREE.Mesh(new THREE.OctahedronGeometry(def.cls === 'sniper' ? 0.19 : 0.12), new THREE.MeshBasicMaterial({ color: '#ff6955', depthTest: false, toneMapped: false }));
   glint.visible = false; glint.renderOrder = 25; view.muzzle.add(glint);
-  enemy.armed = { faction, gun, view, glint, loaded: def.mag, burst: 0, fireT: 1, yaw: enemy.face, targetId: 0, cover: null, relayAt: -1, memoryAt: G.raidT, melee };
-  seedEnemyInventory(enemy, G.rng, { weapon: melee ? 'cutlass' : gun, pockets: faction === 'hired' ? ['firstaid', 'brass_compass'] : faction === 'pirate' ? ['banana_notes'] : undefined });
+  const blade = faction === 'pirate' ? buildWearable('cutlass') : null;
+  if (blade) { blade.visible = melee; enemy.rig.sockets.handR.add(blade); }
+  enemy.armed = { faction, gun, view, blade, glint, loaded: def.mag, burst: 0, fireT: 1, yaw: enemy.face, targetId: 0, cover: null, relayAt: -1, memoryAt: G.raidT, melee };
+  seedEnemyInventory(enemy, G.rng, { weapon: melee ? 'cutlass' : gun, pockets: faction === 'hired' ? ['firstaid', 'brass_compass'] : faction === 'pirate' ? melee ? ['banana_notes'] : ['banana_notes', 'cutlass'] : undefined });
   if (melee) { view.root.visible = false; enemy.armed.loaded = 0; }
 }
 
@@ -64,6 +68,7 @@ function squadMayShoot(enemy: Enemy) {
 
 export function stepGunner(enemy: Enemy, dt: number, navigation: Navigation) {
   const brain = enemy.armed!, gun = GUNS[brain.gun], preset = AI_PRESETS[brain.faction];
+  if (brain.blade) { brain.blade.visible = brain.melee || enemyRounds(enemy.carry, gun) === 0; brain.view.root.visible = !brain.blade.visible; }
   brain.fireT = Math.min(1, brain.fireT + dt / 0.25);
   brain.glint.visible = enemy.state === 'gunwind' && navigation.onScreen(enemy.p);
   brain.glint.scale.setScalar(1.1 + Math.sin(G.time * 22) * 0.3);

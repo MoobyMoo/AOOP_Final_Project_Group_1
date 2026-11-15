@@ -31,7 +31,7 @@ import { tierColor } from "../loot/tiers";
 import { createKingpin, preloadKingpin, attachmentAsset, gunMaterial, gunMat, SOCKET_OF } from "./kingpin";
 
 const KINGPIN_ID = "kingpin45";
-const GUN_URL = (id: string) => `${import.meta.env.BASE_URL}models/${id === 'zapper' ? 'gun_zapper' : `guns/${id}`}.glb`;
+const GUN_URL = (id: string) => `${import.meta.env.BASE_URL}models/guns/${id}.glb`;
 export type GunModelSource = "glb" | "placeholder" | "kingpin";
 
 // ================================================================================================ motion (both paths)

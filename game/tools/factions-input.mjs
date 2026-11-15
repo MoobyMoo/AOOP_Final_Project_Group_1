@@ -36,7 +36,7 @@ async function visit(socket) {
   await page.screenshot({ path: `${output}/${socket}-looted.png` });
   const result = await page.evaluate(socket => {
     const { G } = window.__g, crate = G.crates.find(crate => crate.socket === socket);
-    return { target: window.__ui.lootDebug().target, slots: crate.session.slots.map(slot => ({ item: slot.item, taken: slot.taken })), pack: [...G.pack], reserve: { ...G.reserve }, guns: G.save.guns.map(gun => gun?.inst) };
+    return { target: window.__ui.lootDebug().target, model: crate.obj.userData.assetSource, lid: crate.obj.userData.lid?.rotation.x, slots: crate.session.slots.map(slot => ({ item: slot.item, taken: slot.taken })), pack: [...G.pack], reserve: { ...G.reserve }, guns: G.save.guns.map(gun => gun?.inst) };
   }, socket);
   assert.ok(result.slots.every(slot => slot.taken), `${socket}: all searched items taken`);
   await page.keyboard.press('Escape');
@@ -84,22 +84,42 @@ try {
   results.landing = await page.evaluate(() => {
     const { G } = window.__g;
     for (const enemy of G.enemies) enemy.wakeAt = 1e9;
-    return { events: window.__visitorEvents, party: G.enemies.filter(enemy => enemy.group === 'rum-runners').map(enemy => ({ faction: enemy.armed.faction, gun: enemy.armed.gun, melee: enemy.armed.melee })), exits: window.__g.exits().map(exit => ({ id: exit.id, x: exit.x, z: exit.z })), exitsBefore: window.__exitsBefore };
+    const boat = G.stage.scene.getObjectByName('prop_longboat'), chest = G.crates.find(crate => crate.socket === 'rum-runner-chest');
+    const socket = boat.userData.parts.chest.getWorldPosition(chest.obj.position.clone());
+    return { events: window.__visitorEvents, boat: boat.userData.assetSource, chestSocketError: socket.distanceTo(chest.obj.position), party: G.enemies.filter(enemy => enemy.group === 'rum-runners').map(enemy => ({ faction: enemy.armed.faction, gun: enemy.armed.gun, melee: enemy.armed.melee, gear: Object.fromEntries(Object.entries(enemy.gear).map(([slot, item]) => [slot, item && window.__ui.itemType(item)])), cutlass: !!enemy.armed.blade?.children.length, items: enemy.carry.map(window.__ui.itemType) })), exits: window.__g.exits().map(exit => ({ id: exit.id, x: exit.x, z: exit.z })), exitsBefore: window.__exitsBefore };
   });
   assert.ok(results.landing.party.length >= 3 && results.landing.party.length <= 4);
   assert.equal(results.landing.party.filter(enemy => enemy.melee).length, 1);
+  assert.equal(results.landing.boat, 'factions.glb');
+  assert.ok(results.landing.chestSocketError < 0.001, 'treasure rides the authored longboat socket');
+  assert.ok(results.landing.party.every(enemy => ['tricorn', 'pirate_bandana'].includes(enemy.gear.head) && enemy.gear.body === 'pirate_coat' && enemy.gear.face === 'eyepatch' && enemy.cutlass && enemy.items.includes('cutlass')), 'pirates wear and own Fable gear and carry real cutlasses');
   assert.equal(results.landing.events.length, 2);
   assert.deepEqual(results.landing.exits, results.landing.exitsBefore, 'landing never changes extraction registration');
   assert.deepEqual(results.landing.events.map(event => event.type), ['pirate-warning', 'pirate-landing']);
   assert.ok(results.landing.events[1].raidT - results.landing.events[0].raidT >= 11.9, 'warning precedes landing by twelve seconds');
   results.treasure = await visit('rum-runner-chest');
+  assert.equal(results.treasure.model, 'factions.glb');
+  assert.ok(Math.abs(results.treasure.lid + 1.9) < 0.01, 'authored treasure lid opens on its hinge');
   assert.ok(results.treasure.pack.some(item => item.startsWith('golden_banana@')));
   await load();
+  await page.evaluate(() => { const crate = window.__g.G.crates.find(crate => crate.socket === 'robot-panel'); window.__g.tp(crate.x + 1.5, crate.z); });
+  await page.waitForFunction(() => {
+    const { G } = window.__g, robot = G.stage.scene.getObjectByName('npc_robot_r1');
+    let lit = false; robot.userData.parts.eye.traverse(child => { if (child.isMesh && child.material.emissiveIntensity > 0) lit = true; });
+    return window.__ui.visitors.robotCount > 0 && lit;
+  }, null, { timeout: 15000 });
+  results.robotGag = await page.evaluate(() => ({ count: window.__ui.visitors.robotCount, quietSeconds: 6 }));
+  await page.screenshot({ path: `${output}/robot-gag.png` });
   results.robot = await visit('robot-panel');
+  assert.equal(results.robot.model, 'factions.glb');
+  assert.ok(Math.abs(results.robot.lid + 1.9) < 0.01, 'R-1 panel uses the standard container hinge');
   assert.equal(results.robot.pack.filter(item => item.startsWith('factory_parts@')).length, 2);
   await load();
   await page.evaluate(() => window.__ui.revealAlien());
   results.alien = await visit('alien-pod');
+  assert.equal(results.alien.model, 'factions.glb');
+  assert.equal(await page.evaluate(() => window.__ui.gunModelSource('zapper')), 'glb', 'Zapper uses the authored gun model');
+  assert.ok(Math.abs(results.alien.lid + 1.9) < 0.01, 'alien dome opens on its hinge');
   assert.ok(results.alien.guns.some(item => item?.startsWith('zapper@')) || results.alien.pack.some(item => item.startsWith('zapper@')));
   assert.equal(results.alien.reserve.ammo_plasma, 12);
   assert.deepEqual(errors, []);

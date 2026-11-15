@@ -14,6 +14,11 @@ export function protectFactionHit(gear: Gear, rawDamage: number, head: boolean) 
 }
 
 export type Faction = 'wild' | 'hired' | 'pirate';
+export function factionGear(faction: Faction, member: number, gear: Gear): Gear {
+  if (faction === 'hired') return { ...gear, head: 'guard_helmet', body: 'guard_plate' };
+  if (faction === 'pirate') return { ...gear, head: member % 2 ? 'pirate_bandana' : 'tricorn', face: 'eyepatch', body: 'pirate_coat', ears: null };
+  return gear;
+}
 export type AIPreset = { hp: number; damage: number; scatter: number; reaction: number; shotDelay: number; sight: number; angle: number; hearing: number; memory: number; burst: number; pause: number; speed: number };
 export const AI_PRESETS: Record<Faction, AIPreset> = {
   wild: { hp: 48, damage: 0.8, scatter: 0.65, reaction: 0.475, shotDelay: 0.35, sight: 15, angle: 100, hearing: 1, memory: 5, burst: 3, pause: 1.4, speed: 2.8 },

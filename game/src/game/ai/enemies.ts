@@ -250,7 +250,7 @@ export function updateEnemies(dt: number) {
     e.flash = Math.max(0, e.flash - dt);
     windCue(e);
     if (e.down) {
-      if (e.armed) { e.armed.glint.visible = false; e.armed.view.root.visible = false; }
+      if (e.armed) { e.armed.glint.visible = false; e.armed.view.root.visible = false; if (e.armed.blade) e.armed.blade.visible = false; }
       const boss = bossBrains.get(e); if (boss) boss.state = 'down';
       e.downT += dt; poseRig(e, dt);
       let stars = e.rig.root.getObjectByName('body-stars');
@@ -305,10 +305,10 @@ function poseRig(e: Enemy, dt: number) {
     case "stunned": action = "stunned"; break;
     default: action = sp > 0.3 ? (e.kind === "brute" || e.kind === "sleeper" ? "walk" : "run") : "idle";
   }
-  const armed = e.armed, view = armed?.view, long = view?.hold === 'two' && !!view.support;
+  const armed = e.armed, view = armed?.view, blade = !!armed?.blade?.visible, long = !blade && view?.hold === 'two' && !!view.support;
   const hold = long ? { support: view!.root.worldToLocal(view!.support!.getWorldPosition(new THREE.Vector3())), reach: view!.stockReach ?? 0, bore: 0.3, scale: 0.7 } : null;
-  if (armed && !e.down) { action = e.state === 'reload' ? 'reload' : e.state === 'cutlass' ? 'melee' : armed.fireT < 1 ? 'fire' : sp > 0.3 ? 'run' : 'idle'; at = e.state === 'reload' ? 0.5 : armed.fireT; }
-  r.pose({ time: G.time + e.id, speed: sp, moveYaw: e.face, faceYaw: e.face, action: action as never, actionT: at, armed: armed && !armed.melee ? long ? 'long' : 'pistol' : 'none', hold, flash: e.flash > 0 ? 1 : 0 });
+  if (armed && !e.down) { action = e.state === 'reload' ? 'reload' : e.state === 'cutlass' ? 'melee' : armed.fireT < 1 ? 'fire' : sp > 0.3 ? 'run' : 'idle'; at = e.state === 'cutlass' ? 1 - Math.max(0, e.t) / 0.6 : e.state === 'reload' ? 0.5 : armed.fireT; }
+  r.pose({ time: G.time + e.id, speed: sp, moveYaw: e.face, faceYaw: e.face, action: action as never, actionT: at, armed: armed && !blade ? long ? 'long' : 'pistol' : 'none', hold, flash: e.flash > 0 ? 1 : 0 });
   if (view && !e.down) {
     r.root.updateMatrixWorld(true);
     const socket = r.sockets.handR.getWorldQuaternion(new THREE.Quaternion());

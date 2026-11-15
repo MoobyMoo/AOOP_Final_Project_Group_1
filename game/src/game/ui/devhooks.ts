@@ -30,6 +30,7 @@ export function body(items = ["peel_jacket#64", "guard_helmet", "ammo45", "banan
 export { openLoot, closeLoot, lootDebug };
 export { triggerPirates, revealAlien, visitors } from '../ai/raid-events';
 export { spawnFaction } from '../ai/enemies';
+export { gunModelSource } from '../combat/gunmodels';
 export { hud } from "./hud";
 import { enterBunker } from "../home/bunker";
 import { payoutSlip } from "./payout";

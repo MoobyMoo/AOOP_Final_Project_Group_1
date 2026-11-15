@@ -2,6 +2,7 @@ import type { BotInput, BotView, SaveV1 } from "../contracts";
 import { BRIEFCASE, ENEMY, KINGPIN, PLAYER } from "../combat/weapons";
 import { PRICES, itemDef, mulberry32 } from "../loot/tables";
 import { BOSS } from '../ai/boss';
+import { AI_PRESETS } from '../ai/factions';
 import type { ContainerType } from '../loot/containers';
 import type { LootTiming } from '../loot/search';
 
@@ -52,7 +53,7 @@ export const BOT_POLICY = {
   demo: { baseContainers: 8, containersPerGreed: 8, returnSeconds: 165 },
   full: { baseContainers: 3, containersPerGreed: 9, returnSeconds: 270 },
   boss: { minGreed: 0.75, ammo: 64, healing: 60, healthFraction: 0.8, combatHealingFraction: 0.4, containers: 8, areas: 3, unpreparedContainers: 6, unpreparedMelee: true, preparedEscortFirst: true, preparedRangedDodge: true, approachRange: 40, safetyMargin: 2, routeReturnSeconds: 240 },
-  melee: { approachRange: 9, mobileWildRange: 6, stamina: 20 },
+  melee: { approachRange: 9, mobileWildRange: 8, stamina: 20 },
   navigation: { repairStep: 0.125, repairNodes: 6000, bridgeCells: 3 },
 } as const;
 
@@ -118,9 +119,10 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
   function safe(v: BotObservation, point: Point): boolean {
     return v.enemies.every(enemy => {
       if (dead(enemy)) return true;
-      if (enemy.elite && ['patrol', 'return'].includes(enemy.state) && (greed < BOT_POLICY.boss.minGreed || !bossPrepared(v))) {
+      if (enemy.elite && ['patrol', 'return'].includes(enemy.state)) {
+        const radius = Math.max(AI_PRESETS.hired.sight, (v.player.shotNoise ?? KINGPIN.noise) * AI_PRESETS.hired.hearing) + BOT_POLICY.boss.safetyMargin;
         const currentDistance = distance(v.player, enemy), nextDistance = distance(point, enemy);
-        return nextDistance > 19.5 || currentDistance <= 19.5 && nextDistance >= currentDistance;
+        return nextDistance > radius || currentDistance <= radius && nextDistance >= currentDistance;
       }
       if (!enemy.boss) return greed >= BOT_POLICY.boss.minGreed || enemy.kind !== 'sleeper' || enemy.awake || distance(point, enemy) > ENEMY.sleeper.wake + PLAYER.radius + 0.5;
       if (bossAllowed(v) || engagedBosses.has(enemy.id)) return true;
@@ -418,8 +420,8 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
 
   function combat(v: BotObservation, input: BotInput): boolean {
     const tactical = v.bossRoute === 'prepared';
-    const nearby = v.enemies.filter(enemy => !dead(enemy) && distance(v.player, enemy) <= Math.max(9, enemy.armed || enemy.boss || tactical ? gunRange(v) : enemy.kind === "sleeper" && enemy.awake ? ENEMY.sleeper.charge : 0))
-      .filter(enemy => !enemy.elite || !['patrol', 'return'].includes(enemy.state) || greed >= BOT_POLICY.boss.minGreed && bossPrepared(v))
+    const nearby = v.enemies.filter(enemy => !dead(enemy) && distance(v.player, enemy) <= Math.max(9, enemy.armed || enemy.boss || tactical && (enemy.escort || enemy.windup || enemy.state === 'throwing') ? gunRange(v) : enemy.kind === "sleeper" && enemy.awake ? ENEMY.sleeper.charge : 0))
+      .filter(enemy => !enemy.elite || !['patrol', 'return'].includes(enemy.state))
       .filter(enemy => !enemy.boss || greed >= BOT_POLICY.boss.minGreed)
       .filter(enemy => enemy.kind !== "sleeper" || enemy.awake || greed >= BOT_POLICY.boss.minGreed);
     for (const enemy of nearby) {
@@ -464,7 +466,8 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
       }
       if (v.player.mag === 0 && v.player.ammo > 0 && !v.player.reloading) input.reload = true;
       const sleeperVulnerable = enemy.kind !== "sleeper" || !enemy.awake || enemy.state === "stunned";
-      const quiet = greed < BOT_POLICY.boss.minGreed && v.enemies.some(candidate => candidate.kind === "sleeper" && !candidate.awake && !dead(candidate) && distance(v.player, candidate) <= KINGPIN.noise);
+      const quiet = greed < BOT_POLICY.boss.minGreed && v.enemies.some(candidate => candidate.kind === "sleeper" && !candidate.awake && !dead(candidate) && distance(v.player, candidate) <= KINGPIN.noise)
+        || v.enemies.some(candidate => candidate.elite && ['patrol', 'return'].includes(candidate.state) && !dead(candidate) && distance(v.player, candidate) <= (v.player.shotNoise ?? KINGPIN.noise) * AI_PRESETS.hired.hearing);
       if (quiet) return false;
       if (v.player.mag > 0 && !v.player.reloading && !v.player.gun?.drawing && now >= nextShot && sleeperVulnerable && !quiet && range <= gunRange(v)) {
         input.fire = true;
@@ -478,7 +481,7 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
   function raid(v: BotObservation, input: BotInput) {
     if (ended) return;
     const tactical = v.bossRoute === 'prepared';
-    const healingThreat = tactical ? v.enemies.filter(enemy => !dead(enemy) && distance(v.player, enemy) <= gunRange(v) && v.los(v.player.x, v.player.z, enemy.x, enemy.z)).sort((left, right) => distance(v.player, left) - distance(v.player, right))[0] : undefined;
+    const healingThreat = v.enemies.filter(enemy => (tactical || enemy.armed) && !dead(enemy) && distance(v.player, enemy) <= gunRange(v) && v.los(v.player.x, v.player.z, enemy.x, enemy.z)).sort((left, right) => distance(v.player, left) - distance(v.player, right))[0];
     const healingFraction = tactical ? healingThreat ? BOT_POLICY.boss.combatHealingFraction : BOT_POLICY.boss.healthFraction : 0.5;
     if (!v.player.reloading && v.player.ammo > 0 && !v.player.usingItem && !v.player.rolling && (v.player.mag === 0 || v.player.mag <= 2 && !v.enemies.some(enemy => !dead(enemy) && distance(v.player, enemy) <= gunRange(v)))) input.reload = true;
     if ((v.player.hp !== undefined ? v.player.hp <= v.player.maxHp! * healingFraction : v.player.hearts <= 1) && !v.player.usingItem && smoothies > 0 && now >= nextHeal) {
@@ -486,7 +489,7 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
       smoothies--;
       nextHeal = now + 2.5;
     }
-    if (v.player.usingItem) {
+    if (v.player.usingItem || input.heal) {
       if (healingThreat) {
         const length = distance(v.player, healingThreat) || 1;
         const away: [number, number] = [(v.player.x - healingThreat.x) / length, (v.player.z - healingThreat.z) / length];

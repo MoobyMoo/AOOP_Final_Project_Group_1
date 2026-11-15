@@ -1,4 +1,4 @@
-import { AI_PRESETS, armedChance, rollRaidVisitors, shotYaws, spendEnemyRound, enemyRounds, factionHostile, protectFactionHit } from './factions';
+import { AI_PRESETS, armedChance, rollRaidVisitors, shotYaws, spendEnemyRound, enemyRounds, factionHostile, protectFactionHit, factionGear } from './factions';
 import { GUNS, noRounds } from '../combat/guns';
 import { own, instanceId, itemType, withCount } from '../loot/instances';
 import { seedEnemyInventory, bodyContents } from '../loot/bodies';
@@ -17,6 +17,14 @@ check(instanceId(armor.body!) === armorId && parseInst(armor.body!)!.dur === 90,
 check(protectFactionHit(armor, 14, true) === 8 && parseInst(armor.head!)!.dur === 93, 'helmet protects and wears only for head hits');
 check(AI_PRESETS.hired.hp >= 130 && AI_PRESETS.hired.hp <= 180, 'merc HP in the derived ordinary 121-240 p10-p90 band');
 check(AI_PRESETS.hired.scatter === 0.35 && AI_PRESETS.hired.reaction === 0.2 && AI_PRESETS.hired.shotDelay === 0.2, 'merc uses source medians');
+check(GUNS.zapper.sound.set === 'zapper', 'Zapper uses its authored ray-gun sound, not the pistol layers');
+const pirateGear = factionGear('pirate', 2, armor), bandanaGear = factionGear('pirate', 3, armor);
+check(pirateGear.head === 'tricorn' && bandanaGear.head === 'pirate_bandana', 'Rum Runner hats vary between the two authored models');
+check(pirateGear.face === 'eyepatch' && pirateGear.body === 'pirate_coat', 'pirates wear the authored eyepatch and coat');
+const pirate = { kind: 'bandit' as const, down: false, gear: pirateGear, carry: [] as string[], stolen: [] as string[] };
+seedEnemyInventory(pirate, () => 0.9, { weapon: 'pipe_dream', pockets: ['cutlass'] });
+pirate.down = true;
+check(['tricorn', 'eyepatch', 'pirate_coat', 'cutlass', 'pipe_dream', 'ammo_shell'].every(type => bodyContents(pirate).some(item => itemType(item) === type)), 'pirate drops every worn piece, its firearm, backup blade and matching shells');
 check(armedChance('checkpoint') < armedChance('plantation') && armedChance('coast') < 0.15, 'danger increases inland');
 const absent = rollRaidVisitors(() => 0.99), present = rollRaidVisitors(() => 0);
 check(absent.pirateAt === null && !absent.alien, 'visitors can be absent');

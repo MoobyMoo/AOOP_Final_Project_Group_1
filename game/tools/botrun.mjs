@@ -2,9 +2,13 @@ import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
 import { buildEntry, captureBuild } from './botbuild.mjs';
+import { installCampaignMonitor } from './botmonitor.mjs';
+import { runInNewContext } from 'node:vm';
 
 const outputDir = process.env.BOT_OUT ?? "/tmp/bv-systems-bot";
 const buildDir = process.env.BOT_DIST ?? "/tmp/bv-systems-dist";
+const campaignWallMs = Number(process.env.BOT_WALL_MS ?? 1_800_000);
+assert.ok(Number.isSafeInteger(campaignWallMs) && campaignWallMs > 0, 'positive campaign wall-clock allowance');
 
 function settlementLedger(record) {
   const identity = inst => inst.split('@')[1];
@@ -24,6 +28,22 @@ function settlementLedger(record) {
 }
 
 async function selfTest() {
+  {
+    const enemy = { id: 1, hp: 150, down: false, p: { distanceTo: () => 10 } };
+    const game = { scene: 'raid', save: { raids: 0, upgrades: {} }, pp: { x: 0, z: 0 }, extract: { t: 0 }, enemies: [enemy], log: { shots: 0, crates: 0 }, raidT: 0 };
+    let sample;
+    const window = { __g: { G: game, home: { panelOpen: () => false } } };
+    runInNewContext(`(${installCampaignMonitor.toString()})()`, { window, setInterval: callback => { sample = callback; } });
+    sample(); game.raidT = 12; enemy.hp = 120; game.log.shots++; sample();
+    game.raidT = 21; sample();
+    assert.equal(window.__botMonitor.softlocks.length, 0, 'confirmed combat damage is progress without moving');
+    game.raidT = 33; game.log.shots++; sample();
+    assert.equal(window.__botMonitor.softlocks.length, 1, 'shots without damage cannot conceal a stationary softlock');
+    game.save.raids++; game.raidT = 0; sample();
+    game.raidT = 901; enemy.hp = 100; sample();
+    assert.equal(window.__botMonitor.softlocks.length, 2, 'combat cannot extend the 900-second hard ceiling');
+    console.log('PASS combat progress monitor keeps stationary-idle and hard-raid deadlines');
+  }
   const record = { id: 'test', reason: 'hatch', before: ['banana@one', 'bandage@two'], after: ['banana@one'], consumed: ['bandage@two'], abandoned: [], rounds: { before: 12, after: 7, spent: 5, abandoned: 0 } };
   assert.deepEqual(settlementLedger(record).missing, []);
   assert.throws(() => settlementLedger({ ...record, after: [] }));
@@ -71,6 +91,19 @@ async function selfTest() {
       assert.equal(input.fire, true);
       assert.ok(Math.abs(input.move[1]) > 0.5);
     }],
+    ['keep moving during a heal under armed fire without canceling it with a roll', () => {
+      for (const usingItem of [false, true]) {
+        const bot = createBot({ greed: 0.5, reactionLag: 0, seed: 1 });
+        const view = observation(); view.walkable = () => true;
+        view.player.hp = 35; view.player.smoothies = 3; view.player.usingItem = usingItem;
+        view.enemies = [{ id: 1, x: 10, z: 0, hp: 150, kind: 'bandit', state: 'gunwind', armed: true, gunRange: 25, windup: true }];
+        const input = bot.tick(view, 0.3);
+        assert.ok(Math.abs(input.move[1]) > 0.5, `strafe while ${usingItem ? 'using' : 'starting'} a heal`);
+        assert.equal(!!input.roll, false);
+        assert.equal(!!input.fire, false);
+        assert.equal(!!input.heal, !usingItem);
+      }
+    }],
     ['ordinary routes do not provoke a passive elite squad', () => {
       const bot = createBot({ greed: 0.3, reactionLag: 0, seed: 1 });
       const view = observation(); view.walkable = () => true; view.los = () => true;
@@ -78,6 +111,45 @@ async function selfTest() {
       view.crates = [{ id: 1, x: -12, z: 0, tier: 'wood', opened: false }];
       const input = bot.tick(view, 0.3);
       assert.ok(!input.fire && input.move[0] < 0);
+    }],
+    ['a supplied boss-route bot still avoids an unrelated passive elite squad', () => {
+      const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
+      const view = observation(); view.walkable = () => true; view.los = () => true;
+      view.bossRoute = 'prepared'; view.demo = true;
+      view.player.ammo = 96; view.player.healing = 80;
+      view.enemies = [{ id: 1, x: 15, z: 0, hp: 150, kind: 'bandit', state: 'patrol', armed: true, elite: true, gunRange: 26.5 }];
+      view.crates = [{ id: 1, x: -12, z: 0, tier: 'wood', opened: false }];
+      const input = bot.tick(view, 0.3);
+      assert.ok(!input.fire && input.move[0] < 0);
+    }],
+    ['close on a nearby unarmed wild monkey, but strafe a loaded gun instead', () => {
+      for (const armed of [false, true]) {
+        const bot = createBot({ greed: 0.5, reactionLag: 0, seed: 1 });
+        const view = observation(); view.walkable = () => true; view.path = (_fromX, _fromZ, toX, toZ) => [{ x: toX, z: toZ }];
+        view.enemies = [{ id: 1, x: 7.5, z: 0, hp: 48, kind: 'wild', state: 'kite', armed, gunRange: 25 }];
+        const input = bot.tick(view, 0.3);
+        assert.equal(!!input.fire, armed);
+        assert.ok(armed ? Math.abs(input.move[1]) > 0.5 : input.move[0] > 0.5);
+      }
+    }],
+    ['prepared tactics do not turn distant ordinary monkeys into rifle targets', () => {
+      for (const armed of [false, true]) {
+        const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
+        const view = observation(); view.walkable = () => true;
+        view.bossRoute = 'prepared';
+        view.enemies = [{ id: 1, x: 12, z: 0, hp: 48, kind: 'wild', state: 'kite', armed, gunRange: armed ? 25 : undefined }];
+        view.crates = [{ id: 1, x: -12, z: 0, tier: 'wood', opened: false }];
+        assert.equal(!!bot.tick(view, 0.3).fire, armed);
+      }
+    }],
+    ['avoid a passive elite hearing a shot beyond its sight radius', () => {
+      const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
+      const view = observation(); view.walkable = () => true; view.player.shotNoise = 20;
+      view.enemies = [{ id: 1, x: 22, z: 0, hp: 150, kind: 'bandit', state: 'patrol', armed: true, elite: true, gunRange: 26.5 }];
+      view.crates = [{ id: 1, x: 6, z: 0, tier: 'wood', opened: false }, { id: 2, x: -12, z: 0, tier: 'wood', opened: false }];
+      assert.ok(bot.tick(view, 0.3).move[0] < 0);
+      view.enemies.push({ id: 2, x: -8.5, z: 0, hp: 48, kind: 'wild', state: 'kite' });
+      assert.ok(!bot.tick(view, 0.3).fire, 'do not alert the elite while shooting an unrelated monkey');
     }],
     ['draw the other gun when the one in hand is dry (two gun slots)', () => {
       const bot = createBot({ greed: 0.5, reactionLag: 0, seed: 1 });
@@ -341,7 +413,7 @@ async function selfTest() {
       view.player.reloading = true;
       assert.notEqual(bot.tick(view, 0.3).reload, true);
       view.player.reloading = false; view.player.mag = 8; view.player.ammo = 0;
-      view.enemies = [{ id: 1, x: 8, z: 0, hp: 24, kind: 'wild', state: 'recover', awake: true, windup: false }];
+      view.enemies = [{ id: 1, x: 8.5, z: 0, hp: 24, kind: 'wild', state: 'recover', awake: true, windup: false }];
       assert.equal(bot.tick(view, 0.3).fire, true);
     }],
     ['top up a partial magazine between encounters under manual reload rules', () => {
@@ -579,44 +651,18 @@ async function runCampaign(browser, { raids, ts, greed, seed, lag = 0.25, bossRo
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", error => errors.push(String(error)));
-  await page.addInitScript(() => {
-    const monitor = window.__botMonitor = { samples: [], softlocks: [], scenes: [], starts: [], bosses: {} };
-    let raid = -1, anchor, progressAt = 0, sampledAt = -1, scene = "", stalled = false;
-    setInterval(() => {
-      const game = window.__g?.G;
-      if (!game) return;
-      const label = game.scene + (window.__g.home.panelOpen() ? ":panel" : "");
-      if (scene !== label) { monitor.scenes.push({ scene: label, raid: game.save.raids, t: game.time }); scene = label; }
-      if (game.scene !== "raid") return;
-      if (raid !== game.save.raids) {
-        raid = game.save.raids; anchor = null; sampledAt = -1; stalled = false;
-        monitor.starts.push({ raid, seed: game.seed, hp: game.hp, upgrades: { ...game.save.upgrades } });
-      }
-      const { x, z } = game.pp, extracting = game.extract.t > 0;
-      const boss = game.enemies.find(enemy => enemy.tag === 'plantation-foreman');
-      if (boss) monitor.bosses[raid] = { id: boss.id, hp: boss.hp, down: boss.down, escortsDown: game.enemies.filter(enemy => enemy.group === 'plantation-boss' && enemy !== boss && enemy.down).length };
-      if (!anchor || Math.hypot(x - anchor.x, z - anchor.z) > 0.5 || extracting) { anchor = { x, z }; progressAt = game.raidT; }
-      if (game.raidT - progressAt >= 20 || game.raidT > 900) {
-        if (!stalled) monitor.softlocks.push({ raid, raidT: game.raidT, stillFor: game.raidT - progressAt, x, z, hp: game.hp, ammo: game.ammo + game.mag, intent: game.intent, usingItem: game.usingItem, equipping: game.equipping, extract: { ...game.extract }, enemies: game.enemies.filter(enemy => !enemy.down && enemy.p.distanceTo(game.pp) < 15).map(enemy => ({ id: enemy.id, kind: enemy.kind, state: enemy.state, hp: enemy.hp, x: enemy.p.x, z: enemy.p.z })) });
-        stalled = true;
-      }
-      if (game.raidT - sampledAt >= 1) {
-        sampledAt = game.raidT;
-        monitor.samples.push({ raid, t: game.raidT, x, z, hp: game.hp, ammo: game.ammo + game.mag, crates: game.log.crates, extracting });
-      }
-    }, 100);
-  });
+  await page.addInitScript(installCampaignMonitor);
   const base = process.env.BASE ?? "http://127.0.0.1:5352";
   assert.ok(Number(new URL(base).port) >= 5352 && Number(new URL(base).port) <= 5359, "campaigns use a systems-only port from 5352 to 5359");
   const url = `${base}/game.html?fresh=1&bot=1&ts=${ts}&post=0&dpr=1&fixdpr=1&greed=${greed}&lag=${lag}&seed=${seed}${bossRoute ? `&botroute=${bossRoute}` : ''}${process.env.BOT_GUN ? `&botgun=${process.env.BOT_GUN}` : ''}`; // BOT_GUN: start in gun 1 with this gun (main.ts, test only)
   const started = Date.now();
   const build = await captureBuild(buildDir, base);
-  const report = { config: { raids, ts, greed, seed, lag, bossRoute, url }, build, started: new Date().toISOString(), errors, itemLedger: [] };
+  const report = { config: { raids, ts, greed, seed, lag, bossRoute, url, wallClockMs: campaignWallMs }, build, started: new Date().toISOString(), errors, itemLedger: [] };
   const destination = `${outputDir}/g${greed}-s${seed}.json`;
   let logged = -1, lastProgress = 0;
   try {
     await page.goto(url);
-    while (Date.now() - started < 1_800_000) {
+    while (Date.now() - started < campaignWallMs) {
       await page.waitForTimeout(2000);
       const state = await page.evaluate(() => ({
         raids: window.__raids ?? [], events: window.__bot?.events ?? [], monitor: window.__botMonitor,
@@ -640,7 +686,7 @@ async function runCampaign(browser, { raids, ts, greed, seed, lag = 0.25, bossRo
       if (errors.length || state.monitor?.softlocks.length) throw new Error(`Game failure: ${JSON.stringify(errors.length ? errors : state.monitor.softlocks)}`);
       if (state.raids.length >= raids && state.current?.scene === "raid" && state.current.raid >= raids) { report.complete = true; break; }
     }
-    if (!report.complete) throw new Error("Campaign exceeded the 30-minute wall-clock deadline");
+    if (!report.complete) throw new Error(`Campaign exceeded the ${campaignWallMs / 60_000}-minute wall-clock deadline`);
     assert.equal(report.itemLedger.length, raids, 'every completed raid has an audited settlement');
     assert.deepEqual(await captureBuild(buildDir, base), build, 'build and runtime sources unchanged during campaign');
     for (const result of report.raids) {
