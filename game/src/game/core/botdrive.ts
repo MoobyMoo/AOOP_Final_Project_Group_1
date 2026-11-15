@@ -19,7 +19,7 @@ import { homeApi, stations, PRICES } from "../home/bunker";
 import { containerType, packValue, currentSearch, worth, setBotHealingReserve } from "../loot/raidloot";
 import { SLOTS, equipDef } from "../loot/equipment";
 import { betterEquipment, equipFromLocker, equipFromPack, repair, sellEquip } from "../loot/equipment-actions";
-import { isBoss, brainOf } from '../ai/boss';
+import { isBoss, brainOf, bossGuarded } from '../ai/boss';
 import { bossThreats } from '../ai/bossfight';
 import { headCenter } from '../combat/headshot';
 import * as THREE from 'three';
@@ -50,7 +50,7 @@ export function view(): BotObservation {
     packMinValue: Math.min(...G.pack.map(worth)),
     exitArmed: Object.fromEntries(exits.map(exit => [exit.id, exit.armed])),
     player: { x: G.pp.x, z: G.pp.z, hearts: Math.ceil(G.hp / 34), maxHearts: Math.ceil(G.maxHp / 34), hp: G.hp, maxHp: G.maxHp, stamina: G.stamina, usingItem: !!G.useItem, ammo: G.ammo, mag: G.mag, reloading: G.reloadT >= 0, gun: botGun(), rolling: G.rollT >= 0, packFree: G.packSlots - G.pack.length, packValue: packValue(), healing: G.pack.reduce((sum, item) => sum + healingValue(item), 0), smoothies: G.pack.filter(inst => ["smoothie", "bandage", "firstaid"].includes(itemType(inst))).length, shotNoise: GUN.noise },
-    enemies: G.enemies.filter((e) => !e.down && (!e.fauna || ["windup", "charge", "bite"].includes(e.state))).map((e) => ({ id: e.id, kind: e.kind, x: e.p.x, z: e.p.z, state: e.state, hp: e.hp, boss: isBoss(e), escort: e.group === 'plantation-boss' && !isBoss(e), armed: !!e.armed && !e.armed.melee, elite: e.armed?.faction === 'hired', gunRange: e.armed && !e.armed.melee ? GUNS[e.armed.gun].range : undefined, windup: ["windup", "aim", "charge", 'gunwind', 'cutlass'].includes(e.state), awake: e.state !== "sleep" && e.state !== "patrol", ...(isBoss(e) ? { headY: (headCenter(e, headTmp), headTmp.y), guarded: (brainOf(e)?.supervise ?? 0) > 0 && e.state !== 'stunned' } : {}) })),
+    enemies: G.enemies.filter((e) => !e.down && (!e.fauna || ["windup", "charge", "bite"].includes(e.state))).map((e) => ({ id: e.id, kind: e.kind, x: e.p.x, z: e.p.z, state: e.state, hp: e.hp, boss: isBoss(e), escort: e.group === 'plantation-boss' && !isBoss(e), armed: !!e.armed && !e.armed.melee, elite: e.armed?.faction === 'hired', gunRange: e.armed && !e.armed.melee ? GUNS[e.armed.gun].range : undefined, windup: ["windup", "aim", "charge", 'gunwind', 'cutlass'].includes(e.state), awake: e.state !== "sleep" && e.state !== "patrol", ...(isBoss(e) ? { headY: (headCenter(e, headTmp), headTmp.y), guarded: !!brainOf(e) && bossGuarded(brainOf(e)!) } : {}) })),
     bossThreats: bossThreats(),
     crates: G.crates.filter(crate => crate.kind !== 'body').map((c) => { const area = areaAt(c.x, c.z); return { id: c.id, x: c.x, z: c.z, tier: c.tier, opened: c.opened, type: containerType(c), area: area === 'wreck' ? 'beach' : ['palms', 'westbend'].includes(area) ? 'checkpoint' : area }; }),
     bodies: G.crates.filter(crate => crate.kind === 'body' && !crate.opened).map(crate => ({ id: crate.id, x: crate.x, z: crate.z })),

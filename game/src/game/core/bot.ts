@@ -54,7 +54,7 @@ const dead = (enemy: BotView["enemies"][number]) => enemy.hp <= 0 || ["defeat", 
 export const BOT_POLICY = {
   demo: { baseContainers: 8, containersPerGreed: 8, returnSeconds: 165 },
   full: { baseContainers: 3, containersPerGreed: 9, returnSeconds: 270 },
-  boss: { minGreed: 0.75, ammo: 64, healing: 60, healthFraction: 0.8, combatHealingFraction: 0.4, containers: 8, areas: 3, unpreparedContainers: 6, unpreparedMelee: true, preparedEscortFirst: true, preparedRangedDodge: true, approachRange: 40, safetyMargin: 2, routeReturnSeconds: 240 },
+  boss: { minGreed: 0.75, ammo: 96, healing: 60, healthFraction: 0.8, combatHealingFraction: 0.4, containers: 8, areas: 3, unpreparedContainers: 6, unpreparedMelee: true, preparedEscortFirst: true, preparedRangedDodge: true, approachRange: 40, safetyMargin: 2, routeReturnSeconds: 240 },
   melee: { approachRange: 9, mobileWildRange: 8, stamina: 20 },
   navigation: { repairStep: 0.125, repairNodes: 6000, bridgeCells: 3 },
 } as const;
@@ -479,13 +479,15 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
     }
     // a stunned foreman in reach of the gun comes before anything else (the punish window: hits count 1.25x, plates off)
     const stunnedBoss = bossSkill ? ready.find(candidate => candidate.boss && candidate.state === 'stunned' && distance(v.player, candidate) <= gunRange(v) && v.los(v.player.x, v.player.z, candidate.x, candidate.z)) : undefined;
+    // never spend rounds on a guarded foreman (supervising or raging: 0.3x): dodge, bait his charge, shoot the rest
     // a guarded foreman (phase 2, supervising behind his crates: 0.3x damage) is not worth the rounds while anything else is up
     const enemy = stunnedBoss ?? ready.find(candidate => v.los(v.player.x, v.player.z, candidate.x, candidate.z) && !(bossSkill && candidate.guarded && ready.some(other => !other.boss && v.los(v.player.x, v.player.z, other.x, other.z))));
     if (!enemy || v.player.rolling) return false;
     const encounterBoss = enemy.boss ? enemy : enemy.escort && goal?.kind === 'boss' ? v.enemies.find(candidate => candidate.id === goal!.id && candidate.boss && !dead(candidate)) : undefined;
     if (encounterBoss && !engagedBosses.has(encounterBoss.id)) { engagedBosses.add(encounterBoss.id); bossTactics = bossSkill; log(v, 'boss-engaged', { enemyId: encounterBoss.id, via: enemy.escort ? 'escort' : 'boss' }); }
     input.aim = [enemy.x, enemy.z];
-    if (bossSkill && enemy.boss) input.aimY = enemy.headY; // his head is bare: the plates take 70% off body shots from the front
+    if (bossSkill && enemy.boss) input.aimY = enemy.headY; // his head is bare: the plates take 60% off body shots from the front
+    if (bossSkill && enemy.boss && enemy.guarded) return true;
     const range = distance(v.player, enemy);
     if (enemy.kind === "sleeper" && enemy.state !== "stunned") return false;
     const ordinary = !enemy.boss && !enemy.escort;
@@ -493,7 +495,13 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
     const recklessBoss = enemy.boss && v.bossRoute === 'unprepared' && BOT_POLICY.boss.unpreparedMelee && !bossPrepared(v);
     const stunPunish = bossSkill && enemy.boss && enemy.state === 'stunned' && range < 4;
     // a dry gun against the foreman: no brawling in the open; keep 6 u off and swing only in his stun or recovery windows
-    if (bossSkill && enemy.boss && v.player.ammo + v.player.mag === 0 && !stunPunish && !(enemy.state === 'recover' && range <= BRIEFCASE.reach + 0.3)) {
+    const recoverSwing = enemy.state === 'recover' && range < 4;
+    if (bossSkill && enemy.boss && recoverSwing && v.player.ammo + v.player.mag === 0) {
+      if (range <= BRIEFCASE.reach + 0.3) { if (now >= nextMelee) { input.melee = true; nextMelee = now + BRIEFCASE.cycle; weapons.set(enemy.id, 'melee'); } }
+      else { const l = range || 1; input.move = [(enemy.x - v.player.x) / l, (enemy.z - v.player.z) / l]; }
+      return true;
+    }
+    if (bossSkill && enemy.boss && v.player.ammo + v.player.mag === 0 && !stunPunish) {
       if (range < 6) { const away = { x: v.player.x + (v.player.x - enemy.x) / range * 2, z: v.player.z + (v.player.z - enemy.z) / range * 2 }; if (segment(v, v.player, away)) input.move = [(v.player.x - enemy.x) / range, (v.player.z - enemy.z) / range]; }
       return true;
     }

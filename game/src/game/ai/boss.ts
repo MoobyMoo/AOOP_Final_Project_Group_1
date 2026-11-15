@@ -38,10 +38,12 @@ export const BOSS = {
   stunBonus: 1.25, poise: 220, poiseDrain: 12, poiseDelay: 2.5, staggerTime: 2.0, chargeStun: 2.8,
   /** the phase change: roar, radio (phase 2) or smash the drums (phase 3); he does not attack during it. His HP holds at
    *  each phase mark until the change plays (a stun can't carry him through two phases at once) */
-  roarTime: 3.0,
+  roarTime: 4.0,
   /** phase 2 opens with him supervising: he backs off to his office end of the yard and lobs a crate every 2.6 s while
-   *  his Hired Guns work, for up to 14 s or until both are down (step within swipe reach and he swipes) */
-  supervise: 14, superviseToss: 2.6,
+   *  his Hired Guns work, for up to 18 s or until both are down (step within swipe reach and he swipes) */
+  supervise: 18, superviseToss: 2.6,
+  /** phase 3 opens in a rage: plates locked (guarded, 0.3x) until a charge thunks into something solid, or 15 s */
+  rage: 15,
   swipe: { windup: [0.6, 0.55, 0.45] as ByPhase, reach: 3.0, arc: 2.1, damage: 26, recover: 0.75, start: 2.7 },
   slam: { windup: [1.0, 0.95, 0.8] as ByPhase, radius: 4.2, damage: 40, recover: 1.6, start: 3.3 },
   charge: { aim: [0.75, 0.65, 0.55] as ByPhase, lock: 0.35, speed: 13, length: 15, halfWidth: 0.9, damage: 36, recover: 1.1, min: 4.5, max: 16 },
@@ -50,7 +52,7 @@ export const BOSS = {
   /** seconds of you hiding out of sight (but on screen) before he lobs a crate over the cover */
   flushAfter: 4,
   /** the radio call: two Basic-tier Hired Guns walk in after `delay` s and leave when the contract (s) runs out or he falls */
-  hired: { delay: 4, contract: 35, hp: 60, gun: 'pocket_change', window: 1.2, cycle: 3, damage: 0.6 },
+  hired: { delay: 4, contract: 35, hp: 70, gun: 'pocket_change', window: 1.2, cycle: 3, damage: 0.6 },
   /** the learnable patterns: he works through the list in order and loops (a step he can't do from here is skipped) */
   plans: {
     1: ['swipe', 'charge', 'swipe', 'slam'],
@@ -74,7 +76,7 @@ export type BossBrain = {
   /** the plan step, the move it is on, the attack winding up or landing, what is left of a combo */
   step: number; move: BossMove; attack: BossAttack; queue: BossAttack[]; substitute: boolean;
   lockedYaw: number; target: BossPoint; locked: boolean; chaseT: number;
-  poise: number; sinceHit: number; staggerAt: number; plated: number; supervise: number; tossCd: number; stunKind: 'charge' | 'stagger' | null; pendingPhase: BossPhase | 0; lastWords: boolean;
+  poise: number; sinceHit: number; staggerAt: number; plated: number; supervise: number; rage: number; tossCd: number; stunKind: 'charge' | 'stagger' | null; pendingPhase: BossPhase | 0; lastWords: boolean;
   /** events raised outside stepBoss (a hit staggering him) wait here for the next step */
   pending: BossEvent[];
   stats: { attacks: Record<BossAttack, number>; stuns: { charge: number; stagger: number }; phaseAt: number[]; fightT: number; dealt: Record<'front' | 'back' | 'head' | 'stun' | 'melee', number> };
@@ -92,7 +94,7 @@ export const brainOf = (enemy: object) => brains.get(enemy);
 export function createBossBrain(home: BossPoint): BossBrain {
   return { home: { ...home }, state: 'patrol', timer: 0, phase: 1, spotted: false, alerted: false,
     step: 0, move: BOSS.plans[1][0], attack: 'swipe', queue: [], substitute: false, lockedYaw: 0, target: { ...home }, locked: false, chaseT: 0,
-    poise: 0, sinceHit: 99, staggerAt: -99, plated: 0, supervise: 0, tossCd: 0, stunKind: null, pendingPhase: 0, lastWords: false, pending: [],
+    poise: 0, sinceHit: 99, staggerAt: -99, plated: 0, supervise: 0, rage: 0, tossCd: 0, stunKind: null, pendingPhase: 0, lastWords: false, pending: [],
     stats: { attacks: { swipe: 0, slam: 0, charge: 0, toss: 0 }, stuns: { charge: 0, stagger: 0 }, phaseAt: [], fightT: 0, dealt: { front: 0, back: 0, head: 0, stun: 0, melee: 0 } } };
 }
 export function isBoss(enemy: { tag?: string }): boolean { return enemy.tag === BOSS.id; }
@@ -123,7 +125,7 @@ export function bossDamage(enemy: { tag?: string; state?: string; face?: number;
     if (brain && front) brain.plated++;
     plated = front;
   }
-  if (brain && brain.supervise > 0 && brain.state !== 'stunned') n *= BOSS.guarded;
+  if (brain && bossGuarded(brain)) n *= BOSS.guarded;
   // the phase mark holds: damage past the next threshold is lost until the phase change has played
   if (brain && enemy.hp !== undefined && brain.phase < 3) { const mark = BOSS.hp * BOSS.phaseAt[brain.phase - 1]; n = Math.max(0.0001, Math.min(n, enemy.hp - mark)); }
   if (brain) brain.stats.dealt[brain.state === 'stunned' ? 'stun' : by === 'briefcase' ? 'melee' : hit === 'head' ? 'head' : plated ? 'front' : 'back'] += n;
@@ -147,7 +149,7 @@ function stun(brain: BossBrain, kind: 'charge' | 'stagger') {
   brain.pending.push({ type: 'stun', kind });
 }
 /** ai/bossfight.ts: the charge ran into something solid */
-export function bossChargeBlocked(brain: BossBrain) { if (brain.state === 'active' && brain.attack === 'charge') stun(brain, 'charge'); }
+export function bossChargeBlocked(brain: BossBrain) { if (brain.state === 'active' && brain.attack === 'charge') { stun(brain, 'charge'); brain.rage = 0; } }
 /** begin an attack's wind-up: the target, yaw and decal lock now, so what you see is what lands */
 function startWindup(brain: BossBrain, attack: BossAttack, view: BossView, events: BossEvent[], combo = false) {
   brain.state = 'windup'; brain.attack = attack; brain.chaseT = 0; brain.locked = attack !== 'charge';
@@ -183,6 +185,7 @@ export function stepBoss(brain: BossBrain, view: BossView, dt: number): BossEven
     brain.alerted = false; return events;
   }
   brain.timer = Math.max(0, brain.timer - dt);
+  brain.rage = Math.max(0, brain.rage - dt);
   brain.sinceHit += dt;
   if (brain.sinceHit > BOSS.poiseDelay) brain.poise = Math.max(0, brain.poise - BOSS.poiseDrain * dt);
   if (!['patrol', 'notice', 'return'].includes(brain.state)) brain.stats.fightT += dt;
@@ -190,6 +193,7 @@ export function stepBoss(brain: BossBrain, view: BossView, dt: number): BossEven
     brain.phase = brain.pendingPhase; brain.pendingPhase = 0; brain.stats.phaseAt.push(brain.stats.fightT);
     brain.state = 'roar'; brain.timer = BOSS.roarTime; brain.queue = []; brain.locked = false; brain.step = 0; brain.substitute = false; brain.stunKind = null; nextMove(brain);
     if (brain.phase === 2) { brain.supervise = BOSS.supervise; brain.tossCd = BOSS.roarTime + 1; }
+    if (brain.phase === 3) brain.rage = BOSS.rage + BOSS.roarTime;
     events.push({ type: 'phase', phase: brain.phase }, { type: brain.phase === 2 ? 'radio' : 'spill' });
     return events;
   }
@@ -272,6 +276,8 @@ export function escortMayAttack(brain: BossBrain, index: number, time: number): 
   return Math.floor(time / 2.4) % 2 === index && time % 2.4 < 1.4;
 }
 /** the Hired Guns and escorts hold fire while he telegraphs (fairness: one threat to read at a time) */
+/** guarded = taking 0.3x: supervising his Hired Guns (phase 2 opening) or raging (phase 3 opening); never while stunned */
+export const bossGuarded = (brain: BossBrain) => brain.state !== 'stunned' && (brain.supervise > 0 || brain.rage > 0);
 export const bossTelegraphing = (brain: BossBrain) => brain.state === 'windup' || brain.state === 'active';
 export function bossMarker(brain: BossBrain, position: BossPoint) {
   return { id: BOSS.id, label: BOSS.name, kind: brain.state === 'down' ? 'defeated' : brain.spotted ? 'boss' : 'danger-area',

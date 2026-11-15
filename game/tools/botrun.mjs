@@ -242,7 +242,7 @@ async function selfTest() {
       for (const deficit of ['none', 'ammo', 'heals', 'health', 'tour']) {
         const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
         const view = observation(); view.demo = true;
-        view.player.ammo = deficit === 'ammo' ? 55 : 56;
+        view.player.ammo = deficit === 'ammo' ? 87 : 88; // + the 8 in the mag = the 96-round boss threshold (G1.5 boss pass; was 64)
         view.player.healing = deficit === 'heals' ? 59 : 60;
         view.player.hp = deficit === 'health' ? 79 : 80;
         view.walkable = () => true;
@@ -485,7 +485,7 @@ async function selfTest() {
       view.crates = [{ id: 1, x: 0, z: 20, type: 'ammo', tier: 'wood', opened: false }, { id: 2, x: -20, z: 0, type: 'ammo', tier: 'wood', opened: false }];
       view.enemies = [{ id: 1, x: 0, z: 30, hp: 450, kind: 'brute', boss: true, state: 'patrol', awake: true, windup: false }];
       assert.ok(bot.tick(view, 0.3).move[0] < 0);
-      view.player.ammo = 80; view.player.healing = 80; view.crates = [];
+      view.player.ammo = 88; view.player.healing = 80; view.crates = [];
       assert.ok(bot.tick(view, 0.3).move[1] > 0);
     }],
     ['never mistake a manual reload for new ammunition', () => {

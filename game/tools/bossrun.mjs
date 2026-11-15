@@ -35,7 +35,7 @@ export async function runBossMatrix() {
         if (!start) throw new Error('No valid arena fixture start');
         tp(start.x, start.z);
         G.hp = G.maxHp = mode === 'prepared' ? 125 : 100;
-        G.ammo = mode === 'prepared' ? 88 : 16;
+        G.ammo = mode === 'prepared' ? 140 : 16; // G1.5 boss pass: an 800 HP plated foreman; prepared means bringing ~150 rounds (was 88 for the 450 HP one). Greedy kit unchanged
         if (mode === 'prepared') window.__gunStats.fit('att_mag_ext');
         else window.__gunStats.unfit('mag');
         G.mag = G.magSize;

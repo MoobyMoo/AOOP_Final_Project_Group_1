@@ -9,7 +9,7 @@
 //  - a way out: the leash still sends everyone home; the Hired Guns' contract runs out after 35 s, and voids when he falls
 import * as THREE from "three";
 import { G, V, flat, type Enemy } from "../core/state";
-import { BOSS, bossChargeBlocked, bossTelegraphing, inAttackArea, windupTime, type BossAttack, type BossBrain, type BossEvent } from "./boss";
+import { BOSS, bossChargeBlocked, bossGuarded, bossTelegraphing, inAttackArea, windupTime, type BossAttack, type BossBrain, type BossEvent } from "./boss";
 import { asset, buildReady } from "../world/kit_build";
 import { mergePieces } from "../world/kitutil";
 import { block, unblock, walkable, los, type Blocker } from "../world/grid";
@@ -240,7 +240,7 @@ export function bossFrame(e: Enemy, events: BossEvent[], dt: number, nav: BossNa
   // ---- the boss bar
   hud.boss(f.started && brain.state !== "patrol" && (brain.state !== "return" || flat(e.p, G.pp) < 26) || f.koAt > 0 && G.raidT - f.koAt < 4 ? {
     name: BOSS.name, title: BOSS.title, hp: Math.max(0, e.hp), max: e.max, phase: brain.phase, stagger: brain.state === "stunned" ? 1 : brain.poise / BOSS.poise,
-    stunned: brain.state === "stunned", down: brain.state === "down", marks: BOSS.phaseAt, guarded: brain.supervise > 0 && brain.state !== "stunned",
+    stunned: brain.state === "stunned", down: brain.state === "down", marks: BOSS.phaseAt, guarded: bossGuarded(brain), guardWhy: brain.rage > 0 ? "rage" : "hired",
   } : null);
 }
 
@@ -284,7 +284,7 @@ function phaseShift(f: Fight, e: Enemy, phase: number) {
   G.stage.trauma = Math.min(1, G.stage.trauma + 0.55); sfx("roar"); hideDecals(f);
   for (const c of f.flying) { dropDecal(c.decal); c.obj.removeFromParent(); } f.flying.length = 0;
   if (phase === 2) { bark(f, e, "radio", true); hud.toast("Phase 2: two Hired Guns in 4 s. He hangs back, guarded, until they're down. His crates stay where they land"); }
-  else { hud.toast("Phase 3: overtime. The molasses slows you, not him. Dash through it and bait the charge"); }
+  else { hud.toast("Phase 3: overtime. He's raging, plates locked: bait a charge into something solid to crack them. The molasses slows you, not him"); }
   floatText(phase === 2 ? "HIRED HELP!" : "OVERTIME!", e.p.clone().setY(e.p.y + e.rig.bounds.height + 0.9), phase === 2 ? "#ffb648" : "#ff4b4b", 32);
 }
 function spill(f: Fight, e: Enemy) {
@@ -382,7 +382,7 @@ export function bossDebug() {
   for (const [e, f] of fights) {
     const b = f.brain;
     return { id: e.id, x: e.p.x, z: e.p.z, hp: e.hp, max: e.max, state: b.state, phase: b.phase, attack: b.attack, timer: b.timer, yaw: b.lockedYaw, locked: b.locked,
-      target: b.target, queue: [...b.queue], poise: b.poise, guarded: b.supervise > 0 && b.state !== "stunned", stats: JSON.parse(JSON.stringify(b.stats)), fightT: b.stats.fightT,
+      target: b.target, queue: [...b.queue], poise: b.poise, guarded: bossGuarded(b), rage: b.rage > 0, stats: JSON.parse(JSON.stringify(b.stats)), fightT: b.stats.fightT,
       flying: f.flying.map(c => ({ x: c.to.x, z: c.to.z, t: BOSS.toss.flight - c.t })),
       props: f.breakables.map(p => ({ kind: p.kind, x: p.x, z: p.z, r: p.r })),
       hired: f.hired.map(h => ({ id: h.id, x: h.p.x, z: h.p.z, hp: h.hp, down: h.down })), hireAt: f.hireAt, koAt: f.koAt };

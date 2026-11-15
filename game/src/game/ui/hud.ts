@@ -46,7 +46,7 @@ const BRK = `<i class="brk tl"></i><i class="brk tr"></i><i class="brk bl"></i><
 let E: Record<string, HTMLElement> = {};
 const proj = new THREE.Vector3();
 function toScreen(p: THREE.Vector3) { proj.copy(p).project(G.stage.camera); return { x: (proj.x * 0.5 + 0.5) * innerWidth, y: (-proj.y * 0.5 + 0.5) * innerHeight, on: Math.abs(proj.x) < 1 && Math.abs(proj.y) < 1 && proj.z < 1 }; }
-export type BossBar = { name: string; title: string; hp: number; max: number; phase: number; stagger: number; stunned: boolean; down: boolean; marks: readonly number[]; guarded?: boolean };
+export type BossBar = { name: string; title: string; hp: number; max: number; phase: number; stagger: number; stunned: boolean; down: boolean; marks: readonly number[]; guarded?: boolean; guardWhy?: "hired" | "rage" };
 let lastBoss = "", barkT = 0, barkAt: (() => THREE.Vector3) | null = null;
 let lastHeard = "", lastEhp = "", lastArrows = "", lastClock = "", lastHp = -1, lastPrompt = "", lastStam = "", lastLoad = "", lastAmmo = "", lastQuick = "", lastRl = "", lastSearch = "", lastWeapons = "";
 let toastT = 0, bannerT = 0, promptT = 0, helpT = 0, shownScatter = 0, shownRest = 0, lastCross = "";
@@ -252,7 +252,7 @@ export const hud = {
   /** the boss bar (null hides it) */
   boss(b: BossBar | null) {
     if (!E.boss) return;
-    const key = b ? `${b.name}|${Math.ceil(b.hp)}|${b.max}|${b.phase}|${b.stagger.toFixed(2)}|${b.stunned}|${b.down}|${b.guarded}` : "";
+    const key = b ? `${b.name}|${Math.ceil(b.hp)}|${b.max}|${b.phase}|${b.stagger.toFixed(2)}|${b.stunned}|${b.down}|${b.guarded}|${b.guardWhy}` : "";
     if (key === lastBoss) return; lastBoss = key;
     E.boss.classList.toggle("on", !!b); if (!b) return;
     set(E.boss.querySelector(".nm") as HTMLElement, b.name); set(E.boss.querySelector(".tt") as HTMLElement, b.title);
@@ -262,7 +262,7 @@ export const hud = {
     E.boss.querySelectorAll<HTMLElement>(".mk").forEach((m, i) => { m.style.left = `${(b.marks[i] * 100).toFixed(1)}%`; m.classList.toggle("past", b.phase > i + 1); });
     E.boss.querySelectorAll<HTMLElement>(".pips i").forEach((p, i) => { p.classList.toggle("on", i < b.phase); p.classList.toggle("now", i === b.phase - 1); });
     (E.boss.querySelector(".stg i") as HTMLElement).style.width = `${(Math.min(1, b.stagger) * 100).toFixed(1)}%`;
-    set(E.boss.querySelector(".stg span") as HTMLElement, b.stunned ? "Stunned · hits ×1.25" : b.guarded ? "Guarded · deal with his Hired Guns" : "Stagger");
+    set(E.boss.querySelector(".stg span") as HTMLElement, b.stunned ? "Stunned · hits ×1.25" : b.guarded ? b.guardWhy === "rage" ? "Raging · bait a charge into something solid" : "Guarded · deal with his Hired Guns" : "Stagger");
   },
   /** a short line in a speech bubble over a speaker (the foreman's barks); at() gives the anchor each frame */
   bark(t: string, at: () => THREE.Vector3) { if (!E.bark) return; E.bark.innerHTML = `${BRK}${t}`; E.bark.classList.remove("on"); void E.bark.offsetWidth; E.bark.classList.add("on"); barkT = 2.4; barkAt = at; },
