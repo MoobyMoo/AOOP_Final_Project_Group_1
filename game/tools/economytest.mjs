@@ -5,12 +5,13 @@
 //   wager      walk up to Sal's desk, E, click "🍌 50" on "Extract with 300+": placed; the stake leaves on launch
 //   raid       E at the pod, pick Exile Beach, Launch; extract at the hatch with a 300+ haul (setup puts it in the pack)
 //   slip       the payout slip shows Sal's verdict (won), the ripening room's run, and Double or Nothing
-//   double     forced roll that wins: click Coin, Heads, Half, "Sell and roll": the coin plays, money balances, the
-//              slip gets "Rolled the dice"; a second roll is refused
+//   double     forced roll that wins: click Coin, Heads, Half, "Sell and roll": the slip steps aside, the camera eases to
+//              the Fence's counter, his real coin flips and lands heads, money balances, back to the slip with "Rolled the dice"
 //   promotion  closing the slip plays the Performance Review (Manager) and the title chip updates
 //   collect    E at the ripening room: the tray holds a Premium Bunch; "Collect the tray" moves it into the stash
 //   lockbox    E at the Fence: the lockbox row prints its odds; Open: the fee is paid, the box shakes, the prize is owned
-//   lose       a second raid, reduced motion on, forced roll that loses: the result shows at once, the stake is gone
+//   wheel      two more raids: red/black on the Fence's wheel, a forced win and a forced loss; the ball sits on the rolled colour
+//   reduced    reduced motion on, a forced coin that lands on its edge: no easing or spin, the result pose at once
 // node tools/economytest.mjs [--shots DIR] [--headed]   BASE=http://127.0.0.1:5358 (never 5318 or 5340). Exit 1 on failure.
 import { chromium } from "playwright-core";
 const BASE = process.env.BASE ?? "http://127.0.0.1:5358";
@@ -84,6 +85,33 @@ const extract = async (n) => {
   await G(([x, z]) => window.__g.tp(x, z), [ex.x, ex.z]);
   return until(() => window.__G.scene === "bunker" && !!document.querySelector(".panel.result .slip"), null, 20000);
 };
+/** roll Double or Nothing on the open slip with a forced draw, and check the counter shows exactly the rolled result:
+ *  the camera eases to the Fence's counter, the coin or the wheel plays, the caption gives the outcome, the camera
+ *  comes back to the slip with its stamp. frames = [name, seconds after the roll starts] captured mid-animation. */
+async function rollAt(name, { game, pick, stake, u, frames = [], reducedMotion = false }) {
+  await G((x) => window.__econ.force(x), u);
+  await p.click(`[data-econ="don:game:${game}"]`); await p.click(`[data-econ="don:pick:${pick}"]`); await p.click(`[data-econ="don:stake:${stake}"]`);
+  const before = await econ();
+  await p.click('[data-econ="don:roll"]');
+  const t0 = Date.now();
+  if (!reducedMotion) {
+    log(await until(() => window.__econ.roll()?.phase === "in" && document.querySelector("#ui > .panel.result.rolling"), null, 2000), `${name}: the slip steps aside and the camera heads for the Fence's counter`);
+    log(await until(() => window.__econ.roll()?.phase === "roll", null, 3000), `${name}: the camera reached the counter`, `cam ${(await G(() => window.__econ.roll()?.camW))?.toFixed(2)}`);
+    const tr = Date.now();
+    for (const [f, at] of frames) { const wait = at * 1000 - (Date.now() - tr); if (wait > 0) await p.waitForTimeout(wait); if (SHOTS) await p.screenshot({ path: `${SHOTS}/${f}.png` }); }
+  }
+  log(await until(() => window.__econ.roll()?.phase === "result", null, reducedMotion ? 1500 : 9000), `${name}: the ${game} comes to rest`, `${Date.now() - t0} ms`);
+  const st = await G(() => window.__econ.roll()), after = await econ(), g = after.lastGamble;
+  const shows = game === "coin" ? st.face : st.colour;
+  log(g && shows === g.landed, `${name}: the counter shows exactly the rolled result`, `rolled ${g?.landed}, the ${game === "coin" ? "coin shows" : "ball sits on"} ${shows}`);
+  log(g && g.game === game && g.pick === pick && after.money === before.money + g.sold - g.stake + g.payout && g.payout === (g.won ? 2 * g.stake : 0), `${name}: the ledger is untouched (sold + stake + payout balance)`, JSON.stringify(g));
+  await shot(`${name}-result`, 150);
+  await p.keyboard.press("e");
+  log(await until(() => !document.querySelector(".ov3") && !document.querySelector(".panel.result.rolling") && window.__econ.roll()?.phase === "idle" && window.__econ.roll()?.camW === 0, null, 4000), `${name}: back to the slip`);
+  log(await p.locator(".slip .stamp.dice").count() === 1 && await p.locator(".don3 .droll").count() === 0, `${name}: the slip is stamped "Rolled the dice"; no second roll`);
+  await shot(`${name}-slip`, 300);
+  return g;
+}
 log(await extract(4), "extracted at the hatch with four golden bananas");
 await p.waitForTimeout(900);
 { const e = await econ(), slip = await p.locator(".slip").innerText();
@@ -92,20 +120,9 @@ await p.waitForTimeout(900);
   log(await p.locator(".don3 .droll").count() === 1 && /49% to win/.test(slip), "Double or Nothing is on the slip with its odds"); }
 await shot("06-slip");
 
-// ---- Double or Nothing: a forced win
-await G(() => window.__econ.force(0.2)); // < 0.49: the coin lands on the side you called
-await p.click('[data-econ="don:game:coin"]'); await p.click('[data-econ="don:pick:heads"]'); await p.click('[data-econ="don:stake:0.5"]');
-{ const before = await econ();
-  await p.click('[data-econ="don:roll"]');
-  log(await until(() => !!document.querySelector(".ov3.roll3 .coin3"), null, 2000), "the coin flips over the slip, the Fence sweating");
-  await shot("07-don-rolling", 1300);
-  log(await until(() => !document.querySelector(".ov3 .out")?.hidden, null, 6000), "the slow-motion flip lands");
-  await shot("08-don-won", 200);
-  const after = await econ(), g = after.lastGamble;
-  log(g?.won && g.landed === "heads" && after.money === before.money + g.sold - g.stake + g.payout && g.payout === 2 * g.stake, "won: the haul sold, the stake doubled, the wallet balances", JSON.stringify(g));
-  await p.keyboard.press("e"); await until(() => !document.querySelector(".ov3"), null, 3000); await p.waitForTimeout(300);
-  log(await p.locator(".slip .stamp.dice").count() === 1 && await p.locator(".don3 .droll").count() === 0, "the slip is stamped \"Rolled the dice\"; no second roll");
-  await shot("09-slip-stamped"); }
+// ---- Double or Nothing at the counter: the coin, a forced win (< 0.49: the side you called)
+{ const g = await rollAt("07-coin-win", { game: "coin", pick: "heads", stake: 0.5, u: 0.2, frames: [["07a-coin-toss", 0.5], ["07b-coin-high", 1.1], ["07c-coin-falling", 1.9], ["07d-coin-landed", 2.5]] });
+  log(g?.won && g.landed === "heads", "coin win: heads, as called"); }
 
 // ---- the promotion: closing the slip plays the Performance Review
 await closePanel();
@@ -141,20 +158,23 @@ await shot("13-fence-lockbox");
   await p.keyboard.press("e"); await until(() => !document.querySelector(".ov3"), null, 3000); }
 await closePanel();
 
-// ---- a second raid, reduced motion, a forced loss
-await p.emulateMedia({ reducedMotion: "reduce" });
-log(await deployBeach(), "launched again");
-log(await extract(1), "extracted with one golden banana");
-await p.waitForTimeout(900);
+// ---- the wheel: a forced win (u 0.3 = pocket 11, red) and a forced loss (black called, red comes up)
+const raidAndSlip = async (n, what) => { log(await deployBeach(), `launched (${what})`); log(await extract(n), `extracted with ${n} golden banana${n > 1 ? "s" : ""}`); await p.waitForTimeout(900); };
+await raidAndSlip(2, "wheel win");
 { const slip = await p.locator(".slip").innerText(); log(/Banana Ripening Room\s+1 made/.test(slip), "the ripening room ran for this raid too"); }
-await G(() => window.__econ.force(0.95)); // between 0.49 and 0.98: the other side
-{ const before = await econ(); await p.click('[data-econ="don:stake:1"]'); await p.click('[data-econ="don:roll"]');
-  const t0 = Date.now(); log(await until(() => !document.querySelector(".ov3 .out")?.hidden, null, 2000), "reduced motion: the result shows at once", `${Date.now() - t0} ms`);
-  await shot("16-don-lost-reduced", 150);
-  const after = await econ(), g = after.lastGamble;
-  log(g && !g.won && g.landed === "tails" && after.money === before.money + g.sold - g.stake, "lost: the stake is gone, nothing else", JSON.stringify(g));
-  await p.keyboard.press("e"); await until(() => !document.querySelector(".ov3"), null, 3000); await p.waitForTimeout(300);
-  await shot("17-slip-lost"); }
+{ const g = await rollAt("16-wheel-win", { game: "wheel", pick: "red", stake: 1, u: 0.3, frames: [["16a-wheel-spin", 0.6], ["16b-wheel-chase", 1.8], ["16c-ball-drop", 2.85], ["16d-ball-settled", 3.6]] });
+  log(g?.won && g.landed === "red", "wheel win: red, as called"); }
+await closePanel();
+await raidAndSlip(1, "wheel loss");
+{ const g = await rollAt("17-wheel-loss", { game: "wheel", pick: "black", stake: 1, u: 0.3, frames: [["17a-wheel-spin", 1.2]] });
+  log(g && !g.won && g.landed === "red", "wheel loss: black called, red came up"); }
+await closePanel();
+
+// ---- reduced motion: no camera ease, no spin, the result pose at once; a coin on its edge (u >= 0.98: the house wins)
+await p.emulateMedia({ reducedMotion: "reduce" });
+await raidAndSlip(1, "reduced motion");
+{ const g = await rollAt("18-coin-edge-reduced", { game: "coin", pick: "tails", stake: 1, u: 0.99, reducedMotion: true });
+  log(g && !g.won && g.landed === "edge", "coin loss: it landed on its edge"); }
 
 if (errs.length) { console.log("page errors:", errs.slice(0, 5)); failed++; }
 await b.close();
