@@ -9,6 +9,7 @@ import { consumeInstance } from '../core/raid-journal';
 import { los, walkable } from '../world/grid';
 import { standHeight } from '../world/terrain';
 import { gunShot, sfx } from '../core/audio';
+import { acousticAt } from '../combat/acoustics';
 import { floatText } from '../../fx';
 import { hurtPlayer } from '../actors/player';
 import { sessionOf } from '../loot/raidloot';
@@ -60,7 +61,7 @@ function coverPoint(enemy: Enemy, target: THREE.Vector3, flee = false) {
 }
 
 /** outside vetoes on starting a shot (ai/bossfight.ts: the foreman's Hired Guns hold fire while he telegraphs) */
-export const gunnerHooks = { mayShoot: (_enemy: Enemy) => true };
+export const gunnerHooks = { mayShoot: (_enemy: Enemy) => true, damageScale: (_enemy: Enemy) => 1 };
 function squadMayShoot(enemy: Enemy) {
   if (!gunnerHooks.mayShoot(enemy)) return false;
   const allies = G.enemies.filter(other => !other.down && other.active && other.group === enemy.group && other.armed && other.state !== 'patrol' && other.state !== 'return');
@@ -118,8 +119,8 @@ export function stepGunner(enemy: Enemy, dt: number, navigation: Navigation) {
       const depleted = spendEnemyRound(enemy.carry, gun); if (depleted) consumeInstance(depleted);
       brain.loaded--; brain.burst--; brain.fireT = 0;
       const from = enemy.p.clone().add(V(Math.sin(brain.yaw) * 0.65, Math.cos(brain.yaw) * 0.65, 1.1));
-      fireGun({ team: 'enemy', owner: enemy, from }, { ...gun, damage: gun.damage * preset.damage }, { yaws: shotYaws(gun, preset, brain.yaw, target.id === 0 && G.sprinting, G.rng) });
-      gunShot({ ...gun.sound, gain: gun.sound.gain * Math.max(0.08, 1 - flat(enemy.p, G.pp) / 35) });
+      fireGun({ team: 'enemy', owner: enemy, from }, { ...gun, damage: gun.damage * preset.damage * gunnerHooks.damageScale(enemy) }, { yaws: shotYaws(gun, preset, brain.yaw, target.id === 0 && G.sprinting, G.rng) });
+      gunShot(gun.sound, 1, acousticAt(enemy.p)); // placed, filtered with distance, its interior tail indoors (combat/acoustics.ts)
       G.factionLog.shots[brain.faction]++;
       makeNoise(enemy.p, gun.noise, 'shot', enemy);
       enemy.t = Math.max(gun.interval, gun.fire === 'auto' || gun.fire === 'burst' ? 0.12 : 0.35);

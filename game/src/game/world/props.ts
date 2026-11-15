@@ -4,7 +4,7 @@
 // Built once with the world; resetProps() puts every per-raid state back at the start of a raid.
 import * as THREE from "three";
 import { G, V } from "../core/state";
-import { WALLS, DOOR, POI, PORTALS, ZIPLINES, PLACED, UNDER_X, DEMO, COVE_BOAT, ROUTE_LOCKS, portalOpen } from "./map/grove";
+import { WALLS, DOOR, POI, PORTALS, ZIPLINES, PLACED, UNDER_X, DEMO, COVE_BOAT, ROUTE_LOCKS, portalOpen, STORY_READS } from "./map/grove";
 import { houseModule } from "./kit_house";
 import { groundHeight } from "./terrain";
 import { setGate, gate } from "./grid";
@@ -16,6 +16,7 @@ import { breakDoorVisual } from "./buildings";
 import * as K from "./kit_build";
 import { burst } from "../../fx";
 import { EXIT_DEFS, exitCondition, type ExitDef } from "./extraction";
+import { buildStoryProps } from "./storyprops";
 
 type Chunk = { o: THREE.Object3D; p0: THREE.Vector3; q0: THREE.Quaternion; v: THREE.Vector3; w: THREE.Vector3; rest: boolean };
 type BreakWall = { id: string; parts: Record<string, THREE.Object3D>; chunks: Chunk[]; t: number; mid: THREE.Vector3 };
@@ -101,15 +102,19 @@ export function buildProps(scene: THREE.Scene) {
   // ---- readable gags (LORE.md easter eggs)
   const byId = (id: string) => PLACED.find((p) => p.id === id)!;
   reads.length = 0;
-  { const p = byId("bottle"); reads.push({ x: p.x, z: p.z, label: "Read the note in the bottle", text: () => "“Day 40. They took my ledger. Tell my accountant I regret nothing.” — the last exile" }); }
-  { const p = byId("audit"); reads.push({ x: p.x, z: p.z + 1.2, label: "Read the notice", text: () => "NOTICE OF AUDIT. Subject: one (1) Monkey Businessman. “We know where the bananas went.”" }); }
-  { const p = byId("statue"); reads.push({ x: p.x + 1.6, z: p.z, label: "Read the plaque", text: () => "A golden monkey in a bowler hat. The plaque: IN BANANAS WE TRUST." }); }
+  // the story bible's edited texts (research/story/STORY_BIBLE.md section 8, P9-P11) and its two new reads
+  { const p = byId("bottle"); reads.push({ x: p.x, z: p.z, label: "Read the note in the bottle", text: () => "“Quarterly return, by bottle. Income: nil. Outgoings: one cork. Held in trust: see attached. Nothing is attached. It's a bottle. I regret nothing and I itemise everything.” Signed, the first exile." }); }
+  { const p = byId("audit"); reads.push({ x: p.x, z: p.z + 1.2, label: "Read the notice", text: () => "NOTICE OF AUDIT. Subject: one (1) Monkey Businessman. “We know where the bananas went.” The nail has rusted through. Moss has grown over the date. This was nailed up long before you got here." }); }
+  reads.push({ x: STORY_READS.brassPlate.x, z: STORY_READS.brassPlate.z, label: "Read the brass plate", text: () => "Eaten by salt. B-NA--V-LLE H-LD-NGS (OFFSHORE) LTD. REGISTERED OFFICE. NO HAWKERS. NO CIRCULARS. NO AUDITORS. Good name. You'd have used it." });
+  reads.push({ x: STORY_READS.paperweight.x, z: STORY_READS.paperweight.z, label: "Look at the paperweight", text: () => "A brass monkey in a bowler hat. Stamped underneath: THRIFT & TRUST. IN BANANAS WE TRUST. A gift for valued borrowers. The foreman is valued at eleven percent." });
+  { const p = byId("statue"); reads.push({ x: p.x + 1.6, z: p.z, label: "Read the plaque", text: () => "A golden monkey in a bowler hat. The plaque: IN BANANAS WE TRUST. Finally. Recognition. It is heavier than it looks. Everything else on this island is lighter than it looks." }); }
   { const p = byId("vat"); reads.push({ x: p.x + 2.6, z: p.z + 2.6, label: "Look at the vat", text: () => "MOLASSES. The tank split years ago; the spill never quite dried." }); }
   { const p = byId("bomber"); reads.push({ x: p.x - 2.4, z: p.z + 3.4, label: "Look at the bomber", text: () => "Bullet holes all over the wings, none on the engines. The ones hit there never made it back." }); }
   // the demo's shut ways: read them with E (the map marks them too, ROUTE_LOCKS)
   for (const l of ROUTE_LOCKS) reads.push({ x: l.inside[0], z: l.inside[1], label: `Look at the ${l.label.toLowerCase()}`, text: () => l.note });
   if (!portalOpen("camp-well")) { const w = PORTALS.find((q) => q.id === "camp-well")!; reads.push({ x: w.a.x, z: w.a.z, label: "Look down the well", text: () => "The Peel Gang nailed planks over it. Something down there echoes." }); }
   { const p = byId("fusebox"); reads.push({ x: p.x - 1.2, z: p.z + 1.2, label: "Pull the lever (PULL TO OPEN)", text: pullLever }); }
+  buildStoryProps(scene); // the brass plate, the paperweight, the Ferris wheel on the horizon (world/storyprops.ts)
 }
 let leverT = -1;
 function pullLever() {

@@ -43,10 +43,34 @@ export const isNote = (type: string) => NOTES.some((n) => n.id === type);
 /** Uncle Barney's tutorial note: in the crate he leaves by the hatch on your first raid (story/tutorial.ts) */
 NOTES.push({ id: "note_barney_welcome", title: "Barney's Welcome Note", where: "Barney's crate by the hatch",
   text: "If you're reading this, you opened a crate. Congratulations: that is most of the job. Take what fits. Run from what doesn't. Get home before it gets you. The hatch ring is home. Tab is your pack. M is the map. Don't trust Sal. Do work for him. B." });
+// ---- the story bible's demo plants (research/story/STORY_BIBLE.md section 8): text as written
+NOTES.push(
+  { id: "note_timeshare_brochure", title: "Soggy Timeshare Brochure", where: "the flotsam pile on Exile Beach",
+    text: "BANANAVILLE. Paradise, eventually. Own one week a year on an unspoiled tropical island. Phase One opens soon. Ocean views. No neighbours. No refunds. Small print: artist's impression. Island not yet visited by vendor. (The print date is twenty years old. It still says soon.)" },
+  { id: "note_lookout_second", title: "Lookout's Second Report", where: "the lookout's lunch at Lookout Bend",
+    text: "To the boss. The green light came back. Three small shapes got out. They had luggage. One held up a paper, pointed at the beach, then at the paper, then at the beach. They looked let down. I know that look. I've been to the cove. Still requesting those binoculars." },
+  { id: "note_sal_receipt", title: "Receipt for a Warning", where: "Foreman Knucklebark's pockets, with the payroll",
+    text: "RECEIVED from Foreman Knucklebark: 15 bananas. FOR: advance warning that one (1) suit is coming for the payroll. Warning was accurate and is non-refundable. Thank you for your business. Signed, S. Notarised by S. Witnessed by S., who was passing." },
+  { id: "note_crate_label", title: "Label on the Warden's Crate", where: "the Warden's crate from the loading yard",
+    text: "TO: THE WARDEN. WEEKLY. THIS WAY UP. Under the stencil, an older address shows through in neat pencil: c/o The Vault, Exile Beach. Collection: Thursdays, after dark. Signed for: in pencil, then rubbed out. Every week. For twenty years." },
+  { id: "note_trust_page", title: "Trust Ledger, Page One", where: "the filing behind Barney's armchair",
+    text: "HELD IN TRUST. Account 0001. Collected weekly from every gang on the island, billed as \"the Warden's cut\" because they pay that faster. Withdrawals in twenty years: none. Biscuits bought with it: none. Not even the cheap ones. Account holder: has not called. Counted every Sunday. B.L." },
+  { id: "note_bottle_80", title: "Quarterly Return No. 80", where: "a bottle on the tide line at Exile Beach",
+    text: "Quarterly return No. 80. New arrival on the morning ferry. One suit, one briefcase, one bowler. Opening balance: nil. Prospects: appalling. Confidence: also appalling, in the other direction. I give him a year. I gave myself a year. The first exile." },
+  { id: "note_bottle_81", title: "Quarterly Return No. 81", where: "a bottle on the tide line at Exile Beach",
+    text: "Quarterly return No. 81. He sold a coconut today and called it revenue. He's right, which is the annoying part. Entered under income. First entry in that column since I got here. I had to rule a new line. The first exile." },
+  { id: "note_bottle_82", title: "Quarterly Return No. 82", where: "a bottle on the tide line at Exile Beach",
+    text: "Quarterly return No. 82. To whom it may concern at the Bureau. If any of these arrive, please send a stamp. I'm running low on bottles and the corks are giving me a look. Yours in arrears, the first exile." },
+  { id: "note_alien_voucher", title: "Laminated Voucher", where: "the sealed saucer pod",
+    text: "ADMIT ONE FAMILY. WEEK 32. OCEAN VIEW. BANANAVILLE, PHASE ONE. Check in at reception. Non-refundable. On the back, in a neat and very strange hand, something that looks like a complaint. It runs to nine pages." },
+);
+/** the bottle notes wash up in this order, one per raid, after Barney's "Bottle Post" */
+export const BOTTLE_NOTES = ["note_bottle_80", "note_bottle_81", "note_bottle_82"];
 /** the secret caches a note reveals: what the map calls them */
 export const CACHE_LABEL: Record<string, string> = { saltbeard: "Saltbeard's buried chest", gang: "The Peel Gang's rainy-day stash" };
 /** Uncle Barney's ledger of island tips: the lore codex in the Notes tab, his last tutorial reward (codex:barney) */
-export const BARNEY_LEDGER: { title: string; text: string }[] = [
+/** unlock = a ledger page that needs a job first (the ninth, "Trust", is paid by Dial's "Follow the Crate") */
+export const BARNEY_LEDGER: { title: string; text: string; unlock?: string }[] = [
   { title: "Crates first", text: "Crates first, questions later. The second question is usually \"was that a bandit?\" The answer is usually yes." },
   { title: "The cheek pouch", text: "The first two slots of your pack come home even if you get bonked. Put the good stuff there. Put the road maps there." },
   { title: "Noise", text: "A crate lid draws monkeys. A gunshot draws all of them. The briefcase is quiet. So is running away." },
@@ -55,6 +79,7 @@ export const BARNEY_LEDGER: { title: string; text: string }[] = [
   { title: "Who pays", text: "Sal pays in jobs, the Fence pays in bananas, I pay in advice. Guess which one's worth the most. Don't answer that." },
   { title: "Notes", text: "Read every note. Half of them are lies and the other half are maps. Some are both. Those are the good ones." },
   { title: "Further out", text: "Further from the hatch, better crates. Also further to run. The island charges interest either way." },
+  { title: "Trust", text: "Never steal from a client. Steal for a client. It's the same work and you sleep better. I haven't slept in twenty years, but that's the armchair.", unlock: "codex:tip9" },
 ];
 export const STORY_ITEMS: Record<string, ItemDef> = {
   ...Object.fromEntries(NOTES.map((n) => [n.id, { id: n.id, name: n.title, icon: "📜", rarity: "common" as const, value: 1, kind: "note" as const, weight: 0.05 }])),
@@ -64,6 +89,9 @@ export const STORY_ITEMS: Record<string, ItemDef> = {
   road_map: { id: "road_map", name: "Foreman's Road Map", icon: "🗺️", rarity: "uncommon", value: 0, kind: "key", weight: 0.1 },
   cove_flare: { id: "cove_flare", name: "Cove Signal Flare", icon: "🧨", rarity: "uncommon", value: 0, kind: "key", weight: 0.3 },
   // the Grove Keeper's trade good: an epic curiosity (it goes on the trophy wall), priced above what the Fence pays
+  // the story bible's demo items: Barney's bottles (food and trash finds), the Warden's crate (heavy: you waddle)
+  empty_bottle: { id: "empty_bottle", name: "Empty Bottle", icon: "🍾", rarity: "common", value: 2, kind: "sell", weight: 0.4 },
+  warden_crate: { id: "warden_crate", name: "The Warden's Crate", icon: "📦", rarity: "rare", value: 0, kind: "key", weight: 36 },
   keeper_carving: { id: "keeper_carving", name: "Keeper Seed Carving", icon: "🪵", rarity: "epic", value: 70, kind: "sell", weight: 0.4 },
 };
 /** the item tag's one line about each (ui/itemcopy.ts BLURB style) */
@@ -71,5 +99,7 @@ export const STORY_BLURBS: Record<string, string> = {
   road_map: "The foreman's map of the inland roads. Sal wants it: with it, the pod can fly you to the plantation road.",
   cove_flare: "A green flare the Rum Runners answer. Keep it in your stash and the pod can drop you at Smuggler's Cove.",
   keeper_carving: "A seed pod carved into a tiny lantern by the Grove Keepers. Collectors pay well. The trophy wall pays better.",
+  empty_bottle: "An empty bottle. Barney calls it a postal service. I call it inventory.",
+  warden_crate: "Heavy for a crate addressed to nobody in particular. Click it to read the label.",
   ...Object.fromEntries(NOTES.map((n) => [n.id, "A note. Click it to read it."])),
 };

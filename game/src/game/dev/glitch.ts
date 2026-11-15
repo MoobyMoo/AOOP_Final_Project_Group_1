@@ -19,6 +19,7 @@ import * as K from "../world/kit_build";
 import { natureTypes, naturePiece } from "../world/kit_nature";
 import { houseAssetNames, building, houseModule, HOUSE_IDS } from "../world/kit_house";
 import { G } from "../core/state";
+import { playerGap } from "../ai/enemies";
 import type { Collider } from "../contracts";
 import { CUT } from "../render/cutout";
 
@@ -515,15 +516,87 @@ function sockets() {
   const marks: [string, number, number][] = [["start", START.x, START.z], ["hatch", POI.hatch.x, POI.hatch.z], ["coveBoat", POI.coveBoat.x, POI.coveBoat.z], ["raft", POI.raft.x, POI.raft.z], ["tunnel", POI.tunnelExit.x, POI.tunnelExit.z], ...PORTALS.filter((p) => portalOpen(p.id)).flatMap((p) => [[p.id + ":a", p.a.x, p.a.z], [p.id + ":b", p.b.x, p.b.z]] as [string, number, number][]), ...ZIPLINES.flatMap((z) => [[z.id + ":from", z.from.x, z.from.z + 3.2], [z.id + ":to", z.to.x, z.to.z]] as [string, number, number][]), ...SUPPLY_DROPS.map((q, i) => ["drop" + i, q.x, q.z] as [string, number, number])];
   for (const [n, x, z] of marks) { if (!inDemo(x, z)) continue; if (!walkable(x, z)) add("socket", "bug", x, z, n, `${n} mark is not walkable`, 0); else if (!reach(x, z)) add("socket", "bug", x, z, n, `${n} mark unreachable from the start`, 0); }
   // stranded nav pockets: open cells the start can't reach (everything open), 4+ cells big
-  const dgr = debugGrid() as unknown as { cells: Uint8Array; navStatic: Uint8Array; minX: number; minZ: number }, GWd = 316, seen = new Uint8Array(dgr.cells.length);
+  // (cells under a raid-time blocker, such as the Keeper's deck, are solid ground, not a pocket)
+  const dgr = debugGrid() as unknown as { cells: Uint8Array; navStatic: Uint8Array; navDyn: Uint8Array; minX: number; minZ: number }, GWd = 316, seen = new Uint8Array(dgr.cells.length);
   for (let i = 0; i < dgr.cells.length; i++) {
-    if (seen[i] || dgr.cells[i] !== 1 || dgr.navStatic[i]) continue;
+    if (seen[i] || dgr.cells[i] !== 1 || dgr.navStatic[i] || dgr.navDyn[i]) continue;
     const x = dgr.minX + (i % GWd) + 0.5, z = dgr.minZ + Math.floor(i / GWd) + 0.5; if (reach(x, z) || !inDemo(x, z)) continue;
     const q = [i]; seen[i] = 1; let n = 0;
-    for (let h = 0; h < q.length; h++) { const cur = q[h]; n++; for (const d of [1, -1, GWd, -GWd]) { const k = cur + d; if (k >= 0 && k < seen.length && !seen[k] && dgr.cells[k] === 1 && !dgr.navStatic[k] && !reach(dgr.minX + (k % GWd) + 0.5, dgr.minZ + Math.floor(k / GWd) + 0.5)) { seen[k] = 1; q.push(k); } } }
+    for (let h = 0; h < q.length; h++) { const cur = q[h]; n++; for (const d of [1, -1, GWd, -GWd]) { const k = cur + d; if (k >= 0 && k < seen.length && !seen[k] && dgr.cells[k] === 1 && !dgr.navStatic[k] && !dgr.navDyn[k] && !reach(dgr.minX + (k % GWd) + 0.5, dgr.minZ + Math.floor(k / GWd) + 0.5)) { seen[k] = 1; q.push(k); } } }
     if (n >= 4) add("socket", "minor", x, z, "nav", `${n}-cell nav pocket the start can't reach (an enemy pushed in there is stuck)`, n);
   }
   for (const g of gates) g.open = false;
+}
+
+// ---------------------------------------------------------------- 7. long lines (G1.5 council: the zipline read as a stray line)
+/** A rope, cable or any long thin piece is checked the way a player sees it: its unmarked stretches (between anchors
+ *  and markers) projected through the gameplay camera aimed at each stretch. One thin unbroken line crossing most of the
+ *  frame reads as a rendering error whatever made it. Sources: the kit's rope registry (K.ROPES, with its marks) and any
+ *  separate scene mesh or THREE.Line more than 6 u long whose every vertex lies near its chord (a degenerate or stretched
+ *  rope, a wrong endpoint) */
+const LINE_VISIBLE = 0.45, LINE_MINOR = 0.3; // of the frame width
+function lineRuns(): { id: string; pts: THREE.Vector3[]; marks: THREE.Vector3[] }[] {
+  const out: { id: string; pts: THREE.Vector3[]; marks: THREE.Vector3[] }[] = K.ROPES.map((r) => ({ ...r }));
+  const box = new THREE.Box3(), v = new THREE.Vector3();
+  G.stage.scene.traverse((o) => {
+    const m = o as THREE.Mesh & THREE.Line; if (!(m.isMesh || m.isLine) || !m.visible || ["chunk", "terrain", "grass", "water", "decals", "glitch-cols"].includes(m.name)) return;
+    const pos = m.geometry?.attributes?.position; if (!pos?.array || pos.count > 40000 || (m as unknown as THREE.InstancedMesh).isInstancedMesh) return; // (arrays freed after upload; instances are scatter)
+    box.setFromObject(m); const size = box.getSize(v); if (Math.max(size.x, size.y, size.z) < 6) return;
+    const pts: THREE.Vector3[] = []; for (let i = 0; i < pos.count; i++) pts.push(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld));
+    let a = pts[0], b = pts[0]; for (const q of pts) if (q.distanceTo(pts[0]) > b.distanceTo(pts[0])) b = q; for (const q of pts) if (q.distanceTo(b) > a.distanceTo(b)) a = q;
+    const L = a.distanceTo(b); if (L < 6) return;
+    const ab = b.clone().sub(a).normalize(), tol = 0.3 + 0.02 * L;
+    for (const q of pts) { const w = q.clone().sub(a); if (w.sub(ab.clone().multiplyScalar(w.dot(ab))).length() > tol) return; }
+    out.push({ id: m.name || m.parent?.name || "line", pts: pts.sort((p, q) => p.clone().sub(a).dot(ab) - q.clone().sub(a).dot(ab)), marks: [a, b] });
+  });
+  return out;
+}
+function lines() {
+  const cam = G.stage.camera as THREE.PerspectiveCamera, off = cam.position.clone().sub(G.pp), c2 = cam.clone(), ndc = new THREE.Vector3();
+  for (const r of lineRuns()) {
+    // the marks' places along the path (index of the nearest path point), then each stretch between two of them
+    const near = (m: THREE.Vector3) => { let bi = 0, bd = 1e9; r.pts.forEach((q, i) => { const d = q.distanceTo(m); if (d < bd) { bd = d; bi = i; } }); return bd < 0.6 ? bi : -1; };
+    const cuts = [...new Set([0, r.pts.length - 1, ...r.marks.map(near).filter((i) => i >= 0)])].sort((p, q) => p - q);
+    for (let k = 0; k + 1 < cuts.length; k++) {
+      const run = r.pts.slice(cuts[k], cuts[k + 1] + 1); if (run.length < 2) continue;
+      const mid = run[Math.floor(run.length / 2)];
+      c2.position.copy(mid).add(off); c2.quaternion.copy(cam.quaternion); c2.updateMatrixWorld(); c2.matrixWorldInverse.copy(c2.matrixWorld).invert();
+      // its on-screen length (pixels of a 1920 x 1080 frame), only the parts inside the frame
+      let px = 0, prev: THREE.Vector3 | null = null;
+      for (let i = 0; i < run.length; i++) for (let j = 0; j < 4 && (i + 1 < run.length || j === 0); j++) {
+        const q = i + 1 < run.length ? run[i].clone().lerp(run[i + 1], j / 4) : run[i];
+        ndc.copy(q).project(c2); const inF = Math.abs(ndc.x) <= 1 && Math.abs(ndc.y) <= 1 && ndc.z < 1;
+        const s = inF ? new THREE.Vector3(ndc.x * 960, ndc.y * 540, 0) : null;
+        if (s && prev) px += s.distanceTo(prev); prev = s;
+      }
+      const f = px / 1920; if (f < LINE_MINOR) continue;
+      add("line", f > LINE_VISIBLE ? "visible" : "minor", mid.x, mid.z, r.id, `${r.id}: an unmarked ${r2(run[0].distanceTo(run[run.length - 1]))} u stretch of line crosses ${Math.round(f * 100)}% of the frame (rule: under ${LINE_VISIBLE * 100}%; break it with anchors or markers, or shorten it)`, f, { y: mid.y });
+    }
+  }
+}
+
+// ---------------------------------------------------------------- 8. characters inside characters (a scripted fight)
+/** tools/glitchcheck.mjs drives a fight with real keys (the hero walks into the foreman and his escorts); this samples
+ *  every frame: the player against every awake enemy (ai/enemies.ts playerGap, the gap separate() keeps) and enemies against each other. Over 0.25 u inside is drawn inside: visible */
+const fightProbe = { on: false, worst: new Map<string, { pen: number; x: number; z: number; what: string }>(), frames: 0 };
+export function fightStart() {
+  fightProbe.on = true; fightProbe.worst.clear(); fightProbe.frames = 0;
+  const tick = () => {
+    if (!fightProbe.on) return; fightProbe.frames++;
+    const live = G.enemies.filter((e) => e.active && !e.down), keep = (k: string, pen: number, x: number, z: number, what: string) => { const w = fightProbe.worst.get(k); if (pen > 0.05 && (!w || pen > w.pen)) fightProbe.worst.set(k, { pen, x, z, what }); };
+    for (let i = 0; i < live.length; i++) {
+      const a = live[i], ra = a.rig.bounds.radius * 0.8, name = (e: typeof a) => e.tag ?? e.fauna ?? e.kind;
+      if (G.alive && !G.zipping && !(a.kind === "sleeper" && a.state === "charge")) keep(`player|${name(a)}`, playerGap(a) - Math.hypot(a.p.x - G.pp.x, a.p.z - G.pp.z), G.pp.x, G.pp.z, `the hero is drawn inside ${name(a)}`);
+      for (let j = i + 1; j < live.length; j++) { const b = live[j]; keep(`${name(a)}|${name(b)}`, ra + b.rig.bounds.radius * 0.8 - Math.hypot(a.p.x - b.p.x, a.p.z - b.p.z), (a.p.x + b.p.x) / 2, (a.p.z + b.p.z) / 2, `${name(a)} and ${name(b)} are drawn inside each other`); }
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+export function fightStop() {
+  fightProbe.on = false; out.length = 0;
+  for (const [k, w] of fightProbe.worst) add("overlap", w.pen > 0.25 ? "visible" : "minor", w.x, w.z, k, `${w.what}: ${r2(w.pen)} u deep (fight probe, ${fightProbe.frames} frames)`, w.pen, { src: "fight" });
+  return { findings: out.slice(), frames: fightProbe.frames };
 }
 
 // ---------------------------------------------------------------- run
@@ -534,7 +607,7 @@ export function run(o: { assets?: boolean } = {}) {
   overlaps(list); const t3 = performance.now();
   zfight(list, scene); const t4 = performance.now();
   colliderMismatch(list, scene); const t5 = performance.now();
-  doors(); sockets(); const t6 = performance.now();
+  doors(); sockets(); lines(); const t6 = performance.now();
   for (const t of natureTypes()) if (NATURE_VARIANTS[t.type] !== undefined && NATURE_VARIANTS[t.type] !== t.variants) add("collider", "bug", 0, 0, t.type, `colliders.ts NATURE_V has ${NATURE_VARIANTS[t.type]} variants of ${t.type}, the GLB has ${t.variants}`, t.variants, { y: 0, src: "asset" });
   const assets = o.assets === false ? [] : assetFaces();
   for (const a of assets) add("zfight", a.area > 0.02 ? "visible" : "minor", 0, 0, a.asset, `${a.asset}: ${a.pairs} pairs of coplanar overlapping faces (${a.area} m2), e.g. near local ${a.at.join(", ")}`, a.area, { src: "asset", y: 0 });

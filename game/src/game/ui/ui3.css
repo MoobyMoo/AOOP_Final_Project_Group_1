@@ -126,6 +126,7 @@ html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
 .h3-boss .stg span{position:absolute;right:0;top:9px;font:600 13px/1 var(--a-font);color:var(--a-dim);letter-spacing:.08em;text-transform:uppercase}
 .h3-boss.stun .stg i{background:linear-gradient(90deg,#ffd84a,#fff1a0);animation:a-boss-pulse .35s ease-in-out infinite}
 .h3-boss.stun .stg span{color:#ffd84a}
+.h3-boss.guard .bar{box-shadow:inset 0 0 0 2px var(--a-steel)}.h3-boss.guard .fill{filter:saturate(.35) brightness(.85)}.h3-boss.guard .stg span{color:var(--a-steel)}
 .h3-boss .stamp{position:absolute;right:22px;top:22px;font:700 34px/1 var(--a-font);font-style:normal;color:var(--a-tie);border:3px solid var(--a-tie);padding:2px 10px;transform:rotate(-8deg) scale(1.6);opacity:0;text-transform:uppercase;letter-spacing:.06em;transition:opacity .2s,transform .25s cubic-bezier(.3,1.6,.5,1)}
 .h3-boss.down .stamp{opacity:1;transform:rotate(-8deg) scale(1)}
 /* his speech bubble: a small plate with a tail, anchored on his head (hud.bark) */

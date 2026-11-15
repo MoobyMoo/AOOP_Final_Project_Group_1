@@ -1,7 +1,7 @@
 import { AI_PRESETS, armedChance, rollRaidVisitors, shotYaws, spendEnemyRound, enemyRounds, factionHostile, protectFactionHit, factionGear } from './factions';
 import { GUNS, noRounds } from '../combat/guns';
 import { own, instanceId, itemType, withCount } from '../loot/instances';
-import { seedEnemyInventory, bodyContents } from '../loot/bodies';
+import { seedEnemyInventory, bodyContents, bodyName } from '../loot/bodies';
 import { migrate } from '../core/save';
 import { beginRaid, checkpointRaid, settleRaid, identifySave, asRounds } from '../core/settlement';
 import { parseInst } from '../loot/equipment';
@@ -25,6 +25,11 @@ const pirate = { kind: 'bandit' as const, down: false, gear: pirateGear, carry: 
 seedEnemyInventory(pirate, () => 0.9, { weapon: 'pipe_dream', pockets: ['cutlass'] });
 pirate.down = true;
 check(['tricorn', 'eyepatch', 'pirate_coat', 'cutlass', 'pipe_dream', 'ammo_shell'].every(type => bodyContents(pirate).some(item => itemType(item) === type)), 'pirate drops every worn piece, its firearm, backup blade and matching shells');
+// body names follow the faction first (armed enemies all wear the bandit rig), then the kind, then the animal
+const named = (kind: string, faction?: string, extra: { tag?: string; fauna?: string } = {}) => bodyName({ kind, armed: faction ? { faction } : null, ...extra });
+check(named('bandit', 'wild') === 'Armed wild monkey' && named('wild') === 'Wild monkey' && named('bandit') === 'Peel Gang bandit', 'armed wild monkeys are not searched as Peel Gang bandits');
+check(named('bandit', 'hired') === 'Hired Gun' && named('bandit', 'pirate') === 'Rum Runner', 'Hired Guns and Rum Runners keep their names');
+check(named('wild', undefined, { fauna: 'boar' }) === 'Boar' && named('wild', undefined, { fauna: 'croc' }) === 'Crocodile' && named('bandit', undefined, { tag: 'plantation-foreman' }) === 'Foreman Knucklebark', 'animals and the foreman by name');
 check(armedChance('checkpoint') < armedChance('plantation') && armedChance('coast') < 0.15, 'danger increases inland');
 const absent = rollRaidVisitors(() => 0.99), present = rollRaidVisitors(() => 0);
 check(absent.pirateAt === null && !absent.alien, 'visitors can be absent');

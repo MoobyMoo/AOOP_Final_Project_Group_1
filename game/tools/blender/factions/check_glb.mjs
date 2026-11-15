@@ -8,7 +8,8 @@
 //                                      identity, region + AO in the UV channel, the gorilla fit in the node's extras
 //   public/models/build/factions.glb   prop_longboat, cont_treasure, npc_robot_r1, prop_saucer, cont_alien_pod: the
 //                                      parts and points below, the named materials, and every hinge opening the right
-//                                      way under the standard lid rotation (rotation.x = CRATE_LID_OPEN)
+//                                      way under the standard lid rotation (rotation.x = CRATE_LID_OPEN). The story
+//                                      plants' prop_tape_strip and prop_voucher ride in the same file
 //   public/models/guns/zapper.glb      the coil on `zap_glow`, the cell `mag` (check_guns.mjs holds the rest)
 // Triangle counts are held to tools/blender/build/manifest/factions.json and the budgets. Exits non-zero on a failure.
 import { readFileSync } from "node:fs";
@@ -68,9 +69,9 @@ const CRATE_LID_OPEN = -1.9;                                   // src/game/world
   const KIT = {
     prop_longboat: { parts: { flag: "matte" }, points: ["seat0", "seat1", "seat2", "seat3", "chest", "land", "stern"], max: 2500, extras: ["pitch", "heel", "length", "beam", "draft"] },
     cont_treasure: { parts: { lid: "matte" }, points: ["mark"], hinge: "lid", max: 1800 },
-    npc_robot_r1: { parts: { panel: "matte", eye: "r1_eye" }, points: ["mark"], hinge: "panel", max: 3000, extras: ["eyeOn"] },
+    npc_robot_r1: { parts: { panel: "matte", eye: "r1_eye" }, points: ["mark", "tape_slot"], hinge: "panel", max: 3000, extras: ["eyeOn"] },
     prop_saucer: { parts: { lights: "saucer_glow" }, points: ["pod", "smoke", "light"], max: 2500 },
-    cont_alien_pod: { parts: { lid: "matte", glow: "pod_glow" }, points: ["mark"], hinge: "lid", max: 1800 },
+    cont_alien_pod: { parts: { lid: "matte", glow: "pod_glow" }, points: ["mark", "voucher_slot"], hinge: "lid", max: 1800 },
   };
   g.scene.updateMatrixWorld(true);
   for (const [name, want] of Object.entries(KIT)) {
@@ -123,7 +124,8 @@ const CRATE_LID_OPEN = -1.9;                                   // src/game/world
     const box = new THREE.Box3().setFromObject(root);
     console.log(`${bad === before ? "ok  " : "FAIL"} ${name.padEnd(15)} ${String(n).padStart(5)} tris  parts ${Object.keys(want.parts).join(",").padEnd(11)} points ${want.points.join(",").padEnd(34)} materials ${names.join(",")}  box ${JSON.stringify(r3(box.min))} .. ${JSON.stringify(r3(box.max))}`);
   }
-  const extra = g.scene.children.map((c) => c.name).filter((n) => !KIT[n]);
+  const STORY = ["prop_tape_strip", "prop_voucher"];   // the story bible's two riders (tools/blender/plants/check_glb.mjs checks them)
+  const extra = g.scene.children.map((c) => c.name).filter((n) => !KIT[n] && !STORY.includes(n));
   if (extra.length) fail(`factions.glb: unexpected roots ${extra}`);
 }
 

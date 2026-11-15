@@ -73,14 +73,14 @@ export type Built = { pieces: KitPiece[]; parts: Record<string, THREE.Object3D> 
 type Meta = { footprint: number; blocksMove: boolean; blocksShot: boolean; tall: boolean; glow: number; tris: number };
 type Src = { name: string; meta: Meta; statics: { geo: THREE.BufferGeometry; mat: MatId }[]; nodes: THREE.Object3D[] };
 
-export const BUILD_GROUPS = ["loot", "camp", "walls", "ruins", "landmarks", "traversal", "bunker", "containers", "projectiles", "vault", "factions"] as const;
+export const BUILD_GROUPS = ["loot", "camp", "walls", "ruins", "landmarks", "traversal", "bunker", "containers", "projectiles", "vault", "factions", "story"] as const;
 const LIB = new Map<string, Src>();
 let loading: Promise<void> | null = null;
 
 /** position + normal + colour only, non-indexed (what mergePieces expects), colours as float RGB */
-function normalise(geo: THREE.BufferGeometry, mat: MatId, glow: number, m?: THREE.Matrix4, keepIndex = false) {
+function normalise(geo: THREE.BufferGeometry, mat: MatId, glow: number, m?: THREE.Matrix4, keepIndex = false, keepUv = false) {
   let g = geo.index && !keepIndex ? geo.toNonIndexed() : geo.clone();
-  for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal" && k !== "color") g.deleteAttribute(k);
+  for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal" && k !== "color" && !(keepUv && k === "uv")) g.deleteAttribute(k);
   const c = g.attributes.color as THREE.BufferAttribute | undefined, n = g.attributes.position.count, col = new Float32Array(n * 3), k = mat === "emissive" ? glow : 1;
   for (let i = 0; i < n; i++) { col[i * 3] = (c ? c.getX(i) : 1) * k; col[i * 3 + 1] = (c ? c.getY(i) : 1) * k; col[i * 3 + 2] = (c ? c.getZ(i) : 1) * k; }
   g.setAttribute("color", new THREE.BufferAttribute(col, 3));
@@ -100,7 +100,8 @@ function ingest(scene: THREE.Object3D) {
       ch.traverse((o) => {
         const mesh = o as THREE.Mesh; if (!mesh.isMesh) return;
         const mm = (o.userData.mat ?? "matte") as MatId;
-        mesh.geometry = normalise(mesh.geometry, mm, meta.glow, undefined, true); mesh.material = kitMaterial(mm) ?? kitMaterial("matte"); // the vault group's own mats (gloss, glass) are dressed by home/vaultkit.ts
+        // a "<name>_label" part is a quad with UVs, for a canvas texture (lib.py Asset.label): keep them
+        mesh.geometry = normalise(mesh.geometry, mm, meta.glow, undefined, true, /_label$/.test(String(o.userData.part ?? ""))); mesh.material = kitMaterial(mm) ?? kitMaterial("matte"); // the vault group's own mats (gloss, glass) are dressed by home/vaultkit.ts
         mesh.castShadow = mm !== "emissive"; mesh.receiveShadow = mm !== "emissive";
       });
       ch.name = (ch.userData.part as string) ?? ch.name;
@@ -299,15 +300,32 @@ export function zipline(a: THREE.Vector3, b: THREE.Vector3, o: { h?: number; end
   const en = asset("zip_end", TM(b.x, b.y, b.z, Math.atan2(dz, -dx), 1, anchorB / 4.8, 1));
   const out = combine([{ b: tw, prefix: "tower_" }, { b: en, prefix: "end_" }], "zipline");
   const wa = tw.parts.anchor.getWorldPosition(new THREE.Vector3()), wb = en.parts.anchor.getWorldPosition(new THREE.Vector3());
-  const len = wa.distanceTo(wb), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), wb.clone().sub(wa).normalize());
-  const cable = bake(new THREE.CylinderGeometry(0.035, 0.035, len, 5, 1), "#2e2a30", new THREE.Matrix4().compose(wa.clone().lerp(wb, 0.5), q, new THREE.Vector3(1, 1, 1)));
+  // the cable (G1.5 council: a straight near-black 0.035 u rod read as a stray line across whole frames, its anchors off
+  // screen): steel grey, sagging ZIP_SAG at mid-span (zipCable(), which the trolley rides too), and orange and white marker
+  // floats every ~9 u like a long-span line's, so any stretch of it on screen reads as a cable
+  const len = wa.distanceTo(wb), at = (t: number) => zipCable(wa, wb, t);
+  const segs = Math.max(24, Math.round(len / 1.5)), curve = new THREE.CatmullRomCurve3(Array.from({ length: segs + 1 }, (_, i) => at(i / segs)));
+  const cable = bake(new THREE.TubeGeometry(curve, segs, 0.045, 6, false), "#8b8780");
   out.pieces.push({ geo: cable, mat: "matte", footprint: 0, blocksMove: false, blocksShot: false, tall: true });
+  const nMark = Math.max(1, Math.round(len / 9) - 1), rope = { id: "zipline", pts: Array.from({ length: segs + 1 }, (_, i) => at(i / segs)), marks: [wa.clone(), wb.clone()] };
+  ROPES.push(rope);
+  for (let i = 1; i <= nMark; i++) {
+    const t = i / (nMark + 1), m = new THREE.Matrix4().makeTranslation(at(t)); rope.marks.push(at(t));
+    out.pieces.push({ geo: bake(new THREE.SphereGeometry(0.17, 10, 7), i % 2 ? "#e8662c" : "#f2ece0", m), mat: "matte", footprint: 0, blocksMove: false, blocksShot: false, tall: true });
+  }
   const hd = asset("zip_handle").parts.handle; hd.position.copy(wa); hd.quaternion.setFromEuler(new THREE.Euler(0, Math.atan2(-dz, dx), 0)); out.parts.root.add(hd); out.parts.handle = hd;
   const mk = (n: string, p: THREE.Vector3) => { const e = new THREE.Object3D(); e.name = n; e.position.copy(p); out.parts.root.add(e); out.parts[n] = e; };
   mk("a", wa); mk("b", wb); mk("from", new THREE.Vector3(a.x, a.y + h, a.z)); mk("to", new THREE.Vector3(b.x, b.y + endH + 1.4, b.z));
   return out;
 }
+/** long ropes and cables the kit built (world space): the path and the marks along it (anchors, marker floats). The glitch
+ *  check measures the longest unmarked stretch on screen (dev/glitch.ts lines()) */
+export const ROPES: { id: string; pts: THREE.Vector3[]; marks: THREE.Vector3[] }[] = [];
 export const ZIP_HANG = 2.3;
+/** how far the zipline's cable sags at mid-span */
+export const ZIP_SAG = 1.0;
+/** a point on the cable from anchor a to b at t 0..1 (a sine sag: a shallow catenary) */
+export const zipCable = (a: THREE.Vector3, b: THREE.Vector3, t: number) => a.clone().lerp(b, t).setY(a.y + (b.y - a.y) * t - Math.sin(t * Math.PI) * ZIP_SAG);
 /** boardwalk section on stilts, 4 u along local x, 2.8 wide: 0 plain, 1 broken plank, 2 end ramp (2.6 u) */
 export const boardwalk = (variant = 0) => asset(nth(["boardwalk_a", "boardwalk_b", "boardwalk_ramp"], variant));
 /** plank bridge, 5 u along local x */

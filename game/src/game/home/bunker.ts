@@ -30,7 +30,7 @@ import { makePod, makeBoard, destinationsHtml, confirmHtml, showCurtain, POD_DOO
 import { deploy, destOf, type DeployRequest } from "../core/deployment";
 import { unlocked, wantedItems, type NpcId } from "../core/quests";
 import { menuClosed } from "../ui/menubar";
-import { initVault, syncNpcs, poseNpcs, stepNpcs, npcBlockers, openNpc, openQuestLog, questAct, setExtras, clearBarks } from "../story/vault";
+import { initVault, syncNpcs, poseNpcs, stepNpcs, npcBlockers, openNpc, openQuestLog, questAct, setExtras, clearBarks, queueStory, runStoryQueue, showHeadline, afterSale, checkWagerWin } from "../story/vault";
 import { dialogueHtml } from "../story/dialogue";
 import { trackerHtml } from "../story/dialogue";
 import { credit, debit } from "../core/wallet";
@@ -40,6 +40,7 @@ import { isLine, lineOf, lineState, trayBatches } from "./factory";
 import { showTray } from "./factory-models";
 import { tutorialHome, tutorialAct, tutorialLeaveVault, barneyPending, clearBarneyPending } from "../story/tutorial";
 import { isLockerItem } from "../core/settlement";
+import { syncPlants, panelReady, playPanel, panelPlaying } from "../story/plants";
 
 export const bunkerScene = new THREE.Scene();
 bunkerScene.background = new THREE.Color("#1d1a17");
@@ -81,6 +82,7 @@ function sync() {
   blocked = new Set(occupancy(G.save.base).keys());
   refreshFixtures(); board?.refresh(G.save);
   syncNpcs(bunkerScene, facObj, stations); // the cast (story/vault.ts): at their facilities, or free-standing with a talk station
+  syncPlants(bunkerScene, facObj, stations); // the story bible's vault plants (story/plants.ts): the panel, hooks, paper, rack
 }
 const facObj = (id: string) => { const it = G.save.base.items.find((i) => i.def === id); return it ? objects.get(it.uid) ?? null : null; };
 function refreshFixtures() {
@@ -121,7 +123,7 @@ export function enterBunker(deploy: (req: DeployRequest) => void, mirror: () => 
   G.rig.root.scale.setScalar(1);
   pp.set(SPAWN.x, 0, SPAWN.z); vel.set(0, 0, 0); face = 0; G.rig.root.position.copy(pp);
   if (pod) { pod.door.rotation.y = POD_DOOR_OPEN; pod.gauge.rotation.z = POD_GAUGE_REST; }
-  sync(); drawHud();
+  sync(); drawHud(); checkWagerWin(); // a won wager counts for Sal's "A Hedge Is Not a Betrayal" (story/vault.ts)
   if (summary) showPanel(summary, "result");
 }
 export function leaveBunker() { stopFactoryHums(); closeBuild(); closePanel(); clearBarks(); tutorialLeaveVault(); squish = 1; lift = 0; G.rig?.root.scale.setScalar(1); // the raid shares the rig: undo the pod's stretch
@@ -190,6 +192,8 @@ export function stepBunker(dt: number) {
   if (document.querySelector("#ui > .ov3")) return; // a roll or a lockbox reveal owns the keys (home/econ-ui.ts)
   if (panel) { stepNpcs(dt, pp, true); tutorialHome(dt, 0, { sprint: false, roll: false }, tutTargets(), true); if (i.esc || i.interact) { closePanel(); sfx("ui"); } return; }
   if (barneyPending().length) { const lines = barneyPending(); clearBarneyPending(); openNpc("barney", lines); return; } // Barney has something to say (story/tutorial.ts)
+  if (panelPlaying()) return; // the panel behind the armchair is opening (story/plants.ts)
+  if (runStoryQueue()) return; // a story beat waiting its turn (story/vault.ts: Dial's last headline)
   if (maybeReview()) return; // a promotion's Performance Review (home/econ-ui.ts) plays once, when no panel is open
   stepNpcs(dt, pp, false); trackerTick(dt);
   const mv = new THREE.Vector3(i.move.x, 0, i.move.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), G.stage.cam.yaw);
@@ -201,7 +205,7 @@ export function stepBunker(dt: number) {
   tutorialHome(dt, Math.hypot(pp.x - was.x, pp.z - was.z), { sprint: i.sprint, roll: i.roll }, tutTargets(), false);
   if (vel.lengthSq() > 0.1) face = Math.atan2(vel.x, vel.z);
   near = stations.reduce<Station | null>((b, s) => (rectDist(s.rect, pp) < 1.15 && (!b || rectDist(s.rect, pp) < rectDist(b.rect, pp)) ? s : b), null);
-  const hp = document.getElementById("hp"); if (hp) { hp.innerHTML = near ? `<kbd>E</kbd> ${near.id === "sal" ? (G.save.salMovedIn ? "Smuggler Sal: jobs and his shop" : "Smuggler Sal: jobs") : near.label}` : ""; hp.classList.toggle("on", !!near); }
+  const hp = document.getElementById("hp"); if (hp) { hp.innerHTML = near ? near.id === "look" ? `<span>${near.label}</span>` : `<kbd>E</kbd> ${near.id === "sal" ? (G.save.salMovedIn ? "Smuggler Sal: jobs and his shop" : "Smuggler Sal: jobs") : near.id === "barney" && panelReady() ? "Look at the wall panel behind the armchair" : near.label}` : ""; hp.classList.toggle("on", !!near); } // a "look" plant is a hover label only
   if (near && i.interact) { sfx("ui"); open(near); }
 }
 /** each placed factory line hums while it runs (not paused, and powered when it needs the generator), loudest within
@@ -244,7 +248,9 @@ function open(s: Station) {
     <div class="stats" style="margin-top:12px"><div class="stat"><b>${sv.stats.extracts}</b><span>made it home</span></div><div class="stat"><b>${sv.stats.bonkOuts}</b><span>bonked</span></div><div class="stat"><b>🍌 ${sv.stats.best}</b><span>best haul</span></div></div>`);
   if (s.id === "talk" && s.npc) return openNpc(s.npc); // a free-standing NPC (story/vault.ts)
   if (s.id === "radio") return openNpc("radio");
+  if (s.id === "barney" && panelReady()) { closePanel(); playPanel(camShot, (lines) => { sync(); money(); drawHud(); openNpc("barney", lines); queueStory(() => showHeadline()); }); return; } // Follow the Crate's last step
   if (s.id === "barney") return openNpc("barney"); // Uncle Barney's armchair corner
+  if (s.id === "look") return; // a hover label (story/plants.ts)
   if (s.id === "sell") { const items = sellable(sv); const v = items.reduce((a, i) => a + marketPrice(sv, i), 0);
     return showPanel(`${fenceHead(`${items.length} items in your stash`)}${items.length ? `<div class="grid">${items.map(fenceCell).join("")}</div><div class="total"><span>Stash value at today's prices</span><b>🍌 ${v}</b></div><div class="actions"><button data-a="sellAll">Sell everything for 🍌 ${v}</button></div>` : `<p class="dim">Your stash is empty. Go get some loot.</p>`}${lockboxRowsHtml()}${gearSaleHtml()}`); }
   if (s.id === "bench") return showPanel(benchHtml());
@@ -363,7 +369,7 @@ function act(a: string) {
   if (a === "sellAll") {
     const items = sellable(sv); const v = items.reduce((x, i) => x + marketPrice(sv, i), 0);
     const gone = new Set(items); sv.reserved = sv.reserved.filter((i) => !gone.has(i));
-    let shown = 0; const start = sv.money; credit(sv, "sale", v, { in: items }); save(sv); if (items.length) tutorialAct("sell"); // Barney's "Cash Is King"
+    let shown = 0; const start = sv.money; credit(sv, "sale", v, { in: items }); save(sv); if (items.length) tutorialAct("sell"); afterSale(v); // Barney's "Cash Is King"; the Fence and the tick (story/vault.ts)
     const tick = () => { shown = Math.min(v, shown + Math.max(1, Math.ceil(v / 30))); const el = document.querySelector(".home-money b"); if (el) el.textContent = String(start + shown); sfx("cash"); if (shown < v) setTimeout(tick, 33); else money(); };
     tick(); closePanel(); burst(atFac("fence", 1.4), 20, "#ffd84a", 1); floatText(`+🍌 ${v}`, atFac("fence"), "#ffd84a", 30); return;
   }
@@ -398,5 +404,7 @@ export const homeApi = {
   refresh: () => { sync(); money(); }, stations: () => stations.map(({ id, x, z, uid }) => ({ id, x, z, uid })), launching: () => launching,
   /** a built facility's scene object (dev checks: tools/factorycheck.mjs reads its named nodes) */
   model: (uid: number) => objects.get(uid) ?? null,
+  /** the vault's close-shot rig (dev captures: tools/plantcheck.mjs frames the story plants with it) */
+  cam: camShot,
   build: { open: () => openBuildMode(), close: closeBuild, choose, confirmAt, startMove, packSelected, state: buildState, cellToScreen, cells: (uid: number) => { const it = G.save.base.items.find((i) => i.uid === uid); const d = it && defOf(it.def); return d && it ? cellsOf(d, it.x, it.z, it.r) : []; } },
 };

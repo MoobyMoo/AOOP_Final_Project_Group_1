@@ -57,7 +57,7 @@ export type LootTarget = {
 /** set by hud.ts: refresh the HUD after a transfer */
 /** changed: after any move. side: the right panel's content when the screen has no target (the raid's job log,
  *  story/raid.ts). note: a lore note's paper for the tag; read: a note was clicked (read) */
-export const lootHooks = { changed: () => {}, side: null as null | (() => string), note: null as null | ((type: string) => string), read: (_inst: string) => {} };
+export const lootHooks = { readsAs: (_type: string): string | null => null, changed: () => {}, side: null as null | (() => string), note: null as null | ((type: string) => string), read: (_inst: string) => {} };
 
 /** gun:k = gun slot k (0 = key 1); att = "k.slot" (an attachment slot on gun k) */
 type Src = { z: "pack"; i: number } | { z: "slot"; s: WearSlot } | { z: "fixed"; s: "case" } | { z: "gun"; s: "0" | "1" } | { z: "them"; i: number } | { z: "att"; s: string };
@@ -451,7 +451,7 @@ function tagHtml() {
   }
   if (isGun(inst)) return gunTagHtml(src, inst);
   const d = itemDef(inst), cp = itemCopy(inst), e = equipDef(inst), c = e ? condition(inst) : null;
-  if (d.kind === "note" && lootHooks.note) { // a lore note: the paper itself; clicking it reads it (counts for jobs)
+  if ((d.kind === "note" || lootHooks.readsAs(itemType(inst))) && lootHooks.note) { // a lore note (or an item with writing on it): the paper itself; clicking it reads it (counts for jobs)
     if (src === sel && (src.z !== "them" || entries()[src.i]?.revealed)) lootHooks.read(inst);
     const acts = src.z === "pack" ? `<div class="acts"><button class="b3" data-act="drop">Drop</button></div>` : src.z === "them" && !home() ? `<div class="acts"><button class="b3 pri" data-act="primary">Take</button></div>` : "";
     return `<div class="tag3 note3" style="--rar:var(--rar-${d.rarity})"><span class="hole"></span>${lootHooks.note(itemType(inst))}${acts}</div>`;
@@ -697,5 +697,5 @@ function onKey(e: KeyboardEvent) {
 }
 /** debug / test hooks: what the screen shows, by panel */
 /** for tests: `them` lists item types (instances carry "@id") */
-export const lootDebug = () => ({ open: !!root, target: target?.name ?? null, them: entries().map((e) => (e.revealed ? itemType(e.item) : "?")), sel: sel ? key(sel) : null, guns: G.save.guns.map((g) => g && { inst: g.inst, atts: { ...g.atts } }) });
+export const lootDebug = () => ({ open: !!root, target: target?.name ?? null, them: entries().map((e) => (e.revealed ? itemType(e.item) : "?")), revealAt: target?.search?.slots.map((q) => q.revealAt) ?? [], sel: sel ? key(sel) : null, guns: G.save.guns.map((g) => g && { inst: g.inst, atts: { ...g.atts } }) });
 void parseInst;

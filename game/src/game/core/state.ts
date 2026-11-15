@@ -21,6 +21,9 @@ export type Enemy = {
   gear?: Gear; gearSeed?: number;
   /** raid time it may wake (staggered activation, ai/encounters.ts); fauna = a hostile animal run by ai/fauna.ts */
   wakeAt?: number; fauna?: "boar" | "croc";
+  /** a test target (tools/gunfeel.mjs bench): counts as active (the aim magnet sees it, as it sees a real enemy) but
+   *  runs no AI and never moves */
+  still?: boolean | "knock"; // "knock": also slides from hits (the feel captures show the hit reaction)
   armed?: import('../ai/gunners').ArmedEnemy;
 };
 export type Rang = { p: THREE.Vector3; from: THREE.Vector3; dir: THREE.Vector3; t: number; out: number; mesh: THREE.Object3D; owner: Enemy; hitDone: boolean; back: boolean };

@@ -11,7 +11,7 @@ type Weapon = "pistol" | "melee" | "unknown";
 /** the range of the gun in hand (the Kingpin's when the view does not say) */
 const gunRange = (v: { player: { gun?: { range: number } } }) => v.player.gun?.range ?? KINGPIN.range;
 export type BotObservation = Omit<BotView, "exits" | 'enemies' | 'crates'> & {
-  enemies: (BotView['enemies'][number] & { boss?: boolean; escort?: boolean; armed?: boolean; elite?: boolean; gunRange?: number; headY?: number })[];
+  enemies: (BotView['enemies'][number] & { boss?: boolean; escort?: boolean; armed?: boolean; elite?: boolean; gunRange?: number; headY?: number; guarded?: boolean })[];
   /** the foreman's marked danger areas and seconds until each lands (ai/bossfight.ts bossThreats): what the screen shows */
   bossThreats?: { attack: BossAttack; at: Point; yaw: number; target: Point; left: number }[];
   crates: (BotView['crates'][number] & { type?: ContainerType; area?: string })[];
@@ -479,7 +479,8 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
     }
     // a stunned foreman in reach of the gun comes before anything else (the punish window: hits count 1.25x, plates off)
     const stunnedBoss = bossSkill ? ready.find(candidate => candidate.boss && candidate.state === 'stunned' && distance(v.player, candidate) <= gunRange(v) && v.los(v.player.x, v.player.z, candidate.x, candidate.z)) : undefined;
-    const enemy = stunnedBoss ?? ready.find(candidate => v.los(v.player.x, v.player.z, candidate.x, candidate.z));
+    // a guarded foreman (phase 2, supervising behind his crates: 0.3x damage) is not worth the rounds while anything else is up
+    const enemy = stunnedBoss ?? ready.find(candidate => v.los(v.player.x, v.player.z, candidate.x, candidate.z) && !(bossSkill && candidate.guarded && ready.some(other => !other.boss && v.los(v.player.x, v.player.z, other.x, other.z))));
     if (!enemy || v.player.rolling) return false;
     const encounterBoss = enemy.boss ? enemy : enemy.escort && goal?.kind === 'boss' ? v.enemies.find(candidate => candidate.id === goal!.id && candidate.boss && !dead(candidate)) : undefined;
     if (encounterBoss && !engagedBosses.has(encounterBoss.id)) { engagedBosses.add(encounterBoss.id); bossTactics = bossSkill; log(v, 'boss-engaged', { enemyId: encounterBoss.id, via: enemy.escort ? 'escort' : 'boss' }); }

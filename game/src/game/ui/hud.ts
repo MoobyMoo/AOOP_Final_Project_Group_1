@@ -19,6 +19,7 @@ import * as THREE from "three";
 import { G, flat, type Crate, type Enemy } from "../core/state";
 import { itemDef } from "../loot/raidloot";
 import { CLEARINGS } from "../world/layout";
+import { placeAt } from "../world/grid";
 import { drainEquipmentEvents, heardEnemies } from "../loot/equipment-actions";
 import { gearSummary, carryLimit } from "./equipui";
 import { iconHtml } from "./itemicon";
@@ -45,7 +46,7 @@ const BRK = `<i class="brk tl"></i><i class="brk tr"></i><i class="brk bl"></i><
 let E: Record<string, HTMLElement> = {};
 const proj = new THREE.Vector3();
 function toScreen(p: THREE.Vector3) { proj.copy(p).project(G.stage.camera); return { x: (proj.x * 0.5 + 0.5) * innerWidth, y: (-proj.y * 0.5 + 0.5) * innerHeight, on: Math.abs(proj.x) < 1 && Math.abs(proj.y) < 1 && proj.z < 1 }; }
-export type BossBar = { name: string; title: string; hp: number; max: number; phase: number; stagger: number; stunned: boolean; down: boolean; marks: readonly number[] };
+export type BossBar = { name: string; title: string; hp: number; max: number; phase: number; stagger: number; stunned: boolean; down: boolean; marks: readonly number[]; guarded?: boolean };
 let lastBoss = "", barkT = 0, barkAt: (() => THREE.Vector3) | null = null;
 let lastHeard = "", lastEhp = "", lastArrows = "", lastClock = "", lastHp = -1, lastPrompt = "", lastStam = "", lastLoad = "", lastAmmo = "", lastQuick = "", lastRl = "", lastSearch = "", lastWeapons = "";
 let toastT = 0, bannerT = 0, promptT = 0, helpT = 0, shownScatter = 0, shownRest = 0, lastCross = "";
@@ -208,17 +209,17 @@ export const hud = {
   /** the boss bar (null hides it) */
   boss(b: BossBar | null) {
     if (!E.boss) return;
-    const key = b ? `${b.name}|${Math.ceil(b.hp)}|${b.max}|${b.phase}|${b.stagger.toFixed(2)}|${b.stunned}|${b.down}` : "";
+    const key = b ? `${b.name}|${Math.ceil(b.hp)}|${b.max}|${b.phase}|${b.stagger.toFixed(2)}|${b.stunned}|${b.down}|${b.guarded}` : "";
     if (key === lastBoss) return; lastBoss = key;
     E.boss.classList.toggle("on", !!b); if (!b) return;
     set(E.boss.querySelector(".nm") as HTMLElement, b.name); set(E.boss.querySelector(".tt") as HTMLElement, b.title);
-    E.boss.classList.remove("p1", "p2", "p3"); E.boss.classList.add(`p${b.phase}`); E.boss.classList.toggle("stun", b.stunned); E.boss.classList.toggle("down", b.down);
+    E.boss.classList.remove("p1", "p2", "p3"); E.boss.classList.add(`p${b.phase}`); E.boss.classList.toggle("stun", b.stunned); E.boss.classList.toggle("down", b.down); E.boss.classList.toggle("guard", !!b.guarded);
     const k = Math.max(0, Math.min(1, b.hp / b.max)) * 100;
     (E.boss.querySelector(".fill") as HTMLElement).style.width = `${k.toFixed(2)}%`; (E.boss.querySelector(".lag") as HTMLElement).style.width = `${k.toFixed(2)}%`;
     E.boss.querySelectorAll<HTMLElement>(".mk").forEach((m, i) => { m.style.left = `${(b.marks[i] * 100).toFixed(1)}%`; m.classList.toggle("past", b.phase > i + 1); });
     E.boss.querySelectorAll<HTMLElement>(".pips i").forEach((p, i) => { p.classList.toggle("on", i < b.phase); p.classList.toggle("now", i === b.phase - 1); });
     (E.boss.querySelector(".stg i") as HTMLElement).style.width = `${(Math.min(1, b.stagger) * 100).toFixed(1)}%`;
-    set(E.boss.querySelector(".stg span") as HTMLElement, b.stunned ? "Stunned · hits ×1.5" : "Stagger");
+    set(E.boss.querySelector(".stg span") as HTMLElement, b.stunned ? "Stunned · hits ×1.25" : b.guarded ? "Guarded · deal with his Hired Guns" : "Stagger");
   },
   /** a short line in a speech bubble over a speaker (the foreman's barks); at() gives the anchor each frame */
   bark(t: string, at: () => THREE.Vector3) { if (!E.bark) return; E.bark.innerHTML = `${BRK}${t}`; E.bark.classList.remove("on"); void E.bark.offsetWidth; E.bark.classList.add("on"); barkT = 2.4; barkAt = at; },
@@ -334,7 +335,7 @@ export const hud = {
     if (h !== lastArrows) { E.arrows.innerHTML = h; lastArrows = h; }
     // clock: the island's time of day (raid time runs it forward from 10:00) + area + raid time
     const m = Math.floor(G.raidT / 60), s = Math.floor(G.raidT % 60), day = 10 * 60 + Math.floor(G.raidT * 2), hh = Math.floor(day / 60) % 24, mm = day % 60;
-    const area = CLEARINGS.find((c) => c.id === G.area)?.name ?? "Exile Beach", key = `${hh}:${mm}|${area}|${m}:${s}`;
+    const area = CLEARINGS.find((c) => c.id === (G.area || placeAt(G.pp.x, G.pp.z)))?.name ?? "Exile Beach", key = `${hh}:${mm}|${area}|${m}:${s}`;
     if (key !== lastClock) { lastClock = key; (E.clock.children[0] as HTMLElement).textContent = `${hh}:${String(mm).padStart(2, "0")}`; (E.clock.children[1] as HTMLElement).textContent = area; (E.clock.children[2] as HTMLElement).textContent = `Raid time ${m}:${String(s).padStart(2, "0")}`; }
   },
 };

@@ -99,6 +99,8 @@ assert(batchesRun > 300 && collected > 300, `the factory property test exercised
 for (let seed = 1; seed <= 300; seed++) {
   const rng = mulberry32(seed * 104729);
   const s = home(); credit(s, "sale", Math.floor(rng() * 300));
+  if (seed === 1) assert(!placeWager(s, "partner", 25).ok, "Partner's Line is shut until Sal's \"A Hedge Is Not a Betrayal\" (story bible)");
+  s.quests!.unlocks.push("wager:partner"); // every wager open for the property run
   const w = WAGERS[Math.floor(rng() * WAGERS.length)], stake = STAKES[Math.floor(rng() * STAKES.length)];
   const placed = placeWager(s, w.id, stake);
   assert(placed.ok === s.money >= stake, "a wager is placed only if you can cover it");
@@ -112,7 +114,7 @@ for (let seed = 1; seed <= 300; seed++) {
   const cp = checkpointRaid(raid, { pack, gear: raid.activeRaid!.gear, guns: raid.guns, world: [], consumed: [], x: 0, z: 0, ammo: raid.ammo, elapsed: 400 });
   if (boss) cp.activeRaid!.feats = ["ko:boss"];
   const m1 = ledgerMark(cp), settled = settleRaid(cp, extract ? "hatch" : "bonked", 2), rec = settled.settlements!.at(-1)!;
-  const won = extract && (w.id === "haul300" ? rec.value >= 300 : w.id === "foreman" ? boss : rifle);
+  const won = extract && (w.id === "haul300" ? rec.value >= 300 : w.id === "partner" ? rec.value >= 400 : w.id === "foreman" ? boss : rifle);
   const pay = won ? payoutFor(w, stake) : 0;
   assert(settled.econ!.lastWager?.won === won && settled.econ!.lastWager.paid === pay && settled.econ!.wager === null, `the wager is judged once and correctly (${w.id})`);
   assert(settled.money - cp.money === movedSince(settled, m1) && movedSince(settled, m1) === pay + (rec.bonus ?? 0), "a payout goes through the ledger");

@@ -24,16 +24,23 @@ import { itemType, own } from "../loot/instances";
 import { itemDef, mulberry32 } from "../loot/tables";
 import { placeItem, giveItem, sortPack } from "../loot/raidloot";
 import { createSearch } from "../loot/search";
-import { block } from "../world/grid";
-import { groundHeight } from "../world/terrain";
+import { block, zoneAt } from "../world/grid";
+import { groundHeight, meshHeightMax } from "../world/terrain";
 import { isBoss } from "../ai/boss";
+import { asset as kitAsset } from "../world/kit_build";
+import { kitMaterial } from "../world/kitutil";
+import { labelMat, setLabel } from "./labels";
 import { supplyDropIn, supplyDropArea } from "../world/interact";
 import { floatText, burst } from "../../fx";
 import { npcRig, NPCS, CHATTER } from "./npcs";
-import { keeperCampModel, cellarModel } from "./props";
+import { keeperCampModel, cellarModel, KEEPER_DECK_R } from "./props";
 import { dialogueHtml, esc, noteTagHtml, questLogHtml, trackerHtml } from "./dialogue";
 import { menuPages, refreshPage } from "../ui/menubar";
 import { tutorialRaidStart, tutorialRaidStep, tutorialRaidEnd } from "./tutorial";
+import { VISITOR_SOCKETS } from "../ai/raid-events";
+import { BOTTLE_NOTES } from "../loot/storyitems";
+import { BOSS_ENCOUNTER } from "../world/map/grove";
+import { walkable } from "../world/grid";
 import { NOTES, CACHE_LABEL } from "../loot/storyitems";
 import { extraMarks } from "../ui/mapdata";
 import { crate as crateKit } from "../world/kit_build";
@@ -90,7 +97,12 @@ export function storyRaidStart() {
   keeper?.camp.removeFromParent(); keeper?.rig.root.removeFromParent(); keeper = null;
   const k = STORY_SOCKETS.keeperCamp;
   if (inDemo(k.x, k.z)) {
-    const camp = keeperCampModel(), gy = groundHeight(k.x, k.z); camp.position.set(k.x, gy, k.z); camp.rotation.y = k.yaw; camp.userData.perRaid = true; G.stage.scene.add(camp);
+    // the deck stands on stilts in the swamp: its top clears the water line and every bit of drawn ground under it (it sat
+    // 0.5 u under the water, G1.5 council packet). The deck is low cover you talk across, not walk onto
+    let top = (zoneAt(k.x, k.z)?.water ?? -1e9) + 0.08;
+    for (let r = 0; r <= KEEPER_DECK_R + 0.4; r += 0.4) for (let a = 0; a < 6.28; a += 0.5) top = Math.max(top, meshHeightMax(k.x + Math.cos(a) * r, k.z + Math.sin(a) * r, 0.4) + 0.15); // the 0.1 u deck slab clears it by 0.05
+    const camp = keeperCampModel(), gy = top; camp.position.set(k.x, gy, k.z); camp.rotation.y = k.yaw; camp.userData.perRaid = true; G.stage.scene.add(camp);
+    block(k.x, k.z, KEEPER_DECK_R + 0.05, false); // the deck (and the table, basket and poles on it)
     const rig = npcRig("keeper"); rig.root.position.set(k.x, gy, k.z); rig.root.rotation.y = k.yaw; rig.root.userData.perRaid = true; G.stage.scene.add(rig.root);
     block(k.x, k.z, 0.5, true); // the Keeper stands their ground: you walk round, not through
     keeper = { rig, camp, x: k.x, z: k.z, yaw: k.yaw };
@@ -120,6 +132,7 @@ export function storyRaidStart() {
   // the Radio Operator: a hint for the tracked job a few seconds in
   radioT = radioIn(G.save) && !G.bot ? 3.5 : -1;
   buildTracker();
+  startPlants(); // the story bible's raid plants (bottles, the crate, the receipt, the voucher, the tape, the merc line)
   tutorialRaidStart(); // Uncle Barney's tutorial: the launch counts; a gentler first raid (story/tutorial.ts)
 }
 const caches: THREE.Object3D[] = [];
@@ -128,6 +141,8 @@ extraMarks.push(() => STORY_SOCKETS.caches.filter((q) => G.save && unlocked(G.sa
 export function raidEventBark(event: 'pirate-warning' | 'pirate-landing') {
   const message = event === 'pirate-warning' ? "Longboat approaching Exile Beach. Rum Runners. They'll be ashore in twelve seconds. Extractions stay open." : "Rum Runners ashore at Exile Beach. Their chest is still in the boat.";
   hud.toast(`📻 <b>Dial:</b> ${message}`); sfx('notice');
+  // the Rum Runners' parrot, Interest, as they land (the story bible's raid bark)
+  if (event === 'pirate-landing') setTimeout(() => { if (G.scene !== "raid") return; const b = VISITOR_SOCKETS.boat; floatText("Awk! Decorative! One unit! Awk!", new THREE.Vector3(b.x, groundHeight(b.x, b.z) + 3.2, b.z), "#9be04a", 22); sfx("squawk"); }, 2200);
   window.dispatchEvent(new CustomEvent('bananaville:raid-event', { detail: { type: event, raidT: G.raidT } }));
 }
 
@@ -142,7 +157,7 @@ export function storyStep(dt: number) {
   if (keeper) {
     const d = flat(G.pp, keeper);
     if (panel && d > 3.4) closePanel();
-    else if (!panel && !G.bot && d < 2.1 && !G.zipping) { hud.prompt("E · Talk to the Grove Keeper"); if (G.intent.interact) openKeeper(); }
+    else if (!panel && !G.bot && d < KEEPER_DECK_R + 1.0 && !G.zipping) { hud.prompt("E · Talk to the Grove Keeper"); if (G.intent.interact) openKeeper(); }
   }
   // the Radio Operator
   if (radioT > 0 && (radioT -= dt) <= 0) { const q = trackedQuest(G.save); hud.toast(`📻 <b>Dial:</b> ${esc(q?.hint ?? CHATTER[G.save.raids % CHATTER.length])}`); sfx("notice"); }
@@ -151,6 +166,7 @@ export function storyStep(dt: number) {
   if (dirty) { dirty = false; try { G.save = commitSave(G.save); } catch (e) { console.warn("story save", e); } }
   if ((trackT -= dt) <= 0) { trackT = 0.25; updateTracker(); }
   tutorialRaidStep(dt);
+  stepPlants();
 }
 function notify(list: QuestNotice[]) {
   if (!list.length) return;
@@ -162,8 +178,10 @@ function notify(list: QuestNotice[]) {
   trackT = 0;
 }
 /** a note was clicked in the loot or Tab screen (lootHooks.read) */
+/** items with writing on them: clicking one reads its note (the Warden's crate and its label) */
+const READS_AS: Record<string, string> = { warden_crate: "note_crate_label" };
 export function readNote(inst: string) {
-  const type = itemType(inst), first = !qs(G.save).notes.includes(type);
+  const type = READS_AS[itemType(inst)] ?? itemType(inst), first = !qs(G.save).notes.includes(type);
   const list = questEvent(G.save, { t: "note", note: type });
   // a note that gives away a hiding place marks it on your map (and the cache is there from the next raid)
   const reveals = NOTES.find((n) => n.id === type)?.reveals;
@@ -173,7 +191,8 @@ export function readNote(inst: string) {
   if (G.scene !== "raid" && dirty) { dirty = false; try { G.save = commitSave(G.save); } catch {} }
 }
 lootHooks.read = readNote;
-lootHooks.note = noteTagHtml;
+lootHooks.note = (type) => noteTagHtml(READS_AS[type] ?? type);
+lootHooks.readsAs = (type) => READS_AS[type] ?? null;
 // the menu bar's Jobs and Notes pages in a raid (ui/menubar.ts)
 menuPages.jobs = () => `<div class="q3-side">${questLogHtml(G.save, { pack: G.pack, part: "jobs" })}</div>`;
 menuPages.notes = () => `<div class="q3-side">${questLogHtml(G.save, { pack: G.pack, part: "notes" })}</div>`;
@@ -252,3 +271,81 @@ export function storyRaidEnd(record: { id: string; reason: string }) {
   return list;
 }
 void questStatus;
+
+// ---------------------------------------------------------------- the story bible's raid plants (section 8)
+let plantSeen = new Set<string>();
+const has = (type: string) => [...homeItems(G.save), ...G.pack, ...(G.save.satchel?.items ?? []), ...G.pickups.map((p) => p.item)].some((inst) => itemType(inst) === type);
+const readOrHeld = (note: string) => qs(G.save).notes.includes(note) || has(note);
+const clearSpot = (x: number, z: number) => { for (const r of [0, 0.8, 1.6, 2.4, 3.2, 4]) for (let k = 0; k < 12; k++) { const px = x + Math.sin(k * 0.52) * r, pz = z + Math.cos(k * 0.52) * r; if (walkable(px, pz)) return { x: px, z: pz }; } return null; };
+/** add an item to a lootable's search after it was rolled (a search not yet begun gets it at the end) */
+function slip(c: Crate, item: string) {
+  const inst = own(item);
+  const ss = c.session as unknown as { duration: number; slots: { item: string; revealAt: number; revealed: boolean; taken: boolean }[] } | null | undefined;
+  if (ss) { ss.duration += 1; ss.slots.push({ item: inst, revealAt: ss.duration, revealed: false, taken: false }); }
+  c.items?.push(inst);
+}
+function startPlants() {
+  plantSeen = new Set(); voucherCard = null;
+  // Barney's bottles: after "Bottle Post", one washes up per raid on the tide line (in order, until all three are read)
+  if (unlocked(G.save, "bottles:washing")) {
+    const next = BOTTLE_NOTES.find((n) => !readOrHeld(n));
+    if (next) { const rng = mulberry32((G.seed ^ 0xb0771e) >>> 0); for (let k = 0; k < 8; k++) { const at = clearSpot(-60 + rng() * 100, 108); if (at && inDemo(at.x, at.z)) { placeItem(own(next), at.x, at.z); break; } } }
+  }
+}
+function stepPlants() {
+  const s = qs(G.save);
+  for (const e of G.enemies) {
+    // the receipt: with the payroll, the first time Knucklebark goes down (until you've read it)
+    if (isBoss(e) && e.down && !plantSeen.has("receipt") && !readOrHeld("note_sal_receipt")) {
+      const body = G.crates.find((c) => c.kind === "body" && c.enemy === e);
+      if (body) { plantSeen.add("receipt"); slip(body, "note_sal_receipt"); }
+    }
+    // the Warden's crate: on the loading dock once the foreman is down, while Dial wants it
+    if (isBoss(e) && e.down && !plantSeen.has("crate") && s.active.includes("dial_crate") && !has("warden_crate")) {
+      plantSeen.add("crate"); const at = clearSpot(BOSS_ENCOUNTER.x + 3, BOSS_ENCOUNTER.z - 2);
+      if (at) { placeItem(own("warden_crate"), at.x, at.z); hud.toast(`📻 <b>Dial:</b> That's her crate on the dock. Lift with your knees.`); }
+    }
+    // a Hired Gun, the first time one sees you
+    if (e.armed?.faction === "hired" && !e.down && !plantSeen.has("merc") && !["patrol", "sleep", "return"].includes(e.state)) {
+      plantSeen.add("merc"); floatText("Nothing personal. It's a subscription.", e.p.clone().setY(e.p.y + 2.6), "#f3ead6", 20);
+    }
+  }
+  for (const c of G.crates) {
+    // the saucer's sealed pod holds a laminated voucher (until you've read it): the card lies in the pod while it's there
+    if (c.socket === "alien-pod" && !plantSeen.has("voucher") && !c.started && !readOrHeld("note_alien_voucher")) { plantSeen.add("voucher"); slip(c, "note_alien_voucher"); voucherCard = hang(c.obj, "voucher_slot", "prop_voucher"); if (voucherCard) voucherCard.rotation.y = 0.35; }
+    if (c.socket === "alien-pod" && voucherCard && !holds(c, "note_alien_voucher")) { voucherCard.removeFromParent(); voucherCard = null; }
+    // R-1's panel prints a strip of tape before the parts drop: it hangs out of the slot on its chest, and reads on the HUD
+    if (c.socket === "robot-panel" && c.started && !plantSeen.has("tape")) {
+      plantSeen.add("tape"); tape("ASSET LOCATED. 1 SUIT. 1 BRIEFCASE. 1 BOWLER. VALUE: PENDING. OWNER: PENDING. COUNTING.");
+      const strip = hang(c.obj, "tape_slot", "prop_tape_strip");
+      if (strip) setLabel(strip, "tape_label", labelMat(64, 448, "#f6f1e2", (x, w, h) => { // printed down the strip, a line to a row
+        x.fillStyle = "#1f1d1a"; x.font = '700 15px "IBM Plex Mono", monospace';
+        ["ASSET", "LOCATED", "", "1 SUIT", "1 CASE", "1 BOWLER", "", "VALUE:", "PENDING", "OWNER:", "PENDING", "", "COUNT", "ING..."].forEach((line, i) => x.fillText(line, w / 2, 26 + i * 30, w - 6));
+        void h;
+      }));
+    }
+  }
+}
+let voucherCard: THREE.Object3D | null = null;
+/** is this item still in the lootable (not yet taken out of its search)? */
+const holds = (c: Crate, type: string) => {
+  const ss = c.session as unknown as { slots: { item: string; taken: boolean }[] } | null | undefined;
+  return ss ? ss.slots.some((q) => !q.taken && itemType(q.item) === type) : !!c.items?.some((i) => itemType(i) === type);
+};
+/** a small kit prop on a raid prop's named point (R-1's tape_slot, the pod's voucher_slot: tools/blender/build/g_factions.py).
+ *  It is a child of that prop, so it goes when the prop is cleared at the next raid (ai/raid-events.ts disposeProp) */
+function hang(on: THREE.Object3D | undefined, slot: string, name: string): THREE.Object3D | null {
+  const at = (on?.userData.parts as Record<string, THREE.Object3D> | undefined)?.[slot];
+  if (!on || !at) return null;
+  try {
+    const b = kitAsset(name), root = b.parts.root;
+    for (const p of b.pieces) { const m = new THREE.Mesh(p.geo, kitMaterial(p.mat)); m.castShadow = m.receiveShadow = true; m.userData.ownedGeometry = true; root.add(m); }
+    root.position.copy(at.position); on.add(root);
+    return root;
+  } catch (e) { console.warn(`story plant ${name}: kit missing`, e); return null; }
+}
+function tape(text: string) {
+  const layer = document.querySelector("#ui .ui-ref.h3"); if (!layer) return;
+  const el = document.createElement("div"); el.className = "tape3"; el.textContent = text; layer.appendChild(el); sfx("tick");
+  requestAnimationFrame(() => el.classList.add("on")); setTimeout(() => { el.classList.remove("on"); setTimeout(() => el.remove(), 500); }, 6000);
+}

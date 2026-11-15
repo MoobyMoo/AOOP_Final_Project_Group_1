@@ -164,6 +164,12 @@ export const ZONES: Zone[] = [
   { id: "grotto-c", name: "Root Chamber", pts: oval(154, -24, 12, 10), ground: "cave", biome: "cave", under: true },
 ];
 
+/** named places that are not zones: a name only (no ground paint, no scatter biome, no flattening), so they never change
+ *  how a place looks. They cover only cells no zone covers. The foreman's yard (the boss arena, between Palm Edge and the
+ *  Old Plantation) read "Exile Beach" on the HUD (G1.5 council packet) */
+export const AREA_LABELS: { id: string; name: string; pts: Pt[] }[] = [
+  { id: "yard", name: "Foreman's Yard", pts: rect(-14, 41, 16, 58) },
+];
 // ---------------------------------------------------------------- roads (ground paint; the funnels are the things beside them)
 const ROADS_: Omit<Road, "bb">[] = [
   { id: "hatch-road", pts: [[-8, 100], [-4, 90], [0.5, 80.5], [0, 64]], w: 3.6, ground: "dirt" },
@@ -713,7 +719,7 @@ export const SPAWNS: Spawn[][] = [[...base,
   { kind: "brute", x: 8, z: -90.5, group: "landing" }, { kind: "bandit", x: -7.7, z: -111.5, group: "landing" }, { kind: "bandit", x: 24.6, z: -101.2, group: "landing" }, { kind: "bandit", x: 32.6, z: -102.2, group: "landing" }, { kind: "wild", x: 30, z: -99, group: "landing" },
   { kind: "bandit", x: 166, z: 24, group: "grotto" }, { kind: "bandit", x: 172, z: 29, group: "grotto" },
 ], [...base,
-  { kind: "wild", x: 8, z: 70 }, { kind: "wild", x: -80, z: 95 }, { kind: "wild", x: 42, z: 58 }, { kind: "wild", x: 64, z: 46 }, { kind: "bandit", x: 16.5, z: 63.5 }, /* was 4, 50: the foreman's yard now */
+  { kind: "wild", x: 8, z: 70 }, { kind: "wild", x: -80, z: 95 }, { kind: "wild", x: 37.5, z: 56.6 }, /* was 42, 58: in the pool under the Keeper's deck, no path to the start */ { kind: "wild", x: 64, z: 46 }, { kind: "bandit", x: 16.5, z: 63.5 }, /* was 4, 50: the foreman's yard now */
   { kind: "wild", x: 72, z: 8, group: "ruin" }, { kind: "bandit", x: 69.5, z: -5.4, group: "ruin" }, { kind: "bandit", x: 76, z: -15, group: "ruin" },
   { kind: "bandit", x: -24, z: -11 }, { kind: "wild", x: -60, z: -16.5 }, { kind: "bandit", x: -70, z: -48, group: "plane" }, { kind: "wild", x: -56, z: -40 },
   { kind: "wild", x: 36, z: -58 }, { kind: "brute", x: 8, z: -90, group: "landing" }, { kind: "bandit", x: 24.2, z: -100.8, group: "landing" }, { kind: "bandit", x: 33, z: -102.6, group: "landing" }, { kind: "bandit", x: -7.7, z: -111.5, group: "landing" }, { kind: "wild", x: -40, z: -101 }, { kind: "wild", x: 33, z: -100, group: "landing" },
@@ -734,7 +740,7 @@ export const ENCOUNTERS: EncounterDef[] = [
   enc("lookout", "the bandit lookout over the west trail", [[-39, 63], [-36.5, 58.5], [-43, 58]], 1, 2, [["bandit", 3], ["wild", 1]], 10),
   enc("camp", "the Peel Gang campers", [[-60, 31], [-66, 21], [-54, 27], [-58, 19], [-70.3, 30.5], [-52, 36]], 3, 4, [["bandit", 1]], 19),
   enc("plantation", "the plantation's hands and its brute", [[4, 24], [-12, 25], [14, 36], [20, 10], [-4.2, 18.2]], 1, 2, [["brute", 1], ["wild", 2], ["bandit", 1]]),
-  enc("mangrove", "swamp monkeys on the boardwalk", [[50.5, 58.5], [42, 58], [64, 46], [68.4, 60.6], [58, 70]], 1, 2, [["wild", 2], ["bandit", 1]]),
+  enc("mangrove", "swamp monkeys on the boardwalk", [[50.5, 58.5], [37.5, 56.6], [64, 46], [68.4, 60.6], [58, 70]], 1, 2, [["wild", 2], ["bandit", 1]]),
   enc("coast", "beachcombers at the ferry and the cove", [[58, 96], [70, 96.5], [-80, 95], [-60, 103], [26.6, 105.5]], 1, 2, [["wild", 2], ["bandit", 1]], 12),
   enc("brush", "a lone wild monkey in the brush", [[66, 20], [80, 24], [37.5, 30.5], [-28, 40], [-90, 40]], 1, 1, [["wild", 1]], 8),
   enc("grotto", "smugglers in the grotto", [[166, 24], [172, 29], [165, 32], [153, -21], [150, 58], [176, 22]], 2, 3, [["bandit", 2], ["wild", 1]], 14),
@@ -785,8 +791,15 @@ export const STORY_SOCKETS = {
     { item: "note_alien_report", container: "tower-sack" },
     { item: "note_ferry_manifest", container: "ferry-jacket" },
     { item: "note_courier_slip", container: "ferry-locker" },
+    { item: "note_timeshare_brochure", container: "beach-junk" },
+    { item: "note_lookout_second", container: "lookout-lunch" },
     { item: "note_gang_dues", container: "boss-safe" },
     { item: "note_robot_memo", container: "barn-parts" },
     { item: "note_grove_board", x: 42.6, z: 63.4 },
   ] as { item: string; container?: string; x?: number; z?: number }[],
 };
+
+/** the story bible's two new reads (section 8 props 1 and 2): the corroded brass plate on the hatch frame, and the
+ *  Thrift & Trust paperweight on the foreman's desk beside the office safe (world/props.ts reads them) */
+export const STORY_READS = { brassPlate: { x: -10.1, z: 102.4 }, paperweight: { x: 0, z: 0 } };
+{ const safe = CONTAINER_SOCKETS.find((q) => q.id === "office-safe"); if (safe) STORY_READS.paperweight = { x: safe.x - 2.25, z: safe.z - 2.5 }; } // the office desk: clear of every container (2.4 m) and door (3.4 m), which take E first

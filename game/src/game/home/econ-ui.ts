@@ -21,6 +21,7 @@ import { TITLES, titleName } from "../core/networth";
 import { econ, lifetime, markReviewed, pendingReview, title } from "../core/wallet";
 import { CATALOG, has } from "./facilities";
 import { LINES, canUpgrade, collectLine, feedable, isLine, lineOf, lineRate, lineState, recipeText, toggleLine, trayCap, trayBatches, upgradeLine, type LineId } from "./factory";
+import { unlocked } from "../core/quests";
 import { WAGERS, STAKES, cancelWager, haulOffer, oddsLabel, payoutFor, placeWager, rollDouble, wagerOf, winChance, type Game } from "../core/gamble";
 import { LOCKBOXES, canOpen, isLockbox, lockboxOf, oddsRows, openLockbox } from "../loot/lockbox";
 import { marketMovers, marketPrice } from "../loot/market";
@@ -86,7 +87,7 @@ export function wagerRowsHtml() {
   const w = econ(sv).wager, def = w && wagerOf(w.id), last = econ(sv).lastWager;
   const lastLine = last && last.raid === sv.settlements?.at(-1)?.id ? `<p class="wg3-last ${last.won ? "won" : "lost"}">Last raid: ${last.won ? `you called ${esc(wagerOf(last.id)?.short ?? "it")}. Paid 🍌 ${last.paid}.` : `${esc(wagerOf(last.id)?.short ?? "the bet")} didn't happen. Sal kept 🍌 ${last.stake}.`}</p>` : "";
   const riding = w && def ? `<div class="wg3-on"><b>On the books: 🍌 ${w.stake} on ${esc(def.short)}</b><small>Pays 🍌 ${payoutFor(def, w.stake)} if it happens. ${w.state === "placed" ? "The stake leaves your wallet when the pod launches." : "Riding on this raid."}</small>${w.state === "placed" ? `<button class="act ghost" data-econ="wager:cancel">Call it off</button>` : ""}</div>` : "";
-  return `<h4>Sal's book <span class="q3-dim">bet on your next raid · judged when you get home</span></h4>${lastLine}${riding}<div class="rows wg3">${WAGERS.map((d) => `<div class="row"><b>${esc(d.text)}</b><small>Pays ${d.odds}× your stake. A bonk-out loses it.</small><span class="wg3-st">${STAKES.map((s) => `<button class="act${w?.id === d.id && w.stake === s ? " on" : ""}" data-econ="wager:${d.id}:${s}" ${sv.money < s || w?.state === "riding" ? "disabled" : ""}>🍌 ${s}</button>`).join("")}</span></div>`).join("")}</div>`;
+  return `<h4>Sal's book <span class="q3-dim">bet on your next raid · judged when you get home</span></h4>${lastLine}${riding}<div class="rows wg3">${WAGERS.filter((d) => !d.unlock || unlocked(sv, d.unlock)).map((d) => `<div class="row"><b>${esc(d.text)}</b><small>Pays ${d.odds}× your stake. A bonk-out loses it.</small><span class="wg3-st">${STAKES.map((s) => `<button class="act${w?.id === d.id && w.stake === s ? " on" : ""}" data-econ="wager:${d.id}:${s}" ${sv.money < s || w?.state === "riding" ? "disabled" : ""}>🍌 ${s}</button>`).join("")}</span></div>`).join("")}</div>`;
 }
 
 // ---------------------------------------------------------------- the Fence: lockboxes and today's prices

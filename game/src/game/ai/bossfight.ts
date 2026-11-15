@@ -130,13 +130,15 @@ function breakProp(f: Fight, b: Breakable) {
 /** a new raid: no fight, no puddles, no pending timers or markers (ai/enemies.ts spawnEnemies) */
 export function resetBossFight() { fights.clear(); clearPuddles(); timers.length = 0; for (const m of markers) m.removeFromParent(); markers.length = 0; bubbleFor = null; }
 export function initBossFight(boss: Enemy, brain: BossBrain) {
-  gunnerHooks.mayShoot = mayShoot;
+  gunnerHooks.mayShoot = mayShoot; gunnerHooks.damageScale = e => e.tag === "foreman-hired" ? BOSS.hired.damage : 1;
   fights.set(boss, { brain, decals: {}, flying: [], breakables: spawnArena(), hired: [], hireAt: -1, contractEnd: -1, hiredLeaving: false,
     prevState: "patrol", chargeHit: false, plated: 0, tinkT: 0, platedHint: false, shotsAtLastHit: 0, lastHp: boss.hp, barkCd: 0, taunts: 0, started: false, koAt: -1, stars: null, fume: 0 });
 }
 /** fairness: Hired Guns on the foreman's contract hold fire while he telegraphs or charges */
 function mayShoot(e: Enemy) {
   if (e.tag !== "foreman-hired") return true;
+  // Basic tier: each fires in a 1.2 s window of every 3 s (the two offset), then takes a break
+  if ((G.raidT + (e.id % 2) * BOSS.hired.cycle / 2) % BOSS.hired.cycle > BOSS.hired.window) return false;
   for (const [, f] of fights) if (bossTelegraphing(f.brain)) return false;
   return true;
 }
@@ -238,7 +240,7 @@ export function bossFrame(e: Enemy, events: BossEvent[], dt: number, nav: BossNa
   // ---- the boss bar
   hud.boss(f.started && brain.state !== "patrol" && (brain.state !== "return" || flat(e.p, G.pp) < 26) || f.koAt > 0 && G.raidT - f.koAt < 4 ? {
     name: BOSS.name, title: BOSS.title, hp: Math.max(0, e.hp), max: e.max, phase: brain.phase, stagger: brain.state === "stunned" ? 1 : brain.poise / BOSS.poise,
-    stunned: brain.state === "stunned", down: brain.state === "down", marks: BOSS.phaseAt,
+    stunned: brain.state === "stunned", down: brain.state === "down", marks: BOSS.phaseAt, guarded: brain.supervise > 0 && brain.state !== "stunned",
   } : null);
 }
 
@@ -281,7 +283,7 @@ function crateLands(f: Fight, c: Flying) {
 function phaseShift(f: Fight, e: Enemy, phase: number) {
   G.stage.trauma = Math.min(1, G.stage.trauma + 0.55); sfx("roar"); hideDecals(f);
   for (const c of f.flying) { dropDecal(c.decal); c.obj.removeFromParent(); } f.flying.length = 0;
-  if (phase === 2) { bark(f, e, "radio", true); hud.toast("Phase 2: he's radioed two Hired Guns (they arrive in 4 s). He throws crates now; they stay where they land"); }
+  if (phase === 2) { bark(f, e, "radio", true); hud.toast("Phase 2: two Hired Guns in 4 s. He hangs back, guarded, until they're down. His crates stay where they land"); }
   else { hud.toast("Phase 3: overtime. The molasses slows you, not him. Dash through it and bait the charge"); }
   floatText(phase === 2 ? "HIRED HELP!" : "OVERTIME!", e.p.clone().setY(e.p.y + e.rig.bounds.height + 0.9), phase === 2 ? "#ffb648" : "#ff4b4b", 32);
 }
@@ -380,7 +382,7 @@ export function bossDebug() {
   for (const [e, f] of fights) {
     const b = f.brain;
     return { id: e.id, x: e.p.x, z: e.p.z, hp: e.hp, max: e.max, state: b.state, phase: b.phase, attack: b.attack, timer: b.timer, yaw: b.lockedYaw, locked: b.locked,
-      target: b.target, queue: [...b.queue], poise: b.poise, stats: JSON.parse(JSON.stringify(b.stats)), fightT: b.stats.fightT,
+      target: b.target, queue: [...b.queue], poise: b.poise, guarded: b.supervise > 0 && b.state !== "stunned", stats: JSON.parse(JSON.stringify(b.stats)), fightT: b.stats.fightT,
       flying: f.flying.map(c => ({ x: c.to.x, z: c.to.z, t: BOSS.toss.flight - c.t })),
       props: f.breakables.map(p => ({ kind: p.kind, x: p.x, z: p.z, r: p.r })),
       hired: f.hired.map(h => ({ id: h.id, x: h.p.x, z: h.p.z, hp: h.hp, down: h.down })), hireAt: f.hireAt, koAt: f.koAt };

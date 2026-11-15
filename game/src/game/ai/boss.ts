@@ -23,10 +23,10 @@ export const BOSS = {
   id: 'plantation-foreman', name: 'Foreman Knucklebark', title: 'Plantation Payroll',
   hp: 800, reaction: 0.3,
   /** where you hit him matters more than what you hit him with: the head is bare (x1); the plates on his chest and
-   *  arms take 70% off body hits from his front 140 degrees; his back and flanks take 15% off; the briefcase 30% off
+   *  arms take 60% off body hits from his front 140 degrees; his back and flanks take 15% off; the briefcase 30% off
    *  anywhere. A stunned foreman's plates hang loose: x1.5 on everything (BOSS_FINDINGS: Duckov armour 2/(A+2) at A=3
    *  is 0.4, the front plate factor). Shots that glance off the plates fill the stagger meter at 30% */
-  plates: { front: 0.7, back: 0.15, briefcase: 0.3, arc: 70 * Math.PI / 180 }, bodyMitigation: 0.3, sight: 22, hearing: 1.5, escortHp: 75, leash: 30,
+  plates: { front: 0.6, back: 0.15, head: 0.15, briefcase: 0.3, arc: 70 * Math.PI / 180 }, guarded: 0.3, staggerLock: 6, bodyMitigation: 0.3, sight: 22, hearing: 1.5, escortHp: 75, leash: 30,
   /** chase speed per phase, u/s (the bandit's 4.4 x 1.15, then x1.25 enraged); the hero walks 4.6, sprints 6.6 */
   speed: [5.06, 5.06, 5.6] as ByPhase,
   /** HP fractions where phase 2 and 3 start; his last words at 10% */
@@ -35,7 +35,7 @@ export const BOSS = {
    *  full = a 2 s stagger. It drains 12/s after 2.5 s without a hit, so chip damage never staggers him by itself */
   /** his blows are blunt: armour counts half (Warden's Kevlar 4 acts as 2) */
   blunt: 0.5,
-  stunBonus: 1.25, poise: 150, poiseDrain: 12, poiseDelay: 2.5, staggerTime: 2.0, chargeStun: 2.8,
+  stunBonus: 1.25, poise: 220, poiseDrain: 12, poiseDelay: 2.5, staggerTime: 2.0, chargeStun: 2.8,
   /** the phase change: roar, radio (phase 2) or smash the drums (phase 3); he does not attack during it. His HP holds at
    *  each phase mark until the change plays (a stun can't carry him through two phases at once) */
   roarTime: 3.0,
@@ -50,7 +50,7 @@ export const BOSS = {
   /** seconds of you hiding out of sight (but on screen) before he lobs a crate over the cover */
   flushAfter: 4,
   /** the radio call: two Basic-tier Hired Guns walk in after `delay` s and leave when the contract (s) runs out or he falls */
-  hired: { delay: 4, contract: 35, hp: 70, gun: 'pocket_change' },
+  hired: { delay: 4, contract: 35, hp: 60, gun: 'pocket_change', window: 1.2, cycle: 3, damage: 0.6 },
   /** the learnable patterns: he works through the list in order and loops (a step he can't do from here is skipped) */
   plans: {
     1: ['swipe', 'charge', 'swipe', 'slam'],
@@ -74,7 +74,7 @@ export type BossBrain = {
   /** the plan step, the move it is on, the attack winding up or landing, what is left of a combo */
   step: number; move: BossMove; attack: BossAttack; queue: BossAttack[]; substitute: boolean;
   lockedYaw: number; target: BossPoint; locked: boolean; chaseT: number;
-  poise: number; sinceHit: number; plated: number; supervise: number; tossCd: number; stunKind: 'charge' | 'stagger' | null; pendingPhase: BossPhase | 0; lastWords: boolean;
+  poise: number; sinceHit: number; staggerAt: number; plated: number; supervise: number; tossCd: number; stunKind: 'charge' | 'stagger' | null; pendingPhase: BossPhase | 0; lastWords: boolean;
   /** events raised outside stepBoss (a hit staggering him) wait here for the next step */
   pending: BossEvent[];
   stats: { attacks: Record<BossAttack, number>; stuns: { charge: number; stagger: number }; phaseAt: number[]; fightT: number; dealt: Record<'front' | 'back' | 'head' | 'stun' | 'melee', number> };
@@ -92,7 +92,7 @@ export const brainOf = (enemy: object) => brains.get(enemy);
 export function createBossBrain(home: BossPoint): BossBrain {
   return { home: { ...home }, state: 'patrol', timer: 0, phase: 1, spotted: false, alerted: false,
     step: 0, move: BOSS.plans[1][0], attack: 'swipe', queue: [], substitute: false, lockedYaw: 0, target: { ...home }, locked: false, chaseT: 0,
-    poise: 0, sinceHit: 99, plated: 0, supervise: 0, tossCd: 0, stunKind: null, pendingPhase: 0, lastWords: false, pending: [],
+    poise: 0, sinceHit: 99, staggerAt: -99, plated: 0, supervise: 0, tossCd: 0, stunKind: null, pendingPhase: 0, lastWords: false, pending: [],
     stats: { attacks: { swipe: 0, slam: 0, charge: 0, toss: 0 }, stuns: { charge: 0, stagger: 0 }, phaseAt: [], fightT: 0, dealt: { front: 0, back: 0, head: 0, stun: 0, melee: 0 } } };
 }
 export function isBoss(enemy: { tag?: string }): boolean { return enemy.tag === BOSS.id; }
@@ -105,26 +105,30 @@ export function windupTime(attack: BossAttack, phase: BossPhase, combo = false):
   if (attack === 'charge') return BOSS.charge.aim[phase - 1] + BOSS.charge.lock;
   return BOSS.toss.windup;
 }
-/** combat.ts damage hook: the plates take 30% off body hits, a stunned foreman takes 1.5x, and every hit fills the
- *  stagger meter (a full meter staggers him unless he is mid-charge, mid-roar or already down) */
+/** combat.ts damage hook: the plates take 60% off front body hits (15% off his back, 15% off his thick skull), a
+ *  stunned foreman takes 1.25x with the plates hanging loose, a supervising one (phase 2 opening, behind his crates)
+ *  takes 0.3x, and every hit fills the stagger meter (not while he is mid-charge, mid-roar, down, or within 6 s of a
+ *  stagger) */
 export function bossDamage(enemy: { tag?: string; state?: string; face?: number; hp?: number }, damage: number, hit: 'head' | 'body' = 'body', by = 'pistol', dir?: { x: number; z: number }): number {
   if (!isBoss(enemy)) return damage;
   const brain = brains.get(enemy);
   let n = damage, plated = false;
   if (brain?.state === 'stunned') n *= BOSS.stunBonus;
   else if (by === 'briefcase') n *= 1 - BOSS.plates.briefcase;
-  else if (hit !== 'head') {
+  else if (hit === 'head') n *= 1 - BOSS.plates.head;
+  else {
     // the shot comes from -dir; inside his front arc it meets the plates
     const front = !dir || enemy.face === undefined || -(dir.x * Math.sin(enemy.face) + dir.z * Math.cos(enemy.face)) / (Math.hypot(dir.x, dir.z) || 1) > Math.cos(BOSS.plates.arc);
     n *= 1 - (front ? BOSS.plates.front : BOSS.plates.back);
     if (brain && front) brain.plated++;
     plated = front;
   }
+  if (brain && brain.supervise > 0 && brain.state !== 'stunned') n *= BOSS.guarded;
   // the phase mark holds: damage past the next threshold is lost until the phase change has played
   if (brain && enemy.hp !== undefined && brain.phase < 3) { const mark = BOSS.hp * BOSS.phaseAt[brain.phase - 1]; n = Math.max(0.0001, Math.min(n, enemy.hp - mark)); }
   if (brain) brain.stats.dealt[brain.state === 'stunned' ? 'stun' : by === 'briefcase' ? 'melee' : hit === 'head' ? 'head' : plated ? 'front' : 'back'] += n;
-  if (brain && !['down', 'stunned', 'roar', 'active', 'return'].includes(brain.state)) {
-    brain.poise += n * (hit === 'head' ? 1.5 : 1) * (by === 'briefcase' ? 2 : 1) * (plated ? 0.3 : 1); brain.sinceHit = 0;
+  if (brain && !['down', 'stunned', 'roar', 'active', 'return'].includes(brain.state) && brain.stats.fightT >= brain.staggerAt + BOSS.staggerLock) {
+    brain.poise += n * (by === 'briefcase' ? 2 : 1) * (plated ? 0.3 : 1); brain.sinceHit = 0;
     if (brain.poise >= BOSS.poise) stun(brain, 'stagger');
   } else if (brain) brain.sinceHit = 0;
   return n;
@@ -139,7 +143,7 @@ export function bossPockets(rng: () => number): string[] {
 }
 function stun(brain: BossBrain, kind: 'charge' | 'stagger') {
   brain.state = 'stunned'; brain.stunKind = kind; brain.timer = kind === 'charge' ? BOSS.chargeStun : BOSS.staggerTime;
-  brain.queue = []; brain.poise = 0; brain.locked = false; brain.stats.stuns[kind]++;
+  brain.queue = []; brain.poise = 0; brain.locked = false; brain.stats.stuns[kind]++; if (kind === 'stagger') brain.staggerAt = brain.stats.fightT;
   brain.pending.push({ type: 'stun', kind });
 }
 /** ai/bossfight.ts: the charge ran into something solid */

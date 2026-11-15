@@ -7,14 +7,14 @@
 //     gates (doors, breakable walls, the vine door) and dynamic blockers (crates, the supply drop).
 // Low cover blocks walking but not shots or sight. Water outside the coast lets shots through; cliffs and jungle don't.
 import type { Collider, Placed, BuildingDef } from "../contracts";
-import { BOUNDS, SHAPES, ZONES, PLACED, WALLS, DOOR, PORTALS, CRATES, SPAWNS, POI, UNDER_X, ROADS, ZIPLINES, SUPPLY_DROPS, START, DEMO, inDemo, ROUTE_LOCKS, SEAL_PROBES, CONTAINER_SOCKETS, portalOpen, ENCOUNTERS } from "./map/grove";
+import { BOUNDS, SHAPES, ZONES, PLACED, WALLS, DOOR, PORTALS, CRATES, SPAWNS, POI, UNDER_X, ROADS, ZIPLINES, SUPPLY_DROPS, START, DEMO, inDemo, ROUTE_LOCKS, SEAL_PROBES, CONTAINER_SOCKETS, portalOpen, ENCOUNTERS, AREA_LABELS } from "./map/grove";
 import { collidersFor, RAM } from "./map/colliders";
 import { inPoly, segDist, toWorld, type EdgeKind, type Zone } from "./map/types";
 
 export { segDist };
 export const GW = BOUNDS.maxX - BOUNDS.minX, GH = BOUNDS.maxZ - BOUNDS.minZ;
 const VOID = 0, OPEN = 1, WATER = 2, PAD = 0.45;
-const cells = new Uint8Array(GW * GH), zoneOf = new Int8Array(GW * GH).fill(-1);
+const cells = new Uint8Array(GW * GH), zoneOf = new Int8Array(GW * GH).fill(-1), labelOf = new Int8Array(GW * GH).fill(-1), placeOf = new Int8Array(GW * GH).fill(-1);
 const navStatic = new Uint8Array(GW * GH), navDyn = new Uint8Array(GW * GH), gateOf = new Int16Array(GW * GH).fill(-1), shotAny = new Uint8Array(GW * GH);
 const cornerBlock = new Uint8Array((GW + 1) * (GH + 1));
 const ci = (x: number, z: number) => { const c = Math.floor(x - BOUNDS.minX), r = Math.floor(z - BOUNDS.minZ); return c < 0 || r < 0 || c >= GW || r >= GH ? -1 : r * GW + c; };
@@ -39,8 +39,11 @@ export function edgeDist(x: number, z: number, out?: { kind: EdgeKind | "cave" }
   return o;
 }
 export const inside = (x: number, z: number) => edgeDist(x, z) > 0;
-/** which named area a point is in ("" if none) */
-export function areaAt(x: number, z: number) { const i = ci(x, z); return i >= 0 && zoneOf[i] >= 0 ? ZONES[zoneOf[i]].id : ""; }
+/** which named area a point is in: a zone, else a label-only area (map/grove.ts AREA_LABELS), else "" */
+export function areaAt(x: number, z: number) { const i = ci(x, z); return i < 0 ? "" : zoneOf[i] >= 0 ? ZONES[zoneOf[i]].id : labelOf[i] >= 0 ? AREA_LABELS[labelOf[i]].id : ""; }
+/** the place to name on the HUD: the area you are in, else the nearest one by walking distance over the open cells (the
+ *  jungle between places reads as the place you are near, not "Exile Beach"). Never the secret shrine ("???") */
+export function placeAt(x: number, z: number) { const a = areaAt(x, z); if (a) return a; const i = ci(x, z), k = i >= 0 ? placeOf[i] : -1; return k < 0 ? "" : k < ZONES.length ? ZONES[k].id : AREA_LABELS[k - ZONES.length].id; }
 export function zoneAt(x: number, z: number): Zone | null { const i = ci(x, z); return i >= 0 && zoneOf[i] >= 0 ? ZONES[zoneOf[i]] : null; }
 /** distance to the nearest painted road (1e9 if none within reach) */
 export function roadDist(x: number, z: number, out?: { road: (typeof ROADS)[number] | null }) {
@@ -127,6 +130,16 @@ export function resetRaidColliders() { blockers.length = 0; navDyn.fill(0); for 
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of zn.pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
     for (let z = Math.floor(z0); z <= z1; z++) for (let x = Math.floor(x0); x <= x1; x++) { const i = ci(x + 0.5, z + 0.5); if (i >= 0 && zoneOf[i] < 0 && inPoly(zn.pts, x + 0.5, z + 0.5)) zoneOf[i] = zi; }
   });
+  AREA_LABELS.forEach((a, li) => {
+    for (let i = 0; i < cells.length; i++) if (zoneOf[i] < 0 && labelOf[i] < 0 && inPoly(a.pts, cx(i % GW), cz(Math.floor(i / GW)))) labelOf[i] = li;
+  });
+  // nearest named place for every open cell: a breadth-first flood over the open cells from every area cell at once
+  const q = new Int32Array(cells.length); let n = 0;
+  for (let i = 0; i < cells.length; i++) {
+    const k = zoneOf[i] >= 0 ? (ZONES[zoneOf[i]].id === "shrine" ? -1 : zoneOf[i]) : labelOf[i] >= 0 ? ZONES.length + labelOf[i] : -1;
+    if (k >= 0 && cells[i] === OPEN) { placeOf[i] = k; q[n++] = i; }
+  }
+  for (let h = 0; h < n; h++) { const i = q[h], c = i % GW; for (const j of [c > 0 ? i - 1 : -1, c < GW - 1 ? i + 1 : -1, i - GW, i + GW]) if (j >= 0 && j < cells.length && placeOf[j] < 0 && cells[j] === OPEN) { placeOf[j] = placeOf[i]; q[n++] = j; } }
 }
 let ready = false;
 /** build collision and navigation from the map. houseDef gives each placed building's colliders and doors (kit_house /
@@ -492,4 +505,4 @@ const SOFT = new Set(["bush", "fern", "bigleaf", "flowers", "reeds", "lily", "be
 export const lint = () => lintReport().errors;
 export const gridInfo = () => ({ GW, GH, open: cells.reduce((a, v) => a + (v === OPEN ? 1 : 0), 0), colliders: cols.length, gates: gates.length });
 /** raw data for debug overlays and the blockout dump */
-export const debugGrid = () => ({ cells, navStatic, gateOf, cols, zoneOf, minX: BOUNDS.minX, minZ: BOUNDS.minZ });
+export const debugGrid = () => ({ cells, navStatic, navDyn, gateOf, cols, zoneOf, minX: BOUNDS.minX, minZ: BOUNDS.minZ });

@@ -38,16 +38,17 @@ window.__makeBossCtl = (kind, opts) => {
     const dBoss = dist(me, b);
     // ---- target: a stunned or recovering foreman first, then escorts, then the Hired Guns, then him
     let target = { x: b.x, z: b.z }, targetIsBoss = true;
-    if (kind === 'skilled' && !['stunned', 'recover', 'roar'].includes(b.state)) {
+    if (kind === 'skilled' && (b.guarded || !['stunned', 'recover', 'roar'].includes(b.state))) {
       const side = [...escorts, ...hired].filter(e => dist(me, e.p) < 14 && g.los(me.x, me.z, e.p.x, e.p.z)).sort((l, r) => dist(me, l.p) - dist(me, r.p))[0];
       if (side) { target = { x: side.p.x, z: side.p.z }; targetIsBoss = false; }
     }
-    // human aim: tracks where the target was 0.12 s ago, with ~0.45 u of wobble (the fixture is not an aimbot)
-    aimHist.push({ t: G.raidT, x: target.x, z: target.z }); while (aimHist.length > 2 && aimHist[1].t <= G.raidT - 0.12) aimHist.shift();
-    if (tick % 6 === 0) { wob.x = (Math.random() + Math.random() - 1) * 0.45; wob.z = (Math.random() + Math.random() - 1) * 0.45; }
+    // human aim: tracks where the target was 0.2 s ago (mouse tracking lag on a target walking 5 u/s), with up to
+    // 0.6 u of wobble re-picked every 0.1 s. The fixture is a good player, not an aimbot
+    aimHist.push({ t: G.raidT, x: target.x, z: target.z }); while (aimHist.length > 2 && aimHist[1].t <= G.raidT - 0.2) aimHist.shift();
+    if (tick % 6 === 0) { wob.x = (Math.random() + Math.random() - 1) * 0.6; wob.z = (Math.random() + Math.random() - 1) * 0.6; }
     input.aim = [aimHist[0].x + wob.x, aimHist[0].z + wob.z];
     // the skilled player aims for heads (the foreman's is bare); the face-tank sprays centre mass
-    if (kind === 'skilled') { const who = targetIsBoss ? G.enemies.find(e => e.id === b.id) : G.enemies.find(e => Math.hypot(e.p.x - target.x, e.p.z - target.z) < 0.01); if (who) { const h = g.head(who); input.aim = [h.x + wob.x * 0.7, h.z + wob.z * 0.7]; input.aimY = h.y; } }
+    if (kind === 'skilled') { const who = targetIsBoss ? G.enemies.find(e => e.id === b.id) : G.enemies.find(e => Math.hypot(e.p.x - target.x, e.p.z - target.z) < 0.01); if (who) { const h = g.head(who), lagX = aimHist[0].x - target.x, lagZ = aimHist[0].z - target.z; input.aim = [h.x + lagX + wob.x * 0.7, h.z + lagZ + wob.z * 0.7]; input.aimY = h.y; } }
     // ---- dodge
     let moving = false;
     if (kind === 'skilled') {
@@ -90,7 +91,7 @@ window.__makeBossCtl = (kind, opts) => {
     }
     // ---- attack: briefcase on a stunned foreman in reach, else the gun (semi-auto taps every other tick)
     if (kind === 'skilled' && b.state === 'stunned' && dBoss < 2.6 && G.raidT >= nextMelee && G.stamina >= 8) { input.melee = true; nextMelee = G.raidT + 0.46; stats.melee++; }
-    else if (G.mag > 0 && g.los(me.x, me.z, target.x, target.z) && dist(me, target) < 18) input.fire = tick % 2 === 0;
+    else if (G.mag > 0 && g.los(me.x, me.z, target.x, target.z) && dist(me, target) < (kind === 'skilled' ? 14 : 18) && !(kind === 'skilled' && targetIsBoss && b.guarded)) input.fire = tick % 2 === 0; // the skilled player holds fire on a guarded foreman and past SMG range
     if (G.mag === 0 && G.reloadT < 0 && G.ammo > 0) input.reload = true;
     // ---- heal in a safe window
     const safe = kind === 'facetank' || !['windup', 'active'].includes(b.state) && !(b.flying ?? []).length;
@@ -121,7 +122,7 @@ export async function setup(page, { gun, kind }) {
     await page.evaluate(gun => {
       const { G } = window.__g; const ui = window.__ui;
       const cal = { cash_flow: 'ammo45', peel_sprayer: 'ammo45', bootleg_rifle: 'ammo_rifle', contraband_carbine: 'ammo_rifle', coconut_cracker: 'ammo_shell', golden_parachute: 'ammo45' }[gun] ?? 'ammo45';
-      ui.rounds(cal, 240);
+      ui.rounds(cal, 300); // ten 30-round magazines
       window.__swap = true; void G; // the controller presses 2 on its first tick
     }, gun);
   } else await page.evaluate(() => { const { G } = window.__g; G.ammo = 120; G.mag = G.magSize; });

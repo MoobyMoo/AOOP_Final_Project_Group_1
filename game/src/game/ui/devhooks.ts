@@ -59,6 +59,6 @@ export function gun2(id: string) { const out = takeGun(1); if (out) G.pack.push(
 /** n rounds of a caliber, picked up as one stack */
 export function rounds(cal: string, n: number) { return giveItem(withCount(own(cal), n), n); }
 /** a still target with this much HP at x, z */
-export function dummy(x: number, z: number, hp = 48) { const e = spawnDummy(x, z, hp); return e.id; }
+export function dummy(x: number, z: number, hp = 48, still: boolean | "knock" = false) { const e = spawnDummy(x, z, hp); if (still) { e.still = still; e.wakeAt = 0; } return e.id; }
 /** any item, picked up the real way */
 export function give(id: string) { return giveItem(own(id)); }

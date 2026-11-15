@@ -16,9 +16,9 @@ check(BOSS.hp === 800 && BOSS.hp >= 400 && BOSS.hp <= 2000, 'HP inside Duckov bo
 const enemy = { tag: BOSS.id, state: 'chase' }, plain = {};
 const reg = createBossBrain({ x: 0, z: 0 }); reg.state = 'chase'; registerBoss(enemy, reg);
 const front = { ...enemy, face: 0 }, plateBrain = createBossBrain({ x: 0, z: 0 }); plateBrain.state = 'active'; registerBoss(front, plateBrain); // (mid-charge: no stagger meter, so each number stands alone)
-check(Math.round(bossDamage(front, 100, 'body', 'pistol', { x: 0, z: -1 })) === 30, 'front plates take 70% off body shots');
+check(Math.round(bossDamage(front, 100, 'body', 'pistol', { x: 0, z: -1 })) === 40, 'front plates take 60% off body shots');
 check(Math.round(bossDamage(front, 100, 'body', 'pistol', { x: 0, z: 1 })) === 85, 'his back takes 15% off');
-check(bossDamage(front, 100, 'head', 'pistol', { x: 0, z: -1 }) === 100, 'the head is bare');
+check(bossDamage(front, 100, 'head', 'pistol', { x: 0, z: -1 }) === 85, 'the head is bare (a thick skull: 15% off)');
 check(Math.round(bossDamage(front, 100, 'body', 'briefcase', { x: 0, z: -1 })) === 70, 'the briefcase takes 30% off anywhere');
 check(bossDamage(plain, 100, 'body') === 100, 'ordinary enemy unchanged');
 check(enemyHearingRange({ tag: BOSS.id }, 14) === 21 && enemyHearingRange({}, 14) === 14, 'hearing scales the emitted sound radius');
@@ -35,7 +35,7 @@ check(windupTime('slam', 1) >= 1 && windupTime('charge', 1) >= 1, 'phase 1 big a
 // ---- the phase mark holds: damage can't push him past the next threshold before the change plays
 const markBrain = createBossBrain({ x: 0, z: 0 }); markBrain.state = 'active'; const marked = { tag: BOSS.id, face: 0, hp: BOSS.hp * BOSS.phaseAt[0] + 10 }; registerBoss(marked, markBrain);
 check(bossDamage(marked, 500, 'head') <= 10, 'phase 1 damage stops at the 60% mark');
-markBrain.phase = 3; check(bossDamage(marked, 500, 'head') === 500, 'no mark in phase 3');
+markBrain.phase = 3; check(bossDamage(marked, 500, 'head') === 425, 'no mark in phase 3');
 // ---- the stagger meter
 reg.poise = 0; for (let i = 0; i < 10 && st(reg) !== 'stunned'; i++) bossDamage(enemy, 20, 'body', 'briefcase');
 check(st(reg) === 'stunned' && reg.stunKind === 'stagger', 'enough damage staggers him');

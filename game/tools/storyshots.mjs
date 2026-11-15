@@ -7,7 +7,7 @@
 //            honey pots (the payout from the live pack); a lore note read in the Tab screen; the job log beside the pack
 // node tools/storyshots.mjs --shots DIR [--headed]   BASE=http://127.0.0.1:5358 (never 5318 or 5340). Exit 1 on failure.
 import { chromium } from "playwright-core";
-const BASE = process.env.BASE ?? "http://127.0.0.1:5358";
+const BASE = process.env.BASE ?? "http://127.0.0.1:5359";
 if (["5318", "5340"].includes(new URL(BASE).port)) throw new Error("that port belongs to another server");
 const SHOTS = process.argv.includes("--shots") ? process.argv[process.argv.indexOf("--shots") + 1] : null;
 const b = await chromium.launch({ executablePath: "/usr/bin/chromium", headless: !process.argv.includes("--headed"), args: ["--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist"] });
@@ -18,7 +18,7 @@ const G = (fn, arg) => p.evaluate(fn, arg);
 const until = async (fn, arg, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await G(fn, arg)) return true; await p.waitForTimeout(50); } return false; };
 const shot = async (name, wait = 350) => { if (SHOTS) { await p.waitForTimeout(wait); await p.screenshot({ path: `${SHOTS}/${name}.png` }); } };
 const boot = async (patch, query = "") => {
-  await G((pt) => { const s = window.__G.save; localStorage.setItem("bv_g1", JSON.stringify({ ...s, ...pt, quests: { ...s.quests, ...(pt.quests ?? {}) } })); }, patch);
+  await G((pt) => { const s = { ...window.__G.save }; delete s.activeRaid; delete s.deployReceipt; localStorage.setItem("bv_g1", JSON.stringify({ ...s, ...pt, quests: { ...s.quests, ...(pt.quests ?? {}) } })); }, patch); // a fresh page: no raid carried over
   await p.goto(`${BASE}/game.html?dev${query}`);
   await p.waitForFunction((raid) => window.__G?.scene === (raid ? "raid" : "bunker") && (raid || window.__g?.home), query.includes("raid"), { timeout: 120000 });
   await p.waitForTimeout(1500);
@@ -54,7 +54,7 @@ await p.keyboard.press("e"); await p.waitForSelector(".panel.npc");
 { const t = await p.locator(".panel.npc").innerText(); log(/Dial/.test(t) && /Gang Frequencies|Signal Fire/.test(t), "the Radio Operator offers his next jobs", t.split("\n").slice(0, 4).join(" | ")); }
 await shot("s06-radio-dialogue");
 await p.click('button[data-a="npc:chatter"]'); await p.waitForTimeout(300); await shot("s06b-radio-chatter");
-log(/BananaGPT raised another round/.test(await p.locator(".panel.npc").innerText()), "Dial's chatter reads the BananaGPT headline");
+log(/nobody's paid her a banana in twenty years/.test(await p.locator(".panel.npc").innerText()), "Dial's chatter leads with the story bible's first headline");
 await p.keyboard.press("Escape"); await p.waitForTimeout(300);
 await at("sal"); await p.keyboard.press("e"); await p.waitForSelector(".panel.npc");
 { const t = await p.locator(".panel.npc").innerText(); log(/Foreman's Payroll/.test(t) && /Sal's shop/.test(t) && /first-aid/i.test(t) && !/Hard hat/.test(t), "Sal: the boss job on, his shop with first-aid kits (job-unlocked), no hard hats yet"); }
@@ -111,6 +111,122 @@ log(await G(() => !window.__story.quests.QUESTS.some((q) => q.tasks.some((t) => 
 await shot("s15-courier-slip");
 await p.keyboard.press("Tab"); await p.waitForTimeout(300);
 // the root cellar spawns next raid
+// ---------------------------------------------------------------- the story bible's demo plants (section 8)
+const closeAll = async () => { for (let k = 0; k < 4 && (await p.locator("#ui > .panel, .lv").count()); k++) { await p.keyboard.press("Escape"); await p.waitForTimeout(250); } };
+const readTab = async (label, re, name) => { // a note in the pack: Tab, click it, read it, close
+  await p.keyboard.press("Tab"); await p.waitForSelector(".lv");
+  const bb = await p.locator(`.lv-me button[aria-label="${label}"]`).first().boundingBox(); await p.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2);
+  const ok = await until((r) => new RegExp(r).test(document.querySelector(".lv-tagwrap")?.textContent ?? ""), re, 2500);
+  await shot(name); await p.keyboard.press("Tab"); await p.waitForTimeout(250); return ok;
+};
+// the new notes: each in the pack (as if found), read in the Tab screen
+await boot({ lookDone: true, money: 50, quests: { intro: true, tutorial: "skipped", done: [], active: [], tracked: null, unlocks: [], notes: [], seen: [] } }, "&raid&peace");
+await G(() => { for (const id of ["note_timeshare_brochure", "note_lookout_second", "note_sal_receipt", "note_bottle_80", "note_alien_voucher"]) window.__G.pack.push(`${id}@b-${id}`); });
+log(await readTab("Soggy Timeshare Brochure", "Island not yet visited by vendor", "b01-note-brochure"), "the Soggy Timeshare Brochure reads");
+log(await readTab("Lookout's Second Report", "They had luggage", "b02-note-lookout"), "the Lookout's Second Report reads");
+log(await readTab("Receipt for a Warning", "Notarised by S", "b03-note-receipt"), "the Receipt for a Warning reads");
+log(await readTab("Quarterly Return No. 80", "I give him a year", "b04-note-bottle80"), "Barney's first bottle reads");
+log(await readTab("Laminated Voucher", "nine pages", "b05-note-voucher"), "the Laminated Voucher reads");
+// the edited and new reads in the world
+for (const [x, z, re, name, what] of [[-10.1, 102.4, "NO AUDITORS", "b06-brass-plate", "the brass plate by the hatch"]]) {
+  await G(([a, c]) => window.__g.tp(a, c), [x, z]); await p.waitForTimeout(400); await p.keyboard.press("e");
+  log(await until((r) => new RegExp(r).test(document.querySelector(".h3-toast")?.textContent ?? ""), re, 2500), `${what} reads`); await shot(name, 100);
+}
+{ const pw = [-9.35, 10.4];
+  await G(([a, c]) => window.__g.tp(a, c), pw); await p.waitForTimeout(400); await p.keyboard.press("e");
+  log(await until(() => /eleven percent/.test(document.querySelector(".h3-toast")?.textContent ?? ""), null, 2500), "the Thrift & Trust paperweight reads"); await shot("b07-paperweight", 100); }
+// Bottle Post: Barney's job after the tutorial, three bottles and a rope; then a bottle washes up next raid
+await boot({ lookDone: true, money: 260, raids: 3, reserved: ["empty_bottle", "empty_bottle", "empty_bottle", "vine_rope", "banana", "banana"],
+  base: { v: 1, next: 4, tokens: {}, items: [{ uid: 1, def: "fence", x: -13, z: -12, r: 0 }, { uid: 2, def: "sal", x: 10, z: -12, r: 0 }, { uid: 3, def: "radio", x: 6, z: -12, r: 0 }] },
+  quests: { intro: true, tutorial: "done", done: ["barney_legs", "barney_pod", "barney_crate", "barney_note", "barney_fight", "barney_home", "barney_window", "barney_sell", "sal_roadmap", "sal_office", "sal_supplies", "radio_static", "sal_payroll"], active: [], tracked: null, unlocks: ["dest:plantation", "flag:salMovedIn", "fac:radio", "codex:barney"], notes: ["note_foreman_ledger"], seen: [] }, salMovedIn: true });
+const st2 = await G(() => window.__g.home.stations());
+const go = async (id) => { await closeAll(); const s = st2.find((q) => q.id === id); await G(([x, z]) => window.__g.home.pos.set(x, 0, z), [s.x, s.z + 1.7]); await p.waitForTimeout(350); };
+await go("barney"); await p.keyboard.press("e"); await p.waitForSelector(".panel.npc");
+log(/Bottle Post/.test(await p.locator(".panel.npc").innerText()) && /nowhere to post it/.test(await p.locator(".panel.npc").innerText()), "Barney offers Bottle Post"); await shot("b08-bottlepost-offer");
+await p.click('button[data-a="q:accept:barney_bottles"]'); await p.waitForTimeout(300);
+log(await p.locator('button[data-a="q:turnin:barney_bottles"]').count() === 1, "with the bottles and the rope in the stash it's ready"); await shot("b09-bottlepost-ready");
+{ const m0 = await G(() => window.__G.save.money); await p.click('button[data-a="q:turnin:barney_bottles"]'); await p.waitForTimeout(400);
+  log(await G(() => window.__G.save.money) === m0 + 20 && /I've a backlog/.test(await p.locator(".panel.npc").innerText()), "Bottle Post pays 20 and Barney thanks you"); await shot("b10-bottlepost-done"); }
+await p.keyboard.press("Escape"); await p.waitForTimeout(400);
+log(await G(() => !!window.__G.stage.scene.getObjectByName("plant_bottle_rack")), "the bottle rack is in Barney's corner");
+await G(() => window.__g.home.pos.set(-14.5, 0, -11.0)); await p.waitForTimeout(500); await shot("b11-bottle-rack");
+// the coat hooks and the off-colour panel are there from the first minute
+await G(() => window.__g.home.pos.set(-2.0, 0, -10.9)); await p.waitForTimeout(500);
+log(/lost his tag at cards/.test(await p.locator("#hp").innerText()), "the coat hooks' hover label"); await shot("b12-coat-hooks", 100);
+log(await G(() => !!window.__G.stage.scene.getObjectByName("plant_wall_panel")), "the off-colour panel stands behind the armchair");
+// the tick: a sale over 100 (never explained: nothing in the text)
+await G(() => { const u = () => crypto.randomUUID(); window.__G.save.reserved.push(...Array.from({ length: 14 }, () => `banana@${u()}`)); window.__g.home.refresh(); });
+await go("sell"); await p.keyboard.press("e"); await p.waitForSelector('button[data-a="sellAll"]'); await p.click('button[data-a="sellAll"]');
+log(await until(() => !!document.querySelector(".tick3"), null, 1500), "a sale over 100 ticks (a check mark by the bananas, a quarter of a second)");
+log(!/tick/i.test(await G(() => document.getElementById("ui").innerText)), "and nothing explains it");
+await p.waitForTimeout(800); await closeAll();
+// a bottle washes up on the next raid
+await G(() => { const s = window.__G.save; localStorage.setItem("bv_g1", JSON.stringify(s)); });
+await p.goto(`${BASE}/game.html?dev&raid&peace`); await p.waitForFunction(() => window.__G?.scene === "raid", null, { timeout: 120000 }); await p.waitForTimeout(1500);
+{ const b80 = await G(() => window.__G.pickups.find((q) => q.item.startsWith("note_bottle_80"))); log(!!b80 && b80.p.z > 100, "Barney's first bottle washed up on the tide line", b80 ? `${b80.p.x.toFixed(1)}, ${b80.p.z.toFixed(1)}` : "");
+  if (b80) { await G(([x, z]) => window.__g.tp(x, z - 1.2), [b80.p.x, b80.p.z]); await p.waitForTimeout(600); await shot("b13-bottle-tide", 0); } }
+// Follow the Crate: the crate on the dock once the foreman's down, heavy, its label read, home, Dial, the panel, Barney, the headline
+await boot({ lookDone: true, money: 120, raids: 6, reserved: ["note_sal_receipt"],
+  base: { v: 1, next: 4, tokens: {}, items: [{ uid: 1, def: "fence", x: -13, z: -12, r: 0 }, { uid: 2, def: "sal", x: 10, z: -12, r: 0 }, { uid: 3, def: "radio", x: 6, z: -12, r: 0 }] },
+  quests: { intro: true, tutorial: "done", done: ["barney_legs", "barney_pod", "barney_crate", "barney_note", "barney_fight", "barney_home", "barney_window", "barney_sell", "sal_roadmap", "sal_office", "sal_supplies", "radio_static", "sal_payroll"], active: [], tracked: null, unlocks: ["dest:plantation", "flag:salMovedIn", "fac:radio", "codex:barney"], notes: ["note_foreman_ledger"], seen: [] }, salMovedIn: true });
+const st3 = await G(() => window.__g.home.stations());
+const go3 = async (id) => { await closeAll(); const s = st3.find((q) => q.id === id); await G(([x, z]) => window.__g.home.pos.set(x, 0, z), [s.x, s.z + (id === "radio" ? 1.2 : 1.7)]); await p.waitForTimeout(350); };
+await go3("radio"); await p.keyboard.press("e"); await p.waitForSelector(".panel.npc");
+log(/Follow the Crate/.test(await p.locator(".panel.npc").innerText()) && /never had a crate/.test(await p.locator(".panel.npc").innerText()), "Dial offers Follow the Crate"); await shot("b14-crate-offer");
+await p.click('button[data-a="q:accept:dial_crate"]'); await p.waitForTimeout(300); await closeAll();
+await go3("sal"); await p.keyboard.press("e"); await p.waitForSelector(".panel.npc");
+log(/A Hedge Is Not a Betrayal/.test(await p.locator(".panel.npc").innerText()), "Sal offers A Hedge Is Not a Betrayal"); await shot("b15-hedge-offer");
+await p.click('button[data-a="q:accept:sal_hedge"]'); await p.waitForTimeout(300); await closeAll();
+await G(() => { localStorage.setItem("bv_g1", JSON.stringify(window.__G.save)); });
+await p.goto(`${BASE}/game.html?dev&raid`); await p.waitForFunction(() => window.__G?.scene === "raid", null, { timeout: 120000 }); await p.waitForTimeout(1500);
+await G(() => { const boss = window.__G.enemies.find((e) => e.tag === "plantation-foreman"); boss.hp = 1; window.__g.tp(boss.p.x + 2.5, boss.p.z + 2.5); });
+for (let k = 0; k < 20 && !(await G(() => window.__G.enemies.find((e) => e.tag === "plantation-foreman").down)); k++) {
+  const s = await G(() => { const e = window.__G.enemies.find((q) => q.tag === "plantation-foreman"), v = e.p.clone().setY(e.p.y + 1.2).project(window.__G.stage.camera); return { x: (v.x * 0.5 + 0.5) * innerWidth, y: (-v.y * 0.5 + 0.5) * innerHeight }; });
+  await p.mouse.move(s.x, s.y); await p.mouse.down(); await p.waitForTimeout(60); await p.mouse.up(); await p.waitForTimeout(350);
+}
+log(await G(() => window.__G.enemies.find((e) => e.tag === "plantation-foreman").down), "Knucklebark is down");
+log(await until(() => window.__G.pickups.some((q) => q.item.startsWith("warden_crate")), null, 3000), "the Warden's crate shows up on the loading dock");
+log(await until(() => window.__G.crates.some((c) => c.kind === "body" && c.enemy?.tag === "plantation-foreman" && c.session?.slots.some((q) => q.item.startsWith("note_sal_receipt"))), null, 3000) || await G(() => window.__G.save.quests.notes.includes("note_sal_receipt") || window.__G.save.reserved.some((i) => i.startsWith("note_sal_receipt"))), "the receipt rides in his pockets (unless you already hold it)");
+{ const c = await G(() => { const q = window.__G.pickups.find((x) => x.item.startsWith("warden_crate")); return [q.p.x, q.p.z]; });
+  await G(([x, z]) => window.__g.tp(x + 0.6, z + 0.6), c); await p.waitForTimeout(500); await shot("b16-crate-dock", 0); await p.keyboard.press("e"); await p.waitForTimeout(400); }
+log(await G(() => window.__G.pack.some((i) => i.startsWith("warden_crate"))), "the crate is in the pack");
+log(await G(() => ["heavy", "over"].some((c) => document.querySelector(".h3-load")?.classList.contains(c))), "it's heavy: you waddle", await G(() => document.querySelector(".h3-load")?.className));
+log(await readTab("The Warden's Crate", "c/o The Vault", "b17-crate-label"), "clicking the crate reads its label");
+{ const ex = await G(() => window.__g.exits().find((e) => e.id === "hatch")); await G(([x, z]) => window.__g.tp(x + 10, z - 4), [ex.x, ex.z]); await p.waitForTimeout(400); await G(([x, z]) => window.__g.tp(x, z), [ex.x, ex.z]); }
+log(await until(() => window.__G.scene === "bunker", null, 20000), "home with the crate");
+await p.waitForTimeout(700); await p.keyboard.press("e"); await p.waitForTimeout(400); await closeAll();
+await go3("radio"); await p.keyboard.press("e"); await p.waitForSelector(".panel.npc");
+log(/Steam's lifting the stencil/.test(await p.locator(".panel.npc").innerText()) && /Behind the armchair/.test(await p.locator(".panel.npc").innerText()), "Dial reads the pencil under the stencil"); await shot("b18-crate-dial");
+await closeAll();
+await go3("barney"); log(/wall panel/.test(await p.locator("#hp").innerText()), "the prompt by the armchair is the panel now");
+await shot("b19-panel-before", 100);
+{ const m0 = await G(() => window.__G.save.money), cap0 = await G(() => document.querySelector(".home-stash")?.textContent);
+  await p.keyboard.press("e"); await p.waitForTimeout(1500); await shot("b20-panel-filing", 0);
+  log(await until(() => /You found the filing/.test(document.querySelector(".panel.npc")?.textContent ?? ""), null, 8000), "the panel opens on the filing; Barney, not getting up");
+  await shot("b21-barney-filing");
+  const s = await G(() => ({ money: window.__G.save.money, q: window.__G.save.quests }));
+  log(s.q.done.includes("dial_crate") && s.money === m0 + 80 && s.q.notes.includes("note_trust_page") && s.q.unlocks.includes("codex:tip9") && s.q.unlocks.includes("stash:trust"), "Follow the Crate pays 80, the Trust page, the ninth tip and a shelf", `stash ${cap0}`);
+  log(await p.locator('button[data-a="say:barney-whose"]').count() === 1, "you can ask whose it is");
+  await p.click('button[data-a="say:barney-whose"]'); await p.waitForTimeout(300);
+  log(/Senior Manager/.test(await p.locator(".panel.npc").innerText()) && /Whose is it/.test(await p.locator(".panel.npc").innerText()), "\"Ask me when you're a Senior Manager.\""); await shot("b22-whose");
+  await p.keyboard.press("Escape"); }
+log(await until(() => /An investor has been asking after a certain exile/.test(document.querySelector(".panel.headline")?.textContent ?? ""), null, 4000), "the demo ends on Dial's investor headline");
+await shot("b23-headline");
+await p.keyboard.press("Escape"); await p.waitForTimeout(300);
+await p.keyboard.press("j"); await p.waitForSelector(".panel.qlog"); await p.click('.mb3 button[data-tab="notes"]').catch(() => {}); await p.waitForTimeout(300);
+{ const t = await p.locator(".panel.qlog").innerText(); log(/Trust Ledger, Page One/.test(t) && /Trust/.test(t), "the Trust page and the ninth tip are in Notes"); }
+await shot("b24-notes-trust"); await closeAll();
+// the Hedge: the receipt read, then a wager Sal judged as won (setup: the judged result, as a raid would leave it)
+await G(() => { const s = window.__G.save; s.quests.notes.push("note_sal_receipt"); s.econ.lastWager = { id: "haul300", stake: 25, won: true, paid: 50, raid: "won-raid" }; localStorage.setItem("bv_g1", JSON.stringify(s)); });
+await p.goto(`${BASE}/game.html?dev`); await p.waitForFunction(() => window.__G?.scene === "bunker" && window.__g?.home, null, { timeout: 120000 }); await p.waitForTimeout(1200); await closeAll();
+{ const s = (await G(() => window.__g.home.stations())).find((q) => q.id === "sal"); await G(([x, z]) => window.__g.home.pos.set(x, 0, z), [s.x, s.z + 1.7]); await p.waitForTimeout(350); }
+await p.keyboard.press("e"); await p.waitForSelector(".panel.npc");
+log(await p.locator('button[data-a="q:turnin:sal_hedge"]').count() === 1, "a won wager and the receipt make the Hedge ready");
+{ const m0 = await G(() => window.__G.save.money); await p.click('button[data-a="q:turnin:sal_hedge"]'); await p.waitForTimeout(400);
+  const t = await p.locator(".panel.npc").innerText(); log(await G(() => window.__G.save.money) === m0 + 16 && /I'm not a monster. I'm a notary/.test(t), "the Hedge pays 16: \"Fifteen back, and one for interest\"");
+  log(/Partner's Line/.test(t), "Partner's Line is in Sal's book"); await shot("b25-hedge-done"); }
+await closeAll();
+
 if (errs.length) { console.log("page errors:", errs.slice(0, 5)); failed++; }
 await b.close();
 console.log(failed ? `\n${failed} failed` : "\nall passed");
