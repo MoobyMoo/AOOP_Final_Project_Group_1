@@ -24,8 +24,8 @@ import { itemType, own } from "../loot/instances";
 import { itemDef, mulberry32 } from "../loot/tables";
 import { placeItem, giveItem, sortPack } from "../loot/raidloot";
 import { createSearch } from "../loot/search";
-import { block } from "../world/grid";
-import { groundHeight } from "../world/terrain";
+import { block, zoneAt } from "../world/grid";
+import { groundHeight, meshHeightMax } from "../world/terrain";
 import { isBoss } from "../ai/boss";
 import { asset as kitAsset } from "../world/kit_build";
 import { kitMaterial } from "../world/kitutil";
@@ -33,7 +33,7 @@ import { labelMat, setLabel } from "./labels";
 import { supplyDropIn, supplyDropArea } from "../world/interact";
 import { floatText, burst } from "../../fx";
 import { npcRig, NPCS, CHATTER } from "./npcs";
-import { keeperCampModel, cellarModel } from "./props";
+import { keeperCampModel, cellarModel, KEEPER_DECK_R } from "./props";
 import { dialogueHtml, esc, noteTagHtml, questLogHtml, trackerHtml } from "./dialogue";
 import { menuPages, refreshPage } from "../ui/menubar";
 import { tutorialRaidStart, tutorialRaidStep, tutorialRaidEnd } from "./tutorial";
@@ -97,7 +97,12 @@ export function storyRaidStart() {
   keeper?.camp.removeFromParent(); keeper?.rig.root.removeFromParent(); keeper = null;
   const k = STORY_SOCKETS.keeperCamp;
   if (inDemo(k.x, k.z)) {
-    const camp = keeperCampModel(), gy = groundHeight(k.x, k.z); camp.position.set(k.x, gy, k.z); camp.rotation.y = k.yaw; camp.userData.perRaid = true; G.stage.scene.add(camp);
+    // the deck stands on stilts in the swamp: its top clears the water line and every bit of drawn ground under it (it sat
+    // 0.5 u under the water, G1.5 council packet). The deck is low cover you talk across, not walk onto
+    let top = (zoneAt(k.x, k.z)?.water ?? -1e9) + 0.08;
+    for (let r = 0; r <= KEEPER_DECK_R + 0.4; r += 0.4) for (let a = 0; a < 6.28; a += 0.5) top = Math.max(top, meshHeightMax(k.x + Math.cos(a) * r, k.z + Math.sin(a) * r, 0.4) + 0.15); // the 0.1 u deck slab clears it by 0.05
+    const camp = keeperCampModel(), gy = top; camp.position.set(k.x, gy, k.z); camp.rotation.y = k.yaw; camp.userData.perRaid = true; G.stage.scene.add(camp);
+    block(k.x, k.z, KEEPER_DECK_R + 0.05, false); // the deck (and the table, basket and poles on it)
     const rig = npcRig("keeper"); rig.root.position.set(k.x, gy, k.z); rig.root.rotation.y = k.yaw; rig.root.userData.perRaid = true; G.stage.scene.add(rig.root);
     block(k.x, k.z, 0.5, true); // the Keeper stands their ground: you walk round, not through
     keeper = { rig, camp, x: k.x, z: k.z, yaw: k.yaw };
@@ -152,7 +157,7 @@ export function storyStep(dt: number) {
   if (keeper) {
     const d = flat(G.pp, keeper);
     if (panel && d > 3.4) closePanel();
-    else if (!panel && !G.bot && d < 2.1 && !G.zipping) { hud.prompt("E · Talk to the Grove Keeper"); if (G.intent.interact) openKeeper(); }
+    else if (!panel && !G.bot && d < KEEPER_DECK_R + 1.0 && !G.zipping) { hud.prompt("E · Talk to the Grove Keeper"); if (G.intent.interact) openKeeper(); }
   }
   // the Radio Operator
   if (radioT > 0 && (radioT -= dt) <= 0) { const q = trackedQuest(G.save); hud.toast(`📻 <b>Dial:</b> ${esc(q?.hint ?? CHATTER[G.save.raids % CHATTER.length])}`); sfx("notice"); }

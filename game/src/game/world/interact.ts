@@ -98,7 +98,7 @@ function updateZip(dt: number) {
   const z = G.zipping!; z.t += dt * 16 / z.len; const k = Math.min(1, z.t);
   const { a, b } = zipEnds(), zp = zipAnchors();
   G.pp.copy(a).lerp(b, k); G.pp.y -= Math.sin(k * Math.PI) * 1.2; G.moveYaw = Math.atan2(b.x - a.x, b.z - a.z); G.vel.set(0, 0, 0);
-  if (zp.handle) zp.handle.position.copy(zp.a).lerp(zp.b, k);
+  if (zp.handle) zp.handle.position.copy(K.zipCable(zp.a, zp.b, k)); // the trolley rides the sagging cable
   if (G.rng() < 0.3) sfx("whirr", 0.3);
   if (k >= 1) { G.zipping = null; G.pp.set(b.x, groundHeight(b.x, b.z + 1.6), b.z + 1.6); sfx("step"); if (zp.handle) zp.handle.position.copy(zp.a); }
 }

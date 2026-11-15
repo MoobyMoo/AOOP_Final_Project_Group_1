@@ -13,10 +13,10 @@ if (["5318", "5340"].includes(new URL(base).port)) throw new Error("ports 5318 a
 mkdirSync(out + "/crops", { recursive: true });
 const b = await chromium.launch({ executablePath: "/usr/bin/chromium", args: ["--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist"] });
 const errs = [];
-async function open(extra = "") {
+async function open(extra = "", peace = true) {
   const p = await b.newPage({ viewport: { width: 1600, height: 900 } });
   p.on("pageerror", (e) => errs.push(String(e))); p.on("console", (m) => { if (m.type() === "error" && !m.text().includes("404")) errs.push(m.text()); });
-  await p.goto(`${base}/game.html?fresh=1&raid=1&peace=1&glitch=1&seed=${seed}${extra}`);
+  await p.goto(`${base}/game.html?fresh=1&raid=1${peace ? "&peace=1" : ""}&glitch=1&seed=${seed}${extra}`);
   await p.waitForFunction(() => window.__g?.world?.() && window.__glitch, null, { timeout: 90000 }); await p.waitForTimeout(2000);
   return p;
 }
@@ -36,6 +36,34 @@ if (!at || flag("check")) {
   for (const f of fs) { if (order[f.sev] > 1 || f.src === "asset") continue; if (kept.some((k) => Math.hypot(k.x - f.x, k.z - f.z) < 3)) continue; kept.push(f); }
   spots = kept.slice(0, maxCrops).map((f, i) => ({ name: `${String(i).padStart(2, "0")}_${f.cat}_${f.k.replace(/[^a-z0-9_|-]/gi, "").replace(/\|/g, "-").slice(0, 28)}`, x: f.x, y: f.y, z: f.z }));
   r.crops = spots; writeFileSync(`${out}/glitch.json`, JSON.stringify(r, null, 1));
+  // characters inside characters: a scripted fight in the foreman's yard with real keys (--no-fight skips it). The hero is
+  // kept alive, walks into the foreman and his escorts, rolls into them and reloads mid-fight; every frame is sampled
+  if (!flag("no-fight")) {
+    const f = await open("", false), secs = Number(arg("fight", 24));
+    await f.evaluate(() => { const g = window.__g; g.tp(1, 41.5); setInterval(() => { g.G.hp = g.G.maxHp; g.G.alive = true; }, 100); window.__glitch.fightStart(); });
+    const held = new Set();
+    const hold = async (want) => { for (const k of ["w", "a", "s", "d"]) { if (want.has(k) && !held.has(k)) { await f.keyboard.down(k); held.add(k); } else if (!want.has(k) && held.has(k)) { await f.keyboard.up(k); held.delete(k); } } };
+    for (let t = 0; t < secs * 4; t++) {
+      const v = await f.evaluate(() => {
+        const g = window.__g, G = g.G, gl = window.__glitch, live = G.enemies.filter((e) => e.group === "plantation-boss" && !e.down);
+        const tgt = live.find((e) => e.tag === "plantation-foreman") ?? live[0]; if (!tgt) return null;
+        const a = gl.screenOf(G.pp.x, G.pp.y + 1, G.pp.z), b = gl.screenOf(tgt.p.x, tgt.p.y + 1, tgt.p.z); return { dx: b.x - a.x, dy: b.y - a.y };
+      });
+      if (!v) break;
+      const want = new Set(); if (v.dy < -12) want.add("w"); if (v.dy > 12) want.add("s"); if (v.dx < -12) want.add("a"); if (v.dx > 12) want.add("d");
+      await hold(want);
+      if (t % 12 === 6) await f.keyboard.press("Space"); if (t % 20 === 10) await f.keyboard.press("r");
+      await f.waitForTimeout(250);
+    }
+    await hold(new Set());
+    const fr = await f.evaluate(() => window.__glitch.fightStop()); await f.close();
+    r.findings.push(...fr.findings); r.fight = { frames: fr.frames, findings: fr.findings.length };
+    const count = (k) => r.findings.reduce((m, x) => { m[x[k]] = (m[x[k]] ?? 0) + 1; return m; }, {});
+    r.bySev = count("sev"); r.byCat = count("cat");
+    console.log(`fight probe: ${fr.frames} frames, ${fr.findings.length} overlaps`); for (const x of fr.findings) console.log(`${x.sev.padEnd(7)} ${x.cat.padEnd(8)} ${String(x.x).padStart(7)},${String(x.z).padStart(7)}  ${x.what}`);
+    console.log("with the fight: by severity", JSON.stringify(r.bySev), "by category", JSON.stringify(r.byCat));
+    writeFileSync(`${out}/glitch.json`, JSON.stringify(r, null, 1));
+  }
 }
 if (at) spots = at.split(";").filter(Boolean).map((s) => { const [name, xyz] = s.split(":"), [x, z, y] = xyz.split(",").map(Number); return { name, x, z, y }; });
 async function crops(page, tag) {
