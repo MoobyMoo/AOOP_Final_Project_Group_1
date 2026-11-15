@@ -414,5 +414,41 @@
   "tris": 1356,
   "islands": 16,
   "ground_z": 0.0
+ },
+ "bottle_note": {
+  "pass": true,
+  "errors": [],
+  "warnings": [],
+  "tris": 492,
+  "islands": 6,
+  "ground_z": 0.0
+ },
+ "empty_bottle": {
+  "pass": true,
+  "errors": [],
+  "warnings": [],
+  "tris": 248,
+  "islands": 3,
+  "ground_z": 0.0
+ },
+ "voucher": {
+  "pass": true,
+  "errors": [],
+  "warnings": [
+   "hidden back-to-back faces: voucher (41 pairs) - delete to save tris"
+  ],
+  "tris": 172,
+  "islands": 7,
+  "ground_z": 0.0
+ },
+ "warden_crate": {
+  "pass": true,
+  "errors": [],
+  "warnings": [
+   "hidden back-to-back faces: warden_crate (25 pairs) - delete to save tris"
+  ],
+  "tris": 1424,
+  "islands": 48,
+  "ground_z": 0.0
  }
 }

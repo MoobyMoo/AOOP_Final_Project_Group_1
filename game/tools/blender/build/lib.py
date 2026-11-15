@@ -759,6 +759,15 @@ class Asset:
     def point(self, name, pos):
         self.points[name] = Vector(pos)
 
+    def label(self, name, M, w, h, col="#f2ead8", parent=None, mat="matte"):
+        """a w x h quad in the plane M (local +x = the reading direction, +y = up, +z = out), as its own part, for text
+        the game writes: the only geometry in the kit with UVs. They are laid so that a default three.js CanvasTexture
+        (flipY on) reads upright: u runs along +x, v is 0 at the top. Its origin is the quad's centre."""
+        g = self.part(name, tuple(M @ Vector((0, 0, 0))), mat, parent=parent)
+        g.emit(([(-w / 2, -h / 2, 0), (w / 2, -h / 2, 0), (w / 2, h / 2, 0), (-w / 2, h / 2, 0)], [[0, 1, 2, 3]], [0]), col, M, jit=0.0, flat=True)
+        g.UV = [[(0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)]]
+        return g
+
     def chunk(self, mat="matte"):
         """a loose Geo sharing this asset's rng; turn it into a part with adopt() or merge it with Geo.absorb()"""
         return Geo(self.rng, mat)
@@ -910,6 +919,11 @@ def to_blender(asset, coll):
         me.color_attributes.active_color = ca
         me.color_attributes.render_color_index = 0
         me.normals_split_custom_set([n for row in g.N for n in row])
+        if getattr(g, "UV", None):                       # a label quad (Asset.label): the one place this kit has UVs
+            uvl = me.uv_layers.new(name="UVMap")
+            for poly in me.polygons:
+                for li, uv in zip(poly.loop_indices, g.UV[poly.index]):
+                    uvl.data[li].uv = uv
         me.materials.append(material(getattr(g, "matname", None) or g.mat))
         me.validate(clean_customdata=False)
         ob = bpy.data.objects.new(name, me)
@@ -972,7 +986,7 @@ def export_glb(path):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_yup=True, export_apply=False, export_extras=True,
                               export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_active_vertex_color_when_no_material=True,
-                              export_texcoords=False, export_normals=True, export_tangents=False, export_materials="EXPORT",
+                              export_texcoords=True, export_normals=True, export_tangents=False, export_materials="EXPORT",
                               export_animations=False, export_skins=False, export_morph=False, export_cameras=False, export_lights=False)
     return os.path.getsize(path)
 

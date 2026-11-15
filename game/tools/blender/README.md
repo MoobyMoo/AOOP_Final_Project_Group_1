@@ -568,3 +568,59 @@ driven part is a direct child of the asset. `roulette_top` is bare, like the kit
 lathe that starts at its outer rim and is capped lays that cap across everything inside it: run the profile pole to
 pole. A wrapper band and the stack it wraps share their bottom plane: sink the band 4 mm. A rail flush with the edge
 of the floor it frames shares that edge's plane: stand it 5 mm proud.
+
+## The story plants (`build/vault_story.py`, `build/g_story.py`, `build/g_factions.py`, `tools/items/models_story.py`, `tools/blender/plants/`)
+
+The story bible's demo props. The contract is `research/story/PLANT_MODELS.md`; the game side is
+`src/game/story/plants.ts` (the vault), `src/game/world/storyprops.ts` (the island), `src/game/story/raid.ts`
+(R-1's tape and the pod's voucher) and `src/game/story/labels.ts` (the text).
+
+```
+B=/home/moo/.local/bin/blender
+cp public/models/build/vault.glb /tmp/vault_head.glb; cp tools/blender/build/manifest/vault.json /tmp/vault_manifest_head.json
+for g in vault story factions; do $B -b --factory-startup --python-exit-code 1 --python tools/blender/build/build.py -- --group $g; done
+cp public/models/build/vault.glb /tmp/vault_new.glb                                                           # then put the committed fac_desk back, as in the factory section
+python3 tools/blender/build/glb_graft.py /tmp/vault_new.glb /tmp/vault_head.glb public/models/build/vault.glb fac_desk
+python3 tools/blender/build/merge_manifest.py
+IDS=warden_crate,empty_bottle,bottle_note,voucher
+$B -b --factory-startup --python-exit-code 1 --python tools/items/build.py -- --only $IDS
+$B -b spikes/items/items_preview.blend --python-exit-code 1 --python tools/items/render.py && python3 tools/items/compose.py --only $IDS
+tools/blender/plants/gate.sh                                                                                  # asset QA, coplanar, fresh import, three.js checks
+npm run build && npx vite preview --host 127.0.0.1 --port <a free one> --strictPort &
+BASE=http://127.0.0.1:<port> node tools/plantcheck.mjs --shots /tmp/plant_caps                                # the models in the running game
+$B -b --factory-startup --python-exit-code 1 -P tools/blender/plants/render_plants.py -- /tmp/plant_shots 640
+python3 tools/blender/plants/sheet_plants.py /tmp/plant_shots /tmp/plant_caps research/look/plants            # review_sheet.png and its strips
+```
+
+**Label quads.** Text is the game's, not the model's. `Asset.label(name, M, w, h, col, parent)` (`build/lib.py`) makes
+a part that is one quad with UVs, named `*_label`; the kit ingest (`world/kit_build.ts`) keeps `uv` on parts with that
+name and on no others. The UVs are laid so a default three.js `CanvasTexture` reads upright: u to the reader's right,
+v up the text. `story/labels.ts` `labelMat()` draws the canvas and `setLabel()` puts it on the quad. A label with baked
+paint under it (the billboard) is simply hidden. `plants/check_glb.mjs` checks every quad's facing, u and v.
+
+| Asset | File | Tris | Named nodes | Origin and size |
+|---|---|---|---|---|
+| `wall_panel_newer` | `vault.glb` | 286 | `panel_recess`, `panel_leaf` (and its brass, `panel_leaf_gloss`, under it) | On the wall line at the floor, the piece at +z. 1.71 x 2.6, 0.33 proud (0.43 with its rail), 0.17 back into the wall. The leaf's origin is its left hinge, (-0.84, 0, 0.33): `rotation.y` 0 shut, -1.9 open |
+| `filing_crate` | `vault.glb` | 94 | `filing_label` (0.30 x 0.10, on the front) | On the floor at its centre. 0.44 x 0.48 x 0.24. Twelve stand at x -0.5, 0, 0.5 and y 0.08, 0.64, 1.2, 1.76 (the shelves), z 0.16 |
+| `fac_bottle_rack` | `vault.glb` | 878 | `bottle_0..4` (`gloss`), `string_ball` | On the floor at its centre. 0.9 x 1.02 x 0.24 |
+| `wall_coat_hooks` | `vault.glb` | 744 | `hook_0..4` (`gloss`), `tag_0..4`, a `tag_N_label` under each tag | On the wall line at the floor. 1.0 wide, the rail 1.75 up, 0.13 proud. `tag_3` is blank with a drop on it; `tag_4` is Sal's luggage label |
+| `prop_newspaper` | `vault.glb` | 68 | `newspaper_label` (the masthead, 0.37 x 0.052) | Under its centre. 0.42 x 0.03 x 0.30 |
+| `story_brass_plate` | `story.glb` | 164 | none | On the ground under it; the plate's centre is 0.6 up, facing +z. Stand it 0.97 in front of the hatch's centre, on the collar |
+| `story_paperweight` | `story.glb` | 536 | none | Under it. 0.12 across, 0.17 high. All `gloss` |
+| `landmark_ferris` | `story.glb` | 2,072 | point `top` | At the waterline at the centre of its rock, face to +z. 18 m; the rock goes 1.5 down |
+| `landmark_billboard` | `story.glb` | 626 | `billboard_label` (5.8 x 2.8, hidden in the game) | At the sand between its two rocks. The board is 6 x 3, its centre 4.7 up |
+| `prop_tape_strip` | `factions.glb` | 94 | `tape_label` (0.036 x 0.25) | At the slot it hangs from, unrotated: put it on `npc_robot_r1`'s point `tape_slot` |
+| `prop_voucher` | `factions.glb` | 34 | none | Under its centre. 0.15 x 0.10: lay it on `cont_alien_pod`'s point `voucher_slot` |
+
+`npc_robot_r1` gained a brass printer slot on its chest and the point `tape_slot` (2,864 tris); `cont_alien_pod`
+gained the point `voucher_slot`. The story group is in `BUILD_GROUPS`, `build_all.sh` and `qa_all.sh`.
+
+**Items** (`models_story.py`): `warden_crate` 1,424 tris (the stencil and the pencil lines are geometry), `empty_bottle`
+248, `bottle_note` 492, `voucher` 172. `loot/ground.ts` and `ui/itemicon.ts` alias the three bottle notes to
+`bottle_note` and `note_alien_voucher` to `voucher`.
+
+**QA habits that bit here.** Stencil strokes laid on one plane z-fight where letters meet: `_stencil()` steps each
+stroke's thickness in a three-step cycle and roots every stroke inside the board. A lathe has no vertices mid-wall,
+so a painted band needs its own rings. A rock that stands in water needs an underside: a hemisphere stops at the
+waterline and shows as a floating lens through the sea. Check a wide shot's frame by projecting the model's points
+with the shot's camera before choosing where a landmark stands.
