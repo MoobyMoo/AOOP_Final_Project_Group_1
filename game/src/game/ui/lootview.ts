@@ -697,5 +697,5 @@ function onKey(e: KeyboardEvent) {
 }
 /** debug / test hooks: what the screen shows, by panel */
 /** for tests: `them` lists item types (instances carry "@id") */
-export const lootDebug = () => ({ open: !!root, target: target?.name ?? null, them: entries().map((e) => (e.revealed ? itemType(e.item) : "?")), sel: sel ? key(sel) : null, guns: G.save.guns.map((g) => g && { inst: g.inst, atts: { ...g.atts } }) });
+export const lootDebug = () => ({ open: !!root, target: target?.name ?? null, them: entries().map((e) => (e.revealed ? itemType(e.item) : "?")), revealAt: target?.search?.slots.map((q) => q.revealAt) ?? [], sel: sel ? key(sel) : null, guns: G.save.guns.map((g) => g && { inst: g.inst, atts: { ...g.atts } }) });
 void parseInst;

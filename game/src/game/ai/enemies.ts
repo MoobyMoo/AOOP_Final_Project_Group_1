@@ -265,7 +265,7 @@ export function updateEnemies(dt: number) {
   }
   for (const e of G.enemies) {
     const d = flat(e.p, G.pp);
-    e.active = d < 32 && G.raidT >= (e.wakeAt ?? 0); // staggered activation (A05)
+    e.active = e.still ? true : d < 32 && G.raidT >= (e.wakeAt ?? 0); // staggered activation (A05)
     e.flash = Math.max(0, e.flash - dt);
     windCue(e);
     if (e.down) {
@@ -284,6 +284,10 @@ export function updateEnemies(dt: number) {
     }
     if (!e.active) { e.rig.root.visible = d < 48; continue; }
     e.rig.root.visible = true;
+    if (e.still) { // a bench target: stands, flashes, takes hits; a "knock" target also slides back from them
+      if (e.still === "knock") { const nx = e.p.x + e.vel.x * dt, nz = e.p.z + e.vel.z * dt; if (walkable(nx, nz)) { e.p.x = nx; e.p.z = nz; } e.vel.multiplyScalar(Math.exp(-dt * 8)); e.p.y = standHeight(e.p.x, e.p.z); e.rig.root.position.copy(e.p); }
+      poseRig(e, dt); continue;
+    }
     if (e.fauna) { // a boar or a croc: ai/fauna.ts runs its states and sets its velocity; this moves and poses it
       const nx = e.p.x + e.vel.x * dt, nz = e.p.z + e.vel.z * dt;
       if (walkable(nx, nz)) { e.p.x = nx; e.p.z = nz; } else e.vel.multiplyScalar(0.3);
