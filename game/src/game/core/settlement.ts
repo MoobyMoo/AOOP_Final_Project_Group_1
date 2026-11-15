@@ -86,7 +86,7 @@ export function beginRaid(save: SaveV1, id: string, pack: string[], gear: Gear):
   next.activeRaid.rounds = addRounds(save.ammo, itemRounds(ownedItems(next))); next.activeRaid.spentRounds = noRounds();
   validateOwnership(next); return next;
 }
-const validRounds = (r: unknown): r is Rounds => !!r && typeof r === "object" && CALIBER_IDS.every(c => Number.isSafeInteger((r as Rounds)[c]) && (r as Rounds)[c] >= 0);
+const validRounds = (r: unknown): r is Rounds => !!r && typeof r === "object" && CALIBER_IDS.every(c => (r as Rounds)[c] === undefined || Number.isSafeInteger((r as Rounds)[c]) && (r as Rounds)[c] >= 0);
 /** rounds inside ammo item stacks, per caliber (each ammo item type is its caliber) */
 export function itemRounds(items: string[]): Rounds {
   const out = noRounds();
@@ -96,7 +96,7 @@ export function itemRounds(items: string[]): Rounds {
 const addRounds = (...list: Rounds[]): Rounds => { const out = noRounds(); for (const r of list) for (const c of CALIBER_IDS) out[c] += r[c] ?? 0; return out; };
 const subRounds = (a: Rounds, b: Rounds): Rounds => { const out = noRounds(); for (const c of CALIBER_IDS) out[c] = (a[c] ?? 0) - (b[c] ?? 0); return out; };
 /** an old save's single .45 count as a per-caliber ledger */
-export const asRounds = (v: unknown): Rounds => typeof v === "number" ? { ...noRounds(), ammo45: v } : validRounds(v) ? { ...v } : noRounds();
+export const asRounds = (v: unknown): Rounds => typeof v === "number" ? { ...noRounds(), ammo45: v } : validRounds(v) ? { ...noRounds(), ...v } : noRounds();
 export function checkpointRaid(save: SaveV1, checkpoint: Omit<RaidCheckpoint, "id" | "origin" | "introduced" | "rounds" | "spentRounds">): SaveV1 {
   if (!save.activeRaid) return save;
   const next = structuredClone(save);

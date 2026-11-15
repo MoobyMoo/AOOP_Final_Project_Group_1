@@ -21,6 +21,7 @@ export type Enemy = {
   gear?: Gear; gearSeed?: number;
   /** raid time it may wake (staggered activation, ai/encounters.ts); fauna = a hostile animal run by ai/fauna.ts */
   wakeAt?: number; fauna?: "boar" | "croc";
+  armed?: import('../ai/gunners').ArmedEnemy;
 };
 export type Rang = { p: THREE.Vector3; from: THREE.Vector3; dir: THREE.Vector3; t: number; out: number; mesh: THREE.Object3D; owner: Enemy; hitDone: boolean; back: boolean };
 /** anything you search with E (G1.5 rows 18, 27): a generic crate (tiered, fixed rewards), a typed container or a
@@ -72,6 +73,7 @@ export const G = {
   bot: false,
   /** this raid's rolled encounters (ai/encounters.ts): what spawned where, for the logs */
   encounters: [] as { id: string; count: number }[],
+  factionLog: { shots: { wild: 0, hired: 0, pirate: 0 }, alerts: 0, landings: 0, damage: {} as Record<string, number>, deathCause: null as string | null },
 };
 export const V = (x: number, z: number, y = 0) => new THREE.Vector3(x, y, z);
 export const flat = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);

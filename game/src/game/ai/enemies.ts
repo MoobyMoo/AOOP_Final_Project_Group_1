@@ -26,6 +26,8 @@ import { enemyGear, gearStats, visualGear } from "../loot/equipment";
 import { openDoorForEnemy } from "../world/buildings";
 import { BOSS, bossPockets, createBossBrain, stepBoss, isBoss, bossMarker, escortMayAttack, type BossBrain } from './boss';
 import { seedEnemyInventory } from '../loot/bodies';
+import { armEnemy, stepGunner } from './gunners';
+import { AI_PRESETS, type Faction } from './factions';
 
 const bossBrains = new Map<Enemy, BossBrain>();
 export { bossDamage, enemyHearingRange } from './boss';
@@ -101,6 +103,8 @@ export function spawnEnemies(set: number) {
       rig.dressBoss?.();
       e.hp = e.max = BOSS.hp; bossBrains.set(e, createBossBrain(e.home));
       seedEnemyInventory(e, G.rng, { weapon: 'boomerang', pockets: bossPockets(G.rng) });
+    } else if (s.gun && s.faction) {
+      armEnemy(e, s.faction, s.gun);
     } else {
       if (s.group === 'plantation-boss') e.hp = e.max = BOSS.escortHp;
       seedEnemyInventory(e, G.rng);
@@ -117,6 +121,13 @@ export function spawnDummy(x: number, z: number, hp = 48): Enemy {
   const e: Enemy = { id: nextId++, kind: "bandit", rig, p: V(x, z, standHeight(x, z)), vel: new THREE.Vector3(), face: Math.PI, hp, max: hp, state: "patrol", t: 0, actionT: 0, home: V(x, z), path: [], repath: 0, flash: 0,
     stolen: [], carry: [], zs: 3, quiet: 0, lastSeen: null, lostT: 0, rang: null, active: false, down: false, downT: 0, wakeAt: 1e9 };
   rig.root.position.copy(e.p); G.stage.scene.add(rig.root); G.enemies.push(e); return e;
+}
+export function spawnFaction(x: number, z: number, faction: Faction, gun: string, group: string, melee = false) {
+  const enemy = spawnDummy(x, z);
+  enemy.wakeAt = G.raidT; enemy.group = group; enemy.face = Math.PI;
+  enemy.gear = enemyGear(G.seed ^ enemy.id, 'bandit');
+  armEnemy(enemy, faction, gun, melee); enemy.rig.setGear?.(enemy.gear);
+  return enemy;
 }
 const onScreen = (p: THREE.Vector3) => { const v = p.clone().setY(p.y + 1).project(G.stage.camera); return Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.92 && v.z < 1; };
 const toPlayer = (e: Enemy) => V(G.pp.x - e.p.x, G.pp.z - e.p.z);
@@ -137,7 +148,7 @@ export function alertEnemy(e: Enemy, direct = false) {
   if (boss) { boss.alerted = true; if (e.state === 'patrol' || e.state === 'return') { boss.state = 'notice'; boss.timer = BOSS.reaction; e.state = 'notice'; mark(e); } return; }
   if (e.kind === "sleeper") { if (e.state === "sleep") { e.zs = 0; wake(e); } return; }
   if (e.state === "patrol" || e.state === "return") {
-    e.state = "notice"; e.t = e.kind === "bandit" ? ENEMY.bandit.notice : 0.35; mark(e); sfx("notice", 0.7);
+    e.state = "notice"; e.t = e.armed ? AI_PRESETS[e.armed.faction].reaction : e.kind === "bandit" ? ENEMY.bandit.notice : 0.35; mark(e); sfx("notice", 0.7);
     if (direct && e.group && GROUP_RINGS[e.group]) {
       const ring = GROUP_RINGS[e.group];
       if (flat(e.p, ring) < ring.r) for (const ally of G.enemies) if (ally !== e && ally.group === e.group && flat(ally.p, ring) < ring.r && !ally.down && ["patrol", "return"].includes(ally.state)) {
@@ -156,7 +167,7 @@ export function hearNoise(e: Enemy, loud: number, at?: THREE.Vector3) {
     if (e.zs <= 0) wake(e);
     return;
   }
-  if ((e.state === "patrol" || e.state === "return") && at) { e.lastSeen = at.clone(); alertEnemy(e, true); }
+  if ((e.state === "patrol" || e.state === "return") && at) { e.lastSeen = at.clone(); if (e.armed) e.armed.memoryAt = G.raidT; alertEnemy(e, true); }
 }
 function wake(e: Enemy) {
   for (let i = 0; i < 3; i++) { const z = e.rig.root.getObjectByName("z" + i); if (z) z.visible = false; }
@@ -239,6 +250,7 @@ export function updateEnemies(dt: number) {
     e.flash = Math.max(0, e.flash - dt);
     windCue(e);
     if (e.down) {
+      if (e.armed) { e.armed.glint.visible = false; e.armed.view.root.visible = false; }
       const boss = bossBrains.get(e); if (boss) boss.state = 'down';
       e.downT += dt; poseRig(e, dt);
       let stars = e.rig.root.getObjectByName('body-stars');
@@ -260,6 +272,7 @@ export function updateEnemies(dt: number) {
     }
     e.t -= dt;
     if (isBoss(e)) updateBoss(e, dt);
+    else if (e.armed) stepGunner(e, dt, { go: goTo, patrol, alert: alertEnemy, onScreen });
     else if (e.group === 'plantation-boss') updateEscort(e, dt, d);
     else switch (e.kind) { case "wild": wild(e, dt, d); break; case "bandit": bandit(e, dt, d); break; case "brute": brute(e, dt, d); break; case "sleeper": sleeper(e, dt, d); break; }
     if (e.kind !== "sleeper" || e.state !== "charge") {
@@ -267,7 +280,7 @@ export function updateEnemies(dt: number) {
       if (walkable(nx, nz)) { e.p.x = nx; e.p.z = nz; } else e.vel.multiplyScalar(0.3);
       collide(e.p, e.rig.bounds.radius * 0.8);
     }
-    e.vel.multiplyScalar(e.state === "chase" || e.state === "flee" || e.state === "kite" || e.state === "return" || e.state === "patrol" ? 1 : Math.exp(-dt * 8));
+    e.vel.multiplyScalar(e.state === "chase" || e.state === "flee" || e.state === "kite" || e.state === "return" || e.state === "patrol" || e.armed && ['reposition', 'reload'].includes(e.state) ? 1 : Math.exp(-dt * 8));
     e.p.y = standHeight(e.p.x, e.p.z);
     poseRig(e, dt);
   }
@@ -292,7 +305,16 @@ function poseRig(e: Enemy, dt: number) {
     case "stunned": action = "stunned"; break;
     default: action = sp > 0.3 ? (e.kind === "brute" || e.kind === "sleeper" ? "walk" : "run") : "idle";
   }
-  r.pose({ time: G.time + e.id, speed: sp, moveYaw: e.face, faceYaw: e.face, action: action as never, actionT: at, armed: "none", flash: e.flash > 0 ? 1 : 0 });
+  const armed = e.armed, view = armed?.view, long = view?.hold === 'two' && !!view.support;
+  const hold = long ? { support: view!.root.worldToLocal(view!.support!.getWorldPosition(new THREE.Vector3())), reach: view!.stockReach ?? 0, bore: 0.3, scale: 0.7 } : null;
+  if (armed && !e.down) { action = e.state === 'reload' ? 'reload' : e.state === 'cutlass' ? 'melee' : armed.fireT < 1 ? 'fire' : sp > 0.3 ? 'run' : 'idle'; at = e.state === 'reload' ? 0.5 : armed.fireT; }
+  r.pose({ time: G.time + e.id, speed: sp, moveYaw: e.face, faceYaw: e.face, action: action as never, actionT: at, armed: armed && !armed.melee ? long ? 'long' : 'pistol' : 'none', hold, flash: e.flash > 0 ? 1 : 0 });
+  if (view && !e.down) {
+    r.root.updateMatrixWorld(true);
+    const socket = r.sockets.handR.getWorldQuaternion(new THREE.Quaternion());
+    view.root.quaternion.copy(socket.invert()).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), e.face));
+    view.root.scale.setScalar(0.7);
+  }
   const boss = bossBrains.get(e);
   if (boss && !e.down) r.pose({ time: G.time, speed: sp, moveYaw: e.face, faceYaw: e.face, action: boss.state === 'windup' ? 'windup' : boss.state === 'recover' ? 'stunned' : sp > 0.3 ? 'walk' : 'idle', actionT: boss.state === 'windup' ? 0.6 * (1 - boss.timer / { throw: BOSS.throwWindup, swat: BOSS.swatWindup, slam: BOSS.slamWindup }[boss.attack]) : 0, armed: 'none', flash: e.flash > 0 ? 1 : 0 });
   void dt;

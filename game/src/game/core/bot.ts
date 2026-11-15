@@ -10,7 +10,7 @@ type Weapon = "pistol" | "melee" | "unknown";
 /** the range of the gun in hand (the Kingpin's when the view does not say) */
 const gunRange = (v: { player: { gun?: { range: number } } }) => v.player.gun?.range ?? KINGPIN.range;
 export type BotObservation = Omit<BotView, "exits" | 'enemies' | 'crates'> & {
-  enemies: (BotView['enemies'][number] & { boss?: boolean; escort?: boolean })[];
+  enemies: (BotView['enemies'][number] & { boss?: boolean; escort?: boolean; armed?: boolean; elite?: boolean; gunRange?: number })[];
   crates: (BotView['crates'][number] & { type?: ContainerType; area?: string })[];
   bodies?: (Point & { id: number })[];
   demo?: boolean;
@@ -55,6 +55,18 @@ export const BOT_POLICY = {
   melee: { approachRange: 9, mobileWildRange: 6, stamina: 20 },
   navigation: { repairStep: 0.125, repairNodes: 6000, bridgeCells: 3 },
 } as const;
+
+export function preparedResupply(stock: { rounds: number; healing: number; money: number; freeSlots: number }, prices: { ammo8: number; smoothie: number }): ('buyAmmo' | 'buySmoothie')[] {
+  const plan: ('buyAmmo' | 'buySmoothie')[] = [];
+  let money = stock.money, healing = stock.healing, rounds = stock.rounds, space = stock.freeSlots;
+  while (healing < 80 && space > 0 && prices.smoothie > 0 && money >= prices.smoothie) {
+    plan.push('buySmoothie'); healing += 40; space--; money -= prices.smoothie;
+  }
+  while (rounds < 96 && prices.ammo8 > 0 && money >= prices.ammo8) {
+    plan.push('buyAmmo'); rounds += 8; money -= prices.ammo8;
+  }
+  return plan;
+}
 
 export function createBot(opts: { greed: number; reactionLag: number; seed: number }): { tick(v: BotObservation, dt: number): BotInput; events: object[] } {
   const greed = Number.isFinite(opts.greed) ? Math.max(0, Math.min(1, opts.greed)) : 0.5;
@@ -106,6 +118,10 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
   function safe(v: BotObservation, point: Point): boolean {
     return v.enemies.every(enemy => {
       if (dead(enemy)) return true;
+      if (enemy.elite && ['patrol', 'return'].includes(enemy.state) && (greed < BOT_POLICY.boss.minGreed || !bossPrepared(v))) {
+        const currentDistance = distance(v.player, enemy), nextDistance = distance(point, enemy);
+        return nextDistance > 19.5 || currentDistance <= 19.5 && nextDistance >= currentDistance;
+      }
       if (!enemy.boss) return greed >= BOT_POLICY.boss.minGreed || enemy.kind !== 'sleeper' || enemy.awake || distance(point, enemy) > ENEMY.sleeper.wake + PLAYER.radius + 0.5;
       if (bossAllowed(v) || engagedBosses.has(enemy.id)) return true;
       const radius = Math.max(BOSS.sight, (v.player.shotNoise ?? KINGPIN.noise) * BOSS.hearing) + BOT_POLICY.boss.safetyMargin;
@@ -387,7 +403,7 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
     const away: [number, number] = [(v.player.x - enemy.x) / length, (v.player.z - enemy.z) / length];
     const side: [number, number] = [-away[1] * turn, away[0] * turn];
     const rangedBoss = enemy.boss && v.bossRoute === 'prepared' && BOT_POLICY.boss.preparedRangedDodge && length > BOSS.swatRange;
-    const options = rangedBoss || enemy.kind === "wild" || enemy.kind === "sleeper" ? [side, away, [-side[0], -side[1]]] : [away, side, [-side[0], -side[1]]];
+    const options = enemy.armed || rangedBoss || enemy.kind === "wild" || enemy.kind === "sleeper" ? [side, away, [-side[0], -side[1]]] : [away, side, [-side[0], -side[1]]];
     for (const vector of options) {
       const target = { x: v.player.x + vector[0] * PLAYER.roll.dist, z: v.player.z + vector[1] * PLAYER.roll.dist };
       if (!segment(v, v.player, target)) continue;
@@ -402,7 +418,8 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
 
   function combat(v: BotObservation, input: BotInput): boolean {
     const tactical = v.bossRoute === 'prepared';
-    const nearby = v.enemies.filter(enemy => !dead(enemy) && distance(v.player, enemy) <= Math.max(9, enemy.boss || tactical ? gunRange(v) : enemy.kind === "sleeper" && enemy.awake ? ENEMY.sleeper.charge : 0))
+    const nearby = v.enemies.filter(enemy => !dead(enemy) && distance(v.player, enemy) <= Math.max(9, enemy.armed || enemy.boss || tactical ? gunRange(v) : enemy.kind === "sleeper" && enemy.awake ? ENEMY.sleeper.charge : 0))
+      .filter(enemy => !enemy.elite || !['patrol', 'return'].includes(enemy.state) || greed >= BOT_POLICY.boss.minGreed && bossPrepared(v))
       .filter(enemy => !enemy.boss || greed >= BOT_POLICY.boss.minGreed)
       .filter(enemy => enemy.kind !== "sleeper" || enemy.awake || greed >= BOT_POLICY.boss.minGreed);
     for (const enemy of nearby) {
@@ -415,7 +432,7 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
     const ready = nearby.filter(enemy => now - threats.get(enemy.id)!.seen >= lag).sort((left, right) => (tactical && BOT_POLICY.boss.preparedEscortFirst ? Number(!!right.escort) - Number(!!left.escort) : 0) || distance(v.player, left) - distance(v.player, right) || left.id - right.id);
     for (const enemy of ready) {
       const threat = threats.get(enemy.id)!;
-      const range = enemy.boss ? tactical && BOT_POLICY.boss.preparedRangedDodge ? BOSS.throwRange : BOSS.swatRange : { wild: ENEMY.wild.rangMax, bandit: ENEMY.bandit.reach, brute: ENEMY.brute.slam, sleeper: ENEMY.sleeper.charge }[enemy.kind];
+      const range = enemy.gunRange ?? (enemy.boss ? tactical && BOT_POLICY.boss.preparedRangedDodge ? BOSS.throwRange : BOSS.swatRange : { wild: ENEMY.wild.rangMax, bandit: ENEMY.bandit.reach, brute: ENEMY.brute.slam, sleeper: ENEMY.sleeper.charge }[enemy.kind]);
       if (enemy.windup && threat.windup !== null && now - threat.windup >= lag && distance(v.player, enemy) <= range + PLAYER.radius && dodge(v, input, enemy)) return true;
     }
     const enemy = ready.find(candidate => v.los(v.player.x, v.player.z, candidate.x, candidate.z));
@@ -426,7 +443,7 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
     const range = distance(v.player, enemy);
     if (enemy.kind === "sleeper" && enemy.state !== "stunned") return false;
     const ordinary = !enemy.boss && !enemy.escort;
-    const meleeWindow = ordinary && range <= BOT_POLICY.melee.approachRange && (enemy.kind === 'bandit' || enemy.kind === 'wild' && (range <= BOT_POLICY.melee.mobileWildRange || ['rooted', 'throwing'].includes(enemy.state))) && (v.player.stamina ?? PLAYER.stamina.max) >= BOT_POLICY.melee.stamina && segment(v, v.player, enemy);
+    const meleeWindow = ordinary && (!enemy.armed || enemy.state === 'reload' || range < 1.5) && range <= BOT_POLICY.melee.approachRange && (enemy.kind === 'bandit' || enemy.kind === 'wild' && (range <= BOT_POLICY.melee.mobileWildRange || ['rooted', 'throwing'].includes(enemy.state))) && (v.player.stamina ?? PLAYER.stamina.max) >= BOT_POLICY.melee.stamina && segment(v, v.player, enemy);
     const recklessBoss = enemy.boss && v.bossRoute === 'unprepared' && BOT_POLICY.boss.unpreparedMelee && !bossPrepared(v);
     const melee = (range <= BRIEFCASE.reach + 0.3 || meleeWindow || recklessBoss || v.player.ammo + v.player.mag === 0) && (v.player.stamina ?? PLAYER.stamina.max) >= 4;
     if (melee) {
@@ -441,6 +458,10 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
         else return false;
       }
     } else {
+      if (enemy.armed) {
+        const side: [number, number] = [(enemy.z - v.player.z) / range * turn, -(enemy.x - v.player.x) / range * turn];
+        for (const direction of [side, [-side[0], -side[1]] as [number, number]]) if (segment(v, v.player, { x: v.player.x + direction[0] * 2, z: v.player.z + direction[1] * 2 })) { input.move = direction; break; }
+      }
       if (v.player.mag === 0 && v.player.ammo > 0 && !v.player.reloading) input.reload = true;
       const sleeperVulnerable = enemy.kind !== "sleeper" || !enemy.awake || enemy.state === "stunned";
       const quiet = greed < BOT_POLICY.boss.minGreed && v.enemies.some(candidate => candidate.kind === "sleeper" && !candidate.awake && !dead(candidate) && distance(v.player, candidate) <= KINGPIN.noise);
@@ -560,7 +581,7 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
     if (now - progressAt < 4) return;
     const key = goalKey(goal), attempts = (failures.get(key) ?? 0) + 1;
     failures.set(key, attempts);
-    log(v, "stuck", { goal: key, x: v.player.x, z: v.player.z, seconds: now - progressAt, action: attempts === 1 ? "repath" : "drop" });
+    log(v, "stuck", { goal: key, x: v.player.x, z: v.player.z, seconds: now - progressAt, action: attempts === 1 ? "repath" : "drop", waypoints: waypoints.slice(waypoint, waypoint + 3) });
     waypoints = []; waypoint = 0; pathAt = -Infinity; progressAt = now;
     if (attempts > 1) { blocked.set(key, now + 20); setGoal(undefined, v.player); }
     input.move = [0, 0];

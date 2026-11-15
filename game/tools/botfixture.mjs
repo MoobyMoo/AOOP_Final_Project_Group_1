@@ -11,6 +11,7 @@ export async function installFixtureLedger(page) {
         return `
           import { beginRaid } from '${process.cwd()}/src/game/core/settlement.ts';
           import { own, itemType } from '${process.cwd()}/src/game/loot/instances.ts';
+          import { gunOf, noRounds } from '${process.cwd()}/src/game/combat/guns.ts';
           export { itemType };
           export function begin(game) {
             game.pack = game.pack.map(own);
@@ -19,7 +20,12 @@ export async function installFixtureLedger(page) {
               enemy.carry = enemy.carry.map(own); enemy.stolen = enemy.stolen.map(own);
               if (enemy.gear) for (const slot of Object.keys(enemy.gear)) if (enemy.gear[slot]) enemy.gear[slot] = own(enemy.gear[slot]);
             }
-            const save = { ...game.save, ammo: game.ammo + game.mag };
+            const ammo = { ...noRounds(), ...game.reserve };
+            for (let index = 0; index < game.save.guns.length; index++) {
+              const gun = gunOf(game.save.guns[index]?.inst);
+              if (gun) ammo[gun.caliber] += game.loaded[index];
+            }
+            const save = { ...game.save, ammo };
             delete save.activeRaid;
             game.save = beginRaid(save, 'fixture-' + crypto.randomUUID(), game.pack, game.gear);
           }

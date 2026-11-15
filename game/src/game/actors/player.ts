@@ -205,7 +205,7 @@ export function updatePlayer(dt: number) {
 }
 const GUN_CAL = () => { const c = activeCaliber(); return c ? CALIBERS[c].name.toLowerCase() : "rounds"; };
 // enemy rounds (fireGun with team "enemy") land through hurtPlayer, so the roll contract and armour apply
-bulletHooks.hitPlayer = (from, damage) => { hurtPlayer(from, "gun", damage); };
+bulletHooks.hitPlayer = (from, damage, owner) => { hurtPlayer(from, `${owner?.armed?.faction ?? 'wild'} gun`, damage); };
 
 function moveVec(m: { x: number; z: number }) { return new THREE.Vector3(m.x, 0, m.z).applyAxisAngle(UP, G.stage.cam.yaw); }
 function move(d: THREE.Vector3) {
@@ -223,6 +223,8 @@ export function hurtPlayer(from: THREE.Vector3, src: string, dmg: number, steal?
   const crit = G.rng() < ENEMY_CRIT.chance;
   const n = protectPlayerHit(dmg * (crit ? ENEMY_CRIT.damage : 1), crit);
   G.hp = Math.max(0, G.hp - n); G.iframes = PLAYER.iframesHurt; G.hurtT = 0; G.log.hurt += n;
+  G.factionLog.damage[src] = (G.factionLog.damage[src] ?? 0) + n;
+  if (G.hp <= 0) G.factionLog.deathCause = src;
   G.painT = PLAYER.pain.time; useStamina(PLAYER.stamina.pain); G.sprinting = false;
   if (G.useItem) { G.useItem = null; hud.use(null); hud.toast("Interrupted!"); }
   const away = G.pp.clone().sub(from).setY(0).normalize();

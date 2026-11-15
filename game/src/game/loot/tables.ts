@@ -41,6 +41,8 @@ export const ITEMS: Record<string, ItemDef> = {
   vine_key: { id: "vine_key", name: "Vine Key", icon: "🗝️", rarity: "rare", value: 0, kind: "key", weight: 0.1 },
   radio_key: { id: "radio_key", name: "Radio Shack Key", icon: "🗝️", rarity: "rare", value: 0, kind: "key", weight: 0.1 },
   spring: { id: "spring", name: "Spring", icon: "🌀", rarity: "common", value: 11, kind: "part", weight: 0.5 },
+  factory_parts: { id: 'factory_parts', name: 'Prototype Factory Parts', icon: '⚙️', rarity: 'rare', value: 85, kind: 'part', weight: 0.8 },
+  cutlass: { id: 'cutlass', name: 'Rum Runner Cutlass', icon: '⚔️', rarity: 'uncommon', value: 38, kind: 'sell', weight: 1.1 },
   plantation_seal: { id: 'plantation_seal', name: 'Plantation Workshop Seal', icon: '🔩', rarity: 'rare', value: 0, kind: 'key', weight: 0.2 },
   // G1.5 population pass: animal drops and the small containers' junk and cash
   meat: { id: "meat", name: "Boar Meat", icon: "🍖", rarity: "common", value: 14, kind: "sell", weight: 1.0 },

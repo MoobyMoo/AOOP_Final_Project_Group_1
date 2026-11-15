@@ -49,13 +49,13 @@ assert(settleRaid(restoredRaid, "hatch", 2).gear.body === restored.body, "deploy
 // (pick up, slot, unslot, swap, draw), attachments on either gun, ammo stacks of every caliber, reloads and shots.
 // Every step checkpoints through the journal (it throws on an item vanishing or a round appearing without a source,
 // per caliber); every raid settles by extraction, quit or bonk and must conserve identities and rounds.
-const GUN_LOOT = ["peel_sprayer", "contraband_carbine", "coconut_cracker", "long_ledger", "hostile_takeover", "pocket_change"];
+const GUN_LOOT = ["peel_sprayer", "contraband_carbine", "coconut_cracker", "long_ledger", "hostile_takeover", "pocket_change", "zapper"];
 const PARTS = ["att_mag_ext", "att_mag_quick", "att_laser", "att_sight_2x", "att_grip_steady", "att_stock_crate", "att_muzzle_supp"];
-const STACKS = ["ammo45", "ammo_rifle", "ammo_shell", "ammo_sniper"];
+const STACKS = ["ammo45", "ammo_rifle", "ammo_shell", "ammo_sniper", "ammo_plasma"];
 for (let seed = 1; seed <= 150; seed++) {
   const random = mulberry32(seed), initial = load();
   initial.activeRaid = undefined; initial.settlements = [];
-  initial.ammo = { ammo45: 24, ammo_rifle: 30, ammo_shell: 6, ammo_sniper: 0 };
+  initial.ammo = { ...noRounds(), ammo45: 24, ammo_rifle: 30, ammo_shell: 6 };
   if (seed % 4 === 0) initial.guns[1] = { inst: own("bootleg_rifle"), atts: { sight: null, muzzle: null, mag: null, laser: null, grip: null, stock: own("att_stock_padded") } };
   const before = ownedItems(initial), pack: string[] = [], ground: string[] = [], consumed: string[] = [];
   let gear = { ...initial.gear };
@@ -104,7 +104,7 @@ for (let seed = 1; seed <= 150; seed++) {
   assert(ids(ownedItems(load())) === ids(ownedItems(result)), `settled reload seed ${seed}`);
 }
 { // calibers, switching and the draw (POLISH_FINDINGS 17)
-  const home = commitSave(migrate(null)); home.ammo = { ammo45: 5, ammo_rifle: 40, ammo_shell: 7, ammo_sniper: 0 };
+  const home = commitSave(migrate(null)); home.ammo = { ...noRounds(), ammo45: 5, ammo_rifle: 40, ammo_shell: 7 };
   home.guns[1] = { inst: own("contraband_carbine"), atts: { sight: null, muzzle: null, mag: null, laser: null, grip: null, stock: null } };
   G.save = beginRaid(home, "calibers", [], home.gear); G.scene = "raid"; G.alive = true; G.reloadT = -1; G.meleeT = -1; G.rollT = -1; G.useItem = null; G.equipping = null;
   G.reserve = { ...G.save.ammo }; G.loaded = [0, 0]; G.slot = 0; GUN.armed = true;
