@@ -27,7 +27,8 @@ run gorilla "gorilla: sleeper" p_body p_face p_vest p_sleepmask p_chain
 run gorilla "gorilla: boss" p_body p_face p_boss_plates p_boss_helmet
 for w in bowler tophat fedora cap hardhat pith beanie crown shades aviators monocle eyepatch goggles heartglasses banditmask satchel bigpack cratepack prop_briefcase prop_boomerang prop_sack prop_bandana \
   pot_helmet coconut_helmet warden_helmet snorkel leaf_vest life_jacket peel_jacket bamboo_plate coconut_cuirass warden_vest sack walkman walkman_nb radio_headset radio_headset_nb \
-  guard_helmet guard_plate; do
+  guard_helmet guard_plate \
+  tricorn pirate_bandana pirate_coat cutlass pirate_bandana_g eyepatch_g; do
   run wearables "wearable: $w" "$w"
 done
 exit $FAIL

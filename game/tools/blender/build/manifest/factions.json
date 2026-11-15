@@ -1,0 +1,92 @@
+{
+ "group": "factions",
+ "glb_bytes": 413548,
+ "assets": {
+  "prop_longboat": {
+   "tris": 1718,
+   "parts": [
+    "flag"
+   ],
+   "points": [
+    "chest",
+    "land",
+    "seat0",
+    "seat1",
+    "seat2",
+    "seat3",
+    "stern"
+   ],
+   "footprint": 1.2,
+   "blocksMove": true,
+   "blocksShot": false,
+   "tall": false,
+   "glow": 1.8,
+   "pitch": 4.5,
+   "heel": 5.0,
+   "length": 7.05,
+   "beam": 2.72,
+   "draft": 0.36
+  },
+  "cont_treasure": {
+   "tris": 1794,
+   "parts": [
+    "lid"
+   ],
+   "points": [
+    "mark"
+   ],
+   "footprint": 0.8,
+   "blocksMove": true,
+   "blocksShot": true,
+   "tall": false,
+   "glow": 1.8
+  },
+  "npc_robot_r1": {
+   "tris": 2840,
+   "parts": [
+    "eye",
+    "panel"
+   ],
+   "points": [
+    "mark"
+   ],
+   "footprint": 0.95,
+   "blocksMove": true,
+   "blocksShot": true,
+   "tall": false,
+   "glow": 1.8,
+   "eyeOn": "#ff5533"
+  },
+  "prop_saucer": {
+   "tris": 1386,
+   "parts": [
+    "lights"
+   ],
+   "points": [
+    "light",
+    "pod",
+    "smoke"
+   ],
+   "footprint": 3.0,
+   "blocksMove": true,
+   "blocksShot": true,
+   "tall": true,
+   "glow": 2.4
+  },
+  "cont_alien_pod": {
+   "tris": 1160,
+   "parts": [
+    "glow",
+    "lid"
+   ],
+   "points": [
+    "mark"
+   ],
+   "footprint": 0.6,
+   "blocksMove": true,
+   "blocksShot": true,
+   "tall": false,
+   "glow": 2.6
+  }
+ }
+}

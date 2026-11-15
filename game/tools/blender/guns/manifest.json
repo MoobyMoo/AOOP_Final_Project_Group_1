@@ -1313,5 +1313,91 @@
    "mag": "box_mag",
    "bipodDeploy": -100.0
   }
+ },
+ "zapper": {
+  "name": "The Zapper",
+  "class": "pistol",
+  "tier": "high",
+  "tris": 1536,
+  "tris_by_node": {
+   "frame": 1256,
+   "coil": 96,
+   "plunger": 96,
+   "mag": 88
+  },
+  "glb_bytes": 87684,
+  "bounds": [
+   [
+    -0.34,
+    -0.356,
+    -0.6
+   ],
+   [
+    0.34,
+    0.678,
+    0.9
+   ]
+  ],
+  "length": 1.5,
+  "nodes": [
+   "coil",
+   "frame",
+   "mag",
+   "plunger"
+  ],
+  "points": {
+   "muzzle_flash": [
+    0,
+    0.34,
+    0.933
+   ],
+   "eject": [
+    0.17,
+    0.37,
+    0.08
+   ]
+  },
+  "sockets": {
+   "socket_mag": {
+    "at": [
+     0.0,
+     -0.3,
+     -0.0774
+    ],
+    "rides": "mag"
+   },
+   "socket_sight": {
+    "at": [
+     0,
+     0.505,
+     0.11
+    ],
+    "rides": "body"
+   },
+   "socket_muzzle": {
+    "at": [
+     0,
+     0.34,
+     0.9
+    ],
+    "rides": "body"
+   },
+   "socket_rail": {
+    "at": [
+     0,
+     0.131,
+     0.56
+    ],
+    "rides": "body"
+   }
+  },
+  "pivots": {},
+  "extras": {
+   "moving": "plunger",
+   "travel": 0.08,
+   "mag": "mag",
+   "glow": "coil",
+   "glowMat": "zap_glow"
+  }
  }
 }

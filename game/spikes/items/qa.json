@@ -336,5 +336,83 @@
   "tris": 716,
   "islands": 8,
   "ground_z": 0.0
+ },
+ "ink": {
+  "pass": true,
+  "errors": [],
+  "warnings": [
+   "hidden back-to-back faces: ink (13 pairs) - delete to save tris"
+  ],
+  "tris": 380,
+  "islands": 7,
+  "ground_z": 0.0
+ },
+ "lockbox_epic": {
+  "pass": true,
+  "errors": [],
+  "warnings": [
+   "hidden back-to-back faces: lockbox_epic (22 pairs) - delete to save tris"
+  ],
+  "tris": 1366,
+  "islands": 25,
+  "ground_z": 0.0
+ },
+ "lockbox_fine": {
+  "pass": true,
+  "errors": [],
+  "warnings": [
+   "hidden back-to-back faces: lockbox_fine (16 pairs) - delete to save tris"
+  ],
+  "tris": 950,
+  "islands": 16,
+  "ground_z": 0.0
+ },
+ "lockbox_rare": {
+  "pass": true,
+  "errors": [],
+  "warnings": [
+   "hidden back-to-back faces: lockbox_rare (22 pairs) - delete to save tris"
+  ],
+  "tris": 1162,
+  "islands": 20,
+  "ground_z": 0.0
+ },
+ "lockbox_uncommon": {
+  "pass": true,
+  "errors": [],
+  "warnings": [
+   "hidden back-to-back faces: lockbox_uncommon (16 pairs) - delete to save tris"
+  ],
+  "tris": 1038,
+  "islands": 18,
+  "ground_z": 0.0
+ },
+ "machine_parts": {
+  "pass": true,
+  "errors": [],
+  "warnings": [
+   "hidden back-to-back faces: machine_parts (46 pairs) - delete to save tris"
+  ],
+  "tris": 900,
+  "islands": 5,
+  "ground_z": 0.0
+ },
+ "paper": {
+  "pass": true,
+  "errors": [],
+  "warnings": [
+   "hidden back-to-back faces: paper (20 pairs) - delete to save tris"
+  ],
+  "tris": 432,
+  "islands": 10,
+  "ground_z": 0.0
+ },
+ "premium_bunch": {
+  "pass": true,
+  "errors": [],
+  "warnings": [],
+  "tris": 1356,
+  "islands": 16,
+  "ground_z": 0.0
  }
 }

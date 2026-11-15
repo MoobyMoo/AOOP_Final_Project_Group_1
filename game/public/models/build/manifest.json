@@ -623,6 +623,98 @@
     }
    }
   },
+  "factions": {
+   "glb_bytes": 413548,
+   "tris": 8898,
+   "assets": {
+    "prop_longboat": {
+     "tris": 1718,
+     "parts": [
+      "flag"
+     ],
+     "points": [
+      "chest",
+      "land",
+      "seat0",
+      "seat1",
+      "seat2",
+      "seat3",
+      "stern"
+     ],
+     "footprint": 1.2,
+     "blocksMove": true,
+     "blocksShot": false,
+     "tall": false,
+     "glow": 1.8,
+     "pitch": 4.5,
+     "heel": 5.0,
+     "length": 7.05,
+     "beam": 2.72,
+     "draft": 0.36
+    },
+    "cont_treasure": {
+     "tris": 1794,
+     "parts": [
+      "lid"
+     ],
+     "points": [
+      "mark"
+     ],
+     "footprint": 0.8,
+     "blocksMove": true,
+     "blocksShot": true,
+     "tall": false,
+     "glow": 1.8
+    },
+    "npc_robot_r1": {
+     "tris": 2840,
+     "parts": [
+      "eye",
+      "panel"
+     ],
+     "points": [
+      "mark"
+     ],
+     "footprint": 0.95,
+     "blocksMove": true,
+     "blocksShot": true,
+     "tall": false,
+     "glow": 1.8,
+     "eyeOn": "#ff5533"
+    },
+    "prop_saucer": {
+     "tris": 1386,
+     "parts": [
+      "lights"
+     ],
+     "points": [
+      "light",
+      "pod",
+      "smoke"
+     ],
+     "footprint": 3.0,
+     "blocksMove": true,
+     "blocksShot": true,
+     "tall": true,
+     "glow": 2.4
+    },
+    "cont_alien_pod": {
+     "tris": 1160,
+     "parts": [
+      "glow",
+      "lid"
+     ],
+     "points": [
+      "mark"
+     ],
+     "footprint": 0.6,
+     "blocksMove": true,
+     "blocksShot": true,
+     "tall": false,
+     "glow": 2.6
+    }
+   }
+  },
   "house": {
    "glb_bytes": 1270732,
    "tris": 19306,
@@ -2454,8 +2546,8 @@
    }
   },
   "vault": {
-   "glb_bytes": 1394028,
-   "tris": 29566,
+   "glb_bytes": 2044160,
+   "tris": 40622,
    "assets": {
     "vault_pod": {
      "tris": 3682,
@@ -2792,6 +2884,149 @@
      "blocksShot": false,
      "tall": false,
      "glow": 2.0
+    },
+    "fac_ripen": {
+     "tris": 2308,
+     "parts": [
+      "conveyor",
+      "heat_lamp",
+      "hopper",
+      "machine",
+      "output_tray",
+      "ripening_racks",
+      "roller_0",
+      "roller_1",
+      "roller_2",
+      "roller_3",
+      "roller_4",
+      "roller_5",
+      "tray_slot0",
+      "tray_slot1",
+      "tray_slot2",
+      "tray_slot3",
+      "tray_slot4",
+      "tray_slot5"
+     ],
+     "points": [],
+     "footprint": 1.5,
+     "blocksMove": true,
+     "blocksShot": false,
+     "tall": true,
+     "glow": 2.2
+    },
+    "fac_bottler": {
+     "tris": 2470,
+     "parts": [
+      "bottle_line",
+      "conveyor",
+      "filler_nozzle",
+      "hopper",
+      "machine",
+      "output_tray",
+      "roller_0",
+      "roller_1",
+      "roller_2",
+      "roller_3",
+      "roller_4",
+      "roller_5",
+      "roller_6",
+      "roller_7",
+      "roller_8",
+      "tray_slot0",
+      "tray_slot1",
+      "tray_slot2",
+      "tray_slot3",
+      "tray_slot4",
+      "tray_slot5"
+     ],
+     "points": [],
+     "footprint": 2.0,
+     "blocksMove": true,
+     "blocksShot": false,
+     "tall": true,
+     "glow": 1.8
+    },
+    "fac_scrappress": {
+     "tris": 2378,
+     "parts": [
+      "conveyor",
+      "hopper",
+      "machine",
+      "output_tray",
+      "press_bed",
+      "press_ram",
+      "roller_0",
+      "roller_1",
+      "roller_2",
+      "roller_3",
+      "roller_4",
+      "roller_5",
+      "tray_slot0",
+      "tray_slot1",
+      "tray_slot2",
+      "tray_slot3",
+      "tray_slot4",
+      "tray_slot5"
+     ],
+     "points": [],
+     "footprint": 1.5,
+     "blocksMove": true,
+     "blocksShot": false,
+     "tall": true,
+     "glow": 1.8
+    },
+    "fac_coupon": {
+     "tris": 1728,
+     "parts": [
+      "conveyor",
+      "coupon_stack",
+      "hopper",
+      "ink_tank",
+      "machine",
+      "output_tray",
+      "printer_roller_0",
+      "printer_roller_1",
+      "roller_0",
+      "roller_1",
+      "roller_2",
+      "roller_3",
+      "roller_4",
+      "roller_5",
+      "tray_slot0",
+      "tray_slot1",
+      "tray_slot2",
+      "tray_slot3",
+      "tray_slot4",
+      "tray_slot5"
+     ],
+     "points": [],
+     "footprint": 1.5,
+     "blocksMove": true,
+     "blocksShot": false,
+     "tall": true,
+     "glow": 1.8
+    },
+    "fence_roulette": {
+     "tris": 1688,
+     "parts": [
+      "roulette_top"
+     ],
+     "points": [],
+     "footprint": 0.3,
+     "blocksMove": false,
+     "blocksShot": false,
+     "tall": false,
+     "glow": 1.8
+    },
+    "fence_coin": {
+     "tris": 484,
+     "parts": [],
+     "points": [],
+     "footprint": 0.14,
+     "blocksMove": false,
+     "blocksShot": false,
+     "tall": false,
+     "glow": 1.8
     }
    }
   },
@@ -3024,6 +3259,6 @@
    }
   }
  },
- "total_tris": 245566,
- "total_bytes": 12290412
+ "total_tris": 265520,
+ "total_bytes": 13354092
 }

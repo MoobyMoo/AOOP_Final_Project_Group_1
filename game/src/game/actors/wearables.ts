@@ -35,6 +35,9 @@ export const WEARABLES: Wearable[] = [
   { id: "goggles", slot: "face", name: "Ski Goggles", rarity: "uncommon" }, { id: "heartglasses", slot: "face", name: "Heart Glasses", rarity: "rare" },
   { id: "banditmask", slot: "face", name: "Bandit Mask", rarity: "uncommon", hidesBrows: true },
   { id: "satchel", slot: "back", name: "Satchel", rarity: "common" }, { id: "bigpack", slot: "back", name: "Big Backpack", rarity: "uncommon" }, { id: "cratepack", slot: "back", name: "Banana Crate Pack", rarity: "rare" },
+  // Factions v0.2, the Rum Runners (their face piece is the eyepatch above; the cutlass is a hand prop: node "cutlass")
+  { id: "tricorn", slot: "head", name: "Rum Runner's Tricorn", rarity: "fine" }, { id: "pirate_bandana", slot: "head", name: "Rum Runner's Bandana", rarity: "common" },
+  { id: "pirate_coat", slot: "body", name: "Rum Runner's Coat", rarity: "uncommon" },
 ];
 export const DEFAULT_GEAR: Gear = { head: "bowler", face: "shades", body: "suit", back: "satchel", ears: null }; // the bound kit (loot/equipment.ts BOUND_KIT); the suit is the body itself
 /** recolourable zones of each wearable: main + accent map to palette regions (creator: LookExt.gear[slot].main / .accent) */
@@ -51,6 +54,7 @@ export const WEAR_ZONES: Record<string, { main: Region; accent?: Region }> = {
   leaf_vest: { main: "green", accent: "leaf" }, life_jacket: { main: "band", accent: "vest2" }, peel_jacket: { main: "yellow", accent: "prop2" },
   bamboo_plate: { main: "khaki", accent: "leather2" }, coconut_cuirass: { main: "wood2", accent: "prop" }, warden_vest: { main: "navy", accent: "banana" },
   sack: { main: "prop", accent: "prop2" }, walkman: { main: "band", accent: "metal" }, radio_headset: { main: "green", accent: "hat" },
+  tricorn: { main: "hat", accent: "red" }, pirate_bandana: { main: "red", accent: "white" }, pirate_coat: { main: "red", accent: "chain" }, cutlass: { main: "metal", accent: "gold" },
 };
 /** equipment instances are "id" or "id#durability" (contracts.ts Gear); these read both forms */
 export const baseId = (inst: string | null | undefined): string | null => inst ? inst.split(/[#@~]/)[0] : null;
