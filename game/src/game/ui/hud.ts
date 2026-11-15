@@ -19,6 +19,7 @@ import * as THREE from "three";
 import { G, flat, type Crate, type Enemy } from "../core/state";
 import { itemDef } from "../loot/raidloot";
 import { CLEARINGS } from "../world/layout";
+import { placeAt } from "../world/grid";
 import { drainEquipmentEvents, heardEnemies } from "../loot/equipment-actions";
 import { gearSummary, carryLimit } from "./equipui";
 import { iconHtml } from "./itemicon";
@@ -309,7 +310,7 @@ export const hud = {
     if (h !== lastArrows) { E.arrows.innerHTML = h; lastArrows = h; }
     // clock: the island's time of day (raid time runs it forward from 10:00) + area + raid time
     const m = Math.floor(G.raidT / 60), s = Math.floor(G.raidT % 60), day = 10 * 60 + Math.floor(G.raidT * 2), hh = Math.floor(day / 60) % 24, mm = day % 60;
-    const area = CLEARINGS.find((c) => c.id === G.area)?.name ?? "Exile Beach", key = `${hh}:${mm}|${area}|${m}:${s}`;
+    const area = CLEARINGS.find((c) => c.id === (G.area || placeAt(G.pp.x, G.pp.z)))?.name ?? "Exile Beach", key = `${hh}:${mm}|${area}|${m}:${s}`;
     if (key !== lastClock) { lastClock = key; (E.clock.children[0] as HTMLElement).textContent = `${hh}:${String(mm).padStart(2, "0")}`; (E.clock.children[1] as HTMLElement).textContent = area; (E.clock.children[2] as HTMLElement).textContent = `Raid time ${m}:${String(s).padStart(2, "0")}`; }
   },
 };

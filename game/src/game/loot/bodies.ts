@@ -41,3 +41,18 @@ export function bodySearch(enemy: LootEnemy): SearchSession | null {
 export function bodyContents(enemy: LootEnemy): readonly string[] {
   return bodySearch(enemy)?.slots.filter(slot => !slot.taken).map(slot => slot.item) ?? [];
 }
+
+/** what a knocked-out body is called on the looting screen: by who it was, not by the rig it wears. Armed enemies wear
+ *  the bandit rig whatever their faction (ai/enemies.ts spawnFaction), so the faction decides first: an armed wild
+ *  monkey was searched as a "Peel Gang bandit" (G1.5 council packet) */
+export type BodyOf = { kind: string; tag?: string; fauna?: string; armed?: { faction: string } | null };
+const FACTION_BODY: Record<string, string> = { wild: 'Armed wild monkey', hired: 'Hired Gun', pirate: 'Rum Runner' };
+const KIND_BODY: Record<string, string> = { wild: 'Wild monkey', bandit: 'Peel Gang bandit', brute: 'Plantation brute', sleeper: 'The Sleeper' };
+const FAUNA_BODY: Record<string, string> = { boar: 'Boar', croc: 'Crocodile' };
+export function bodyName(enemy: BodyOf | null | undefined): string {
+  if (!enemy) return 'Knocked-out monkey';
+  if (enemy.tag === 'plantation-foreman') return 'Foreman Knucklebark';
+  if (enemy.fauna) return FAUNA_BODY[enemy.fauna] ?? 'Animal';
+  if (enemy.armed) return FACTION_BODY[enemy.armed.faction] ?? KIND_BODY[enemy.kind] ?? 'Knocked-out monkey';
+  return KIND_BODY[enemy.kind] ?? 'Knocked-out monkey';
+}

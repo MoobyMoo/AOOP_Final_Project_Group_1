@@ -515,12 +515,13 @@ function sockets() {
   const marks: [string, number, number][] = [["start", START.x, START.z], ["hatch", POI.hatch.x, POI.hatch.z], ["coveBoat", POI.coveBoat.x, POI.coveBoat.z], ["raft", POI.raft.x, POI.raft.z], ["tunnel", POI.tunnelExit.x, POI.tunnelExit.z], ...PORTALS.filter((p) => portalOpen(p.id)).flatMap((p) => [[p.id + ":a", p.a.x, p.a.z], [p.id + ":b", p.b.x, p.b.z]] as [string, number, number][]), ...ZIPLINES.flatMap((z) => [[z.id + ":from", z.from.x, z.from.z + 3.2], [z.id + ":to", z.to.x, z.to.z]] as [string, number, number][]), ...SUPPLY_DROPS.map((q, i) => ["drop" + i, q.x, q.z] as [string, number, number])];
   for (const [n, x, z] of marks) { if (!inDemo(x, z)) continue; if (!walkable(x, z)) add("socket", "bug", x, z, n, `${n} mark is not walkable`, 0); else if (!reach(x, z)) add("socket", "bug", x, z, n, `${n} mark unreachable from the start`, 0); }
   // stranded nav pockets: open cells the start can't reach (everything open), 4+ cells big
-  const dgr = debugGrid() as unknown as { cells: Uint8Array; navStatic: Uint8Array; minX: number; minZ: number }, GWd = 316, seen = new Uint8Array(dgr.cells.length);
+  // (cells under a raid-time blocker, such as the Keeper's deck, are solid ground, not a pocket)
+  const dgr = debugGrid() as unknown as { cells: Uint8Array; navStatic: Uint8Array; navDyn: Uint8Array; minX: number; minZ: number }, GWd = 316, seen = new Uint8Array(dgr.cells.length);
   for (let i = 0; i < dgr.cells.length; i++) {
-    if (seen[i] || dgr.cells[i] !== 1 || dgr.navStatic[i]) continue;
+    if (seen[i] || dgr.cells[i] !== 1 || dgr.navStatic[i] || dgr.navDyn[i]) continue;
     const x = dgr.minX + (i % GWd) + 0.5, z = dgr.minZ + Math.floor(i / GWd) + 0.5; if (reach(x, z) || !inDemo(x, z)) continue;
     const q = [i]; seen[i] = 1; let n = 0;
-    for (let h = 0; h < q.length; h++) { const cur = q[h]; n++; for (const d of [1, -1, GWd, -GWd]) { const k = cur + d; if (k >= 0 && k < seen.length && !seen[k] && dgr.cells[k] === 1 && !dgr.navStatic[k] && !reach(dgr.minX + (k % GWd) + 0.5, dgr.minZ + Math.floor(k / GWd) + 0.5)) { seen[k] = 1; q.push(k); } } }
+    for (let h = 0; h < q.length; h++) { const cur = q[h]; n++; for (const d of [1, -1, GWd, -GWd]) { const k = cur + d; if (k >= 0 && k < seen.length && !seen[k] && dgr.cells[k] === 1 && !dgr.navStatic[k] && !dgr.navDyn[k] && !reach(dgr.minX + (k % GWd) + 0.5, dgr.minZ + Math.floor(k / GWd) + 0.5)) { seen[k] = 1; q.push(k); } } }
     if (n >= 4) add("socket", "minor", x, z, "nav", `${n}-cell nav pocket the start can't reach (an enemy pushed in there is stuck)`, n);
   }
   for (const g of gates) g.open = false;
