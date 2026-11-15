@@ -6,7 +6,7 @@
 // Activation: only enemies within 32 u think; at most 6 engaged at once. No wind-up may start off-screen (advisor 15).
 import * as THREE from "three";
 import { G, V, flat, type Enemy } from "../core/state";
-import { ENEMY, aimRang } from "../combat/weapons";
+import { ENEMY, PLAYER, aimRang } from "../combat/weapons";
 import { makeRangVisual } from "../combat/rangfx";
 import { createRig } from "../actors/rig";
 import { SPAWNS, GROUP_RINGS } from "../world/layout";
@@ -231,11 +231,30 @@ function separate() {
       const nx = d > 1e-4 ? dx / d : 1, nz = d > 1e-4 ? dz / d : 0, push = (m - d) / 2;
       a.p.x -= nx * push; a.p.z -= nz * push; b.p.x += nx * push; b.p.z += nz * push;
     }
-    const dx = a.p.x - G.pp.x, dz = a.p.z - G.pp.z, d = Math.hypot(dx, dz), m = ra + 0.4;
-    if (d < m && !(a.kind === "sleeper" && a.state === "charge")) { const nx = d > 1e-4 ? dx / d : 1, nz = d > 1e-4 ? dz / d : 0; a.p.x += nx * (m - d); a.p.z += nz * (m - d); }
+    // the player: a light body is pushed off them; a heavy one (a brute, the foreman) holds its ground and the player is
+    // pushed instead (the hero was drawn inside Foreman Knucklebark, G1.5 council c05b)
+    const dx = a.p.x - G.pp.x, dz = a.p.z - G.pp.z, d = Math.hypot(dx, dz), m = playerGap(a);
+    if (d < m && !(a.kind === "sleeper" && a.state === "charge") && !heavy(a)) { const nx = d > 1e-4 ? dx / d : 1, nz = d > 1e-4 ? dz / d : 0; a.p.x += nx * (m - d); a.p.z += nz * (m - d); }
   }
   for (const e of live) { collide(e.p, e.rig.bounds.radius * 0.8); e.p.y = waterlineOr(e, standHeight(e.p.x, e.p.z)); e.rig.root.position.copy(e.p); }
+  // then whatever overlap is left (a heavy body, or a light one the walls pushed back) moves the player out, last, so no
+  // character is ever drawn inside another. Not on the zipline, and not through the Sleeper's charge (it rams you)
+  if (!G.alive || G.zipping) return;
+  for (let pass = 0; pass < 2; pass++) for (const a of live) {
+    if (a.kind === "sleeper" && a.state === "charge") continue;
+    const dx = G.pp.x - a.p.x, dz = G.pp.z - a.p.z, d = Math.hypot(dx, dz), m = playerGap(a);
+    if (d >= m - 0.01) continue;
+    const nx = d > 1e-4 ? dx / d : Math.sin(G.moveYaw + Math.PI), nz = d > 1e-4 ? dz / d : Math.cos(G.moveYaw + Math.PI);
+    G.pp.x += nx * (m - d); G.pp.z += nz * (m - d); collide(G.pp, PLAYER.radius); G.pp.y = standHeight(G.pp.x, G.pp.z);
+  }
 }
+/** the player's body against other characters (a little under PLAYER.radius, so a melee hug still reads as contact) */
+const PLAYER_BODY = 0.4;
+/** big bodies don't get shoved by the player */
+const heavy = (e: Enemy) => e.rig.bounds.radius >= 0.8;
+/** how close the player's centre comes to an enemy's: a heavy body keeps its whole radius (the foreman's 1.2 u: at 0.8 of
+ *  it the hero still sank into his belly and arms; his swat reaches 2.7 u, a brute's slam 2.6, so every hit still lands) */
+export const playerGap = (e: Enemy) => (heavy(e) ? e.rig.bounds.radius : e.rig.bounds.radius * 0.8) + PLAYER_BODY;
 
 /** Fable's croc has its origin on the water line: in the swamp it rides the water, not the mud under it */
 function waterlineOr(e: Enemy, ground: number) { const w = e.fauna === "croc" ? zoneAt(e.p.x, e.p.z)?.water : undefined; return w !== undefined ? Math.max(ground, w) : ground; }
