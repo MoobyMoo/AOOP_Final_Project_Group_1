@@ -28,6 +28,7 @@ import { BOSS, bossPockets, createBossBrain, stepBoss, isBoss, bossMarker, escor
 import { seedEnemyInventory } from '../loot/bodies';
 import { armEnemy, stepGunner } from './gunners';
 import { AI_PRESETS, type Faction } from './factions';
+import { threatCue } from './telegraph';
 
 const bossBrains = new Map<Enemy, BossBrain>();
 export { bossDamage, enemyHearingRange } from './boss';
@@ -65,8 +66,9 @@ const windMat = new THREE.SpriteMaterial({ map: windTex, depthTest: false });
 const windMarks = new WeakMap<Enemy, THREE.Sprite>();
 /** the attack-ready cue: pops in when a wind-up starts, swells and beats faster until the hit lands */
 function windCue(e: Enemy) {
-  let m = windMarks.get(e);
   const boss = bossBrains.get(e);
+  if (!boss) { threatCue(e, ENEMY.sleeper.aim * 0.5); return; } // everyone but the foreman: ai/telegraph.ts (screen-sized symbol, charge lanes)
+  let m = windMarks.get(e);
   const total = boss ? { throw: BOSS.throwWindup, swat: BOSS.swatWindup, slam: BOSS.slamWindup }[boss.attack] : e.kind === "sleeper" ? ENEMY.sleeper.aim * 0.5 : ENEMY[e.kind].wind;
   const on = !e.down && e.active && (e.state === "windup" || (e.kind === "sleeper" && e.state === "aim" && e.t < total));
   if (!on) { if (m) m.visible = false; return; }

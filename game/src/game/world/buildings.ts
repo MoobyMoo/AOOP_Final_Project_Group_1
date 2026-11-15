@@ -113,7 +113,17 @@ function occludes(h: House, cam: THREE.Vector3, pt: THREE.Vector3) {
 }
 /** how dark the daylight is right now (0 = outside, 1 = deep inside a room) */
 export let darkK = 0;
-let base: { sun: number; hemi: number; bounce: number } | null = null;
+let base: { sun: number; hemi: number; bounce: number; sky: THREE.Color; ground: THREE.Color } | null = null;
+/** 0 on the surface, 1 in the grotto (eased): the cave's own light blend (G1.5 council fix round, track C) */
+let underK = 0;
+// The grotto: the judges read it as dimmed daylight (one brown value, long shared shadows, g11-g13). Underground the
+// directional light drops by UNDER_SUN on top of the dark-room cut, and a restrained cool fill (the hemisphere, tinted
+// blue-grey) takes over the ambient, so the warm local pools (fire, lanterns) and the crystals' cool ones carry the
+// shape. The judges' starting point was half; at half the cave floor went to 68-87% of the frame under luma 45 (master
+// 36-52%) and the paths stopped reading, so the cut is 30% with the fill up 60%: medians 48-52, the pools distinct.
+// ?usun= ?ufill= ?usky= tune it.
+const UQ = new URLSearchParams(location.search);
+const UNDER_SUN = Number(UQ.get("usun") ?? 0.3), UNDER_FILL = Number(UQ.get("ufill") ?? 0.6), UNDER_SKY = new THREE.Color("#" + (UQ.get("usky") ?? "9fb2dc")), UNDER_GROUND = new THREE.Color("#2e3440");
 const chest = new THREE.Vector3();
 /** start of a raid: doors as authored, cracked walls whole again unless the save keeps them open */
 export function resetHouses() {
@@ -126,12 +136,14 @@ export function resetHouses() {
       for (const k of c.chunks) { k.o.position.copy(k.p0); k.o.quaternion.copy(k.q0); k.rest = true; }
     }
   }
-  darkK = 0;
+  darkK = 0; restoreSky();
 }
+/** put the sky fill back to the surface colours (the vault and a new raid) */
+export function restoreSky() { if (base) { G.stage.hemi.color.copy(base.sky); G.stage.hemi.groundColor.copy(base.ground); } underK = 0; }
 const dq = new THREE.Quaternion(), ev = new THREE.Euler();
 /** per render frame: roof/wall fade, dark-room tint, door swing, flying debris */
 export function updateHouses(dt: number, under = false) {
-  const st = G.stage; base ??= { sun: st.sun.intensity, hemi: st.hemi.intensity, bounce: st.bounce.intensity };
+  const st = G.stage; base ??= { sun: st.sun.intensity, hemi: st.hemi.intensity, bounce: st.bounce.intensity, sky: st.hemi.color.clone(), ground: st.hemi.groundColor.clone() };
   chest.copy(G.pp).setY(G.pp.y + 1.1);
   let inside = false;
   for (const h of houses) {
@@ -154,7 +166,10 @@ export function updateHouses(dt: number, under = false) {
     }
   }
   darkK += ((under ? 1.45 : inside ? 1 : 0) - darkK) * Math.min(1, dt * 4); // the grotto is darker still: only its lamps and the cave mouth light it
-  st.sun.intensity = base.sun * (1 - 0.5 * darkK); st.hemi.intensity = base.hemi * (1 - 0.3 * darkK); st.bounce.intensity = base.bounce * (1 - 0.5 * darkK);
+  underK += ((under ? 1 : 0) - underK) * Math.min(1, dt * 4);
+  const dirK = 1 - UNDER_SUN * underK;
+  st.sun.intensity = base.sun * (1 - 0.5 * darkK) * dirK; st.hemi.intensity = base.hemi * (1 - 0.3 * darkK) * (1 + UNDER_FILL * underK); st.bounce.intensity = base.bounce * (1 - 0.5 * darkK) * dirK;
+  st.hemi.color.copy(base.sky).lerp(UNDER_SKY, underK); st.hemi.groundColor.copy(base.ground).lerp(UNDER_GROUND, underK);
 }
 const doorOf = (gateId: string) => { for (const h of houses) for (const d of h.doors) if (d.gateId === gateId) return d; return null; };
 const hasKey = (id: string) => G.pack.some(inst => inst.split(/[#@]/)[0] === id) || G.save.keys.includes(id);

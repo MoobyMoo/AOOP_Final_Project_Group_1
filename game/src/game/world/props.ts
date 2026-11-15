@@ -93,8 +93,11 @@ export function buildProps(scene: THREE.Scene) {
     if (p.k === "hatch" && parts) { scope = parts.scope ?? null; hatchLid = parts.lid ?? null; }
     if (p.k === "fusebox" && parts) lever = parts.lever ?? null;
     if (p.k === "well" && parts) bucket = parts.bucket ?? null;
-    if (p.k === "campfire") addLamp({ pos: new THREE.Vector3(p.x, groundHeight(p.x, p.z) + 1.0, p.z), color: "#ff9a4a", power: p.x > UNDER_X ? 26 : 7, range: 11, on: () => true }); // outdoors 14 -> 7 (F1): at 14 it washed the soot ring under the fire back to orange
-    if ((p.k === "lantern" || p.k === "lantern_post") && p.x > UNDER_X) addLamp({ pos: new THREE.Vector3(p.x, groundHeight(p.x, p.z) + (p.k === "lantern" ? 0.7 : 2.2), p.z), color: "#ffd08a", power: 12, range: 9, on: () => true });
+    // underground the pools are local (G1.5 council fix round, track C): 3-5 u of warm light round a fire or a lantern
+    // instead of an 11 u wash that made each hall one brown value; the crystals throw small cool pools against them
+    if (p.k === "campfire") addLamp({ pos: new THREE.Vector3(p.x, groundHeight(p.x, p.z) + 1.0, p.z), color: "#ff9a4a", power: p.x > UNDER_X ? 30 : 7, range: p.x > UNDER_X ? 6.5 : 11, on: () => true }); // outdoors 14 -> 7 (F1): at 14 it washed the soot ring under the fire back to orange
+    if ((p.k === "lantern" || p.k === "lantern_post") && p.x > UNDER_X) addLamp({ pos: new THREE.Vector3(p.x, groundHeight(p.x, p.z) + (p.k === "lantern" ? 0.7 : 2.2), p.z), color: "#ffd08a", power: 13, range: 5.5, on: () => true });
+    if (p.k === "crystal" && p.x > UNDER_X) addLamp({ pos: new THREE.Vector3(p.x, groundHeight(p.x, p.z) + 0.9, p.z), color: "#8fd6ff", power: 6, range: 4.2, on: () => true });
     if (p.k === "vault") for (const [lx, lz] of [[-3, -3], [3, -3]]) addLamp({ pos: new THREE.Vector3(p.x + lx, groundHeight(p.x, p.z) + 2.2, p.z + lz), color: "#ffb060", power: 14, range: 9, on: () => true });
   }
   for (const parts of placedParts.values()) { if (parts.flame) flames.push(parts.flame); if (parts.flag) flags.push(parts.flag); }

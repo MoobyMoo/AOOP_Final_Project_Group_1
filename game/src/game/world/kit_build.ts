@@ -87,6 +87,29 @@ function normalise(geo: THREE.BufferGeometry, mat: MatId, glow: number, m?: THRE
   if (m) g.applyMatrix4(m);
   return g;
 }
+// Prop grade (G1.5 council fix round, track C): the judges found the wooden crates and barrels in the driftwood's and the
+// cave floor's brown (g01, g11), and every prop showroom-clean. At load, in code (the models are untouched):
+//  - crates step warmer and a little lighter, barrels redder, so loot and cover part from pale driftwood and dark rock
+//  - loose props get light ageing: a grimy foot (darker over the bottom 0.35 u, a baked contact tone that also seats
+//    them) and a per-asset value wobble, so a stack of crates isn't one swatch
+type Grade = { h?: number; hk?: number; s?: number; l?: number };
+const GRADE: Record<string, Grade> = {
+  crate_wood: { h: 0.075, hk: 0.5, s: 1.3, l: 1.1 }, crate_wood_b: { h: 0.075, hk: 0.5, s: 1.3, l: 1.1 }, crate_stack: { h: 0.075, hk: 0.4, s: 1.25, l: 1.08 },
+  barrel_wood: { h: 0.035, hk: 0.45, s: 1.25, l: 1.04 }, barrel_rust: { s: 1.15 }, barrel_teal: { s: 1.1 },
+};
+const AGED = /^(crate_|barrel_|sack|ammo_box|banana_stash|satchel|bedroll|log_bench|cart|wheelbarrow|toolbox|lockbox|crate)/;
+const hsl = { h: 0, s: 0, l: 0 }, gc = new THREE.Color();
+function grade(g: THREE.BufferGeometry, name: string, local: boolean) {
+  const gr = GRADE[name], aged = local && AGED.test(name); if (!gr && !aged) return;
+  const c = g.attributes.color as THREE.BufferAttribute, p = g.attributes.position as THREE.BufferAttribute;
+  let seed = 0; for (const ch of name) seed = (seed * 31 + ch.charCodeAt(0)) % 997; const wob = 0.97 + (seed % 7) * 0.01;
+  for (let i = 0; i < c.count; i++) {
+    gc.setRGB(c.getX(i), c.getY(i), c.getZ(i));
+    if (gr) { gc.getHSL(hsl); if (gr.h !== undefined) hsl.h += (gr.h - hsl.h) * (gr.hk ?? 1); gc.setHSL(hsl.h, Math.min(1, hsl.s * (gr.s ?? 1)), Math.min(0.92, hsl.l * (gr.l ?? 1))); }
+    if (aged) gc.multiplyScalar(wob * (0.86 + 0.14 * THREE.MathUtils.smoothstep(p.getY(i), 0.02, 0.35)));
+    c.setXYZ(i, gc.r, gc.g, gc.b);
+  }
+}
 function ingest(scene: THREE.Object3D) {
   scene.updateMatrixWorld(true);
   for (const root of scene.children) {
@@ -96,11 +119,11 @@ function ingest(scene: THREE.Object3D) {
     const src: Src = { name: u.asset, meta, statics: [], nodes: [] }, inv = root.matrixWorld.clone().invert();
     for (const ch of [...root.children]) {
       const kind = ch.userData.kind as string, mat = (ch.userData.mat ?? "matte") as MatId;
-      if (kind === "static") { const mesh = ch as THREE.Mesh; src.statics.push({ geo: normalise(mesh.geometry, mat, meta.glow, inv.clone().multiply(mesh.matrixWorld)), mat }); continue; }
+      if (kind === "static") { const mesh = ch as THREE.Mesh, geo = normalise(mesh.geometry, mat, meta.glow, inv.clone().multiply(mesh.matrixWorld)); if (mat !== "emissive") grade(geo, src.name, true); src.statics.push({ geo, mat }); continue; }
       ch.traverse((o) => {
         const mesh = o as THREE.Mesh; if (!mesh.isMesh) return;
         const mm = (o.userData.mat ?? "matte") as MatId;
-        mesh.geometry = normalise(mesh.geometry, mm, meta.glow, undefined, true); mesh.material = kitMaterial(mm) ?? kitMaterial("matte"); // the vault group's own mats (gloss, glass) are dressed by home/vaultkit.ts
+        mesh.geometry = normalise(mesh.geometry, mm, meta.glow, undefined, true); if (mm !== "emissive") grade(mesh.geometry, src.name, false); mesh.material = kitMaterial(mm) ?? kitMaterial("matte"); // the vault group's own mats (gloss, glass) are dressed by home/vaultkit.ts
         mesh.castShadow = mm !== "emissive"; mesh.receiveShadow = mm !== "emissive";
       });
       ch.name = (ch.userData.part as string) ?? ch.name;

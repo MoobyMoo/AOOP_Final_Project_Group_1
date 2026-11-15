@@ -8,7 +8,9 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import type { KitPiece, MatId, Placed } from "../contracts";
 import { bake, M, mergePieces, kitMaterial } from "./kitutil";
 import { edgeDist, inside, isUnder } from "./grid";
-import { groundHeight, terrainHeight, meshHeight, meshHeightMax, grassColor, turfAt, POOL_Y } from "./terrain";
+import { groundHeight, terrainHeight, meshHeight, meshHeightMax, grassColor, turfAt, POOL_Y, GROUND_LOOK } from "./terrain";
+/** the ground's desaturation applied to a tuft colour (linear, luminance kept), so tufts match the turf they grow from */
+const desat = (c: THREE.Color, k: number) => { const l = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722; c.setRGB(l + (c.r - l) * k, l + (c.g - l) * k, l + (c.b - l) * k); };
 import { BOUNDS, UNDER_X, PATHS, ROADS } from "./map/grove";
 import type { EdgeKind } from "./map/types";
 import { withCutout, OBJ_SCALE } from "../render/cutout";
@@ -139,8 +141,15 @@ function shade(x: number, z: number, hx: number, hz: number, yaw: number, pow: n
   x += SH_X * m * 0.45; z += SH_Z * m * 0.45;
   blob(x, z, { rx, rz, yaw, pow, k, core: Math.min(0.9, (Math.min(hx / rx, hz / rz)) * 1.04) });
 }
+/** restrained contact (G1.5 council fix round, track C): where the grotto's roots meet the floor and under beach litter,
+ *  about 20 percent over a 0.22 u band past the footprint, so it never reads as a halo. Only pieces that get no shade
+ *  from a collider or the SOFT list (rocks, crystals and mushrooms already have theirs) */
+const ROOTED: Record<string, [number, number]> = { roots: [0.9, 0.9], shells: [0.5, 0.4], pebbles: [0.6, 0.5] };
 function contact(p: Placed) {
   const s = p.s ?? 1, yaw = p.yaw ?? 0, soft = SOFT[p.k];
+  const rooted = ROOTED[p.k];
+  if (rooted) { const r = rooted[0] * s, rz = rooted[1] * s, m = 0.22; blob(p.x, p.z, { rx: r + m, rz: rz + m, yaw, k: 0.24, core: Math.min(0.85, r / (r + m)) }); }
+  if (p.x > UNDER_X) caveFloor(p, s, yaw);
   if (soft) { shade(p.x, p.z, soft[0] * s, soft[1] * s, yaw, 2.6, 0.7); return; }
   if (p.k === "pool" || p.k === "lily" || p.k === "waterfall" || p.k.startsWith("boardwalk") || p.k === "bridge" || p.k.startsWith("dock") || p.k === "raft") return;
   const cs = collidersFor(p.k, p.o); if (!cs) return;
@@ -164,6 +173,12 @@ function contact(p: Placed) {
     for (const lz of [-2.6, 2.5]) { const [ex, ez] = toWorld(p, -0.4, lz); blob(ex, ez, { rx: 1.6, rz: 1.3, yaw: lz, k: 0.75, tint: STAIN, core: 0.4, wob: 0.6 }); }
   }
   if (p.k === "well" || p.k === "vat" || p.k === "tractor") blob(p.x, p.z, { rx: p.k === "well" ? 2.8 : 3.6, k: 0.6, tint: SOIL, core: 0.5, wob: 0.3 });
+}
+/** the grotto's working floor: trodden soil under its clusters, a dark spill under barrels, scuffed grit round crates */
+function caveFloor(p: Placed, s: number, yaw: number) {
+  if (/^barrel_/.test(p.k)) { blob(p.x + 0.25, p.z + 0.2, { rx: 1.2 * s, rz: 0.95 * s, yaw: p.x * 2.3, k: 0.5, tint: STAIN, core: 0.4, wob: 0.6 }); blob(p.x, p.z, { rx: 1.9 * s, k: 0.32, tint: SOIL, core: 0.35, wob: 0.4 }); }
+  else if (/^(crate_|sack)/.test(p.k)) blob(p.x, p.z, { rx: 1.7 * s, rz: 1.4 * s, yaw, k: 0.34, tint: SOIL, pow: 3, core: 0.4, wob: 0.45 });
+  else if (p.k === "bedroll_a" || p.k === "log_bench_b" || p.k === "banana_stash") blob(p.x, p.z, { rx: 1.6 * s, rz: 1.2 * s, yaw, k: 0.3, tint: SOIL, core: 0.4, wob: 0.35 });
 }
 /** building floors are 0.03 above the flattened ground: decals inside a footprint lie on the floor */
 function decalSurface(x: number, z: number) {
@@ -361,19 +376,20 @@ export function buildGrass(scene: THREE.Scene, rng: () => number, tuft: THREE.Bu
     const x = BOUNDS.minX + rng() * W, z = BOUNDS.minZ + rng() * H; if (x > UNDER_X - 8) continue;
     const d = edgeDist(x, z); if (d < 0.4) continue;
     const t = turfAt(x, z); if (t < 0.5 - SPILL) continue;
-    const rim = t < 0.72, dens = fbm(x * 0.1 + 3, z * 0.1);
-    if (!rim && dens < 0.44) continue;
+    const rim = t < 0.72, dens = fbm(x * 0.1 + 3, z * 0.1), patchy = fbm(x * 0.037 + 17, z * 0.037 - 5);
+    if (!rim && dens < 0.44 + (0.5 - patchy) * 0.16) continue; // density varies by patches as well as by clump (G1.5 council, g05)
     if (rim && rng() > (t < 0.5 ? 0.3 + (t - 0.5 + SPILL) / SPILL * 0.5 : 0.92)) continue; // the fringe thins out as it leaves the turf
     const edgeK = THREE.MathUtils.smoothstep(d, 0.4, 2.2); if (rng() > edgeK) continue; // thin out toward the world edge
     if (noGrass(x, z) || groundHeight(x, z) < -0.06) continue; // not on floors, not under water
-    const size = t < 0.5 ? 0.5 + (t - 0.5 + SPILL) / SPILL * 0.35 : rim ? 0.85 + dens * 0.5 : 0.7 + dens * 0.9;
+    const jit = 0.8 + 0.4 * (Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1); // +-20 percent per tuft (a hash: the rng sequence stays as it was)
+    const size = (t < 0.5 ? 0.5 + (t - 0.5 + SPILL) / SPILL * 0.35 : rim ? 0.85 + dens * 0.5 : 0.7 + dens * 0.9) * jit;
     const key = `${Math.floor(x / CH)},${Math.floor(z / CH)}`; (per.get(key) ?? per.set(key, []).get(key)!).push([x, z, size * (0.6 + edgeK * 0.4)]);
   }
   const mat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), { rim: 0.25, grass: true });
   const m = new THREE.Matrix4(), c = new THREE.Color(); let total = 0;
   for (const [, spots] of per) {
     const im = new THREE.InstancedMesh(tuft, mat, spots.length); im.name = "grass";
-    spots.forEach(([x, z, s], i) => { m.makeScale(s, s * (0.6 + rng() * 0.8), s).setPosition(x, groundHeight(x, z), z); im.setMatrixAt(i, m); grassColor(x, z, c); c.multiplyScalar(1.04); im.setColorAt(i, c); });
+    spots.forEach(([x, z, s], i) => { m.makeScale(s, s * (0.6 + rng() * 0.8), s).setPosition(x, groundHeight(x, z), z); im.setMatrixAt(i, m); grassColor(x, z, c); c.multiplyScalar(1.04); desat(c, GROUND_LOOK.sat.value); im.setColorAt(i, c); });
     im.computeBoundingSphere(); im.receiveShadow = true; scene.add(im); total += spots.length;
   }
   return total;

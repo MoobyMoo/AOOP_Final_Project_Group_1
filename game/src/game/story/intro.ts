@@ -2,6 +2,7 @@
 // briefcase; he finds the hatch and the empty vault below). Plays once per save, after the character creator, before
 // the first visit to the vault. About 14 s, five captions; Esc or a click skips it. Runs in the raid scene (built at
 // boot) with no enemies or crates in it: only the world, the wrecked ferry and the Businessman.
+import { SUN, BOUNCE } from "../render/stage";
 import * as THREE from "three";
 import { G } from "../core/state";
 import { save } from "../core/save";
@@ -43,7 +44,7 @@ export function playIntro(done: () => void) {
   if (fog instanceof THREE.Fog) { fog.near *= 2.4; fog.far *= 2.4; } else if (fog instanceof THREE.FogExp2) fog.density *= 0.4;
   const restoreFog = () => { if (fog instanceof THREE.Fog && kept) { fog.near = kept[0]; fog.far = kept[1]; } else if (fog instanceof THREE.FogExp2 && kept) fog.density = kept[0]; };
   const QS = new URLSearchParams(location.search);
-  G.stage.hemi.intensity = Number(QS.get("fill") ?? 0.9); G.stage.sun.intensity = Number(QS.get("sun") ?? 6); G.stage.bounce.intensity = Number(QS.get("bounce") ?? 1.6);
+  G.stage.hemi.intensity = Number(QS.get("fill") ?? 0.9); G.stage.sun.intensity = Number(QS.get("sun") ?? SUN); G.stage.bounce.intensity = Number(QS.get("bounce") ?? BOUNCE); // stage.ts's raid light
   G.rig.setLook?.(G.save.look); G.rig.setGear?.(G.save.gear); G.rig.root.scale.setScalar(1); G.gun.root.visible = false; raidScene.add(G.rig.root);
   const ui = document.getElementById("ui")!; ui.innerHTML = "";
   const el = document.createElement("div"); el.className = "intro3";
@@ -54,7 +55,9 @@ export function playIntro(done: () => void) {
   const finish = () => {
     if (ended) return; ended = true; removeEventListener("keydown", onKey, true); el.removeEventListener("pointerdown", onClick);
     blk.classList.add("on");
-    setTimeout(() => { el.remove(); restoreFog(); G.rig.root.position.y = 0; running = false; done(); }, 420);
+    // the shots without the hero hid his rig; skipping on one of them (the ferry) left him invisible in the vault and the
+    // first raid (G1.5 council v15b: "the hero lost behind the crate" was this)
+    setTimeout(() => { el.remove(); restoreFog(); G.rig.root.position.y = 0; G.rig.root.visible = true; running = false; done(); }, 420);
   };
   const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" || e.key === " " || e.key === "Enter") { e.preventDefault(); e.stopImmediatePropagation(); sfx("ui"); finish(); } };
   const onClick = () => { sfx("ui"); finish(); };

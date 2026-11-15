@@ -1,0 +1,44 @@
+// Who the see-through keeps visible (render/cutout.ts screen capsules; G1.5 council fix round, track C). The hero
+// always: his body from the feet to the hat, and his gun out along the aim. Plus the two nearest enemies that are
+// attacking you right now (a windup, a charge, a bite, a burst of fire): their body and the end they attack with (a
+// croc's jaws, a boar's tusks). An attacker's capsule fades in and out over FADE s, so a cut never pops.
+import * as THREE from "three";
+import { G, flat, type Enemy } from "./state";
+import { CAPS, type Capsule } from "../render/cutout";
+
+/** states in which an enemy is coming for you (ai/enemies.ts, ai/fauna.ts, ai/gunners.ts, ai/boss.ts) */
+const ATTACKING = new Set(["windup", "charge", "bite", "gunwind", "burst", "cutlass", "slam", "swipe", "throwing", "lunge"]);
+const FADE = 0.12, RANGE = 24;
+const fade = new Map<Enemy, number>();
+const pool: Capsule[] = Array.from({ length: CAPS }, () => ({ a: new THREE.Vector3(), b: new THREE.Vector3(), r: 0, s: 0, floor: 0 }));
+const dir = new THREE.Vector3();
+let heroIn = 0;
+
+export function seeThroughCapsules(dt: number): Capsule[] {
+  const out: Capsule[] = [];
+  // the hero: a capsule from the shins to under the hat brim (the radius rounds it off over the hat), and the gun
+  heroIn = Math.min(1, heroIn + dt / FADE);
+  const h = G.rig?.bounds.height ?? 2, p = G.pp;
+  const body = pool[0]; body.a.set(p.x, p.y + 0.35, p.z); body.b.set(p.x, p.y + Math.max(0.6, h - 0.45), p.z); body.r = 0.5; body.s = G.alive ? heroIn : 0; body.floor = p.y + 0.12; out.push(body);
+  dir.copy(G.aimPoint).sub(p).setY(0); if (dir.lengthSq() < 1e-4) dir.set(Math.sin(G.aimYaw), 0, Math.cos(G.aimYaw)); dir.normalize();
+  const gun = pool[1]; gun.a.set(p.x, p.y + 1.05, p.z); gun.b.copy(gun.a).addScaledVector(dir, 1.15); gun.r = 0.28; gun.s = body.s; gun.floor = body.floor; out.push(gun);
+  // attackers: fade each in while it attacks, out after; the two nearest that are showing get the slots
+  for (const e of G.enemies) {
+    const on = e.active && !e.down && ATTACKING.has(e.state) && flat(e.p, G.pp) < RANGE;
+    const k = Math.max(0, Math.min(1, (fade.get(e) ?? 0) + (on ? dt : -dt) / FADE));
+    if (k > 0) fade.set(e, k); else fade.delete(e);
+  }
+  const live = [...fade].filter(([e]) => !e.down && e.active).sort((a, b) => flat(a[0].p, G.pp) - flat(b[0].p, G.pp)).slice(0, (CAPS - 2) / 2);
+  for (const [e, k] of live) {
+    const r = e.rig.bounds.radius, eh = e.rig.bounds.height, fx = Math.sin(e.face), fz = Math.cos(e.face), i = out.length;
+    const b = pool[i], f = pool[i + 1];
+    b.a.set(e.p.x, e.p.y + Math.min(0.3, eh * 0.4), e.p.z); b.b.set(e.p.x, e.p.y + Math.max(eh - r * 0.5, eh * 0.6), e.p.z); b.r = Math.max(0.35, r); b.s = k; b.floor = e.p.y + 0.12;
+    // the long axis and the business end: from behind the middle of the body out past its front (a croc's jaws reach
+    // 0.95 u ahead of its origin; its back half lies along the same line)
+    f.a.set(e.p.x - fx * r * 0.9, e.p.y + eh * 0.5, e.p.z - fz * r * 0.9); f.b.set(e.p.x + fx * (r + 0.9), e.p.y + eh * 0.5, e.p.z + fz * (r + 0.9)); f.r = Math.max(0.35, Math.min(0.6, eh * 0.6)); f.s = k; f.floor = b.floor;
+    out.push(b, f);
+  }
+  return out;
+}
+/** forget the attackers (a new raid) */
+export function resetSeeThrough() { fade.clear(); heroIn = 0; }

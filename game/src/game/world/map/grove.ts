@@ -198,6 +198,9 @@ export const ROADS: Road[] = ROADS_.map((r) => ({ ...r, bb: [Math.min(...r.pts.m
 put("hatch", -8, 102, 0, 1, undefined, "hatch");
 group(-8, 102, 0, [["barrel_teal", 3.4, 2.2], ["sack", 3.9, 1.1, 0.6], ["driftwood", -4, 3, 0.4, 1.2], ["palmlean", -5.5, -3.5, 2.2], ["shells", 2.5, 4.5], ["beachgrass", -3.5, -1.5], ["beachgrass", 5.5, -2.5, 1], ["rockm", 6.5, 3.5, 0.3]]);
 put("bottle", -34, 108.5, 0.4, 1, undefined, "bottle");
+// cargo the tide brought in, up the beach from the hatch (G1.5 council track C). Build assets only: nature pieces draw
+// the dressing rng, and adding them would move the rule scatter everywhere after them
+group(-28, 108.4, 0.5, [["crate_wood_b", 0, 0, 0.3], ["barrel_wood", 1.4, 0.6], ["sack", -1.1, 0.8, 0.4]]);
 group(-34, 107, 0, [["driftwood", 2.5, -0.5, 1.1, 1.3], ["shells", -2, 0.5], ["rockm", -3.5, -2, 0, 1.1], ["beachgrass", 1.5, -3]]);
 // a beached rowboat's worth of flotsam at each end of the sand: the reason to walk the beach
 group(-40, 100, 0.3, [["crate_wood_b", 2.2, 0.6, 0.5], ["barrel_wood", -1.6, 1.2], ["sack_pile", 0.4, -2.0, 0.2], ["driftwood", 3, 2.6, 2], ["palm", -3.5, -2.6], ["rockl", -5.2, 0.8, 1, 1.1], ["beachgrass", 4.5, -1.5]]);
@@ -291,6 +294,9 @@ group(1, 50, 0, [
   ["sack_pile", -12.8, -2.4, 0.5], ["banana_stash", -4.6, -6.6, 0.1], ["banana_stash", 4.4, -7.4, -0.2], ["signpost_a", 2.8, 10.6, 0.2],
   ["rockm", -13.6, 8.4], ["bush", -14.4, 10.2], ["banana", 15.6, 0.6], ["banana", 14.8, -4.2], ["fern", -15.2, 4.6],
 ]);
+// a stack waiting to be loaded at the yard's east side, clear of the porch-to-barn path and the fighting lane (G1.5
+// council track C: the yard read as a bare square)
+group(9, 13.5, 0.2, [["crate_stack", 0, 0, 0.3], ["crate_wood_b", 1.7, 0.9, 0.6], ["sack", -1.4, 0.9, 0.4]]);
 group(6, 31, 0, [["barrel_rust", 3, 1.6], ["sack", -2.6, 1.2], ["crate_wood", -2.8, -1.8, 0.5], ["log", 1, 3.6, 0.3]]);
 group(-9, 31, 0, [["barrel_wood", 3.2, -2.4], ["barrel_wood", 3.9, -1.5], ["barrel_rust", 3.6, 3.4]]);
 group(21, 8, 0, [["barrel_wood", -3, 1.5], ["sack_pile", -3.2, -1.6, 0.4], ["signpost_a", 2.6, 3, 0.2], ["crate_wood_b", 3, -2, 0.2]]);
@@ -397,9 +403,11 @@ group(-74, -74, 0, [["log", 0, 0, 0.3], ["rockl", 3.6, 2.4, 0, 1.3], ["stump", -
 put("portal_cave_dark", 141.5, 63, H, 1, undefined, "cove-cave-back");
 put("portal_roots", 150, -31.4, 0, 1, undefined, "hollow-roots-back");
 breakable("grotto-rubble", "rock", 184.6, 32.4, 180.6, 37.2, 10, true, "The Smuggler Tunnel: a new way home");
-group(150, 62, 0, [["crate_wood_b", 5.2, -3.6, 0.4], ["barrel_wood", 6.2, 2.4], ["lantern", 3.4, 3.6], ["stalagmite", -2.4, -5.2, 0, 1.2], ["mushroom", 1.6, 5.4], ["crystal", -4.4, 4.6], ["sack", 4.6, -1.4]]);
-group(168, 26, 0, [["tarp", -6.5, -4.5, 0.4], ["bedroll_a", -6.4, -4.8, 0.6], ["barrel_rust", 6.4, -5.6], ["barrel_wood", 7.4, -4.6], ["crate_green", 5.2, 5.4, 0.3], ["sack_pile", -7.5, 4.4, 0.4], ["campfire", -1.6, 1.4], ["log_bench_b", -3.6, 2.6, 1.2], ["lantern_post", 8.4, 1.4, 2], ["stalagmite", 2.4, -7.4, 0, 1.3], ["stalagmite", -10.5, -1.4], ["crystal", 9.6, 6.4], ["banana_stash", 0.6, -4.4, 0.4], ["caverock", -9.5, 6.5, 0, 1.2]]);
-group(154, -24, 0, [["roots", -4.4, -5.4], ["roots", 5.2, -4.6, 2], ["roots", 6.4, 3.2, 4], ["mushroom", -5.6, 3.4, 0, 1.4], ["mushroom", 2.4, 5.6], ["crystal", -6.4, -1.2], ["barrel_wood", 4.4, 5.2], ["sack_pile", -3, 5.6, 0.4], ["stalagmite", 7.6, -1.2]]);
+// (G1.5 council fix round, track C: the halls' loose barrels, boxes and sacks grouped into working clusters, a supply
+// stack, a camp, a store, with soil, spills and the trodden ways between them painted under them in dress.ts)
+group(150, 62, 0, [["crate_wood_b", 5.2, -3.6, 0.4], ["barrel_wood", 6.2, 2.4], ["lantern", 3.4, 3.6], ["stalagmite", -2.4, -5.2, 0, 1.2], ["mushroom", 1.6, 5.4], ["crystal", -4.4, 4.6], ["sack", 4.3, -2.7]]);
+group(168, 26, 0, [["tarp", -6.5, -4.5, 0.4], ["bedroll_a", -6.4, -4.8, 0.6], ["barrel_rust", 6.4, -5.6], ["barrel_wood", 7.4, -4.6], ["crate_green", 5.2, 5.4, 0.3], ["sack_pile", 5.0, -6.6, 0.4], ["campfire", -1.6, 1.4], ["log_bench_b", -3.6, 2.6, 1.2], ["lantern_post", 8.4, 1.4, 2], ["stalagmite", 2.4, -7.4, 0, 1.3], ["stalagmite", -10.5, -1.4], ["crystal", 9.6, 6.4], ["banana_stash", 0.6, -4.4, 0.4], ["caverock", -9.5, 6.5, 0, 1.2]]);
+group(154, -24, 0, [["roots", -4.4, -5.4], ["roots", 5.2, -4.6, 2], ["roots", 6.4, 3.2, 4], ["mushroom", -5.6, 3.4, 0, 1.4], ["mushroom", 2.4, 5.6], ["crystal", -6.4, -1.2], ["barrel_wood", -0.9, 6.6], ["sack_pile", -3, 5.6, 0.4], ["stalagmite", 7.6, -1.2]]);
 group(192, 44, 0, [["barrel_wood", -3.4, 2.4], ["lantern", 2.4, -2.6], ["crate_wood_b", -2.6, -2.8, 0.4], ["crystal", 3.6, 2.4]]);
 for (const [x, z] of [[155.6, 50], [160.4, 40], [162.6, 8], [157.4, -6]]) group(x, z, rr(0, 6), [["stalagmite", 1.7, 0.4, 0, rr(0.8, 1.2)], ["mushroom", -1.6, -0.6, 0, rr(0.9, 1.5)], ["crystal", -1.9, 1.2]]);
 
@@ -524,6 +532,9 @@ export const PATHS: Pt[][] = [
   [[5.2, 29.6], [2.6, 26.4], [1.6, 22.6]], [[19.2, 20.4], [22.4, 15.6], [25.2, 12.4]],            // tractor to the yard, barn to the east gate
   [[-1.3, 41.6], [-1.6, 47.6], [-1.1, 53.6], [-0.6, 59.8]], [[1.3, 41.8], [1.0, 47.8], [1.5, 53.8], [2.0, 59.6]], // cart ruts through the foreman's yard
   [[-80.6, 97.2], [-84.4, 100.6], [-88.6, 103.6]],                                             // the smugglers' path to their boat
+  // the grotto (track C): from the corridor mouths to the fire, the store and the gold; the root chamber's stash
+  [[163.4, 33.4], [165.8, 29.6], [167.4, 27.8]], [[166.6, 26.4], [170.4, 23.2], [173.4, 20.8]], [[164.6, 17.2], [165.6, 22.4], [166.2, 26]],
+  [[166.8, 28.6], [170.4, 31.2], [172.8, 32.6]], [[155.8, -16.4], [153.8, -18.2], [152.2, -18.6]], [[155.8, -16.4], [156.6, -21.6], [157.2, -26]],
 ];
 P.forEach(pinVariant); // multi-rock and leaning nature pieces get a fixed variant (colliders.ts)
 /** the demo's border, west to east, as one line that must be closed: the west seal, the camp's north wall (its gate is
