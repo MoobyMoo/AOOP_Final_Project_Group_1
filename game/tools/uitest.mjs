@@ -83,7 +83,7 @@ async function run(w, h) {
   // ---- Ctrl-drag splits an ammo stack
   await task("ctrl-drag splits a stack of rounds", async () => {
     await G(() => { const g = window.__G; window.__ui.clearPack(); window.__ui.crate("ammo", ["ammo45"]); }); // the tin rolls every caliber now: make sure a .45 stack is in it
-    await until(() => !window.__ui.lootDebug().them.includes("?"), null, 6000);
+    await until(() => !window.__ui.lootDebug().them.includes("?"), null, 15000); // the tin rolls 6-7 (Sol) plus this stack
     const a0 = await G(() => window.__G.ammo);
     await drag(cell("them", ".45 Rounds"), '.lv-me [data-drop="pack:0"]', true);
     const a1 = await G(() => window.__G.ammo);
@@ -191,12 +191,14 @@ async function run(w, h) {
     if (!(await until(() => window.__ui.lootDebug().them[0] === "banana", null, 4000))) throw new Error("banana never revealed");
     const t1 = Date.now();
     if (!(await until(() => window.__ui.lootDebug().them[1] === "long_ledger", null, 5000))) throw new Error("the Long Ledger never revealed");
-    const t2 = Date.now(), q1 = (t1 - t0) / 1000, q5 = (t2 - t1) / 1000;
-    if (q5 < 1.7 || q5 < q1 + 0.6) throw new Error(`reveal times q1 ${q1.toFixed(2)} s, q5 ${q5.toFixed(2)} s`);
+    // the reveal schedule itself (loot/search.ts revealAt, in search seconds): wall-clock gaps swing with machine load,
+    // the schedule does not. Each item's reveal time is the gap from the one before it
+    const t2 = Date.now(), at = await G(() => window.__ui.lootDebug().revealAt), q1 = at[0] - 0, q5 = at[1] - at[0], wall = [(t1 - t0) / 1000, (t2 - t1) / 1000];
+    if (Math.abs(q5 - 2) > 0.05 || q5 < q1 + 0.6) throw new Error(`reveal schedule q1 ends ${q1.toFixed(2)} s, q5 takes ${q5.toFixed(2)} s (wall ${wall.map((w) => w.toFixed(2)).join(" / ")} s)`);
     await click('.lv-them [data-src="them:1"]');
     const rar = await p.locator(".lv-tagwrap .rar").innerText(), col = await G(() => getComputedStyle(document.querySelector('.lv-them [data-src="them:1"]')).getPropertyValue("--rar"));
     if (!/Boardroom/.test(rar)) throw new Error(`tag tier line "${rar}"`);
-    return `q1 ${q1.toFixed(2)} s, q5 ${q5.toFixed(2)} s; tag "${rar}", cell ${col.trim()}`;
+    return `schedule: q1 ends at ${q1.toFixed(2)} s (incl. the open), q5 takes ${q5.toFixed(2)} s; wall ${wall.map((w) => w.toFixed(2)).join(" / ")} s; tag "${rar}", cell ${col.trim()}`;
   });
 
   // ---- keys and layout

@@ -51,7 +51,9 @@ export type ShotAim = { yaws: readonly number[]; crit?: boolean; head?: Enemy | 
 export function fireGun(shooter: Shooter, gun: Pick<GunDef, "damage" | "pellets" | "range" | "bulletSpeed">, aim: ShotAim) {
   const per = gun.damage / Math.max(1, gun.pellets), crit = !!aim.crit;
   const dmg = Math.max(1, Math.round(per * (crit ? aim.critMult ?? 1 : 1)));
+  const log = (globalThis as { __shotLog?: { x: number; z: number; yaw: number; t: number; team: Team; crit: boolean }[] }).__shotLog; // tools/gunfeel.mjs bench only
   for (const yaw of aim.yaws) {
+    log?.push({ x: shooter.from.x, z: shooter.from.z, yaw, t: G.raidT, team: shooter.team, crit });
     const b = pool.find((q) => !q.alive && q.dieT < 0) ?? pool.reduce((x, y) => (y.flown > x.flown ? y : x)); // full: recycle the oldest
     b.p.copy(shooter.from); b.d.set(Math.sin(yaw), 0, Math.cos(yaw)); b.left = gun.range; b.speed = gun.bulletSpeed; b.flown = 0; b.alive = true; b.dieT = -1;
     b.crit = crit; b.head = aim.head ?? null; b.damage = dmg; b.team = shooter.team; b.owner = shooter.owner ?? null; b.flyby = false;
@@ -84,12 +86,17 @@ export function shoot() {
     if (a < bestA) { bestA = a; target = e; }
   }
   if (target) yaw = Math.atan2(target.p.x - G.pp.x, target.p.z - G.pp.z);
+  // the round leaves the muzzle aimed AT the aim point, not parallel to the hero's aim line (Duckov ItemAgent_Gun.cs
+  // 982-995: direction = aim point - muzzle, when the aim point is further from the holder than the muzzle + 0.1).
+  // Before this the muzzle's side offset carried every round 0.3-0.4 u wide of a target at 6 u (G1.5 Track D bench)
+  G.gun.pose({ fireT: 0, reloadT: -1 }); G.gun.root.updateMatrixWorld(true);
+  G.gun.muzzle.getWorldPosition(to);
+  { const ax = target ? target.p.x : G.aimPoint.x, az = target ? target.p.z : G.aimPoint.z;
+    if (Math.hypot(ax - G.pp.x, az - G.pp.z) > Math.hypot(to.x - G.pp.x, to.z - G.pp.z) + 0.1) yaw = Math.atan2(ax - to.x, az - to.z); }
   // scatter (combat/handling.ts): each pellet leaves somewhere inside the live cone, then the cone grows and the cursor kicks
   tmp.copy(G.pp).setY(G.pp.y + 1).project(G.stage.camera);
   yaws.length = 0; yaws.push(yaw + onShot({ x: tmp.x * innerWidth * 0.5, y: tmp.y * innerHeight * 0.5 }));
   for (let k = 1; k < GUN.pellets; k++) yaws.push(yaw + scatterDev());
-  G.gun.pose({ fireT: 0, reloadT: -1 }); G.gun.root.updateMatrixWorld(true);
-  G.gun.muzzle.getWorldPosition(to);
   G.fx.fire(G.gun.muzzle, G.gun.eject, to, "none"); // flash, light, brass; the bullet itself draws the tracer
   // crit at aim time (headshot.ts): the cursor on a head makes this shot critical; body shots crit only via gear perks
   const head = G.intent.aimNdc ? aimHead.enemy : null, critical = !!head || G.rng() < stats.crit;
