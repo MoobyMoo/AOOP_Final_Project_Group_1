@@ -45,6 +45,11 @@ import { EMPTY_GUN } from "./loot/attachments";
 import { own } from "./loot/instances";
 import { arsenalHooks } from "./combat/arsenal";
 import { botTick, setBot } from "./core/botdrive";
+import { bossDebug, bossFights } from "./ai/bossfight";
+import { BOSS, inAttackArea } from "./ai/boss";
+import { headCenter } from "./combat/headshot";
+import type { Enemy } from "./core/state";
+import { puddleList } from "./world/hazards";
 import { createBot } from "./core/bot";
 import { hud } from "./ui/hud";
 import "./story/story.css";
@@ -122,7 +127,9 @@ let acc = 0; const clock = new THREE.Clock();
 const PROF = QS.has("prof"), prof: { t: number; sim: number; prep: number; draw: number; steps: number }[] = [];
 (window as unknown as { __prof: unknown }).__prof = prof;
 function frame() {
-  const real = Math.min(clock.getDelta(), 0.1) * TS;
+  const raw = Math.min(clock.getDelta(), 0.1); let slow = 1;
+  if (G.slowMo > 0) { G.slowMo -= raw; slow = 0.3; } // the boss KO beat (ai/bossfight.ts)
+  const real = raw * TS * slow;
   const p0 = performance.now();
   acc += real; let n = 0;
   while (acc >= STEP && n++ < 8 * TS) {
@@ -153,7 +160,9 @@ function neutral() { const i = G.intent; i.move = { x: 0, z: 0 }; i.fire = i.fir
   // map v3 checks: lint report, world build stats, objects in the current frame (G1-21), teleport, gates
   lint: lintReport, exactReach, clearance, sockets: CONTAINER_SOCKETS, fauna: faunaStats, faunaList, areas: () => areaStats(houseFootprints()), feet: () => houseFootprints(), loot: { dropItem, placeItem }, world: () => worldStats, density: () => countVisible(G.stage.camera, [...G.crates, ...G.enemies.filter((e) => !e.down).map((e) => ({ x: e.p.x, z: e.p.z }))]),
   tp: (x: number, z: number) => { G.pp.set(x, groundHeight(x, z), z); G.vel.set(0, 0, 0); }, gates, setGate, pathLength, houses, svg: () => blockoutSvg(scattered),
-  exits: () => exits.map((e) => ({ id: e.id, x: e.x, z: e.z, ...exitStatus(e) })), spawn: () => lastSpawn };
+  exits: () => exits.map((e) => ({ id: e.id, x: e.x, z: e.z, ...exitStatus(e) })), spawn: () => lastSpawn,
+  // the boss fight (tools/bossfight.mjs fixtures and captures): what is on screen, the puddles, a scripted controller
+  boss: bossDebug, bossBrain: () => [...bossFights()][0] ?? null, head: (e: Enemy) => { const v = new THREE.Vector3(); headCenter(e, v); return { x: v.x, y: v.y, z: v.z }; }, bossConst: BOSS, bossArea: inAttackArea, puddles: puddleList, setBot };
 
 /** the arrival plays once per save: after the creator on a new save (story/intro.ts); ?intro replays it for captures */
 /** a new player: the arrival, then Uncle Barney's tutorial starts in the vault (story/tutorial.ts). ?notutorial skips it */

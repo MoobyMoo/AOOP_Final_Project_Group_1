@@ -653,6 +653,13 @@ class GorillaRig extends CharRig {
     const p = this.pal; setRegion(p, "fur", "#454050"); setRegion(p, "fur2", "#565062"); setRegion(p, "skin", "#38343f"); setRegion(p, "skin2", "#8a8496");
     this.setParts(["body", "face", "boss_plates"]);
   }
+  private fumeK = -1;
+  /** phase 3 (ai/bossfight.ts): skin flushes toward brick red as he loses his temper */
+  fume(k: number) {
+    if (Math.abs(k - this.fumeK) < 0.01) return; this.fumeK = k;
+    const p = this.pal, mix = (a: string, b: string) => "#" + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
+    setRegion(p, "skin", mix("#38343f", "#7a2a26")); setRegion(p, "skin2", mix("#8a8496", "#d0645a"));
+  }
   pose(s: RigState) {
     const nb = this.nb, dt = this.tick(s), snap = dt < 0, h = snap ? 0 : Math.min(dt, 1 / 30), act = s.action as string, fullClip = G_FULL[act];
     this.yaw = snap ? s.moveYaw : this.yaw + wrap(s.moveYaw - this.yaw) * (1 - Math.exp(-dt * 9));

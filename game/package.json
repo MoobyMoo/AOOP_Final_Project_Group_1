@@ -10,7 +10,8 @@
     "sim": "rolldown src/game/loot/sim.ts --no-codeSplitting --file /tmp/bv-sim.mjs --platform node --banner \"globalThis.location ??= { search: \\\"\\\" };\" && node /tmp/bv-sim.mjs",
     "test:save": "rolldown src/game/core/save.test.ts --file /tmp/bv-save.mjs --platform node --banner \"globalThis.location ??= { search: \\\"\\\" };\" && node /tmp/bv-save.mjs",
     "test:ai": "rolldown src/game/ai/factions.test.ts --file /tmp/bv-factions.mjs --platform node --banner \"globalThis.location ??= { search: \\\"\\\" };\" && node /tmp/bv-factions.mjs",
-    "test:settlement": "rolldown src/game/loot/settlement.test.ts --no-codeSplitting --file /tmp/bv-settlement.mjs --platform node --banner \"globalThis.location ??= { search: \\\"\\\" };\" && node /tmp/bv-settlement.mjs"
+    "test:settlement": "rolldown src/game/loot/settlement.test.ts --no-codeSplitting --file /tmp/bv-settlement.mjs --platform node --banner \"globalThis.location ??= { search: \\\"\\\" };\" && node /tmp/bv-settlement.mjs",
+    "test:boss": "rolldown src/game/ai/boss.test.ts --file /tmp/bv-boss.mjs --platform node && node /tmp/bv-boss.mjs"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.3.0",

@@ -1,7 +1,7 @@
 import type { BotInput, BotView, SaveV1 } from "../contracts";
 import { BRIEFCASE, ENEMY, KINGPIN, PLAYER } from "../combat/weapons";
 import { PRICES, itemDef, mulberry32 } from "../loot/tables";
-import { BOSS } from '../ai/boss';
+import { BOSS, inAttackArea, type BossAttack } from '../ai/boss';
 import { AI_PRESETS } from '../ai/factions';
 import type { ContainerType } from '../loot/containers';
 import type { LootTiming } from '../loot/search';
@@ -11,7 +11,9 @@ type Weapon = "pistol" | "melee" | "unknown";
 /** the range of the gun in hand (the Kingpin's when the view does not say) */
 const gunRange = (v: { player: { gun?: { range: number } } }) => v.player.gun?.range ?? KINGPIN.range;
 export type BotObservation = Omit<BotView, "exits" | 'enemies' | 'crates'> & {
-  enemies: (BotView['enemies'][number] & { boss?: boolean; escort?: boolean; armed?: boolean; elite?: boolean; gunRange?: number })[];
+  enemies: (BotView['enemies'][number] & { boss?: boolean; escort?: boolean; armed?: boolean; elite?: boolean; gunRange?: number; headY?: number })[];
+  /** the foreman's marked danger areas and seconds until each lands (ai/bossfight.ts bossThreats): what the screen shows */
+  bossThreats?: { attack: BossAttack; at: Point; yaw: number; target: Point; left: number }[];
   crates: (BotView['crates'][number] & { type?: ContainerType; area?: string })[];
   bodies?: (Point & { id: number })[];
   demo?: boolean;
@@ -307,7 +309,7 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
 
   function observe(v: BotObservation) {
     if (v.scene === "raid" && previous?.scene !== "raid") {
-      threats.clear(); weapons.clear(); failures.clear(); blocked.clear(); combatSeen.clear(); engagedBosses.clear();
+      threats.clear(); weapons.clear(); failures.clear(); blocked.clear(); combatSeen.clear(); engagedBosses.clear(); bossTactics = false;
       extracting = false; ended = false; smoothies = 0; resupplied = false;
       nextShot = nextMelee = nextRoll = nextHeal = 0;
       setGoal(undefined, v.player);
@@ -404,7 +406,7 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
     const length = distance(v.player, enemy) || 1;
     const away: [number, number] = [(v.player.x - enemy.x) / length, (v.player.z - enemy.z) / length];
     const side: [number, number] = [-away[1] * turn, away[0] * turn];
-    const rangedBoss = enemy.boss && v.bossRoute === 'prepared' && BOT_POLICY.boss.preparedRangedDodge && length > BOSS.swatRange;
+    const rangedBoss = enemy.boss && v.bossRoute === 'prepared' && BOT_POLICY.boss.preparedRangedDodge && length > BOSS.swipe.reach;
     const options = enemy.armed || rangedBoss || enemy.kind === "wild" || enemy.kind === "sleeper" ? [side, away, [-side[0], -side[1]]] : [away, side, [-side[0], -side[1]]];
     for (const vector of options) {
       const target = { x: v.player.x + vector[0] * PLAYER.roll.dist, z: v.player.z + vector[1] * PLAYER.roll.dist };
@@ -418,8 +420,45 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
     return false;
   }
 
+  // The foreman's telegraphs (G1.5 boss pass): a prepared bot reads the marked areas like a player would, after its
+  // reaction lag: it walks out of the area by the shortest clear line, and dashes when walking would not make it in time
+  // (the dash's i-frames cover the hit). It keeps shooting while it moves.
+  const threatSeen = new Map<string, number>();
+  let bossTactics = false;
+  const threatKey = (t: NonNullable<BotObservation['bossThreats']>[number]) => `${t.attack}:${t.target.x.toFixed(1)}:${t.target.z.toFixed(1)}`;
+  function bossEscape(v: BotObservation, input: BotInput): boolean {
+    const list = v.bossThreats ?? [], keys = new Set(list.map(threatKey));
+    for (const t of list) if (!threatSeen.has(threatKey(t))) threatSeen.set(threatKey(t), now);
+    for (const k of [...threatSeen.keys()]) if (!keys.has(k)) threatSeen.delete(k);
+    const danger = list.filter(t => now - threatSeen.get(threatKey(t))! >= lag && inAttackArea(t.attack, t.at, t.yaw, t.target, v.player, 0.35));
+    if (!danger.length) return false;
+    const boss = v.enemies.find(enemy => enemy.boss && !dead(enemy));
+    let best: { dx: number; dz: number; d: number; score: number } | null = null;
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2, dx = Math.sin(a), dz = Math.cos(a);
+      let d = 0.25; while (d < 6 && danger.some(t => inAttackArea(t.attack, t.at, t.yaw, t.target, { x: v.player.x + dx * d, z: v.player.z + dz * d }, 0.45))) d += 0.25;
+      const end = { x: v.player.x + dx * d, z: v.player.z + dz * d };
+      if (d >= 6 || !segment(v, v.player, end)) continue;
+      const score = d + (boss && distance(end, boss) < 3 ? 2 : 0);
+      if (!best || score < best.score) best = { dx, dz, d, score };
+    }
+    if (!best) return false;
+    input.move = [best.dx, best.dz];
+    if (boss) { input.aim = [boss.x, boss.z]; input.aimY = boss.headY; if (v.player.mag > 0 && now >= nextShot && v.los(v.player.x, v.player.z, boss.x, boss.z)) { input.fire = true; nextShot = now + (v.player.gun?.interval ?? KINGPIN.interval); weapons.set(boss.id, 'pistol'); } }
+    const soonest = Math.min(...danger.map(t => t.left));
+    if (best.d / (PLAYER.speed * 0.6) > soonest - 0.08 && !v.player.rolling && (v.player.stamina ?? PLAYER.stamina.max) >= PLAYER.stamina.roll && now >= nextRoll) {
+      input.roll = true; nextRoll = now + PLAYER.roll.time + PLAYER.roll.skid + PLAYER.roll.cooldown;
+    }
+    return true;
+  }
+
   function combat(v: BotObservation, input: BotInput): boolean {
     const tactical = v.bossRoute === 'prepared';
+    // the foreman's tactics (read his marked areas, punish stuns, aim for the head) belong to any bot that takes him on
+    // prepared: the prepared route, or an opportunistic engagement that met the preparation thresholds when it began.
+    // Unprepared stress routes and under-supplied greedy bots keep the old reflex dodge and lose, as intended
+    const bossSkill = tactical || v.bossRoute !== 'unprepared' && (bossTactics || bossPrepared(v) && v.enemies.some(enemy => enemy.boss && !dead(enemy) && distance(v.player, enemy) < BOSS.leash));
+    if (bossSkill && bossEscape(v, input)) return true;
     const nearby = v.enemies.filter(enemy => !dead(enemy) && distance(v.player, enemy) <= Math.max(9, enemy.armed || enemy.boss || tactical && (enemy.escort || enemy.windup || enemy.state === 'throwing') ? gunRange(v) : enemy.kind === "sleeper" && enemy.awake ? ENEMY.sleeper.charge : 0))
       .filter(enemy => !enemy.elite || !['patrol', 'return'].includes(enemy.state))
       .filter(enemy => !enemy.boss || greed >= BOT_POLICY.boss.minGreed)
@@ -431,23 +470,33 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
       if (!enemy.windup) threat.windup = null;
     }
     for (const id of threats.keys()) if (!nearby.some(enemy => enemy.id === id)) threats.delete(id);
-    const ready = nearby.filter(enemy => now - threats.get(enemy.id)!.seen >= lag).sort((left, right) => (tactical && BOT_POLICY.boss.preparedEscortFirst ? Number(!!right.escort) - Number(!!left.escort) : 0) || distance(v.player, left) - distance(v.player, right) || left.id - right.id);
+    const ready = nearby.filter(enemy => now - threats.get(enemy.id)!.seen >= lag).sort((left, right) => (bossSkill && BOT_POLICY.boss.preparedEscortFirst ? Number(!!right.escort) - Number(!!left.escort) : 0) || distance(v.player, left) - distance(v.player, right) || left.id - right.id);
     for (const enemy of ready) {
       const threat = threats.get(enemy.id)!;
-      const range = enemy.gunRange ?? (enemy.boss ? tactical && BOT_POLICY.boss.preparedRangedDodge ? BOSS.throwRange : BOSS.swatRange : { wild: ENEMY.wild.rangMax, bandit: ENEMY.bandit.reach, brute: ENEMY.brute.slam, sleeper: ENEMY.sleeper.charge }[enemy.kind]);
+      const range = enemy.gunRange ?? (enemy.boss ? tactical && BOT_POLICY.boss.preparedRangedDodge ? BOSS.toss.max : BOSS.swipe.reach : { wild: ENEMY.wild.rangMax, bandit: ENEMY.bandit.reach, brute: ENEMY.brute.slam, sleeper: ENEMY.sleeper.charge }[enemy.kind]);
+      if (bossSkill && enemy.boss) continue; // the prepared bot reads the foreman's marked areas instead (bossEscape)
       if (enemy.windup && threat.windup !== null && now - threat.windup >= lag && distance(v.player, enemy) <= range + PLAYER.radius && dodge(v, input, enemy)) return true;
     }
-    const enemy = ready.find(candidate => v.los(v.player.x, v.player.z, candidate.x, candidate.z));
+    // a stunned foreman in reach of the gun comes before anything else (the punish window: hits count 1.25x, plates off)
+    const stunnedBoss = bossSkill ? ready.find(candidate => candidate.boss && candidate.state === 'stunned' && distance(v.player, candidate) <= gunRange(v) && v.los(v.player.x, v.player.z, candidate.x, candidate.z)) : undefined;
+    const enemy = stunnedBoss ?? ready.find(candidate => v.los(v.player.x, v.player.z, candidate.x, candidate.z));
     if (!enemy || v.player.rolling) return false;
     const encounterBoss = enemy.boss ? enemy : enemy.escort && goal?.kind === 'boss' ? v.enemies.find(candidate => candidate.id === goal!.id && candidate.boss && !dead(candidate)) : undefined;
-    if (encounterBoss && !engagedBosses.has(encounterBoss.id)) { engagedBosses.add(encounterBoss.id); log(v, 'boss-engaged', { enemyId: encounterBoss.id, via: enemy.escort ? 'escort' : 'boss' }); }
+    if (encounterBoss && !engagedBosses.has(encounterBoss.id)) { engagedBosses.add(encounterBoss.id); bossTactics = bossSkill; log(v, 'boss-engaged', { enemyId: encounterBoss.id, via: enemy.escort ? 'escort' : 'boss' }); }
     input.aim = [enemy.x, enemy.z];
+    if (bossSkill && enemy.boss) input.aimY = enemy.headY; // his head is bare: the plates take 70% off body shots from the front
     const range = distance(v.player, enemy);
     if (enemy.kind === "sleeper" && enemy.state !== "stunned") return false;
     const ordinary = !enemy.boss && !enemy.escort;
     const meleeWindow = ordinary && (!enemy.armed || enemy.state === 'reload' || range < 1.5) && range <= BOT_POLICY.melee.approachRange && (enemy.kind === 'bandit' || enemy.kind === 'wild' && (range <= BOT_POLICY.melee.mobileWildRange || ['rooted', 'throwing'].includes(enemy.state))) && (v.player.stamina ?? PLAYER.stamina.max) >= BOT_POLICY.melee.stamina && segment(v, v.player, enemy);
     const recklessBoss = enemy.boss && v.bossRoute === 'unprepared' && BOT_POLICY.boss.unpreparedMelee && !bossPrepared(v);
-    const melee = (range <= BRIEFCASE.reach + 0.3 || meleeWindow || recklessBoss || v.player.ammo + v.player.mag === 0) && (v.player.stamina ?? PLAYER.stamina.max) >= 4;
+    const stunPunish = bossSkill && enemy.boss && enemy.state === 'stunned' && range < 4;
+    // a dry gun against the foreman: no brawling in the open; keep 6 u off and swing only in his stun or recovery windows
+    if (bossSkill && enemy.boss && v.player.ammo + v.player.mag === 0 && !stunPunish && !(enemy.state === 'recover' && range <= BRIEFCASE.reach + 0.3)) {
+      if (range < 6) { const away = { x: v.player.x + (v.player.x - enemy.x) / range * 2, z: v.player.z + (v.player.z - enemy.z) / range * 2 }; if (segment(v, v.player, away)) input.move = [(v.player.x - enemy.x) / range, (v.player.z - enemy.z) / range]; }
+      return true;
+    }
+    const melee = (range <= BRIEFCASE.reach + 0.3 || meleeWindow || recklessBoss || stunPunish || v.player.ammo + v.player.mag === 0) && (v.player.stamina ?? PLAYER.stamina.max) >= 4;
     if (melee) {
       if (range <= BRIEFCASE.reach + 0.3 && now >= nextMelee) {
         input.melee = true;

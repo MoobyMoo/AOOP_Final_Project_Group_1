@@ -285,7 +285,7 @@ group(2, 22, 0, [["barrel_wood", 3.5, -2.5], ["barrel_wood", 4.4, -1.8], ["sack_
 // (two crate stacks and the cart load are tall; the sandbags and logs are waist-high and shots pass), the road itself
 // kept clear (x -2..2), the yard open to the south so you can back out toward the fork and the west trail.
 group(1, 50, 0, [
-  ["crate_stack", -9, -3.4, 0.25], ["crate_stack", 8.6, 3.4, -0.3], ["sandbags", -5.2, 6.4, 0.08], ["sandbags", 6.4, -5.4, -0.18],
+  ["crate_stack", -9, -3.4, 0.25], ["crate_stack", 8.6, 3.4, -0.3], // the two sandbag runs are per-raid now (BOSS_PROPS): his charge bursts them
   ["barrel_rust", 10.2, -2.6], ["barrel_wood", 11.1, -1.7], ["crate_green", -10.6, 3.4, 0.4], ["barrel_teal", -11.9, 2.1],
   ["log", 4.2, 9.2, 1.35], ["stump", 6.6, 9.8], ["log_bench", 12.6, 6.4, -0.4], ["lantern_post", 12.4, 4.6, 2.2],
   ["sack_pile", -12.8, -2.4, 0.5], ["banana_stash", -4.6, -6.6, 0.1], ["banana_stash", 4.4, -7.4, -0.2], ["signpost_a", 2.8, 10.6, 0.2],
@@ -683,6 +683,18 @@ export const BOSS_ENCOUNTER = {
     { kind: 'wild', x: -5, z: 51.6, group: 'plantation-boss', tag: 'foreman-escort-0' },
     { kind: 'wild', x: 6.4, z: 49.2, group: 'plantation-boss', tag: 'foreman-escort-1' },
   ] satisfies Spawn[],
+};
+/** the foreman's per-raid yard props (ai/bossfight.ts; BOSS_FINDINGS "arena"): the two waist-high sandbag runs (shots
+ *  pass; from phase 2 his charge and slam burst them), three molasses drums he smashes in phase 3 (each leaves a sticky
+ *  puddle of radius r; a charge into one bursts it early), where his two Basic-tier Hired Guns walk in from the plantation
+ *  and where they walk off when the contract ends */
+export const BOSS_PROPS = {
+  sandbags: [{ x: -4.2, z: 56.4, yaw: 0.08 }, { x: 7.4, z: 44.6, yaw: -0.18 }],
+  drums: [{ x: -4.6, z: 46.6, r: 2.6 }, { x: 6.2, z: 52.2, r: 2.6 }, { x: -0.8, z: 55.6, r: 2.4 }],
+  hiredIn: [{ x: -2.4, z: 38.4 }, { x: 3.2, z: 37.6 }],
+  hiredOut: { x: 0, z: 30 },
+  /** where he supervises from at the start of phase 2: the far end of his yard, by the signpost */
+  office: { x: 2.4, z: 57.6 },
 };
 /** the map's static danger area for the boss (before he is spotted; ai/enemies.ts bossMarkers() takes over in a raid) */
 export const BOSS_ARENA = { id: 'plantation-foreman', label: 'Foreman Knucklebark', kind: 'danger-area' as const, x: BOSS_ENCOUNTER.x, z: BOSS_ENCOUNTER.z, radius: BOSS_ENCOUNTER.radius };

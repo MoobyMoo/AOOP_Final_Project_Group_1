@@ -59,7 +59,10 @@ function coverPoint(enemy: Enemy, target: THREE.Vector3, flee = false) {
   return best;
 }
 
+/** outside vetoes on starting a shot (ai/bossfight.ts: the foreman's Hired Guns hold fire while he telegraphs) */
+export const gunnerHooks = { mayShoot: (_enemy: Enemy) => true };
 function squadMayShoot(enemy: Enemy) {
+  if (!gunnerHooks.mayShoot(enemy)) return false;
   const allies = G.enemies.filter(other => !other.down && other.active && other.group === enemy.group && other.armed && other.state !== 'patrol' && other.state !== 'return');
   if (allies.some(other => other !== enemy && ['gunwind', 'burst'].includes(other.state))) return false;
   const ready = allies.filter(other => other.armed!.loaded > 0 && other.state !== 'reload');

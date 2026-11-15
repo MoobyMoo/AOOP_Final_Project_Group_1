@@ -188,7 +188,7 @@ export function damage(e: Enemy, n: number, by: "pistol" | "briefcase" | "slam" 
     floatText("plink", e.p.clone().setY(3.4), "#8a8fa0", 18); sfx("hit", 0.4); if (e.state === "sleep") hearNoise(e, 3); return;
   }
   if (e.armed?.faction === 'hired' && e.gear) n = protectFactionHit(e.gear, n, head);
-  n = Math.max(1, Math.round(bossDamage(e, n, head ? "head" : "body")));
+  n = Math.max(1, Math.round(bossDamage(e, n, head ? "head" : "body", by, dir)));
   e.hp -= n; e.flash = FEEL.flash; e.hitAt = G.raidT;
   const player = by === "pistol" || by === "briefcase", kill = e.hp <= 0;
   if (player) {

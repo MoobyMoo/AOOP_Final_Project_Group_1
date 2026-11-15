@@ -14,7 +14,9 @@ export async function runBossMatrix() {
   const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-angle=gl', '--enable-gpu', '--ignore-gpu-blocklist'] });
   const rows = [];
   try {
-    for (const mode of ['avoid', 'greedy', 'prepared']) for (let seed = 1; seed <= (mode === 'avoid' ? 3 : 10); seed++) {
+    // BOSS_ONLY=prepared BOSS_SEEDS=5: a quick tuning run of one mode (no gates, no BOSS_MATRIX.json)
+    const only = process.env.BOSS_ONLY, seeds = Number(process.env.BOSS_SEEDS ?? 10);
+    for (const mode of only ? [only] : ['avoid', 'greedy', 'prepared']) for (let seed = 1; seed <= (mode === 'avoid' ? 3 : only ? seeds : 10); seed++) {
       const context = await browser.newContext({ viewport: { width: 960, height: 540 } });
       const page = await context.newPage();
       const errors = [];
@@ -47,8 +49,9 @@ export async function runBossMatrix() {
       await page.waitForFunction(() => {
         const game = window.__g.G, fixture = window.__bossFixture;
         const boss = game.enemies.find(enemy => enemy.id === fixture.bossId);
-        return !game.alive || boss?.down && game.enemies.every(enemy => enemy.down) || game.raidT - fixture.startT > 120 || game.scene !== 'raid';
-      }, null, { timeout: 180000 });
+        // 240 s of raid time (was 120): the G1.5 boss pass targets 60-120 s fights, escorts and Hired Guns on top. Gate thresholds unchanged
+        return !game.alive || boss?.down && game.enemies.every(enemy => enemy.down) || game.raidT - fixture.startT > 240 || game.scene !== 'raid';
+      }, null, { timeout: 300000 });
       const row = await page.evaluate(() => {
         const game = window.__g.G, fixture = window.__bossFixture;
         const boss = game.enemies.find(enemy => enemy.id === fixture.bossId);
@@ -63,13 +66,15 @@ export async function runBossMatrix() {
       assert.equal(errors.length, 0, 'no runtime exceptions');
     }
   } finally { await browser.close(); }
+  if (process.env.BOSS_ONLY) return rows;
   const high = rows.filter(row => row.mode === 'greedy' && row.engaged);
   const avoided = rows.filter(row => row.mode === 'avoid' && !row.engaged && !row.bonked);
   const prepared = rows.filter(row => row.mode === 'prepared' && row.cleared && !row.bonked);
+  const fightTimes = rows.filter(row => row.mode === 'prepared' && row.cleared).map(row => +row.elapsed.toFixed(1)).sort((a, b) => a - b);
   const gates = {
     avoidance: { pass: avoided.length === 3, count: avoided.length, total: 3 },
     greedyBonks: { pass: high.length === 10 && high.filter(row => row.bonked).length / high.length >= 0.4, bonks: high.filter(row => row.bonked).length, engaged: high.length },
-    preparedWin: { pass: prepared.length >= 7, wins: prepared.length, total: 10, minimum: 7 },
+    preparedWin: { pass: prepared.length >= 7, wins: prepared.length, total: 10, minimum: 7, clearSeconds: fightTimes },
   };
   assert.deepEqual(await captureBuild(directory, base), build, 'build and runtime sources unchanged during boss suite');
   const result = { gates, rows, build, scope: 'Live isolated arena fixtures, actual AI/combat/player bot; other encounters removed. Existing combat hook integration is reported separately. Not full-raid population rates.' };

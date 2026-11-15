@@ -356,14 +356,21 @@ async function selfTest() {
       const input = bot.tick(view, 0.3);
       assert.ok(input.roll); assert.ok(Math.abs(input.move[1]) > Math.abs(input.move[0]));
     }],
-    ['prepared routes dodge a distant boss throw sideways after reaction lag', () => {
+    ['prepared routes sidestep a locked boss charge lane after reaction lag, and ignore one that misses', () => {
+      // G1.5 boss pass: the bot reads the foreman's marked areas (view.bossThreats) instead of dashing at any wind-up
       const bot = createBot({ greed: 0.8, reactionLag: 0.25, seed: 1 });
       const view = observation(); view.bossRoute = 'prepared'; view.player.ammo = 100; view.player.healing = 80; view.player.stamina = 100;
       view.walkable = () => true;
-      view.enemies = [{ id: 9, x: 12, z: 0, hp: 450, kind: 'brute', state: 'windup', boss: true, windup: true }];
+      const px = view.player.x, pz = view.player.z;
+      view.enemies = [{ id: 9, x: px + 12, z: pz, hp: 900, kind: 'brute', state: 'windup', boss: true, windup: true }];
+      view.bossThreats = [{ attack: 'charge', at: { x: px + 12, z: pz }, yaw: Math.atan2(-12, 0), target: { x: px, z: pz }, left: 0.3 }];
       bot.tick(view, 0.3); view.t = 0.6;
       const input = bot.tick(view, 0.3);
       assert.ok(input.roll); assert.ok(Math.abs(input.move[1]) > Math.abs(input.move[0]));
+      const calm = createBot({ greed: 0.8, reactionLag: 0.25, seed: 1 });
+      view.t = 0; view.bossThreats = [{ attack: 'charge', at: { x: px + 12, z: pz + 6 }, yaw: Math.atan2(-12, 0), target: { x: px, z: pz + 6 }, left: 0.3 }];
+      calm.tick(view, 0.3); view.t = 0.6;
+      assert.notEqual(calm.tick(view, 0.3).roll, true);
     }],
     ['prepared routes answer ranged population threats before starting a non-emergency heal', () => {
       const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });

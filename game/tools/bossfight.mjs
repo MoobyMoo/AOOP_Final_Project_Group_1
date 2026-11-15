@@ -1,0 +1,74 @@
+// Foreman Knucklebark fight fixtures (G1.5 boss pass; research/duckov-re/BOSS_FINDINGS.md "Tuning targets").
+// Live production build, the real AI/combat/player code, the boss yard with everything else removed (like
+// tools/bossrun.mjs). Two scripted players drive the real input path (core/botdrive.ts setBot):
+//   skilled  — reacts to telegraphs after a 0.25 s human reaction lag: walks or dashes out of the marked area, sidesteps
+//              a locked charge lane with a prop behind it (bait), punishes stuns (briefcase when close, else the gun),
+//              clears the escorts first, heals in safe windows, dashes through molasses
+//   facetank — stands its ground (walks in only past 9 u or without line of sight), sprays centre mass, never dodges, heals under 35%
+// Both get the same prepared kit: 125 HP (one heart upgrade), the guard helmet and plate (mid-tier armour), 3 smoothies, a mid-tier gun.
+//   node tools/bossfight.mjs smoke|skilled|facetank|matrix [runs] [gun]
+// BASE must be a free systems port 5352-5359 (never 5318 or 5340). Writes BOSS_OUT (default /tmp/bv-bossfight).
+import assert from 'node:assert/strict';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { chromium } from 'playwright-core';
+import { CONTROLLERS, setup } from './bosskit.mjs';
+
+const base = process.env.BASE ?? 'http://127.0.0.1:5355';
+const port = Number(new URL(base).port);
+assert.ok(port >= 5352 && port <= 5359, 'boss fixtures use a systems port 5352-5359');
+const out = process.env.BOSS_OUT ?? '/tmp/bv-bossfight';
+const [mode = 'smoke', runsArg = '10', gunArg = 'cash_flow'] = process.argv.slice(2);
+await mkdir(out, { recursive: true });
+
+async function runOne(browser, { kind, seed, gun, video }) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, ...(video ? { recordVideo: { dir: `${out}/video-${kind}-${seed}`, size: { width: 1280, height: 720 } } } : {}) });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  const ts = video ? 1 : 4;
+  await page.goto(`${base}/game.html?fresh=1&raid=1&bot=1&dev&ts=${ts}&post=${video ? 1 : 0}&dpr=1&fixdpr=1&seed=${seed}&notutorial`);
+  await setup(page, { gun, kind });
+  await page.addScriptTag({ content: CONTROLLERS });
+  await page.evaluate(kind => {
+    const g = window.__g;
+    if (kind !== 'idle') { const ctl = window.__makeBossCtl(kind); window.__ctl = ctl; g.setBot({ events: [], tick: (v, dt) => { const i = ctl.tick(v, dt); if (window.__swap) { i.swap = 2; window.__swap = false; } return i; } }); }
+    else g.setBot({ events: [], tick: () => ({ move: [0, 0] }) });
+  }, kind);
+  const limit = kind === 'idle' ? 30 : 240;
+  await page.evaluate(() => { window.__trace = []; setInterval(() => { const { G } = window.__g, b = window.__g.boss(); if (b) { window.__trace.push([+G.raidT.toFixed(1), b.state, b.phase, Math.round(b.hp), +Math.hypot(b.x - G.pp.x, b.z - G.pp.z).toFixed(1), Math.round(G.hp), +b.x.toFixed(1), +b.z.toFixed(1), +G.pp.x.toFixed(1), +G.pp.z.toFixed(1), window.__g.los(b.x, b.z, G.pp.x, G.pp.z) ? 'los' : 'blind']); if (window.__trace.length > 40) window.__trace.shift(); } }, 1000); });
+  await page.waitForFunction(limit => {
+    const { G } = window.__g, b = window.__g.boss();
+    return !G.alive || !b || b.state === 'down' && G.raidT - b.koAt > 2 || G.raidT - window.__bossFixture.start > limit;
+  }, limit, { timeout: limit * 1000 / (video ? 1 : 3) + 60000, polling: 250 });
+  const row = await page.evaluate(() => {
+    const { G } = window.__g, b = window.__g.boss(), f = window.__bossFixture;
+    return { won: b?.state === 'down', bonked: !G.alive, fightT: +(b?.fightT ?? 0).toFixed(1), raidT: +(G.raidT - f.start).toFixed(1), hp: Math.round(G.hp), maxHp: G.maxHp,
+      bossHp: b ? Math.max(0, Math.round(b.hp)) : null, phase: b?.phase, phaseAt: b?.stats.phaseAt.map(t => +t.toFixed(1)), attacks: b?.stats.attacks, stuns: b?.stats.stuns, dealt: Object.fromEntries(Object.entries(b?.stats.dealt ?? {}).map(([k, v]) => [k, Math.round(v)])),
+      shots: G.log.shots, hurt: Math.round(G.log.hurt), pack: G.pack.length, ctl: window.__ctl?.stats ?? null, deathCause: G.factionLog.deathCause, damageBy: G.factionLog.damage,
+      hired: b?.hired?.length ?? 0, props: b?.props?.map(p => p.kind), trace: b?.state === 'down' ? undefined : window.__trace.slice(-12) };
+  });
+  if (kind === 'idle') await page.screenshot({ path: `${out}/smoke-${seed}.jpg`, quality: 85 });
+  await context.close();
+  return { kind, seed, gun, ...row, errors };
+}
+
+const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-angle=gl', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const rows = [];
+try {
+  const kinds = mode === 'matrix' ? ['skilled', 'facetank'] : [mode === 'smoke' ? 'idle' : mode];
+  const runs = mode === 'smoke' ? 1 : Number(runsArg);
+  for (const kind of kinds) for (let seed = Number(process.env.SEED_FROM ?? 1); seed < Number(process.env.SEED_FROM ?? 1) + runs; seed++) {
+    const row = await runOne(browser, { kind, seed, gun: gunArg, video: process.env.VIDEO === '1' });
+    rows.push(row); console.log(JSON.stringify(row));
+    await writeFile(`${out}/rows.partial.json`, JSON.stringify(rows, null, 2));
+  }
+} finally { await browser.close(); }
+const summary = {};
+for (const kind of new Set(rows.map(r => r.kind))) {
+  const r = rows.filter(x => x.kind === kind), wins = r.filter(x => x.won), times = wins.map(x => x.fightT).sort((a, b) => a - b);
+  summary[kind] = { runs: r.length, wins: wins.length, winRate: +(wins.length / r.length).toFixed(2), bonked: r.filter(x => x.bonked).length,
+    fightT: times.length ? { min: times[0], median: times[Math.floor(times.length / 2)], max: times.at(-1) } : null,
+    stunsPerWin: wins.length ? +(wins.reduce((s, x) => s + x.stuns.charge + x.stuns.stagger, 0) / wins.length).toFixed(1) : null, errors: r.flatMap(x => x.errors) };
+}
+console.log(JSON.stringify(summary, null, 2));
+await writeFile(`${out}/${mode}-${gunArg}.json`, JSON.stringify({ base, mode, gun: gunArg, summary, rows }, null, 2));
