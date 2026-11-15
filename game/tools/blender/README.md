@@ -421,3 +421,92 @@ Two lathes on one axis with the same radius and segment count (step one of them 
 barrel of radius 0.052 has a flat at x = 0.0495, coplanar with a 0.05 half-width block round it. Boolean rib cuts on a
 bevelled slab leave slivers: turn ribbed parts on the lathe instead. A trigger or guard that stops 3 mm short of the
 receiver counts as floating.
+
+## Factions v0.2 (`tools/blender/factions/`, `build/g_factions.py`, the Zapper in `guns/roster.py`)
+
+The Rum Runners' gear, their longboat and chest, Prototype R-1, the crash site and the Zapper (LORE.md "Factions v0.2").
+Each piece lives in the kit it belongs to and follows that kit's rules.
+
+```
+B=/home/moo/.local/bin/blender
+$B -b --factory-startup --python tools/blender/build_monkey.py && $B -b --factory-startup --python tools/blender/build_gorilla.py
+$B -b --factory-startup --python-exit-code 1 --python tools/blender/build_wearables.py                 # needs gorilla.blend now (the two "_g" pieces)
+$B -b --factory-startup --python-exit-code 1 --python tools/blender/build/build.py -- --group factions  # -> public/models/build/factions.glb
+$B -b --factory-startup --python-exit-code 1 -P tools/blender/guns/build_guns.py -- --only zapper       # -> public/models/guns/zapper.glb
+python3 tools/blender/build/merge_manifest.py
+tools/blender/factions/gate.sh                                                                          # every gate below, in order
+$B -b --factory-startup --python-exit-code 1 -P tools/blender/factions/render_factions.py -- /tmp/fac_shots 600
+python3 tools/blender/factions/sheet_factions.py /tmp/fac_shots research/look/factions                   # review_sheet.png + one strip a section
+$B -b --factory-startup --python-exit-code 1 --python tools/items/icon_factions.py                       # then render.py and compose.py --only (its docstring)
+```
+
+`gate.sh` runs: `qa_wear.py` (asset QA and the strict 2 mm coplanar rule on the six wearable meshes), `fit_check.py`
+(below), `build/qa.py` and `build/coplanar_check.py --strict` on the kit group, `coplanar_glb.mjs` (the game's own
+z-fight code) on `factions.glb`, `guns/qa_guns.py --only zapper` (asset QA, coplanar, all six attachments on its
+sockets), `guns/check_guns.mjs` and `factions/check_glb.mjs` (three.js: every node and material name below).
+
+### The Rum Runners' gear (in `wearables.glb`)
+
+| Node | Slot | Tris | Zones (main / accent in `WEAR_ZONES`) | Notes |
+|---|---|---|---|---|
+| `tricorn` | head | 720 | hat / red, + chain, leather, banana, leaf, prop2 | brass-bound brim cocked on three sides, a bite out of the back, the front corner bent down, a banana-feather plume on the left |
+| `pirate_bandana` | head | 756 | red / white | rolled edge, ten polka dots, the knot behind the right ear |
+| `pirate_coat` | body | 1,404 | red / chain, + leather2, vest | long open coat, braid, six brass buttons, belt and buckle, epaulettes, tails to z 0.215 with a vent the tail comes out of. `EQUIP.pirate_coat`: body armour 2 |
+| `cutlass` | hand | 370 | metal / gold, + white, leather, leather2 | hand socket space (-y barrel, +z gun-up). Give it to a rig as `hand: "cutlass"` |
+| `pirate_bandana_g`, `eyepatch_g` | head, face | 532, 200 | red / white; dark | the gorilla's own cuts, in the gorilla's socket space |
+
+The face piece is the `eyepatch` that was already there (184 tris): it was not rebuilt.
+
+**The cutlass's angle in the fist** is `CUTLASS_AIM = (45, 40)`: half way from the barrel axis to the thumb side, then
+40 degrees out from the body. It was found by search. A blade along the thumb goes through the face when the melee
+swing starts (the fist is at the chin there), and one along the barrel goes through the ground from a hanging arm
+(enemies pose with `armed: "none"`). At this angle the blade stays 10 cm clear of the ground in every standing clip
+and crosses no part of the body. Three clips press the fist itself into the head or the body (the first frames of
+`melee`, `roll`, `cheer`); the gate counts those apart, as the clip's contact.
+
+**On the gorilla.** `GorillaRig` has the same sockets. Each pirate node carries `extras.gorilla`:
+`tricorn {scale: 1.3}`, `cutlass {scale: 2.2, rotX: -70}` (degrees about the socket's x axis: a gorilla's fists rest on
+the ground, so the blade is turned up), `pirate_bandana {mesh: "pirate_bandana_g"}`. A bandana and an eyepatch hug the
+head and cannot be scaled onto a crested skull, so those two have their own meshes: add `pirate_bandana_g` to `sk_head`
+and `eyepatch_g` to `sk_face` untouched. The coat is monkey-only, like every body piece: the runtime skins it with the
+monkey torso's weights, and the gorilla's body gear is parts of `gorilla.glb` (`boss_plates`).
+
+`fit_check.py` holds all of this: the cutlass through every clip on both rigs, the hats over the scalp, the gorilla's
+patch on its face, and the monkey's legs inside the coat's tails in every standing clip (they come through in `roll`,
+`dash` and `defeat`, where the legs tuck or the monkey is down).
+
+### The kit group `factions` (`public/models/build/factions.glb`, in `BUILD_GROUPS`)
+
+Positions are three.js axes (x, y up, z; the front faces +z).
+
+| Asset | Tris | Origin | Parts | Points and extras |
+|---|---|---|---|---|
+| `prop_longboat` | 1,718 | where the keel's forefoot rests on the sand; the bow points +z, the hull runs back to z -6.1 and down to y -0.48 (the stern floats: `draft` 0.36) | `flag` (pivot at the hoist, 0.69, 2.1, -6.19) | `seat0..3` (two thwarts, two abreast), `chest` (0.02, -0.12, -4.86: where `cont_treasure` rides, tilted by `pitch` 4.5 and `heel` 5 degrees), `land` (0, 0, 1.9), `stern`; extras `pitch`, `heel`, `length` 7.05, `beam` 2.72, `draft` |
+| `cont_treasure` | 1,794 | on the ground, centre of the footprint (1.5 x 0.98) | `lid` (hinge 0, 0.57, -0.43, axis x) | `mark` (0, 1.66, 0) |
+| `npc_robot_r1` | 2,840 | on the ground under its seat (the pallet is 1.5 x 1.82) | `panel` (the chest hatch: hinge along its top edge at 0, 0.94, -0.22, axis x), `eye` (both lenses, material `r1_eye`) | `mark` (0, 2.25, -0.2); extra `eyeOn` "#ff5533" |
+| `prop_saucer` | 1,386 | on the ground at the centre of the crater; the hull is 6 m across, pitched 24 degrees nose down toward +z, lowest point y -1.0 | `lights` (three portlights, material `saucer_glow`, emissive) | `pod` (3.9, 0, 2.6), `smoke` (the blown hatch), `light` |
+| `cont_alien_pod` | 1,160 | on the ground, centre (three fins, 1.3 across) | `lid` (the dome: hinge 0, 0.61, -0.52, axis x; it carries the porthole as a child mesh on `pod_glow`), `glow` (the seam and the light in the cradle, material `pod_glow`, emissive) | `mark` (0, 1.93, 0) |
+
+Every hinge takes the standard lid rotation (`rotation.x` 0 shut, `CRATE_LID_OPEN` open). `container(type)` reads
+`parts.lid`; R-1's hatch is `parts.panel`, as briefed. R-1 leans back 35 degrees, so its hatch opens up and out like a
+bonnet and the raid camera looks under it at the works. `r1_eye` is not emissive in the file and its node is `matte`:
+the lenses are dark until the game swaps in a lit material (`eyeOn` is the colour). `pod_glow` and `saucer_glow` nodes
+are `emissive`, so the kit's emissive material lights them as loaded. `lib.material()` now treats a material named
+`*_glow` like `*_emit`.
+
+The saucer's burnt halo is flat paint 8.5 m across: place it on level ground, like the bomber. The longboat has no
+ground plane in its AO bake, because its stern is under the origin's level.
+
+### The Zapper (`public/models/guns/zapper.glb`, gunId `zapper`, pistol, 1,536 tris, length 1.50)
+
+A kit gun in every convention: root `zapper` > `body`, `frame`, `mag` (the power cell, a box magazine with the usual
+baseplate: `att_mag_ext` fits), `plunger` (`moving`, `travel` 0.08), `muzzle_flash`, `eject`, the four pistol sockets.
+One node differs: `coil` is on its own emissive material `zap_glow` (`kp_common.EMIT`), named in the root's extras as
+`glow: "coil"`, `glowMat: "zap_glow"`. `gunmodels.ts` already turns a map-less emissive material into an unlit one.
+`build_guns.py` leaves a node that is all one emissive material with that slot alone, and `check_guns.mjs` accepts it.
+
+### Not wired, on purpose
+
+The meshes, icons and names are in. Game data that is a design call is not: the Zapper has no entry in
+`combat/guns.ts` or `GUN_GLBS`, the new gear is in `EQUIP` and `WEARABLES` but in no loot table, and `ContainerType`
+does not list `treasure` or `alien_pod` (`asset("cont_treasure")` works; `container("treasure")` needs the type added).

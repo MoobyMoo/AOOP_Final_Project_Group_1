@@ -51,6 +51,13 @@ def build(gid):
     for n, o in obs.items(): bake_ao(o, [o] if n in loose else rigid)
     for n in g.extras.get("shaded_by_frame", ()): bake_ao_again(obs[n], [obs[n], obs["frame"]])
     gk.finish(list(obs.values()))
+    for ob in obs.values():                                         # a node that is all one emissive material (extras.glow) keeps that slot alone
+        me = ob.data
+        used = {p.material_index for p in me.polygons}
+        if 0 not in used and len(used) == 1:
+            keep = me.materials[used.pop()]
+            me.materials.clear(); me.materials.append(keep)
+            for p in me.polygons: p.material_index = 0
     root = empty(gid, None); body = empty("body", root)
     for name, ob in obs.items():
         ob.parent = body

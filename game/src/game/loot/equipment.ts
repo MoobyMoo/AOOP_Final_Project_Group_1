@@ -46,6 +46,10 @@ export const EQUIP: Record<string, EquipDef> = {
   cratepack: { id: "cratepack", slot: "back", name: "Banana Crate Pack", rarity: "rare", value: 200, weight: 2, packSlots: 4, maxWeight: 15, perk: { speed: 0.97 } },
   walkman: { id: "walkman", slot: "ears", name: "Walkman Headphones", rarity: "uncommon", value: 150, weight: 0.3, perk: { hearing: 18 } },
   radio_headset: { id: "radio_headset", slot: "ears", name: "Radio Headset", rarity: "rare", value: 380, weight: 0.4, perk: { hearing: 28 } },
+  // Factions v0.2, the Rum Runners. Armour sits in the bands above (head 0.5 fine; body 2 uncommon, the guard plate's); not in any loot table yet
+  tricorn: { id: "tricorn", slot: "head", name: "Rum Runner's Tricorn", rarity: "fine", value: 110, weight: 0.4, headArmor: 0.5, dur: 100 },
+  pirate_bandana: { id: "pirate_bandana", slot: "head", name: "Rum Runner's Bandana", rarity: "common", value: 18, weight: 0.1 },
+  pirate_coat: { id: "pirate_coat", slot: "body", name: "Rum Runner's Coat", rarity: "uncommon", value: 150, weight: 3, bodyArmor: 2, dur: 100, packSlots: 1 },
 };
 export const SLOTS: readonly WearSlot[] = ["head", "face", "body", "back", "ears"];
 export const BOUND_KIT: Gear = { head: "bowler", face: "shades", body: "suit", back: "satchel", ears: null };

@@ -31,6 +31,8 @@ export const ICON_IDS: string[] = [
   "cont_weapon", "cont_food", "cont_ammo", "cont_parts", "cont_medical",
   // G2 containers (tools/blender/build/g_containers.py)
   "cont_lunchbox", "cont_toolbox", "cont_medcabinet", "cont_safe", "cont_trash", "cont_sack", "cont_jacket",
+  // Factions v0.2 (tools/items/icon_factions.py): the Rum Runners' gear, the Zapper, and the three things you open
+  "tricorn", "pirate_bandana", "pirate_coat", "cutlass", "zapper", "cont_treasure", "cont_alien_pod", "npc_robot_r1",
 ];
 
 const KNOWN = new Set(ICON_IDS);

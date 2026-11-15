@@ -707,7 +707,7 @@ def material(name):
     att.layer_name = "Col"
     nt.links.new(att.outputs["Color"], bsdf.inputs["Base Color"])
     bsdf.inputs["Roughness"].default_value = 0.85
-    if name == "emissive" or name.endswith("_emit"):
+    if name == "emissive" or name.endswith(("_emit", "_glow")):
         nt.links.new(att.outputs["Color"], bsdf.inputs["Emission Color"])
         bsdf.inputs["Emission Strength"].default_value = 3.0
     if name == "gloss":          # polished brass and lacquer: the game gives it a low-roughness material

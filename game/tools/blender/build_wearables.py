@@ -993,6 +993,353 @@ def p_boomerang():
     return [(m, 0, None), (tip, 0, None), (stem, 0, None)]
 
 
+# ================================================================ FACTIONS v0.2: THE RUM RUNNERS (pirates)
+# Zones: hat, chain (brass braid), red, leaf, banana, prop2, leather, leather2, vest, white, metal, gold (the cutlass
+# only: a hand prop has its own palette; body pieces must stay off the body's zones, so the coat's brass is `chain`).
+def _polar(a, r, z, sy=SY):
+    """a point round the hat axis: a = 0 front, pi/2 = the character's left"""
+    return Vector((r * math.sin(a), -r * math.cos(a) * sy, z))
+
+
+def _awrap(a):
+    return (a + math.pi) % math.tau - math.pi
+
+
+def hat_tricorn():
+    """Rum Runner's Tricorn: a battered black tricorn. Three corners (front, back-left, back-right) with the brim
+    cocked up between them, brass braid round the edge, a red band, a leather patch on the crown, a bite out of the
+    back brim, the front corner bent down, and a banana-feather plume: a feather cut like a banana, green quill, brown
+    tip, tucked in the band on the left"""
+    cut = 0.115
+    rx, _ = head_r(cut)
+    r0, z0, n = rx + 0.012, -cut + 0.03, 24
+    fold = lambda a: (0.5 - 0.5 * math.cos(3 * a)) ** 0.9                       # 0 on a corner, 1 mid-side
+    bite = lambda a: math.exp(-(_awrap(a - 3.75) / 0.1) ** 2)                   # the notch in the back brim
+    R = lambda a: lerp(0.7, r0 + 0.17, fold(a)) - 0.075 * bite(a)
+    zb = lambda a: z0 - 0.035 + 0.215 * fold(a) + 0.012 * math.sin(5 * a + 0.7) - 0.075 * math.exp(-(_awrap(a) / 0.3) ** 2)
+    A = [math.tau * k / n for k in range(n)]
+    ringf = lambda fr, fz: [_polar(a, fr(a), fz(a)) for a in A]
+    mid = lambda a: lerp(R(a) - 0.02, r0 + 0.03, 0.55)
+    rings = [ringf(lambda a: rx - 0.012, lambda a: -cut + 0.012),                # the liner, inside the head
+             ringf(lambda a: R(a) - 0.04, lambda a: zb(a) - 0.018),             # brim underside
+             ringf(R, zb),                                                      # the edge
+             ringf(lambda a: R(a) - 0.022, lambda a: zb(a) + 0.022),
+             ringf(mid, lambda a: lerp(zb(a) + 0.022, z0 - 0.004, 0.55) - 0.022 * (1 - fold(a))),   # the brim sags between crown and edge
+             ringf(lambda a: r0 + 0.03, lambda a: z0 - 0.004),
+             ringf(lambda a: r0 + 0.014, lambda a: z0 + 0.004),
+             ringf(lambda a: r0 + 0.018, lambda a: z0 + 0.062),                 # the band
+             ringf(lambda a: r0 + 0.004, lambda a: z0 + 0.068)]
+    H = 0.185
+    for ang in (22, 44, 63, 78):
+        rr = (r0 + 0.002) * math.cos(math.radians(ang))
+        rings.append(ringf(lambda a, rr=rr: rr, lambda a, ang=ang: z0 + 0.068 + H * math.sin(math.radians(ang))))
+    regs = ["hat", "chain", "chain", "hat", "hat", "hat", "red", "hat", "hat", "hat", "hat", "hat"]
+    m = loft(rings, regs, Vector((0, 0, -cut + 0.07)), Vector((0, 0, z0 + 0.068 + H)))
+    m.reg_where("leather", lambda p: p.z > z0 + 0.1 and p.z < z0 + 0.2 and abs(_awrap(math.atan2(p.x, -p.y) + 0.85)) < 0.3)   # the patch
+    # the plume: tucked in the band on the left, sweeping up and back; the zigzag radii are the feather's barbs
+    p0 = _polar(1.75, r0 + 0.01, z0 + 0.03)
+    path = [p0 + Vector(d) for d in ((0, 0, -0.01), (0.05, 0.02, 0.12), (0.105, 0.085, 0.25), (0.14, 0.19, 0.36), (0.15, 0.32, 0.43), (0.135, 0.46, 0.445), (0.1, 0.59, 0.4), (0.06, 0.68, 0.32))]
+    plume = tube(path, [0.012, 0.022, 0.03, 0.026, 0.032, 0.025, 0.027, 0.01], 6, up=Vector((1, 0, 0)), flat=3.6,
+                 regs=["leaf", "banana", "banana", "banana", "banana", "banana", "prop2"])
+    return [(tilt(m, 9, 0.0, 0.012), 0, None), (tilt(plume, 9, 0.0, 0.012), 0, None)]
+
+
+def _dots(pieces, spots, r=0.036, reg="white", lift=0.012):
+    """polka dots on a built shell: six-sided discs that follow it, each with a skirt sunk into the cloth. A dot
+    stands off along the cloth's own normal: lifted along the ray it would lie within 2 mm of a sloping facet"""
+    ob = C.assemble("_dots", pieces, None, True)
+    bvh = C.bvh_of([ob])
+    m = M()
+    for a, z in spots:
+        d = Vector((math.sin(a), -math.cos(a), 0))
+        c, cn, _i, _d = bvh.ray_cast(Vector((0, 0, z)) + d * 2.0, -d)
+        if c is None:
+            raise ValueError("dot off the shell at a=%.2f z=%.2f" % (a, z))
+        cn = cn if cn.dot(d) > 0 else -cn                  # the disc lies in the cloth's tangent plane there, not across the ray
+        u = Vector((0, 0, 1)).cross(cn)
+        u = u.normalized() if u.length > 1e-4 else Vector((1, 0, 0))
+        w = cn.cross(u)
+
+        def on(du, dw, h):
+            loc, n2, _i2, _d2 = bvh.ray_cast(c + u * du + w * dw + cn * 0.3, -cn)
+            if loc is None:
+                return c + u * du + w * dw + cn * h
+            return loc + (n2 if n2.dot(cn) > 0 else -n2) * h
+        base = len(m.v)
+        m.v.append(on(0, 0, lift + 0.003))
+        for k in range(6):
+            t = math.tau * k / 6
+            m.v.append(on(r * math.cos(t), r * math.sin(t), lift))
+        for k in range(6):
+            t = math.tau * k / 6
+            m.v.append(on(r * 1.3 * math.cos(t), r * 1.3 * math.sin(t), -0.006))
+        for k in range(6):
+            k2 = (k + 1) % 6
+            m.f.append((base, base + 1 + k, base + 1 + k2)); m.r.append(C.REG[reg])
+            m.f.append((base + 1 + k, base + 7 + k, base + 7 + k2, base + 1 + k2)); m.r.append(C.REG[reg])
+    bpy.data.objects.remove(ob)
+    return C._orient(m, lambda c: Vector((c.x, c.y, 0.3)))
+
+
+def hat_pirate_bandana():
+    """Rum Runner's Bandana: a red headscarf tied over the skull, a rolled edge on the brow, white polka dots, the knot
+    behind the right ear with two tails"""
+    cut = 0.275
+    rx, _ = head_r(cut)
+    r1, _ = head_r(cut - 0.07)
+    prof = [(rx + 0.012, -cut - 0.012, None), (rx + 0.04, -cut - 0.002, "red"), (rx + 0.046, -cut + 0.036, "red"), (r1 * 1.045 + 0.022, -cut + 0.06, "red")] + skull(cut - 0.07, 1.045, "red", 5, "red")
+    m = lathe(prof, MH, SY).add(liner(prof, rx * 0.94, -cut + 0.03, "red"))
+    dots = _dots([(m, 0, None)], [(-0.45, -0.16), (0.5, -0.175), (1.35, -0.15), (2.25, -0.175), (-1.4, -0.155), (-2.4, -0.14), (0.05, -0.065), (1.75, -0.06), (-1.9, -0.075), (3.2, -0.1)])
+    ak = math.pi + 0.85                                              # the knot: back, toward the character's right
+    kc = _polar(ak, rx + 0.07, -cut + 0.03)
+    kd = Vector((math.sin(ak), -math.cos(ak), 0))
+    knot = ell(2, kc, (0.062, 0.062, 0.052), "red")
+    side = Vector((0, 0, 1)).cross(kd)
+    tails = M()
+    for s, ln in ((1, 0.25), (-1, 0.19)):
+        pts = [kc - kd * 0.03, kc + kd * 0.055 + side * (0.03 * s) + Vector((0, 0, -0.07)), kc + kd * 0.085 + side * (0.065 * s) + Vector((0, 0, -ln))]
+        tails.add(tube(pts, [0.034, 0.06, 0.026], 4, "red", up=side, flat=0.36))
+    return [(tilt(p, 8, 0.01), 0, None) for p in (m, dots, knot, tails)]
+
+
+def _stud(p, d, r, h, reg, n=6):
+    """a domed button standing on a surface at p, facing d (its base ring is sunk)"""
+    u = Vector((0, 0, 1)).cross(d)
+    u = u.normalized() if u.length > 1e-5 else Vector((1, 0, 0))
+    w = d.cross(u)
+    rings = [ring(p - d * 0.012, u, w, r, r, n), ring(p + d * (h * 0.55), u, w, r, r, n), ring(p + d * h, u, w, r * 0.62, r * 0.62, n)]
+    return loft(rings, reg, None, p + d * (h + r * 0.14))
+
+
+def _signed_volume(m):
+    return sum(m.v[f[0]].dot(m.v[f[i]].cross(m.v[f[i + 1]])) for f in m.f for i in range(1, len(f) - 1))
+
+
+EP_AT = (0.232, 0.972, 24)              # epaulettes: x, z, and the shoulder's slope in degrees
+COAT_OPEN = 0.3                         # half-angle of the open front (the tie and the shirt show)
+COAT_BOT = 0.215                        # the tails reach below the knee joint (0.27)
+
+
+def _coat_tail():
+    """the left half of the coat's skirt, hem to hips: a thick flared panel from the front opening round to the back
+    vent (an upside-down V that the monkey's tail comes out of). It hangs from under the waist seam; the runtime
+    weights everything below the hips to the hips bone, so it rides the pelvis and the legs swing inside the flare"""
+    NA, NZ = 9, 4
+    ztop = HEM + 0.03
+    rh = lambda a: (torso_at(a, HEM + 0.012, 0.0) - Vector((0, 0, HEM + 0.012))).length          # the suit at its hem
+    rows = []
+    for j in range(NZ + 2):
+        t = min(1.0, j / NZ)
+        z = lerp(ztop, COAT_BOT, t) - (0.014 if j == NZ + 1 else 0.0)
+        a0 = COAT_OPEN + 0.05 + 0.1 * t                                                              # the fronts fall away from each other
+        a1 = math.pi - lerp(0.09, 0.3, t ** 0.8)                                                     # the vent
+        outer, inner = [], []
+        for i in range(NA + 1):
+            a = lerp(a0, a1, i / NA)
+            back = smooth(1.3, 2.6, a)
+            lift = -0.008 if j == 0 else 0.056
+            flare = (0.07 + 0.075 * back) * t ** 1.15
+            d = Vector((math.sin(a), -math.cos(a), 0))
+            ro = rh(a) + lift + flare
+            thick = 0.0 if j in (0, NZ + 1) else 0.024
+            if j == NZ + 1:
+                ro -= 0.012
+            outer.append(Vector((0, 0, z)) + d * ro)
+            inner.append(Vector((0, 0, z)) + d * (ro - thick))
+        rows.append(outer + inner[::-1])
+    nb = 2 * (NA + 1)
+    m = loft(rows, "red")
+    for fi, f in enumerate(m.f):                                    # inside faces: the lining; the two bottom rows of the outside: the braid hem
+        k = f[0] % nb
+        row = f[0] // nb
+        if NA + 1 <= k < nb - 1:
+            m.r[fi] = C.REG["vest"]
+    if _signed_volume(m) < 0:
+        m.flip()
+    return m
+
+
+def b_pirate_coat():
+    """Rum Runner's Coat: a long red frock coat worn open over the suit, brass braid down both fronts and round the
+    standing collar, three brass buttons a side, a wide leather belt with a square brass buckle, fringed brass
+    epaulettes, and tails that flare out to below the knee with a vent at the back for the tail. Sleeveless, like
+    every body piece: the arms are the suit's (or the fur's)"""
+    A0, A1 = COAT_OPEN, math.tau - COAT_OPEN
+
+    def off(a, t, z):
+        w = abs(_awrap(a))
+        collar = 0.03 * smooth(0.84, 0.97, t) * smooth(0.9, 1.7, w)
+        return side_thin(a, 0.054, 0.028, 0.42) + collar
+
+    def reg(a, t, z):
+        w = abs(_awrap(a))
+        if w < COAT_OPEN + 0.17 or (t > 0.86 and w > 1.0):
+            return "chain"
+        return "red"
+    zt = lambda a: arm_dip(a, 0.725, 0.95, 0.5) - 0.045 * smooth(0.9, 0.3, abs(_awrap(a)))
+    m = wrap(lambda a: HEM + 0.004, zt, off, reg, 32, 6, A0, A1, edge=0.1, aedge=0.014)
+    skirt = _coat_tail().both()
+    bits = M()
+    for sx in (1, -1):
+        for z in (0.665, 0.745, 0.825):
+            a = sx * (COAT_OPEN + 0.3)
+            bits.add(_stud(torso_at(a, z, off(a, 0.5, z) - 0.004), Vector((math.sin(a), -math.cos(a), 0)), 0.03, 0.024, "chain"))
+    zbelt = 0.6
+    bp = []
+    for k in range(24):                                             # the belt lies on the coat all the way round and bridges the open front
+        a = math.tau * k / 24
+        w = abs(_awrap(a))
+        bp.append(torso_at(a, zbelt, (off(a, 0.3, zbelt) if w > COAT_OPEN else 0.05) + 0.012))
+    strap_ = tube(bp + [bp[0]], [0.036] * 25, 4, "leather2", up=Vector((0, 0, 1)), flat=0.45, cap0=False, cap1=False)
+    buckle = C.rbox(torso_at(0.0, zbelt, 0.066), (0.06, 0.018, 0.05), 0.014, "chain", 2)
+    ep = M()
+    for sx in (1, -1):
+        c = Vector((sx * EP_AT[0], 0.0, EP_AT[1]))
+        R = Matrix.Rotation(sx * math.radians(EP_AT[2]), 3, "Y")
+        ep.add(C.rbox(c, (0.082, 0.078, 0.02), 0.016, "chain", 2, rot=R))
+        fr = []
+        for k in range(7):                                          # the fringe: a short curtain round the outer end
+            t = lerp(-1.25, 1.25, k / 6)
+            fr.append(c + R @ Vector((sx * (0.022 + 0.066 * math.cos(t)), 0.08 * math.sin(t), -0.016)))
+        ep.add(tube(fr, [0.02] * 7, 4, "chain", up=Vector((0, 0, 1)), flat=1.5))
+    return [(body_local(m), 0, None), (body_local(skirt), 0, None), (body_local(strap_), 0, None), (body_local(bits), 0, None, True),
+            (body_local(buckle), 0, None, True), (body_local(ep), 0, None, True)]
+
+
+CUTLASS_AIM = (45, 40)                 # degrees: from the barrel axis toward the thumb side, then leaning out of the body
+
+
+def p_cutlass():
+    """Rum Runner's Cutlass (hand socket): a short curved blade, a brass guard with a knuckle bow and a curled quillon,
+    a leather grip, a brass pommel. The blade leaves the fist half way between the barrel axis and the thumb side and
+    leans 40 degrees out, away from the body (CUTLASS_AIM). tools/blender/factions/fit_check.py searched that angle:
+    it is the one that keeps the blade off the ground from a hanging arm (idle, walk, run, hurt) and off the face from
+    a raised one (the melee swing starts with the fist at the chin). The edge is on the knuckle side; the tip sweeps
+    back toward the spine"""
+    ph, ps = math.radians(CUTLASS_AIM[0]), math.radians(CUTLASS_AIM[1])
+    d = Vector((-math.sin(ps), -math.cos(ph) * math.cos(ps), math.sin(ph) * math.cos(ps)))      # along the blade
+    e = Vector((0, -1, 0)) - d * Vector((0, -1, 0)).dot(d)          # toward the edge: the knuckle (barrel) side
+    e.normalize()
+    X = d.cross(e)                                                  # across the blade's thickness
+    S0, L = 0.128, 0.565
+    cl = lambda s: d * s - e * (0.085 * ((s - S0) / L) ** 2)        # the centre line: sweeps back toward the spine
+    rings = []
+    for s, we, ws, th in ((S0, 0.05, 0.04, 0.02), (0.2, 0.055, 0.04, 0.02), (0.3, 0.058, 0.04, 0.019), (0.385, 0.06, 0.04, 0.019), (0.415, 0.036, 0.04, 0.019), (0.445, 0.062, 0.04, 0.018),
+                          (0.52, 0.068, 0.042, 0.018), (0.59, 0.07, 0.042, 0.016), (0.645, 0.052, 0.04, 0.013)):
+        c = cl(s)
+        rings.append([c - e * ws - X * th, c - e * ws + X * th, c + e * (we * 0.45) + X * (th * 0.8), c + e * we, c + e * (we * 0.45) - X * (th * 0.8)])
+    blade = loft(rings, "metal", cl(S0 - 0.03), cl(S0 + L) - e * 0.03)
+    for fi, f in enumerate(blade.f):                                # the ground edge: the two strips that meet at it
+        if len(f) == 4 and f[0] % 5 in (2, 3):
+            blade.r[fi] = C.REG["white"]
+    gz = S0 - 0.012
+    guard = loft([ring(d * (gz + h), e, X, 0.098 * k, 0.058 * k, 10) for h, k in ((-0.014, 0.8), (-0.008, 1.0), (0.008, 1.0), (0.014, 0.8))], "gold", d * (gz - 0.016), d * (gz + 0.016))
+    guard.move(e * 0.012)
+    bow = tube([d * s + e * q for s, q in ((gz, 0.085), (0.075, 0.15), (-0.01, 0.172), (-0.085, 0.15), (-0.135, 0.085), (-0.152, 0.02))], [0.017, 0.018, 0.019, 0.018, 0.017, 0.015], 4, "gold", up=X, flat=2.3)
+    quil = tube([d * s + e * q for s, q in ((gz, -0.07), (gz + 0.012, -0.115), (gz + 0.045, -0.14), (gz + 0.08, -0.125))], [0.016, 0.015, 0.014, 0.017], 4, "gold", up=X)
+    grip = tube([d * s for s in (-0.145, -0.08, -0.02, 0.04, 0.1, S0 - 0.01)], [0.03, 0.033, 0.031, 0.033, 0.031, 0.03], 6, up=X, regs=["leather2", "leather", "leather2", "leather", "leather2"])
+    pommel = ell(2, d * -0.158, (0.042, 0.042, 0.042), "gold")
+    return [(blade, 0, None, True), (guard, 0, None, True), (bow, 0, None, True), (quil, 0, None, True), (grip, 0, None), (pommel, 0, None, True)]
+
+
+# ---------------------------------------------------------------- the same two pieces cut for the gorilla
+# A hat or a blade goes on a gorilla with a scale (GORILLA_FIT below). A headscarf and an eyepatch hug the head, and a
+# gorilla's is a crested cone with a shelf of a brow, so those two get their own meshes, "<id>_g", shrink-wrapped on
+# the gorilla's head from tools/blender/build/gorilla.blend (build_gorilla.py runs before this script) and authored
+# in the gorilla's socket space: add them to GorillaRig's sk_head / sk_face untouched, like any monkey piece.
+G_HC, G_EYE = V(0, 0.5, 2.42), (0.17, 2.52)             # build_gorilla.py: head centre, eye (x, z)
+_G = {}
+
+
+def _gorilla():
+    if not _G:
+        path = os.path.join(HERE, "build", "gorilla.blend")
+        if not os.path.exists(path):
+            raise SystemExit("build_wearables: the gorilla pieces need tools/blender/build/gorilla.blend (run build_gorilla.py first)")
+        with bpy.data.libraries.load(path) as (src, dst):
+            dst.objects = [n for n in src.objects if n in ("p_body", "p_face", "GorillaRig")]
+        obs = {o.name: o for o in dst.objects}
+        _G["bvh"] = C.bvh_of([obs["p_body"], obs["p_face"]])
+        _G["obs"] = list(obs.values())
+        for b in ("sk_head", "sk_face"):
+            _G[b] = obs["GorillaRig"].data.bones[b].head_local.copy()
+    return _G
+
+
+def _g_cast(d, c, off):
+    """the gorilla's head surface seen from outside along -d toward c, lifted off by `off`"""
+    loc, _n, _i, _d = _gorilla()["bvh"].ray_cast(c + d * 3.0, -d)
+    if loc is None:
+        raise ValueError("gorilla head miss")
+    return loc + d * off
+
+
+def hat_pirate_bandana_g():
+    """the bandana on a gorilla: the cloth is draped over the crest and tied behind the right ear"""
+    G = _gorilla()
+    c = G_HC + Vector((0, 0.02, 0.08))
+    n, els = 20, (16, 20, 30, 43, 57, 70, 81)
+    rings = []
+    for k, el in enumerate(els):
+        e = math.radians(el)
+        ring_ = []
+        for i in range(n):
+            a = math.tau * i / n
+            el_a = e + (math.radians(13) * math.cos(a) if k < 3 else 0.0) * (1 - k / 3)       # the edge rides up over the brow
+            d = Vector((math.sin(a) * math.cos(el_a), -math.cos(a) * math.cos(el_a), math.sin(el_a)))
+            ring_.append(_g_cast(d, c, (-0.012, 0.062, 0.05, 0.04, 0.04, 0.04, 0.04)[k]))
+        rings.append(ring_)
+    m = loft(rings, "red", None, _g_cast(Vector((0, 0, 1)), c, 0.042))
+    m = C._orient(m, lambda q: q - c)
+    ob = C.assemble("_gd", [(m, 0, None)], None, True)
+    bvh = C.bvh_of([ob])
+    dots = M()
+    for a, el in ((-0.5, 34), (0.55, 30), (1.4, 36), (2.3, 30), (-1.45, 31), (-2.4, 36), (0.1, 60), (1.9, 62), (-1.8, 60), (3.2, 46)):
+        e = math.radians(el)
+        d = Vector((math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)))
+        p0, _n, _i, _d = bvh.ray_cast(c + d * 3.0, -d)
+        u = Vector((0, 0, 1)).cross(d).normalized()
+        w = d.cross(u)
+        base = len(dots.v)
+        dots.v.append(p0 + d * 0.018)
+        for rr, h in ((0.05, 0.014), (0.066, -0.007)):
+            for k in range(6):
+                t = math.tau * k / 6
+                q, qn, _i, _d = bvh.ray_cast(p0 + u * (rr * math.cos(t)) + w * (rr * math.sin(t)) + d * 0.5, -d)
+                dots.v.append(q + (qn if qn.dot(d) > 0 else -qn) * h if q is not None else p0 + d * h)
+        for k in range(6):
+            k2 = (k + 1) % 6
+            dots.f.append((base, base + 1 + k, base + 1 + k2)); dots.r.append(C.REG["white"])
+            dots.f.append((base + 1 + k, base + 7 + k, base + 7 + k2, base + 1 + k2)); dots.r.append(C.REG["white"])
+    bpy.data.objects.remove(ob)
+    C._orient(dots, lambda q: q - c)
+    ak, ek = math.pi + 0.9, math.radians(20)
+    kd = Vector((math.sin(ak) * math.cos(ek), -math.cos(ak) * math.cos(ek), math.sin(ek)))
+    kc = _g_cast(kd, c, 0.07)
+    side = Vector((0, 0, 1)).cross(kd).normalized()
+    knot = ell(2, kc, (0.085, 0.085, 0.072), "red")
+    tails = M()
+    for sg, ln in ((1, 0.36), (-1, 0.27)):
+        pts = [kc - kd * 0.04, kc + kd * 0.075 + side * (0.04 * sg) + Vector((0, 0, -0.1)), kc + kd * 0.115 + side * (0.09 * sg) + Vector((0, 0, -ln))]
+        tails.add(tube(pts, [0.046, 0.082, 0.036], 4, "red", up=side, flat=0.36))
+    return [(q.move(-G["sk_head"]), 0, None) for q in (m, dots, knot, tails)]
+
+
+def g_eyepatch_g():
+    """the eyepatch on a gorilla: a bigger patch over the left eye, under the brow, the strap run round the crest"""
+    G = _gorilla()
+    surf = C.Surf(G["bvh"])
+    rfn = lambda a: 0.15 * (1 + 0.12 * max(0.0, -math.sin(a)))
+    patch = disc_plate(surf, G_EYE[0] + 0.01, G_EYE[1] - 0.012, rfn, 6, lambda x, z, rr: 0.03 + 0.018 * (1 - rr * rr), "dark", sink=0.004, rows=[0, 0.4, 0.75, 1.0])
+    band = []
+    for k in range(16):
+        a = math.tau * k / 16
+        d = Vector((math.sin(a), -math.cos(a), 0))
+        band.append(_g_cast(d, Vector((0, G_HC.y, G_EYE[1] - 0.01 + 0.2 * math.sin(a - 0.38))), 0.016))      # level with the patch where it crosses it
+    strap_ = tube(band + [band[0]], [0.019] * 17, 4, "dark", up=Vector((0, 0, 1)), flat=0.5, cap0=False, cap1=False)
+    return [(q.move(-G["sk_face"]), 0, None) for q in (patch, strap_)]
+
+
 BUILD = {"bowler": hat_bowler, "tophat": hat_tophat, "fedora": hat_fedora, "cap": hat_cap, "hardhat": hat_hardhat, "pith": hat_pith,
          "beanie": hat_beanie, "crown": hat_crown, "shades": g_shades, "aviators": g_aviators, "monocle": g_monocle, "eyepatch": g_eyepatch,
          "goggles": g_goggles, "heartglasses": g_heart, "banditmask": g_banditmask, "satchel": p_satchel, "bigpack": p_bigpack,
@@ -1002,15 +1349,27 @@ BUILD = {"bowler": hat_bowler, "tophat": hat_tophat, "fedora": hat_fedora, "cap"
          "leaf_vest": b_leaf_vest, "life_jacket": b_life_jacket, "peel_jacket": b_peel_jacket, "bamboo_plate": b_bamboo_plate,
          "coconut_cuirass": b_coconut_cuirass, "warden_vest": b_warden_vest, "sack": p_sack,
          "guard_helmet": hat_guard, "guard_plate": b_guard_plate,                           # G1.5 row 26: the boss's escorts
-         "walkman": e_walkman(), "walkman_nb": e_walkman(True), "radio_headset": e_radio(), "radio_headset_nb": e_radio(True)}
-SLOT = {"head": ("bowler", "tophat", "fedora", "cap", "hardhat", "pith", "beanie", "crown", "pot_helmet", "coconut_helmet", "warden_helmet", "guard_helmet"),
-        "back": ("satchel", "bigpack", "cratepack", "prop_sack", "sack"), "hand": ("prop_briefcase", "prop_boomerang"),
-        "body": ("leaf_vest", "life_jacket", "peel_jacket", "bamboo_plate", "coconut_cuirass", "warden_vest", "guard_plate"),
+         "walkman": e_walkman(), "walkman_nb": e_walkman(True), "radio_headset": e_radio(), "radio_headset_nb": e_radio(True),
+         # Factions v0.2: the Rum Runners (the eyepatch above is their face piece)
+         "tricorn": hat_tricorn, "pirate_bandana": hat_pirate_bandana, "pirate_coat": b_pirate_coat, "cutlass": p_cutlass,
+         "pirate_bandana_g": hat_pirate_bandana_g, "eyepatch_g": g_eyepatch_g}
+SLOT = {"head": ("bowler", "tophat", "fedora", "cap", "hardhat", "pith", "beanie", "crown", "pot_helmet", "coconut_helmet", "warden_helmet", "guard_helmet", "tricorn", "pirate_bandana", "pirate_bandana_g"),
+        "back": ("satchel", "bigpack", "cratepack", "prop_sack", "sack"), "hand": ("prop_briefcase", "prop_boomerang", "cutlass"),
+        "body": ("leaf_vest", "life_jacket", "peel_jacket", "bamboo_plate", "coconut_cuirass", "warden_vest", "guard_plate", "pirate_coat"),
         "ears": ("walkman", "walkman_nb", "radio_headset", "radio_headset_nb")}
 slot_of = lambda name: next((k for k, v in SLOT.items() if name in v), "face")
 only = ARGS[ARGS.index("--only") + 1].split(",") if "--only" in ARGS else list(BUILD)
 for name in only:
     add(name, BUILD[name]())
+# How the gorilla wears a piece (GorillaRig has the same sockets): the uniform scale that seats it on the bigger skull
+# or in the bigger fist, and for the cutlass a turn about the socket's x axis, because a gorilla's fists rest on the
+# ground. Measured and held by tools/blender/factions/fit_check.py; exported as the node's extras (`gorilla`).
+GORILLA_FIT = {"tricorn": {"scale": 1.3}, "cutlass": {"scale": 2.2, "rotX": -70}, "pirate_bandana": {"mesh": "pirate_bandana_g"}, "pirate_bandana_g": {"rig": "gorilla"},
+               "eyepatch_g": {"rig": "gorilla"}}
+for name, fit in GORILLA_FIT.items():
+    if name in OUT:
+        OUT[name]["slot"] = slot_of(name)
+        OUT[name]["gorilla"] = fit
 for name, ob in OUT.items():
     C.bake_ao([ob], [ob], samples=20, dist=0.22, strength=0.9)
     C.write_uv_and_col(ob)
@@ -1046,7 +1405,7 @@ if "--sheet" in ARGS:
     for f in files:
         os.remove(f)
 
-for o in [head_ob, face_ob, torso_ob] + ear_obs:
+for o in [head_ob, face_ob, torso_ob] + ear_obs + _G.get("obs", []):
     bpy.data.objects.remove(o)
 for o in OUT.values():
     o.hide_render = False

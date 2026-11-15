@@ -4,7 +4,7 @@
 //
 // For every gun in tools/blender/guns/manifest.json (or the ids given): public/models/guns/<gunId>.glb loads; the root
 // is <gunId> with one child `body`; every mesh node resolves with the attributes and the palette textures the gun
-// material needs; the flash point, the eject point and every socket resolve under `body` as bare, unrotated empties;
+// material needs; a node named in extras.glow is on the emissive material extras.glowMat instead; the flash point, the eject point and every socket resolve under `body` as bare, unrotated empties;
 // each socket's `rides` names a node that rests at the identity; the moving part and the magazine named in the root's
 // extras exist; a part that turns has its origin on its pivot; the gun is under its triangle budget; and a sight and a
 // muzzle device from attachments.glb, added to their sockets untouched, land on the gun. Exits non-zero on a failure.
@@ -51,7 +51,10 @@ for (const id of ids) {
     if (!m.isMesh) { fail(`${id}: "${name}" is not a single mesh`); continue; }
     if (m.parent !== body) fail(`${id}: "${name}" is not a child of body`);
     for (const a of ["position", "normal", "uv", "color"]) if (!m.geometry.attributes[a]) fail(`${id}: "${name}" has no ${a}`);
-    if (m.material.name !== "MAT_Kingpin" || !m.material.map || !m.material.metalnessMap) fail(`${id}: "${name}" is not MAT_Kingpin with the palette textures`);
+    if (name === want.extras.glow) {   // a glowing node (the Zapper's coil): its own emissive material, named in extras.glowMat
+      if (m.material.name !== want.extras.glowMat || m.material.map || !(m.material.emissive?.getHex() > 0)) fail(`${id}: "${name}" is not the emissive material "${want.extras.glowMat}"`);
+      if (ud.glow !== name || ud.glowMat !== want.extras.glowMat) fail(`${id}: root extras glow / glowMat say ${ud.glow} / ${ud.glowMat}`);
+    } else if (m.material.name !== "MAT_Kingpin" || !m.material.map || !m.material.metalnessMap) fail(`${id}: "${name}" is not MAT_Kingpin with the palette textures`);
     const piv = want.pivots[name];
     if (piv ? m.position.distanceTo(new THREE.Vector3(...piv)) > 1e-4 : m.position.length() > 1e-6) fail(`${id}: "${name}" origin is at ${r3(m.position)}, expected ${piv ?? "the identity"}`);
     if (!ident(m)) fail(`${id}: "${name}" is rotated or scaled`);
