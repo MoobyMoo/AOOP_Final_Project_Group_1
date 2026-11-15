@@ -587,3 +587,38 @@ html.ui-short body:has(.mb3) .lv-tagwrap{top:108px}
 /* station plates, the settings plate and the slip were sized in fixed 1080p px: at 720p they filled the screen and
    Sal's shop scrolled. They now scale with the HUD (ui/scale.ts --s, 0.75 at 720p) like every other ui3 layer */
 .panel{zoom:var(--s);max-height:calc((100vh - 120px) / var(--s))}
+
+/* ---------------------------------------------------------------- council fix round, track B */
+/* the compact completion notice (a live fight turns banners into this): one line, 48 px, in the toast slot */
+.h3-toast.compact{display:flex;align-items:center;flex-wrap:wrap;justify-content:center;column-gap:8px;row-gap:2px;min-height:44px;max-height:56px;padding:6px 16px;font:600 19px/1.15 var(--a-font)}
+.h3-toast.compact .ck{color:var(--a-stam);font-size:20px}
+.h3-toast small.n,.h3-banner small.n{display:block;flex-basis:100%;font:500 15px/1.2 var(--a-font);color:var(--a-dim)}
+.h3-toast.compact small{font:500 15px/1.2 var(--a-font);color:var(--a-brass)}
+.h3-toast.compact small.n{color:var(--a-dim);font-size:14px;line-height:1.1}
+.h3-toast.compact small:not(.n)::before{content:"· "}
+.h3-toast.compact small.n b{font-weight:600;color:var(--a-ink)}
+.h3-banner small.n{margin-top:4px;color:#d8c7a8}
+
+/* the safe pouch: a restrained brass bracket round the first pack cells, its rule on a small tab (Tab and loot screens) */
+.lv-grid{position:relative}
+.lv-pouchbox{position:absolute;left:-1px;top:-1px;height:91px;pointer-events:none;border:2px solid rgba(194,154,91,.85);box-shadow:inset 0 0 0 1px rgba(0,0,0,.45);z-index:3}
+.lv-pouchbox span{position:absolute;right:6px;top:-12px;padding:1px 6px;background:var(--a-wool);border:1px solid rgba(194,154,91,.85);font:600 14px/1.1 var(--a-font);color:var(--a-brass-hi);white-space:nowrap;letter-spacing:.01em}
+.lv-sect:has(+ .lv-grid .lv-pouchbox){padding-bottom:12px}
+
+/* secondary HUD text at 14 px or more at 1080p (council fix round B: the gun card's reserve and caliber were 13 and 10) */
+.h3-badge .k{font-size:15px}
+.h3-slot.gun .n small{font-size:14px}
+.h3-slot.gun .cal{font-size:14px;letter-spacing:.03em;bottom:4px}
+
+/* the loot cells (council fix round B): the item's name on the cell on hover, a compact ×N stack and a condition % */
+.c3 .nm{position:absolute;left:0;right:0;top:0;padding:3px 5px 4px;background:linear-gradient(180deg,rgba(14,13,16,.92),rgba(14,13,16,.7));font:600 14px/1.1 var(--a-font);color:var(--a-ink);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;pointer-events:none;opacity:0}
+.c3:hover .nm,.c3.sel .nm{opacity:1}
+.c3:hover .q,.c3.sel .q{opacity:0}
+.c3 .q{font-size:15px;text-shadow:0 1px 2px #000}
+.c3 .pc{position:absolute;left:6px;bottom:13px;font:600 14px/1 var(--a-font);color:var(--a-stam);text-shadow:0 1px 2px #000;pointer-events:none}
+.c3 .pc.low{color:var(--a-warn)}.c3 .pc.broken{color:var(--a-hp)}
+/* the tag once you know the controls: one line, H brings them back */
+.tag3.blank.short{padding-bottom:18px}
+.tag3 .more{display:flex;align-items:center;justify-content:center;gap:8px;margin:6px 0 0;font:600 17px/1 var(--a-font);color:var(--a-dim)}
+.tag3 .more kbd{margin:0}

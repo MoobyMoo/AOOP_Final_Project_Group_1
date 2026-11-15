@@ -48,6 +48,44 @@ function toScreen(p: THREE.Vector3) { proj.copy(p).project(G.stage.camera); retu
 let lastHeard = "", lastEhp = "", lastArrows = "", lastClock = "", lastHp = -1, lastPrompt = "", lastStam = "", lastLoad = "", lastAmmo = "", lastQuick = "", lastRl = "", lastSearch = "", lastWeapons = "";
 let toastT = 0, bannerT = 0, promptT = 0, helpT = 0, shownScatter = 0, shownRest = 0, lastCross = "";
 let actA = 0, actK = 0, actLabel = "", wpT = 0, lastWp = "";
+// ---- the notification scheduler (council fix round, track B: v15b stacked a banner, a note toast, the next-step card,
+// the tracker and a prompt during damage). One transient message on screen at a time, the rest queued (3 at most);
+// a note read just after or before a completion merges into it; completions in a live fight are a compact notice in
+// the toast slot (44 px), never the big banner; radio chatter waits for a lull (dropped after 10 s). The tutorial's next-step card is
+// the one standing instruction (story.css hides the duplicate tracker while it shows).
+export type NoteKind = "info" | "note" | "radio" | "done";
+type Note = { html: string; kind: NoteKind; t0: number; merged?: string };
+let held: Note | null = null, cur: Note | null = null, queue: Note[] = [], lastHurtAt = -1e9, bannerAt = -1e9, bannerDone = false, bannerForced = false;
+/** the AI states that mean a monkey is coming for you (ai/enemies.ts); patrols, sleepers and the stunned don't count */
+const HOSTILE = new Set(["notice", "chase", "aim", "windup", "charge", "kite", "swipe", "slam", "snatch", "throwing", "roar", "thunk", "skrrt", "recover"]);
+/** a fight is on: hurt in the last 3.5 s, a reload or heal running, or a monkey engaging close by */
+function combatLive() {
+  if (performance.now() - lastHurtAt < 3500 || G.reloadT >= 0 || G.useItem) return true;
+  return G.enemies.some((e) => !e.down && e.active && !e.fauna && HOSTILE.has(e.state) && flat(e.p, G.pp) < 18);
+}
+function show(n: Note) {
+  cur = { ...n, t0: performance.now() }; toastT = n.kind === "done" ? 3.2 : 4.5;
+  E.toast.className = `plate h3-toast${n.kind === "done" ? " compact" : ""}`;
+  E.toast.innerHTML = BRK + n.html + (n.merged ? `<small class="n">${n.merged}</small>` : "");
+  void E.toast.offsetWidth; E.toast.classList.add("on");
+}
+function notify(n: { html: string; kind: NoteKind }, first = false) {
+  const now = performance.now();
+  if (n.kind === "radio" && combatLive()) { held = { ...n, t0: now }; return; } // chatter waits for a lull (10 s at most)
+  if (n.kind === "note") {
+    // merge into a completion that has just shown: the banner, or the compact notice
+    if (now - bannerAt < 2500 && bannerDone && E.banner.classList.contains("on")) { const b = E.banner.querySelector(".plate .tie"); b?.insertAdjacentHTML("beforebegin", `<small class="n">${n.html}</small>`); return; }
+    if (cur?.kind === "done" && now - cur.t0 < 2500 && !cur.merged) { cur.merged = n.html; E.toast.querySelector(".tie")?.remove(); E.toast.insertAdjacentHTML("beforeend", `<small class="n">${n.html}</small>`); return; }
+  }
+  if (n.kind === "done" && cur?.kind === "note" && now - cur.t0 < 2500) { show({ ...n, t0: now, merged: cur.html }); return; } // the note rides along
+  if (!cur) { show({ ...n, t0: now }); return; }
+  // feedback on something you just did (E on a plate, "your pack is full") answers at once; only a completion that has
+  // just appeared keeps its moment first
+  if (n.kind === "info" && !(cur.kind === "done" && now - cur.t0 < 1400)) { show({ ...n, t0: now }); return; }
+  if (cur.html === n.html || queue.some((q) => q.html === n.html)) return;
+  if (first) queue.unshift({ ...n, t0: now }); else queue.push({ ...n, t0: now });
+  if (queue.length > 3) queue.splice(first ? 3 : 0, queue.length - 3);
+}
 /** the timed action in progress, for the ring and the bar: a reload, a heal, putting gear on, the 0.15 s draw */
 function currentAction(): { k: number; label: string; cancel: boolean; ringOnly?: boolean } | null {
   if (G.reloadT >= 0) { const d = gunOf(G.save.guns[G.slot]?.inst); return { k: G.reloadT, label: `Reloading${d ? ` · ${d.name}` : ""}`, cancel: true }; }
@@ -121,7 +159,7 @@ export const hud = {
     E.wp = el("h3-wp shade", `<span class="ic"></span><span class="t"><small></small><b class="num"></b></span><kbd>M</kbd>`); wpT = 0; lastWp = "";
     // ... and its bar above the hotbar's middle with the cancel key under it (frames/reload: about 6% of the screen wide)
     E.act = el("h3-act", `<span class="l"></span><div class="bar"><i></i></div><div class="x"><kbd>X</kbd>Cancel</div>`);
-    E.toast = el("plate h3-toast", ""); E.banner = el("h3-banner", "");
+    E.toast = el("plate h3-toast", ""); E.banner = el("h3-banner", ""); cur = held = null; queue = []; lastHurtAt = bannerAt = -1e9;
     E.stam = el("h3-stam");
     E.prompt = el("plate h3-prompt", "");
     E.search = el("h3-search", `<svg viewBox="0 0 40 40"><circle class="bg" cx="20" cy="20" r="19"/><circle class="tr" cx="20" cy="20" r="16"/><circle class="fg" cx="20" cy="20" r="16"/></svg><span class="glass"><svg viewBox="0 0 24 24" fill="none" stroke="#f3ead6" stroke-width="2.6" stroke-linecap="square"><circle cx="10" cy="10" r="6"/><path d="M15 15l5 5"/></svg></span>`);
@@ -152,7 +190,11 @@ export const hud = {
     (E.hp.querySelector(".fill") as HTMLElement).style.width = k * 100 + "%"; (E.hp.querySelector(".lag") as HTMLElement).style.width = k * 100 + "%";
     set(E.hp.querySelector("b") as HTMLElement, String(Math.ceil(G.hp))); E.hp.classList.toggle("low", k < 0.3);
     const g = gearSummary(G.gear);
-    set(E.armor.querySelector(".v") as HTMLElement, String(g.body)); set(E.armor.querySelector(".s") as HTMLElement, `head ${g.head}`);
+    // what the armor numbers mean (council fix round B: "head 0.2" was opaque): Duckov's formula, damage x 2 / (A + 2)
+    // against unpiercing rounds, so A cuts A / (A + 2) of a hit. Body armor takes ordinary hits, head armor critical ones
+    const cut = (a: number) => Math.round((a / (a + 2)) * 100), b = cut(g.body), h = cut(g.head);
+    set(E.armor.querySelector(".v") as HTMLElement, b ? `−${b}%` : "0%"); set(E.armor.querySelector(".s") as HTMLElement, `crits −${h}%`);
+    E.armor.title = `Armor cuts ordinary hits by ${b}% (body armor ${g.body}) and critical hits by ${h}% (head armor ${g.head}). Piercing rounds cut through some of it.`;
     if (lastHp >= 0 && G.hp < lastHp) { E.hp.classList.remove("shake"); void E.hp.offsetWidth; E.hp.classList.add("shake"); }
     lastHp = G.hp;
   },
@@ -199,8 +241,23 @@ export const hud = {
   /** the loot screen owns E (and the E that closed it) */
   swallowInteract: () => lootSwallowsInteract(),
   prompt(t: string) { if (!E.prompt) return; if (t !== lastPrompt) { E.prompt.innerHTML = BRK + keyed(t); lastPrompt = t; } E.prompt.classList.add("on"); promptT = 0.15; },
-  toast(t: string) { if (!E.toast) return; E.toast.innerHTML = BRK + t; E.toast.classList.remove("on"); void E.toast.offsetWidth; E.toast.classList.add("on"); toastT = 4.5; },
-  banner(t: string, sub = "") { if (!E.banner) return; E.banner.innerHTML = `<div class="plate">${BRK}<b>${t}</b>${sub ? `<small>${sub}</small>` : ""}<div class="tie"></div></div>`; E.banner.classList.remove("on"); void E.banner.offsetWidth; E.banner.classList.add("on"); bannerT = 2.8; },
+  /** a transient message (the scheduler below: one at a time, queued; "note" merges into a fresh completion;
+   *  "radio" chatter is dropped in a fight) */
+  toast(t: string, kind: NoteKind = "info") { if (!E.toast) return; notify({ html: t, kind }); },
+  /** a big banner (area names, step and job completions). In a live fight it becomes the compact notice instead
+   *  (council fix round B: no banners in combat); force = always the banner (Bonked!) */
+  banner(t: string, sub = "", o: { force?: boolean } = {}) {
+    if (!E.banner) return;
+    if (!o.force && combatLive()) { notify({ html: `<b class="ck">✓</b><b>${t}</b>${sub ? `<small>${sub}</small>` : ""}`, kind: "done" }, true); return; }
+    // a note just read rides along under the banner instead of a second plate
+    // a note read just now rides along under the banner instead of a second plate: on screen, or still waiting its turn
+    const now = performance.now(); let merged = "";
+    if (cur && cur.kind === "note" && now - cur.t0 < 2500) { merged = cur.html; cur = null; toastT = 0; E.toast.classList.remove("on"); }
+    else { const k = queue.findIndex((q) => q.kind === "note" && now - q.t0 < 2500); if (k >= 0) { merged = queue[k].html; queue.splice(k, 1); } }
+    E.banner.innerHTML = `<div class="plate">${BRK}<b>${t}</b>${sub ? `<small>${sub}</small>` : ""}${merged ? `<small class="n">${merged}</small>` : ""}<div class="tie"></div></div>`;
+    E.banner.classList.remove("on"); void E.banner.offsetWidth; E.banner.classList.add("on"); bannerT = 2.8; bannerAt = performance.now();
+    bannerDone = /^(Step done|Job ready)/.test(t); bannerForced = !!o.force;
+  },
   search(c: Crate | null, k: number) {
     if (!E.search) return;
     if (!c) { if (lastSearch) { E.search.style.display = "none"; lastSearch = ""; } return; }
@@ -209,9 +266,9 @@ export const hud = {
     (E.search.querySelector(".fg") as SVGCircleElement).style.strokeDashoffset = String(100.5 * (1 - Math.min(1, k)));
   },
   hitMarker(kill: boolean) { void kill; /* combat/feedback.ts draws the four markers (restyled in ui3.css) */ },
-  hurt(_src: string) { if (!E.hurt) return; E.hurt.classList.remove("on"); void E.hurt.offsetWidth; E.hurt.classList.add("on"); },
+  hurt(_src: string) { lastHurtAt = performance.now(); if (!E.hurt) return; E.hurt.classList.remove("on"); void E.hurt.offsetWidth; E.hurt.classList.add("on"); },
   enemyDown(_e: Enemy) {},
-  bonkOut() { hud.banner("Bonked!", "The crew is carrying you home"); },
+  bonkOut() { hud.banner("Bonked!", "The crew is carrying you home", { force: true }); },
   /** noise stays a mechanic (enemies hear it) but has no on-screen ring (Moo 2026-11-15: "I don't think having that ripple circle is good") */
   noiseRing(at: THREE.Vector3, r: number) { if (at && r > 0) return;
     const m = new THREE.Mesh(new THREE.RingGeometry(0.94, 1, 64), new THREE.MeshBasicMaterial({ color: "#fff6d6", transparent: true, opacity: 0.5, depthWrite: false }));
@@ -247,8 +304,12 @@ export const hud = {
     toastT -= dt; bannerT -= dt; promptT -= dt;
     if (prefs.controls) { if (E.help.classList.contains("gone")) E.help.classList.remove("gone"); helpT = Math.max(helpT, 0.01); }
     else if (helpT > 0) { helpT -= dt; if (helpT <= 0) { E.help.classList.add("gone"); E.ctltag?.classList.remove("gone"); } }
-    if (toastT <= 0 && E.toast.classList.contains("on")) E.toast.classList.remove("on");
+    if (held && performance.now() - held.t0 > 10000) held = null;
+    else if (held && !combatLive()) { const h = held; held = null; notify(h); }
+    if (cur && queue.length && performance.now() - cur.t0 > 1400) show(queue.shift()!); // the next one waits its turn
+    else if (toastT <= 0 && cur) { cur = null; E.toast.classList.remove("on"); if (queue.length) show(queue.shift()!); }
     if (bannerT <= 0 && E.banner.classList.contains("on")) E.banner.classList.remove("on");
+    else if (E.banner.classList.contains("on") && !bannerForced && combatLive()) { E.banner.classList.remove("on"); bannerT = 0; } // a fight started: the big banner steps aside
     if (promptT <= 0 && E.prompt.classList.contains("on")) E.prompt.classList.remove("on");
     const a = toScreen(G.aimPoint); E.cross.style.transform = `translate(${a.x.toFixed(1)}px,${a.y.toFixed(1)}px)`;
     { // the action ring and bar (POLISH_FINDINGS 12: progress = current / total, alpha approaching shown or hidden at 8

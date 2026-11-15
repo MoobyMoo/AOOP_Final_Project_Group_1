@@ -262,24 +262,39 @@ function place() {
     boxes.push({ l: p.x - hw, t: p.y - hh, r: p.x + hw, b: p.y + hh });
     if (sp && sp.offsetWidth) boxes.push({ l: p.x - sp.offsetWidth / 2, t: p.y + hh, r: p.x + sp.offsetWidth / 2, b: p.y + hh + sp.offsetHeight + 2 });
   }
-  if (levelOf(G.pp.x) === level) { // the player arrow, turned to the heading: its box grows toward the diagonal
-    const p = toScreen(G.pp.x, G.pp.z), e = markEls.get("me")!, hs = Math.max(14, (e.offsetWidth || 30) * 0.62);
-    boxes.push({ l: p.x - hs, t: p.y - hs, r: p.x + hs, b: p.y + hs });
+  if (levelOf(G.pp.x) === level) { // "You": the whole badge (its heading notch included) and the word under it
+    const p = toScreen(G.pp.x, G.pp.z), e = markEls.get("me")!, hs = (e.offsetWidth || 34) / 2 + 2, sp = e.querySelector("span") as HTMLElement | null;
+    const sw = (sp?.offsetWidth ?? 24) / 2, sh = sp?.offsetHeight ?? 16;
+    boxes.push({ l: p.x - Math.max(hs, sw), t: p.y - hs, r: p.x + Math.max(hs, sw), b: p.y + hs + sh + 2 });
   }
-  // each label takes the first clear spot from a short list near its place (on it, above, below, beside, farther out);
-  // when none is clear, the one that covers the least
-  const hit = (l: number, t: number, r: number, b: number) => { let o = 0; for (const q of boxes) { const ox = Math.min(r, q.r) - Math.max(l, q.l), oy = Math.min(b, q.b) - Math.max(t, q.t); if (ox > 0 && oy > 0) o += ox * oy; } return o; };
-  for (const q of labelEls) {
-    const p = toScreen(q.x, q.z), w = q.el.offsetWidth / 2, h = q.el.offsetHeight / 2, sy = h * 2 + 4, sx = w + 22;
-    let best = { dx: 0, dy: 0 }, bestO = Infinity;
-    for (const [dx, dy] of [[0, 0], [0, -sy], [0, sy], [sx, 0], [-sx, 0], [0, -2 * sy], [0, 2 * sy], [sx, -sy], [-sx, -sy], [sx, sy], [-sx, sy]]) {
+  // Labels, by priority (council fix round B, u05: "You" sat on "Palm Edge"): markers and the player came first and
+  // are fixed; then the area you are in, then the rest. Each label keeps GAP px clear of every rectangle placed before
+  // it. On its spot if clear; else offset 20-32 px with a short leader back to the place; else, if it is not the area
+  // you are in, hidden (it comes back as you zoom in and the map spreads out).
+  const GAP = 8 * (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--s")) || 1);
+  const hit = (l: number, t: number, r: number, b: number) => { let o = 0; for (const q of boxes) { const ox = Math.min(r + GAP, q.r) - Math.max(l - GAP, q.l), oy = Math.min(b + GAP, q.b) - Math.max(t - GAP, q.t); if (ox > 0 && oy > 0) o += ox * oy; } return o; };
+  const order = [...labelEls].sort((a, b) => Number(b.el.classList.contains("cur")) - Number(a.el.classList.contains("cur")));
+  for (const q of order) {
+    const p = toScreen(q.x, q.z), w = q.el.offsetWidth / 2, h = q.el.offsetHeight / 2;
+    let best = { dx: 0, dy: 0 }, bestO = hit(p.x - w, p.y - h, p.x + w, p.y + h);
+    if (bestO > 0) for (const k of [24, 32]) for (const [ux, uy] of [[0, -1], [0, 1], [1, 0], [-1, 0], [0.7, -0.7], [-0.7, -0.7], [0.7, 0.7], [-0.7, 0.7]]) {
+      // offset the label's near edge k px from its place
+      const dx = ux * (k + (ux ? w : 0) * Math.abs(ux)), dy = uy * (k + (uy ? h : 0) * Math.abs(uy));
       const o = hit(p.x + dx - w, p.y + dy - h, p.x + dx + w, p.y + dy + h);
       if (o < bestO) { bestO = o; best = { dx, dy }; } if (o === 0) break;
     }
-    const x = p.x + best.dx, y = p.y + best.dy;
-    const out = x < -80 || y < -40 || x > vw + 80 || y > vh + 40; q.el.style.display = out ? "none" : "";
+    const x = p.x + best.dx, y = p.y + best.dy, cur = q.el.classList.contains("cur") || q.el.classList.contains("closed");
+    const out = x < -80 || y < -40 || x > vw + 80 || y > vh + 40, hide = out || (bestO > 0 && !cur);
+    q.el.style.display = hide ? "none" : "";
     q.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;
-    if (!out) boxes.push({ l: x - w, t: y - h, r: x + w, b: y + h }); // later labels step off this one
+    // the leader: from the label's edge back toward its place, when it moved
+    let ld = q.el.querySelector<HTMLElement>(".ld");
+    if (!hide && (best.dx || best.dy)) {
+      if (!ld) { ld = document.createElement("i"); ld.className = "ld"; q.el.appendChild(ld); }
+      const L = Math.hypot(best.dx, best.dy), ux = -best.dx / L, uy = -best.dy / L, e = Math.min(ux ? w / Math.abs(ux) : 1e9, uy ? h / Math.abs(uy) : 1e9);
+      ld.style.width = `${Math.max(4, L - e - 6).toFixed(1)}px`; ld.style.transform = `rotate(${Math.atan2(uy, ux).toFixed(3)}rad) translateX(${(e + 2).toFixed(1)}px)`; ld.style.display = "";
+    } else if (ld) ld.style.display = "none";
+    if (!hide) boxes.push({ l: x - w, t: y - h, r: x + w, b: y + h }); // later labels step off this one
   }
   const me = markEls.get("me")!; me.style.visibility = levelOf(G.pp.x) === level ? "visible" : "hidden";
   (me.firstElementChild as HTMLElement).style.transform = `rotate(${deg(G.stage.cam.yaw - G.moveYaw + Math.PI).toFixed(1)}deg)`; put(me, G.pp.x, G.pp.z);

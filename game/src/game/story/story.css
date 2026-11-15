@@ -64,12 +64,16 @@
 .q3-track.home{right:22px;top:76px;text-align:right;flex-direction:row-reverse;text-shadow:0 1px 3px rgba(0,0,0,.85)}
 .q3-track.home .q3-t{align-items:flex-end}
 #ui:has(> .panel) .q3-track.home,#ui:has(.bld3) .q3-track.home,#ui:has(.lv) .q3-track{opacity:0}
+/* the tutorial's next-step card is the one standing instruction: the tracker saying the same thing steps away */
+#ui:has(.tut3.on) .q3-track{opacity:0}
 
 /* ---------------------------------------------------------------- barks */
 .npc3-bark{position:absolute;left:0;top:0;max-width:300px;padding:8px 12px 9px;pointer-events:none;z-index:5;
   background:#f3ead6;color:#24201c;font:600 18px/1.3 var(--a-font);border:2px solid #24201c;box-shadow:0 6px 0 rgba(0,0,0,.25);animation:q3-pop .22s cubic-bezier(.2,.9,.3,1.35)}
 .npc3-bark b{display:block;font:700 13px/1 var(--a-font);text-transform:uppercase;letter-spacing:.08em;color:var(--a-tie-d);margin-bottom:3px}
 .npc3-bark::after{content:"";position:absolute;left:50%;bottom:-10px;margin-left:-8px;border:8px solid transparent;border-top-color:#24201c;border-bottom:0}
+.npc3-bark.moved::after{display:none}
+.npc3-bark.moved{border-left:4px solid var(--a-tie)}
 @keyframes q3-pop{from{transform:var(--t,none) scale(.6);opacity:0}}
 
 /* ---------------------------------------------------------------- a note's paper (loot / Tab item tag) */

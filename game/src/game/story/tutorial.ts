@@ -130,7 +130,7 @@ export function tutorialCheck(): QuestDef | null {
   }
   hintFor = ""; return next;
 }
-const radio = (line: string) => { if (G.scene !== "raid") return; hud.toast(`📻 <b>Dial:</b> ${esc(line)}`); sfx("notice"); };
+const radio = (line: string) => { if (G.scene !== "raid") return; hud.toast(`📻 <b>Dial:</b> ${esc(line)}`, "radio"); sfx("notice"); };
 
 // ---------------------------------------------------------------- the vault
 let walked = 0, sprintT = 0;
