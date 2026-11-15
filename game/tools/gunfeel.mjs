@@ -5,6 +5,9 @@
 //            arsenal: every gun in combat/guns.ts measured in game (time to kill a still 48 HP target, the resting
 //            cone hip and aimed, the first shot's kick in px at 1440, the aimed camera lead and FOV) and set against
 //            Duckov's class bands (research/duckov-re/balance_ranges.json); writes arsenal.md and arsenal.json
+//            bench: the TTK bench (G1.5 council Track D). Per gun, TRIALS (default 30) seeded trials of observed hip
+//            fire against a still 48 HP target, beside the direct-hit model; writes bench.md and bench.json
+//            (env TRIALS, GUNS=id,id to limit)
 import { chromium } from "playwright-core";
 import fs from "node:fs";
 const [OUT = "/tmp/bv-gun-shots", only = ""] = process.argv.slice(2);
@@ -203,7 +206,7 @@ if (want("menu")) { // the Esc settings plate: open/pause/volume/controls/resume
 }
 // ---------------------------------------------------------------- attachments (G1.5 row 36)
 /** fit exactly this set on the Kingpin (setup through the capture hook; the loot-screen fitting is uitest's job) */
-const fitOnly = (p, ids) => p.evaluate((ids) => { const S = window.__gunStats, g = window.__g.G.save.gun; for (const k of Object.keys(g)) S.unfit(k); for (const id of ids) S.fit(id); return { ...S.GUN }; }, ids);
+const fitOnly = (p, ids) => p.evaluate((ids) => { const S = window.__gunStats, G = window.__g.G; window.__arsenal.switchTo(0); const g = G.save.guns[0].atts; for (const k of Object.keys(g)) { const old = S.unfit(k, 0); if (old) G.pack.push(old); } /* into the pack: nothing vanishes from the ledger */ for (const id of ids) S.fit(window.__ui.own(id), 0); return { ...S.GUN }; }, ids);
 const crossAt = (p) => p.evaluate(() => { const m = /translate\(([-\d.]+)px,\s*([-\d.]+)px\)/.exec(document.querySelector(".h3-cross").style.transform); return [+m[1], +m[2]]; });
 
 if (want("sights")) { // bare vs holo vs 2x: ADS camera lead, FOV, time to full aim; full-frame shots aimed
@@ -368,9 +371,130 @@ if (want("arsenal")) {
     const bb = (b) => b ? `${r2(b[0])}/${r2(b[1])}/${r2(b[2])}` : "-";
     md.push(`| ${r.name} | ${r.cls} / ${r.tier} | ${fmt(r.damage, r.bands.damage)} ${r.pellets > 1 ? `(${r.pellets} pellets)` : ""} [${bb(r.bands.damage)}] | ${fmt(r.sps, r.bands.sps)} [${bb(r.bands.sps)}] | ${fmt(r.mag, r.bands.mag)} [${bb(r.bands.mag)}] | ${typeof r.reload === "number" ? fmt(r.reload, r.bands.reload) : r.reload} [${bb(r.bands.reload)}] | ${r.ttkMeasured ?? "-"} s (${r.shots}, ${r.hits}) | ${fmt(r.ttkModelled, r.ttkBand)} s [${bb(r.ttkBand)}] | ${fmt(r.coneHip, r.bands.coneHip)} / ${fmt(r.coneAds, r.bands.coneAds)} [${bb(r.bands.coneHip)} / ${bb(r.bands.coneAds)}] | ${r.kickPx} | ${r.adsLead} u, ×${r.adsFovScale} |`);
   }
-  fs.writeFileSync(`${OUT}/arsenal.md`, md.join("\n") + "\n\n▲ / ▼ = above p90 / below p10 of the Duckov class band. Bands in brackets are p10 / median / p90. LMG rows use the rifle band (Duckov's belt-fed guns are rifle-class). Measured TTK: a still 48 HP target tracked by the mouse, hip at 6 u (shotguns 5 u; snipers aimed at 12 u, each shot taken once the aimed cone has settled), first shot to knockout, no armour, body aim (no head crits). Modelled TTK: Duckov's formula with our numbers against its ordinary hp_0_60 tier (48 HP, armour 0.58).\n");
+  fs.writeFileSync(`${OUT}/arsenal.md`, md.join("\n") + "\n\n▲ / ▼ = above p90 / below p10 of the Duckov class band. Bands in brackets are p10 / median / p90. LMG rows use the rifle band (Duckov's belt-fed guns are rifle-class). Measured TTK here is ONE real-mouse trial against an inactive target (the aim magnet ignores it), so it is noisy and slow: the TTK numbers to quote are the 30-trial bench (gunfeel.mjs bench, research/look/G1_5_council/feel/TTK_BENCH.md). This table's job is the cone, kick and ADS columns. Measured TTK: a still 48 HP target tracked by the mouse, hip at 6 u (shotguns 5 u; snipers aimed at 12 u, each shot taken once the aimed cone has settled), first shot to knockout, no armour, body aim (no head crits). Modelled TTK: Duckov's formula with our numbers against its ordinary hp_0_60 tier (48 HP, armour 0.58).\n");
   fs.writeFileSync(`${OUT}/arsenal.json`, JSON.stringify(rows, null, 1));
   log.arsenal = rows.map((r) => ({ id: r.id, ttk: r.ttkMeasured, model: r.ttkModelled, err: r.err }));
+}
+
+if (want("bench")) {
+  // DIRECT-HIT MODEL vs OBSERVED. The model is every round hitting: shot times from the gun's own rules (cadence,
+  // bursts, magazine, reload) until the 48 HP are gone; no armour (the target has none). OBSERVED is the real game:
+  // the real fire path, scatter, recoil, magnet and bullets, with the RNG seeded per trial (trial k uses seed 1000+k).
+  // Conditions: the hero stands still; a still, active 48 HP target (the magnet sees it, as it sees a real enemy) at
+  // 6 u (shotguns 5 u, snipers 12 u); the aim tracks the target's centre every sim step (a perfect mouse); hip fire
+  // with the trigger held (the Kingpin and every semi gun repeat while held, at their interval); snipers aim down
+  // sights and fire each shot once the aimed cone has settled; a dry gun reloads (R). Each trial starts with a full
+  // magazine, the cone at rest and the recoil settled. TTK = first shot to knockout.
+  const TRIALS = Number(process.env.TRIALS ?? 30), ONLY = (process.env.GUNS ?? "").split(",").filter(Boolean);
+  const bands = JSON.parse(fs.readFileSync(new URL("../research/duckov-re/balance_ranges.json", import.meta.url)));
+  const BY = { pistol: "pistol", smg: "SMG", rifle: "rifle", shotgun: "shotgun", sniper: "sniper", lmg: "rifle" };
+  const ttkBand = (cls) => bands.ttk.find((t) => t.tier === "ordinary.hp_0_60" && t.class === BY[cls] && t.ammo === "neutral_ammo").stats.seconds;
+  const q = (a, f) => { const s = [...a].sort((x, y) => x - y); if (!s.length) return null; const i = (s.length - 1) * f, lo = Math.floor(i); return s[lo] + (s[Math.min(s.length - 1, lo + 1)] - s[lo]) * (i - lo); };
+  /** the direct-hit model: shot times by the gun's rules, every pellet hits, until 48 HP are gone */
+  function model(d, hp = 48, armor = 0) {
+    const m = armor > 0 ? 2 / (Math.max(0, armor - d.pen) + 2) : 1, perShot = Math.max(1, Math.round(d.damage / d.pellets * m)) * d.pellets;
+    let t = 0, mag = d.mag, dealt = 0, burst = 0;
+    for (let k = 0; k < 200; k++) {
+      dealt += perShot; mag--; if (dealt >= hp) return t;
+      if (mag === 0) { t += d.reloadMode === "round" ? d.perRound * d.mag : d.reload; mag = d.mag; burst = 0; continue; }
+      if (d.fire === "burst") { burst++; t += burst % (d.burst ?? 3) === 0 ? d.interval + (d.burstGap ?? 0.2) : d.interval; } else t += d.interval;
+    }
+    return t;
+  }
+  const p = await open("peace=1&nofauna=1&ts=8");
+  // the per-step driver: injects the aim and trigger into the input each sim step, and records the trial per step
+  await p.evaluate(() => {
+    const G = window.__g.G, inp = G.input, read = inp.read.bind(inp), gun = window.__gun;
+    const mulberry = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const B = window.__bench = { on: false, mode: "hold", ads: false, id: -1, trial: null, reloadOnce: false, seed: (s) => { G.rng = mulberry(s); } };
+    window.__shotLog = [];
+    inp.read = (dt) => {
+      const i = read(dt);
+      if (B.reloadOnce) { i.reload = true; B.reloadOnce = false; }
+      if (!B.on) { if (B.ads) i.ads = true; return i; }
+      const e = G.enemies.find((q) => q.id === B.id), T = B.trial;
+      if (!e) return i;
+      // body aim: the point 0.5 u short of the target on the line from the hero (same yaw, the cursor clear of the head
+      // sphere; at this camera pitch the head covers the chest point on screen and every round would crit)
+      const L = Math.hypot(e.p.x - G.pp.x, e.p.z - G.pp.z), k = Math.max(0, L - 0.5) / Math.max(1e-6, L);
+      const v = G.pp.clone().set(G.pp.x + (e.p.x - G.pp.x) * k, G.pp.y + 1, G.pp.z + (e.p.z - G.pp.z) * k).project(G.stage.camera);
+      i.aimNdc = { x: v.x, y: v.y }; i.ads = B.ads; i.move = { x: 0, z: 0 };
+      const now = G.raidT;
+      if (T.firstHit < 0 && e.hp < e.max) T.firstHit = now;
+      if (e.down) { if (T.kill < 0) T.kill = now; i.fire = i.firePressed = false; return i; }
+      if (G.reloadT >= 0) T.reloadSteps++;
+      if (G.mag === 0 && G.reloadT < 0) { i.reload = true; i.fire = i.firePressed = false; return i; }
+      if (B.mode === "deliberate") { const ok = G.fireCd <= 0 && G.reloadT < 0 && gun.currentScatter() <= gun.restScatter() * gun.HS.move + 0.3; i.fire = ok; i.firePressed = ok; }
+      else { i.fire = true; i.firePressed = !T.pressed; T.pressed = true; }
+      return i;
+    };
+  });
+  const defs = await p.evaluate(() => JSON.parse(JSON.stringify(window.__arsenal.defs())));
+  const ids = Object.keys(defs).filter((id) => !ONLY.length || ONLY.includes(id));
+  // one clear lane for every gun: the first direction with 13 u of open, visible ground
+  const lane = await p.evaluate(() => { const g = window.__g, G = g.G; for (let a = 0; a < 32; a++) { const yaw = a * Math.PI / 16; let ok = true; for (const r of [5, 6, 12, 13]) { const x = G.pp.x + Math.sin(yaw) * r, z = G.pp.z + Math.cos(yaw) * r; if (!g.walkable(x, z) || !g.los(G.pp.x, G.pp.z, x, z)) ok = false; } if (ok) return yaw; } return null; });
+  if (lane === null) throw new Error("no clear lane for the bench");
+  const rows = [];
+  for (const id of ids) {
+    const d = defs[id], dist = d.cls === "sniper" ? 12 : d.cls === "shotgun" ? 5 : 6, aimed = d.cls === "sniper";
+    await p.evaluate(({ id, cal }) => { const ui = window.__ui, G = window.__g.G; if (id === "kingpin45") window.__arsenal.switchTo(0); else { ui.gun2(id); window.__arsenal.switchTo(1); } ui.rounds(cal, 900); G.drawT = 1; G.hp = G.maxHp; }, { id, cal: d.caliber });
+    // recoil recovery is measured where the cursor stands still: tools/feelcapture.mjs steps one shot at exactly 60 fps
+    // (feel/recoil.json). Here the tracking cursor moves a little every step as the camera leads, and the game counts that
+    // as counter-pulling the kick, so a recoil number from this loop would understate it
+    const rec = { peak: null, back: null };
+    const trials = [];
+    for (let k = 0; k < TRIALS; k++) {
+      const t = await p.evaluate(async ({ dist, lane, aimed, seed }) => {
+        const G = window.__g.G, B = window.__bench;
+        const wait = (s) => new Promise((r) => { const t0 = G.raidT; const f = () => (G.raidT - t0 >= s ? r() : requestAnimationFrame(f)); f(); });
+        B.on = false; B.ads = aimed;
+        if (G.mag < G.magSize) { B.reloadOnce = true; await wait(0.2); let n = 0; while ((G.reloadT >= 0 || G.mag < G.magSize) && n++ < 200) { if (G.reloadT < 0) B.reloadOnce = true; await wait(0.1); } }
+        await wait(aimed ? 2.5 : 1.5); // the cone back at rest, the recoil settled (and the aim fully down for snipers)
+        const x = G.pp.x + Math.sin(lane) * dist, z = G.pp.z + Math.cos(lane) * dist;
+        B.id = window.__ui.dummy(x, z, 48, true);
+        const e = G.enemies.find((q) => q.id === B.id);
+        B.trial = { firstHit: -1, kill: -1, reloadSteps: 0, pressed: false };
+        B.seed(seed); B.mode = aimed ? "deliberate" : "hold";
+        const log0 = window.__shotLog.length, s0 = G.log.shots, h0 = G.log.hits;
+        B.on = true;
+        const start = G.raidT; while (B.trial.kill < 0 && G.raidT - start < 12) await wait(1 / 60);
+        B.on = false;
+        const shots = window.__shotLog.slice(log0).filter((s) => s.team === "player");
+        // each round's lateral offset from the target's centre (u): + = to the right of the line from the hero
+        const off = shots.map((s) => { const ex = e.p.x - s.x, ez = e.p.z - s.z, dx = Math.sin(s.yaw), dz = Math.cos(s.yaw); return ex * dz - ez * dx; });
+        const triggers = G.log.shots - s0, times = [...new Set(shots.map((s) => s.t))];
+        const out = { crits: shots.filter((s) => s.crit).length, kill: B.trial.kill, first: times[0] ?? -1, last: times.at(-1) ?? -1, firstHit: B.trial.firstHit, triggers, pellets: shots.length, hits: G.log.hits - h0, reload: B.trial.reloadSteps / 60, off, radius: e.rig.bounds.radius + 0.12 };
+        e.down = true; e.rig.root.visible = false; G.enemies.splice(G.enemies.indexOf(e), 1);
+        return out;
+      }, { dist, lane, aimed, seed: 1000 + k });
+      trials.push(t);
+    }
+    const done = trials.filter((t) => t.kill >= 0 && t.first >= 0), ttk = done.map((t) => t.kill - t.first);
+    const allOff = trials.flatMap((t) => t.off), mean = allOff.reduce((a, b) => a + b, 0) / Math.max(1, allOff.length);
+    const sd = Math.sqrt(allOff.reduce((a, b) => a + (b - mean) ** 2, 0) / Math.max(1, allOff.length));
+    const cadence = done.filter((t) => t.triggers > 1).map((t) => (t.triggers - 1) / Math.max(1e-6, t.last - t.first));
+    const tb = ttkBand(d.cls);
+    const row = { id, name: d.name, cls: d.cls, tier: d.tier, dist, aimed, trials: TRIALS, killed: done.length,
+      model: +model(d).toFixed(3), modelBand: +model(d, 48, 0.5823).toFixed(3), band: [tb.p10, tb.median, tb.p90].map((v) => +v.toFixed(2)),
+      median: q(ttk, 0.5), p90: q(ttk, 0.9), hitRate: trials.reduce((a, t) => a + t.hits, 0) / Math.max(1, trials.reduce((a, t) => a + t.pellets, 0)),
+      firstHit: q(done.map((t) => t.firstHit - t.first), 0.5), cadence: q(cadence, 0.5), sps: 1 / d.interval, shots: q(done.map((t) => t.triggers), 0.5),
+      reload: done.reduce((a, t) => a + t.reload, 0) / Math.max(1, done.length), reloadShare: done.reduce((a, t) => a + t.reload, 0) / Math.max(1e-6, ttk.reduce((a, b) => a + b, 0)),
+      critRate: trials.reduce((a, t) => a + t.crits, 0) / Math.max(1, trials.reduce((a, t) => a + t.pellets, 0)), bias: mean, spread: sd, halfWidth: trials[0]?.radius, recoilPeak: rec.peak, recoilBack: rec.back, errs: [...p.errs] };
+    rows.push(row);
+    const f = (v, n = 2) => (v === null || v === undefined ? "-" : (+v).toFixed(n));
+    console.log(`bench ${id}: model ${f(row.model)} s, observed median ${f(row.median)} p90 ${f(row.p90)} (${row.killed}/${TRIALS}), hits ${f(row.hitRate * 100, 0)}%, first hit +${f(row.firstHit)} s, cadence ${f(row.cadence, 1)}/${f(row.sps, 1)} /s, reload ${f(row.reload)} s, crits ${f(row.critRate * 100, 0)}%, bias ${f(row.bias)} u, spread ${f(row.spread)} u`);
+  }
+  await p.ctx.close();
+  const f = (v, n = 2) => (v === null || v === undefined ? "-" : (+v).toFixed(n));
+  const mark = (v, b) => (v === null ? "" : v > b[2] * 1.01 ? " ▲" : v < b[0] * 0.99 ? " ▼" : "");
+  const md = [
+    `| Gun | Class / tier | Range | Model (direct hit) | Observed median / p90 | Band (direct hit, armour 0.58) | Hit rate | First hit | Cadence obs / rated | Reload in TTK | Crits | Aim bias / spread at target |`,
+    `|---|---|---|---:|---:|---|---:|---:|---:|---:|---:|---|`,
+    ...rows.map((r) => `| ${r.name} | ${r.cls} / ${r.tier} | ${r.dist} u${r.aimed ? " ADS" : " hip"} | ${r.model === 0 ? "one shot" : f(r.model) + " s"} | ${f(r.median)} / ${f(r.p90)} s${mark(r.median, r.band)} | ${f(r.modelBand)} s [${r.band.join("/")}] | ${f(r.hitRate * 100, 0)}% | +${f(r.firstHit)} s | ${f(r.cadence, 1)} / ${f(r.sps, 1)} | ${f(r.reload)} s (${f(r.reloadShare * 100, 0)}%) | ${f(r.critRate * 100, 0)}% | ${f(r.bias)} / ${f(r.spread)} u (hit if < ${f(r.halfWidth)}) |`),
+  ];
+  fs.writeFileSync(`${OUT}/bench.md`, md.join("\n") + `\n\n${TRIALS} seeded trials per gun (seeds 1000-${1000 + TRIALS - 1}). Model = every round hits, no armour, shot times from the gun's cadence, bursts, magazine and reload. Band = Duckov's class TTK (BALANCE_RANGES "Modeled time to kill", ordinary hp_0_60: 48 HP, armour 0.58, also direct-hit). Observed = the real game (fire path, scatter, recoil, magnet, bullets) with a perfect tracking body aim (0.5 u short of the target's centre on the line from the hero: the same yaw, the cursor clear of the head), hero still; ▲ / ▼ = observed median above p90 / below p10 of the band. "One shot" = one trigger pull is the whole 48 HP (TTK runs first shot to knockout, so the model is 0 and the observed time is flight and misses). Recoil recovery per class: tools/feelcapture.mjs (frame-stepped, feel/recoil.json). Crits come from the recoil walking the crosshair up onto the head during sustained fire (the aim is not corrected for recoil). Bias / spread = mean and SD of each round's lateral offset from the target centre where it crosses; a round hits within the half-width.\n`);
+  fs.writeFileSync(`${OUT}/bench.json`, JSON.stringify(rows, null, 1));
+  log.bench = rows.map((r) => ({ id: r.id, model: r.model, median: r.median, p90: r.p90, hitRate: r.hitRate }));
 }
 fs.writeFileSync(`${OUT}/gunfeel.json`, JSON.stringify(log, null, 1));
 console.log(JSON.stringify(log, null, 1));

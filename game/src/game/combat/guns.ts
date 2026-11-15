@@ -150,10 +150,13 @@ export const GUNS: Record<string, GunDef> = {
   // ---------------------------------------------------------------- assault rifles (rifle rounds). Band: dmg 12.9/16/22, shots/s 10/12.5/14.6,
   // mag 20/30/87, reload 2.32/2.9/5.14, range 23.8/26.5/30.7, crit 1.29/1.45/1.65, move 0.78/0.85/0.852, ADS 0.45/0.6/0.81 s
   bootleg_rifle: gun({ id: "bootleg_rifle", name: "Bootleg Rifle", cls: "rifle", tier: "fine", caliber: "ammo_rifle", fire: "auto",
-    // weak end: dmg 14, 10 /s (p10), 20 rounds, reload 3.2, range 23.8, p90 scatter and recoil; trait: the kick. Its
-    // modelled TTK (0.40 s) sits 0.02 s past the band's p90: the slow edge for the bottom rifle
+    // weak end: dmg 14, 10 /s (p10), 20 rounds, reload 3.2, range 23.8, p90 recoil; trait: the kick. Its modelled TTK
+    // (0.40 s against armour 0.58) sits 0.02 s past the band's p90: the slow edge for the bottom rifle.
+    // Hip cone (G1.5 Track D bench): the p90 cone (14.2 rest / 38.2 max / 10.8 grow) hit a 6 u target 48% of the time
+    // and doubled its TTK even with the aim fixed. Now 9.5 / 32 / 8: still the widest rifle (the Carbine is 9.03 /
+    // 31.5 / 7.83), between the class median and p90, and the kick stays its trait
     damage: 14, interval: 0.1, mag: 20, reload: 3.2, range: 23.8, bulletSpeed: sp(90), critMult: 1.29, noise: 28, move: 0.85, value: 80, weight: 3.6, slots: "rifleLow",
-    h: { rest: 14.2, max: 38.2, grow: 10.8, restAds: 3.5, maxAds: 10.1, growAds: 3.09, scaleV: 55, scaleH: 54, adsTime: 0.81 },
+    h: { rest: 9.5, max: 32, grow: 8, restAds: 3.5, maxAds: 10.1, growAds: 3.09, scaleV: 55, scaleH: 54, adsTime: 0.81 },
     trait: "Kicks like a mule: the widest, wildest rifle", blurb: "Hammered together in a back shed from three other rifles. It fires, mostly where you point it, and it kicks like a mule." }),
   contraband_carbine: gun({ id: "contraband_carbine", name: "Contraband Carbine", cls: "rifle", tier: "rare", caliber: "ammo_rifle", fire: "auto",
     // the medians, all of them; trait: takes every attachment
@@ -206,7 +209,10 @@ export const GUNS: Record<string, GunDef> = {
   // ---------------------------------------------------------------- the LMG (rifle rounds). Built from Duckov's belt-fed rifles (stat#110913
   // 75 rds, 5.7 s, 18 dmg, 11 /s, move 0.78; stat#110916 135 rds, 5.8 s, 16 dmg, 12.5 /s)
   hostile_takeover: gun({ id: "hostile_takeover", name: "Hostile Takeover", cls: "lmg", tier: "legendary", caliber: "ammo_rifle", fire: "auto",
+    // hip cone (G1.5 Track D bench): the 75-round gun's (stat#110913: 12 / 35.3 / 8.3) hit a 6 u target 44% of the
+    // time, past the band for the top tier; now the 135-round gun's (stat#110960: 0.292 / 0.886 / 0.178 x 34.2)
     damage: 17, interval: 1 / 11, mag: 75, reload: 5.7, range: 28.3, bulletSpeed: sp(90), critMult: 1.45, noise: 32.7, move: 0.78, value: 520, weight: 7.6, slots: "lmg",
+    h: { rest: 10, max: 30.3, grow: 6.1 },
     trait: "75-round belt: slow to reload, slows you down", blurb: "A belt-fed monster for a buy-out nobody agreed to. Seventy-five rounds, then a very long reload." }),
 };
 

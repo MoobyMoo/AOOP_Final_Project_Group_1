@@ -187,14 +187,17 @@ export function updatePlayer(dt: number) {
   // fresh pull starts the reload; autoReload guns (the single-shot) reload by themselves after the shot
   const trigger = i.fire || i.firePressed; // a tap shorter than one sim step still fires
   if (!trigger) dryLatch = false;
-  const ready = G.meleeT < 0 && G.fireCd <= 0 && G.reloadT < 0 && !G.useItem && !G.equipping && GUN.armed && !drawing();
+  const ready = G.meleeT < 0 && G.fireCd <= 1e-6 && G.reloadT < 0 && !G.useItem && !G.equipping && GUN.armed && !drawing();
   if (ready && (trigger || G.burstLeft > 0)) {
     G.sprinting = false;
     if (G.mag > 0) {
       if (ARM.fire === "burst" && G.burstLeft <= 0) G.burstLeft = ARM.burst ?? 3;
       G.mag--; G.fireT = 0; shoot(); hud.ammo(); if (G.log.firstShot < 0) G.log.firstShot = G.raidT;
-      if (ARM.fire === "burst") { G.burstLeft--; G.fireCd = G.burstLeft > 0 ? GUN.interval : GUN.interval + (ARM.burstGap ?? 0.2); }
-      else G.fireCd = GUN.interval;
+      // the fire timer keeps its remainder (at most one sim step of it, so an idle gun banks nothing): on a 1/60 s step a
+      // reset-to-interval timer rounded every gap up a step (an 18 /s SMG fired 15 /s, a 10 /s rifle 8.6 /s; Track D)
+      const carry = Math.max(G.fireCd, -dt);
+      if (ARM.fire === "burst") { G.burstLeft--; G.fireCd = carry + (G.burstLeft > 0 ? GUN.interval : GUN.interval + (ARM.burstGap ?? 0.2)); }
+      else G.fireCd = carry + GUN.interval;
       if (G.mag === 0) { G.burstLeft = 0; if (GUN_DEF.autoReload) startReload(GUN_DEF); }
     } else if (trigger) {
       G.burstLeft = 0;
