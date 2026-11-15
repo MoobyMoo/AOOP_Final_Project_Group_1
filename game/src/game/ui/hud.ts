@@ -78,6 +78,7 @@ function notify(n: { html: string; kind: NoteKind }, first = false) {
     if (cur?.kind === "done" && now - cur.t0 < 2500 && !cur.merged) { cur.merged = n.html; E.toast.querySelector(".tie")?.remove(); E.toast.insertAdjacentHTML("beforeend", `<small class="n">${n.html}</small>`); return; }
   }
   if (n.kind === "done" && cur?.kind === "note" && now - cur.t0 < 2500) { show({ ...n, t0: now, merged: cur.html }); return; } // the note rides along
+  if (!cur && n.kind !== "info" && E.banner.classList.contains("on") && bannerT > 0) { queue.push({ ...n, t0: now }); if (queue.length > 3) queue.shift(); return; }
   if (!cur) { show({ ...n, t0: now }); return; }
   // feedback on something you just did (E on a plate, "your pack is full") answers at once; only a completion that has
   // just appeared keeps its moment first
@@ -254,6 +255,8 @@ export const hud = {
     const now = performance.now(); let merged = "";
     if (cur && cur.kind === "note" && now - cur.t0 < 2500) { merged = cur.html; cur = null; toastT = 0; E.toast.classList.remove("on"); }
     else { const k = queue.findIndex((q) => q.kind === "note" && now - q.t0 < 2500); if (k >= 0) { merged = queue[k].html; queue.splice(k, 1); } }
+    // the banner is the one message now: whatever else was showing waits for it, first in line
+    if (cur) { queue.unshift({ ...cur }); cur = null; toastT = 0; E.toast.classList.remove("on"); if (queue.length > 3) queue.length = 3; }
     E.banner.innerHTML = `<div class="plate">${BRK}<b>${t}</b>${sub ? `<small>${sub}</small>` : ""}${merged ? `<small class="n">${merged}</small>` : ""}<div class="tie"></div></div>`;
     E.banner.classList.remove("on"); void E.banner.offsetWidth; E.banner.classList.add("on"); bannerT = 2.8; bannerAt = performance.now();
     bannerDone = /^(Step done|Job ready)/.test(t); bannerForced = !!o.force;
@@ -306,8 +309,10 @@ export const hud = {
     else if (helpT > 0) { helpT -= dt; if (helpT <= 0) { E.help.classList.add("gone"); E.ctltag?.classList.remove("gone"); } }
     if (held && performance.now() - held.t0 > 10000) held = null;
     else if (held && !combatLive()) { const h = held; held = null; notify(h); }
+    const bannerUp = E.banner.classList.contains("on") && bannerT > 0;
     if (cur && queue.length && performance.now() - cur.t0 > 1400) show(queue.shift()!); // the next one waits its turn
-    else if (toastT <= 0 && cur) { cur = null; E.toast.classList.remove("on"); if (queue.length) show(queue.shift()!); }
+    else if (toastT <= 0 && cur) { cur = null; E.toast.classList.remove("on"); if (queue.length && !bannerUp) show(queue.shift()!); }
+    else if (!cur && queue.length && !bannerUp) show(queue.shift()!); // after a banner, the queue resumes
     if (bannerT <= 0 && E.banner.classList.contains("on")) E.banner.classList.remove("on");
     else if (E.banner.classList.contains("on") && !bannerForced && combatLive()) { E.banner.classList.remove("on"); bannerT = 0; } // a fight started: the big banner steps aside
     if (promptT <= 0 && E.prompt.classList.contains("on")) E.prompt.classList.remove("on");
