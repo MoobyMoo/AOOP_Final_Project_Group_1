@@ -3,6 +3,9 @@ import { defineConfig } from "vite";
 import { mkdirSync, writeFileSync } from "node:fs";
 
 export default defineConfig({
+  // Moo reviews from a Mac over Tailscale at http://lab-pc:5318. Vite's DNS-rebinding guard answers 403 to any host
+  // name it doesn't know (IP addresses pass), so name this machine: the MagicDNS short name and the full tailnet name.
+  server: { allowedHosts: ["lab-pc", "lab-pc.tail22aad9.ts.net"] },
   build: { rollupOptions: { input: { game: "game.html", look: "look.html", raid: "raid.html", index: "index.html", feeltest: "feeltest.html" } } },
   plugins: [{
     name: "playlog",
