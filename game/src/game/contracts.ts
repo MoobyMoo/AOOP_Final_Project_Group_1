@@ -65,6 +65,9 @@ export type RigState = {
   /** the long-gun hold (armed "long"): the off hand's point on the gun (gun space), how far the stock reaches behind
    *  the grip and the bore's height above it (gun units), and the gun's scale in the hand */
   hold?: { support: THREE.Vector3; reach: number; bore: number; scale: number } | null;
+  /** 0..1: swimming in deep water (actors/swim.ts): the body lies forward and paddles (a procedural stand-in until the
+   *  "swim" clip lands, research/look/boss/ASSETS_NEEDED.md) */
+  swim?: number;
 };
 export interface Rig {
   root: THREE.Group;     // gameplay sets root.position and root.rotation.y = moveYaw; pose() never moves root.position
