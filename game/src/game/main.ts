@@ -96,7 +96,7 @@ function goMirror() { leaveBunker(); openCreator(() => goHome(), bunkerScene); }
 function goRaid(req: DeployRequest) {
   const outbound = structuredClone(G.save);
   requestAnimationFrame(() => requestAnimationFrame(() => {
-    try { leaveBunker(); setRaidDestination(req.destinationId); startRaid(onRaidEnd, { entryGroup: req.entryGroup, title: req.name }); setMusic("raid"); settleDeploy(); }
+    try { leaveBunker(); setRaidDestination(req.destinationId); startRaid(onRaidEnd, { entryGroup: req.entryGroup, title: req.name, map: req.map }); setMusic("raid"); settleDeploy(); }
     catch (e) {
       console.error("deploy failed", e); G.save = outbound;
       try {

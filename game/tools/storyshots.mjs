@@ -55,6 +55,9 @@ await p.keyboard.press("e"); await p.waitForSelector(".panel.npc");
 await shot("s06-radio-dialogue");
 await p.click('button[data-a="npc:chatter"]'); await p.waitForTimeout(300); await shot("s06b-radio-chatter");
 log(/nobody's paid her a banana in twenty years/.test(await p.locator(".panel.npc").innerText()), "Dial's chatter leads with the story bible's first headline");
+// the alien twist's one demo plant (LORE.md "Elonkey Muskey, the alien twist"): it's in the same cycled pool
+{ let heard = false; for (let k = 0; k < 20 && !heard; k++) { await p.click('button[data-a="npc:chatter"]'); await p.waitForTimeout(150); heard = /Elonkey Muskey's rocket has landed in the sea again\. He calls it 'a water-based Moon'\./.test(await p.locator(".panel.npc").innerText()); }
+  log(heard, "Dial's chatter carries the Elonkey Muskey headline"); if (heard) await shot("s06c-radio-elonkey"); }
 await p.keyboard.press("Escape"); await p.waitForTimeout(300);
 await at("sal"); await p.keyboard.press("e"); await p.waitForSelector(".panel.npc");
 { const t = await p.locator(".panel.npc").innerText(); log(/Foreman's Payroll/.test(t) && /Sal's shop/.test(t) && /first-aid/i.test(t) && !/Hard hat/.test(t), "Sal: the boss job on, his shop with first-aid kits (job-unlocked), no hard hats yet"); }

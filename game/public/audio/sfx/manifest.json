@@ -107,7 +107,10 @@
   "hitCrit_2.mp3"
  ],
  "hurt": [
-  "hurt_1.mp3"
+  "hurt_1.mp3",
+  "hurt_2.mp3",
+  "hurt_3.mp3",
+  "hurt_4.mp3"
  ],
  "impactDirt": [
   "impactDirt_1.mp3",
@@ -441,5 +444,21 @@
   "zapperCore_1.mp3",
   "zapperCore_2.mp3",
   "zapperCore_3.mp3"
+ ],
+ "koOof": [
+  "koOof_1.mp3",
+  "koOof_2.mp3"
+ ],
+ "koWhoops": [
+  "koWhoops_1.mp3",
+  "koWhoops_2.mp3"
+ ],
+ "koNighty": [
+  "koNighty_1.mp3",
+  "koNighty_2.mp3"
+ ],
+ "koBonked": [
+  "koBonked_1.mp3",
+  "koBonked_2.mp3"
  ]
 }

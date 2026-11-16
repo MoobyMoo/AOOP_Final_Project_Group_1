@@ -42,11 +42,12 @@ import { pickEntry, type SpawnPick } from "./deployment";
 import { commitSave } from "./save";
 import { beginRaid, settleRaid } from "./settlement";
 import { checkpointInventory } from "./raid-journal";
-import { itemType, own } from "../loot/instances";
+import { itemType, own, randomId } from "../loot/instances";
 import { placeItem } from "../loot/raidloot";
 import { storyRaidStart, storyStep } from "../story/raid";
 import { tutorialRaid } from "./quests";
 import { startVisitors, updateVisitors } from '../ai/raid-events';
+import { setRaidMap, type MapId } from '../ai/encounters';
 
 const QS = new URLSearchParams(location.search);
 /** ?seed= is the world seed: map scatter, crate sockets and patrol set all derive from it (the bot has ?botseed=) */
@@ -77,11 +78,12 @@ export function buildRaidWorld() {
 export type RaidResult = { raidId: string; how: "hatch" | "raft" | "tunnel" | "boat" | "bonked"; kept: string[]; lost: string[]; bonus: number; raidT: number; log: typeof G.log };
 let onEnd: (r: RaidResult) => void = () => {};
 /** how this raid was entered (core/deployment.ts): the entry group picks the spawn, the title is the arrival banner */
-export type RaidEntry = { entryGroup?: string; title?: string };
+export type RaidEntry = { entryGroup?: string; title?: string; map?: MapId };
 /** the last spawn choice (tests, captures): which candidate, its enemy clearance, and any fallback taken */
 export let lastSpawn: SpawnPick | null = null;
 export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   if (G.bot) { botTelemetry.raidId = G.save.raids; botTelemetry.outcome = undefined; botTelemetry.combatEvents = []; }
+  setRaidMap(entry.map); // the region's roster (ai/encounters.ts): every demo destination is Ground Zero
   onEnd = end; buildRaidWorld(); G.stage.setScene(raidScene); initFx(raidScene, G.stage.camera);
   G.scene = "raid"; G.raidT = 0; G.alive = true; resetSeeThrough(); G.seed = (Math.imul(WORLD_SEED, 2654435761) + G.save.raids * 7919 + 13) >>> 0; G.rng = mulberry32(G.seed);
   // props are rebuilt each raid because doors/walls depend on the save (cheap: a few dozen meshes)
@@ -106,7 +108,7 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
     let index = -1;
     while (G.pack.length < 3 && (index = outbound.reserved.findIndex(inst => itemType(inst) === h)) >= 0) G.pack.push(outbound.reserved.splice(index, 1)[0]);
   }
-  G.save = beginRaid(outbound, crypto.randomUUID(), G.pack, G.gear);
+  G.save = beginRaid(outbound, randomId(), G.pack, G.gear);
   G.discovered = new Set(); G.area = ""; G.lockTarget = null;
   G.log = { crates: 0, kills: {}, killsBy: { pistol: 0, briefcase: 0 }, shots: 0, hits: 0, hurt: 0, rolls: 0, swaps: 0, missed: 0, firstShot: -1, firstCrate: -1, firstRoll: -1, breaks: [], value: 0 };
   G.factionLog = { shots: { wild: 0, hired: 0, pirate: 0 }, alerts: 0, landings: 0, damage: {}, deathCause: null };

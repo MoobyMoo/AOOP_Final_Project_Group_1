@@ -4,7 +4,8 @@ import { load, migrate, reset, save, retainKeys } from "./save";
 import { CATALOG, STARTERS, build, canBuild, checkPlace, craft, defOf, legacyBase, move, packUp, stashCapacity } from "../home/facilities";
 import { canDeploy, cancelDeploy, deploy, pickEntry, settleDeploy, ENTRY_POINTS } from "./deployment";
 import { startTutorial, skipTutorial, tutorialStep, questStatus as qst, advanceTutorial, tutorialRaid } from "./quests";
-import { itemType } from "../loot/instances";
+import { instanceId, itemType, own, randomId } from "../loot/instances";
+import { beginRaid } from "./settlement";
 import "../loot/equipment.test";
 import "../loot/equipment-actions.test";
 import "../loot/search.test";
@@ -26,6 +27,29 @@ const storage = {
   removeItem: (key: string) => { data.delete(key); },
 };
 Object.defineProperty(globalThis, "localStorage", { configurable: true, value: storage });
+
+// HTTP play over LAN/Tailscale has getRandomValues, but no secure-context randomUUID.
+const uuidDescriptor = Object.getOwnPropertyDescriptor(globalThis.crypto, "randomUUID");
+Object.defineProperty(globalThis.crypto, "randomUUID", { configurable: true, value: undefined });
+try {
+  let httpSave: ReturnType<typeof load> | undefined;
+  try { httpSave = load(); } catch { /* asserted below with the browser's failing behavior */ }
+  assert(!!httpSave, "HTTP/Tailscale fresh save starts without crypto.randomUUID");
+  const first = own("banana"), second = own("banana");
+  assert(!!instanceId(first) && !!instanceId(second) && instanceId(first) !== instanceId(second), "HTTP items have distinct valid identities");
+  assert(own("banana@existing-http-id") === "banana@existing-http-id", "HTTP ownership preserves existing saved identities");
+  save(httpSave);
+  equal(load(), httpSave, "HTTP save identities survive a save/load round-trip");
+  const raidId = randomId(), receiptId = randomId();
+  assert(raidId !== receiptId, "HTTP raid and fare identities are distinct");
+  const raidSave = beginRaid(httpSave, raidId, [], httpSave.gear);
+  save(raidSave);
+  assert(!!load().settlements?.some(record => record.id === raidId), "HTTP raid identity survives interrupted-raid recovery");
+} finally {
+  if (uuidDescriptor) Object.defineProperty(globalThis.crypto, "randomUUID", uuidDescriptor);
+  else Reflect.deleteProperty(globalThis.crypto, "randomUUID");
+  data.clear();
+}
 
 const fresh = load();
 retainKeys(fresh, ["radio_key", "vine_key", "radio_key", "banana"]);

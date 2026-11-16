@@ -6,8 +6,14 @@ export function withCount(inst: string, count: number): string {
   if (!Number.isSafeInteger(count) || count < 1) throw new Error("Invalid stack count");
   return withIdentity(`${instanceBody(inst).replace(/~[0-9]+$/, "")}~${count}`, inst);
 }
+export function randomId(): string {
+  // randomUUID requires a secure context; HTTP LAN/Tailscale still has getRandomValues.
+  const crypto = globalThis.crypto;
+  return typeof crypto.randomUUID === "function" ? crypto.randomUUID()
+    : Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("");
+}
 export function own(inst: string): string {
-  return instanceId(inst) ? inst : `${inst}@${globalThis.crypto.randomUUID()}`;
+  return instanceId(inst) ? inst : `${inst}@${randomId()}`;
 }
 export function withIdentity(body: string, original: string): string {
   const identity = instanceId(original);

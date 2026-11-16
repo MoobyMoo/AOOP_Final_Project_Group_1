@@ -205,12 +205,14 @@ export const CHATTER = [
   "My mum radioed. Says I sound thin. It's a radio, Mum.",
   "Bigfoot filed his taxes again. On time. The Bureau thinks it's a prank. Every year.",
   "Mainland news: BananaGPT raised another round. Nobody knows what it does. Investors say that's the point.",
+  // the alien twist's one demo plant (LORE.md "Elonkey Muskey, the alien twist"): a parody name, no photo, voice, real company or politics
+  "Elonkey Muskey's rocket has landed in the sea again. He calls it 'a water-based Moon'.",
   "The Peel Gang thinks the foreman's ledger is a cookbook. It sort of is.",
   "Hired Guns charge by the day. The gangs pay by the banana. Somebody's losing that maths.",
   "A lookout keeps seeing green lights over the north jungle. He also keeps drinking.",
   "The Warden ordered forty robots. Thirty-nine are missing. One's in a barn.",
   "Grove Keepers trade by the mangrove water. Be polite. They were here first.",
-  "The Rum Runners raid the beach when the tide's high and the rum's low.",
+  "The Rum Runners' ship is anchored off the cove. They're waiting on the tide, the rum, or a green flare. Mostly the rum.",
 ];
 
 /** the Businessman's own lines as choice buttons in the dialogue panel (the story bible: his voice in the demo). Each
