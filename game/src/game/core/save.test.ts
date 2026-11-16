@@ -1,7 +1,9 @@
 import { DEFAULT_LOOK } from "../actors/look";
 import { KINGPIN } from "../combat/weapons";
 import { load, migrate, reset, save, retainKeys } from "./save";
-import { CATALOG, STARTERS, build, canBuild, checkPlace, craft, defOf, move, packUp, stashCapacity } from "../home/facilities";
+import {
+  CATALOG, STARTERS, build, canBuild, checkPlace, craft, defOf, move, packUp, stashCapacity,
+} from "../home/facilities";
 import { canDeploy, cancelDeploy, deploy, pickEntry, settleDeploy, ENTRY_POINTS } from "./deployment";
 import { startTutorial, skipTutorial, tutorialStep, questStatus as qst, advanceTutorial, tutorialRaid } from "./quests";
 import { instanceId, itemType, own, randomId } from "../loot/instances";
@@ -198,18 +200,22 @@ const cash = (save: { money: number }) => save.money; // read through a call: TS
   const old = migrate({
     v: 1, raids: 4, money: 120, salMovedIn: true, upgrades: { mag: 1, pack: 0, heart: 0 }, trophies: ["golden_banana"],
   });
-  equal(old.base.items.map((item) => item.def), ["bench", "trophy"], "an old save keeps the old room's bench and trophies");
+  equal(old.base.items.map((item) => item.def), ["bench", "trophy"],
+    "an old save keeps the old room's bench and trophies");
   const oldQ = old.quests!;
   assert(["fence", "sal"].every((id) => oldQ.unlocks.includes(`npc:${id}`) && oldQ.seen.includes(`arrive:${id}`)),
     "the old room's Fence and Sal are arrivals already seen: no scene replays");
   assert(old.salMovedIn && old.upgrades.mag === 1 && old.money === 120, "the old save's progress is untouched");
   const others = (uid: number) => ({ ...old.base, items: old.base.items.filter((other) => other.uid !== uid) });
-  const valid = old.base.items.every((item) => checkPlace(others(item.uid), defOf(item.def)!, item.x, item.z, item.r).ok);
+  const fits = (item: typeof old.base.items[number]) =>
+    checkPlace(others(item.uid), defOf(item.def)!, item.x, item.z, item.r).ok;
+  const valid = old.base.items.every(fits);
   assert(valid, "the migrated stations stand in valid, reachable spots");
   equal(migrate(JSON.parse(JSON.stringify(old))).base, old.base, "a migrated layout round-trips");
   const emptySaved = migrate({ v: 1, base: { v: 1, next: 1, items: [], tokens: {} } });
   assert(emptySaved.base.items.length === 0, "an empty saved vault stays empty (not re-seeded)");
-  // bad layouts: unknown ids dropped, overlaps, alcoves and out-of-bounds go into storage as tokens (never lost); an old
+  // bad layouts: unknown ids dropped, overlaps, alcoves and out-of-bounds go into storage as tokens (never lost); an
+  // old
   // Fence's window or Sal's desk, wherever it stood, is that person's arrival
   const messy = migrate({ v: 1, base: { v: 1, next: 9, tokens: { press: 1, nope: 3, med: -2 }, items: [
     { uid: 1, def: "fence", x: -13, z: -12, r: 0 }, { uid: 2, def: "bench", x: -12, z: -12, r: 0 },
@@ -218,13 +224,15 @@ const cash = (save: { money: number }) => save.money; // read through a call: TS
   ] } });
   equal(messy.base.items.map((item) => item.def), ["plant"], "only valid placements stay built");
   equal(messy.base.tokens, { press: 1, bench: 1, plant: 1 }, "overlaps, alcove cells and bad cells go into storage");
-  assert(["fence", "sal"].every((id) => messy.quests!.seen.includes(`arrive:${id}`)), "built NPC stations became arrivals");
+  assert(["fence", "sal"].every((id) => messy.quests!.seen.includes(`arrive:${id}`)),
+    "built NPC stations became arrivals");
   assert(messy.base.next > Math.max(...messy.base.items.map((item) => item.uid)), "the uid counter stays ahead");
   // the build transaction: a token pays first, otherwise bananas and materials together, exactly once; moving is free;
   // packing up returns a token
   const s = migrate(null);
   s.money = 100;
-  assert(!canBuild(s, "bench").ok && canBuild(s, "bench").reason === "Needs materials", "the workbench needs its planks");
+  assert(!canBuild(s, "bench").ok && canBuild(s, "bench").reason === "Needs materials",
+    "the workbench needs its planks");
   s.reserved.push(own("plank"), own("plank"), own("plank"));
   const held = () => s.reserved.length;
   assert(!build(s, "bench", -1, -9, 0).ok && cash(s) === 100 && held() === 3, "blocked spot charges nothing");
@@ -236,9 +244,11 @@ const cash = (save: { money: number }) => save.money; // read through a call: TS
   assert(packUp(s, uid).ok && s.base.tokens.bench === 1 && cash(s) === 85, "packing up returns one token, no refund");
   s.reserved = [];
   const fromStorage = canBuild(s, "bench").free && build(s, "bench", 4, 2, 0).ok;
-  assert(fromStorage && cash(s) === 85 && !s.base.tokens.bench, "placing from storage is free: no bananas, no materials");
+  assert(fromStorage && cash(s) === 85 && !s.base.tokens.bench,
+    "placing from storage is free: no bananas, no materials");
   s.money = 0;
-  assert(!canBuild(s, "shelf").ok && !build(s, "shelf", 8, 2, 0).ok && cash(s) === 0, "can't build what you can't afford");
+  assert(!canBuild(s, "shelf").ok && !build(s, "shelf", 8, 2, 0).ok && cash(s) === 0,
+    "can't build what you can't afford");
   const first = defOf("bench")!;
   assert(first.cost <= 20 && Object.keys(first.mats).length === 1 && Object.values(first.mats)[0] === 2,
     "the first build is Duckov's basic workshop: a small price and 2 of one material (SYSTEMS_PORT H02 #01)");
@@ -267,7 +277,8 @@ const cash = (save: { money: number }) => save.money; // read through a call: TS
   assert(!canBuild(c, "generator").ok && canBuild(c, "generator").reason.includes("Dial"), "Dial wires the generator");
   c.quests!.unlocks.push("npc:radio");
   assert(build(c, "generator", 12, 4, 0).ok, "the generator once Dial has moved in");
-  assert(!canBuild(c, "press").ok && canBuild(c, "press").reason.includes("Gang Frequencies"), "the press blueprint comes from a job");
+  assert(!canBuild(c, "press").ok && canBuild(c, "press").reason.includes("Gang Frequencies"),
+    "the press blueprint comes from a job");
   c.quests!.unlocks.push("fac:press");
   assert(build(c, "press", 8, 4, 0).ok, "the press with its blueprint");
   const ammo = c.ammo.ammo45;
@@ -311,7 +322,8 @@ const cash = (save: { money: number }) => save.money; // read through a call: TS
   assert(old.quests!.intro && ["sal_roadmap", "sal_office", "sal_supplies"].every((id) => old.quests!.done.includes(id)), "an old save where Sal moved in counts his first three jobs done; no intro");
   assert(old.quests!.unlocks.includes("dest:plantation") && canDeploy("plantation", old).ok,
     "an old save that had made a return keeps the plantation road");
-  assert(old.quests!.unlocks.includes("npc:radio"), "Sal's radio-parts job done: Dial has moved in (he used to need a desk built)");
+  assert(old.quests!.unlocks.includes("npc:radio"),
+    "Sal's radio-parts job done: Dial has moved in (he used to need a desk built)");
   const early = migrate({ v: 1, raids: 0, money: 0, lookDone: false });
   assert(!early.quests!.intro && !early.quests!.unlocks.includes("dest:plantation"), "a save that never played still gets the intro, no free routes");
   const messy = migrate({ v: 1, quests: { v: 1, intro: true, active: ["sal_roadmap", "nope", "sal_office"], done: ["sal_office"], tracked: "nope", progress: { "sal_office/0": 9, "x/1": 2, "radio_gang/0": -1 }, notes: ["note_gang_dues", 3], unlocks: ["dest:plantation"], seen: [], counted: [], ledger: [{ quest: "sal_payroll", at: "home", consumed: [], granted: [], money: 120, unlocks: [] }] } });

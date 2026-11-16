@@ -30,7 +30,9 @@ function questNeeds(save: SaveV1): Need[] {
   for (const id of qs(save).active) {
     const q = questOf(id);
     if (!q) continue;
-    for (const t of q.tasks) if (t.t === "fetch") out.push({ source: "quest", id, label: q.title, item: t.item, need: t.n });
+    for (const t of q.tasks) {
+      if (t.t === "fetch") out.push({ source: "quest", id, label: q.title, item: t.item, need: t.n });
+    }
   }
   return out;
 }
@@ -38,7 +40,8 @@ function questNeeds(save: SaveV1): Need[] {
 function planNeeds(save: SaveV1): Need[] {
   const p = pinnedPlan(save);
   if (!p) return [];
-  return Object.entries(p.mats).map(([item, need]) => ({ source: "plan" as const, id: p.key, label: p.name, item, need }));
+  const need = (item: string, n: number): Need => ({ source: "plan", id: p.key, label: p.name, item, need: n });
+  return Object.entries(p.mats).map(([item, n]) => need(item, n));
 }
 /** each built, running line's next batch (it feeds after your next raid) */
 function lineNeeds(save: SaveV1): Need[] {

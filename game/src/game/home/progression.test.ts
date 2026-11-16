@@ -62,7 +62,8 @@ const cash = (s: SaveV1) => s.money; // read through a call: TS would narrow s.m
   const s = migrate(null);
   s.money = 500;
   give(s, { plank: 2 });
-  assert(build(s, "bench", 4, -4, 0).ok && count(s, "plank") === 0 && cash(s) === 485, "the workbench takes 15 and 2 planks");
+  assert(build(s, "bench", 4, -4, 0).ok && count(s, "plank") === 0 && cash(s) === 485,
+    "the workbench takes 15 and 2 planks");
   const ledger = s.econ!.ledger.at(-1)!;
   assert(ledger.k === "build" && ledger.in?.length === 2, "the materials leave a ledger entry with their instances");
   assert(!canLevel(s, "bench").ok && canLevel(s, "bench").reason === "Needs materials", "level 2 needs its materials");
@@ -76,7 +77,8 @@ const cash = (s: SaveV1) => s.money; // read through a call: TS would narrow s.m
   assert(levelUp(s, "shelf") && stashCapacity(s) === 40, "shelves level 2: +8 more");
   for (const def of CATALOG) {
     const bills = [def.mats, ...(def.levels ?? []).map((l) => l.mats)];
-    assert(bills.every((m) => Object.keys(m).length >= 1 && Object.keys(m).length <= 4), `${def.id}: 1-4 materials a bill`);
+    assert(bills.every((m) => Object.keys(m).length >= 1 && Object.keys(m).length <= 4),
+      `${def.id}: 1-4 materials a bill`);
   }
   for (const line of LINES) {
     assert(line.upgradeMats.every((m) => Object.keys(m).length <= 4), `${line.id}: short tier bills`);
@@ -90,7 +92,8 @@ const cash = (s: SaveV1) => s.money; // read through a call: TS would narrow s.m
   assert(!allNeeds(s).some((n) => n.id === offered.id), "a job on offer is not a need (no spoilers)");
   qs(s).active.push("sal_supplies");
   const rope = needsOf(s, "vine_rope", [own("vine_rope")]);
-  assert(rope.needs.some((n) => n.source === "quest" && n.need === 3) && rope.owned.pack === 1, "an accepted job's need");
+  assert(rope.needs.some((n) => n.source === "quest" && n.need === 3) && rope.owned.pack === 1,
+    "an accepted job's need");
   togglePin(s, "bench");
   assert(pinnedPlan(s)?.name === defOf("bench")!.name, "a pinned plan");
   give(s, { plank: 1, vine_rope: 2, banana: 3 });
@@ -156,7 +159,9 @@ const cash = (s: SaveV1) => s.money; // read through a call: TS would narrow s.m
         assert(q, `${id} is a job`);
         assert(q.requires.every((r) => done.includes(r)), `${id}: its prerequisites come first`);
         assert(arrived(s, q.giver), `${id}: ${q.giver} has moved in by raid ${beat.raid}`);
-        for (const t of q.tasks) if (t.t === "build") assert(built.has(t.facility), `${id}: ${t.facility} is built first`);
+        for (const t of q.tasks) {
+          if (t.t === "build") assert(built.has(t.facility), `${id}: ${t.facility} is built first`);
+        }
         done.push(id);
         for (const r of q.rewards) if (r.t === "unlock" && !unlocks.includes(r.key)) unlocks.push(r.key);
         if (q.tutorial && !QUESTS.some((t) => t.tutorial && !done.includes(t.id))) qs(s).tutorial = "done";
@@ -181,9 +186,11 @@ const cash = (s: SaveV1) => s.money; // read through a call: TS would narrow s.m
   assert(benchBeat.raid <= 2, "the first build lands after 1-2 raids");
   assert(MOVERS.every((id) => TIMELINE.some((b) => b.grants.includes(`npc:${id}`))), "everyone moves in on the path");
   const end = TIMELINE.find((b) => b.grants.includes(`quest:${DEMO_END_QUEST}`))!;
-  assert(end && end.minute >= DEMO_MINUTES.min && end.minute <= DEMO_MINUTES.max, `the arc ends at minute ${end?.minute}`);
+  assert(end && end.minute >= DEMO_MINUTES.min && end.minute <= DEMO_MINUTES.max,
+    `the arc ends at minute ${end?.minute}`);
   const keys = CATALOG.flatMap((d) => (d.unlock ? [d.unlock.key] : []));
   const paid = new Set(QUESTS.flatMap((q) => q.rewards.flatMap((r) => (r.t === "unlock" ? [r.key] : []))));
   assert(keys.every((k) => paid.has(k)), "every blueprint gate is paid by some job (no orphan gates)");
 }
-console.log(`Progression self-test: PASS (${checks} checks; start state, arrivals, builds, levels, needs, route, timeline)`);
+const covered = "start state, arrivals, builds, levels, needs, pacing, route, timeline";
+console.log(`Progression self-test: PASS (${checks} checks; ${covered})`);

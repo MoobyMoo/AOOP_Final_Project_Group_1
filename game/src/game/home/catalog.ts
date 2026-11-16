@@ -140,7 +140,8 @@ export const CATALOG: FacilityDef[] = [
     duckov: DUCKOV_LINE,
   },
   {
-    id: "bottler", name: "Smoothie Bottling Line", does: "Bottles bananas and a coconut into 2 smoothies after every raid",
+    id: "bottler", name: "Smoothie Bottling Line",
+    does: "Bottles bananas and a coconut into 2 smoothies after every raid",
     w: 4, d: 2, cost: 150, mats: { scrap_tin: 2, spring: 2, old_gear: 1 }, maxCount: 1, requires: [],
     station: "line", label: "Bottling line: tray and upgrades", netWorth: TITLE.associate,
     unlock: { key: "fac:bottler", reason: "Blueprint from Sal's job \"Office Supplies\"" },
@@ -148,8 +149,10 @@ export const CATALOG: FacilityDef[] = [
   },
   {
     id: "scrappress", name: "Scrap Press",
-    does: "Presses an old gear, a spring and scrap tin into machined parts and rifle rounds. Needs the ammo press and power",
-    w: 3, d: 2, cost: 260, mats: { old_gear: 2, spring: 2, scrap_tin: 2 }, maxCount: 1, requires: ["generator", "press"],
+    does: "Presses an old gear, a spring and scrap tin into machined parts and rifle rounds. " +
+      "Needs the ammo press and power",
+    w: 3, d: 2, cost: 260, mats: { old_gear: 2, spring: 2, scrap_tin: 2 }, maxCount: 1,
+    requires: ["generator", "press"],
     station: "line", label: "Scrap press: tray and upgrades", netWorth: TITLE.manager,
     unlock: { key: "fac:scrappress", reason: "Blueprint from Dial's job \"Signal Fire\"" },
     duckov: "H02 workshop production + H03 dismantle/craft (per-raid run)",

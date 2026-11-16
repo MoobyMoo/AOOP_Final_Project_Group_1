@@ -91,7 +91,9 @@ export const STORY_ITEMS: Record<string, ItemDef> = {
   empty_bottle: { id: "empty_bottle", name: "Empty Bottle", icon: "🍾", rarity: "common", value: 2, kind: "sell", weight: 0.4 },
   warden_crate: { id: "warden_crate", name: "The Warden's Crate", icon: "📦", rarity: "rare", value: 0, kind: "key", weight: 36 },
   // a build material only a job pays (research/look/vault/PROGRESSION.md: the Coupon Press needs it): Sal's hedge
-  printing_plate: { id: "printing_plate", name: "Printing Plate", icon: "🖨️", rarity: "rare", value: 0, kind: "key", weight: 1.2 },
+  printing_plate: {
+    id: "printing_plate", name: "Printing Plate", icon: "🖨️", rarity: "rare", value: 0, kind: "key", weight: 1.2,
+  },
   keeper_carving: { id: "keeper_carving", name: "Keeper Seed Carving", icon: "🪵", rarity: "epic", value: 70, kind: "sell", weight: 0.4 },
 };
 /** the item tag's one line about each (ui/itemcopy.ts BLURB style) */

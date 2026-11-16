@@ -45,7 +45,8 @@ export const LINES: readonly LineDef[] = [
     upgradeTitle: [TITLE.seniorManager, TITLE.director],
   },
 ];
-/** batches per completed raid by tier; MAX_BATCHES caps it whatever the staffing; the tray holds TRAY_RAIDS raids' worth */
+/** batches per completed raid by tier; MAX_BATCHES caps it whatever the staffing; the tray holds TRAY_RAIDS raids'
+ *  worth */
 export const TIER_RATE = [1, 2, 3] as const;
 export const MAX_BATCHES = 4;
 export const TRAY_RAIDS = 4;

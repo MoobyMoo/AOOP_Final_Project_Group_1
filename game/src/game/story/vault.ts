@@ -11,7 +11,9 @@ import { G } from "../core/state";
 import { save } from "../core/save";
 import { sfx } from "../core/audio";
 import { floatText, burst } from "../../fx";
-import { accept, arrived, jobsOf, markArrived, qs, questEvent, questOf, track, type Mover, type NpcId } from "../core/quests";
+import {
+  accept, arrived, jobsOf, markArrived, qs, questEvent, questOf, track, type Mover, type NpcId,
+} from "../core/quests";
 import { barneyPending } from "./tutorial";
 import { payQuest } from "../core/settlement";
 import { NPCS, BARKS, CHATTER, INVESTOR_HEADLINE, RESPONSES, SAL_COUNTS, npcRig } from "./npcs";
@@ -21,7 +23,8 @@ const npcFace = (id: NpcId) => { const img = portrait(id); return img ? `<img sr
 import { dialogueHtml, esc, questLogHtml } from "./dialogue";
 import { menuOpened, menuHooks, openPage } from "../ui/menubar";
 import type { Station } from "../home/bunker";
-import { DOOR } from "../home/facilities";
+import { ARRIVAL_ROW_Z, DOOR } from "../home/catalog";
+import { arrivalOf } from "../core/arrivals";
 
 type NpcRig = ReturnType<typeof npcRig>;
 type Placed = { id: NpcId; rig: NpcRig; free: boolean; at: THREE.Vector3; yaw: number };
@@ -50,10 +53,17 @@ export function syncNpcs(scene: THREE.Scene, facObj: (id: string) => THREE.Objec
     const a = AT[id], o = facObj(a.fac);
     if (!arrived(G.save, id) || !o) continue;
     const rig = rigOf(id);
-    o.updateMatrixWorld(true); const at = o.localToWorld(new THREE.Vector3(a.local[0], 0, a.local[1])); at.y = 0;
-    if (arrival?.id === id) arrival.to.copy(at); // walking in: poseNpcs moves the rig along the path
-    else { rig.root.position.copy(at); rig.root.rotation.y = o.rotation.y; }
-    placed.push({ id, rig, free: false, at: arrival?.id === id ? rig.root.position.clone() : at, yaw: o.rotation.y });
+    o.updateMatrixWorld(true);
+    const at = o.localToWorld(new THREE.Vector3(a.local[0], 0, a.local[1]));
+    at.y = 0;
+    const walking = arrival?.id === id;
+    if (!walking) {
+      rig.root.position.copy(at);
+      rig.root.rotation.y = o.rotation.y;
+    }
+    const p: Placed = { id, rig, free: false, at: walking ? rig.root.position.clone() : at, yaw: o.rotation.y };
+    placed.push(p);
+    if (walking && arrival) arrival.who = p; // walking in: poseNpcs moves the rig along the path
     scene.add(rig.root);
   }
   // Uncle Barney: by the pod's landing spot while he's teaching you (he met you at the bottom of the hatch), back in his
@@ -86,7 +96,7 @@ let workT = 0, work = new Set<NpcId>();
 /** per render frame: idle, heads turned toward you when you're near */
 export function poseNpcs(time: number, pp: THREE.Vector3) {
   if ((workT -= 1 / 60) <= 0) { workT = 0.5; work = new Set(placed.map((p) => p.id).filter(hasWork)); }
-  if (arrival) { const w = placed.find((p) => p.id === arrival!.id); if (w) { walkPose(w, time); } }
+  if (arrival) walkPose(time);
   for (const p of placed) { const m = markOf(p.id); if (work.has(p.id)) { if (m.parent !== p.rig.root.parent) p.rig.root.parent?.add(m); m.visible = true; p.rig.sockets.head.getWorldPosition(m.position); m.position.y += 0.75 + Math.sin(time * 3) * 0.06; } else m.visible = false; }
   for (const p of placed) {
     if (arrival?.id === p.id && arrival.t < arrival.walk) continue; // walking in (walkPose)
@@ -106,66 +116,124 @@ export function poseNpcs(time: number, pp: THREE.Vector3) {
   placeBubble();
 }
 
-// ---------------------------------------------------------------- moving in (research/look/vault/PROGRESSION.md section 2)
-/** each one's line as their station lands, in their voice (STORY_BIBLE.md section 5) */
-export const ARRIVE_LINES: Record<Mover, string> = {
-  fence: "Don't mind me. I'm not here. The window's open.",
-  sal: "Sal Figg. Fixer, notary. Desk's mine, I brought it. Don't ask how.",
-  radio: "...copy. Moving in. Pirates on nine, bandits on four, my mum on two.",
-};
-type Arrival = { id: Mover; t: number; walk: number; path: THREE.Vector3[]; to: THREE.Vector3; dropped: boolean; barked: boolean; cam: CamShot; drop: () => void; done: () => void };
+// ---------------------------------------------------------------- moving in (PROGRESSION.md section 2)
 export type CamShot = { w: number; focus: THREE.Vector3; dist: number; pitch: number; yaw: number | null };
+type Arrival = {
+  id: Mover; t: number; walk: number; path: THREE.Vector3[]; to: THREE.Vector3; who: Placed | null;
+  wheel: THREE.Object3D | null; dropped: boolean; barked: boolean; cam: CamShot; drop: () => void; done: () => void;
+};
 let arrival: Arrival | null = null;
-const WALK_SPEED = 2.6, HOLD = 2.4; // u/s down the vault; seconds after the station lands
+/** walking pace down the vault (u/s), the seconds after the station lands, the camera's ease in and out (s) */
+const WALK_SPEED = 2.6, HOLD = 2.4, CAM_IN = 0.6, CAM_OUT = 0.6, BARK_AFTER = 0.35;
+/** the camera over the walk: distance and pitch (degrees) */
+const ARRIVE_CAM = { dist: 15, pitch: 46 };
+const SCRATCH = { at: new THREE.Vector3(), dir: new THREE.Vector3() };
+/** the walker's pose input, reused every frame */
+const WALK_POSE = {
+  time: 0, speed: WALK_SPEED, moveYaw: 0, faceYaw: 0, action: "run" as const, actionT: 0, armed: "none" as const,
+  flash: 0,
+};
 export const arrivalPlaying = () => !!arrival;
-export const arrivingId = () => arrival?.id ?? null;
 /** is this alcove's station still waiting for its owner to walk up to it (home/bunker.ts hides it until then) */
 export const stationWaiting = (id: string) => !!arrival && arrival.id === id && !arrival.dropped;
-/** the scene: the round door's wheel turns, they walk in from the foot of the hatch stairs (the round door) along the
- *  open row in front of the arrival corner to their alcove; their station drops into it as they reach it (drop()); one
- *  line; then control comes back (done()). The camera eases over to watch. Plays once per save: quests.seen. */
+/** the scene: the round door's wheel turns, they walk in from the foot of the hatch stairs along the open row in front
+ *  of the arrival corner to their alcove; their station drops into it as they reach it (drop()); one line; then
+ *  control comes back (done()). The camera eases over to watch. Plays once per save: quests.seen. Only the home scene
+ *  of the player it belongs to waits on it; nothing in a raid does */
 export function playArrival(id: Mover, cam: CamShot, drop: () => void, done: () => void) {
   if (arrival) return false;
-  const w = placed.find((p) => p.id === id); if (!w) { markArrived(G.save, id); save(G.save); done(); return false; }
-  const to = w.at.clone(), row = -9.2, door = new THREE.Vector3(DOOR.x, 0, DOOR.z);
-  const path = [door, new THREE.Vector3(DOOR.x, 0, row), new THREE.Vector3(to.x, 0, row), to.clone()];
-  let walk = 0; for (let k = 1; k < path.length; k++) walk += path[k].distanceTo(path[k - 1]);
-  arrival = { id, t: 0, walk: walk / WALK_SPEED, path, to: to.clone(), dropped: false, barked: false, cam, drop, done };
-  w.rig.root.position.copy(door); w.at.copy(door); sfx("door");
+  const w = placed.find((p) => p.id === id);
+  if (!w) {
+    markArrived(G.save, id);
+    save(G.save);
+    done();
+    return false;
+  }
+  const to = w.at.clone(), door = new THREE.Vector3(DOOR.x, 0, DOOR.z);
+  const turn = new THREE.Vector3(DOOR.x, 0, ARRIVAL_ROW_Z), last = new THREE.Vector3(to.x, 0, ARRIVAL_ROW_Z);
+  const path = [door, turn, last, to.clone()];
+  let walk = 0;
+  for (let k = 1; k < path.length; k++) walk += path[k].distanceTo(path[k - 1]);
+  const wheel = w.rig.root.parent?.getObjectByName("door_wheel") ?? null;
+  arrival = {
+    id, t: 0, walk: walk / WALK_SPEED, path, to, who: w, wheel, dropped: false, barked: false, cam, drop, done,
+  };
+  w.rig.root.position.copy(door);
+  w.at.copy(door);
+  sfx("door");
   return true;
 }
+/** the point `d` along the path into SCRATCH.at, its heading into SCRATCH.dir (no allocation: it runs every frame) */
 function along(path: THREE.Vector3[], d: number) {
-  for (let k = 1; k < path.length; k++) { const seg = path[k].distanceTo(path[k - 1]); if (d <= seg || k === path.length - 1) { const q = Math.min(1, d / Math.max(1e-6, seg)); return { p: path[k - 1].clone().lerp(path[k], q), dir: path[k].clone().sub(path[k - 1]) }; } d -= seg; }
-  return { p: path[path.length - 1].clone(), dir: new THREE.Vector3(0, 0, 1) };
+  for (let k = 1; k < path.length; k++) {
+    const seg = path[k].distanceTo(path[k - 1]);
+    if (d <= seg || k === path.length - 1) {
+      SCRATCH.at.copy(path[k - 1]).lerp(path[k], Math.min(1, d / Math.max(1e-6, seg)));
+      SCRATCH.dir.copy(path[k]).sub(path[k - 1]);
+      return;
+    }
+    d -= seg;
+  }
 }
-function walkPose(w: Placed, time: number) {
-  const a = arrival!; if (a.t >= a.walk) return;
-  const { p, dir } = along(a.path, a.t * WALK_SPEED), yaw = Math.atan2(dir.x, dir.z);
-  w.rig.root.position.copy(p); w.at.copy(p); w.rig.root.rotation.y = yaw;
-  w.rig.pose({ time, speed: WALK_SPEED, moveYaw: yaw, faceYaw: yaw, action: "run", actionT: 0, armed: "none", flash: 0 });
-  const wheel = w.rig.root.parent?.getObjectByName("door_wheel"); if (wheel && a.t < 1.2) wheel.rotation.z += 0.08;
+/** the walker's pose this frame (poseNpcs) */
+function walkPose(time: number) {
+  const a = arrival!, w = a.who;
+  if (!w || a.t >= a.walk) return;
+  along(a.path, a.t * WALK_SPEED);
+  const yaw = Math.atan2(SCRATCH.dir.x, SCRATCH.dir.z);
+  w.rig.root.position.copy(SCRATCH.at);
+  w.at.copy(SCRATCH.at);
+  w.rig.root.rotation.y = yaw;
+  WALK_POSE.time = time;
+  WALK_POSE.moveYaw = yaw;
+  WALK_POSE.faceYaw = yaw;
+  w.rig.pose(WALK_POSE);
+  if (a.wheel && a.t < 1.2) a.wheel.rotation.z += 0.08;
+}
+/** the camera's weight: eases in, holds, eases out at the end */
+function camWeight(a: Arrival) {
+  const end = a.walk + HOLD, out = a.t > end - CAM_OUT ? Math.max(0, (end - a.t) / CAM_OUT) : 1;
+  return Math.min(1, a.t / CAM_IN) * out;
 }
 /** advance the scene (home/bunker.ts, every sim step while it plays) */
 export function stepArrival(dt: number) {
-  const a = arrival; if (!a) return;
+  const a = arrival;
+  if (!a) return;
   a.t += dt;
-  const w = placed.find((p) => p.id === a.id);
-  const k = Math.min(1, a.t / Math.max(0.1, a.walk)), out = a.t > a.walk + HOLD - 0.6 ? Math.max(0, 1 - (a.t - (a.walk + HOLD - 0.6)) / 0.6) : 1;
-  a.cam.w = Math.min(1, a.t / 0.6) * out; a.cam.focus.copy(a.path[0]).lerp(a.to, Math.min(1, k * 1.1)).setY(0.9); a.cam.dist = 15; a.cam.pitch = 46; a.cam.yaw = null;
-  if (!a.dropped && a.t >= a.walk) {
-    a.dropped = true;
-    if (w) { w.rig.root.position.copy(a.to); w.at.copy(a.to); w.rig.root.rotation.y = w.yaw; }
-    a.drop();
+  const k = Math.min(1, a.t / Math.max(0.1, a.walk));
+  a.cam.w = camWeight(a);
+  a.cam.focus.copy(a.path[0]).lerp(a.to, Math.min(1, k * 1.1)).setY(0.9);
+  a.cam.dist = ARRIVE_CAM.dist;
+  a.cam.pitch = ARRIVE_CAM.pitch;
+  a.cam.yaw = null;
+  if (!a.dropped && a.t >= a.walk) land(a);
+  if (a.dropped && !a.barked && a.t >= a.walk + BARK_AFTER) {
+    a.barked = true;
+    if (a.who) bark(a.who, arrivalOf(a.id).line);
+    sfx("ui");
   }
-  if (a.dropped && !a.barked && a.t >= a.walk + 0.35) { a.barked = true; if (w) bark(w, ARRIVE_LINES[a.id]); sfx("ui"); }
   if (a.t >= a.walk + HOLD) finishArrival();
+}
+/** they reach the alcove: in place, facing out, and the station lands */
+function land(a: Arrival) {
+  a.dropped = true;
+  if (a.who) {
+    a.who.rig.root.position.copy(a.to);
+    a.who.at.copy(a.to);
+    a.who.rig.root.rotation.y = a.who.yaw;
+  }
+  a.drop();
 }
 /** end it now (it finished, or you left the vault): marked as seen either way */
 export function finishArrival() {
-  const a = arrival; if (!a) return;
-  arrival = null; a.cam.w = 0;
+  const a = arrival;
+  if (!a) return;
+  arrival = null;
+  a.cam.w = 0;
   if (!a.dropped) a.drop();
-  markArrived(G.save, a.id); save(G.save); a.done();
+  markArrived(G.save, a.id);
+  save(G.save);
+  a.done();
 }
 
 // ---------------------------------------------------------------- barks

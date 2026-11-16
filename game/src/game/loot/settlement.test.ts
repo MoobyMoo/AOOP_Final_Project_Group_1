@@ -332,7 +332,8 @@ assert(advanceExit(EXIT_DEFS.hatch, 2, 1, { inside: true, alive: false, open: tr
 }
 { // the story bible's demo jobs pay once through the ledger (Bottle Post, the Hedge, Follow the Crate)
   const { questEvent: qev } = await import("../core/quests");
-  const home = commitSave(migrate(null)); skipTutorial(home); // Sal moves in as the tutorial ends
+  const home = commitSave(migrate(null));
+  skipTutorial(home); // Sal moves in as the tutorial ends
   assert(accept(home, "barney_bottles"), "Bottle Post is on offer after the tutorial");
   home.reserved.push(own("empty_bottle"), own("empty_bottle"), own("empty_bottle"), own("vine_rope"));
   const m0 = home.money, b = payQuest(home, "barney_bottles");
@@ -340,12 +341,14 @@ assert(advanceExit(EXIT_DEFS.hatch, 2, 1, { inside: true, alive: false, open: tr
   assert(payQuest(b!.save, "barney_bottles") === null, "and pays once");
   // Sal's chain in its real order: with two offers at a time per giver (DUCKOV_PLAYER_PAIN theme 2), the Hedge sits
   // beside Hostile Takeover once his first three jobs and the payroll are done
-  const h = b!.save; qs(h).done.push("sal_roadmap", "sal_office", "sal_supplies", "sal_payroll");
+  const h = b!.save;
+  qs(h).done.push("sal_roadmap", "sal_office", "sal_supplies", "sal_payroll");
   assert(accept(h, "sal_hedge"), "the Hedge is on offer after the payroll");
   qev(h, { t: "note", note: "note_sal_receipt" }); qev(h, { t: "act", act: "wagerwin" });
   const hp = payQuest(h, "sal_hedge"); assert(!!hp && hp.record.money === 16 && qs(hp.save).unlocks.includes("wager:partner"), "the Hedge pays 16 and opens Partner's Line");
   assert(payQuest(hp!.save, "sal_hedge") === null, "once");
-  const c = hp!.save; qs(c).done.push("radio_static");
+  const c = hp!.save;
+  qs(c).done.push("radio_static");
   grantArrivals(c); // Sal's radio-parts job is done: Dial has moved in (he used to need a desk built)
   assert(accept(c, "dial_crate"), "Follow the Crate is on offer");
   const crate = own("warden_crate"); c.reserved.push(crate);

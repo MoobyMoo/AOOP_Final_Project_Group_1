@@ -90,7 +90,8 @@ assert(batchesRun > 300 && collected > 300, `the factory property test exercised
   assert(!canBuild(s, "ripen").ok && /Associate/.test(canBuild(s, "ripen").reason), "the ripening room needs Associate");
   credit(s, "sale", 400); assert(title(s) === 1 && !canBuild(s, "ripen").ok && /Slow Fruit/.test(canBuild(s, "ripen").reason), "Associate, and then the Keeper's job: the blueprint is earned (G1.5 row 51)");
   s.quests!.unlocks.push("fac:ripen");
-  assert(canBuild(s, "ripen").reason === "Needs materials", "the blueprint's materials come from raids (PROGRESSION.md)");
+  assert(canBuild(s, "ripen").reason === "Needs materials",
+    "the blueprint's materials come from raids (PROGRESSION.md)");
   s.reserved.push(...["plank", "plank", "plank", "vine_rope", "vine_rope"].map((id) => own(id)));
   assert(canBuild(s, "ripen").ok, "Associate, the Keeper's lesson and the materials open it");
   const m = ledgerMark(s), before = structuredClone(s), r = build(s, "ripen", 3, 3, 0);

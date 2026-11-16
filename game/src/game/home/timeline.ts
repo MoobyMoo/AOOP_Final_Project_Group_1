@@ -3,8 +3,8 @@
 // only: home/progression.test.ts walks it and checks every build, level and arrival is gated by something earlier on
 // the path (no soft-locks), that every arrival happens, and that the end lands inside the window.
 //
-// grants: "quest:<id>" a job handed in (its rewards follow from core/quests.ts), "build:<facility>", "level:<facility>",
-// "npc:<id>" someone moves in, "extract" a raid you came home from.
+// grants: "quest:<id>" a job handed in (its rewards follow from core/quests.ts), "build:<facility>",
+// "level:<facility>", "npc:<id>" someone moves in, "extract" a raid you came home from.
 
 export type Beat = {
   /** raids finished by this beat (0 = before the first) */
@@ -22,7 +22,9 @@ export const TIMELINE: readonly Beat[] = [
   { raid: 0, minute: 0, note: "Minute one: Barney, the pod, the lockers, the blueprint desk",
     grants: ["quest:barney_legs", "quest:barney_pod"] },
   { raid: 1, minute: 6, note: "The tutorial raid; the Fence moves in on the way home",
-    grants: ["quest:barney_crate", "quest:barney_note", "quest:barney_fight", "extract", "quest:barney_home", "npc:fence"] },
+    grants: [
+      "quest:barney_crate", "quest:barney_note", "quest:barney_fight", "extract", "quest:barney_home", "npc:fence",
+    ] },
   { raid: 1, minute: 9, note: "Sell, Barney's planks, the first build, Sal moves in",
     grants: ["quest:barney_window", "quest:barney_sell", "build:bench", "quest:barney_bench", "npc:sal"] },
   { raid: 2, minute: 15, note: "The road map; the plantation road opens; shelves and the mirror",

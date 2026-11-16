@@ -1,9 +1,10 @@
 // Uncle Barney's intro chain: the tutorial (G1.5 row 51; Duckov's model, research/duckov-re/TUTORIAL_FINDINGS.md: the
 // guide is quest giver #1 and the tutorial is his chain of small quests, each one thing to do).
-//   1 Stretch Your Legs   walk, run, dash (the vault)          5 Self-Defence      reload; knock out a monkey
-//   2 Mind the Gap        launch to Exile Beach                6 The Way Home      open the map (M); extract
-//   3 Crates First        open a crate; take something         7 Open a Window     build the Fence's window
-//   4 Read the Fine Print read Barney's note                   8 Cash Is King      sell at the Fence -> Sal's job 1
+//   1 Stretch Your Legs   walk, run, dash (the vault)          6 The Way Home      open the map (M); extract
+//   2 Mind the Gap        launch to Exile Beach                7 Open a Window     the Fence moves in; say hello
+//   3 Crates First        open a crate; take something         8 Cash Is King      sell at the Fence: 2 planks
+//   4 Read the Fine Print read Barney's note                   9 Make It Yours     build the workbench -> Sal moves in
+//   5 Self-Defence        reload; knock out a monkey
 // Each step is a job (core/quests.ts, giver "barney", turnIn "auto"): finished by doing it (real detection here and in
 // story/raid.ts), paid through payQuest at once, and the next one taken for you. Prompts are light and in the world:
 // one hint plate by the HUD (shown when a step starts and again if you stall, hidden while you're busy) and an arrow
@@ -42,8 +43,9 @@ const HINTS: Record<string, string> = {
   barney_note: `Press ${K("Tab")} for your pack, then click the note to read it`,
   barney_fight: `Right-click to aim, click to shoot, ${K("R")} to reload. Or swing the briefcase: ${K("V")}`,
   barney_home: `Press ${K("M")} for the map. Then stand in the hatch ring until it fills`,
-  barney_window: `Press ${K("B")} or use the blueprint desk. Pick the Fence's window, aim at the floor, click`,
-  barney_sell: `Walk up to the Fence's window and press ${K("E")}. Sell your haul`,
+  barney_window: `Walk up to the Fence's new window and press ${K("E")}`,
+  barney_sell: `At the Fence's window: Sell everything`,
+  barney_bench: `Press ${K("B")} or use the blueprint desk. Pick the workbench, aim at the floor, click`,
 };
 /** what Dial says on the radio when a raid step starts (the first raid only) */
 const ECHO: Record<string, string> = {
@@ -152,7 +154,14 @@ export function tutorialHome(dt: number, moved: number, i: { sprint: boolean; ro
   tutorialCheck();
   updateHint(dt, busy, false);
   const s = tutorialStep(G.save);
-  arrowAt(busy || !s ? null : s.id === "barney_pod" ? targets.pod.clone().setY(4.6) : s.id === "barney_window" ? targets.desk.clone().setY(1.7) : s.id === "barney_sell" && targets.fence ? targets.fence.clone().setY(2.6) : null);
+  arrowAt(busy || !s ? null : arrowFor(s.id, targets));
+}
+/** where the arrow hangs in the vault for a step: the pod, the Fence's window, the blueprint desk */
+function arrowFor(step: string, t: { pod: THREE.Vector3; desk: THREE.Vector3; fence: THREE.Vector3 | null }) {
+  if (step === "barney_pod") return t.pod.clone().setY(4.6);
+  if ((step === "barney_window" || step === "barney_sell") && t.fence) return t.fence.clone().setY(2.6);
+  if (step === "barney_bench") return t.desk.clone().setY(1.7);
+  return null;
 }
 export function tutorialLeaveVault() { hint?.classList.remove("on"); arrowAt(null); }
 

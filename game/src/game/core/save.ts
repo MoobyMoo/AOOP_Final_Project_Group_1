@@ -173,19 +173,24 @@ export function migrate(value: unknown): SaveV1 {
   }
 }
 
-/** the vault that grows with you (research/look/vault/PROGRESSION.md section 6): an old save keeps everything. A Fence's
+/** the vault that grows with you (PROGRESSION.md section 6): an old save keeps everything. A Fence's
  *  window, Sal's desk or radio desk it had built (or the old fixed room's, for a save from before layouts) is that
  *  person's arrival, already seen; any arrival the rules say is due is granted (core/quests.ts grantArrivals) and plays
  *  once on the next visit; a hedge paid before the Printing Plate existed gets its plate in delivery. */
 function vaultProgress(out: SaveV1, raw: RecordValue) {
-  const had = Object.hasOwn(raw, "base") ? legacyArrivals(raw.base) : Object.keys(raw).length ? ["fence", "sal"] as const : [];
+  const oldRoom = Object.keys(raw).length ? ["fence", "sal"] as const : [];
+  const had = Object.hasOwn(raw, "base") ? legacyArrivals(raw.base) : oldRoom;
   const s = qs(out);
   for (const id of had) { if (!s.unlocks.includes(`npc:${id}`)) s.unlocks.push(`npc:${id}`); markArrived(out, id); }
-  if (had.length && !s.seen.includes("vault:legacy")) s.seen.push("vault:legacy"); // a vault laid out before the move-ins
+  // a vault laid out before the move-ins
+  if (had.length && !s.seen.includes("vault:legacy")) s.seen.push("vault:legacy");
   grantArrivals(out);
-  const owned = [...out.reserved, ...(out.delivery ?? []), ...out.locker].some((inst) => itemType(inst) === "printing_plate");
-  if (s.done.includes("sal_hedge") && !owned && !out.base.items.some((i) => i.def === "coupon") && !out.base.tokens.coupon && !s.seen.includes("grant:printing_plate")) {
-    (out.delivery ??= []).push(own("printing_plate")); s.seen.push("grant:printing_plate");
+  const all = [...out.reserved, ...(out.delivery ?? []), ...out.locker];
+  const owned = all.some((inst) => itemType(inst) === "printing_plate");
+  const pressed = out.base.items.some((i) => i.def === "coupon") || !!out.base.tokens.coupon;
+  if (s.done.includes("sal_hedge") && !owned && !pressed && !s.seen.includes("grant:printing_plate")) {
+    (out.delivery ??= []).push(own("printing_plate"));
+    s.seen.push("grant:printing_plate");
   }
 }
 

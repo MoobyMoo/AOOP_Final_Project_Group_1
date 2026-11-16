@@ -75,7 +75,9 @@ type Thing = { name: string; def: Foot; x: number; z: number; r: number; station
 /** everything with a footprint: the starters, every alcove (moved in or only reserved) and the built facilities */
 function things(base: BaseLayout, skip?: number): Thing[] {
   const starters = STARTERS.map((s) => ({ name: s.name, def: s, x: s.x, z: s.z, r: s.r, station: s.station }));
-  const alcoves = ALCOVES.map((a) => ({ name: a.name, def: a, x: a.x, z: a.z, r: a.r, station: a.station, alcove: a.id }));
+  const alcoves = ALCOVES.map((a) => ({
+    name: a.name, def: a, x: a.x, z: a.z, r: a.r, station: a.station, alcove: a.id,
+  }));
   const built = base.items.filter((i) => i.uid !== skip).flatMap((i) => {
     const d = defOf(i.def);
     return d ? [{ name: d.name, def: d, x: i.x, z: i.z, r: i.r, station: d.station }] : [];
@@ -139,12 +141,15 @@ function walkwayReason(base: BaseLayout, def: FacilityDef, at: [number, number, 
   for (const c of cells) after.set(key(c.x, c.z), def.name);
   const seen = reachable(after);
   if (!def.decor) {
-    for (const [cx, cz] of frontRow(def, x, z, r)) front.push({ x: cx, z: cz, ok: inArea(cx, cz) && seen.has(key(cx, cz)) });
+    for (const [cx, cz] of frontRow(def, x, z, r)) {
+      front.push({ x: cx, z: cz, ok: inArea(cx, cz) && seen.has(key(cx, cz)) });
+    }
     if (!front.some((c) => c.ok)) return "Its front is blocked: leave room to walk up to it";
   }
   for (const t of things(base, skip)) {
     if (!t.station) continue;
-    if (!frontRow(t.def, t.x, t.z, t.r).some(([cx, cz]) => seen.has(key(cx, cz)))) return `Blocks the way to the ${t.name}`;
+    const reached = frontRow(t.def, t.x, t.z, t.r).some(([cx, cz]) => seen.has(key(cx, cz)));
+    if (!reached) return `Blocks the way to the ${t.name}`;
   }
   return "";
 }
@@ -164,6 +169,19 @@ export function checkPlace(base: BaseLayout, def: FacilityDef, x: number, z: num
   return { ok: !reason, reason, cells, front };
 }
 
+/** the first free spot for a facility, scanning out from the middle of the floor (the pacing bot places this way) */
+export function findSpot(base: BaseLayout, def: FacilityDef): { x: number; z: number } | null {
+  for (let ring = 0; ring <= Math.max(AREA.maxX, AREA.maxZ); ring++) {
+    for (let x = -ring; x <= ring; x++) {
+      for (let z = -ring; z <= ring; z++) {
+        if (Math.max(Math.abs(x), Math.abs(z)) !== ring) continue;
+        if (checkPlace(base, def, x, z, 0).ok) return { x, z };
+      }
+    }
+  }
+  return null;
+}
+
 // ---------------------------------------------------------------- materials
 /** how many of an item type you have in the stash (what a build can take). Sol's stacking will make this
  *  stack-aware: this is the one place to change */
@@ -177,7 +195,10 @@ export const matsOk = (save: SaveV1, mats: Mats) => matsRows(save, mats).every((
 export function takeMats(save: SaveV1, mats: Mats): string[] {
   const out: string[] = [];
   for (const [id, n] of Object.entries(mats)) {
-    for (let k = 0; k < n; k++) out.push(save.reserved.splice(save.reserved.findIndex((inst) => itemType(inst) === id), 1)[0]);
+    for (let k = 0; k < n; k++) {
+      const at = save.reserved.findIndex((inst) => itemType(inst) === id);
+      out.push(save.reserved.splice(at, 1)[0]);
+    }
   }
   return out;
 }
@@ -204,7 +225,8 @@ export function canBuild(save: SaveV1, id: string): CanBuild {
   if (!def) return { ok: false, reason: "Unknown facility", free: false, cost: 0 };
   const free = tokens(save, id) > 0, cost = free ? 0 : def.cost;
   const no = (reason: string) => ({ ok: false, reason, free, cost });
-  if (builtCount(save.base, id) >= def.maxCount) return no(def.maxCount > 1 ? `All ${def.maxCount} built` : "Already built");
+  const full = def.maxCount > 1 ? `All ${def.maxCount} built` : "Already built";
+  if (builtCount(save.base, id) >= def.maxCount) return no(full);
   if (free) return { ok: true, reason: "", free, cost }; // a packed-up one is already yours: no gates, no bill
   const gate = gateReason(save, def);
   if (gate) return no(gate);
@@ -212,7 +234,9 @@ export function canBuild(save: SaveV1, id: string): CanBuild {
   if (!matsOk(save, def.mats)) return no("Needs materials");
   return { ok: true, reason: "", free, cost };
 }
-export type BuildResult = { ok: true; item: Item; paid: number; usedToken: boolean; used: string[] } | { ok: false; reason: string };
+export type BuildResult =
+  | { ok: true; item: Item; paid: number; usedToken: boolean; used: string[] }
+  | { ok: false; reason: string };
 /** pay a fresh build's bill: bananas, then the materials (each movement ledgered); false if the bananas fail */
 function payBuild(save: SaveV1, def: FacilityDef): string[] | null {
   if (def.cost && !debit(save, "build", def.cost, { note: def.id })) return null;
@@ -243,7 +267,8 @@ export function build(save: SaveV1, id: string, x: number, z: number, r: number)
 
 // ---------------------------------------------------------------- levels (paid at once: no timers)
 /** the next level's bill, or null at the top */
-export const nextLevel = (save: SaveV1, id: string): LevelDef | null => defOf(id)?.levels?.[levelOf(save, id) - 1] ?? null;
+export const nextLevel = (save: SaveV1, id: string): LevelDef | null =>
+  defOf(id)?.levels?.[levelOf(save, id) - 1] ?? null;
 export function canLevel(save: SaveV1, id: string): { ok: boolean; reason: string; next: LevelDef | null } {
   const next = nextLevel(save, id);
   if (!next) return { ok: false, reason: "Top level", next };
@@ -329,7 +354,8 @@ export function canCraft(save: SaveV1, r: Recipe): { ok: boolean; reason: string
   if (r.unlock && !unlocked(save, r.unlock.key)) return no(r.unlock.reason);
   if (!matsOk(save, r.inputs)) return no("Not enough in your stash");
   const grow = r.out === "ammo" ? 0 : r.n - Object.values(r.inputs).reduce((a, b) => a + b, 0);
-  if (grow > 0 && stashUsed(save) + grow > stashCapacity(save)) return no("Stash full: sell something or build more storage");
+  const full = grow > 0 && stashUsed(save) + grow > stashCapacity(save);
+  if (full) return no("Stash full: sell something or build more storage");
   return { ok: true, reason: "" };
 }
 /** consume inputs and add outputs in one step; nothing changes unless all of it can */
@@ -395,7 +421,8 @@ export function sanitizeBase(value: unknown): BaseLayout {
     let uid = int(o.uid, 1, 1e9);
     if (uid === null || uids.has(uid)) uid = null;
     const placed = x !== null && z !== null && r !== null;
-    const fits = placed && builtCount(out, def.id) < def.maxCount && checkPlace(out, def, x, z, r).cells.every((c) => c.ok);
+    const room = placed && builtCount(out, def.id) < def.maxCount;
+    const fits = room && checkPlace(out, def, x, z, r).cells.every((c) => c.ok);
     if (!fits) {
       out.tokens[def.id] = (out.tokens[def.id] ?? 0) + 1;
       continue;

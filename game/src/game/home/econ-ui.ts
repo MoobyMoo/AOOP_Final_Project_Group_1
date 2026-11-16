@@ -53,8 +53,14 @@ export function titleChipHtml() {
 /** a material bill against the stash, one chip per material: icon, name, have/need (short ones marked). Data only; the
  *  look is econ.css .mats3 (research/look/vault/PROGRESSION.md: show have/need clearly) */
 export function matsHtml(mats: Mats, sv = G.save) {
-  const rows = matsRows(sv, mats); if (!rows.length) return "";
-  return `<span class="mats3">${rows.map((r) => `<span class="m3${r.have < r.need ? " short" : ""}" data-item="${r.id}">${iconHtml(r.id, 18)}${esc(itemDef(r.id).name)} <b class="num">${r.have}/${r.need}</b></span>`).join("")}</span>`;
+  const rows = matsRows(sv, mats);
+  if (!rows.length) return "";
+  const chip = (r: { id: string; have: number; need: number }) => {
+    const cls = r.have < r.need ? "m3 short" : "m3", name = esc(itemDef(r.id).name);
+    const count = `<b class="num">${r.have}/${r.need}</b>`;
+    return `<span class="${cls}" data-item="${r.id}">${iconHtml(r.id, 18)}${name} ${count}</span>`;
+  };
+  return `<span class="mats3">${rows.map(chip).join("")}</span>`;
 }
 /** the market board on the vault HUD, once it's built (a Market Board facility: the Fence's job pays its blueprint) */
 export function marketBoardHtml() {
@@ -84,15 +90,26 @@ export function linePanelHtml(id: LineId) {
       <div class="actions"><button data-econ="line:collect:${id}">Collect the tray</button></div>` : `<p class="dim lnote">Empty. Finish a raid with ${esc(r.in)} in your stash.</p>`}
     ${batches >= cap ? `<p class="warn3 lnote">The tray is full: the line stalls until you collect.</p>` : ""}
     <div class="rows" style="margin-top:12px">
-      <div class="row"><b>${st.tier >= 3 ? "Top tier" : `Upgrade to tier ${st.tier + 1}`}</b><small>${st.tier >= 3 ? "Runs 3 batches per raid" : `${lineRate({ tier: st.tier + 1, staff: st.staff })} batches per raid${up.ok ? "" : `. ${esc(up.reason)}`}${matsHtml(up.mats)}`}</small>${st.tier >= 3 ? `<em class="act">Done</em>` : `<button class="act" data-econ="line:up:${id}" ${up.ok ? "" : "disabled"}>🍌 ${up.cost}</button>`}</div>
+      ${tierRowHtml(id, st, up)}
       <div class="row"><b>Staff</b><small>Nobody on the line yet. Recruits will speed it up later.</small><em class="act num">×${st.staff}</em></div>
       <div class="row"><b>${st.paused ? "Paused" : "Running"}</b><small>${st.paused ? "It keeps its tray and skips raids until you start it again" : "Pause it to keep its inputs in your stash"}</small><button class="act ghost" data-econ="line:pause:${id}">${st.paused ? "Start" : "Pause"}</button></div>
     </div>`;
 }
 
+/** a line's next tier: its rate, why it's waiting, and its bill (bananas and materials, have/need); paid at once */
+function tierRowHtml(id: LineId, st: ReturnType<typeof lineState>, up: ReturnType<typeof canUpgrade>) {
+  const done = `<div class="row"><b>Top tier</b><small>Runs 3 batches per raid</small><em class="act">Done</em></div>`;
+  if (st.tier >= 3) return done;
+  const rate = lineRate({ tier: st.tier + 1, staff: st.staff }), why = up.ok ? "" : `. ${esc(up.reason)}`;
+  const pay = `<button class="act" data-econ="line:up:${id}" ${up.ok ? "" : "disabled"}>🍌 ${up.cost}</button>`;
+  const what = `<small>${rate} batches per raid${why}${matsHtml(up.mats)}</small>`;
+  return `<div class="row"><b>Upgrade to tier ${st.tier + 1}</b>${what}${pay}</div>`;
+}
+
 // ---------------------------------------------------------------- Sal's wagers (rows under his jobs)
 export function wagerRowsHtml() {
-  const sv = G.save; if (!arrived(sv, "sal")) return "";
+  const sv = G.save;
+  if (!arrived(sv, "sal")) return "";
   const w = econ(sv).wager, def = w && wagerOf(w.id), last = econ(sv).lastWager;
   const lastLine = last && last.raid === sv.settlements?.at(-1)?.id ? `<p class="wg3-last ${last.won ? "won" : "lost"}">Last raid: ${last.won ? `you called ${esc(wagerOf(last.id)?.short ?? "it")}. Paid 🍌 ${last.paid}.` : `${esc(wagerOf(last.id)?.short ?? "the bet")} didn't happen. Sal kept 🍌 ${last.stake}.`}</p>` : "";
   const riding = w && def ? `<div class="wg3-on"><b>On the books: 🍌 ${w.stake} on ${esc(def.short)}</b><small>Pays 🍌 ${payoutFor(def, w.stake)} if it happens. ${w.state === "placed" ? "The stake leaves your wallet when the pod launches." : "Riding on this raid."}</small>${w.state === "placed" ? `<button class="act ghost" data-econ="wager:cancel">Call it off</button>` : ""}</div>` : "";

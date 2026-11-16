@@ -101,7 +101,8 @@ export function upgradeLine(save: SaveV1, id: LineId): boolean {
   const can = canUpgrade(save, id); if (!can.ok) return false;
   const tier = lineState(save, id).tier + 1;
   if (!debit(save, "lineUpgrade", can.cost, { note: `${id} tier ${tier}` })) return false;
-  const used = takeMats(save, can.mats); if (used.length) note(save, "lineUpgrade", { in: used, note: `${id} tier ${tier} materials` });
+  const used = takeMats(save, can.mats);
+  if (used.length) note(save, "lineUpgrade", { in: used, note: `${id} tier ${tier} materials` });
   lineState(save, id).tier++; return true;
 }
 /** pause / resume a line (a paused line keeps its tray and skips runs) */
