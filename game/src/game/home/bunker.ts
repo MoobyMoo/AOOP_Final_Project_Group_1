@@ -4,6 +4,10 @@
 // (sell), the workbench (upgrades, repairs), Sal's desk (his job, then his shop), the trophy wall, the first-aid kiosk
 // and the ammo press (crafting), safe-deposit walls (stash), the generator (power), decor. Walk up, press E. No modal
 // menus for walking around (advisor 27); stations open the ui3 ledger plates.
+import { clearCapsules } from "../render/cutout";
+import { restoreSky } from "../world/buildings";
+import { SUN, BOUNCE } from "../render/stage";
+import { blob, dynamicDecals, setDecalSurface } from "../world/decals";
 import { attachmentDef } from "../loot/attachments";
 import { refreshGun } from "../combat/gunstats";
 import { itemType } from "../loot/instances";
@@ -16,7 +20,7 @@ import { createRig } from "../actors/rig";
 import { createKingpin, createGunFx } from "../combat/kingpin";
 import { commitSave, save } from "../core/save";
 import { floatText, burst, initFx, updateFx, popIn, squash, tween, easeInOut } from "../../fx";
-import { U } from "../render/shading";
+import { U, CLOUD } from "../render/shading";
 import { PLAYER } from "../combat/weapons";
 import { iconHtml } from "../ui/itemicon";
 import { PRICES as LOOT_PRICES } from "../loot/tables";
@@ -64,7 +68,7 @@ export function buildRoom() {
     if (s.id === "pod") { pod = makePod(); o = pod.root; }
     else if (s.id === "board") { board = makeBoard(); o = board.root; }
     else o = facilityModel(s.id);
-    placeObj(o, s, s.x, s.z, s.r); bunkerScene.add(o);
+    placeObj(o, s, s.x, s.z, s.r); o.userData.starter = true; bunkerScene.add(o);
   }
 }
 /** rebuild the facility objects, stations, collision cells and fixtures from the save */
@@ -83,6 +87,32 @@ function sync() {
   refreshFixtures(); board?.refresh(G.save);
   syncNpcs(bunkerScene, facObj, stations); // the cast (story/vault.ts): at their facilities, or free-standing with a talk station
   syncPlants(bunkerScene, facObj, stations); // the story bible's vault plants (story/plants.ts): the panel, hooks, paper, rack
+  contactShades();
+}
+// Contact shade under every station and starter (G1.5 council fix round, track C: the judges found the bench, the
+// generator and the desk feet weakly seated on the pale tiles, v03b/v03c). One soft decal per footprint, the same
+// tint-blend decals as the raid's (world/decals.ts): about 20% darker at the contact line, fading out 0.25 u past the
+// footprint. One mesh, rebuilt when the layout changes.
+let shades: THREE.Mesh | null = null;
+/** the vault's key and fill (G1.5 council track C: "a modest directional-to-fill contrast"; was 2.2 and 1.2-1.35, which
+ *  lit the room evenly so stations sat flat on the tiles). ?vsun= and ?vfill= override */
+const VQ = new URLSearchParams(location.search), VAULT_SUN = Number(VQ.get("vsun") ?? 2.8), VAULT_FILL = Number(VQ.get("vfill") ?? 1.0);
+const box = new THREE.Box3();
+function contactShades() {
+  shades?.removeFromParent(); shades?.geometry.dispose();
+  const list: THREE.Object3D[] = [...objects.values()];
+  for (const o of bunkerScene.children) if (o.userData.starter) list.push(o);
+  setDecalSurface(() => 0);
+  shades = dynamicDecals(() => {
+    for (const o of list) {
+      if (!o.visible) continue;
+      box.setFromObject(o); if (box.isEmpty() || box.max.y < 0.15) continue;
+      const hx = (box.max.x - box.min.x) / 2, hz = (box.max.z - box.min.z) / 2; if (hx > 6 || hz > 6) continue;
+      const cx = (box.max.x + box.min.x) / 2, cz = (box.max.z + box.min.z) / 2, m = 0.25;
+      blob(cx, cz, { rx: hx + m, rz: hz + m, pow: 4, k: 0.24, core: Math.min(0.9, Math.min(hx / (hx + m), hz / (hz + m))) });
+    }
+  });
+  if (shades) { shades.name = "contactShades"; bunkerScene.add(shades); }
 }
 const facObj = (id: string) => { const it = G.save.base.items.find((i) => i.def === id); return it ? objects.get(it.uid) ?? null : null; };
 function refreshFixtures() {
@@ -104,7 +134,7 @@ function refreshFixtures() {
   // the generator switches on the second bank of ceiling lamps
   const on = powered(s);
   for (const l of LAMPS) { const live = l.userData.bank === 0 || on; l.visible = live; (l.userData.bulb as THREE.Mesh).visible = live; }
-  G.stage.hemi.intensity = on ? 1.35 : 1.15;
+  G.stage.hemi.intensity = on ? VAULT_FILL * 1.12 : VAULT_FILL;
 }
 function iconTex(icon: string) { const c = document.createElement("canvas"); c.width = c.height = 96; const x = c.getContext("2d")!; x.font = "72px serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(icon, 48, 52); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
 
@@ -116,10 +146,10 @@ export function enterBunker(deploy: (req: DeployRequest) => void, mirror: () => 
   initVault({ show: showPanel, close: closePanel, refresh: () => sync(), money }); setExtras({ sal: () => wagerRowsHtml() + salShopHtml() }); trackT = 0;
   initEconUi({ reopen: (id, uid) => { const st = stations.find((q) => q.id === id && (uid === undefined || q.uid === uid)); if (st) open(st); else closePanel(); }, money, refresh: () => sync(), closePanel,
     showPanel, float: (text, fac, color) => floatText(text, atFac(fac), color ?? "#fff3c4", 24), fence: () => facObj("fence"), cam: camShot });
-  G.scene = "bunker"; G.stage.setScene(bunkerScene, false); bunkerScene.fog = null; initFx(bunkerScene, G.stage.camera);
-  G.stage.hemi.intensity = 1.2; G.stage.sun.intensity = 2.2; G.stage.bounce.intensity = 0.5;
+  G.scene = "bunker"; clearCapsules(); restoreSky(); U.uCloud.value = 0; /* no clouds over a vault */ G.stage.setScene(bunkerScene, false); bunkerScene.fog = null; initFx(bunkerScene, G.stage.camera);
+  G.stage.hemi.intensity = VAULT_FILL; G.stage.sun.intensity = VAULT_SUN; G.stage.bounce.intensity = 0.5;
   if (!G.rig) { G.rig = createRig("monkey", G.save.look); G.gun = createKingpin(); G.fx = createGunFx(bunkerScene); G.rig.sockets.handR.add(G.gun.root); }
-  G.rig.setLook?.(G.save.look); G.gear = { ...G.save.gear }; G.rig.setGear?.(G.save.gear); G.pack = []; bunkerScene.add(G.rig.root); G.gun.root.visible = false; // holstered at home (the raid shows it each frame)
+  G.rig.setLook?.(G.save.look); G.gear = { ...G.save.gear }; G.rig.setGear?.(G.save.gear); G.pack = []; bunkerScene.add(G.rig.root); G.rig.root.visible = true; G.gun.root.visible = false; // holstered at home (the raid shows it each frame)
   G.rig.root.scale.setScalar(1);
   pp.set(SPAWN.x, 0, SPAWN.z); vel.set(0, 0, 0); face = 0; G.rig.root.position.copy(pp);
   if (pod) { pod.door.rotation.y = POD_DOOR_OPEN; pod.gauge.rotation.z = POD_GAUGE_REST; }
@@ -127,7 +157,10 @@ export function enterBunker(deploy: (req: DeployRequest) => void, mirror: () => 
   if (summary) showPanel(summary, "result");
 }
 export function leaveBunker() { stopFactoryHums(); closeBuild(); closePanel(); clearBarks(); tutorialLeaveVault(); squish = 1; lift = 0; G.rig?.root.scale.setScalar(1); // the raid shares the rig: undo the pod's stretch
-  G.stage.hemi.intensity = Number(new URLSearchParams(location.search).get("fill") ?? 0.9); G.stage.sun.intensity = Number(new URLSearchParams(location.search).get("sun") ?? 6); G.stage.bounce.intensity = Number(new URLSearchParams(location.search).get("bounce") ?? 1.6); }
+  // back to the raid's own light (stage.ts SUN and BOUNCE): this used to restore 6 and 1.6, the pre-G1-council fill, so
+  // every raid entered from the vault ran brighter-flatter than a raid opened straight from the URL
+  const q = new URLSearchParams(location.search); U.uCloud.value = CLOUD;
+  G.stage.hemi.intensity = Number(q.get("fill") ?? 0.9); G.stage.sun.intensity = Number(q.get("sun") ?? SUN); G.stage.bounce.intensity = Number(q.get("bounce") ?? BOUNCE); }
 function drawHud() {
   const empty = !G.save.base.items.length;
   const ui = document.getElementById("ui")!; ui.innerHTML = `<div class="home-top"><div class="place"><b>The Vault</b><span>Under Exile Beach</span></div><span class="home-chips">${titleChipHtml()}<span class="home-stash num" title="Stash slots used">Stash <b>${stashUsed(G.save)}</b>/${stashCapacity(G.save)}</span><span class="home-money">🍌 <b>${G.save.money}</b></span></span></div><div class="hud-prompt" id="hp"></div>

@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { patch } from "../render/shading";
+import { withSeeThrough } from "../render/cutout";
 import type { KitPiece, MatId } from "../contracts";
 
 const tmpC = new THREE.Color();
@@ -34,8 +35,9 @@ let MATS: Record<MatId, THREE.Material> | null = null;
 /** one shared material per MatId (vertex colours; rim + canopy cookie from shading.ts) */
 export function kitMaterial(id: MatId): THREE.Material {
   MATS ??= {
-    matte: patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 }), { rim: 0.35 }),
-    foliage: patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0, side: THREE.DoubleSide }), { rim: 0.55 }),
+    // withSeeThrough: props, trunks, shrubs and walls dither away where they cover the hero or an attacker (render/cutout.ts)
+    matte: withSeeThrough(patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 }), { rim: 0.35 })),
+    foliage: withSeeThrough(patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0, side: THREE.DoubleSide }), { rim: 0.55 })),
     emissive: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
   };
   return MATS[id];

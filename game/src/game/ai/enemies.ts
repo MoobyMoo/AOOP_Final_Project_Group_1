@@ -31,6 +31,7 @@ import { BOSS_PROPS } from '../world/map/grove';
 import { seedEnemyInventory } from '../loot/bodies';
 import { armEnemy, stepGunner } from './gunners';
 import { AI_PRESETS, type Faction } from './factions';
+import { threatCue } from './telegraph';
 
 const bossBrains = new Map<Enemy, BossBrain>();
 export { bossDamage, enemyHearingRange } from './boss';
@@ -70,9 +71,10 @@ const windMat = new THREE.SpriteMaterial({ map: windTex, depthTest: false });
 const windMarks = new WeakMap<Enemy, THREE.Sprite>();
 /** the attack-ready cue: pops in when a wind-up starts, swells and beats faster until the hit lands */
 function windCue(e: Enemy) {
-  let m = windMarks.get(e);
   const boss = bossBrains.get(e);
-  const total = boss ? windupTime(boss.attack, boss.phase) : e.kind === "sleeper" ? ENEMY.sleeper.aim * 0.5 : ENEMY[e.kind].wind;
+  if (!boss) { threatCue(e, ENEMY.sleeper.aim * 0.5); return; } // everyone but the foreman: ai/telegraph.ts (screen-sized symbol, charge lanes)
+  let m = windMarks.get(e);
+  const total = windupTime(boss.attack, boss.phase); // the foreman keeps his head cue plus his ground decals (ai/bossfight.ts)
   const on = !e.down && e.active && (e.state === "windup" || (e.kind === "sleeper" && e.state === "aim" && e.t < total));
   if (!on) { if (m) m.visible = false; return; }
   if (!m) { m = new THREE.Sprite(windMat); m.renderOrder = 22; m.center.copy(CUE_CENTER); e.rig.root.add(m); windMarks.set(e, m); }
