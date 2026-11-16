@@ -1,4 +1,5 @@
 import type { Gear, WearSlot } from "../contracts";
+import { packCapacity } from "./equipment";
 import { G, flat } from "../core/state";
 import { save } from "../core/save";
 import { credit, debit } from "../core/wallet";
@@ -8,7 +9,7 @@ import { BOUND_KIT, EQUIP_MOVE, EQUIP_TIME, SLOTS, equipDef, fmtInst, gearStats,
 
 export { EQUIP_MOVE };
 const currentGear = () => G.scene === "bunker" ? G.save.gear : G.gear;
-const capacity = (gear: Gear) => 8 + 2 * G.save.upgrades.pack + gearStats(gear).packSlots;
+const capacity = (gear: Gear) => packCapacity(gear, G.save.upgrades.pack);
 const event = (entry: typeof G.equipmentEvents[number]) => {
   G.equipmentEvents.push(entry);
   if (G.equipmentEvents.length > 64) G.equipmentEvents.shift();

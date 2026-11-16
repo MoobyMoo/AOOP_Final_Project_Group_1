@@ -141,7 +141,7 @@ function onRaidEnd(r: RaidResult) {
     raid: sv.raids - 1, seed: G.seed, how: r.how, cause: r.cause, settlement, t: r.raidT, value, bonus,
     kept: r.kept.length, lost: r.lost.length, log: structuredClone(r.log), factions: structuredClone(G.factionLog),
     ammo: G.ammo + G.mag, hp: G.hp, maxHp: G.maxHp,
-    usefulFound: G.lootCtx.usefulFound, upgrades: { ...sv.upgrades }
+    usefulFound: G.lootCtx.usefulFound, upgrades: { ...sv.upgrades }, inventory: r.inventory
   });
   const jobLines = jobs.map((n) => `<p class="q3-sum">◆ <b>${n.title}</b> · ${n.text}${n.ready ? ": ready to hand in" : ""}</p>`).join("");
   G.alive = true; goHome(jobLines ? html.replace('<p class="note">Sell your stash', `${jobLines}<p class="note">Sell your stash`) : html);

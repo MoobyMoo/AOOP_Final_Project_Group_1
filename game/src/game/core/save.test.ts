@@ -10,6 +10,8 @@ import { countItems, quantity, unitKeys } from "../loot/stacks";
 import { instanceId, itemType, own, randomId } from "../loot/instances";
 import { beginRaid } from "./settlement";
 import "../loot/equipment.test";
+import "../loot/inventory-metrics.test";
+import "../home/storage-capacity.test";
 import "../loot/equipment-actions.test";
 import "../loot/search.test";
 import "../ai/boss.test";
@@ -306,14 +308,14 @@ const cash = (save: { money: number }) => save.money; // read through a call: TS
   assert(build(c, "press", 8, 4, 0).ok, "the press with its blueprint");
   const ammo = c.ammo.ammo45;
   assert(craft(c, "rounds8") && c.ammo.ammo45 === ammo + 8, "a spring presses 8 rounds");
-  assert(stashCapacity(c) === 24, "24 stash slots to start");
+  assert(stashCapacity(c) === 32, "32 stash slots to start");
   c.reserved.push(...["plank", "plank", "vine_rope"].map(own));
-  assert(build(c, "shelf", -12, 6, 0).ok && stashCapacity(c) === 32, "the supply shelves add 8");
+  assert(build(c, "shelf", -12, 6, 0).ok && stashCapacity(c) === 62, "the supply shelves add 30");
   c.reserved.push(...["scrap_tin", "scrap_tin", "old_gear"].map(own));
-  assert(build(c, "stash", -6, 8, 0).ok && stashCapacity(c) === 44, "a safe-deposit wall adds 12");
-  c.reserved = Array(44).fill("banana");
+  assert(build(c, "stash", -6, 8, 0).ok && stashCapacity(c) === 112, "a safe-deposit wall adds 50");
+  c.reserved = Array(112).fill("banana");
   c.locker = [];
-  assert(!craft(c, "smoothie") || c.reserved.length <= 44, "crafting respects the stash");
+  assert(!craft(c, "smoothie") || c.reserved.length <= 112, "crafting respects the expanded stash");
   assert(STARTERS.every((starter) => !CATALOG.some((def) => def.id === (starter.id as string))), "starters are not buildable");
 }
 { // deploying (G1.5 row 33): the plantation road opens after one return; the fare is paid once

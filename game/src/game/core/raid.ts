@@ -40,6 +40,7 @@ import { updateCampfires } from "../render/campfire";
 import { buildMinimap, updateMinimap, resetTrail, recordTrail } from "../ui/mapview";
 import { botTelemetry } from "./bot";
 import { visualGear } from "../loot/equipment";
+import { inventoryFill } from "../loot/inventory-metrics";
 import { refreshEquipment, restoreBoundKit } from "../loot/equipment-actions";
 import { pickEntry, type SpawnPick } from "./deployment";
 import { commitSave } from "./save";
@@ -86,6 +87,7 @@ export function buildRaidWorld() {
 }
 export type RaidResult = {
   raidId: string;
+  inventory: ReturnType<typeof inventoryFill>;
   how: "hatch" | "raft" | "tunnel" | "boat" | "bonked";
   kept: string[];
   lost: string[];
@@ -178,9 +180,10 @@ function finish(how: RaidResult["how"], bonus: number, reason: string = how) {
   const { kept, lost } = record;
   G.log.value = packValue();
   if (G.bot) botTelemetry.outcome = how === "bonked" ? { type: "bonk-out", raidT: G.raidT } : { type: "extract", exit: how, value: kept.reduce((value, id) => value + itemDef(id).value, 0), raidT: G.raidT };
+  const inventory = inventoryFill(G.pack, G.packSlots, next);
   G.pack = [];
   const cause = how === "bonked" && heroSwim.lost ? "sea" : undefined;
-  onEnd({ raidId: record.id, how, kept, lost, bonus, raidT: G.raidT, log: G.log, cause });
+  onEnd({ raidId: record.id, inventory, how, kept, lost, bonus, raidT: G.raidT, log: G.log, cause });
 }
 let bonkT = 0;
 /** the settings menu's "Quit to bunker": leaving mid-raid counts as a bonk-out (loose pack and worn gear stay behind,

@@ -74,9 +74,9 @@ const cash = (s: SaveV1) => s.money; // read through a call: TS would narrow s.m
   const uid = s.base.items[0].uid;
   assert(packUp(s, uid).ok && levelOf(s, "bench") === 2, "packing up keeps the level");
   give(s, { plank: 2, vine_rope: 1 });
-  assert(build(s, "shelf", -8, 4, 0).ok && stashCapacity(s) === 32, "shelves level 1: +8");
+  assert(build(s, "shelf", -8, 4, 0).ok && stashCapacity(s) === 62, "shelves level 1: +30");
   give(s, { plank: 2, scrap_tin: 2 });
-  assert(levelUp(s, "shelf") && stashCapacity(s) === 40, "shelves level 2: +8 more");
+  assert(levelUp(s, "shelf") && stashCapacity(s) === 92, "shelves level 2: +30 more");
   for (const def of CATALOG) {
     const bills = [def.mats, ...(def.levels ?? []).map((l) => l.mats)];
     assert(bills.every((m) => Object.keys(m).length >= 1 && Object.keys(m).length <= 4),
