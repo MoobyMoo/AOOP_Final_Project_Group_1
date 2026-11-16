@@ -107,7 +107,10 @@
   "hitCrit_2.mp3"
  ],
  "hurt": [
-  "hurt_1.mp3"
+  "hurt_1.mp3",
+  "hurt_2.mp3",
+  "hurt_3.mp3",
+  "hurt_4.mp3"
  ],
  "impactDirt": [
   "impactDirt_1.mp3",
