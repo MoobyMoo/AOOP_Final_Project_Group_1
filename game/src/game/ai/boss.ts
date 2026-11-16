@@ -53,6 +53,8 @@ export const BOSS = {
   comboGap: 0.25, chaseGive: 2.6,
   /** seconds of you hiding out of sight (but on screen) before he lobs a crate over the cover */
   flushAfter: 4,
+  /** seconds of chasing without starting an attack before he forces one (no dead zones) */
+  stallAfter: 4,
   /** the radio call: two Basic-tier Hired Guns walk in after `delay` s and leave when the contract (s) runs out or he falls */
   hired: { delay: 4, contract: 35, hp: 70, gun: 'pocket_change', window: 1.2, cycle: 3, damage: 0.6 },
   /** the learnable patterns: he works through the list in order and loops (a step he can't do from here is skipped) */
@@ -223,6 +225,12 @@ export function stepBoss(brain: BossBrain, view: BossView, dt: number): BossEven
         brain.substitute = brain.move !== 'toss'; beginMove(brain, 'toss', view, events); break; // you've been behind cover a while: he lobs a crate over it (marked like any toss)
       }
       if (!view.visible || !view.onScreen || view.escortsBusy) break;
+      // a chase that starts nothing for 4 s (you're in a nook he can't path into, in the gap between pound and charge
+      // range): the pound if you're inside its ring, else a crate lobbed on you, marked as always
+      if (brain.chaseT > BOSS.stallAfter) {
+        if (targetDistance <= BOSS.slam.radius - 0.3) { brain.substitute = brain.move !== 'slam'; beginMove(brain, 'slam', view, events); break; }
+        if (targetDistance >= 2.5 && targetDistance <= BOSS.toss.max) { brain.substitute = brain.move !== 'toss'; beginMove(brain, 'toss', view, events); break; }
+      }
       let move = brain.move;
       if (!MELEE.includes(move) && !rangedFits(move, targetDistance) && targetDistance < BOSS.charge.min) { finishMove(brain); move = brain.move; }
       if (MELEE.includes(move)) {

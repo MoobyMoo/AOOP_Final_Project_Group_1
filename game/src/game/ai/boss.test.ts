@@ -86,6 +86,9 @@ run(s2, far, windupTime('charge', 1) + 0.05);
 const skid = run(s2, far, BOSS.charge.length / BOSS.charge.speed + 0.05);
 check(skid.some(e => e.type === 'skid') && st(s2) === 'recover' && s2.timer >= 1, 'a missed charge skids into a recovery window');
 
+// ---- no dead zones: stuck 4 u away (out of pound start, inside charge minimum) he still attacks within ~4 s
+const dz = createBossBrain({ x: 0, z: 0 }); dz.state = 'chase'; dz.introduced = true; dz.move = 'slam';
+check(run(dz, view({ target: { x: 0, z: 4.1 } }), BOSS.stallAfter + 0.2).some(e => e.type === 'windup'), 'a stalled chase forces an attack');
 // ---- a long fight: pattern, phases once each, every attack recovers, escorts never overlap a telegraph
 const long = createBossBrain({ x: 0, z: 0 }); long.state = 'chase';
 const seen: Record<BossAttack, number> = { swipe: 0, slam: 0, charge: 0, toss: 0 };
