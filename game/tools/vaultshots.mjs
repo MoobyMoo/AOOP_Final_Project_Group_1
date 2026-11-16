@@ -36,7 +36,8 @@ const LAYOUT = [["fence", -14, -12, 0], ["stash", 11, -12, 0], ["stash", 14, -12
 // Fence and Sal become arrivals already seen, in their alcoves)
 const items = LAYOUT.map(([def, x, z, r], i) => ({ uid: i + 1, def, x, z, r }));
 const trophies = ["golden_banana", "banana_idol", "brass_compass"], upgrades = { mag: 1, pack: 1, heart: 1 };
-await boot({ money: 5000, salMovedIn: true, upgrades, trophies, base: { v: 1, next: items.length + 1, tokens: {}, items } });
+const base = { v: 1, next: items.length + 1, tokens: {}, items };
+await boot({ money: 5000, salMovedIn: true, upgrades, trophies, base });
 const built = await p.evaluate(() => window.__G.save.base.items.map((i) => i.def));
 console.log("placed", built.length, "of", LAYOUT.length - 2, "builds (the Fence and Sal moved in):", built.join(" "));
 await p.waitForTimeout(1200);

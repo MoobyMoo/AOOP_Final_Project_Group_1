@@ -30,7 +30,8 @@ for (const [W, H] of SIZES) {
   // ---------------------------------------------------------------- 1 barks over the vault HUD
   await p.goto(`${BASE}/game.html?dev&fresh&notutorial`); await p.waitForFunction(() => window.__G?.save, null, { timeout: 120000 });
   await G(() => { const s = window.__G.save; localStorage.setItem("bv_g1", JSON.stringify({ ...s, lookDone: true, money: 5000, salMovedIn: true, upgrades: { mag: 1, pack: 1, heart: 1 }, reserved: ["banana", "coconut", "honey_pot", "golden_banana"],
-    quests: { ...s.quests, intro: true, done: ["sal_roadmap", "sal_office", "sal_supplies", "radio_static"], unlocks: ["dest:plantation", "flag:salMovedIn", "fac:radio", "stock:firstaid", "fac:ripen"] },
+    quests: { ...s.quests, intro: true, done: ["sal_roadmap", "sal_office", "sal_supplies", "radio_static"],
+      unlocks: ["dest:plantation", "flag:salMovedIn", "fac:radio", "stock:firstaid", "fac:ripen"] },
     base: { v: 1, next: 11, tokens: {}, items: [["fence", -14, -12, 0], ["stash", 11, -12, 0], ["trophy", 16, -9, 3],
       ["sal", 15, -4, 3], ["med", 16, 1, 3], ["bench", 4, -7, 0], ["generator", 10, -5, 0], ["press", 12, -5, 0],
       ["desk", -9, -6, 0], ["radio", -12, -2, 1]].map(([def, x, z, r], i) => ({ uid: i + 1, def, x, z, r })) } })); });

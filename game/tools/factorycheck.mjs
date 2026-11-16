@@ -69,7 +69,9 @@ for (const [id, w] of Object.entries(WANT)) {
 }
 { const f = await G(() => {
     // the Fence's counter is his alcove's station now (research/look/vault/PROGRESSION.md), not a built facility
-    const o = window.__g.home.station("fence"), w = o?.getObjectByName("roulette_wheel"), t = w?.getObjectByName("roulette_top"), c = o?.getObjectByName("fence_coin"), props = o?.getObjectByName("fence_props");
+    const o = window.__g.home.station("fence"), w = o?.getObjectByName("roulette_wheel");
+    const t = w?.getObjectByName("roulette_top"), c = o?.getObjectByName("fence_coin");
+    const props = o?.getObjectByName("fence_props");
     const wp = (q) => { if (!q) return null; const v = q.getWorldPosition(new q.position.constructor()); return [v.x - o.position.x, v.y, v.z - o.position.z].map((x) => +x.toFixed(3)); };
     let meshes = 0; props?.traverse((m) => { if (m.isMesh) meshes++; });
     return { props: !!props, wheel: wp(w), top: !!t && t.parent !== w.parent, coin: wp(c), meshes };

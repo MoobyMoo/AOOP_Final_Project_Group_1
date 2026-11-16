@@ -1,8 +1,9 @@
 /* the vault that grows with you (research/look/vault/PROGRESSION.md): the pin beside a blueprint card, a level's bill in
    the build plate, the "kept back" line at the Fence, and the plan wrench on loot cells (MODS_FINDINGS 2). Layout only:
    colours come from the shared ui3 tokens, so the glass reskin restyles them with everything else. */
-.bcardw{position:relative}
-.bpin{position:absolute;right:10px;bottom:14px;padding:2px 8px;font:600 12px/1.4 inherit;color:var(--a-dim);
+.bcardw{display:flex;flex-direction:column}
+.bcardw .bcard{margin-bottom:2px}
+.bpin{align-self:flex-end;margin:0 0 8px;padding:2px 8px;font:600 12px/1.4 inherit;color:var(--a-dim);
   background:transparent;border:1px solid var(--a-line);cursor:pointer}
 .bpin.on{color:var(--a-brass-hi);border-color:var(--a-brass)}
 .bld3-hud .blv{display:block;margin-top:4px}

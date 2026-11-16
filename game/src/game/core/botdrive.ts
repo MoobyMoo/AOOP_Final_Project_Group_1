@@ -16,7 +16,10 @@ import { GUN } from '../combat/gunstats';
 import { exits, exitStatus, portalMarks } from "../world/props";
 import { itemType } from "../loot/instances";
 import { homeApi, stations, PRICES } from "../home/bunker";
-import { containerType, packValue, currentSearch, worth, setBotHealingReserve } from "../loot/raidloot";
+import {
+  containerType, packValue, currentSearch, worth, setBotHealingReserve, setBotPlanNeeds,
+} from "../loot/raidloot";
+import { shortfall } from "./needs";
 import { SLOTS, equipDef } from "../loot/equipment";
 import { betterEquipment, equipFromLocker, equipFromPack, repair, sellEquip } from "../loot/equipment-actions";
 import { isBoss } from '../ai/boss';
@@ -98,6 +101,8 @@ export function botTick(dt: number): Intent {
         const before = G.save.money; homeApi.act(action);
         if (G.save.money < before) bot?.events.push({ type: 'supplies-bought', t: G.time, raid: G.save.raids, action, cost: before - G.save.money });
       }
+      botPlan(); // pinned before the first raid too, so the plan's materials are worth carrying from the start
+      setBotPlanNeeds(shortfall(G.save, ["plan"]));
       deploying = true; homeApi.act("deploy");
     }
     else if (b.interact && !homeApi.panelOpen()) {
