@@ -592,13 +592,14 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
     const bossObjective = !!v.bossRoute && greed >= BOT_POLICY.boss.minGreed && v.enemies.some(enemy => enemy.boss && !dead(enemy));
     // a prepared bot finishes the foreman fight it started (G1.5 boss pass: 60-120 s fights): the return timer waits up to
     // finishFightSeconds while he is alive, engaged, inside his leash and the bot is above 40% health with rounds left
-    const midFight = v.bossRoute !== 'unprepared' && bossTactics && v.enemies.some(enemy => enemy.boss && !dead(enemy) && engagedBosses.has(enemy.id) && distance(v.player, enemy) < BOSS.leash) && (v.player.hp ?? 100) > (v.player.maxHp ?? 100) * 0.4 && v.player.ammo + v.player.mag > 0;
+    const midFight = v.bossRoute !== 'unprepared' && bossTactics && v.enemies.some(enemy => enemy.boss && !dead(enemy) && engagedBosses.has(enemy.id) && distance(v.player, enemy) < 20) && (v.player.hp ?? 100) > (v.player.maxHp ?? 100) * 0.4 && v.player.ammo + v.player.mag > 0;
     if ((!bossObjective && opened >= pacing.baseContainers + Math.round(greed * pacing.containersPerGreed)) || v.raidT >= (bossObjective ? BOT_POLICY.boss.routeReturnSeconds + (midFight ? BOT_POLICY.boss.finishFightSeconds : 0) : pacing.returnSeconds) || (v.player.hearts <= 1 && smoothies === 0 && !input.heal && v.bossRoute !== 'unprepared')) extracting = true;
     if (!extracting) {
       if (!goal || goal.kind === "exit") {
         const pickups: Goal[] = v.pickups.filter(pickup => distance(v.player, pickup) <= 6 && (v.player.packFree > 0 || ["ammo", "key", "attachment"].includes(itemDef(pickup.item).kind) || itemDef(pickup.item).value > (v.packMinValue ?? Infinity)))
           .map(pickup => ({ ...pickup, kind: "pickup" }));
-        const boss = bossAllowed(v) ? v.enemies.find(enemy => enemy.boss && !dead(enemy) && (v.bossRoute || distance(v.player, enemy) < BOT_POLICY.boss.approachRange)) : undefined;
+        // a foreman it has already engaged stays a goal even after its supplies dip under the commit thresholds (midFight)
+        const boss = bossAllowed(v) || midFight ? v.enemies.find(enemy => enemy.boss && !dead(enemy) && (v.bossRoute || distance(v.player, enemy) < BOT_POLICY.boss.approachRange) && (bossAllowed(v) || engagedBosses.has(enemy.id))) : undefined;
         const supply = v.player.ammo + v.player.mag < (greed >= BOT_POLICY.boss.minGreed ? BOT_POLICY.boss.ammo : KINGPIN.startAmmo) || !resupplied ? choose(v, v.crates.filter(crate => !crate.opened && crate.type === 'ammo' && (resupplied || safe(v, crate))).map(crate => ({ ...crate, kind: 'crate' }))) : undefined;
         const medical = greed >= BOT_POLICY.boss.minGreed && v.bossRoute !== 'unprepared' && (v.player.healing ?? 0) < BOT_POLICY.boss.healing ? choose(v, v.crates.filter(crate => !crate.opened && (crate.type === 'medical' || crate.type === 'medcabinet')).map(crate => ({ ...crate, kind: 'crate' as const }))) : undefined;
         const visited = new Set(v.crates.filter(crate => crate.opened).map(crate => crate.area));
