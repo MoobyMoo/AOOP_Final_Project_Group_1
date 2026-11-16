@@ -242,7 +242,7 @@ async function selfTest() {
       for (const deficit of ['none', 'ammo', 'heals', 'health', 'tour']) {
         const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
         const view = observation(); view.demo = true;
-        view.player.ammo = deficit === 'ammo' ? 119 : 120; // + the 8 in the mag = the 128-round boss threshold (G1.5 boss pass; was 64)
+        view.player.ammo = deficit === 'ammo' ? 103 : 104; // + the 8 in the mag = the 112-round boss threshold (G1.5 boss pass; was 64)
         view.player.healing = deficit === 'heals' ? 59 : 60;
         view.player.hp = deficit === 'health' ? 79 : 80;
         view.walkable = () => true;

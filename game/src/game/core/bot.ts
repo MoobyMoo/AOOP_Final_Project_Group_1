@@ -54,7 +54,7 @@ const dead = (enemy: BotView["enemies"][number]) => enemy.hp <= 0 || ["defeat", 
 export const BOT_POLICY = {
   demo: { baseContainers: 8, containersPerGreed: 8, returnSeconds: 165 },
   full: { baseContainers: 3, containersPerGreed: 9, returnSeconds: 270 },
-  boss: { minGreed: 0.75, ammo: 128, resupplyAmmo: 168, healing: 60, healthFraction: 0.8, combatHealingFraction: 0.4, containers: 8, areas: 3, unpreparedContainers: 6, unpreparedMelee: true, preparedEscortFirst: true, preparedRangedDodge: true, approachRange: 40, safetyMargin: 2, finishFightSeconds: 60, routeReturnSeconds: 240 },
+  boss: { minGreed: 0.75, ammo: 112, resupplyAmmo: 168, healing: 60, healthFraction: 0.8, combatHealingFraction: 0.4, containers: 8, areas: 3, unpreparedContainers: 6, unpreparedMelee: true, preparedEscortFirst: true, preparedRangedDodge: true, approachRange: 40, safetyMargin: 2, finishFightSeconds: 60, routeReturnSeconds: 240 },
   melee: { approachRange: 9, mobileWildRange: 8, stamina: 20 },
   navigation: { repairStep: 0.125, repairNodes: 6000, bridgeCells: 3 },
 } as const;
@@ -65,7 +65,7 @@ export function preparedResupply(stock: { rounds: number; healing: number; money
   while (healing < 80 && space > 0 && prices.smoothie > 0 && money >= prices.smoothie) {
     plan.push('buySmoothie'); healing += 40; space--; money -= prices.smoothie;
   }
-  while (rounds < BOT_POLICY.boss.resupplyAmmo && prices.ammo8 > 0 && money >= prices.ammo8) { // G1.5 boss pass: an 880 HP plated foreman takes ~130-170 Kingpin rounds; the bot commits at 128 and shops to 168 (was 96)
+  while (rounds < BOT_POLICY.boss.resupplyAmmo && prices.ammo8 > 0 && money >= prices.ammo8) { // G1.5 boss pass: an 880 HP plated foreman takes ~130-170 Kingpin rounds; the bot commits at 112 and shops to 168 (was 96)
     plan.push('buyAmmo'); rounds += 8; money -= prices.ammo8;
   }
   return plan;
@@ -606,7 +606,7 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
         const tour = v.demo && (!v.bossRoute || visited.size < BOT_POLICY.boss.areas) ? choose(v, v.crates.filter(crate => !crate.opened && crate.area && !visited.has(crate.area)).map(crate => ({ ...crate, kind: 'crate' as const }))) : undefined;
         const bodies: Goal[] = incidentalBodies ? (v.bodies ?? []).filter(body => distance(v.player, body) <= 6).map(body => ({ ...body, kind: 'body' })) : [];
         const selected = choose(v, pickups) ?? choose(v, bodies) ?? (boss ? { ...boss, kind: 'boss' as const } : supply ?? medical ?? tour ?? choose(v, v.crates.filter(crate => !crate.opened).map(crate => ({ ...crate, kind: "crate" }))) ?? choose(v, doors));
-        if (selected?.kind === 'boss') log(v, 'boss-detour', { enemyId: selected.id, profile: v.bossRoute ?? 'opportunistic', prepared: bossPrepared(v), ammo: v.player.ammo + v.player.mag, healing: v.player.healing, hp: v.player.hp, maxHp: v.player.maxHp, opened, areas: [...visited].filter(Boolean) });
+        if (selected?.kind === 'boss' && !engagedBosses.has(Number(selected.id))) log(v, 'boss-detour', /* a fresh detour, not going back to a fight already started */ { enemyId: selected.id, profile: v.bossRoute ?? 'opportunistic', prepared: bossPrepared(v), ammo: v.player.ammo + v.player.mag, healing: v.player.healing, hp: v.player.hp, maxHp: v.player.maxHp, opened, areas: [...visited].filter(Boolean) });
         setGoal(selected, v.player);
         if (!selected) extracting = true;
       }
