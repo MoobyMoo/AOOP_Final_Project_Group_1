@@ -1,10 +1,10 @@
 // Foreman Knucklebark's fight in the world (the brain is ai/boss.ts; ai/enemies.ts calls in here). This module owns what
-// you see and feel: the ground telegraphs (swipe cone, slam ring, charge lane, crate landing circle), the charge moving
+// you see and feel: the tells on his body (pose, sound, dust, the lock glint; nothing drawn on the ground), the charge moving
 // and thunking into things, the thrown crates that stay where they land, the molasses drums and puddles, the yard's
 // breakable sandbags, the radio call for two Basic-tier Hired Guns, his barks, the boss bar feed and the KO beat.
 // Fairness rules it enforces (research/duckov-re/BOSS_FINDINGS.md "Bananaville port"):
-//  - nothing hits you that was not telegraphed on screen first: every hit is checked against the locked decal area and
-//    line of sight, and no wind-up starts off-screen (the brain also needs onScreen)
+//  - nothing hits you that was not telegraphed on screen first (his pose, sound, dust and glint): every hit is checked
+//    against the area locked at the wind-up and line of sight, and no wind-up starts off-screen (the brain also needs onScreen)
 //  - one telegraph at a time: escorts and Hired Guns hold fire while he winds up or charges
 //  - a way out: the leash still sends everyone home; the Hired Guns' contract runs out after 35 s, and voids when he falls
 import * as THREE from "three";
@@ -22,6 +22,7 @@ import { hud } from "../ui/hud";
 import { addPuddle, clearPuddles } from "../world/hazards";
 import { consumeInstance } from "../core/raid-journal";
 import { gunnerHooks } from "./gunners";
+import { glint, dust, impactRing } from "./telegraph";
 
 export type BossNav = {
   go: (e: Enemy, x: number, z: number, speed: number, dt: number) => void;
@@ -46,41 +47,22 @@ const LINES = {
 } as const;
 function voice(text: string, phase: number) { return phase === 1 ? text.toUpperCase() : phase === 3 && !/^[a-z.]/.test(text) ? text.toLowerCase() : text; }
 
-// ---------------------------------------------------------------- telegraph decals (flat on the ground, no depth write)
-const AMBER = new THREE.Color("#ffae32"), RED = new THREE.Color("#ff3b24");
-const decalMat = (opacity: number) => new THREE.MeshBasicMaterial({ color: AMBER.clone(), transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
-type Decal = { root: THREE.Group; edge: THREE.Mesh; fill: THREE.Mesh };
-function flatMesh(geo: THREE.BufferGeometry, mat: THREE.Material) { geo.rotateX(-Math.PI / 2); const m = new THREE.Mesh(geo, mat); m.renderOrder = 3; return m; }
-function makeDecal(kind: BossAttack): Decal {
-  const root = new THREE.Group(); root.name = `boss-decal-${kind}`; root.visible = false;
-  let edge: THREE.Mesh, fill: THREE.Mesh;
-  if (kind === "swipe") {
-    const r = BOSS.swipe.reach, a = BOSS.swipe.arc, start = -Math.PI / 2 - a / 2; // (cos t, sin t) -> (cos t, 0, -sin t) after rotateX: centred on local +z
-    edge = flatMesh(new THREE.RingGeometry(r - 0.14, r, 28, 1, start, a), decalMat(0.85));
-    fill = flatMesh(new THREE.CircleGeometry(r, 28, start, a), decalMat(0.32));
-  } else if (kind === "charge") {
-    const w = BOSS.charge.halfWidth * 2, L = BOSS.charge.length;
-    edge = flatMesh(new THREE.PlaneGeometry(w, L).translate(0, -L / 2, 0), decalMat(0.22));
-    fill = flatMesh(new THREE.PlaneGeometry(w * 0.55, L).translate(0, -L / 2, 0), decalMat(0.5));
-  } else {
-    const r = kind === "slam" ? BOSS.slam.radius : BOSS.toss.radius;
-    edge = flatMesh(new THREE.RingGeometry(r - 0.16, r, 48), decalMat(0.85));
-    fill = flatMesh(new THREE.CircleGeometry(r, 48), decalMat(0.3));
-  }
-  root.add(edge, fill); G.stage.scene.add(root);
-  return { root, edge, fill };
-}
-function paint(d: Decal, k: number, hot: boolean) {
-  const em = d.edge.material as THREE.MeshBasicMaterial, fm = d.fill.material as THREE.MeshBasicMaterial;
-  const c = hot ? RED : AMBER; em.color.copy(c); fm.color.copy(c);
-  em.opacity = hot ? 0.95 : 0.55 + Math.abs(Math.sin(G.time * 16)) * 0.35; fm.opacity = hot ? 0.5 : 0.28;
-}
+// ---------------------------------------------------------------- tells: on him, never on the floor ahead (the owner:
+// "line indicators ... make the game look kinda cheap"; Duckov has none either, BOSS_FINDINGS 1.8). Each wind-up has its
+// pose (stretched up for the pound, a crouch and lean for the charge, a crate hoisted overhead for the toss), its sound,
+// dust at his feet, and the lock glint (ai/telegraph.ts); impacts get their dust ring only once they land. The one mark
+// on the ground is a thrown crate's own soft shadow, under the crate as it flies, as any falling object casts
+const shadowTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d")!; const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, "rgba(0,0,0,0.85)"); g.addColorStop(0.6, "rgba(0,0,0,0.45)"); g.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+const shadowGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+function makeShadow() { const m = new THREE.Mesh(shadowGeo, new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0, depthWrite: false })); m.renderOrder = 2; G.stage.scene.add(m); return m; }
+function dropShadow(m: THREE.Mesh) { m.removeFromParent(); (m.material as THREE.Material).dispose(); }
+const TELL_SFX: Record<BossAttack, [Parameters<typeof sfx>[0], number]> = { swipe: ["grunt", 0.9], slam: ["windup", 1], charge: ["roar", 0.6], toss: ["whirr", 1] };
 
 // ---------------------------------------------------------------- per-raid arena state
-type Flying = { obj: THREE.Object3D; decal: Decal; from: THREE.Vector3; to: { x: number; z: number }; t: number; owner: Enemy };
+type Flying = { obj: THREE.Object3D; shadow: THREE.Mesh; from: THREE.Vector3; to: { x: number; z: number }; t: number; owner: Enemy };
 type Breakable = { kind: "sandbag" | "drum" | "crate"; obj: THREE.Object3D; blockers: Blocker[]; x: number; z: number; r: number; puddle?: { x: number; z: number; r: number } };
 type Fight = {
-  brain: BossBrain; decals: Partial<Record<BossAttack, Decal>>; flying: Flying[]; breakables: Breakable[];
+  brain: BossBrain; held: THREE.Object3D | null; tellT: number; glinted: boolean; flying: Flying[]; breakables: Breakable[];
   hired: Enemy[]; hireAt: number; contractEnd: number; hiredLeaving: boolean;
   prevState: string; chargeFrom: { x: number; z: number } | null; chargeStall: number; chargeHit: boolean; plated: number; tinkT: number; platedHint: boolean; shotsAtLastHit: number; lastHp: number; barkCd: number; taunts: number; started: boolean; koAt: number; stars: THREE.Group | null; fume: number;
 };
@@ -93,7 +75,7 @@ function prop(name: string, x: number, z: number, yaw: number, scale = 1) {
   let obj: THREE.Object3D;
   if (buildReady()) { const b = asset(name); obj = mergePieces(b.pieces); obj.add(b.parts.root); }
   else obj = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: "#8a6a3a" }));
-  obj.position.set(x, standHeight(x, z), z); obj.rotation.y = yaw; obj.scale.setScalar(scale); G.stage.scene.add(obj);
+  obj.position.set(x, standHeight(x, z), z); obj.rotation.y = yaw; obj.scale.setScalar(scale); obj.userData.perRaid = true; G.stage.scene.add(obj); // (a crate thrown mid-raid goes with the raid too)
   return obj;
 }
 /** circles along a box footprint: the per-raid blockers a long prop needs (block() only knows circles) */
@@ -128,10 +110,10 @@ function breakProp(f: Fight, b: Breakable) {
 }
 
 /** a new raid: no fight, no puddles, no pending timers or markers (ai/enemies.ts spawnEnemies) */
-export function resetBossFight() { fights.clear(); clearPuddles(); timers.length = 0; for (const m of markers) m.removeFromParent(); markers.length = 0; bubbleFor = null; }
+export function resetBossFight() { fights.clear(); clearPuddles(); timers.length = 0; bubbleFor = null; }
 export function initBossFight(boss: Enemy, brain: BossBrain) {
   gunnerHooks.mayShoot = mayShoot; gunnerHooks.damageScale = e => e.tag === "foreman-hired" ? BOSS.hired.damage : 1;
-  fights.set(boss, { brain, decals: {}, flying: [], breakables: spawnArena(), hired: [], hireAt: -1, contractEnd: -1, hiredLeaving: false,
+  fights.set(boss, { brain, held: null, tellT: 0, glinted: false, flying: [], breakables: spawnArena(), hired: [], hireAt: -1, contractEnd: -1, hiredLeaving: false,
     prevState: "patrol", chargeFrom: null, chargeStall: 0, chargeHit: false, plated: 0, tinkT: 0, platedHint: false, shotsAtLastHit: 0, lastHp: boss.hp, barkCd: 0, taunts: 0, started: false, koAt: -1, stars: null, fume: 0 });
 }
 /** fairness: Hired Guns on the foreman's contract hold fire while he telegraphs or charges */
@@ -148,9 +130,7 @@ function bark(f: Fight, e: Enemy, key: keyof typeof LINES, force = false) {
   hud.bark(voice(line, f.brain.phase), () => e.p.clone().setY(e.p.y + e.rig.bounds.height + 0.5));
   bubbleFor = e; f.barkCd = 1.6;
 }
-function dropDecal(d: Decal) { d.root.removeFromParent(); for (const m of [d.edge, d.fill]) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }
-function decal(f: Fight, kind: BossAttack) { return (f.decals[kind] ??= makeDecal(kind)); }
-function hideDecals(f: Fight) { for (const d of Object.values(f.decals)) if (d) d.root.visible = false; }
+function dropHeld(f: Fight) { if (f.held) { f.held.removeFromParent(); f.held = null; } }
 
 /** the boss's frame: runs after stepBoss (enemies.ts) with the events it raised */
 export function bossFrame(e: Enemy, events: BossEvent[], dt: number, nav: BossNav) {
@@ -159,11 +139,11 @@ export function bossFrame(e: Enemy, events: BossEvent[], dt: number, nav: BossNa
   // ---- events
   for (const ev of events) {
     if (ev.type === "windup") {
-      sfx(ev.attack === "charge" ? "roar" : ev.attack === "toss" ? "whirr" : "windup", ev.attack === "charge" ? 0.6 : 1);
+      sfx(TELL_SFX[ev.attack][0], TELL_SFX[ev.attack][1]); f.glinted = false; f.tellT = 0;
       if (!ev.combo || ev.attack === "charge") bark(f, e, ev.combo && ev.attack !== "charge" ? "combo" : ev.attack, true);
       else if (ev.attack === "swipe" && brain.queue.length === 1) bark(f, e, "combo", true);
-      if (ev.attack === "toss") launchDecal(f, e, ev.target);
-    } else if (ev.type === "lock") sfx("notice", 0.6);
+      if (ev.attack === "toss" && !f.held) { f.held = prop("crate_wood", e.p.x, e.p.z, 0); } // he hoists a crate overhead
+    } else if (ev.type === "lock") { sfx("notice", 0.8); glint(e); f.glinted = true; } // head down, the charge is locked
     else if (ev.type === "attack") land(f, e, ev.attack, ev.yaw, ev.target);
     else if (ev.type === "stun") {
       G.stage.trauma = Math.min(1, G.stage.trauma + (ev.kind === "charge" ? 0.6 : 0.35)); G.hitStop = 0.08; sfx(ev.kind === "charge" ? "thunk" : "bonk");
@@ -189,20 +169,31 @@ export function bossFrame(e: Enemy, events: BossEvent[], dt: number, nav: BossNa
   // ---- taunts: you keep missing (6 rounds since your last hit while he is in the fight)
   if (e.hp < f.lastHp) { f.lastHp = e.hp; f.shotsAtLastHit = G.log.shots; }
   if (f.started && brain.state !== "down" && G.log.shots - f.shotsAtLastHit >= 6) { f.shotsAtLastHit = G.log.shots; f.taunts++; bark(f, e, "miss"); }
-  // ---- the telegraph decals (an interrupted toss takes its landing circle with it)
-  const pd = pending.get(f); if (pd && !(brain.state === "windup" && brain.attack === "toss")) { dropDecal(pd); pending.delete(f); }
-  if (pd && brain.state === "windup") paint(pd, 0, false);
-  hideDecals(f);
+  // ---- the tells: his pose (stretched up for the pound and the toss, a crouch and lean for the charge, rearing back for
+  // the swipe), dust at his feet while he winds up, the glint in the last 0.22 s (the charge glints at its lock), and
+  // the crate he lifts for a toss, held over his head until it flies
+  if (f.held && !(brain.state === "windup" && brain.attack === "toss")) dropHeld(f);
+  const root = e.rig.root; root.rotation.order = "YXZ";
+  let sy = 1, sxz = 1, lean = 0;
   if (brain.state === "windup") {
-    const d = decal(f, brain.attack), total = windupTime(brain.attack, brain.phase), k = Math.min(1, 1 - brain.timer / Math.max(0.01, total));
-    const at = brain.attack === "toss" ? null : brain.attack === "slam" ? brain.target : e.p;
-    if (at) {
-      d.root.visible = true; d.root.position.set(at.x, standHeight(at.x, at.z) + 0.07, at.z); d.root.rotation.y = brain.attack === "slam" ? 0 : brain.lockedYaw;
-      d.fill.scale.setScalar(brain.attack === "charge" ? 1 : Math.max(0.04, k));
-      if (brain.attack === "charge") d.fill.scale.set(brain.locked ? 1 : 0.6, 1, 1);
-      paint(d, k, brain.attack === "charge" ? brain.locked : brain.timer < 0.25);
+    const k = Math.min(1, 1 - brain.timer / Math.max(0.01, windupTime(brain.attack, brain.phase))), ease = k * k * (3 - 2 * k);
+    if (brain.attack === "slam") { sy = 1 + 0.16 * ease; sxz = 1 - 0.06 * ease; lean = -0.1 * ease; }
+    else if (brain.attack === "swipe") { sy = 1 + 0.07 * ease; lean = -0.16 * ease; }
+    else if (brain.attack === "toss") { sy = 1 + 0.1 * ease; lean = -0.12 * ease; }
+    else { sy = 1 - 0.15 * ease; sxz = 1 + 0.08 * ease; lean = 0.26 * ease; } // the charge: low, leaning in, head down
+    f.tellT -= dt;
+    if (f.tellT <= 0) {
+      f.tellT = brain.attack === "charge" ? 0.11 : 0.14;
+      const fx = Math.sin(brain.lockedYaw), fz = Math.cos(brain.lockedYaw);
+      if (brain.attack === "charge") { dust(e.p, 4, { x: fx * 1.6, z: fz * 1.6 }); if (Math.random() < 0.5) sfx("impactDirt", 0.35); } // knuckles digging in, dirt thrown back
+      else if (brain.attack === "slam") { const a = Math.random() * Math.PI * 2; dust(e.p.clone().add(V(Math.cos(a) * 1.3, Math.sin(a) * 1.3)), 2); } // a dust swirl round his feet
     }
-  }
+    if (!f.glinted && brain.attack !== "charge" && brain.timer <= 0.22) { f.glinted = true; glint(e); }
+    if (f.held) { e.rig.root.updateMatrixWorld(); f.held.position.set(e.p.x, e.p.y + e.rig.bounds.height * (0.95 + 0.25 * ease), e.p.z); f.held.rotation.set(0.2, e.face, 0); }
+  } else if (brain.state === "active") { sy = 0.88; sxz = 1.05; lean = 0.22; } // the charge itself: head down, all in
+  const blend = Math.min(1, dt * 18);
+  root.scale.set(root.scale.x + (sxz - root.scale.x) * blend, root.scale.y + (sy - root.scale.y) * blend, root.scale.z + (sxz - root.scale.z) * blend);
+  root.rotation.x += (lean - root.rotation.x) * blend;
   // ---- the charge: straight along the locked lane at 13 u/s until something solid or the lane ends
   if (brain.state === "active" && brain.attack === "charge") {
     const fx = Math.sin(brain.lockedYaw), fz = Math.cos(brain.lockedYaw), step = BOSS.charge.speed * dt, R = e.rig.bounds.radius * 0.8;
@@ -228,8 +219,10 @@ export function bossFrame(e: Enemy, events: BossEvent[], dt: number, nav: BossNa
     const y0 = standHeight(c.to.x, c.to.z);
     c.obj.position.set(c.from.x + (c.to.x - c.from.x) * k, c.from.y + (y0 - c.from.y) * k + Math.sin(k * Math.PI) * 4.2, c.from.z + (c.to.z - c.from.z) * k);
     c.obj.rotation.x += dt * 7; c.obj.rotation.z += dt * 4;
-    c.decal.root.visible = true; c.decal.fill.scale.setScalar(Math.max(0.05, k)); paint(c.decal, k, k > 0.8);
-    if (k >= 1) { f.flying.splice(i, 1); dropDecal(c.decal); crateLands(f, c); }
+    // its own soft shadow, under the crate as it flies: darker and tighter as it comes down
+    const h = c.obj.position.y - y0; c.shadow.position.set(c.obj.position.x, y0 + 0.05, c.obj.position.z); c.shadow.scale.setScalar(1.2 + h * 0.18);
+    (c.shadow.material as THREE.MeshBasicMaterial).opacity = Math.max(0.15, 0.7 - h * 0.08);
+    if (k >= 1) { f.flying.splice(i, 1); dropShadow(c.shadow); crateLands(f, c); }
   }
   // ---- stunned: stars over his head
   if (brain.state === "stunned") {
@@ -253,7 +246,7 @@ function land(f: Fight, e: Enemy, attack: BossAttack, yaw: number, target: { x: 
   if (attack === "charge") { sfx("roar", 0.8); return; }
   if (attack === "toss") { throwCrate(f, e, target); return; }
   const r = attack === "slam" ? BOSS.slam.radius : BOSS.swipe.reach;
-  if (attack === "slam") { G.stage.trauma = Math.min(1, G.stage.trauma + 0.5); burst(e.p.clone().setY(e.p.y + 0.3), 28, "#c9a46a", 1.6, 2.2); sfx("slam"); }
+  if (attack === "slam") { G.stage.trauma = Math.min(1, G.stage.trauma + 0.5); burst(e.p.clone().setY(e.p.y + 0.3), 28, "#c9a46a", 1.6, 2.2); impactRing(e.p, BOSS.slam.radius); burst(e.p.clone().setY(e.p.y + 0.1), 10, "#5a4630", 0.9, 1.6); sfx("slam"); } // the dust ring and the cracks, once it has landed
   else { sfx("swing"); burst(e.p.clone().add(V(Math.sin(yaw) * 1.6, Math.cos(yaw) * 1.6, 1.2)), 10, "#ffd84a", 1); }
   if (inAttackArea(attack, attack === "slam" ? target : e.p, yaw, target, G.pp) && los(e.p.x, e.p.z, G.pp.x, G.pp.z)) {
     if (hurtPlayer(e.p, attack === "slam" ? "foreman slam" : "foreman swipe", attack === "slam" ? BOSS.slam.damage : BOSS.swipe.damage, undefined, BOSS.blunt)) bark(f, e, "hurt");
@@ -261,22 +254,16 @@ function land(f: Fight, e: Enemy, attack: BossAttack, yaw: number, target: { x: 
   // the slam also flattens nearby sandbags from phase 2 on (the arena wears down as the fight goes)
   if (attack === "slam" && f.brain.phase >= 2) for (const b of [...f.breakables]) if (b.kind !== "drum" && Math.hypot(b.x - e.p.x, b.z - e.p.z) < r + b.r) breakProp(f, b);
 }
-const pending = new WeakMap<Fight, Decal>();
-function launchDecal(f: Fight, _e: Enemy, target: { x: number; z: number }) {
-  const d = makeDecal("toss"); d.root.position.set(target.x, standHeight(target.x, target.z) + 0.07, target.z); d.root.visible = true; d.fill.scale.setScalar(0.04);
-  pending.set(f, d);
-}
 function throwCrate(f: Fight, e: Enemy, target: { x: number; z: number }) {
-  const d = pending.get(f) ?? makeDecal("toss"); pending.delete(f);
-  d.root.position.set(target.x, standHeight(target.x, target.z) + 0.07, target.z);
-  const from = e.p.clone().add(V(Math.sin(e.face) * 0.8, Math.cos(e.face) * 0.8, 2.6));
-  const obj = prop("crate_wood", from.x, from.z, 0); obj.position.copy(from);
-  f.flying.push({ obj, decal: d, from, to: { ...target }, t: 0, owner: e }); sfx("throw");
+  // the crate he has been holding overhead is the one that flies
+  const obj = f.held ?? prop("crate_wood", e.p.x, e.p.z, 0); f.held = null;
+  const from = obj.position.y > e.p.y + 1 ? obj.position.clone() : e.p.clone().add(V(Math.sin(e.face) * 0.8, Math.cos(e.face) * 0.8, 2.6));
+  obj.position.copy(from);
+  f.flying.push({ obj, shadow: makeShadow(), from, to: { ...target }, t: 0, owner: e }); sfx("throw");
 }
-/** the toss decal also shows during the wind-up (it locks where you stood when he grabbed the crate) */
 function crateLands(f: Fight, c: Flying) {
   const at = V(c.to.x, c.to.z, standHeight(c.to.x, c.to.z));
-  burst(at.clone().setY(at.y + 0.5), 18, "#b88a52", 1.4, 1.5); sfx("thunk"); G.stage.trauma = Math.min(1, G.stage.trauma + 0.25);
+  burst(at.clone().setY(at.y + 0.5), 18, "#b88a52", 1.4, 1.5); impactRing(at, BOSS.toss.radius, "#b88a52"); sfx("thunk"); G.stage.trauma = Math.min(1, G.stage.trauma + 0.25);
   if (flat(at, G.pp) <= BOSS.toss.radius && hurtPlayer(at, "foreman crate", BOSS.toss.damage, undefined, BOSS.blunt)) bark(f, c.owner, "hurt");
   // it stays where it landed: new cover, and new bait for his charge (at most 4, never on top of you or off the yard)
   const crates = f.breakables.filter(b => b.kind === "crate");
@@ -291,8 +278,9 @@ function crateLands(f: Fight, c: Flying) {
   c.obj.removeFromParent(); burst(at.clone().setY(at.y + 0.6), 12, "#b88a52", 1.2);
 }
 function phaseShift(f: Fight, e: Enemy, phase: number) {
-  G.stage.trauma = Math.min(1, G.stage.trauma + 0.55); sfx("roar"); hideDecals(f);
-  for (const c of f.flying) { dropDecal(c.decal); c.obj.removeFromParent(); } f.flying.length = 0;
+  G.stage.trauma = Math.min(1, G.stage.trauma + 0.55); sfx("roar"); dropHeld(f);
+  for (const c of f.flying) { dropShadow(c.shadow); c.obj.removeFromParent(); } f.flying.length = 0;
+  for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; dust(e.p.clone().add(V(Math.cos(a) * 1.4, Math.sin(a) * 1.4)), 2); } // the roar kicks up the yard
   if (phase === 2) { bark(f, e, "radio", true); hud.toast("Phase 2: two Hired Guns in 4 s. He hangs back, guarded, until they're down. His crates stay where they land"); }
   else { hud.toast("Phase 3: overtime. He's raging, plates locked: bait a charge into something solid to crack them. The molasses slows you, not him"); }
   floatText(phase === 2 ? "HIRED HELP!" : "OVERTIME!", e.p.clone().setY(e.p.y + e.rig.bounds.height + 0.9), phase === 2 ? "#ffb648" : "#ff4b4b", 32);
@@ -307,7 +295,7 @@ function setTimeoutSim(s: number, fn: () => void) { timers.push({ at: G.raidT + 
 function runTimers() { for (let i = timers.length - 1; i >= 0; i--) if (G.raidT >= timers[i].at) { const t = timers.splice(i, 1)[0]; t.fn(); } }
 
 // ---------------------------------------------------------------- the Hired Guns (Basic tier: 70 HP, the cheap pistol)
-const markers: THREE.Mesh[] = [], leaveT = new WeakMap<Enemy, number>();
+const leaveT = new WeakMap<Enemy, number>();
 function hireSpots() {
   const out: { x: number; z: number }[] = [];
   for (const s of BOSS_PROPS.hiredIn) {
@@ -316,18 +304,14 @@ function hireSpots() {
   }
   return out;
 }
+/** the Hired Guns are on their way: a radio crackle and a callout where they'll walk in (no ground rings) */
 function hireMarkers(_f: Fight, on: boolean) {
-  for (const m of markers) m.removeFromParent(); markers.length = 0;
   if (!on) return;
-  for (const s of hireSpots()) {
-    const m = flatMesh(new THREE.RingGeometry(0.75, 0.95, 32), new THREE.MeshBasicMaterial({ color: "#a9e0ed", transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false }));
-    m.position.set(s.x, standHeight(s.x, s.z) + 0.07, s.z); G.stage.scene.add(m); markers.push(m);
-    floatText("HIRED GUNS INBOUND", V(s.x, s.z, standHeight(s.x, s.z) + 1.6), "#a9e0ed", 18);
-  }
+  for (const p of hireSpots()) floatText("HIRED GUNS INBOUND", V(p.x, p.z, standHeight(p.x, p.z) + 1.6), "#a9e0ed", 18);
+  sfx("notice", 0.8);
 }
 function hiredStep(f: Fight, boss: Enemy, dt: number, nav: BossNav) {
   runTimers();
-  for (const m of markers) { m.scale.setScalar(1 + Math.sin(G.time * 8) * 0.08); (m.material as THREE.MeshBasicMaterial).opacity = 0.5 + Math.abs(Math.sin(G.time * 5)) * 0.4; }
   if (f.hireAt > 0 && G.raidT >= f.hireAt) {
     f.hireAt = -1; hireMarkers(f, false);
     if (f.brain.state !== "down" && f.brain.state !== "return") {
@@ -366,7 +350,7 @@ function despawn(f: Fight, h: Enemy) {
 export const hiredLeaving = (e: Enemy) => e.tag === "foreman-hired" && [...fights.values()].some(f => f.hiredLeaving && f.hired.includes(e));
 
 function knockedOut(f: Fight, e: Enemy) {
-  hideDecals(f); for (const c of f.flying) { dropDecal(c.decal); c.obj.removeFromParent(); } f.flying.length = 0;
+  dropHeld(f); for (const c of f.flying) { dropShadow(c.shadow); c.obj.removeFromParent(); } f.flying.length = 0; e.rig.root.scale.set(1, 1, 1); e.rig.root.rotation.x = 0;
   f.koAt = G.raidT; G.slowMo = 1.4; G.stage.trauma = Math.min(1, G.stage.trauma + 0.7);
   bark(f, e, "ko", true);
   hud.banner("Foreman bonked!", "The payroll's yours. Search him before you go", { force: true });
@@ -374,8 +358,8 @@ function knockedOut(f: Fight, e: Enemy) {
   if (f.stars) f.stars.visible = false;
 }
 export type BossThreat = { attack: BossAttack; at: { x: number; z: number }; yaw: number; target: { x: number; z: number }; left: number };
-/** every marked danger area on the ground right now (the wind-up decal once it is fixed, the charge lane while he runs,
- *  each crate's landing circle) and seconds until it lands: what a player can read off the screen. core/botdrive.ts
+/** every danger area right now, as the tells announce them (a wind-up once its area is fixed, the charge while he runs,
+ *  each crate in flight) and seconds until it lands: what a player can read off the screen. core/botdrive.ts
  *  hands these to the bot, tools/bossfight.mjs to its scripted players */
 export function bossThreats(): BossThreat[] {
   const out: BossThreat[] = [];

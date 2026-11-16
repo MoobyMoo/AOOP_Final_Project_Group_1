@@ -34,8 +34,8 @@ export const FAUNA = {
   crab: { scare: 4, hear: 12, speed: 4.2, burrow: [6, 10] as const },
   parrot: { scare: 7, hear: 18, fly: 9, noise: 13 },
   frog: { scare: 3, hear: 10, hop: 1.3 },
-  boar: { hp: 110, notice: 5.5, noticeSprint: 7.5, wind: 0.8, charge: 10, chargeLen: 12, hit: 18, recover: 1.6, calm: 6, radius: 0.55, height: 0.9, drops: ["meat", "meat", "hide"] },
-  croc: { hp: 220, ambush: 3.6, wind: 0.5, bite: 25, reach: 1.9, sink: 2, cooldown: 8, radius: 1.0, height: 0.5, drops: ["hide", "hide"] },
+  boar: { hp: 110, notice: 5.5, noticeSprint: 7.5, wind: 0.9, charge: 10, chargeLen: 12, hit: 18, recover: 1.6, calm: 6, radius: 0.55, height: 0.9, drops: ["meat", "meat", "hide"] },
+  croc: { hp: 220, ambush: 3.6, wind: 0.6, bite: 25, reach: 1.9, sink: 2, cooldown: 8, radius: 1.0, height: 0.5, drops: ["hide", "hide"] },
 } as const;
 
 // ---------------------------------------------------------------- models: Fable's GLB if present, else stand-ins
@@ -155,6 +155,12 @@ function animalRig(id: "boar" | "croc", m: Model): Rig {
   };
 }
 /** a raid's wildlife: seeded from the raid rng, from the authored spawn areas (grove.ts FAUNA_SPAWNS) */
+/** dev and captures only (ui/devhooks.ts): one boar or croc at its first open authored point (tools/bossshots.mjs) */
+export function spawnBeast(id: "boar" | "croc", idn: number) {
+  const f = FAUNA_SPAWNS.find((s) => s.id === id); if (!f) return null;
+  for (const [x, z] of f.points) if (walkable(x, z)) { spawnHostile(id, x, z, idn); return G.enemies[G.enemies.length - 1]; }
+  return null;
+}
 export function spawnFauna(nextId: () => number) {
   for (const a of ambient) a.m.root.removeFromParent(); ambient.length = 0; hostiles.length = 0; models.clear();
   palms = PLACED.filter((p) => (p.k === "palm" || p.k === "palmlean") && Math.abs(p.x) < 110 && p.z > 0).map((p) => ({ x: p.x, z: p.z, y: groundHeight(p.x, p.z) + 4.4 * (p.s ?? 1) }));
@@ -311,6 +317,13 @@ function boarClip(e: Enemy, dt: number, hurt: boolean) {
 function boar(e: Enemy, dt: number, hurt: boolean) {
   const b = FAUNA.boar, d = flat(e.p, G.pp);
   e.t -= dt; boarClip(e, dt, hurt);
+  // the anticipation (no ground lane: the owner's call, BOSS_FINDINGS 1.8): head down, hindquarters up, squashed and
+  // leaning into the charge while it paws; hoof dust and the lock glint are ai/telegraph.ts. Springs back on the charge
+  const body = models.get(e)?.parts.body;
+  if (body) {
+    const base = (body.userData.baseScale ??= body.scale.x), k = e.state === "windup" ? Math.min(1, 1 - e.t / b.wind) : 0;
+    body.scale.set(base * (1 + 0.08 * k), base * (1 - 0.14 * k), base * (1 + 0.06 * k)); body.rotation.x = 0.16 * k;
+  }
   switch (e.state) {
     case "patrol": {
       if (hurt || d < (G.sprinting ? b.noticeSprint : b.notice)) { e.state = "windup"; e.t = b.wind; sfx("grunt"); e.vel.set(0, 0, 0); break; }

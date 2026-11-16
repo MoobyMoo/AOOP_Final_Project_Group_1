@@ -5,8 +5,8 @@
 // bosses are mostly preset numbers (reaction 0.2-0.3 s, 1.15-1.5x move, hearing up to 3x) and their pressure comes from
 // readable actions with recovery windows.
 //
-// The fight in one breath: every attack has a wind-up with its own pose, sound, bark and ground decal, long enough to
-// react to; every attack has a counter (step out of the decal, dash through it on the i-frames, or break line of sight);
+// The fight in one breath: every attack has a wind-up with its own pose, sound, bark, dust and lock glint (nothing is
+// drawn on the ground: the owner's call, BOSS_FINDINGS 1.8), long enough to react to; every attack has a counter (step out of where it lands, dash through it on the i-frames, or break line of sight);
 // big attacks leave him open; a charge that ends in something solid (a crate stack, a barrel, sandbags, the vat, one of
 // his own thrown crates) knocks him silly, and hits on a stunned foreman count 1.5x. He fights to a learnable pattern
 // per phase, never random spam. Phase 2 (60%) he radios for two cheap Hired Guns and starts throwing crates that stay
@@ -47,8 +47,8 @@ export const BOSS = {
   /** phase 3 opens in a rage: plates locked (guarded, 0.3x) until a charge thunks into something solid, or 18 s */
   rage: 18,
   swipe: { windup: [0.6, 0.55, 0.45] as ByPhase, reach: 3.0, arc: 2.1, damage: 26, recover: 0.75, start: 2.7 },
-  slam: { windup: [1.0, 0.95, 0.8] as ByPhase, radius: 4.2, damage: 40, recover: 1.6, start: 3.3 },
-  charge: { aim: [0.75, 0.65, 0.55] as ByPhase, lock: 0.35, speed: 13, length: 15, halfWidth: 0.9, damage: 36, recover: 1.1, min: 4.5, max: 16 },
+  slam: { windup: [1.1, 1.05, 0.9] as ByPhase, radius: 4.2, damage: 40, recover: 1.6, start: 3.3 },
+  charge: { aim: [0.75, 0.65, 0.55] as ByPhase, lock: 0.45, speed: 13, length: 15, halfWidth: 0.9, damage: 36, recover: 1.1, min: 4.5, max: 16 },
   toss: { windup: 0.75, flight: 1.05, radius: 2.1, damage: 30, recover: 0.7, min: 5, max: 18 },
   comboGap: 0.25, chaseGive: 2.6,
   /** seconds of you hiding out of sight (but on screen) before he lobs a crate over the cover */
@@ -157,7 +157,7 @@ function stun(brain: BossBrain, kind: 'charge' | 'stagger') {
 }
 /** ai/bossfight.ts: the charge ran into something solid */
 export function bossChargeBlocked(brain: BossBrain) { if (brain.state === 'active' && brain.attack === 'charge') { stun(brain, 'charge'); brain.rage = 0; } }
-/** begin an attack's wind-up: the target, yaw and decal lock now, so what you see is what lands */
+/** begin an attack's wind-up: the target and yaw lock now (he faces it), so what you see is what lands */
 function startWindup(brain: BossBrain, attack: BossAttack, view: BossView, events: BossEvent[], combo = false) {
   brain.state = 'windup'; brain.attack = attack; brain.chaseT = 0; brain.locked = attack !== 'charge';
   brain.lockedYaw = yawTo(view.position, view.target);

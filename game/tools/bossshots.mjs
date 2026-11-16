@@ -16,7 +16,9 @@ const out = process.argv[2] ?? 'research/look/boss';
 await mkdir(out, { recursive: true });
 const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-angle=gl', '--enable-gpu', '--ignore-gpu-blocklist'] });
 
+const ONLY = process.env.SCENES?.split(',');
 async function scene(name, script) {
+  if (ONLY && !ONLY.includes(name)) return;
   const dir = `/tmp/bv-bossshots-${name}`; await rm(dir, { recursive: true, force: true }); await mkdir(dir, { recursive: true });
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const page = await context.newPage(); const errors = [], frames = [];
@@ -40,13 +42,13 @@ async function scene(name, script) {
     console.log(`${name}: video ${frames.length ? `${frames.length} frames` : 'missing'}; errors ${errors.length}`); errors.forEach(e => console.log('  ', e));
   }
 }
-// wind-up well under way: the decal is most of the way filled
-const windup = (a) => { const b = window.__g.boss(); return b && b.state === 'windup' && b.attack === a && (a !== 'charge' || b.locked) && b.timer < 0.35; };
+// wind-up well under way (the charge: as soon as it locks)
+const windup = (a) => { const b = window.__g.boss(); return b && b.state === 'windup' && b.attack === a && (a === 'charge' ? b.locked : b.timer < 0.35); };
 const queue = (page, move) => page.evaluate(m => { const f = window.__g.bossBrain(); if (f) { f[1].brain.move = m; f[1].brain.substitute = true; } }, move);
 
 await scene('phase1-telegraphs', async ({ page, shot, until }) => {
   await until(() => window.__g.boss()?.state === 'chase', null, 20); await shot('p1-00-intro');
-  for (const [m, file] of [['swipe', 'p1-01-swipe-cone'], ['slam', 'p1-02-pound-ring'], ['charge', 'p1-03-charge-lane-locked']]) {
+  for (const [m, file] of [['swipe', 'p1-01-swipe-windup'], ['slam', 'p1-02-pound-windup'], ['charge', 'p1-03-charge-locked']]) {
     // the charge needs room: the hero waits 8 u in front of him until the lane locks, then sidesteps
     if (m === 'charge') await page.evaluate(() => { const { G, tp } = window.__g; const [e] = window.__g.bossBrain(); tp(e.p.x + Math.sin(e.face) * 8, e.p.z + Math.cos(e.face) * 8); window.__hold = true; });
     await queue(page, m);
@@ -59,7 +61,7 @@ await scene('charge-stun', async ({ page, shot, until }) => {
   // bait: the hero stands in front of the west crate stack with him across the yard; the skilled player sidesteps the locked lane
   await page.evaluate(() => { const { G, tp } = window.__g; const f = window.__g.bossBrain(); const [e, fight] = f; for (const x of G.enemies) if (x !== e) { x.hp = 0; x.down = true; }
     e.p.set(1, e.p.y, 48.5); tp(-6.4, 47.2); window.__hold = true; fight.brain.state = 'chase'; fight.brain.move = 'charge'; fight.brain.substitute = true; });
-  if (await until(() => { const b = window.__g.boss(); return b && b.state === 'windup' && b.attack === 'charge' && b.locked; }, null, 20)) await shot('stun-01-lane-locked-on-bait');
+  if (await until(() => { const b = window.__g.boss(); return b && b.state === 'windup' && b.attack === 'charge' && b.locked; }, null, 20)) await shot('stun-01-charge-locked-on-bait');
   await page.evaluate(() => { window.__hold = false; }); // now the player sidesteps; the lane runs on into the crate stack
   if (await until(() => window.__g.boss()?.state === 'stunned', null, 10)) { await page.waitForTimeout(250); await shot('stun-02-thunk'); await page.waitForTimeout(900); await shot('stun-03-punish'); }
 });
@@ -85,5 +87,31 @@ await scene('ko', async ({ page, shot, until }) => {
   await until(() => window.__g.boss()?.state === 'chase', null, 20);
   await page.evaluate(() => { const [e, f] = window.__g.bossBrain(); e.hp = 20; f.brain.phase = 3; f.brain.state = 'stunned'; f.brain.timer = 2.5; });
   if (await until(() => window.__g.boss()?.state === 'down', null, 25)) { await page.waitForTimeout(350); await shot('ko-01-slowmo'); await page.waitForTimeout(1600); await shot('ko-02-bonked'); }
+});
+// the animals and the brute (all telegraphs are on the attacker now): stand the hero in reach, keep them healthy, and
+// catch each wind-up mid-way, at the lock, and the hit
+await scene('animals', async ({ page, shot, until }) => {
+  await page.evaluate(() => { const { G } = window.__g; window.__hold = true; setInterval(() => { G.hp = G.maxHp; G.alive = true; }, 100); });
+  for (const [who, file, gap] of [['brute', 'brute', 2.2], ['boar', 'boar', 5], ['croc', 'croc', 3.0]]) {
+    const ok = await page.evaluate(({ who, gap }) => {
+      const { G, tp, walkable } = window.__g, demo = window.__ui;
+      let e = G.enemies.find(x => !x.down && (who === 'brute' ? x.kind === 'brute' && x.tag !== 'plantation-foreman' : x.fauna === who));
+      if (!e && who === 'brute' && demo?.spawnOne) { const b = G.enemies.find(x => x.tag === 'plantation-foreman'); const at = [[-30, 30], [10, 20], [-20, 60]].find(([x, z]) => window.__g.walkable(x, z)) ?? [b.p.x - 20, b.p.z]; e = demo.spawnOne('brute', at[0], at[1]); }
+      if (!e && who !== 'brute' && demo?.spawnBeast) e = demo.spawnBeast(who, 96000 + (who === 'croc' ? 1 : 0));
+      if (!e) return false;
+      // bystanders step out of shot (removed, not knocked out: the foreman's KO banner must not cover the scene)
+      // (parked far off and asleep, not removed: their pockets stay in the raid ledger)
+      for (const o of G.enemies) if (o !== e && Math.hypot(o.p.x - e.p.x, o.p.z - e.p.z) < 40) { o.wakeAt = 1e9; o.p.set(o.p.x + 400, o.p.y, o.p.z); }
+      const spot = Array.from({ length: 24 }, (_, i) => ({ x: e.p.x + Math.sin(i * Math.PI / 12) * gap, z: e.p.z + Math.cos(i * Math.PI / 12) * gap })).find(p => walkable(p.x, p.z));
+      if (!spot) return false; tp(spot.x, spot.z); e.wakeAt = 0; if (e.state === 'patrol') e.t = 0; window.__who = e.id; return true;
+    }, { who, gap });
+    if (!ok) { console.log(`animals: no ${who} in this raid`); continue; }
+    const wind = (k) => { const e = window.__g.G.enemies.find(x => x.id === window.__who); return e && e.state === 'windup' && e.t < (1 - k) * ({ brute: 1.0, boar: 0.9, croc: 0.6 }[window.__whoKind] ?? 0.8); };
+    await page.evaluate(w => { window.__whoKind = w; }, who);
+    if (await until(wind, 0.45, 20)) await shot(`${file}-01-windup`);
+    if (await until(wind, 0.85, 5)) await shot(`${file}-02-lock`);
+    if (await until(() => { const e = window.__g.G.enemies.find(x => x.id === window.__who); return e && !['windup', 'patrol', 'notice'].includes(e.state); }, null, 5)) { await page.waitForTimeout(150); await shot(`${file}-03-hit`); }
+    await page.waitForTimeout(800);
+  }
 });
 await browser.close();

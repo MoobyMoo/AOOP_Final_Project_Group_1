@@ -2,7 +2,7 @@
 // wild monkey = keeps distance, throws an out-and-back banana boomerang, rooted until it returns;
 // bandit = "!" notice cue, chases, swipe steals a loose pack item, flees to camp;
 // brute = slow, 0.9 s flashing wind-up with a ground ring, 2.6 u slam (also smashes breakable walls);
-// the Sleeper = sleeps (3 Z's), noise pops Z's, roars, aims a stripe, charges until he rams something; only stunned hits count.
+// the Sleeper = sleeps (3 Z's), noise pops Z's, roars, crouches and aims (dust, a glint at the lock), charges until he rams something; only stunned hits count.
 // Activation: only enemies within 32 u think; at most 6 engaged at once. No wind-up may start off-screen (advisor 15).
 import * as THREE from "three";
 import { G, V, flat, type Enemy } from "../core/state";
@@ -31,7 +31,7 @@ import { BOSS_PROPS } from '../world/map/grove';
 import { seedEnemyInventory } from '../loot/bodies';
 import { armEnemy, stepGunner } from './gunners';
 import { AI_PRESETS, type Faction } from './factions';
-import { threatCue } from './telegraph';
+import { threatCue, impactRing, updateTells, clearTells } from './telegraph';
 
 const bossBrains = new Map<Enemy, BossBrain>();
 export { bossDamage, enemyHearingRange } from './boss';
@@ -61,32 +61,13 @@ const markTex = cueCanvas((x) => {
   x.beginPath(); x.moveTo(34, 78); x.lineTo(58, 98); x.lineTo(60, 80); x.closePath(); x.fill();                  // hide the outline where the tail joins
   x.fillStyle = "#2a1a12"; x.font = "bold 72px Trebuchet MS"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("!", 70, 60);
 });
-const windTex = cueCanvas((x) => {
-  x.translate(64, 64); x.fillStyle = "#e8402e"; x.strokeStyle = "#2a1a12"; x.lineWidth = 9;
-  x.beginPath(); for (let i = 0; i < 20; i++) { const a = (i / 20) * Math.PI * 2 - Math.PI / 2, r = i % 2 ? 36 : 56; x.lineTo(Math.cos(a) * r, Math.sin(a) * r); } x.closePath(); x.stroke(); x.fill();
-  x.strokeStyle = "#fff6e0"; x.lineWidth = 9;                                                                   // three claw slashes
-  for (const o of [-17, 0, 17]) { x.beginPath(); x.moveTo(o + 10, -22); x.quadraticCurveTo(o + 2, 0, o - 12, 22); x.stroke(); }
-});
-const windMat = new THREE.SpriteMaterial({ map: windTex, depthTest: false });
-const windMarks = new WeakMap<Enemy, THREE.Sprite>();
 /** the attack-ready cue: pops in when a wind-up starts, swells and beats faster until the hit lands */
-function windCue(e: Enemy) {
-  const boss = bossBrains.get(e);
-  if (!boss) { threatCue(e, ENEMY.sleeper.aim * 0.5); return; } // everyone but the foreman: ai/telegraph.ts (screen-sized symbol, charge lanes)
-  let m = windMarks.get(e);
-  const total = windupTime(boss.attack, boss.phase); // the foreman keeps his head cue plus his ground decals (ai/bossfight.ts)
-  const on = !e.down && e.active && (e.state === "windup" || (e.kind === "sleeper" && e.state === "aim" && e.t < total));
-  if (!on) { if (m) m.visible = false; return; }
-  if (!m) { m = new THREE.Sprite(windMat); m.renderOrder = 22; m.center.copy(CUE_CENTER); e.rig.root.add(m); windMarks.set(e, m); }
-  if (e.alertMark) e.alertMark.visible = false;
-  const k = Math.min(1, Math.max(0, 1 - e.t / total)), pop = Math.min(1, k / 0.12), c = pop - 1, over = 1 + 2.7 * c * c * c + 1.7 * c * c;
-  m.position.set(0, e.rig.bounds.height + CUE_Y, 0); m.scale.setScalar(Math.max(0.01, over * (0.8 + 0.3 * k) + Math.sin(k * k * 34) * 0.07 * pop)); m.visible = true;
-}
+function windCue(e: Enemy) { threatCue(e, ENEMY.sleeper.aim * 0.5); } // everyone, the foreman too: ai/telegraph.ts (the small symbol, the tells at the attacker; no ground marks)
 const zTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d")!; x.fillStyle = "#e8f2ff"; x.strokeStyle = "#3a4a6a"; x.lineWidth = 5; x.font = "bold 50px Trebuchet MS"; x.textAlign = "center"; x.textBaseline = "middle"; x.strokeText("Z", 32, 34); x.fillText("Z", 32, 34); return new THREE.CanvasTexture(c); })();
 
 export function spawnEnemies(set: number) {
   sharedAlerts.clear();
-  bossBrains.clear(); resetBossFight();
+  bossBrains.clear(); resetBossFight(); clearTells();
   for (const e of G.enemies) e.rig.dispose(); G.enemies = [];
   // the demo slice rolls its encounters once per raid (G1.5 population pass, A05); the full map keeps its two patrol sets
   const demo = DEMO ? demoSpawns(G.rng) : null; G.encounters = demo ? demo.rolled.map((r) => ({ id: r.id, count: r.count })) : [];
@@ -127,6 +108,14 @@ export function spawnDummy(x: number, z: number, hp = 48): Enemy {
   const rig = createRig("monkey", { kind: "bandit", seed: 7 });
   const e: Enemy = { id: nextId++, kind: "bandit", rig, p: V(x, z, standHeight(x, z)), vel: new THREE.Vector3(), face: Math.PI, hp, max: hp, state: "patrol", t: 0, actionT: 0, home: V(x, z), path: [], repath: 0, flash: 0,
     stolen: [], carry: [], zs: 3, quiet: 0, lastSeen: null, lostT: 0, rang: null, active: false, down: false, downT: 0, wakeAt: 1e9 };
+  rig.root.position.copy(e.p); G.stage.scene.add(rig.root); G.enemies.push(e); return e;
+}
+/** dev and captures only (ui/devhooks.ts): one plain enemy of a kind at a point, awake now (tools/bossshots.mjs puts a
+ *  brute next to the hero to film its slam tell) */
+export function spawnOne(kind: Enemy["kind"], x: number, z: number): Enemy {
+  const rig = createRig(kind === "brute" || kind === "sleeper" ? "gorilla" : "monkey", { kind, seed: 77 }), st = ENEMY[kind];
+  const e: Enemy = { id: nextId++, kind, rig, p: V(x, z, standHeight(x, z)), vel: new THREE.Vector3(), face: 0, hp: st.hp, max: st.hp, state: "patrol", t: 0, actionT: 0, home: V(x, z), path: [], repath: 0, flash: 0,
+    stolen: [], carry: [], zs: 3, quiet: 0, lastSeen: null, lostT: 0, rang: null, active: false, down: false, downT: 0, wakeAt: G.raidT };
   rig.root.position.copy(e.p); G.stage.scene.add(rig.root); G.enemies.push(e); return e;
 }
 export function spawnFaction(x: number, z: number, faction: Faction, gun: string, group: string, melee = false) {
@@ -318,7 +307,7 @@ export function updateEnemies(dt: number) {
   }
   separate();
   updateRangs(dt);
-  updatePuddles(dt);
+  updatePuddles(dt); updateTells(dt);
 }
 function poseRig(e: Enemy, dt: number) {
   const r = e.rig; r.root.position.copy(e.p);
@@ -449,16 +438,13 @@ function brute(e: Enemy, dt: number, d: number) {
       goTo(e, G.pp.x, G.pp.z, s.speed, dt);
       if (d < s.slam - 0.2 && onScreen(e.p)) {
         e.state = "windup"; e.t = s.wind; e.vel.set(0, 0, 0); sfx("windup");
-        if (!e.ring) { e.ring = new THREE.Mesh(new THREE.RingGeometry(s.slam - 0.25, s.slam, 48), new THREE.MeshBasicMaterial({ color: "#ff7a2a", transparent: true, opacity: 0.8, depthWrite: false })); e.ring.rotation.x = -Math.PI / 2; e.ring.renderOrder = 3; G.stage.scene.add(e.ring); const fill = new THREE.Mesh(new THREE.CircleGeometry(s.slam, 48), new THREE.MeshBasicMaterial({ color: "#ff7a2a", transparent: true, opacity: 0.25, depthWrite: false })); fill.name = "fill"; e.ring.add(fill); }
-        e.ring.visible = true; e.ring.position.set(e.p.x, e.p.y + 0.06, e.p.z);
       }
       if (d > 22) { e.lostT += dt; if (e.lostT > 3) e.state = "return"; } else e.lostT = 0;
       break;
     case "windup": {
-      const k = 1 - e.t / s.wind; const fill = e.ring!.getObjectByName("fill") as THREE.Mesh; fill.scale.setScalar(Math.max(0.05, k)); (e.ring!.material as THREE.MeshBasicMaterial).opacity = 0.5 + Math.abs(Math.sin(G.time * 18)) * 0.4;
-      // (no body strobe: the ground ring + the red windup cue carry the telegraph; strobing kept the dark brute pale grey)
+      // (no ground ring: fists up, dust at his feet and the lock glint carry the telegraph, ai/telegraph.ts)
       if (e.t <= 0) {
-        e.state = "slam"; e.t = 0.25; e.ring!.visible = false; sfx("slam"); G.stage.trauma = Math.min(1, G.stage.trauma + 0.45); burst(e.p.clone().setY(0.3), 22, "#c9a46a", 1.4, 2.2);
+        e.state = "slam"; e.t = 0.25; impactRing(e.p, s.slam + 0.3); sfx("slam"); G.stage.trauma = Math.min(1, G.stage.trauma + 0.45); burst(e.p.clone().setY(0.3), 22, "#c9a46a", 1.4, 2.2);
         if (flat(e.p, G.pp) < s.slam + 0.3 && los(e.p.x, e.p.z, G.pp.x, G.pp.z)) hurtPlayer(e.p, "slam", s.dmg);
         for (const g of gates) if (g.hp !== undefined && !g.open && Math.hypot(g.x - e.p.x, g.z - e.p.z) < s.slam + 1.5 + g.w * 0.25) hitWall(g.id, 3, V(g.x, g.z, 1)); // the slam smashes breakable walls and boarded doors
         for (const o of G.enemies) if (o !== e && !o.down && flat(o.p, e.p) < s.slam) damage(o, 20, "slam", o.p.clone().sub(e.p).setY(0).normalize());
@@ -482,10 +468,9 @@ function sleeper(e: Enemy, dt: number, d: number) {
       break;
     case "roar": e.face = Math.atan2(G.pp.x - e.p.x, G.pp.z - e.p.z); if (e.t <= 0) { e.state = "aim"; e.t = s.aim; } break;
     case "aim": {
-      if (!inHollow || !G.alive) { e.state = "back"; if (e.stripe) e.stripe.visible = false; break; }
+      if (!inHollow || !G.alive) { e.state = "back"; break; }
       if (e.t > s.aim * 0.5) e.face = Math.atan2(G.pp.x - e.p.x, G.pp.z - e.p.z);
-      stripe(e, e.t < s.aim * 0.5);
-      if (e.t <= 0) { if (e.stripe) e.stripe.visible = false; e.state = "charge"; e.t = 2.2; }
+      if (e.t <= 0) { e.state = "charge"; e.t = 2.2; }
       break;
     }
     case "charge": {
@@ -509,15 +494,6 @@ function sleeper(e: Enemy, dt: number, d: number) {
       if (inHollow && G.alive && d < 13) { e.state = "aim"; e.t = s.aim; }
       break;
   }
-}
-function stripe(e: Enemy, locked: boolean) {
-  if (!e.stripe) {
-    const g = new THREE.PlaneGeometry(1.9, 1); g.translate(0, 0.5, 0);
-    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: "#ff9a3a", transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide }));
-    m.rotation.x = Math.PI / 2; m.scale.y = 16; m.renderOrder = 3; e.stripe = new THREE.Group(); e.stripe.add(m); G.stage.scene.add(e.stripe);
-  }
-  e.stripe.visible = true; e.stripe.position.set(e.p.x, e.p.y + 0.06, e.p.z); e.stripe.rotation.set(0, e.face, 0);
-  ((e.stripe.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = locked ? 0.8 : 0.3 + Math.abs(Math.sin(G.time * 16)) * 0.3;
 }
 function updateBoss(e: Enemy, dt: number) {
   const brain = bossBrains.get(e)!;

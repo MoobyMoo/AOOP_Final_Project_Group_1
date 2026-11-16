@@ -1,19 +1,16 @@
-// Attack telegraphs that read at any depth (G1.5 council fix round, track C). The judges could not find the boar's
-// windup in c04 or the croc's in g09b: the cue was a world-sized sprite whose pop-in was timed to the wild monkey's
-// 0.55 s windup, so on the boar's 0.8 s windup it sat at scale 0.01 for its first 0.25 s, and nothing marked where a
-// charge or a bite would land. Now:
-//  - the cue is a constant SYMBOL_PX symbol on screen (sizeAttenuation off), whatever the camera distance or ADS FOV,
-//    drawn over foliage and water (no depth test), beside the health bar rather than on it (the bar is 58 px wide,
-//    centred on the head; the symbol sits to the right of its end), and timed from the windup it actually belongs to.
-//    The shape says what is coming: claw slashes for a bite, a charge or a swing; a crosshair for a gun about to fire.
-//  - a charge or a bite also marks the ground it will sweep: a lane from the animal along its facing, as long as the
-//    charge can run (the boar) or the jaws reach (the croc). It fills from the animal outward over the windup, so the
-//    timing reads, and stays up through the charge itself.
-// The foreman keeps his own telegraphs (ai/boss.ts, the boss pass); this file never touches the boss.
+// Attack telegraphs (G1.5 council fix round, track C; reworked in the boss pass at the owner's direction: "for the attack
+// areas we shouldn't use actual line indicators for the gorilla ground pounds, boar charges etc., it makes the game look
+// kinda cheap"). Duckov draws no ground decals or aim lasers either (research/duckov-re/BOSS_FINDINGS.md 1.8): its
+// telegraphs live in animation, sound and effects. So here, every tell is on the attacker, in the cartoon world:
+//  - a small constant SYMBOL_PX symbol beside the health bar (sizeAttenuation off, over foliage and water): claw slashes
+//    for a bite, a charge or a swing; a crosshair for a gun about to fire. Timed from the windup it belongs to
+//  - the anticipation pose and its sound live with each animal (ai/fauna.ts, ai/enemies.ts, ai/bossfight.ts); the shared
+//    effects are here: dust kicked up at the attacker's feet while it winds up, water ripples round a surfacing croc, a
+//    glint (a white flash on the body and a star at eye level) the instant the attack locks, and the impact dust ring,
+//    which only ever appears where a hit has already landed. Nothing is ever drawn on the floor ahead of an attack
 import * as THREE from "three";
 import { G, type Enemy } from "../core/state";
-import { walkable } from "../world/grid";
-import { FAUNA } from "./fauna";
+import { burst as puff } from "../../fx";
 
 /** the symbol's height on a 1080-line screen (the judges' 28-36 px) */
 export const SYMBOL_PX = 32;
@@ -35,42 +32,51 @@ const gunTex = cueCanvas((x) => { burst(x); x.lineWidth = 8; x.beginPath(); x.ar
 const clawMat = new THREE.SpriteMaterial({ map: clawTex, depthTest: false, depthWrite: false, sizeAttenuation: false, toneMapped: false });
 const gunMat = new THREE.SpriteMaterial({ map: gunTex, depthTest: false, depthWrite: false, sizeAttenuation: false, toneMapped: false });
 
-/** a lane texture: a soft-edged band with chevrons pointing down the lane (canvas top = the far end) */
-const laneTex = (() => {
-  const c = document.createElement("canvas"); c.width = 64; c.height = 64; const x = c.getContext("2d")!;
-  const g = x.createLinearGradient(0, 0, 64, 0); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(0.12, "rgba(255,255,255,0.9)"); g.addColorStop(0.88, "rgba(255,255,255,0.9)"); g.addColorStop(1, "rgba(255,255,255,0)");
-  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
-  x.globalCompositeOperation = "destination-out"; x.lineWidth = 9; x.lineJoin = "round"; x.strokeStyle = "rgba(0,0,0,0.55)";
-  x.beginPath(); x.moveTo(12, 46); x.lineTo(32, 22); x.lineTo(52, 46); x.stroke();
-  const t = new THREE.CanvasTexture(c); t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
-})();
-const laneGeo = (() => { const g = new THREE.PlaneGeometry(1, 1); g.translate(0, 0.5, 0); g.rotateX(Math.PI / 2); return g; })(); // a unit lane from z 0 to 1, flat
-
-type Cue = { sprite: THREE.Sprite; state: string; total: number; lane?: THREE.Group; back?: THREE.Mesh; fill?: THREE.Mesh; len: number; after: number };
+type Cue = { sprite: THREE.Sprite; state: string; total: number; locked: boolean; dustT: number };
 const cues = new WeakMap<Enemy, Cue>();
 const ws = new THREE.Vector3();
 
-function makeLane(e: Enemy, width: number): Pick<Cue, "lane" | "back" | "fill"> {
-  const lane = new THREE.Group(); lane.name = "telegraphLane"; lane.renderOrder = 3;
-  const mk = (opacity: number, y: number) => { const m = new THREE.Mesh(laneGeo, new THREE.MeshBasicMaterial({ map: laneTex.clone(), color: "#ff5a2c", transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.position.y = y; m.scale.x = width; m.renderOrder = 3; lane.add(m); return m; };
-  const back = mk(0.3, 0.07), fill = mk(0.62, 0.08);
-  e.rig.root.add(lane); return { lane, back, fill };
+// ---------------------------------------------------------------- shared diegetic effects
+const starTex = cueCanvas((x) => {
+  x.translate(64, 64); x.fillStyle = "#fffbe6"; x.beginPath();
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2, r = i % 2 ? 12 : 56; x.lineTo(Math.cos(a) * r, Math.sin(a) * r); } x.closePath(); x.fill();
+});
+const starMat = new THREE.SpriteMaterial({ map: starTex, depthTest: false, depthWrite: false, toneMapped: false, transparent: true });
+type Fx = { obj: THREE.Object3D; t: number; life: number; tick: (k: number) => void };
+const fxs: Fx[] = [];
+/** the attack has locked: a white flash on the body and a star that pops at eye level and fades (0.3 s) */
+export function glint(e: Enemy, at?: THREE.Vector3) {
+  e.flash = Math.max(e.flash, 0.14);
+  const s = new THREE.Sprite(starMat.clone()); s.renderOrder = 23;
+  const p = at ?? e.p.clone().setY(e.p.y + e.rig.bounds.height * 0.86).add(new THREE.Vector3(Math.sin(e.face) * 0.35, 0, Math.cos(e.face) * 0.35));
+  s.position.copy(p); G.stage.scene.add(s);
+  fxs.push({ obj: s, t: 0, life: 0.3, tick: (k) => { const z = Math.sin(Math.min(1, k * 2.2) * Math.PI / 2) * (1 - k * 0.4); s.scale.setScalar(0.9 * z); (s.material as THREE.SpriteMaterial).opacity = 1 - k * k; s.material.rotation = k * 1.2; } });
 }
-/** how far the boar's charge would run from here along its facing (it stops at chargeLen or where the ground ends) */
-function chargeReach(e: Enemy) {
-  const fx = Math.sin(e.face), fz = Math.cos(e.face), max = FAUNA.boar.chargeLen; let d = 0;
-  while (d < max && walkable(e.p.x + fx * (d + 0.8), e.p.z + fz * (d + 0.8))) d += 0.5;
-  return Math.max(1.2, Math.min(max, d + 0.6));
+/** dust kicked up at a point (a hoof scrape, knuckles digging in, feet planting): small and brown, at the attacker */
+export function dust(at: THREE.Vector3, n = 4, back?: { x: number; z: number }) {
+  const p = at.clone().setY(at.y + 0.15); if (back) { p.x -= back.x * 0.5; p.z -= back.z * 0.5; }
+  puff(p, n, "#b89a6a", 0.55, 1.2);
 }
-function setLane(c: Cue, len: number, k: number, alpha: number) {
-  if (!c.lane || !c.back || !c.fill) return;
-  c.lane.visible = alpha > 0.01; if (!c.lane.visible) return;
-  const s = c.lane.parent ? c.lane.parent.getWorldScale(ws).x || 1 : 1;
-  c.lane.scale.setScalar(1 / s);
-  const pulse = 0.75 + 0.25 * Math.abs(Math.sin(G.time * 14));
-  c.back.scale.z = len; (c.back.material as THREE.MeshBasicMaterial).opacity = 0.3 * alpha * pulse; (c.back.material as THREE.MeshBasicMaterial).map!.repeat.set(1, len / 1.1);
-  const fl = Math.max(0.05, len * k); c.fill.scale.z = fl; (c.fill.material as THREE.MeshBasicMaterial).opacity = 0.62 * alpha; (c.fill.material as THREE.MeshBasicMaterial).map!.repeat.set(1, fl / 1.1);
+const ringGeo = new THREE.RingGeometry(0.82, 1, 40).rotateX(-Math.PI / 2);
+/** a ring on the water round a surfacing croc (at the croc, never ahead of it) */
+export function ripple(at: THREE.Vector3, y: number, size = 1.2) {
+  const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: "#e8fbff", transparent: true, opacity: 0.6, depthWrite: false })); m.position.set(at.x, y + 0.03, at.z); m.renderOrder = 2; G.stage.scene.add(m);
+  fxs.push({ obj: m, t: 0, life: 0.7, tick: (k) => { m.scale.setScalar(0.3 + size * k); (m.material as THREE.MeshBasicMaterial).opacity = 0.6 * (1 - k); } });
 }
+/** the impact itself, after the hit has landed: a cartoon dust ring that bursts out from the point of impact */
+export function impactRing(at: THREE.Vector3, radius: number, color = "#c9a46a") {
+  const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.75, depthWrite: false })); m.position.set(at.x, at.y + 0.08, at.z); m.renderOrder = 2; G.stage.scene.add(m);
+  fxs.push({ obj: m, t: 0, life: 0.38, tick: (k) => { m.scale.setScalar(radius * (0.25 + 0.75 * Math.sqrt(k))); (m.material as THREE.MeshBasicMaterial).opacity = 0.75 * (1 - k); } });
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; puff(at.clone().add(new THREE.Vector3(Math.cos(a) * radius * 0.6, 0.2, Math.sin(a) * radius * 0.6)), 2, color, 0.6, 1.4); }
+}
+/** once a frame (ai/enemies.ts updateEnemies) */
+export function updateTells(dt: number) {
+  for (let i = fxs.length - 1; i >= 0; i--) {
+    const f = fxs[i]; f.t += dt; const k = Math.min(1, f.t / f.life); f.tick(k);
+    if (k >= 1) { f.obj.removeFromParent(); const m = f.obj as THREE.Mesh; if (m.material) (m.material as THREE.Material).dispose(); fxs.splice(i, 1); }
+  }
+}
+export const clearTells = () => { for (const f of fxs) f.obj.removeFromParent(); fxs.length = 0; };
 
 // Track B's notices (ui/hud.ts: the toast slot, which in a fight holds the compact completion notice, and the banner)
 // sit at the top centre. A cue under one would be hidden by it, so while one is on screen a cue that would meet it
@@ -104,21 +110,15 @@ function windupOf(e: Enemy, sleeperAim: number): "claw" | "gun" | null {
   if (e.kind === "sleeper" && e.state === "aim" && e.t < sleeperAim) return "claw";
   return null;
 }
-/** run e's telegraph for this frame (ai/enemies.ts windCue, for everyone but the boss) */
+/** run e's telegraph for this frame (ai/enemies.ts windCue, for everyone, the foreman included): the symbol, plus the
+ *  shared world tells for the animals and the brute (the boar's hoof dust, the croc's ripples, the brute's foot dust,
+ *  the glint when the attack locks: the last 0.22 s, or the Sleeper's locked half) */
 export function threatCue(e: Enemy, sleeperAim: number) {
   const kind = windupOf(e, sleeperAim);
   let c = cues.get(e);
-  const lane = e.fauna === "boar" || e.fauna === "croc";
-  if (!kind) {
-    if (c) {
-      c.sprite.visible = false; c.state = "";
-      // the boar's lane stays up through the charge it marked, then fades
-      if (c.lane) { if (e.fauna === "boar" && e.state === "charge" && !e.down) { c.after = 1; setLane(c, c.len, 1, 1); } else { c.after = Math.max(0, c.after - 1 / 18); setLane(c, c.len, 1, c.after); } }
-    }
-    return;
-  }
-  if (!c) { const sprite = new THREE.Sprite(clawMat); sprite.renderOrder = 22; e.rig.root.add(sprite); c = { sprite, state: "", total: 1, len: 0, after: 0 }; if (lane) Object.assign(c, makeLane(e, e.fauna === "croc" ? 1.7 : 1.4)); cues.set(e, c); }
-  if (c.state !== e.state) { c.state = e.state; c.total = e.kind === "sleeper" && e.state === "aim" ? sleeperAim : Math.max(0.05, e.t); } // timed from this windup's own length
+  if (!kind) { if (c) { c.sprite.visible = false; c.state = ""; c.locked = false; } return; }
+  if (!c) { const sprite = new THREE.Sprite(clawMat); sprite.renderOrder = 22; e.rig.root.add(sprite); c = { sprite, state: "", total: 1, locked: false, dustT: 0 }; cues.set(e, c); }
+  if (c.state !== e.state) { c.state = e.state; c.locked = false; c.dustT = 0; c.total = e.kind === "sleeper" && e.state === "aim" ? sleeperAim : Math.max(0.05, e.t); } // timed from this windup's own length
   if (e.alertMark) e.alertMark.visible = false;
   const k = Math.min(1, Math.max(0, 1 - e.t / c.total)), pop = Math.min(1, k / 0.12 + 0.35), q = pop - 1, over = 1 + 2.7 * q * q * q + 1.7 * q * q;
   // pixel size: with sizeAttenuation off a sprite's screen height is scale * P[1][1] * H / 2 (three's sprite shader)
@@ -128,5 +128,15 @@ export function threatCue(e: Enemy, sleeperAim: number) {
   c.sprite.material = kind === "gun" ? gunMat : clawMat;
   c.sprite.center.set(0.5 - OFF_X / SPRITE_PX, 0.5 - clearOfNotices(e, innerHeight / 1080) / SPRITE_PX);
   c.sprite.position.set(0, (e.rig.bounds.height + 0.35) / parent, 0); c.sprite.scale.set(sc, sc, 1); c.sprite.visible = true;
-  if (lane) { c.len = e.fauna === "boar" ? chargeReach(e) : FAUNA.croc.reach + 0.7; c.after = 1; setLane(c, c.len, k, 1); }
+  if (kind !== "claw" || e.tag === "plantation-foreman") return; // guns have their muzzle glint (ai/gunners.ts); the foreman runs his own tells
+  // world tells at the attacker
+  const fx = Math.sin(e.face), fz = Math.cos(e.face), dt = 1 / 60;
+  c.dustT -= dt;
+  if (c.dustT <= 0) {
+    if (e.fauna === "boar") { c.dustT = 0.13; dust(e.p, 3, { x: fx, z: fz }); } // hooves scraping, dirt thrown back
+    else if (e.fauna === "croc") { c.dustT = 0.22; ripple(e.p, e.p.y, 1.1 + k * 0.6); }
+    else if (e.kind === "brute" || e.kind === "sleeper") { c.dustT = 0.16; dust(e.p.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.4, 0, (Math.random() - 0.5) * 1.4)), 2); }
+  }
+  const lockAt = e.kind === "sleeper" ? 0.5 : Math.max(0, 1 - 0.22 / c.total);
+  if (!c.locked && k >= lockAt) { c.locked = true; glint(e); }
 }

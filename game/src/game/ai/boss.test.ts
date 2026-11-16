@@ -53,7 +53,7 @@ run(brain, view(), 0.05); check(st(brain) === 'roar' && brain.introduced, 'the f
 run(brain, view(), BOSS.introTime - 0.1); check(st(brain) === 'roar', 'no attack during the intro');
 const first = run(brain, view(), 0.12);
 check(st(brain) === 'windup' && brain.attack === 'swipe', 'phase 1 opens with the swipe at close range');
-check(first.some(e => e.type === 'windup' && e.attack === 'swipe'), 'wind-up event (decal, bark, sound) before the hit');
+check(first.some(e => e.type === 'windup' && e.attack === 'swipe'), 'wind-up event (pose, bark, sound, dust) before the hit');
 check(bossMarker(brain, { x: 2, z: 3 }).x === 2, 'spotted marker moves');
 const lockYaw = brain.lockedYaw;
 check(!run(brain, view({ target: { x: 2, z: 0 } }), windupTime('swipe', 1) - 0.1).some(e => e.type === 'attack'), 'no early swipe');
@@ -62,7 +62,7 @@ check(run(brain, view(), 0.2).some(e => e.type === 'attack' && e.attack === 'swi
 check(st(brain) === 'recover' && brain.timer >= 0.5, 'clear recovery after the swipe');
 check(brain.move === 'charge', 'the pattern advances: swipe, then charge');
 
-// ---- hit areas (what the decal shows is what lands)
+// ---- hit areas (where he faces and what he winds up is what lands)
 check(inAttackArea('swipe', { x: 0, z: 0 }, 0, { x: 0, z: 0 }, { x: 0, z: 2.5 }), 'swipe hits in front');
 check(!inAttackArea('swipe', { x: 0, z: 0 }, 0, { x: 0, z: 0 }, { x: 0, z: -2.5 }), 'swipe misses behind');
 check(!inAttackArea('slam', { x: 0, z: 0 }, 0, { x: 0, z: 0 }, { x: 4.6, z: 0 }), 'slam misses outside the ring');
@@ -76,7 +76,7 @@ const lock = run(c, view({ target: { x: 1, z: 9 } }), BOSS.charge.aim[0]);
 check(lock.some(e => e.type === 'lock') && c.locked, 'then locks with a cue');
 const yaw = c.lockedYaw; run(c, view({ target: { x: -3, z: 9 } }), 0.2);
 check(c.lockedYaw === yaw, 'a locked lane never turns');
-run(c, far, 0.2); check(st(c) === 'active', 'charge runs after the lock');
+run(c, far, BOSS.charge.lock - 0.15); check(st(c) === 'active', 'charge runs after the lock');
 bossChargeBlocked(c);
 check(st(c) === 'stunned' && c.timer === BOSS.chargeStun && c.stats.stuns.charge === 1, 'charging into something solid stuns him for 2.8 s');
 check(stepBoss(c, far, 0.01).some(e => e.type === 'stun'), 'stun event reaches the world');
