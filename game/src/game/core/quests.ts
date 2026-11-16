@@ -164,7 +164,7 @@ export const QUESTS: QuestDef[] = [
     hint: "Peel Gang's camp is west of the palms. They travel in threes. So do the bruises." },
   { id: "radio_flare", giver: "radio", title: "Signal Fire", turnIn: "home", requires: ["radio_static"],
     brief: "Read the Rum Runners' IOU at the cove, then bring 2 Springs and 1 Scrap Tin for a flare.",
-    offer: ["The Rum Runners land at Smuggler's Cove when they see a green flare.", "Bring springs for the trigger and a tin for the casing. And find their IOU. I want to know who owes pirates money."],
+    offer: ["The Rum Runners' ship sits off Smuggler's Cove. They watch for a green flare. Green means a friend, not a target.", "Bring springs for the trigger and a tin for the casing. And find their IOU. I want to know who owes pirates money."],
     progress: "The IOU's at the smugglers' picnic on the cove sand. Springs and tins are junk. Junk is everywhere.",
     done: ["One cove signal flare. Keep it in your stash and the pod can drop you at the cove.", "Don't light it indoors."],
     tasks: [

@@ -47,6 +47,7 @@ import { placeItem } from "../loot/raidloot";
 import { storyRaidStart, storyStep } from "../story/raid";
 import { tutorialRaid } from "./quests";
 import { startVisitors, updateVisitors } from '../ai/raid-events';
+import { setRaidMap, type MapId } from '../ai/encounters';
 
 const QS = new URLSearchParams(location.search);
 /** ?seed= is the world seed: map scatter, crate sockets and patrol set all derive from it (the bot has ?botseed=) */
@@ -77,11 +78,12 @@ export function buildRaidWorld() {
 export type RaidResult = { raidId: string; how: "hatch" | "raft" | "tunnel" | "boat" | "bonked"; kept: string[]; lost: string[]; bonus: number; raidT: number; log: typeof G.log };
 let onEnd: (r: RaidResult) => void = () => {};
 /** how this raid was entered (core/deployment.ts): the entry group picks the spawn, the title is the arrival banner */
-export type RaidEntry = { entryGroup?: string; title?: string };
+export type RaidEntry = { entryGroup?: string; title?: string; map?: MapId };
 /** the last spawn choice (tests, captures): which candidate, its enemy clearance, and any fallback taken */
 export let lastSpawn: SpawnPick | null = null;
 export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   if (G.bot) { botTelemetry.raidId = G.save.raids; botTelemetry.outcome = undefined; botTelemetry.combatEvents = []; }
+  setRaidMap(entry.map); // the region's roster (ai/encounters.ts): every demo destination is Ground Zero
   onEnd = end; buildRaidWorld(); G.stage.setScene(raidScene); initFx(raidScene, G.stage.camera);
   G.scene = "raid"; G.raidT = 0; G.alive = true; resetSeeThrough(); G.seed = (Math.imul(WORLD_SEED, 2654435761) + G.save.raids * 7919 + 13) >>> 0; G.rng = mulberry32(G.seed);
   // props are rebuilt each raid because doors/walls depend on the save (cheap: a few dozen meshes)
