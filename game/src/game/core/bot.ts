@@ -54,7 +54,7 @@ const dead = (enemy: BotView["enemies"][number]) => enemy.hp <= 0 || ["defeat", 
 export const BOT_POLICY = {
   demo: { baseContainers: 8, containersPerGreed: 8, returnSeconds: 165 },
   full: { baseContainers: 3, containersPerGreed: 9, returnSeconds: 270 },
-  boss: { minGreed: 0.75, ammo: 96, healing: 60, healthFraction: 0.8, combatHealingFraction: 0.4, containers: 8, areas: 3, unpreparedContainers: 6, unpreparedMelee: true, preparedEscortFirst: true, preparedRangedDodge: true, approachRange: 40, safetyMargin: 2, routeReturnSeconds: 240 },
+  boss: { minGreed: 0.75, ammo: 96, healing: 60, healthFraction: 0.8, combatHealingFraction: 0.4, containers: 8, areas: 3, unpreparedContainers: 6, unpreparedMelee: true, preparedEscortFirst: true, preparedRangedDodge: true, approachRange: 40, safetyMargin: 2, finishFightSeconds: 60, routeReturnSeconds: 240 },
   melee: { approachRange: 9, mobileWildRange: 8, stamina: 20 },
   navigation: { repairStep: 0.125, repairNodes: 6000, bridgeCells: 3 },
 } as const;
@@ -588,7 +588,10 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
     const doors: Goal[] = (v.gates ?? []).filter(gate => !gate.open && gate.usable && !gate.breakable && distance(v.player, gate) < 12).flatMap(gate => [-1, 1].map(side => ({ ...gate, x: gate.x + gate.nx * side * 1.3, z: gate.z + gate.nz * side * 1.3, kind: "door" as const })));
     const pacing = v.demo ? BOT_POLICY.demo : BOT_POLICY.full;
     const bossObjective = !!v.bossRoute && greed >= BOT_POLICY.boss.minGreed && v.enemies.some(enemy => enemy.boss && !dead(enemy));
-    if ((!bossObjective && opened >= pacing.baseContainers + Math.round(greed * pacing.containersPerGreed)) || v.raidT >= (bossObjective ? BOT_POLICY.boss.routeReturnSeconds : pacing.returnSeconds) || (v.player.hearts <= 1 && smoothies === 0 && !input.heal && v.bossRoute !== 'unprepared')) extracting = true;
+    // a prepared bot finishes the foreman fight it started (G1.5 boss pass: 60-120 s fights): the return timer waits up to
+    // finishFightSeconds while he is alive, engaged, inside his leash and the bot is above 40% health
+    const midFight = v.bossRoute !== 'unprepared' && bossTactics && v.enemies.some(enemy => enemy.boss && !dead(enemy) && engagedBosses.has(enemy.id) && distance(v.player, enemy) < BOSS.leash) && (v.player.hp ?? 100) > (v.player.maxHp ?? 100) * 0.4;
+    if ((!bossObjective && opened >= pacing.baseContainers + Math.round(greed * pacing.containersPerGreed)) || v.raidT >= (bossObjective ? BOT_POLICY.boss.routeReturnSeconds + (midFight ? BOT_POLICY.boss.finishFightSeconds : 0) : pacing.returnSeconds) || (v.player.hearts <= 1 && smoothies === 0 && !input.heal && v.bossRoute !== 'unprepared')) extracting = true;
     if (!extracting) {
       if (!goal || goal.kind === "exit") {
         const pickups: Goal[] = v.pickups.filter(pickup => distance(v.player, pickup) <= 6 && (v.player.packFree > 0 || ["ammo", "key", "attachment"].includes(itemDef(pickup.item).kind) || itemDef(pickup.item).value > (v.packMinValue ?? Infinity)))
