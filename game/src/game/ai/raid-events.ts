@@ -11,14 +11,9 @@ import { floatText } from '../../fx';
 import { raidEventBark } from '../story/raid';
 import { asset } from '../world/kit_build';
 import { kitMaterial } from '../world/kitutil';
+import { RUM_SHIP_ANCHOR } from './ship-anchor';
 
 export const VISITOR_SOCKETS = { boat: { x: 26, z: 100.2 }, robot: { x: 18.6, z: 23.4 }, alien: { x: -29, z: 24 } };
-/** where the Rum Runners' ship rides at anchor (a demo teaser, LORE "Regions own their factions"): the one place to move it.
- *  Well out to sea off Smuggler's Cove so a reshaped coastline can't run into it: the cove's walkable shallows end near
- *  z 110.75 (x -76..-64), and the hull's nearest point (z ~136.9) is about 26 u past that. yaw 1.05 lays the hull broadside to the
- *  gameplay camera (yaw -30 deg). At this distance the default camera doesn't reach it from the shore (it shows about
- *  10-12 u of sea below the hero); once the new coast lands, about 10 u off the waterline puts it in frame. No collider. */
-export const RUM_SHIP_ANCHOR = { x: -72, z: 143, yaw: 1.05 };
 /** alien = the saucer is in the jungle; zapper = its pod holds the Zapper (the alien region), else the voucher and salvage */
 export const visitors = { pirateAt: null as number | null, pirates: 3, alien: false, zapper: false, ship: false, warned: false, landed: false, robotQuiet: 0, robotCount: 0 };
 /** what the saucer's pod holds when it's only a teaser (the voucher note is slipped in by story/raid.ts until read) */
