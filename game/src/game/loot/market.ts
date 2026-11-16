@@ -15,7 +15,7 @@ import { ITEMS, itemDef, mulberry32 } from "./tables";
 import { itemType } from "./instances";
 import { econ } from "../core/wallet";
 
-const STORY = /^(note_|road_map|cove_flare|keeper_carving|plantation_seal|oar$)/;
+const STORY = /^(note_|road_map|cove_flare|printing_plate|keeper_carving|plantation_seal|oar$)/;
 /** what the market trades: loot you sell, parts and heals with a value (not gear, guns, attachments, keys or boxes) */
 export const MARKET_POOL: readonly string[] = Object.values(ITEMS).filter(d => ["sell", "part", "heal"].includes(d.kind) && d.value > 0 && !STORY.test(d.id)).map(d => d.id).sort();
 /** [factor, weight]: Duckov's demand table, softened (mean about 1.04) */

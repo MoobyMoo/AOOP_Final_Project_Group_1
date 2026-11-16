@@ -4,7 +4,9 @@ import manifest from "../../../public/models/build/manifest.json";
 import { initGrid, path, walkable } from "../world/grid";
 import { CRATE_TABLES, PRICES, isUseful, itemDef, mulberry32, rollCrate, rollEnemyDrop, type LootContext } from "./tables";
 import { demoRaidLoot, DEMO_ROUTES, upgradePacing } from './demo-economy';
-import { CATALOG } from '../home/facilities';
+import { CATALOG, defOf } from '../home/facilities';
+import { FIRST_ROUTE } from '../home/route';
+import { itemType } from './instances';
 import { rollContainer } from './containers';
 import { DESTINATIONS } from '../core/deployment';
 import { selectContainers } from './sockets';
@@ -102,23 +104,73 @@ console.log(`Prices: ${JSON.stringify(PRICES)}`);
 console.log(`Economy gate: ${pass ? "PASS" : "FAIL"} | first hatch median ${median8}; affordable upgrades ${affordable}; all three in ${raidsToAll} median raids (pack growth included).`);
 assert(pass, "economy pacing gate");
 
-// The vault (G1.5 row 17): what building it costs against the same median income. The two stations a new vault needs
-// (selling and the bench) are free, so the upgrade gate above is unchanged by the empty start. The rest is a choice
-// against the upgrades: the whole catalog plus all three upgrades should take a handful of median raids, not dozens.
-// Prices are bananas; the plantation road's fare must stay a small slice of a raid.
-{
-  const essential = CATALOG.filter(def => def.station === 'sell' || def.station === 'bench');
-  // the factory lines are paced by net worth (their own gate in loot/econ-sim.ts), not by this first-hour catalog
-  const catalog = CATALOG.filter(def => !def.netWorth).reduce((sum, def) => sum + def.cost * def.maxCount, 0);
+// The vault (G1.5 row 17; research/look/vault/PROGRESSION.md): what building it costs against the same median income.
+// The first build is the workbench (15 and 2 planks), so the upgrade gate above holds: a median first raid still buys
+// the first upgrade after it. The rest is a choice against the upgrades: the catalog plus all three upgrades should
+// take a handful of median raids, the paid levels on top no more than the demo's ten. The plantation fare stays small.
+// the factory lines are paced by net worth (loot/econ-sim.ts), not by this first-hour catalog
+const DEMO_CATALOG = CATALOG.filter(def => !def.netWorth);
+function raidsFor(total: number) {
+  let balance = 0, raids = 0;
+  while (balance < total && raids < 100) {
+    balance += raids === 0 ? median8 : median10;
+    raids++;
+  }
+  return raids;
+}
+function baseGate() {
+  const first = defOf('bench')!, mag = PRICES.upgrades.mag[0];
+  const catalog = DEMO_CATALOG.reduce((sum, def) => sum + def.cost * def.maxCount, 0);
+  const levels = DEMO_CATALOG.reduce((sum, def) => sum + (def.levels ?? []).reduce((a, l) => a + l.cost, 0), 0);
   const upgrades = Object.values(PRICES.upgrades).reduce((sum, list) => sum + list.reduce((a, b) => a + b, 0), 0);
-  let balance = 0, raids = 0; while (balance < catalog + upgrades && raids < 100) { balance += raids === 0 ? median8 : median10; raids++; }
+  const raids = raidsFor(catalog + upgrades), all = raidsFor(catalog + levels + upgrades);
   const fare = Math.max(...DESTINATIONS.map(dest => dest.cost));
   const cheapUseful = Math.min(...CATALOG.filter(def => def.cost > 0 && !def.decor).map(def => def.cost));
-  const ok = essential.length === 2 && essential.every(def => def.cost === 0) && raids <= 8 && fare <= median8 * 0.15 && median8 - PRICES.upgrades.mag[0] >= 0 && cheapUseful <= median8 - PRICES.upgrades.mag[0] + median10;
+  const firstOk = first.cost + mag <= median8, cheapOk = cheapUseful <= median8 - mag + median10;
+  const ok = firstOk && raids <= 8 && all <= 10 && fare <= median8 * 0.15 && cheapOk;
   console.log(`Base: ${CATALOG.map(def => `${def.id} ${def.cost}${def.maxCount > 1 ? `x${def.maxCount}` : ''}`).join(', ')}`);
-  console.log(`Base gate: ${ok ? 'PASS' : 'FAIL'} | essentials free; whole catalog ${catalog} + upgrades ${upgrades} = ${catalog + upgrades} in ${raids} median raids; plantation fare ${fare} = ${(100 * fare / median8).toFixed(0)}% of a first raid; cheapest useful facility ${cheapUseful} affordable by raid 2.`);
+  console.log([
+    `Base gate: ${ok ? 'PASS' : 'FAIL'} | first build ${first.cost} + first upgrade ${mag} within a first raid ` +
+      `${median8}`,
+    `catalog ${catalog} + upgrades ${upgrades} in ${raids} median raids; with levels ${levels} in ${all}`,
+    `plantation fare ${fare} = ${(100 * fare / median8).toFixed(0)}% of a first raid`,
+    `cheapest useful facility ${cheapUseful} affordable by raid 2.`,
+  ].join('; '));
   assert(ok, 'base economy gate');
 }
+/** a material's mean count per hatch raid (rolled: optimistic, a pack carries 8-10 things) */
+function meanPerRaid(id: string) {
+  const rolls = hatch.map(result => result.items);
+  return rolls.reduce((sum, items) => sum + items.filter(item => itemType(item) === id).length, 0) / rolls.length;
+}
+/** raids to roll a bill's slowest material (the Printing Plate is a job's reward, never rolled) */
+function billRaids(mats: Record<string, number>) {
+  const each = Object.entries(mats).map(([m, n]) => m === 'printing_plate' ? 0 : n / Math.max(1e-6, meanPerRaid(m)));
+  return Math.max(...each);
+}
+// materials (DUCKOV_YOUTUBE_PAIN.md theme 1, DUCKOV_PLAYER_PAIN.md #3): every demo bill is reachable in 1-3 hatch raids
+// and the fixed route covers the first build
+function materialsGate() {
+  const first = defOf('bench')!;
+  type Bill = { mats: Record<string, number> };
+  const level = (id: string) => (l: Bill, k: number) => ({ id: `${id} L${k + 2}`, mats: l.mats });
+  const bills = DEMO_CATALOG.flatMap(def => [{ id: def.id, mats: def.mats }, ...(def.levels ?? []).map(level(def.id))]);
+  const slow = bills.filter(b => billRaids(b.mats) > 3), slowest = Math.max(...bills.map(b => billRaids(b.mats)));
+  const route = FIRST_ROUTE.filter(stop => stop.item === 'plank').reduce((sum, stop) => sum + stop.n, 0);
+  const ok = !slow.length && route >= (first.mats.plank ?? 0);
+  const shown = [
+    'plank', 'vine_rope', 'spring', 'old_gear', 'scrap_tin', 'paper', 'ink', 'empty_bottle', 'honey_pot', 'coconut',
+  ];
+  console.log(`Materials: per hatch raid ${shown.map(id => `${id} ${meanPerRaid(id).toFixed(2)}`).join(', ')}`);
+  const over = slow.length ? ` (over 3: ${slow.map(b => b.id).join(', ')})` : '';
+  console.log([
+    `Materials gate: ${ok ? 'PASS' : 'FAIL'} | ${bills.length} demo bills, slowest ${slowest.toFixed(1)} raids${over}`,
+    `the route's ${route} planks cover the workbench's ${first.mats.plank}.`,
+  ].join('; '));
+  assert(ok, 'materials gate');
+}
+baseGate();
+materialsGate();
 
 // Progression v0.2 (LORE.md "bananas are power"): net worth, the factory, the market, gambling and lockboxes
 econSim(demoResults);

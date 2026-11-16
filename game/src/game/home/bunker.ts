@@ -1,9 +1,10 @@
-// The vault under Exile Beach (G1.5 rows 17 and 33): a big walkable floor that starts nearly empty. You arrive in the
-// Banana Express pod; the locker and mirror, the blueprint desk and the departures board are the only fixtures.
-// Everything else is built (home/facilities.ts rules, home/basebuild.ts models and build mode): the Fence's window
-// (sell), the workbench (upgrades, repairs), Sal's desk (his job, then his shop), the trophy wall, the first-aid kiosk
-// and the ammo press (crafting), safe-deposit walls (stash), the generator (power), decor. Walk up, press E. No modal
-// menus for walking around (advisor 27); stations open the ui3 ledger plates.
+// The vault under Exile Beach (G1.5 rows 17 and 33; research/look/vault/PROGRESSION.md): a big walkable floor that
+// starts empty but for the arrival corner: the Banana Express pod and its board, the blueprint desk, the lockers, and
+// Uncle Barney in his armchair. People move in as you progress (story/vault.ts playArrival): the Fence's window, Sal's
+// desk, Dial's radio desk, each in its alcove. Everything else you build (home/facilities.ts rules, home/basebuild.ts
+// models and build mode) for bananas and raid materials: the workbench, shelves and safe-deposit walls, the first-aid
+// kiosk, the generator and ammo press, the trophy wall, the market board, the mirror, the factory lines, decor.
+// Walk up, press E. No modal menus for walking around (advisor 27); stations open the ui3 ledger plates.
 import { clearCapsules } from "../render/cutout";
 import { restoreSky } from "../world/buildings";
 import { SUN, BOUNCE } from "../render/stage";
@@ -28,23 +29,38 @@ import { equipDef } from "../loot/equipment";
 import { sellEquip, repairAll } from "../loot/equipment-actions";
 import { repairBill } from "../ui/equipui";
 import { openLoot, closeLoot, lootOpen, lootSwallowsInteract } from "../ui/lootview";
-import { AREA, STARTERS, SPAWN, RECIPES, canCraft, cellsOf, centreOf, craft, defOf, has, occupancy, powered, rotFoot, stashCapacity, stashUsed, type StationId } from "./facilities";
+import {
+  AREA, STARTERS, SPAWN, RECIPES, ALCOVES, canCraft, cellsOf, centreOf, craft, defOf, has, walkBlocked, openAlcoves,
+  powered, rotFoot, stashCapacity, stashUsed, levelOf, levelUp, recipesAt, repairFactor, togglePin,
+  type StationId, type FacilityId,
+} from "./facilities";
+import { keptLineHtml, levelRowHtml, marketPanelHtml, shelfPanelHtml } from "./vaultpanels";
 import { buildVault, facilityModel, animateFacilities, LAMPS, openBuild, closeBuild, buildOpen, stepBuild, placeBuildCamera, choose, confirmAt, startMove, packSelected, buildState } from "./basebuild";
 import { makePod, makeBoard, destinationsHtml, confirmHtml, showCurtain, POD_DOOR_OPEN, POD_GAUGE_REST, type Pod, type Board } from "./dispatch";
 import { deploy, destOf, type DeployRequest } from "../core/deployment";
-import { unlocked, wantedItems, type NpcId } from "../core/quests";
+import { arrived, arrivalPending, grantArrivals, markArrived, unlocked, wantedItems, type NpcId } from "../core/quests";
 import { menuClosed } from "../ui/menubar";
-import { initVault, syncNpcs, poseNpcs, stepNpcs, npcBlockers, openNpc, openQuestLog, questAct, setExtras, clearBarks, queueStory, runStoryQueue, showHeadline, afterSale, checkWagerWin } from "../story/vault";
+import {
+  initVault, syncNpcs, poseNpcs, stepNpcs, npcBlockers, openNpc, openQuestLog, questAct, setExtras, clearBarks,
+  queueStory, runStoryQueue, showHeadline, afterSale, checkWagerWin, playArrival, stepArrival, finishArrival,
+  arrivalPlaying, stationWaiting,
+} from "../story/vault";
 import { dialogueHtml } from "../story/dialogue";
 import { trackerHtml } from "../story/dialogue";
 import { credit, debit } from "../core/wallet";
 import { marketPrice } from "../loot/market";
-import { initEconUi, titleChipHtml, marketBoardHtml, linePanelHtml, wagerRowsHtml, lockboxRowsHtml, fenceCell, sellable, maybeReview } from "./econ-ui";
+import {
+  initEconUi, titleChipHtml, marketBoardHtml, linePanelHtml, wagerRowsHtml, lockboxRowsHtml, fenceCell, sellable,
+  maybeReview,
+} from "./econ-ui";
 import { isLine, lineOf, lineState, trayBatches } from "./factory";
 import { showTray } from "./factory-models";
-import { tutorialHome, tutorialAct, tutorialLeaveVault, barneyPending, clearBarneyPending } from "../story/tutorial";
+import {
+  tutorialHome, tutorialAct, tutorialCheck, tutorialLeaveVault, barneyPending, clearBarneyPending,
+} from "../story/tutorial";
 import { isLockerItem } from "../core/settlement";
 import { syncPlants, panelReady, playPanel, panelPlaying } from "../story/plants";
+import { gfx } from "../render/graphics";
 
 export const bunkerScene = new THREE.Scene();
 bunkerScene.background = new THREE.Color("#1d1a17");
@@ -57,6 +73,8 @@ export const stations: Station[] = [];
 // ---------------------------------------------------------------- the room and what stands in it
 let built = false, pod: Pod | null = null, board: Board | null = null;
 const objects = new Map<number, THREE.Object3D>(), trophies = new THREE.Group();
+/** the stations of who has moved in, by alcove id (PROGRESSION.md section 2) */
+const alcoveObjs = new Map<string, THREE.Object3D>();
 let blocked = new Set<string>();
 const rectOf = (def: { w: number; d: number }, x: number, z: number, r: number) => { const c = centreOf(def, x, z, r), f = rotFoot(def.w, def.d, r); return { x0: c.x - f.w / 2, x1: c.x + f.w / 2, z0: c.z - f.d / 2, z1: c.z + f.d / 2 }; };
 function placeObj(o: THREE.Object3D, def: { w: number; d: number }, x: number, z: number, r: number) { const c = centreOf(def, x, z, r); o.position.set(c.x, 0, c.z); o.rotation.y = (r * Math.PI) / 2; }
@@ -71,8 +89,29 @@ export function buildRoom() {
     placeObj(o, s, s.x, s.z, s.r); o.userData.starter = true; bunkerScene.add(o);
   }
 }
-/** rebuild the facility objects, stations, collision cells and fixtures from the save */
+/** the alcoves' stations: there for who has moved in, hidden until its owner walks up to it */
+function syncAlcoves(open: readonly typeof ALCOVES[number][]) {
+  for (const a of ALCOVES) {
+    let o = alcoveObjs.get(a.id);
+    if (!open.includes(a)) {
+      o?.removeFromParent();
+      continue;
+    }
+    if (!o) {
+      o = facilityModel(a.id);
+      o.userData.alcove = a.id;
+      alcoveObjs.set(a.id, o);
+    }
+    if (!o.parent) bunkerScene.add(o);
+    placeObj(o, a, a.x, a.z, a.r);
+    o.visible = !stationWaiting(a.id);
+  }
+}
+/** rebuild the facility objects, the alcoves of who has moved in, stations, collision cells and fixtures */
 function sync() {
+  if (grantArrivals(G.save).length) save(G.save); // someone is due to move in (core/quests.ts): their scene plays next
+  const open = openAlcoves(G.save);
+  syncAlcoves(open);
   const items = G.save.base.items, live = new Set(items.map((i) => i.uid));
   for (const [uid, o] of objects) if (!live.has(uid)) { o.removeFromParent(); objects.delete(uid); }
   for (const it of items) {
@@ -82,8 +121,13 @@ function sync() {
   }
   stations.length = 0;
   for (const s of STARTERS) { const c = centreOf(s, s.x, s.z, s.r); stations.push({ id: s.station, x: c.x, z: c.z, label: s.label, rect: rectOf(s, s.x, s.z, s.r) }); }
+  for (const a of open) {
+    if (stationWaiting(a.id)) continue;
+    const c = centreOf(a, a.x, a.z, a.r);
+    stations.push({ id: a.station, x: c.x, z: c.z, label: a.label, rect: rectOf(a, a.x, a.z, a.r), npc: a.npc });
+  }
   for (const it of items) { const d = defOf(it.def)!; if (!d.station) continue; const c = centreOf(d, it.x, it.z, it.r); stations.push({ id: d.station, x: c.x, z: c.z, label: d.label!, rect: rectOf(d, it.x, it.z, it.r), uid: it.uid }); }
-  blocked = new Set(occupancy(G.save.base).keys());
+  blocked = walkBlocked(G.save);
   refreshFixtures(); board?.refresh(G.save);
   syncNpcs(bunkerScene, facObj, stations); // the cast (story/vault.ts): at their facilities, or free-standing with a talk station
   syncPlants(bunkerScene, facObj, stations); // the story bible's vault plants (story/plants.ts): the panel, hooks, paper, rack
@@ -100,7 +144,7 @@ const VQ = new URLSearchParams(location.search), VAULT_SUN = Number(VQ.get("vsun
 const box = new THREE.Box3();
 function contactShades() {
   shades?.removeFromParent(); shades?.geometry.dispose();
-  const list: THREE.Object3D[] = [...objects.values()];
+  const list: THREE.Object3D[] = [...objects.values(), ...[...alcoveObjs.values()].filter((o) => o.parent)];
   for (const o of bunkerScene.children) if (o.userData.starter) list.push(o);
   setDecalSurface(() => 0);
   shades = dynamicDecals(() => {
@@ -114,7 +158,13 @@ function contactShades() {
   });
   if (shades) { shades.name = "contactShades"; bunkerScene.add(shades); }
 }
-const facObj = (id: string) => { const it = G.save.base.items.find((i) => i.def === id); return it ? objects.get(it.uid) ?? null : null; };
+/** a station's scene object: an alcove's (someone moved in) or a built facility's */
+function facObj(id: string) {
+  const al = alcoveObjs.get(id);
+  if (al?.parent) return al;
+  const it = G.save.base.items.find((i) => i.def === id);
+  return it ? objects.get(it.uid) ?? null : null;
+}
 function refreshFixtures() {
   const s = G.save, bench = facObj("bench"), sal = facObj("sal");
   const show = (o: THREE.Object3D | null, name: string, on: boolean) => { const f = o?.getObjectByName(name); if (f) f.visible = on; };
@@ -156,15 +206,27 @@ export function enterBunker(deploy: (req: DeployRequest) => void, mirror: () => 
   sync(); drawHud(); checkWagerWin(); // a won wager counts for Sal's "A Hedge Is Not a Betrayal" (story/vault.ts)
   if (summary) showPanel(summary, "result");
 }
-export function leaveBunker() { stopFactoryHums(); closeBuild(); closePanel(); clearBarks(); tutorialLeaveVault(); squish = 1; lift = 0; G.rig?.root.scale.setScalar(1); // the raid shares the rig: undo the pod's stretch
+export function leaveBunker() {
+  finishArrival(); // a scene still playing is marked seen
+  stopFactoryHums();
+  closeBuild();
+  closePanel();
+  clearBarks();
+  tutorialLeaveVault();
+  squish = 1;
+  lift = 0;
+  G.rig?.root.scale.setScalar(1); // the raid shares the rig: undo the pod's stretch
   // back to the raid's own light (stage.ts SUN and BOUNCE): this used to restore 6 and 1.6, the pre-G1-council fill, so
   // every raid entered from the vault ran brighter-flatter than a raid opened straight from the URL
-  const q = new URLSearchParams(location.search); U.uCloud.value = CLOUD;
+  const q = new URLSearchParams(location.search);
+  U.uCloud.value = gfx.clouds ? CLOUD : 0; // the graphics preset may turn them off
   G.stage.hemi.intensity = Number(q.get("fill") ?? 0.9); G.stage.sun.intensity = Number(q.get("sun") ?? SUN); G.stage.bounce.intensity = Number(q.get("bounce") ?? BOUNCE); }
+const EMPTY_TIP = `<div class="home-tip">Your vault is empty. Press <kbd>B</kbd> or use the blueprint desk to build:
+  bananas and raid materials. People move in as you go.</div>`;
 function drawHud() {
-  const empty = !G.save.base.items.length;
+  const empty = !G.save.base.items.length && !qsTutorialOn();
   const ui = document.getElementById("ui")!; ui.innerHTML = `<div class="home-top"><div class="place"><b>The Vault</b><span>Under Exile Beach</span></div><span class="home-chips">${titleChipHtml()}<span class="home-stash num" title="Stash slots used">Stash <b>${stashUsed(G.save)}</b>/${stashCapacity(G.save)}</span><span class="home-money">🍌 <b>${G.save.money}</b></span></span></div><div class="hud-prompt" id="hp"></div>
-    ${empty ? `<div class="home-tip">Your vault is empty. Press <kbd>B</kbd> or use the blueprint desk to build. The Fence's window and the workbench are free.</div>` : ""}
+    ${empty ? EMPTY_TIP : ""}
     ${marketBoardHtml()}
     <div class="home-hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk &nbsp;<kbd>E</kbd> use &nbsp;<kbd>B</kbd> build</div>`;
 }
@@ -191,11 +253,13 @@ function trackerTick(dt: number) {
 addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
   if ((k !== "tab" && k !== "j") || e.repeat || G.scene !== "bunker" || G.bot || launching || buildOpen() || lootOpen()) return;
+  if (arrivalPlaying()) return; // the job log waits for a move-in scene
   e.preventDefault();
   if (panel?.classList.contains("qlog")) { closePanel(); sfx("ui"); } else if (!panel) { openQuestLog(); sfx("ui"); }
 });
 addEventListener("keydown", (e) => {
   if (e.key.toLowerCase() !== "b" || e.repeat || G.scene !== "bunker" || G.bot || launching) return;
+  if (arrivalPlaying()) return; // someone is moving in: build mode waits for the scene (it would freeze it)
   if (buildOpen()) closeBuild(); else if (!panel && !lootOpen()) openBuildMode();
 });
 let near: Station | null = null;
@@ -216,6 +280,36 @@ function collide() {
 /** where Barney's arrow points in the vault: the pod, the blueprint desk, the Fence's window (once built) */
 const starterAt = (id: string) => { const st = STARTERS.find((q) => q.id === id)!, c = centreOf(st, st.x, st.z, st.r); return new THREE.Vector3(c.x, 0, c.z); };
 const tutTargets = () => { const f = stations.find((q) => q.id === "sell"); return { pod: starterAt("pod"), desk: starterAt("blueprints"), fence: f ? new THREE.Vector3(f.x, 0, f.z) : null }; };
+const qsTutorialOn = () => G.save.quests?.tutorial === "on";
+/** someone moves in: their station drops into its alcove as they reach it (PROGRESSION.md section 2). A bot skips the
+ *  scene (it is marked seen, the station is simply there) */
+function startArrival(id: "fence" | "sal" | "radio") {
+  if (G.bot) {
+    markArrived(G.save, id);
+    save(G.save);
+    sync();
+    return;
+  }
+  closePanel();
+  vel.set(0, 0, 0);
+  const done = () => { // not drawHud(): it would wipe the line they just said
+    sync();
+    money();
+  };
+  if (playArrival(id, camShot, () => landStation(id), done)) sync();
+}
+/** the station drops into its alcove: a pop, a puff of dust, a thump */
+function landStation(id: string) {
+  sync();
+  const o = alcoveObjs.get(id);
+  if (o) {
+    o.visible = true;
+    popIn(o);
+    burst(o.position.clone().setY(0.4), 26, "#e9dcc0", 1.2);
+  }
+  sfx("thunk");
+  G.stage.trauma = 0.18;
+}
 let dashCd = 0;
 export function stepBunker(dt: number) {
   const i = G.intent; G.time += dt; U.uTime.value = G.time;
@@ -224,7 +318,11 @@ export function stepBunker(dt: number) {
   if (lootOpen() || lootSwallowsInteract()) return; // the locker (ui/lootview.ts) owns Esc and E while open
   if (document.querySelector("#ui > .ov3")) return; // a roll or a lockbox reveal owns the keys (home/econ-ui.ts)
   if (panel) { stepNpcs(dt, pp, true); tutorialHome(dt, 0, { sprint: false, roll: false }, tutTargets(), true); if (i.esc || i.interact) { closePanel(); sfx("ui"); } return; }
+  tutorialCheck(); // pay a finished step first, so Barney's panel opens on the newest lines, not a stale step
   if (barneyPending().length) { const lines = barneyPending(); clearBarneyPending(); openNpc("barney", lines); return; } // Barney has something to say (story/tutorial.ts)
+  if (arrivalPlaying()) return stepArrival(dt); // someone is moving in (story/vault.ts)
+  const due = arrivalPending(G.save);
+  if (due) return startArrival(due);
   if (panelPlaying()) return; // the panel behind the armchair is opening (story/plants.ts)
   if (runStoryQueue()) return; // a story beat waiting its turn (story/vault.ts: Dial's last headline)
   if (maybeReview()) return; // a promotion's Performance Review (home/econ-ui.ts) plays once, when no panel is open
@@ -238,8 +336,19 @@ export function stepBunker(dt: number) {
   tutorialHome(dt, Math.hypot(pp.x - was.x, pp.z - was.z), { sprint: i.sprint, roll: i.roll }, tutTargets(), false);
   if (vel.lengthSq() > 0.1) face = Math.atan2(vel.x, vel.z);
   near = stations.reduce<Station | null>((b, s) => (rectDist(s.rect, pp) < 1.15 && (!b || rectDist(s.rect, pp) < rectDist(b.rect, pp)) ? s : b), null);
-  const hp = document.getElementById("hp"); if (hp) { hp.innerHTML = near ? near.id === "look" ? `<span>${near.label}</span>` : `<kbd>E</kbd> ${near.id === "sal" ? (G.save.salMovedIn ? "Smuggler Sal: jobs and his shop" : "Smuggler Sal: jobs") : near.id === "barney" && panelReady() ? "Look at the wall panel behind the armchair" : near.label}` : ""; hp.classList.toggle("on", !!near); } // a "look" plant is a hover label only
+  const hp = document.getElementById("hp");
+  if (hp) {
+    hp.innerHTML = near ? promptHtml(near) : "";
+    hp.classList.toggle("on", !!near);
+  }
   if (near && i.interact) { sfx("ui"); open(near); }
+}
+/** the E prompt by a station (a "look" plant is a hover label only) */
+function promptHtml(s: Station) {
+  if (s.id === "look") return `<span>${s.label}</span>`;
+  const shop = unlocked(G.save, "flag:salMovedIn") ? "Smuggler Sal: jobs and his shop" : "Smuggler Sal: jobs";
+  const panel = s.id === "barney" && panelReady() ? "Look at the wall panel behind the armchair" : s.label;
+  return `<kbd>E</kbd> ${s.id === "sal" ? shop : panel}`;
 }
 /** each placed factory line hums while it runs (not paused, and powered when it needs the generator), loudest within
  *  1.5 u of it and silent past 7.5 u; the four loops are core/audio.ts factoryHum */
@@ -284,16 +393,34 @@ function open(s: Station) {
   if (s.id === "barney" && panelReady()) { closePanel(); playPanel(camShot, (lines) => { sync(); money(); drawHud(); openNpc("barney", lines); queueStory(() => showHeadline()); }); return; } // Follow the Crate's last step
   if (s.id === "barney") return openNpc("barney"); // Uncle Barney's armchair corner
   if (s.id === "look") return; // a hover label (story/plants.ts)
-  if (s.id === "sell") { const items = sellable(sv); const v = items.reduce((a, i) => a + marketPrice(sv, i), 0);
-    return showPanel(`${fenceHead(`${items.length} items in your stash`)}${items.length ? `<div class="grid">${items.map(fenceCell).join("")}</div><div class="total"><span>Stash value at today's prices</span><b>🍌 ${v}</b></div><div class="actions"><button data-a="sellAll">Sell everything for 🍌 ${v}</button></div>` : `<p class="dim">Your stash is empty. Go get some loot.</p>`}${lockboxRowsHtml()}${gearSaleHtml()}`); }
+  if (s.id === "sell") {
+    tutorialAct("fence"); // Barney's "Open a Window": say hello
+    return showPanel(sellHtml(sv));
+  }
   if (s.id === "bench") return showPanel(benchHtml());
+  if (s.id === "mirror") return act("look");
+  if (s.id === "market") return showPanel(marketPanelHtml());
+  if (s.id === "shelf") return showPanel(shelfPanelHtml(sv));
   if (s.id === "line") { const def = sv.base.items.find((it) => it.uid === s.uid)?.def; if (def && isLine(def)) return showPanel(linePanelHtml(def), "line"); return; }
   if (s.id === "sal") return openNpc("sal"); // Sal's jobs, then his shop (salShopHtml, below the jobs)
   if (s.id === "med" || s.id === "press") return showPanel(craftHtml(s.id));
   if (s.id === "stash") return showPanel(`${head("Safe-deposit wall", `${stashUsed(sv)} of ${stashCapacity(sv)} slots used`)}<p class="quote">"Every box has a key. Most of them are yours."</p>
     <div class="stats"><div class="stat"><b>${sv.reserved.length}</b><span>loot waiting</span></div><div class="stat"><b>${sv.locker.length}</b><span>gear in the locker</span></div><div class="stat"><b>${stashCapacity(sv)}</b><span>slots</span></div></div>
-    <p class="dim">Crafting and Sal's shop stop when the stash is full. Each safe-deposit wall adds 12 slots. ${sv.delivery?.length ?? 0} owned items wait safely in delivery and arrive automatically when space opens.</p>`);
+    <p class="dim">Crafting and Sal's shop stop when the stash is full. Each safe-deposit wall adds 12 slots, the
+    supply shelves 8 a level. ${sv.delivery?.length ?? 0} owned items wait safely in delivery and arrive automatically
+    when space opens.</p>`);
   if (s.id === "generator") return showPanel(`${head("Vault generator", "running")}<p class="quote">"Don't touch the red one."</p><p>It powers the ammo press and the second bank of ceiling lamps.${has(sv, "press") ? " The press is running." : " Build the Coin-Op Ammo Press to use the power."}</p>`);
+}
+/** the Fence's counter: what you can sell at today's prices, what a job or your pinned plan kept back (the pain
+ *  research: no silent sale of needed materials, DUCKOV_PLAYER_PAIN.md F1), lockboxes and spare gear */
+function sellHtml(sv: typeof G.save) {
+  const items = sellable(sv), v = items.reduce((a, i) => a + marketPrice(sv, i), 0);
+  const total = `<div class="total"><span>Stash value at today's prices</span><b>🍌 ${v}</b></div>`;
+  const sell = `<div class="actions"><button data-a="sellAll">Sell everything for 🍌 ${v}</button></div>`;
+  const none = `<p class="dim">Nothing to sell. Go get some loot.</p>`;
+  const grid = items.length ? `<div class="grid">${items.map(fenceCell).join("")}</div>${total}${sell}` : none;
+  const extras = keptLineHtml(sv) + lockboxRowsHtml() + gearSaleHtml();
+  return `${fenceHead(`${items.length} items in your stash`)}${grid}${extras}`;
 }
 /** the Fence's window: his dialogue head (portrait, name, a line keyed to your progress) over the sell counter */
 const fenceHead = (sub: string) => dialogueHtml("fence", G.save, { lines: undefined }).replace(/<header>[\s\S]*?<\/header>/, `<header><h2>The Fence</h2><small>${sub}</small></header>`);
@@ -320,20 +447,39 @@ function salShopHtml() {
     ${STOCK.some((r) => !unlocked(sv, r.key)) ? `<div class="dim" style="margin-top:8px">More stock arrives as you finish jobs.</div>` : ""}`;
 }
 function craftHtml(at: "med" | "press") {
-  const sv = G.save, list = RECIPES.filter((r) => r.at === at);
-  const rows = list.map((r) => {
+  const sv = G.save, recipes = recipesAt(sv, at); // a levelled-up recipe replaces the one it improves
+  const rows = recipes.map((r) => {
     const can = canCraft(sv, r), need = Object.entries(r.inputs).map(([id, n]) => `${n} ${itemDef(id).name} (${sv.reserved.filter((inst) => itemDef(inst).id === id).length} in stash)`).join(", ");
     const wanted = Object.keys(r.inputs).some((id) => wantedItems(sv).includes(id)) ? ". A job needs this too" : "";
     return `<div class="row"><b>${r.out === "ammo" ? "🔸" : iconHtml(r.out, 26)} ${r.name}</b><small>From ${need}${wanted}${can.ok ? "" : `. ${can.reason}`}</small><button class="act" data-a="craft:${r.id}" ${can.ok ? "" : "disabled"}>Make</button></div>`;
   }).join("");
-  return at === "med" ? `${head("First-aid kiosk", `${stashUsed(sv)}/${stashCapacity(sv)} stash`)}<p class="quote">"Wrap it tight. Drink it slow."</p><div class="rows">${rows}</div><p class="dim" style="margin-top:10px">Heals you make wait in the stash; up to three come along on the next raid.</p>`
-    : `${head("Coin-op ammo press", powered(sv) ? "powered" : "no power")}<p class="quote">"Insert spring. Pull lever. Count to eight."</p><div class="rows">${rows}</div><p class="dim" style="margin-top:10px">You carry ${sv.ammo.ammo45} rounds of .45 into the next raid.</p>`;
+  const lv = `Level ${levelOf(sv, at)}`, list = `<div class="rows">${rows}${levelRowHtml(sv, at)}</div>`;
+  if (at === "med") {
+    const quote = `<p class="quote">"Wrap it tight. Drink it slow."</p>`;
+    const foot = `<p class="dim" style="margin-top:10px">Heals you make wait in the stash; up to three come along on
+      the next raid.</p>`;
+    return `${head("First-aid kiosk", `${lv} · ${stashUsed(sv)}/${stashCapacity(sv)} stash`)}${quote}${list}${foot}`;
+  }
+  const quote = `<p class="quote">"Insert spring. Pull lever. Count to eight."</p>`;
+  const carry = `You carry ${sv.ammo.ammo45} rounds of .45 into the next raid.`;
+  const foot = `<p class="dim" style="margin-top:10px">${carry}</p>`;
+  return `${head("Coin-op ammo press", `${lv} · ${powered(sv) ? "powered" : "no power"}`)}${quote}${list}${foot}`;
 }
 /** the locker (G1-23): the shared loot screen (ui/lootview.ts) with the locker as the target: what you wear on the
  *  left, stored gear on the right, the leather tag in the middle. Double-click or drag to swap. */
 function openLocker() {
   closePanel();
-  openLoot({ name: "Locker", items: G.save.locker, search: null, kind: "locker", sub: "Found gear comes home here", actions: [{ label: "Change your look", run: () => { closeLoot(); act("look"); } }] });
+  // your look changes at the Dressing Mirror, a build (PROGRESSION.md section 3)
+  const look = {
+    label: "Change your look",
+    run: () => {
+      closeLoot();
+      act("look");
+    },
+  };
+  const actions = has(G.save, "mirror") ? [look] : [];
+  const sub = "Found gear comes home here";
+  openLoot({ name: "Locker", items: G.save.locker, search: null, kind: "locker", sub, actions });
 }
 function gearSaleHtml() {
   const rows = G.save.locker.map((inst, i) => ({ inst, i, d: equipDef(inst), a: attachmentDef(inst) })).filter((r) => (r.d && !r.d.bound) || r.a);
@@ -342,13 +488,29 @@ function gearSaleHtml() {
 }
 const detailsLine = (inst: string) => { const c = /#(\d+)/.exec(inst); return c ? `Condition ${c[1]}%: worth less when worn` : "Like new"; };
 function repairRow() {
-  const bill = repairBill(G.save.gear, G.save.locker);
+  const bill = Math.ceil(repairBill(G.save.gear, G.save.locker) * repairFactor(G.save));
   return `<div class="row"><b>Patch up your gear</b><small>${bill ? "Repairs every worn and stored piece to full condition" : "All your gear is in top shape"}</small>${bill ? `<button class="act" data-a="repairAll" ${G.save.money < bill ? "disabled" : ""}>🍌 ${bill}</button>` : `<em class="act">Done</em>`}</div>`;
 }
-function benchHtml() {
-  const u = G.save.upgrades, row = (k: "mag" | "pack" | "heart", name: string, desc: string) => { const lvl = u[k], c = PRICES[k][lvl]; return `<div class="row"><b>${name}</b><small>${desc}</small>${c === undefined ? `<em class="act">Done</em>` : `<button class="act" data-a="up:${k}" ${G.save.money < c ? "disabled" : ""}>🍌 ${c}</button>`}</div>`; };
-  return `${head("Workbench", `🍌 ${G.save.money} to spend`)}<div class="rows">${row("mag", "Extended Mag", "A magazine attachment: half as many rounds again (the Kingpin holds 12 instead of 8)" + (G.save.guns.some(g => g?.atts.mag && itemType(g.atts.mag) === "att_mag_ext") || G.save.locker.some(i => itemType(i) === "att_mag_ext") ? ". You already have one" : ""))}${row("pack", "Bigger Pack", "2 more pack slots")}${row("heart", "Banana Breakfast", "25 more max HP")}${repairRow()}</div><p class="dim" style="margin-top:10px">🔒 Contraband Carbine arrives with the Smuggler Caves.</p>`;
+/** one upgrade row at the workbench: what it does and its price, or Done */
+function upgradeRow(k: "mag" | "pack" | "heart", name: string, desc: string) {
+  const c = PRICES[k][G.save.upgrades[k]];
+  const pay = c === undefined
+    ? `<em class="act">Done</em>`
+    : `<button class="act" data-a="up:${k}" ${G.save.money < c ? "disabled" : ""}>🍌 ${c}</button>`;
+  return `<div class="row"><b>${name}</b><small>${desc}</small>${pay}</div>`;
 }
+const hasExtMag = () => G.save.guns.some(g => g?.atts.mag && itemType(g.atts.mag) === "att_mag_ext")
+  || G.save.locker.some(i => itemType(i) === "att_mag_ext");
+function benchHtml() {
+  const magNote = "A magazine attachment: half as many rounds again (the Kingpin holds 12 instead of 8)";
+  const mag = upgradeRow("mag", "Extended Mag", magNote + (hasExtMag() ? ". You already have one" : ""));
+  const pack = upgradeRow("pack", "Bigger Pack", "2 more pack slots");
+  const heart = upgradeRow("heart", "Banana Breakfast", "25 more max HP");
+  const rows = `<div class="rows">${mag}${pack}${heart}${repairRow()}${levelRowHtml(G.save, "bench")}</div>`;
+  const lock = `<p class="dim" style="margin-top:10px">🔒 Contraband Carbine arrives with the Smuggler Caves.</p>`;
+  return `${head("Workbench", benchSub())}${rows}${lock}`;
+}
+const benchSub = () => `Level ${levelOf(G.save, "bench")} · 🍌 ${G.save.money} to spend`;
 /** where floating text rises for a facility (its object, or the spawn if it isn't built) */
 const atFac = (id: string, up = 2.4) => { const o = facObj(id); return o ? o.position.clone().setY(up) : V(SPAWN.x, SPAWN.z, up); };
 
@@ -398,8 +560,27 @@ function act(a: string) {
   if (a === "look") { closePanel(); onMirror(); return; }
   if (a.startsWith("craft:")) { const ok = craft(sv, a.slice(6)); if (ok) { save(sv); sfx("buy"); money(); const r = RECIPES.find((q) => q.id === a.slice(6))!; const o = facObj(r.at); if (o) squash(o, 0.12, 0.25); floatText(`+ ${r.name}`, atFac(r.at), "#fff3c4", 24); } else sfx("nope"); open(stations.find((q) => q.id === RECIPES.find((r) => r.id === a.slice(6))?.at)!); return; }
   if (a.startsWith("sellGear:")) { const got = sellEquip(+a.slice(9)); if (got > 0) { sfx("cash"); money(); floatText(`+🍌 ${got}`, atFac("fence"), "#ffd84a", 26); } else sfx("nope"); const st = stations.find((q) => q.id === "sell"); if (st) open(st); return; }
-  if (a === "repairAll") { const paid = repairAll(); if (paid > 0) { sfx("buy"); money(); floatText(`Gear repaired: 🍌 ${paid}`, atFac("bench"), "#fff3c4", 24); } else sfx("nope"); const st = stations.find((q) => q.id === "bench"); if (st) open(st); return; }
+  if (a === "repairAll") {
+    const paid = repairAll(repairFactor(sv)); // the workbench's level makes repairs cheaper
+    if (paid > 0) {
+      sfx("buy");
+      money();
+      floatText(`Gear repaired: 🍌 ${paid}`, atFac("bench"), "#fff3c4", 24);
+    } else sfx("nope");
+    const st = stations.find((q) => q.id === "bench");
+    if (st) open(st);
+    return;
+  }
+  if (a.startsWith("facup:")) return payLevel(a.slice(6) as FacilityId);
+  if (a.startsWith("pin:")) {
+    togglePin(sv, a.slice(4));
+    save(sv);
+    sfx("ui");
+    if (near) open(near);
+    return;
+  }
   if (a === "sellAll") {
+    if (!arrived(sv, "fence")) return sfx("nope"); // nobody to sell to until the Fence moves in (first extraction)
     const items = sellable(sv); const v = items.reduce((x, i) => x + marketPrice(sv, i), 0);
     const gone = new Set(items); sv.reserved = sv.reserved.filter((i) => !gone.has(i));
     let shown = 0; const start = sv.money; credit(sv, "sale", v, { in: items }); save(sv); if (items.length) tutorialAct("sell"); afterSale(v); // Barney's "Cash Is King"; the Fence and the tick (story/vault.ts)
@@ -407,7 +588,10 @@ function act(a: string) {
     tick(); closePanel(); burst(atFac("fence", 1.4), 20, "#ffd84a", 1); floatText(`+🍌 ${v}`, atFac("fence"), "#ffd84a", 30); return;
   }
   if (a.startsWith("up:")) {
-    const k = a.slice(3) as "mag" | "pack" | "heart", c = PRICES[k][sv.upgrades[k]]; if (c === undefined || !debit(sv, "upgrade", c, { note: k })) { sfx("nope"); return; }
+    const k = a.slice(3) as "mag" | "pack" | "heart", c = PRICES[k][sv.upgrades[k]];
+    // the workbench makes them: no bench, no upgrades (PROGRESSION.md: it is the first build)
+    const paid = c !== undefined && has(sv, "bench") && debit(sv, "upgrade", c, { note: k });
+    if (!paid) return sfx("nope");
     sv.upgrades[k]++;
     if (k === "mag") { const kp = sv.guns.find(g => g && g.inst === sv.boundWeapons?.kingpin); if (kp && !kp.atts.mag) kp.atts.mag = own("att_mag_ext"); else sv.locker.push(own("att_mag_ext")); refreshGun(); } // the bench builds the magazine attachment: fitted on the Kingpin, or into the locker if a mag is on
     save(sv); sfx("buy"); money(); refreshFixtures(); closePanel();
@@ -427,16 +611,44 @@ function act(a: string) {
   if (a === "buySmoothie") buy(PRICES.smoothie, 1, () => { sv.reserved.push("smoothie"); });
   if (a.startsWith("buyStock:")) { const r = STOCK.find((q) => q.item === a.slice(9)); if (r && unlocked(sv, r.key)) buy(r.price, 1, () => { if (isLockerItem(r.item)) sv.locker.push(own(r.item)); else sv.reserved.push(own(r.item)); }); }
 }
+/** pay a station's next level at its plate: bananas and materials at once */
+function payLevel(id: FacilityId) {
+  const sv = G.save, uidOf = (q: Station) => sv.base.items.find((i) => i.uid === q.uid)?.def;
+  const st = stations.find((q) => q.uid !== undefined && uidOf(q) === id);
+  if (!levelUp(sv, id)) sfx("nope");
+  else {
+    save(sv);
+    sfx("buy");
+    money();
+    const o = facObj(id);
+    if (o) {
+      squash(o, 0.16, 0.3);
+      burst(o.position.clone().setY(1), 22, "#ffd84a", 1);
+    }
+    G.stage.trauma = 0.15;
+    floatText(`${defOf(id)!.name}: level ${levelOf(sv, id)}!`, atFac(id, 3), "#fff3c4", 28);
+  }
+  if (st) open(st);
+}
 /** a cell's screen position in CSS px (tests drive the build UI with the real mouse) */
 function cellToScreen(x: number, z: number) {
   G.stage.camera.updateMatrixWorld(); const v = new THREE.Vector3(x, 0, z).project(G.stage.camera);
   return { x: (v.x * 0.5 + 0.5) * innerWidth, y: (-v.y * 0.5 + 0.5) * innerHeight };
 }
 export const homeApi = {
-  act, open: (id: string) => { const s = stations.find((q) => q.id === id); if (s) open(s); }, panelOpen: () => !!panel || lootOpen() || buildOpen() || launching, pos: pp,
+  act,
+  open: (id: string) => {
+    const s = stations.find((q) => q.id === id);
+    if (s) open(s);
+  },
+  panelOpen: () => !!panel || lootOpen() || buildOpen() || launching || arrivalPlaying(), pos: pp,
+  /** someone is moving in right now (story/vault.ts playArrival): tests wait for it */
+  arriving: () => arrivalPlaying(),
   refresh: () => { sync(); money(); }, stations: () => stations.map(({ id, x, z, uid }) => ({ id, x, z, uid })), launching: () => launching,
   /** a built facility's scene object (dev checks: tools/factorycheck.mjs reads its named nodes) */
   model: (uid: number) => objects.get(uid) ?? null,
+  /** a station's scene object by id: an alcove's once its owner has moved in (the Fence's counter), or a build's */
+  station: (id: string) => facObj(id),
   /** the vault's close-shot rig (dev captures: tools/plantcheck.mjs frames the story plants with it) */
   cam: camShot,
   build: { open: () => openBuildMode(), close: closeBuild, choose, confirmAt, startMove, packSelected, state: buildState, cellToScreen, cells: (uid: number) => { const it = G.save.base.items.find((i) => i.uid === uid); const d = it && defOf(it.def); return d && it ? cellsOf(d, it.x, it.z, it.r) : []; } },

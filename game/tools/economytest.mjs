@@ -37,8 +37,16 @@ await G(() => {
   const s = window.__G.save, u = () => crypto.randomUUID();
   s.lookDone = true; s.money = 400; s.econ.lifetime = 1990; s.econ.reviewed = 1;
   s.quests.unlocks.push("fac:ripen"); // the ripening room's blueprint comes from the Grove Keeper's "Slow Fruit" job (G1.5 row 51)
-  s.base.items = [{ uid: 1, def: "fence", x: -13, z: -12, r: 0 }, { uid: 2, def: "sal", x: 10, z: -12, r: 0 }]; s.base.next = 3;
+  // the Fence's window and Sal's desk (an old layout: they become arrivals already seen) and a Market Board (a build:
+  // the HUD's movers come with it, research/look/vault/PROGRESSION.md)
+  s.base.items = [
+    { uid: 1, def: "fence", x: -13, z: -12, r: 0 }, { uid: 2, def: "sal", x: 10, z: -12, r: 0 },
+    { uid: 3, def: "market", x: -6, z: 6, r: 0 },
+  ];
+  s.base.next = 4;
   s.reserved.push(...Array.from({ length: 6 }, () => `banana@${u()}`), `coconut@${u()}`, `coconut@${u()}`, `lockbox_rare@${u()}`);
+  // the ripening room's materials
+  s.reserved.push(...["plank", "plank", "plank", "vine_rope", "vine_rope"].map((id) => `${id}@${u()}`));
   localStorage.setItem("bv_g1", JSON.stringify(s));
 });
 await p.goto(`${BASE}/game.html?dev`);
@@ -55,9 +63,17 @@ await p.keyboard.press("b"); await p.waitForSelector(".bld3-cat"); await p.waitF
 await p.click('.bcard[data-b="ripen"]');
 { const s = await G(([x, z]) => window.__g.home.build.cellToScreen(x, z), [3 + 1, -5 + 1]); await p.mouse.move(s.x - 30, s.y - 20); await p.mouse.move(s.x, s.y, { steps: 6 }); await p.waitForTimeout(150); }
 await shot("02-build-ripen-ghost");
-{ const m0 = (await econ()).money; await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(300);
+{
+  const m0 = (await econ()).money;
+  const mats = () => G(() => window.__G.save.reserved.filter((i) => /^(plank|vine_rope)@/.test(i)).length);
+  const k0 = await mats();
+  await p.mouse.down();
+  await p.mouse.up();
+  await p.waitForTimeout(300);
   const it = await G(() => window.__G.save.base.items.find((i) => i.def === "ripen")), m1 = (await econ()).money;
-  log(!!it && m1 === m0 - 150, "built the Banana Ripening Room for 150", JSON.stringify(it)); }
+  const paid = m1 === m0 - 150 && (await mats()) === k0 - 5;
+  log(!!it && paid, "built the Banana Ripening Room for 150, 3 planks and 2 vine rope", JSON.stringify(it));
+}
 await p.keyboard.press("Escape"); await p.waitForTimeout(400);
 await shot("03-ripen-built");
 const ripen = await G(() => { const it = window.__G.save.base.items.find((i) => i.def === "ripen"); return window.__g.home.stations().find((s) => s.uid === it.uid); });

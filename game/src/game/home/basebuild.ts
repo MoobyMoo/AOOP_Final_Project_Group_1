@@ -10,10 +10,12 @@ import { save } from "../core/save";
 import { burst, floatText, popIn, squash } from "../../fx";
 import {
   AREA, CATALOG, STARTERS, anchorAt, build, canBuild, cellsOf, centreOf, checkPlace, defOf, frontRow, move, packUp, rotFoot, tokens, builtCount,
-  type FacilityDef, type Item,
+  canLevel, levelOf, levelUp, reservedCells, togglePin, type FacilityDef, type Item,
 } from "./facilities";
-import { buildShell, sconce, vaultModel, SCONCES_N, SCONCES_E } from "./vaultkit";
-import { radioDeskModel, armchairModel } from "../story/props";
+import { matsHtml } from "./econ-ui";
+import "./vault.css";
+import { buildShell, sconce, vaultModel, vaultModelSplit, SCONCES_N, SCONCES_E } from "./vaultkit";
+import { radioDeskModel, armchairModel, shelvesModel, marketBoardModel } from "../story/props";
 import { lineModel, fenceProps } from "./factory-models";
 import { isLine } from "./factory";
 
@@ -32,6 +34,12 @@ type Spinner = { o: THREE.Object3D; axis: "x" | "z"; speed: number; power: boole
 export function facilityModel(id: string): THREE.Group {
   if (id === "radio") return radioDeskModel();
   if (id === "armchair") return armchairModel(); // Uncle Barney's corner (story/props.ts) // the Radio Operator's desk is procedural (story/props.ts), not in the vault kit
+  if (id === "shelf") return shelvesModel();
+  if (id === "market") return marketBoardModel();
+  if (id === "locker" || id === "mirror") {
+    const g = lockerOrMirror(id);
+    if (g.children.length) return g;
+  }
   if (isLine(id)) return lineModel(id); // factory lines: the vault kit's fac_<id>, with their own moving parts (home/factory-models.ts)
   const g = new THREE.Group(); g.name = `fac_${id}`;
   try {
@@ -46,6 +54,23 @@ export function facilityModel(id: string): THREE.Group {
   if (!g.children.length) {
     const d = defOf(id) ?? STARTERS.find((s) => s.id === id) ?? { w: 1, d: 1 };
     const m = new THREE.Mesh(new THREE.BoxGeometry(d.w - 0.2, 1, d.d - 0.2), mat("#8a7a64")); m.position.y = 0.5; m.castShadow = m.receiveShadow = true; g.add(m);
+  }
+  return g;
+}
+/** the kit's fac_locker is two lockers and a cheval mirror in one asset: the lockers start in the vault (2 cells, model
+ *  x -1.5..0.2, re-centred), the mirror is a build (1 cell, model x 0.3..1.5, re-centred). PROGRESSION.md section 1 */
+const LOCKER_SPLIT_X = 0.25, LOCKER_SHIFT = { locker: 0.65, mirror: -0.86 } as const;
+function lockerOrMirror(id: "locker" | "mirror") {
+  const g = new THREE.Group();
+  g.name = `fac_${id}`;
+  const mine = (x: number) => (id === "locker" ? x < LOCKER_SPLIT_X : x >= LOCKER_SPLIT_X);
+  const part = (n: string) => (id === "mirror") === (n === "mirror_glass");
+  try {
+    const m = vaultModelSplit("fac_locker", mine, part);
+    m.position.x = LOCKER_SHIFT[id];
+    g.add(m);
+  } catch (e) {
+    console.warn(`facility model ${id}: vault kit missing, blockout`, e);
   }
   return g;
 }
@@ -101,6 +126,7 @@ export const buildOpen = () => mode !== "off";
 export const buildState = () => ({ mode, pick: pick?.id ?? null, rot, selected: selected?.uid ?? null, moving: moving?.uid ?? null, cursor: { ...cursor } });
 
 export function openBuild(h: Host) {
+  reserved = reservedCells(G.save).map(({ x, z }) => ({ x, z, c: C_RES }));
   host = h; mode = "browse"; pick = null; moving = null; selected = null; rot = 0; lastHover = -1;
   // centre the floor in the part of the screen right of the blueprint cards: shift the focus 4 u to screen-left
   const yaw = G.stage.cam.yaw; camFocus.set(-4 * Math.cos(yaw), 0, -1 + 4 * Math.sin(yaw));
@@ -134,13 +160,21 @@ function gridLines() {
   const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: "#e2bf82", transparent: true, opacity: 0.45, depthWrite: false })); l.renderOrder = 1; return l;
 }
 function tileMesh() {
-  const t = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false }), 64);
+  const flat = new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2);
+  const paint = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false });
+  const t = new THREE.InstancedMesh(flat, paint, TILE_SLOTS);
   t.renderOrder = 2; t.frustumCulled = false; t.count = 0; return t;
 }
 const C_OK = new THREE.Color("#55d16a"), C_BAD = new THREE.Color("#ff5b4a"), C_FRONT = new THREE.Color("#ffd27a"), C_SEL = new THREE.Color("#45a8e6");
+const C_RES = new THREE.Color("#8a7a64");
+/** the empty alcoves, shaded so you can see where people will move in (PROGRESSION.md section 5). Taken once when build
+ *  mode opens: nobody moves in while you build */
+let reserved: { x: number; z: number; c: THREE.Color }[] = [];
+/** tile slots: a 4 x 2 ghost, its front row and every reserved alcove cell (16) fit with room to spare */
+const TILE_SLOTS = 96;
 function paintTiles(list: { x: number; z: number; c: THREE.Color }[]) {
   if (!tiles) return; const m = new THREE.Matrix4();
-  tiles.count = Math.min(64, list.length);
+  tiles.count = Math.min(TILE_SLOTS, list.length);
   for (let i = 0; i < tiles.count; i++) { m.makeTranslation(list[i].x, 0.03, list[i].z); tiles.setMatrixAt(i, m); tiles.setColorAt(i, list[i].c); }
   tiles.instanceMatrix.needsUpdate = true; if (tiles.instanceColor) tiles.instanceColor.needsUpdate = true;
 }
@@ -166,6 +200,27 @@ export function packSelected(uid = selected?.uid) {
   burst(new THREE.Vector3(at.x, 0.6, at.z), 16, "#e2bf82", 0.8); floatText(`${name}: packed into storage`, new THREE.Vector3(at.x, 2.4, at.z), "#fff3c4", 22);
   render(); return true;
 }
+/** pay the selected facility's next level (bananas and materials at once) */
+export function levelSelected(uid = selected?.uid) {
+  const it = G.save.base.items.find((i) => i.uid === uid);
+  if (!it || !host) return false;
+  if (!levelUp(G.save, it.def)) {
+    sfx("nope");
+    flash(canLevel(G.save, it.def).reason);
+    return false;
+  }
+  save(G.save);
+  host.sync();
+  host.money();
+  const o = host.objects.get(it.uid);
+  if (o) squash(o, 0.16, 0.3);
+  const def = defOf(it.def)!, at = centreOf(def, it.x, it.z, it.r);
+  burst(new THREE.Vector3(at.x, 0.8, at.z), 22, "#ffd84a", 1);
+  sfx("buy");
+  floatText(`${def.name}: level ${levelOf(G.save, it.def)}!`, new THREE.Vector3(at.x, 2.6, at.z), "#fff3c4", 24);
+  render();
+  return true;
+}
 /** the cell under the mouse (or under the given world point) */
 function aim(): { x: number; z: number } | null {
   const m = G.input.mouse; ray.setFromCamera(new THREE.Vector2(m.x, m.y), G.stage.camera);
@@ -190,14 +245,23 @@ export function stepBuild(dt: number) {
     const a = anchorAt(pick, rot, p.x, p.z), chk = checkPlace(G.save.base, pick, a.x, a.z, rot, moving?.uid), c = centreOf(pick, a.x, a.z, rot);
     cursor = { x: a.x, z: a.z, ok: chk.ok, reason: chk.reason };
     if (ghost) { ghost.visible = true; ghost.position.set(c.x, 0.02, c.z); ghost.rotation.y = (rot * Math.PI) / 2; GHOST.color.copy(chk.ok ? C_OK : C_BAD); }
-    paintTiles([...chk.cells.map((q) => ({ x: q.x, z: q.z, c: q.ok ? C_OK : C_BAD })), ...frontRow(pick, a.x, a.z, rot).filter(([x, z]) => !pick!.decor && x >= AREA.minX && x <= AREA.maxX && z >= AREA.minZ && z <= AREA.maxZ).map(([x, z]) => ({ x, z, c: C_FRONT }))]);
+    const cells = chk.cells.map((q) => ({ x: q.x, z: q.z, c: q.ok ? C_OK : C_BAD }));
+    const inside = ([x, z]: [number, number]) =>
+      !pick!.decor && x >= AREA.minX && x <= AREA.maxX && z >= AREA.minZ && z <= AREA.maxZ;
+    const front = frontRow(pick, a.x, a.z, rot).filter(inside).map(([x, z]) => ({ x, z, c: C_FRONT }));
+    paintTiles([...reserved, ...cells, ...front]);
     hud();
     if (i.firePressed) confirmAt(a.x, a.z, rot);
     return;
   }
-  // browse: hover a built facility, click to select it
+  // browse: hover a built facility, click to select it. The alcoves of people who haven't moved in yet are shaded
   const over = p ? uidAt(p.x, p.z) : undefined, sel = selected ?? over;
-  if ((sel?.uid ?? -1) !== lastHover) { lastHover = sel?.uid ?? -1; const d = sel && defOf(sel.def); paintTiles(d && sel ? cellsOf(d, sel.x, sel.z, sel.r).map(([x, z]) => ({ x, z, c: C_SEL })) : []); }
+  if ((sel?.uid ?? -1) !== lastHover) {
+    lastHover = sel?.uid ?? -1;
+    const d = sel && defOf(sel.def);
+    const own = d && sel ? cellsOf(d, sel.x, sel.z, sel.r).map(([x, z]) => ({ x, z, c: C_SEL })) : [];
+    paintTiles([...reserved, ...own]);
+  }
   if (i.firePressed) { selected = over ?? null; lastHover = -2; if (over) sfx("ui"); render(); }
 }
 /** place the picked entry (or the moved facility) with its min-corner cell at (x, z) */
@@ -215,7 +279,9 @@ export function confirmAt(x: number, z: number, r = rot) {
   save(G.save); host.sync(); host.money();
   const o = host.objects.get(res.item.uid); if (o) popIn(o);
   burst(new THREE.Vector3(at.x, 0.4, at.z), 22, "#ffd84a", 1); G.stage.trauma = 0.15; sfx(res.paid ? "buy" : "thunk");
-  floatText(res.usedToken ? `${def.name}: from storage` : res.paid ? `${def.name}: −🍌 ${res.paid}` : `${def.name}: built`, new THREE.Vector3(at.x, 2.6, at.z), "#fff3c4", 24);
+  const used = res.used.length ? ` and ${res.used.length} materials` : "";
+  const said = res.usedToken ? `${def.name}: from storage` : `${def.name}: −🍌 ${res.paid}${used}`;
+  floatText(said, new THREE.Vector3(at.x, 2.6, at.z), "#fff3c4", 24);
   pick = null; setGhost(null); mode = "browse"; lastHover = -2; render(); return true;
 }
 /** the build camera: Duckov's builder view sits high over the lot (ours: the whole vault in frame) */
@@ -225,14 +291,29 @@ export function placeBuildCamera(dt: number) {
 
 // ---------------------------------------------------------------- the build UI (ui3)
 const BRK = `<i class="brk tl"></i><i class="brk tr"></i><i class="brk bl"></i><i class="brk br"></i>`;
+/** a catalog card's price chip: in storage, or its bananas */
+function priceHtml(def: FacilityDef, free: boolean) {
+  if (free) return `<span class="bfree">In storage ×${tokens(G.save, def.id)}</span>`;
+  return def.cost ? `🍌 ${def.cost}` : `<span class="bfree">Free</span>`;
+}
+/** a catalog card: name, price, what it does, its materials against your stash (have/need), and a pin for the plan
+ *  whose missing materials get the wrench badge in raids (research/look/vault/PROGRESSION.md section 3) */
 function cardHtml(def: FacilityDef) {
-  const can = canBuild(G.save, def.id), stock = tokens(G.save, def.id), n = builtCount(G.save.base, def.id);
-  const price = can.free ? `<span class="bfree">In storage ×${stock}</span>` : def.cost ? `🍌 ${def.cost}` : `<span class="bfree">Free</span>`;
-  const cls = can.ok ? "" : n >= def.maxCount ? " built" : can.reason.startsWith("Needs 🍌") ? " poor" : " locked";
-  return `<button class="bcard${cls}${pick?.id === def.id ? " on" : ""}" data-b="${def.id}" aria-label="${def.name}">
-    <span class="bt"><b>${def.name}</b><span class="bp num">${price}</span></span>
-    <small>${def.does}</small>
-    <span class="bf"><span class="num">${def.w}×${def.d}</span>${def.decor ? "<span>Decor</span>" : ""}<span class="bs">${can.ok ? (def.maxCount > 1 ? `${n} of ${def.maxCount} built` : "Ready to place") : can.reason}</span></span></button>`;
+  const can = canBuild(G.save, def.id), n = builtCount(G.save.base, def.id), done = n >= def.maxCount;
+  const short = can.reason.startsWith("Needs 🍌") || can.reason === "Needs materials";
+  const cls = can.ok ? "" : done ? " built" : short ? " poor" : " locked";
+  const pinned = G.save.base.pin === def.id, open = !done && !can.free;
+  const status = can.ok ? (def.maxCount > 1 ? `${n} of ${def.maxCount} built` : "Ready to place") : can.reason;
+  const pin = open
+    ? `<button class="bpin${pinned ? " on" : ""}" data-pin="${def.id}" aria-pressed="${pinned}"
+      title="Pin: its missing materials get a 🔧 in raids">${pinned ? "🔧 Pinned" : "Pin"}</button>`
+    : "";
+  return `<div class="bcardw"><button class="bcard${cls}${pick?.id === def.id ? " on" : ""}" data-b="${def.id}"
+      aria-label="${def.name}">
+    <span class="bt"><b>${def.name}</b><span class="bp num">${priceHtml(def, can.free)}</span></span>
+    <small>${def.does}</small>${open ? matsHtml(def.mats) : ""}
+    <span class="bf"><span class="num">${def.w}×${def.d}</span>${def.decor ? "<span>Decor</span>" : ""}
+      <span class="bs">${status}</span></span></button>${pin}</div>`;
 }
 function render() {
   if (!ui) return;
@@ -244,22 +325,52 @@ function render() {
     <div class="bld3-hud${mode === "browse" && !sel ? " idle" : ""}"></div>
     <div class="bld3-keys">${mode === "place" || mode === "move" ? `<span><kbd>Click</kbd>${mode === "move" ? "Move here (free)" : "Build here"}</span><span><kbd>R</kbd>Rotate</span><span><kbd>Esc</kbd>Cancel</span>` : `<span><kbd>Click</kbd>a card, or a built facility</span>${sel ? `<span><kbd>M</kbd>Move</span><span><kbd>X</kbd>Pack up</span>` : ""}<span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>Look around</span><span><kbd>B</kbd> or <kbd>Esc</kbd>Done</span>`}</div>`;
   ui.querySelectorAll<HTMLButtonElement>("[data-b]").forEach((b) => (b.onclick = () => choose(b.dataset.b!)));
+  ui.querySelectorAll<HTMLButtonElement>("[data-pin]").forEach((b) => (b.onclick = () => pinCard(b.dataset.pin!)));
   hud();
+}
+/** pin or unpin a card's plan (one at a time; never pinned for you) */
+function pinCard(id: string) {
+  togglePin(G.save, id);
+  save(G.save);
+  sfx("ui");
+  render();
 }
 let flashMsg = "", flashT = 0;
 function flash(msg: string) { flashMsg = msg; flashT = performance.now(); hud(); }
+/** the selected facility's plate: what it does, its next level's bill, and Move / Pack up / Level up */
+function selectedHtml(sel: FacilityDef) {
+  const lv = canLevel(G.save, sel.id), nx = lv.next, level = levelOf(G.save, sel.id);
+  const title = `<b>${sel.name}${sel.levels ? ` · level ${level}` : ""}</b><span>${sel.does}</span>`;
+  const next = nx ? `<span class="blv">Level ${level + 1}: ${nx.does}${matsHtml(nx.mats)}</span>` : "";
+  const up = nx ? `<button data-h="level" ${lv.ok ? "" : "disabled"}>Level up · 🍌 ${nx.cost}</button>` : "";
+  const buttons = `<button data-h="move">Move</button><button data-h="pack" class="ghost">Pack up</button>${up}`;
+  const acts = `<span class="bact">${buttons}</span>`;
+  const note = `<em class="dim">Moving is free. Packing up keeps it, and its level, in storage; placing it again is
+    free; nothing is refunded.</em>`;
+  return title + next + acts + note;
+}
 function hud() {
   const el = ui?.querySelector<HTMLDivElement>(".bld3-hud"); if (!el) return;
   const recent = performance.now() - flashT < 1800 ? flashMsg : "";
   const sel = selected && defOf(selected.def);
   let html = "";
   if ((mode === "place" || mode === "move") && pick) {
-    const can = canBuild(G.save, pick.id), cost = mode === "move" ? "Moving is free" : can.free ? "From storage: free" : pick.cost ? `Costs 🍌 ${pick.cost}` : "Free";
+    const can = canBuild(G.save, pick.id);
+    const bill = `Costs 🍌 ${pick.cost}${matsHtml(pick.mats)}`;
+    const cost = mode === "move" ? "Moving is free" : can.free ? "From storage: free" : bill;
     html = `<b>${pick.name}</b><span class="num">${cost}</span><em class="${cursor.ok ? "ok" : "bad"}">${cursor.ok ? "Fits" : cursor.reason || "Point at the floor"}</em>`;
-  } else if (sel && selected) html = `<b>${sel.name}</b><span>${sel.does}</span><span class="bact"><button data-h="move">Move</button><button data-h="pack" class="ghost">Pack up</button></span><em class="dim">Packing up keeps it in storage. Placing it again is free; the bananas aren't refunded.</em>`;
+  } else if (sel && selected) html = selectedHtml(sel);
   else html = `<span>Pick a blueprint, then click the floor. Built things can be moved or packed up.</span>`;
   if (recent) html += `<em class="bad flash">${recent}</em>`;
-  if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = BRK + html; el.querySelector<HTMLButtonElement>('[data-h="move"]')?.addEventListener("click", () => startMove()); el.querySelector<HTMLButtonElement>('[data-h="pack"]')?.addEventListener("click", () => packSelected()); }
+  if (el.dataset.h === html) return;
+  el.dataset.h = html;
+  el.innerHTML = BRK + html;
+  const on = (h: string, f: () => void) => {
+    el.querySelector<HTMLButtonElement>(`[data-h="${h}"]`)?.addEventListener("click", f);
+  };
+  on("move", () => startMove());
+  on("pack", () => packSelected());
+  on("level", () => levelSelected());
 }
 // M moves and X / Delete packs up the selected facility (keys the shared Intent doesn't carry)
 addEventListener("keydown", (e) => {

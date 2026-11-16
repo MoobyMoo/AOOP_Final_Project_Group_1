@@ -719,6 +719,15 @@ body:has(.lv) #ui > .ui-ref.h3,body:has(.mb3-page) #ui > .ui-ref.h3,body:has(.lv
 .set3 .actions{margin:18px 20px 0}
 .set3 button.armed{background:var(--a-hp);border-color:#ff9a8c;color:#1c120b}
 .set3 .quitnote{margin:10px 20px 0;font-size:16px}
+/* Graphics presets (render/graphics.ts): the preset buttons sit in the middle column (the plate already scrolls) */
+.set3 .srow.presets .seg{grid-column:2;grid-row:1;display:flex;gap:6px;flex-wrap:wrap}
+.set3 .srow.presets .seg .tgl{min-width:0;padding:8px 12px}
+.set3 .srow.presets small{grid-column:2}
+.set3 .srow.presets>.tgl{grid-row:1 / span 2;align-self:center}
+.set3 .srow .tgl.pick{background:#2a2125;color:var(--a-brass-hi)}
+.set3 details.gfxmore summary{cursor:pointer;padding:10px 2px;font:700 18px/1.1 var(--a-font);color:var(--a-dim);border-bottom:1px solid var(--a-line)}
+.set3 details.gfxmore summary:focus-visible{outline:2px solid var(--a-brass-hi);outline-offset:2px}
+.set3 details.gfxmore .srow b{font-size:18px}
 
 /* ---------------------------------------------------------------- the menu bar (UI v4, ui/menubar.ts): Duckov's row of
    icons centred across the top of every full-screen menu, the open one in a filled circle, the pack's load under it */
