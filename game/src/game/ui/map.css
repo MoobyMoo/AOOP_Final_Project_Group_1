@@ -25,6 +25,8 @@
 .mv3-plane { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .mv3-plane img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .mv3-vec, .mm3-vec { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+/* the tracked job's search area (story/raid.ts): the vault's "!" orange, dashed like the boss pocket */
+.mv3-vec .job, .mm3-vec .job { fill: rgba(255,138,42,.12); stroke: #ff8a2a; stroke-width: 2; stroke-dasharray: 6 5; vector-effect: non-scaling-stroke; }
 .mv3-vec .danger, .mm3-vec .danger { fill: rgba(228,79,99,.12); stroke: #e44f63; stroke-width: 2; stroke-dasharray: 8 6; vector-effect: non-scaling-stroke; }
 .mv3-vec .trail polyline, .mm3-vec .trail polyline { fill: none; stroke: var(--ink); stroke-width: 3.5; stroke-dasharray: 1 7; stroke-linecap: round; vector-effect: non-scaling-stroke; opacity: .85; filter: drop-shadow(0 0 1px rgba(0,10,18,.9)); }
 .mm3-vec .trail polyline { stroke-width: 3; stroke-dasharray: 1 5; }

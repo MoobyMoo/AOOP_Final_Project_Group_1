@@ -13,8 +13,10 @@ import { createRig } from "../actors/rig";
 import { DEFAULT_LOOK, type MonkeyLookX } from "../actors/look";
 import { mat } from "../render/shading";
 import { qs, unlocked, type NpcId } from "../core/quests";
+import type { Voice } from "../core/audio";
 
-export type NpcDef = { id: NpcId; name: string; role: string; look: MonkeyLookX; gear: Gear; dress?: (root: THREE.Object3D, sockets: ReturnType<typeof createRig>["sockets"]) => void };
+/** voice = the murmur set the dialogue card plays per revealed letter (core/audio.ts; Moo: each NPC has a voice) */
+export type NpcDef = { id: NpcId; name: string; role: string; voice: Voice; look: MonkeyLookX; gear: Gear; dress?: (root: THREE.Object3D, sockets: ReturnType<typeof createRig>["sockets"]) => void };
 const L = (o: Partial<MonkeyLookX>, x: MonkeyLookX["x"]): MonkeyLookX => ({ ...structuredClone(DEFAULT_LOOK), ...o, x });
 const none: Gear = { head: null, face: null, body: null, back: null, ears: null };
 
@@ -93,23 +95,23 @@ function pencil(sockets: NpcSockets) {
 type NpcSockets = ReturnType<typeof createRig>["sockets"] & { face: THREE.Object3D };
 
 export const NPCS: Record<NpcId, NpcDef> = {
-  sal: { id: "sal", name: "Smuggler Sal", role: "Fixer, smuggler, notary. Mostly smuggler.",
+  sal: { id: "sal", voice: "sal", name: "Smuggler Sal", role: "Fixer, smuggler, notary. Mostly smuggler.",
     look: L({ fur: "#9a6a3e", face: "#efc79a", suit: "#ff7a2e", pants: "#3d3a52", tie: { style: "none", color: "#ffd84a" }, eyes: { style: "sleepy", spacing: 1.02 }, brows: { style: "bushy", tilt: 0.7 }, mouth: "grin", ears: { style: "pointy", size: 1.05 }, feet: { style: "shoes", color: "#f3eadb" }, tail: { curl: 0.9 } },
       { build: 0.45, jacket: "open", colors: { shirt: "#9be04a", buttons: "#ffd84a" } }),
     gear: { head: "fedora", face: "aviators", body: null, back: null, ears: null } },
-  fence: { id: "fence", name: "The Fence", role: "Ex-banker. Buys anything. Asks nothing. Sweats a lot.",
+  fence: { id: "fence", voice: "fence", name: "The Fence", role: "Ex-banker. Buys anything. Asks nothing. Sweats a lot.",
     look: L({ fur: "#b8a48a", face: "#f2dcc4", suit: "#3d5a4a", pants: "#2c2c34", tie: { style: "bowtie", color: "#7a1f2a" }, eyes: { style: "round", spacing: 0.9 }, brows: { style: "thin", tilt: -0.8 }, mouth: "whistle", ears: { style: "floppy", size: 0.9 }, headSize: 0.06, feet: { style: "shoes", color: "#2a2024" }, tail: { curl: 0.3 } },
       { build: -0.6, jacket: "vest", colors: { shirt: "#f6f2ea", buttons: "#e8b84a" } }),
     gear: none, dress: (root, s) => { visor(s as NpcSockets); garters(root); } },
-  radio: { id: "radio", name: "Dial", role: "The Radio Operator. Hears every gang. Sleeps in the headset.",
+  radio: { id: "radio", voice: "dial", name: "Dial", role: "The Radio Operator. Hears every gang. Sleeps in the headset.",
     look: L({ fur: "#6a5248", face: "#e3c2a2", suit: "#c99a3a", pants: "#4a4038", tie: { style: "none", color: "#c99a3a" }, eyes: { style: "sleepy", spacing: 0.96 }, brows: { style: "bold", tilt: -0.3 }, mouth: "smirk", ears: { style: "round", size: 1.2 }, feet: { style: "round", color: "#4a3a2c" }, tail: { curl: 0.5 } },
       { build: 0.7, jacket: "open", colors: { shirt: "#5a7a8a", buttons: "#7a5a2a" } }),
     gear: { head: null, face: null, body: null, back: null, ears: "radio_headset" }, dress: (_root, s) => streak(s as NpcSockets) },
-  keeper: { id: "keeper", name: "Keeper Wren", role: "A Grove Keeper, the island's first folk. Trades by the water.",
+  keeper: { id: "keeper", voice: "wren", name: "Keeper Wren", role: "A Grove Keeper, the island's first folk. Trades by the water.",
     look: L({ fur: "#7f8a6a", face: "#e8d6ae", suit: "#d8c48a", pants: "#a88a54", tie: { style: "none", color: "#d8c48a" }, eyes: { style: "beady", spacing: 1.05 }, brows: { style: "none", tilt: 0 }, mouth: "smile", ears: { style: "round", size: 1.1 }, feet: { style: "round", color: "#6a5a3c" }, tail: { curl: 1 } },
       { build: -0.3, jacket: "vest", colors: { shirt: "#b89a5a", buttons: "#7aa84a" } }),
     gear: none, dress: (root, s) => { mask(s as NpcSockets); lantern(s as NpcSockets); wraps(root); } },
-  barney: { id: "barney", name: "Uncle Barney", role: "The island's longest-serving exile. Retired crooked accountant.",
+  barney: { id: "barney", voice: "barney", name: "Uncle Barney", role: "The island's longest-serving exile. Retired crooked accountant.",
     look: L({ fur: "#9a948a", face: "#efd9bf", suit: "#7d7458", pants: "#4a4438", tie: { style: "none", color: "#7d7458" }, eyes: { style: "sleepy", spacing: 0.94 }, brows: { style: "bushy", tilt: -0.5 }, mouth: "smile", ears: { style: "floppy", size: 1.05 }, headSize: 0.04, feet: { style: "round", color: "#7a2a3a" }, tail: { curl: 0.3 } },
       { build: 0.35, jacket: "open", colors: { shirt: "#e9dfc4", buttons: "#5a4a32", brows: "#f2efe8" } }),
     gear: none, dress: (_root, s) => { halfMoons(s as NpcSockets); pencil(s as NpcSockets); } },
@@ -191,12 +193,13 @@ export const BARKS: Record<NpcId, (Line & { id: string })[]> = {
   ],
 };
 export const greetLine = (id: NpcId, s: SaveV1) => GREET[id].find((l) => l.when(s))?.text ?? "";
-/** the Radio Operator's lore drops when you ask for chatter (cycled). The story bible's ten headlines lead; the tenth
+/** the Radio Operator's lore drops when you ask for chatter (cycled). A list is one item told over several pages (the
+ *  audit's rewrites 12-14: every beat kept, one click each). The story bible's ten headlines lead; the tenth
  *  (INVESTOR_HEADLINE) only plays after "Follow the Crate", and it is the demo's last beat */
 export const INVESTOR_HEADLINE = "Mainland news. An investor has been asking after a certain exile. Initials only. Aren't they always.";
-export const CHATTER = [
-  "The Warden says nobody's paid her a banana in twenty years. The foreman says he pays weekly. One of them's lying. Or there's a third thing.",
-  "Funniest thing I ever heard on a switchboard. A banker ordering one garden statue at three in the morning. Paid in bullion. Rich people.",
+export const CHATTER: (string | string[])[] = [
+  ["The Warden says nobody's paid her a banana in twenty years.", "The foreman says he pays weekly.", "One of them's lying. Or there's a third thing."],
+  ["Funniest switchboard call: a banker ordering one garden statue.", "Three in the morning. Paid in bullion. Rich people."],
   "Mainland news. Thrift & Trust posts record profits. Thrift & Trust also asks customers to stop asking to see the vault.",
   "BananaCoin is up forty percent. It's a coin backed by a banana. Nobody's checked on the banana.",
   "BananaGPT answers slower at lunchtime. Engineers call it a known issue. They're also at lunch.",
@@ -212,8 +215,13 @@ export const CHATTER = [
   "A lookout keeps seeing green lights over the north jungle. He also keeps drinking.",
   "The Warden ordered forty robots. Thirty-nine are missing. One's in a barn.",
   "Grove Keepers trade by the mangrove water. Be polite. They were here first.",
-  "The Rum Runners' ship is anchored off the cove. They're waiting on the tide, the rum, or a green flare. Mostly the rum.",
+  ["Rum Runners' ship, anchored off the cove.", "Waiting on the tide, the rum, or a green flare.", "Mostly the rum."],
 ];
+
+/** one chatter item as dialogue pages */
+export const chatterPages = (c: string | string[]) => (Array.isArray(c) ? c : [c]);
+/** chatter short enough for a raid toast (at most 14 words, one page) */
+export const RADIO_TOASTS = CHATTER.filter((c): c is string => !Array.isArray(c) && c.split(/\s+/).length <= 14);
 
 /** the Businessman's own lines as choice buttons in the dialogue panel (the story bible: his voice in the demo). Each
  *  is said once: "you" is his line, "reply" theirs */

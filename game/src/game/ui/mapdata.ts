@@ -49,7 +49,8 @@ export const inDemo = (x: number, z: number) => worldInDemo(x, z);
 export const underClosed = DEMO && !worldInDemo(168, 26);
 
 // ---------------------------------------------------------------- markers
-export type MarkKind = "exit" | "boat" | "link" | "zip" | "lock" | "pin" | "boss" | "danger" | "down";
+/** job = the tracked task's area (story/raid.ts, the audit's G7): an "!" and a dashed search circle */
+export type MarkKind = "exit" | "boat" | "link" | "zip" | "lock" | "pin" | "boss" | "danger" | "down" | "job";
 export type Mark = { id: string; kind: MarkKind; x: number; z: number; label: string; r?: number; icon?: number; color?: string };
 /** a map marker the player placed (M map, right-click): where, which of the twelve-ish icons, which colour */
 export type Pin = { x: number; z: number; i?: number; c?: string };

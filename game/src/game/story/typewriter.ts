@@ -1,0 +1,212 @@
+// The dialogue card's paged, letter-by-letter reveal (research/ux/NEXT_STEP_AND_TEXT_AUDIT.md, "Typewriter reveal and
+// monkey voice calibration" and the dialogue rules; Moo: the givers tell the story in short, funny, skippable chunks).
+//
+// Duckov's DialogueUI.DoSubtitle (D/Dialogues/DialogueUI.cs:185-215) reveals one character per tick on unscaled time,
+// blips a voice per character, lets Confirm finish the line, then waits for a fresh Confirm to advance (:299-317).
+// Ours, the same contract:
+//  - every authored line stays in the DOM as a page (G2: nothing is sliced away); one page shows at a time;
+//  - a page is at most PAGE_WORDS words and PAGE_CHARS graphemes (the audit's 20-word, 120-grapheme budget); a longer
+//    authored line is split at sentence ends, never cut;
+//  - a click (or Enter or Space on the focused card) completes the page at once, with no burst of skipped blips; the
+//    next separate click advances; a click inside ADVANCE_LOCK ms of completing is ignored (a double-tap can't skip);
+//  - each revealed letter or digit calls murmur(voice): core/audio.ts rate-limits it; spaces and punctuation are silent;
+//  - prefers-reduced-motion, or a reveal speed of 0, shows every page complete at once.
+// Markup (dialogue.ts linesHtml): .npc3-lines[data-voice][data-pages] holds p.npc3-page per page; data-state is
+// "typing", "done" (page complete, more to come) or "end" (the last page complete). Styles: story.css.
+import { murmur, type Voice } from "../core/audio";
+import { tuneObject } from "../core/tune";
+
+/** the reveal speed in graphemes per second (the audit's 30 to start, 15-60 to tune; 0 = instant) */
+export const REVEAL = tuneObject("dialogue", { cps: 30 }, {
+  cps: { min: 0, max: 60, step: 1, label: "dialogue reveal (graphemes/s, 0 = instant)" },
+}, { note: "the dialogue card's typewriter (story/typewriter.ts)" });
+/** a dialogue page's budget (STORY_BIBLE.md:443 dialogue lines <= 20 words; the audit's 120-grapheme reveal budget) */
+export const PAGE_WORDS = 20;
+export const PAGE_CHARS = 120;
+/** ms after a click completes a page during which another click does not advance (repeat and double-tap guard) */
+const ADVANCE_LOCK = 120;
+
+const segmenter = typeof Intl !== "undefined" && "Segmenter" in Intl
+  ? new Intl.Segmenter(undefined, { granularity: "grapheme" })
+  : null;
+/** user-perceived characters (Unicode graphemes, not UTF-16 code units: an emoji is one) */
+export function graphemes(s: string): string[] {
+  if (!segmenter) return Array.from(s);
+  return Array.from(segmenter.segment(s), (g) => g.segment);
+}
+const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
+const fits = (s: string) => words(s) <= PAGE_WORDS && graphemes(s).length <= PAGE_CHARS;
+
+/** split authored lines into pages: each line is one page, or several at sentence ends if it is over budget. A
+ *  sentence longer than a page stays whole (tools/textcheck.mjs fails it, so a writer splits it) */
+export function paginate(lines: readonly string[]): string[] {
+  const out: string[] = [];
+  for (const line of lines) {
+    const text = line.trim();
+    if (!text) continue;
+    if (fits(text)) {
+      out.push(text);
+      continue;
+    }
+    const sentences = text.match(/[^.!?]+[.!?]+["')\]]*\s*|[^.!?]+$/g) ?? [text];
+    let page = "";
+    for (const raw of sentences) {
+      const s = raw.trim();
+      const joined = page ? `${page} ${s}` : s;
+      if (page && !fits(joined)) {
+        out.push(page);
+        page = s;
+      } else page = joined;
+    }
+    if (page) out.push(page);
+  }
+  return out;
+}
+
+const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const SPOKEN = /[\p{L}\p{N}]/u;
+
+type Reveal = {
+  el: HTMLElement;
+  voice: Voice | null;
+  pages: HTMLElement[];
+  page: number;
+  /** graphemes of the page being typed, and how many show */
+  chars: string[];
+  shown: number;
+  /** ms since the page started, at the last frame */
+  t0: number;
+  lockUntil: number;
+  raf: number;
+};
+const live = new WeakMap<HTMLElement, Reveal>();
+/** what a card showed last, so a panel re-render with the same lines (a Track click) doesn't retype them */
+const remembered = new Map<string, number>();
+const keyOf = (el: HTMLElement) => `${el.dataset.voice ?? ""}|${el.dataset.key ?? ""}`;
+
+function setState(r: Reveal, state: "typing" | "done" | "end") {
+  r.el.dataset.state = state;
+  r.el.dataset.page = String(r.page + 1);
+  const more = r.el.querySelector<HTMLElement>(".npc3-more");
+  if (more) more.textContent = state === "end" ? `${r.pages.length}/${r.pages.length}` : `${r.page + 1}/${r.pages.length} ▸`;
+}
+/** draw the page with `shown` graphemes visible; the rest keeps its space (no reflow while it types) */
+function paint(r: Reveal) {
+  const p = r.pages[r.page];
+  const head = p.firstElementChild as HTMLElement | null;
+  const tail = p.lastElementChild as HTMLElement | null;
+  if (!head || !tail) return;
+  head.textContent = r.chars.slice(0, r.shown).join("");
+  tail.textContent = r.chars.slice(r.shown).join("");
+}
+function showPage(r: Reveal, i: number, complete: boolean) {
+  r.pages.forEach((p, k) => { p.hidden = k !== i; });
+  r.page = i;
+  r.chars = graphemes(r.pages[i].dataset.text ?? "");
+  r.shown = complete ? r.chars.length : 0;
+  r.t0 = performance.now();
+  paint(r);
+  remembered.set(keyOf(r.el), i);
+  if (complete) setState(r, i === r.pages.length - 1 ? "end" : "done");
+  else {
+    setState(r, "typing");
+    tick(r);
+  }
+}
+function tick(r: Reveal) {
+  cancelAnimationFrame(r.raf);
+  const step = () => {
+    if (!r.el.isConnected) return;
+    const want = Math.min(r.chars.length, Math.floor(((performance.now() - r.t0) / 1000) * REVEAL.cps));
+    if (want > r.shown) {
+      for (let k = r.shown; k < want; k++) if (r.voice && SPOKEN.test(r.chars[k])) murmur(r.voice);
+      r.shown = want;
+      paint(r);
+    }
+    if (r.shown >= r.chars.length) {
+      setState(r, r.page === r.pages.length - 1 ? "end" : "done");
+      return;
+    }
+    r.raf = requestAnimationFrame(step);
+  };
+  r.raf = requestAnimationFrame(step);
+}
+/** a click or key on the card: finish the page, or turn to the next */
+function press(r: Reveal) {
+  const now = performance.now();
+  if (r.el.dataset.state === "typing") {
+    cancelAnimationFrame(r.raf);
+    r.shown = r.chars.length;
+    paint(r);
+    setState(r, r.page === r.pages.length - 1 ? "end" : "done");
+    r.lockUntil = now + ADVANCE_LOCK;
+    return;
+  }
+  if (now < r.lockUntil || r.page >= r.pages.length - 1) return;
+  showPage(r, r.page + 1, instant());
+}
+const instant = () => REVEAL.cps <= 0 || reducedMotion();
+
+/** start (or restore) every dialogue card under root. fresh = start at page 1 even if these lines were shown before */
+export function mountDialogue(root: ParentNode, fresh = false) {
+  for (const el of root.querySelectorAll<HTMLElement>(".npc3-lines[data-pages]")) {
+    const pages = [...el.querySelectorAll<HTMLElement>(".npc3-page")];
+    if (!pages.length) continue;
+    const old = live.get(el);
+    if (old) cancelAnimationFrame(old.raf);
+    const r: Reveal = {
+      el, pages, page: 0, chars: [], shown: 0, t0: 0, lockUntil: 0, raf: 0,
+      voice: (el.dataset.voice || null) as Voice | null,
+    };
+    live.set(el, r);
+    const seen = fresh ? undefined : remembered.get(keyOf(el));
+    if (seen !== undefined && seen < pages.length) showPage(r, seen, true);
+    else showPage(r, 0, instant());
+  }
+}
+/** skip to the last page, complete (the card's Skip) */
+function skip(r: Reveal) {
+  cancelAnimationFrame(r.raf);
+  showPage(r, r.pages.length - 1, true);
+}
+
+// one listener for every card, wherever it is (the vault's panels, the Keeper's panel, the job log in a raid)
+if (typeof document !== "undefined") {
+  document.addEventListener("click", (e) => {
+    const t = e.target as HTMLElement | null;
+    const replay = t?.closest?.<HTMLElement>(".npc3-replay");
+    if (replay) {
+      const host = replay.closest(".q3-story") ?? replay.parentElement;
+      if (host) mountDialogue(host, true);
+      return;
+    }
+    const skipBtn = t?.closest?.<HTMLElement>(".npc3-skip");
+    const card = t?.closest?.<HTMLElement>(".npc3-lines[data-pages]");
+    const r = card ? live.get(card) : undefined;
+    if (!r) return;
+    if (skipBtn) skip(r);
+    else press(r);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.repeat || (e.key !== "Enter" && e.key !== " ")) return;
+    const card = (e.target as HTMLElement | null)?.closest?.<HTMLElement>(".npc3-lines[data-pages]");
+    const r = card ? live.get(card) : undefined;
+    if (!r) return;
+    e.preventDefault();
+    press(r);
+  });
+  // a story disclosure in the job log starts its card when opened (story so far, Replay)
+  document.addEventListener("toggle", (e) => {
+    const d = e.target as HTMLDetailsElement | null;
+    if (d?.classList?.contains("q3-story") && d.open) mountDialogue(d, true);
+  }, true);
+}
+
+/** murmur a line said all at once (a bark over a head): one grain per spoken letter at the reveal pace, capped, so
+ *  barks have the speaker's voice too */
+const SPEAK_MAX = 24;
+export function speak(voice: Voice, text: string) {
+  const letters = graphemes(text).filter((c) => SPOKEN.test(c)).length;
+  const gap = 1000 / Math.max(15, REVEAL.cps || 30);
+  for (let k = 0; k < Math.min(letters, SPEAK_MAX); k++) setTimeout(() => murmur(voice), k * gap);
+}

@@ -59,6 +59,11 @@ type Note = { html: string; kind: NoteKind; t0: number; merged?: string };
 let held: Note | null = null, cur: Note | null = null, queue: Note[] = [], lastHurtAt = -1e9, bannerAt = -1e9, bannerDone = false, bannerForced = false;
 /** the AI states that mean a monkey is coming for you (ai/enemies.ts); patrols, sleepers and the stunned don't count */
 const HOSTILE = new Set(["notice", "chase", "aim", "windup", "charge", "kite", "swipe", "slam", "snatch", "throwing", "roar", "thunk", "skrrt", "recover"]);
+/** a screen owns the player's attention: a panel, the loot or Tab screen, the map, a menu page, the tutorial card.
+ *  Radio chatter waits for it (the audit's attention rule: no unrelated transient over a dialogue or a map) */
+const screenUp = () => !!document.querySelector("#ui .panel, .lv, .mv3, .mb3-page, .tut3.on");
+/** how long held radio waits for a lull before it is dropped from the screen (ms; the radio log keeps it) */
+const RADIO_HOLD = 30000;
 /** a fight is on: hurt in the last 3.5 s, a reload or heal running, or a monkey engaging close by */
 function combatLive() {
   if (performance.now() - lastHurtAt < 3500 || G.reloadT >= 0 || G.useItem) return true;
@@ -72,7 +77,7 @@ function show(n: Note) {
 }
 function notify(n: { html: string; kind: NoteKind }, first = false) {
   const now = performance.now();
-  if (n.kind === "radio" && combatLive()) { held = { ...n, t0: now }; return; } // chatter waits for a lull (10 s at most)
+  if (n.kind === "radio" && (combatLive() || screenUp())) { held = { ...n, t0: now }; return; } // chatter waits for a lull
   if (n.kind === "note") {
     // merge into a completion that has just shown: the banner, or the compact notice
     if (now - bannerAt < 2500 && bannerDone && E.banner.classList.contains("on")) { const b = E.banner.querySelector(".plate .tie"); b?.insertAdjacentHTML("beforebegin", `<small class="n">${n.html}</small>`); return; }
@@ -308,8 +313,8 @@ export const hud = {
     toastT -= dt; bannerT -= dt; promptT -= dt;
     if (prefs.controls) { if (E.help.classList.contains("gone")) E.help.classList.remove("gone"); helpT = Math.max(helpT, 0.01); }
     else if (helpT > 0) { helpT -= dt; if (helpT <= 0) { E.help.classList.add("gone"); E.ctltag?.classList.remove("gone"); } }
-    if (held && performance.now() - held.t0 > 10000) held = null;
-    else if (held && !combatLive()) { const h = held; held = null; notify(h); }
+    if (held && performance.now() - held.t0 > RADIO_HOLD) held = null; // still in the Notes tab's radio log
+    else if (held && !combatLive() && !screenUp()) { const h = held; held = null; notify(h); }
     const bannerUp = E.banner.classList.contains("on") && bannerT > 0;
     if (cur && queue.length && performance.now() - cur.t0 > 1400) show(queue.shift()!); // the next one waits its turn
     else if (toastT <= 0 && cur) { cur = null; E.toast.classList.remove("on"); if (queue.length && !bannerUp) show(queue.shift()!); }
