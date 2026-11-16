@@ -258,7 +258,7 @@ const NETWORK: Omit<Road, "bb">[] = EDGES.map((e, i) => {
   const pts: Pt[] = [NODES[e.a], ...e.via, NODES[e.b]];
   const ground = c.ground === "dirt" && SAND_ROADS.has(e.id) ? "sand" : c.ground;
   return { id: e.id, pts: e.cls === "board" ? pts : spline(pts, 1.6, c.wob, i + 1), w: c.w, ground, cls: e.cls,
-    raise: e.cls === "board" ? 0.02 : undefined };
+    raise: e.cls === "board" ? 0.02 : undefined, corridor: e.corridor };
 });
 const ROADS_: Omit<Road, "bb">[] = [
   ...NETWORK,
@@ -902,7 +902,7 @@ export const ENCOUNTERS: EncounterDef[] = [
   enc("camp", "the Peel Gang campers", [[-60, 31], [-66, 21], [-54, 27], [-58, 19], [-70.3, 30.5], [-52, 36]], 3, 4, [["bandit", 1]], 19),
   enc("plantation", "the plantation's hands and its brute", [[4, 24], [-12, 25], [14, 36], [20, 10], [-4.2, 18.2]], 1, 2, [["brute", 1], ["wild", 2], ["bandit", 1]]),
   enc("mangrove", "swamp monkeys on the boardwalk", [[47, 58.6], [37.5, 56.6], [64, 46], [68.4, 60.6], [61.6, 64.2]], 1, 2, [["wild", 2], ["bandit", 1]]),
-  enc("coast", "beachcombers at the ferry and the cove", [[36.4, 112.4], [70, 96.5], [83, 105], [-80, 95], [-60, 103], [-46.6, 109]], 1, 2, [["wild", 2], ["bandit", 1]], 12),
+  enc("coast", "beachcombers at the ferry and the cove", [[36.4, 112.4], [76.6, 100.2], [83, 105], [-80, 95], [-60, 103], [-46.6, 109]], 1, 2, [["wild", 2], ["bandit", 1]], 12),
   enc("brush", "a lone wild monkey in the brush", [[45, 5.4], [23, 12.4], [-27, 20.6], [-82.4, 51.4], [-48.6, 52.6]], 1, 1, [["wild", 1]], 8),
   enc("grotto", "smugglers in the grotto", [[166, 24], [172, 29], [165, 32], [153, -21], [150, 58], [176, 22]], 2, 3, [["bandit", 2], ["wild", 1]], 14),
 ];
@@ -913,7 +913,7 @@ export const FAUNA_SPAWNS: { id: FaunaId; min: number; max: number; points: Pt[]
   { id: "crab", min: 7, max: 10, note: "Exile Beach and the cove sand", points: [[-48, 106], [-26, 104], [-16, 109], [6, 108], [24, 108], [40, 107], [52, 106], [74, 106], [-70, 106], [-78, 103], [-90, 100], [-64, 98]] },
   { id: "parrot", min: 6, max: 8, note: "palms on the beach, Palm Edge and the cove", points: [[-58, 104], [-22, 96], [10, 106], [46, 97], [78, 104], [-14, 72], [14, 70], [-66, 108], [56, 108], [-82, 92], [-38, 64], [20, 60]] },
   { id: "frog", min: 5, max: 7, note: "the mangrove's water and the grotto", points: [[38, 62], [44, 48], [56, 62], [60, 60], [65.6, 39], [66.6, 46], [48.6, 72.4], [74, 57], [158, 24], [170, 34], [152, -18]] },
-  { id: "boar", min: 2, max: 3, note: "the plantation fields and the jungle edge", points: [[-14, 25], [15, 37], [-24, 32], [35.4, 28], [-30, 46], [8, 44], [-10, 36]] },
+  { id: "boar", min: 2, max: 3, note: "the plantation fields and the jungle edge", points: [[-14, 25], [15, 37], [-24, 32], [35.4, 28], [-30, 46], [24, 36], [-10, 36]] },
   { id: "croc", min: 2, max: 2, note: "the mangrove water", points: [[60, 65], [62, 62], [57, 67], [44, 62], [72, 58]] },
 ];
 /** the camp's fixed member: the lemon bandit with the Radio Shack Key (LORE.md EGG ep02) */

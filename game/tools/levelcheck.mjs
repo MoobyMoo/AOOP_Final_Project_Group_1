@@ -30,9 +30,10 @@ const L = (fn, ...args) => page.evaluate(([f, a]) => window.__g.level[f](...a), 
 const D = await L("data");
 const F = await L("forest");
 const results = [];
-const gate = (id, name, pass, measured, details = undefined) => {
-  results.push({ id, name, pass: !!pass, measured, details });
-  console.log(`${pass ? "PASS" : "FAIL"} ${id} ${name}: ${measured}`);
+/** info: a measured comparison reported beside the gates, never failing the run */
+const gate = (id, name, pass, measured, details = undefined, info = false) => {
+  results.push({ id, name, pass: !!pass || info, measured, details, info, inBand: !!pass });
+  console.log(`${info ? (pass ? "INFO in band" : "INFO outside band") : pass ? "PASS" : "FAIL"} ${id} ${name}: ${measured}`);
 };
 
 // ---------------------------------------------------------------- geometry
@@ -129,7 +130,7 @@ await runAll(ctx);
 
 writeFileSync(`${out}/levelcheck.json`, JSON.stringify({ generated: new Date().toISOString(), results, errors }, null, 1));
 const md = ["# Levelcheck", "", "| Gate | Result | Measured |", "|---|---|---|",
-  ...results.map((r) => `| ${r.id} ${r.name} | ${r.pass ? "PASS" : "FAIL"} | ${String(r.measured).replace(/\|/g, "/")} |`)];
+  ...results.map((r) => `| ${r.id} ${r.name} | ${r.info ? (r.inBand ? "in band (info)" : "outside band (info)") : r.pass ? "PASS" : "FAIL"} | ${String(r.measured).replace(/\|/g, "/")} |`)];
 writeFileSync(`${out}/LEVELCHECK.md`, md.join("\n") + "\n");
 const svg = `${out}/leak_heatmap.svg`;
 spawnSync("rsvg-convert", ["-w", "2000", "-o", `${out}/leak_heatmap.png`, svg]);

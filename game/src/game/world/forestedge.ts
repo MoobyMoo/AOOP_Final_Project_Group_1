@@ -9,7 +9,7 @@ import { placeEdgePiece } from "./dress";
 import { mulberry32 } from "../loot/tables";
 
 /** step along the edge (cells of the forest raster), how far inside the edge a piece stands (u), and the mixes */
-const FRONT = { spacing: 1.2, inset: 0.7, low: ["fern", "bush", "bigleaf", "fern"], tall: ["bush", "banana", "bigleaf", "bush", "rockm", "stump"] };
+const FRONT = { spacing: 1, inset: 0.7, low: ["fern", "bush", "bigleaf", "fern"], tall: ["bush", "banana", "bigleaf", "bush", "rockm", "stump"] };
 /** step from a point along the distance field's gradient to FRONT.inset inside the real (wobbled) edge, or null */
 function onEdge(x: number, z: number): [number, number] | null {
   for (let i = 0; i < 4; i++) {
@@ -26,7 +26,17 @@ function onEdge(x: number, z: number): [number, number] | null {
 /** where a front-row piece goes for a raster edge cell: on the real edge, or (where the gradient walk fails, in a
  *  narrow neck) the cell itself when it is inside the forest */
 function frontAt(x: number, z: number): [number, number] | null {
-  return onEdge(x, z) ?? (forestDist(x, z) < -0.3 ? [x, z] : null);
+  const at = onEdge(x, z) ?? (forestDist(x, z) < -0.3 ? [x, z] : null);
+  if (at) return at;
+  for (const r of [0.8, 1.4, 2]) {
+    for (let a = 0; a < 8; a++) {
+      const px = x + Math.cos(a * Math.PI / 4) * r;
+      const pz = z + Math.sin(a * Math.PI / 4) * r;
+      const d = forestDist(px, pz);
+      if (d < -0.3 && d > -1.3) return [px, pz];
+    }
+  }
+  return null;
 }
 export function dressForestEdge(seed: number) {
   const r = forestRaster();

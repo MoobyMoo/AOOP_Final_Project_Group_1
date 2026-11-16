@@ -31,9 +31,11 @@ export const NODES: Record<string, Pt> = {
   "saucer-yard": [-31, 47], "saucer-mouth": [-33, 56], "yard-west": [-14.2, 49.4], "fence-j": [36.4, 35], "fence-gap": [26.6, 33],
 };
 /** a road between two nodes: id (unique, the Road id), class, waypoints between them, name, purpose */
-export type RoadEdge = { id: string; a: string; b: string; cls: RoadClass; via: Pt[]; name: string; why: string };
-const E = (id: string, a: string, b: string, cls: RoadClass, via: Pt[], name: string, why = ""): RoadEdge =>
-  ({ id, a, b, cls, via, name, why });
+export type RoadEdge = { id: string; a: string; b: string; cls: RoadClass; via: Pt[]; name: string; why: string;
+  /** a narrower walkable corridor than the class's (u), where a forest band must stand beside the road */
+  corridor?: number };
+const E = (id: string, a: string, b: string, cls: RoadClass, via: Pt[], name: string, why = "", corridor?: number): RoadEdge =>
+  ({ id, a, b, cls, via, name, why, corridor });
 export const EDGES: RoadEdge[] = [
   E("coast-cove", "cove", "cove-mouth", "main", [], "Coast Road", "into the cove between its rock arms"),
   E("coast-w1", "cove-mouth", "creek-bridge", "main", [[-63.6, 99.8]], "Coast Road", "over the creek bridge"),
@@ -58,13 +60,13 @@ export const EDGES: RoadEdge[] = [
   E("dune-path", "zip-landing", "dune-j", "path", [[15.4, 95.6], [9, 92.8], [2, 91.6]], "Dune Path",
     "the dune foot: a second way off the east beach"),
   E("lookout-1", "fork", "saucer-fork", "main", [[-8, 74.4], [-13.6, 73.6], [-18.4, 71.2], [-23, 68], [-26.8, 66.8]],
-    "Lookout Road", "the west bypass"),
+    "Lookout Road", "the west bypass", 14),
   E("lookout-2", "saucer-fork", "lookout", "main", [], "Lookout Road"),
   E("lookout-3", "lookout", "signal-fork", "main", [[-39.5, 62]], "Lookout Road"),
   E("lookout-4", "signal-fork", "camp-gate", "main", [[-47.4, 54.6], [-50.6, 49.4], [-56, 46.6]], "Lookout Road",
-    "down to the camp's south gate"),
+    "down to the camp's south gate", 16),
   E("yard-road", "fork", "yard", "main", [[-0.8, 68], [1.4, 62.4], [1, 56]], "Yard Road",
-    "the direct road through the foreman's yard"),
+    "the direct road through the foreman's yard", 10),
   E("yard-road-b", "yard", "s-gate", "main", [[-1, 44]], "Yard Road"),
   E("lane-1", "s-gate", "farmyard", "main", [[1, 35], [3.5, 29]], "Plantation Lane"),
   E("lane-2", "farmyard", "rockslide", "main", [[1.2, 15], [1.8, 8]], "Plantation Lane",
@@ -73,7 +75,7 @@ export const EDGES: RoadEdge[] = [
   E("farm-east-2", "e-gate", "halfway", "main", [[33.6, 10.6]], "Farm Road East"),
   E("farm-east-3", "halfway", "colony-lock", "main", [[43.4, 5.8]], "Farm Road East", "to the colony rockfall (closed)"),
   E("boardwalk-road", "fork", "ramp", "main", [[3.6, 72.2], [8.6, 70.2], [14.4, 68.6], [19, 64.6], [24, 60.6]],
-    "Boardwalk Road", "the east bypass, 24 u from the foreman at its closest"),
+    "Boardwalk Road", "the east bypass, 24 u from the foreman at its closest", 12),
   E("boardwalk-1", "ramp", "hub", "board", [[30, 58], [38, 57]], "Mangrove Boardwalk", "Keeper's Landing"),
   E("boardwalk-2", "hub", "rootwalk", "board", [], "Mangrove Boardwalk"),
   E("boardwalk-3", "rootwalk", "board-end", "board", [[66, 42]], "Mangrove Boardwalk", "the collapsed span (closed)"),
@@ -100,7 +102,7 @@ export const EDGES: RoadEdge[] = [
   E("creek-bank", "ford", "spring", "trail", [[-70.2, 59.6], [-68.6, 55.6]], "Creek bank",
     "a game trail up the creek to the spring pool"),
   E("back-gate-path", "signal", "back-gate", "path", [[-82.6, 56], [-82.8, 50], [-81.4, 45]], "Back-Gate Path",
-    "Signal Rock to the camp's back gate"),
+    "Signal Rock to the camp's back gate", 6.5),
   E("rootwalk", "rootwalk", "cellar", "board", [[60.4, 51.4], [63.6, 55.2]], "Rootwalk",
     "planks to the great mangrove"),
   E("east-shore-1", "cellar", "east-shore", "path", [[73.6, 55.8], [79.4, 61.6], [82.6, 68.6]], "East Shore Track",

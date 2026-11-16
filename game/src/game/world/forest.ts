@@ -8,7 +8,7 @@
 import {
   ROADS, ZONES, AREA_LABELS, CONTAINER_SOCKETS, CRATES, STORY_SOCKETS, SUPPLY_DROPS_ALL, PORTALS, POI, UNDER_X,
 } from "./map/grove";
-import { FOREST, OUTCROPS, TREE_LINES, CREEK, LANDMARKS_LEVEL, ENTRIES } from "./map/level";
+import { FOREST, FOREST_BANDS, CREEK, LANDMARKS_LEVEL, ENTRIES } from "./map/level";
 import { polySigned, inPoly, segDist, type Pt } from "./map/types";
 import { fbm } from "./noise";
 
@@ -25,8 +25,11 @@ export function inSlice(x: number, z: number) {
 }
 /** the shore: everything seaward of the dune line and the beach-to-swamp tree line stays open */
 export function shorePolygon(): Pt[] {
-  const line = (id: string) => [...(OUTCROPS.find((o) => o.id === id)?.pts ?? []), ...(TREE_LINES.find((t) => t.id === id)?.pts ?? [])];
-  return [...line("dune-w"), ...line("dune-c"), ...line("dune-e"), ...line("beach-mangrove"), [104, 97], [110, 130],
+  const line = (id: string) => FOREST_BANDS.find((b) => b.id === id)?.pts ?? [];
+  // past the beach-to-swamp line the shore follows the ferry's north side round its bow, so the ground north of the
+  // hull stays forest and the ferry closes the beach (shortcut S3 is the bow hatch)
+  return [...line("dune-w"), ...line("dune-c"), ...line("dune-e"), ...line("beach-mangrove"), [69.8, 98.2], [72.6, 99.6],
+    [76, 97.6], [104, 97], [110, 130],
     [-116, 130], [-116, 82.4]];
 }
 type Circle = [number, number, number];
@@ -35,7 +38,8 @@ type Circle = [number, number, number];
 function clearings(): Circle[] {
   const A = F.around;
   const out: Circle[] = [...F.clearings];
-  for (const s of CONTAINER_SOCKETS) out.push([s.x, s.z, A.socket]);
+  // interior sockets stand inside a building or a hull: a clearing round one would punch through its wall
+  for (const s of CONTAINER_SOCKETS) if (!s.in) out.push([s.x, s.z, A.socket]);
   for (const s of CRATES) out.push([s.x, s.z, A.socket]);
   for (const e of ENTRIES) out.push([e.x, e.z, A.entry]);
   for (const d of SUPPLY_DROPS_ALL) out.push([d.x, d.z, A.drop]);
@@ -47,8 +51,8 @@ function clearings(): Circle[] {
   for (const l of LANDMARKS_LEVEL) for (const [x, z] of l.approaches) out.push([x, z, A.landmark]);
   return out;
 }
-/** mark every cell within half of a polyline open */
-function stampLine(open: Uint8Array, pts: readonly Pt[], half: number) {
+/** mark every cell within half of a polyline open (or, value 0, forest) */
+function stampLine(open: Uint8Array, pts: readonly Pt[], half: number, value = 1) {
   for (let i = 0; i < pts.length - 1; i++) {
     const [ax, az] = pts[i];
     const [bx, bz] = pts[i + 1];
@@ -57,7 +61,7 @@ function stampLine(open: Uint8Array, pts: readonly Pt[], half: number) {
     const r0 = Math.max(0, Math.floor((Math.min(az, bz) - half - F.z0) / F.cell));
     const r1 = Math.min(H - 1, Math.ceil((Math.max(az, bz) + half - F.z0) / F.cell));
     for (let r = r0; r <= r1; r++) {
-      for (let c = c0; c <= c1; c++) if (segDist(cx(c), cz(r), ax, az, bx, bz) < half) open[r * W + c] = 1;
+      for (let c = c0; c <= c1; c++) if (segDist(cx(c), cz(r), ax, az, bx, bz) < half) open[r * W + c] = value;
     }
   }
 }
@@ -76,8 +80,9 @@ function openMask(): Uint8Array {
       else if (zones.some((q) => polySigned(q.pts, x, z) > -q.apron)) open[k] = 1;
     }
   }
+  for (const band of FOREST_BANDS) stampLine(open, band.pts, band.w / 2, 0);
   for (const road of ROADS) {
-    const half = (F.corridor[road.cls ?? "main"] ?? F.corridor.main) / 2;
+    const half = (road.corridor ?? F.corridor[road.cls ?? "main"] ?? F.corridor.main) / 2;
     if (half > 0) stampLine(open, road.pts, half);
   }
   stampLine(open, CREEK.pts, F.corridor.creek / 2);
@@ -173,7 +178,9 @@ export function forestDist(x: number, z: number) {
   const i = r * W + c;
   const d = (f[i] * (1 - u) + f[i + 1] * u) * (1 - t) + (f[i + W] * (1 - u) + f[i + W + 1] * u) * t;
   if (d > 8) return d;
-  return d + (fbm(x * F.wobbleFreq + 31, z * F.wobbleFreq - 17) - 0.5) * 2 * F.wobble;
+  // the wobble only ever grows the forest into the open: a narrow band (the dune line, the yard's sides) never thins
+  // into a gap, and a corridor's designed width is its widest
+  return d + Math.min(0, (fbm(x * F.wobbleFreq + 31, z * F.wobbleFreq - 17) - 0.5) * 2 * F.wobble);
 }
 /** the raster (levelcheck and the map's measurements): 1 = open, its cell and origin */
 export function forestRaster() {

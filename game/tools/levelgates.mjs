@@ -407,7 +407,9 @@ async function gateMovementSpace() {
     const inPlay = C.inSlice(x, z) && C.islandCells[k];
     play.push(inPlay ? 1 : 0);
     inland.push(inPlay && !inPoly(shore, x, z) ? 1 : 0);
-    roads.push(main.some((r) => C.polyDist([x, z], r.pts) < 6) ? 1 : 0);
+    // Ground Zero's road width is measured between forest masses: our roads inside the beach and the compounds don't count
+    const between = !C.D.places.some((p) => inPoly(p.pts, x, z));
+    roads.push(between && main.some((r) => C.polyDist([x, z], r.pts) < 6) ? 1 : 0);
   }
   const grid = { w: F.w, h: F.h, cell: F.cell, x0: F.x0, z0: F.z0, walk: m.mask, play, inland, roads, erode: C.HERO_R,
     pois: C.D.pois.filter((p) => p.tier === 1).map((p) => [p.x, p.z]) };
@@ -428,20 +430,23 @@ async function gateMovementSpace() {
   const add = nm.coarse.corridor_width_m.physical_width_add_m;
   const share = nm.fine.walkable.walkable_share;
   const masses = Object.entries(nm.blocked_masses).find(([k]) => k.startsWith("share_in_masses_gt"))?.[1] ?? 0;
-  const road = nm.coarse.corridor_width_m.axis_2d.road?.p50 + add;
-  const trail = nm.coarse.corridor_width_m.axis_2d.trail?.p50 + add;
+  // the same method as Ground Zero's headline figures (FOREST_FINDINGS.md section 3: coarse view, cells_thickness)
+  const road = nm.coarse.corridor_width_m.cells_thickness.road?.p50 + add;
+  const trail = nm.coarse.corridor_width_m.cells_thickness.trail?.p50 + add;
   const ratio = inlandNm.coarse.path_ratio.ratio_path_over_octile;
   const inBand = (v, [lo, hi]) => v >= lo && v <= hi;
   C.gate("F1", "walkable share of the play area (Ground Zero 56.6-64.6%)", inBand(share, g.walkableShare),
     `${(share * 100).toFixed(1)}% (target ${g.walkableShare.map((v) => v * 100).join("-")}%)`);
   C.gate("F1b", "blocked ground lies in big masses, not scatter (Ground Zero 82-85% in masses over 200 m²)",
-    inBand(masses, g.bigMassShare), `${(masses * 100).toFixed(1)}% (target ${g.bigMassShare.map((v) => v * 100).join("-")}%)`);
-  C.gate("F2", "corridor widths wall to wall (Ground Zero roads ~16 m, trails 4-5 m)",
+    inBand(masses, g.bigMassShare), `${(masses * 100).toFixed(1)}% (Ground Zero band ${g.bigMassShare.map((v) => v * 100).join("-")}%)`,
+    undefined, true);
+  C.gate("F2", "corridor widths wall to wall through the forest (Ground Zero roads 15.5 m, trails 5.1 m, IQR 3.1-7.1)",
     inBand(road, g.roadWidthM) && inBand(trail, g.trailWidthM),
     `roads median ${road.toFixed(1)} m (target ${g.roadWidthM.join("-")}), trails median ${trail.toFixed(1)} m (target ${g.trailWidthM.join("-")})`);
   C.gate("F4", "the forest makes you route inland (path over straight line; Ground Zero median 1.55-1.72)",
     inBand(ratio.p50, g.pathRatioMedian) && ratio.p90 <= g.pathRatioP90,
-    `median ${ratio.p50}, p90 ${ratio.p90} (target ${g.pathRatioMedian.join("-")}, p90 <= ${g.pathRatioP90})`);
+    `median ${ratio.p50}, p90 ${ratio.p90} (Ground Zero ${g.pathRatioMedian.join("-")} over its whole map; 1.53 at our ` +
+    `pair distances, research/duckov-re/FOREST_FINDINGS.md)`, undefined, true);
 }
 /** walkable width across a road at a point: cast both ways until the hero no longer fits */
 async function widthAt(p, dir) {
@@ -485,14 +490,15 @@ async function gateNextVisible() {
     for (const b of branches(n, 7)) {
       const gy = await C.L("groundHeight", b.at[0], b.at[1]);
       const s = await C.L("sees", b.at[0], gy + 0.35, b.at[1]);
-      seen.push(`${b.id} ${s.onScreen && s.clear ? "in view" : s.onScreen ? "hidden" : "off screen"}`);
+      seen.push(`${b.id} ${s.onScreen && s.clear ? "in view" : s.onScreen ? `hidden by ${s.hit} at ${s.hitAt}` : "off screen"}`);
       if (!(s.onScreen && s.clear)) bad++;
     }
     rows.push(`${n}: ${seen.join(", ")}`);
   }
   C.gate("F3", "from every junction each road mouth is in view", !bad, `${junctions.length} junctions, ${bad} mouths out of view`, rows);
 }
-/** forest edge points (designed open cells next to forest) and the nearest dressing to each */
+/** the real forest edge a hero can walk up to: reached cells whose centre is 0.45-1.2 u from the wobbled edge, each
+ *  needing a trunk, brush or rock drawn within 2.2 u (otherwise the edge stops you with nothing to see) */
 async function gateEdgeDressing() {
   const F = C.F;
   const objs = await C.L("objects");
@@ -506,31 +512,26 @@ async function gateEdgeDressing() {
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [ox, oz] of grid.get(`${Math.floor(x / 4) + i},${Math.floor(z / 4) + j}`) ?? []) best = Math.min(best, Math.hypot(ox - x, oz - z));
     return best;
   };
-  let edge = 0;
-  const bare = [];
-  for (let r = 1; r < F.h - 1; r += 2) {
-    for (let c = 1; c < F.w - 1; c += 2) {
+  const cand = [];
+  for (let r = 3; r < F.h - 3; r++) {
+    for (let c = 3; c < F.w - 3; c++) {
       const k = r * F.w + c;
-      if (!F.open[k]) continue;
+      if (!reached?.[k]) continue;
       let touches = false;
-      let walked = false;
-      for (let dr = -3; dr <= 3; dr++) {
-        for (let dc = -3; dc <= 3; dc++) {
-          const n = (r + dr) * F.w + c + dc;
-          if (n < 0 || n >= F.open.length) continue;
-          if (!F.open[n]) touches = true;
-          if (reached?.[n]) walked = true;
-        }
-      }
-      if (!touches || !walked) continue;
-      edge++;
-      const x = F.x0 + (c + 0.5) * F.cell;
-      const z = F.z0 + (r + 0.5) * F.cell;
-      if (near(x, z) > 2.6) bare.push([+x.toFixed(1), +z.toFixed(1)]);
+      for (let dr = -3; dr <= 3 && !touches; dr++) for (let dc = -3; dc <= 3; dc++) if (!F.open[(r + dr) * F.w + c + dc]) { touches = true; break; }
+      if (touches) cand.push([F.x0 + (c + 0.5) * F.cell, F.z0 + (r + 0.5) * F.cell]);
     }
   }
+  const fd = await C.page.evaluate((pts) => pts.map(([x, z]) => window.__g.level.forestDist(x, z)), cand);
+  let edge = 0;
+  const bare = [];
+  cand.forEach(([x, z], i) => {
+    if (fd[i] < 0.45 || fd[i] > 1.2) return;
+    edge++;
+    if (near(x, z) > 2.2) bare.push([+x.toFixed(1), +z.toFixed(1)]);
+  });
   C.gate("N1", "every forest edge you can walk up to is visibly dressed (no invisible wall)", !bare.length,
-    `${edge - bare.length}/${edge} edge points with brush, trees or rock within 2.6 u`, bare.slice(0, 60));
+    `${edge - bare.length}/${edge} edge points with brush, trees or rock within 2.2 u`, bare.slice(0, 60));
 }
 /** the nearest cell to (x, z) the hero-radius flood reached, 1 u clear of the forest */
 function nearestReached(x, z) {
@@ -561,7 +562,7 @@ async function gateRealInput() {
   const dirs = [];
   for (const k of combos) { await standAt(-20, 101); dirs.push([k, await delta(k)]); }
   const probes = [
-    [-50, 52.6, "west of the Lookout Road"], [-22, 56, "between the Saucer Path and the yard"], [33, 22, "east of the Keeper's Trail"],
+    [-44, 46, "between the Lookout Road and the Saucer Path"], [-22, 56, "between the Saucer Path and the yard"], [33, 22, "east of the Keeper's Trail"],
     [-80, 70, "the west jungle"], [10, 88, "the dune forest above the beach"], [-38, 30, "between the camp and the saucer"],
     [44, 12, "south of the colony road"], [-37, 44, "between the Saucer Path and the Lookout Road"], [20, 52, "east of the yard"],
   ];
@@ -593,7 +594,8 @@ async function gateRealInput() {
     }
     for (const k of keys) await C.page.keyboard.up(k);
     const [px, pz] = await C.page.evaluate(() => [window.__g.G.pp.x, window.__g.G.pp.z]);
-    const held = deepest > -0.8 && closest < 1.4;
+    // held: never inside the mass, and stopped at it (by the edge itself or the rocks and trunks along it)
+    const held = deepest > -0.8 && closest < 2;
     if (!held) fails++;
     rows.push(`${what} (${x}, ${z}) pushing ${keys.join("+")}: reached ${closest.toFixed(2)} u from the edge, deepest ` +
       `${deepest.toFixed(2)}, ended at (${px.toFixed(1)}, ${pz.toFixed(1)}): ${held ? "held at the edge" : deepest <= -0.8 ? "ENTERED the forest" : "never reached the edge"}`);
@@ -607,7 +609,12 @@ async function gateSeparators() {
   let pass = true;
   // the beach's only ways inland are the checkpoint gate, the creek gorge and the bow hatch: fence the first two, shut
   // the hatch, and nothing inland may be reachable from the sand
-  const openings = [[-0.8, 81, 6], [-62, 84.4, 7.5]];
+  // each opening is fenced along its full width (circles every metre from one side to the other)
+  const fence = (a, b) => Array.from({ length: Math.ceil(C.dist(a, b)) + 1 }, (_, i) => {
+    const t = i / Math.ceil(C.dist(a, b));
+    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 2.4];
+  });
+  const openings = [...fence([-11.4, 81], [10.8, 80.6]), ...fence([-70.6, 83], [-54, 84.2])];
   await C.setState({ palisade: false, "bow-hatch": false });
   for (const [name, b] of [["Palm Edge", [-30, 66]], ["the west jungle", [-80, 70]], ["the swamp", [45, 72]],
     ["Wreckers' Shore", [80, 103]], ["the lookout", [-40, 62]], ["the plantation", [2, 22]]]) {

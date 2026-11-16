@@ -35,7 +35,7 @@ function data() {
     start: START, poi: POI, story: STORY_SOCKETS, ziplines: ZIPLINES,
     /** open places: inside one, every node reaches every other by design (the beach, the yards, the swamp) */
     places: [{ id: "shore", pts: shorePolygon(), apron: 0 },
-      ...[...ZONES, ...AREA_LABELS].filter((z) => FOREST.zoneApron[z.id] !== undefined && z.id !== "beach" && z.id !== "cove" && z.id !== "wreck")
+      ...[...ZONES, ...AREA_LABELS].filter((z) => FOREST.zoneApron[z.id] !== undefined)
         .map((z) => ({ id: z.id, pts: z.pts, apron: FOREST.zoneApron[z.id] }))],
   };
 }
@@ -82,8 +82,8 @@ function roll(seed: number, x: number, z: number) {
   return rollEncounters(mulberry32(seed >>> 0), { x, z }).flatMap((r) => r.spawns.map((s) => [s.x, s.z]));
 }
 const ray = new THREE.Raycaster();
-/** grass tufts and ground decals never hide a landmark or a road mouth */
-const SEE_THROUGH = /grass|decal/i;
+/** grass tufts, ground decals and animals (a parrot flying past) never hide a landmark or a road mouth */
+const SEE_THROUGH = /grass|decal|parrot|crab|frog|boar|croc/i;
 const ndc = new THREE.Vector3();
 /** can the gameplay camera see a point (on screen, nothing in front of it)? the camera must already be placed */
 function sees(x: number, y: number, z: number) {
