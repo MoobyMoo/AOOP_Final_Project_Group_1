@@ -42,7 +42,7 @@ import { pickEntry, type SpawnPick } from "./deployment";
 import { commitSave } from "./save";
 import { beginRaid, settleRaid } from "./settlement";
 import { checkpointInventory } from "./raid-journal";
-import { itemType, own } from "../loot/instances";
+import { itemType, own, randomId } from "../loot/instances";
 import { placeItem } from "../loot/raidloot";
 import { storyRaidStart, storyStep } from "../story/raid";
 import { tutorialRaid } from "./quests";
@@ -106,7 +106,7 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
     let index = -1;
     while (G.pack.length < 3 && (index = outbound.reserved.findIndex(inst => itemType(inst) === h)) >= 0) G.pack.push(outbound.reserved.splice(index, 1)[0]);
   }
-  G.save = beginRaid(outbound, crypto.randomUUID(), G.pack, G.gear);
+  G.save = beginRaid(outbound, randomId(), G.pack, G.gear);
   G.discovered = new Set(); G.area = ""; G.lockTarget = null;
   G.log = { crates: 0, kills: {}, killsBy: { pistol: 0, briefcase: 0 }, shots: 0, hits: 0, hurt: 0, rolls: 0, swaps: 0, missed: 0, firstShot: -1, firstCrate: -1, firstRoll: -1, breaks: [], value: 0 };
   G.factionLog = { shots: { wild: 0, hired: 0, pirate: 0 }, alerts: 0, landings: 0, damage: {}, deathCause: null };

@@ -13,7 +13,7 @@ import { refreshGun } from "../combat/gunstats";
 import { itemType } from "../loot/instances";
 import * as THREE from "three";
 import { G, V } from "../core/state";
-import { own } from "../loot/instances";
+import { own, randomId } from "../loot/instances";
 import { sfx, factoryHum, stopFactoryHums, type HumKind } from "../core/audio";
 import { itemDef } from "../loot/raidloot";
 import { createRig } from "../actors/rig";
@@ -363,7 +363,7 @@ function launch(id: string, instant = false) {
   let r: ReturnType<typeof deploy>;
   try {
     r = deploy(id, outbound, next => {
-      next.deployReceipt = { id: crypto.randomUUID(), paid: destOf(id)!.cost };
+      next.deployReceipt = { id: randomId(), paid: destOf(id)!.cost };
       G.save = commitSave(next);
     });
   } catch { sfx("nope"); floatText("Could not save. Fare not paid.", V(0, -9, 2.6), "#ffb648", 22); return; }
