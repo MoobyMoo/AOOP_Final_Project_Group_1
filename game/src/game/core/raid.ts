@@ -31,7 +31,8 @@ import type { KingpinFx } from "../combat/kingpin";
 import { hud, closeLoot } from "../ui/hud";
 import { initFx, updateFx } from "../../fx";
 import { U } from "../render/shading";
-import { updateCutout } from "../render/cutout";
+import { updateCutout, updateCapsules } from "../render/cutout";
+import { seeThroughCapsules, resetSeeThrough } from "./seethrough";
 import { updateCampfires } from "../render/campfire";
 import { buildMinimap, updateMinimap, resetTrail, recordTrail } from "../ui/mapview";
 import { botTelemetry } from "./bot";
@@ -82,7 +83,7 @@ export let lastSpawn: SpawnPick | null = null;
 export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   if (G.bot) { botTelemetry.raidId = G.save.raids; botTelemetry.outcome = undefined; botTelemetry.combatEvents = []; }
   onEnd = end; buildRaidWorld(); G.stage.setScene(raidScene); initFx(raidScene, G.stage.camera);
-  G.scene = "raid"; G.raidT = 0; G.alive = true; G.seed = (Math.imul(WORLD_SEED, 2654435761) + G.save.raids * 7919 + 13) >>> 0; G.rng = mulberry32(G.seed);
+  G.scene = "raid"; G.raidT = 0; G.alive = true; resetSeeThrough(); G.seed = (Math.imul(WORLD_SEED, 2654435761) + G.save.raids * 7919 + 13) >>> 0; G.rng = mulberry32(G.seed);
   // props are rebuilt each raid because doors/walls depend on the save (cheap: a few dozen meshes)
   for (const o of raidScene.children.filter((c) => c.userData.perRaid)) o.removeFromParent();
   const before = new Set(raidScene.children); resetRaidColliders(); resetWalls(); resetHouses(); resetProps();
@@ -90,7 +91,7 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   if (!G.rig) { G.rig = createRig("monkey", G.save.look); G.gun = createKingpin(); G.fx = createGunFx(raidScene); G.rig.sockets.handR.add(G.gun.root); }
   G.fx.update(0);
   G.rig.setLook?.(G.save.look); G.gear = { ...G.save.gear }; restoreBoundKit(); G.rig.setGear?.(G.gear);
-  raidScene.add(G.rig.root);
+  raidScene.add(G.rig.root); G.rig.root.visible = true; // whatever hid him last (an intro shot, a cutscene), the raid shows him
   G.pp = G.rig.root.position; G.pp.set(START.x, 0, START.z); // just outside the hatch ring (placed for real below, once the enemies stand)
   G.pp.y = standHeight(G.pp.x, G.pp.z);
   G.vel.set(0, 0, 0); G.moveYaw = Math.PI; G.aimYaw = Math.PI;
@@ -200,6 +201,7 @@ export function renderRaid(dt: number) {
   camLead.copy(lead); camFocus.copy(focus);
   G.stage.place(focus, dt, G.time);
   updateCutout(G.stage.camera, chest.copy(G.pp).setY(G.pp.y + 1.1), G.stage.renderer, G.aimPoint, G.pp.y);
+  updateCapsules(G.stage.camera, G.stage.renderer, seeThroughCapsules(dt)); // the hero and his attackers stay visible
   updateCampfires(G.time, G.stage.scene, G.stage.renderer);
   void V; void itemDef;
 }

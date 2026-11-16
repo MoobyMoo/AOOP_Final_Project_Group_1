@@ -13,6 +13,20 @@ import { EffectComposer, RenderPass, EffectPass, BloomEffect, SMAAEffect, Vignet
 import { U, inkU } from "./shading";
 
 const QS = new URLSearchParams(location.search);
+// Sun shadow filter (G1.5 council fix round, track C): three's PCF takes 5 Vogel-disk taps rotated per pixel, so its
+// edge is either 1-2 px (radius 3: "cut-out", "stamped" palm shadows, g01) or grain (a wider radius). A grid of
+// hardware-PCF taps (each a bilinear 2 x 2) is smooth: with shadow.radius as the tap offset in texels it gives a 2-4 px
+// penumbra at the default 1080p camera, and contact stays tight because the blur is the same few texels everywhere.
+// 2 x 2 taps by default (cheaper than three's 5); ?pcf=9 for a 3 x 3 grid, ?pcf=vogel for three's filter.
+if (QS.get("pcf") !== "vogel") {
+  const src = THREE.ShaderChunk.shadowmap_pars_fragment, at = src.indexOf("vogelDiskSample( 0, 5, phi )");
+  const start = src.lastIndexOf("shadow = (", at), end = src.indexOf(") * 0.2;", at) + ") * 0.2;".length;
+  if (at > 0 && start > 0 && end > start) {
+    const tap = (x: number, y: number) => `texture( shadowMap, vec3( shadowCoord.xy + vec2( ${x}.0, ${y}.0 ) * radius, shadowCoord.z ) )`;
+    const offs = QS.get("pcf") === "9" ? [-1, 0, 1] : [-1, 1], grid = offs.flatMap((y) => offs.map((x) => tap(x, y))).join(" +\n");
+    THREE.ShaderChunk.shadowmap_pars_fragment = src.slice(0, start) + `shadow = ( ${grid} ) * ( 1.0 / ${offs.length * offs.length}.0 );` + src.slice(end);
+  }
+}
 /** key and camera-side fill (?sun= and ?bounce= override). The fill came down from 1.6 so props keep a shaded side; the
  *  sun went 6.0 -> 6.3 to hold the ground where it was (lumastats: colony p50 145, camp clip 0.3%, same as before). */
 export const SUN = 6.3, BOUNCE = 1.1;
@@ -41,9 +55,14 @@ export class Stage {
     const s = this.scene;
     s.background = new THREE.Color(haze); s.fog = new THREE.Fog(haze, 52, 110);
     this.sun = new THREE.DirectionalLight("#" + (QS.get("suncol") ?? "ffe0b0"), Number(QS.get("sun") ?? SUN));
-    const sh = this.sun.shadow; this.sun.castShadow = true; sh.mapSize.set(4096, 4096); sh.radius = 3; sh.bias = -0.0004; sh.normalBias = 0.03;
-    Object.assign(sh.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 100 });
-    this.sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - Number(QS.get("sunel") ?? 50)), THREE.MathUtils.degToRad(Number(QS.get("sunaz") ?? 160)));
+    const sh = this.sun.shadow; this.sun.castShadow = true; sh.mapSize.setScalar(Number(QS.get("shm") ?? 4096)); sh.radius = Number(QS.get("shr") ?? (QS.get("pcf") === "vogel" ? 3 : QS.get("pcf") === "9" ? 1.5 : 1.1)); sh.bias = -0.0004; sh.normalBias = 0.03;
+    const el = Number(QS.get("sunel") ?? 42);
+    // the box's up axis lies along the sun's ground direction, where its footprint stretches by 1/sin(elevation): sized so
+    // the ground it covers (and its texel size there) stay what they were at 50 deg. At 48 u across a 42 deg sun it took
+    // in 14% more ground, and +5 to +24 shadow-pass draw calls (track C fps check)
+    const tb = 24 * Math.sin(THREE.MathUtils.degToRad(el)) / Math.sin(THREE.MathUtils.degToRad(50));
+    Object.assign(sh.camera, { left: -24, right: 24, top: tb, bottom: -tb, near: 1, far: 100 });
+    this.sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - el), THREE.MathUtils.degToRad(Number(QS.get("sunaz") ?? 160)));
     this.hemi = new THREE.HemisphereLight("#a9c4ff", "#4a3e2e", Number(QS.get("fill") ?? 0.9));
     // warm bounce from the camera side: the sun sits behind the scene (long shadows toward the camera), so every
     // camera-facing wall was lit by the hemisphere alone (~0.3 sRGB; flagged by the structures and house kits).

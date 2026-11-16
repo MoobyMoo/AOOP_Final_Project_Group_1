@@ -17,8 +17,15 @@ export function surf(p: THREE.MeshStandardMaterialParameters): AnyMat {
   const { roughness, metalness, ...rest } = p; void roughness; void metalness;
   return new THREE.MeshToonMaterial({ ...(rest as THREE.MeshToonMaterialParameters), gradientMap: toonGrad });
 }
+const QS = new URLSearchParams(location.search);
+/** cloud shadows (G1.5 council fix round, track C; replaces the old canopy cookie, which swung direct light 0.35-1.15
+ *  at 20 u and read as faint mottling, never as shade): soft cloud shapes about 20 u apart drift over the island at
+ *  ~0.6 u/s and take up to CLOUD of the direct sun where they pass. Never brighter than the plain sun, so they can't add
+ *  clipping. Off underground (x > UNDER_X) and in the vault. ?cloud= overrides the strength (0 = off). */
+export const CLOUD = Number(QS.get("cloud") ?? 0.33);
 export const U = {
   uTime: { value: 0 },
+  uCloud: { value: CLOUD },
   uRimDir: { value: new THREE.Vector3(-0.6, 0.7, 0.3).normalize() }, // view space, updated per frame
   uRimColor: { value: new THREE.Color("#ffe7b0") },
   uPlayer: { value: new THREE.Vector3() },
@@ -55,10 +62,10 @@ export function patch<T extends THREE.Material>(mat: T, o: PatchOpts = {}): T {
     transformed.x += (w * 0.8 + push.x) * h; transformed.z += (w * 0.5 + push.y) * h; transformed.y -= length(push) * h * 0.35; }`);
     }
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", `#include <common>\nvarying vec3 vWPos;\nuniform float uTime;\nuniform vec3 uRimDir;\nuniform vec3 uRimColor;\nuniform float uRim;\nuniform float uCookieOn;\n${NOISE}`)
+      .replace("#include <common>", `#include <common>\nvarying vec3 vWPos;\nuniform float uTime;\nuniform vec3 uRimDir;\nuniform vec3 uRimColor;\nuniform float uRim;\nuniform float uCookieOn;\nuniform float uCloud;\n${NOISE}`)
       .replace("#include <opaque_fragment>", `
   { float ck = 1.0;
-    if (uCookieOn > 0.5) { float n = lt_fbm(vWPos.xz * 0.05 + vec2(uTime * 0.012, uTime * 0.008)); ck = mix(0.35, 1.15, smoothstep(0.4, 0.6, n)); }
+    if (uCookieOn > 0.5 && uCloud > 0.0 && vWPos.x < 120.0) { float n = lt_fbm(vWPos.xz * 0.05 + vec2(uTime * 0.03, uTime * 0.0176)); ck = 1.0 - uCloud * smoothstep(0.46, 0.56, n); }
     outgoingLight = (reflectedLight.directDiffuse + reflectedLight.directSpecular) * ck + reflectedLight.indirectDiffuse + reflectedLight.indirectSpecular + totalEmissiveRadiance;
     vec3 vdir = normalize(vViewPosition);
     float rimF = pow(1.0 - clamp(dot(normal, vdir), 0.0, 1.0), 3.0) * clamp(dot(normal, uRimDir) * 0.8 + 0.2, 0.0, 1.0);

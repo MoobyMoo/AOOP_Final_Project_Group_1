@@ -204,13 +204,19 @@ export function grassColor(x: number, z: number, out = new THREE.Color()) {
   return out;
 }
 
+/** ground-only colour controls (G1.5 council fix round, track C): saturation (1 = the authored colours) and the sand
+ *  ripple contrast. ?gsat= and ?swirl= override them */
+const GQ = new URLSearchParams(location.search);
+export const GROUND_LOOK = { sat: { value: Number(GQ.get("gsat") ?? 0.85) }, swirl: { value: Number(GQ.get("swirl") ?? 0.65) } };
 // The ground shader: runs after shading.ts's patch (it uses its world position, clock and noise).
 const GROUND_GLSL = /* glsl */ `
   { vec2 wp = vWPos.xz;
     float n1 = lt_noise(wp * 0.85 + 3.0), n2 = lt_noise(wp * 3.3 + 17.0);
     // turf edge: a crisp line through the mask, pushed about by two scales of noise so it never runs ruled
     float e = vMask.x + (n1 - 0.5) * 0.3 + (n2 - 0.5) * 0.12;
-    float gk = smoothstep(0.475, 0.525, e);
+    // the turf edge blends over about half a metre (0.2 of mask = 0.5 u), broken by a fine noise so the blend reads as
+    // grass thinning into the soil rather than a gradient (G1.5 council: abrupt clump transitions in the yard, g05)
+    float gk = smoothstep(0.4, 0.6, e + (lt_noise(wp * 6.1 + 41.0) - 0.5) * 0.16);
     vec3 bare = vColor.rgb;
     // bare ground: mid-scale mottling (plus or minus 8 percent at 3 to 5 m) and a fine grain, so no plate is one tone
     float b1 = lt_noise(wp * 0.23 + 5.0), b2 = lt_noise(wp * 0.57 + 31.0), b3 = lt_noise(wp * 4.7);
@@ -229,6 +235,9 @@ const GROUND_GLSL = /* glsl */ `
       float wet = 1.0 - smoothstep(-0.5, -0.28, sd - lap);
       float damp = (1.0 - smoothstep(0.75, 1.25, sd)) * (1.0 - wet);
       bare *= mix(vec3(1.0), vec3(0.8, 0.84, 0.84), damp);
+      // wet sand: a narrow darker, cooler band from the lapping line up the first metre, following the swash
+      float soak = (1.0 - smoothstep(0.05, 0.9, sd - lap * 0.6)) * (1.0 - wet);
+      bare *= mix(vec3(1.0), vec3(0.78, 0.8, 0.8), soak * vLayer.x);
       bare = mix(bare, bare * vec3(0.5, 0.6, 0.62), wet);
       float wr = smoothstep(0.26, 0.06, abs(sd - 1.5)) * smoothstep(0.3, 0.55, lt_noise(wp * 1.4 + 7.0));
       wr = max(wr, 0.6 * smoothstep(0.16, 0.04, abs(sd - 3.3)) * smoothstep(0.45, 0.65, lt_noise(wp * 1.1 + 23.0)));
@@ -240,25 +249,31 @@ const GROUND_GLSL = /* glsl */ `
     // repeat, plus a slower turned copy so the tile never reads. Mean-centred: texture, not light
     vec4 dt = texture2D(uDetail, wp * 0.25) - uDetailMean, dt2 = texture2D(uDetail, vec2(wp.y, -wp.x) * 0.093 + 0.37) - uDetailMean;
     float wd = max(0.0, 1.0 - vLayer.x - vLayer.y);
-    float det = (dt.r * 0.85 + dt2.r * 0.35) * vLayer.x + (dt.g + dt2.g * 0.4) * wd + (dt.a + dt2.a * 0.3) * vLayer.y;
+    // sand ripples at 65 percent of their old contrast, and a macro mask (25-60 m) that swells and flattens them so the
+    // 4 m tile never lines up into a repeat (G1.5 council: repeating swirls on the beach, g01)
+    float macro = smoothstep(0.25, 0.75, lt_noise(wp * 0.031 + 71.0) * 0.65 + lt_noise(wp * 0.067 + 13.0) * 0.35);
+    float det = (dt.r * 0.85 + dt2.r * 0.35) * vLayer.x * uSandSwirl * mix(0.35, 1.25, macro) + (dt.g + dt2.g * 0.4) * wd + (dt.a + dt2.a * 0.3) * vLayer.y;
     bare *= 1.0 + det * 1.1 * (0.35 + 0.65 * vMask.z);
+    bare *= 1.0 + (macro - 0.5) * 0.06 * vLayer.x;
     vec3 turf = vGrass * (0.95 + 0.1 * smoothstep(0.35, 0.65, lt_noise(wp * 0.31 + 11.0))) * (1.0 + (dt.b * 0.85 + dt2.b * 0.3));
-    diffuseColor.rgb *= mix(bare, turf, gk); }
+    vec3 gc = mix(bare, turf, gk);
+    // ground only, 15 percent less saturated (G1.5 council: the ground competed with loot and actors); luminance kept
+    diffuseColor.rgb *= mix(vec3(dot(gc, vec3(0.2126, 0.7152, 0.0722))), gc, uGroundSat); }
 `;
 /** patch a ground material (after shading.ts patch()) to read the two colour layers and the masks */
 function groundShader<T extends THREE.Material>(mat: T): T {
   const base = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
     base.call(mat, sh, r);
-    Object.assign(sh.uniforms, { uDetail: { value: groundDetail() }, uDetailMean: { value: DETAIL_MEAN } });
+    Object.assign(sh.uniforms, { uDetail: { value: groundDetail() }, uDetailMean: { value: DETAIL_MEAN }, uGroundSat: GROUND_LOOK.sat, uSandSwirl: GROUND_LOOK.swirl });
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec3 aGrass;\nattribute vec3 aMask;\nattribute vec2 aLayer;\nvarying vec3 vGrass;\nvarying vec3 vMask;\nvarying vec2 vLayer;").replace("#include <color_vertex>", "#include <color_vertex>\n  vGrass = aGrass; vMask = aMask; vLayer = aLayer;");
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vGrass;\nvarying vec3 vMask;\nvarying vec2 vLayer;\nuniform sampler2D uDetail;\nuniform vec4 uDetailMean;\nfloat gndMot = 0.0;").replace("#include <color_fragment>", GROUND_GLSL)
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vGrass;\nvarying vec3 vMask;\nvarying vec2 vLayer;\nuniform sampler2D uDetail;\nuniform vec4 uDetailMean;\nuniform float uGroundSat;\nuniform float uSandSwirl;\nfloat gndMot = 0.0;").replace("#include <color_fragment>", GROUND_GLSL)
       // after the lighting (shading.ts leaves one opaque_fragment include behind its own block): the mottling swings wider
       // the brighter the pixel, so it lands near 8 percent of displayed value in sun and in shade alike. In sun only the
       // dark half grows: the light half would push lit dirt back into clipping
       .replace("#include <opaque_fragment>", "  { float gndLum = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)); float gndB = smoothstep(0.35, 1.3, gndLum); outgoingLight *= 1.0 + min(gndMot, 0.0) * mix(0.75, 2.9, gndB) + max(gndMot, 0.0) * mix(0.75, 0.15, gndB); }\n#include <opaque_fragment>");
   };
-  mat.customProgramCacheKey = () => "ground4";
+  mat.customProgramCacheKey = () => "ground5";
   return mat;
 }
 
