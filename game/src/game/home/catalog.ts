@@ -201,7 +201,7 @@ export type Alcove = {
   station: StationId; label: string;
 };
 export const ALCOVES: Alcove[] = [
-  { id: "fence", npc: "fence", name: "Fence's window", x: -13, z: -12, w: 4, d: 2, r: 0, station: "sell",
+  { id: "fence", npc: "fence", name: "the Fence's window", x: -13, z: -12, w: 4, d: 2, r: 0, station: "sell",
     label: "The Fence: sell your haul" },
   { id: "sal", npc: "sal", name: "Sal's desk", x: 10, z: -12, w: 3, d: 2, r: 0, station: "sal", label: "Sal's desk" },
   { id: "radio", npc: "radio", name: "Dial's radio desk", x: 14, z: -12, w: 2, d: 1, r: 0, station: "radio",

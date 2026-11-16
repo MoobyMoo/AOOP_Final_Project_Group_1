@@ -131,7 +131,7 @@ export type PlaceCheck = { ok: boolean; reason: string; cells: CellCheck[]; fron
 function cellReason(cx: number, cz: number, hit: string | undefined) {
   if (!inArea(cx, cz)) return "Outside the vault floor";
   if (!hit) return "";
-  return hit.startsWith(RESERVED) ? `Reserved for the ${hit.slice(RESERVED.length)}` : `Overlaps the ${hit}`;
+  return hit.startsWith(RESERVED) ? `Reserved for ${hit.slice(RESERVED.length)}` : `Overlaps the ${hit}`;
 }
 /** our walkway rule: with this placed, the spawn must still reach its own front row and every station's (alcoves of
  *  people who haven't moved in yet included) */
@@ -149,7 +149,7 @@ function walkwayReason(base: BaseLayout, def: FacilityDef, at: [number, number, 
   for (const t of things(base, skip)) {
     if (!t.station) continue;
     const reached = frontRow(t.def, t.x, t.z, t.r).some(([cx, cz]) => seen.has(key(cx, cz)));
-    if (!reached) return `Blocks the way to the ${t.name}`;
+    if (!reached) return `Blocks the way to ${t.alcove ? t.name : `the ${t.name}`}`;
   }
   return "";
 }

@@ -55,7 +55,9 @@ import {
 } from "./econ-ui";
 import { isLine, lineOf, lineState, trayBatches } from "./factory";
 import { showTray } from "./factory-models";
-import { tutorialHome, tutorialAct, tutorialLeaveVault, barneyPending, clearBarneyPending } from "../story/tutorial";
+import {
+  tutorialHome, tutorialAct, tutorialCheck, tutorialLeaveVault, barneyPending, clearBarneyPending,
+} from "../story/tutorial";
 import { isLockerItem } from "../core/settlement";
 import { syncPlants, panelReady, playPanel, panelPlaying } from "../story/plants";
 
@@ -313,6 +315,7 @@ export function stepBunker(dt: number) {
   if (lootOpen() || lootSwallowsInteract()) return; // the locker (ui/lootview.ts) owns Esc and E while open
   if (document.querySelector("#ui > .ov3")) return; // a roll or a lockbox reveal owns the keys (home/econ-ui.ts)
   if (panel) { stepNpcs(dt, pp, true); tutorialHome(dt, 0, { sprint: false, roll: false }, tutTargets(), true); if (i.esc || i.interact) { closePanel(); sfx("ui"); } return; }
+  tutorialCheck(); // pay a finished step first, so Barney's panel opens on the newest lines, not a stale step
   if (barneyPending().length) { const lines = barneyPending(); clearBarneyPending(); openNpc("barney", lines); return; } // Barney has something to say (story/tutorial.ts)
   if (arrivalPlaying()) return stepArrival(dt); // someone is moving in (story/vault.ts)
   const due = arrivalPending(G.save);

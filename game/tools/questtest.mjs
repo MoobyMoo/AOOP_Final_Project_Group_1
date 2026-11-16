@@ -1,7 +1,7 @@
 // The first job end to end with real mouse and keys (G1.5 row 40; Moo: "we need to unlock something to be able to TP
 // there"). Setup goes through ?dev hooks (a finished look, standing next to someone, the hatch teleport the base test
 // uses for extraction); every step under test is real input:
-//   talk     E at Smuggler Sal (free-standing by the departures board): his dialogue, "Take the job" (mouse)
+//   talk     Sal moves in (Barney's chain skipped), E at his desk: his dialogue, "Take the job" (mouse)
 //   locked   E at the pod: the Old Plantation Road card is locked and says why (the road map job)
 //   deploy   Exile Beach, Launch; in the raid, E at the guard's coat in the checkpoint hut: the road map is inside
 //   take     double-click the road map in the coat (mouse); the tracker says to get it home
@@ -27,14 +27,16 @@ const standBy = async (x, z) => { await G(([a, c]) => window.__g.home.pos.set(a,
 await p.goto(`${BASE}/game.html?dev&fresh`);
 await p.waitForFunction(() => window.__G?.save, null, { timeout: 120000 });
 await G(() => { const s = window.__G.save; s.quests.intro = true; localStorage.setItem("bv_g1", JSON.stringify({ ...s, lookDone: true })); });
-await p.goto(`${BASE}/game.html?dev`);
+await p.goto(`${BASE}/game.html?dev&notutorial`); // Barney's chain skipped: Sal moves in (research/look/vault/PROGRESSION.md)
 await p.waitForFunction(() => window.__G?.scene === "bunker" && window.__g?.home, null, { timeout: 120000 });
-await p.waitForTimeout(1200);
+log(await until(() => window.__g.home.arriving(), null, 6000), "skipping Barney's chain: Sal's arrival scene plays");
+log(await until(() => !window.__g.home.arriving(), null, 20000), "and ends");
+await p.waitForTimeout(600);
 { const q = await quests(); log(q.active.length === 0 && q.done.length === 0 && q.money === 0, "a new save: no jobs, no money"); }
 
 // ---- talk to Sal and take his first job
-const sal = await G(() => window.__g.home.stations().find((s) => s.id === "talk" && s.x > 0));
-log(!!sal, "Sal stands by the departures board with a talk station", JSON.stringify(sal));
+const sal = await G(() => window.__g.home.stations().find((s) => s.id === "sal"));
+log(!!sal && sal.x > 9, "Sal is at his desk in his alcove east of the round door", JSON.stringify(sal));
 await standBy(sal.x, sal.z + 1.2);
 log(await until(() => /Smuggler Sal/.test(document.getElementById("hp")?.textContent ?? ""), null, 2000), "the prompt offers to talk to Sal");
 await p.keyboard.press("e"); await p.waitForSelector(".panel.npc");
@@ -82,7 +84,9 @@ await shot("q05-tracker-carrying");
   log(await until(() => window.__G.scene === "bunker", null, 15000), "extracted at the hatch and came home");
   await p.waitForTimeout(900); await shot("q06-payout");
   const q = await quests(); log(q.stash.some((i) => i.startsWith("road_map")), "the road map is in the stash");
-  await p.keyboard.press("e"); await p.waitForTimeout(300); }
+  await p.keyboard.press("e"); await p.waitForTimeout(300);
+  log(await until(() => window.__g.home.arriving(), null, 6000), "the first extraction brings the Fence (his scene)");
+  log(await until(() => !window.__g.home.arriving(), null, 20000), "and it ends"); }
 
 // ---- hand it in to Sal
 await standBy(sal.x, sal.z + 1.2);
