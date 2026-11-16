@@ -14,7 +14,8 @@
 // Ours on top (POLISH_FINDINGS 11 rules): a walkway check. Every station's front row must stay reachable from the
 // pod on foot, so you can never wall yourself off from the Fence or the exit.
 import type { BaseLayout, SaveV1 } from "../contracts";
-import { itemType, own } from "../loot/instances";
+import { countItems, takeUnits, insertStack } from "../loot/stacks";
+import { own } from "../loot/instances";
 import { unlocked } from "../core/quests";
 import { TITLE, titleReason } from "../core/networth";
 import { debit, title } from "../core/wallet";
@@ -235,17 +236,22 @@ export function canCraft(save: SaveV1, r: Recipe): { ok: boolean; reason: string
   if (!has(save, r.at)) return { ok: false, reason: `Build the ${defOf(r.at)!.name}` };
   if (r.power && !powered(save)) return { ok: false, reason: "No power: build the Vault Generator" };
   if (r.unlock && !unlocked(save, r.unlock.key)) return { ok: false, reason: r.unlock.reason };
-  for (const [id, n] of Object.entries(r.inputs)) if (save.reserved.filter((inst) => itemType(inst) === id).length < n) return { ok: false, reason: "Not enough in your stash" };
-  const grow = r.out === "ammo" ? 0 : r.n - Object.values(r.inputs).reduce((a, b) => a + b, 0);
-  if (grow > 0 && stashUsed(save) + grow > stashCapacity(save)) return { ok: false, reason: "Stash full: sell something or build a Safe-Deposit Wall" };
+  for (const [id, n] of Object.entries(r.inputs))
+    if (countItems(save.reserved, id) < n) return { ok: false, reason: "Not enough in your stash" };
+  const preview = [...save.reserved];
+  for (const [item, count] of Object.entries(r.inputs)) takeUnits(preview, item, count);
+  if (r.out !== "ammo") for (let index = 0; index < r.n; index++) insertStack(preview, own(r.out));
+  if (preview.length + save.locker.length > stashCapacity(save))
+    return { ok: false, reason: "Stash full: sell something or build a Safe-Deposit Wall" };
   return { ok: true, reason: "" };
 }
 /** consume inputs and add outputs in one step; nothing changes unless all of it can */
 export function craft(save: SaveV1, id: string): boolean {
   const r = RECIPES.find((q) => q.id === id);
   if (!r || !canCraft(save, r).ok) return false;
-  for (const [item, n] of Object.entries(r.inputs)) for (let k = 0; k < n; k++) save.reserved.splice(save.reserved.findIndex(inst => itemType(inst) === item), 1);
-  if (r.out === "ammo") save.ammo.ammo45 += r.n; else for (let k = 0; k < r.n; k++) save.reserved.push(own(r.out));
+  for (const [item, n] of Object.entries(r.inputs)) takeUnits(save.reserved, item, n);
+  if (r.out === "ammo") save.ammo.ammo45 += r.n;
+  else for (let k = 0; k < r.n; k++) insertStack(save.reserved, own(r.out));
   return true;
 }
 

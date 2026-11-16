@@ -2,9 +2,10 @@ import { HEALS } from '../combat/weapons';
 import { itemType } from './instances';
 import { itemDef } from './tables';
 
+import { quantity } from "./stacks";
 export function healingValue(inst: string): number {
   const heal = HEALS[itemType(inst)];
-  return heal?.heal ?? 0;
+  return (heal?.heal ?? 0) * quantity(inst);
 }
 
 export function lootPriority(inst: string, pack: readonly string[], healingReserve: number): number {

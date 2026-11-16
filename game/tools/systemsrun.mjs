@@ -9,7 +9,11 @@ import { installFixtureLedger } from './botfixture.mjs';
 const base = process.env.BASE ?? 'http://127.0.0.1:5352';
 const directory = process.env.BOT_DIST ?? '/tmp/bv-systems-wave2-dist';
 const output = process.env.BOT_OUT ?? '/tmp/bv-systems-wave2-fixtures';
-assert.ok(Number(new URL(base).port) >= 5352 && Number(new URL(base).port) <= 5359, 'live fixtures use a systems-only port from 5352 to 5359');
+assert.ok(
+  (process.env.DIST && base === "http://bv.localhost") ||
+    (Number(new URL(base).port) >= 5352 && Number(new URL(base).port) <= 5359),
+  "live fixtures use a systems-only port from 5352 to 5359"
+);
 await mkdir(output, { recursive: true });
 const build = await captureBuild(directory, base);
 const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-angle=gl', '--enable-gpu', '--ignore-gpu-blocklist'] });

@@ -9,6 +9,7 @@
 // The DOM is touched only when a value changes (every write is behind a key compare), so the HUD costs no layout
 // per frame beyond the few follow-the-character transforms.
 // Tab and looting live in ui/lootview.ts (openLoot); hud.inventory() is the Tab toggle.
+import { countItems } from "../loot/stacks";
 import "@fontsource/barlow-condensed/500.css";
 import "@fontsource/barlow-condensed/600.css";
 import "@fontsource/barlow-condensed/700.css";
@@ -220,11 +221,11 @@ export const hud = {
   /** quick slots 3-8 and the load badge */
   bar() {
     if (!E.quick) return; bindQuick();
-    const qk = quick.map((id) => (id ? `${id}:${G.pack.filter((p) => itemType(p) === id).length}` : "")).join(",") + "|" + (G.useItem?.id ?? "");
+    const qk = quick.map((id) => (id ? `${id}:${countItems(G.pack, id)}` : "")).join(",") + "|" + (G.useItem?.id ?? "");
     if (qk !== lastQuick) {
       lastQuick = qk;
       E.quick.innerHTML = quick.map((id, i) => {
-        const n = id ? G.pack.filter((p) => itemType(p) === id).length : 0;
+        const n = id ? countItems(G.pack, id) : 0;
         return `<div class="plate h3-q ${id && !n ? "none" : ""} ${id && G.useItem && itemType(G.useItem.id) === id ? "using" : ""}" ${id ? `title="${itemDef(id).name}"` : ""}><span class="key">${QUICK_KEYS[i]}</span>${id ? iconHtml(id, 56) + `<span class="n">${n}</span>` : ""}</div>`;
       }).join("");
     }

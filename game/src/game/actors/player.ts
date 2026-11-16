@@ -5,6 +5,7 @@ import { G, V, flat, angDiff, activeCaliber, type Enemy } from "../core/state";
 import { CALIBERS } from "../combat/guns";
 import { PLAYER, BRIEFCASE, FEEL, HEALS } from "../combat/weapons";
 import { itemType } from "../loot/instances";
+import { splitStack } from "../loot/stacks";
 import { consumeInstance } from "../core/raid-journal";
 import { updateHandling, kickedNdc } from "../combat/handling";
 import { tuneObject } from "../core/tune";
@@ -145,10 +146,23 @@ export function updatePlayer(dt: number) {
   if (G.useItem) {
     G.useItem.t += dt; hud.use(G.useItem);
     if (G.useItem.t >= G.useItem.time) {
-      const h = HEALS[itemType(G.useItem.id)], amount = Math.round(h.heal * gearStats(G.gear).heal); G.hp = Math.min(G.maxHp, G.hp + amount); sfx("heal"); burst(G.pp.clone().setY(1.5), 12, "#ff9ec4", 0.6);
+      const h = HEALS[itemType(G.useItem.id)],
+        amount = Math.round(h.heal * gearStats(G.gear).heal);
+      G.hp = Math.min(G.maxHp, G.hp + amount);
+      sfx("heal");
+      burst(G.pp.clone().setY(1.5), 12, "#ff9ec4", 0.6);
       floatText(`+${amount}`, G.pp.clone().setY(2.6), "#6ad16a", 24);
-      const k = G.pack.indexOf(G.useItem.id); if (k >= 0) consumeInstance(G.pack.splice(k, 1)[0]);
-      G.useItem = null; hud.use(null); hud.health(); hud.pack();
+      const k = G.pack.indexOf(G.useItem.id);
+      if (k >= 0) {
+        const [used, rest] = splitStack(G.pack[k], 1);
+        if (rest) G.pack[k] = rest;
+        else G.pack.splice(k, 1);
+        consumeInstance(used);
+      }
+      G.useItem = null;
+      hud.use(null);
+      hud.health();
+      hud.pack();
     }
   } else if (i.heal && !G.equipping) {
     const id = G.pack.find(inst => ["firstaid", "smoothie", "bandage"].includes(itemType(inst)));

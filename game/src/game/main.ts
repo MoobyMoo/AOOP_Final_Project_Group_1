@@ -10,6 +10,7 @@ import { Input } from "./core/input";
 import { G } from "./core/state";
 import { commitSave, load } from "./core/save";
 import { itemType } from "./loot/instances";
+import { countItems } from "./loot/stacks";
 import { unlockAudio, sfx, stepOn, gunShot, factoryHum, gunReload, sfxAt } from "./core/audio";
 import { musicTick, setMusic, sting, musicState } from "./core/music";
 import { interpSnap, interpApply, interpRestore } from "./core/interp";
@@ -110,7 +111,20 @@ function onRaidEnd(r: RaidResult) {
   const kept = record.kept, value = record.value, bonus = record.bonus;
   // the payout slip (ui/payout.ts): B's appraisal receipt in A's palette
   const kills = Object.values(r.log.kills).reduce((x, y) => x + y, 0);
-  const html = payoutSlip({ raid: sv.raids, how: r.how, raidT: r.raidT, kills, crates: r.log.crates, kept, lost: r.lost.length, value, bonus, vineKey: r.kept.some(inst => itemType(inst) === "vine_key"), delivery: sv.delivery?.length, extra: slipExtrasHtml(record.id) });
+  const html = payoutSlip({
+    raid: sv.raids,
+    how: r.how,
+    raidT: r.raidT,
+    kills,
+    crates: r.log.crates,
+    kept,
+    lost: countItems(r.lost),
+    value,
+    bonus,
+    vineKey: r.kept.some((inst) => itemType(inst) === "vine_key"),
+    delivery: countItems(sv.delivery ?? []),
+    extra: slipExtrasHtml(record.id)
+  });
   (window as unknown as { __raids: object[] }).__raids ??= []; (window as unknown as { __raids: object[] }).__raids.push({ raid: sv.raids - 1, seed: G.seed, how: r.how, t: r.raidT, value, bonus, kept: r.kept.length, lost: r.lost.length, log: structuredClone(r.log), factions: structuredClone(G.factionLog), ammo: G.ammo + G.mag, hp: G.hp, maxHp: G.maxHp, usefulFound: G.lootCtx.usefulFound, upgrades: { ...sv.upgrades } });
   const jobLines = jobs.map((n) => `<p class="q3-sum">◆ <b>${n.title}</b> · ${n.text}${n.ready ? ": ready to hand in" : ""}</p>`).join("");
   G.alive = true; goHome(jobLines ? html.replace('<p class="note">Sell your stash', `${jobLines}<p class="note">Sell your stash`) : html);

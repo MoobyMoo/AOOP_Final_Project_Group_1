@@ -40,6 +40,7 @@ import { takeModel, releaseModel, throwVelocity, stepThrow, poseModel, PICK_REAC
 import { openLoot, closeLoot, lootOpen, type LootTarget } from "../ui/hud";
 import { lootTarget } from "../ui/lootview";
 import { own, itemType, withCount } from "./instances";
+import { mergeStacks, insertStack, canInsert, unitKeys, splitStack, quantity } from "./stacks";
 import { consumeInstance } from "../core/raid-journal";
 import { storyExtras, storyForced } from "../story/raid";
 
@@ -52,7 +53,12 @@ const OPEN: Record<string, number> = { wood: 0.5, green: 0.9, gold: 1.4 };
 const TYPE_COLOR: Record<ContainerType, string> = { weapon: "#7fa6ff", food: "#ffd36a", ammo: "#c8d96a", parts: "#6fe0d2", medical: "#ff8f7a", lunchbox: "#ffd36a", toolbox: "#6fe0d2", medcabinet: "#ff8f7a", safe: "#f0c45a", trash: "#b7a98a", sack: "#e3c48a", jacket: "#d9b37a" };
 export { itemDef };
 export const worth = (id: string) => { const d = itemDef(id); return d.kind === "key" ? 999 : d.value; };
-export const sortPack = () => G.pack.sort((a, b) => worth(b) - worth(a));
+export const sortPack = () => {
+  const using = G.useItem ? new Set(unitKeys([G.useItem.id])) : null;
+  G.pack = mergeStacks(G.pack).sort((a, b) => worth(b) - worth(a));
+  if (G.useItem && using)
+    G.useItem.id = G.pack.find((inst) => unitKeys([inst]).some((unit) => using.has(unit))) ?? G.useItem.id;
+};
 export const packValue = () => G.pack.reduce((a, id) => a + itemDef(id).value, 0);
 
 let nid = 1;
@@ -225,7 +231,13 @@ export function updateLoot(dt: number) {
           G.pack.splice(G.pack.indexOf(cheapest), 1); s.slots.push({ item: cheapest, revealAt: 0, revealed: true, taken: false }); c.items?.push(cheapest); G.log.swaps++;
         }
         take(s, i); const k = c.items?.indexOf(item) ?? -1; if (k >= 0) c.items!.splice(k, 1);
-        if (!giveItem(item, d.kind === "ammo" ? d.stack : undefined)) { slot.taken = false; c.items?.push(item); continue; }
+        const result = transferItem(item);
+        if (result.rest) {
+          slot.item = result.rest;
+          slot.taken = false;
+          c.items?.push(result.rest);
+        }
+        if (!result.moved) continue;
         if (tierAtLeast(d.rarity, "rare")) sfx("rare"); // Executive (q4) and up: loot/tiers.ts
       }
       // searched out, or fully revealed with only what it can't carry left: done with this one
@@ -306,7 +318,7 @@ export function fits(item: string) {
   if (equipDef(item)?.bound) return false;
   if (d.kind === "ammo") return true;
   if (d.kind === "gun" && freeGunSlot() >= 0) return true; // Duckov TryPlug: an empty gun slot first, then the pack
-  return G.pack.length < G.packSlots;
+  return canInsert(G.pack, splitStack(own(item), 1)[0], G.packSlots);
 }
 /** put an item into the pack / the gun / the ammo pouch. Returns false if it did not fit (the caller keeps it) */
 export function giveItem(item: string, n?: number): boolean {
@@ -315,22 +327,63 @@ export function giveItem(item: string, n?: number): boolean {
   const d = itemDef(item);
   if (equipDef(item)?.bound) return false;
   // rounds go to their own caliber's reserve (Duckov matches caliber strings; a .45 never loads a rifle)
-  if (d.kind === "ammo") { const cal = itemType(item), k = n ?? d.stack ?? 8; if (isCaliber(cal)) G.reserve[cal] += k; consumeInstance(item); sfx("pick"); floatText(`+${k} ${CALIBERS[cal as Caliber]?.short ?? ""} rounds`, G.pp.clone().setY(2.4), "#ffcf6a", 20); hud.ammo(); return true; }
+  if (d.kind === "ammo") {
+    const cal = itemType(item),
+      k = n ?? d.stack ?? 8;
+    if (isCaliber(cal)) G.reserve[cal] += k;
+    consumeInstance(item);
+    sfx("pick");
+    floatText(`+${k} ${CALIBERS[cal as Caliber]?.short ?? ""} rounds`, G.pp.clone().setY(2.4), "#ffcf6a", 20);
+    hud.ammo();
+    return true;
+  }
   // a gun goes into the first empty gun slot, empty of rounds; with both full it packs like loot (never swaps the one in hand)
-  if (d.kind === "gun" && equipFound(item) >= 0) { sfx("pick"); hud.ammo(); floatText(`${d.name}`, G.pp.clone().setY(2.4), RAR_COLOR[d.rarity], 22); hud.toast(`${d.name} in gun ${G.save.guns.findIndex(g => g?.inst === item) + 1}: press ${G.save.guns.findIndex(g => g?.inst === item) + 1} to draw it`); return true; }
+  if (d.kind === "gun" && equipFound(item) >= 0) {
+    sfx("pick");
+    hud.ammo();
+    floatText(`${d.name}`, G.pp.clone().setY(2.4), RAR_COLOR[d.rarity], 22);
+    hud.toast(
+      `` +
+        `${d.name}` +
+        ` in gun ` +
+        `${G.save.guns.findIndex((g) => g?.inst === item) + 1}` +
+        `: press ` +
+        `${G.save.guns.findIndex((g) => g?.inst === item) + 1}` +
+        ` to draw it`
+    );
+    return true;
+  }
   // gun attachments pack like loot; Duckov never fits a part on pickup (Tab, then drag it onto the Kingpin)
-  if (G.pack.length >= G.packSlots) return false;
-  if (isEquip(item)) { const result = collectEquipment(item); if (result !== "full") { sortPack(); sfx("pick"); hud.pack(); return true; } }
-  G.pack.push(item); sortPack(); sfx("pick"); hud.pack();
+  if (!canInsert(G.pack, item, G.packSlots)) return false;
+  if (isEquip(item)) {
+    const result = collectEquipment(item);
+    if (result !== "full") {
+      sortPack();
+      sfx("pick");
+      hud.pack();
+      return true;
+    }
+  }
+  insertStack(G.pack, item, G.packSlots);
+  sortPack();
+  sfx("pick");
+  hud.pack();
   floatText(`${d.icon} ${d.name}`, G.pp.clone().setY(2.4), RAR_COLOR[d.rarity], 20);
   if (d.kind === "attachment") hud.toast(`${d.name}: press Tab and drag it onto a gun to fit it`);
   if (d.kind === "gun") hud.toast(`${d.name} packed: both gun slots are full. Tab to swap it in`);
-  if (itemType(item) === "vine_key") hud.toast("The Vine Key! Get it home: the key opens the vault door from your next raid");
+  if (itemType(item) === "vine_key")
+    hud.toast("The Vine Key! Get it home: the key opens the vault door from your next raid");
   return true;
 }
 /** E on a ground item. Returns true if it was taken */
 function collect(p: Pickup): boolean {
-  if (giveItem(p.item, p.n)) return true;
+  const result = transferItem(p.item, p.n);
+  if (result.moved) {
+    if (!result.rest) return true;
+    p.item = result.rest;
+    p.n = quantity(result.rest);
+    return false;
+  }
   if (equipDef(p.item)?.bound) return false;
   if (G.pack.length >= G.packSlots) {
     // a full pack: swap for the cheapest loose item, which is tossed out where you stand
@@ -347,7 +400,27 @@ function collect(p: Pickup): boolean {
 
 // the looting screen's hook (loot/lootables.ts)
 import { bindLootApi } from "./lootables";
+export function transferItem(item: string, count?: number): { moved: string | null; rest: string | null } {
+  if (giveItem(item, count)) return { moved: item, rest: null };
+  if ((G.scene === "raid" && !G.alive) || equipDef(item)?.bound || quantity(item) <= 1)
+    return { moved: null, rest: item };
+  const preview = [...G.pack],
+    rest = insertStack(preview, item, G.packSlots);
+  const movedCount = quantity(item) - (rest ? quantity(rest) : 0);
+  if (!movedCount) return { moved: null, rest: item };
+  const [moved] = splitStack(item, movedCount);
+  if (!giveItem(moved)) return { moved: null, rest: item };
+  return { moved, rest };
+}
 bindLootApi({
-  session: sessionOf, begin: beginSearch, end: endSearch, current: currentSearch, nearest: () => nearestCrate(), fits, give: giveItem, take,
-  nearby: (r) => nearbyPickups(r).map((p) => ({ item: p.item, x: p.p.x, z: p.p.z, id: p.id })),
+  session: sessionOf,
+  begin: beginSearch,
+  end: endSearch,
+  current: currentSearch,
+  nearest: () => nearestCrate(),
+  fits,
+  give: giveItem,
+  transfer: transferItem,
+  take,
+  nearby: (r) => nearbyPickups(r).map((p) => ({ item: p.item, x: p.p.x, z: p.p.z, id: p.id }))
 });

@@ -35,7 +35,8 @@ import { CALIBERS, CLASS_LABEL, gunOf, isCaliber } from "../combat/guns";
 import { placeGun, takeGun, swapSlots, freeGunSlot } from "../combat/arsenal";
 import { tierAtLeast, tierOf } from "../loot/tiers";
 import { lockboxOf, oddsRows } from "../loot/lockbox";
-import { itemType, withCount } from "../loot/instances";
+import { quantity, splitStack, insertStack, canInsert, unitKeys, countItems } from "../loot/stacks";
+import { itemType } from "../loot/instances";
 import { checkpointInventory, consumeInstance } from "../core/raid-journal";
 
 export type LootTarget = {
@@ -91,7 +92,16 @@ function entries(): Entry[] {
   if (target.search) return target.search.slots.map((slot, idx) => ({ item: slot.item, revealed: slot.revealed, idx, slot, taken: slot.taken })).filter((e) => !e.taken);
   return target.items.map((item, idx) => ({ item, revealed: true, idx }));
 }
-const stackOf = (e: Entry) => { const d = itemDef(e.item); return d.kind === "ammo" ? d.stack ?? 8 : 0; };
+const stackOf = (e: Entry) => quantity(e.item);
+function replaceEntry(e: Entry, rest: string | null) {
+  if (!rest) {
+    removeEntry(e);
+    return;
+  }
+  const index = target!.items.indexOf(e.item);
+  if (index >= 0) target!.items[index] = rest;
+  if (e.slot) e.slot.item = rest;
+}
 function itemAt(src: Src | null): string | null {
   if (!src) return null;
   if (src.z === "pack") return (home() ? undefined : G.pack[src.i]) ?? null;
@@ -111,7 +121,15 @@ function say(t: string, bad = false) {
   const m = root?.querySelector(".lv-msg") as HTMLElement | null; if (!m) return;
   m.textContent = t; m.classList.toggle("bad", bad); m.style.opacity = "1"; msgT = 2.6;
 }
-function changed() { checkpointInventory(); lootHooks.changed(); render(); }
+function changed() {
+  if (G.useItem && !G.pack.includes(G.useItem.id)) {
+    const units = new Set(unitKeys([G.useItem.id]));
+    G.useItem.id = G.pack.find((inst) => unitKeys([inst]).some((unit) => units.has(unit))) ?? G.useItem.id;
+  }
+  checkpointInventory();
+  lootHooks.changed();
+  render();
+}
 function removeEntry(e: Entry) {
   if (!target) return;
   if (e.slot && target.search) take(target.search, e.idx);
@@ -131,42 +149,82 @@ function takeFrom(i: number, opts: { half?: boolean; wear?: boolean; quiet?: boo
   }
   const d = itemDef(e.item);
   if (d.kind === "ammo") {
-    const n = stackOf(e), k = opts.half && n > 1 ? Math.floor(n / 2) : n, cal = itemType(e.item);
+    const n = stackOf(e),
+      k = opts.half && n > 1 ? Math.floor(n / 2) : n,
+      cal = itemType(e.item);
     if (isCaliber(cal)) G.reserve[cal] += k; // its own caliber's reserve (Duckov caliber matching)
-    if (e.slot && k < n) {
-      const remaining = withCount(e.item, n - k), index = target.items.indexOf(e.item);
-      e.slot.item = remaining;
-      if (index >= 0) target.items[index] = remaining;
-    } else { removeEntry(e); consumeInstance(e.item); }
-    sfx("pick"); say(`+${k} ${isCaliber(cal) ? CALIBERS[cal].name.toLowerCase() : "rounds"}`); changed(); return true;
+    const [used, remaining] = splitStack(e.item, k);
+    replaceEntry(e, remaining);
+    consumeInstance(used);
+    sfx("pick");
+    say(`+${k} ${isCaliber(cal) ? CALIBERS[cal].name.toLowerCase() : "rounds"}`);
+    changed();
+    return true;
   }
   if (d.kind === "attachment" && opts.wear) return fitFrom({ z: "them", i }); // "Take and fit"; a plain take packs it (Duckov never fits from a container)
   if (d.kind === "gun" && (opts.wear || freeGunSlot() >= 0)) return gunFrom({ z: "them", i }); // Duckov TryPlug: an empty gun slot first
-  if (packFull()) { if (!opts.quiet) say("Your pack is full. Put something back or drop it first.", true); return false; }
+  if (isEquip(e.item) && packFull()) {
+    if (!opts.quiet) say("Your pack is full. Put something back or drop it first.", true);
+    return false;
+  }
   if (isEquip(e.item)) {
-    if (equipDef(e.item)?.bound) { say("That stays with its owner", true); return false; }
-    removeEntry(e); const r = collectEquipment(e.item);
+    if (equipDef(e.item)?.bound) {
+      say("That stays with its owner", true);
+      return false;
+    }
+    removeEntry(e);
+    const r = collectEquipment(e.item);
     if (opts.wear && r === "packed") equipFromPack(G.pack.length - 1);
     say(r === "equipping" || opts.wear ? `Putting on the ${d.name}…` : `Took the ${d.name}`);
-  } else { removeEntry(e); G.pack.push(e.item); if (!opts.quiet) say(`Took the ${d.name}`); }
+  } else {
+    const [moved, sourceRest] = splitStack(
+      e.item,
+      opts.half && quantity(e.item) > 1 ? Math.floor(quantity(e.item) / 2) : quantity(e.item)
+    );
+    const rest = insertStack(G.pack, moved, G.packSlots);
+    if (rest === moved) {
+      if (!opts.quiet) say("Your pack is full", true);
+      return false;
+    }
+    const left = [rest, sourceRest].filter((inst): inst is string => !!inst);
+    const remaining: string[] = [];
+    for (const inst of left) insertStack(remaining, inst);
+    replaceEntry(e, remaining.shift() ?? null);
+    for (const overflow of remaining) putBack(overflow);
+    if (!opts.quiet) say(`Took the ${d.name}`);
+  }
   sfx("pick"); if (sel && sel.z === "them") sel = null; changed(); return true;
 }
 function takeAllSearched() {
   let n = 0;
   for (let guard = 0; guard < 64; guard++) {
-    const list = entries(), i = list.findIndex((e) => e.revealed && (itemDef(e.item).kind === "ammo" || !packFull()));
+    const list = entries(),
+      i = list.findIndex(
+        (e) =>
+          e.revealed && (itemDef(e.item).kind === "ammo" || canInsert(G.pack, splitStack(e.item, 1)[0], G.packSlots))
+      );
     if (i < 0) break; if (!takeFrom(i, { quiet: true })) break; n++;
   }
   const left = entries().filter((e) => e.revealed).length;
   say(n ? (left ? `Took ${n}. Your pack is full.` : `Took ${n} item${n > 1 ? "s" : ""}`) : left ? "Your pack is full" : "Nothing searched yet", !n);
 }
-function putInto(i: number): boolean {
+function putInto(i: number, half = false): boolean {
   if (!target || home() || !G.alive) return false;
-  const inst = G.pack[i]; if (!inst) return false;
-  if (G.equipping?.inst === inst) { say("You're putting that on", true); return false; }
-  G.pack.splice(i, 1); target.items.push(inst);
-  if (target.search) target.search.slots.push({ item: inst, revealAt: 0, revealed: true, taken: false });
-  sfx("pick"); say(`Put the ${itemDef(inst).name} in the ${target.name.toLowerCase()}`); sel = null; changed(); return true;
+  const inst = G.pack[i];
+  if (!inst) return false;
+  if (G.equipping?.inst === inst) {
+    say("You're putting that on", true);
+    return false;
+  }
+  const [moved, rest] = splitStack(inst, half && quantity(inst) > 1 ? Math.floor(quantity(inst) / 2) : quantity(inst));
+  if (rest) G.pack[i] = rest;
+  else G.pack.splice(i, 1);
+  putBack(moved);
+  sfx("pick");
+  say(`Put the ${itemDef(inst).name} in the ${target.name.toLowerCase()}`);
+  sel = null;
+  changed();
+  return true;
 }
 export function useHeal(id: string): boolean {
   if (G.scene !== "raid" || !G.alive) return false;
@@ -276,7 +334,23 @@ function kingpinBack(k: 0 | 1): boolean {
   placeGun(k, kp); save(G.save); sfx("ui"); say(`The Kingpin is back in gun ${k + 1}`); changed(); return true;
 }
 /** put an item into the open container (raid) */
-function putBack(inst: string) { if (!target) return; target.items.push(inst); if (target.search) target.search.slots.push({ item: inst, revealAt: 0, revealed: true, taken: false }); }
+function putBack(inst: string) {
+  if (!target) return;
+  if (target.search) {
+    const visible = target.search.slots.filter((slot) => slot.revealed && !slot.taken);
+    const items = visible.map((slot) => slot.item);
+    insertStack(items, inst);
+    for (let index = 0; index < visible.length; index++) {
+      const old = target.items.indexOf(visible[index].item);
+      if (old >= 0) target.items[old] = items[index];
+      visible[index].item = items[index];
+    }
+    for (const item of items.slice(visible.length)) {
+      target.items.push(item);
+      target.search.slots.push({ item, revealAt: 0, revealed: true, taken: false });
+    }
+  } else insertStack(target.items, inst);
+}
 function unfitTo(s: string, where: "pack" | "them"): boolean {
   if (!home() && !G.alive) return false;
   const [k, slot] = attOf(s), id = G.save.guns[k]?.atts[slot]; if (!id) return false;
@@ -322,13 +396,27 @@ function drop(src: Src, dst: Src | { z: "themGrid" } | { z: "packGrid" }, ctrl: 
   if (src.z === "att") return void unfitTo(src.s, dst.z === "them" || dst.z === "themGrid" ? "them" : "pack");
   if (src.z === "gun") return void gunOut(gk(src.s), dst.z === "them" || dst.z === "themGrid" ? "them" : "pack");
   if (dst.z === "them" || dst.z === "themGrid") {
-    if (src.z === "pack") return void putInto(src.i);
+    if (src.z === "pack") return void putInto(src.i, ctrl);
     if (src.z === "slot" && home()) return void takeOff(src.s);
     return;
   }
   if (dst.z === "pack" || dst.z === "packGrid") {
     if (src.z === "them") return void takeFrom(src.i, { half: ctrl });
-    if (src.z === "pack") return void reorder(src.i, dst.z === "pack" ? dst.i : G.pack.length);
+    if (src.z === "pack") {
+      const inst = G.pack[src.i];
+      if (ctrl && inst && quantity(inst) > 1) {
+        if (packFull()) {
+          say("Your pack is full", true);
+          return;
+        }
+        const [moved, rest] = splitStack(inst, Math.floor(quantity(inst) / 2));
+        G.pack[src.i] = rest!;
+        G.pack.push(moved);
+        changed();
+        return;
+      }
+      return void reorder(src.i, dst.z === "pack" ? dst.i : G.pack.length);
+    }
     if (src.z === "slot") return void takeOff(src.s);
     return;
   }
@@ -362,7 +450,26 @@ function cellHtml(inst: string | undefined, k: string, o: { pouch?: boolean; cou
   const d = itemDef(inst), c = isEquip(inst) ? condition(inst) : null;
   const dur = c === null ? "" : `<span class="dur ${c <= 0 ? "broken" : c < 0.35 ? "low" : ""}"><i style="width:${Math.max(4, c * 100)}%"></i></span>${c < 1 ? `<span class="pc ${c <= 0 ? "broken" : c < 0.35 ? "low" : ""}">${Math.round(c * 100)}%</span>` : ""}`;
   // the name shows on the cell itself on hover (council fix round B: icons needed a click to be named)
-  return `<button class="${cls}" style="--rar:var(--rar-${d.rarity})" data-src="${k}" aria-label="${esc(d.name)}"${o.tip ? ` data-tip="${esc(o.tip)}"` : ""}>${iconHtml(inst, 66)}<span class="nm">${esc(d.name)}</span>${o.count ? `<span class="q">×${o.count}</span>` : ""}${dur}</button>`;
+  return (
+    `<button class="` +
+    `${cls}` +
+    `" style="--rar:var(--rar-` +
+    `${d.rarity}` +
+    `)" data-src="` +
+    `${k}` +
+    `" aria-label="` +
+    `${esc(d.name)}` +
+    `"` +
+    `${o.tip ? ` data-tip="` + `${esc(o.tip)}` + `"` : ""}` +
+    `>` +
+    `${iconHtml(inst, 66)}` +
+    `<span class="nm">` +
+    `${esc(d.name)}` +
+    `</span>` +
+    `${(o.count ?? quantity(inst)) > 1 ? `<span class="q">×` + `${o.count ?? quantity(inst)}` + `</span>` : ""}` +
+    `${dur}` +
+    `</button>`
+  );
 }
 function eqHtml(s: WearSlot | "case") {
   const k = (s === "case" ? "fixed:" : "slot:") + s, isSel = sel && key(sel) === k ? " sel" : "";
@@ -399,7 +506,7 @@ function leftHtml() {
   let body = `<div class="lv-sect">Weapons <span class="note num">1 and 2 draw, V swings</span></div><div class="lv-guns">${gunHtml(0)}${gunHtml(1)}</div>
     <div class="lv-sect">Wearing <span class="note num" data-tip="Body armor cuts ordinary hits, head armor cuts critical hits (Duckov's damage × 2 / (armor + 2))">armor: hits −${Math.round((g.body / (g.body + 2)) * 100)}%, crits −${Math.round((g.head / (g.head + 2)) * 100)}%</span></div><div class="lv-eq">${EQ_ORDER.map(eqHtml).join("")}</div>`;
   if (home()) {
-    const stash = G.save.reserved.length;
+    const stash = countItems(G.save.reserved);
     body += `<div class="lv-sect">At home</div><p class="lv-empty">Gear you find comes home to this locker. ${stash ? `${stash} item${stash > 1 ? "s" : ""} wait in your stash for the Fence.` : "Your stash is empty."} Pieces marked ★ are yours for good.</p>`;
   } else {
     let cells = ""; for (let i = 0; i < G.packSlots; i++) cells += cellHtml(G.pack[i], "pack:" + i, { pouch: i < G.pouchSlots });
@@ -441,10 +548,28 @@ function tagHtml() {
   const src = sel ?? hover, inst = itemAt(src);
   if (!src || !inst) {
     if (!helpOn()) return `<div class="tag3 blank short"><span class="hole"></span><p class="lead">Click anything to read its tag.</p><p class="more"><kbd>H</kbd>Show the controls</p></div>`;
-    return `<div class="tag3 blank"><span class="hole"></span><p class="lead">Click anything to read its tag.</p><ol>
-      <li><kbd>Double-click</kbd>${target ? (home() ? "Wear it, or put it back in the locker" : "Take it, or put it back") : "Wear gear, or use a heal"}</li>
-      <li><kbd>Drag</kbd>Move it between panels or onto a slot</li>
-      ${home() ? "" : `<li><kbd>Ctrl</kbd>Hold while dragging rounds to split the stack</li><li><kbd>R</kbd>Sort your pack</li>`}</ol></div>`;
+    return (
+      `<div class="tag3 blank"><span class="hole"></span><p ` +
+      `class="lead">Click anything to read its tag.</p><ol>
+                  ` +
+      `<li><kbd>Double-click</kbd>` +
+      (`` +
+        `${
+          target
+            ? (home() ? "Wear it, or put it back in the locker" : "Take it, or put it back")
+            : "Wear gear, or use a heal"
+        }`) +
+      `</li>
+                  <li><kbd>Drag</kbd>Move it between panels or onto ` +
+      `a slot</li>
+                  ` +
+      `${
+        home()
+          ? ""
+          : `<li><kbd>Ctrl</kbd>Hold while dragging to split a ` + `stack</li><li><kbd>R</kbd>Sort your pack</li>`
+      }` +
+      `</ol></div>`
+    );
   }
   if (src.z === "gun" && !inst) return `<div class="tag3 blank"><span class="hole"></span><p class="lead">Gun ${gk(src.s) + 1}</p><p class="blurb">Either slot takes any gun. Press ${gk(src.s) + 1} to draw it; the mouse wheel flips between the two.</p><ol><li><kbd>Drag</kbd>A gun from your pack${home() ? " or the locker" : ""} onto this slot</li>${home() ? "<li><kbd>Double-click</kbd>Take the Kingpin off the rack</li>" : ""}</ol></div>`;
   if (src.z === "att" && !inst) return `<div class="tag3 blank"><span class="hole"></span><p class="lead">${SLOT_LABEL[attOf(src.s)[1]]} slot</p><p class="blurb">${ATT_TIP[attOf(src.s)[1]]}</p><ol><li><kbd>Drag</kbd>An attachment onto this slot or onto the gun</li><li><kbd>Double-click</kbd>An attachment in your pack to fit it</li></ol></div>`;
@@ -485,7 +610,8 @@ function tagHtml() {
       acts.push(btn("primary", d.kind === "ammo" ? "Take the rounds" : "Take", true, "Double-click does the same"));
       if (e && !e.bound) acts.push(btn("wear", "Take and wear"));
       if (att) acts.push(btn("wear", "Take and fit"));
-      if (d.kind === "ammo" && (entries()[src.i] ? stackOf(entries()[src.i]) : 0) > 1) acts.push(btn("half", "Take half", false, "Or hold Ctrl while dragging"));
+      if ((entries()[src.i] ? stackOf(entries()[src.i]) : 0) > 1)
+        acts.push(btn("half", "Take half", false, "Or hold Ctrl while dragging"));
     }
   } else if (src.z === "att") {
     acts.push(btn("primary", home() ? "Put in locker" : "Take it off", false, "Double-click does the same, or drag it off"));
@@ -688,7 +814,10 @@ function onUp(e: PointerEvent) {
     return;
   }
   if (e.button !== 0) return;
-  if (p.ctrl && p.src.z === "them" && itemDef(itemAt(p.src) ?? "").kind === "ammo") { takeFrom(p.src.i, { half: true }); return; }
+  if (p.ctrl && p.src.z === "them" && quantity(itemAt(p.src) ?? "") > 1) {
+    takeFrom(p.src.i, { half: true });
+    return;
+  }
   sel = same(sel, p.src) ? sel : p.src; render();
 }
 function showTip(el: HTMLElement | null) {
@@ -709,5 +838,13 @@ function onKey(e: KeyboardEvent) {
 }
 /** debug / test hooks: what the screen shows, by panel */
 /** for tests: `them` lists item types (instances carry "@id") */
-export const lootDebug = () => ({ open: !!root, target: target?.name ?? null, them: entries().map((e) => (e.revealed ? itemType(e.item) : "?")), revealAt: target?.search?.slots.map((q) => q.revealAt) ?? [], sel: sel ? key(sel) : null, guns: G.save.guns.map((g) => g && { inst: g.inst, atts: { ...g.atts } }) });
+export const lootDebug = () => ({
+  open: !!root,
+  target: target?.name ?? null,
+  them: entries().map((e) => (e.revealed ? itemType(e.item) : "?")),
+  counts: entries().map((e) => (e.revealed ? quantity(e.item) : 0)),
+  revealAt: target?.search?.slots.map((q) => q.revealAt) ?? [],
+  sel: sel ? key(sel) : null,
+  guns: G.save.guns.map((g) => g && { inst: g.inst, atts: { ...g.atts } })
+});
 void parseInst;

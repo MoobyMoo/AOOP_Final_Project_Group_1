@@ -10,6 +10,7 @@ import { resetHouses, updateHouses } from "../world/buildings";
 import { updateLightPool } from "../world/lights";
 import { buildWorld } from "../world/world";
 import { mulberry32 } from "../loot/tables";
+import { countItems, takeUnits, insertStack } from "../loot/stacks";
 import { startInteractions, updateInteractions, setOnExtract } from "../world/interact";
 import { createRig } from "../actors/rig";
 import { createKingpin, createGunFx } from "../combat/kingpin";
@@ -106,7 +107,8 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   const outbound = structuredClone(G.save);
   for (const h of ["firstaid", "smoothie", "bandage"]) {
     let index = -1;
-    while (G.pack.length < 3 && (index = outbound.reserved.findIndex(inst => itemType(inst) === h)) >= 0) G.pack.push(outbound.reserved.splice(index, 1)[0]);
+    while (countItems(G.pack) < 3 && (index = outbound.reserved.findIndex((inst) => itemType(inst) === h)) >= 0)
+      insertStack(G.pack, takeUnits(outbound.reserved, h, 1)[0]);
   }
   G.save = beginRaid(outbound, randomId(), G.pack, G.gear);
   G.discovered = new Set(); G.area = ""; G.lockTarget = null;

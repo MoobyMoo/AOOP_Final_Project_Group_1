@@ -12,6 +12,7 @@
 // waiting for a spike can't beat selling now by much.
 import type { SaveV1 } from "../contracts";
 import { ITEMS, itemDef, mulberry32 } from "./tables";
+import { quantity } from "./stacks";
 import { itemType } from "./instances";
 import { econ } from "../core/wallet";
 
@@ -45,7 +46,7 @@ export const marketFactor = (save: SaveV1, type: string) => save.econ?.market.mo
 /** what the Fence pays today for one item: base value x today's factor for market goods, the base value otherwise */
 export function marketPrice(save: SaveV1, inst: string): number {
   const d = itemDef(inst), f = marketFactor(save, itemType(inst));
-  return d.value > 0 && f !== 1 ? Math.max(1, Math.round(d.value * f)) : d.value;
+  return d.value > 0 && f !== 1 ? Math.max(1, Math.round((d.value / quantity(inst)) * f)) * quantity(inst) : d.value;
 }
 export type Mover = { id: string; name: string; icon: string; base: number; price: number; factor: number };
 /** today's movers, biggest rise first */

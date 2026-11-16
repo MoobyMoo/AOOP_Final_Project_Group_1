@@ -8,6 +8,7 @@
 // reduced motion (prefers-reduced-motion), which shows the result at once with a short fade. Nothing auto-repeats.
 // Sounds (ElevenLabs, research/audio/QUEUE.md): coinFlip / coinLand, rouletteSpin (one take with the ball's slowing
 // ticks and the drop), stingWin / stingLose (the sad trombone), lockboxOpen, and stingReview for the promotion.
+import { countItems, quantity } from "../loot/stacks";
 import "./econ.css";
 import { G } from "../core/state";
 import { save } from "../core/save";
@@ -60,25 +61,176 @@ export function marketBoardHtml() {
 
 // ---------------------------------------------------------------- the factory line panel
 const head = (title: string, sub = "") => `<header><h2>${title}</h2>${sub ? `<small>${sub}</small>` : ""}</header>`;
-const chips = (rec: Record<string, number>, stash?: boolean) => Object.entries(rec).map(([id, n]) => `<span class="lchip" style="--rar:var(--rar-${itemDef(id).rarity})">${iconHtml(id, 34)}<b class="num">×${n}</b><small>${esc(itemDef(id).name)}${stash ? ` · ${G.save.reserved.filter((i) => itemType(i) === id).length} in stash` : ""}</small></span>`).join("");
+const chips = (rec: Record<string, number>, stash?: boolean) =>
+  Object.entries(rec)
+    .map(
+      ([id, n]) =>
+        `<span class="lchip" style="--rar:var(--rar-` +
+        `${itemDef(id).rarity}` +
+        `)">` +
+        `${iconHtml(id, 34)}` +
+        `<b class="num">×` +
+        `${n}` +
+        `</b><small>` +
+        `${esc(itemDef(id).name)}` +
+        `${stash ? ` · ` + `${countItems(G.save.reserved, id)}` + ` in stash` : ""}` +
+        `</small></span>`
+    )
+    .join("");
 export function linePanelHtml(id: LineId) {
-  const sv = G.save, def = lineOf(id)!, fac = CATALOG.find((f) => f.id === id)!, st = lineState(sv, id), rate = lineRate(st), up = canUpgrade(sv, id), r = recipeText(def);
-  const feed = feedable(sv, def), batches = trayBatches(def, st), cap = trayCap(st);
-  const outChips = chips(def.out) + (def.cash ? `<span class="lchip cash"><span class="emo">🍌</span><b class="num">${def.cash}</b><small>bananas</small></span>` : "") + (def.rounds ? `<span class="lchip"><span class="emo">🔸</span><b class="num">×${def.rounds.n}</b><small>rifle rounds</small></span>` : "");
+  const sv = G.save,
+    def = lineOf(id)!,
+    fac = CATALOG.find((f) => f.id === id)!,
+    st = lineState(sv, id),
+    rate = lineRate(st),
+    up = canUpgrade(sv, id),
+    r = recipeText(def);
+  const feed = feedable(sv, def),
+    batches = trayBatches(def, st),
+    cap = trayCap(st);
+  const outChips =
+    chips(def.out) +
+    (def.cash
+      ? `<span class="lchip cash"><span class="emo">🍌</span><b ` +
+        `class="num">` +
+        `${def.cash}` +
+        `</b><small>bananas</small></span>`
+      : "") +
+    (def.rounds
+      ? `<span class="lchip"><span class="emo">🔸</span><b class="num">×` +
+        `${def.rounds.n}` +
+        `</b><small>rifle rounds</small></span>`
+      : "");
   const tray = st.tray.length || st.cash || st.rounds;
-  const groups = new Map<string, number>(); for (const i of st.tray) groups.set(itemType(i), (groups.get(itemType(i)) ?? 0) + 1);
-  return `${head(fac.name, `Tier ${st.tier} · ${rate} batch${rate > 1 ? "es" : ""} per raid${st.paused ? " · paused" : ""}`)}
-    <div class="line3" aria-label="${esc(`${r.in} makes ${r.out}`)}"><div class="lside"><em>In, per batch</em>${chips(def.inputs, true)}</div><div class="larrow">➜</div><div class="lside"><em>Out, per batch</em>${outChips}</div></div>
-    <p class="dim lnote">Runs once after every raid you finish, home safe or bonked: up to ${rate} batch${rate > 1 ? "es" : ""}, fed from your stash (items a job still needs are kept back). Your stash can feed ${feed} now. It never makes anything without raided inputs.</p>
-    <h4>Output tray <span class="q3-dim num">${batches} of ${cap} batches</span></h4>
-    ${tray ? `<div class="ltray">${[...groups].map(([t, n]) => `<span class="lchip" style="--rar:var(--rar-${itemDef(t).rarity})">${iconHtml(t, 30)}<b class="num">×${n}</b></span>`).join("")}${st.cash ? `<span class="lchip cash"><span class="emo">🍌</span><b class="num">${st.cash}</b></span>` : ""}${st.rounds ? `<span class="lchip"><span class="emo">🔸</span><b class="num">×${st.rounds}</b></span>` : ""}</div>
-      <div class="actions"><button data-econ="line:collect:${id}">Collect the tray</button></div>` : `<p class="dim lnote">Empty. Finish a raid with ${esc(r.in)} in your stash.</p>`}
-    ${batches >= cap ? `<p class="warn3 lnote">The tray is full: the line stalls until you collect.</p>` : ""}
-    <div class="rows" style="margin-top:12px">
-      <div class="row"><b>${st.tier >= 3 ? "Top tier" : `Upgrade to tier ${st.tier + 1}`}</b><small>${st.tier >= 3 ? "Runs 3 batches per raid" : `${lineRate({ tier: st.tier + 1, staff: st.staff })} batches per raid${up.ok ? "" : `. ${esc(up.reason)}`}`}</small>${st.tier >= 3 ? `<em class="act">Done</em>` : `<button class="act" data-econ="line:up:${id}" ${up.ok ? "" : "disabled"}>🍌 ${up.cost}</button>`}</div>
-      <div class="row"><b>Staff</b><small>Nobody on the line yet. Recruits will speed it up later.</small><em class="act num">×${st.staff}</em></div>
-      <div class="row"><b>${st.paused ? "Paused" : "Running"}</b><small>${st.paused ? "It keeps its tray and skips raids until you start it again" : "Pause it to keep its inputs in your stash"}</small><button class="act ghost" data-econ="line:pause:${id}">${st.paused ? "Start" : "Pause"}</button></div>
-    </div>`;
+  const groups = new Map<string, number>();
+  for (const i of st.tray) groups.set(itemType(i), (groups.get(itemType(i)) ?? 0) + countItems([i]));
+  return (
+    `` +
+    (`` +
+      `${head(
+        fac.name,
+        `Tier ` +
+          `${st.tier}` +
+          ` · ` +
+          `${rate}` +
+          ` batch` +
+          `${rate > 1 ? "es" : ""}` +
+          ` per raid` +
+          `${st.paused ? " · paused" : ""}`
+      )}`) +
+    `
+        <div class="line3" aria-label="` +
+    `${esc(`${r.in} makes ${r.out}`)}` +
+    `"><div class="lside"><em>In, per batch</em>` +
+    `${chips(def.inputs, true)}` +
+    `</div><div class="larrow">➜</div><div class="lside"><em>Out, per ` +
+    `batch</em>` +
+    `${outChips}` +
+    `</div></div>
+        <p class="dim lnote">Runs once after every raid ` +
+    `you finish, home safe or bonked: up to ` +
+    `${rate}` +
+    ` batch` +
+    `${rate > 1 ? "es" : ""}` +
+    `, fed from your stash (items a job still needs are kept back). ` +
+    `Your stash can feed ` +
+    `${feed}` +
+    ` now. It never makes anything without raided inputs.</p>
+        ` +
+    `<h4>Output tray <span class="q3-dim num">` +
+    `${batches}` +
+    ` of ` +
+    `${cap}` +
+    ` batches</span></h4>
+        ` +
+    `${
+      tray
+        ? `<div class="ltray">` +
+          `${[...groups]
+            .map(
+              ([t, n]) =>
+                `<span class="lchip" style="--rar:var(--rar-` +
+                `${itemDef(t).rarity}` +
+                `)">` +
+                `${iconHtml(t, 30)}` +
+                `<b class="num">×` +
+                `${n}` +
+                `</b></span>`
+            )
+            .join("")}` +
+          `${
+            st.cash
+              ? `<span class="lchip cash"><span class="emo">🍌</span><b ` +
+                `class="num">` +
+                `${st.cash}` +
+                `</b></span>`
+              : ""
+          }` +
+          `${
+            st.rounds
+              ? `<span class="lchip"><span class="emo">🔸</span><b class="num">×` + `${st.rounds}` + `</b></span>`
+              : ""
+          }` +
+          `</div>
+          <div class="actions"><button ` +
+          `data-econ="line:collect:` +
+          `${id}` +
+          `">Collect the tray</button></div>`
+        : `<p class="dim lnote">Empty. Finish a raid with ${esc(r.in)} in your stash.</p>`
+    }` +
+    `
+        ` +
+    `${batches >= cap ? `<p class="warn3 lnote">The tray is full: the line stalls until you collect.</p>` : ""}` +
+    `
+        <div class="rows" style="margin-top:12px">
+          <div ` +
+    `class="row"><b>` +
+    `${st.tier >= 3 ? "Top tier" : `Upgrade to tier ${st.tier + 1}`}` +
+    `</b><small>` +
+    (`` +
+      `${
+        st.tier >= 3
+          ? "Runs 3 batches per raid"
+          : `` +
+            `${lineRate({ tier: st.tier + 1, staff: st.staff })}` +
+            ` batches per raid` +
+            `${up.ok ? "" : `. ` + `${esc(up.reason)}`}`
+      }`) +
+    `</small>` +
+    (`` +
+      `${
+        st.tier >= 3
+          ? `<em class="act">Done</em>`
+          : `<button class="act" data-econ="line:up:` +
+            `${id}` +
+            `" ` +
+            `${up.ok ? "" : "disabled"}` +
+            `>🍌 ` +
+            `${up.cost}` +
+            `</button>`
+      }`) +
+    `</div>
+          <div class="row"><b>Staff</b><small>Nobody on the ` +
+    `line yet. Recruits will speed it up later.</small><em class="act ` +
+    `num">×` +
+    `${st.staff}` +
+    `</em></div>
+          <div class="row"><b>` +
+    `${st.paused ? "Paused" : "Running"}` +
+    `</b><small>` +
+    (`` +
+      `${
+        st.paused
+          ? "It keeps its tray and skips raids until you start it again"
+          : "Pause it to keep its inputs in your stash"
+      }`) +
+    `</small><button class="act ghost" data-econ="line:pause:` +
+    `${id}` +
+    `">` +
+    `${st.paused ? "Start" : "Pause"}` +
+    `</button></div>
+        </div>`
+  );
 }
 
 // ---------------------------------------------------------------- Sal's wagers (rows under his jobs)
@@ -94,7 +246,22 @@ export function wagerRowsHtml() {
 export const sellable = (sv = G.save) => sv.reserved.filter((i) => { const k = itemDef(i).kind; return k !== "key" && k !== "lockbox"; });
 export function fenceCell(inst: string) {
   const d = itemDef(inst), p = marketPrice(G.save, inst), moved = p !== d.value;
-  return `<div class="cell${moved ? (p > d.value ? " mup" : " mdown") : ""}" style="--rar:var(--rar-${d.rarity})" title="${esc(d.name)}${moved ? ` (base ${d.value})` : ""}">${iconHtml(inst, 54)}<span class="v">${p}</span></div>`;
+  return (
+    `<div class="cell` +
+    `${moved ? (p > d.value ? " mup" : " mdown") : ""}` +
+    `" style="--rar:var(--rar-` +
+    `${d.rarity}` +
+    `)" title="` +
+    `${esc(d.name)}` +
+    `${quantity(inst) > 1 ? ` ×` + `${quantity(inst)}` : ""}` +
+    `${moved ? ` (base ` + `${d.value}` + `)` : ""}` +
+    `">` +
+    `${iconHtml(inst, 54)}` +
+    `<span class="v">` +
+    `${quantity(inst) > 1 ? `×` + `${quantity(inst)}` + ` · ` : ""}` +
+    `${p}` +
+    `</span></div>`
+  );
 }
 export function oddsTableHtml(type: string) {
   const box = lockboxOf(type); if (!box) return "";
@@ -115,8 +282,32 @@ export function slipExtrasHtml(raidId: string): string {
   const e = econ(G.save), w = e.lastWager?.raid === raidId ? e.lastWager : null, def = w && wagerOf(w.id);
   const wager = w && def ? `<table class="wg"><tr><td>Sal's bet: ${esc(def.short)}</td><td>${w.won ? `won 🍌 ${w.paid}` : `lost 🍌 ${w.stake}`}</td></tr></table>` : "";
   const runs = e.ledger.filter((r) => r.k === "run" && r.raid === raidId);
-  const factory = runs.length ? `<table class="fac">${runs.map((r) => { const id = r.note?.split(" ")[0] ?? "", f = CATALOG.find((c) => c.id === id); const n = (r.out ?? []).length; const cash = /\+(\d+) cash/.exec(r.note ?? "")?.[1], rounds = /\+(\d+) ammo/.exec(r.note ?? "")?.[1];
-    return `<tr><td>${esc(f?.name ?? id)}</td><td>${[n ? `${n} made` : "", cash ? `🍌 ${cash}` : "", rounds ? `${rounds} rounds` : ""].filter(Boolean).join(", ")}</td></tr>`; }).join("")}</table><p class="note">On the tray. Collect at the line.</p>` : "";
+  const factory = runs.length
+    ? `<table class="fac">` +
+      `${runs
+        .map((r) => {
+          const id = r.note?.split(" ")[0] ?? "",
+            f = CATALOG.find((c) => c.id === id);
+          const n = countItems(r.out ?? []);
+          const cash = /\+(\d+) cash/.exec(r.note ?? "")?.[1],
+            rounds = /\+(\d+) ammo/.exec(r.note ?? "")?.[1];
+          return (
+            `<tr><td>` +
+            `${esc(f?.name ?? id)}` +
+            `</td><td>` +
+            `${[
+              n ? `` + `${n}` + ` made` : "",
+              cash ? `🍌 ` + `${cash}` : "",
+              rounds ? `` + `${rounds}` + ` rounds` : ""
+            ]
+              .filter(Boolean)
+              .join(", ")}` +
+            `</td></tr>`
+          );
+        })
+        .join("")}` +
+      `</table><p class="note">On the tray. Collect at the line.</p>`
+    : "";
   return `${wager || factory ? `<hr>${wager}${factory}` : ""}${donHtml(raidId)}`;
 }
 
@@ -131,22 +322,103 @@ export function donHtml(raidId: string): string {
 }
 const stakeOf = (cap: number, frac: number) => Math.max(1, Math.floor(cap * frac));
 function donInner(): string {
-  const d = don!, offer = haulOffer(G.save, d.raid), last = econ(G.save).lastGamble;
+  const d = don!,
+    offer = haulOffer(G.save, d.raid),
+    last = econ(G.save).lastGamble;
   if (!offer) return "";
   if (offer.rolled) {
     const r = last?.raid === d.raid ? last : null;
     return `<div class="dhead"><b>Double or Nothing</b><span>with the Fence</span></div>${r ? `<p class="dres ${r.won ? "won" : "lost"}">${r.game === "coin" ? `The coin landed ${r.landed === "edge" ? "on its edge. The house wins" : r.landed}` : `The ball landed on ${r.landed}`}. ${r.won ? `You won 🍌 ${r.payout}.` : `You lost 🍌 ${r.stake}. The Fence pockets it.`}</p><p class="dsub">He bought the haul for 🍌 ${r.sold}. One roll per raid.</p>` : `<p class="dsub">Already rolled for this raid.</p>`}`;
   }
-  const cap = offer.cap, stake = stakeOf(cap, d.frac), sides = d.game === "coin" ? ["heads", "tails"] : ["red", "black"];
-  const kinds = new Map<string, number>(); for (const i of offer.items) kinds.set(itemType(i), (kinds.get(itemType(i)) ?? 0) + 1);
-  return `<div class="dhead"><b>Double or Nothing</b><span>with the Fence</span></div>
-    <p class="dsub">He buys this raid's valuables on the spot for <b>🍌 ${offer.sold}</b> at today's prices. Bet some or all of it. One roll per raid, never your items.</p>
-    <div class="ditems">${[...kinds].map(([t, n]) => `<span>${iconHtml(t, 22)}${n > 1 ? `×${n}` : ""}</span>`).join("")}</div>
-    <div class="dgrp"><span>Game</span><button data-econ="don:game:coin" class="${d.game === "coin" ? "on" : ""}" ${d.busy ? "disabled" : ""}>Coin flip</button><button data-econ="don:game:wheel" class="${d.game === "wheel" ? "on" : ""}" ${d.busy ? "disabled" : ""}>Red or black</button></div>
-    <div class="dgrp"><span>Call</span>${sides.map((s) => `<button data-econ="don:pick:${s}" class="${d.pick === s ? "on" : ""} side-${s}" ${d.busy ? "disabled" : ""}>${s[0].toUpperCase() + s.slice(1)}</button>`).join("")}</div>
-    <div class="dgrp"><span>Stake</span>${[[0.25, "A quarter"], [0.5, "Half"], [1, "All of it"]].map(([f, l]) => `<button data-econ="don:stake:${f}" class="${d.frac === f ? "on" : ""}" ${d.busy ? "disabled" : ""}>${l} · 🍌 ${stakeOf(cap, f as number)}</button>`).join("")}</div>
-    <p class="dodds"><b>${oddsLabel(d.game)}</b> · ${d.game === "coin" ? "the Fence's coin lands on its edge 2% of the time, and then he wins" : "37 pockets: 18 red, 18 black, 1 green for the Fence"} · win pays 🍌 ${stake * 2}</p>
-    <div class="dact"><button data-econ="don:roll" class="droll" ${d.busy ? "disabled" : ""}>Sell and roll 🍌 ${stake}</button><button data-econ="don:skip" class="ghost" ${d.busy ? "disabled" : ""}>Keep the haul</button></div>`;
+  const cap = offer.cap,
+    stake = stakeOf(cap, d.frac),
+    sides = d.game === "coin" ? ["heads", "tails"] : ["red", "black"];
+  const kinds = new Map<string, number>();
+  for (const i of offer.items) kinds.set(itemType(i), (kinds.get(itemType(i)) ?? 0) + countItems([i]));
+  return (
+    `<div class="dhead"><b>Double or Nothing</b><span>with the ` +
+    `Fence</span></div>
+        <p class="dsub">He buys this raid's ` +
+    `valuables on the spot for <b>🍌 ` +
+    `${offer.sold}` +
+    `</b> at today's prices. Bet some or all of it. One roll per raid, ` +
+    `never your items.</p>
+        <div class="ditems">` +
+    `${[...kinds].map(([t, n]) => `<span>${iconHtml(t, 22)}${n > 1 ? `×${n}` : ""}</span>`).join("")}` +
+    `</div>
+        <div class="dgrp"><span>Game</span><button ` +
+    `data-econ="don:game:coin" class="` +
+    `${d.game === "coin" ? "on" : ""}` +
+    `" ` +
+    `${d.busy ? "disabled" : ""}` +
+    `>Coin flip</button><button data-econ="don:game:wheel" class="` +
+    `${d.game === "wheel" ? "on" : ""}` +
+    `" ` +
+    `${d.busy ? "disabled" : ""}` +
+    `>Red or black</button></div>
+        <div ` +
+    `class="dgrp"><span>Call</span>` +
+    (`` +
+      `${sides
+        .map(
+          (s) =>
+            `<button data-econ="don:pick:` +
+            `${s}` +
+            `" class="` +
+            `${d.pick === s ? "on" : ""}` +
+            ` side-` +
+            `${s}` +
+            `" ` +
+            `${d.busy ? "disabled" : ""}` +
+            `>` +
+            `${s[0].toUpperCase() + s.slice(1)}` +
+            `</button>`
+        )
+        .join("")}`) +
+    `</div>
+        <div class="dgrp"><span>Stake</span>` +
+    `${[
+      [0.25, "A quarter"],
+      [0.5, "Half"],
+      [1, "All of it"]
+    ]
+      .map(
+        ([f, l]) =>
+          `<button data-econ="don:stake:` +
+          `${f}` +
+          `" class="` +
+          `${d.frac === f ? "on" : ""}` +
+          `" ` +
+          `${d.busy ? "disabled" : ""}` +
+          `>` +
+          `${l}` +
+          ` · 🍌 ` +
+          `${stakeOf(cap, f as number)}` +
+          `</button>`
+      )
+      .join("")}` +
+    `</div>
+        <p class="dodds"><b>` +
+    `${oddsLabel(d.game)}` +
+    `</b> · ` +
+    (`` +
+      `${
+        d.game === "coin"
+          ? "the Fence's coin lands on its edge 2% of the time, and then he wins"
+          : "37 pockets: 18 red, 18 black, 1 green for the Fence"
+      }`) +
+    ` · win pays 🍌 ` +
+    `${stake * 2}` +
+    `</p>
+        <div class="dact"><button data-econ="don:roll" ` +
+    `class="droll" ` +
+    `${d.busy ? "disabled" : ""}` +
+    `>Sell and roll 🍌 ` +
+    `${stake}` +
+    `</button><button data-econ="don:skip" class="ghost" ` +
+    `${d.busy ? "disabled" : ""}` +
+    `>Keep the haul</button></div>`
+  );
 }
 const rerenderDon = () => { const el = document.querySelector<HTMLElement>(".don3"); if (el && don) el.innerHTML = donInner(); };
 function stampSlip() {
@@ -322,7 +594,17 @@ function act(a: string) {
   const sv = G.save, [k, verb, arg] = a.split(":");
   if (k === "review") { host?.closePanel(); sfx("ui"); return; }
   if (k === "line" && isLine(arg)) {
-    if (verb === "collect") { const got = collectLine(sv, arg, claimDelivery); save(sv); host?.money(); sfx(got.cash ? "cash" : "pick"); host?.float(`Collected ${got.items.length ? `${got.items.length} item${got.items.length > 1 ? "s" : ""}` : ""}${got.cash ? ` 🍌 ${got.cash}` : ""}${got.rounds ? ` ${got.rounds} rounds` : ""}`.trim(), arg, "#ffd84a"); }
+    if (verb === "collect") {
+      const got = collectLine(sv, arg, claimDelivery);
+      const units = countItems(got.items);
+      save(sv);
+      host?.money();
+      sfx(got.cash ? "cash" : "pick");
+      const goods = units ? `${units} item${units > 1 ? "s" : ""}` : "";
+      const cash = got.cash ? ` 🍌 ${got.cash}` : "";
+      const rounds = got.rounds ? ` ${got.rounds} rounds` : "";
+      host?.float(`Collected ${goods}${cash}${rounds}`.trim(), arg, "#ffd84a");
+    }
     else if (verb === "up") { if (upgradeLine(sv, arg)) { save(sv); sfx("buy"); host?.money(); host?.float(`Tier ${lineState(sv, arg).tier}!`, arg, "#fff3c4"); } else sfx("nope"); }
     else if (verb === "pause") { toggleLine(sv, arg); save(sv); sfx("ui"); }
     host?.refresh(); host?.reopen("line", sv.base.items.find((i) => i.def === arg)?.uid); return;

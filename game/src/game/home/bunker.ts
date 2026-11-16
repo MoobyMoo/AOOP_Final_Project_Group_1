@@ -4,6 +4,7 @@
 // (sell), the workbench (upgrades, repairs), Sal's desk (his job, then his shop), the trophy wall, the first-aid kiosk
 // and the ammo press (crafting), safe-deposit walls (stash), the generator (power), decor. Walk up, press E. No modal
 // menus for walking around (advisor 27); stations open the ui3 ledger plates.
+import { countItems } from "../loot/stacks";
 import { clearCapsules } from "../render/cutout";
 import { restoreSky } from "../world/buildings";
 import { SUN, BOUNCE } from "../render/stage";
@@ -284,15 +285,53 @@ function open(s: Station) {
   if (s.id === "barney" && panelReady()) { closePanel(); playPanel(camShot, (lines) => { sync(); money(); drawHud(); openNpc("barney", lines); queueStory(() => showHeadline()); }); return; } // Follow the Crate's last step
   if (s.id === "barney") return openNpc("barney"); // Uncle Barney's armchair corner
   if (s.id === "look") return; // a hover label (story/plants.ts)
-  if (s.id === "sell") { const items = sellable(sv); const v = items.reduce((a, i) => a + marketPrice(sv, i), 0);
-    return showPanel(`${fenceHead(`${items.length} items in your stash`)}${items.length ? `<div class="grid">${items.map(fenceCell).join("")}</div><div class="total"><span>Stash value at today's prices</span><b>🍌 ${v}</b></div><div class="actions"><button data-a="sellAll">Sell everything for 🍌 ${v}</button></div>` : `<p class="dim">Your stash is empty. Go get some loot.</p>`}${lockboxRowsHtml()}${gearSaleHtml()}`); }
+  if (s.id === "sell") {
+    const items = sellable(sv);
+    const v = items.reduce((a, i) => a + marketPrice(sv, i), 0);
+    return showPanel(
+      `` +
+        `${fenceHead(`` + `${countItems(items)}` + ` items in your stash`)}` +
+        `${
+          items.length
+            ? `<div class="grid">` +
+              `${items.map(fenceCell).join("")}` +
+              `</div><div class="total"><span>Stash value at today's ` +
+              `prices</span><b>🍌 ` +
+              `${v}` +
+              `</b></div><div class="actions"><button data-a="sellAll">Sell ` +
+              `everything for 🍌 ` +
+              `${v}` +
+              `</button></div>`
+            : `<p class="dim">Your stash is empty. Go get some loot.</p>`
+        }` +
+        `${lockboxRowsHtml()}` +
+        `${gearSaleHtml()}`
+    );
+  }
   if (s.id === "bench") return showPanel(benchHtml());
   if (s.id === "line") { const def = sv.base.items.find((it) => it.uid === s.uid)?.def; if (def && isLine(def)) return showPanel(linePanelHtml(def), "line"); return; }
   if (s.id === "sal") return openNpc("sal"); // Sal's jobs, then his shop (salShopHtml, below the jobs)
   if (s.id === "med" || s.id === "press") return showPanel(craftHtml(s.id));
-  if (s.id === "stash") return showPanel(`${head("Safe-deposit wall", `${stashUsed(sv)} of ${stashCapacity(sv)} slots used`)}<p class="quote">"Every box has a key. Most of them are yours."</p>
-    <div class="stats"><div class="stat"><b>${sv.reserved.length}</b><span>loot waiting</span></div><div class="stat"><b>${sv.locker.length}</b><span>gear in the locker</span></div><div class="stat"><b>${stashCapacity(sv)}</b><span>slots</span></div></div>
-    <p class="dim">Crafting and Sal's shop stop when the stash is full. Each safe-deposit wall adds 12 slots. ${sv.delivery?.length ?? 0} owned items wait safely in delivery and arrive automatically when space opens.</p>`);
+  if (s.id === "stash")
+    return showPanel(
+      `` +
+        `${head("Safe-deposit wall", `${stashUsed(sv)} of ${stashCapacity(sv)} slots used`)}` +
+        `<p class="quote">"Every box has a key. Most of them are ` +
+        `yours."</p>
+          <div class="stats"><div class="stat"><b>` +
+        `${countItems(sv.reserved)}` +
+        `</b><span>loot waiting</span></div><div class="stat"><b>` +
+        `${sv.locker.length}` +
+        `</b><span>gear in the locker</span></div><div class="stat"><b>` +
+        `${stashCapacity(sv)}` +
+        `</b><span>slots</span></div></div>
+          <p class="dim">Crafting ` +
+        `and Sal's shop stop when the stash is full. Each safe-deposit ` +
+        `wall adds 12 slots. ` +
+        `${countItems(sv.delivery ?? [])}` +
+        ` owned items wait safely in delivery and arrive automatically ` +
+        `when space opens.</p>`
+    );
   if (s.id === "generator") return showPanel(`${head("Vault generator", "running")}<p class="quote">"Don't touch the red one."</p><p>It powers the ammo press and the second bank of ceiling lamps.${has(sv, "press") ? " The press is running." : " Build the Coin-Op Ammo Press to use the power."}</p>`);
 }
 /** the Fence's window: his dialogue head (portrait, name, a line keyed to your progress) over the sell counter */
@@ -322,7 +361,10 @@ function salShopHtml() {
 function craftHtml(at: "med" | "press") {
   const sv = G.save, list = RECIPES.filter((r) => r.at === at);
   const rows = list.map((r) => {
-    const can = canCraft(sv, r), need = Object.entries(r.inputs).map(([id, n]) => `${n} ${itemDef(id).name} (${sv.reserved.filter((inst) => itemDef(inst).id === id).length} in stash)`).join(", ");
+    const can = canCraft(sv, r),
+      need = Object.entries(r.inputs)
+        .map(([id, n]) => `${n} ${itemDef(id).name} (${countItems(sv.reserved, id)} in stash)`)
+        .join(", ");
     const wanted = Object.keys(r.inputs).some((id) => wantedItems(sv).includes(id)) ? ". A job needs this too" : "";
     return `<div class="row"><b>${r.out === "ammo" ? "🔸" : iconHtml(r.out, 26)} ${r.name}</b><small>From ${need}${wanted}${can.ok ? "" : `. ${can.reason}`}</small><button class="act" data-a="craft:${r.id}" ${can.ok ? "" : "disabled"}>Make</button></div>`;
   }).join("");

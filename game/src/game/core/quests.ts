@@ -12,6 +12,7 @@
 // Ours: rewards pay together at the turn-in, in one atomic transaction with a ledger record (payQuest). Event credit
 // is de-duplicated per raid (extracts by settlement id; knockouts by enemy id inside the raid that saw them).
 import type { SaveV1 } from "../contracts";
+import { countItems } from "../loot/stacks";
 import { itemType } from "../loot/instances";
 
 export type NpcId = "sal" | "fence" | "radio" | "keeper" | "barney";
@@ -311,9 +312,10 @@ export function taskProgress(save: SaveV1, q: QuestDef, i: number, items: readon
   const t = q.tasks[i], n = need(t), s = qs(save);
   let have = 0;
   if (s.done.includes(q.id)) have = n;
-  else if (t.t === "fetch") have = items.filter((inst) => itemType(inst) === t.item).length;
+  else if (t.t === "fetch") have = countItems(items, t.item);
   else if (t.t === "build") have = isBuilt(save, t.facility) ? 1 : 0;
-  else if (t.t === "note") have = s.notes.includes(t.note) ? 1 : 0; // a note read before the job still counts: notes are found once
+  else if (t.t === "note")
+    have = s.notes.includes(t.note) ? 1 : 0; // a note read before the job still counts: notes are found once
   else have = s.progress[taskKey(q.id, i)] ?? 0;
   have = Math.min(have, n);
   return { have, need: n, ok: have >= n };

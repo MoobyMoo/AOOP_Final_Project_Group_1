@@ -3,7 +3,11 @@ import { chromium } from "playwright-core";
 import { installFixtureLedger } from './botfixture.mjs';
 
 const base = process.env.BASE ?? "http://127.0.0.1:5357";
-assert.ok(Number(new URL(base).port) >= 5352 && Number(new URL(base).port) <= 5359, "use an isolated systems preview");
+assert.ok(
+  (process.env.DIST && base === "http://bv.localhost") ||
+    (Number(new URL(base).port) >= 5352 && Number(new URL(base).port) <= 5359),
+  "use an isolated systems preview"
+);
 const browser = await chromium.launch({ executablePath: "/usr/bin/chromium", args: ["--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist"] });
 const page = await browser.newPage();
 const errors = [];
@@ -85,11 +89,12 @@ try {
 
   await load(true);
   await page.evaluate(() => {
-    const saved = { ...window.__g.G.save, raids: 2, lookDone: true };
+    const saved = { ...window.__g.G.save, raids: 1, lookDone: true };
     localStorage.setItem("bv_g1", JSON.stringify(saved));
   });
   await page.goto(`${base}/game.html?north=1&raid=1&bot=1&peace=1&greed=0.8&seed=3&post=0&dpr=1&fixdpr=1&ts=4`);
   await page.waitForFunction(() => window.__g?.G?.scene === "raid", null, { timeout: 90000 });
+  assert.equal(await page.evaluate(() => window.__g.G.save.raids), 2, "second raid selects the tunnel policy");
   await page.evaluate(() => { for (const crate of window.__g.G.crates) crate.opened = true; });
   const progress = setInterval(async () => {
     console.log("tunnel progress", await page.evaluate(() => ({ at: window.__g.G.pp, t: window.__g.G.raidT, scene: window.__g.G.scene, rubbleOpen: window.__g.gates.find(gate => gate.id === "grotto-rubble").open, events: window.__bot.events.slice(-2) })));

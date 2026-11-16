@@ -2,6 +2,7 @@
 // A cream thermal slip with a torn edge, typed line items with rarity ticks, the haul total and a rubber stamp
 // (green "Home safe", red "Bonked"). Shown by home/bunker.ts as the arrival panel (class "result").
 import { itemDef } from "../loot/raidloot";
+import { quantity } from "../loot/stacks";
 import { iconHtml } from "./itemicon";
 
 export type PayoutInfo = { raid: number; how: "bonked" | "raft" | "tunnel" | string; raidT: number; kills: number; crates: number; kept: string[]; lost: number; value: number; bonus: number; vineKey: boolean; delivery?: number;
@@ -15,10 +16,32 @@ export function payoutSlip(p: PayoutInfo) {
   const sub = bad ? "The crew carried you home." : p.how === "raft" ? "You rafted home with the haul." : p.how === "tunnel" ? "Home through the Smuggler Tunnel." : p.how === "boat" ? "You rowed the haul home from the cove." : "Back through the hatch.";
   const mmss = `${Math.floor(p.raidT / 60)}:${String(Math.floor(p.raidT % 60)).padStart(2, "0")}`;
   // group identical items: "Coconut x2"
-  const groups = new Map<string, { inst: string; n: number }>();
-  for (const i of p.kept) { const k = i.split("@")[0]; const g = groups.get(k); if (g) g.n++; else groups.set(k, { inst: i, n: 1 }); }
-  const rows = [...groups.values()].sort((a, b) => itemDef(b.inst).value * b.n - itemDef(a.inst).value * a.n)
-    .map(({ inst, n }) => { const d = itemDef(inst); return `<tr style="--rar:var(--rar-${d.rarity})"><td><span class="r"></span>${iconHtml(inst, 26)}${esc(d.name)}${n > 1 ? ` ×${n}` : ""}</td><td>${d.kind === "key" ? "keyring" : d.kind === "lockbox" ? "sealed" : `🍌 ${d.value * n}`}</td></tr>`; }).join("");
+  const groups = new Map<string, { inst: string; n: number; value: number }>();
+  for (const inst of p.kept) {
+    const key = inst.split("@")[0].replace(/~[0-9]+$/, "");
+    const group = groups.get(key);
+    if (group) {
+      group.n += quantity(inst);
+      group.value += itemDef(inst).value;
+    } else groups.set(key, { inst, n: quantity(inst), value: itemDef(inst).value });
+  }
+  const rows = [...groups.values()]
+    .sort((first, second) => second.value - first.value)
+    .map(({ inst, n, value }) => {
+      const d = itemDef(inst);
+      return (
+        `<tr style="--rar:var(--rar-` +
+        `${d.rarity}` +
+        `)"><td><span class="r"></span>` +
+        `${iconHtml(inst, 26)}` +
+        `${esc(d.name)}` +
+        `${n > 1 ? ` ×` + `${n}` : ""}` +
+        `</td><td>` +
+        `${d.kind === "key" ? "keyring" : d.kind === "lockbox" ? "sealed" : `🍌 ` + `${value}`}` +
+        `</td></tr>`
+      );
+    })
+    .join("");
   return `<div class="slip"><div class="co">Banana Bank Ltd.<small>Payout slip for raid ${p.raid}, ${mmss} on the island</small></div>
     <span class="stamp ${bad ? "" : "ok"}">${bad ? "Bonked" : "Kept"}</span><hr>
     <div class="how ${bad ? "bad" : "ok"}">${how}</div><p class="sub">${sub}</p><hr>

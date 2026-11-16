@@ -6,7 +6,8 @@
 import type { SaveV1 } from "../contracts";
 import { commitSave, migrate } from "../core/save";
 import { beginRaid, checkpointRaid, ownedItems, settleRaid, validateOwnership, claimDelivery } from "../core/settlement";
-import { instanceId, itemType, own } from "./instances";
+import { unitKeys, countItems, mergeStacks } from "./stacks";
+import { itemType, own } from "./instances";
 import { mulberry32, itemDef } from "./tables";
 import { LINES, MAX_BATCHES, collectLine, lineRate, lineState, runLines, upgradeLine, feedable } from "../home/factory";
 import { STAKES, WAGERS, haulOffer, payoutFor, placeWager, rollDouble, winChance, landed } from "../core/gamble";
@@ -18,15 +19,20 @@ import { build, canBuild } from "../home/facilities";
 
 let checks = 0;
 function assert(ok: unknown, message: string): asserts ok { checks++; if (!ok) throw new Error(message); }
-const ids = (items: readonly string[]) => items.map(instanceId).sort().join(",");
+const ids = (items: readonly string[]) => unitKeys(items).sort().join(",");
 const runEntries = (s: SaveV1, mark: number) => (s.econ?.ledger ?? []).filter((e) => e.seq >= mark);
 /** the two conservation checks around one operation */
 function conserved(before: SaveV1, after: SaveV1, mark: number, what: string) {
   assert(after.money - before.money === movedSince(after, mark), `${what}: bananas moved = ledger entries`);
   const entries = runEntries(after, mark), gone = entries.flatMap((e) => e.in ?? []), came = entries.flatMap((e) => e.out ?? []);
-  const goneIds = new Set(gone.map(instanceId)), wasOwned = new Set(ownedItems(before).map(instanceId));
-  const expected = [...ownedItems(before).filter((i) => !goneIds.has(instanceId(i))), ...came.filter((i) => !wasOwned.has(instanceId(i)))];
-  assert(ids(expected) === ids(ownedItems(after)), `${what}: items before - left + arrived = after`);
+  const wasOwned = new Set(unitKeys(ownedItems(before)));
+  const arrived = unitKeys(came).filter((unit) => !wasOwned.has(unit));
+  const expected = unitKeys(ownedItems(before))
+    .filter((unit) => !new Set(unitKeys(gone)).has(unit))
+    .concat(arrived)
+    .sort()
+    .join(",");
+  assert(expected === ids(ownedItems(after)), `${what}: items before - left + arrived = after`);
   assert(lifetime(after) >= lifetime(before) && title(after) >= title(before), `${what}: net worth never goes down`);
   validateOwnership(after);
 }
@@ -44,6 +50,7 @@ for (let seed = 1; seed <= 200; seed++) {
   LINES.forEach((l, i) => { if (rng() < 0.75) place(s, l.id, -16 + i * 5, 4); });
   for (const l of LINES) { const t = 1 + Math.floor(rng() * 3); lineState(s, l.id).tier = t; if (rng() < 0.2) lineState(s, l.id).staff = 1 + rng() * 3; }
   for (const id of INPUTS) for (let k = Math.floor(rng() * 9); k > 0; k--) s.reserved.push(own(id));
+  s.reserved = mergeStacks(s.reserved);
   s = commitSave(s);
   for (let raid = 0; raid < 6; raid++) {
     // a raid: deploy, maybe pick up a banana, come home (bonked or quit, so the exit rules don't matter here)
@@ -58,13 +65,28 @@ for (let seed = 1; seed <= 200; seed++) {
     for (const e of runs) {
       const def = LINES.find((l) => e.note?.startsWith(l.id + " "))!, batches = Number(/x(\d+)/.exec(e.note!)![1]);
       assert(batches >= 1 && batches <= Math.min(MAX_BATCHES, lineRate(lineState(settled, def.id))), "a run makes at most the line's rate (and never past the cap)");
-      assert((e.in ?? []).length === batches * Object.values(def.inputs).reduce((a, b) => a + b, 0), "a run consumes exactly its inputs");
+      assert(
+        countItems(e.in ?? []) === batches * Object.values(def.inputs).reduce((a, b) => a + b, 0),
+        "a run consumes exactly its inputs"
+      );
       assert((e.out ?? []).length === batches * Object.values(def.out).reduce((a, b) => a + b, 0), "a run makes exactly its outputs");
-      assert((e.in ?? []).every((i) => !ownedItems(settled).includes(i)) && (e.out ?? []).every((i) => lineState(settled, def.id).tray.includes(i)), "inputs are gone; outputs wait on the tray");
+      assert(
+        (e.in ?? []).every((i) => !ownedItems(settled).includes(i)) &&
+          unitKeys(e.out ?? []).every((unit) => unitKeys(lineState(settled, def.id).tray).includes(unit)),
+        "inputs are gone; outputs wait on the tray"
+      );
       assert(feeds[def.id] >= 0, "feed counted"); batchesRun += batches;
     }
-    const runIn = new Set(runs.flatMap((e) => e.in ?? []).map(instanceId)), runOut = runs.flatMap((e) => e.out ?? []);
-    assert(ids([...rec.after.filter((i) => !runIn.has(instanceId(i))), ...runOut]) === ids(ownedItems(settled)), "settlement after - run inputs + run outputs = owned");
+    const runIn = new Set(unitKeys(runs.flatMap((e) => e.in ?? []))),
+      runOut = runs.flatMap((e) => e.out ?? []);
+    assert(
+      unitKeys(rec.after)
+        .filter((unit) => !runIn.has(unit))
+        .concat(unitKeys(runOut))
+        .sort()
+        .join(",") === ids(ownedItems(settled)),
+      "settlement after - run inputs + run outputs = owned"
+    );
     assert(settled.money - cp.money === movedSince(settled, mark), "a raid's bananas all go through the ledger");
     assert(settleRaid(settled, "quit", 2) === settled && runLines(settled, rec.id).length === 0, "a raid runs each line once");
     s = commitSave(settled);
@@ -128,6 +150,34 @@ for (let seed = 1; seed <= 300; seed++) {
 }
 
 // ---------------------------------------------------------------- Double or Nothing: 400 seeds
+{
+  const save = home(),
+    older = own("banana~3"),
+    haul = own("banana~2");
+  save.reserved.push(older);
+  const raid = beginRaid(save, "mixed-stack", [], save.gear);
+  const checkpoint = checkpointRaid(raid, {
+    pack: [haul],
+    gear: raid.activeRaid!.gear,
+    guns: raid.guns,
+    world: [],
+    consumed: [],
+    x: 0,
+    z: 0,
+    ammo: raid.ammo,
+    elapsed: 300
+  });
+  const settled = commitSave(settleRaid(checkpoint, "hatch", 2));
+  assert(
+    countItems(haulOffer(settled, "mixed-stack")!.items, "banana") === 2,
+    "only raid units in a mixed stash stack are offered"
+  );
+  const result = rollDouble(settled, "mixed-stack", 1, "coin", "heads", 0.1)!;
+  assert(
+    ids(result.save.reserved.filter((inst) => itemType(inst) === "banana")) === ids([older]),
+    "selling a merged haul preserves older stash provenance"
+  );
+}
 let wins = 0, rolls = 0;
 for (let seed = 1; seed <= 400; seed++) {
   const rng = mulberry32(seed * 15485863);
@@ -137,7 +187,12 @@ for (let seed = 1; seed <= 400; seed++) {
   const cp = checkpointRaid(raid, { pack: [...valuables, own("spring")], gear: raid.activeRaid!.gear, guns: raid.guns, world: [], consumed: [], x: 0, z: 0, ammo: raid.ammo, elapsed: 300 });
   const settled = commitSave(settleRaid(cp, bonk ? "bonked" : "hatch", 2)), id = `d-${seed}`, offer = haulOffer(settled, id);
   if (bonk) { assert(offer === null, "a bonk-out can't be rolled"); continue; }
-  assert(!!offer && offer.items.length === valuables.length && offer.sold === valuables.reduce((a, i) => a + marketPrice(settled, i), 0), "the Fence offers the haul's valuables at today's prices (not the spring)");
+  assert(
+    !!offer &&
+      countItems(offer.items) === countItems(valuables) &&
+      offer.sold === valuables.reduce((a, i) => a + marketPrice(settled, i), 0),
+    "the Fence offers the haul's valuables at today's prices (not the spring)"
+  );
   const game = rng() < 0.5 ? "coin" : "wheel", pick = game === "coin" ? (rng() < 0.5 ? "heads" : "tails") : (rng() < 0.5 ? "red" : "black");
   const stake = Math.max(1, Math.floor(offer!.cap * [0.25, 0.5, 1][Math.floor(rng() * 3)])), u = rng();
   assert(rollDouble(settled, id, offer!.cap + 1, game, pick, u) === null, "a stake above the haul's sale bananas is refused");
@@ -165,7 +220,11 @@ for (let seed = 1; seed <= 400; seed++) {
   if (s.money < fee) { assert(!can.ok && res === null, "a box you can't pay for stays shut"); continue; }
   assert(!!res && res.save.money === s.money - fee, "the fee is paid once");
   conserved(s, res!.save, m, "lockbox");
-  assert(!ownedItems(res!.save).includes(box) && ownedItems(res!.save).includes(res!.prize), "the box is consumed; the prize is owned");
+  assert(
+    !unitKeys(ownedItems(res!.save)).some((unit) => unitKeys([box]).includes(unit)) &&
+      unitKeys([res!.prize]).every((unit) => unitKeys(ownedItems(res!.save)).includes(unit)),
+    "the box is consumed; the prize is owned"
+  );
   assert(Object.values(PRIZES).flat().some((p) => p.id === itemType(res!.prize)), "the prize comes from the printed pools");
   assert(openLockbox(res!.save, box, 0.5, 0.5) === null, "a box opens once");
 }
