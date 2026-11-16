@@ -76,9 +76,10 @@ export function collectEquipment(inst: string): "packed" | "equipping" | "full" 
   if (!G.gear[def.slot] && equipFromPack(G.pack.length - 1)) return "equipping";
   return "packed";
 }
-export function protectPlayerHit(rawDamage: number, crit: boolean): number {
+/** armorScale < 1: a blunt blow (the foreman's fists, a thrown crate) counts only part of the armour */
+export function protectPlayerHit(rawDamage: number, crit: boolean, armorScale = 1): number {
   interruptEquip();
-  const stats = gearStats(G.gear), armor = crit ? stats.headArmor : stats.bodyArmor;
+  const stats = gearStats(G.gear), armor = (crit ? stats.headArmor : stats.bodyArmor) * armorScale;
   const damage = Math.max(1, Math.round(rawDamage * armorMult(armor)));
   if (armor > 0) for (const slot of crit ? ["head", "face"] as const : ["body"] as const) {
     const inst = G.gear[slot], def = equipDef(inst);

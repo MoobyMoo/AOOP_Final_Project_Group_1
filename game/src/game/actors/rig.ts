@@ -657,6 +657,15 @@ class MonkeyRig extends CharRig {
 // Same system: locomotion blend (idle <-> knuckle-walk, stride-matched) + attack layer (hurt) + full-body states.
 // windup / slam / charge / stunned / sleep / defeat are full-body: rearing up moves the hips, so the legs must follow.
 const G_FULL: Record<string, string> = { windup: "windup", slam: "slam", charge: "charge", stunned: "stunned", sleep: "sleep", defeat: "defeat" };
+/** the foreman's calm and fuming skin tones (GorillaRig.fume); scratch colours keep the blend allocation-free */
+const FUME = {
+  skin: [new THREE.Color("#38343f"), new THREE.Color("#7a2a26")],
+  skin2: [new THREE.Color("#8a8496"), new THREE.Color("#d0645a")],
+} as const;
+const fumeTmp = new THREE.Color();
+function fumeMix(pair: readonly [THREE.Color, THREE.Color], k: number): string {
+  return "#" + fumeTmp.copy(pair[0]).lerp(pair[1], k).getHexString();
+}
 class GorillaRig extends CharRig {
   private phase = 0; private yaw = 0; private headB: THREE.Bone; private neckB: THREE.Bone;
   constructor(model: Model, style: EnemyStyle) {
@@ -675,6 +684,14 @@ class GorillaRig extends CharRig {
     const size = 1.35; this.scale = size; this.body.scale.setScalar(size); this.bounds = { radius: 0.9 * size, height: 2.9 * size };
     const p = this.pal; setRegion(p, "fur", "#454050"); setRegion(p, "fur2", "#565062"); setRegion(p, "skin", "#38343f"); setRegion(p, "skin2", "#8a8496");
     this.setParts(["body", "face", "boss_plates"]);
+  }
+  private fumeK = -1;
+  /** phase 3 (ai/bossfight.ts): skin flushes toward brick red as he loses his temper */
+  fume(k: number) {
+    if (Math.abs(k - this.fumeK) < 0.01) return;
+    this.fumeK = k;
+    setRegion(this.pal, "skin", fumeMix(FUME.skin, k));
+    setRegion(this.pal, "skin2", fumeMix(FUME.skin2, k));
   }
   pose(s: RigState) {
     const nb = this.nb, dt = this.tick(s), snap = dt < 0, h = snap ? 0 : Math.min(dt, 1 / 30), act = s.action as string, fullClip = G_FULL[act];

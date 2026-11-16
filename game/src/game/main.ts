@@ -49,6 +49,11 @@ import { EMPTY_GUN } from "./loot/attachments";
 import { own } from "./loot/instances";
 import { arsenalHooks } from "./combat/arsenal";
 import { botTick, setBot } from "./core/botdrive";
+import { bossDebug, bossFights } from "./ai/bossfight";
+import { BOSS, inAttackArea } from "./ai/boss";
+import { headCenter } from "./combat/headshot";
+import type { Enemy } from "./core/state";
+import { puddleList } from "./world/hazards";
 import { createBot } from "./core/bot";
 import { hud } from "./ui/hud";
 import { canBeAt, shipDist } from "./actors/swim";
@@ -187,7 +192,22 @@ function neutral() { const i = G.intent; i.move = { x: 0, z: 0 }; i.fire = i.fir
   swim: () => ({ ship: shipDist(G.pp.x, G.pp.z), state: heroSwim.state, depth: heroSwim.depth, out: heroSwim.out,
     drowning: heroSwim.drowning, hinted: heroSwim.hinted, lost: heroSwim.lost, stamina: G.stamina, hp: G.hp,
     alive: G.alive, gun: G.gun.root.visible, mag: G.mag, sprinting: G.sprinting, x: G.pp.x, z: G.pp.z, y: G.pp.y,
-    tint: tintNow() }) };
+    tint: tintNow() }),
+  // the boss fight (tools/bossfight.mjs fixtures and captures): what is on screen, the puddles, a scripted controller
+  boss: bossDebug,
+  bossBrain: () => [...bossFights()][0] ?? null,
+  head: devHead,
+  bossConst: BOSS,
+  bossArea: inAttackArea,
+  puddles: puddleList,
+  setBot,
+};
+/** where a head is (dev hook for the boss fixtures: they aim there) */
+function devHead(e: Enemy) {
+  const v = new THREE.Vector3();
+  headCenter(e, v);
+  return { x: v.x, y: v.y, z: v.z };
+}
 
 /** the arrival plays once per save: after the creator on a new save (story/intro.ts); ?intro replays it for captures */
 /** a new player: the arrival, then Uncle Barney's tutorial starts in the vault (story/tutorial.ts). ?notutorial skips it */

@@ -75,6 +75,7 @@ export interface Rig {
   bounds: { radius: number; height: number };
   pose(s: RigState): void;
   setLook?(look: MonkeyLook): void;   // monkeys: rebuild the changed parts live (creator)
+  fume?(k: number): void;             // the Plantation boss enraged (phase 3): 0..1 blends a redder, angrier face
   dressBoss?(): void;                 // gorillas: the Plantation boss look (bigger, armor plates, head left bare: headshots count)
   setGear?(gear: Gear): void;         // monkeys: swap wearables on the head/face/back sockets
   knockOff?(slot: WearSlot): THREE.Object3D | null; // detach a wearable (world space) for the hit gag; gameplay animates it and re-attaches via setGear
@@ -215,5 +216,20 @@ export type BotView = {
   los(ax: number, az: number, bx: number, bz: number): boolean;
   raidT: number; money: number; raids: number; doorOpen: boolean; hasKey: boolean;
 };
-export type BotInput = { move: [number, number]; aim?: [number, number]; fire?: boolean; melee?: boolean; roll?: boolean; interact?: boolean; reload?: boolean; heal?: boolean; buy?: "mag" | "pack" | "heart"; ui?: "start" | "leave"; /** draw gun 1 or 2 */ swap?: 1 | 2 };
+export type BotInput = {
+  move: [number, number];
+  aim?: [number, number];
+  /** world height of the aim point (default chest height): aiming at a head */
+  aimY?: number;
+  fire?: boolean;
+  melee?: boolean;
+  roll?: boolean;
+  interact?: boolean;
+  reload?: boolean;
+  heal?: boolean;
+  buy?: "mag" | "pack" | "heart";
+  ui?: "start" | "leave";
+  /** draw gun 1 or 2 */
+  swap?: 1 | 2;
+};
 // core/bot.ts exports: createBot(opts: { greed: number; reactionLag: number; seed: number }): { tick(v: BotView, dt: number): BotInput; events: object[] }

@@ -132,6 +132,20 @@ export function block(x: number, z: number, r: number, shots = true, ram = false
   }
   return b;
 }
+/** take a per-raid blocker away again (a prop the foreman smashed, ai/bossfight.ts): collision and A* free its cells */
+export function unblock(b: Blocker) {
+  const k = blockers.indexOf(b);
+  if (k < 0) return;
+  blockers.splice(k, 1);
+  const { x, z, r } = b;
+  for (let gz = Math.floor(z - r - 1); gz <= z + r + 1; gz++) {
+    for (let gx = Math.floor(x - r - 1); gx <= x + r + 1; gx++) {
+      const i = ci(gx + 0.5, gz + 0.5);
+      const inside = Math.hypot(gx + 0.5 - x, gz + 0.5 - z) < r + 0.2;
+      if (i >= 0 && inside && navDyn[i] > 0) navDyn[i]--;
+    }
+  }
+}
 /** start of a raid: every gate shut and unbroken, no crates. The caller then re-applies what the save keeps open */
 export function resetRaidColliders() { blockers.length = 0; navDyn.fill(0); for (const g of gates) g.open = false; }
 

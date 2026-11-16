@@ -15,6 +15,16 @@ const pool: Capsule[] = Array.from({ length: CAPS }, () => ({ a: new THREE.Vecto
 const dir = new THREE.Vector3();
 let heroIn = 0;
 
+/** every enemy's body gets its see-through variant now, at raid start, so stage.warm compiles it behind the curtain
+ *  (the patch used to land the first time an actor came within 40 u: a 40-60 ms compile mid-fight, PERF_PLAN
+ *  follow-ups 9 and 10). Actors spawned later share these programs */
+export function seeThroughAll() {
+  for (const e of G.enemies) {
+    if (e.rig.root.userData.seeThrough) continue;
+    seeThroughActor(e.rig.root);
+    e.rig.root.userData.seeThrough = true;
+  }
+}
 export function seeThroughCapsules(dt: number): Capsule[] {
   const out: Capsule[] = [];
   // the hero: a capsule from the shins to under the hat brim (the radius rounds it off over the hat), and the gun
