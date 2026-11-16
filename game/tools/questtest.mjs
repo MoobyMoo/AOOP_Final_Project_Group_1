@@ -27,7 +27,8 @@ const standBy = async (x, z) => { await G(([a, c]) => window.__g.home.pos.set(a,
 await p.goto(`${BASE}/game.html?dev&fresh`);
 await p.waitForFunction(() => window.__G?.save, null, { timeout: 120000 });
 await G(() => { const s = window.__G.save; s.quests.intro = true; localStorage.setItem("bv_g1", JSON.stringify({ ...s, lookDone: true })); });
-await p.goto(`${BASE}/game.html?dev&notutorial`); // Barney's chain skipped: Sal moves in (research/look/vault/PROGRESSION.md)
+// Barney's chain skipped: Sal moves in (research/look/vault/PROGRESSION.md)
+await p.goto(`${BASE}/game.html?dev&notutorial`);
 await p.waitForFunction(() => window.__G?.scene === "bunker" && window.__g?.home, null, { timeout: 120000 });
 log(await until(() => window.__g.home.arriving(), null, 6000), "skipping Barney's chain: Sal's arrival scene plays");
 log(await until(() => !window.__g.home.arriving(), null, 20000), "and ends");
@@ -84,7 +85,8 @@ await shot("q05-tracker-carrying");
   log(await until(() => window.__G.scene === "bunker", null, 15000), "extracted at the hatch and came home");
   await p.waitForTimeout(900); await shot("q06-payout");
   const q = await quests(); log(q.stash.some((i) => i.startsWith("road_map")), "the road map is in the stash");
-  await p.keyboard.press("e"); await p.waitForTimeout(300);
+  await p.keyboard.press("e");
+  await p.waitForTimeout(300);
   log(await until(() => window.__g.home.arriving(), null, 6000), "the first extraction brings the Fence (his scene)");
   log(await until(() => !window.__g.home.arriving(), null, 20000), "and it ends"); }
 

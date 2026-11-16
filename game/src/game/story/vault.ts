@@ -157,7 +157,9 @@ export function playArrival(id: Mover, cam: CamShot, drop: () => void, done: () 
   for (let k = 1; k < path.length; k++) walk += path[k].distanceTo(path[k - 1]);
   const wheel = w.rig.root.parent?.getObjectByName("door_wheel") ?? null;
   const speed = Math.max(WALK_SPEED, walk / WALK_MAX);
-  arrival = { id, t: 0, walk: walk / speed, speed, path, to, who: w, wheel, dropped: false, barked: false, cam, drop, done };
+  arrival = {
+    id, t: 0, walk: walk / speed, speed, path, to, who: w, wheel, dropped: false, barked: false, cam, drop, done,
+  };
   w.rig.root.position.copy(door);
   w.at.copy(door);
   sfx("door");

@@ -46,7 +46,10 @@ await boot({ lookDone: true, money: 320, salMovedIn: true, reserved: ["banana", 
 const st = await G(() => window.__g.home.stations());
 const at = async (id) => { const s = st.find((q) => q.id === id); await G(([x, z]) => window.__g.home.pos.set(x, 0, z), [s.x, s.z + 1.6]); await p.waitForTimeout(350); };
 // an old layout's radio desk is Dial's arrival now, already seen (research/look/vault/PROGRESSION.md section 6)
-log(await G((st) => st.some((s) => s.id === "radio") && window.__G.save.quests.seen.includes("arrive:radio") && !window.__g.home.arriving(), st), "the radio desk stands in Dial's alcove, no scene replayed");
+{
+  const seen = await G(() => window.__G.save.quests.seen.includes("arrive:radio") && !window.__g.home.arriving());
+  log(st.some((s) => s.id === "radio") && seen, "the radio desk stands in Dial's alcove, no scene replayed");
+}
 // a bark on walking up to the radio desk
 await at("radio"); await p.waitForTimeout(400);
 log(await until(() => !!document.querySelector(".npc3-bark"), null, 2000), "the Radio Operator barks when you walk up");
