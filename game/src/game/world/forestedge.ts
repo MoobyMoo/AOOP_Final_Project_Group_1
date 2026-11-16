@@ -23,6 +23,11 @@ function onEdge(x: number, z: number): [number, number] | null {
   }
   return Math.abs(forestDist(x, z) + FRONT.inset) < 0.5 ? [x, z] : null;
 }
+/** where a front-row piece goes for a raster edge cell: on the real edge, or (where the gradient walk fails, in a
+ *  narrow neck) the cell itself when it is inside the forest */
+function frontAt(x: number, z: number): [number, number] | null {
+  return onEdge(x, z) ?? (forestDist(x, z) < -0.3 ? [x, z] : null);
+}
 export function dressForestEdge(seed: number) {
   const r = forestRaster();
   const rng = mulberry32((seed ^ 0xf0e57) >>> 0);
@@ -34,7 +39,7 @@ export function dressForestEdge(seed: number) {
       if (r.open[k]) continue;
       const touches = r.open[k - 1] || r.open[k + 1] || r.open[k - r.w] || r.open[k + r.w];
       if (!touches) continue;
-      const at = onEdge(r.x0 + (col + 0.5) * r.cell + (rng() - 0.5) * 0.6, r.z0 + (row + 0.5) * r.cell + (rng() - 0.5) * 0.6);
+      const at = frontAt(r.x0 + (col + 0.5) * r.cell + (rng() - 0.5) * 0.6, r.z0 + (row + 0.5) * r.cell + (rng() - 0.5) * 0.6);
       if (!at) continue;
       const [x, z] = at;
       const key = Math.floor(x / FRONT.spacing) * 100000 + Math.floor(z / FRONT.spacing);

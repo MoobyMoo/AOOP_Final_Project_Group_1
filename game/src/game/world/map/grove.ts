@@ -875,7 +875,7 @@ const base: Spawn[] = [
  *  brute holds the river checkpoint and the landing gang stands in sight of the raft ring, so the 3 s stand-still is earned. */
 export const SPAWNS: Spawn[][] = [[...base,
   { kind: "bandit", x: 0.6, z: 84.6 }, { kind: "wild", x: -4.8, z: 71.6 }, { kind: "wild", x: 15.6, z: 66.4 }, { kind: "bandit", x: -37.4, z: 62.4 },
-  { kind: "wild", x: 50.5, z: 58.5 }, { kind: "wild", x: 45, z: 5.4 }, { kind: "bandit", x: 62, z: 6, group: "ruin" }, { kind: "bandit", x: 65.5, z: -5.4, group: "ruin" }, { kind: "bandit", x: 77.5, z: -14, group: "ruin" },
+  { kind: "wild", x: 47, z: 58.6 }, { kind: "wild", x: 45, z: 5.4 }, { kind: "bandit", x: 62, z: 6, group: "ruin" }, { kind: "bandit", x: 65.5, z: -5.4, group: "ruin" }, { kind: "bandit", x: 77.5, z: -14, group: "ruin" },
   { kind: "bandit", x: -62, z: -40, group: "plane" }, { kind: "bandit", x: -58, z: -51, group: "plane" }, { kind: "wild", x: 60, z: -56 },
   { kind: "brute", x: 8, z: -90.5, group: "landing" }, { kind: "bandit", x: -7.7, z: -111.5, group: "landing" }, { kind: "bandit", x: 24.6, z: -101.2, group: "landing" }, { kind: "bandit", x: 32.6, z: -102.2, group: "landing" }, { kind: "wild", x: 30, z: -99, group: "landing" },
   { kind: "bandit", x: 166, z: 24, group: "grotto" }, { kind: "bandit", x: 172, z: 29, group: "grotto" },
@@ -901,7 +901,7 @@ export const ENCOUNTERS: EncounterDef[] = [
   enc("lookout", "the bandit lookout over the west trail", [[-37.4, 62.4], [-32.5, 58.5], [-43, 58], [-42, 69.6]], 1, 2, [["bandit", 3], ["wild", 1]], 10),
   enc("camp", "the Peel Gang campers", [[-60, 31], [-66, 21], [-54, 27], [-58, 19], [-70.3, 30.5], [-52, 36]], 3, 4, [["bandit", 1]], 19),
   enc("plantation", "the plantation's hands and its brute", [[4, 24], [-12, 25], [14, 36], [20, 10], [-4.2, 18.2]], 1, 2, [["brute", 1], ["wild", 2], ["bandit", 1]]),
-  enc("mangrove", "swamp monkeys on the boardwalk", [[50.5, 58.5], [37.5, 56.6], [64, 46], [68.4, 60.6], [58, 70]], 1, 2, [["wild", 2], ["bandit", 1]]),
+  enc("mangrove", "swamp monkeys on the boardwalk", [[47, 58.6], [37.5, 56.6], [64, 46], [68.4, 60.6], [61.6, 64.2]], 1, 2, [["wild", 2], ["bandit", 1]]),
   enc("coast", "beachcombers at the ferry and the cove", [[36.4, 112.4], [70, 96.5], [83, 105], [-80, 95], [-60, 103], [-46.6, 109]], 1, 2, [["wild", 2], ["bandit", 1]], 12),
   enc("brush", "a lone wild monkey in the brush", [[45, 5.4], [23, 12.4], [-27, 20.6], [-82.4, 51.4], [-48.6, 52.6]], 1, 1, [["wild", 1]], 8),
   enc("grotto", "smugglers in the grotto", [[166, 24], [172, 29], [165, 32], [153, -21], [150, 58], [176, 22]], 2, 3, [["bandit", 2], ["wild", 1]], 14),
@@ -912,9 +912,9 @@ export type FaunaId = "crab" | "parrot" | "frog" | "boar" | "croc";
 export const FAUNA_SPAWNS: { id: FaunaId; min: number; max: number; points: Pt[]; note: string }[] = [
   { id: "crab", min: 7, max: 10, note: "Exile Beach and the cove sand", points: [[-48, 106], [-26, 104], [-16, 109], [6, 108], [24, 108], [40, 107], [52, 106], [74, 106], [-70, 106], [-78, 103], [-90, 100], [-64, 98]] },
   { id: "parrot", min: 6, max: 8, note: "palms on the beach, Palm Edge and the cove", points: [[-58, 104], [-22, 96], [10, 106], [46, 97], [78, 104], [-14, 72], [14, 70], [-66, 108], [56, 108], [-82, 92], [-38, 64], [20, 60]] },
-  { id: "frog", min: 5, max: 7, note: "the mangrove's water and the grotto", points: [[38, 62], [44, 48], [54, 58], [60, 54], [62, 36], [72, 46], [50, 74], [80, 56], [158, 24], [170, 34], [152, -18]] },
+  { id: "frog", min: 5, max: 7, note: "the mangrove's water and the grotto", points: [[38, 62], [44, 48], [56, 62], [60, 60], [65.6, 39], [66.6, 46], [48.6, 72.4], [74, 57], [158, 24], [170, 34], [152, -18]] },
   { id: "boar", min: 2, max: 3, note: "the plantation fields and the jungle edge", points: [[-14, 25], [15, 37], [-24, 32], [35.4, 28], [-30, 46], [8, 44], [-10, 36]] },
-  { id: "croc", min: 2, max: 2, note: "the mangrove water", points: [[40, 66], [60, 62], [76, 52], [56, 44], [86, 66]] },
+  { id: "croc", min: 2, max: 2, note: "the mangrove water", points: [[60, 65], [62, 62], [57, 67], [44, 62], [72, 58]] },
 ];
 /** the camp's fixed member: the lemon bandit with the Radio Shack Key (LORE.md EGG ep02) */
 export const FIXED_SPAWNS: Spawn[] = [{ kind: "bandit", x: -63.4, z: 37.2, group: "camp", tag: "lemon", carry: "radio_key" }];

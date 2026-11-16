@@ -25,8 +25,14 @@ export const LEVEL_GATES = {
   straightDeg: 6,
   /** a dead-end leaf further than this round trip needs a reviewed payoff (§5 gate 14) */
   leafReviewU: 60,
-  /** walkable share of the slice at the hero's radius: provisional until research/duckov-re/FOREST_FINDINGS.md lands */
-  walkableShare: [0.3, 0.6] as const,
+  /** Ground Zero's movement space, measured by tools/navmetrics.py on its nav cache (research/duckov-re/
+   *  FOREST_FINDINGS.md "Targets for Bananaville"); levelcheck runs the same script on our grid */
+  walkableShare: [0.55, 0.65] as const,
+  bigMassShare: [0.75, 0.9] as const,
+  roadWidthM: [12, 20] as const,
+  trailWidthM: [3, 6] as const,
+  pathRatioMedian: [1.4, 1.7] as const,
+  pathRatioP90: 3.5,
   /** a landmark must come into the gameplay camera's view this far out on both of its approaches (the frame is about
    *  30 u wide and 12 u deep ahead of the hero: render/stage.ts pitch 55, FOV 24, 40 u back) */
   landmarkSeenU: 9,
@@ -111,6 +117,7 @@ export const DEAD_ENDS: { node: string; kind: "payoff" | "transition" | "exit"; 
   { node: "cellar", kind: "payoff", pays: "story:root-cellar" },
   { node: "jetty-end", kind: "payoff", pays: "jetty-sack" },
   { node: "yard-west", kind: "payoff", pays: "yard-tin" },
+  { node: "breach", kind: "transition", pays: "the palisade's weak stretch: shortcut S1 into the camp" },
   { node: "fence-gap", kind: "transition", pays: "the plantation's broken east fence (a way in)" },
   { node: "cove-boat", kind: "exit", pays: "coveBoat" },
   { node: "board-end", kind: "transition", pays: "route lock: colony-boardwalk" },
@@ -247,15 +254,18 @@ export const FOREST = {
   /** the raster the forest is worked out on: its cell (u) and extent */
   cell: 0.5, x0: -112, x1: 106, z0: -12, z1: 124,
   /** walkable corridor width per road class, and Banana Creek's */
-  corridor: { main: 8.5, path: 5.4, spur: 5, board: 0, trail: 3.2, creek: 6.4 } as Record<string, number>,
+  corridor: { main: 19, path: 8, spur: 6, board: 9, trail: 3.4, creek: 6.4 } as Record<string, number>,
   /** how far an open zone's ground reaches past its outline (u): the cleared apron round a compound */
-  zoneApron: { camp: 3.5, plantation: 3, mangrove: 1.5, westbend: 3, yard: 2.5, wreck: 2, cove: 2, beach: 1 } as Record<string, number>,
+  zoneApron: { camp: 1.5, plantation: 3, westbend: 3, yard: 2.5, wreck: 2, cove: 2, beach: 1 } as Record<string, number>,
   /** clearings round authored things so each stands in the open (radius, u) */
   around: { socket: 2, entry: 6, story: 3, drop: 4, landmark: 2.6 },
   /** clearings: the POI glades (x, z, radius) */
   clearings: [
     [-88, 63.5, 9], [-30, 26, 9.5], [38, 9, 6.5], [-69.6, 51.2, 4.5], [-2.4, 73, 7.5], [4, 78, 8], [-42, 66.6, 6.5],
     [-16.4, 30.6, 4], [40.4, 31, 3.4], [-75.6, 62.6, 2.6],
+    // the mangrove forest's open water (the boardwalks run between them): Keeper's Landing, the great mangrove, the
+    // croc pool and the jetty's end
+    [44, 58, 9], [70, 59, 8], [60, 65, 7.5], [46, 70, 5],
   ] as [number, number, number][],
   /** the edge's wobble (u) and its noise frequency, so a forest edge never runs parallel to its road */
   wobble: 1.3, wobbleFreq: 0.11,

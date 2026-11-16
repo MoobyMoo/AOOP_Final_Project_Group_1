@@ -96,6 +96,7 @@ export const EDGES: RoadEdge[] = [
     "the cove's back door, through the creek gorge"),
   E("smugglers-2", "gap", "ford", "path", [[-66.8, 80.4], [-69.4, 76.4], [-71.8, 71.4], [-72.8, 67.6]],
     "Smugglers' Path", "up the creek's west bank to the ford"),
+  E("spring-camp", "camp-gate", "spring", "trail", [[-63.6, 48.6]], "Spring trail", "the gang's way down to their water"),
   E("creek-bank", "ford", "spring", "trail", [[-70.2, 59.6], [-68.6, 55.6]], "Creek bank",
     "a game trail up the creek to the spring pool"),
   E("back-gate-path", "signal", "back-gate", "path", [[-82.6, 56], [-82.8, 50], [-81.4, 45]], "Back-Gate Path",
@@ -120,5 +121,6 @@ export const EDGES: RoadEdge[] = [
 ];
 /** ends the demo closes (route locks): a road runs to them, nothing passes */
 export const LOCKED_ENDS = new Set(["rockslide", "colony-lock", "board-end"]);
-/** the nodes on the far side of a breakable shortcut, and the breakable that opens them (grid gate ids) */
-export const SHORTCUT_EDGES: Record<string, string> = { "camp-shortcut": "palisade", "coast-e5": "bow-hatch" };
+/** edges that cross a breakable shortcut, and the breakable (grid gate id). The palisade breach is a node joined to the
+ *  camp's yard only once the palisade is broken (tools/levelcheck.mjs graph) */
+export const SHORTCUT_EDGES: Record<string, string> = { "coast-e5": "bow-hatch" };

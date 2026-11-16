@@ -281,7 +281,7 @@ async function gate14DeadEnds() {
   // a spur into a compound ends in the compound, not at a dead end; the beach's spurs still count as leaves
   const shore = placeGroups()[C.D.places.findIndex((p) => p.id === "shore")];
   for (const [a, b] of placeLinks([shore])) { deg[a] = (deg[a] ?? 0) + 1; deg[b] = (deg[b] ?? 0) + 1; }
-  for (const n of ["camp-gate", "back-gate", "breach"]) deg[n] = (deg[n] ?? 0) + 1;
+  for (const n of ["camp-gate", "back-gate"]) deg[n] = (deg[n] ?? 0) + 1;
   const leaves = Object.keys(deg).filter((n) => deg[n] === 1);
   const ledger = new Map(C.D.deadEnds.map((d) => [d.node, d]));
   const ids = new Set(C.D.sockets.map((s) => s.id));
@@ -392,23 +392,56 @@ async function gateLeak() {
   C.gate("L1", "blocked is blocked: nothing reachable outside the designed open ground", !leaks.length,
     `${n} cells reached at r ${C.HERO_R}; ${leaks.length} leak cells (deepest ${Math.max(0, ...leaks.map((l) => l[2]))} u)`, leaks.slice(0, 60));
 }
-async function gateWalkableShare() {
+/** our grid, measured by the same script that measured Ground Zero (tools/navmetrics.py) */
+async function gateMovementSpace() {
   const F = C.F;
   const m = await walkMaskAllOpen();
-  let area = 0;
-  let open = 0;
+  const play = [];
+  const inland = [];
+  const roads = [];
+  const shore = C.D.places.find((p) => p.id === "shore").pts;
+  const main = C.demoRoads().filter((r) => r.cls === "main");
   for (let k = 0; k < m.mask.length; k++) {
     const x = F.x0 + ((k % F.w) + 0.5) * F.cell;
     const z = F.z0 + (Math.floor(k / F.w) + 0.5) * F.cell;
-    if (!C.inSlice(x, z) || !C.islandCells[k]) continue;
-    area++;
-    if (reached[k]) open++;
+    const inPlay = C.inSlice(x, z) && C.islandCells[k];
+    play.push(inPlay ? 1 : 0);
+    inland.push(inPlay && !inPoly(shore, x, z) ? 1 : 0);
+    roads.push(main.some((r) => C.polyDist([x, z], r.pts) < 6) ? 1 : 0);
   }
-  const share = open / area;
-  const [lo, hi] = G().walkableShare;
-  C.gate("F1", "walkable share of the play area (Ground Zero's band)", share >= lo && share <= hi,
-    `${(share * 100).toFixed(1)}% walkable at r ${C.HERO_R} over ${(area * F.cell * F.cell).toFixed(0)} u² of the slice ` +
-    `(target ${lo * 100}-${hi * 100}%)`);
+  const grid = { w: F.w, h: F.h, cell: F.cell, x0: F.x0, z0: F.z0, walk: m.mask, play, inland, roads, erode: C.HERO_R,
+    pois: C.D.pois.filter((p) => p.tier === 1).map((p) => [p.x, p.z]) };
+  writeFileSync(`${C.out}/ours-grid.json`, JSON.stringify(grid));
+  spawnSync("python3", ["tools/navgrid_npz.py", `${C.out}/ours-grid.json`, `${C.out}/ours-grid.npz`]);
+  const metrics = (key) => {
+    const run = spawnSync("python3", ["tools/navmetrics.py", `${C.out}/ours-grid.npz`, "--play-key", key],
+      { encoding: "utf8", maxBuffer: 1 << 26 });
+    if (run.status !== 0) throw new Error(`navmetrics failed: ${run.stderr.slice(0, 300)}`);
+    writeFileSync(`${C.out}/navmetrics-${key}.json`, run.stdout);
+    // a pair joined only by a diagonal corner has no path (navmetrics writes Infinity): count it as unroutable
+    return JSON.parse(run.stdout.replace(/-?\bInfinity\b/g, "1e9"));
+  };
+  const nm = metrics("play");
+  // the path ratio is measured inland: the beach is an open coast by design, and Ground Zero has no coast
+  const inlandNm = metrics("inland");
+  const g = G();
+  const add = nm.coarse.corridor_width_m.physical_width_add_m;
+  const share = nm.fine.walkable.walkable_share;
+  const masses = Object.entries(nm.blocked_masses).find(([k]) => k.startsWith("share_in_masses_gt"))?.[1] ?? 0;
+  const road = nm.coarse.corridor_width_m.axis_2d.road?.p50 + add;
+  const trail = nm.coarse.corridor_width_m.axis_2d.trail?.p50 + add;
+  const ratio = inlandNm.coarse.path_ratio.ratio_path_over_octile;
+  const inBand = (v, [lo, hi]) => v >= lo && v <= hi;
+  C.gate("F1", "walkable share of the play area (Ground Zero 56.6-64.6%)", inBand(share, g.walkableShare),
+    `${(share * 100).toFixed(1)}% (target ${g.walkableShare.map((v) => v * 100).join("-")}%)`);
+  C.gate("F1b", "blocked ground lies in big masses, not scatter (Ground Zero 82-85% in masses over 200 m²)",
+    inBand(masses, g.bigMassShare), `${(masses * 100).toFixed(1)}% (target ${g.bigMassShare.map((v) => v * 100).join("-")}%)`);
+  C.gate("F2", "corridor widths wall to wall (Ground Zero roads ~16 m, trails 4-5 m)",
+    inBand(road, g.roadWidthM) && inBand(trail, g.trailWidthM),
+    `roads median ${road.toFixed(1)} m (target ${g.roadWidthM.join("-")}), trails median ${trail.toFixed(1)} m (target ${g.trailWidthM.join("-")})`);
+  C.gate("F4", "the forest makes you route inland (path over straight line; Ground Zero median 1.55-1.72)",
+    inBand(ratio.p50, g.pathRatioMedian) && ratio.p90 <= g.pathRatioP90,
+    `median ${ratio.p50}, p90 ${ratio.p90} (target ${g.pathRatioMedian.join("-")}, p90 <= ${g.pathRatioP90})`);
 }
 /** walkable width across a road at a point: cast both ways until the hero no longer fits */
 async function widthAt(p, dir) {
@@ -433,7 +466,7 @@ async function gateCorridors() {
     }
   }
   const rows = Object.entries(by).map(([k, ws]) => `${k}: p10 ${C.pct(ws, 0.1).toFixed(1)}, median ${C.median(ws).toFixed(1)}, p90 ${C.pct(ws, 0.9).toFixed(1)} u (n ${ws.length})`);
-  C.gate("F2", "corridor widths; no collider pokes into a painted road", !narrow.length, rows.join("; "), narrow.slice(0, 40));
+  C.gate("N2", "open is open: no collider pokes into a painted road at its width", !narrow.length, rows.join("; "), narrow.slice(0, 40));
 }
 /** the branches of a node: each edge's point `d` u out */
 function branches(node, d) {
@@ -738,7 +771,7 @@ export async function runAll(ctx) {
   C.islandCells = Uint8Array.from(island);
   for (const g of [gate1Population, gate2Exits, gate3Alternatives, gate4Spacing, gate5Clustering, gate6Breadcrumbs,
     gate7Detours, gate8Composition, gateLeak, gate9Interiors, gate10HighValue, gate11Boss, gate13Quiet, gate14DeadEnds, gateSeparators,
-    gateWalkableShare, gateCorridors, gateEdgeDressing, gateJunctions, gateShortcuts, gateCreek, gateGraphMatch,
+    gateMovementSpace, gateCorridors, gateEdgeDressing, gateJunctions, gateShortcuts, gateCreek, gateGraphMatch,
     gate12Landmarks, gateNextVisible, gateRealInput]) {
     try { await g(); } catch (e) { C.gate(g.name, "threw", false, String(e?.stack ?? e).slice(0, 400)); }
   }

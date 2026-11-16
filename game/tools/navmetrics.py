@@ -64,6 +64,7 @@ def parse_args(argv=None):
     parser.add_argument('--clearing-grow', type=float, default=0.6, help='region-grow fraction of radius')
     parser.add_argument('--pairs', type=int, default=200)
     parser.add_argument('--pair-min', type=float, default=10.0, help='minimum straight-line pair distance, m')
+    parser.add_argument('--pair-max', type=float, default=1e9, help='maximum straight-line pair distance, m')
     parser.add_argument('--seed', type=int, default=20261116)
     parser.add_argument('--bisector-deg', type=float, default=120.0)
     parser.add_argument('--mass-big', type=float, default=200.0, help='large blocked mass threshold, m2')
@@ -551,7 +552,7 @@ def sample_pairs(main, args, cell):
         found = 0
         while found < args.pairs // n_sources:
             t = int(rng.integers(len(rr)))
-            if math.hypot(rr[t] - rr[s], cc[t] - cc[s]) * cell >= args.pair_min:
+            if args.pair_min <= math.hypot(rr[t] - rr[s], cc[t] - cc[s]) * cell <= args.pair_max:
                 pairs.append(((int(rr[s]), int(cc[s])), (int(rr[t]), int(cc[t]))))
                 found += 1
     return pairs

@@ -82,6 +82,8 @@ function roll(seed: number, x: number, z: number) {
   return rollEncounters(mulberry32(seed >>> 0), { x, z }).flatMap((r) => r.spawns.map((s) => [s.x, s.z]));
 }
 const ray = new THREE.Raycaster();
+/** grass tufts and ground decals never hide a landmark or a road mouth */
+const SEE_THROUGH = /grass|decal/i;
 const ndc = new THREE.Vector3();
 /** can the gameplay camera see a point (on screen, nothing in front of it)? the camera must already be placed */
 function sees(x: number, y: number, z: number) {
@@ -98,7 +100,7 @@ function sees(x: number, y: number, z: number) {
   const hits: THREE.Intersection[] = [];
   G.stage.scene.traverseVisible((o) => {
     const m = o as THREE.Mesh;
-    if (!m.isMesh || (o as THREE.Points).isPoints) return;
+    if (!m.isMesh || (o as THREE.Points).isPoints || SEE_THROUGH.test(o.name)) return;
     try { m.raycast(ray, hits); } catch { /* skinned and special meshes: skip */ }
   });
   hits.sort((a, b) => a.distance - b.distance);
