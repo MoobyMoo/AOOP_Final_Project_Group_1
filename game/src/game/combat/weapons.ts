@@ -2,8 +2,9 @@
 // Mechanism sources: research/duckov-re/CODE_FINDINGS.md 2.2 (armor 2/(A-P+2)), 2.3 (HP pool), 2.4 (dash: 0.5 s,
 // 10 stamina, 0.5 s cooldown; protection = active action), 2.5 (pain buff 0.5 s, -30% move, 5 stamina), 6.1 (weight
 // states at 25/75/100%), 6.3 (stamina 100, sprint 7/s, recover 20/s after 1.5 s, sprint start >= 20%), Drug.cs /
-// CA_UseItem.cs (heal value + use time, multi-use kits). Hunger/thirst intentionally NOT used (DESIGN 1, rule 17).
+// CA_UseItem.cs (heal value + use time, multi-use kits). Survival is owner-approved in core/survival-data.ts.
 import { EQUIP } from "../loot/equipment";
+import { FOODS } from "../core/survival-data";
 import { GUNS, type ReloadMode } from "./guns";
 
 export const PLAYER = {
@@ -91,6 +92,9 @@ export const HEALS: Record<string, { heal: number; time: number; uses?: number; 
   bandage: { heal: 15, time: 1.0, slow: 0.5 },
   smoothie: { heal: 40, time: 2.4, slow: 0.6 },
   firstaid: { heal: 25, time: 1.6, uses: 3, slow: 0.5 },
+  ...Object.fromEntries(Object.entries(FOODS)
+    .filter(([id]) => id !== "smoothie")
+    .map(([id, food]) => [id, { ...food, heal: 0 }])),
 };
 /** armor from wearables (helmets), Duckov formula: damage x 2 / (max(0, armor - pen) + 2) */
 export const ARMOR: Record<string, number> = Object.fromEntries(Object.values(EQUIP).map(def => [def.id, def.headArmor ?? 0]));

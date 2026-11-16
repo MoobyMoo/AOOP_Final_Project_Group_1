@@ -16,7 +16,7 @@ import { menuOpened, menuClosed, registerMenu } from "./menubar";
 import { G } from "../core/state";
 import { itemDef, sortPack, spawnPickup } from "../loot/raidloot";
 import { advanceSearch, take, type SearchSession, type SearchSlot } from "../loot/search";
-import { equipDef, isEquip, parseInst } from "../loot/equipment";
+import { equipDef, isEquip, parseInst, gearStats } from "../loot/equipment";
 import { collectEquipment, equipFromLocker, equipFromPack, unequip } from "../loot/equipment-actions";
 import { HEALS } from "../combat/weapons";
 import { cancelReload } from "../combat/reload";
@@ -39,6 +39,8 @@ import { quantity, splitStack, insertStack, canInsert, unitKeys, countItems } fr
 import { itemType } from "../loot/instances";
 import { checkpointInventory, consumeInstance } from "../core/raid-journal";
 import { needsOf, shortfall } from "../core/needs";
+import { usefulConsumable } from "../core/consumables";
+import { consumableFacts } from "./survival-hud";
 
 export type LootTarget = {
   /** header title: "Ammo tin", "Peel Gang bandit" */
@@ -233,8 +235,16 @@ export function useHeal(id: string): boolean {
   if (!inst || !HEALS[itemType(inst)]) { say("You don't have one", true); return false; }
   if (G.useItem) { say("You're already using something", true); return false; }
   if (G.equipping) { say("Finish changing gear first", true); return false; }
-  if (G.hp >= G.maxHp) { say("You're already at full health", true); return false; }
-  G.useItem = { id: inst, t: 0, time: HEALS[itemType(inst)].time }; cancelReload(); sfx("ui"); say(`Using the ${itemDef(inst).name}…`); changed(); return true;
+  if (!usefulConsumable(itemType(inst), G.save.survival, G.hp, G.maxHp)) {
+    say("Health and relevant supplies are already full", true);
+    return false;
+  }
+  G.useItem = { id: inst, t: 0, time: HEALS[itemType(inst)].time };
+  cancelReload();
+  sfx("ui");
+  say(`Using the ${itemDef(inst).name}…`);
+  changed();
+  return true;
 }
 function wearFromPack(i: number): boolean {
   const inst = G.pack[i]; if (!inst || !isEquip(inst)) return false;
@@ -591,6 +601,7 @@ function tagHtml() {
   }
   const worn = e && src.z !== "slot" ? gear()[e.slot] : null;
   const facts: string[] = [];
+  facts.push(consumableFacts(itemType(inst), G.save.survival, G.hp, G.maxHp, gearStats(G.gear).heal));
   const att = attachmentDef(inst);
   if (d.kind === "lockbox") { const box = lockboxOf(itemType(inst)); if (box) { facts.push(`<li><span data-tip="The Fence opens it at home">Opening fee</span><span class="num">🍌 ${box.fee}</span></li>`); for (const r of oddsRows(box)) facts.push(`<li><span><i class="oddsdot" style="background:${r.color}"></i>${r.name} prize</span><span class="num">${r.pct}%</span></li>`); } }
   else if (d.kind !== "ammo" && d.kind !== "key") facts.push(`<li><span data-tip="What the Fence pays for it at home, before today's market">Worth</span><span class="num">${e?.bound ? "Not for sale" : `🍌 ${d.value}`}</span></li>`);

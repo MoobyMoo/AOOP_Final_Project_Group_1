@@ -70,7 +70,8 @@ await p.click('.bcard[data-b="ripen"]');
 await shot("02-build-ripen-ghost");
 {
   const m0 = (await econ()).money;
-  const mats = () => G(() => window.__G.save.reserved.filter((i) => /^(plank|vine_rope)@/.test(i)).length);
+  const mats = () => G(() => window.__G.save.reserved.reduce((total, inst) =>
+    total + (/^(plank|vine_rope)(?:[~@#]|$)/.test(inst) ? Number(inst.match(/~(\d+)/)?.[1] ?? 1) : 0), 0));
   const k0 = await mats();
   await p.mouse.down();
   await p.mouse.up();

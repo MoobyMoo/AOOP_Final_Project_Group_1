@@ -9,6 +9,7 @@ import {
 import { ARRIVALS, MOVERS } from "../core/arrivals";
 import { allNeeds, availableFor, needsOf, owned, reservedFor, shortfall } from "../core/needs";
 import { countItems, mergeStacks, unitKeys } from "../loot/stacks";
+import { planBonus } from "../loot/bot-priority";
 import { itemType, own } from "../loot/instances";
 import {
   AREA, ALCOVES, CATALOG, STARTERS, build, canLevel, checkPlace, defOf, levelOf, levelUp, packUp,
@@ -29,7 +30,7 @@ function assert(ok: unknown, message: string): asserts ok {
 const give = (s: SaveV1, mats: Record<string, number>) => {
   for (const [id, n] of Object.entries(mats)) for (let k = 0; k < n; k++) s.reserved.push(own(id));
 };
-const count = (s: SaveV1, id: string) => s.reserved.filter((inst) => itemType(inst) === id).length;
+const count = (s: SaveV1, id: string) => countItems(s.reserved, id);
 const cash = (s: SaveV1) => s.money; // read through a call: TS would narrow s.money to the last asserted literal
 
 { // the start state: the arrival corner only, nobody moved in, at least 90% of the lot vacant (POLISH_FINDINGS 11)
@@ -224,6 +225,8 @@ const cash = (s: SaveV1) => s.money; // read through a call: TS would narrow s.m
   assert(feedable(s, LINES[0]) === 1, "a line can feed on the surplus above a four-unit job reservation");
   assert(countItems(availableFor(s, ["quest"], s.reserved), "banana") === 2,
     "Sell everything exposes only the two surplus units");
+  assert(planBonus(own("banana"), s.reserved, { banana: 4 }) === 0,
+    "the bot does not keep fetching materials after a stack covers its plan");
 }
 const covered = "start state, arrivals, builds, levels, needs, pacing, route, timeline, stacked materials";
 console.log(`Progression self-test: PASS (${checks} checks; ${covered})`);

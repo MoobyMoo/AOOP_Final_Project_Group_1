@@ -10,6 +10,7 @@
 // per frame beyond the few follow-the-character transforms.
 // Tab and looting live in ui/lootview.ts (openLoot); hud.inventory() is the Tab toggle.
 import { countItems } from "../loot/stacks";
+import { survivalHtml, updateSurvivalHud } from "./survival-hud";
 import "@fontsource/barlow-condensed/500.css";
 import "@fontsource/barlow-condensed/600.css";
 import "@fontsource/barlow-condensed/700.css";
@@ -153,6 +154,7 @@ export const hud = {
     E.ctltag = el("h3-ctltag shade", `<kbd>O</kbd> Controls`); if (helpT) E.ctltag.classList.add("gone");
     E.hp = el("plate h3-hp", `${BRK}<span class="heart" aria-hidden="true">♥</span><div class="bar"><i class="lag"></i><i class="fill"></i></div><b class="num"></b>`);
     E.armor = el("plate h3-badge h3-armor", `${BRK}<span class="k">armor</span><span class="v"></span><span class="k s"></span>`);
+    E.survival = el("survival-hud", survivalHtml(), scr);
     E.load = el("plate h3-badge h3-load", `${BRK}<span class="k">load</span><span class="v"></span><span class="k s"></span>`);
     E.ammo = el("plate h3-ammo", `${BRK}<span class="m"></span><span class="r"></span><span class="c"></span>`);
     E.weapons = el("h3-weapons", `<div class="plate h3-slot gun" data-k="0"></div><div class="plate h3-slot gun" data-k="1"></div><div class="plate h3-slot case"><span class="key">V</span><span class="emo" style="font-size:30px">💼</span></div>`);
@@ -289,6 +291,7 @@ export const hud = {
   },
   update(dt: number) {
     if (!E.cross) return;
+    updateSurvivalHud(E.survival, G.save.survival, prefs.survivalNumbers !== false);
     updateLoot(dt); menuTick();
     // follow-character pieces: projected each frame, written in reference px
     const me = toScreen(G.pp.clone().setY(G.pp.y + 1.2)), mx = toRef(me.x), my = toRef(me.y);

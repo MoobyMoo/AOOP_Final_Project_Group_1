@@ -177,6 +177,7 @@ export type GunSlots = [GunSlot | null, GunSlot | null];
 
 // ---------------------------------------------------------------- core/save.ts (Codex Sol)
 export type SaveV1 = {
+  survival: import("./core/survival").SurvivalState;
   activeRaid?: import("./core/settlement").RaidCheckpoint;
   settlements?: import("./core/settlement").Settlement[];
   delivery?: string[];

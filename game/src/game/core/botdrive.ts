@@ -11,7 +11,9 @@ import type { BotObservation } from "./bot";
 import { botTelemetry, BOT_POLICY, preparedResupply } from "./bot";
 import { path, walkable, collide, los, gates, areaAt, state as gridState } from "../world/grid";
 import { DEMO } from '../world/map/grove';
-import { PLAYER } from '../combat/weapons';
+import { PLAYER, HEALS } from '../combat/weapons';
+import { foodForDeficit, preparationFood } from "./consumables";
+import { cancelReload } from "../combat/reload";
 import { healingValue } from '../loot/bot-priority';
 import { GUN } from '../combat/gunstats';
 import { exits, exitStatus, portalMarks } from "../world/props";
@@ -169,15 +171,45 @@ export function view(): BotObservation {
     hasKey: G.pack.some((inst) => itemType(inst) === "vine_key")
   };
 }
+function prepareBotSupplies(): boolean {
+  if (G.useItem) return true;
+  const type = preparationFood(G.save.survival);
+  if (!type) return false;
+  let food = foodForDeficit(G.save.reserved, G.save.survival);
+  if (!food && G.save.salMovedIn) {
+    const before = G.save.money;
+    homeApi.act(`food:buy:${type}`);
+    if (G.save.money < before) {
+      bot?.events.push({ type: "food-bought", raid: G.save.raids, item: type, cost: before - G.save.money });
+    }
+    food = foodForDeficit(G.save.reserved, G.save.survival);
+  }
+  if (!food) return false;
+  homeApi.act(`food:use:${itemType(food)}`);
+  if (!G.useItem) return false;
+  bot?.events.push({ type: "food-prepared", raid: G.save.raids, item: itemType(food) });
+  return true;
+}
 export function botTick(dt: number): Intent {
   setBotHealingReserve(routeProfile === 'prepared' ? BOT_POLICY.boss.healing : 0);
-  const v = view(), b: BotInput = bot ? bot.tick(v, dt) : { move: [0, 0] };
+  const v = view();
+  const preparing = G.scene === "bunker" && !deploying && prepareBotSupplies();
+  const b: BotInput = bot && !preparing ? bot.tick(v, dt) : { move: [0, 0] };
+  if (G.scene === "raid" && !G.useItem && !G.equipping && !G.extract.id && !b.fire && !b.roll && !b.melee) {
+    const food = foodForDeficit(G.pack, G.save.survival, true);
+    if (food) {
+      G.useItem = { id: food, t: 0, time: HEALS[itemType(food)].time };
+      cancelReload();
+      b.heal = false;
+      bot?.events.push({ type: "food-used", raid: G.save.raids, item: itemType(food) });
+    }
+  }
   if (G.scene === "raid" && !G.equipping && !G.extract.id && !currentSearch() && !v.player.reloading && !b.reload && !b.heal && !b.melee && !b.roll) {
     const index = G.pack.findIndex(inst => { const def = equipDef(inst); return def && betterEquipment(inst, G.gear[def.slot]); });
     if (index >= 0 && equipFromPack(index)) bot?.events.push({ type: "equipment-start", t: G.time, inst: G.pack[index] });
   }
   if (G.scene !== "bunker") deploying = false;
-  if (G.scene === "bunker" && !deploying) {
+  if (G.scene === "bunker" && !deploying && !preparing) {
     if (b.ui === "leave") b.interact = true;
     else if (b.buy) {
       const before = G.save.upgrades[b.buy], money = G.save.money;

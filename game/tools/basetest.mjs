@@ -55,7 +55,8 @@ for (let k = 0; k < 4 && (await p.locator("#ui > .panel").count()); k++) {
   await p.keyboard.press("Escape");
   await p.waitForTimeout(250);
 }
-const planks = () => G(() => window.__G.save.reserved.filter((i) => i.startsWith("plank")).length);
+const planks = () => G(() => window.__G.save.reserved.reduce((total, inst) =>
+  total + (/^plank(?:[~@#]|$)/.test(inst) ? Number(inst.match(/~(\d+)/)?.[1] ?? 1) : 0), 0));
 const level = () => G(() => window.__G.save.base.levels?.shelf ?? 1);
 /** press and release the mouse where it is, then read the save */
 async function clickHere(ms = 250) {

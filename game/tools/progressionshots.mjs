@@ -80,7 +80,8 @@ const standAt = async (id, dz = 1.6) => {
   await G(([x, z]) => window.__g.home.pos.set(x, 0, z), [s.x, s.z + dz]);
   await pause(300);
 };
-const count = (prefix) => G((pre) => window.__G.save.reserved.filter((i) => i.startsWith(pre)).length, prefix);
+const count = (prefix) => G((pre) => window.__G.save.reserved.reduce((total, inst) =>
+  total + (inst.startsWith(pre) ? Number(inst.match(/~(\d+)/)?.[1] ?? 1) : 0), 0), prefix);
 
 // ---------------------------------------------------------------- the start state
 async function startState() {
