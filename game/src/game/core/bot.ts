@@ -499,7 +499,8 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
     }
     const range = distance(v.player, enemy);
     if (enemy.kind === "sleeper" && enemy.state !== "stunned") return false;
-    const ordinary = !enemy.boss && !enemy.escort;
+    // the foreman's monkeys are briefcase work for a prepared bot when no telegraph is up (rounds are for him)
+    const ordinary = !enemy.boss && (!enemy.escort || bossSkill && !(v.bossThreats ?? []).length);
     const meleeWindow = ordinary && (!enemy.armed || enemy.state === 'reload' || range < 1.5) && range <= BOT_POLICY.melee.approachRange && (enemy.kind === 'bandit' || enemy.kind === 'wild' && (range <= BOT_POLICY.melee.mobileWildRange || ['rooted', 'throwing'].includes(enemy.state))) && (v.player.stamina ?? PLAYER.stamina.max) >= BOT_POLICY.melee.stamina && segment(v, v.player, enemy);
     const recklessBoss = enemy.boss && v.bossRoute === 'unprepared' && BOT_POLICY.boss.unpreparedMelee && !bossPrepared(v);
     const stunPunish = bossSkill && enemy.boss && enemy.state === 'stunned' && range < 4;
