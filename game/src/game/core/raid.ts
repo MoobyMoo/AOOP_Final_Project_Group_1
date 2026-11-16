@@ -47,6 +47,9 @@ import { placeItem } from "../loot/raidloot";
 import { storyRaidStart, storyStep } from "../story/raid";
 import { tutorialRaid } from "./quests";
 import { startVisitors, updateVisitors } from '../ai/raid-events';
+import { perf } from "./perf";
+import { freezeStatics } from "../render/cull";
+import { bindWorldGfx } from "../render/gfxworld";
 
 const QS = new URLSearchParams(location.search);
 /** ?seed= is the world seed: map scatter, crate sockets and patrol set all derive from it (the bot has ?botseed=) */
@@ -71,6 +74,7 @@ export function buildRaidWorld() {
   if (built) return; built = true;
   const scn = G.stage.scene; G.stage.setScene(raidScene);
   const st = buildWorld(raidScene, WORLD_SEED, { wind: QS.get("wind") !== "0" });
+  freezeStatics(raidScene); bindWorldGfx(raidScene); // render/cull.ts: the merged chunks, grass, terrain, decals and water never move
   if (st.lint.errors.length) console.error("map lint:", st.lint.errors); if (st.lint.warnings.length) console.warn("map lint warnings:", st.lint.warnings);
   G.stage.setScene(scn);
 }
@@ -161,10 +165,10 @@ export const camLead = new THREE.Vector3(), camFocus = new THREE.Vector3();
 const GUN_SCALE = 0.65;
 /** the long-gun hold handed to the rig (actors/rig.ts LONG_HOLD), filled from the gun view each frame */
 const HOLD = { support: new THREE.Vector3(), reach: 0, bore: 0.3, scale: GUN_SCALE };
-const focus = new THREE.Vector3(), chest = new THREE.Vector3(), sockQ = new THREE.Quaternion(), yawQ = new THREE.Quaternion(), UPV = new THREE.Vector3(0, 1, 0);
+const focus = new THREE.Vector3(), leadV = new THREE.Vector3(), goalV = new THREE.Vector3(), chest = new THREE.Vector3(), sockQ = new THREE.Quaternion(), yawQ = new THREE.Quaternion(), UPV = new THREE.Vector3(0, 1, 0);
 export function stepRaid(dt: number) {
   G.raidT += dt; G.time += dt;
-  updateVisitors(dt); updatePlayer(dt); updateBullets(dt); updateEnemies(dt); updateFauna(dt); updateLoot(dt); updateInteractions(dt); storyStep(dt); recordTrail();
+  updateVisitors(dt); updatePlayer(dt); updateBullets(dt); perf.aiBegin(); updateEnemies(dt); updateFauna(dt); perf.aiEnd(); updateLoot(dt); updateInteractions(dt); storyStep(dt); recordTrail();
   checkpointInventory();
   if (!G.alive && G.hp <= 0) { bonkT += dt; if (bonkT > 1.8 && bonkT - dt <= 1.8) finish("bonked", 0); }
 }
@@ -195,8 +199,8 @@ export function renderRaid(dt: number) {
   const C = CAMERA, push = 1 + (GUN.adsDist - 1) * HS.ads;
   G.stage.cam.pitch = THREE.MathUtils.degToRad(C.pitch); G.stage.cam.yaw = THREE.MathUtils.degToRad(C.yaw); G.stage.cam.dist = C.dist;
   G.stage.setFov(C.fov, C.fovPortrait, 1 + (GUN.adsFov - 1) * HS.ads);
-  const lead = G.aimPoint.clone().sub(G.pp).setY(0); const L = Math.min(lead.length(), C.leadMax * push); lead.setLength(L * C.lead * push);
-  { const y = focus.y; focus.lerp(G.pp.clone().add(lead), Math.min(1, dt * (G.fireCd > -0.2 ? C.followFiring : C.follow)));
+  const lead = leadV.copy(G.aimPoint).sub(G.pp).setY(0); const L = Math.min(lead.length(), C.leadMax * push); lead.setLength(L * C.lead * push);
+  { const y = focus.y; focus.lerp(goalV.copy(G.pp).add(lead), Math.min(1, dt * (G.fireCd > -0.2 ? C.followFiring : C.follow)));
     focus.y = y + (G.pp.y - y) * Math.min(1, dt * C.heightFollow); } // ground bumps reach the camera slowly: no step-by-step bob (Moo: dizzy)
   camLead.copy(lead); camFocus.copy(focus);
   G.stage.place(focus, dt, G.time);
