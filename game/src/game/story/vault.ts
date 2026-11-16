@@ -119,12 +119,13 @@ export function poseNpcs(time: number, pp: THREE.Vector3) {
 // ---------------------------------------------------------------- moving in (PROGRESSION.md section 2)
 export type CamShot = { w: number; focus: THREE.Vector3; dist: number; pitch: number; yaw: number | null };
 type Arrival = {
-  id: Mover; t: number; walk: number; path: THREE.Vector3[]; to: THREE.Vector3; who: Placed | null;
+  id: Mover; t: number; walk: number; speed: number; path: THREE.Vector3[]; to: THREE.Vector3; who: Placed | null;
   wheel: THREE.Object3D | null; dropped: boolean; barked: boolean; cam: CamShot; drop: () => void; done: () => void;
 };
 let arrival: Arrival | null = null;
-/** walking pace down the vault (u/s), the seconds after the station lands, the camera's ease in and out (s) */
-const WALK_SPEED = 2.6, HOLD = 2.4, CAM_IN = 0.6, CAM_OUT = 0.6, BARK_AFTER = 0.35;
+/** walking pace down the vault (u/s, quicker for a far alcove so no walk runs past WALK_MAX seconds: an arrival is a
+ *  short beat), the seconds after the station lands, the camera's ease in and out (s) */
+const WALK_SPEED = 2.6, WALK_MAX = 3.5, HOLD = 2.4, CAM_IN = 0.6, CAM_OUT = 0.6, BARK_AFTER = 0.35;
 /** the camera over the walk: distance and pitch (degrees) */
 const ARRIVE_CAM = { dist: 15, pitch: 46 };
 const SCRATCH = { at: new THREE.Vector3(), dir: new THREE.Vector3() };
@@ -155,9 +156,8 @@ export function playArrival(id: Mover, cam: CamShot, drop: () => void, done: () 
   let walk = 0;
   for (let k = 1; k < path.length; k++) walk += path[k].distanceTo(path[k - 1]);
   const wheel = w.rig.root.parent?.getObjectByName("door_wheel") ?? null;
-  arrival = {
-    id, t: 0, walk: walk / WALK_SPEED, path, to, who: w, wheel, dropped: false, barked: false, cam, drop, done,
-  };
+  const speed = Math.max(WALK_SPEED, walk / WALK_MAX);
+  arrival = { id, t: 0, walk: walk / speed, speed, path, to, who: w, wheel, dropped: false, barked: false, cam, drop, done };
   w.rig.root.position.copy(door);
   w.at.copy(door);
   sfx("door");
@@ -179,12 +179,13 @@ function along(path: THREE.Vector3[], d: number) {
 function walkPose(time: number) {
   const a = arrival!, w = a.who;
   if (!w || a.t >= a.walk) return;
-  along(a.path, a.t * WALK_SPEED);
+  along(a.path, a.t * a.speed);
   const yaw = Math.atan2(SCRATCH.dir.x, SCRATCH.dir.z);
   w.rig.root.position.copy(SCRATCH.at);
   w.at.copy(SCRATCH.at);
   w.rig.root.rotation.y = yaw;
   WALK_POSE.time = time;
+  WALK_POSE.speed = a.speed;
   WALK_POSE.moveYaw = yaw;
   WALK_POSE.faceYaw = yaw;
   w.rig.pose(WALK_POSE);

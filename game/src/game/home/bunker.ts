@@ -288,10 +288,9 @@ function startArrival(id: "fence" | "sal" | "radio") {
   }
   closePanel();
   vel.set(0, 0, 0);
-  const done = () => {
+  const done = () => { // not drawHud(): it would wipe the line they just said
     sync();
     money();
-    drawHud();
   };
   if (playArrival(id, camShot, () => landStation(id), done)) sync();
 }
