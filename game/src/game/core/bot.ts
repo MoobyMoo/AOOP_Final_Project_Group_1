@@ -487,7 +487,7 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
     if (encounterBoss && !engagedBosses.has(encounterBoss.id)) { engagedBosses.add(encounterBoss.id); bossTactics = bossSkill; log(v, 'boss-engaged', { enemyId: encounterBoss.id, via: enemy.escort ? 'escort' : 'boss' }); }
     input.aim = [enemy.x, enemy.z];
     if (bossSkill && enemy.boss) input.aimY = enemy.headY; // his head is bare: the plates take 60% off body shots from the front
-    if (bossSkill && enemy.boss && enemy.guarded) return true;
+    if (bossSkill && enemy.boss && enemy.guarded) return distance(v.player, enemy) < 14 && !['return', 'patrol'].includes(enemy.state); // hold fire, keep dodging; far off or heading home: get on with the raid
     const range = distance(v.player, enemy);
     if (enemy.kind === "sleeper" && enemy.state !== "stunned") return false;
     const ordinary = !enemy.boss && !enemy.escort;

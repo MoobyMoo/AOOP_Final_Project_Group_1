@@ -183,7 +183,7 @@ export function stepBoss(brain: BossBrain, view: BossView, dt: number): BossEven
   const targetDistance = distance(view.position, view.target);
   const outside = distance(view.target, brain.home) > BOSS.leash || distance(view.position, brain.home) > BOSS.leash;
   if (!view.alive || outside) {
-    if (brain.state !== 'return') { brain.state = 'return'; brain.timer = 0; brain.queue = []; brain.locked = false; brain.poise = 0; }
+    if (brain.state !== 'return') { brain.state = 'return'; brain.timer = 0; brain.queue = []; brain.locked = false; brain.poise = 0; brain.supervise = 0; brain.rage = 0; } // home cools his temper: no guard carries over
     brain.alerted = false; return events;
   }
   brain.timer = Math.max(0, brain.timer - dt);
