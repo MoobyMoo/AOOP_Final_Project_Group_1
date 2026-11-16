@@ -115,7 +115,11 @@ function rawHeight(x: number, z: number, carve = true) {
   }
   for (const p of POOLS) { const r = Number(p.o?.r ?? 6), q = Math.hypot(x - p.x, z - p.z); if (q < r + 2) h -= 0.7 * (1 - sstep(q, r * 0.5, r + 1)); }
   if (road?.raise !== undefined) h = THREE.MathUtils.lerp(h, road.raise, 1 - sstep(rd, -0.2, 1.3));
-  for (const m of MOUNDS) h += m.h * (1 - sstep(Math.hypot(x - m.x, z - m.z), m.r * 0.35, m.r)) * (1 - flat);
+  // a mound's top is level (its height replaces the ground's rolls there), its ring eases back down to them
+  for (const m of MOUNDS) {
+    const k = (1 - sstep(Math.hypot(x - m.x, z - m.z), m.r * m.flat, m.r)) * (1 - flat);
+    h = h * (1 - k) + m.h * k;
+  }
   if (carve) h = creekCarve(x, z, h);
   if (kind === "coast" || kind === "river") return shoreHeight(x, z, d, kind, h);
   if (d > 0) return h + bandRise(x, z) * (1 - flat);
@@ -156,15 +160,20 @@ function bandRise(x: number, z: number) {
     if (fx <= 0) continue;
     let q = 1e9;
     let side = 0;
-    for (let i = 0; i < b.pts.length - 1; i++) {
+    let past = false;
+    const last = b.pts.length - 2;
+    for (let i = 0; i <= last; i++) {
       const [ax, az] = b.pts[i];
       const [bx, bz] = b.pts[i + 1];
       const e = segDist(x, z, ax, az, bx, bz);
       if (e >= q) continue;
       q = e;
       side = (bx - ax) * (z - az) - (bz - az) * (x - ax);
+      // beyond the line's two ends there is no band (it used to spill round the end of a line onto the open side)
+      const t = ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2 || 1);
+      past = (i === 0 && t < 0) || (i === last && t > 1);
     }
-    if (side < 0 && q < 40) rise = Math.max(rise, sstep(q, 0.8, 7.5) * fx * b.rise);
+    if (side < 0 && !past && q < 40) rise = Math.max(rise, sstep(q, 0.8, 7.5) * fx * b.rise);
   }
   return rise * (0.7 + 0.6 * fbm(x * 0.11 + 5, z * 0.11));
 }

@@ -76,8 +76,9 @@ const BUILD: Record<string, Collider[]> = {
   lighthouse: [C(1.68, true, true)], sos_mast: [C(0.28, true, false)],
   beacon_tower: [C(0.3, true, true, -1.35, -1.35), C(0.3, true, true, 1.35, -1.35), C(0.3, true, true, -1.35, 1.35),
     C(0.3, true, true, 1.35, 1.35)],
+  // the four legs, the ladder up the east leg and the vat pipe's foot
   water_tower: [C(0.32, true, true, -2.0, -2.0), C(0.32, true, true, 2.0, -2.0), C(0.32, true, true, -2.0, 2.0),
-    C(0.32, true, true, 2.0, 2.0)],
+    C(0.32, true, true, 2.0, 2.0), C(0.34, true, false, 1.95, 0), C(0.26, true, false, -1.55, 0.6)],
   prop_tape_strip: [],
   // landmarks. ferry: the hull is the wall (stern open at local x -4 for the breakable boards); bow to the east
   // (from tools/blender/build/g_landmarks.py ferry(), three z = -blender y): the raised bow deck x 2.75-4.5 (1.07 u up,

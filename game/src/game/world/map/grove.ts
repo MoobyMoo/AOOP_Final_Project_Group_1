@@ -825,7 +825,7 @@ export const CONTAINER_SOCKETS: ContainerSocket[] = [
   cs("tower-sack", "sack", { x: -72.4, z: 22.6 }, "under the watchtower"),
   cs("boss-safe", "safe", { x: -73.9, z: 28.9 }, "the gang boss's corner"), cs("fire-lunch", "lunchbox", { x: -63.6, z: 22 }, "by the cookfire"),
   cs("office-safe", "safe", at("farmhouse", -0.6, 1.4), "the plantation office", { in: "farmhouse" }), cs("farm-lunch", "lunchbox", at("farmhouse", -0.4, -1.0), "the farmhouse table", { in: "farmhouse" }),
-  cs("yard-junk", "trash", { x: 8.6, z: 18.6 }, "the yard's scrap heap"), cs("field-sack", "sack", { x: -14.2, z: 30.4 }, "a harvest sack by the rows"),
+  cs("yard-junk", "trash", { x: 8.6, z: 18.6 }, "the yard's scrap heap"), cs("field-sack", "sack", { x: -7.6, z: 35.8 }, "a harvest sack by the rows"),
   cs("jetty-sack", "sack", { x: 44.4, z: 68.4 }, "the jetty's landed supplies"), cs("bw-ammo", "ammo", { x: 64.4, z: 43.4 }, "a sentry's tin on the boardwalk"),
   cs("swamp-food", "food", { x: 55, z: 52 }, "a basket left on the boardwalk"),
   cs("hub-tools", "toolbox", { x: 46.2, z: 51.6 }, "the boardwalk hub"), cs("bw-junk", "trash", { x: 66.6, z: 45.6 }, "rubbish on the boardwalk"),
@@ -914,7 +914,7 @@ export type EncounterDef = { id: string; points: Pt[]; min: number; max: number;
 const enc = (id: string, note: string, points: Pt[], min: number, max: number, weightedRoles: [SpawnKind, number][], ring = 14, chance = 1): EncounterDef =>
   ({ id, note, points, min, max, weightedRoles, conditions: chance < 1 ? [{ chance }] : [], oncePerRaid: true, exclusionRadius: 18, ring });
 export const ENCOUNTERS: EncounterDef[] = [
-  enc("checkpoint", "a sentry at the palm checkpoint", [[2.4, 79.2], [-3.6, 78.4], [8.6, 82.6]], 1, 2, [["bandit", 3], ["wild", 1]], 10),
+  enc("checkpoint", "a sentry at the palm checkpoint", [[2.4, 79.2], [-3.6, 78.4], [4.6, 84.6]], 1, 2, [["bandit", 3], ["wild", 1]], 10),
   enc("palm-edge", "a patrol on the Palm Edge roads", [[-4.8, 71.6], [12, 70.4], [6, 74.8], [-12, 73.2], [-21,
     69.4]], 1, 2, [["wild", 3], ["bandit", 1]]),
   enc("lookout", "the bandit lookout over the west trail", [[-37.4, 62.4], [-32.5, 58.5], [-43, 58], [-42, 69.6]],
@@ -964,7 +964,7 @@ export const START = { x: -5.5, z: 97.4 };
  *  it, the container is forced present that raid); otherwise it lies loose at x, z. story/raid.ts reads these. */
 export const STORY_SOCKETS = {
   keeperCamp: { x: 42.9, z: 58.7, yaw: 3.1 },
-  rootCellar: { x: 69.4, z: 58.6, yaw: 0.4 }, // under the great mangrove (level pass)
+  rootCellar: { x: 66.4, z: 57.4, yaw: 0.4 }, // under the great mangrove (level pass)
   /** secret caches a note reveals (loot/storyitems.ts NoteDef.reveals): marked on the map once read, there every raid */
   caches: [
     { id: "saltbeard", x: -100.6, z: 110.4, yaw: 0.3 }, // out on the headland (level pass): a dead end's payoff

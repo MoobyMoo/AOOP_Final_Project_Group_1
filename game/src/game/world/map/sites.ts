@@ -40,18 +40,16 @@ const SITES: Site[] = [
     z: 63.4,
     note: "Signal Rock: the smugglers' beacon, their shelter and the flares",
     items: [
+      // on the rock's flat top, clear of the paths that come in from the east and the south
       ["beacon_tower", -1, -1],
-      ["tarp", 3.6, -3.4, 0.6],
-      ["bedroll_b", 3.6, -3.6, 0.8],
-      ["campfire", 2.6, 1.4],
-      ["log_bench_b", 4.6, 3.2, 0.4],
-      ["crate_stack", -4.6, 3.4, 1.2],
-      ["sack_pile", -2.6, 5, 0.3],
-      ["lantern_post", 6.4, -0.6, 2],
-      ["rockl", -5.4, -3.6, 0, 1.4],
-      ["boulders", -6.6, 0.6, 0, 1.2],
-      ["rockm", 0.8, -5.6],
-      ["fern", 6.2, 4.6],
+      ["tarp", -3.4, 2.6, 0.6],
+      ["bedroll_b", -3.4, 2.4, 0.8],
+      ["campfire", -1.2, 3.4],
+      ["log_bench_b", 0.6, 5, 0.4],
+      ["lantern_post", 1.6, -3.8, 2],
+      ["rockl", -6.8, -4, 0, 1.4],
+      ["rockl", -7.4, 1, 0, 1.2],
+      ["fern", -2.6, 6],
     ],
   },
   {
@@ -60,8 +58,9 @@ const SITES: Site[] = [
     z: 26,
     note: "Saucer Clearing: the gang's tape round the crash and what they dragged off",
     items: [
-      ["prop_tape_strip", -6.4, 5.2, 0.3],
-      ["prop_tape_strip", 3.4, -6.6, 1.9],
+      // the tape's posts sit on the ground, not in it
+      ["prop_tape_strip", -6.4, 5.2, 0.3, 1, { lift: 0.34 }],
+      ["prop_tape_strip", 3.4, -6.6, 1.9, 1, { lift: 0.34 }],
       ["stump", -7.2, -1.6],
       ["stump", 6, 2.2],
       ["log", 5.4, 6.6, 0.8],
@@ -82,7 +81,7 @@ const SITES: Site[] = [
       ["fern", 3, 3],
     ],
   },
-  { id: "water-tower", x: -17.2, z: 31.6, note: "the vat's water tower", items: [["water_tower", 0, 0, 0.2]] },
+  { id: "water-tower", x: -15.8, z: 31.4, note: "the vat's water tower", items: [["water_tower", 0, 0, 0.2]] },
   {
     id: "sos-mast",
     x: -15.8,
@@ -100,10 +99,23 @@ const SITES: Site[] = [
     z: 61.6,
     note: "the great mangrove over the Keepers' root cellar",
     items: [
-      ["giant", 0, 0, 0.8, 1.05],
+      // the swamp's own mangrove at 2.6 scale: 13 u, its stilt roots ringing the cellar (colliders scale with it)
+      ["mangrove", 0, 0, 0.8, 2.6],
       ["reeds", -3.6, 3.4],
       ["reeds", 3.8, -2.6],
       ["lily", -4.4, -1, 0, 1, { water: -0.16 }],
+    ],
+  },
+  {
+    id: "east-shore-marker",
+    x: 81.8,
+    z: 57.6,
+    note: "a smugglers' blaze where the East Shore Track leaves the swamp",
+    items: [
+      ["signpost_a", 0, 0, 2.4],
+      ["log", 1.2, 1.6, 0.6],
+      ["rockm", -1.2, 1.4],
+      ["barrel_wood", 1.4, -1.2],
     ],
   },
   {
@@ -116,7 +128,6 @@ const SITES: Site[] = [
       ["sack_pile", -3.4, -2.8, 0.4],
       ["barrel_rust", 5.6, 1.2],
       ["driftwood", -1.6, 4.6, 0.4, 1.4],
-      ["tarp", 1, -4.4, 0.2],
       ["lantern_post", -4.8, 1.6, 1.2],
       ["rockl", 8.6, 3.6, 0, 1.3],
       ["shells", 2.4, 5.2],

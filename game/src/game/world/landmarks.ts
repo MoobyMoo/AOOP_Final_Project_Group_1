@@ -86,7 +86,7 @@ function legs(base: number, top: number, h: number, thick: number, paint: string
     [1, 0, Math.PI / 2],
   ] as const) {
     const off = (base + top) / 2 + 0.05;
-    out.push({ geo: box(brace, thick * 0.7, thick * 0.7), paint, x: x * off, z: z * off, y: h * 0.42, ry, rz: 0.75 });
+    out.push({ geo: box(brace, thick * 0.7, thick * 0.7), paint, x: x * off, z: z * off, y: h * 0.62, ry, rz: 0.75 });
   }
   return out;
 }
@@ -126,34 +126,13 @@ function waterTower(): Built {
   ]);
 }
 /** the SOS mast by the hatch: two lashed driftwood poles, a crosspiece, a shirt for a flag, a bottle at the top and
- *  SOS spelled in stones at its foot */
+ *  (Fable's asset adds the SOS in stones at its foot: flat, walk-over) */
 function sosMast(): Built {
   const shirt = (x: number, y: number, z: number, out: THREE.Color) => {
     out.set(Math.sin(y * 9) > 0.4 ? C.stripe : C.shirt);
     void x;
     void z;
   };
-  const stones: Part[] = [];
-  const letters: [number, number][] = [
-    [-2.6, 1.6],
-    [-2.2, 1.4],
-    [-2.6, 2.0],
-    [-2.2, 2.2],
-    [-2.6, 2.4],
-    [-1.4, 1.5],
-    [-0.9, 1.5],
-    [-1.4, 2.4],
-    [-0.9, 2.4],
-    [-1.55, 1.95],
-    [-0.75, 1.95],
-    [0.2, 1.6],
-    [0.6, 1.4],
-    [0.2, 2.0],
-    [0.6, 2.2],
-    [0.2, 2.4],
-  ];
-  for (const [x, z] of letters)
-    stones.push({ geo: new THREE.SphereGeometry(0.17, 6, 4), paint: C.stone, x, z: z + 0.2, y: 0.05 });
   return built([
     { geo: cyl(0.1, 0.15, 8, 7), paint: C.wood, y: 4, rz: 0.04 },
     { geo: cyl(0.08, 0.12, 6.5, 7), paint: C.woodDark, x: 0.18, y: 3.25, rz: -0.03 },
@@ -161,7 +140,6 @@ function sosMast(): Built {
     { geo: cyl(0.04, 0.04, 1.2, 5), paint: C.rope, y: 4.4, x: 0.05, rz: 0.2 },
     { geo: box(1.2, 0.95, 0.04), paint: shirt, x: 0.72, y: 5.6 },
     { geo: cyl(0.09, 0.11, 0.42, 8), paint: C.bottle, y: 8.15 },
-    ...stones,
   ]);
 }
 const BUILDERS: Record<string, () => Built> = {

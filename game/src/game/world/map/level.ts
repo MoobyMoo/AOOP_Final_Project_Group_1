@@ -318,8 +318,8 @@ export const LANDMARKS_LEVEL: Landmark[] = [
   {
     id: "water-tower",
     poi: "plantation",
-    x: -16.4,
-    z: 30.6,
+    x: -15.8,
+    z: 31.4,
     height: 11,
     approaches: [
       [-1, 44],
@@ -346,12 +346,12 @@ export const LANDMARKS_LEVEL: Landmark[] = [
     poi: "mangrove",
     x: 71.6,
     z: 61.6,
-    height: 13.6,
+    height: 13,
     approaches: [
       [56, 50],
       [66, 42],
     ],
-    piece: "giant",
+    piece: "mangrove",
     note: "the great mangrove over the Keepers' root cellar",
   },
   {
@@ -751,9 +751,10 @@ export const FOREST_BANDS: { id: string; pts: Pt[]; w: number }[] = [
 /** tree lines: trunks and solid undergrowth placed by grove.ts (shots stop, you walk round) */
 export const TREE_LINES: { id: string; pts: Pt[]; seal: boolean }[] = [];
 /** rock mounds the terrain lifts (walkable slopes) */
-export const MOUNDS: { id: string; x: number; z: number; r: number; h: number }[] = [
-  { id: "signal-rock", x: -89, z: 62.4, r: 6.5, h: 3 },
-  { id: "lookout-rise", x: -42, z: 66.6, r: 4.6, h: 2 },
+/** flat: the share of the radius that stays a level top (props stand there), the rise is the ring outside it */
+export const MOUNDS: { id: string; x: number; z: number; r: number; h: number; flat: number }[] = [
+  { id: "signal-rock", x: -88, z: 63.4, r: 12, h: 1.8, flat: 0.55 },
+  { id: "lookout-rise", x: -42, z: 66.6, r: 6.4, h: 1.6, flat: 0.6 },
 ];
 /** the camp's palisade, an organic ring along the north wall (the demo border: it stays straight) then round */
 export const CAMP_RING: Pt[] = [
@@ -770,7 +771,9 @@ export const CAMP_RING: Pt[] = [
   [-72.4, 42],
   [-78.4, 37.4],
   [-78, 30.4],
-  [-79.6, 21.4],
+  [-79.4, 23],
+  // the north-west corner comes in square, clear of the west seal's rocks
+  [-78.4, 16.4],
   [-78, 12],
 ];
 /** openings in the ring: a point on a segment and the width. The north gate is the demo's barricade, the east gap is
@@ -798,7 +801,7 @@ export const FOREST = {
   /** walkable corridor width per road class, and Banana Creek's */
   corridor: { main: 23, path: 10, spur: 6.6, board: 9, trail: 3, creek: 7 } as Record<string, number>,
   /** how far an open zone's ground reaches past its outline (u): the cleared apron round a compound */
-  zoneApron: { camp: 1.5, plantation: 4.5, westbend: 4.5, yard: 2.5 } as Record<string, number>,
+  zoneApron: { camp: 1.5, plantation: 4.5, westbend: 4.5, yard: 4 } as Record<string, number>,
   /** clearings round authored things so each stands in the open (radius, u) */
   around: { socket: 2, entry: 6, story: 3, drop: 4, landmark: 2.6 },
   /** clearings: the POI glades (x, z, radius) */
@@ -810,7 +813,11 @@ export const FOREST = {
     [-2.4, 73, 7.5],
     [4, 78, 8],
     [-42, 66.6, 6.5],
-    [-16.4, 30.6, 4],
+    [-15.8, 31.4, 4],
+    // the colony's fallen south arch: a glade in the forest, so its rubble stands on level ground
+    [68.6, 16.4, 4.5],
+    // and the collapsed boardwalk span's driftwood
+    [68, 27, 5],
     [40.4, 31, 3.4],
     [-75.6, 62.6, 2.6],
     // the mangrove forest's open water (the boardwalks run between them): Keeper's Landing, the great mangrove, the

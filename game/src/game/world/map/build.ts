@@ -22,7 +22,19 @@ function along(a: Pt, b: Pt, t: number, d: number): Pt {
 }
 
 /** outcrop spacing: a clump every clumpStep u (+- jitter), 2-5 rocks a clump, the closed side deeper than the open */
-const OUTCROP = { clumpStep: 3.4, jitter: 0.8, deep: 1.6, shallow: 0.5, bigChance: 0.3, scrubChance: 0.55 };
+const OUTCROP = {
+  clumpStep: 3.4,
+  jitter: 0.8,
+  deep: 1.6,
+  shallow: 0.5,
+  bigScale: 1.3,
+  maxScale: 1.9,
+  bigChance: 0.3,
+  scrubChance: 0.55,
+  /** beach lines: the rocks stand on the open sand in front of the forest band, never on its berm */
+  beachNear: 2.4,
+  beachFar: 4.2,
+};
 /** rock clumps along a line (a dune or rock band). The line's left side is the closed side: clumps sit deeper there and
  *  scrub grows on the open side. The line's own gaps are closed afterwards by seal.ts plugGaps */
 export function outcrop(pts: Pt[], rng: Rng, scale = 1.6, beach = false): Placed[] {
@@ -38,14 +50,16 @@ export function outcrop(pts: Pt[], rng: Rng, scale = 1.6, beach = false): Placed
           pts[i],
           pts[i + 1],
           t + (rng() - 0.5) * 0.25,
-          between(rng, -OUTCROP.shallow, OUTCROP.deep),
+          beach ? -between(rng, OUTCROP.beachNear, OUTCROP.beachFar) : between(rng, -OUTCROP.shallow, OUTCROP.deep),
         );
+        // single rocks only: the multi-rock boulders' mesh runs past their collider at outcrop scale (glitch
+        // "collider")
         const big = rng() < OUTCROP.bigChance;
-        const s = scale * (big ? 0.78 : 1) * between(rng, 0.75, 1.2);
-        out.push(pinVariant({ k: big ? "boulders" : "rockl", x, z, yaw: between(rng, 0, 6.28), s }));
+        const s = Math.min(OUTCROP.maxScale, scale * (big ? OUTCROP.bigScale : 1) * between(rng, 0.75, 1.2));
+        out.push(pinVariant({ k: "rockl", x, z, yaw: between(rng, 0, 6.28), s }));
       }
       if (rng() < OUTCROP.scrubChance) {
-        const [x, z] = along(pts[i], pts[i + 1], t, -between(rng, 1.4, 2.8));
+        const [x, z] = along(pts[i], pts[i + 1], t, -between(rng, beach ? 2.8 : 1.4, beach ? 4.2 : 2.8));
         const kind = beach ? (rng() < 0.6 ? "beachgrass" : "palmlean") : rng() < 0.5 ? "bush" : "fern";
         out.push(pinVariant({ k: kind, x, z, yaw: between(rng, 0, 6.28), s: between(rng, 0.9, 1.3) }));
       }
@@ -159,11 +173,40 @@ export function planks(pts: Pt[], rng: Rng): Placed[] {
 const FIXED_KINDS = new RegExp(
   "^(" +
     [
-      "building:", "wall:", "gate$", "hatch$", "bridge$", "boardwalk", "dock", "zip_", "ferry$", "portal",
+      "building:",
+      "wall:",
+      "gate$",
+      "hatch$",
+      "bridge$",
+      "boardwalk",
+      "dock",
+      "zip_",
+      "ferry$",
+      "portal",
       "lighthouse$",
-      "beacon_tower$", "water_tower$", "watchtower$", "well$", "tractor$", "vat$", "cove_boat$", "raft$", "pool$",
-      "waterfall$", "giant$", "vault", "vine_door$", "ruin_", "pillar_", "statue$", "fusebox$", "bomber", "audit$",
-      "falls$", "lean_to$", "tent_", "washing_line$",
+      "beacon_tower$",
+      "water_tower$",
+      "watchtower$",
+      "well$",
+      "tractor$",
+      "vat$",
+      "cove_boat$",
+      "raft$",
+      "pool$",
+      "waterfall$",
+      "giant$",
+      "vault",
+      "vine_door$",
+      "ruin_",
+      "pillar_",
+      "statue$",
+      "fusebox$",
+      "bomber",
+      "audit$",
+      "falls$",
+      "lean_to$",
+      "tent_",
+      "washing_line$",
     ].join("|") +
     ")",
 );
@@ -198,26 +241,52 @@ function nearestOn(pts: readonly Pt[], x: number, z: number) {
   }
   return best;
 }
+/** how a pushed piece settles: the step outward each try (u), the most it may travel past the road's edge, and the
+ *  footprint given to pieces with no collider (driftwood, shells) so nothing is pushed into them either */
+const SETTLE = { step: 0.4, maxExtra: 3, looseR: 0.45, gap: 0.05 };
+/** is the piece at (x, z) with footprint r clear of every other piece and of every road */
+function clearAt(list: Placed[], self: Placed, x: number, z: number, r: number, roads: { pts: Pt[]; w: number }[]) {
+  for (const road of roads) if (nearestOn(road.pts, x, z).d < road.w / 2 + r + 0.25) return false;
+  for (const q of list) {
+    if (q === self || q.k.startsWith("wall:") || q.k.startsWith("building:")) continue;
+    const qr = reach(q) || SETTLE.looseR;
+    if (Math.hypot(q.x - x, q.z - z) < qr + r - SETTLE.gap) return false;
+  }
+  return true;
+}
 /** the painted roads are kept clear (the lead: no collider poking into a corridor): loose dressing that stands on one
- *  is moved straight out to its edge. keepOut: areas whose pieces another worker owns (the foreman's yard) */
+ *  moves straight out past its edge, on until it clears every other piece; a piece with no clear spot within
+ *  SETTLE.maxExtra u is removed (a road is no place for it). keepOut: areas whose pieces another worker owns */
 export function clearRoads(
   list: Placed[],
   roads: { pts: Pt[]; w: number }[],
   keepOut: (x: number, z: number) => boolean,
 ) {
-  let moved = 0;
+  const drop = new Set<Placed>();
   for (const p of list) {
     if (p.id || FIXED_KINDS.test(p.k) || keepOut(p.x, p.z)) continue;
     const r = reach(p);
     if (r <= 0) continue;
-    for (const road of roads) {
-      const n = nearestOn(road.pts, p.x, p.z);
-      const need = road.w / 2 + r + 0.25;
-      if (n.d >= need) continue;
-      p.x += n.nx * (need + 0.1 - n.d);
-      p.z += n.nz * (need + 0.1 - n.d);
-      moved++;
+    const near = roads
+      .map((road) => ({ road, n: nearestOn(road.pts, p.x, p.z) }))
+      .find(({ road, n }) => n.d < road.w / 2 + r + 0.25);
+    if (!near) continue;
+    const { road, n } = near;
+    let extra = 0;
+    let x = p.x;
+    let z = p.z;
+    for (; extra <= SETTLE.maxExtra; extra += SETTLE.step) {
+      const out = road.w / 2 + r + 0.35 + extra - n.d;
+      x = p.x + n.nx * out;
+      z = p.z + n.nz * out;
+      if (clearAt(list, p, x, z, r, roads)) break;
+    }
+    if (extra > SETTLE.maxExtra) drop.add(p);
+    else {
+      p.x = x;
+      p.z = z;
     }
   }
-  return moved;
+  for (let i = list.length - 1; i >= 0; i--) if (drop.has(list[i])) list.splice(i, 1);
+  return drop.size;
 }

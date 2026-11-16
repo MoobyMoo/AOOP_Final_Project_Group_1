@@ -249,6 +249,23 @@ function separate() {
     const nx = d > 1e-4 ? dx / d : Math.sin(G.moveYaw + Math.PI), nz = d > 1e-4 ? dz / d : Math.cos(G.moveYaw + Math.PI);
     G.pp.x += nx * (m - d); G.pp.z += nz * (m - d); collide(G.pp, PLAYER.radius); G.pp.y = standHeight(G.pp.x, G.pp.z);
   }
+  // pinned: a wall (a forest edge, a fence) pushed the player back inside a body that holds its ground, so that body
+  // yields what is left (no character is ever drawn inside another, glitch.ts fight probe)
+  for (const a of live) {
+    if (a.kind === "sleeper" && a.state === "charge") continue;
+    const dx = a.p.x - G.pp.x;
+    const dz = a.p.z - G.pp.z;
+    const d = Math.hypot(dx, dz);
+    const m = playerGap(a);
+    if (d >= m - 0.01) continue;
+    const nx = d > 1e-4 ? dx / d : 1;
+    const nz = d > 1e-4 ? dz / d : 0;
+    a.p.x += nx * (m - d);
+    a.p.z += nz * (m - d);
+    collide(a.p, a.rig.bounds.radius * 0.8);
+    a.p.y = waterlineOr(a, standHeight(a.p.x, a.p.z));
+    a.rig.root.position.copy(a.p);
+  }
 }
 /** the player's body against other characters (a little under PLAYER.radius, so a melee hug still reads as contact) */
 const PLAYER_BODY = 0.4;
