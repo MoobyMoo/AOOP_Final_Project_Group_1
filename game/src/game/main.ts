@@ -18,6 +18,10 @@ import { settleDeploy, cancelDeploy, type DeployRequest } from "./core/deploymen
 import { hideCurtain } from "./home/dispatch";
 import { exits, exitStatus } from "./world/props";
 import { initSettings, settingsOpen } from "./ui/settings";
+import { perf } from "./core/perf";
+import { cullStats, checkFrozen } from "./render/cull";
+import { gfx, gfxState } from "./render/graphics";
+import { autoDetect } from "./render/gfxdetect";
 import { lootOpen } from "./ui/lootview";
 import { path, walkable, los, lintReport, exactReach, clearance, areaStats, areaAt, placeAt, gates, setGate, pathLength, collide } from "./world/grid";
 import { worldStats, countVisible, scattered } from "./world/world";
@@ -61,6 +65,8 @@ import { slipExtrasHtml } from "./home/econ-ui";
 
 const QS = new URLSearchParams(location.search);
 G.stage = new Stage(document.getElementById("game") as HTMLCanvasElement);
+// first launch only: a GPU-name check and a short fill test pick the graphics preset (render/gfxdetect.ts)
+autoDetect(G.stage.renderer);
 G.input = new Input(G.stage.renderer.domElement);
 if (QS.has("fresh")) localStorage.removeItem("bv_g1");
 G.save = load(); G.bot = QS.has("bot"); G.intent = G.input.read(0);
@@ -132,8 +138,14 @@ const shownSettlements = new Set<string>();
 const NOLERP = QS.has("nolerp"); // A/B switch for core/interp.ts
 const STEP = 1 / 60, TS = Number(QS.get("ts") ?? 1);
 let acc = 0; const clock = new THREE.Clock();
+let lastFrame = 0; // the previous frame's start, for core/perf.ts
 const PROF = QS.has("prof"), prof: { t: number; sim: number; prep: number; draw: number; steps: number }[] = [];
 (window as unknown as { __prof: unknown }).__prof = prof;
+// tools/perfgate.mjs reads the cull stats, the frozen-matrix check and the graphics state
+if (perf.on) {
+  const hooks = { cull: { stats: cullStats, check: checkFrozen }, gfx, gfxState };
+  Object.assign((window as unknown as { __perf: object }).__perf, hooks);
+}
 function frame() {
   const real = Math.min(clock.getDelta(), 0.1) * TS;
   const p0 = performance.now();
@@ -156,8 +168,12 @@ function frame() {
   const lerped = G.scene === "raid" && !NOLERP; if (lerped) interpApply(acc / STEP); // draw between the last two sim steps (core/interp.ts)
   if (G.scene === "raid") renderRaid(real); else if (G.scene === "bunker") renderBunker(real); else if (G.scene === "creator") renderCreator(real);
   const p2 = performance.now();
-  G.stage.render(real); musicTick(real);
+  G.stage.render(real, p2 - p0);
+  const p3s = performance.now();
+  musicTick(real);
   if (lerped) interpRestore();
+  if (perf.on) perf.frame(p0 - lastFrame, p1 - p0, p2 - p1, p3s - p2, n);
+  lastFrame = p0;
   if (PROF) { const p3 = performance.now(); if (p3 - p0 > 20 || real > 0.033) prof.push({ t: Math.round(G.raidT * 10) / 10, sim: +(p1 - p0).toFixed(1), prep: +(p2 - p1).toFixed(1), draw: +(p3 - p2).toFixed(1), steps: n }); }
   requestAnimationFrame(frame);
 }
