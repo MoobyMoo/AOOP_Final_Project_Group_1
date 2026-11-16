@@ -10,6 +10,8 @@
 //    selected one (the nearest within reach, drawn with a warm rim). A full pack never deletes loot: the find stays on
 //    the ground and E swaps it for your cheapest loose item (rule 20).
 import * as THREE from "three";
+import { shoreOf } from "../actors/swim";
+import { heroSwim } from "../actors/hero-water";
 import { G, V, flat, type Crate, type Pickup, type Enemy } from "../core/state";
 import { itemDef, rollCrate, isUseful, type LootContext } from "./tables";
 import { bodyName, bodySearch } from './bodies';
@@ -274,6 +276,11 @@ function makePickup(item: string, x: number, y: number, z: number, n?: number): 
 }
 /** drop an item with Duckov's toss: aim = world yaw it flies along (+-22.5 deg), 1.5-3 u/s out and 2.5 up, no spin */
 export function dropItem(item: string, from: THREE.Vector3, aim: number, n?: number) {
+  // in the water (actors/swim.ts) it washes up on the nearest land instead: no loot ever sits in the sea
+  if (G.scene === "raid" && heroSwim.state !== "dry") {
+    const q = shoreOf(from.x, from.z);
+    return placeItem(item, q.x, q.z, n);
+  }
   const y = Math.max(from.y, groundHeight(from.x, from.z) + 0.3);
   const p = makePickup(item, from.x, y, from.z, n); p.v = throwVelocity(aim, G.rng); return p;
 }

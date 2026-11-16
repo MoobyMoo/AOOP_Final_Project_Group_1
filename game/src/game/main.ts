@@ -48,6 +48,9 @@ import { arsenalHooks } from "./combat/arsenal";
 import { botTick, setBot } from "./core/botdrive";
 import { createBot } from "./core/bot";
 import { hud } from "./ui/hud";
+import { canBeAt, shipDist } from "./actors/swim";
+import { heroSwim } from "./actors/hero-water";
+import { tintNow } from "./actors/swimfx";
 import "./story/story.css";
 import { setRaidDestination, storyRaidEnd, storyPanelOpen } from "./story/raid";
 import { playIntro, introRunning } from "./story/intro";
@@ -114,6 +117,7 @@ function onRaidEnd(r: RaidResult) {
   const html = payoutSlip({
     raid: sv.raids,
     how: r.how,
+    cause: r.cause,
     raidT: r.raidT,
     kills,
     crates: r.log.crates,
@@ -125,7 +129,14 @@ function onRaidEnd(r: RaidResult) {
     delivery: countItems(sv.delivery ?? []),
     extra: slipExtrasHtml(record.id)
   });
-  (window as unknown as { __raids: object[] }).__raids ??= []; (window as unknown as { __raids: object[] }).__raids.push({ raid: sv.raids - 1, seed: G.seed, how: r.how, t: r.raidT, value, bonus, kept: r.kept.length, lost: r.lost.length, log: structuredClone(r.log), factions: structuredClone(G.factionLog), ammo: G.ammo + G.mag, hp: G.hp, maxHp: G.maxHp, usefulFound: G.lootCtx.usefulFound, upgrades: { ...sv.upgrades } });
+  const raids = ((window as unknown as { __raids?: object[] }).__raids ??= []);
+  const settlement = { id: record.id, reason: record.reason, kept: record.kept.length, lost: record.lost.length };
+  raids.push({
+    raid: sv.raids - 1, seed: G.seed, how: r.how, cause: r.cause, settlement, t: r.raidT, value, bonus,
+    kept: r.kept.length, lost: r.lost.length, log: structuredClone(r.log), factions: structuredClone(G.factionLog),
+    ammo: G.ammo + G.mag, hp: G.hp, maxHp: G.maxHp,
+    usefulFound: G.lootCtx.usefulFound, upgrades: { ...sv.upgrades }
+  });
   const jobLines = jobs.map((n) => `<p class="q3-sum">◆ <b>${n.title}</b> · ${n.text}${n.ready ? ": ready to hand in" : ""}</p>`).join("");
   G.alive = true; goHome(jobLines ? html.replace('<p class="note">Sell your stash', `${jobLines}<p class="note">Sell your stash`) : html);
 }
@@ -168,7 +179,13 @@ function neutral() { const i = G.intent; i.move = { x: 0, z: 0 }; i.fire = i.fir
   // map v3 checks: lint report, world build stats, objects in the current frame (G1-21), teleport, gates
   lint: lintReport, exactReach, clearance, sockets: CONTAINER_SOCKETS, fauna: faunaStats, faunaList, areas: () => areaStats(houseFootprints()), areaAt, placeAt, feet: () => houseFootprints(), loot: { dropItem, placeItem }, world: () => worldStats, density: () => countVisible(G.stage.camera, [...G.crates, ...G.enemies.filter((e) => !e.down).map((e) => ({ x: e.p.x, z: e.p.z }))]),
   tp: (x: number, z: number) => { G.pp.set(x, groundHeight(x, z), z); G.vel.set(0, 0, 0); }, gates, setGate, pathLength, houses, svg: () => blockoutSvg(scattered),
-  exits: () => exits.map((e) => ({ id: e.id, x: e.x, z: e.z, ...exitStatus(e) })), spawn: () => lastSpawn };
+  exits: () => exits.map((e) => ({ id: e.id, x: e.x, z: e.z, ...exitStatus(e) })), spawn: () => lastSpawn,
+  // the sea (tools/swimtest.mjs): where the hero is in the water and what it is doing to him
+  canBe: (x: number, z: number) => canBeAt(x, z, G.bot),
+  swim: () => ({ ship: shipDist(G.pp.x, G.pp.z), state: heroSwim.state, depth: heroSwim.depth, out: heroSwim.out,
+    drowning: heroSwim.drowning, hinted: heroSwim.hinted, lost: heroSwim.lost, stamina: G.stamina, hp: G.hp,
+    alive: G.alive, gun: G.gun.root.visible, mag: G.mag, sprinting: G.sprinting, x: G.pp.x, z: G.pp.z, y: G.pp.y,
+    tint: tintNow() }) };
 
 /** the arrival plays once per save: after the creator on a new save (story/intro.ts); ?intro replays it for captures */
 /** a new player: the arrival, then Uncle Barney's tutorial starts in the vault (story/tutorial.ts). ?notutorial skips it */

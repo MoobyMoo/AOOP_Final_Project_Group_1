@@ -23,6 +23,10 @@ import { startReload, cancelReload, updateReload, emptyTrigger } from "../combat
 import { ARM, GUN, GUN_DEF, H } from "../combat/gunstats";
 import { switchTo, cycleGun, drawing } from "../combat/arsenal";
 import { startDash, dustColor } from "./dash";
+import { swimSpeed, swimY, canBeAt, type SwimEvents } from "./swim";
+import { heroSwim } from "./hero-water";
+import { stepHeroSwim, wadeStep } from "./swimhero";
+import { SWIM_TEXT } from "./swim-data";
 import type { KingpinFx } from "../combat/kingpin";
 
 tuneObject("player", PLAYER, {
@@ -97,6 +101,7 @@ export function updatePlayer(dt: number) {
   // full protection from the press, 3.2 u, then the skid; it only looks different (actors/dash.ts). G1.5 row 14.
   if (i.roll) G.rollBuffer = PLAYER.roll.buffer; else G.rollBuffer -= dt;
   const meleeWindup = G.meleeT >= 0 && G.meleeT < BRIEFCASE.wind / BRIEFCASE.cycle;
+  if (G.rollBuffer > 0 && heroSwim.state === "swim") G.rollBuffer = 0; // no dash in deep water
   if (G.rollBuffer > 0 && G.rollT < 0 && G.rollCd <= 0 && !meleeWindup) {
     if (G.stamina < S.roll) { if (i.roll) { hud.toast("Too tired to dash! (stamina)"); sfx("nope"); } G.rollBuffer = 0; }
     else {
@@ -120,12 +125,16 @@ export function updatePlayer(dt: number) {
   // ---- move: walk/sprint, weight state, pain, skid, item use, shooting/ADS
   const mv = moveVec(i.move), moving = mv.lengthSq() > 0.01;
   const busy = G.fireCd > -0.25 || i.ads || G.useItem || G.equipping || G.meleeT >= 0; // reloading does not stop a sprint (row 20)
-  if (G.sprinting) { if (!i.sprint || !moving || busy || G.stamina <= 0) G.sprinting = false; }
-  else if (i.sprint && moving && !busy && G.stamina >= S.sprintStart) G.sprinting = true;
-  if (G.sprinting) useStamina(S.sprintDrain * dt);
+  const wading = heroSwim.state === "wade";
+  const swimming = heroSwim.state === "swim";
+  if (G.sprinting) { if (!i.sprint || !moving || busy || G.stamina <= 0 || wading) G.sprinting = false; }
+  else if (i.sprint && moving && !busy && G.stamina >= S.sprintStart && !wading) G.sprinting = true;
+  if (G.sprinting && !swimming) useStamina(S.sprintDrain * dt); // swimming drains by its own rule (swim.ts)
   const ws = weightState(), W = PLAYER.weight;
   const wMul = ws === "light" ? 1 + W.lightBonus : ws === "heavy" ? 1 - W.heavySlow : ws === "over" ? 1 - W.overSlow : 1;
-  let speed = (G.sprinting ? PLAYER.sprint : PLAYER.speed) * wMul * gearStats(G.gear).speed * GUN.moveSpeed; // attachments: Duckov MoveSpeedMultiplier
+  const base = G.sprinting && !swimming ? PLAYER.sprint : PLAYER.speed;
+  let speed = base * wMul * gearStats(G.gear).speed * GUN.moveSpeed; // attachments: Duckov MoveSpeedMultiplier
+  speed *= swimSpeed(heroSwim, G.sprinting); // wading 0.7x, a paddle, a sprint-paddle (swim.ts)
   if (G.equipping) speed *= EQUIP_MOVE;
   if (G.skidT > 0) speed *= PLAYER.roll.skidSpeed; G.skidT -= dt;
   if (G.painT > 0) speed *= 1 - PLAYER.pain.slow;
@@ -136,11 +145,17 @@ export function updatePlayer(dt: number) {
   if (G.vel.lengthSq() > 0.3) {
     G.moveYaw = Math.atan2(G.vel.x, G.vel.z); stepT -= dt * G.vel.length();
     if (stepT < 0) {
-      stepT = 1.7; stepOn(groundUnder(G.pp.x, G.pp.z), ws === "heavy" || ws === "over" ? 1 : 0.6); if (G.sprinting || ws === "heavy" || ws === "over") makeNoise(G.pp, G.sprinting ? 7 : 5, "step");
-      const dc = G.sprinting ? dustColor(G.pp.x, G.pp.z) : null; // footstep dust: one puff per sprinting step on loose ground (POLISH_FINDINGS 4)
+      stepT = 1.7;
+      if (heroSwim.state !== "dry") wadeStep();
+      else stepOn(groundUnder(G.pp.x, G.pp.z), ws === "heavy" || ws === "over" ? 1 : 0.6);
+      if (G.sprinting || ws === "heavy" || ws === "over") makeNoise(G.pp, G.sprinting ? 7 : 5, "step");
+      // footstep dust: one puff per sprinting step on loose ground (POLISH_FINDINGS 4)
+      const dc = G.sprinting && heroSwim.state === "dry" ? dustColor(G.pp.x, G.pp.z) : null;
       if (dc) (G.fx as KingpinFx).dust(G.pp, -G.vel.x * 0.08, -G.vel.z * 0.08, 1, dc, 0.8);
     }
   } else if (Math.abs(angDiff(G.aimYaw, G.moveYaw)) > 1.3) G.moveYaw = G.aimYaw;
+  swimHud(stepHeroSwim(dt, G.sprinting, moving)); // the water: drain, drown, the rip current, the wake (swim.ts)
+  if (!G.alive) return;
 
   // ---- healing: hold-free timed use (Q uses your best heal); a roll or a hit interrupts it
   if (G.useItem) {
@@ -164,7 +179,8 @@ export function updatePlayer(dt: number) {
       hud.health();
       hud.pack();
     }
-  } else if (i.heal && !G.equipping) {
+  } else if (i.heal && !G.equipping && swimming) hud.toast(SWIM_TEXT.noHeal);
+  else if (i.heal && !G.equipping) {
     const id = G.pack.find(inst => ["firstaid", "smoothie", "bandage"].includes(itemType(inst)));
     if (!id) hud.toast("No bandage or smoothie in your pack");
     else if (G.hp >= G.maxHp) hud.toast("You're already at full health");
@@ -178,7 +194,7 @@ export function updatePlayer(dt: number) {
   // ---- reload (combat/reload.ts): R, or the trigger on an empty gun; walk and run freely meanwhile
   const loaded = G.mag;
   if (!G.useItem) updateReload(dt);
-  if (i.reload && !G.useItem) startReload(GUN_DEF);
+  if (i.reload && !G.useItem && !swimming) startReload(GUN_DEF);
   if (G.mag !== loaded) hud.ammo();
 
   // ---- melee (V): the briefcase; costs stamina
@@ -187,7 +203,7 @@ export function updatePlayer(dt: number) {
     const hitAt = BRIEFCASE.wind / BRIEFCASE.cycle + 0.05;
     if (before < hitAt && G.meleeT >= hitAt) swingBriefcase();
     if (G.meleeT >= 1) G.meleeT = -1;
-  } else if (i.melee && G.meleeCd <= 0 && !G.useItem && !G.equipping) {
+  } else if (i.melee && G.meleeCd <= 0 && !G.useItem && !G.equipping && !swimming) {
     if (G.stamina < 4) { hud.toast("Too tired to swing!"); sfx("nope"); }
     else {
       G.meleeT = 0; G.meleeCd = BRIEFCASE.cycle; sfx("swing"); useStamina(PLAYER.stamina.melee); G.sprinting = false;
@@ -201,7 +217,8 @@ export function updatePlayer(dt: number) {
   // fresh pull starts the reload; autoReload guns (the single-shot) reload by themselves after the shot
   const trigger = i.fire || i.firePressed; // a tap shorter than one sim step still fires
   if (!trigger) dryLatch = false;
-  const ready = G.meleeT < 0 && G.fireCd <= 1e-6 && G.reloadT < 0 && !G.useItem && !G.equipping && GUN.armed && !drawing();
+  const idle = G.meleeT < 0 && G.fireCd <= 1e-6 && G.reloadT < 0 && !G.useItem && !G.equipping;
+  const ready = idle && GUN.armed && !drawing() && !swimming; // guns stay put away in deep water
   if (ready && (trigger || G.burstLeft > 0)) {
     G.sprinting = false;
     if (G.mag > 0) {
@@ -224,13 +241,33 @@ const GUN_CAL = () => { const c = activeCaliber(); return c ? CALIBERS[c].name.t
 // enemy rounds (fireGun with team "enemy") land through hurtPlayer, so the roll contract and armour apply
 bulletHooks.hitPlayer = (from, damage, owner) => { hurtPlayer(from, `${owner?.armed?.faction ?? 'wild'} gun`, damage); };
 
+/** the sea's lines on the HUD for one step (actors/swimhero.ts returns the events) */
+function swimHud(ev: SwimEvents) {
+  if (ev.entered && G.useItem) {
+    G.useItem = null;
+    hud.use(null);
+    hud.toast(SWIM_TEXT.noHeal);
+  }
+  if (ev.breathless) hud.toast(SWIM_TEXT.breath);
+  if (ev.hint) hud.toast(SWIM_TEXT.rip);
+  if (ev.damage > 0) hud.health();
+  if (ev.drowned) hud.banner(SWIM_TEXT.sweptTitle, SWIM_TEXT.sweptSub, { force: true });
+}
+/** where the hero may be: land, or the sea by a coast (made once, not per move) */
+const can = (x: number, z: number) => canBeAt(x, z, G.bot);
 function moveVec(m: { x: number; z: number }) { return new THREE.Vector3(m.x, 0, m.z).applyAxisAngle(UP, G.stage.cam.yaw); }
 function move(d: THREE.Vector3) {
   tmp.copy(G.pp).add(d);
-  if (!walkable(tmp.x, tmp.z) && walkable(G.pp.x, G.pp.z)) {
-    if (walkable(tmp.x, G.pp.z)) tmp.z = G.pp.z; else if (walkable(G.pp.x, tmp.z)) tmp.x = G.pp.x; else tmp.copy(G.pp);
+  // the land, or the sea by a coast (swim.ts canBeAt: the bot and every other actor keep to the land)
+  if (!can(tmp.x, tmp.z) && can(G.pp.x, G.pp.z)) {
+    if (can(tmp.x, G.pp.z)) tmp.z = G.pp.z;
+    else if (can(G.pp.x, tmp.z)) tmp.x = G.pp.x;
+    else tmp.copy(G.pp);
   }
-  G.pp.x = tmp.x; G.pp.z = tmp.z; collide(G.pp, PLAYER.radius); G.pp.y = standHeight(G.pp.x, G.pp.z);
+  G.pp.x = tmp.x;
+  G.pp.z = tmp.z;
+  collide(G.pp, PLAYER.radius, !G.bot);
+  G.pp.y = swimY(heroSwim, standHeight(G.pp.x, G.pp.z));
 }
 export function playerArmor(crit = false) { const stats = gearStats(G.gear); return crit ? stats.headArmor : stats.bodyArmor; }
 

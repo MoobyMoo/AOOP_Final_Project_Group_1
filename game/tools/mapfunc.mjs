@@ -9,7 +9,7 @@ const b = await chromium.launch({ executablePath: "/usr/bin/chromium", args: ["-
 const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
 const errs = []; p.on("pageerror", (e) => errs.push(String(e)));
 await p.goto(`${base}/game.html?fresh=1&raid=1&peace=1&dev=1`);
-await p.waitForFunction(() => window.__g?.world?.(), null, { timeout: 90000 });
+await p.waitForFunction(() => window.__g?.world?.() && window.__ui, null, { timeout: 90000 });
 await p.waitForTimeout(2500);
 await p.mouse.click(640, 300);
 const ev = (f, a) => p.evaluate(f, a);

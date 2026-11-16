@@ -217,6 +217,31 @@ function offset(pts: readonly (readonly [number, number])[], d: number): [number
 }
 
 // ---------------------------------------------------------------- placed pieces
+/** tree crowns (map v6): where each broadleaf tree's foliage sits, so the M map's capture can draw it as a round
+ *  canopy clump (ui/maplayers.ts). Palms (wide, flat fronds) and low bushes are left as they are */
+export const crowns: { x: number; y: number; z: number; r: number; h: number }[] = [];
+/** a crown is foliage topping out above `minTop` u and at least `minAspect` as tall as wide (a palm's fan is flatter);
+ *  the clump is drawn at `fill` of the foliage's half-width */
+const CROWN = { minTop: 2.4, minAspect: 0.42, fill: 0.92 };
+const cbox = new THREE.Box3();
+function crownOf(ps: KitPiece[], x: number, z: number, yaw: number, y0: number) {
+  cbox.makeEmpty();
+  for (const p of ps) {
+    if (p.mat !== "foliage") continue;
+    p.geo.computeBoundingBox();
+    cbox.union(p.geo.boundingBox!);
+  }
+  if (cbox.isEmpty()) return;
+  const hw = Math.max(cbox.max.x - cbox.min.x, cbox.max.z - cbox.min.z) / 2;
+  const hh = (cbox.max.y - cbox.min.y) / 2;
+  if (cbox.max.y < CROWN.minTop || hh < hw * CROWN.minAspect) return;
+  const cx = (cbox.min.x + cbox.max.x) / 2;
+  const cz = (cbox.min.z + cbox.max.z) / 2;
+  const c = Math.cos(yaw);
+  const sn = Math.sin(yaw);
+  const y = y0 + (cbox.min.y + cbox.max.y) / 2;
+  crowns.push({ x: x + cx * c + cz * sn, y, z: z - cx * sn + cz * c, r: hw * CROWN.fill, h: hh });
+}
 /** every object that stands in the world, for the density count (G1-21) and the map screen */
 export const objects: { x: number; z: number; k: string; big: boolean }[] = [];
 /** kinds too small to count as a "readable object" in a gameplay frame */
@@ -302,6 +327,7 @@ function buildOne(scene: THREE.Scene, p: Placed, rng: () => number) {
     const v = o.v ?? o.cv, ps = naturePiece(p.k, rng, s, v !== undefined ? { variant: Number(v) } : {});
     // leaf litter, shells and lily pads are flat cards: they clear the drawn ground like any floor plate (lilies float on their water)
     const y0 = y ?? groundHeight(p.x, p.z) - 0.04;
+    crownOf(ps, p.x, p.z, yaw, y0);
     addPieces(ps, p.x, p.z, yaw, 1, y !== undefined ? y : y0 + clearance(lowFlats(null, ps), p.x, p.z, yaw, 1, y0)); return;
   }
   if (p.k === "waterfall") { const w = waterfall(); w.position.set(p.x, POOL_Y, p.z); w.rotation.y = yaw; scene.add(w); if (p.id) placedParts.set(p.id, { root: w }); return; }
@@ -335,7 +361,13 @@ export function dressEdges(rng: () => number) {
   const rr = (a: number, b: number) => a + rng() * (b - a), info = { kind: "jungle" as EdgeKind | "cave" };
   let n = 0;
   /** edge pieces are in the frame too: they count as objects (G1-21) */
-  const add = (ps: KitPiece[], x: number, z: number, yaw: number, k: string) => { if (pieceRec.on) pieceRec.owner = { src: "edge", k: info.kind + ":" + k, x, z, yaw, s: 1 }; addPieces(ps, x, z, yaw); objects.push({ x, z, k, big: true }); n++; };
+  const add = (ps: KitPiece[], x: number, z: number, yaw: number, k: string) => {
+    crownOf(ps, x, z, yaw, groundHeight(x, z) - 0.04);
+    if (pieceRec.on) pieceRec.owner = { src: "edge", k: info.kind + ":" + k, x, z, yaw, s: 1 };
+    addPieces(ps, x, z, yaw);
+    objects.push({ x, z, k, big: true });
+    n++;
+  };
   const STEP = 1.9;
   for (let gz = BOUNDS.minZ - 14; gz < BOUNDS.maxZ + 14; gz += STEP) for (let gx = BOUNDS.minX - 14; gx < BOUNDS.maxX + 6; gx += STEP) {
     const x = gx + rng() * STEP, z = gz + rng() * STEP, d = edgeDist(x, z, info), band = -d, f = rng(), yaw = rng() * 6.28;

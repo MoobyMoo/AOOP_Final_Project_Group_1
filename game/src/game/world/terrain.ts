@@ -4,9 +4,9 @@
 // a berm under the jungle edge and a rock rise under the cliffs, a causeway where a road crosses the swamp.
 // Colours follow the L3 council re-grade (olive/teal greens, bright dirt, cool shade).
 import * as THREE from "three";
-import { ZONES, ROADS, PLACED, BOUNDS, UNDER_X, SEA_Z, RIVER_Z, LAND, PIERS, PIER_Y } from "./map/grove";
+import { ZONES, ROADS, PLACED, BOUNDS, UNDER_X, RIVER_Z, LAND, PIERS, PIER_Y, BORDER_BANDS } from "./map/grove";
 import { polySigned, segDist, inPoly, type Ground, type EdgeKind } from "./map/types";
-import { edgeDist, roadDist, zoneAt } from "./grid";
+import { edgeDist, overDist, roadDist } from "./grid";
 import { fbm } from "./noise";
 import { patch } from "../render/shading";
 import { groundDetail, DETAIL_MEAN } from "./groundtex";
@@ -18,8 +18,49 @@ export const GROUND_C: Record<Ground | "jungle" | "wet" | "rock", THREE.Color> =
 const G2 = { yard: new THREE.Color("#63803f"), loam: new THREE.Color("#6f6748"), grassDry: new THREE.Color("#9aa85c"), grassMoist: new THREE.Color("#6f8a48"), worn: new THREE.Color("#a99262"), dirtD: new THREE.Color("#bba06c"), caveL: new THREE.Color("#7d7062"), rockD: new THREE.Color("#7f7466"), deep: new THREE.Color("#5f8f86") };
 const sstep = THREE.MathUtils.smoothstep;
 const FLAT = ZONES.filter((z) => z.flat).map((z) => ({ z, bb: bbox(z.pts, 4) }));
-const WET = ZONES.filter((z) => z.water !== undefined).map((z) => ({ z, bb: bbox(z.pts, 5) }));
-const PAINT = [...ZONES].reverse().filter((z) => z.ground !== "grass" && !z.under).map((z) => ({ z, bb: bbox(z.pts, 4) })); // later = on top: first-listed zones win
+// Organic zone edges (2026-11-16, Moo: "the separation between areas too in the map, more organic instead of straight
+// lines, like Duckov"). Zones are authored as rectangles and ovals; their paint (and the swamp's water line) now reads
+// through a domain warp: the sample point is pushed about by a slow noise (up to WARP_MAX u, about 0.2x the zone's
+// smaller side, over 30-40 u), plus a finer ripple, so grass runs into dirt and sand along wandering, irregular edges
+// instead of ruler seams. Paint only: zone names, the scatter's biomes, the flat building pads and every collider keep
+// the authored shapes (gameplay is unchanged).
+type ZoneDef = (typeof ZONES)[number];
+/** the zone-edge warp (looks only, tuned by eye against the Duckov Ground Zero frames,
+ *  research/duckov-footage m-map) */
+const WARP = {
+  /** the most an edge wanders (u), and the share of the zone's smaller side it may wander */
+  max: 7, share: 0.2,
+  /** the slow push: noise frequency (1/u) and gain (fbm runs about 0..1, so this swings about +-amp) */
+  freq: 0.031, gain: 2.6,
+  /** the fine ripple on top: frequency and its share of amp */
+  rippleFreq: 0.12, ripple: 0.3,
+  /** the swamp's water line wanders less than paint: containers and spawns sit near it */
+  waterMax: 3.5,
+  /** bounding-box pads (u): the swamp's dip, and paint (plus this many times the warp) */
+  wetPad: 9, paintPad: 6, paintPadPerWarp: 1.4,
+};
+function warpOf(z: ZoneDef) {
+  const xs = z.pts.map((p) => p[0]);
+  const zs = z.pts.map((p) => p[1]);
+  const side = Math.min(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs));
+  return Math.min(WARP.max, WARP.share * side);
+}
+/** a zone's signed distance (> 0 inside) at a warped point: the organic edge */
+function zoneSd(z: ZoneDef, amp: number, x: number, y: number) {
+  if (amp <= 0) return polySigned(z.pts, x, y);
+  const f = WARP.freq;
+  const wx = x + amp * (fbm(x * f + 71, y * f + 5) - 0.5) * WARP.gain;
+  const wy = y + amp * (fbm(x * f + 13, y * f + 91) - 0.5) * WARP.gain;
+  const ripple = (fbm(x * WARP.rippleFreq + 3, y * WARP.rippleFreq + 29) - 0.5) * 2;
+  return polySigned(z.pts, wx, wy) + amp * WARP.ripple * ripple;
+}
+const WET = ZONES.filter((z) => z.water !== undefined).map((z) => ({
+  z, bb: bbox(z.pts, WARP.wetPad), amp: Math.min(WARP.waterMax, warpOf(z)),
+}));
+// later = on top: first-listed zones win
+const PAINT = [...ZONES].reverse().filter((z) => z.ground !== "grass" && !z.under).map((z) => ({
+  z, amp: warpOf(z), bb: bbox(z.pts, WARP.paintPad + warpOf(z) * WARP.paintPadPerWarp),
+}));
 const HOUSES = PLACED.filter((p) => p.k.startsWith("building:")), POOLS = PLACED.filter((p) => p.k === "pool");
 function bbox(pts: [number, number][], pad: number) { const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]); return [Math.min(...xs) - pad, Math.max(...xs) + pad, Math.min(...zs) - pad, Math.max(...zs) + pad]; }
 const inBB = (bb: number[], x: number, z: number) => x >= bb[0] && x <= bb[1] && z >= bb[2] && z <= bb[3];
@@ -28,8 +69,13 @@ const info = { kind: "jungle" as EdgeKind | "cave" }, rinfo = { road: null as (t
 // Pier decks are part of the walkable outline but they are not land: the river bed runs under them. Near a pier the
 // terrain measures its distance to the land outline instead, so the shore, the bed and the water line pass under the deck.
 const PIER_BB = [Math.min(...PIERS.map((q) => q.x0)) - 14, Math.max(...PIERS.map((q) => q.x1)) + 14, Math.min(...PIERS.map((q) => q.z0)) - 14, Math.max(...PIERS.map((q) => q.z1)) + 14];
+/** the grotto's own ground (x > UNDER_X) only spans its sub-level (its tiles stop at z 80, its shapes before 92);
+ *  south of that the surface sea runs on east */
+const GROTTO_MAX_Z = 92;
+const grottoAt = (x: number, z: number) => x > UNDER_X && z < GROTTO_MAX_Z;
 function landDist(x: number, z: number, out: { kind: EdgeKind | "cave" }) {
-  const d = edgeDist(x, z, out);
+  const surfaceEast = x > UNDER_X && !grottoAt(x, z);
+  const d = surfaceEast ? overDist(x, z, out) : edgeDist(x, z, out);
   if (x < PIER_BB[0] || x > PIER_BB[1] || z < PIER_BB[2] || z > PIER_BB[3]) return d;
   let q = 1e9, k: EdgeKind = "river";
   for (let i = 0, j = LAND.length - 1; i < LAND.length; j = i++) { const e = segDist(x, z, LAND[j][0], LAND[j][1], LAND[i][0], LAND[i][1]); if (e < q) { q = e; k = LAND[j][2]; } }
@@ -48,45 +94,222 @@ function deckAt(x: number, z: number, ground: number): number | null {
 /** the authored height at a point (slow: the 1 u field below caches it) */
 function rawHeight(x: number, z: number) {
   const d = landDist(x, z, info), kind = info.kind;
-  if (x > UNDER_X) return d > 0 ? (fbm(x * 0.3, z * 0.3) - 0.5) * 0.16 : sstep(-d, 0, 2.6) * 3.4 + (fbm(x * 0.2, z * 0.2) - 0.5) * 0.8;
+  if (grottoAt(x, z)) {
+    if (d > 0) return (fbm(x * 0.3, z * 0.3) - 0.5) * 0.16;
+    return sstep(-d, 0, 2.6) * 3.4 + (fbm(x * 0.2, z * 0.2) - 0.5) * 0.8;
+  }
   let flat = 0;
   for (const f of FLAT) if (inBB(f.bb, x, z)) flat = Math.max(flat, sstep(polySigned(f.z.pts, x, z), -3.5, 0.5));
   for (const h of HOUSES) { const q = Math.hypot(x - h.x, z - h.z); if (q < 11) flat = Math.max(flat, 1 - sstep(q, 6.5, 11)); }
   const rd = roadDist(x, z, rinfo), road = rinfo.road;
   let h = (fbm(x * 0.045 + 7, z * 0.045) - 0.5) * 1.5 * (1 - flat) * (0.3 + 0.7 * sstep(rd, 0, 3.5));
-  for (const w of WET) if (inBB(w.bb, x, z)) h -= 0.62 * sstep(polySigned(w.z.pts, x, z), -1, 4);
+  for (const w of WET) {
+    if (!inBB(w.bb, x, z)) continue;
+    const sw = zoneSd(w.z, w.amp, x, z);
+    h -= 0.62 * sstep(sw, -1, 4);
+    // past the swamp's edge the ground never dips under its water (the plane is a rectangle: a low spot on the beach
+    // beside it showed a puddle of swamp water, glitch zfight at 64.5, 87.5)
+    if (sw < -1.5) h = Math.max(h, w.z.water! + 0.04 * sstep(-sw, 1.5, 2.5));
+  }
   for (const p of POOLS) { const r = Number(p.o?.r ?? 6), q = Math.hypot(x - p.x, z - p.z); if (q < r + 2) h -= 0.7 * (1 - sstep(q, r * 0.5, r + 1)); }
   if (road?.raise !== undefined) h = THREE.MathUtils.lerp(h, road.raise, 1 - sstep(rd, -0.2, 1.3));
-  if (kind === "coast" || kind === "river") {
-    const p = PIERS[0], berm = 0.2 * (1 - sstep(Math.hypot(x - (p.x0 + p.x1) / 2, z - (p.z1 + 2.2)), 1.2, 4.6)); // sand heaped against the foot of the pier ramp
-    return d > 0 ? h * sstep(d, 0, 9) + 0.02 + berm * sstep(d, 0, 2) : Math.max(-1.7, d * 0.22);
+  if (kind === "coast" || kind === "river") return shoreHeight(x, z, d, kind, h);
+  if (d > 0) return h + bandRise(x, z) * (1 - flat);
+  return h + edgeRise(x, z, -d, kind);
+}
+/** sand heaped against the foot of the pier ramp */
+function pierBerm(x: number, z: number) {
+  const p = PIERS[0];
+  return 0.2 * (1 - sstep(Math.hypot(x - (p.x0 + p.x1) / 2, z - (p.z1 + 2.2)), 1.2, 4.6));
+}
+/** height by a sea or river edge: the beach inland, the river bed, or the sea floor */
+function shoreHeight(x: number, z: number, d: number, kind: EdgeKind | "cave", h: number) {
+  // inland the sand never dips under the sea's level (a dry hollow below the waterline read as a hole, glitch "coast")
+  if (d > 0) return Math.max(SEA_Y + 0.1, h * sstep(d, 0, 9) + 0.02 + pierBerm(x, z) * sstep(d, 0, 2));
+  if (kind === "river") return Math.max(-1.7, d * 0.22);
+  return seaFloor(-d);
+}
+/** the sea floor u past the waterline (swimming, 2026-11-16): a wadeable shelf out to SHELF u, then a drop into deep
+ *  water. The drop is the line where wading turns into swimming, and the water's colour changes over it */
+function seaFloor(out: number) {
+  const shelf = Math.max(SHELF_Y, -out * SHELF_SLOPE);
+  if (out < SHELF) return shelf;
+  return shelf + (DEEP_Y - shelf) * sstep(out, SHELF, SHELF + SHELF_DROP);
+}
+/** past a jungle or cliff edge: the berm or the cliff, and beyond it rolling hills under the out-of-bounds canopy
+ *  (organic coast pass: the world ended on the berm's flat top, a straight line from the gameplay camera) */
+function edgeRise(x: number, z: number, out: number, kind: EdgeKind | "cave") {
+  const hills = sstep(out, 7, 30) * (1.2 + 5.2 * fbm(x * 0.024 + 13, z * 0.024 - 7));
+  if (kind !== "cliff") return hills + sstep(out, 0, 7) * 2.4;
+  return hills + sstep(out, 0.2, 3.2) * 4.4 + (fbm(x * 0.21, z * 0.21) - 0.5) * 1.2 * sstep(out, 1, 4);
+}
+/** the rock band behind a demo border line (grove BORDER_BANDS): 0..1, how far up the band a point is. Only on the
+ *  line's closed (left) side */
+function bandK(x: number, z: number) {
+  let k = 0;
+  for (const b of BORDER_BANDS) {
+    const fx = b.fadeX ? 1 - sstep(x, b.fadeX[0], b.fadeX[1]) : 1;
+    if (fx <= 0) continue;
+    let q = 1e9;
+    let side = 0;
+    for (let i = 0; i < b.pts.length - 1; i++) {
+      const [ax, az] = b.pts[i];
+      const [bx, bz] = b.pts[i + 1];
+      const e = segDist(x, z, ax, az, bx, bz);
+      if (e >= q) continue;
+      q = e;
+      side = (bx - ax) * (z - az) - (bz - az) * (x - ax);
+    }
+    if (side < 0 && q < 40) k = Math.max(k, sstep(q, 0.8, 7.5) * fx);
   }
-  if (d > 0) return h;
-  return h + (kind === "cliff" ? sstep(-d, 0.2, 3.2) * 4.4 + (fbm(x * 0.21, z * 0.21) - 0.5) * 1.2 * sstep(-d, 1, 4) : sstep(-d, 0, 7) * 2.4);
+  return k;
+}
+function bandRise(x: number, z: number) {
+  if (!BORDER_BANDS.length) return 0;
+  const k = bandK(x, z);
+  if (k <= 0) return 0;
+  return k * BORDER_BANDS[0].rise * (0.7 + 0.6 * fbm(x * 0.11 + 5, z * 0.11));
 }
 // Water planes are flat; where the ground runs nearly level within a couple of cm of one, the two fight over a wide band
 // (G1.5-12: the swamp shallows and the river bank). The ground steps 2.5 cm clear of any water level it would graze, so
 // the shoreline is a clean line. A 5 cm step at the waterline is under the water's edge and changes no walk height.
-const WATER_LEVELS = (x: number, z: number) => {
+/** the sea's level (the sea and the river are one water at -0.32) */
+export const SEA_Y = -0.32;
+// The sea floor (swimming, 2026-11-16, Moo: "get into the ocean and start drowning if we go too far"). Ours, not
+// Duckov's (its maps have no sea to swim): a shelf you wade, then a drop where swimming starts, sized so the shelf
+// reads as a turquoise band 4-5 u wide off every beach at the gameplay camera.
+/** how far past the waterline the shelf runs (u) */
+export const SHELF = 4.6;
+/** the shelf's floor: 0.54 u of water, wading */
+export const SHELF_Y = -0.86;
+/** the floor past the drop */
+export const DEEP_Y = -2.1;
+/** how steeply the shelf falls from the waterline (u down per u out) and how wide the drop is (u) */
+const SHELF_SLOPE = 0.2;
+const SHELF_DROP = 2.2;
+/** water deeper than this is swimming (actors/swim.ts); the shelf itself stays under it */
+export const SWIM_DEPTH = 0.66;
+const WATER_LEVELS = (x: number, z: number, coastal = false) => {
   const out: number[] = [];
-  if (z > SEA_Z - 4 || z < RIVER_Z + 16) out.push(-0.32);
+  if (coastal || z < RIVER_Z + 16 || seaAt(x, z)) out.push(SEA_Y);
   for (const w of WET) if (inBB(w.bb, x, z)) out.push(w.z.water!);
   for (const p of POOLS) if (Math.hypot(x - p.x, z - p.z) < Number(p.o?.r ?? 6) + 1.3) out.push(POOL_Y);
   return out;
 };
 /** is there open water over the ground here (sea, river, swamp shallows, the waterfall pool)? bullet impacts and splashes */
 export function waterAt(x: number, z: number) { const h = terrainHeight(x, z); return WATER_LEVELS(x, z).some((w) => w > h + 0.02); }
-function clearOfWater(x: number, z: number, h: number) {
-  for (const w of WATER_LEVELS(x, z)) if (Math.abs(h - w) < 0.025) h = h >= w ? w + 0.025 : w - 0.025;
+function clearOfWater(x: number, z: number, h: number, coastal: boolean) {
+  for (const w of WATER_LEVELS(x, z, coastal)) {
+    if (Math.abs(h - w) < 0.025) h = h >= w ? w + 0.025 : w - 0.025;
+  }
   return h;
 }
-// ---- the 1 u height field (bilinear): what groundHeight() reads at runtime
-const FX0 = BOUNDS.minX - 16, FZ0 = BOUNDS.minZ - 16, FW = BOUNDS.maxX - BOUNDS.minX + 33, FH = BOUNDS.maxZ - BOUNDS.minZ + 33;
+// ---- the 1 u height field (bilinear): what groundHeight() reads at runtime. It runs out past the playable outline on
+// the west and south so the hills and the sea floor continue under the out-of-bounds tiles (organic coast pass): from
+// x -196 (under the westmost tile at -192) and on south to z 180 (the last tile row ends at 176)
+const FX0 = -196;
+const FZ0 = BOUNDS.minZ - 16;
+const FW = BOUNDS.maxX + 17 - FX0;
+const FH = 180 - FZ0;
 let field: Float32Array | null = null;
+let building = false;
 function ensureField() {
-  if (field) return field; field = new Float32Array(FW * FH);
-  for (let r = 0; r < FH; r++) for (let c = 0; c < FW; c++) { const x = FX0 + c, z = FZ0 + r; field[r * FW + c] = x > UNDER_X ? rawHeight(x, z) : clearOfWater(x, z, rawHeight(x, z)); }
+  if (field) return field;
+  field = new Float32Array(FW * FH);
+  building = true;
+  for (let r = 0; r < FH; r++) {
+    for (let c = 0; c < FW; c++) {
+      const x = FX0 + c;
+      const z = FZ0 + r;
+      const h = rawHeight(x, z);
+      // rawHeight leaves the nearest edge's kind in info
+      field[r * FW + c] = grottoAt(x, z) ? h : clearOfWater(x, z, h, info.kind === "coast");
+    }
+  }
+  building = false;
   return field;
+}
+// ---- the sea's extent (organic coast pass). It was one plane from z 108 south: a ruler-straight waterline whatever
+// the coast did, with dry sea bed showing where the land stepped back from it (the cove's west side). Now the sea is
+// the water a flood from the open sea reaches: 2 u cells whose ground dips under the sea's level, joined to the south
+// edge. Inland dips (the swamp, the pool, a hollow) are never joined, so they keep their own water or none. The river
+// keeps its plane. world/sea.ts draws it.
+/** the sea's grid: 2 u cells from x FX0 and z -40 (the river keeps its own plane north of that) */
+export const SEA_GRID = {
+  cell: 2, x0: FX0, z0: -40,
+  nx: Math.floor(FW / 2), nz: Math.floor((FZ0 + FH - 1 - -40) / 2),
+  /** past the drawn tiles (east of x 128, south of the grotto's tiles at z 80) there is no ground: open water */
+  openX: 128, openZ: 80,
+};
+/** where the river's water starts (its plane reaches south into the landing bay to z -98) */
+const RIVER_WATER_Z = -98;
+let sea: Uint8Array | null = null;
+/** the field height at the nearest node (the flood only needs which side of the sea level a corner is on) */
+function nodeHeight(f: Float32Array, x: number, z: number) {
+  const c = Math.min(FW - 1, Math.max(0, Math.round(x - FX0)));
+  const r = Math.min(FH - 1, Math.max(0, Math.round(z - FZ0)));
+  return f[r * FW + c];
+}
+/** a sea cell whose ground dips under the sea's level at any corner (or which has no ground under it) */
+function lowCell(f: Float32Array, i: number, j: number) {
+  const S = SEA_GRID;
+  const x = S.x0 + i * S.cell;
+  const z = S.z0 + j * S.cell;
+  if (x >= S.openX && z >= S.openZ) return true;
+  let m = 1e9;
+  for (const [dx, dz] of [[0, 0], [S.cell, 0], [0, S.cell], [S.cell, S.cell]]) {
+    m = Math.min(m, nodeHeight(f, x + dx, z + dz));
+  }
+  return m < SEA_Y + 0.02;
+}
+/** the flood: every low cell joined to the field's south edge, four-connected */
+function ensureSea() {
+  if (sea) return sea;
+  const S = SEA_GRID;
+  const mask = new Uint8Array(S.nx * S.nz);
+  const f = ensureField();
+  const q: number[] = [];
+  for (let i = 0; i < S.nx; i++) {
+    const k = (S.nz - 1) * S.nx + i;
+    if (!lowCell(f, i, S.nz - 1)) continue;
+    mask[k] = 1;
+    q.push(k);
+  }
+  while (q.length) {
+    const k = q.pop()!;
+    const i = k % S.nx;
+    const j = (k - i) / S.nx;
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const a = i + di;
+      const b = j + dj;
+      if (a < 0 || b < 0 || a >= S.nx || b >= S.nz) continue;
+      const n = b * S.nx + a;
+      if (mask[n] || !lowCell(f, a, b)) continue;
+      mask[n] = 1;
+      q.push(n);
+    }
+  }
+  sea = mask;
+  return sea;
+}
+/** the flooded cells (world/sea.ts draws them) */
+export const seaMask = () => ensureSea();
+/** how deep the sea or the river is over a point (0 where there is none) */
+export function waterDepth(x: number, z: number) {
+  if (!(z < RIVER_WATER_Z || seaAt(x, z))) return 0;
+  return Math.max(0, SEA_Y - terrainHeight(x, z));
+}
+/** is the open sea over this point's cell (the flood above; south of the field it is all sea) */
+export function seaAt(x: number, z: number) {
+  // while the field is still being built (clearOfWater) the coastal kind decides instead. Asked first (before any
+  // height was read, e.g. a self-test), it builds the field rather than answering "no sea" (swim.test.ts caught it)
+  if (building) return false;
+  const S = SEA_GRID;
+  if (z >= S.z0 + S.nz * S.cell) return true;
+  const i = Math.floor((x - S.x0) / S.cell);
+  const j = Math.floor((z - S.z0) / S.cell);
+  if (i < 0 || j < 0 || i >= S.nx) return false;
+  return ensureSea()[j * S.nx + i] === 1;
 }
 /** low platforms you step up onto (the hatch's 0.33 u plinth, radius 1.15): actors stand on them (standHeight), props and
  *  decals keep using the ground under them. Without this the hero's feet sank into the plinth at every extraction (G1.5-12) */
@@ -153,11 +376,15 @@ export function sampleGround(x: number, z: number, bare: THREE.Color, grass: THR
   let g = 1, fine = 1, ls = 0, lst = 0;
   for (const p of PAINT) {
     if (!inBB(p.bb, x, z)) continue;
-    const sd = polySigned(p.z.pts, x, z) + wob; if (sd < -3.2) continue;
-    const gr = p.z.ground, kc = sstep(sd, -2.8, 0.2);
+    const sd = zoneSd(p.z, p.amp, x, z) + wob;
+    if (sd < -5.5) continue;
+    // a soft colour band about 5 u wide across the edge, so ground colours fade into each other
+    const gr = p.z.ground, kc = sstep(sd, -4.2, 0.6);
     tmp.copy(GROUND_C[gr]); if (gr === "dirt") tmp.lerp(G2.dirtD, m); else if (gr === "stone") tmp.lerp(G2.worn, m * 0.35); else if (gr === "sand") tmp.lerp(G2.dirtD, sstep(m, 0.6, 0.9) * 0.25); else if (gr === "mud") tmp.lerp(G2.deep, sstep(m, 0.3, 0.8) * 0.4);
     bare.lerp(tmp, kc); fine += (FINE[gr] - fine) * kc; ls += ((SANDY[gr] ?? 0) - ls) * kc; lst += ((STONY[gr] ?? 0) - lst) * kc;
-    let k = ramp(sd);
+    // the turf edge breaks up near the seam: patches and tufts of grass out on the bare ground, bare patches in turf
+    const band = 1 - sstep(Math.abs(sd), 0.8, 5);
+    let k = ramp(sd + band * (fbm(x * 0.33 + 7, z * 0.33 + 17) - 0.5) * 4.4);
     // worn yards keep islands of turf (Duckov frames: dirt and turf interleave round buildings); it grows darker and
     // moister there than the open meadow, so it parts from pale sandstone and lit dirt (Sol's "quieter grass-root colour")
     if (gr === "dirt" || gr === "stone") { k *= 1 - grassPatch(x, z); grass.lerp(G2.yard, kc * 0.75); }
@@ -170,7 +397,14 @@ export function sampleGround(x: number, z: number, bare: THREE.Color, grass: THR
     bare.lerp(tmp, kc); fine += (FINE[gr] - fine) * kc; ls += ((SANDY[gr] ?? 0) - ls) * kc; lst += ((STONY[gr] ?? 0) - lst) * kc; g = Math.min(g, 1 - ramp(sd, 0.9));
   }
   if (d < 4) {
-    if (kind === "coast" || kind === "river") { ls += (1 - ls) * sstep(-d, -3, -0.6) * 0.85; bare.lerp(GROUND_C.sand, sstep(-d, -3, -0.6) * 0.85).lerp(G2.deep, sstep(-d, 1.5, 5) * 0.75).multiplyScalar(1 - sstep(-d, 3, 9) * 0.45); g = Math.min(g, ramp(d - 2.0 + wob * 0.3)); }
+    if (kind === "coast" || kind === "river") {
+      ls += (1 - ls) * sstep(-d, -3, -0.6) * 0.85;
+      bare.lerp(GROUND_C.sand, sstep(-d, -3, -0.6) * 0.85).lerp(G2.deep, sstep(-d, 1.5, 5) * 0.75);
+      bare.multiplyScalar(1 - sstep(-d, 3, 9) * 0.45);
+      // the drop-off goes dark: the floor's own cue where wading turns into swimming
+      if (kind === "coast") bare.multiplyScalar(1 - sstep(-d, SHELF - 0.2, SHELF + 1.2) * 0.5);
+      g = Math.min(g, ramp(d - 2.0 + wob * 0.3));
+    }
     else if (kind === "cliff") { lst += (1 - lst) * sstep(-d, -1.6, 1.0); bare.lerp(GROUND_C.rock, sstep(-d, -1.6, 1.0)).lerp(G2.rockD, sstep(m, 0.4, 0.8) * sstep(-d, 0, 2) * 0.6); g = Math.min(g, ramp(d + 0.3 + wob * 0.25)); fine += (0.6 - fine) * sstep(-d, -1.6, 1.0); }
     else { const k = sstep(-d, -1.5, 3); grass.lerp(GROUND_C.jungle, k); bare.lerp(G2.loam, k); }
   }
@@ -197,13 +431,26 @@ export function turfAt(x: number, z: number) {
 export function isGrass(x: number, z: number) { return x < UNDER_X && turfAt(x, z) > 0.5; }
 /** the turf colour at a point, whatever the mask says (grass tufts that spill onto the dirt keep it) */
 export function grassColor(x: number, z: number, out = new THREE.Color()) {
-  const n = fbm(x * 0.06, z * 0.06), m = fbm(x * 0.45 + 9, z * 0.45), zn = zoneAt(x, z);
+  const n = fbm(x * 0.06, z * 0.06), m = fbm(x * 0.45 + 9, z * 0.45);
   out.copy(G2.grassMoist).lerp(G2.grassDry, sstep(n, 0.35, 0.7)).lerp(G2.worn, sstep(m, 0.62, 0.82) * 0.3);
-  if (zn && (zn.ground === "dirt" || zn.ground === "stone")) out.lerp(G2.yard, 0.75);
+  // the yard tint follows the same warped, soft zone edge as the paint (a straight tuft-colour seam showed the old
+  // shape)
+  const yk = yardTint(x, z);
+  if (yk > 0) out.lerp(G2.yard, 0.75 * yk);
   const d = edgeDist(x, z, info); if (d < 1.5 && info.kind === "jungle") out.lerp(GROUND_C.jungle, sstep(-d, -1.5, 3));
   return out;
 }
 
+/** 0..1: how far into a dirt or stone yard a point is, along the warped, soft zone edge */
+function yardTint(x: number, z: number) {
+  let yk = 0;
+  for (const p of PAINT) {
+    if (p.z.ground !== "dirt" && p.z.ground !== "stone") continue;
+    if (!inBB(p.bb, x, z)) continue;
+    yk = Math.max(yk, sstep(zoneSd(p.z, p.amp, x, z), -4.2, 0.6));
+  }
+  return yk;
+}
 /** ground-only colour controls (G1.5 council fix round, track C): saturation (1 = the authored colours) and the sand
  *  ripple contrast. ?gsat= and ?swirl= override them */
 const GQ = new URLSearchParams(location.search);
@@ -310,7 +557,11 @@ function tile(x0: number, z0: number, mat: THREE.Material) {
 export function buildTerrain(scene: THREE.Scene) {
   const mat = groundShader(patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), { rim: 0 }));
   const tiles: THREE.Mesh[] = [];
-  for (let z = -144; z < 144; z += TILE) for (let x = -128; x < 128; x += TILE) tiles.push(tile(x, z, mat));
+  // the surface, run out two tiles west and one south of the old -128..128 x -144..144 block (the hills and the sea
+  // floor past the playable edge)
+  for (let z = -144; z < 176; z += TILE) {
+    for (let x = -192; x < 128; x += TILE) tiles.push(tile(x, z, mat));
+  }
   for (let z = -48; z < 80; z += TILE) for (let x = 128; x < 224; x += TILE) tiles.push(tile(x, z, mat));
   scene.add(...tiles);
   // still water faces the low sun: a glossy plane throws one blinding highlight at the camera, so inland water is matte
@@ -319,7 +570,8 @@ export function buildTerrain(scene: THREE.Scene) {
     const m = new THREE.Mesh(g, patch(new THREE.MeshStandardMaterial({ color, roughness: rough, transparent: true, opacity }), { rim: 0, water: true }));
     m.position.set(x, y, z); m.receiveShadow = true; m.name = "water"; scene.add(m); return m;
   };
-  water(420, 90, 0, -0.32, SEA_Z + 41, "#3a9bb0", 0.8); water(420, 106, 0, -0.32, RIVER_Z - 37, "#2f8296", 0.8); // 0.9 -> 0.8: the shallows show their sand, the water deepens away from the shore // the river reaches south into the landing bay (z -98)
+  // the river reaches south into the landing bay (z -98). The sea is world/sea.ts (built after the terrain)
+  water(420, 106, 0, -0.32, RIVER_Z - 37, "#2f8296", 0.8);
   for (const w of WET) { const b = w.bb; water(b[1] - b[0], b[3] - b[2], (b[0] + b[1]) / 2, w.z.water!, (b[2] + b[3]) / 2, "#4c8f84", 0.78, 0.95); }
   for (const p of POOLS) { // the waterfall pool: a disc that sits in the dip the terrain cut for it
     const r = Number(p.o?.r ?? 6) + 1.2, g = new THREE.CircleGeometry(r, 40); g.rotateX(-Math.PI / 2);
