@@ -212,7 +212,9 @@ export function bossFrame(e: Enemy, events: BossEvent[], dt: number, nav: BossNa
     // stuck: wedged so collision pushes him back every frame (his front probe clear, his flank pinned): that's a wall too
     const gained = f.chargeFrom ? (e.p.x - f.chargeFrom.x) * fx + (e.p.z - f.chargeFrom.z) * fz : step;
     f.chargeStall = gained < step * 0.3 ? f.chargeStall + 1 : 0; f.chargeFrom = { x: e.p.x, z: e.p.z };
-    if (hit || !walkable(nx + fx * R, nz + fz * R) || f.chargeStall >= 4) {
+    // his whole front, not just the centreline: a stack that clips a shoulder stops him too (it used to slide him past)
+    const front = [0, -0.6, 0.6].some(o => !walkable(nx + fx * R + fz * o * R, nz + fz * R - fx * o * R));
+    if (hit || front || f.chargeStall >= 4) {
       if (hit && (hit.kind !== "sandbag" || brain.phase >= 2)) breakProp(f, hit);
       bossChargeBlocked(brain); burst(V(nx + fx * R, nz + fz * R, e.p.y + 1.8), 16, "#ffd84a", 1.2);
     } else { e.p.x = nx; e.p.z = nz; }
