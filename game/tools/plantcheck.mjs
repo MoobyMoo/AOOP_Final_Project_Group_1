@@ -3,7 +3,8 @@
 // Setup goes through ?dev. On the built game:
 //   vault    the wall panel is the kit model: shut and its crates hidden before "Follow the Crate", the leaf at -1.62 rad
 //            and twelve dated crates after; the coat hooks carry three numbers, a blank tag and Sal's luggage label;
-//            Sal's newspaper lies on his desk; the bottle rack stands only after "Bottle Post"; none is a stand-in
+//            Sal's newspaper lands on his desk when he moves in; the bottle rack stands only after "Bottle Post"; none is
+//            a stand-in
 //   island   the brass plate stands on the hatch's collar, the paperweight on the farmhouse table, the hoarding in
 //            the shallows with its canvas quad hidden, the Ferris wheel on its rock in the sea
 //   intro    the arrival's first shot holds the wheel, the hoarding and the ferry inside the letterbox
@@ -47,16 +48,25 @@ const plants = () => G(() => {
   };
 });
 
-// ---------------------------------------------------------------- the vault, before the jobs
-await vault({ quests: { ...QUESTS, done: [], unlocks: [] } });
+// ---------------------------------------------------------------- the vault at minute one, before anyone moves in
+await vault({ quests: { ...QUESTS, tutorial: "new", done: [], unlocks: [] } });
 let v = await plants();
 log(!!v.panel?.kit && v.panel.recess && v.panel.leaf === 0 && !v.panel.filing, "the wall panel is the kit's, shut, its filing hidden", JSON.stringify(v.panel));
 log(v.panel?.at.join() === "-15.5,0,-12.5" && v.panel.hinge?.join() === "-0.84,0,0.33", "it stands on the back wall behind the armchair, the leaf hinged on its left edge");
 log(!!v.hooks?.kit && v.hooks.hooks === 5 && v.hooks.tags === 5 && v.hooks.text.join() === "text,text,text,blank,text", "the coat hooks: five hooks, three numbers, a blank tag, Sal's label", JSON.stringify(v.hooks));
-log(v.rack === null && v.paper === null, "no bottle rack before Bottle Post, no newspaper before Sal's desk");
+log(v.rack === null && v.paper === null, "no bottle rack before Bottle Post, no newspaper before Sal moves in");
 await frame("p01-panel-shut", [-15.2, 1.2, -12.1, 6.5, 22, -0.25]);
 await frame("p02-hooks", [-2.05, 1.62, -12.4, 1.5, 8, 0]);
 await frame("p03-hooks-room", [-2.05, 1.3, -12.3, 6, 35, -0.52]);
+
+// ---------------------------------------------------------------- Sal moves in: his paper lands with his desk
+await vault({ quests: { ...QUESTS, done: [], unlocks: [] } }); // the tutorial skipped: Sal is due
+log(await until(() => window.__g.home.arriving(), null, 6000), "Sal's arrival plays");
+v = await plants();
+log(v.paper === null, "while he walks in there is no paper yet");
+log(await until(() => !window.__g.home.arriving(), null, 20000), "his scene ends");
+v = await plants();
+log(!!v.paper?.label && Math.abs(v.paper.at[1] - 0.8) < 0.02, "the paper lies on his desk as it lands", JSON.stringify(v.paper));
 
 // ---------------------------------------------------------------- the vault, after Bottle Post and Follow the Crate
 await vault({ salMovedIn: true, base: { v: 1, next: 2, tokens: {}, items: [{ uid: 1, def: "sal", x: 10, z: -12, r: 0 }] }, quests: { ...QUESTS, done: ["dial_crate"], unlocks: ["prop:bottlerack", "flag:salMovedIn"] } });
