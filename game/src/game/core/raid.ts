@@ -1,5 +1,7 @@
 // The raid scene: builds Banana Grove once, starts/steps/ends a raid. Fixed-step sim (advisor 31).
 import * as THREE from "three";
+import { heroSwim } from "../actors/hero-water";
+import { resetHeroSwim } from "../actors/swimhero";
 import { G, V } from "./state";
 import { groundHeight, standHeight } from "../world/terrain";
 import { resetRaidColliders, walkable, isUnder } from "../world/grid";
@@ -81,7 +83,17 @@ export function buildRaidWorld() {
   if (st.lint.errors.length) console.error("map lint:", st.lint.errors); if (st.lint.warnings.length) console.warn("map lint warnings:", st.lint.warnings);
   G.stage.setScene(scn);
 }
-export type RaidResult = { raidId: string; how: "hatch" | "raft" | "tunnel" | "boat" | "bonked"; kept: string[]; lost: string[]; bonus: number; raidT: number; log: typeof G.log };
+export type RaidResult = {
+  raidId: string;
+  how: "hatch" | "raft" | "tunnel" | "boat" | "bonked";
+  kept: string[];
+  lost: string[];
+  bonus: number;
+  raidT: number;
+  log: typeof G.log;
+  /** what bonked you, when it was not a fight: "sea" (drowned, actors/swim.ts) */
+  cause?: "sea";
+};
 let onEnd: (r: RaidResult) => void = () => {};
 /** how this raid was entered (core/deployment.ts): the entry group picks the spawn, the title is the arrival banner */
 export type RaidEntry = { entryGroup?: string; title?: string; map?: MapId };
@@ -131,7 +143,16 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   setupCrates();
   placeItem(own("oar"), START.x + 3, START.z + 3);
   for (const c of raidScene.children) if (!before.has(c)) c.userData.perRaid = true;
-  resetHandling(); hud.build(); buildMinimap(); resetTrail(); clearBullets(); clearRangFx(); clearDashFx(); startInteractions(); bonkT = 0;
+  resetHandling();
+  resetHeroSwim();
+  hud.build();
+  buildMinimap();
+  resetTrail();
+  clearBullets();
+  clearRangFx();
+  clearDashFx();
+  startInteractions();
+  bonkT = 0;
   storyRaidStart(); // the Keeper camp, loose notes, the root cellar, the job tracker, the radio (story/raid.ts)
   startVisitors();
   (G.fx as KingpinFx).groundY = groundHeight; // casings land on the terrain
@@ -156,7 +177,8 @@ function finish(how: RaidResult["how"], bonus: number, reason: string = how) {
   G.log.value = packValue();
   if (G.bot) botTelemetry.outcome = how === "bonked" ? { type: "bonk-out", raidT: G.raidT } : { type: "extract", exit: how, value: kept.reduce((value, id) => value + itemDef(id).value, 0), raidT: G.raidT };
   G.pack = [];
-  onEnd({ raidId: record.id, how, kept, lost, bonus, raidT: G.raidT, log: G.log });
+  const cause = how === "bonked" && heroSwim.lost ? "sea" : undefined;
+  onEnd({ raidId: record.id, how, kept, lost, bonus, raidT: G.raidT, log: G.log, cause });
 }
 let bonkT = 0;
 /** the settings menu's "Quit to bunker": leaving mid-raid counts as a bonk-out (loose pack and worn gear stay behind,
@@ -190,11 +212,18 @@ export function renderRaid(dt: number) {
   const long = G.gun.hold === "two" && !!G.gun.support && GUN.armed; // SMG, rifle, shotgun, sniper, LMG: shouldered, two hands
   // in gun space, read through the gun's last world pose (the support can ride a pump's fore-end)
   if (long) { G.gun.root.updateMatrixWorld(true); G.gun.root.worldToLocal(G.gun.support!.getWorldPosition(HOLD.support)); HOLD.reach = G.gun.stockReach ?? 0; HOLD.bore = G.gun.root.worldToLocal(G.gun.muzzle.getWorldPosition(chest)).y; }
-  G.rig.pose({ time: G.time, speed: G.vel.length(), moveYaw: G.moveYaw, faceYaw: action === "roll" ? G.moveYaw : G.aimYaw, action, actionT: at, armed: G.meleeT >= 0 ? "briefcase" : long ? "long" : "pistol", flash: G.iframes > 0.25 ? 1 : 0, hold: long ? HOLD : null });
+  const swimming = heroSwim.state === "swim" && G.alive; // deep water: the gun is put away and the rig paddles
+  const armed = swimming ? "none" : G.meleeT >= 0 ? "briefcase" : long ? "long" : "pistol";
+  const faceYaw = action === "roll" || swimming ? G.moveYaw : G.aimYaw;
+  const flash = G.iframes > 0.25 ? 1 : 0;
+  const hold = long && !swimming ? HOLD : null;
+  const speed = G.vel.length();
+  G.rig.pose({ time: G.time, speed, moveYaw: G.moveYaw, faceYaw, action, actionT: at, armed, flash, hold,
+    swim: swimming ? 1 : 0 });
   // level the gun in the hand and point it along the aim (the socket's own rotation follows the arm pose)
   G.rig.root.updateMatrixWorld(true); G.rig.sockets.handR.getWorldQuaternion(sockQ);
   G.gun.root.quaternion.copy(sockQ.invert()).multiply(yawQ.setFromAxisAngle(UPV, G.aimYaw));
-  G.gun.root.visible = G.meleeT < 0 && G.alive && GUN.armed;
+  G.gun.root.visible = G.meleeT < 0 && G.alive && GUN.armed && !swimming;
   G.gun.root.scale.setScalar(GUN_SCALE);
   G.gun.pose({ fireT: Math.min(1, G.fireT), reloadT: G.reloadT });
   updateDashFx(dt); // after the pose: the afterimages copy it

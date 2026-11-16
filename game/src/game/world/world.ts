@@ -7,16 +7,21 @@ import { PLACED } from "./map/grove";
 import { makeScatter } from "./map/scatter";
 import { initGrid, lintReport, type LintReport } from "./grid";
 import { buildTerrain } from "./terrain";
+import { buildSea } from "./sea";
 import { buildPlaced, dressEdges, flushChunks, buildGrass, objects } from "./dress";
 import { preloadHouse, houseDef, houseFootprints, buildHouses } from "./buildings";
 import { buildProps } from "./props";
 import { initLightPool } from "./lights";
+import { buildBackdrop } from "./backdrop";
 import { preloadNature, grassTuft, enableFoliageWind } from "./kit_nature";
 import { preloadBuild } from "./kit_build";
 import { mulberry32 } from "../loot/tables";
 
 export const preloadWorldKits = () => Promise.all([preloadNature(), preloadBuild(), preloadHouse()]);
-export type WorldStats = { seed: number; placed: number; scattered: number; edge: number; chunkMeshes: number; kitTris: number; grass: number; lint: LintReport; ms: number };
+export type WorldStats = {
+  seed: number; placed: number; scattered: number; edge: number; crowns: number;
+  chunkMeshes: number; kitTris: number; grass: number; lint: LintReport; ms: number;
+};
 export let worldStats: WorldStats | null = null;
 export let scattered: Placed[] = [];
 export function buildWorld(scene: THREE.Scene, seed = 4242, o: { wind?: boolean } = {}): WorldStats {
@@ -25,15 +30,21 @@ export function buildWorld(scene: THREE.Scene, seed = 4242, o: { wind?: boolean 
   initGrid(houseDef, scattered);
   const lint = lintReport();
   buildTerrain(scene);
+  buildSea(scene);
   buildPlaced(scene, PLACED, rng); buildPlaced(scene, scattered, rng, "scatter");
   buildHouses(scene); buildProps(scene);
   const edge = dressEdges(rng);
+  // the canopy past the edge band (its own rng: the dressing keeps its rolls)
+  const crowns = buildBackdrop(scene, seed).crowns;
   if (o.wind !== false) enableFoliageWind();
   const ch = flushChunks(scene);
   const onFloor = (x: number, z: number) => feet.some((f) => Math.abs(x - f.x) < f.hx + 0.5 && Math.abs(z - f.z) < f.hz + 0.5);
   const grass = buildGrass(scene, rng, grassTuft(), onFloor);
   initLightPool(scene);
-  worldStats = { seed, placed: PLACED.length, scattered: scattered.length, edge, chunkMeshes: ch.meshes, kitTris: ch.tris, grass, lint, ms: Math.round(performance.now() - t0) };
+  worldStats = {
+    seed, placed: PLACED.length, scattered: scattered.length, edge, crowns,
+    chunkMeshes: ch.meshes, kitTris: ch.tris, grass, lint, ms: Math.round(performance.now() - t0),
+  };
   return worldStats;
 }
 /** how many placed objects are on screen right now (G1-21 density gate): all, and the ones big enough to read */

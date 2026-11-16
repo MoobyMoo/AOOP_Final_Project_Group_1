@@ -43,7 +43,14 @@ function ledger(record) {
   const ids = items => items.map(inst => inst.split("@")[1]).sort();
   assert.deepEqual(ids(record.before), ids([...record.after, ...record.consumed, ...record.abandoned]));
   assert.equal(new Set(ids(record.before)).size, record.before.length);
-  assert.equal(record.rounds.before, record.rounds.after + record.rounds.spent + record.rounds.abandoned);
+  // rounds are per caliber since the arsenal ({ ammo45, ammo_rifle, ... }); an old record holds plain numbers
+  const r = record.rounds;
+  const cals = typeof r.before === "number" ? [null] : Object.keys(r.before);
+  const at = (v, c) => (c === null ? v : v[c] ?? 0);
+  for (const c of cals) {
+    const out = at(r.after, c) + at(r.spent, c) + at(r.abandoned, c);
+    assert.equal(at(r.before, c), out, `ammunition ledger ${record.id}${c ? " " + c : ""}`);
+  }
   report.ledgers.push({ id: record.id, reason: record.reason, before: record.before.length, after: record.after.length, consumed: record.consumed.length, abandoned: record.abandoned.length, missing: [], duplicates: [], rounds: record.rounds });
 }
 async function hatch() {

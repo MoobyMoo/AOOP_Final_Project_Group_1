@@ -36,19 +36,12 @@ const savePins = () => localStorage.setItem("bv_pins", JSON.stringify(pins));
 const deg = (r: number) => (r * 180) / Math.PI;
 
 // ---------------------------------------------------------------- the bake (once, at load: main.ts)
-/** the demo edge on the surface image: a dashed tie-orange line (drawn before the cut-out, which fades and tears the
- *  land north of it and clips the line to the island) */
-function drawClosed(x: CanvasRenderingContext2D, m: MapImage) {
-  const P = (p: [number, number]) => [(p[0] - m.minX) * m.ppu, (p[1] - m.minZ) * m.ppu] as const;
-  x.save(); x.lineCap = "round"; x.lineJoin = "round"; x.beginPath();
-  demoEdge().forEach((p, i) => { const [a, b] = P(p); if (i) x.lineTo(a, b); else x.moveTo(a, b); });
-  x.strokeStyle = "rgba(42,26,18,0.55)"; x.lineWidth = 6; x.stroke();
-  x.strokeStyle = "#f46a10"; x.lineWidth = 3.2; x.setLineDash([14, 9]); x.stroke(); x.restore();
-}
 export function buildMapShots(scene?: THREE.Scene) {
   const s = scene ?? G.stage.scene;
   const poly = closedPoly();
-  imgs.surface = bakeMap(s, "surface", SURFACE, 2048, poly ? { extra: drawClosed, closed: { edge: demoEdge(), poly } } : {});
+  // (map v6: no dashed demo line. The closed north dims like every other out-of-bounds place; the route-closed locks
+  // and the "Closed for the demo" caption say where and why)
+  imgs.surface = bakeMap(s, "surface", SURFACE, 2560, poly ? { closed: { edge: demoEdge(), poly } } : {});
   imgs.under = bakeMap(s, "under", UNDER, 1024, { lit: (x, z) => !underClosed && inDemo(x, z) }); // the blueprint: rooms shut for the demo stay dark
   if (new URLSearchParams(location.search).has("dev")) (window as unknown as { __map: unknown }).__map = { imgs, open: (l?: Level) => { if (!el) open(l); }, setLevel: (l: Level) => setLevel(l) };
 }
