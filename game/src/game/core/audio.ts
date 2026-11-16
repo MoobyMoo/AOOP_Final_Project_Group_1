@@ -68,6 +68,7 @@ export type Sfx = "shot" | "shell" | "dry" | "reloadOut" | "reloadIn" | "slide" 
   | "kill" | "killCrit" | "impactDirt" | "impactWood" | "impactMetal" | "impactFoliage" | "impactStone" | "dash" | "ko" | "hurt" | "heal"
   | "step" | "crateTick" | "crate" | "pop" | "rare" | "pick" | "throw" | "whirr" | "windup" | "slam" | "roar" | "thunk" | "notice"
   | "snatch" | "tick" | "extract" | "cash" | "buy" | "nope" | "ui" | "door"
+  | "murmurBarney" | "murmurSal" | "murmurFence" | "murmurDial" | "murmurWren" | "murmurForeman" // dialogue voices
   | "koOof" | "koWhoops" | "koNighty" | "koBonked" // a knocked-out monkey's voice, matched to its floater line (combat.ts knockOut)
   | "squawk" | "grunt" | "squeal" | "splash" | "scuttle" // wildlife (ai/fauna.ts): parrot flush, boar telegraph + charge, croc lunge, crab
   | "coinFlip" | "coinLand" | "rouletteSpin" | "lockboxOpen" // the Fence's games and lockboxes (home/econ-ui.ts)
@@ -79,6 +80,25 @@ export function sfx(kind: Sfx, vol = 1) {
   if (!ctx || !master || vol <= 0.01) return;
   const now = ctx.currentTime, c = (combo[kind] ??= { n: 0, t: 0 }); c.n = now - c.t < 0.25 ? c.n + 1 : 0; c.t = now;
   if (!playSample(kind, vol, c.n) && import.meta.env.DEV && loaded && !warned.has(kind)) { warned.add(kind); console.warn(`sfx "${kind}" has no samples`); }
+}
+
+// ---- dialogue voices ----
+/** who speaks: each voice is a set of short gibberish grains (ElevenLabs, research/audio/QUEUE.md) */
+export type Voice = "barney" | "sal" | "fence" | "dial" | "wren" | "foreman";
+const VOICE_SFX: Record<Voice, Sfx> = {
+  barney: "murmurBarney", sal: "murmurSal", fence: "murmurFence",
+  dial: "murmurDial", wren: "murmurWren", foreman: "murmurForeman",
+};
+/** the shortest gap between two murmur grains: Duckov's DialogueUI blips on every revealed character, which reads
+ *  as chatter at our reveal speed, so we blip at most every MURMUR_GAP seconds instead */
+const MURMUR_GAP = 0.085;
+let murmurAt = -1;
+/** one murmur grain for a revealed character; call it from the typewriter reveal, it rate-limits itself */
+export function murmur(voice: Voice) {
+  if (!ctx) return;
+  if (ctx.currentTime - murmurAt < MURMUR_GAP) return;
+  murmurAt = ctx.currentTime;
+  sfx(VOICE_SFX[voice]);
 }
 
 // ---- guns: one sampled layer set per class (combat/guns.ts GunDef.sound) ----
@@ -179,7 +199,9 @@ const MIX: Partial<Record<Sfx | GunLayer | StepKind | HumKind, Mix>> = {
   shell: { g: 0.18, jit: 0.1, cap: 3, max: 0.6 }, dry: { g: 0.39, cap: 1 }, reloadOut: { g: 0.35, cap: 1 }, reloadIn: { g: 0.5, cap: 1 },
   slide: { g: 0.24, cap: 1 }, reloadRound: { g: 0.2, jit: 0.06, cap: 2 },
   hit: { g: 0.26, jit: 0.08, cap: 4, max: 0.4 }, hitCrit: { g: 0.32, jit: 0.04, cap: 3, max: 0.5 }, kill: { g: 0.27, cap: 2, max: 0.8 }, killCrit: { g: 0.27, cap: 2, max: 1.0 },
-  ko: { g: 0.1, jit: 0.05, cap: 2, max: 1.2 }, koOof: { g: 0.2, jit: 0.04, cap: 2, max: 1 }, koWhoops: { g: 0.2, jit: 0.04, cap: 2, max: 1.1 }, koNighty: { g: 0.2, jit: 0.03, cap: 2, max: 1.5 }, koBonked: { g: 0.2, jit: 0.04, cap: 2, max: 1.3 }, bonk: { g: 0.51, jit: 0.06, cap: 2, max: 0.7 }, swing: { g: 0.18, jit: 0.08, cap: 2, max: 0.5 },
+  ko: { g: 0.1, jit: 0.05, cap: 2, max: 1.2 }, murmurBarney: { g: 0.16, jit: 0.07, cap: 2, max: 0.25 }, murmurSal: { g: 0.16, jit: 0.07, cap: 2, max: 0.25 },
+  murmurFence: { g: 0.17, jit: 0.06, cap: 2, max: 0.25 }, murmurDial: { g: 0.15, jit: 0.08, cap: 2, max: 0.25 },
+  murmurWren: { g: 0.15, jit: 0.06, cap: 2, max: 0.25 }, murmurForeman: { g: 0.18, jit: 0.06, cap: 2, max: 0.25 }, koOof: { g: 0.2, jit: 0.04, cap: 2, max: 1 }, koWhoops: { g: 0.2, jit: 0.04, cap: 2, max: 1.1 }, koNighty: { g: 0.2, jit: 0.03, cap: 2, max: 1.5 }, koBonked: { g: 0.2, jit: 0.04, cap: 2, max: 1.3 }, bonk: { g: 0.51, jit: 0.06, cap: 2, max: 0.7 }, swing: { g: 0.18, jit: 0.08, cap: 2, max: 0.5 },
   impactDirt: { g: 0.15, jit: 0.12, cap: 4, max: 0.4 }, impactWood: { g: 0.26, jit: 0.1, cap: 4, max: 0.45 }, impactMetal: { g: 0.22, jit: 0.08, cap: 3, max: 0.6 },
   impactFoliage: { g: 0.32, jit: 0.15, cap: 3, max: 0.45 }, impactStone: { g: 0.37, jit: 0.1, cap: 4, max: 0.45 },
   dash: { g: 0.07, jit: 0.05, cap: 1, max: 0.6 }, hurt: { g: 0.18, jit: 0.06, cap: 1, max: 0.7 }, heal: { g: 0.23, cap: 1, max: 1.5 }, step: { g: 0.14, jit: 0.15, cap: 2, max: 0.35 },

@@ -9,6 +9,7 @@ import { readdirSync, writeFileSync, mkdirSync, rmSync, existsSync } from "node:
 import { join } from "node:path";
 const RAW = "research/audio/raw/sfx", OUT = "public/audio/sfx";
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
+const MURMURS = 12; // syllables kept per dialogue voice
 const MAX = Number(arg("--max", 4)), STEPS = Number(arg("--steps", 8)), SKIP = new Set((arg("--skip", "") || "").split(",").filter(Boolean));
 /** longest a processed take may be before it is dropped as overlong (seconds); stings and roars may ring */
 /** quietest peak (dBFS) a take may have before it is dropped as too weak to normalise; a distant echo tail is quiet by nature */
@@ -35,6 +36,25 @@ function sounds(f, noise = -42, gap = 0.08) {
 }
 if (!existsSync(RAW) || !readdirSync(RAW).some((f) => f.endsWith(".mp3"))) { console.error(`no raw takes in ${RAW}; leaving ${OUT} as it is`); process.exit(1); }
 /** steps in a take: { a, b } seconds, `sharp` = dB rise into the onset, `lvl` = its peak frame relative to the take's */
+/** grain starts in a murmur take: a frame within 16 dB of the take's peak, at least 0.2 s after the last grain */
+const GRAIN = 0.15;
+function grains(f) {
+  const buf = spawnSync("ffmpeg", ["-v", "error", "-i", f, "-f", "f32le", "-ac", "1", "-ar", "44100", "-"], { maxBuffer: 1 << 27 }).stdout;
+  const x = new Float32Array(buf.buffer, buf.byteOffset, buf.length / 4);
+  const F = 441;
+  const db = [];
+  for (let i = 0; i + F <= x.length; i += F) {
+    let e = 0;
+    for (let k = 0; k < F; k++) e += x[i + k] ** 2;
+    db.push(10 * Math.log10(e / F + 1e-12));
+  }
+  const pk = Math.max(...db);
+  const out = [];
+  for (let i = 0; i < db.length - 15; i++) {
+    if (db[i] - pk > -16 && (!out.length || i / 100 - out.at(-1) >= 0.2)) out.push(i / 100);
+  }
+  return out;
+}
 function onsets(f) {
   const buf = spawnSync("ffmpeg", ["-v", "error", "-i", f, "-f", "f32le", "-ac", "1", "-ar", "44100", "-"], { maxBuffer: 1 << 27 }).stdout;
   const x = new Float32Array(buf.buffer, buf.byteOffset, buf.length / 4), F = 441, db = []; // 10 ms frames
@@ -139,6 +159,15 @@ for (const [name, files] of Object.entries(groups)) {
       const c = cuts[i % cuts.length].shift(); if (c) take(kind, c[1], c[2].a, c[2].b === null ? null : c[2].b + 0.03, out, `${c[0]}@${c[2].a.toFixed(2)}`);
     }
     for (const [, w] of walks) rmSync(w, { force: true });
+  } else if (name.startsWith("murmur_")) {
+    // a dialogue voice: Duckov's DialogueUI posts one blip per revealed character, so each blip is a short grain.
+    // ElevenLabs renders the gibberish as runs, not clean syllables, so cut 150 ms grains at the loud frames,
+    // alternating between takes for variety
+    const lists = files.map((f) => grains(join(RAW, f)).map((g) => [f, g]));
+    for (let i = 0; out.length < MURMURS && lists.some((l) => l.length); i++) {
+      const g = lists[i % lists.length].shift();
+      if (g) take(kind, join(RAW, g[0]), g[1], g[1] + GRAIN, out, `${g[0]}@${g[1].toFixed(2)}`);
+    }
   } else for (const f of files) { if (out.length >= MAX) break; take(kind, join(RAW, f), 0, null, out, f); }
   const names = levelMatch(kind, out); if (names.length) manifest[kind] = names;
 }
