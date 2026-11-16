@@ -127,7 +127,7 @@ export async function setup(page, { gun, kind }) {
     await page.evaluate(gun => {
       const { G } = window.__g; const ui = window.__ui;
       const cal = { cash_flow: 'ammo45', peel_sprayer: 'ammo45', bootleg_rifle: 'ammo_rifle', contraband_carbine: 'ammo_rifle', coconut_cracker: 'ammo_shell', golden_parachute: 'ammo45' }[gun] ?? 'ammo45';
-      ui.rounds(cal, 300); // ten 30-round magazines
+      ui.rounds(cal, 330); // eleven 30-round magazines
       window.__swap = true; void G; // the controller presses 2 on its first tick
     }, gun);
   } else await page.evaluate(() => { const { G } = window.__g; G.ammo = 120; G.mag = G.magSize; });

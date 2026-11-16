@@ -336,7 +336,8 @@ function hiredStep(f: Fight, boss: Enemy, dt: number, nav: BossNav) {
     }
   }
   // both Hired Guns down: he stops supervising and comes for you himself
-  if (f.brain.supervise > 0 && f.contractEnd > 0 && f.hired.every(h => h.down)) { f.brain.supervise = 0; bark(f, boss, "myself", true); }
+  // (5 s more crates from his end of the yard, then out he comes)
+  if (f.brain.supervise > 5 && f.contractEnd > 0 && f.hired.every(h => h.down)) { f.brain.supervise = 5; bark(f, boss, "myself", true); }
   const leave = f.hired.length && !f.hiredLeaving && (G.raidT >= f.contractEnd || f.brain.state === "down" || f.brain.state === "return" || boss.down);
   if (leave) {
     f.hiredLeaving = true;

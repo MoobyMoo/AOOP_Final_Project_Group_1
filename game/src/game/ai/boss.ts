@@ -21,7 +21,7 @@ type ByPhase = readonly [number, number, number];
 
 export const BOSS = {
   id: 'plantation-foreman', name: 'Foreman Knucklebark', title: 'Plantation Payroll',
-  hp: 800, reaction: 0.3,
+  hp: 880, reaction: 0.3,
   /** where you hit him matters more than what you hit him with: the head is bare (x1); the plates on his chest and
    *  arms take 60% off body hits from his front 140 degrees; his back and flanks take 15% off; the briefcase 30% off
    *  anywhere. A stunned foreman's plates hang loose: x1.5 on everything (BOSS_FINDINGS: Duckov armour 2/(A+2) at A=3
