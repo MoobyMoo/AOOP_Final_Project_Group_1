@@ -39,7 +39,8 @@ const pct = (k: keyof GfxSettings) => Math.round((gfx[k] as number) * 100);
 function gfxRow(o: Opt) {
   const head = `<b>${o.name}</b><small>${o.note}</small>`;
   if (o.kind === "toggle") return `<div class="srow">${head}<button class="tgl" data-g="${o.k}" aria-pressed="${!!gfx[o.k]}">${gfx[o.k] ? "On" : "Off"}</button></div>`;
-  if (o.kind === "range") return `<label class="srow">${head}<input type="range" min="${o.min}" max="${o.max}" step="${o.step}" value="${pct(o.k)}" data-g="${o.k}" aria-label="${o.name}"><span class="num" data-gv="${o.k}">${pct(o.k)}%</span></label>`;
+  // a range sits like the Sound rows (slider in the middle, value on the right) with its note underneath
+  if (o.kind === "range") return `<label class="srow"><b>${o.name}</b><input type="range" min="${o.min}" max="${o.max}" step="${o.step}" value="${pct(o.k)}" data-g="${o.k}" aria-label="${o.name}"><span class="num" data-gv="${o.k}">${pct(o.k)}%</span><small>${o.note}</small></label>`;
   const i = Math.max(0, o.values.indexOf(gfx[o.k] as number));
   return `<div class="srow">${head}<button class="tgl pick" data-g="${o.k}" aria-label="${o.name}: ${o.labels[i]}">${o.labels[i]}</button></div>`;
 }

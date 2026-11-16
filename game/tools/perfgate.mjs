@@ -59,7 +59,7 @@ async function runScene(browser, key, cfg) {
   // shadow-pass draw calls: count calls made inside the shadow map render
   await page.evaluate(() => {
     const r = window.__G.stage.renderer, sm = r.shadowMap, f = sm.render.bind(sm); window.__shCalls = [];
-    sm.render = (...a) => { const c0 = r.info.render.calls; f(...a); if (a[0].length) window.__shCalls.push(r.info.render.calls - c0); };
+    sm.render = (...a) => { const live = a[0].length && (sm.autoUpdate || sm.needsUpdate), c0 = r.info.render.calls; f(...a); if (live) window.__shCalls.push(r.info.render.calls - c0); }; // frames that redraw the map (half-rate shadows skip every other)
   });
   const cdp = await page.context().newCDPSession(page);
   if (cfg.throttle > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: cfg.throttle });
@@ -145,8 +145,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
         if (why.length) fails.push(`${g.label} ${r.scene}: ${why.join("; ")}`);
       }
     }
-    console.log("\n| gate | scene | median ms | p95 ms | JS p95 ms | draw calls p95 | tris | result |\n|---|---|---|---|---|---|---|---|");
-    for (const r of all) console.log(`| ${r.gate} | ${r.name} | ${r.median} | ${r.p95} | ${r.cpu.jsP95} | ${r.callsP95} | ${Math.round(r.tris / 1000)}k | ${r.pass ? "PASS" : "FAIL"} |`);
+    console.log("\n| gate | scene | median ms | p95 ms | JS p95 ms | draw calls p95 | tris | load avg | result |\n|---|---|---|---|---|---|---|---|---|");
+    for (const r of all) console.log(`| ${r.gate} | ${r.name} | ${r.median} | ${r.p95} | ${r.cpu.jsP95} | ${r.callsP95} | ${Math.round(r.tris / 1000)}k | ${r.load} | ${r.pass ? "PASS" : "FAIL"} |`);
+    console.log(`\nmachine: ${(await readFile("/proc/loadavg", "utf8").catch(() => "?")).trim()} (load average; frame times include other processes' load, the draw-call and triangle budgets don't)`);
     if (argv.out) await writeFile(argv.out, JSON.stringify(all, null, 1));
     if (fails.length) { console.log("\nFAIL\n" + fails.join("\n")); process.exit(1); }
     console.log("\nPASS: every scene within budget at every gate tier");

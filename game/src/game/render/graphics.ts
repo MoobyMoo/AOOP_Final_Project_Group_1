@@ -73,8 +73,7 @@ if (typeof document !== "undefined") document.documentElement.classList.toggle("
  *  Xe, AMD Radeon Graphics / 680M / 780M, Steam Deck), software renderers, and the older discrete cards */
 const LOW = /swiftshader|llvmpipe|softpipe|microsoft basic|intel.*(hd graphics|uhd|iris)|intel\(r\) graphics|radeon\(tm\) graphics|radeon graphics|vega \d|radeon \d{3}m|vangogh|custom gpu 0(405|932)|steam deck|adreno|mali|powervr|apple (m1|gpu)/i;
 const MID = /gtx (9\d\d|10\d0|16\d0)|geforce mx|rx (4\d0|5\d0|5500|6400|6500)|rtx (2050|3050)|quadro|arc a3/i;
-/** a short fill-rate test: a fragment-heavy full-screen pass into a 1280 x 720 target, 12 times, timed to a readback.
- *  About 2-3 ms on the RX 9070 XT this was tuned on; a Steam Deck class GPU (1.6 TFLOPS FP32, Valve) is roughly 15x slower */
+/** a short fill-rate test: a fragment-heavy full-screen pass into a 1280 x 720 target, 12 times, timed to a readback */
 export function benchGpu(r: THREE.WebGLRenderer): number | null {
   try {
     const rt = new THREE.WebGLRenderTarget(1280, 720, { depthBuffer: false });
@@ -101,7 +100,10 @@ export function gpuName(r: THREE.WebGLRenderer) {
 export function detect(r: THREE.WebGLRenderer): Detected {
   const name = gpuName(r), ms = benchGpu(r), rank = { low: 0, medium: 1, high: 2 } as const;
   const byName: Preset = LOW.test(name) ? "low" : MID.test(name) ? "medium" : "high";
-  const byBench: Preset = ms === null ? byName : ms > 40 ? "low" : ms > 14 ? "medium" : "high";
+  // 2.4-3.2 ms on the RX 9070 XT, 270-400 ms on SwiftShader (measured, PERF_PLAN.md). A GTX 1650 (about 3 TFLOPS) should land
+  // near 8-16x the 9070 XT, a GTX 1050 or a Steam Deck (1.6 TFLOPS) near 15-30x: these cut-offs are estimates, the GPU's
+  // name decides for every family the regexes above know
+  const byBench: Preset = ms === null ? byName : ms > 80 ? "low" : ms > 12 ? "medium" : "high";
   const tier = rank[byName] <= rank[byBench] ? byName : byBench;
   return { tier, gpu: name, benchMs: ms === null ? null : +ms.toFixed(1), why: `name says ${byName}, fill test ${ms === null ? "unavailable" : ms.toFixed(1) + " ms"} says ${byBench}` };
 }
