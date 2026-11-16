@@ -238,7 +238,9 @@ export function knockOut(e: Enemy, by: string) {
   G.log.kills[e.fauna ?? e.kind] = (G.log.kills[e.fauna ?? e.kind] ?? 0) + 1; if (by === "pistol" || by === "briefcase") G.log.killsBy[by]++;
   sfx("ko"); G.stage.kick.add(e.p.clone().sub(G.pp).setY(0).normalize().multiplyScalar(FEEL.killKick * 0.5));
   if (by === "briefcase") G.hitStop = FEEL.hitStopKill;
-  floatText(e.kind === "sleeper" ? "THE SLEEPER IS OUT COLD!" : ["OOF!", "WHOOPS!", "NIGHTY NIGHT!", "BONKED!"][e.id % 4], e.p.clone().setY(e.rig.bounds.height + 0.8), "#ffd84a", e.kind === "sleeper" ? 34 : 24);
+  const line = e.id % 4; // the floater and the monkey's voice say the same thing (Moo: "the monkey spurts out cute sounds")
+  floatText(e.kind === "sleeper" ? "THE SLEEPER IS OUT COLD!" : ["OOF!", "WHOOPS!", "NIGHTY NIGHT!", "BONKED!"][line], e.p.clone().setY(e.rig.bounds.height + 0.8), "#ffd84a", e.kind === "sleeper" ? 34 : 24);
+  if (!e.fauna && (e.kind === "wild" || e.kind === "bandit")) sfx((["koOof", "koWhoops", "koNighty", "koBonked"] as const)[line]);
   if (e.ring) e.ring.visible = false; if (e.stripe) e.stripe.visible = false;
   if (e.rang) { e.rang.back = true; }
   dropLoot(e);
