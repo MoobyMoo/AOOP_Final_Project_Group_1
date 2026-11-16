@@ -5,7 +5,8 @@ import { seedEnemyInventory, bodyContents, bodyName } from '../loot/bodies';
 import { migrate } from '../core/save';
 import { beginRaid, checkpointRaid, settleRaid, identifySave, asRounds } from '../core/settlement';
 import { parseInst } from '../loot/equipment';
-import { demoSpawns } from './encounters';
+import { demoSpawns, regionVisitors, REGION_ROSTERS, DEMO_MAP, setRaidMap, raidMapId } from './encounters';
+import { DESTINATIONS } from '../core/deployment';
 import { mulberry32 } from '../loot/tables';
 
 let checks = 0;
@@ -37,17 +38,42 @@ check(present.pirateAt === 110 && present.pirates === 3 && present.alien, 'inclu
 const upper = rollRaidVisitors(() => 0.5499);
 check(upper.pirateAt !== null && upper.pirateAt >= 110 && upper.pirateAt <= 210 && upper.pirates <= 4, 'landing roll within the authored bounds');
 check(factionHostile('pirate', 'wild') && factionHostile('hired', 'pirate') && !factionHostile('hired', 'wild') && !factionHostile('pirate', 'pirate'), 'pirates fight island factions but not their landing party');
-const counts = { pirates: 0, aliens: 0, snipers: 0 };
+// Regions own their factions (LORE.md; G1.5 row 55): the demo map is our Ground Zero. Every demo destination is on it.
+check(DEMO_MAP === 'ground-zero' && DESTINATIONS.every(destination => destination.map === 'ground-zero'), 'every demo destination loads Ground Zero');
+const demo = REGION_ROSTERS['ground-zero'];
+check(!demo.pirateLanding && !demo.hiredLookout && demo.saucer === 'teaser' && demo.pirateShip, 'demo roster: no landing, no lookout sniper, saucer and ship are teasers');
+check(REGION_ROSTERS['smugglers-reef'].pirateLanding && REGION_ROSTERS['crash-site'].saucer === 'zapper', 'the later regions keep the switches that turn the factions back on');
+setRaidMap(undefined); check(raidMapId() === 'ground-zero', 'a raid with no map is Ground Zero');
+setRaidMap('smugglers-reef'); check(raidMapId() === 'smugglers-reef', 'a raid takes its destination map'); setRaidMap(undefined);
+const counts = { pirates: 0, aliens: 0, snipers: 0, reefPirates: 0, crashZappers: 0, keptSnipers: 0 };
+const withLookout = { ...demo, hiredLookout: true };
 for (let seed = 0; seed < 1000; seed++) {
   const visitors = rollRaidVisitors(mulberry32(seed));
   if (visitors.pirateAt !== null) counts.pirates++;
   if (visitors.alien) counts.aliens++;
+  const demoVisitors = regionVisitors(mulberry32(seed));
+  check(demoVisitors.pirateAt === null, 'no pirate landing in any demo raid');
+  check(demoVisitors.alien && !demoVisitors.zapper && demoVisitors.ship, 'demo: the saucer is always a quiet landmark with no Zapper; the ship is always offshore');
+  const reef = regionVisitors(mulberry32(seed), REGION_ROSTERS['smugglers-reef']);
+  check(reef.pirateAt === visitors.pirateAt && !reef.alien, "Smuggler's Reef lands the same rolled party and has no saucer");
+  if (reef.pirateAt !== null) counts.reefPirates++;
+  const crash = regionVisitors(mulberry32(seed), REGION_ROSTERS['crash-site']);
+  check(crash.pirateAt === null && crash.zapper === visitors.alien && crash.alien === visitors.alien, 'the crash site keeps the rare Zapper pod');
+  if (crash.zapper) counts.crashZappers++;
   const encounters = demoSpawns(mulberry32(seed));
   check(encounters.spawns.filter(spawn => spawn.group === 'hired-office').length === 2, 'office pair is stable across seeds');
+  check(encounters.spawns.every(spawn => spawn.faction !== 'hired' || spawn.group === 'hired-office'), 'demo Hired Guns stand only on the foreman\'s turf (the office pair)');
+  check(!encounters.spawns.some(spawn => (spawn as { faction?: string }).faction === 'pirate'), 'no Rum Runners in the demo population');
   if (encounters.spawns.some(spawn => spawn.group === 'hired-lookout')) counts.snipers++;
+  const kept = demoSpawns(mulberry32(seed), withLookout);
+  if (kept.spawns.some(spawn => spawn.group === 'hired-lookout')) counts.keptSnipers++;
+  const strip = (list: typeof kept.spawns) => JSON.stringify(list.filter(spawn => spawn.group !== 'hired-lookout'));
+  check(strip(kept.spawns) === strip(encounters.spawns), 'switching the lookout off leaves every other roll unchanged');
 }
 check(counts.pirates >= 400 && counts.pirates <= 700 && counts.aliens >= 50 && counts.aliens <= 110, 'seeded event frequency stays inside the authored bands');
-check(counts.snipers >= 300 && counts.snipers <= 400, 'lone sniper remains an occasional encounter');
+check(counts.reefPirates === counts.pirates && counts.crashZappers === counts.aliens, 'the regions that turn them on keep the authored frequencies');
+check(counts.snipers === 0, 'no lookout sniper in the demo');
+check(counts.keptSnipers >= 300 && counts.keptSnipers <= 400, 'lone sniper remains an occasional encounter where a region turns it on');
 const legacy = asRounds({ ammo45: 10, ammo_rifle: 4, ammo_shell: 0, ammo_sniper: 2 });
 check(legacy.ammo45 === 10 && legacy.ammo_rifle === 4 && legacy.ammo_sniper === 2 && legacy.ammo_plasma === 0, 'four-caliber journals retain ammunition after plasma migration');
 const still = shotYaws(GUNS.kingpin45, AI_PRESETS.wild, 0, false, () => 0.9)[0];

@@ -115,7 +115,7 @@ try {
   assert.ok(Math.abs(results.robot.lid + 1.9) < 0.01, 'R-1 panel uses the standard container hinge');
   assert.equal(results.robot.pack.filter(item => item.startsWith('factory_parts@')).length, 2);
   await load();
-  await page.evaluate(() => window.__ui.revealAlien());
+  await page.evaluate(() => window.__ui.revealAlien(true)); // the alien region's pod (the demo's saucer is a teaser with no Zapper)
   results.alien = await visit('alien-pod');
   assert.equal(results.alien.model, 'factions.glb');
   assert.equal(await page.evaluate(() => window.__ui.gunModelSource('zapper')), 'glb', 'Zapper uses the authored gun model');

@@ -232,6 +232,16 @@ export function damage(e: Enemy, n: number, by: "pistol" | "briefcase" | "slam" 
   if (e.state === "sleep" || e.state === "patrol" || e.state === "return") alertEnemy(e, true);
   if (kill) knockOut(e, by);
 }
+/** the KO voice plays sometimes, not on every kill (Moo: "it shouldn't play after each kill, it plays sometimes"): about one
+ *  KO in three, never within 4 s of the last one, and always if it has been quiet for 25 s. Cosmetic, so it rolls
+ *  Math.random rather than G.rng and leaves the seeded sim and the bots untouched. */
+const KO_VOICE = { chance: 0.35, gap: 4, quiet: 25 };
+let koVoiceAt = -1e9;
+function koVoiceRoll(): boolean {
+  const t = performance.now() / 1000, since = t - koVoiceAt;
+  if (since < KO_VOICE.gap || (since < KO_VOICE.quiet && Math.random() >= KO_VOICE.chance)) return false;
+  koVoiceAt = t; return true;
+}
 export function knockOut(e: Enemy, by: string) {
   if (G.bot) recordBotCombat("kill", by === "briefcase" ? "melee" : by === "pistol" ? "pistol" : "environment", G.raidT, e.id);
   e.down = true; e.state = "down"; e.downT = 0; e.vel.set(0, 0, 0);
@@ -240,7 +250,7 @@ export function knockOut(e: Enemy, by: string) {
   if (by === "briefcase") G.hitStop = FEEL.hitStopKill;
   const line = e.id % 4; // the floater and the monkey's voice say the same thing (Moo: "the monkey spurts out cute sounds")
   floatText(e.kind === "sleeper" ? "THE SLEEPER IS OUT COLD!" : ["OOF!", "WHOOPS!", "NIGHTY NIGHT!", "BONKED!"][line], e.p.clone().setY(e.rig.bounds.height + 0.8), "#ffd84a", e.kind === "sleeper" ? 34 : 24);
-  if (!e.fauna && (e.kind === "wild" || e.kind === "bandit")) sfx((["koOof", "koWhoops", "koNighty", "koBonked"] as const)[line]);
+  if (!e.fauna && (e.kind === "wild" || e.kind === "bandit") && koVoiceRoll()) sfx((["koOof", "koWhoops", "koNighty", "koBonked"] as const)[line]);
   if (e.ring) e.ring.visible = false; if (e.stripe) e.stripe.visible = false;
   if (e.rang) { e.rang.back = true; }
   dropLoot(e);
