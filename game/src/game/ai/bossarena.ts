@@ -60,16 +60,29 @@ function makeShadowTexture() {
   x.fillRect(0, 0, 64, 64);
   return new THREE.CanvasTexture(c);
 }
+/** a flying crate's ground shadow, pooled: made once, reused by every later throw (no material per throw) */
+const shadowSpare: THREE.Mesh[] = [];
 function makeShadow() {
-  const mat = new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0, depthWrite: false });
-  const m = new THREE.Mesh(shadowGeo, mat);
-  m.renderOrder = 2;
+  const m = shadowSpare.pop() ?? newShadow();
+  (m.material as THREE.MeshBasicMaterial).opacity = 0;
   G.stage.scene.add(m);
   return m;
 }
+function newShadow() {
+  const mat = new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0, depthWrite: false });
+  const m = new THREE.Mesh(shadowGeo, mat);
+  m.renderOrder = 2;
+  return m;
+}
+/** stage.warm's stand-in for the crate shadow (core/raid.ts): it joins the pool afterwards */
+export function arenaWarmKit(): THREE.Object3D[] {
+  const m = newShadow();
+  shadowSpare.push(m);
+  return [m];
+}
 function dropShadow(m: THREE.Mesh) {
   m.removeFromParent();
-  (m.material as THREE.Material).dispose();
+  shadowSpare.push(m);
 }
 
 /** a separate mesh for one kit asset (a stand-in box until the kit has loaded); it goes with the raid */

@@ -16,9 +16,9 @@ import { sfx } from "../core/audio";
 import { floatText, burst } from "../../fx";
 import { hurtPlayer } from "../actors/player";
 import { hud, type BossBar } from "../ui/hud";
-import { clearPuddles } from "../world/hazards";
+import { clearPuddles, puddleWarmKit } from "../world/hazards";
 import { gunnerHooks } from "./gunners";
-import { glint, dust, impactRing } from "./telegraph";
+import { glint, dust, impactRing, tellWarmKit } from "./telegraph";
 import { cameraBeat } from "../render/camerabeat";
 import * as arena from "./bossarena";
 import { charge, resetCharge, tells, type ChargeState, type TellState } from "./bosstells";
@@ -313,12 +313,20 @@ function starsAndFume(f: Fight, e: Enemy, dt: number) {
   if (f.fume <= 0.5 || Math.random() >= dt * 3) return;
   burst(tmp.set(e.p.x, e.p.y + e.rig.bounds.height + 0.1, e.p.z), 2, "#f4f0ea", 0.5, 0.9);
 }
+/** his stun stars: one shared geometry and material for the whole session */
+const STUN_STAR = {
+  geo: new THREE.OctahedronGeometry(0.16),
+  mat: new THREE.MeshBasicMaterial({ color: "#ffd84a", toneMapped: false }),
+};
+/** stage.warm's stand-ins for the fight's first-use effects (core/raid.ts): his stars, the tells, the crate shadow
+ *  and the molasses, so none compiles a program mid-fight (PERF_PLAN follow-up 10) */
+export function bossWarmKit(): THREE.Object3D[] {
+  return [new THREE.Mesh(STUN_STAR.geo, STUN_STAR.mat), ...tellWarmKit(), ...arena.arenaWarmKit(), ...puddleWarmKit()];
+}
 function makeStars(e: Enemy) {
   const group = new THREE.Group();
-  const geo = new THREE.OctahedronGeometry(0.16);
-  const mat = new THREE.MeshBasicMaterial({ color: "#ffd84a", toneMapped: false });
   for (let i = 0; i < 4; i++) {
-    const star = new THREE.Mesh(geo, mat);
+    const star = new THREE.Mesh(STUN_STAR.geo, STUN_STAR.mat);
     const a = (i * Math.PI) / 2;
     star.position.set(Math.cos(a) * 0.7, 0, Math.sin(a) * 0.7);
     group.add(star);

@@ -24,7 +24,7 @@ function puddleGeo(r: number, seed: number) {
   }
   return new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2);
 }
-export function addPuddle(x: number, z: number, r: number) {
+function molassesMat() {
   mat ??= new THREE.MeshStandardMaterial({
     color: "#a2560f",
     roughness: 0.18,
@@ -33,7 +33,16 @@ export function addPuddle(x: number, z: number, r: number) {
     opacity: 0.92,
     depthWrite: false,
   });
-  const mesh = new THREE.Mesh(puddleGeo(r, x * 1.3 + z), mat);
+  return mat;
+}
+/** stage.warm's stand-in (core/raid.ts): the molasses material compiles behind the curtain, not at the drum smash */
+export function puddleWarmKit(): THREE.Object3D[] {
+  const mesh = new THREE.Mesh(puddleGeo(0.5, 0), molassesMat());
+  mesh.receiveShadow = true;
+  return [mesh];
+}
+export function addPuddle(x: number, z: number, r: number) {
+  const mesh = new THREE.Mesh(puddleGeo(r, x * 1.3 + z), molassesMat());
   mesh.renderOrder = 2;
   mesh.name = "molasses";
   mesh.position.set(x, standHeight(x, z) + 0.04, z);

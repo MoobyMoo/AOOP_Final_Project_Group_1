@@ -120,77 +120,106 @@ const starMat = new THREE.SpriteMaterial({
   toneMapped: false,
   transparent: true,
 });
-type Fx = { obj: THREE.Object3D; t: number; life: number; tick: (k: number) => void };
-const fxs: Fx[] = [];
+// Every tell effect is pooled (PERF_PLAN follow-up 10: no material or geometry made per shot or per hit): a glint
+// is a sprite with its own material, a ring a flat mesh with its own material, both made the first time the pool runs
+// short and reused after. The shared star texture and ring geometry are made once.
+type FxKind = "glint" | "ripple" | "impact";
+type Fx = {
+  kind: FxKind;
+  obj: THREE.Sprite | THREE.Mesh;
+  mat: THREE.SpriteMaterial | THREE.MeshBasicMaterial;
+  t: number;
+  life: number;
+  size: number;
+  alpha: number;
+};
+const live: Fx[] = [];
+const spare: Record<"sprite" | "ring", Fx[]> = { sprite: [], ring: [] };
+const ringGeo = new THREE.RingGeometry(0.82, 1, 40).rotateX(-Math.PI / 2);
+/** how each effect plays: seconds, and the ring's starting opacity */
+const FX = { glint: { life: 0.3 }, ripple: { life: 0.7, alpha: 0.6 }, impact: { life: 0.38, alpha: 0.75 } };
+
+function takeSprite(): Fx {
+  const f = spare.sprite.pop();
+  if (f) return f;
+  const mat = starMat.clone();
+  const obj = new THREE.Sprite(mat);
+  obj.renderOrder = 23;
+  return { kind: "glint", obj, mat, t: 0, life: 0, size: 0, alpha: 1 };
+}
+function takeRing(color: string, alpha: number): Fx {
+  const f = spare.ring.pop() ?? newRing();
+  (f.mat as THREE.MeshBasicMaterial).color.set(color);
+  f.mat.opacity = alpha;
+  f.alpha = alpha;
+  return f;
+}
+function newRing(): Fx {
+  const mat = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, depthWrite: false });
+  const obj = new THREE.Mesh(ringGeo, mat);
+  obj.renderOrder = 2;
+  return { kind: "ripple", obj, mat, t: 0, life: 0, size: 0, alpha: 1 };
+}
+function play(f: Fx, kind: FxKind, life: number, size: number) {
+  f.kind = kind;
+  f.t = 0;
+  f.life = life;
+  f.size = size;
+  G.stage.scene.add(f.obj);
+  live.push(f);
+  tick(f, 0);
+}
+function tick(f: Fx, k: number) {
+  if (f.kind === "glint") {
+    const z = Math.sin((Math.min(1, k * 2.2) * Math.PI) / 2) * (1 - k * 0.4);
+    f.obj.scale.setScalar(0.9 * z);
+    f.mat.opacity = 1 - k * k;
+    (f.mat as THREE.SpriteMaterial).rotation = k * 1.2;
+  } else if (f.kind === "ripple") {
+    f.obj.scale.setScalar(0.3 + f.size * k);
+    f.mat.opacity = f.alpha * (1 - k);
+  } else {
+    f.obj.scale.setScalar(f.size * (0.25 + 0.75 * Math.sqrt(k)));
+    f.mat.opacity = f.alpha * (1 - k);
+  }
+}
+function retire(i: number) {
+  const f = live[i];
+  f.obj.removeFromParent();
+  live.splice(i, 1);
+  (f.kind === "glint" ? spare.sprite : spare.ring).push(f);
+}
+
 /** the attack has locked: a white flash on the body and a star that pops at eye level and fades (0.3 s) */
 export function glint(e: Enemy, at?: THREE.Vector3) {
   e.flash = Math.max(e.flash, 0.14);
-  const s = new THREE.Sprite(starMat.clone());
-  s.renderOrder = 23;
-  if (at) s.position.copy(at);
+  const f = takeSprite();
+  if (at) f.obj.position.copy(at);
   else {
     const eye = e.rig.bounds.height * 0.86;
-    s.position.set(e.p.x + Math.sin(e.face) * 0.35, e.p.y + eye, e.p.z + Math.cos(e.face) * 0.35);
+    f.obj.position.set(e.p.x + Math.sin(e.face) * 0.35, e.p.y + eye, e.p.z + Math.cos(e.face) * 0.35);
   }
-  G.stage.scene.add(s);
-  fxs.push({
-    obj: s,
-    t: 0,
-    life: 0.3,
-    tick: (k) => {
-      const z = Math.sin((Math.min(1, k * 2.2) * Math.PI) / 2) * (1 - k * 0.4);
-      s.scale.setScalar(0.9 * z);
-      (s.material as THREE.SpriteMaterial).opacity = 1 - k * k;
-      s.material.rotation = k * 1.2;
-    },
-  });
+  play(f, "glint", FX.glint.life, 0);
 }
 /** dust kicked up at a point (a hoof scrape, knuckles digging in, feet planting): small and brown, at the attacker.
- *  `back` (a direction) throws it behind the point. fx burst copies the point, so one scratch vector serves */
+ *  `back` (a direction) throws it behind the point. fx burst is pooled and copies the point, so one scratch serves */
 const dustAt = new THREE.Vector3();
 export function dust(at: THREE.Vector3, n = 4, backX = 0, backZ = 0) {
   dustAt.set(at.x - backX * 0.5, at.y + 0.15, at.z - backZ * 0.5);
   puff(dustAt, n, "#b89a6a", 0.55, 1.2);
 }
 const tellAt = new THREE.Vector3();
-const ringGeo = new THREE.RingGeometry(0.82, 1, 40).rotateX(-Math.PI / 2);
 /** a ring on the water round a surfacing croc (at the croc, never ahead of it) */
 export function ripple(at: THREE.Vector3, y: number, size = 1.2) {
-  const m = new THREE.Mesh(
-    ringGeo,
-    new THREE.MeshBasicMaterial({ color: "#e8fbff", transparent: true, opacity: 0.6, depthWrite: false }),
-  );
-  m.position.set(at.x, y + 0.03, at.z);
-  m.renderOrder = 2;
-  G.stage.scene.add(m);
-  fxs.push({
-    obj: m,
-    t: 0,
-    life: 0.7,
-    tick: (k) => {
-      m.scale.setScalar(0.3 + size * k);
-      (m.material as THREE.MeshBasicMaterial).opacity = 0.6 * (1 - k);
-    },
-  });
+  const f = takeRing("#e8fbff", FX.ripple.alpha);
+  f.obj.position.set(at.x, y + 0.03, at.z);
+  play(f, "ripple", FX.ripple.life, size);
 }
 /** the impact itself, after the hit has landed: a cartoon dust ring that bursts out from the point of impact */
 export function impactRing(at: THREE.Vector3, radius: number, color = "#c9a46a") {
-  const m = new THREE.Mesh(
-    ringGeo,
-    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.75, depthWrite: false }),
-  );
-  m.position.set(at.x, at.y + 0.08, at.z);
-  m.renderOrder = 2;
-  G.stage.scene.add(m);
-  fxs.push({
-    obj: m,
-    t: 0,
-    life: 0.38,
-    tick: (k) => {
-      m.scale.setScalar(radius * (0.25 + 0.75 * Math.sqrt(k)));
-      (m.material as THREE.MeshBasicMaterial).opacity = 0.75 * (1 - k);
-    },
-  });
+  const f = takeRing(color, FX.impact.alpha);
+  f.obj.position.set(at.x, at.y + 0.08, at.z);
+  play(f, "impact", FX.impact.life, radius);
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2;
     dustAt.set(at.x + Math.cos(a) * radius * 0.6, at.y + 0.2, at.z + Math.sin(a) * radius * 0.6);
@@ -199,23 +228,26 @@ export function impactRing(at: THREE.Vector3, radius: number, color = "#c9a46a")
 }
 /** once a frame (ai/enemies.ts updateEnemies) */
 export function updateTells(dt: number) {
-  for (let i = fxs.length - 1; i >= 0; i--) {
-    const f = fxs[i];
+  for (let i = live.length - 1; i >= 0; i--) {
+    const f = live[i];
     f.t += dt;
     const k = Math.min(1, f.t / f.life);
-    f.tick(k);
-    if (k >= 1) {
-      f.obj.removeFromParent();
-      const m = f.obj as THREE.Mesh;
-      if (m.material) (m.material as THREE.Material).dispose();
-      fxs.splice(i, 1);
-    }
+    tick(f, k);
+    if (k >= 1) retire(i);
   }
 }
+/** a new raid: every effect back in its pool */
 export const clearTells = () => {
-  for (const f of fxs) f.obj.removeFromParent();
-  fxs.length = 0;
+  for (let i = live.length - 1; i >= 0; i--) retire(i);
 };
+/** stage.warm's stand-ins (render/stage.ts): one glint and one ring, so their programs compile behind the curtain */
+export function tellWarmKit(): THREE.Object3D[] {
+  const sprite = takeSprite();
+  const ring = newRing();
+  spare.sprite.push(sprite);
+  spare.ring.push(ring);
+  return [sprite.obj, ring.obj];
+}
 
 // Track B's notices (ui/hud.ts: the toast slot, which in a fight holds the compact completion notice, and the banner)
 // sit at the top centre. A cue under one would be hidden by it, so while one is on screen a cue that would meet it

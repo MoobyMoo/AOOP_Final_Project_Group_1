@@ -182,12 +182,19 @@ export function spawnFaction(x: number, z: number, faction: Faction, gun: string
   armEnemy(enemy, faction, gun, melee); enemy.rig.setGear?.(enemy.gear);
   return enemy;
 }
-const onScreen = (p: THREE.Vector3) => { const v = p.clone().setY(p.y + 1).project(G.stage.camera); return Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.92 && v.z < 1; };
-const toPlayer = (e: Enemy) => V(G.pp.x - e.p.x, G.pp.z - e.p.z);
+// scratch vectors for the per-frame AI (PERF_PLAN follow-ups 5 and 10: no allocation per enemy per frame)
+const scr = { screen: new THREE.Vector3(), want: new THREE.Vector3(), tp: new THREE.Vector3() };
+const onScreen = (p: THREE.Vector3) => {
+  const v = scr.screen.copy(p).setY(p.y + 1).project(G.stage.camera);
+  return Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.92 && v.z < 1;
+};
+/** the flat offset to the player, in a scratch vector: use it before the next call, clone it to keep it */
+const toPlayer = (e: Enemy) => scr.tp.set(G.pp.x - e.p.x, 0, G.pp.z - e.p.z);
 function sees(e: Enemy, range: number) {
   if (!G.alive || G.zipping) return false; const d = flat(e.p, G.pp); if (d > range * gearStats(G.gear).notice) return false;
-  const tp = toPlayer(e).normalize(), f = V(Math.sin(e.face), Math.cos(e.face));
-  return (tp.dot(f) > -0.25 || d < 3.5) && los(e.p.x, e.p.z, G.pp.x, G.pp.z);
+  const tp = toPlayer(e).normalize();
+  const facing = tp.x * Math.sin(e.face) + tp.z * Math.cos(e.face);
+  return (facing > -0.25 || d < 3.5) && los(e.p.x, e.p.z, G.pp.x, G.pp.z);
 }
 function mark(e: Enemy) {
   if (!e.alertMark) { e.alertMark = new THREE.Sprite(new THREE.SpriteMaterial({ map: markTex, depthTest: false })); e.alertMark.renderOrder = 21; e.alertMark.center.copy(CUE_CENTER); e.rig.root.add(e.alertMark); }
@@ -268,11 +275,16 @@ function goTo(e: Enemy, tx: number, tz: number, speed: number, dt: number) {
   }
   const w = e.path[0]; if (!w) { e.vel.multiplyScalar(0.8); return; }
   const d = Math.hypot(w.x - e.p.x, w.z - e.p.z); if (d < 0.5) { e.path.shift(); return; }
-  const want = V((w.x - e.p.x) / d, (w.z - e.p.z) / d).multiplyScalar(speed);
+  const want = scr.want.set(((w.x - e.p.x) / d) * speed, 0, ((w.z - e.p.z) / d) * speed);
   e.vel.lerp(want, Math.min(1, dt * 8)); e.face = Math.atan2(e.vel.x, e.vel.z);
 }
 // only enemies that are thinking count: one left frozen mid-swing out past 32 u held a slot for good (G1.5-12 bot run)
-const engaged = () => G.enemies.filter((e) => !e.down && e.active && ["windup", "swipe", "slam", "throwing", "charge"].includes(e.state)).length;
+const ENGAGING: readonly string[] = ["windup", "swipe", "slam", "throwing", "charge"];
+function engaged() {
+  let n = 0;
+  for (const e of G.enemies) if (!e.down && e.active && ENGAGING.includes(e.state)) n++;
+  return n;
+}
 /** bodies don't pass through each other or the hero: overlapping pairs are pushed apart along the line between them */
 function separate() {
   const live = G.enemies.filter((e) => e.active && !e.down);
@@ -348,9 +360,7 @@ export function updateEnemies(dt: number) {
       e.downT += dt; poseRig(e, dt);
       let stars = e.rig.root.getObjectByName('body-stars');
       if (!stars) {
-        stars = new THREE.Group(); stars.name = 'body-stars';
-        const geometry = new THREE.OctahedronGeometry(0.11), material = new THREE.MeshBasicMaterial({ color: '#ffd84a' });
-        for (let index = 0; index < 3; index++) { const star = new THREE.Mesh(geometry, material); const angle = index * Math.PI * 2 / 3; star.position.set(Math.cos(angle) * 0.45, 0, Math.sin(angle) * 0.45); stars.add(star); }
+        stars = koStars();
         e.rig.root.add(stars);
       }
       stars.position.y = 0.8; stars.rotation.y += dt * 2;
@@ -386,6 +396,23 @@ export function updateEnemies(dt: number) {
   updateRangs(dt);
   updatePuddles(dt); updateTells(dt);
 }
+/** the dizzy stars over a KO'd body: one shared geometry and material (made once, warmed with the raid), so a KO
+ *  uploads nothing new (PERF_PLAN follow-up 10) */
+const KO_STAR = { geo: new THREE.OctahedronGeometry(0.11), mat: new THREE.MeshBasicMaterial({ color: '#ffd84a' }) };
+function koStars() {
+  const stars = new THREE.Group();
+  stars.name = 'body-stars';
+  for (let index = 0; index < 3; index++) {
+    const star = new THREE.Mesh(KO_STAR.geo, KO_STAR.mat);
+    const angle = index * Math.PI * 2 / 3;
+    star.position.set(Math.cos(angle) * 0.45, 0, Math.sin(angle) * 0.45);
+    stars.add(star);
+  }
+  return stars;
+}
+const poseScr = { support: new THREE.Vector3(), socket: new THREE.Quaternion(), turn: new THREE.Quaternion() };
+const UP = new THREE.Vector3(0, 1, 0);
+const longHold = { support: poseScr.support, reach: 0, bore: 0.3, scale: 0.7 };
 function poseRig(e: Enemy, dt: number) {
   const r = e.rig; r.root.position.copy(e.p);
   r.root.rotation.y = e.face;
@@ -405,13 +432,18 @@ function poseRig(e: Enemy, dt: number) {
     default: action = sp > 0.3 ? (e.kind === "brute" || e.kind === "sleeper" ? "walk" : "run") : "idle";
   }
   const armed = e.armed, view = armed?.view, blade = !!armed?.blade?.visible, long = !blade && view?.hold === 'two' && !!view.support;
-  const hold = long ? { support: view!.root.worldToLocal(view!.support!.getWorldPosition(new THREE.Vector3())), reach: view!.stockReach ?? 0, bore: 0.3, scale: 0.7 } : null;
+  let hold: typeof longHold | null = null;
+  if (long) {
+    view!.root.worldToLocal(view!.support!.getWorldPosition(poseScr.support));
+    longHold.reach = view!.stockReach ?? 0;
+    hold = longHold;
+  }
   if (armed && !e.down) { action = e.state === 'reload' ? 'reload' : e.state === 'cutlass' ? 'melee' : armed.fireT < 1 ? 'fire' : sp > 0.3 ? 'run' : 'idle'; at = e.state === 'cutlass' ? 1 - Math.max(0, e.t) / 0.6 : e.state === 'reload' ? 0.5 : armed.fireT; }
   r.pose({ time: G.time + e.id, speed: sp, moveYaw: e.face, faceYaw: e.face, action: action as never, actionT: at, armed: armed && !blade ? long ? 'long' : 'pistol' : 'none', hold, flash: e.flash > 0 ? 1 : 0 });
   if (view && !e.down) {
     r.root.updateMatrixWorld(true);
-    const socket = r.sockets.handR.getWorldQuaternion(new THREE.Quaternion());
-    view.root.quaternion.copy(socket.invert()).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), e.face));
+    const socket = r.sockets.handR.getWorldQuaternion(poseScr.socket);
+    view.root.quaternion.copy(socket.invert()).multiply(poseScr.turn.setFromAxisAngle(UP, e.face));
     view.root.scale.setScalar(0.7);
   }
   const boss = bossBrains.get(e);
@@ -428,8 +460,10 @@ function wild(e: Enemy, dt: number, d: number) {
     case "kite": {
       if (!G.alive) { e.state = "return"; break; }
       const tp = toPlayer(e).normalize(); e.face = Math.atan2(tp.x, tp.z);
-      const want = d < s.keep[0] ? -1 : d > s.keep[1] ? 1 : 0, side = V(-tp.z, tp.x).multiplyScalar(Math.sin(G.time * 0.9 + e.id) * 0.8);
-      e.vel.lerp(tp.clone().multiplyScalar(want * s.speed).add(side.multiplyScalar(s.speed * 0.6)), Math.min(1, dt * 5));
+      const want = d < s.keep[0] ? -1 : d > s.keep[1] ? 1 : 0;
+      const sway = Math.sin(G.time * 0.9 + e.id) * 0.8 * s.speed * 0.6;
+      const goal = scr.want.set(tp.x * want * s.speed - tp.z * sway, 0, tp.z * want * s.speed + tp.x * sway);
+      e.vel.lerp(goal, Math.min(1, dt * 5));
       if (d > 14 && !los(e.p.x, e.p.z, G.pp.x, G.pp.z)) { goTo(e, G.pp.x, G.pp.z, s.speed, dt); }
       if (e.t <= 0 && d < s.rangMax + 1 && los(e.p.x, e.p.z, G.pp.x, G.pp.z) && onScreen(e.p) && engaged() < 6) { e.state = "windup"; e.t = s.wind; e.vel.set(0, 0, 0); sfx("windup", 0.5); }
       if (d > 26) e.state = "return";
@@ -444,7 +478,8 @@ function wild(e: Enemy, dt: number, d: number) {
 function throwRang(e: Enemy, angle = 0) {
   const holder = makeRangVisual(); G.stage.scene.add(holder); // the readable look lives in combat/rangfx.ts (G1.5 row 19)
   const flight = e.group ? Math.min(0.5, flat(e.p, G.pp) / ENEMY.wild.rangSpeed) : 0;
-  const target = toPlayer(e).addScaledVector(G.vel, flight), out = Math.min(ENEMY.wild.rangMax, flat(e.p, G.pp) + 1.5);
+  const target = toPlayer(e).clone().addScaledVector(G.vel, flight);
+  const out = Math.min(ENEMY.wild.rangMax, flat(e.p, G.pp) + 1.5);
   const aim = aimRang(target.x, target.z, out), dir = e.group ? V(aim.x, aim.z) : target.normalize();
   dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), angle);
   const r = { p: e.p.clone().setY(e.p.y + 1.1), from: e.p.clone(), dir, t: 0, out, mesh: holder, owner: e, hitDone: false, back: false };
@@ -457,7 +492,15 @@ function updateRangs(dt: number) {
     // out along dir with a sideways curve, then home to the owner along a mirrored curve
     if (!r.back && travelled > r.out) { r.back = true; r.hitDone = false; }
     if (!r.back) { const k = travelled / r.out; r.p.set(r.from.x + r.dir.x * travelled - r.dir.z * Math.sin(k * Math.PI) * 1.6, r.from.y + 1.1, r.from.z + r.dir.z * travelled + r.dir.x * Math.sin(k * Math.PI) * 1.6); }
-    else { const tgt = r.owner.down ? r.owner.p.clone().add(V(0, 0, 0)) : r.owner.p; const dd = V(tgt.x - r.p.x, tgt.z - r.p.z); const L = dd.length(); if (L < 0.8) { remove(i, r, r.owner.down); continue; } dd.normalize(); r.p.x += (dd.x + dd.z * 0.35) * sp * dt; r.p.z += (dd.z - dd.x * 0.35) * sp * dt; }
+    else {
+      const tgt = r.owner.p;
+      const dx = tgt.x - r.p.x;
+      const dz = tgt.z - r.p.z;
+      const L = Math.hypot(dx, dz);
+      if (L < 0.8) { remove(i, r, r.owner.down); continue; }
+      r.p.x += ((dx + dz * 0.35) / L) * sp * dt;
+      r.p.z += ((dz - dx * 0.35) / L) * sp * dt;
+    }
     r.mesh.position.copy(r.p); r.mesh.rotation.y += dt * 22;
     // it keeps flying: dodge the throw and the return
     if (flat(r.p, G.pp) < 0.8 && !r.hitDone && hurtPlayer(r.p, "boomerang", ENEMY.wild.dmg)) r.hitDone = true;

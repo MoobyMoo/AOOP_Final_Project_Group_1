@@ -35,7 +35,9 @@ import { hud, closeLoot } from "../ui/hud";
 import { initFx, updateFx } from "../../fx";
 import { U } from "../render/shading";
 import { updateCutout, updateCapsules } from "../render/cutout";
-import { seeThroughCapsules, resetSeeThrough } from "./seethrough";
+import { seeThroughCapsules, resetSeeThrough, seeThroughAll } from "./seethrough";
+import { surfaceAt } from "../combat/surface";
+import { bossWarmKit } from "../ai/bossfight";
 import { updateCampfires } from "../render/campfire";
 import { buildMinimap, updateMinimap, resetTrail, recordTrail } from "../ui/mapview";
 import { botTelemetry } from "./bot";
@@ -158,8 +160,14 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   storyRaidStart(); // the Keeper camp, loose notes, the root cellar, the job tracker, the radio (story/raid.ts)
   startVisitors();
   (G.fx as KingpinFx).groundY = groundHeight; // casings land on the terrain
-  // warm-up: every shader compiled and linked now, behind the curtain (render/stage.ts warm)
+  // warm-up: every shader compiled and linked now, behind the curtain (render/stage.ts warm), with the see-through
+  // variant of every actor, the fight's first-use effects and the bullets' surface lookup made up front too
+  seeThroughAll();
+  surfaceAt(G.pp.x, G.pp.z);
+  const kit = bossWarmKit();
+  raidScene.add(...kit);
   G.stage.warm(raidScene);
+  raidScene.remove(...kit);
   setOnExtract((id, bonus) => finish(id, bonus));
   G.stage.focus.copy(G.pp); focus.copy(G.pp);
   hud.banner(entry.title ?? (DEMO ? "Exile Beach" : "Banana Grove"), G.save.raids === 0 ? "find loot, bonk bandits, get home with it" : `raid ${G.save.raids + 1}`);
