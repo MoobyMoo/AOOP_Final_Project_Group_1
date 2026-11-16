@@ -38,9 +38,9 @@ export const BOSS = {
   stunBonus: 1.25, poise: 220, poiseDrain: 12, poiseDelay: 2.5, staggerTime: 2.0, chargeStun: 2.8,
   /** the phase change: roar, radio (phase 2) or smash the drums (phase 3); he does not attack during it. His HP holds at
    *  each phase mark until the change plays (a stun can't carry him through two phases at once) */
-  roarTime: 4.5,
-  /** the first time he spots you: a 3 s stomp-and-bark intro before the first attack (the fight's opening beat) */
-  introTime: 3,
+  roarTime: 5.5,
+  /** the first time he spots you: a 4 s stomp-and-bark intro before the first attack (the fight's opening beat) */
+  introTime: 4,
   /** phase 2 opens with him supervising: he backs off to his office end of the yard and lobs a crate every 2.6 s while
    *  his Hired Guns work, for up to 18 s or until both are down (step within swipe reach and he swipes) */
   supervise: 18, superviseToss: 2.6,
