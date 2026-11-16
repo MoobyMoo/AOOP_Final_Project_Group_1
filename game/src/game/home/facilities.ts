@@ -193,9 +193,9 @@ export type CanBuild = { ok: boolean; reason: string; free: boolean; cost: numbe
 function gateReason(save: SaveV1, def: FacilityDef) {
   const missing = def.requires.filter((r) => !has(save, r));
   if (missing.length) return `Needs the ${missing.map((m) => defOf(m)!.name).join(" and ")}`;
+  if (def.netWorth && title(save) < def.netWorth) return titleReason(def.netWorth);
   if (def.unlock && !unlocked(save, def.unlock.key)) return def.unlock.reason;
   if (def.npc && !arrived(save, def.npc.id)) return def.npc.reason;
-  if (def.netWorth && title(save) < def.netWorth) return titleReason(def.netWorth);
   return "";
 }
 /** Can you pick this from the catalog? (Duckov BuilderView: count cap, prerequisites, quests, a token or the cost) */
@@ -299,28 +299,11 @@ export function pinnedPlan(save: SaveV1): Plan | null {
   const n = nextLevel(save, def.id);
   return n ? { key: k, name: `${def.name} level ${levelOf(save, def.id) + 1}`, mats: n.mats } : null;
 }
-/** item type -> how many more the pinned plan needs (only the ones still short) */
-export function planNeeds(save: SaveV1): Record<string, number> {
-  const p = pinnedPlan(save), out: Record<string, number> = {};
-  if (!p) return out;
-  for (const r of matsRows(save, p.mats)) if (r.have < r.need) out[r.id] = r.need - r.have;
-  return out;
-}
 /** pin a plan, or unpin it if it's already pinned (one at a time) */
 export function togglePin(save: SaveV1, key: string) {
   if (save.base.pin === key) delete save.base.pin;
   else save.base.pin = key;
 }
-/** the stash items the pinned plan still counts on, kept back from "Sell everything" (up to what it needs) */
-export function planKeeps(save: SaveV1, items: readonly string[]): Set<string> {
-  const p = pinnedPlan(save), keep = new Set<string>();
-  if (!p) return keep;
-  for (const [id, n] of Object.entries(p.mats)) {
-    for (const inst of items.filter((i) => itemType(i) === id).slice(0, n)) keep.add(inst);
-  }
-  return keep;
-}
-
 // ---------------------------------------------------------------- functions that depend on what's built
 /** stash slots (Duckov PlayerStorage capacity + AddPlayerStorage providers): loose loot plus stored gear */
 export function stashCapacity(save: SaveV1) {

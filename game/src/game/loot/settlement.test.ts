@@ -11,7 +11,7 @@ import { ATT_SLOTS, attachmentDef } from "./attachments";
 import { CALIBER_IDS, gunOf, noRounds, type Rounds } from "../combat/guns";
 import { craft, stashCapacity, stashUsed } from "../home/facilities";
 import { deploy, cancelDeploy, settleDeploy, destOf } from "../core/deployment";
-import { qs, accept, questStatus } from "../core/quests";
+import { qs, accept, grantArrivals, questStatus, skipTutorial } from "../core/quests";
 import { payQuest } from "../core/settlement";
 
 let checks = 0;
@@ -267,7 +267,11 @@ assert(advanceExit(EXIT_DEFS.hatch, 2, 1, { inside: true, alive: false, open: tr
 }
 { // job payouts (G1.5 row 40): pay exactly once through the ledger, at home and to a raid NPC
   const home = commitSave(migrate(null)); home.money = 10;
-  assert(qs(home).active.length === 0 && questStatus(home, "sal_roadmap") === "available", "Sal's first job (the road map) is on offer on a new save");
+  // Sal moves in when Barney's chain ends or is skipped (research/look/vault/PROGRESSION.md); not before
+  assert(questStatus(home, "sal_roadmap") === "locked", "Sal's first job waits until he has moved in");
+  skipTutorial(home);
+  assert(qs(home).active.length === 0 && questStatus(home, "sal_roadmap") === "available",
+    "Sal's first job (the road map) is on offer once he's in");
   assert(questStatus(home, "sal_office") === "locked" && !accept(home, "sal_office"), "a job with unfinished prerequisites can't be taken");
   assert(accept(home, "sal_roadmap") && !accept(home, "sal_roadmap") && questStatus(home, "sal_roadmap") === "active", "accepting is once; the job is active");
   assert(payQuest(home, "sal_roadmap") === null, "an unfinished job pays nothing");
@@ -285,8 +289,11 @@ assert(advanceExit(EXIT_DEFS.hatch, 2, 1, { inside: true, alive: false, open: tr
   commitSave(after); const back = load();
   assert(qs(back).ledger.length === 1 && back.money === 30 && payQuest(back, "sal_roadmap") === null, "a reload keeps the record and still refuses a second payout");
   // an item reward arrives with an owned identity through delivery (stash full: it waits safely, nothing is lost)
-  const flare = structuredClone(back); qs(flare).done.push("sal_office", "sal_supplies", "radio_static"); flare.base.items.push({ uid: 9, def: "radio", x: 0, z: 0, r: 0 });
-  assert(accept(flare, "radio_flare"), "the flare job is on offer once the radio desk is built");
+  const flare = structuredClone(back);
+  qs(flare).done.push("sal_office", "sal_supplies", "radio_static");
+  assert(!accept(flare, "radio_flare"), "Dial's jobs wait until he has moved in");
+  grantArrivals(flare); // Sal's radio-parts job is done: Dial moves in (core/arrivals.ts)
+  assert(accept(flare, "radio_flare"), "the flare job is on offer once Dial has moved in");
   qs(flare).notes.push("note_pirate_iou"); flare.reserved.push(own("spring"), own("spring"), own("scrap_tin"));
   flare.reserved.push(...Array.from({ length: stashCapacity(flare) - stashUsed(flare) }, () => own("coconut")));
   const fp = payQuest(flare, "radio_flare");
@@ -325,17 +332,21 @@ assert(advanceExit(EXIT_DEFS.hatch, 2, 1, { inside: true, alive: false, open: tr
 }
 { // the story bible's demo jobs pay once through the ledger (Bottle Post, the Hedge, Follow the Crate)
   const { questEvent: qev } = await import("../core/quests");
-  const home = commitSave(migrate(null)); qs(home).tutorial = "skipped";
+  const home = commitSave(migrate(null)); skipTutorial(home); // Sal moves in as the tutorial ends
   assert(accept(home, "barney_bottles"), "Bottle Post is on offer after the tutorial");
   home.reserved.push(own("empty_bottle"), own("empty_bottle"), own("empty_bottle"), own("vine_rope"));
   const m0 = home.money, b = payQuest(home, "barney_bottles");
   assert(!!b && b.save.money === m0 + 20 && b.record.consumed.length === 4 && qs(b.save).unlocks.includes("bottles:washing") && qs(b.save).unlocks.includes("prop:bottlerack"), "Bottle Post takes 3 bottles and a rope, pays 20, starts the bottles and the rack");
   assert(payQuest(b!.save, "barney_bottles") === null, "and pays once");
-  const h = b!.save; qs(h).done.push("sal_roadmap", "sal_payroll"); assert(accept(h, "sal_hedge"), "the Hedge is on offer after the payroll");
+  // Sal's chain in its real order: with two offers at a time per giver (DUCKOV_PLAYER_PAIN theme 2), the Hedge sits
+  // beside Hostile Takeover once his first three jobs and the payroll are done
+  const h = b!.save; qs(h).done.push("sal_roadmap", "sal_office", "sal_supplies", "sal_payroll");
+  assert(accept(h, "sal_hedge"), "the Hedge is on offer after the payroll");
   qev(h, { t: "note", note: "note_sal_receipt" }); qev(h, { t: "act", act: "wagerwin" });
   const hp = payQuest(h, "sal_hedge"); assert(!!hp && hp.record.money === 16 && qs(hp.save).unlocks.includes("wager:partner"), "the Hedge pays 16 and opens Partner's Line");
   assert(payQuest(hp!.save, "sal_hedge") === null, "once");
-  const c = hp!.save; qs(c).done.push("radio_static"); c.base.items.push({ uid: 77, def: "radio", x: 0, z: 0, r: 0 });
+  const c = hp!.save; qs(c).done.push("radio_static");
+  grantArrivals(c); // Sal's radio-parts job is done: Dial has moved in (he used to need a desk built)
   assert(accept(c, "dial_crate"), "Follow the Crate is on offer");
   const crate = own("warden_crate"); c.reserved.push(crate);
   qev(c, { t: "note", note: "note_crate_label" });

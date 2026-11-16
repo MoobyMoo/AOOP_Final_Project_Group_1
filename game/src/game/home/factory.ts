@@ -18,35 +18,17 @@
 import type { SaveV1 } from "../contracts";
 import { itemType, own } from "../loot/instances";
 import { itemDef } from "../loot/tables";
-import { CALIBERS, type Caliber } from "../combat/guns";
-import { TITLE, titleReason } from "../core/networth";
+import { CALIBERS } from "../combat/guns";
+import { titleReason } from "../core/networth";
 import { credit, debit, econ, note, title, type LineState } from "../core/wallet";
-import { wantedItems } from "../core/quests";
-import { has, matsOk, takeMats, type FacilityId, type Mats } from "./facilities";
+import { has, matsOk, takeMats, type Mats } from "./facilities";
+import { reservedFor } from "../core/needs";
+import { LINES, MAX_BATCHES, TIER_RATE, TRAY_RAIDS, type LineDef, type LineId } from "./lines";
 
-export type LineId = Extract<FacilityId, "ripen" | "bottler" | "scrappress" | "coupon">;
-export type LineDef = {
-  id: LineId; verb: string;
-  /** one batch: these leave the stash ... */
-  inputs: Record<string, number>;
-  /** ... and these arrive on the tray (items, cash, rounds) */
-  out: Record<string, number>; cash?: number; rounds?: { caliber: Caliber; n: number };
-  /** tier 2 and tier 3: banana cost, raid materials (research/look/vault/PROGRESSION.md section 3) and the title each needs.
-   *  Paid at once: no timer */
-  upgrade: readonly [number, number]; upgradeMats: readonly [Mats, Mats]; upgradeTitle: readonly [number, number];
-};
-/** the lines. Margins are slim on purpose (npm run sim "Factory" holds the value-add cap): base values in, a bit
- *  more out */
-export const LINES: readonly LineDef[] = [
-  { id: "ripen", verb: "ripens", inputs: { banana: 2 }, out: { premium_bunch: 1 }, upgrade: [150, 300], upgradeMats: [{ plank: 2, honey_pot: 1 }, { honey_pot: 2, old_gear: 1 }], upgradeTitle: [TITLE.associate, TITLE.manager] },
-  { id: "bottler", verb: "bottles", inputs: { banana: 2, coconut: 1 }, out: { smoothie: 2 }, upgrade: [180, 360], upgradeMats: [{ empty_bottle: 2, spring: 1 }, { empty_bottle: 2, old_gear: 1 }], upgradeTitle: [TITLE.associate, TITLE.manager] },
-  { id: "scrappress", verb: "presses", inputs: { old_gear: 1, spring: 1, scrap_tin: 1 }, out: { machine_parts: 1 }, rounds: { caliber: "ammo_rifle", n: 10 }, upgrade: [260, 520], upgradeMats: [{ old_gear: 2, scrap_tin: 2 }, { machine_parts: 2, old_gear: 2 }], upgradeTitle: [TITLE.manager, TITLE.seniorManager] },
-  { id: "coupon", verb: "prints", inputs: { paper: 3, ink: 1 }, out: {}, cash: 22, upgrade: [400, 800], upgradeMats: [{ paper: 3, ink: 1 }, { paper: 4, ink: 2 }], upgradeTitle: [TITLE.seniorManager, TITLE.director] },
-];
+export { LINES, MAX_BATCHES, TIER_RATE } from "./lines";
+export type { LineDef, LineId } from "./lines";
 export const lineOf = (id: string) => LINES.find((l) => l.id === id);
 export const isLine = (id: string): id is LineId => !!lineOf(id);
-/** batches per completed raid by tier; MAX_BATCHES caps it whatever the staffing; the tray holds TRAY_RAIDS raids' worth */
-export const TIER_RATE = [1, 2, 3] as const, MAX_BATCHES = 4, TRAY_RAIDS = 4;
 
 export function lineState(save: SaveV1, id: LineId): LineState {
   return (econ(save).lines[id] ??= { tier: 1, staff: 1, tray: [], cash: 0, rounds: 0, runs: [] });
@@ -63,10 +45,12 @@ export function batchValueAdd(def: LineDef) {
   const val = (rec: Record<string, number>) => Object.entries(rec).reduce((a, [id, n]) => a + itemDef(id).value * n, 0);
   return val(def.out) + (def.cash ?? 0) - val(def.inputs);
 }
-/** how many batches the stash can feed now (items a job still wants are kept back) */
+/** how many batches the stash can feed now. What an accepted job or your pinned plan still counts on is kept back
+ *  (core/needs.ts, the one query for "needs"; DUCKOV_PLAYER_PAIN.md F1: production never eats reserved materials) */
 export function feedable(save: SaveV1, def: LineDef) {
-  const wanted = new Set(wantedItems(save));
-  return Math.min(...Object.entries(def.inputs).map(([id, n]) => wanted.has(id) ? 0 : Math.floor(save.reserved.filter((inst) => itemType(inst) === id).length / n)));
+  const keep = reservedFor(save, ["quest", "plan"], save.reserved);
+  const free = (id: string) => save.reserved.filter((inst) => itemType(inst) === id && !keep.has(inst)).length;
+  return Math.min(...Object.entries(def.inputs).map(([id, n]) => Math.floor(free(id) / n)));
 }
 export type RunReport = { id: LineId; batches: number; made: string[]; cash: number; rounds: number; stalled?: "inputs" | "tray" | "off" };
 /** a raid settled: run every built line once for it (core/settlement.ts settleRaid). Mutates the save it's given. */

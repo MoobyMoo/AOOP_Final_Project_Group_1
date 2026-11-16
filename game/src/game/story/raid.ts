@@ -17,6 +17,8 @@ import { checkpointInventory, noteFeat } from "../core/raid-journal";
 import { debit } from "../core/wallet";
 import { accept, homeItems, qs, questEvent, questOf, questStatus, radioIn, track, trackedQuest, unlocked, wantedItems, wantsNote, type QuestNotice } from "../core/quests";
 import { payQuest } from "../core/settlement";
+import { FIRST_ROUTE, ROUTE_UNTIL } from "../home/route";
+import { has as built } from "../home/facilities";
 import { STORY_SOCKETS, inDemo } from "../world/map/grove";
 import { CLEARINGS } from "../world/layout";
 import { isNote } from "../loot/storyitems";
@@ -73,16 +75,24 @@ function wanted(type: string) {
   if (isNote(type)) return !qs(G.save).notes.includes(type) && !ownedAnywhere(type);
   return wantedItems(G.save).includes(type) && !ownedAnywhere(type);
 }
-/** containers a job needs present this raid (loot/sockets.ts selectContainers) */
+/** the first-station route is on while a plank build it feeds isn't up (home/route.ts) */
+const routeOn = () => ROUTE_UNTIL.some((id) => !built(G.save, id));
+/** containers a job or the first-station route needs present this raid (loot/sockets.ts selectContainers) */
 export function storyForced(): Set<string> {
   const out = new Set<string>();
   for (const s of STORY_SOCKETS.items) if (s.container && wanted(s.item) && (!isNote(s.item) || wantsNote(G.save, s.item))) out.add(s.container);
+  if (routeOn()) for (const stop of FIRST_ROUTE) out.add(stop.container);
   return out;
 }
-/** the story items hidden in a container (once per raid each) */
+/** the story items hidden in a container (once per raid each), and the route's guaranteed material */
 export function storyExtras(socket: string): string[] {
   const out: string[] = [];
   for (const s of STORY_SOCKETS.items) if (s.container === socket && !spawned.has(s.item) && wanted(s.item)) { spawned.add(s.item); out.push(own(s.item)); }
+  const stop = FIRST_ROUTE.find((r) => r.container === socket);
+  if (stop && routeOn() && !spawned.has(`route:${socket}`)) {
+    spawned.add(`route:${socket}`);
+    for (let k = 0; k < stop.n; k++) out.push(own(stop.item));
+  }
   return out;
 }
 

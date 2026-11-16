@@ -1,7 +1,7 @@
 import { DEFAULT_LOOK } from "../actors/look";
 import { KINGPIN } from "../combat/weapons";
 import { load, migrate, reset, save, retainKeys } from "./save";
-import { CATALOG, STARTERS, build, canBuild, checkPlace, craft, defOf, legacyBase, move, packUp, stashCapacity } from "../home/facilities";
+import { CATALOG, STARTERS, build, canBuild, checkPlace, craft, defOf, move, packUp, stashCapacity } from "../home/facilities";
 import { canDeploy, cancelDeploy, deploy, pickEntry, settleDeploy, ENTRY_POINTS } from "./deployment";
 import { startTutorial, skipTutorial, tutorialStep, questStatus as qst, advanceTutorial, tutorialRaid } from "./quests";
 import { instanceId, itemType, own, randomId } from "../loot/instances";
@@ -10,6 +10,7 @@ import "../loot/equipment.test";
 import "../loot/equipment-actions.test";
 import "../loot/search.test";
 import "../ai/boss.test";
+import "../home/progression.test";
 
 let checks = 0;
 function assert(ok: boolean, message: string): asserts ok {
@@ -189,53 +190,96 @@ assert(reset().v === 1, "Node without storage resets");
   reset(); if (prevStorage) Object.defineProperty(globalThis, "localStorage", prevStorage);
 }
 const cash = (save: { money: number }) => save.money; // read through a call: TS would narrow save.money to the last asserted literal
-{ // the buildable vault (G1.5 row 17): new saves start empty; a save from before the vault keeps the old room's stations
+{ // the buildable vault (G1.5 row 17; research/look/vault/PROGRESSION.md): new saves start empty; an old save keeps
+  // its stations, and the Fence and Sal it had become arrivals already seen
   const blank = migrate(null);
-  equal(blank.base, { v: 1, next: 1, items: [], tokens: {} }, "a new vault starts empty");
-  const old = migrate({ v: 1, raids: 4, money: 120, salMovedIn: true, upgrades: { mag: 1, pack: 0, heart: 0 }, trophies: ["golden_banana"] });
-  equal(old.base.items.map((item) => item.def), ["fence", "bench", "sal", "trophy"], "an old save keeps the Fence, the bench, Sal's board and the trophies");
+  equal(blank.base, { v: 2, next: 1, items: [], tokens: {}, levels: {} }, "a new vault starts empty");
+  equal(blank.quests!.unlocks.filter((k) => k.startsWith("npc:")), [], "nobody has moved in on a new save");
+  const old = migrate({
+    v: 1, raids: 4, money: 120, salMovedIn: true, upgrades: { mag: 1, pack: 0, heart: 0 }, trophies: ["golden_banana"],
+  });
+  equal(old.base.items.map((item) => item.def), ["bench", "trophy"], "an old save keeps the old room's bench and trophies");
+  const oldQ = old.quests!;
+  assert(["fence", "sal"].every((id) => oldQ.unlocks.includes(`npc:${id}`) && oldQ.seen.includes(`arrive:${id}`)),
+    "the old room's Fence and Sal are arrivals already seen: no scene replays");
   assert(old.salMovedIn && old.upgrades.mag === 1 && old.money === 120, "the old save's progress is untouched");
-  assert(old.base.items.every((item) => checkPlace({ ...old.base, items: old.base.items.filter((other) => other.uid !== item.uid) }, defOf(item.def)!, item.x, item.z, item.r).ok), "the migrated stations stand in valid, reachable spots");
+  const others = (uid: number) => ({ ...old.base, items: old.base.items.filter((other) => other.uid !== uid) });
+  const valid = old.base.items.every((item) => checkPlace(others(item.uid), defOf(item.def)!, item.x, item.z, item.r).ok);
+  assert(valid, "the migrated stations stand in valid, reachable spots");
   equal(migrate(JSON.parse(JSON.stringify(old))).base, old.base, "a migrated layout round-trips");
-  assert(migrate({ v: 1, base: { v: 1, next: 1, items: [], tokens: {} } }).base.items.length === 0, "an empty saved vault stays empty (not re-seeded)");
-  const legacy = legacyBase();
-  // bad layouts: unknown ids dropped, overlaps and out-of-bounds go back into storage as tokens (never lost)
+  const emptySaved = migrate({ v: 1, base: { v: 1, next: 1, items: [], tokens: {} } });
+  assert(emptySaved.base.items.length === 0, "an empty saved vault stays empty (not re-seeded)");
+  // bad layouts: unknown ids dropped, overlaps, alcoves and out-of-bounds go into storage as tokens (never lost); an old
+  // Fence's window or Sal's desk, wherever it stood, is that person's arrival
   const messy = migrate({ v: 1, base: { v: 1, next: 9, tokens: { press: 1, nope: 3, med: -2 }, items: [
-    { uid: 1, def: "fence", x: -13, z: -12, r: 0 }, { uid: 2, def: "bench", x: -12, z: -12, r: 0 }, { uid: 3, def: "sal", x: 99, z: 0, r: 0 },
-    { uid: 4, def: "unicorn", x: 0, z: 0, r: 0 }, { uid: 1, def: "plant", x: 10, z: 10, r: 7 }, { uid: 5, def: "plant", x: 12, z: 10, r: 1 }] } });
-  equal(messy.base.items.map((item) => item.def), ["fence", "plant"], "only valid placements stay built");
-  equal(messy.base.tokens, { press: 1, bench: 1, sal: 1, plant: 1 }, "overlapping and out-of-bounds facilities go into storage");
+    { uid: 1, def: "fence", x: -13, z: -12, r: 0 }, { uid: 2, def: "bench", x: -12, z: -12, r: 0 },
+    { uid: 3, def: "sal", x: 99, z: 0, r: 0 }, { uid: 4, def: "unicorn", x: 0, z: 0, r: 0 },
+    { uid: 1, def: "plant", x: 10, z: 10, r: 7 }, { uid: 5, def: "plant", x: 12, z: 10, r: 1 },
+  ] } });
+  equal(messy.base.items.map((item) => item.def), ["plant"], "only valid placements stay built");
+  equal(messy.base.tokens, { press: 1, bench: 1, plant: 1 }, "overlaps, alcove cells and bad cells go into storage");
+  assert(["fence", "sal"].every((id) => messy.quests!.seen.includes(`arrive:${id}`)), "built NPC stations became arrivals");
   assert(messy.base.next > Math.max(...messy.base.items.map((item) => item.uid)), "the uid counter stays ahead");
-  void legacy;
-  // the build transaction: a token pays first, otherwise money, exactly once; moving is free; packing up returns a token
-  const s = migrate(null); s.money = 100;
-  assert(!build(s, "fence", -1, -9, 0).ok && cash(s) === 100 && s.base.items.length === 0, "blocked placement charges nothing (the pod's landing spot)");
-  assert(build(s, "sal", 4, -4, 0).ok && cash(s) === 70, "Sal's desk costs 30");
-  assert(!canBuild(s, "sal").ok, "max count 1");
+  // the build transaction: a token pays first, otherwise bananas and materials together, exactly once; moving is free;
+  // packing up returns a token
+  const s = migrate(null);
+  s.money = 100;
+  assert(!canBuild(s, "bench").ok && canBuild(s, "bench").reason === "Needs materials", "the workbench needs its planks");
+  s.reserved.push(own("plank"), own("plank"), own("plank"));
+  const held = () => s.reserved.length;
+  assert(!build(s, "bench", -1, -9, 0).ok && cash(s) === 100 && held() === 3, "blocked spot charges nothing");
+  assert(build(s, "bench", 4, -4, 0).ok && cash(s) === 85 && held() === 1, "the workbench: 15 and 2 planks");
+  assert(!canBuild(s, "bench").ok, "max count 1");
   assert(!canBuild(s, "press").ok && canBuild(s, "press").reason.includes("Generator"), "the press needs the generator");
   const uid = s.base.items[0].uid;
-  assert(move(s, uid, 4, 2, 1).ok && cash(s) === 70 && s.base.items[0].r === 1, "moving is free");
-  assert(packUp(s, uid).ok && s.base.tokens.sal === 1 && cash(s) === 70 && !s.base.items.length, "packing up returns one token, no money");
-  assert(canBuild(s, "sal").free && build(s, "sal", 4, 2, 0).ok && cash(s) === 70 && !s.base.tokens.sal, "placing from storage is free and uses the token");
-  s.money = 0; assert(!canBuild(s, "trophy").ok && !build(s, "trophy", 8, 2, 0).ok && cash(s) === 0, "can't build what you can't afford");
-  assert(CATALOG.filter((def) => def.station === "sell" || def.station === "bench").every((def) => def.cost === 0), "the stations a new vault needs are free");
+  assert(move(s, uid, 4, 2, 1).ok && cash(s) === 85 && s.base.items[0].r === 1, "moving is free");
+  assert(packUp(s, uid).ok && s.base.tokens.bench === 1 && cash(s) === 85, "packing up returns one token, no refund");
+  s.reserved = [];
+  const fromStorage = canBuild(s, "bench").free && build(s, "bench", 4, 2, 0).ok;
+  assert(fromStorage && cash(s) === 85 && !s.base.tokens.bench, "placing from storage is free: no bananas, no materials");
+  s.money = 0;
+  assert(!canBuild(s, "shelf").ok && !build(s, "shelf", 8, 2, 0).ok && cash(s) === 0, "can't build what you can't afford");
+  const first = defOf("bench")!;
+  assert(first.cost <= 20 && Object.keys(first.mats).length === 1 && Object.values(first.mats)[0] === 2,
+    "the first build is Duckov's basic workshop: a small price and 2 of one material (SYSTEMS_PORT H02 #01)");
+  assert(!CATALOG.some((def) => def.station === "sell" || def.station === "sal" || def.station === "radio"),
+    "the Fence, Sal and Dial are never player builds: they move in");
   // walkway rule: walling in a station is refused
-  const w = migrate(null); w.money = 999;
-  assert(build(w, "fence", -6, 0, 0).ok, "fence placed");
-  assert(checkPlace(w.base, defOf("stash")!, -6, 2, 0).ok, "a station needs only part of its front row free");
-  assert(!checkPlace(w.base, defOf("desk")!, -6, 2, 0).ok && checkPlace(w.base, defOf("desk")!, -6, 2, 0).reason.includes("Fence"), "covering a station's whole front row is refused");
+  const w = migrate(null);
+  w.money = 999;
+  w.reserved = ["plank", "plank", "plank", "plank", "plank"].map(own);
+  assert(build(w, "bench", -6, 0, 0).ok, "workbench placed");
+  assert(checkPlace(w.base, defOf("stash")!, -5, 2, 0).ok, "a station needs only part of its front row free");
+  const desk = checkPlace(w.base, defOf("desk")!, -6, 2, 0);
+  assert(!desk.ok && desk.reason.includes("Workbench"), "covering a station's whole front row is refused");
   // stash capacity and crafting: atomic, inputs from the stash
-  const c = migrate(null); c.money = 999; c.reserved = ["vine_rope", "banana", "banana", "spring"];
+  const c = migrate(null);
+  c.money = 999;
+  const mats = { plank: 2, vine_rope: 4, honey_pot: 1, scrap_tin: 4, spring: 3, old_gear: 3 };
+  c.reserved = Object.entries(mats).flatMap(([id, n]) => Array.from({ length: n }, () => own(id)));
+  c.reserved.push(...["banana", "banana", "spring"].map(own));
   assert(!craft(c, "bandage"), "no kiosk, no craft");
-  build(c, "med", 4, 4, 0); assert(craft(c, "bandage") && c.reserved.filter((inst) => itemType(inst) === "bandage").length === 2 && !c.reserved.includes("vine_rope"), "a vine rope makes two bandages");
-  build(c, "press", 8, 4, 0);
-  assert(!c.base.items.some((item) => item.def === "press"), "the press can't be built without power");
-  build(c, "generator", 12, 4, 0); build(c, "press", 8, 4, 0);
-  assert(!c.base.items.some((item) => item.def === "press") && canBuild(c, "press").reason.includes("Gang Frequencies"), "the press blueprint comes from a job (G1.5 row 40)");
-  c.quests!.unlocks.push("fac:press"); build(c, "press", 8, 4, 0); const ammo = c.ammo.ammo45;
-  assert(craft(c, "rounds8") && c.ammo.ammo45 === ammo + 8 && !c.reserved.includes("spring"), "a spring presses 8 rounds");
-  assert(stashCapacity(c) === 24 && (build(c, "stash", -6, 6, 0), stashCapacity(c)) === 36, "a safe-deposit wall adds 12 slots");
-  c.reserved = Array(36).fill("banana"); c.locker = []; assert(!craft(c, "smoothie") || c.reserved.length <= 36, "crafting respects the stash");
+  assert(!build(c, "med", 4, 4, 0).ok && canBuild(c, "med").reason.includes("Workbench"), "the kiosk needs the bench");
+  build(c, "bench", -8, 4, 0);
+  assert(build(c, "med", 4, 4, 0).ok, "the kiosk: bench first, then bananas, rope and honey");
+  const bandages = () => c.reserved.filter((inst) => itemType(inst) === "bandage").length;
+  assert(craft(c, "bandage") && bandages() === 2, "a vine rope makes two bandages");
+  assert(!canBuild(c, "generator").ok && canBuild(c, "generator").reason.includes("Dial"), "Dial wires the generator");
+  c.quests!.unlocks.push("npc:radio");
+  assert(build(c, "generator", 12, 4, 0).ok, "the generator once Dial has moved in");
+  assert(!canBuild(c, "press").ok && canBuild(c, "press").reason.includes("Gang Frequencies"), "the press blueprint comes from a job");
+  c.quests!.unlocks.push("fac:press");
+  assert(build(c, "press", 8, 4, 0).ok, "the press with its blueprint");
+  const ammo = c.ammo.ammo45;
+  assert(craft(c, "rounds8") && c.ammo.ammo45 === ammo + 8, "a spring presses 8 rounds");
+  assert(stashCapacity(c) === 24, "24 stash slots to start");
+  c.reserved.push(...["plank", "plank", "vine_rope"].map(own));
+  assert(build(c, "shelf", -12, 6, 0).ok && stashCapacity(c) === 32, "the supply shelves add 8");
+  c.reserved.push(...["scrap_tin", "scrap_tin", "old_gear"].map(own));
+  assert(build(c, "stash", -6, 8, 0).ok && stashCapacity(c) === 44, "a safe-deposit wall adds 12");
+  c.reserved = Array(44).fill("banana");
+  c.locker = [];
+  assert(!craft(c, "smoothie") || c.reserved.length <= 44, "crafting respects the stash");
   assert(STARTERS.every((starter) => !CATALOG.some((def) => def.id === (starter.id as string))), "starters are not buildable");
 }
 { // deploying (G1.5 row 33): the plantation road opens after one return; the fare is paid once
@@ -265,7 +309,9 @@ const cash = (save: { money: number }) => save.money; // read through a call: TS
   equal({ intro: fresh.quests!.intro, active: fresh.quests!.active, done: fresh.quests!.done, unlocks: fresh.quests!.unlocks }, { intro: false, active: [], done: [], unlocks: [] }, "a new save has no jobs and the intro to come");
   const old = migrate({ v: 1, raids: 6, money: 50, lookDone: true, salMovedIn: true, stats: { extracts: 3, bonkOuts: 1, best: 90 } });
   assert(old.quests!.intro && ["sal_roadmap", "sal_office", "sal_supplies"].every((id) => old.quests!.done.includes(id)), "an old save where Sal moved in counts his first three jobs done; no intro");
-  assert(old.quests!.unlocks.includes("dest:plantation") && old.quests!.unlocks.includes("fac:radio") && canDeploy("plantation", old).ok, "an old save that had made a return keeps the plantation road; the radio blueprint comes with Sal");
+  assert(old.quests!.unlocks.includes("dest:plantation") && canDeploy("plantation", old).ok,
+    "an old save that had made a return keeps the plantation road");
+  assert(old.quests!.unlocks.includes("npc:radio"), "Sal's radio-parts job done: Dial has moved in (he used to need a desk built)");
   const early = migrate({ v: 1, raids: 0, money: 0, lookDone: false });
   assert(!early.quests!.intro && !early.quests!.unlocks.includes("dest:plantation"), "a save that never played still gets the intro, no free routes");
   const messy = migrate({ v: 1, quests: { v: 1, intro: true, active: ["sal_roadmap", "nope", "sal_office"], done: ["sal_office"], tracked: "nope", progress: { "sal_office/0": 9, "x/1": 2, "radio_gang/0": -1 }, notes: ["note_gang_dues", 3], unlocks: ["dest:plantation"], seen: [], counted: [], ledger: [{ quest: "sal_payroll", at: "home", consumed: [], granted: [], money: 120, unlocks: [] }] } });
@@ -296,7 +342,7 @@ const cash = (save: { money: number }) => save.money; // read through a call: TS
 { // Uncle Barney's tutorial in the save (G1.5 row 51): new players get it, saves with progress skip it
   const fresh = migrate(null);
   assert(fresh.quests!.tutorial === "new" && !tutorialStep(fresh), "a new save: the tutorial waits for the arrival");
-  assert(qst(fresh, "sal_roadmap") === "available", "before it starts (tests, ?notutorial) Sal's first job is open");
+  assert(qst(fresh, "sal_roadmap") === "locked", "before it starts Sal hasn't moved in: his first job waits for him");
   assert(startTutorial(fresh) && (fresh.quests!.tutorial as string) === "on" && tutorialStep(fresh)?.id === "barney_legs" && fresh.quests!.tracked === "barney_legs", "arriving starts it: step 1 taken and tracked");
   assert(!startTutorial(fresh), "it starts once");
   assert(qst(fresh, "sal_roadmap") === "locked", "Sal's work waits while Barney teaches");

@@ -19,9 +19,10 @@ import { itemType } from "../loot/instances";
 import { TIERS, TIER_KEYS, tierQuality } from "../loot/tiers";
 import { TITLES, titleName } from "../core/networth";
 import { econ, lifetime, markReviewed, pendingReview, title } from "../core/wallet";
-import { CATALOG, has, matsRows, planKeeps, type Mats } from "./facilities";
+import { CATALOG, has, matsRows, type Mats } from "./facilities";
+import { reservedFor } from "../core/needs";
 import { LINES, canUpgrade, collectLine, feedable, isLine, lineOf, lineRate, lineState, recipeText, toggleLine, trayCap, trayBatches, upgradeLine, type LineId } from "./factory";
-import { arrived, questOf, unlocked } from "../core/quests";
+import { arrived, unlocked } from "../core/quests";
 import { WAGERS, STAKES, cancelWager, haulOffer, oddsLabel, payoutFor, placeWager, rollDouble, wagerOf, winChance, type Game } from "../core/gamble";
 import { LOCKBOXES, canOpen, isLockbox, lockboxOf, oddsRows, openLockbox } from "../loot/lockbox";
 import { marketMovers, marketPrice } from "../loot/market";
@@ -99,16 +100,17 @@ export function wagerRowsHtml() {
 }
 
 // ---------------------------------------------------------------- the Fence: lockboxes and today's prices
-/** what "Sell everything" takes: not keys or lockboxes, and not what an active job or your pinned plan still needs (the
- *  pain research: players lost quest and build materials to a sell-all, DUCKOV_YOUTUBE_PAIN.md theme 2) */
-export const sellable = (sv = G.save) => { const keep = keptBack(sv); return sv.reserved.filter((i) => { const k = itemDef(i).kind; return k !== "key" && k !== "lockbox" && !keep.has(i); }); };
-/** the stash items held back from a sale: up to what each active fetch task and the pinned plan still needs */
-export function keptBack(sv = G.save): Set<string> {
-  const keep = planKeeps(sv, sv.reserved), need = new Map<string, number>();
-  for (const qid of sv.quests?.active ?? []) for (const t of questOf(qid)?.tasks ?? []) if (t.t === "fetch") need.set(t.item, (need.get(t.item) ?? 0) + t.n);
-  for (const [id, n] of need) sv.reserved.filter((i) => itemType(i) === id && !keep.has(i)).slice(0, n).forEach((i) => keep.add(i));
-  return keep;
+/** what "Sell everything" takes: not keys or lockboxes, and not what an accepted job or your pinned plan still counts
+ *  on (core/needs.ts; DUCKOV_PLAYER_PAIN.md F1: a sale never silently eats reserved materials) */
+export function sellable(sv = G.save) {
+  const keep = keptBack(sv);
+  return sv.reserved.filter((i) => {
+    const k = itemDef(i).kind;
+    return k !== "key" && k !== "lockbox" && !keep.has(i);
+  });
 }
+/** the stash items held back from a sale */
+export const keptBack = (sv = G.save) => reservedFor(sv, ["quest", "plan"], sv.reserved);
 export function fenceCell(inst: string) {
   const d = itemDef(inst), p = marketPrice(G.save, inst), moved = p !== d.value;
   return `<div class="cell${moved ? (p > d.value ? " mup" : " mdown") : ""}" style="--rar:var(--rar-${d.rarity})" title="${esc(d.name)}${moved ? ` (base ${d.value})` : ""}">${iconHtml(inst, 54)}<span class="v">${p}</span></div>`;

@@ -13,6 +13,7 @@
 // is de-duplicated per raid (extracts by settlement id; knockouts by enemy id inside the raid that saw them).
 import type { SaveV1 } from "../contracts";
 import { itemType } from "../loot/instances";
+import { ARRIVALS, MOVERS, type ArrivalRule, type Mover } from "./arrivals";
 
 export type NpcId = "sal" | "fence" | "radio" | "keeper" | "barney";
 export type KoKind = "wild" | "bandit" | "brute" | "boss" | "any";
@@ -43,6 +44,8 @@ export type QuestDef = {
   turnIn: "home" | "raid" | "auto";
   /** a tutorial step (Uncle Barney's intro chain): accepted and paid automatically, in order */
   tutorial?: boolean;
+  /** the critical path (STORY_BIBLE.md section 7, starred): always offered, never held back by the side-job cap */
+  main?: boolean;
   /** offered only once Barney's tutorial is finished or skipped (his own jobs after it) */
   afterTutorial?: boolean;
   /** lines for when every task but the last is done (a quest with a scripted last step: Follow the Crate) */
@@ -123,7 +126,7 @@ export const QUESTS: QuestDef[] = [
     done: ["That's the whole lesson. The rest is just bigger numbers.", "That's Sal on the stairs. He'll have work. Count your fingers after you shake his hand.", "Here: my old ledger. Island tips. It's in your Notes."],
     tasks: [{ t: "build", facility: "bench", text: "Build the Back-Office Workbench (B, or the blueprint desk)" }],
     rewards: [{ t: "money", n: 10 }, { t: "unlock", key: "codex:barney", text: "Barney's ledger of island tips (Notes)" }], hint: "Press B or use the blueprint desk. Pick the workbench, aim at the floor, click." },
-  { id: "sal_roadmap", giver: "sal", title: "Scout the Plantation Road", turnIn: "home", requires: [],
+  { id: "sal_roadmap", main: true, giver: "sal", title: "Scout the Plantation Road", turnIn: "home", requires: [],
     brief: "Find the foreman's road map in the beach checkpoint's guard hut and bring it home to Sal.",
     offer: ["New fish! Name's Sal. Smuggler, fixer, notary. Mostly smuggler.", "The pod only flies where we've got a map. The foreman's guards keep one in their hut up the beach road.", "Coat pocket, if I know guards. Grab it, grab anything else, and get home down the hatch."],
     progress: "Guard hut, coat on the wall, map in the coat. Guards are predictable. That's why they're guards.",
@@ -131,7 +134,7 @@ export const QUESTS: QuestDef[] = [
     tasks: [{ t: "fetch", item: "road_map", n: 1, text: "The foreman's road map in your stash", where: "the guard's coat in the checkpoint hut, north of the hatch" }],
     rewards: [{ t: "unlock", key: "dest:plantation", text: "Old Plantation Road on the Banana Express" }, { t: "money", n: 20 }],
     hint: "Road map's in the checkpoint guard's coat. The hut's just up the road from the hatch." },
-  { id: "sal_office", giver: "sal", title: "Office Space", turnIn: "home", requires: ["sal_roadmap"],
+  { id: "sal_office", main: true, giver: "sal", title: "Office Space", turnIn: "home", requires: ["sal_roadmap"],
     brief: "Take the pod to the Old Plantation Road and come home, then build some Supply Shelves.",
     offer: ["Rule one: the island pays whoever gets home. Rule two: further out pays more.", "Take the pod inland, come back alive. Sell what you bring at the Fence.", "Then build yourself some shelves. Bigger hauls need somewhere to live. I don't store other people's loot. Liability."],
     progress: "Pod, plantation road, hatch, shelves. In that order. Write it on your hand.",
@@ -142,7 +145,7 @@ export const QUESTS: QuestDef[] = [
     ],
     rewards: [{ t: "money", n: 25 }],
     hint: "Further from the hatch means better crates. It also means further to run. Run anyway." },
-  { id: "sal_supplies", giver: "sal", title: "Office Supplies", turnIn: "home", requires: ["sal_office"],
+  { id: "sal_supplies", main: true, giver: "sal", title: "Office Supplies", turnIn: "home", requires: ["sal_office"],
     brief: "Bring Sal 3 Vine Rope and 1 Old Gear: an aerial and a tuning knob for his cousin's radio.",
     offer: ["My cousin's moving down. Runs a radio. Needs an aerial and a tuning knob.", "Three vine ropes, one old gear. Don't ask what for. Fine: a radio. Don't tell him I'm looking after him."],
     progress: "Rope and a gear. Crates, toolboxes, bandit pockets. Be creative.",
@@ -153,7 +156,7 @@ export const QUESTS: QuestDef[] = [
     ],
     rewards: [{ t: "money", n: 40 }, { t: "unlock", key: "flag:salMovedIn", text: "Sal's shop opens" }, { t: "unlock", key: "npc:radio", text: "Dial moves in with his radio desk" }, { t: "unlock", key: "fac:bottler", text: "Smoothie Bottling Line blueprint" }],
     hint: "Vine rope turns up in sacks and crates. Old gears live in toolboxes." },
-  { id: "radio_static", giver: "radio", title: "Static on the Line", turnIn: "home", requires: ["sal_supplies"],
+  { id: "radio_static", main: true, giver: "radio", title: "Static on the Line", turnIn: "home", requires: ["sal_supplies"],
     brief: "Visit the Old Plantation and read the foreman's real ledger in the plantation office.",
     offer: ["...copy. Name's Dial. I hear everything on this island.", "The foreman keeps two ledgers. Find the honest one.", "Kidding. There's no honest one. Read it anyway."],
     progress: "The office is in the farmhouse. The safe is in the office. The ledger is in the safe. Then the guards are in your face.",
@@ -184,7 +187,7 @@ export const QUESTS: QuestDef[] = [
     ],
     rewards: [{ t: "item", item: "cove_flare", n: 1 }, { t: "money", n: 15 }, { t: "unlock", key: "stock:att_sight_holo", text: "Sal sells holo sights" }, { t: "unlock", key: "fac:scrappress", text: "Scrap Press blueprint" }],
     hint: "The IOU is at the smugglers' picnic, far west along the beach. Scrap tin hides in junk heaps." },
-  { id: "sal_payroll", giver: "sal", title: "The Foreman's Payroll", turnIn: "home", requires: ["sal_roadmap"],
+  { id: "sal_payroll", main: true, giver: "sal", title: "The Foreman's Payroll", turnIn: "home", requires: ["sal_roadmap"],
     brief: "Bonk Foreman Knucklebark in his loading yard and come home.",
     offer: ["Foreman Knucklebark runs the loading yard and pays his gorillas in bananas.", "Our bananas. Island bananas. Bonk him and the payroll's ours."],
     progress: "The yard's north of the palms on the road to the plantation. He's big. Aim for the head. It's also big.",
@@ -239,7 +242,7 @@ export const QUESTS: QuestDef[] = [
     done: ["There. Today's prices, in chalk. Put the board anywhere.", "Have you considered a smaller, quieter number?"],
     tasks: [{ t: "fetch", item: "paper", n: 2, text: "Office Paper in your stash", where: "desks, filing and junk heaps" }],
     rewards: [{ t: "money", n: 25 }, { t: "unlock", key: "fac:market", text: "Market Board blueprint" }] },
-  { id: "dial_crate", giver: "radio", title: "Follow the Crate", turnIn: "auto", requires: ["radio_static", "sal_payroll"],
+  { id: "dial_crate", main: true, giver: "radio", title: "Follow the Crate", turnIn: "auto", requires: ["radio_static", "sal_payroll"],
     brief: "Bring home the Warden's crate from the loading yard and read its label. Then see where it thinks it's going.",
     offer: ["That ledger. 'The Warden's cut, one crate a week.' I've been on her channel all morning.", "She's never had a crate. Not one. Twenty years.", "There's one on the loading dock now. Bring it home. I want to see where it thinks it's going."],
     progress: "It's heavy? It's twenty years of somebody's lunch money. Lift with your knees.",
@@ -323,24 +326,36 @@ export const unlocked = (save: SaveV1, key: string) => qs(save).unlocks.includes
 export function isBuilt(save: SaveV1, facility: string) { return save.base.items.some((i) => i.def === facility); }
 
 // ---------------------------------------------------------------- who has moved in (research/look/vault/PROGRESSION.md)
-/** the people who move into the vault, in arrival order (Barney was always there; the Keeper lives in the mangrove) */
-export const MOVERS = ["fence", "sal", "radio"] as const;
-export type Mover = typeof MOVERS[number];
-export const arrived = (save: SaveV1, id: NpcId) => id === "barney" || id === "keeper" || qs(save).unlocks.includes(`npc:${id}`);
-/** the move-in rules: the Fence after your first extraction (you have loot to sell), Sal when Barney's chain ends or is
- *  skipped, Dial when Sal's "Office Supplies" (the radio parts) is handed in. Grants any that are due (saved in
- *  unlocks); returns the new ones */
+export type { Mover } from "./arrivals";
+export const arrived = (save: SaveV1, id: NpcId) =>
+  id === "barney" || id === "keeper" || qs(save).unlocks.includes(`npc:${id}`);
+/** is an arrival rule met on this save (core/arrivals.ts) */
+function ruleMet(save: SaveV1, rule: ArrivalRule) {
+  const s = qs(save);
+  if (rule.t === "extracts") return save.stats.extracts >= rule.n;
+  if (rule.t === "tutorialOver") return s.tutorial === "done" || s.tutorial === "skipped";
+  return s.done.includes(rule.id);
+}
+/** grant every arrival whose rule is met (saved in unlocks); returns the new ones */
 export function grantArrivals(save: SaveV1): Mover[] {
   const s = qs(save), out: Mover[] = [];
-  const due = (id: Mover, ok: boolean) => { if (ok && !s.unlocks.includes(`npc:${id}`)) { s.unlocks.push(`npc:${id}`); out.push(id); } };
-  due("fence", save.stats.extracts > 0);
-  due("sal", s.tutorial === "done" || s.tutorial === "skipped");
-  due("radio", s.done.includes("sal_supplies"));
+  for (const a of ARRIVALS) {
+    const key = `npc:${a.id}`;
+    if (s.unlocks.includes(key) || !ruleMet(save, a.rule)) continue;
+    s.unlocks.push(key);
+    out.push(a.id);
+  }
   return out;
 }
 /** the next arrival scene still to play (each plays once: quests.seen "arrive:<id>") */
-export const arrivalPending = (save: SaveV1): Mover | null => MOVERS.find((id) => arrived(save, id) && !qs(save).seen.includes(`arrive:${id}`)) ?? null;
-export const markArrived = (save: SaveV1, id: Mover) => { const s = qs(save); if (!s.seen.includes(`arrive:${id}`)) s.seen.push(`arrive:${id}`); };
+export function arrivalPending(save: SaveV1): Mover | null {
+  const seen = qs(save).seen;
+  return MOVERS.find((id) => arrived(save, id) && !seen.includes(`arrive:${id}`)) ?? null;
+}
+export function markArrived(save: SaveV1, id: Mover) {
+  const s = qs(save);
+  if (!s.seen.includes(`arrive:${id}`)) s.seen.push(`arrive:${id}`);
+}
 /** the Radio Operator is in once he's moved in (Sal's "Office Supplies" brings him) */
 export const radioIn = (save: SaveV1) => arrived(save, "radio");
 
@@ -372,13 +387,19 @@ export function questStatus(save: SaveV1, id: string, items?: readonly string[])
   if (s.active.includes(id)) return q.tasks.every((_, i) => taskProgress(save, q, i, items).ok) ? "ready" : "active";
   return meetsPrereqs(save, q) ? "available" : "locked";
 }
-/** at most this many new jobs on offer from one giver at a time (DUCKOV_YOUTUBE_PAIN.md: early quest overload, 10 of 20
- *  videos; the story bible's two parallel threads per giver) */
+/** at most this many side jobs on offer from one giver at a time (DUCKOV_YOUTUBE_PAIN.md: early quest overload, 10 of
+ *  20 videos; the story bible's two parallel threads per giver). The critical path is never held back */
 export const OFFERS_PER_GIVER = 2;
-/** the giver's jobs in the order to show them: ready first, then active, then the next ones on offer (two at most) */
+/** the giver's jobs in the order to show them: ready first, then active, then the ones on offer (the critical path,
+ *  and two side jobs at most) */
 export function jobsOf(save: SaveV1, giver: NpcId, items?: readonly string[]) {
   let offers = 0;
-  return QUESTS.filter((q) => q.giver === giver).map((q) => ({ q, st: questStatus(save, q.id, items) })).filter((j) => j.st !== "locked" && (j.st !== "available" || offers++ < OFFERS_PER_GIVER));
+  const shown = (j: { q: QuestDef; st: QuestStatus }) => {
+    if (j.st === "locked") return false;
+    if (j.st !== "available" || j.q.main) return true;
+    return offers++ < OFFERS_PER_GIVER;
+  };
+  return QUESTS.filter((q) => q.giver === giver).map((q) => ({ q, st: questStatus(save, q.id, items) })).filter(shown);
 }
 /** take a job (Duckov: the quest giver's accept). Tracks it if nothing else is tracked. */
 export function accept(save: SaveV1, id: string): boolean {
@@ -457,7 +478,12 @@ export function startTutorial(save: SaveV1) {
 export function advanceTutorial(save: SaveV1) {
   const s = qs(save); if (s.tutorial !== "on") return null;
   const next = TUTORIAL.find((q) => !s.done.includes(q.id));
-  if (!next) { s.tutorial = "done"; s.tracked = s.active[0] ?? null; return null; }
+  if (!next) {
+    s.tutorial = "done";
+    s.tracked = s.active[0] ?? null;
+    grantArrivals(save); // Barney's chain is over: Sal moves in (core/arrivals.ts)
+    return null;
+  }
   if (!s.active.includes(next.id)) accept(save, next.id);
   return next;
 }
@@ -467,6 +493,7 @@ export function skipTutorial(save: SaveV1) {
   s.active = s.active.filter((id) => !questOf(id)?.tutorial); s.tutorial = "skipped";
   if (!s.unlocks.includes("codex:barney")) s.unlocks.push("codex:barney");
   if (s.tracked && !s.active.includes(s.tracked)) s.tracked = s.active[0] ?? null;
+  grantArrivals(save); // skipped is over too: Sal moves in
   return true;
 }
 /** the tutorial's first raid runs safer (story/tutorial.ts thins the monkeys near the spawn; G.tutorialRaid is the flag

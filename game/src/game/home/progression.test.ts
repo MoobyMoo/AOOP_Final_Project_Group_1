@@ -1,0 +1,189 @@
+// The vault that grows with you (research/look/vault/PROGRESSION.md): the start state, the arrivals, material builds
+// and paid levels, the one needs query, the first-station route, the old-save migration, and the golden-path timeline
+// walked as a gate graph (no soft-locks; the arc ends inside 45-60 minutes). Run by npm run test:save.
+import { migrate } from "../core/save";
+import {
+  arrived, arrivalPending, grantArrivals, jobsOf, markArrived, qs, questOf, skipTutorial, startTutorial, QUESTS,
+  OFFERS_PER_GIVER,
+} from "../core/quests";
+import { ARRIVALS, MOVERS } from "../core/arrivals";
+import { allNeeds, needsOf, owned, reservedFor, shortfall } from "../core/needs";
+import { itemType, own } from "../loot/instances";
+import {
+  AREA, ALCOVES, CATALOG, STARTERS, build, canLevel, checkPlace, defOf, levelOf, levelUp, packUp,
+  pinnedPlan, reservedCells, stashCapacity, togglePin, walkBlocked,
+} from "./facilities";
+import { feedable } from "./factory";
+import { LINES } from "./lines";
+import { FIRST_ROUTE, ROUTE_UNTIL } from "./route";
+import { DEMO_END_QUEST, DEMO_MINUTES, TIMELINE } from "./timeline";
+import { CONTAINER_SOCKETS, inDemo } from "../world/map/grove";
+import type { SaveV1 } from "../contracts";
+
+let checks = 0;
+function assert(ok: unknown, message: string): asserts ok {
+  checks++;
+  if (!ok) throw new Error(`progression: ${message}`);
+}
+const give = (s: SaveV1, mats: Record<string, number>) => {
+  for (const [id, n] of Object.entries(mats)) for (let k = 0; k < n; k++) s.reserved.push(own(id));
+};
+const count = (s: SaveV1, id: string) => s.reserved.filter((inst) => itemType(inst) === id).length;
+const cash = (s: SaveV1) => s.money; // read through a call: TS would narrow s.money to the last asserted literal
+
+{ // the start state: the arrival corner only, nobody moved in, at least 90% of the lot vacant (POLISH_FINDINGS 11)
+  const s = migrate(null);
+  const lot = (AREA.maxX - AREA.minX + 1) * (AREA.maxZ - AREA.minZ + 1);
+  const used = STARTERS.reduce((n, st) => n + st.w * st.d, 0);
+  assert(s.base.items.length === 0 && (lot - used) / lot >= 0.9, `the lot starts at least 90% vacant (${used}/${lot})`);
+  assert(MOVERS.every((id) => !arrived(s, id)) && arrived(s, "barney"), "only Barney is home at minute one");
+  assert(walkBlocked(s).size === used, "empty alcoves are walkable floor");
+  assert(reservedCells(s).length === ALCOVES.reduce((n, a) => n + a.w * a.d, 0), "every alcove is reserved");
+  const fence = ALCOVES.find((a) => a.id === "fence")!, bench = defOf("bench")!;
+  const onAlcove = checkPlace(s.base, bench, fence.x, fence.z, 0);
+  assert(!onAlcove.ok && onAlcove.reason === "Reserved for the Fence's window", "an alcove can't be built on");
+}
+{ // arrivals: the rules in core/arrivals.ts, granted once, played once, per save
+  const s = migrate(null);
+  assert(grantArrivals(s).length === 0, "nothing is due on a new save");
+  s.stats.extracts = 1;
+  assert(grantArrivals(s).join() === "fence" && arrivalPending(s) === "fence", "the first extraction brings the Fence");
+  markArrived(s, "fence");
+  assert(arrivalPending(s) === null && grantArrivals(s).length === 0, "his scene plays once");
+  assert(walkBlocked(s).size > reservedCells(migrate(null)).length, "his alcove blocks walking once he's in");
+  assert(startTutorial(s) && skipTutorial(s) && arrived(s, "sal"), "skipping Barney's chain brings Sal");
+  qs(s).done.push("sal_supplies");
+  assert(grantArrivals(s).join() === "radio", "Sal's radio-parts job brings Dial");
+  const other = migrate(null);
+  assert(!arrived(other, "fence") && !arrived(other, "sal"), "arrivals are per save, never global");
+  assert(ARRIVALS.every((a) => a.line.length > 0 && MOVERS.includes(a.id)), "every arrival has a line");
+}
+{ // builds and levels: bananas and materials together, at once (no timers); the level stays with the type
+  const s = migrate(null);
+  s.money = 500;
+  give(s, { plank: 2 });
+  assert(build(s, "bench", 4, -4, 0).ok && count(s, "plank") === 0 && cash(s) === 485, "the workbench takes 15 and 2 planks");
+  const ledger = s.econ!.ledger.at(-1)!;
+  assert(ledger.k === "build" && ledger.in?.length === 2, "the materials leave a ledger entry with their instances");
+  assert(!canLevel(s, "bench").ok && canLevel(s, "bench").reason === "Needs materials", "level 2 needs its materials");
+  give(s, { spring: 2, old_gear: 1 });
+  assert(levelUp(s, "bench") && levelOf(s, "bench") === 2 && cash(s) === 425, "level 2 is paid at once");
+  const uid = s.base.items[0].uid;
+  assert(packUp(s, uid).ok && levelOf(s, "bench") === 2, "packing up keeps the level");
+  give(s, { plank: 2, vine_rope: 1 });
+  assert(build(s, "shelf", -8, 4, 0).ok && stashCapacity(s) === 32, "shelves level 1: +8");
+  give(s, { plank: 2, scrap_tin: 2 });
+  assert(levelUp(s, "shelf") && stashCapacity(s) === 40, "shelves level 2: +8 more");
+  for (const def of CATALOG) {
+    const bills = [def.mats, ...(def.levels ?? []).map((l) => l.mats)];
+    assert(bills.every((m) => Object.keys(m).length >= 1 && Object.keys(m).length <= 4), `${def.id}: 1-4 materials a bill`);
+  }
+  for (const line of LINES) {
+    assert(line.upgradeMats.every((m) => Object.keys(m).length <= 4), `${line.id}: short tier bills`);
+  }
+}
+{ // the one needs query: accepted jobs, the pinned plan and running lines; owned counts stash plus pack; no spoilers
+  const s = migrate(null);
+  s.money = 500;
+  skipTutorial(s);
+  const offered = questOf("sal_roadmap")!;
+  assert(!allNeeds(s).some((n) => n.id === offered.id), "a job on offer is not a need (no spoilers)");
+  qs(s).active.push("sal_supplies");
+  const rope = needsOf(s, "vine_rope", [own("vine_rope")]);
+  assert(rope.needs.some((n) => n.source === "quest" && n.need === 3) && rope.owned.pack === 1, "an accepted job's need");
+  togglePin(s, "bench");
+  assert(pinnedPlan(s)?.name === defOf("bench")!.name, "a pinned plan");
+  give(s, { plank: 1, vine_rope: 2, banana: 3 });
+  assert(shortfall(s, ["plan"]).plank === 1 && shortfall(s, ["quest"]).vine_rope === 1, "what each source still lacks");
+  const keep = reservedFor(s, ["quest", "plan"], s.reserved);
+  assert(keep.size === 3, "a sale keeps back the plan's plank and the job's two ropes");
+  assert(owned(s, "plank").total === 1, "owned counts the stash");
+  // production never eats reserved materials (DUCKOV_PLAYER_PAIN.md F1)
+  give(s, { plank: 2, vine_rope: 2 });
+  build(s, "bench", -8, 4, 0);
+  s.base.items.push({ uid: s.base.next++, def: "ripen", x: 4, z: 4, r: 0 });
+  togglePin(s, "lv:bench");
+  give(s, { spring: 2, old_gear: 1 });
+  qs(s).active.push("keeper_fruit");
+  assert(count(s, "banana") === 3 && feedable(s, LINES[0]) === 0, "a job's bananas don't feed the ripening room");
+  assert(needsOf(s, "banana").needs.some((n) => n.source === "line"), "a running line's next batch is a need too");
+}
+{ // pacing: two side jobs per giver at most, and the critical path is never held back behind them
+  const s = migrate(null);
+  skipTutorial(s);
+  qs(s).done.push("sal_roadmap", "sal_office", "sal_supplies", "radio_static", "sal_payroll");
+  grantArrivals(s);
+  const dial = jobsOf(s, "radio").filter((j) => j.st === "available").map((j) => j.q.id);
+  assert(dial.includes("dial_crate"), "Follow the Crate is on offer even with both side jobs open");
+  assert(dial.filter((id) => !questOf(id)!.main).length <= OFFERS_PER_GIVER, "side jobs are capped per giver");
+}
+{ // the first-station route: two fixed sockets on the first raid's path, in the demo, while the plank builds are open
+  for (const stop of FIRST_ROUTE) {
+    const socket = CONTAINER_SOCKETS.find((c) => c.id === stop.container);
+    assert(socket && inDemo(socket.x, socket.z), `${stop.container} is a demo container socket`);
+  }
+  const planks = FIRST_ROUTE.filter((r) => r.item === "plank").reduce((n, r) => n + r.n, 0);
+  assert(planks >= defOf("bench")!.mats.plank, "one pass of the route covers the workbench's planks");
+  assert(ROUTE_UNTIL.includes("bench"), "the route runs until the first build is up");
+}
+{ // old saves: a hedge paid before the Printing Plate existed gets its plate once
+  const q = { v: 1, intro: true, active: [], done: ["sal_payroll", "sal_hedge"], tracked: null, progress: {}, notes: [],
+    unlocks: [], seen: [], counted: [], ledger: [] };
+  const s = migrate({ v: 1, lookDone: true, raids: 7, quests: q });
+  assert((s.delivery ?? []).some((inst) => itemType(inst) === "printing_plate"), "the plate arrives in delivery");
+  const again = migrate(JSON.parse(JSON.stringify(s)));
+  const plates = [...again.reserved, ...(again.delivery ?? [])].filter((inst) => itemType(inst) === "printing_plate");
+  assert(plates.length === 1, "and only once");
+}
+{ // the golden path as a gate graph (level-design skill: validate the critical path's key order, not connectivity)
+  const s = migrate(null);
+  s.money = 1e6;
+  const done = qs(s).done, unlocks = qs(s).unlocks;
+  const built = new Set<string>();
+  let lastMinute = -1;
+  qs(s).tutorial = "on";
+  for (const beat of TIMELINE) {
+    assert(beat.minute >= lastMinute, `minutes run forward at raid ${beat.raid}`);
+    lastMinute = beat.minute;
+    for (const g of beat.grants) {
+      const [kind, id] = g.split(":");
+      if (kind === "extract") {
+        s.stats.extracts++;
+        continue;
+      }
+      if (kind === "quest") {
+        const q = questOf(id);
+        assert(q, `${id} is a job`);
+        assert(q.requires.every((r) => done.includes(r)), `${id}: its prerequisites come first`);
+        assert(arrived(s, q.giver), `${id}: ${q.giver} has moved in by raid ${beat.raid}`);
+        for (const t of q.tasks) if (t.t === "build") assert(built.has(t.facility), `${id}: ${t.facility} is built first`);
+        done.push(id);
+        for (const r of q.rewards) if (r.t === "unlock" && !unlocks.includes(r.key)) unlocks.push(r.key);
+        if (q.tutorial && !QUESTS.some((t) => t.tutorial && !done.includes(t.id))) qs(s).tutorial = "done";
+        continue;
+      }
+      if (kind === "npc") {
+        assert(grantArrivals(s).includes(id as never) || arrived(s, id as never), `${id} is due at raid ${beat.raid}`);
+        continue;
+      }
+      const def = defOf(id);
+      assert(def, `${id} is a facility`);
+      if (kind === "build") {
+        assert(def.requires.every((r) => built.has(r)), `${id}: its buildings come first`);
+        assert(!def.unlock || unlocks.includes(def.unlock.key), `${id}: its blueprint is paid by raid ${beat.raid}`);
+        assert(!def.npc || arrived(s, def.npc.id), `${id}: ${def.npc?.id} has moved in by raid ${beat.raid}`);
+        built.add(id);
+      }
+      if (kind === "level") assert(built.has(id) && def.levels?.length, `${id}: built before its level`);
+    }
+  }
+  const benchBeat = TIMELINE.find((b) => b.grants.includes("build:bench"))!;
+  assert(benchBeat.raid <= 2, "the first build lands after 1-2 raids");
+  assert(MOVERS.every((id) => TIMELINE.some((b) => b.grants.includes(`npc:${id}`))), "everyone moves in on the path");
+  const end = TIMELINE.find((b) => b.grants.includes(`quest:${DEMO_END_QUEST}`))!;
+  assert(end && end.minute >= DEMO_MINUTES.min && end.minute <= DEMO_MINUTES.max, `the arc ends at minute ${end?.minute}`);
+  const keys = CATALOG.flatMap((d) => (d.unlock ? [d.unlock.key] : []));
+  const paid = new Set(QUESTS.flatMap((q) => q.rewards.flatMap((r) => (r.t === "unlock" ? [r.key] : []))));
+  assert(keys.every((k) => paid.has(k)), "every blueprint gate is paid by some job (no orphan gates)");
+}
+console.log(`Progression self-test: PASS (${checks} checks; start state, arrivals, builds, levels, needs, route, timeline)`);
