@@ -247,7 +247,7 @@ function keeperAct(a: string) {
     for (const inst of paid.drop) placeItem(inst, G.pp.x + 0.8, G.pp.z + 0.8);
     checkpointInventory(true); hud.pack();
     sfx("rare"); burst(new THREE.Vector3(keeper!.x, groundHeight(keeper!.x, keeper!.z) + 1.6, keeper!.z), 24, "#9dffb0", 1);
-    if (cellarHint()) hud.banner("A secret: the Keepers' root cellar", "Under the great mangrove at the east edge. It fills again each raid");
+    if (cellarHint()) hud.banner("A secret: the Keepers' root cellar", "Under the great mangrove at the end of the Rootwalk. It fills again each raid");
     openKeeper(questOf(id)!.done); return;
   }
 }

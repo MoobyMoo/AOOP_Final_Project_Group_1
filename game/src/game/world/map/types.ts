@@ -11,7 +11,7 @@ export type Biome = "beach" | "jungle" | "yard" | "farm" | "swamp" | "ruin" | "c
 /** named area: id/name for banners and the map, ground paint, scatter biome. flat = no terrain undulation (built places) */
 export type Zone = { id: string; name: string; pts: Pt[]; ground: Ground; biome: Biome; under?: boolean; flat?: boolean; label?: Pt; water?: number };
 /** painted path (ground type only). raise = lift the terrain to this height along it (causeways through the swamp) */
-export type Road = { id: string; pts: Pt[]; w: number; ground: Ground; raise?: number; /** bounds padded by the width (filled in by the map file) */ bb: [number, number, number, number] };
+export type Road = { id: string; pts: Pt[]; w: number; ground: Ground; raise?: number; /** road class (map/roads.ts) */ cls?: string; /** bounds padded by the width (filled in by the map file) */ bb: [number, number, number, number] };
 /** the walkable outline: the overworld polygon (each vertex names the edge that starts there) and cave shapes */
 export type Shape =
   | { t: "poly"; pts: [number, number, EdgeKind][]; under?: boolean }

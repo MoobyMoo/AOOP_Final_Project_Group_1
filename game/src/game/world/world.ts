@@ -9,6 +9,7 @@ import { initGrid, lintReport, type LintReport } from "./grid";
 import { buildTerrain } from "./terrain";
 import { buildSea } from "./sea";
 import { buildPlaced, dressEdges, flushChunks, buildGrass, objects } from "./dress";
+import { dressForestEdge } from "./forestedge";
 import { preloadHouse, houseDef, houseFootprints, buildHouses } from "./buildings";
 import { buildProps } from "./props";
 import { initLightPool } from "./lights";
@@ -33,7 +34,7 @@ export function buildWorld(scene: THREE.Scene, seed = 4242, o: { wind?: boolean 
   buildSea(scene);
   buildPlaced(scene, PLACED, rng); buildPlaced(scene, scattered, rng, "scatter");
   buildHouses(scene); buildProps(scene);
-  const edge = dressEdges(rng);
+  const edge = dressEdges(rng) + dressForestEdge(seed);
   // the canopy past the edge band (its own rng: the dressing keeps its rolls)
   const crowns = buildBackdrop(scene, seed).crowns;
   if (o.wind !== false) enableFoliageWind();

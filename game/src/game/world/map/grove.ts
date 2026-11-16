@@ -15,10 +15,16 @@ import type { Zone, Road, Shape, Wall, Portal, CrateSocket, Spawn, Pt, EdgeKind,
 import { toWorld } from "./types";
 import { pinVariant } from "./colliders";
 import { plugGaps } from "./seal";
-import { organic } from "./organic";
+import { organic, spline } from "./organic";
+import { NODES, EDGES, ROAD_CLASS } from "./roads";
+import { CAMP_RING, CAMP_GAPS, OUTCROPS, TREE_LINES } from "./level";
+import { outcrop, treeLine, ring, planks, stream, clearRoads } from "./build";
+import { sitePieces, BOW_HATCH } from "./sites";
 
 // ---------------------------------------------------------------- authoring helpers (deterministic)
 const P: Placed[] = [];
+/** where replaced authoring goes (the level pass's ridges): drawn for its rng rolls, never placed */
+const RETIRED: Placed[] = [];
 const WALLS_: Wall[] = [];
 let sd = 20261115;
 const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, rr = (a: number, b: number) => a + rnd() * (b - a);
@@ -90,14 +96,17 @@ function enclosure(
   }
 }
 /** a rock ridge: big boulders shoulder to shoulder along a polyline (a hard funnel you walk around) */
-function ridge(pts: Pt[], s = 2.0) {
+/** into: where the boulders go. A ridge the level pass replaced still runs into a throwaway list, so every later
+ *  authored piece keeps its rng rolls (its look) */
+function ridge(pts: Pt[], s = 2.0, into: Placed[] = P) {
+  const add = (k: string, x: number, z: number, yaw: number, sc: number) => { into.push({ k, x, z, yaw, s: sc }); };
   for (let i = 0; i < pts.length - 1; i++) {
     const [ax, az] = pts[i], [bx, bz] = pts[i + 1], len = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(len / (1.7 * s)));
     for (let k = 0; k <= n; k++) {
       if (k === n && i < pts.length - 2) continue;
       const t = k / n, big = rnd() < 0.3;
-      put(big ? "boulders" : "rockl", ax + (bx - ax) * t + rr(-0.5, 0.5), az + (bz - az) * t + rr(-0.5, 0.5), rr(0, 6.28), (big ? 0.75 : 1) * s * rr(0.9, 1.2));
-      if (rnd() < 0.5) put(rnd() < 0.5 ? "bush" : "fern", ax + (bx - ax) * t + rr(-2.2, 2.2), az + (bz - az) * t + rr(-2.2, 2.2), rr(0, 6.28), rr(0.9, 1.3));
+      add(big ? "boulders" : "rockl", ax + (bx - ax) * t + rr(-0.5, 0.5), az + (bz - az) * t + rr(-0.5, 0.5), rr(0, 6.28), (big ? 0.75 : 1) * s * rr(0.9, 1.2));
+      if (rnd() < 0.5) add(rnd() < 0.5 ? "bush" : "fern", ax + (bx - ax) * t + rr(-2.2, 2.2), az + (bz - az) * t + rr(-2.2, 2.2), rr(0, 6.28), rr(0.9, 1.3));
     }
   }
 }
@@ -238,19 +247,26 @@ export const AREA_LABELS: { id: string; name: string; pts: Pt[] }[] = [
   { id: "yard", name: "Foreman's Yard", pts: rect(-14, 41, 16, 58) },
 ];
 // ---------------------------------------------------------------- roads (ground paint; the funnels are the things beside them)
+/** the full map's switch, read here because ROADS is built before DEMO below */
+const NORTH_MODE = typeof location !== "undefined" && /[?&]north\b/.test(location.search);
+/** the beach's tracks are sand; the rest of the network is dirt and planks (map/roads.ts) */
+const SAND_ROADS = new Set(["coast-cove", "coast-w1", "coast-w2", "coast-w3", "coast-w4", "coast-w5", "coast-e1", "coast-e2",
+  "coast-e3", "coast-e4", "coast-e5", "spit-track", "skiff-track", "gull-track", "cove-landing", "headland-track", "dune-path"]);
+/** the road network's edges as painted roads: splined (planks stay straight, on their causeway) */
+const NETWORK: Omit<Road, "bb">[] = EDGES.map((e, i) => {
+  const c = ROAD_CLASS[e.cls];
+  const pts: Pt[] = [NODES[e.a], ...e.via, NODES[e.b]];
+  const ground = c.ground === "dirt" && SAND_ROADS.has(e.id) ? "sand" : c.ground;
+  return { id: e.id, pts: e.cls === "board" ? pts : spline(pts, 1.6, c.wob, i + 1), w: c.w, ground, cls: e.cls,
+    raise: e.cls === "board" ? 0.02 : undefined };
+});
 const ROADS_: Omit<Road, "bb">[] = [
-  { id: "hatch-road", pts: [[-8, 100], [-4, 90], [0.5, 80.5], [0, 64]], w: 3.6, ground: "dirt" },
-  { id: "beach-west", pts: [[-14, 101], [-40, 99], [-62, 99], [-74, 95]], w: 3.0, ground: "sand" },
-  { id: "beach-east", pts: [[-2, 102], [28, 101], [56, 101]], w: 3.0, ground: "sand" },
-  { id: "west-trail", pts: [[0, 64], [-18, 64], [-36, 62], [-48, 53], [-56, 46], [-60, 40]], w: 3.2, ground: "dirt" },
-  { id: "north-road", pts: [[0, 64], [0, 52], [-2, 41]], w: 3.4, ground: "dirt" },
-  { id: "boardwalk", pts: [[0, 64], [16, 62], [30, 58], [48, 54], [56, 50], [66, 42], [68, 32], [68, 16]], w: 3.4, ground: "plank", raise: 0.02 },
-  { id: "jetty", pts: [[48, 54], [44, 64], [46, 70]], w: 3.2, ground: "plank", raise: 0.02 },
-  { id: "camp-yard", pts: [[-60, 40], [-61, 30], [-64, 20], [-64, 12]], w: 3.0, ground: "dirt" },
-  { id: "camp-shortcut", pts: [[-46, 26], [-32, 25], [-20, 22]], w: 2.8, ground: "dirt" },
+  ...NETWORK,
+  // the boardwalk on past the collapse to the colony: the full map only (?north); the demo keeps no causeway under
+  // the missing span, so it ends in the water
+  ...(NORTH_MODE ? [{ id: "boardwalk-colony", pts: [[66, 42], [68, 32], [68, 16]] as Pt[], w: 3.4, ground: "plank" as const, raise: 0.02 }] : []),
+  { id: "camp-yard", pts: [[-60, 42.4], [-61, 30], [-64, 20], [-64, 12]], w: 3.0, ground: "dirt" },
   { id: "camp-north", pts: [[-64, 12], [-66, -4], [-66, -24], [-66, -36]], w: 3.0, ground: "dirt" },
-  { id: "farm-yard", pts: [[-2, 41], [0, 30], [2, 20], [0, 8], [0, 1]], w: 3.4, ground: "dirt" },
-  { id: "farm-east", pts: [[2, 20], [14, 12], [28, 12], [38, 8], [49, 2]], w: 3.2, ground: "dirt" },
   { id: "ridge-road", pts: [[0, 1], [-2, -12], [0, -28], [0, -44]], w: 3.4, ground: "dirt" },
   { id: "radio-spur", pts: [[-2, -12], [-14, -13], [-24, -14]], w: 2.6, ground: "dirt" },
   { id: "bomber-furrow", pts: [[-44, -52], [-56, -47], [-66, -44]], w: 5.0, ground: "dirt" },
@@ -286,13 +302,14 @@ for (const [x, z] of [[-58, 104], [-22, 96], [10, 106], [46, 97], [78, 104], [-6
 
 // ---------------------------------------------------------------- The Prison Ferry (enterable hull; the stern boards break)
 put("ferry", 64, 101, 0, 1, undefined, "ferry");
-breakable("hull-boards", "hull", 60, 98.5, 60, 103.5, 4, false, "The ferry's hold");
+breakable("hull-boards", "hull", 60, 98.5, 60, 103.5, 4, false, "The ferry's hold"); // broken stays broken for the raid
+WALLS_.push(BOW_HATCH); // shortcut S3: the planks between the bow and the rocks (map/sites.ts)
 group(64, 101, 0, [["barrel_rust", 2.25, -0.9], ["sack_pile", 2.0, 5.2, 0.2], ["crate_wood_b", -1.6, -0.6, 0.3], /* off the bow deck and the drifts; the sacks sat under the hold's planks */ ["barrel_teal", -6.6, -3.4], ["barrel_teal", -7.4, 2.6], ["driftwood", -8.5, 0.5, 1.4, 1.5], ["rockl", 9.5, 2, 0, 1.4], ["rockl", 8.5, -4.5, 2, 1.2], ["rockm", -6, 5.6], ["log", -9, -3, 0.4], ["signpost_a", -7.6, -0.8, 1.2]]);
 
 // ---------------------------------------------------------------- Smuggler's Cove (cave portal into the grotto)
 put("portal_cave", -97, 91, H, 1, undefined, "cove-cave");
 ridge([[-66, 90], [-70, 96]], 1.8); ridge([[-71, 104], [-74, 109]], 1.8); // the cove's rock arms; the gap between them is the way in
-ridge([[-92, 82], [-80, 84], [-70, 86]], 2.0);
+ridge([[-92, 82], [-80, 84], [-70, 86]], 2.0, RETIRED); // the dune ridge replaces it (level pass, below)
 group(-82, 98, 0, [["tarp", -3, -4.5, 0.3], ["bedroll_a", -3.2, -4.6, 0.6], ["barrel_wood", 3.6, -2.2], ["barrel_rust", 4.4, -1.4], ["crate_green", 5.2, -3.4, 0.4], ["sack_pile", 1.2, -6, 0.2], ["campfire", 1, -1.5], ["log_bench", 2.6, 0.4, 0.4], ["lantern_post", -5.8, -1.5, 1], ["driftwood", -1, 5, 0.6, 1.4], ["rockl", -8, 3.5, 0, 1.3], ["rockm", 7.5, 3.5], ["palmlean", -6.5, 7, 1], ["shells", 4, 6], ["banana_stash", -0.8, -5.2, 0.5]]);
 
 // ---------------------------------------------------------------- the new coast's rocky points (organic coast pass)
@@ -321,8 +338,9 @@ const POINT_ROCKS: [number, number, number, number][] = [
 }
 
 // ---------------------------------------------------------------- Palm Edge: the checkpoint (first building, first guard)
-ridge([[-103, 82], [-88, 80], [-70, 82], [-52, 80], [-36, 82], [-22, 80], [-11, 81]], 2.0);
-ridge([[12, 81], [22, 79], [30, 78]], 2.0);
+// the Palm Edge boulder rows: the level pass's dune ridge and the forest replace them (below)
+ridge([[-103, 82], [-88, 80], [-70, 82], [-52, 80], [-36, 82], [-22, 80], [-11, 81]], 2.0, RETIRED);
+ridge([[12, 81], [22, 79], [30, 78]], 2.0, RETIRED);
 fence(-9.6, 81, -2.4, 81); /* starts at the boulders' edge, not inside them */ put("gate", -0.8, 81, 0, 1, { open: true }); fence(0.8, 81, 3.5, 81);
 put("building:guard_hut", 6.5, 78.5, -H, 1, { open: true }, "hut-south");
 group(0, 80, 0, [["signpost_a", -3.4, 2.2, 0.3], ["barrel_wood", 3.2, 3.4], ["sack", 3.8, 2.6], ["lantern_post", -2.6, -1.6, 2], ["log_bench", -4.6, -3.4, 1.3], ["crate_wood", -5.6, 1.9, 0.2], ["rockm", -7.5, -2], ["barrel_rust", 9.6, -3.6], ["tarp", -7, -7, 0.2], ["bedroll_b", -7, -7.2, 0.4]]);
@@ -335,15 +353,13 @@ group(-18, 66, 0.2, [["crate_wood_b", 0, 0, 0.4], ["barrel_wood", 1.3, 0.5], ["b
 
 // ---------------------------------------------------------------- Lookout Bend (a bandit lookout over the west trail)
 group(-38, 60, 0, [["campfire", 0, 0], ["log_bench", -2.2, 0.8, 1.2], ["log_bench_b", 1.4, 2.2, 0.2], ["tent_b", -3.5, -4.2, 0.4], ["barrel_wood", 3.4, -2.6], ["sack", 2.8, -3.4], ["signpost_key", 5.5, 3.5, -0.6], ["lantern_post", -5, 2.5, 2.4], ["rockl", 6, -4.5, 0, 1.3], ["bedroll_a", -1.4, -2.2, 0.4]]);
-ridge([[-44, 66], [-34, 70], [-24, 70]], 1.7);
+ridge([[-44, 66], [-34, 70], [-24, 70]], 1.7, RETIRED); // the lookout tower's rise stands here now
 group(-50, 50, 0, [["log", -2.2, 1.6, 0.9], ["rockl", 3.4, 2.6, 0, 1.4], ["rockl", -4, -2.6, 0, 1.2], ["stump", 1.2, -2.4], ["fern", 0, 3.4]]); // the choke before the camp gate
 
 // ---------------------------------------------------------------- Peel Gang Camp (palisade compound; the key crate is up the watchtower)
-enclosure("palisade", -78, 12, -46, 40, [
-  { side: "s", at: -60, w: 3.2, gate: true }, { side: "n", at: -64, w: 3.2, gate: true },
-  { side: "e", at: 25.75, w: 7.5, breakId: "palisade", hp: 6, persist: true, reveals: "Shortcut: camp ↔ plantation" },
-// bent south and east runs; the north wall is the demo border, the west one carries the coat rack
-], "", { sides: "se", amp: 1.0, seed: 3301 });
+// the palisade follows the ground (level pass, map/level.ts CAMP_RING): a bowed west wall, a jogged south wall, the
+// breakable east stretch and a back gate toward Signal Rock; the north wall is the demo border and stays straight
+{ const camp = ring("palisade", CAMP_RING, CAMP_GAPS); P.push(...camp.placed); WALLS_.push(...camp.walls); }
 put("watchtower", -73, 17, 0.25, 1, undefined, "watchtower");
 put("well", -52, 22, 0.3, 1, undefined, "camp-well");
 put("campfire", -62, 27, 0, 1, undefined, "campfire");
@@ -355,7 +371,7 @@ group(-56, 30, 0, [["crate_green", 1.7, -0.8, -0.25], ["barrel_wood", 0.4, 1.6],
 group(-66, 35, 0, [["lemon_stand", 0, 0, 0.3], ["barrel_teal", 2.2, 0.8], ["sack", -1.4, 0.9], ["banana_stash", -3, -0.6, 0.2]]);
 group(-70, 21, 0, [["banana_stash", 1.2, 2.4, 0.2], ["barrel_wood", -5.5, 1.4], ["sack_pile", -5, 6.5, 1.2], ["lantern_post", 4.6, -2.6, 2.2], ["barrel_rust", -6, -6.4]]);
 group(-49, 15, 0, [["barrel_wood", 0, 0], ["barrel_wood", 1, 0.8], ["sack_pile", -2.4, 0.6, 0.3], ["lantern_post", 0.8, 3.5, 3]]);
-group(-60, 43, 0, [["signpost_a", 3.2, 1.6, 0.3], ["barrel_wood", -3, 0.6], ["rockm", 4.5, 3], ["log", -4.8, 2.6, 0.5]]);
+group(-64.4, 46.8, 0, [["signpost_a", 3.2, 1.6, 0.3], ["barrel_wood", -3, 0.6], ["rockm", 4.5, 3], ["log", -4.8, 2.6, 0.5]]);
 // G1 council fix round 1: the camp read as equipment spaced out on clean sand. It is lived in now: a sandbag post
 // covering the south gate with a decoy sentry behind it, the gang's washing strung by the stores, a lean-to bunk, crates
 // stacked where they were unloaded, a second decoy propped by the fire.
@@ -407,7 +423,8 @@ group(-22, 23, 0, [["signpost_a", 0.6, -2.4, 1.2], ["banana_stash", 0.4, 2.2], [
 group(38, 9, 0, [["barrel_wood", -0.6, 2.4], ["barrel_rust", 0.4, 3.2], ["lantern_post", 1.6, -2.4, 0.4], ["log_bench", -2.4, -2.6, 0.2], ["rockl", 3.6, 3.4, 0, 1.3], ["rockl", -4.4, -4.2, 0, 1.2], ["sack", 1.4, 2.4]]); // the halfway post on the colony road
 
 // ---------------------------------------------------------------- the central ridge (north of the plantation) and the radio shack
-ridge([[-44, -2], [-30, -3], [-16, -1], [-4, -2]], 2.1); ridge([[4, -2], [18, -1], [32, -3], [44, -6]], 2.1);
+// the central ridge: an outcrop the terrain lifts behind (level pass, below), not a boulder row
+ridge([[-44, -2], [-30, -3], [-16, -1], [-4, -2]], 2.1, RETIRED); ridge([[4, -2], [18, -1], [32, -3], [44, -6]], 2.1, RETIRED);
 put("building:radio_shack", -27.5, -15.5, 0, 1, undefined, "radio");
 group(-27.5, -15.5, 0, [["barrel_rust", 4.2, 0.6], ["barrel_rust", 4.4, -0.6], ["crate_wood_b", -4.4, 1.4, 0.3], ["lantern_post", 2.4, 3.6, 1], ["signpost_a", 5.5, 4, 0.6], ["sack_pile", -4.2, -1.4, 1.2], ["wall_palisade_post", -1.6, -3.4, 0, 1.5], ["rockl", -6.5, 3.5, 0, 1.2], ["log_bench_b", 0.4, 4.4, 0.1]]);
 group(-2, -12, 0, [["signpost_raft", 2.6, 0.6, -0.3], ["rockm", -3.2, 1.6], ["log", 3.6, -2.4, 0.9], ["stump", -3.4, -2.2]]);
@@ -529,7 +546,7 @@ const WEST_SEAL: Pt[] = [[-101.8, 10.6], [-97, 8.4], [-92, 7.6], [-87, 9.6], [-8
 /** border lines the terrain lifts into a rock band on their closed (left) side, so the demo's edge reads as ground
  *  rising into rock and jungle rather than a row of boulders on a ruler line (terrain.ts). Demo only */
 export const BORDER_BANDS: { pts: Pt[]; rise: number; fadeX?: [number, number] }[] = DEMO
-  ? [{ pts: WEST_SEAL, rise: 2.8, fadeX: [-86, -79.5] }]
+  ? [{ pts: WEST_SEAL, rise: 2.8, fadeX: [-86, -79.5] }, ...OUTCROPS.filter((o) => o.rise > 0).map((o) => ({ pts: o.pts, rise: o.rise }))]
   : [];
 /** inside the demo slice (x, z). The grotto and everything north of the line above is out. Used to park sockets and spawns */
 export function inDemo(x: number, z: number) {
@@ -603,7 +620,6 @@ if (DEMO) {
   group(48, 2.2, 0, [["rockm", -1.2, -1.4, 0.6, 1.1], ["rockm", -1.4, 1.6, 2.4, 1.0], ["rocks", -2.6, 0.2, 0.4, 1.3], ["rocks", -3.6, 2.6, 1.9, 1.0], ["rockm", -2.2, -2.8, 0.2]]);
   // ---- the collapsed boardwalk: its last span and the ramp are gone; a broken section hangs into the water, the piles
   // stand on; behind it the colony's south arch has fallen into its own gateway
-  { const r = ROADS.find((q) => q.id === "boardwalk")!; r.pts = r.pts.filter((q) => q[1] > 40); r.pts.push([67.4, 36.4]); } // no causeway under the missing span: it ends in the water
   for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; if ((p.k === "boardwalk_a" || p.k === "boardwalk_b") && p.z < 36 && p.x > 66 || p.k === "boardwalk_ramp" && p.x === 68) P.splice(i, 1); }
   put("dock_broken", 67.6, 33.8, H + 0.12, 1, { deck: true, tilt: [0.16, 0.05] }); put("dock_piles", 68.4, 31.4, H + 0.2); put("dock_piles", 67.2, 29.2, H - 0.3);
   group(68, 26, 0, [["driftwood", -1.6, 0.4, 0.9, 1.3], ["driftwood", 1.4, -1.2, 2.6, 1.2], ["reeds", -2.6, 1.6], ["reeds", 2.8, 0.8], ["rocks", 0.4, -2.4, 0.4, 1.1]]);
@@ -631,6 +647,25 @@ if (DEMO) {
 export const activeSpawns = (set: number): Spawn[] => SPAWNS[set % SPAWNS.length].filter((s) => inDemo(s.x, s.z));
 
 /** worn footpaths (ground decals, dress.ts): where feet go every day. Drawn darker and patchy on the dirt */
+// ================================================================ the level pass (research/look/level/DEMO_LEVEL_DESIGN.md)
+// Outcrops and tree lines instead of boulder rows, the new sites and landmarks, the planks of the new boardwalk spurs.
+// Their own rng stream: the authored list above keeps its rolls
+{
+  const lr = stream(160451);
+  for (const o of OUTCROPS) P.push(...outcrop(o.pts, lr, o.id === "ferry-spur" ? 1.4 : 1.55, o.id.startsWith("dune")));
+  for (const t of TREE_LINES) P.push(...treeLine(t.pts, lr));
+  P.push(...sitePieces());
+  for (const e of EDGES.filter((q) => q.id === "keeper-spur" || q.id === "rootwalk")) {
+    P.push(...planks([NODES[e.a], ...e.via, NODES[e.b]], lr));
+  }
+  // the great mangrove stands where one of the swamp's ordinary mangroves did
+  for (let i = P.length - 1; i >= 0; i--) if (P[i].k === "mangrove" && Math.hypot(P[i].x - 71.6, P[i].z - 61.6) < 4.5) P.splice(i, 1);
+}
+/** the foreman's yard: the boss worker's arena, its props stay exactly where they are */
+const BOSS_YARD = (x: number, z: number) => x > -16 && x < 18 && z > 39 && z < 60;
+clearRoads(P, NETWORK.filter((r) => r.cls !== "board" && r.cls !== "trail"), BOSS_YARD);
+/** lines whose gaps a monkey must not squeeze through (seal.ts plugs them with the demo border) */
+const LEVEL_SEALS: Pt[][] = [...OUTCROPS.filter((o) => o.seal).map((o) => o.pts), ...TREE_LINES.filter((t) => t.seal).map((t) => t.pts)];
 export const PATHS: Pt[][] = [
   [[-60, 39.6], [-60.6, 34], [-61.4, 29.6]], [[-62.6, 25.2], [-63.6, 20], [-64, 13]],          // gate to fire to gate
   [[-64.6, 26.6], [-68.4, 27.6]], [[-66.2, 18.6], [-63.4, 24.6]], [[-55.8, 18.2], [-60.4, 25.2]],  // tent mouths to the fire
@@ -658,7 +693,7 @@ export const DEMO_BORDER: Pt[] = [
   [-30, -3], [-16, -1], [-4.6, -2.4], [-1.6, -3.4], [1.4, -3.0], [4.4, -2.2], [18, -1], [32, -3], [44, -6],
   [47.4, -7.4], [50, -8], [50, -0.6], [53, -0.6], [53, 4.4], [50, 4.4], [50, 14], [86, 14], [94, 15.4], [103.5, 14.4],
 ];
-export const BORDER_PLUGS: Placed[] = DEMO ? (() => { let ps = 902011; return plugGaps(P, [DEMO_BORDER], OVER, () => (ps = (ps * 16807) % 2147483647) / 2147483647); })() : [];
+export const BORDER_PLUGS: Placed[] = DEMO ? (() => { let ps = 902011; return plugGaps(P, [DEMO_BORDER, ...LEVEL_SEALS], OVER, () => (ps = (ps * 16807) % 2147483647) / 2147483647); })() : [];
 P.push(...BORDER_PLUGS);
 export const PLACED: Placed[] = P;
 export const WALLS: Wall[] = WALLS_;
@@ -749,7 +784,7 @@ export const CONTAINER_SOCKETS: ContainerSocket[] = [
   cs("yard-tin", "ammo", { x: -7.4, z: 43.4 }, "the foreman's yard"),
   // parts: workshops, wrecks, boats, machines
   cs("beach-wreck", "parts", { x: 31.4, z: 101.2 }, "a wreck's worth of flotsam on the beach"),
-  cs("ferry-engine", "parts", { x: 57.3, z: 104.6 }, "by the ferry's stern"),
+  cs("ferry-engine", "parts", { x: 58.8, z: 103.2 }, "by the ferry's stern"),
   cs("hut-bench", "parts", { x: 9.0, z: 74.2 }, "the checkpoint hut's workbench, round the back"),
   cs("camp-workshop", "parts", { x: -71.4, z: 36.8 }, "the camp's workshop by the crate stacks"),
   cs("barn-parts", "parts", at("barn", 1.0, 1.2), "the barn's parts bins", { in: "barn" }),
@@ -762,11 +797,11 @@ export const CONTAINER_SOCKETS: ContainerSocket[] = [
   cs("camp-tent", "medical", { x: -57.4, z: 22 }, "the camp's treatment tent"),
   cs("farm-bedside", "medical", at("farmhouse", -3.4, 1.4), "the farmhouse bedside", { in: "farmhouse" }),
   // weapon: the secured places
-  cs("hut-rack", "weapon", { x: 10.6, z: 78.4 }, "the checkpoint's locked rack, behind the hut") /* inside, the hut is too small to stand beside it (bot softlock, G1.5 matrix) */,
+  cs("hut-rack", "weapon", { x: 11.4, z: 76.6 }, "the checkpoint's locked rack, behind the hut") /* inside, the hut is too small to stand beside it (bot softlock, G1.5 matrix) */,
   // the population pass (G1.5): the small, frequent containers (Duckov's trash cans, toolboxes, cabinets) where they make
   // sense: junk and sacks round the camps and the beach, toolboxes by benches, lunchboxes where people eat, pockets in
   // jackets left on bunks and lines, safes in the office, the gang boss's corner and the smugglers' hall
-  cs("beach-junk", "trash", { x: -37.6, z: 101.4 }, "the flotsam pile"), cs("beach-sack", "sack", { x: 36.6, z: 102.6 }, "a washed-up supply sack"),
+  cs("beach-junk", "trash", { x: -39.2, z: 100.6 }, "the flotsam pile"), cs("beach-sack", "sack", { x: 36.6, z: 102.6 }, "a washed-up supply sack"),
   cs("cove-sack", "sack", { x: -85.6, z: 95.6 }, "the smugglers' supplies"), cs("bunk-lunch", "lunchbox", { x: -5.9, z: 72 }, "the guard's lunch"),
   cs("cart-sack", "sack", { x: -16.2, z: 68.4 }, "the looted cart's load"), cs("cart-tools", "toolbox", { x: -20.8, z: 63.6 }, "the cart's toolbox"),
   cs("lookout-lunch", "lunchbox", { x: -39.2, z: 61.4 }, "the lookout's lunch"),
@@ -800,6 +835,23 @@ export const CONTAINER_SOCKETS: ContainerSocket[] = [
   cs("hall-parts", "parts", { x: 178, z: 24.6 }, "the smugglers' stores", { always: true }),
   cs("mouth-weapon", "weapon", { x: 151, z: 59.4 }, "a smugglers' cache in the grotto mouth", { always: true }),
   cs("barn-shelf", "weapon", at("barn", -0.6, 4.0), "the barn's secured shelf", { in: "barn" }),
+  // the level pass (DEMO_LEVEL_DESIGN.md §4): the new places' clusters, and the isolated discoveries each with its
+  // reason (map/level.ts ISOLATED_WHY)
+  cs("keeper-larder", "food", { x: 25.8, z: 107.6 }, "the lighthouse keeper's larder"),
+  cs("light-locker", "ammo", { x: 28.6, z: 112 }, "the keeper's locker at the lighthouse door"),
+  cs("signal-tools", "toolbox", { x: -88.6, z: 59.2 }, "the flare-maker's kit at Signal Rock"),
+  cs("signal-lunch", "lunchbox", { x: -91.2, z: 66.2 }, "the beacon watch's rations"),
+  cs("signal-sack", "sack", { x: -84.4, z: 66.6 }, "smuggled goods waiting for the boat"),
+  cs("crash-tools", "toolbox", { x: -27, z: 29.6 }, "the gang's salvage kit at the saucer"),
+  cs("tape-sack", "sack", { x: -24.2, z: 27.6 }, "what the gang dragged off the saucer"),
+  cs("east-drop", "lunchbox", { x: 82, z: 103.2 }, "a smugglers' drop past the ferry"),
+  cs("east-tin", "ammo", { x: 78.6, z: 99.4 }, "the wreckers' tin"),
+  cs("spit-chest", "sack", { x: -15.6, z: 118 }, "a sea chest the tide dropped on the spit"),
+  cs("skiff-tools", "toolbox", { x: -46.6, z: 113.2 }, "the stranded skiff's toolbox"),
+  cs("spring-lunch", "lunchbox", { x: -66.8, z: 49.8 }, "a smuggler's lunch by the spring"),
+  cs("post-tin", "ammo", { x: 37.6, z: 5 }, "the Halfway Post's sentry tin"),
+  cs("blind-kit", "medical", { x: 40.8, z: 30.6 }, "a hunter's kit in the blind"),
+  cs("ford-sack", "sack", { x: -75.6, z: 62.6 }, "dropped at the ford in a hurry"),
 ];
 /** portals the demo shuts (the grotto's two ways in) */
 export const portalOpen = (id: string) => !DEMO || (id !== "camp-well" && id !== "hollow-roots"); // the cove cave is open: the grotto is in the demo
@@ -822,8 +874,8 @@ const base: Spawn[] = [
  *  routes are contested: the colony's cells, the bomber, both ways into the raft landing (pacing report issue 2): a
  *  brute holds the river checkpoint and the landing gang stands in sight of the raft ring, so the 3 s stand-still is earned. */
 export const SPAWNS: Spawn[][] = [[...base,
-  { kind: "bandit", x: 0.6, z: 84.6 }, { kind: "wild", x: -9.5, z: 67.5 }, { kind: "wild", x: 12, z: 66 }, { kind: "bandit", x: -39, z: 63 },
-  { kind: "wild", x: 50.5, z: 58.5 }, { kind: "wild", x: 66, z: 20 }, { kind: "bandit", x: 62, z: 6, group: "ruin" }, { kind: "bandit", x: 65.5, z: -5.4, group: "ruin" }, { kind: "bandit", x: 77.5, z: -14, group: "ruin" },
+  { kind: "bandit", x: 0.6, z: 84.6 }, { kind: "wild", x: -4.8, z: 71.6 }, { kind: "wild", x: 15.6, z: 66.4 }, { kind: "bandit", x: -37.4, z: 62.4 },
+  { kind: "wild", x: 50.5, z: 58.5 }, { kind: "wild", x: 45, z: 5.4 }, { kind: "bandit", x: 62, z: 6, group: "ruin" }, { kind: "bandit", x: 65.5, z: -5.4, group: "ruin" }, { kind: "bandit", x: 77.5, z: -14, group: "ruin" },
   { kind: "bandit", x: -62, z: -40, group: "plane" }, { kind: "bandit", x: -58, z: -51, group: "plane" }, { kind: "wild", x: 60, z: -56 },
   { kind: "brute", x: 8, z: -90.5, group: "landing" }, { kind: "bandit", x: -7.7, z: -111.5, group: "landing" }, { kind: "bandit", x: 24.6, z: -101.2, group: "landing" }, { kind: "bandit", x: 32.6, z: -102.2, group: "landing" }, { kind: "wild", x: 30, z: -99, group: "landing" },
   { kind: "bandit", x: 166, z: 24, group: "grotto" }, { kind: "bandit", x: 172, z: 29, group: "grotto" },
@@ -845,13 +897,13 @@ const enc = (id: string, note: string, points: Pt[], min: number, max: number, w
   ({ id, note, points, min, max, weightedRoles, conditions: chance < 1 ? [{ chance }] : [], oncePerRaid: true, exclusionRadius: 18, ring });
 export const ENCOUNTERS: EncounterDef[] = [
   enc("checkpoint", "a sentry at the palm checkpoint", [[2.4, 79.2], [-3.6, 78.4], [8.6, 82.6]], 1, 2, [["bandit", 3], ["wild", 1]], 10),
-  enc("palm-edge", "a patrol on the Palm Edge roads", [[-9.5, 67.5], [12, 66], [8, 70], [-12.5, 72.5], [-22, 74]], 1, 2, [["wild", 3], ["bandit", 1]]),
-  enc("lookout", "the bandit lookout over the west trail", [[-39, 63], [-36.5, 58.5], [-43, 58]], 1, 2, [["bandit", 3], ["wild", 1]], 10),
+  enc("palm-edge", "a patrol on the Palm Edge roads", [[-4.8, 71.6], [12, 70.4], [6, 74.8], [-12, 73.2], [-21, 69.4]], 1, 2, [["wild", 3], ["bandit", 1]]),
+  enc("lookout", "the bandit lookout over the west trail", [[-37.4, 62.4], [-32.5, 58.5], [-43, 58], [-42, 69.6]], 1, 2, [["bandit", 3], ["wild", 1]], 10),
   enc("camp", "the Peel Gang campers", [[-60, 31], [-66, 21], [-54, 27], [-58, 19], [-70.3, 30.5], [-52, 36]], 3, 4, [["bandit", 1]], 19),
   enc("plantation", "the plantation's hands and its brute", [[4, 24], [-12, 25], [14, 36], [20, 10], [-4.2, 18.2]], 1, 2, [["brute", 1], ["wild", 2], ["bandit", 1]]),
   enc("mangrove", "swamp monkeys on the boardwalk", [[50.5, 58.5], [37.5, 56.6], [64, 46], [68.4, 60.6], [58, 70]], 1, 2, [["wild", 2], ["bandit", 1]]),
-  enc("coast", "beachcombers at the ferry and the cove", [[58, 96], [70, 96.5], [-80, 95], [-60, 103], [26.6, 105.5]], 1, 2, [["wild", 2], ["bandit", 1]], 12),
-  enc("brush", "a lone wild monkey in the brush", [[66, 20], [80, 24], [37.5, 30.5], [-28, 40], [-90, 40]], 1, 1, [["wild", 1]], 8),
+  enc("coast", "beachcombers at the ferry and the cove", [[36.4, 112.4], [70, 96.5], [83, 105], [-80, 95], [-60, 103], [-46.6, 109]], 1, 2, [["wild", 2], ["bandit", 1]], 12),
+  enc("brush", "a lone wild monkey in the brush", [[45, 5.4], [23, 12.4], [-27, 20.6], [-82.4, 51.4], [-48.6, 52.6]], 1, 1, [["wild", 1]], 8),
   enc("grotto", "smugglers in the grotto", [[166, 24], [172, 29], [165, 32], [153, -21], [150, 58], [176, 22]], 2, 3, [["bandit", 2], ["wild", 1]], 14),
 ];
 // ---------------------------------------------------------------- wildlife (G1.5 population pass, ai/fauna.ts)
@@ -861,7 +913,7 @@ export const FAUNA_SPAWNS: { id: FaunaId; min: number; max: number; points: Pt[]
   { id: "crab", min: 7, max: 10, note: "Exile Beach and the cove sand", points: [[-48, 106], [-26, 104], [-16, 109], [6, 108], [24, 108], [40, 107], [52, 106], [74, 106], [-70, 106], [-78, 103], [-90, 100], [-64, 98]] },
   { id: "parrot", min: 6, max: 8, note: "palms on the beach, Palm Edge and the cove", points: [[-58, 104], [-22, 96], [10, 106], [46, 97], [78, 104], [-14, 72], [14, 70], [-66, 108], [56, 108], [-82, 92], [-38, 64], [20, 60]] },
   { id: "frog", min: 5, max: 7, note: "the mangrove's water and the grotto", points: [[38, 62], [44, 48], [54, 58], [60, 54], [62, 36], [72, 46], [50, 74], [80, 56], [158, 24], [170, 34], [152, -18]] },
-  { id: "boar", min: 2, max: 3, note: "the plantation fields and the jungle edge", points: [[-14, 25], [15, 37], [-24, 32], [32, 28], [-30, 46], [26, 46], [-10, 36]] },
+  { id: "boar", min: 2, max: 3, note: "the plantation fields and the jungle edge", points: [[-14, 25], [15, 37], [-24, 32], [35.4, 28], [-30, 46], [8, 44], [-10, 36]] },
   { id: "croc", min: 2, max: 2, note: "the mangrove water", points: [[40, 66], [60, 62], [76, 52], [56, 44], [86, 66]] },
 ];
 /** the camp's fixed member: the lemon bandit with the Radio Shack Key (LORE.md EGG ep02) */
@@ -873,7 +925,7 @@ export const GROUP_RINGS: Record<string, { x: number; z: number; r: number }> = 
   camp: { x: -62, z: 26, r: 19 }, plane: { x: -64, z: -45, r: 14 }, grotto: { x: 168, z: 26, r: 14 }, ruin: { x: 68, z: -4, r: 20 }, landing: { x: 8, z: -98, r: 26 },
 };
 /** dynamic event: a bandit supply balloon crash-lands one gold crate (with red smoke) 90-150 s into a raid */
-export const SUPPLY_DROPS_ALL = [{ x: 12, z: 16, area: "plantation" }, { x: -54, z: -54, area: "planecrash" }, { x: 76, z: -58, area: "waterfall" }, { x: -76, z: 102, area: "cove" }];
+export const SUPPLY_DROPS_ALL = [{ x: 12, z: 16, area: "plantation" }, { x: -54, z: -54, area: "planecrash" }, { x: 76, z: -58, area: "waterfall" }, { x: -72.4, z: 102, area: "cove" }];
 export const SUPPLY_DROPS = SUPPLY_DROPS_ALL.filter((d) => inDemo(d.x, d.z));
 /** where the player starts a raid (just outside the hatch ring) */
 export const START = { x: -5.5, z: 97.4 };
@@ -885,10 +937,10 @@ export const START = { x: -5.5, z: 97.4 };
  *  it, the container is forced present that raid); otherwise it lies loose at x, z. story/raid.ts reads these. */
 export const STORY_SOCKETS = {
   keeperCamp: { x: 42.9, z: 58.7, yaw: 3.1 },
-  rootCellar: { x: 84, z: 52.5, yaw: 0.4 },
+  rootCellar: { x: 69.4, z: 58.6, yaw: 0.4 }, // under the great mangrove (level pass)
   /** secret caches a note reveals (loot/storyitems.ts NoteDef.reveals): marked on the map once read, there every raid */
   caches: [
-    { id: "saltbeard", x: -80.5, z: 106.5, yaw: 0.3 },
+    { id: "saltbeard", x: -100.6, z: 110.4, yaw: 0.3 }, // out on the headland (level pass): a dead end's payoff
     { id: "gang", x: -50.5, z: 33.5, yaw: 1.2 },
   ],
   items: [

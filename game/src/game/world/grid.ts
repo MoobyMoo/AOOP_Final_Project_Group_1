@@ -7,6 +7,7 @@
 //     gates (doors, breakable walls, the vine door) and dynamic blockers (crates, the supply drop).
 // Low cover blocks walking but not shots or sight. Water outside the coast lets shots through; cliffs and jungle don't.
 import type { Collider, Placed, BuildingDef } from "../contracts";
+import { forestDist } from "./forest";
 import { BOUNDS, SHAPES, ZONES, PLACED, WALLS, DOOR, PORTALS, CRATES, SPAWNS, POI, UNDER_X, ROADS, ZIPLINES, SUPPLY_DROPS, START, DEMO, inDemo, ROUTE_LOCKS, SEAL_PROBES, CONTAINER_SOCKETS, portalOpen, ENCOUNTERS, AREA_LABELS } from "./map/grove";
 import { collidersFor, RAM } from "./map/colliders";
 import { inPoly, segDist, toWorld, type EdgeKind, type Zone } from "./map/types";
@@ -42,8 +43,15 @@ export function overDist(x: number, z: number, out?: { kind: EdgeKind | "cave" }
   }
   if (out) out.kind = k;
   const d = Math.sqrt(d2);
-  return inPoly(OVER, x, z) ? d : -d;
+  const signed = inPoly(OVER, x, z) ? d : -d;
+  // the forest masses are holes in the outline with a jungle edge (world/forest.ts)
+  const f = forestDist(x, z);
+  if (f >= signed) return signed;
+  if (out) out.kind = "jungle";
+  return f;
 }
+/** inside the island's outline itself, forest or not (tools/levelcheck.mjs measures the play area with it) */
+export const inOutline = (x: number, z: number) => inPoly(OVER, x, z);
 /** squared distance from a point to the bounding box of segment a-b (a lower bound on the distance to the segment) */
 function boxDist2(x: number, z: number, ax: number, az: number, bx: number, bz: number) {
   const lo = (ax < bx ? ax : bx) - x;
@@ -230,6 +238,12 @@ const unknownKinds = new Set<string>(); let scattered = 0;
 
 // ---------------------------------------------------------------- queries
 const passable = (i: number) => i >= 0 && cells[i] === OPEN && !navStatic[i] && !navDyn[i] && (gateOf[i] < 0 || gates[gateOf[i]].open);
+/** the 1 u nav grid's passable cells over a box (tools/levelcheck.mjs: the lint's own flood, made visible) */
+export function navPassable(x0: number, z0: number, x1: number, z1: number) {
+  const out: number[] = [];
+  for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) out.push(passable(ci(x + 0.5, z + 0.5)) ? 1 : 0);
+  return out;
+}
 function blockedAt(i: number, x: number, z: number, flag: number) {
   for (let k = cellStart[i]; k < cellStart[i + 1]; k++) { const q = cols[cellItems[k]]; if (q.flags & flag && active(q) && colDist(q, x, z) <= 0) return q; }
   return null;
@@ -533,7 +547,7 @@ export function lintReport(o: { exact?: boolean } = {}): LintReport {
   return { errors, warnings, stats, info };
 }
 /** breakables that are shortcuts between two reachable places, not gates to somewhere new */
-const SHORTCUTS = new Set(["palisade"]);
+const SHORTCUTS = new Set(["palisade", "bow-hatch"]);
 /** placed kinds too small to count as "something on the road" */
 const SOFT = new Set(["bush", "fern", "bigleaf", "flowers", "reeds", "lily", "beachgrass", "litter", "rocks", "pebbles", "shells", "banana", "tree", "palm", "palmlean", "mangrove", "rockl", "boulders", "boardwalk_a", "boardwalk_b"]);
 export const lint = () => lintReport().errors;
