@@ -366,6 +366,15 @@ async function selfTest() {
       for (let i = 0; i < 20; i++) { view.t = i * 0.3; const input = bot.tick(view, 0.3); if (Math.hypot(...input.move) > 0.1) moved = true; }
       assert.ok(moved);
     }],
+    ['the bot keeps moving while a raging foreman is guarded close by (G1.5 boss pass softlock)', () => {
+      const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
+      const view = observation(); view.bossRoute = 'prepared'; view.player.ammo = 120; view.player.healing = 80;
+      view.walkable = () => true; view.path = (fromX, fromZ, toX, toZ) => [{ x: toX, z: toZ }];
+      view.enemies = [{ id: 9, x: view.player.x + 4.3, z: view.player.z, hp: 220, kind: 'brute', state: 'chase', boss: true, guarded: true }];
+      let still = 0;
+      for (let i = 0; i < 40; i++) { view.t = i * 0.3; const input = bot.tick(view, 0.3); if (Math.hypot(...input.move) < 0.1) still++; assert.notEqual(input.fire, true); }
+      assert.ok(still < 5);
+    }],
     ['a dry gun never parks next to a foreman walking home (G1.5 boss pass softlock)', () => {
       const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
       const view = observation(); view.bossRoute = 'prepared'; view.player.ammo = 0; view.player.mag = 0; view.player.healing = 80; view.player.hp = 60;

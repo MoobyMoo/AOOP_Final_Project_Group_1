@@ -487,7 +487,16 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
     if (encounterBoss && !engagedBosses.has(encounterBoss.id)) { engagedBosses.add(encounterBoss.id); bossTactics = bossSkill; log(v, 'boss-engaged', { enemyId: encounterBoss.id, via: enemy.escort ? 'escort' : 'boss' }); }
     input.aim = [enemy.x, enemy.z];
     if (bossSkill && enemy.boss) input.aimY = enemy.headY; // his head is bare: the plates take 60% off body shots from the front
-    if (bossSkill && enemy.boss && enemy.guarded) return distance(v.player, enemy) < 14 && !['return', 'patrol'].includes(enemy.state); // hold fire, keep dodging; far off or heading home: get on with the raid
+    if (bossSkill && enemy.boss && enemy.guarded) {
+      // hold fire and keep moving: circle him at ~7 u (bait his charge), back off inside 5 u. Far off or heading home: get on with the raid
+      const d = distance(v.player, enemy);
+      if (d >= 14 || ['return', 'patrol'].includes(enemy.state)) return false;
+      const ax = (v.player.x - enemy.x) / (d || 1), az = (v.player.z - enemy.z) / (d || 1), spin = Math.floor(now / 2.5) % 2 ? 1 : -1;
+      const want: [number, number] = d < 5 ? [ax, az] : [-az * spin + ax * (7 - d) * 0.3, ax * spin + az * (7 - d) * 0.3];
+      const l = Math.hypot(want[0], want[1]) || 1, step = { x: v.player.x + want[0] / l * 1.5, z: v.player.z + want[1] / l * 1.5 };
+      input.move = segment(v, v.player, step) ? [want[0] / l, want[1] / l] : [-want[0] / l, -want[1] / l];
+      return true;
+    }
     const range = distance(v.player, enemy);
     if (enemy.kind === "sleeper" && enemy.state !== "stunned") return false;
     const ordinary = !enemy.boss && !enemy.escort;
