@@ -74,14 +74,14 @@ async function selfTest() {
   });
   const tests = [
     ['prepared route buys supplies with earned money at real shop prices', () => {
-      const plan = preparedResupply({ rounds: 112, healing: 40, money: 30, freeSlots: 2 }, { ammo8: 4, smoothie: 10 });
+      const plan = preparedResupply({ rounds: 152, healing: 40, money: 30, freeSlots: 2 }, { ammo8: 4, smoothie: 10 });
       assert.deepEqual(plan, ['buySmoothie', 'buyAmmo', 'buyAmmo']);
-      assert.deepEqual(preparedResupply({ rounds: 128, healing: 80, money: 100, freeSlots: 2 }, { ammo8: 4, smoothie: 10 }), []);
+      assert.deepEqual(preparedResupply({ rounds: 168, healing: 80, money: 100, freeSlots: 2 }, { ammo8: 4, smoothie: 10 }), []);
     }],
     ['prepared shopping respects the wallet and reserved-pack capacity', () => {
       const plan = preparedResupply({ rounds: 80, healing: 0, money: 13, freeSlots: 1 }, { ammo8: 4, smoothie: 10 });
       assert.deepEqual(plan, ['buySmoothie']);
-      assert.deepEqual(preparedResupply({ rounds: 120, healing: 0, money: 8, freeSlots: 0 }, { ammo8: 4, smoothie: 10 }), ['buyAmmo']);
+      assert.deepEqual(preparedResupply({ rounds: 160, healing: 0, money: 8, freeSlots: 0 }, { ammo8: 4, smoothie: 10 }), ['buyAmmo']);
     }],
     ['strafe while shooting an armed enemy instead of standing in its locked aim', () => {
       const bot = createBot({ greed: 0.5, reactionLag: 0, seed: 1 });
