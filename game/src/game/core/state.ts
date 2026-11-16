@@ -44,8 +44,6 @@ export const G = {
   save: null as unknown as SaveV1,
   scene: "creator" as "creator" | "bunker" | "raid" | "summary" | "map",
   time: 0, raidT: 0, hitStop: 0, seed: 1,
-  /** real seconds of slow motion left (the boss KO beat, ai/bossfight.ts): main.ts runs the sim at 0.3x meanwhile */
-  slowMo: 0,
   rng: Math.random as () => number,
   // player
   rig: null as unknown as Rig, gun: null as unknown as GunView, fx: null as unknown as GunFx,

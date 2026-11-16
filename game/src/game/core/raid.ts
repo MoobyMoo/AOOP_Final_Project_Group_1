@@ -1,4 +1,5 @@
 // The raid scene: builds Banana Grove once, starts/steps/ends a raid. Fixed-step sim (advisor 31).
+import { beatFov, resetCameraBeat } from "../render/camerabeat";
 import * as THREE from "three";
 import { G, V } from "./state";
 import { groundHeight, standHeight } from "../world/terrain";
@@ -126,6 +127,7 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   placeItem(own("oar"), START.x + 3, START.z + 3);
   for (const c of raidScene.children) if (!before.has(c)) c.userData.perRaid = true;
   resetHandling(); hud.build(); buildMinimap(); resetTrail(); clearBullets(); clearRangFx(); clearDashFx(); startInteractions(); bonkT = 0;
+  resetCameraBeat();
   storyRaidStart(); // the Keeper camp, loose notes, the root cellar, the job tracker, the radio (story/raid.ts)
   startVisitors();
   (G.fx as KingpinFx).groundY = groundHeight; // casings land on the terrain
@@ -196,7 +198,8 @@ export function renderRaid(dt: number) {
   // the lead factor and the FOV scale are the gun's with its sight fitted (combat/gunstats.ts GUN)
   const C = CAMERA, push = 1 + (GUN.adsDist - 1) * HS.ads;
   G.stage.cam.pitch = THREE.MathUtils.degToRad(C.pitch); G.stage.cam.yaw = THREE.MathUtils.degToRad(C.yaw); G.stage.cam.dist = C.dist;
-  G.stage.setFov(C.fov, C.fovPortrait, 1 + (GUN.adsFov - 1) * HS.ads);
+  const adsFov = 1 + (GUN.adsFov - 1) * HS.ads;
+  G.stage.setFov(C.fov, C.fovPortrait, adsFov * beatFov(dt)); // beatFov: a camera-only punch-in (the boss KO)
   const lead = G.aimPoint.clone().sub(G.pp).setY(0); const L = Math.min(lead.length(), C.leadMax * push); lead.setLength(L * C.lead * push);
   { const y = focus.y; focus.lerp(G.pp.clone().add(lead), Math.min(1, dt * (G.fireCd > -0.2 ? C.followFiring : C.follow)));
     focus.y = y + (G.pp.y - y) * Math.min(1, dt * C.heightFollow); } // ground bumps reach the camera slowly: no step-by-step bob (Moo: dizzy)

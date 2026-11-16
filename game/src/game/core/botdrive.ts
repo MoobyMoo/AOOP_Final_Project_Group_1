@@ -1,6 +1,6 @@
 // Bot hook: builds a BotView from game state, asks the bot (Sol's core/bot.ts once merged; a tiny built-in driver
 // until then) for a BotInput, and turns it into an Intent. Also drives the home loop through the bunker API.
-import { G } from "./state";
+import { G, type Enemy } from "./state";
 import type { Intent } from "./input";
 import type { BotInput } from "../contracts";
 import { gunOf } from "../combat/guns";
@@ -24,6 +24,37 @@ import { bossThreats } from '../ai/bossfight';
 import { headCenter } from '../combat/headshot';
 import * as THREE from 'three';
 const headTmp = new THREE.Vector3();
+const aimTmp = new THREE.Vector3();
+const BEAST_THREAT = ["windup", "charge", "bite"];
+const WINDUP_STATES = ["windup", "aim", "charge", "gunwind", "cutlass"];
+/** the bot sees standing enemies; wildlife only while it is winding up, charging or biting */
+const botSees = (e: Enemy) => !e.down && (!e.fauna || BEAST_THREAT.includes(e.state));
+function botEnemy(e: Enemy) {
+  const boss = isBoss(e);
+  const gun = e.armed && !e.armed.melee ? e.armed.gun : undefined;
+  return {
+    id: e.id,
+    kind: e.kind,
+    x: e.p.x,
+    z: e.p.z,
+    state: e.state,
+    hp: e.hp,
+    boss,
+    escort: e.group === "plantation-boss" && !boss,
+    armed: !!gun,
+    elite: e.armed?.faction === "hired",
+    gunRange: gun ? GUNS[gun].range : undefined,
+    windup: WINDUP_STATES.includes(e.state),
+    awake: e.state !== "sleep" && e.state !== "patrol",
+    ...(boss ? bossExtras(e) : {}),
+  };
+}
+/** the foreman's head height (the bot aims there: the plates cover his body) and whether he is guarded */
+function bossExtras(e: Enemy) {
+  headCenter(e, headTmp);
+  const brain = brainOf(e);
+  return { headY: headTmp.y, guarded: !!brain && bossGuarded(brain) };
+}
 
 type Bot = { tick(v: BotObservation, dt: number): BotInput; events: object[] };
 let bot: Bot | null = null;
@@ -50,7 +81,7 @@ export function view(): BotObservation {
     packMinValue: Math.min(...G.pack.map(worth)),
     exitArmed: Object.fromEntries(exits.map(exit => [exit.id, exit.armed])),
     player: { x: G.pp.x, z: G.pp.z, hearts: Math.ceil(G.hp / 34), maxHearts: Math.ceil(G.maxHp / 34), hp: G.hp, maxHp: G.maxHp, stamina: G.stamina, usingItem: !!G.useItem, ammo: G.ammo, mag: G.mag, reloading: G.reloadT >= 0, gun: botGun(), rolling: G.rollT >= 0, packFree: G.packSlots - G.pack.length, packValue: packValue(), healing: G.pack.reduce((sum, item) => sum + healingValue(item), 0), smoothies: G.pack.filter(inst => ["smoothie", "bandage", "firstaid"].includes(itemType(inst))).length, shotNoise: GUN.noise },
-    enemies: G.enemies.filter((e) => !e.down && (!e.fauna || ["windup", "charge", "bite"].includes(e.state))).map((e) => ({ id: e.id, kind: e.kind, x: e.p.x, z: e.p.z, state: e.state, hp: e.hp, boss: isBoss(e), escort: e.group === 'plantation-boss' && !isBoss(e), armed: !!e.armed && !e.armed.melee, elite: e.armed?.faction === 'hired', gunRange: e.armed && !e.armed.melee ? GUNS[e.armed.gun].range : undefined, windup: ["windup", "aim", "charge", 'gunwind', 'cutlass'].includes(e.state), awake: e.state !== "sleep" && e.state !== "patrol", ...(isBoss(e) ? { headY: (headCenter(e, headTmp), headTmp.y), guarded: !!brainOf(e) && bossGuarded(brainOf(e)!) } : {}) })),
+    enemies: G.enemies.filter(botSees).map(botEnemy),
     bossThreats: bossThreats(),
     crates: G.crates.filter(crate => crate.kind !== 'body').map((c) => { const area = areaAt(c.x, c.z); return { id: c.id, x: c.x, z: c.z, tier: c.tier, opened: c.opened, type: containerType(c), area: area === 'wreck' ? 'beach' : ['palms', 'westbend'].includes(area) ? 'checkpoint' : area }; }),
     bodies: G.crates.filter(crate => crate.kind === 'body' && !crate.opened).map(crate => ({ id: crate.id, x: crate.x, z: crate.z })),
@@ -103,6 +134,9 @@ export function botTick(dt: number): Intent {
   const yaw = G.stage.cam.yaw, c = Math.cos(yaw), s = Math.sin(yaw), [wx, wz] = b.move;
   const mx = wx * c - wz * s, mz = wx * s + wz * c, l = Math.hypot(mx, mz) || 1;
   let aimNdc: { x: number; y: number } | null = null;
-  if (b.aim) { const p = G.pp.clone().set(b.aim[0], b.aimY ?? G.pp.y + 1, b.aim[1]).project(G.stage.camera); aimNdc = { x: p.x, y: p.y }; }
+  if (b.aim) {
+    const p = aimTmp.set(b.aim[0], b.aimY ?? G.pp.y + 1, b.aim[1]).project(G.stage.camera);
+    aimNdc = { x: p.x, y: p.y };
+  }
   return { move: { x: mx / Math.max(1, l), z: mz / Math.max(1, l) }, aimNdc, fire: !!b.fire, firePressed: !!b.fire, ads: false, sprint: false, melee: !!b.melee, roll: !!b.roll, interact: !!b.interact, interactHeld: !!b.interact, map: false, inv: false, mini: false, reload: !!b.reload && !b.melee && !b.roll && !b.heal, heal: !!b.heal, swap1: b.swap === 1, swap2: b.swap === 2, swap3: false, esc: false, wheel: 0 };
 }

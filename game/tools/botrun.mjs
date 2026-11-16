@@ -72,16 +72,39 @@ async function selfTest() {
     path: () => [{ x: 0, z: 0 }], los: () => true,
     upgrades: { mag: 0, pack: 0, heart: 0 }, combatEvents: [],
   });
+  // the boss self-tests (G1.5 boss pass): a prepared bot on open ground, the foreman `ahead` u along +x
+  const preparedView = () => {
+    const view = observation();
+    view.bossRoute = 'prepared';
+    view.player.ammo = 120;
+    view.player.healing = 80;
+    view.walkable = () => true;
+    view.path = (fromX, fromZ, toX, toZ) => [{ x: toX, z: toZ }];
+    return view;
+  };
+  const foreman = (view, ahead, fields) =>
+    ({ id: 9, x: view.player.x + ahead, z: view.player.z, kind: 'brute', boss: true, ...fields });
+  /** the bot moves at some point in `ticks` steps of 0.3 s */
+  const movesWithin = (bot, view, ticks) => {
+    let moved = false;
+    for (let i = 0; i < ticks; i++) {
+      view.t = i * 0.3;
+      if (Math.hypot(...bot.tick(view, 0.3).move) > 0.1) moved = true;
+    }
+    return moved;
+  };
   const tests = [
     ['prepared route buys supplies with earned money at real shop prices', () => {
       const plan = preparedResupply({ rounds: 152, healing: 40, money: 30, freeSlots: 2 }, { ammo8: 4, smoothie: 10 });
       assert.deepEqual(plan, ['buySmoothie', 'buyAmmo', 'buyAmmo']);
-      assert.deepEqual(preparedResupply({ rounds: 168, healing: 80, money: 100, freeSlots: 2 }, { ammo8: 4, smoothie: 10 }), []);
+      const stocked = { rounds: 168, healing: 80, money: 100, freeSlots: 2 };
+      assert.deepEqual(preparedResupply(stocked, { ammo8: 4, smoothie: 10 }), []);
     }],
     ['prepared shopping respects the wallet and reserved-pack capacity', () => {
       const plan = preparedResupply({ rounds: 80, healing: 0, money: 13, freeSlots: 1 }, { ammo8: 4, smoothie: 10 });
       assert.deepEqual(plan, ['buySmoothie']);
-      assert.deepEqual(preparedResupply({ rounds: 160, healing: 0, money: 8, freeSlots: 0 }, { ammo8: 4, smoothie: 10 }), ['buyAmmo']);
+      const short = { rounds: 160, healing: 0, money: 8, freeSlots: 0 };
+      assert.deepEqual(preparedResupply(short, { ammo8: 4, smoothie: 10 }), ['buyAmmo']);
     }],
     ['strafe while shooting an armed enemy instead of standing in its locked aim', () => {
       const bot = createBot({ greed: 0.5, reactionLag: 0, seed: 1 });
@@ -242,7 +265,8 @@ async function selfTest() {
       for (const deficit of ['none', 'ammo', 'heals', 'health', 'tour']) {
         const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
         const view = observation(); view.demo = true;
-        view.player.ammo = deficit === 'ammo' ? 103 : 104; // + the 8 in the mag = the 112-round boss threshold (G1.5 boss pass; was 64)
+        // + the 8 in the mag = the 112-round boss threshold (G1.5 boss pass; was 64)
+        view.player.ammo = deficit === 'ammo' ? 103 : 104;
         view.player.healing = deficit === 'heals' ? 59 : 60;
         view.player.hp = deficit === 'health' ? 79 : 80;
         view.walkable = () => true;
@@ -304,7 +328,8 @@ async function selfTest() {
     }],
     ['stop the boss tour at its configured area count instead of visiting every area', () => {
       const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
-      const view = observation(); view.demo = true; view.bossRoute = 'prepared'; view.player.ammo = 120; view.player.healing = 80;
+      const view = observation(); view.demo = true; view.bossRoute = 'prepared';
+      view.player.ammo = 120; view.player.healing = 80;
       view.walkable = () => true; view.path = (fx, fz, tx, tz) => [{ x: tx, z: tz }];
       view.crates = Array.from({ length: 3 }, (_, id) => ({ id, x: -10, z: 0, tier: 'wood', opened: true, area: ['beach', 'camp', 'checkpoint'][id] }));
       view.crates.push({ id: 4, x: -4, z: 0, tier: 'wood', opened: false, area: 'camp' }, { id: 5, x: 30, z: 0, tier: 'wood', opened: false, area: 'grotto' });
@@ -312,7 +337,8 @@ async function selfTest() {
     }],
     ['a supplied boss route commits after eight containers across three areas', () => {
       const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
-      const view = observation(); view.demo = true; view.bossRoute = 'prepared'; view.player.ammo = 120; view.player.healing = 80;
+      const view = observation(); view.demo = true; view.bossRoute = 'prepared';
+      view.player.ammo = 120; view.player.healing = 80;
       view.walkable = () => true; view.path = (fx, fz, tx, tz) => [{ x: tx, z: tz }];
       view.crates = Array.from({ length: 8 }, (_, id) => ({ id, x: -10, z: 0, tier: 'wood', opened: true, area: ['beach', 'camp', 'checkpoint'][id % 3] }));
       view.crates.push({ id: 8, x: -4, z: 0, tier: 'wood', opened: false, area: 'camp' });
@@ -321,7 +347,8 @@ async function selfTest() {
     }],
     ['an unsupplied boss route keeps seeking medicine within its expedition budget', () => {
       const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
-      const view = observation(); view.demo = true; view.bossRoute = 'prepared'; view.raidT = 190; view.player.ammo = 120; view.player.healing = 0;
+      const view = observation(); view.demo = true; view.bossRoute = 'prepared'; view.raidT = 190;
+      view.player.ammo = 120; view.player.healing = 0;
       view.walkable = () => true; view.path = (fx, fz, tx, tz) => [{ x: tx, z: tz }];
       view.crates = [{ id: 6, x: 10, z: 0, tier: 'wood', opened: false, area: 'camp', type: 'medical' }];
       view.enemies = [{ id: 9, x: 100, z: 0, hp: 450, kind: 'brute', state: 'patrol', boss: true }];
@@ -358,46 +385,58 @@ async function selfTest() {
     }],
     ['a guarded foreman far off or walking home never freezes the bot (G1.5 boss pass softlock)', () => {
       const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
-      const view = observation(); view.bossRoute = 'prepared'; view.player.ammo = 120; view.player.healing = 80;
-      view.walkable = () => true; view.path = (fromX, fromZ, toX, toZ) => [{ x: toX, z: toZ }];
-      view.enemies = [{ id: 9, x: view.player.x + 20, z: view.player.z, hp: 300, kind: 'brute', state: 'chase', boss: true, guarded: true }];
-      view.crates = []; view.raidT = 300;
-      let moved = false;
-      for (let i = 0; i < 20; i++) { view.t = i * 0.3; const input = bot.tick(view, 0.3); if (Math.hypot(...input.move) > 0.1) moved = true; }
-      assert.ok(moved);
+      const view = preparedView();
+      view.enemies = [foreman(view, 20, { hp: 300, state: 'chase', guarded: true })];
+      view.crates = [];
+      view.raidT = 300;
+      assert.ok(movesWithin(bot, view, 20));
     }],
     ['the bot keeps moving while a raging foreman is guarded close by (G1.5 boss pass softlock)', () => {
       const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
-      const view = observation(); view.bossRoute = 'prepared'; view.player.ammo = 120; view.player.healing = 80;
-      view.walkable = () => true; view.path = (fromX, fromZ, toX, toZ) => [{ x: toX, z: toZ }];
-      view.enemies = [{ id: 9, x: view.player.x + 4.3, z: view.player.z, hp: 220, kind: 'brute', state: 'chase', boss: true, guarded: true }];
+      const view = preparedView();
+      view.enemies = [foreman(view, 4.3, { hp: 220, state: 'chase', guarded: true })];
       let still = 0;
-      for (let i = 0; i < 40; i++) { view.t = i * 0.3; const input = bot.tick(view, 0.3); if (Math.hypot(...input.move) < 0.1) still++; assert.notEqual(input.fire, true); }
+      for (let i = 0; i < 40; i++) {
+        view.t = i * 0.3;
+        const input = bot.tick(view, 0.3);
+        if (Math.hypot(...input.move) < 0.1) still++;
+        assert.notEqual(input.fire, true);
+      }
       assert.ok(still < 5);
     }],
     ['a dry gun never parks next to a foreman walking home (G1.5 boss pass softlock)', () => {
       const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
-      const view = observation(); view.bossRoute = 'prepared'; view.player.ammo = 0; view.player.mag = 0; view.player.healing = 80; view.player.hp = 60;
-      view.walkable = () => true; view.path = (fromX, fromZ, toX, toZ) => [{ x: toX, z: toZ }];
-      view.enemies = [{ id: 9, x: view.player.x + 7, z: view.player.z, hp: 325, kind: 'brute', state: 'return', boss: true }];
-      view.crates = []; view.raidT = 300; // nothing to search, past the return time: it should be walking to the hatch
-      let moved = false;
-      for (let i = 0; i < 20; i++) { view.t = i * 0.3; const input = bot.tick(view, 0.3); if (Math.hypot(...input.move) > 0.1) moved = true; }
-      assert.ok(moved);
+      const view = preparedView();
+      view.player.ammo = 0;
+      view.player.mag = 0;
+      view.player.hp = 60;
+      view.enemies = [foreman(view, 7, { hp: 325, state: 'return' })];
+      // nothing to search, past the return time: it should be walking to the hatch
+      view.crates = [];
+      view.raidT = 300;
+      assert.ok(movesWithin(bot, view, 20));
     }],
     ['prepared routes sidestep a locked boss charge lane after reaction lag, and ignore one that misses', () => {
       // G1.5 boss pass: the bot reads the foreman's marked areas (view.bossThreats) instead of dashing at any wind-up
       const bot = createBot({ greed: 0.8, reactionLag: 0.25, seed: 1 });
-      const view = observation(); view.bossRoute = 'prepared'; view.player.ammo = 120; view.player.healing = 80; view.player.stamina = 100;
-      view.walkable = () => true;
+      const view = preparedView();
+      view.player.stamina = 100;
       const px = view.player.x, pz = view.player.z;
-      view.enemies = [{ id: 9, x: px + 12, z: pz, hp: 900, kind: 'brute', state: 'windup', boss: true, windup: true }];
-      view.bossThreats = [{ attack: 'charge', at: { x: px + 12, z: pz }, yaw: Math.atan2(-12, 0), target: { x: px, z: pz }, left: 0.3 }];
+      view.enemies = [foreman(view, 12, { hp: 900, state: 'windup', windup: true })];
+      const charge = (dz) => ({
+        attack: 'charge',
+        at: { x: px + 12, z: pz + dz },
+        yaw: Math.atan2(-12, 0),
+        target: { x: px, z: pz + dz },
+        left: 0.3,
+      });
+      view.bossThreats = [charge(0)];
       bot.tick(view, 0.3); view.t = 0.6;
       const input = bot.tick(view, 0.3);
       assert.ok(input.roll); assert.ok(Math.abs(input.move[1]) > Math.abs(input.move[0]));
       const calm = createBot({ greed: 0.8, reactionLag: 0.25, seed: 1 });
-      view.t = 0; view.bossThreats = [{ attack: 'charge', at: { x: px + 12, z: pz + 6 }, yaw: Math.atan2(-12, 0), target: { x: px, z: pz + 6 }, left: 0.3 }];
+      view.t = 0;
+      view.bossThreats = [charge(6)];
       calm.tick(view, 0.3); view.t = 0.6;
       assert.notEqual(calm.tick(view, 0.3).roll, true);
     }],

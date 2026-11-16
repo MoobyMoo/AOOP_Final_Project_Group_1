@@ -18,7 +18,10 @@ export const NOTES: NoteDef[] = [
   { id: "note_foreman_ledger", title: "The Foreman's Ledger (the real one)", where: "the plantation office safe",
     text: "Bananas harvested: 4,000. Bananas reported: 400. Difference: \"rot.\" Paid: two Hired Guns to sit on this safe and look tough. The Warden's cut: one crate a week. My cut: the rest. Note to self: burn this ledger. Note to self: buy matches." },
   { id: "note_foreman_tally", title: "The Foreman's Ledger (the official one)", where: "Foreman Knucklebark's pockets",
-    text: "Bananas harvested: 400. Bananas reported: 400. Everything in order. Signed, the Foreman. (Over the page, in pencil: BONKS: |. Over the next page: Banana bread. Four brown bananas, one egg, a lot of butter. Do not tell the crew.)" },
+    text:
+      "Bananas harvested: 400. Bananas reported: 400. Everything in order. Signed, the Foreman. " +
+      "(Over the page, in pencil: BONKS: |. Over the next page: Banana bread. Four brown bananas, one egg, " +
+      "a lot of butter. Do not tell the crew.)" },
   { id: "note_pirate_iou", title: "Rum Runner IOU", where: "the smugglers' picnic at the cove", reveals: "saltbeard",
     text: "I.O.U. one chest of the good bananas, payable when the green flare goes up over the cove. Signed, Captain Saltbeard of the Rum Runners. Witnessed by: a parrot. Interest: also the parrot." },
   { id: "note_alien_report", title: "Lookout's Strange Report", where: "under the camp watchtower",

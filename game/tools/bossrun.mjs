@@ -16,7 +16,12 @@ export async function runBossMatrix() {
   try {
     // BOSS_ONLY=prepared BOSS_SEEDS=5: a quick tuning run of one mode (no gates, no BOSS_MATRIX.json)
     const only = process.env.BOSS_ONLY, seeds = Number(process.env.BOSS_SEEDS ?? 10);
-    for (const mode of only ? [only] : ['avoid', 'greedy', 'prepared']) for (let seed = 1; seed <= (mode === 'avoid' ? 3 : only ? seeds : 10); seed++) {
+    const runs = [];
+    for (const mode of only ? [only] : ['avoid', 'greedy', 'prepared']) {
+      const count = mode === 'avoid' ? 3 : only ? seeds : 10;
+      for (let seed = 1; seed <= count; seed++) runs.push([mode, seed]);
+    }
+    for (const [mode, seed] of runs) {
       const context = await browser.newContext({ viewport: { width: 960, height: 540 } });
       const page = await context.newPage();
       const errors = [];
@@ -35,7 +40,9 @@ export async function runBossMatrix() {
         if (!start) throw new Error('No valid arena fixture start');
         tp(start.x, start.z);
         G.hp = G.maxHp = mode === 'prepared' ? 125 : 100;
-        G.ammo = mode === 'prepared' ? 140 : 16; // G1.5 boss pass: an 800 HP plated foreman; prepared means bringing ~150 rounds (was 88 for the 450 HP one). Greedy kit unchanged
+        // G1.5 boss pass: an 800 HP plated foreman; prepared means bringing about 150 rounds (was 88 for the 450 HP
+        // one). The greedy kit is unchanged
+        G.ammo = mode === 'prepared' ? 140 : 16;
         if (mode === 'prepared') window.__gunStats.fit('att_mag_ext');
         else window.__gunStats.unfit('mag');
         G.mag = G.magSize;
@@ -49,8 +56,11 @@ export async function runBossMatrix() {
       await page.waitForFunction(() => {
         const game = window.__g.G, fixture = window.__bossFixture;
         const boss = game.enemies.find(enemy => enemy.id === fixture.bossId);
-        // 240 s of raid time (was 120): the G1.5 boss pass targets 60-120 s fights, escorts and Hired Guns on top. Gate thresholds unchanged
-        return !game.alive || boss?.down && game.enemies.every(enemy => enemy.down) || game.raidT - fixture.startT > 240 || game.scene !== 'raid';
+        // 240 s of raid time (was 120): the G1.5 boss pass targets 60-120 s fights, escorts and Hired Guns on top.
+        // The gate thresholds are unchanged
+        const cleared = boss?.down && game.enemies.every(enemy => enemy.down);
+        const timeUp = game.raidT - fixture.startT > 240;
+        return !game.alive || cleared || timeUp || game.scene !== 'raid';
       }, null, { timeout: 300000 });
       const row = await page.evaluate(() => {
         const game = window.__g.G, fixture = window.__bossFixture;
@@ -70,7 +80,10 @@ export async function runBossMatrix() {
   const high = rows.filter(row => row.mode === 'greedy' && row.engaged);
   const avoided = rows.filter(row => row.mode === 'avoid' && !row.engaged && !row.bonked);
   const prepared = rows.filter(row => row.mode === 'prepared' && row.cleared && !row.bonked);
-  const fightTimes = rows.filter(row => row.mode === 'prepared' && row.cleared).map(row => +row.elapsed.toFixed(1)).sort((a, b) => a - b);
+  const fightTimes = rows
+    .filter(row => row.mode === 'prepared' && row.cleared)
+    .map(row => +row.elapsed.toFixed(1))
+    .sort((a, b) => a - b);
   const gates = {
     avoidance: { pass: avoided.length === 3, count: avoided.length, total: 3 },
     greedyBonks: { pass: high.length === 10 && high.filter(row => row.bonked).length / high.length >= 0.4, bonks: high.filter(row => row.bonked).length, engaged: high.length },

@@ -19,7 +19,8 @@ type Layer = { el: HTMLAudioElement; g: GainNode; target: number; fade: number; 
 const layers: Record<string, Layer> = {};
 let files: Record<string, string> | null = null, loading: Promise<unknown> | null = null;
 let scene: "bunker" | "raid" | "none" = "none", want: "bunker" | "raid" | "none" = "none";
-let phase = 0, combat = 0, duck = 1, duckTo = 1, duckT = 0, hold = 0, area = "beach", boss: "none" | "fight" | "down" = "none", bossHold = 0, bossOn = false;
+let phase = 0;
+let combat = 0, duck = 1, duckTo = 1, duckT = 0, hold = 0, area = "beach", boss: "none" | "fight" | "down" = "none", bossHold = 0, bossOn = false;
 const base = () => `${import.meta.env.BASE_URL}audio/music/`;
 async function manifest() {
   if (files) return files;
@@ -76,7 +77,11 @@ function plan(): Record<string, [number, number]> {
   if (scene !== "raid") return p;
   const [theme, bed] = areaPair(area);
   p[bed] = [LEVEL.bed * (bossOn ? 0.6 : 1), 3];
-  if (bossOn && files?.bossTheme) { p.bossTheme = [LEVEL.boss, 1.2]; p[theme] = [0, 1.5]; p.combat = [phase >= 2 ? LEVEL.combat * (phase === 3 ? 0.75 : 0.5) : 0, 1.5]; }
+  if (bossOn && files?.bossTheme) {
+    p.bossTheme = [LEVEL.boss, 1.2];
+    p[theme] = [0, 1.5];
+    p.combat = [LEVEL.combat * (BOSS_PERC[phase] ?? 0), 1.5];
+  }
   else {
     if (files?.bossTheme) p.bossTheme = [0, 4];
     p[theme] = [LEVEL.theme * (1 - 0.6 * combat), 3];
@@ -85,6 +90,19 @@ function plan(): Record<string, [number, number]> {
   return p;
 }
 /** once per render frame */
+/** the foreman's phase layers the boss theme: the percussion share per phase, the duck as his roar cuts through, and
+ *  phase 3's faster theme (playbackRate keeps the pitch) */
+const BOSS_PERC: Record<number, number> = { 2: 0.5, 3: 0.75 };
+const BOSS_SHIFT = { duckT: 0.9, duckTo: 0.35, rage: 1.08 };
+function bossPhaseShift(next: number) {
+  if (next > phase && phase > 0) {
+    duckT = BOSS_SHIFT.duckT;
+    duckTo = BOSS_SHIFT.duckTo;
+  }
+  phase = next;
+  const th = layers.bossTheme;
+  if (th) th.el.playbackRate = phase === 3 ? BOSS_SHIFT.rage : 1;
+}
 export function musicTick(dt: number) {
   const ctx = audioCtx(); if (!ctx || !musicBus) return;
   if (!files) { loading ??= manifest(); return; }
@@ -97,10 +115,7 @@ export function musicTick(dt: number) {
     if (b === "down" && boss !== "down" && bossOn) { sting("stingBossDown"); bossOn = false; } // also when he falls during the lost-you hold
     if (b === "fight") bossHold = 4; else if (bossOn && (bossHold -= dt) <= 0) bossOn = false;
     boss = b;
-    const ph = b === "fight" ? bossPhase() : 0;
-    if (ph > phase && phase > 0) { duckT = 0.9; duckTo = 0.35; } // the roar cuts through
-    phase = ph;
-    const th = layers.bossTheme; if (th) th.el.playbackRate = phase === 3 ? 1.08 : 1;
+    bossPhaseShift(b === "fight" ? bossPhase() : 0);
   }
   // combat rises fast (0.6 s), holds 4 s after the last hunter, then falls over ~3 s
   const h = hunting(); if (h > 0) hold = 4; else hold = Math.max(0, hold - dt);

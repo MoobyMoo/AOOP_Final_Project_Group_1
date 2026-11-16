@@ -204,5 +204,20 @@ export type BotView = {
   los(ax: number, az: number, bx: number, bz: number): boolean;
   raidT: number; money: number; raids: number; doorOpen: boolean; hasKey: boolean;
 };
-export type BotInput = { move: [number, number]; aim?: [number, number]; /** world height of the aim point (default chest height): aiming at a head */ aimY?: number; fire?: boolean; melee?: boolean; roll?: boolean; interact?: boolean; reload?: boolean; heal?: boolean; buy?: "mag" | "pack" | "heart"; ui?: "start" | "leave"; /** draw gun 1 or 2 */ swap?: 1 | 2 };
+export type BotInput = {
+  move: [number, number];
+  aim?: [number, number];
+  /** world height of the aim point (default chest height): aiming at a head */
+  aimY?: number;
+  fire?: boolean;
+  melee?: boolean;
+  roll?: boolean;
+  interact?: boolean;
+  reload?: boolean;
+  heal?: boolean;
+  buy?: "mag" | "pack" | "heart";
+  ui?: "start" | "leave";
+  /** draw gun 1 or 2 */
+  swap?: 1 | 2;
+};
 // core/bot.ts exports: createBot(opts: { greed: number; reactionLag: number; seed: number }): { tick(v: BotView, dt: number): BotInput; events: object[] }

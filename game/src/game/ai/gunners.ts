@@ -119,7 +119,9 @@ export function stepGunner(enemy: Enemy, dt: number, navigation: Navigation) {
       const depleted = spendEnemyRound(enemy.carry, gun); if (depleted) consumeInstance(depleted);
       brain.loaded--; brain.burst--; brain.fireT = 0;
       const from = enemy.p.clone().add(V(Math.sin(brain.yaw) * 0.65, Math.cos(brain.yaw) * 0.65, 1.1));
-      fireGun({ team: 'enemy', owner: enemy, from }, { ...gun, damage: gun.damage * preset.damage * gunnerHooks.damageScale(enemy) }, { yaws: shotYaws(gun, preset, brain.yaw, target.id === 0 && G.sprinting, G.rng) });
+      const damage = gun.damage * preset.damage * gunnerHooks.damageScale(enemy);
+      const yaws = shotYaws(gun, preset, brain.yaw, target.id === 0 && G.sprinting, G.rng);
+      fireGun({ team: 'enemy', owner: enemy, from }, { ...gun, damage }, { yaws });
       gunShot(gun.sound, 1, acousticAt(enemy.p)); // placed, filtered with distance, its interior tail indoors (combat/acoustics.ts)
       G.factionLog.shots[brain.faction]++;
       makeNoise(enemy.p, gun.noise, 'shot', enemy);
