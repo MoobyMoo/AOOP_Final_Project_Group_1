@@ -207,7 +207,18 @@ export function grassColor(x: number, z: number, out = new THREE.Color()) {
 /** ground-only colour controls (G1.5 council fix round, track C): saturation (1 = the authored colours) and the sand
  *  ripple contrast. ?gsat= and ?swirl= override them */
 const GQ = new URLSearchParams(location.search);
-export const GROUND_LOOK = { sat: { value: Number(GQ.get("gsat") ?? 0.85) }, swirl: { value: Number(GQ.get("swirl") ?? 0.65) } };
+// Ground tune (after track C; tools/g15/trackc.mjs `ground` + tools/g15/popstats.py): track C's 0.85 desaturation on a
+// brighter sun read milky, pale grass and dirt instead of master's warm sunlit ground. Now: saturation eased to 0.9 (bare
+// ground) and 0.92 (turf); bare ground and turf a little deeper in value so the open areas sit back near master's p50
+// (Palm Edge 115, the yard 136; master 104-107, 127-133) while sand holds the beach (sval lifts it against the lower
+// sun); and the turf leans a touch greener (less red and blue) so deeper grass stays a sunlit green, not olive.
+export const GROUND_LOOK = {
+  sat: { value: Number(GQ.get("gsat") ?? 0.9) }, tsat: { value: Number(GQ.get("tsat") ?? 0.92) }, swirl: { value: Number(GQ.get("swirl") ?? 0.65) },
+  /** linear value of bare ground, sand and turf (1 = the authored colours): ?gval= ?sval= ?tval= */
+  val: { value: Number(GQ.get("gval") ?? 0.82) }, sval: { value: Number(GQ.get("sval") ?? 1.08) }, tval: { value: Number(GQ.get("tval") ?? 0.8) },
+  /** a per-channel tint on the turf (and the tufts): ?ttint=r,g,b */
+  ttint: { value: new THREE.Vector3(...((GQ.get("ttint") ?? "0.88,1,0.88").split(",").map(Number) as [number, number, number])) },
+};
 // The ground shader: runs after shading.ts's patch (it uses its world position, clock and noise).
 const GROUND_GLSL = /* glsl */ `
   { vec2 wp = vWPos.xz;
@@ -256,24 +267,28 @@ const GROUND_GLSL = /* glsl */ `
     bare *= 1.0 + det * 1.1 * (0.35 + 0.65 * vMask.z);
     bare *= 1.0 + (macro - 0.5) * 0.06 * vLayer.x;
     vec3 turf = vGrass * (0.95 + 0.1 * smoothstep(0.35, 0.65, lt_noise(wp * 0.31 + 11.0))) * (1.0 + (dt.b * 0.85 + dt2.b * 0.3));
-    vec3 gc = mix(bare, turf, gk);
-    // ground only, 15 percent less saturated (G1.5 council: the ground competed with loot and actors); luminance kept
-    diffuseColor.rgb *= mix(vec3(dot(gc, vec3(0.2126, 0.7152, 0.0722))), gc, uGroundSat); }
+    // ground only: bare ground and turf each take their own saturation and value (G1.5 council: the ground competed
+    // with loot and actors), sand its own value. Luminance-kept desaturation, then a value scale
+    // (the values are for the sunlit surface: the grotto's floor keeps its own, lit by its pools)
+    float surf = 1.0 - step(120.0, vWPos.x);
+    bare = mix(vec3(dot(bare, vec3(0.2126, 0.7152, 0.0722))), bare, uGroundSat) * mix(1.0, mix(uGroundVal, uSandVal, vLayer.x), surf);
+    turf = mix(vec3(dot(turf, vec3(0.2126, 0.7152, 0.0722))), turf, uTurfSat) * mix(vec3(1.0), uTurfVal * uTurfTint, surf);
+    diffuseColor.rgb *= mix(bare, turf, gk); }
 `;
 /** patch a ground material (after shading.ts patch()) to read the two colour layers and the masks */
 function groundShader<T extends THREE.Material>(mat: T): T {
   const base = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
     base.call(mat, sh, r);
-    Object.assign(sh.uniforms, { uDetail: { value: groundDetail() }, uDetailMean: { value: DETAIL_MEAN }, uGroundSat: GROUND_LOOK.sat, uSandSwirl: GROUND_LOOK.swirl });
+    Object.assign(sh.uniforms, { uDetail: { value: groundDetail() }, uDetailMean: { value: DETAIL_MEAN }, uGroundSat: GROUND_LOOK.sat, uTurfSat: GROUND_LOOK.tsat, uSandSwirl: GROUND_LOOK.swirl, uGroundVal: GROUND_LOOK.val, uSandVal: GROUND_LOOK.sval, uTurfVal: GROUND_LOOK.tval, uTurfTint: GROUND_LOOK.ttint });
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec3 aGrass;\nattribute vec3 aMask;\nattribute vec2 aLayer;\nvarying vec3 vGrass;\nvarying vec3 vMask;\nvarying vec2 vLayer;").replace("#include <color_vertex>", "#include <color_vertex>\n  vGrass = aGrass; vMask = aMask; vLayer = aLayer;");
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vGrass;\nvarying vec3 vMask;\nvarying vec2 vLayer;\nuniform sampler2D uDetail;\nuniform vec4 uDetailMean;\nuniform float uGroundSat;\nuniform float uSandSwirl;\nfloat gndMot = 0.0;").replace("#include <color_fragment>", GROUND_GLSL)
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vGrass;\nvarying vec3 vMask;\nvarying vec2 vLayer;\nuniform sampler2D uDetail;\nuniform vec4 uDetailMean;\nuniform float uGroundSat;\nuniform float uTurfSat;\nuniform float uSandSwirl;\nuniform float uGroundVal;\nuniform float uSandVal;\nuniform float uTurfVal;\nuniform vec3 uTurfTint;\nfloat gndMot = 0.0;").replace("#include <color_fragment>", GROUND_GLSL)
       // after the lighting (shading.ts leaves one opaque_fragment include behind its own block): the mottling swings wider
       // the brighter the pixel, so it lands near 8 percent of displayed value in sun and in shade alike. In sun only the
       // dark half grows: the light half would push lit dirt back into clipping
       .replace("#include <opaque_fragment>", "  { float gndLum = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)); float gndB = smoothstep(0.35, 1.3, gndLum); outgoingLight *= 1.0 + min(gndMot, 0.0) * mix(0.75, 2.9, gndB) + max(gndMot, 0.0) * mix(0.75, 0.15, gndB); }\n#include <opaque_fragment>");
   };
-  mat.customProgramCacheKey = () => "ground5";
+  mat.customProgramCacheKey = () => "ground6";
   return mat;
 }
 

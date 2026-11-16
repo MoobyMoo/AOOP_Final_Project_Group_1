@@ -123,7 +123,8 @@ let underK = 0;
 // 35-52%) and the paths stopped reading, so the cut is 30% with the fill up 60%: medians 45-52, the pools distinct.
 // ?usun= ?ufill= ?usky= tune it.
 const UQ = new URLSearchParams(location.search);
-const UNDER_SUN = Number(UQ.get("usun") ?? 0.3), UNDER_FILL = Number(UQ.get("ufill") ?? 0.6), UNDER_SKY = new THREE.Color("#" + (UQ.get("usky") ?? "9fb2dc")), UNDER_GROUND = new THREE.Color("#2e3440");
+// UNDER_SUN 0.3 -> 0.15 with the ground tune's sun 6.3 -> 5.2: the same absolute directional light in the grotto
+const UNDER_SUN = Number(UQ.get("usun") ?? 0.15), UNDER_FILL = Number(UQ.get("ufill") ?? 0.6), UNDER_SKY = new THREE.Color("#" + (UQ.get("usky") ?? "9fb2dc")), UNDER_GROUND = new THREE.Color("#2e3440");
 const chest = new THREE.Vector3();
 /** start of a raid: doors as authored, cracked walls whole again unless the save keeps them open */
 export function resetHouses() {
