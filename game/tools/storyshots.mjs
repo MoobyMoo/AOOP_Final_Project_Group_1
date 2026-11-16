@@ -7,6 +7,7 @@
 //            honey pots (the payout from the live pack); a lore note read in the Tab screen; the job log beside the pack
 // node tools/storyshots.mjs --shots DIR [--headed]   BASE=http://127.0.0.1:5358 (never 5318 or 5340). Exit 1 on failure.
 import { chromium } from "playwright-core";
+import { dialogueText } from "./dialogue-test.mjs";
 const BASE = process.env.BASE ?? "http://127.0.0.1:5359";
 if (["5318", "5340"].includes(new URL(BASE).port)) throw new Error("that port belongs to another server");
 const SHOTS = process.argv.includes("--shots") ? process.argv[process.argv.indexOf("--shots") + 1] : null;
@@ -18,7 +19,14 @@ const G = (fn, arg) => p.evaluate(fn, arg);
 const until = async (fn, arg, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await G(fn, arg)) return true; await p.waitForTimeout(50); } return false; };
 const shot = async (name, wait = 350) => { if (SHOTS) { await p.waitForTimeout(wait); await p.screenshot({ path: `${SHOTS}/${name}.png` }); } };
 const boot = async (patch, query = "") => {
-  await G((pt) => { const s = { ...window.__G.save }; delete s.activeRaid; delete s.deployReceipt; localStorage.setItem("bv_g1", JSON.stringify({ ...s, ...pt, quests: { ...s.quests, ...(pt.quests ?? {}) } })); }, patch); // a fresh page: no raid carried over
+  const save = await G(() => structuredClone(window.__G.save));
+  delete save.activeRaid;
+  delete save.deployReceipt;
+  await p.goto(`${BASE}/blank`);
+  await G(([current, patch]) => {
+    const quests = { ...current.quests, tutorial: "skipped", progress: {}, ...(patch.quests ?? {}) };
+    localStorage.setItem("bv_g1", JSON.stringify({ ...current, ...patch, quests }));
+  }, [save, patch]);
   await p.goto(`${BASE}/game.html?dev${query}`);
   await p.waitForFunction((raid) => window.__G?.scene === (raid ? "raid" : "bunker") && (raid || window.__g?.home), query.includes("raid"), { timeout: 120000 });
   await p.waitForTimeout(1500);
@@ -58,17 +66,29 @@ await p.keyboard.press("e"); await p.waitForSelector(".panel.npc");
 { const t = await p.locator(".panel.npc").innerText(); log(/Dial/.test(t) && /Gang Frequencies|Signal Fire/.test(t), "the Radio Operator offers his next jobs", t.split("\n").slice(0, 4).join(" | ")); }
 await shot("s06-radio-dialogue");
 await p.click('button[data-a="npc:chatter"]'); await p.waitForTimeout(300); await shot("s06b-radio-chatter");
-log(/nobody's paid her a banana in twenty years/.test(await p.locator(".panel.npc").innerText()), "Dial's chatter leads with the story bible's first headline");
+log(/nobody's paid her a banana in twenty years/.test(await dialogueText(p)),
+  "Dial's chatter leads with the story bible's first headline");
 // the alien twist's one demo plant (LORE.md "Elonkey Muskey, the alien twist"): it's in the same cycled pool
-{ let heard = false; for (let k = 0; k < 20 && !heard; k++) { await p.click('button[data-a="npc:chatter"]'); await p.waitForTimeout(150); heard = /Elonkey Muskey's rocket has landed in the sea again\. He calls it 'a water-based Moon'\./.test(await p.locator(".panel.npc").innerText()); }
-  log(heard, "Dial's chatter carries the Elonkey Muskey headline"); if (heard) await shot("s06c-radio-elonkey"); }
+{
+  let heard = false;
+  for (let index = 0; index < 20 && !heard; index++) {
+    await p.click('button[data-a="npc:chatter"]');
+    const headline = "Elonkey Muskey's rocket has landed in the sea again. He calls it 'a water-based Moon'.";
+    heard = (await dialogueText(p)).includes(headline);
+  }
+  log(heard, "Dial's chatter carries the Elonkey Muskey headline");
+  if (heard) await shot("s06c-radio-elonkey");
+}
 await p.keyboard.press("Escape"); await p.waitForTimeout(300);
 await at("sal"); await p.keyboard.press("e"); await p.waitForSelector(".panel.npc");
 { const t = await p.locator(".panel.npc").innerText(); log(/Foreman's Payroll/.test(t) && /Sal's shop/.test(t) && /first-aid/i.test(t) && !/Hard hat/.test(t), "Sal: the boss job on, his shop with first-aid kits (job-unlocked), no hard hats yet"); }
 await shot("s07-sal-dialogue-shop");
 await p.keyboard.press("Escape"); await p.waitForTimeout(300);
 await at("sell"); await p.keyboard.press("e"); await p.waitForSelector(".panel");
-{ const t = await p.locator(".panel").innerText(); log(/The Fence/.test(t) && /Sell everything/.test(t), "the Fence's window: his line over the counter"); }
+{
+  const text = await dialogueText(p, ".panel");
+  log(/The Fence/.test(text) && /Sell spare loot/.test(text), "the Fence's window: his line over the counter");
+}
 await shot("s08-fence-dialogue");
 await p.keyboard.press("Escape"); await p.waitForTimeout(300);
 await p.keyboard.press("Tab"); await p.waitForSelector(".panel.qlog");
@@ -113,7 +133,9 @@ log(await until(() => window.__G.save.quests.notes.includes("note_pirate_iou"), 
 await shot("s14-note-read");
 await G(() => { window.__G.pack.push("note_courier_slip@c1"); }); await p.waitForTimeout(300);
 { const bb = await p.locator('.lv-me button[aria-label="Mainland Courier Slip"]').first().boundingBox(); await p.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2); }
-log(await until(() => /certain investor, V\.P\./.test(document.querySelector(".lv-tagwrap")?.textContent ?? ""), null, 2000), "the mainland courier slip reads on the tag (a hint, no job)");
+log(await until(() => /certain investor, V\.P\./.test(document.querySelector(".lv-tagwrap")?.textContent ?? ""),
+  null, 2000), "the mainland courier slip reads on the tag (a hint, no job)",
+  await p.locator(".lv-tagwrap").innerText());
 log(await G(() => !window.__story.quests.QUESTS.some((q) => q.tasks.some((t) => t.note === "note_courier_slip"))), "no job asks for the courier slip");
 await shot("s15-courier-slip");
 await p.keyboard.press("Tab"); await p.waitForTimeout(300);
@@ -149,11 +171,18 @@ await boot({ lookDone: true, money: 260, raids: 3, reserved: ["empty_bottle", "e
 const st2 = await G(() => window.__g.home.stations());
 const go = async (id) => { await closeAll(); const s = st2.find((q) => q.id === id); await G(([x, z]) => window.__g.home.pos.set(x, 0, z), [s.x, s.z + 1.7]); await p.waitForTimeout(350); };
 await go("barney"); await p.keyboard.press("e"); await p.waitForSelector(".panel.npc");
-log(/Bottle Post/.test(await p.locator(".panel.npc").innerText()) && /nowhere to post it/.test(await p.locator(".panel.npc").innerText()), "Barney offers Bottle Post"); await shot("b08-bottlepost-offer");
+{
+  const text = await dialogueText(p);
+  log(/Bottle Post/.test(text) && /nowhere to post it/.test(text), "Barney offers Bottle Post");
+}
+await shot("b08-bottlepost-offer");
 await p.click('button[data-a="q:accept:barney_bottles"]'); await p.waitForTimeout(300);
 log(await p.locator('button[data-a="q:turnin:barney_bottles"]').count() === 1, "with the bottles and the rope in the stash it's ready"); await shot("b09-bottlepost-ready");
 { const m0 = await G(() => window.__G.save.money); await p.click('button[data-a="q:turnin:barney_bottles"]'); await p.waitForTimeout(400);
-  log(await G(() => window.__G.save.money) === m0 + 20 && /I've a backlog/.test(await p.locator(".panel.npc").innerText()), "Bottle Post pays 20 and Barney thanks you"); await shot("b10-bottlepost-done"); }
+  log(await G(() => window.__G.save.money) === m0 + 20 && /I've a backlog/.test(await dialogueText(p)),
+    "Bottle Post pays 20 and Barney thanks you");
+  await shot("b10-bottlepost-done");
+}
 await p.keyboard.press("Escape"); await p.waitForTimeout(400);
 log(await G(() => !!window.__G.stage.scene.getObjectByName("plant_bottle_rack")), "the bottle rack is in Barney's corner");
 await G(() => window.__g.home.pos.set(-14.5, 0, -11.0)); await p.waitForTimeout(500); await shot("b11-bottle-rack");
@@ -179,7 +208,11 @@ await boot({ lookDone: true, money: 120, raids: 6, reserved: ["note_sal_receipt"
 const st3 = await G(() => window.__g.home.stations());
 const go3 = async (id) => { await closeAll(); const s = st3.find((q) => q.id === id); await G(([x, z]) => window.__g.home.pos.set(x, 0, z), [s.x, s.z + (id === "radio" ? 1.2 : 1.7)]); await p.waitForTimeout(350); };
 await go3("radio"); await p.keyboard.press("e"); await p.waitForSelector(".panel.npc");
-log(/Follow the Crate/.test(await p.locator(".panel.npc").innerText()) && /never had a crate/.test(await p.locator(".panel.npc").innerText()), "Dial offers Follow the Crate"); await shot("b14-crate-offer");
+{
+  const text = await dialogueText(p);
+  log(/Follow the Crate/.test(text) && /never had a crate/.test(text), "Dial offers Follow the Crate");
+}
+await shot("b14-crate-offer");
 await p.click('button[data-a="q:accept:dial_crate"]'); await p.waitForTimeout(300); await closeAll();
 await go3("sal"); await p.keyboard.press("e"); await p.waitForSelector(".panel.npc");
 log(/A Hedge Is Not a Betrayal/.test(await p.locator(".panel.npc").innerText()), "Sal offers A Hedge Is Not a Betrayal"); await shot("b15-hedge-offer");
@@ -203,7 +236,12 @@ log(await readTab("The Warden's Crate", "c/o The Vault", "b17-crate-label"), "cl
 log(await until(() => window.__G.scene === "bunker", null, 20000), "home with the crate");
 await p.waitForTimeout(700); await p.keyboard.press("e"); await p.waitForTimeout(400); await closeAll();
 await go3("radio"); await p.keyboard.press("e"); await p.waitForSelector(".panel.npc");
-log(/Steam's lifting the stencil/.test(await p.locator(".panel.npc").innerText()) && /Behind the armchair/.test(await p.locator(".panel.npc").innerText()), "Dial reads the pencil under the stencil"); await shot("b18-crate-dial");
+{
+  const text = await dialogueText(p);
+  log(/Steam's lifting the stencil/.test(text) && /Behind the armchair/.test(text),
+    "Dial reads the pencil under the stencil");
+}
+await shot("b18-crate-dial");
 await closeAll();
 await go3("barney"); log(/wall panel/.test(await p.locator("#hp").innerText()), "the prompt by the armchair is the panel now");
 await shot("b19-panel-before", 100);
@@ -215,7 +253,9 @@ await shot("b19-panel-before", 100);
   log(s.q.done.includes("dial_crate") && s.money === m0 + 80 && s.q.notes.includes("note_trust_page") && s.q.unlocks.includes("codex:tip9") && s.q.unlocks.includes("stash:trust"), "Follow the Crate pays 80, the Trust page, the ninth tip and a shelf", `stash ${cap0}`);
   log(await p.locator('button[data-a="say:barney-whose"]').count() === 1, "you can ask whose it is");
   await p.click('button[data-a="say:barney-whose"]'); await p.waitForTimeout(300);
-  log(/Senior Manager/.test(await p.locator(".panel.npc").innerText()) && /Whose is it/.test(await p.locator(".panel.npc").innerText()), "\"Ask me when you're a Senior Manager.\""); await shot("b22-whose");
+  const reply = await dialogueText(p);
+  log(/Senior Manager/.test(reply) && /Whose is it/.test(reply), "\"Ask me when you're a Senior Manager.\"");
+  await shot("b22-whose");
   await p.keyboard.press("Escape"); }
 log(await until(() => /An investor has been asking after a certain exile/.test(document.querySelector(".panel.headline")?.textContent ?? ""), null, 4000), "the demo ends on Dial's investor headline");
 await shot("b23-headline");
@@ -230,8 +270,12 @@ await p.goto(`${BASE}/game.html?dev`); await p.waitForFunction(() => window.__G?
 await p.keyboard.press("e"); await p.waitForSelector(".panel.npc");
 log(await p.locator('button[data-a="q:turnin:sal_hedge"]').count() === 1, "a won wager and the receipt make the Hedge ready");
 { const m0 = await G(() => window.__G.save.money); await p.click('button[data-a="q:turnin:sal_hedge"]'); await p.waitForTimeout(400);
-  const t = await p.locator(".panel.npc").innerText(); log(await G(() => window.__G.save.money) === m0 + 16 && /I'm not a monster. I'm a notary/.test(t), "the Hedge pays 16: \"Fifteen back, and one for interest\"");
-  log(/Partner's Line/.test(t), "Partner's Line is in Sal's book"); await shot("b25-hedge-done"); }
+  const text = await dialogueText(p);
+  log(await G(() => window.__G.save.money) === m0 + 16 && /I'm not a monster. I'm a notary/.test(text),
+    "the Hedge pays 16: \"Fifteen back, and one for interest\"");
+  log(/Partner's Line/.test(text), "Partner's Line is in Sal's book");
+  await shot("b25-hedge-done");
+}
 await closeAll();
 
 if (errs.length) { console.log("page errors:", errs.slice(0, 5)); failed++; }

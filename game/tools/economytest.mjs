@@ -58,6 +58,8 @@ await shot("01-vault-hud");
 
 // ---- build the ripening room with the mouse
 await p.keyboard.press("b"); await p.waitForSelector(".bld3-cat"); await p.waitForTimeout(400);
+await p.locator(".bmore > summary").click();
+await p.waitForFunction(() => document.querySelector(".bmore")?.open);
 { const lockedScrap = await p.locator('.bcard[data-b="scrappress"] .bs').innerText(), lockedCoupon = await p.locator('.bcard[data-b="coupon"] .bs').innerText();
   log(/Manager|Coin-Op|generator/i.test(lockedScrap) && /Senior Manager|generator/i.test(lockedCoupon), "higher factory lines are locked on the blueprint desk", `${lockedScrap} | ${lockedCoupon}`); }
 await p.click('.bcard[data-b="ripen"]');

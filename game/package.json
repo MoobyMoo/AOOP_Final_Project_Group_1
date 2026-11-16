@@ -4,6 +4,12 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "textcheck": "node tools/textcheck.mjs --static --strict",
+    "test:textcheck": "node --test tools/textcheck.test.mjs",
+    "test:guidance": "node tools/guidancecheck.mjs",
+    "test:nextstep": "node --import ./tools/routed.mjs tools/nextstepcheck.mjs",
+    "test:progression": "node tools/progressioncheck.mjs",
+    "check:ux": "node tools/ux-checks.mjs",
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
