@@ -12,7 +12,7 @@ const view = (over: Partial<{ hp: number; position: { x: number; z: number }; ta
 const run = (brain: BossBrain, v: ReturnType<typeof view>, seconds: number, dt = 0.01) => { const out: BossEvent[] = []; for (let t = 0; t < seconds - 1e-9; t += dt) out.push(...stepBoss(brain, v, dt)); return out; };
 
 // ---- numbers and hooks
-check(BOSS.hp === 880 && BOSS.hp >= 400 && BOSS.hp <= 2000, 'HP inside Duckov boss band (400-2,000)');
+check(BOSS.hp === 800 && BOSS.hp >= 400 && BOSS.hp <= 2000, 'HP inside Duckov boss band (400-2,000)');
 const enemy = { tag: BOSS.id, state: 'chase' }, plain = {};
 const reg = createBossBrain({ x: 0, z: 0 }); reg.state = 'chase'; registerBoss(enemy, reg);
 const front = { ...enemy, face: 0 }, plateBrain = createBossBrain({ x: 0, z: 0 }); plateBrain.state = 'active'; registerBoss(front, plateBrain); // (mid-charge: no stagger meter, so each number stands alone)
@@ -26,7 +26,7 @@ check(enemyHearingRange({ tag: BOSS.id }, 14) === 21 && enemyHearingRange({}, 14
 const pockets = bossPockets(() => 0.99);
 check(pockets.length === 2 && pockets.includes(BOSS.progressionItem) && pockets.includes('note_foreman_tally'), 'guaranteed seal and ledger');
 check(bossPockets(() => 0.49).includes('machine_parts') && !bossPockets(() => 0.5).includes('machine_parts'), '50% Machined Part');
-check(phaseFor(880) === 1 && phaseFor(529) === 1 && phaseFor(528) === 2 && phaseFor(221) === 2 && phaseFor(220) === 3, 'phase thresholds 60% / 25%');
+check(phaseFor(800) === 1 && phaseFor(481) === 1 && phaseFor(480) === 2 && phaseFor(201) === 2 && phaseFor(200) === 3, 'phase thresholds 60% / 25%');
 
 // ---- telegraph windows (Duckov reaction band: bosses 0.2-0.3 s; every wind-up must exceed reaction + a step)
 for (const phase of [1, 2, 3] as const) for (const attack of ['swipe', 'slam', 'charge', 'toss'] as BossAttack[])
