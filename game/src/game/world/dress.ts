@@ -389,7 +389,7 @@ export function buildGrass(scene: THREE.Scene, rng: () => number, tuft: THREE.Bu
   const m = new THREE.Matrix4(), c = new THREE.Color(); let total = 0;
   for (const [, spots] of per) {
     const im = new THREE.InstancedMesh(tuft, mat, spots.length); im.name = "grass";
-    spots.forEach(([x, z, s], i) => { m.makeScale(s, s * (0.6 + rng() * 0.8), s).setPosition(x, groundHeight(x, z), z); im.setMatrixAt(i, m); grassColor(x, z, c); c.multiplyScalar(1.04); desat(c, GROUND_LOOK.sat.value); im.setColorAt(i, c); });
+    spots.forEach(([x, z, s], i) => { m.makeScale(s, s * (0.6 + rng() * 0.8), s).setPosition(x, groundHeight(x, z), z); im.setMatrixAt(i, m); grassColor(x, z, c); c.multiplyScalar(1.04); desat(c, GROUND_LOOK.tsat.value); c.multiplyScalar(GROUND_LOOK.tval.value); c.r *= GROUND_LOOK.ttint.value.x; c.g *= GROUND_LOOK.ttint.value.y; c.b *= GROUND_LOOK.ttint.value.z; im.setColorAt(i, c); });
     im.computeBoundingSphere(); im.receiveShadow = true; scene.add(im); total += spots.length;
   }
   return total;
