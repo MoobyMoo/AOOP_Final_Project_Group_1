@@ -502,8 +502,10 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
       return true;
     }
     if (bossSkill && enemy.boss && v.player.ammo + v.player.mag === 0 && !stunPunish) {
-      if (range < 6) { const away = { x: v.player.x + (v.player.x - enemy.x) / range * 2, z: v.player.z + (v.player.z - enemy.z) / range * 2 }; if (segment(v, v.player, away)) input.move = [(v.player.x - enemy.x) / range, (v.player.z - enemy.z) / range]; }
-      return true;
+      if (range >= 6) return false; // far enough: get on with the raid (a dry gun heads home; see midFight)
+      const away = { x: v.player.x + (v.player.x - enemy.x) / range * 2, z: v.player.z + (v.player.z - enemy.z) / range * 2 };
+      if (segment(v, v.player, away)) { input.move = [(v.player.x - enemy.x) / range, (v.player.z - enemy.z) / range]; return true; }
+      return false;
     }
     const melee = (range <= BRIEFCASE.reach + 0.3 || meleeWindow || recklessBoss || stunPunish || v.player.ammo + v.player.mag === 0) && (v.player.stamina ?? PLAYER.stamina.max) >= 4;
     if (melee) {
@@ -589,8 +591,8 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
     const pacing = v.demo ? BOT_POLICY.demo : BOT_POLICY.full;
     const bossObjective = !!v.bossRoute && greed >= BOT_POLICY.boss.minGreed && v.enemies.some(enemy => enemy.boss && !dead(enemy));
     // a prepared bot finishes the foreman fight it started (G1.5 boss pass: 60-120 s fights): the return timer waits up to
-    // finishFightSeconds while he is alive, engaged, inside his leash and the bot is above 40% health
-    const midFight = v.bossRoute !== 'unprepared' && bossTactics && v.enemies.some(enemy => enemy.boss && !dead(enemy) && engagedBosses.has(enemy.id) && distance(v.player, enemy) < BOSS.leash) && (v.player.hp ?? 100) > (v.player.maxHp ?? 100) * 0.4;
+    // finishFightSeconds while he is alive, engaged, inside his leash and the bot is above 40% health with rounds left
+    const midFight = v.bossRoute !== 'unprepared' && bossTactics && v.enemies.some(enemy => enemy.boss && !dead(enemy) && engagedBosses.has(enemy.id) && distance(v.player, enemy) < BOSS.leash) && (v.player.hp ?? 100) > (v.player.maxHp ?? 100) * 0.4 && v.player.ammo + v.player.mag > 0;
     if ((!bossObjective && opened >= pacing.baseContainers + Math.round(greed * pacing.containersPerGreed)) || v.raidT >= (bossObjective ? BOT_POLICY.boss.routeReturnSeconds + (midFight ? BOT_POLICY.boss.finishFightSeconds : 0) : pacing.returnSeconds) || (v.player.hearts <= 1 && smoothies === 0 && !input.heal && v.bossRoute !== 'unprepared')) extracting = true;
     if (!extracting) {
       if (!goal || goal.kind === "exit") {
