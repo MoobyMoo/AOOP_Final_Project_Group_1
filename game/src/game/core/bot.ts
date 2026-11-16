@@ -54,7 +54,7 @@ const dead = (enemy: BotView["enemies"][number]) => enemy.hp <= 0 || ["defeat", 
 export const BOT_POLICY = {
   demo: { baseContainers: 8, containersPerGreed: 8, returnSeconds: 165 },
   full: { baseContainers: 3, containersPerGreed: 9, returnSeconds: 270 },
-  boss: { minGreed: 0.75, ammo: 96, healing: 60, healthFraction: 0.8, combatHealingFraction: 0.4, containers: 8, areas: 3, unpreparedContainers: 6, unpreparedMelee: true, preparedEscortFirst: true, preparedRangedDodge: true, approachRange: 40, safetyMargin: 2, finishFightSeconds: 60, routeReturnSeconds: 240 },
+  boss: { minGreed: 0.75, ammo: 128, healing: 60, healthFraction: 0.8, combatHealingFraction: 0.4, containers: 8, areas: 3, unpreparedContainers: 6, unpreparedMelee: true, preparedEscortFirst: true, preparedRangedDodge: true, approachRange: 40, safetyMargin: 2, finishFightSeconds: 60, routeReturnSeconds: 240 },
   melee: { approachRange: 9, mobileWildRange: 8, stamina: 20 },
   navigation: { repairStep: 0.125, repairNodes: 6000, bridgeCells: 3 },
 } as const;
@@ -65,7 +65,7 @@ export function preparedResupply(stock: { rounds: number; healing: number; money
   while (healing < 80 && space > 0 && prices.smoothie > 0 && money >= prices.smoothie) {
     plan.push('buySmoothie'); healing += 40; space--; money -= prices.smoothie;
   }
-  while (rounds < 96 && prices.ammo8 > 0 && money >= prices.ammo8) {
+  while (rounds < BOT_POLICY.boss.ammo && prices.ammo8 > 0 && money >= prices.ammo8) { // G1.5 boss pass: an 800 HP plated foreman takes ~130 Kingpin rounds (was 96)
     plan.push('buyAmmo'); rounds += 8; money -= prices.ammo8;
   }
   return plan;

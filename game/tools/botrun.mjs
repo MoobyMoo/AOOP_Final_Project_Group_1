@@ -74,14 +74,14 @@ async function selfTest() {
   });
   const tests = [
     ['prepared route buys supplies with earned money at real shop prices', () => {
-      const plan = preparedResupply({ rounds: 80, healing: 40, money: 30, freeSlots: 2 }, { ammo8: 4, smoothie: 10 });
+      const plan = preparedResupply({ rounds: 112, healing: 40, money: 30, freeSlots: 2 }, { ammo8: 4, smoothie: 10 });
       assert.deepEqual(plan, ['buySmoothie', 'buyAmmo', 'buyAmmo']);
-      assert.deepEqual(preparedResupply({ rounds: 96, healing: 80, money: 100, freeSlots: 2 }, { ammo8: 4, smoothie: 10 }), []);
+      assert.deepEqual(preparedResupply({ rounds: 128, healing: 80, money: 100, freeSlots: 2 }, { ammo8: 4, smoothie: 10 }), []);
     }],
     ['prepared shopping respects the wallet and reserved-pack capacity', () => {
       const plan = preparedResupply({ rounds: 80, healing: 0, money: 13, freeSlots: 1 }, { ammo8: 4, smoothie: 10 });
       assert.deepEqual(plan, ['buySmoothie']);
-      assert.deepEqual(preparedResupply({ rounds: 88, healing: 0, money: 8, freeSlots: 0 }, { ammo8: 4, smoothie: 10 }), ['buyAmmo']);
+      assert.deepEqual(preparedResupply({ rounds: 120, healing: 0, money: 8, freeSlots: 0 }, { ammo8: 4, smoothie: 10 }), ['buyAmmo']);
     }],
     ['strafe while shooting an armed enemy instead of standing in its locked aim', () => {
       const bot = createBot({ greed: 0.5, reactionLag: 0, seed: 1 });
@@ -242,7 +242,7 @@ async function selfTest() {
       for (const deficit of ['none', 'ammo', 'heals', 'health', 'tour']) {
         const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
         const view = observation(); view.demo = true;
-        view.player.ammo = deficit === 'ammo' ? 87 : 88; // + the 8 in the mag = the 96-round boss threshold (G1.5 boss pass; was 64)
+        view.player.ammo = deficit === 'ammo' ? 119 : 120; // + the 8 in the mag = the 128-round boss threshold (G1.5 boss pass; was 64)
         view.player.healing = deficit === 'heals' ? 59 : 60;
         view.player.hp = deficit === 'health' ? 79 : 80;
         view.walkable = () => true;
@@ -274,7 +274,7 @@ async function selfTest() {
     ['commit a prepared campaign to a distant boss after touring', () => {
       const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
       const view = observation(); view.demo = true; view.bossRoute = 'prepared'; view.raidT = 170;
-      view.player.ammo = 100; view.player.healing = 80;
+      view.player.ammo = 120; view.player.healing = 80;
       view.walkable = () => true; view.path = (fx, fz, tx, tz) => [{ x: tx, z: tz }];
       view.crates = Array.from({ length: 14 }, (_, id) => ({ id, x: -10, z: 0, tier: 'wood', opened: true, area: ['beach', 'camp', 'checkpoint'][id % 3] }));
       view.enemies = [{ id: 99, x: 50, z: 0, hp: 450, kind: 'brute', state: 'patrol', boss: true }];
@@ -285,7 +285,7 @@ async function selfTest() {
       for (const profile of ['prepared', 'unprepared', undefined]) {
         const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
         const view = observation(); view.bossRoute = profile;
-        view.player.ammo = 100; view.player.healing = profile === 'prepared' ? 80 : 0;
+        view.player.ammo = 120; view.player.healing = profile === 'prepared' ? 80 : 0;
         view.walkable = () => true; view.path = (fx, fz, tx, tz) => [{ x: tx, z: tz }];
         view.enemies = [{ id: 99, x: 8, z: 0, hp: 450, kind: 'brute', state: 'recover', boss: true }];
         const input = bot.tick(view, 0.3);
@@ -304,7 +304,7 @@ async function selfTest() {
     }],
     ['stop the boss tour at its configured area count instead of visiting every area', () => {
       const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
-      const view = observation(); view.demo = true; view.bossRoute = 'prepared'; view.player.ammo = 100; view.player.healing = 80;
+      const view = observation(); view.demo = true; view.bossRoute = 'prepared'; view.player.ammo = 120; view.player.healing = 80;
       view.walkable = () => true; view.path = (fx, fz, tx, tz) => [{ x: tx, z: tz }];
       view.crates = Array.from({ length: 3 }, (_, id) => ({ id, x: -10, z: 0, tier: 'wood', opened: true, area: ['beach', 'camp', 'checkpoint'][id] }));
       view.crates.push({ id: 4, x: -4, z: 0, tier: 'wood', opened: false, area: 'camp' }, { id: 5, x: 30, z: 0, tier: 'wood', opened: false, area: 'grotto' });
@@ -312,7 +312,7 @@ async function selfTest() {
     }],
     ['a supplied boss route commits after eight containers across three areas', () => {
       const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
-      const view = observation(); view.demo = true; view.bossRoute = 'prepared'; view.player.ammo = 100; view.player.healing = 80;
+      const view = observation(); view.demo = true; view.bossRoute = 'prepared'; view.player.ammo = 120; view.player.healing = 80;
       view.walkable = () => true; view.path = (fx, fz, tx, tz) => [{ x: tx, z: tz }];
       view.crates = Array.from({ length: 8 }, (_, id) => ({ id, x: -10, z: 0, tier: 'wood', opened: true, area: ['beach', 'camp', 'checkpoint'][id % 3] }));
       view.crates.push({ id: 8, x: -4, z: 0, tier: 'wood', opened: false, area: 'camp' });
@@ -321,7 +321,7 @@ async function selfTest() {
     }],
     ['an unsupplied boss route keeps seeking medicine within its expedition budget', () => {
       const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
-      const view = observation(); view.demo = true; view.bossRoute = 'prepared'; view.raidT = 190; view.player.ammo = 100; view.player.healing = 0;
+      const view = observation(); view.demo = true; view.bossRoute = 'prepared'; view.raidT = 190; view.player.ammo = 120; view.player.healing = 0;
       view.walkable = () => true; view.path = (fx, fz, tx, tz) => [{ x: tx, z: tz }];
       view.crates = [{ id: 6, x: 10, z: 0, tier: 'wood', opened: false, area: 'camp', type: 'medical' }];
       view.enemies = [{ id: 9, x: 100, z: 0, hp: 450, kind: 'brute', state: 'patrol', boss: true }];
@@ -329,14 +329,14 @@ async function selfTest() {
     }],
     ['prepared routes shoot the ranged escort before the closer boss', () => {
       const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
-      const view = observation(); view.bossRoute = 'prepared'; view.player.ammo = 100; view.player.healing = 80;
+      const view = observation(); view.bossRoute = 'prepared'; view.player.ammo = 120; view.player.healing = 80;
       view.enemies = [{ id: 9, x: 12, z: 0, hp: 450, kind: 'brute', state: 'recover', boss: true }, { id: 10, x: 0, z: 14, hp: 75, kind: 'wild', state: 'throwing', escort: true }];
       const input = bot.tick(view, 0.3);
       assert.ok(input.fire); assert.deepEqual(input.aim, [0, 14]);
     }],
     ['a prepared boss route remains committed after fighting an escort spends healing', () => {
       const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
-      const view = observation(); view.bossRoute = 'prepared'; view.player.ammo = 100; view.player.healing = 80;
+      const view = observation(); view.bossRoute = 'prepared'; view.player.ammo = 120; view.player.healing = 80;
       view.walkable = () => true; view.path = (fx, fz, tx, tz) => [{ x: tx, z: tz }];
       view.enemies = [{ id: 9, x: 30, z: 0, hp: 450, kind: 'brute', state: 'patrol', boss: true }];
       bot.tick(view, 0.3);
@@ -369,7 +369,7 @@ async function selfTest() {
     ['prepared routes sidestep a locked boss charge lane after reaction lag, and ignore one that misses', () => {
       // G1.5 boss pass: the bot reads the foreman's marked areas (view.bossThreats) instead of dashing at any wind-up
       const bot = createBot({ greed: 0.8, reactionLag: 0.25, seed: 1 });
-      const view = observation(); view.bossRoute = 'prepared'; view.player.ammo = 100; view.player.healing = 80; view.player.stamina = 100;
+      const view = observation(); view.bossRoute = 'prepared'; view.player.ammo = 120; view.player.healing = 80; view.player.stamina = 100;
       view.walkable = () => true;
       const px = view.player.x, pz = view.player.z;
       view.enemies = [{ id: 9, x: px + 12, z: pz, hp: 900, kind: 'brute', state: 'windup', boss: true, windup: true }];
@@ -495,7 +495,7 @@ async function selfTest() {
       view.crates = [{ id: 1, x: 0, z: 20, type: 'ammo', tier: 'wood', opened: false }, { id: 2, x: -20, z: 0, type: 'ammo', tier: 'wood', opened: false }];
       view.enemies = [{ id: 1, x: 0, z: 30, hp: 450, kind: 'brute', boss: true, state: 'patrol', awake: true, windup: false }];
       assert.ok(bot.tick(view, 0.3).move[0] < 0);
-      view.player.ammo = 88; view.player.healing = 80; view.crates = [];
+      view.player.ammo = 120; view.player.healing = 80; view.crates = [];
       assert.ok(bot.tick(view, 0.3).move[1] > 0);
     }],
     ['never mistake a manual reload for new ammunition', () => {
