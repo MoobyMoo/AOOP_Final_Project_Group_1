@@ -251,11 +251,13 @@ function trackerTick(dt: number) {
 addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
   if ((k !== "tab" && k !== "j") || e.repeat || G.scene !== "bunker" || G.bot || launching || buildOpen() || lootOpen()) return;
+  if (arrivalPlaying()) return; // the job log waits for a move-in scene
   e.preventDefault();
   if (panel?.classList.contains("qlog")) { closePanel(); sfx("ui"); } else if (!panel) { openQuestLog(); sfx("ui"); }
 });
 addEventListener("keydown", (e) => {
   if (e.key.toLowerCase() !== "b" || e.repeat || G.scene !== "bunker" || G.bot || launching) return;
+  if (arrivalPlaying()) return; // someone is moving in: build mode waits for the scene (it would freeze it)
   if (buildOpen()) closeBuild(); else if (!panel && !lootOpen()) openBuildMode();
 });
 let near: Station | null = null;
@@ -643,6 +645,8 @@ export const homeApi = {
   refresh: () => { sync(); money(); }, stations: () => stations.map(({ id, x, z, uid }) => ({ id, x, z, uid })), launching: () => launching,
   /** a built facility's scene object (dev checks: tools/factorycheck.mjs reads its named nodes) */
   model: (uid: number) => objects.get(uid) ?? null,
+  /** a station's scene object by id: an alcove's once its owner has moved in (the Fence's counter), or a build's */
+  station: (id: string) => facObj(id),
   /** the vault's close-shot rig (dev captures: tools/plantcheck.mjs frames the story plants with it) */
   cam: camShot,
   build: { open: () => openBuildMode(), close: closeBuild, choose, confirmAt, startMove, packSelected, state: buildState, cellToScreen, cells: (uid: number) => { const it = G.save.base.items.find((i) => i.uid === uid); const d = it && defOf(it.def); return d && it ? cellsOf(d, it.x, it.z, it.r) : []; } },

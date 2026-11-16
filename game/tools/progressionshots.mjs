@@ -110,7 +110,9 @@ async function arrival(name, make, station, files) {
   await G(make);
   await refresh();
   log(await until(() => window.__g.home.arriving(), null, 5000), `${name}: the scene starts`);
-  await pause(1500);
+  await press("b", 200); // build mode waits for the scene (opening it would freeze the walk)
+  log(await G(() => window.__g.home.build.state().mode === "off"), `${name}: B doesn't open build mode over the scene`);
+  await pause(1300);
   await shot(files[0], 0);
   await pause(2300);
   await shot(files[1], 0);

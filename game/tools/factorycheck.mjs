@@ -68,7 +68,8 @@ for (const [id, w] of Object.entries(WANT)) {
   if (id === "ripen") log(a.lampSet && Math.max(...lamps) - Math.min(...lamps) > 0.03, "ripen: the heat lamp pulses", `scale ${Math.min(...lamps).toFixed(3)} .. ${Math.max(...lamps).toFixed(3)}`);
 }
 { const f = await G(() => {
-    const o = window.__g.home.model(1), w = o?.getObjectByName("roulette_wheel"), t = w?.getObjectByName("roulette_top"), c = o?.getObjectByName("fence_coin"), props = o?.getObjectByName("fence_props");
+    // the Fence's counter is his alcove's station now (research/look/vault/PROGRESSION.md), not a built facility
+    const o = window.__g.home.station("fence"), w = o?.getObjectByName("roulette_wheel"), t = w?.getObjectByName("roulette_top"), c = o?.getObjectByName("fence_coin"), props = o?.getObjectByName("fence_props");
     const wp = (q) => { if (!q) return null; const v = q.getWorldPosition(new q.position.constructor()); return [v.x - o.position.x, v.y, v.z - o.position.z].map((x) => +x.toFixed(3)); };
     let meshes = 0; props?.traverse((m) => { if (m.isMesh) meshes++; });
     return { props: !!props, wheel: wp(w), top: !!t && t.parent !== w.parent, coin: wp(c), meshes };

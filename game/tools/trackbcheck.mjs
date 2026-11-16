@@ -38,7 +38,11 @@ for (const [W, H] of SIZES) {
   if (await p.locator(".panel.review").count()) { await p.keyboard.press("Escape"); await p.waitForTimeout(400); }
   // (the layout is in the save: builds cost materials now, and the Fence, Sal and Dial move into their alcoves)
   await p.waitForTimeout(800);
-  await G(() => window.__g.home.pos.set(12.5, 0, -1.5));
+  // stand by Sal's desk: he moved into his alcove east of the round door (research/look/vault/PROGRESSION.md)
+  await G(() => {
+    const sal = window.__g.home.stations().find((st) => st.id === "sal");
+    window.__g.home.pos.set(sal.x, 0, sal.z + 1.8);
+  });
   const barked = await p.waitForFunction(() => !!document.querySelector(".npc3-bark"), null, { timeout: 6000 }).then(() => true, () => false);
   await p.keyboard.press("b"); await p.waitForTimeout(250);
   await G(() => window.__g.home.act("sellAll")); // a sale: the income floater and the money ticking up, together with the bark

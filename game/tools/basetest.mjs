@@ -47,7 +47,9 @@ await G((mats) => {
 }, MATS);
 await p.goto(`${BASE}/game.html?dev&notutorial`);
 await p.waitForFunction(() => window.__G?.scene === "bunker" && window.__g?.home, null, { timeout: 120000 });
-await until(() => !window.__g.home.arriving(), null, 15000); // Sal moves in when the tutorial is skipped
+// Sal moves in when the tutorial is skipped: his scene starts on the first vault frame; wait for it to start, then end
+log(await until(() => window.__g.home.arriving(), null, 8000), "skipping the tutorial: Sal's arrival scene plays");
+log(await until(() => !window.__g.home.arriving(), null, 20000), "and ends");
 await p.waitForTimeout(800);
 for (let k = 0; k < 4 && (await p.locator("#ui > .panel").count()); k++) {
   await p.keyboard.press("Escape");
