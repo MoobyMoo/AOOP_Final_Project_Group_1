@@ -6,13 +6,17 @@
 //   collider invisible walls (collider perimeter with no mesh near it) and walk-into meshes (mesh far outside colliders)
 //   door     open leaves through walls or props, gaps round closed leaves
 //   socket   crates, spawns and marks inside colliders or out of reach; enemy patrol rings in walls; stranded nav pockets
+//   coast    walkable sea (open cells you can stand on under more than ankle-deep sea or river) and dry holes (ground
+//            under the sea's level along the coast with no water drawn over it: the sea bed showing)
 // tools/glitchcheck.mjs drives it in the built preview and writes the report. Everything here is read-only.
 import * as THREE from "three";
 import { pieceRec, type PieceOwner } from "../world/dress";
-import { groundHeight, meshHeight, meshHeightMax } from "../world/terrain";
+import { groundHeight, meshHeight, meshHeightMax, terrainHeight, seaAt, SEA_Y } from "../world/terrain";
+import { waterDepth, SWIM_DEPTH } from "../world/terrain";
 import { houses } from "../world/buildings";
 import { debugGrid, walkable, path, gates, edgeDist, roadDist, flood } from "../world/grid";
 import { PLACED, CRATES, SPAWNS, START, POI, PORTALS, ZIPLINES, SUPPLY_DROPS, UNDER_X, PIERS, PIER_Y, inDemo, portalOpen, CONTAINER_SOCKETS, ENCOUNTERS } from "../world/map/grove";
+import { FAUNA_SPAWNS, STORY_SOCKETS, BOSS_ENCOUNTER } from "../world/map/grove";
 import { collidersFor, NATURE_VARIANTS } from "../world/map/colliders";
 import { toWorld } from "../world/map/types";
 import * as K from "../world/kit_build";
@@ -27,6 +31,9 @@ export type Sev = "bug" | "visible" | "minor" | "accepted";
 export type Finding = { cat: string; sev: Sev; x: number; y: number; z: number; k: string; what: string; v: number; src?: string; id?: string; why?: string };
 const out: Finding[] = [];
 const r2 = (v: number) => Math.round(v * 100) / 100;
+/** scene objects that are not placed pieces or props: the scans skip them */
+const NOT_PROPS = ["chunk", "grass", "terrain", "water", "decals", "backdrop"];
+const NOT_PIECES = ["chunk", "grass", "terrain", "water", "decals", "glitch-cols", "backdrop"];
 /** findings that are there by design (G1.5 zero-glitch gate). One entry per spot: the category, the owner label as the
  *  finding prints it (src:kind#id@x,z), what the finding says, and the reason. A match reports as "accepted" with the
  *  reason instead of "visible"/"minor". Bugs are never accepted, and no entry covers a whole category or kind. */
@@ -346,7 +353,8 @@ function zfight(list: Own[], scene: THREE.Scene) {
   const skipRoots = new Set<THREE.Object3D>([G.rig?.root, ...G.enemies.map((e) => e.rig.root)].filter(Boolean) as THREE.Object3D[]);
   const bx = new THREE.Box3(), vv = new THREE.Vector3();
   const sheet = (o: THREE.Object3D) => {
-    if (skipRoots.has(o) || ["chunk", "grass", "terrain", "water", "decals", "glitch-cols"].includes(o.name)) return;
+    // (the backdrop's crowns are instanced out of bounds: their one shared geometry sits at the origin)
+    if (skipRoots.has(o) || NOT_PIECES.includes(o.name)) return;
     const m = o as THREE.Mesh;
     if (m.isMesh && m.visible && m.geometry.attributes.position?.array) {
       bx.setFromObject(m); const h = bx.max.y - bx.min.y, wide = Math.max(bx.max.x - bx.min.x, bx.max.z - bx.min.z), cx = (bx.min.x + bx.max.x) / 2, cz = (bx.min.z + bx.max.z) / 2;
@@ -382,8 +390,25 @@ function zfight(list: Own[], scene: THREE.Scene) {
   // d) water planes flat against the terrain mesh (a wide band within 1 cm flickers)
   scene.traverse((o) => {
     const m = o as THREE.Mesh; if (!m.isMesh || m.name !== "water") return;
-    const b = new THREE.Box3().setFromObject(m), wy = b.max.y; let band = 0, x0 = 0, z0 = 0;
-    for (let z = Math.max(b.min.z, -144); z < Math.min(b.max.z, 144); z += 0.5) for (let x = Math.max(b.min.x, -128); x < Math.min(b.max.x, 224); x += 0.5) { const h = meshH(x, z); if (Math.abs(h - wy) < 0.01 && Math.hypot(meshH(x + 0.4, z) - meshH(x - 0.4, z), meshH(x, z + 0.4) - meshH(x, z - 0.4)) < 0.03) { band++; x0 = x; z0 = z; } }
+    const b = new THREE.Box3().setFromObject(m);
+    const wy = b.max.y;
+    // the sea mesh covers only its flooded cells, not its whole box (world/sea.ts)
+    const sea = !!m.userData.sea;
+    let band = 0;
+    let x0 = 0;
+    let z0 = 0;
+    for (let z = Math.max(b.min.z, -144); z < Math.min(b.max.z, 144); z += 0.5) {
+      for (let x = Math.max(b.min.x, -128); x < Math.min(b.max.x, 224); x += 0.5) {
+        if (sea && !seaAt(x, z)) continue;
+        const h = meshH(x, z);
+        if (Math.abs(h - wy) >= 0.01) continue;
+        const slope = Math.hypot(meshH(x + 0.4, z) - meshH(x - 0.4, z), meshH(x, z + 0.4) - meshH(x, z - 0.4));
+        if (slope >= 0.03) continue;
+        band++;
+        x0 = x;
+        z0 = z;
+      }
+    }
     if (band * 0.25 > 1) add("zfight", "visible", x0, z0, "water", `water plane at y ${r2(wy)} lies flat within 1 cm of the terrain over ${band * 0.25} m2 (slope under 4 %)`, band * 0.25);
   });
 }
@@ -405,7 +430,7 @@ function occupancy(list: Own[], scene: THREE.Scene) {
   const v = new THREE.Vector3(), arr: number[] = [];
   scene.updateMatrixWorld(true);
   const walk = (o: THREE.Object3D) => {
-    if (skip.has(o) || !o.visible || ["chunk", "grass", "terrain", "water", "decals"].includes(o.name)) return;
+    if (skip.has(o) || !o.visible || NOT_PROPS.includes(o.name)) return;
     const m = o as THREE.Mesh;
     if (m.isMesh && !(m as unknown as THREE.SkinnedMesh).isSkinnedMesh && m.geometry.attributes.position?.array) {
       const g = m.geometry, pos = g.attributes.position, idx = g.index, n = idx ? idx.count : pos.count; arr.length = 0;
@@ -599,6 +624,86 @@ export function fightStop() {
   return { findings: out.slice(), frames: fightProbe.frames };
 }
 
+// ---------------------------------------------------------------- 7. the coast (organic coast pass, 2026-11-16)
+/** Along every sea and river edge: (a) walkable water: an open nav cell you can stand on with the sea or the river more
+ *  than ankle-deep over it (0.1 u) is a bug (the outline let you walk into the sea); (b) holes: ground under the sea's
+ *  level next to the coast with no sea drawn over it (the sea bed shows dry, as it did west of the cove) is visible.
+ *  The swamp is wadeable by design and the pool is inland: only the sea and the river are tested. */
+/** the coast scan: the surface from the north river to past the south sea, at 0.5 u; points within `inland` u inside
+ *  or `out` u outside a sea or river edge. The river's water reaches south to RIVER_Z (z -98) */
+const COAST_SCAN = { x0: -130, x1: 128, z0: -124, z1: 170, step: 0.5, inland: 6, out: 26, riverZ: -98 };
+/** ankle-deep (u): deeper than this on an open cell is walkable water; a hole is ground this far under the sea's
+ *  level, counted per 4 u cell, and reported from `holeMin` samples (1 m2) */
+const COAST_LIMIT = { ankle: 0.1, hole: 0.03, holeCell: 4, holeMin: 4 };
+type Hole = { n: number; x: number; z: number; d: number };
+/** walkable water at one point: a bug */
+function wadeCheck(x: number, z: number) {
+  const depth = SEA_Y - groundHeight(x, z);
+  if (depth <= COAST_LIMIT.ankle || !walkable(x, z)) return;
+  const water = z < COAST_SCAN.riverZ ? "river" : "sea";
+  const what = `walkable water: an open cell at ${r2(x)}, ${r2(z)} stands ${r2(depth)} u under the ${water}`;
+  add("coast", "bug", x, z, "coast", what, depth);
+}
+/** a dry dip at one point: counted into its 4 u cell, keeping the deepest sample */
+function holeCount(holes: Map<string, Hole>, x: number, z: number, t: number) {
+  const k = `${Math.floor(x / COAST_LIMIT.holeCell)},${Math.floor(z / COAST_LIMIT.holeCell)}`;
+  const c = holes.get(k) ?? holes.set(k, { n: 0, x, z, d: 0 }).get(k)!;
+  c.n++;
+  if (SEA_Y - t <= c.d) return;
+  c.d = SEA_Y - t;
+  c.x = x;
+  c.z = z;
+}
+/** every place something is put down for the player (spawns, extracts, loot, story items, animals, the start): never
+ *  in water you have to swim in (the sea, 2026-11-16: "no spawn, extract or loot sits in deep water") */
+function socketPoints(): [string, number, number][] {
+  const pts: [string, number, number][] = [["start", START.x, START.z]];
+  for (const [k, v] of Object.entries(POI)) pts.push([`poi ${k}`, v.x, v.z]);
+  for (const c of CONTAINER_SOCKETS) if (!c.in) pts.push([`container ${c.id}`, c.x, c.z]);
+  for (const c of CRATES) if (!c.in) pts.push([`crate ${c.tier}`, c.x, c.z]);
+  for (const s of SPAWNS.flat()) pts.push([`spawn ${s.kind}`, s.x, s.z]);
+  for (const s of BOSS_ENCOUNTER.spawns) pts.push([`boss ${s.tag}`, s.x, s.z]);
+  for (const e of ENCOUNTERS) for (const [x, z] of e.points) pts.push([`encounter ${e.id}`, x, z]);
+  for (const f of FAUNA_SPAWNS) for (const [x, z] of f.points) pts.push([`fauna ${f.id}`, x, z]);
+  for (const d of SUPPLY_DROPS) pts.push([`drop ${d.area}`, d.x, d.z]);
+  for (const c of STORY_SOCKETS.caches) pts.push([`cache ${c.id}`, c.x, c.z]);
+  for (const it of STORY_SOCKETS.items) {
+    if (it.x !== undefined && it.z !== undefined) pts.push([`story ${it.item}`, it.x, it.z]);
+  }
+  return pts;
+}
+function deepSockets() {
+  for (const [what, x, z] of socketPoints()) {
+    if (x > UNDER_X) continue;
+    // measured from what you stand on there: a pier deck over the river (the raft's ring) is dry footing
+    const depth = waterDepth(x, z) > 0 ? SEA_Y - groundHeight(x, z) : 0;
+    if (depth <= SWIM_DEPTH) continue;
+    const why = `${what} sits in deep water (${r2(depth)} u): it can only be reached swimming`;
+    add("coast", "bug", x, z, "socket", why, depth);
+  }
+}
+function coast() {
+  deepSockets();
+  const S = COAST_SCAN;
+  const info = { kind: "jungle" as string };
+  const holes = new Map<string, Hole>();
+  for (let z = S.z0; z < S.z1; z += S.step) {
+    for (let x = S.x0; x < S.x1; x += S.step) {
+      const d = edgeDist(x, z, info as never);
+      if (d < -S.out || d > S.inland || (info.kind !== "coast" && info.kind !== "river")) continue;
+      const wet = z < S.riverZ || seaAt(x, z);
+      if (d > 0 && wet) wadeCheck(x, z);
+      const t = terrainHeight(x, z);
+      if (!wet && t < SEA_Y - COAST_LIMIT.hole) holeCount(holes, x, z, t);
+    }
+  }
+  for (const [, c] of holes) {
+    if (c.n < COAST_LIMIT.holeMin) continue;
+    const what = `hole: the ground dips ${r2(c.d)} u under the sea's level by the coast with no water over it`;
+    add("coast", "visible", c.x, c.z, "coast", `${what} (${c.n * 0.25} m2)`, c.d);
+  }
+}
+
 // ---------------------------------------------------------------- run
 export function run(o: { assets?: boolean } = {}) {
   out.length = 0;
@@ -607,7 +712,11 @@ export function run(o: { assets?: boolean } = {}) {
   overlaps(list); const t3 = performance.now();
   zfight(list, scene); const t4 = performance.now();
   colliderMismatch(list, scene); const t5 = performance.now();
-  doors(); sockets(); lines(); const t6 = performance.now();
+  doors();
+  sockets();
+  lines();
+  coast();
+  const t6 = performance.now();
   for (const t of natureTypes()) if (NATURE_VARIANTS[t.type] !== undefined && NATURE_VARIANTS[t.type] !== t.variants) add("collider", "bug", 0, 0, t.type, `colliders.ts NATURE_V has ${NATURE_VARIANTS[t.type]} variants of ${t.type}, the GLB has ${t.variants}`, t.variants, { y: 0, src: "asset" });
   const assets = o.assets === false ? [] : assetFaces();
   for (const a of assets) add("zfight", a.area > 0.02 ? "visible" : "minor", 0, 0, a.asset, `${a.asset}: ${a.pairs} pairs of coplanar overlapping faces (${a.area} m2), e.g. near local ${a.at.join(", ")}`, a.area, { src: "asset", y: 0 });

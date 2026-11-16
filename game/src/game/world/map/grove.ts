@@ -15,6 +15,7 @@ import type { Zone, Road, Shape, Wall, Portal, CrateSocket, Spawn, Pt, EdgeKind,
 import { toWorld } from "./types";
 import { pinVariant } from "./colliders";
 import { plugGaps } from "./seal";
+import { organic } from "./organic";
 
 // ---------------------------------------------------------------- authoring helpers (deterministic)
 const P: Placed[] = [];
@@ -37,23 +38,55 @@ function breakable(id: string, kind: Wall["kind"], ax: number, az: number, bx: n
   WALLS_.push({ id, pts: [[ax, az], [bx, bz]], kind, breakable: { hp, persist, reveals } });
 }
 type Gap = { side: "n" | "s" | "e" | "w"; at: number; w: number; gate?: boolean; posts?: string; breakId?: string; hp?: number; persist?: boolean; reveals?: string };
+/** bent runs (organic zone pass, 2026-11-16): a long straight stretch of a compound's wall is split at uneven points
+ *  and each inner point pushed outward a little, so the fence follows the ground with bends and uneven post spacing
+ *  instead of ruling a rectangle. Corners, gates and breakable sections stay exactly where they were; sides: which
+ *  ones bend */
+type Bend = { sides: string; amp: number; seed: number };
+/** runs shorter than minRun stay straight; longer than longRun take two bends; break points jitter by +-jitter/2 of
+ *  the run; each bend pushes out minPush plus up to pushRange of amp */
+const BEND = { minRun: 6, longRun: 14, jitter: 0.18, minPush: 0.55, pushRange: 0.45 };
 /** a walled compound: wall runs on all four sides with authored gaps (gates, breakable sections) */
-function enclosure(kind: Wall["kind"], x0: number, z0: number, x1: number, z1: number, gaps: Gap[], skip = "") {
+function enclosure(
+  kind: Wall["kind"], x0: number, z0: number, x1: number, z1: number, gaps: Gap[], skip = "", bend?: Bend,
+) {
+  let bs = bend?.seed ?? 1;
+  const br = () => (bs = (bs * 16807) % 2147483647) / 2147483647;
   for (const side of ["n", "s", "e", "w"] as const) {
     if (skip.includes(side)) continue;
     const alongX = side === "n" || side === "s", fixed = side === "n" ? z0 : side === "s" ? z1 : side === "w" ? x0 : x1;
     const a0 = alongX ? x0 : z0, a1 = alongX ? x1 : z1;
     const at = (t: number): Pt => (alongX ? [t, fixed] : [fixed, t]);
     const gs = gaps.filter((g) => g.side === side).sort((a, b) => a.at - b.at);
+    const out = side === "n" || side === "w" ? -1 : 1; // outward from the compound
+    const run = (t0: number, t1: number) => {
+      const len = t1 - t0;
+      if (!bend || !bend.sides.includes(side) || len < BEND.minRun) {
+        wall(kind, ...at(t0), ...at(t1));
+        return;
+      }
+      const n = len > BEND.longRun ? 3 : 2;
+      const ts = [t0];
+      for (let i = 1; i < n; i++) ts.push(t0 + len * (i / n + (br() - 0.5) * BEND.jitter));
+      ts.push(t1);
+      const pts = ts.map((t, i): Pt => {
+        const [px, pz] = at(t);
+        const inner = i > 0 && i < ts.length - 1;
+        const o = inner ? out * bend.amp * (BEND.minPush + br() * BEND.pushRange) : 0;
+        return alongX ? [px, pz + o] : [px + o, pz];
+      });
+      for (let i = 0; i < pts.length - 1; i++) wall(kind, ...pts[i], ...pts[i + 1]);
+    };
     let cur = a0;
     for (const g of gs) {
       const s0 = g.at - g.w / 2, s1 = g.at + g.w / 2;
-      wall(kind, ...at(cur), ...at(s0)); cur = s1;
+      run(cur, s0);
+      cur = s1;
       if (g.breakId) breakable(g.breakId, kind, ...at(s0), ...at(s1), g.hp ?? 6, g.persist ?? true, g.reveals ?? "");
       if (g.gate) put("gate", ...at(g.at), alongX ? 0 : H, 1, { open: true });
       if (g.posts) { put(g.posts, ...at(s0 - 0.2), rr(0, 6)); put(g.posts, ...at(s1 + 0.2), rr(0, 6)); }
     }
-    wall(kind, ...at(cur), ...at(a1));
+    run(cur, a1);
   }
 }
 /** a rock ridge: big boulders shoulder to shoulder along a polyline (a hard funnel you walk around) */
@@ -108,11 +141,41 @@ export const PIERS = [
   { id: "dock-west", x0: 13.7, x1: 15.55, z0: -109.3, z1: -106.7 },
 ];
 const PIER_PTS: [number, number, EdgeKind][] = [[18.45, -106.2, "river"], [18.45, -115.8, "river"], [15.55, -115.8, "river"], [15.55, -109.3, "river"], [13.7, -109.3, "river"], [13.7, -106.8, "river"]];
+/** The south coast, west to east (organic coast pass, 2026-11-16). It was a ruler line along z 110-114. Now: the cove a
+ *  real bay between a rocky western headland and its east rock arm, crescent bays between points along Exile Beach (a
+ *  rocky point at x -47, a sand spit at x -15, a rocky point at x 31), the beach 20 to 35 u deep. Every control point
+ *  keeps 2+ u of sand seaward of the props it passes (the bottle, the palm groups, the ferry's drift, the crab
+ *  beds); nothing moved for it. The billboard stays in the shallows off x 80, the Ferris rock out at sea, and the sea
+ *  south of the cove (x -98..-60, z 116+) stays open for the Rum Runners' anchored ship. */
+const SOUTH_COAST_PTS: [number, number][] = [
+  [-104.6, 118.6], [-101.6, 115.6], [-99.6, 111], [-97.2, 107.2], [-93, 106.3], [-87.5, 108.6], [-82, 109.7],
+  [-77.5, 111.7], [-74, 114.4], [-70.6, 117.2], [-66.4, 116], [-61, 113.6], [-55, 112.8], [-50.6, 115.2],
+  [-47.2, 119.4], [-43, 118.8], [-39.4, 114.8], [-34, 112.8], [-27.6, 113.4], [-21.6, 115.6], [-17.2, 120.2],
+  [-13.2, 120.6], [-10.4, 116.6], [-6, 112.6], [0, 111], [7, 111.4], [14, 112.6], [21, 111.8], [27, 113.6],
+  [31, 117.6], [35, 117], [39, 112.8], [45, 111], [51, 111.6], [56, 113.4], [61, 112], [66, 110.8], [71, 111],
+  [76, 110.2], [80, 109.6], [85, 111], [89.6, 113.2],
+];
+/** sampling step (u), wobble (u) and seed of each organic edge */
+const COAST_CURVE = { step: 2.6, wob: 0.55, seed: 3 };
+const WEST_CURVE = { step: 2.8, wob: 0.6, seed: 7 };
+const SOUTH_COAST = organic(SOUTH_COAST_PTS.map(([x, z]): [number, number, EdgeKind] => [x, z, "coast"]),
+  COAST_CURVE.step, COAST_CURVE.wob, COAST_CURVE.seed);
+/** The west side, north to south, from the camp's latitude round the cove headland (it read as one straight edge on
+ *  the map): a cliff bulge, a deep jungle inlet at z 53, a second cliff bulge, the cove's cliff, then the headland's
+ *  sea face. North of z 18 it is as it was (the demo seal starts there). */
+const WEST_SIDE_PTS: [number, number, EdgeKind][] = [
+  [-102, 18, "jungle"], [-106.5, 25, "cliff"], [-110.4, 32, "cliff"], [-104, 39.5, "cliff"], [-97, 44.2, "jungle"],
+  [-89.6, 47.6, "jungle"], [-83.6, 53, "jungle"], [-86.2, 58.6, "jungle"], [-95, 62.2, "jungle"], [-104, 66.2, "cliff"],
+  [-109.8, 72.6, "cliff"], [-108.6, 79, "cliff"], [-104.2, 84.2, "cliff"], [-103.4, 89, "cliff"], [-105, 95.2, "cliff"],
+  [-108.4, 101, "coast"], [-109.6, 107, "coast"], [-109, 113, "coast"], [-107.2, 117.4, "coast"],
+];
+const WEST_SIDE = organic(WEST_SIDE_PTS, WEST_CURVE.step, WEST_CURVE.wob, WEST_CURVE.seed);
 const OVER: [number, number, EdgeKind][] = [
-  [-100, 100, "coast"], [-84, 110, "coast"], [-40, 113, "coast"], [0, 114, "coast"], [40, 113, "coast"], [80, 110, "coast"],
+  ...SOUTH_COAST,
   // the east side (G1.5, the map cut: a straight wall read as a tilted block): a rocky point off the beach, coves and
   // headlands down the mangrove shore, a broken cliff line past the colony
-  [93, 107, "cliff"], [96.5, 104.5, "cliff"], [102, 99, "cliff"], [98, 91, "cliff"], [103, 84, "jungle"], [100, 75, "jungle"], [92, 68, "jungle"], [99, 57, "jungle"],
+  [93.4, 109.6, "cliff"], [96.5, 104.5, "cliff"], [102, 99, "cliff"], [98, 91, "cliff"], [103, 84, "jungle"],
+  [100, 75, "jungle"], [92, 68, "jungle"], [99, 57, "jungle"],
   [108, 48, "cliff"], [101, 39, "cliff"], [92, 31, "jungle"], [100, 22, "jungle"], [103, 14, "cliff"], [109, 4, "cliff"], [102, -6, "jungle"], [94, -16, "jungle"],
   [101, -26, "jungle"], [108, -38, "cliff"], [104, -48, "cliff"], [102, -56, "cliff"],
   [96, -70, "cliff"], [74, -71, "cliff"], [73, -87, "cliff"], [59, -87, "cliff"], [58, -71, "cliff"], [52, -74, "cliff"], [50, -92, "jungle"],
@@ -120,8 +183,7 @@ const OVER: [number, number, EdgeKind][] = [
   // the west side: the same idea, coves cut into the jungle wall and rocky points out of the cliffs
   [-90, -100, "jungle"], [-95, -92, "jungle"], [-101, -84, "cliff"], [-93, -77, "cliff"], [-103, -66, "cliff"], [-110, -56, "cliff"], [-102, -47, "jungle"],
   [-99, -38, "jungle"], [-104, -30, "jungle"], [-101, -20, "jungle"], [-90, -13, "jungle"], [-102, -4, "cliff"], [-110, 2, "cliff"], [-101, 9, "jungle"],
-  [-102, 18, "jungle"], [-107, 26, "cliff"], [-111, 33, "cliff"], [-103, 39, "cliff"], [-95, 47, "jungle"], [-86, 54, "jungle"], [-93, 61, "jungle"],
-  [-102, 68, "cliff"], [-109, 75, "cliff"], [-103, 83, "cliff"], [-103, 88, "cliff"],
+  ...WEST_SIDE,
 ];
 /** the land alone: the outline without the pier decks (what the terrain and the shore paint follow) */
 export const LAND: [number, number, EdgeKind][] = OVER.filter((q) => !PIER_PTS.includes(q));
@@ -141,8 +203,13 @@ const oval = (x: number, z: number, rx: number, rz: number, n = 14): Pt[] => Arr
 /** first match wins: small zones go before the big ones they sit in */
 export const ZONES: Zone[] = [
   { id: "wreck", name: "The Prison Ferry", pts: rect(58.5, 97.2, 71.5, 104.8), ground: "plank", biome: "yard", flat: true },
-  { id: "cove", name: "Smuggler's Cove", pts: oval(-84, 96, 16, 11), ground: "sand", biome: "beach" },
-  { id: "beach", name: "Exile Beach", pts: [[-70, 93], [-30, 90], [30, 90], [72, 92], [96, 96], [96, 116], [-90, 116]], ground: "sand", biome: "beach" },
+  // the cove: the old oval (x -100..-68, z 85..107) and the rocky headland that now closes its bay on the west; the
+  // label stays where the oval put it
+  { id: "cove", name: "Smuggler's Cove", ground: "sand", biome: "beach", label: [-84, 96], pts: [
+    [-68, 96], [-70, 103], [-76, 108.5], [-86, 108.5], [-96, 106.5], [-100, 111], [-104, 120], [-111, 119], [-112, 104],
+    [-105, 94], [-100, 88], [-92, 85.4], [-84, 85], [-74, 87.6]] },
+  { id: "beach", name: "Exile Beach", ground: "sand", biome: "beach", pts: [
+    [-70, 93], [-30, 90], [30, 90], [72, 92], [96, 96], [98, 124], [-112, 124], [-112, 106], [-96, 104]] },
   { id: "palms", name: "Palm Edge", pts: [[-30, 90], [30, 90], [28, 58], [-26, 58]], ground: "grass", biome: "jungle" },
   { id: "westbend", name: "Lookout Bend", pts: oval(-38, 61, 9, 7), ground: "grass", biome: "jungle" },
   { id: "camp", name: "Peel Gang Camp", pts: rect(-79, 11, -45, 41), ground: "dirt", biome: "yard", flat: true },
@@ -228,6 +295,31 @@ ridge([[-66, 90], [-70, 96]], 1.8); ridge([[-71, 104], [-74, 109]], 1.8); // the
 ridge([[-92, 82], [-80, 84], [-70, 86]], 2.0);
 group(-82, 98, 0, [["tarp", -3, -4.5, 0.3], ["bedroll_a", -3.2, -4.6, 0.6], ["barrel_wood", 3.6, -2.2], ["barrel_rust", 4.4, -1.4], ["crate_green", 5.2, -3.4, 0.4], ["sack_pile", 1.2, -6, 0.2], ["campfire", 1, -1.5], ["log_bench", 2.6, 0.4, 0.4], ["lantern_post", -5.8, -1.5, 1], ["driftwood", -1, 5, 0.6, 1.4], ["rockl", -8, 3.5, 0, 1.3], ["rockm", 7.5, 3.5], ["palmlean", -6.5, 7, 1], ["shells", 4, 6], ["banana_stash", -0.8, -5.2, 0.5]]);
 
+// ---------------------------------------------------------------- the new coast's rocky points (organic coast pass)
+// Rocks in the water off the headland, the cove's east arm and the two rocky points of Exile Beach, so each point
+// reads as rock running out into the sea. All outside the walkable outline (their own rng stream: the rest of the
+// authored list keeps its rolls). Single rocks only: swimmers reach them, and the multi-rock boulders' mesh runs past
+// their collider (glitch "collider").
+/** [x, z, how many rocks, their scale] for each rocky point */
+const POINT_ROCKS: [number, number, number, number][] = [
+  [-105.8, 122.8, 5, 0.9], [-112.6, 110.6, 3, 0.7], [-67.6, 120.8, 4, 0.8], [-47.8, 123.2, 5, 0.9],
+  [-43.6, 122.4, 2, 0.7], [31.8, 121.4, 4, 0.9], [35.8, 120.4, 2, 0.7], [92.8, 116.6, 3, 0.8],
+];
+{
+  let cs = 7041;
+  const cr = () => (cs = (cs * 16807) % 2147483647) / 2147483647;
+  const crr = (a: number, b: number) => a + cr() * (b - a);
+  for (const [x, z, n, a] of POINT_ROCKS) {
+    for (let i = 0; i < n; i++) {
+      const r = crr(0, 2.6);
+      const t = crr(0, 6.28);
+      cr(); // was the boulders-or-rock pick: drawn still, so every later rock keeps its roll
+      const yaw = crr(0, 6.28);
+      put("rockl", x + Math.cos(t) * r, z + Math.sin(t) * r * 0.7 + i * 0.5, yaw, a * crr(1.1, 1.6));
+    }
+  }
+}
+
 // ---------------------------------------------------------------- Palm Edge: the checkpoint (first building, first guard)
 ridge([[-103, 82], [-88, 80], [-70, 82], [-52, 80], [-36, 82], [-22, 80], [-11, 81]], 2.0);
 ridge([[12, 81], [22, 79], [30, 78]], 2.0);
@@ -250,7 +342,8 @@ group(-50, 50, 0, [["log", -2.2, 1.6, 0.9], ["rockl", 3.4, 2.6, 0, 1.4], ["rockl
 enclosure("palisade", -78, 12, -46, 40, [
   { side: "s", at: -60, w: 3.2, gate: true }, { side: "n", at: -64, w: 3.2, gate: true },
   { side: "e", at: 25.75, w: 7.5, breakId: "palisade", hp: 6, persist: true, reveals: "Shortcut: camp ↔ plantation" },
-]);
+// bent south and east runs; the north wall is the demo border, the west one carries the coat rack
+], "", { sides: "se", amp: 1.0, seed: 3301 });
 put("watchtower", -73, 17, 0.25, 1, undefined, "watchtower");
 put("well", -52, 22, 0.3, 1, undefined, "camp-well");
 put("campfire", -62, 27, 0, 1, undefined, "campfire");
@@ -281,7 +374,10 @@ group(-34, 26, 0.1, [["barrel_wood", 0, 1.9], ["barrel_rust", 1, 2.6], ["crate_w
 enclosure("fence", -18, 3, 26, 40, [
   { side: "s", at: -2, w: 3.2, gate: true }, { side: "n", at: 0, w: 3.2, gate: true }, { side: "w", at: 24, w: 3.2, gate: true }, { side: "e", at: 12, w: 3.2, gate: true },
   { side: "s", at: 16, w: 4.5 }, { side: "w", at: 9, w: 3.5 }, // broken stretches: fences are low cover, not locks
-]);
+  // two more broken stretches (organic zone pass): the pens sag and gap
+  { side: "e", at: 33, w: 2.6 }, { side: "n", at: 15, w: 2.4 },
+// the south run faces the foreman's yard and the banana rows: it stays as it was
+], "", { sides: "new", amp: 0.8, seed: 4402 });
 put("building:farmhouse", -6.5, 11.5, 0, 1, undefined, "farmhouse");
 put("building:barn", 17.5, 24.5, -H, 1, { open: true }, "barn");
 put("tractor", 6, 31, 0.4, 1, undefined, "tractor");
@@ -429,6 +525,13 @@ for (const [x, z] of [[155.6, 50], [160.4, 40], [162.6, 8], [157.4, -6]]) group(
 // The grotto's two ways in (the cove cave and the camp well) are shut too. Duckov closes its routes the same way: a
 // visible, solid thing in the world plus a mark on the map (POLISH_FINDINGS 5); the pieces and the names are ours.
 export const DEMO = !(typeof location !== "undefined" && /[?&]north\b/.test(location.search));
+/** the demo's west seal, the cliff to the camp's north-west corner (west to east: the closed side is on its left) */
+const WEST_SEAL: Pt[] = [[-101.8, 10.6], [-97, 8.4], [-92, 7.6], [-87, 9.6], [-83.4, 11.5], [-80.6, 12.0]];
+/** border lines the terrain lifts into a rock band on their closed (left) side, so the demo's edge reads as ground
+ *  rising into rock and jungle rather than a row of boulders on a ruler line (terrain.ts). Demo only */
+export const BORDER_BANDS: { pts: Pt[]; rise: number; fadeX?: [number, number] }[] = DEMO
+  ? [{ pts: WEST_SEAL, rise: 2.8, fadeX: [-86, -79.5] }]
+  : [];
 /** inside the demo slice (x, z). The grotto and everything north of the line above is out. Used to park sockets and spawns */
 export function inDemo(x: number, z: number) {
   if (!DEMO) return true;
@@ -481,7 +584,10 @@ if (DEMO) {
     }
   };
   // ---- west: the cliff to the camp's north-west corner, the camp's north-east corner to the central ridge
-  seal([[-101.8, 10.6], [-90, 11.4], [-80.6, 12.0]], 1.9); // ends clear of the camp corner: the plugs close the last metre
+  // (organic coast pass: it ran ruler-straight along z 11-12; now it wanders north over a rock band the terrain lifts
+  // behind it, BORDER_BANDS below)
+  // ends clear of the camp corner: the plugs close the last metre
+  seal(WEST_SEAL, 1.9);
   seal([[-44.4, 10.4], [-44.6, 4.8], [-44.2, -1.4]], 1.7); // clear of the palisade corner (rock in a wall reads as a glitch)
   // ---- the Peel Gang barricade: the north gate shut, sandbags behind it, the gang's junk piled outside, a painted sign
   { const g = P.find((p) => p.k === "gate" && Math.abs(p.x + 64) < 0.1 && Math.abs(p.z - 12) < 0.1); if (g) g.o = { ...(g.o ?? {}), open: false }; }
@@ -548,7 +654,11 @@ P.forEach(pinVariant); // multi-rock and leaning nature pieces get a fixed varia
  *  the barricade), the north-east seal, the central ridge with the rockslide in its gap, the ridge end to the colony, the
  *  colony's west and south walls (the rockfall and the fallen arch in their gates), the east seal. Ridges authored for
  *  looks had gaps a monkey fits through; seal.ts finds them and plugs them with more rock */
-export const DEMO_BORDER: Pt[] = [[-103.5, 10.5], [-90, 11.4], [-78.6, 12.2], [-78, 12], [-46, 12], [-45, 5.5], [-44.2, -1.4], [-44, -2], [-30, -3], [-16, -1], [-4.6, -2.4], [-1.6, -3.4], [1.4, -3.0], [4.4, -2.2], [18, -1], [32, -3], [44, -6], [47.4, -7.4], [50, -8], [50, -0.6], [53, -0.6], [53, 4.4], [50, 4.4], [50, 14], [86, 14], [94, 15.4], [103.5, 14.4]];
+export const DEMO_BORDER: Pt[] = [
+  [-103.5, 10.5], ...WEST_SEAL.slice(1, -1), [-78.6, 12.2], [-78, 12], [-46, 12], [-45, 5.5], [-44.2, -1.4], [-44, -2],
+  [-30, -3], [-16, -1], [-4.6, -2.4], [-1.6, -3.4], [1.4, -3.0], [4.4, -2.2], [18, -1], [32, -3], [44, -6],
+  [47.4, -7.4], [50, -8], [50, -0.6], [53, -0.6], [53, 4.4], [50, 4.4], [50, 14], [86, 14], [94, 15.4], [103.5, 14.4],
+];
 export const BORDER_PLUGS: Placed[] = DEMO ? (() => { let ps = 902011; return plugGaps(P, [DEMO_BORDER], OVER, () => (ps = (ps * 16807) % 2147483647) / 2147483647); })() : [];
 P.push(...BORDER_PLUGS);
 export const PLACED: Placed[] = P;

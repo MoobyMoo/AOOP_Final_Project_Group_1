@@ -369,6 +369,8 @@ class MonkeyRig extends CharRig {
   private tail: THREE.Bone[]; private curl = 0; private build = 0; private hipsI: number; private hipsY = 0; private armored = false;
   private tSway: Spring = { x: 0, v: 0 }; private tSway2: Spring = { x: 0, v: 0 }; private tLift: Spring = { x: 0, v: 0 }; private ear: Spring = { x: 0, v: 0 };
   private arms: THREE.Bone[]; private dashK = 0;   // upperarm L/R, forearm L/R; dash pose weight
+  private swimK = 0;
+  private swimPh = 0;   // the swim pose: its weight and its stroke phase
   private tips: THREE.Object3D[] = []; private longK = 0; // the hand sockets (IK end points) L, R; long-gun hold weight
   private headSm = new THREE.Quaternion(); private headSmOn = false; // the stabilised head, in the character's frame
 
@@ -482,6 +484,26 @@ class MonkeyRig extends CharRig {
     this.gearObj[slot] = null; this.gear = { ...this.gear, [slot]: null }; this.refresh();
     return o;
   }
+  /** procedural swim (actors/swim.ts), a stand-in until a "swim" clip lands (research/look/boss/ASSETS_NEEDED.md):
+   *  the body lies forward in the water, the head tips back to keep the face up, the arms paddle in turn (faster when
+   *  moving) and the legs keep the run cycle's kick. In and out over about 0.2 s */
+  private swimPose(s: RigState, dt: number, snap: boolean) {
+    const sw = clamp(s.swim ?? 0, 0, 1);
+    this.swimK = snap ? sw : this.swimK + (sw - this.swimK) * (1 - Math.exp(-dt * 6));
+    if (this.swimK <= 0.002) return;
+    const k = this.swimK;
+    this.swimPh += (snap ? 0 : dt) * (2.2 + s.speed * 1.4);
+    const a = Math.sin(this.swimPh * 2.4);
+    const b = Math.sin(this.swimPh * 2.4 + Math.PI);
+    this.spine.quaternion.multiply(Q.setFromAxisAngle(XA, 0.75 * k));
+    this.chest.quaternion.multiply(Q.setFromAxisAngle(XA, 0.25 * k));
+    this.neck.quaternion.multiply(Q.setFromAxisAngle(XA, -0.55 * k));
+    this.head.quaternion.multiply(Q.setFromAxisAngle(XA, -0.45 * k));
+    this.arms[0].quaternion.multiply(Q.setFromAxisAngle(XA, (1.6 + a * 0.9) * k));
+    this.arms[1].quaternion.multiply(Q.setFromAxisAngle(XA, (1.6 + b * 0.9) * k));
+    this.arms[2].quaternion.multiply(Q.setFromAxisAngle(XA, (0.5 - a * 0.5) * k));
+    this.arms[3].quaternion.multiply(Q.setFromAxisAngle(XA, (0.5 - b * 0.5) * k));
+  }
   pose(s: RigState) {
     const nb = this.nb, dt = this.tick(s), snap = dt < 0, h = snap ? 0 : Math.min(dt, 1 / 30), act = s.action as string;
     // the dash (action "roll", G1.5 row 14): plays a "dash" clip when monkey.glb has one, else a procedural ninja lean
@@ -555,6 +577,7 @@ class MonkeyRig extends CharRig {
       this.arms[0].quaternion.multiply(Q.setFromAxisAngle(XA, -1.05 * k)); this.arms[1].quaternion.multiply(Q.setFromAxisAngle(XA, -0.95 * k));
       this.arms[2].quaternion.multiply(Q.setFromAxisAngle(XA, -0.3 * k)); this.arms[3].quaternion.multiply(Q.setFromAxisAngle(XA, -0.3 * k));
     }
+    this.swimPose(s, dt, snap);
     this.stabiliseHead(dt, snap);
     this.longK = snap ? (long ? 1 : 0) : this.longK + ((long ? 1 : 0) - this.longK) * (1 - Math.exp(-dt * 14));
     if (this.longK > 0.002 && s.hold) this.longHold(s, act === "reload" ? clamp(s.actionT, 0, 1) : -1, this.longK * free);

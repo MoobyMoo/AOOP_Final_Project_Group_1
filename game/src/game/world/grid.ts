@@ -24,13 +24,38 @@ export const isUnder = (x: number) => x > UNDER_X;
 // ---------------------------------------------------------------- the outline (analytic; terrain and edge dressing use it too)
 const OVER = (SHAPES.find((s) => s.t === "poly") as Extract<(typeof SHAPES)[number], { t: "poly" }>).pts;
 /** signed distance to the walkable outline: > 0 inside. kind = what the nearest edge is made of */
-export function edgeDist(x: number, z: number, out?: { kind: EdgeKind | "cave" }): number {
-  if (x < UNDER_X) {
-    let d = 1e9, k: EdgeKind = "jungle";
-    for (let i = 0, j = OVER.length - 1; i < OVER.length; j = i++) { const q = segDist(x, z, OVER[j][0], OVER[j][1], OVER[i][0], OVER[i][1]); if (q < d) { d = q; k = OVER[j][2]; } }
-    if (out) out.kind = k;
-    return inPoly(OVER, x, z) ? d : -d;
+/** signed distance to the overworld outline alone (> 0 inside), whatever x is (the terrain past the east edge) */
+export function overDist(x: number, z: number, out?: { kind: EdgeKind | "cave" }): number {
+  let d2 = 1e18;
+  let k: EdgeKind = "jungle";
+  for (let i = 0, j = OVER.length - 1; i < OVER.length; j = i++) {
+    const ax = OVER[j][0];
+    const az = OVER[j][1];
+    const bx = OVER[i][0];
+    const bz = OVER[i][1];
+    // a box test first: most edges are far away, and the outline has a couple of hundred of them
+    if (boxDist2(x, z, ax, az, bx, bz) >= d2) continue;
+    const q = segDist(x, z, ax, az, bx, bz);
+    if (q * q >= d2) continue;
+    d2 = q * q;
+    k = OVER[j][2];
   }
+  if (out) out.kind = k;
+  const d = Math.sqrt(d2);
+  return inPoly(OVER, x, z) ? d : -d;
+}
+/** squared distance from a point to the bounding box of segment a-b (a lower bound on the distance to the segment) */
+function boxDist2(x: number, z: number, ax: number, az: number, bx: number, bz: number) {
+  const lo = (ax < bx ? ax : bx) - x;
+  const hi = x - (ax > bx ? ax : bx);
+  const lz = (az < bz ? az : bz) - z;
+  const hz = z - (az > bz ? az : bz);
+  const ox = lo > 0 ? lo : hi > 0 ? hi : 0;
+  const oz = lz > 0 ? lz : hz > 0 ? hz : 0;
+  return ox * ox + oz * oz;
+}
+export function edgeDist(x: number, z: number, out?: { kind: EdgeKind | "cave" }): number {
+  if (x < UNDER_X) return overDist(x, z, out);
   let o = -1e9; if (out) out.kind = "cave";
   for (const s of SHAPES) {
     if (s.t === "ellipse") { const e = Math.hypot((x - s.x) / s.rx, (z - s.z) / s.rz); o = Math.max(o, (1 - e) * Math.min(s.rx, s.rz)); }
@@ -231,6 +256,14 @@ export function walkable(x: number, z: number) {
   return true;
 }
 export const isWall = (x: number, z: number) => !walkable(x, z);
+/** off the land, by the sea (swimming, 2026-11-16): a cell past a coast or river edge with no collider in it. Past
+ *  the grid it is open water. Only swimmers use this (actors/swim.ts); enemies, animals and the bot keep to
+ *  walkable() */
+export function waterCell(x: number, z: number) {
+  const i = ci(x, z);
+  if (i < 0) return true;
+  return cells[i] === WATER && !blockedAt(i, x, z, MOVE);
+}
 /** how far a point is from the nearest solid thing (colliders, crates, the outline), up to 3 u: socket placement checks */
 export function clearance(x: number, z: number, crates = true) {
   let d = 3; const c0 = Math.floor(x - BOUNDS.minX), r0 = Math.floor(z - BOUNDS.minZ);
@@ -265,7 +298,7 @@ export function ramAt(x: number, z: number, r: number) {
 }
 const DIRS8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [0.71, 0.71], [-0.71, 0.71], [0.71, -0.71], [-0.71, -0.71]];
 /** push a circle out of everything solid; returns true if it touched something */
-export function collide(p: { x: number; z: number }, rad: number) {
+export function collide(p: { x: number; z: number }, rad: number, water = false) {
   let hit = false;
   for (let it = 0; it < 2; it++) {
     const c0 = Math.floor(p.x - BOUNDS.minX), r0 = Math.floor(p.z - BOUNDS.minZ);
@@ -289,7 +322,17 @@ export function collide(p: { x: number; z: number }, rad: number) {
     const d = Math.hypot(dx, dz), m = rad + b.r; if (d < m && d > 1e-4) { p.x = b.x + (dx / d) * m; p.z = b.z + (dz / d) * m; hit = true; }
   }
   // the outline itself (the berm, the cliff foot, the waterline)
-  for (let it = 0; it < 3; it++) for (const [ox, oz] of DIRS8) { const i = ci(p.x + ox * rad, p.z + oz * rad); if (i < 0 || cells[i] !== OPEN) { p.x -= ox * rad * 0.2; p.z -= oz * rad * 0.2; hit = true; } }
+  // (water: a swimmer, who can wade and swim past a coast: only the jungle berm and the cliff foot push back)
+  for (let it = 0; it < 3; it++) {
+    for (const [ox, oz] of DIRS8) {
+      const i = ci(p.x + ox * rad, p.z + oz * rad);
+      const wall = water ? i >= 0 && cells[i] === VOID : i < 0 || cells[i] !== OPEN;
+      if (!wall) continue;
+      p.x -= ox * rad * 0.2;
+      p.z -= oz * rad * 0.2;
+      hit = true;
+    }
+  }
   return hit;
 }
 /** distance a shot travels before something that stops shots (len if clear). Low cover and open water don't stop it */

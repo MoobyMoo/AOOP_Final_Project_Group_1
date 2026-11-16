@@ -8,8 +8,10 @@
 //      a flat tint that marks itself in the alpha channel; colour and depth are kept.
 //   2. map pass (GPU, one draw): soft lighting from the depth buffer (a little ambient occlusion where things stand
 //      up, a short soft shadow to the south-east), then a gentle grade toward Duckov's muted olive and ochre.
-//   3. the cut-out (mapshape.ts): the island and a sliver of sea feather into the navy void (#051B2E); the closed north
-//      darkens, loses its colour and fades into the same void.
+//   3. the cut-out (mapshape.ts): the play space at full strength, everything past it (sea, out-of-bounds jungle and
+//      hills, the closed north) dimmed and sinking into a soft irregular vignette over the blurred game (map v6).
+// Map v6 (organic coast pass, 2026-11-16) adds two capture-only layers for the one render, the road network and
+// round canopy crowns (maplayers.ts).
 // The underground is not captured: it is a slate-cyan floor plan (mapshape.ts blueprint), Duckov's underground style.
 // Drawn once at load (main.ts buildMapShots): nothing here runs per frame.
 import * as THREE from "three";
@@ -17,6 +19,7 @@ import { G } from "../core/state";
 import { CUT } from "../render/cutout";
 import { U, inkU } from "../render/shading";
 import { exits } from "../world/props";
+import { roadLayer, crownLayer } from "./maplayers";
 import { cutout, blueprint, type Closed, type MapShape } from "./mapshape";
 
 export type MapFrame = { minX: number; maxX: number; minZ: number; maxZ: number };
@@ -57,7 +60,15 @@ void main() {
   hsv.z = 0.05 + hsv.z * 0.97;
   c = hsv2rgb(hsv);
   // water: flat and dark blue, deeper further out (the frames' rivers and sea)
-  if (water > 0.5) { float deep = smoothstep(0.1, 2.2, -0.32 - h); c = mix(vec3(0.27, 0.42, 0.46), vec3(0.11, 0.22, 0.31), deep); }
+  // water (swimming, 2026-11-16): shallow versus deep, as in the game. The shelf you can wade reads a light
+  // turquoise, the drop past it (where you swim, terrain.ts SWIM_DEPTH 0.66) a deep blue, with a narrow edge between
+  // them; the swamp, the pool and the river shallows sit on the light side, the waterline itself a pale foam tint
+  if (water > 0.5) {
+    float d = -0.32 - h;
+    float deep = smoothstep(0.58, 0.8, d);
+    c = mix(vec3(0.33, 0.56, 0.56), vec3(0.09, 0.2, 0.31), deep);
+    c = mix(c, vec3(0.62, 0.8, 0.78), (1.0 - smoothstep(0.0, 0.12, d)) * 0.35);
+  }
   gl_FragColor = vec4(c, 1.0);
 }`;
 
@@ -102,12 +113,20 @@ function capture(scene: THREE.Scene, f: MapFrame, w: number, h: number): HTMLCan
     if (((o as THREE.Points).isPoints || (o as THREE.Sprite).isSprite || o.name === "embers" || o.name === "grass" || o.name === "ink") && o.visible) { hidden.push(o); o.visible = false; }
   });
   for (const e of exits) for (const o of [e.ring, e.fill]) if (o.visible) { hidden.push(o); o.visible = false; }
+  const layers = [...roadLayer(f), ...crownLayer()];
+  for (const o of layers) scene.add(o);
   scene.background = new THREE.Color("#2d6a78");
   U.uRimColor.value.set(0, 0, 0); CUT.uCutOn.value = 0; inkU.uRes.value.set(w, h); r.autoClear = true;
   const prevTarget = r.getRenderTarget(), prevClear = r.getClearAlpha(), cc = new THREE.Color(); r.getClearColor(cc);
   r.setClearColor("#2d6a78", 1);
   r.setRenderTarget(rt); r.clear(); r.render(scene, cam);
   // restore the scene before anything else can render it
+  for (const o of layers) {
+    o.removeFromParent();
+    const m = o as THREE.Mesh;
+    m.geometry.dispose();
+    (m.material as THREE.Material).dispose();
+  }
   amb?.removeFromParent(); for (const q of lights) { q.l.intensity = q.i; q.l.color.copy(q.c); if (q.g) (q.l as THREE.HemisphereLight).groundColor.copy(q.g); }
   for (const [m, mat] of swapped) m.material = mat; for (const o of hidden) o.visible = true; wm.dispose();
   if (fog && fogR) { fog.near = fogR[0]; fog.far = fogR[1]; }
