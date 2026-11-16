@@ -440,6 +440,28 @@ async function selfTest() {
       calm.tick(view, 0.3); view.t = 0.6;
       assert.notEqual(calm.tick(view, 0.3).roll, true);
     }],
+    ['a prepared bot dodging a guarded foreman spends no rounds on him (G1.5 boss pass ammo leak)', () => {
+      const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
+      const view = preparedView();
+      view.player.stamina = 100;
+      const px = view.player.x, pz = view.player.z;
+      view.enemies = [foreman(view, 6, { hp: 300, state: 'windup', windup: true, guarded: true })];
+      const toss = { attack: 'toss', at: { x: px + 6, z: pz }, yaw: 0, target: { x: px, z: pz }, left: 0.6 };
+      view.bossThreats = [toss];
+      let fired = false;
+      for (let i = 0; i < 6; i++) {
+        view.t = i * 0.3;
+        const input = bot.tick(view, 0.3);
+        assert.ok(Math.hypot(...input.move) > 0.1);
+        if (input.fire) fired = true;
+      }
+      assert.equal(fired, false);
+      view.enemies.push({ id: 10, x: px - 8, z: pz, hp: 70, kind: 'bandit', state: 'aim', armed: true, gunRange: 20 });
+      view.t = 3;
+      const input = bot.tick(view, 0.3);
+      assert.ok(input.fire);
+      assert.deepEqual(input.aim, [px - 8, pz]);
+    }],
     ['prepared routes answer ranged population threats before starting a non-emergency heal', () => {
       const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
       const view = observation(); view.bossRoute = 'prepared'; view.player.hp = 70; view.player.healing = 80; view.player.smoothies = 2;

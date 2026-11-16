@@ -472,20 +472,31 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
     const way = botBoss.escapeHeading(v.player, danger, boss, to => segment(v, v.player, to));
     if (!way) return false;
     input.move = [way.dx, way.dz];
-    if (boss) shootWhileDodging(v, input, boss);
+    const target = boss?.guarded ? sideTarget(v) : boss;
+    if (target) shootWhileDodging(v, input, target);
     if (botBoss.mustRoll(way.d, danger) && canRoll(v)) {
       input.roll = true;
       nextRoll = now + PLAYER.roll.time + PLAYER.roll.skid + PLAYER.roll.cooldown;
     }
     return true;
   }
-  function shootWhileDodging(v: BotObservation, input: BotInput, boss: BotObservation['enemies'][number]) {
-    input.aim = [boss.x, boss.z];
-    input.aimY = boss.headY;
-    if (v.player.mag <= 0 || now < nextShot || !v.los(v.player.x, v.player.z, boss.x, boss.z)) return;
+  function shootWhileDodging(v: BotObservation, input: BotInput, target: BotObservation['enemies'][number]) {
+    input.aim = [target.x, target.z];
+    input.aimY = target.headY;
+    if (v.player.mag <= 0 || now < nextShot || !v.los(v.player.x, v.player.z, target.x, target.z)) return;
     input.fire = true;
     nextShot = now + (v.player.gun?.interval ?? KINGPIN.interval);
-    weapons.set(boss.id, 'pistol');
+    weapons.set(target.id, 'pistol');
+  }
+  // a guarded foreman (0.3x) is not worth rounds mid-dodge: the nearest of his crew in sight and in range instead
+  function sideTarget(v: BotObservation) {
+    let best: BotObservation['enemies'][number] | undefined;
+    for (const enemy of v.enemies) {
+      if (enemy.boss || dead(enemy) || distance(v.player, enemy) > gunRange(v)) continue;
+      if (!v.los(v.player.x, v.player.z, enemy.x, enemy.z)) continue;
+      if (!best || distance(v.player, enemy) < distance(v.player, best)) best = enemy;
+    }
+    return best;
   }
   function canRoll(v: BotObservation) {
     const stamina = v.player.stamina ?? PLAYER.stamina.max;
