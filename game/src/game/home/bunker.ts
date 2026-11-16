@@ -67,6 +67,7 @@ import {
 } from "../story/tutorial";
 import { isLockerItem } from "../core/settlement";
 import { syncPlants, panelReady, playPanel, panelPlaying } from "../story/plants";
+import { gfx } from "../render/graphics";
 
 export const bunkerScene = new THREE.Scene();
 bunkerScene.background = new THREE.Color("#1d1a17");
@@ -227,7 +228,8 @@ export function leaveBunker() {
   G.rig?.root.scale.setScalar(1); // the raid shares the rig: undo the pod's stretch
   // back to the raid's own light (stage.ts SUN and BOUNCE): this used to restore 6 and 1.6, the pre-G1-council fill, so
   // every raid entered from the vault ran brighter-flatter than a raid opened straight from the URL
-  const q = new URLSearchParams(location.search); U.uCloud.value = CLOUD;
+  const q = new URLSearchParams(location.search);
+  U.uCloud.value = gfx.clouds ? CLOUD : 0; // the graphics preset may turn them off
   G.stage.hemi.intensity = Number(q.get("fill") ?? 0.9); G.stage.sun.intensity = Number(q.get("sun") ?? SUN); G.stage.bounce.intensity = Number(q.get("bounce") ?? BOUNCE); }
 const EMPTY_TIP = `<div class="home-tip">Your vault is empty. Press <kbd>B</kbd> or use the blueprint desk to build:
   bananas and raid materials. People move in as you go.</div>`;

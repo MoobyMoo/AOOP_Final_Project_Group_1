@@ -460,5 +460,88 @@
  "koBonked": [
   "koBonked_1.mp3",
   "koBonked_2.mp3"
+ ],
+ "murmurBarney": [
+  "murmurBarney_1.mp3",
+  "murmurBarney_2.mp3",
+  "murmurBarney_3.mp3",
+  "murmurBarney_4.mp3",
+  "murmurBarney_5.mp3",
+  "murmurBarney_6.mp3",
+  "murmurBarney_7.mp3",
+  "murmurBarney_8.mp3",
+  "murmurBarney_9.mp3",
+  "murmurBarney_10.mp3",
+  "murmurBarney_11.mp3",
+  "murmurBarney_12.mp3"
+ ],
+ "murmurDial": [
+  "murmurDial_1.mp3",
+  "murmurDial_2.mp3",
+  "murmurDial_3.mp3",
+  "murmurDial_4.mp3",
+  "murmurDial_5.mp3",
+  "murmurDial_6.mp3",
+  "murmurDial_7.mp3",
+  "murmurDial_8.mp3",
+  "murmurDial_9.mp3",
+  "murmurDial_10.mp3",
+  "murmurDial_11.mp3",
+  "murmurDial_12.mp3"
+ ],
+ "murmurFence": [
+  "murmurFence_1.mp3",
+  "murmurFence_2.mp3",
+  "murmurFence_3.mp3",
+  "murmurFence_4.mp3",
+  "murmurFence_5.mp3",
+  "murmurFence_6.mp3",
+  "murmurFence_7.mp3",
+  "murmurFence_8.mp3",
+  "murmurFence_9.mp3",
+  "murmurFence_10.mp3",
+  "murmurFence_11.mp3",
+  "murmurFence_12.mp3"
+ ],
+ "murmurForeman": [
+  "murmurForeman_1.mp3",
+  "murmurForeman_2.mp3",
+  "murmurForeman_3.mp3",
+  "murmurForeman_4.mp3",
+  "murmurForeman_5.mp3",
+  "murmurForeman_6.mp3",
+  "murmurForeman_7.mp3",
+  "murmurForeman_8.mp3",
+  "murmurForeman_9.mp3",
+  "murmurForeman_10.mp3",
+  "murmurForeman_11.mp3",
+  "murmurForeman_12.mp3"
+ ],
+ "murmurSal": [
+  "murmurSal_1.mp3",
+  "murmurSal_2.mp3",
+  "murmurSal_3.mp3",
+  "murmurSal_4.mp3",
+  "murmurSal_5.mp3",
+  "murmurSal_6.mp3",
+  "murmurSal_7.mp3",
+  "murmurSal_8.mp3",
+  "murmurSal_9.mp3",
+  "murmurSal_10.mp3",
+  "murmurSal_11.mp3"
+ ],
+ "murmurWren": [
+  "murmurWren_1.mp3",
+  "murmurWren_2.mp3",
+  "murmurWren_3.mp3",
+  "murmurWren_4.mp3",
+  "murmurWren_5.mp3",
+  "murmurWren_6.mp3",
+  "murmurWren_7.mp3",
+  "murmurWren_8.mp3",
+  "murmurWren_9.mp3",
+  "murmurWren_10.mp3",
+  "murmurWren_11.mp3",
+  "murmurWren_12.mp3"
  ]
 }

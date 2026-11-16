@@ -50,6 +50,9 @@ import { placeItem } from "../loot/raidloot";
 import { storyRaidStart, storyStep } from "../story/raid";
 import { tutorialRaid } from "./quests";
 import { startVisitors, updateVisitors } from '../ai/raid-events';
+import { perf } from "./perf";
+import { freezeStatics } from "../render/cull";
+import { bindWorldGfx } from "../render/gfxworld";
 import { setRaidMap, type MapId } from '../ai/encounters';
 
 const QS = new URLSearchParams(location.search);
@@ -75,6 +78,9 @@ export function buildRaidWorld() {
   if (built) return; built = true;
   const scn = G.stage.scene; G.stage.setScene(raidScene);
   const st = buildWorld(raidScene, WORLD_SEED, { wind: QS.get("wind") !== "0" });
+  // render/cull.ts: the merged chunks, grass, terrain, decals and water never move; render/gfxworld.ts: presets
+  freezeStatics(raidScene);
+  bindWorldGfx(raidScene);
   if (st.lint.errors.length) console.error("map lint:", st.lint.errors); if (st.lint.warnings.length) console.warn("map lint warnings:", st.lint.warnings);
   G.stage.setScene(scn);
 }
@@ -152,9 +158,8 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   storyRaidStart(); // the Keeper camp, loose notes, the root cellar, the job tracker, the radio (story/raid.ts)
   startVisitors();
   (G.fx as KingpinFx).groundY = groundHeight; // casings land on the terrain
-  // warm-up: compile every shader now (hidden enemies/props would otherwise compile mid-raid and hitch)
-  const hidden: THREE.Object3D[] = []; raidScene.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } });
-  G.stage.renderer.compile(raidScene, G.stage.camera); hidden.forEach((o) => (o.visible = false));
+  // warm-up: every shader compiled and linked now, behind the curtain (render/stage.ts warm)
+  G.stage.warm(raidScene);
   setOnExtract((id, bonus) => finish(id, bonus));
   G.stage.focus.copy(G.pp); focus.copy(G.pp);
   hud.banner(entry.title ?? (DEMO ? "Exile Beach" : "Banana Grove"), G.save.raids === 0 ? "find loot, bonk bandits, get home with it" : `raid ${G.save.raids + 1}`);
@@ -187,10 +192,17 @@ export const camLead = new THREE.Vector3(), camFocus = new THREE.Vector3();
 const GUN_SCALE = 0.65;
 /** the long-gun hold handed to the rig (actors/rig.ts LONG_HOLD), filled from the gun view each frame */
 const HOLD = { support: new THREE.Vector3(), reach: 0, bore: 0.3, scale: GUN_SCALE };
+const leadV = new THREE.Vector3(); // renderRaid scratch: no allocation per frame
+const goalV = new THREE.Vector3();
 const focus = new THREE.Vector3(), chest = new THREE.Vector3(), sockQ = new THREE.Quaternion(), yawQ = new THREE.Quaternion(), UPV = new THREE.Vector3(0, 1, 0);
 export function stepRaid(dt: number) {
   G.raidT += dt; G.time += dt;
-  updateVisitors(dt); updatePlayer(dt); updateBullets(dt); updateEnemies(dt); updateFauna(dt); updateLoot(dt); updateInteractions(dt); storyStep(dt); recordTrail();
+  updateVisitors(dt); updatePlayer(dt); updateBullets(dt);
+  perf.aiBegin();
+  updateEnemies(dt);
+  updateFauna(dt);
+  perf.aiEnd();
+  updateLoot(dt); updateInteractions(dt); storyStep(dt); recordTrail();
   checkpointInventory();
   if (!G.alive && G.hp <= 0) { bonkT += dt; if (bonkT > 1.8 && bonkT - dt <= 1.8) finish("bonked", 0); }
 }
@@ -228,8 +240,12 @@ export function renderRaid(dt: number) {
   const C = CAMERA, push = 1 + (GUN.adsDist - 1) * HS.ads;
   G.stage.cam.pitch = THREE.MathUtils.degToRad(C.pitch); G.stage.cam.yaw = THREE.MathUtils.degToRad(C.yaw); G.stage.cam.dist = C.dist;
   G.stage.setFov(C.fov, C.fovPortrait, 1 + (GUN.adsFov - 1) * HS.ads);
-  const lead = G.aimPoint.clone().sub(G.pp).setY(0); const L = Math.min(lead.length(), C.leadMax * push); lead.setLength(L * C.lead * push);
-  { const y = focus.y; focus.lerp(G.pp.clone().add(lead), Math.min(1, dt * (G.fireCd > -0.2 ? C.followFiring : C.follow)));
+  const lead = leadV.copy(G.aimPoint).sub(G.pp).setY(0);
+  const L = Math.min(lead.length(), C.leadMax * push);
+  lead.setLength(L * C.lead * push);
+  { const y = focus.y;
+    const follow = G.fireCd > -0.2 ? C.followFiring : C.follow;
+    focus.lerp(goalV.copy(G.pp).add(lead), Math.min(1, dt * follow));
     focus.y = y + (G.pp.y - y) * Math.min(1, dt * C.heightFollow); } // ground bumps reach the camera slowly: no step-by-step bob (Moo: dizzy)
   camLead.copy(lead); camFocus.copy(focus);
   G.stage.place(focus, dt, G.time);

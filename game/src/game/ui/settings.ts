@@ -9,6 +9,7 @@ import { G } from "../core/state";
 import { VOLUME, setVolume, sfx } from "../core/audio";
 import { qs, skipTutorial } from "../core/quests";
 import { save } from "../core/save";
+import { gfxSectionHtml, wireGfxSection } from "./settings_gfx";
 
 const LS = "bv_settings";
 /** player preferences outside the audio buses */
@@ -48,6 +49,8 @@ export function openSettings() {
   el.innerHTML = `${BRK}<header><h2>Settings</h2><small>${raid ? "Raid paused" : "Bunker"}</small></header><div class="tie"></div>
     <h4>Sound</h4>
     <div class="rows">${BUSES.map(([k, name]) => `<label class="srow"><b>${name}</b><input type="range" min="0" max="100" step="1" value="${Math.round(VOLUME[k] * 100)}" data-bus="${k}" aria-label="${name} volume"><span class="num" data-v="${k}">${Math.round(VOLUME[k] * 100)}%</span></label>`).join("")}</div>
+    <h4>Graphics</h4>
+    ${gfxSectionHtml()}
     <h4>Screen</h4>
     <div class="rows"><div class="srow"><b>Supply numbers</b><small>Show energy and water current/max</small>
     <button class="tgl" data-a="survivalNumbers" aria-pressed="${prefs.survivalNumbers !== false}">
@@ -63,6 +66,7 @@ export function openSettings() {
     r.onchange = () => sfx(r.dataset.bus === "sfx" ? "shell" : "ui"); // a blip on the bus you just set
   });
   el.querySelectorAll<HTMLButtonElement>("button[data-a]").forEach((b) => b.onclick = () => act(b.dataset.a!, b));
+  wireGfxSection(el); // after the plate's own buttons: the section owns its "Detect"
   (el.querySelector('button[data-a="resume"]') as HTMLButtonElement).focus({ preventScroll: true });
   sfx("ui");
 }

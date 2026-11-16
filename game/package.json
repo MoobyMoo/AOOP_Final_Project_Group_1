@@ -12,7 +12,9 @@
     "test:save": "rolldown src/game/core/save.test.ts --file /tmp/bv-save.mjs --platform node --banner \"globalThis.location ??= { search: \\\"\\\" };\" && node /tmp/bv-save.mjs",
     "test:ai": "rolldown src/game/ai/factions.test.ts --file /tmp/bv-factions.mjs --platform node --banner \"globalThis.location ??= { search: \\\"\\\" };\" && node /tmp/bv-factions.mjs",
     "test:swim": "rolldown src/game/actors/swim.test.ts --no-codeSplitting --file /tmp/bv-swim.mjs --platform node --banner \"globalThis.location ??= { search: \\\"\\\" };\" && node /tmp/bv-swim.mjs",
-    "test:settlement": "rolldown src/game/loot/settlement.test.ts --no-codeSplitting --file /tmp/bv-settlement.mjs --platform node --banner \"globalThis.location ??= { search: \\\"\\\" };\" && node /tmp/bv-settlement.mjs"
+    "test:settlement": "rolldown src/game/loot/settlement.test.ts --no-codeSplitting --file /tmp/bv-settlement.mjs --platform node --banner \"globalThis.location ??= { search: \\\"\\\" };\" && node /tmp/bv-settlement.mjs",
+    "test:perf": "rolldown src/game/render/perf.test.ts --no-codeSplitting --file /tmp/bv-perf-test.mjs --platform node --banner \"globalThis.location ??= { search: \\\"\\\" };\" && node /tmp/bv-perf-test.mjs",
+    "perf": "vite build --outDir /tmp/bv-perf-gate --emptyOutDir && DIST=/tmp/bv-perf-gate BASE=http://bv.localhost node --import ./tools/routed.mjs tools/perfgate.mjs"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.3.0",
