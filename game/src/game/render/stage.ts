@@ -56,8 +56,13 @@ export class Stage {
     s.background = new THREE.Color(haze); s.fog = new THREE.Fog(haze, 52, 110);
     this.sun = new THREE.DirectionalLight("#" + (QS.get("suncol") ?? "ffe0b0"), Number(QS.get("sun") ?? SUN));
     const sh = this.sun.shadow; this.sun.castShadow = true; sh.mapSize.setScalar(Number(QS.get("shm") ?? 4096)); sh.radius = Number(QS.get("shr") ?? (QS.get("pcf") === "vogel" ? 3 : QS.get("pcf") === "9" ? 1.5 : 1.1)); sh.bias = -0.0004; sh.normalBias = 0.03;
-    Object.assign(sh.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 100 });
-    this.sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - Number(QS.get("sunel") ?? 42)), THREE.MathUtils.degToRad(Number(QS.get("sunaz") ?? 160)));
+    const el = Number(QS.get("sunel") ?? 42);
+    // the box's up axis lies along the sun's ground direction, where its footprint stretches by 1/sin(elevation): sized so
+    // the ground it covers (and its texel size there) stay what they were at 50 deg. At 48 u across a 42 deg sun it took
+    // in 14% more ground, and +5 to +24 shadow-pass draw calls (track C fps check)
+    const tb = 24 * Math.sin(THREE.MathUtils.degToRad(el)) / Math.sin(THREE.MathUtils.degToRad(50));
+    Object.assign(sh.camera, { left: -24, right: 24, top: tb, bottom: -tb, near: 1, far: 100 });
+    this.sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - el), THREE.MathUtils.degToRad(Number(QS.get("sunaz") ?? 160)));
     this.hemi = new THREE.HemisphereLight("#a9c4ff", "#4a3e2e", Number(QS.get("fill") ?? 0.9));
     // warm bounce from the camera side: the sun sits behind the scene (long shadows toward the camera), so every
     // camera-facing wall was lit by the hemisphere alone (~0.3 sRGB; flagged by the structures and house kits).

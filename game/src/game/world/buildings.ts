@@ -120,7 +120,7 @@ let underK = 0;
 // directional light drops by UNDER_SUN on top of the dark-room cut, and a restrained cool fill (the hemisphere, tinted
 // blue-grey) takes over the ambient, so the warm local pools (fire, lanterns) and the crystals' cool ones carry the
 // shape. The judges' starting point was half; at half the cave floor went to 68-87% of the frame under luma 45 (master
-// 36-52%) and the paths stopped reading, so the cut is 30% with the fill up 60%: medians 48-52, the pools distinct.
+// 35-52%) and the paths stopped reading, so the cut is 30% with the fill up 60%: medians 45-52, the pools distinct.
 // ?usun= ?ufill= ?usky= tune it.
 const UQ = new URLSearchParams(location.search);
 const UNDER_SUN = Number(UQ.get("usun") ?? 0.3), UNDER_FILL = Number(UQ.get("ufill") ?? 0.6), UNDER_SKY = new THREE.Color("#" + (UQ.get("usky") ?? "9fb2dc")), UNDER_GROUND = new THREE.Color("#2e3440");

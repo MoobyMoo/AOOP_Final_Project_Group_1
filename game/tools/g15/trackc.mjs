@@ -1,12 +1,14 @@
 // G1.5 council fix round, track C (light, grounding, visibility): before/after frames at the council's camera positions
 // and the hero-visibility measure.
 //   node tools/g15/trackc.mjs <outdir> [part,...] [--q "extra=query"]     BASE=http://127.0.0.1:5352 (never 5318 or 5340)
-// parts: areas tut croc boar boss vault
+// parts: areas tut croc boar notice spots boss vault
 //   areas  the council's area tour spots (tools/g15/council.mjs): beach, Palm Edge, plantation yard, mangrove, the two
 //          grotto halls (their file names match the packet's g01, g02, g05, g09, g12, g13)
 //   tut    the first (tutorial) raid at Barney's crate, where v15b lost the hero behind the crate and a palm
 //   croc   the mangrove croc ambush at the jetty edge (g09b): frames through its windup and bite
 //   boar   the boar windup in the palm grove (c04): the telegraph at onset, mid-windup and in the charge
+//   spots  the Keeper's stilted deck and the zipline cable (track A) with the hero on and under them
+//   notice a boar windup cue under Track B's compact in-fight notice (screen rectangles compared)
 //   boss   the foreman fight at close range (c05b)
 //   vault  the built-up vault (v03, v03c)
 // Visibility: for the hero (and the attacking croc / boar), the share of its silhouette that shows in the final frame,
@@ -155,6 +157,59 @@ if (want("boar")) {
     if (/wind/.test(st.st) && wind < 3) { const v = await visible(p, ["hero", boar.id]); vis.boar.push({ ...st, ...v }); await shot(p, `c04_boar_windup_${wind}`); wind++; await p.waitForTimeout(wind === 1 ? 300 : 500); }
     else if (/charge/.test(st.st)) { await shot(p, `c04_boar_charge_${charge}`); charge++; await p.waitForTimeout(90); }
     else { if (!/wind|charge/.test(st.st) && Date.now() - t0 > 6000) await ev(p, (id) => { const G = window.__g.G, e = G.enemies.find((q) => q.id === id); window.__g.tp(e.p.x + (G.pp.x - e.p.x) * 0.7, e.p.z + (G.pp.z - e.p.z) * 0.7); }, boar.id); await p.waitForTimeout(25); }
+  }
+  await p.ctx.close();
+}
+
+// ================================================================ spots: track A's new pieces under the see-through and the contact shades
+// The Keeper's stilted deck (the hero on it: nothing under his feet may hole) and the lookout zipline's sagging cable
+// (the hero under it: the cable is a kit piece, so it dithers only where it crosses him)
+if (want("spots")) {
+  const p = await open("seed=4242"); await freeze(p); await p.addStyleTag({ content: QUIET });
+  vis.spots = [];
+  for (const [name, x, z] of [["keeper_deck", 42.9, 58.7], ["keeper_deck_edge", 41.2, 60.4], ["zip_cable_yard", 20.6, 40], ["zip_cable_beach", 20.2, 86]]) {
+    const at = await tpNear(p, x, z); await p.mouse.move(W * 0.6, H * 0.45); await p.waitForTimeout(2400); await settle(p);
+    const v = await visible(p, ["hero"]); vis.spots.push({ name, at, ...v }); console.log("spot", name, JSON.stringify(at), JSON.stringify(v));
+    await shot(p, `spot_${name}`, 200);
+  }
+  await p.ctx.close();
+}
+
+// ================================================================ notice: a telegraph under Track B's compact in-fight notice
+// A boar straight up-screen of the hero (so its windup cue lands near the top centre), a completion fired mid-fight (the
+// HUD turns it into the compact notice in the toast slot), and the two screen rectangles compared
+if (want("notice")) {
+  const p = await open("seed=4242"); await freeze(p); await p.addStyleTag({ content: QUIET });
+  const boars = await ev(p, () => window.__g.G.enemies.filter((e) => e.fauna === "boar" && !e.down).map((e) => ({ id: e.id, x: e.p.x, z: e.p.z })));
+  vis.notice = [];
+  for (const [n, boar] of boars.slice(0, 3).entries()) {
+    // the compact completion notice itself (what a banner becomes in a fight), up before the windup starts, so the check
+    // never depends on the fight state or the queue
+    await ev(p, (n) => window.__ui.hud.toast(`<b class="ck">✓</b><b>Step done: Read the Fine Print ${n}</b><small>Next: Self-Defence</small>`, "done"), n);
+    const up = await p.waitForFunction(() => !!document.querySelector(".h3-toast.on.compact"), null, { timeout: 8000 }).then(() => true, () => false);
+    // stand off down-screen of it, out of its notice range, let the camera settle, then walk up at it (W is up-screen)
+    const at = await ev(p, ([x, z]) => { const g = window.__g; for (let d = 7.6; d > 6.2; d -= 0.2) { const px = x - 0.5 * d, pz = z + 0.866 * d; if (g.walkable(px, pz)) { g.tp(px, pz); return [px, pz]; } } return null; }, [boar.x, boar.z]);
+    if (!at || !up) { console.log("notice", n, "skipped", { at, up }); continue; }
+    await settle(p); const [hx, hy] = await scr(p, ...(await hero(p))); await p.mouse.move(hx, hy - 40);
+    const t0 = Date.now(); let st = ""; await p.keyboard.down("w");
+    while (Date.now() - t0 < 6000 && !/wind/.test(st)) { st = await ev(p, (id) => window.__g.G.enemies.find((e) => e.id === id).state, boar.id); await p.waitForTimeout(30); }
+    await p.keyboard.up("w");
+    if (!/wind/.test(st)) { console.log("notice", n, "no windup"); continue; }
+    await p.waitForTimeout(80);
+    const r = await ev(p, (id) => {
+      // the cue sprite as drawn: its world anchor, its scale and centre (ai/telegraph.ts), projected
+      const G = window.__g.G, e = G.enemies.find((q) => q.id === id), cam = G.stage.camera; let sp = null;
+      e.rig.root.traverse((o) => { if (o.isSprite && o.visible && o.material.sizeAttenuation === false) sp = o; });
+      if (!sp) return { state: e.state, cue: null };
+      const w = sp.getWorldPosition(sp.position.clone()).project(cam), px = sp.scale.y * cam.projectionMatrix.elements[5] * innerHeight / 2 * sp.parent.getWorldScale(sp.scale.clone()).y;
+      const cx = (w.x * 0.5 + 0.5) * innerWidth + (0.5 - sp.center.x) * px, cy = (-w.y * 0.5 + 0.5) * innerHeight - (0.5 - sp.center.y) * px, h = px * 0.875 / 2;
+      const t = document.querySelector(".h3-toast.on")?.getBoundingClientRect(), b = document.querySelector(".h3-banner.on")?.getBoundingClientRect();
+      const box = (q) => q ? [Math.round(q.left), Math.round(q.top), Math.round(q.right), Math.round(q.bottom)] : null;
+      const cue = [Math.round(cx - h), Math.round(cy - h), Math.round(cx + h), Math.round(cy + h)];
+      const hit = (q) => !!q && cue[0] < q.right && cue[2] > q.left && cue[1] < q.bottom && cue[3] > q.top;
+      return { state: e.state, cue, toast: box(t), compact: !!document.querySelector(".h3-toast.on.compact"), banner: box(b), overlapToast: hit(t), overlapBanner: hit(b) };
+    }, boar.id);
+    vis.notice.push(r); console.log("notice", n, JSON.stringify(r)); await shot(p, `notice_boar_${n}`);
   }
   await p.ctx.close();
 }

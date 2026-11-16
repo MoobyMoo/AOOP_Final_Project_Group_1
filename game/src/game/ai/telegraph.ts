@@ -72,6 +72,29 @@ function setLane(c: Cue, len: number, k: number, alpha: number) {
   const fl = Math.max(0.05, len * k); c.fill.scale.z = fl; (c.fill.material as THREE.MeshBasicMaterial).opacity = 0.62 * alpha; (c.fill.material as THREE.MeshBasicMaterial).map!.repeat.set(1, fl / 1.1);
 }
 
+// Track B's notices (ui/hud.ts: the toast slot, which in a fight holds the compact completion notice, and the banner)
+// sit at the top centre. A cue under one would be hidden by it, so while one is on screen a cue that would meet it
+// drops below it, still right of the health bar's end. Read once a frame, and only when a cue is showing.
+let noticeAt = -1; const notices: DOMRect[] = [];
+function noticeRects() {
+  if (noticeAt === G.time) return notices; noticeAt = G.time; notices.length = 0;
+  for (const q of document.querySelectorAll(".h3-toast.on, .h3-banner.on .plate")) { const r = q.getBoundingClientRect(); if (r.width > 0 && r.height > 0) notices.push(r); }
+  return notices;
+}
+const ap = new THREE.Vector3();
+/** the cue's vertical offset (px at 1080p, up from the bar's anchor) that keeps it clear of any notice on screen */
+function clearOfNotices(e: Enemy, k: number) {
+  const rs = noticeRects(); if (!rs.length) return OFF_Y;
+  ap.set(e.p.x, e.p.y + e.rig.bounds.height + 0.35, e.p.z).project(G.stage.camera);
+  const ax = (ap.x * 0.5 + 0.5) * innerWidth, ay = (-ap.y * 0.5 + 0.5) * innerHeight, half = (SYMBOL_PX / 2) * k;
+  let off = OFF_Y;
+  for (const r of rs) {
+    const cx = ax + OFF_X * k, cy = ay - off * k;
+    if (cx + half < r.left - 6 || cx - half > r.right + 6 || cy + half < r.top - 6 || cy - half > r.bottom + 6) continue;
+    off = Math.max(-70, Math.min(off, (ay - r.bottom - 8) / k - SYMBOL_PX / 2));
+  }
+  return off;
+}
 /** is e telegraphing an attack this frame, and which symbol: the windup states of every non-boss enemy */
 function windupOf(e: Enemy, sleeperAim: number): "claw" | "gun" | null {
   if (e.down || !e.active) return null;
@@ -103,7 +126,7 @@ export function threatCue(e: Enemy, sleeperAim: number) {
   const px = SPRITE_PX * innerHeight / 1080 * Math.max(0.2, over * (0.92 + 0.14 * k) + Math.sin(k * k * 34) * 0.05);
   const sc = (px * 2) / (p11 * innerHeight) / parent;
   c.sprite.material = kind === "gun" ? gunMat : clawMat;
-  c.sprite.center.set(0.5 - OFF_X / SPRITE_PX, 0.5 - OFF_Y / SPRITE_PX);
+  c.sprite.center.set(0.5 - OFF_X / SPRITE_PX, 0.5 - clearOfNotices(e, innerHeight / 1080) / SPRITE_PX);
   c.sprite.position.set(0, (e.rig.bounds.height + 0.35) / parent, 0); c.sprite.scale.set(sc, sc, 1); c.sprite.visible = true;
   if (lane) { c.len = e.fauna === "boar" ? chargeReach(e) : FAUNA.croc.reach + 0.7; c.after = 1; setLane(c, c.len, k, 1); }
 }

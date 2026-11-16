@@ -1,10 +1,11 @@
 // Who the see-through keeps visible (render/cutout.ts screen capsules; G1.5 council fix round, track C). The hero
 // always: his body from the feet to the hat, and his gun out along the aim. Plus the two nearest enemies that are
 // attacking you right now (a windup, a charge, a bite, a burst of fire): their body and the end they attack with (a
-// croc's jaws, a boar's tusks). An attacker's capsule fades in and out over FADE s, so a cut never pops.
+// croc's jaws, a boar's tusks). An attacker's capsule fades in and out over FADE s, so a cut never pops. Enemy bodies
+// themselves let the hero show through where they cover him (seeThroughActor).
 import * as THREE from "three";
 import { G, flat, type Enemy } from "./state";
-import { CAPS, type Capsule } from "../render/cutout";
+import { CAPS, seeThroughActor, type Capsule } from "../render/cutout";
 
 /** states in which an enemy is coming for you (ai/enemies.ts, ai/fauna.ts, ai/gunners.ts, ai/boss.ts) */
 const ATTACKING = new Set(["windup", "charge", "bite", "gunwind", "burst", "cutlass", "slam", "swipe", "throwing", "lunge"]);
@@ -22,8 +23,10 @@ export function seeThroughCapsules(dt: number): Capsule[] {
   const body = pool[0]; body.a.set(p.x, p.y + 0.35, p.z); body.b.set(p.x, p.y + Math.max(0.6, h - 0.45), p.z); body.r = 0.5; body.s = G.alive ? heroIn : 0; body.floor = p.y + 0.12; out.push(body);
   dir.copy(G.aimPoint).sub(p).setY(0); if (dir.lengthSq() < 1e-4) dir.set(Math.sin(G.aimYaw), 0, Math.cos(G.aimYaw)); dir.normalize();
   const gun = pool[1]; gun.a.set(p.x, p.y + 1.05, p.z); gun.b.copy(gun.a).addScaledVector(dir, 1.15); gun.r = 0.28; gun.s = body.s; gun.floor = body.floor; out.push(gun);
-  // attackers: fade each in while it attacks, out after; the two nearest that are showing get the slots
+  // attackers: fade each in while it attacks, out after; the two nearest that are showing get the slots. Every enemy
+  // body near you also lets the hero show through it (render/cutout.ts seeThroughActor; once per rig)
   for (const e of G.enemies) {
+    if (!e.rig.root.userData.seeThrough && flat(e.p, G.pp) < 40) { seeThroughActor(e.rig.root); e.rig.root.userData.seeThrough = true; }
     const on = e.active && !e.down && ATTACKING.has(e.state) && flat(e.p, G.pp) < RANGE;
     const k = Math.max(0, Math.min(1, (fade.get(e) ?? 0) + (on ? dt : -dt) / FADE));
     if (k > 0) fade.set(e, k); else fade.delete(e);
