@@ -5,11 +5,22 @@ import type { MarkKind } from "./mapdata";
 
 const INK = "#17161a";
 const svg = (body: string, s = 28) => `<svg width="${s}" height="${s}" viewBox="0 0 32 32" aria-hidden="true">${body}</svg>`;
+/** the extracts' shared disc: a pale rim, then deep green with a bright green ring */
+const EXIT_DISC = `<circle cx="16" cy="16" r="14.6" fill="#e9fff0"/>`
+  + `<circle cx="16" cy="16" r="13.4" fill="#0d3a1e" stroke="#3ddc6f" stroke-width="2.6"/>`;
 export const ICON: Record<MarkKind | "me", string> = {
-  // extract: a green ring with an arrow climbing out
-  exit: svg(`<circle cx="16" cy="16" r="13" fill="${INK}" stroke="#5fd36a" stroke-width="3"/><path d="M16 23V10M10.5 15.5 16 10l5.5 5.5" fill="none" stroke="#5fd36a" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>`),
-  // the cove boat: the extract's green ring around a small rowboat (hull, oar and a ripple), a second way home
-  boat: svg(`<circle cx="16" cy="16" r="13" fill="${INK}" stroke="#5fd36a" stroke-width="3"/><path d="M8.5 16.5h15l-2.6 4.6h-9.8z" fill="#5fd36a" stroke="#f3ead6" stroke-width="1.4" stroke-linejoin="round"/><path d="M12.5 10.5l7.5 8.5" stroke="#f3ead6" stroke-width="2" stroke-linecap="round"/><path d="M9 24.4c1.6-1 3.2 1 4.8 0s3.2 1 4.8 0 3.2 1 4.6 0" fill="none" stroke="#5fd36a" stroke-width="1.5" stroke-linecap="round"/>`),
+  // extract (map v6): Duckov's bright green extraction mark, our glyph. A deep-green disc, a pale rim that separates
+  // it from sand and from grass, a bright green ring, and a hatch lid with an arrow climbing out of it
+  exit: svg(EXIT_DISC
+    + `<path d="M16 19.6V8.6M11 13.3 16 8.3l5 5" fill="none" stroke="#5ff08a" stroke-width="3.2" stroke-linecap="round"`
+    + ` stroke-linejoin="round"/>`
+    + `<path d="M9.6 22.4h12.8" stroke="#5ff08a" stroke-width="2.8" stroke-linecap="round"/>`),
+  // the cove boat: the same green mark round a rowboat (hull and oar) on a ripple, a second way home
+  boat: svg(EXIT_DISC
+    + `<path d="M8 15.6h16l-2.8 5h-10.4z" fill="#5ff08a" stroke="#0d3a1e" stroke-width="1" stroke-linejoin="round"/>`
+    + `<path d="M12.4 9.4l7.6 8.6" stroke="#e9fff0" stroke-width="2" stroke-linecap="round"/>`
+    + `<path d="M8.6 24c1.6-1 3.2 1 4.8 0s3.2 1 4.8 0 3.2 1 4.6 0" fill="none" stroke="#5ff08a" stroke-width="1.6"`
+    + ` stroke-linecap="round"/>`),
   // a way between levels: a brass plate with stair steps
   link: svg(`<rect x="4" y="4" width="24" height="24" rx="3" fill="${INK}" stroke="#c29a5b" stroke-width="2.5"/><path d="M9 23h5v-5h5v-5h5" fill="none" stroke="#f3ead6" stroke-width="2.6" stroke-linejoin="round"/>`, 24),
   zip: svg(`<rect x="4" y="4" width="24" height="24" rx="3" fill="${INK}" stroke="#c29a5b" stroke-width="2.5"/><path d="M8 10 24 22" stroke="#f3ead6" stroke-width="2.2"/><path d="M15 15.3v4.2M13 19.5h4" stroke="#f3ead6" stroke-width="2" stroke-linecap="round"/>`, 24),

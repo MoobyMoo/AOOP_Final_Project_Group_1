@@ -4,15 +4,31 @@
 import { itemDef } from "../loot/raidloot";
 import { iconHtml } from "./itemicon";
 
-export type PayoutInfo = { raid: number; how: "bonked" | "raft" | "tunnel" | string; raidT: number; kills: number; crates: number; kept: string[]; lost: number; value: number; bonus: number; vineKey: boolean; delivery?: number;
+export type PayoutInfo = {
+  raid: number; how: "bonked" | "raft" | "tunnel" | string;
+  /** what bonked you, when it was not a fight */
+  cause?: "sea";
+  raidT: number; kills: number; crates: number; kept: string[]; lost: number; value: number; bonus: number;
+  vineKey: boolean; delivery?: number;
   /** extra slip sections (main.ts): the wager result, the factory's run, Double or Nothing (home/econ-ui.ts) */
-  extra?: string };
+  extra?: string;
+};
+/** the slip's headline and the line under it, by how the raid ended ("sea": drowned, actors/swim.ts) */
+const ENDINGS: Record<string, [string, string]> = {
+  sea: ["Swept out to sea", "The crew fished you out of the shallows and carried you home."],
+  bonked: ["A temporary liquidity event.", "The crew carried you home."],
+  raft: ["Rafted home", "You rafted home with the haul."],
+  tunnel: ["Home by the tunnel", "Home through the Smuggler Tunnel."],
+  boat: ["Rowed home", "You rowed the haul home from the cove."],
+  hatch: ["Home safe", "Back through the hatch."],
+};
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 export function payoutSlip(p: PayoutInfo) {
   const bad = p.how === "bonked";
-  const how = bad ? "A temporary liquidity event." : p.how === "raft" ? "Rafted home" : p.how === "tunnel" ? "Home by the tunnel" : p.how === "boat" ? "Rowed home" : "Home safe";
-  const sub = bad ? "The crew carried you home." : p.how === "raft" ? "You rafted home with the haul." : p.how === "tunnel" ? "Home through the Smuggler Tunnel." : p.how === "boat" ? "You rowed the haul home from the cove." : "Back through the hatch.";
+  const homeBy = ["raft", "tunnel", "boat"].includes(p.how) ? p.how : "hatch";
+  const ending = bad ? (p.cause === "sea" ? "sea" : "bonked") : homeBy;
+  const [how, sub] = ENDINGS[ending];
   const mmss = `${Math.floor(p.raidT / 60)}:${String(Math.floor(p.raidT % 60)).padStart(2, "0")}`;
   // group identical items: "Coconut x2"
   const groups = new Map<string, { inst: string; n: number }>();
