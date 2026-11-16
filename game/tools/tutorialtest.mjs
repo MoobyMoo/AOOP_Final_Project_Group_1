@@ -8,8 +8,10 @@
 //   4 note      Tab, click Barney's note
 //   5 fight     R reloads; the one wild monkey near the spawn (the rest thinned: a gentler first raid) knocked out
 //   6 home      M opens the map; the hatch ring; home
-//   7 window    B, the Fence's window card, aim, click
-//   8 sell      E at the window, "Sell everything": Barney's ledger in Notes, Sal's first job on offer
+//   7 window    the Fence moves in (his scene); the arrow over his window; E says hello
+//   8 sell      "Sell everything": Barney pays 30 and two planks
+//   9 bench     B, the workbench card, aim, click: the first build; Barney's ledger; Sal moves in (his scene) and
+//               offers his first job
 // Also: the controls card on the first raid (O toggles it), and every step's prompt captured.
 // node tools/tutorialtest.mjs [--shots DIR] [--headed]   BASE=http://127.0.0.1:5358 (never 5318 or 5340). Exit 1 on failure.
 import { chromium } from "playwright-core";
@@ -133,35 +135,80 @@ log(await until(() => window.__G.scene === "bunker", null, 20000), "extracted ho
 log(await done("barney_home"), "getting home finishes step 6");
 await p.waitForTimeout(800); await p.keyboard.press("e"); await p.waitForTimeout(500); // the payout slip
 log(await until(() => /Open a Window/.test(document.querySelector(".panel.npc")?.textContent ?? ""), null, 4000), "Barney has the next step ready when you're back");
+log(/dragging a counter down my stairs/.test(await p.locator(".panel.npc").innerText()), "he hears someone moving in");
 await shot("t11-window-offer"); await closePanels();
 
-// ---- 7 window: B, the card, aim, click
-log(await until(() => { const a = window.__G.stage.scene.getObjectByName("tut_arrow"); return !!a && a.visible && a.position.x < -2; }, null, 3000), "the arrow hangs over the blueprint desk");
-await shot("t12-desk-arrow");
-await p.keyboard.press("b"); await p.waitForSelector(".bld3-cat"); await p.waitForTimeout(400);
-await p.click('.bcard[data-b="fence"]');
-{ const s = await G(([x, z]) => window.__g.home.build.cellToScreen(x, z), [3 + 2, -5 + 1]); await p.mouse.move(s.x - 30, s.y - 20); await p.mouse.move(s.x, s.y, { steps: 6 }); await p.waitForTimeout(150); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(300); }
-log(await G(() => window.__G.save.base.items.some((i) => i.def === "fence")), "the Fence's window is built");
-await p.keyboard.press("Escape"); await p.waitForTimeout(250); await p.keyboard.press("Escape"); await p.waitForTimeout(400);
-log(await done("barney_window"), "building it finishes step 7");
-await closePanels();
-
-// ---- 8 sell: E at the window, sell everything
-log(await until(() => { const a = window.__G.stage.scene.getObjectByName("tut_arrow"); return !!a && a.visible && a.position.x > 2; }, null, 3000), "the arrow hangs over the Fence's window");
-await shot("t13-sell-arrow");
+// ---- 7 the Fence moves in (the first arrival, research/look/vault/PROGRESSION.md): his scene, then say hello
+log(await until(() => window.__g.home.arriving(), null, 6000), "the Fence's arrival scene plays");
+await p.waitForTimeout(1600);
+await shot("t11b-fence-arrives", 0);
+log(await until(() => !window.__g.home.arriving(), null, 20000), "and ends");
+log(await G(() => window.__g.home.stations().some((s) => s.id === "sell")), "his window stands in its alcove");
+/** the tutorial arrow is up, its x inside (lo, hi) */
+const arrowX = (lo, hi) => until(([a, b2]) => {
+  const arrow = window.__G.stage.scene.getObjectByName("tut_arrow");
+  return !!arrow && arrow.visible && arrow.position.x > a && arrow.position.x < b2;
+}, [lo, hi], 3000);
+log(await arrowX(-99, -8), "the arrow hangs over the Fence's window");
+await shot("t12-fence-arrow");
 { const f = await G(() => window.__g.home.stations().find((s) => s.id === "sell")); await G(([x, z]) => window.__g.home.pos.set(x, 0, z + 1.6), [f.x, f.z]); await p.waitForTimeout(300); }
 await p.keyboard.press("e"); await p.waitForSelector('button[data-a="sellAll"]');
+log(await done("barney_window"), "saying hello finishes step 7");
+
+// ---- 8 sell: "Sell everything"; Barney pays 30 and two planks (real owned items, through the settlement)
 await p.click('button[data-a="sellAll"]');
 log(await done("barney_sell"), "selling finishes step 8");
+{ const planks = await G(() => window.__G.save.reserved.filter((i) => /^plank@/.test(i)).length);
+  log(planks >= 2, "Barney's two planks are in the stash, each with its own identity", `${planks} planks`); }
+log(await until(() => /Make It Yours/.test(document.querySelector(".panel.npc")?.textContent ?? ""), null, 4000),
+  "Barney's next step: the first build");
+await shot("t13-bench-offer");
+await closePanels();
+
+// ---- 9 the first build: B, the workbench card (15 and Barney's planks), aim, click
+log(await arrowX(-6, -2), "the arrow hangs over the blueprint desk");
+await p.keyboard.press("b");
+await p.waitForSelector(".bld3-cat");
+await p.waitForTimeout(400);
+await p.click('.bcard[data-b="bench"]');
+ {
+  const s = await G(([x, z]) => window.__g.home.build.cellToScreen(x, z), [3 + 1, -5 + 1]);
+  await p.mouse.move(s.x - 30, s.y - 20);
+  await p.mouse.move(s.x, s.y, { steps: 6 });
+  await p.waitForTimeout(150);
+  await shot("t13b-bench-ghost", 0);
+  await p.mouse.down();
+  await p.mouse.up();
+  await p.waitForTimeout(300);
+}
+log(await G(() => window.__G.save.base.items.some((i) => i.def === "bench")), "the workbench is built");
+// leave build mode (Esc only while it's open: the next Esc would shut Barney's handoff as it opens)
+for (let k = 0; k < 3 && (await G(() => window.__g.home.build.state().mode !== "off")); k++) {
+  await p.keyboard.press("Escape");
+  await p.waitForTimeout(250);
+}
+log(await done("barney_bench"), "building it finishes step 9");
 log(await until(() => /That's the whole lesson/.test(document.querySelector(".panel.npc")?.textContent ?? ""), null, 4000), "Barney hands you to Sal");
 await shot("t14-handoff");
-{ const s = await q(); log(s.tutorial === "done" && s.unlocks.includes("codex:barney") && s.ledger.filter((r) => r.quest.startsWith("barney_")).length === 8, "the tutorial is done: 8 steps paid once each, his ledger unlocked"); }
+ {
+  const s = await q();
+  const steps = s.ledger.filter((r) => r.quest.startsWith("barney_")).length;
+  const over = s.tutorial === "done" && s.unlocks.includes("codex:barney") && steps === 9;
+  log(over, "the tutorial is done: 9 steps paid once each, his ledger unlocked");
+}
 await closePanels();
+// ---- Sal moves in (the second arrival): his desk and the newspaper, then his first job
+log(await until(() => window.__g.home.arriving(), null, 6000), "Sal's arrival scene plays");
+await p.waitForTimeout(1600);
+await shot("t14b-sal-arrives", 0);
+log(await until(() => !window.__g.home.arriving(), null, 20000), "and ends");
+log(await G(() => !!window.__G.stage.scene.getObjectByName("plant_newspaper")?.parent),
+  "his newspaper lies on his desk");
 await p.keyboard.press("j"); await p.waitForSelector(".panel.qlog");
 await p.click('.mb3 button[data-tab="notes"]').catch(() => {}); await p.waitForTimeout(300);
 log(/Barney's ledger/.test(await p.locator(".panel.qlog").innerText()), "his ledger of island tips is in Notes");
 await shot("t15-ledger"); await closePanels();
-const sal = await G(() => window.__g.home.stations().find((s) => s.id === "talk" && s.npc === "sal") ?? window.__g.home.stations().find((s) => s.id === "talk" && s.x > 3));
+const sal = await G(() => window.__g.home.stations().find((s) => s.id === "sal"));
 await G(([x, z]) => window.__g.home.pos.set(x, 0, z + 1.2), [sal.x, sal.z]); await p.waitForTimeout(300);
 await p.keyboard.press("e"); await p.waitForSelector(".panel.npc");
 log(/Scout the Plantation Road/.test(await p.locator(".panel.npc").innerText()) && await p.locator('button[data-a="q:accept:sal_roadmap"]').count() === 1, "Sal offers his first job");

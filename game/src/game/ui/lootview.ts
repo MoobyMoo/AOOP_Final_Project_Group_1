@@ -37,6 +37,7 @@ import { tierAtLeast, tierOf } from "../loot/tiers";
 import { lockboxOf, oddsRows } from "../loot/lockbox";
 import { itemType, withCount } from "../loot/instances";
 import { checkpointInventory, consumeInstance } from "../core/raid-journal";
+import { needsOf, shortfall } from "../core/needs";
 
 export type LootTarget = {
   /** header title: "Ammo tin", "Peel Gang bandit" */
@@ -356,13 +357,33 @@ function canDrop(src: Src, k: string): boolean {
 }
 
 // ---------------------------------------------------------------- markup
+/** what your pinned plan still lacks (core/needs.ts), refreshed once per render: the cells read it for the wrench */
+let planShort: Record<string, number> = {};
+/** the plan wrench on a revealed item your pinned station plan still needs (MODS_FINDINGS 2, DUCKOV_PLAYER_PAIN #1) */
+function planBadge(inst: string) {
+  const short = planShort[itemType(inst)];
+  if (!short) return "";
+  return `<span class="plan3" aria-label="Needed for your pinned plan: ${short} more">🔧</span>`;
+}
+/** the item card's line for every plan or job that needs this item, with what you own (stash and pack) */
+function needFacts(inst: string): string[] {
+  const n = needsOf(G.save, inst, G.pack);
+  return n.needs.filter((q) => q.source !== "line").map((q) => {
+    const what = q.source === "plan" ? "🔧 Plan" : "! Job";
+    const have = Math.min(n.owned.total, q.need);
+    return `<li><span>${what}: ${esc(q.label)}</span><span class="num">${have}/${q.need}</span></li>`;
+  });
+}
 function cellHtml(inst: string | undefined, k: string, o: { pouch?: boolean; count?: number; tip?: string } = {}) {
   const cls = ["c3", o.pouch ? "pouch" : "", sel && key(sel) === k ? "sel" : ""].join(" ");
   if (!inst) return `<div class="${cls} empty" data-drop="${k}"${o.pouch ? ` data-tip="Cheek pouch: kept even if you get bonked"` : ""}></div>`;
   const d = itemDef(inst), c = isEquip(inst) ? condition(inst) : null;
   const dur = c === null ? "" : `<span class="dur ${c <= 0 ? "broken" : c < 0.35 ? "low" : ""}"><i style="width:${Math.max(4, c * 100)}%"></i></span>${c < 1 ? `<span class="pc ${c <= 0 ? "broken" : c < 0.35 ? "low" : ""}">${Math.round(c * 100)}%</span>` : ""}`;
   // the name shows on the cell itself on hover (council fix round B: icons needed a click to be named)
-  return `<button class="${cls}" style="--rar:var(--rar-${d.rarity})" data-src="${k}" aria-label="${esc(d.name)}"${o.tip ? ` data-tip="${esc(o.tip)}"` : ""}>${iconHtml(inst, 66)}<span class="nm">${esc(d.name)}</span>${o.count ? `<span class="q">×${o.count}</span>` : ""}${dur}</button>`;
+  const tip = o.tip ? ` data-tip="${esc(o.tip)}"` : "", count = o.count ? `<span class="q">×${o.count}</span>` : "";
+  const attrs = `class="${cls}" style="--rar:var(--rar-${d.rarity})" data-src="${k}" aria-label="${esc(d.name)}"${tip}`;
+  const name = `<span class="nm">${esc(d.name)}</span>`;
+  return `<button ${attrs}>${iconHtml(inst, 66)}${planBadge(inst)}${name}${count}${dur}</button>`;
 }
 function eqHtml(s: WearSlot | "case") {
   const k = (s === "case" ? "fixed:" : "slot:") + s, isSel = sel && key(sel) === k ? " sel" : "";
@@ -466,6 +487,7 @@ function tagHtml() {
   if (d.kind === "lockbox") { const box = lockboxOf(itemType(inst)); if (box) { facts.push(`<li><span data-tip="The Fence opens it at home">Opening fee</span><span class="num">🍌 ${box.fee}</span></li>`); for (const r of oddsRows(box)) facts.push(`<li><span><i class="oddsdot" style="background:${r.color}"></i>${r.name} prize</span><span class="num">${r.pct}%</span></li>`); } }
   else if (d.kind !== "ammo" && d.kind !== "key") facts.push(`<li><span data-tip="What the Fence pays for it at home, before today's market">Worth</span><span class="num">${e?.bound ? "Not for sale" : `🍌 ${d.value}`}</span></li>`);
   if (d.kind === "ammo" && src.z === "them") { const en = entries()[src.i]; facts.push(`<li><span>In this stack</span><span class="num">${en ? stackOf(en) : d.stack} rounds</span></li>`); }
+  facts.push(...needFacts(inst));
   facts.push(`<li><span data-tip="Past 75% of your carry limit you slow down">Weight</span><span class="num">${(d.weight ?? 0).toFixed(1)} kg</span></li>`);
   if (e) facts.push(`<li><span>Slot</span><span>${SLOT_NAME[e.slot]}</span></li>`);
   if (att) {
@@ -538,7 +560,19 @@ function sigs() {
   const them = target ? entries().map((e) => e.item + (e.revealed ? "+" : "?")).join(",") + "|" + (sel ? key(sel) : "") : "";
   return { left, them };
 }
+/** recompute the plan's shortfall only when the pin, the pack or the stash changed (render runs every frame while a
+ *  search reveals: no per-frame allocation) */
+let planPin: string | undefined, planPack = -1, planStash = -1;
+function refreshPlan() {
+  const pin = G.save.base.pin;
+  if (pin === planPin && G.pack.length === planPack && G.save.reserved.length === planStash) return;
+  planPin = pin;
+  planPack = G.pack.length;
+  planStash = G.save.reserved.length;
+  planShort = shortfall(G.save, ["plan"], G.pack);
+}
 function render() {
+  refreshPlan();
   if (!root) return;
   const s = sigs(), focus = (document.activeElement as HTMLElement | null)?.dataset?.src;
   if (s.left !== sigLeft) { sigLeft = s.left; (root.querySelector(".lv-me") as HTMLElement).innerHTML = leftHtml(); }

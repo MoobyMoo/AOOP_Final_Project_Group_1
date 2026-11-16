@@ -54,7 +54,7 @@ import { tintNow } from "./actors/swimfx";
 import "./story/story.css";
 import { setRaidDestination, storyRaidEnd, storyPanelOpen } from "./story/raid";
 import { playIntro, introRunning } from "./story/intro";
-import { qs } from "./core/quests";
+import { qs, skipTutorial } from "./core/quests";
 import { beginTutorial } from "./story/tutorial";
 import "./story/tick"; // the tick (never explained)
 import { slipExtrasHtml } from "./home/econ-ui";
@@ -176,7 +176,13 @@ function neutral() { const i = G.intent; i.move = { x: 0, z: 0 }; i.fire = i.fir
 
 /** the arrival plays once per save: after the creator on a new save (story/intro.ts); ?intro replays it for captures */
 /** a new player: the arrival, then Uncle Barney's tutorial starts in the vault (story/tutorial.ts). ?notutorial skips it */
-const home = () => { if (!G.bot && !QS.has("notutorial")) beginTutorial(); goHome(); };
+const home = () => {
+  if (!G.bot && !QS.has("notutorial")) beginTutorial();
+  goHome();
+};
+/** ?notutorial skips Barney's chain on any save that hasn't finished it (Sal moves in, as when you skip it in the
+ *  settings) */
+if (QS.has("notutorial") && skipTutorial(G.save)) G.save = commitSave(G.save);
 const arrive = () => (!qs(G.save).intro && !G.bot) || QS.has("intro") ? playIntro(home) : home();
 if (QS.has("raid")) { G.save.lookDone = true; setRaidDestination("beach"); startRaid(onRaidEnd); setMusic("raid"); }
 else if (!G.save.lookDone) openCreator(() => arrive(), bunkerScene);

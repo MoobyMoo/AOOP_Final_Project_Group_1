@@ -16,12 +16,34 @@ import { GUN } from '../combat/gunstats';
 import { exits, exitStatus, portalMarks } from "../world/props";
 import { itemType } from "../loot/instances";
 import { homeApi, stations, PRICES } from "../home/bunker";
-import { containerType, packValue, currentSearch, worth, setBotHealingReserve } from "../loot/raidloot";
+import {
+  containerType, packValue, currentSearch, worth, setBotHealingReserve, setBotPlanNeeds,
+} from "../loot/raidloot";
+import { shortfall } from "./needs";
 import { SLOTS, equipDef } from "../loot/equipment";
 import { betterEquipment, equipFromLocker, equipFromPack, repair, sellEquip } from "../loot/equipment-actions";
 import { isBoss } from '../ai/boss';
+import { build, canBuild, defOf, findSpot, has, togglePin, type FacilityId } from "../home/facilities";
+import { save } from "./save";
 
 type Bot = { tick(v: BotObservation, dt: number): BotInput; events: object[] };
+/** the bot builds like a sensible player (research/look/vault/PROGRESSION.md): it pins the next of these, so "Sell
+ *  everything" keeps that plan's materials, and builds it once it has the bananas and the materials */
+const BOT_BUILDS: readonly FacilityId[] = ["bench", "shelf"];
+function botPlan() {
+  const next = BOT_BUILDS.find((id) => !has(G.save, id));
+  if (next && G.save.base.pin !== next) togglePin(G.save, next);
+}
+function botBuild() {
+  const id = G.save.base.pin, def = id ? defOf(id) : undefined;
+  if (!def || !canBuild(G.save, def.id).ok) return;
+  const spot = findSpot(G.save.base, def), money = G.save.money;
+  if (!spot || !build(G.save, def.id, spot.x, spot.z, 0).ok) return;
+  save(G.save);
+  homeApi.refresh();
+  const cost = money - G.save.money;
+  bot?.events.push({ type: "facility-built", t: G.time, raid: G.save.raids - 1, id: def.id, cost });
+}
 let bot: Bot | null = null;
 function botWalkable(x: number, z: number): boolean {
   if (!walkable(x, z)) return false;
@@ -79,6 +101,8 @@ export function botTick(dt: number): Intent {
         const before = G.save.money; homeApi.act(action);
         if (G.save.money < before) bot?.events.push({ type: 'supplies-bought', t: G.time, raid: G.save.raids, action, cost: before - G.save.money });
       }
+      botPlan(); // pinned before the first raid too, so the plan's materials are worth carrying from the start
+      setBotPlanNeeds(shortfall(G.save, ["plan"]));
       deploying = true; homeApi.act("deploy");
     }
     else if (b.interact && !homeApi.panelOpen()) {
@@ -91,7 +115,10 @@ export function botTick(dt: number): Intent {
         const inst = G.save.locker[index], value = sellEquip(index);
         bot?.events.push({ type: "equipment-sold", t: G.time, inst, value });
       }
-      homeApi.act("sellAll"); b.interact = false;
+      botPlan();
+      homeApi.act("sellAll");
+      botBuild();
+      b.interact = false;
     }
   }
   // world-space move → camera-relative stick

@@ -16,7 +16,7 @@ import { claimDelivery, ownedItems, validateOwnership } from "../core/settlement
 export { LOCKBOXES, lockboxOf };
 
 const PRIZE_KINDS = new Set(["sell", "part", "heal", "gun", "attachment"]);
-const STORY = /^(note_|road_map|cove_flare|keeper_carving|plantation_seal)/;
+const STORY = /^(note_|road_map|cove_flare|printing_plate|keeper_carving|plantation_seal)/;
 /** prize pools by Duckov quality (q1..q6): every sellable, part, heal, gun and attachment of that tier; a gun weighs
  *  half (they're the jackpot) */
 export const PRIZES: Record<number, { id: string; w: number }[]> = (() => {

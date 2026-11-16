@@ -6,7 +6,7 @@
 //                     dated crates (twelve filing_crate, each with its week on filing_label)
 //   the coat hooks    wall_coat_hooks, by the Banana Express: a hook and a stamped tag for every exile (Sal's is a
 //                     luggage label)
-//   Sal's newspaper   prop_newspaper, on his desk once it's built
+//   Sal's newspaper   prop_newspaper, on his desk once he moves in (it lands with the desk)
 //   the bottle rack   fac_bottle_rack, in Barney's corner after "Bottle Post"
 // If the kit did not load, each falls back to a plain stand-in so the story still plays.
 import * as THREE from "three";
@@ -128,9 +128,9 @@ export function syncPlants(scene: THREE.Scene, facObj: (id: string) => THREE.Obj
   if (filing) filing.visible = opened();
   hooks ??= buildHooks(); if (!hooks.parent) scene.add(hooks);
   stations.push({ id: "look", x: HOOKS_AT.x, z: -11.7, label: LOOKS[0].label, rect: { x0: -2.45, x1: -1.65, z0: -12.3, z1: -10.4 } }); // standing in front of the hooks beats the pod's prompt
-  // Sal's paper rides on his desk once it's built
+  // Sal's paper rides on his desk once he has moved in and the desk has landed (research/look/vault/PROGRESSION.md)
   const desk = facObj("sal");
-  if (desk) {
+  if (desk?.visible) {
     paper ??= buildPaper();
     desk.updateMatrixWorld(true); const at = desk.localToWorld(new THREE.Vector3(PAPER_AT[0], PAPER_AT[1], PAPER_AT[2])); paper.position.copy(at); paper.rotation.y = desk.rotation.y + 0.3; if (!paper.parent) scene.add(paper);
     stations.push({ id: "look", x: at.x, z: at.z, label: LOOKS[1].label, rect: { x0: at.x - 0.25, x1: at.x + 0.25, z0: at.z - 0.25, z1: at.z + 0.25 } });

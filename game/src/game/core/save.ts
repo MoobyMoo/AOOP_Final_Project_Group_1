@@ -5,10 +5,11 @@ import { KINGPIN } from "../combat/weapons";
 import { ITEMS, PRICES, itemDef } from "../loot/tables";
 import { EMPTY_GUN, isAttachment, sanitizeGun } from "../loot/attachments";
 import { CALIBER_IDS, GUNS, gunOf, noRounds, type Rounds } from "../combat/guns";
-import { emptyBase, legacyBase, sanitizeBase } from "../home/facilities";
+import { emptyBase, legacyArrivals, legacyBase, sanitizeBase } from "../home/facilities";
 import { itemType } from "../loot/instances";
 import { claimDelivery, identifySave, isLockerItem, settleRaid, validateOwnership } from "./settlement";
-import { freshQuests, sanitizeQuests } from "./quests";
+import { freshQuests, grantArrivals, markArrived, qs, sanitizeQuests } from "./quests";
+import { own } from "../loot/instances";
 import { credit, freshEcon, sanitizeEcon } from "./wallet";
 import { refreshMarket } from "../loot/market";
 
@@ -155,7 +156,8 @@ export function migrate(value: unknown): SaveV1 {
       } : null,
       fixtures: fixturesOut, salMovedIn: boolean(raw.salMovedIn, defaults.salMovedIn), guns: slots,
       stats: { bonkOuts: integer(stats.bonkOuts, 0), extracts: integer(stats.extracts, 0), best: integer(stats.best, 0) },
-      // a save from before the buildable vault had the fixed room's stations: they come along, already placed
+      // a save from before the buildable vault had the fixed room's stations: the bench and trophy shelf come along,
+      // already placed; the Fence and Sal become arrivals (vaultProgress)
       base: Object.hasOwn(raw, "base") ? sanitizeBase(raw.base) : Object.keys(raw).length ? legacyBase() : emptyBase(),
       // jobs (G1.5 row 40): validated, or built for a save from before them (Sal moved in = his first two jobs done; a
       // return already made keeps the plantation road it used to open; the intro never plays for a played save)
@@ -164,9 +166,31 @@ export function migrate(value: unknown): SaveV1 {
       econ: sanitizeEcon(raw.econ, { money, items: loot }),
       ...(typeof object(raw.boundWeapons).kingpin === "string" && typeof object(raw.boundWeapons).briefcase === "string" ? { boundWeapons: { kingpin: object(raw.boundWeapons).kingpin as string, briefcase: object(raw.boundWeapons).briefcase as string } } : {}),
     };
+    vaultProgress(out, raw);
     refreshMarket(out); return out;
   } catch {
     return defaults;
+  }
+}
+
+/** the vault that grows with you (PROGRESSION.md section 6): an old save keeps everything. A Fence's
+ *  window, Sal's desk or radio desk it had built (or the old fixed room's, for a save from before layouts) is that
+ *  person's arrival, already seen; any arrival the rules say is due is granted (core/quests.ts grantArrivals) and plays
+ *  once on the next visit; a hedge paid before the Printing Plate existed gets its plate in delivery. */
+function vaultProgress(out: SaveV1, raw: RecordValue) {
+  const oldRoom = Object.keys(raw).length ? ["fence", "sal"] as const : [];
+  const had = Object.hasOwn(raw, "base") ? legacyArrivals(raw.base) : oldRoom;
+  const s = qs(out);
+  for (const id of had) { if (!s.unlocks.includes(`npc:${id}`)) s.unlocks.push(`npc:${id}`); markArrived(out, id); }
+  // a vault laid out before the move-ins
+  if (had.length && !s.seen.includes("vault:legacy")) s.seen.push("vault:legacy");
+  grantArrivals(out);
+  const all = [...out.reserved, ...(out.delivery ?? []), ...out.locker];
+  const owned = all.some((inst) => itemType(inst) === "printing_plate");
+  const pressed = out.base.items.some((i) => i.def === "coupon") || !!out.base.tokens.coupon;
+  if (s.done.includes("sal_hedge") && !owned && !pressed && !s.seen.includes("grant:printing_plate")) {
+    (out.delivery ??= []).push(own("printing_plate"));
+    s.seen.push("grant:printing_plate");
   }
 }
 
