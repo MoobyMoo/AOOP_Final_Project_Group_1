@@ -477,7 +477,7 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
       if (bossSkill && enemy.boss) continue; // the prepared bot reads the foreman's marked areas instead (bossEscape)
       if (enemy.windup && threat.windup !== null && now - threat.windup >= lag && distance(v.player, enemy) <= range + PLAYER.radius && dodge(v, input, enemy)) return true;
     }
-    // a stunned foreman in reach of the gun comes before anything else (the punish window: hits count 1.25x, plates off)
+    // a stunned foreman in reach of the gun comes before anything else (the punish window: plates off, hits 1.1x)
     const stunnedBoss = bossSkill ? ready.find(candidate => candidate.boss && candidate.state === 'stunned' && distance(v.player, candidate) <= gunRange(v) && v.los(v.player.x, v.player.z, candidate.x, candidate.z)) : undefined;
     // never spend rounds on a guarded foreman (supervising or raging: 0.3x): dodge, bait his charge, shoot the rest
     // a guarded foreman (phase 2, supervising behind his crates: 0.3x damage) is not worth the rounds while anything else is up

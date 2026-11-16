@@ -262,7 +262,7 @@ export const hud = {
     E.boss.querySelectorAll<HTMLElement>(".mk").forEach((m, i) => { m.style.left = `${(b.marks[i] * 100).toFixed(1)}%`; m.classList.toggle("past", b.phase > i + 1); });
     E.boss.querySelectorAll<HTMLElement>(".pips i").forEach((p, i) => { p.classList.toggle("on", i < b.phase); p.classList.toggle("now", i === b.phase - 1); });
     (E.boss.querySelector(".stg i") as HTMLElement).style.width = `${(Math.min(1, b.stagger) * 100).toFixed(1)}%`;
-    set(E.boss.querySelector(".stg span") as HTMLElement, b.stunned ? "Stunned · hits ×1.25" : b.guarded ? b.guardWhy === "rage" ? "Raging · bait a charge into something solid" : "Guarded · deal with his Hired Guns" : "Stagger");
+    set(E.boss.querySelector(".stg span") as HTMLElement, b.stunned ? "Stunned · plates off" : b.guarded ? b.guardWhy === "rage" ? "Raging · bait a charge into something solid" : "Guarded · deal with his Hired Guns" : "Stagger");
   },
   /** a short line in a speech bubble over a speaker (the foreman's barks); at() gives the anchor each frame */
   bark(t: string, at: () => THREE.Vector3) { if (!E.bark) return; E.bark.innerHTML = `${BRK}${t}`; E.bark.classList.remove("on"); void E.bark.offsetWidth; E.bark.classList.add("on"); barkT = 2.4; barkAt = at; },

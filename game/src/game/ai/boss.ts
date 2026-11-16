@@ -35,12 +35,12 @@ export const BOSS = {
    *  full = a 2 s stagger. It drains 12/s after 2.5 s without a hit, so chip damage never staggers him by itself */
   /** his blows are blunt: armour counts half (Warden's Kevlar 4 acts as 2) */
   blunt: 0.5,
-  stunBonus: 1.25, poise: 220, poiseDrain: 12, poiseDelay: 2.5, staggerTime: 2.0, chargeStun: 2.8,
+  stunBonus: 1.1, poise: 220, poiseDrain: 12, poiseDelay: 2.5, staggerTime: 2.0, chargeStun: 2.8,
   /** the phase change: roar, radio (phase 2) or smash the drums (phase 3); he does not attack during it. His HP holds at
    *  each phase mark until the change plays (a stun can't carry him through two phases at once) */
-  roarTime: 5.5,
-  /** the first time he spots you: a 4 s stomp-and-bark intro before the first attack (the fight's opening beat) */
-  introTime: 4,
+  roarTime: 6.5,
+  /** the first time he spots you: a 5 s stomp-and-bark intro before the first attack (the fight's opening beat) */
+  introTime: 5,
   /** phase 2 opens with him supervising: he backs off to his office end of the yard and lobs a crate every 2.6 s while
    *  his Hired Guns work, for up to 18 s or until both are down (step within swipe reach and he swipes) */
   supervise: 18, superviseToss: 2.6,
@@ -112,7 +112,7 @@ export function windupTime(attack: BossAttack, phase: BossPhase, combo = false):
   return BOSS.toss.windup;
 }
 /** combat.ts damage hook: the plates take 60% off front body hits (15% off his back and his thick skull; penetration cuts through), a
- *  stunned foreman takes 1.25x with the plates hanging loose, a supervising one (phase 2 opening, behind his crates)
+ *  stunned foreman takes 1.1x with the plates hanging loose, a supervising one (phase 2 opening, behind his crates)
  *  takes 0.3x, and every hit fills the stagger meter (not while he is mid-charge, mid-roar, down, or within 6 s of a
  *  stagger) */
 /** Duckov's armour rule (BALANCE_RANGES: 2/(A+2), penetration subtracts from A): plates are armour 3 on his front
