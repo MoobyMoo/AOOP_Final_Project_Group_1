@@ -20,10 +20,12 @@ import { mulberry32 } from "../loot/tables";
 import { itemType } from "../loot/instances";
 import { homeItems, unlocked } from "./quests";
 import { credit, debit, title } from "./wallet";
+import type { MapId } from "../ai/encounters";
 
 export type EntryPoint = { id: string; group: string; x: number; z: number; facing: number; safeRadius: number };
 export type DestinationDef = {
   id: string; name: string; region: string; entryGroup: string;
+  map: MapId;                                     // which map the raid loads, and so whose factions are in it (ai/encounters.ts REGION_ROSTERS)
   cost: number;                                   // bananas, paid once on confirm
   blurb: string;                                  // what you'll find (destination card)
   preview: { x: number; z: number; r: number };   // map crop for the card (world centre, radius in u)
@@ -51,12 +53,12 @@ export const ENTRY_POINTS: EntryPoint[] = [
   }),
 ];
 export const DESTINATIONS: DestinationDef[] = [
-  { id: "beach", name: "Exile Beach", region: "Exile Beach", entryGroup: "beach", cost: 0, requires: [],
+  { id: "beach", name: "Exile Beach", region: "Exile Beach", entryGroup: "beach", map: "ground-zero", cost: 0, requires: [],
     blurb: "Land by the hatch on the sand. Crates in the palms, the prison ferry, the cove.", preview: { x: -2, z: 96, r: 26 } },
-  { id: "plantation", name: "Old Plantation Road", region: "Old Plantation", entryGroup: "plantation-road", cost: 20,
+  { id: "plantation", name: "Old Plantation Road", region: "Old Plantation", entryGroup: "plantation-road", map: "ground-zero", cost: 20,
     requires: [{ unlock: "dest:plantation", reason: "Needs the foreman's road map: Sal's job \"Scout the Plantation Road\"" }],
     blurb: "Land on a trail above the palms, halfway up the island. Closer to the plantation and the foreman's yard.", preview: { x: 0, z: 62, r: 26 } },
-  { id: "cove", name: "Smuggler's Cove", region: "Smuggler's Cove", entryGroup: "cove", cost: 15,
+  { id: "cove", name: "Smuggler's Cove", region: "Smuggler's Cove", entryGroup: "cove", map: "ground-zero", cost: 15,
     requires: [{ item: "cove_flare", reason: "Needs a cove signal flare in your stash: the Radio Operator's job \"Signal Fire\"" }],
     blurb: "Land on the smugglers' sand at the west end of the beach. The grotto cave and the cove boat are steps away.", preview: { x: -82, z: 96, r: 24 } },
 ];
@@ -71,7 +73,7 @@ export function destinationState(id: string, save: SaveV1): DestState {
 }
 export const canDeploy = (id: string, save: SaveV1) => { const s = destinationState(id, save); return { ok: s.ok && !pending, reason: pending ? "Already on the way" : s.reason }; };
 
-export type DeployRequest = { destinationId: string; name: string; entryGroup: string; paid: number };
+export type DeployRequest = { destinationId: string; name: string; entryGroup: string; map: MapId; paid: number };
 let pending: DeployRequest | null = null;
 export const pendingDeploy = () => pending;
 /** Confirm: re-check, pay the fare once and write the save (core/save.ts save, passed in), and hand back the request. Refuses while a launch is already on its
@@ -82,7 +84,7 @@ export function deploy(id: string, save: SaveV1, write: (s: SaveV1) => void): { 
   if (!d || !can.ok) return { ok: false, reason: can.reason };
   if (d.cost && !debit(save, "fare", d.cost, { note: d.id })) return { ok: false, reason: `The fare is 🍌 ${d.cost}` };
   write(save);
-  pending = { destinationId: d.id, name: d.name, entryGroup: d.entryGroup, paid: d.cost };
+  pending = { destinationId: d.id, name: d.name, entryGroup: d.entryGroup, map: d.map, paid: d.cost };
   return { ok: true, req: pending };
 }
 export function settleDeploy() { pending = null; }
