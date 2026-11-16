@@ -180,7 +180,8 @@ function frame() {
 function neutral() { const i = G.intent; i.move = { x: 0, z: 0 }; i.fire = i.firePressed = i.melee = i.roll = i.interact = i.reload = i.heal = false; }
 (window as unknown as { __g: unknown }).__g = { G, path, walkable, los, collide, home: homeApi, info: () => ({ calls: G.stage.renderer.info.render.calls, tris: G.stage.renderer.info.render.triangles }),
   // map v3 checks: lint report, world build stats, objects in the current frame (G1-21), teleport, gates
-  lint: lintReport, exactReach, clearance, level: levelHooks, sockets: CONTAINER_SOCKETS, fauna: faunaStats, faunaList, areas: () => areaStats(houseFootprints()), areaAt, placeAt, feet: () => houseFootprints(), loot: { dropItem, placeItem }, world: () => worldStats, density: () => countVisible(G.stage.camera, [...G.crates, ...G.enemies.filter((e) => !e.down).map((e) => ({ x: e.p.x, z: e.p.z }))]),
+  level: levelHooks,
+  lint: lintReport, exactReach, clearance, sockets: CONTAINER_SOCKETS, fauna: faunaStats, faunaList, areas: () => areaStats(houseFootprints()), areaAt, placeAt, feet: () => houseFootprints(), loot: { dropItem, placeItem }, world: () => worldStats, density: () => countVisible(G.stage.camera, [...G.crates, ...G.enemies.filter((e) => !e.down).map((e) => ({ x: e.p.x, z: e.p.z }))]),
   tp: (x: number, z: number) => { G.pp.set(x, groundHeight(x, z), z); G.vel.set(0, 0, 0); }, gates, setGate, pathLength, houses, svg: () => blockoutSvg(scattered),
   exits: () => exits.map((e) => ({ id: e.id, x: e.x, z: e.z, ...exitStatus(e) })), spawn: () => lastSpawn,
   // the sea (tools/swimtest.mjs): where the hero is in the water and what it is doing to him

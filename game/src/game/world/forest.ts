@@ -6,7 +6,16 @@
 // canopy fills it. So the masses cost no new draw calls and nothing can fight from inside one. Data: map/level.ts
 // FOREST; Ground Zero's numbers: research/duckov-re/FOREST_FINDINGS.md.
 import {
-  ROADS, ZONES, AREA_LABELS, CONTAINER_SOCKETS, CRATES, STORY_SOCKETS, SUPPLY_DROPS_ALL, PORTALS, POI, UNDER_X,
+  ROADS,
+  ZONES,
+  AREA_LABELS,
+  CONTAINER_SOCKETS,
+  CRATES,
+  STORY_SOCKETS,
+  SUPPLY_DROPS_ALL,
+  PORTALS,
+  POI,
+  UNDER_X,
 } from "./map/grove";
 import { FOREST, FOREST_BANDS, CREEK, LANDMARKS_LEVEL, ENTRIES } from "./map/level";
 import { polySigned, inPoly, segDist, type Pt } from "./map/types";
@@ -28,9 +37,19 @@ export function shorePolygon(): Pt[] {
   const line = (id: string) => FOREST_BANDS.find((b) => b.id === id)?.pts ?? [];
   // past the beach-to-swamp line the shore follows the ferry's north side round its bow, so the ground north of the
   // hull stays forest and the ferry closes the beach (shortcut S3 is the bow hatch)
-  return [...line("dune-w"), ...line("dune-c"), ...line("dune-e"), ...line("beach-mangrove"), [69.8, 98.2], [72.6, 99.6],
-    [76, 97.6], [104, 97], [110, 130],
-    [-116, 130], [-116, 82.4]];
+  return [
+    ...line("dune-w"),
+    ...line("dune-c"),
+    ...line("dune-e"),
+    ...line("beach-mangrove"),
+    [69.8, 98.2],
+    [72.6, 99.6],
+    [76, 97.6],
+    [104, 97],
+    [110, 130],
+    [-116, 130],
+    [-116, 82.4],
+  ];
 }
 type Circle = [number, number, number];
 /** the authored things that bring their own small clearing. Encounter points, animals and patrols do not: they must
@@ -69,8 +88,12 @@ function stampLine(open: Uint8Array, pts: readonly Pt[], half: number, value = 1
 function openMask(): Uint8Array {
   const open = new Uint8Array(W * H);
   const shore = shorePolygon();
-  const zones = ZONES.filter((z) => F.zoneApron[z.id] !== undefined).map((z) => ({ pts: z.pts, apron: F.zoneApron[z.id] }));
-  for (const a of AREA_LABELS) if (F.zoneApron[a.id] !== undefined) zones.push({ pts: a.pts, apron: F.zoneApron[a.id] });
+  const zones = ZONES.filter((z) => F.zoneApron[z.id] !== undefined).map((z) => ({
+    pts: z.pts,
+    apron: F.zoneApron[z.id],
+  }));
+  for (const a of AREA_LABELS)
+    if (F.zoneApron[a.id] !== undefined) zones.push({ pts: a.pts, apron: F.zoneApron[a.id] });
   for (let r = 0; r < H; r++) {
     for (let c = 0; c < W; c++) {
       const x = cx(c);
@@ -86,7 +109,15 @@ function openMask(): Uint8Array {
     if (half > 0) stampLine(open, road.pts, half);
   }
   stampLine(open, CREEK.pts, F.corridor.creek / 2);
-  for (const [x, z, rad] of clearings()) stampLine(open, [[x, z], [x + 0.001, z]], rad);
+  for (const [x, z, rad] of clearings())
+    stampLine(
+      open,
+      [
+        [x, z],
+        [x + 0.001, z],
+      ],
+      rad,
+    );
   return open;
 }
 /** flip connected regions of `value` smaller than minCells (4-connected) */
@@ -127,8 +158,11 @@ function edt(f: Float32Array) {
     zz[0] = -INF;
     zz[1] = INF;
     for (let q = 1; q < len; q++) {
-      let s = ((g[q] + q * q) - (g[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
-      while (s <= zz[k]) { k--; s = ((g[q] + q * q) - (g[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]); }
+      let s = (g[q] + q * q - (g[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
+      while (s <= zz[k]) {
+        k--;
+        s = (g[q] + q * q - (g[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
+      }
       k++;
       v[k] = q;
       zz[k] = s;
@@ -141,8 +175,22 @@ function edt(f: Float32Array) {
     }
     for (let i = 0; i < len; i++) set(i, d[i]);
   };
-  for (let c = 0; c < W; c++) pass(H, (r) => f[r * W + c], (r, x) => { f[r * W + c] = x; });
-  for (let r = 0; r < H; r++) pass(W, (c) => f[r * W + c], (c, x) => { f[r * W + c] = x; });
+  for (let c = 0; c < W; c++)
+    pass(
+      H,
+      (r) => f[r * W + c],
+      (r, x) => {
+        f[r * W + c] = x;
+      },
+    );
+  for (let r = 0; r < H; r++)
+    pass(
+      W,
+      (c) => f[r * W + c],
+      (c, x) => {
+        f[r * W + c] = x;
+      },
+    );
 }
 let sdf: Float32Array | null = null;
 let openCells: Uint8Array | null = null;

@@ -314,7 +314,8 @@ const NEAR = 0.03;
 function zfight(list: Own[], scene: THREE.Scene) {
   // a) between different placed things (hard faces of the play space)
   const tris: Tri[] = [];
-  for (const w of list) { if (isEdge(w)) continue; trisOf(w.hard, w.i, false, 0.004, tris); trisOf(w.leaf, w.i, true, 0.004, tris); }
+  for (const w of list) { if (isEdge(w)) continue; trisOf(w.hard, w.i, false, 0.004, tris); trisOf(w.leaf, w.i,
+    true, 0.004, tris); }
   const pairs = new Map<string, { t: Tri; u: Tri; area: number }>();
   for (const h of coplanar(tris, { cross: true })) { const k = h.t.o < h.u.o ? `${h.t.o}|${h.u.o}` : `${h.u.o}|${h.t.o}`, cur = pairs.get(k); if (!cur || cur.area < h.area) pairs.set(k, h); }
   /** a point with a face of the same owner above it within its footprint is inside that thing (a crate's inner floor): not seen */
@@ -329,7 +330,8 @@ function zfight(list: Own[], scene: THREE.Scene) {
     add("zfight", h.area > 0.05 ? "visible" : "minor", h.t.a[0], h.t.a[2], `${a.o.k}|${b.o.k}`, `coplanar faces of ${label(a)} and ${label(b)} overlap (${r2(h.area * 1000) / 1000} m2, normal ${h.t.n.map((q) => r2(q)).join(",")}, y ${r2(h.t.a[1])})`, h.area, { y: h.t.a[1] }); }
   // b) up-facing faces lying on the terrain mesh (floors, decks, tops of buried things)
   for (const w of list) {
-    if (w.o.src === "house" || isEdge(w) || isNature(w.o.k)) continue; // (nature is planted below its origin on purpose)
+    // (nature is planted below its origin on purpose)
+    if (w.o.src === "house" || isEdge(w) || isNature(w.o.k)) continue;
     let n = 0, area = 0, at: number[] = [], worst = 1;
     const own = trisOf(w.hard, w.i, false, 0.0005);
     /** is there a face of the same thing above this point (the face is hidden inside it, e.g. a crate's inner floor) */
@@ -451,7 +453,8 @@ const isEdge = (w: Own) => w.o.src === "edge" || w.o.src === "forest";
 /** a forest edge stretch longer than this with nothing drawn within FOREST_SEEN u is an invisible wall */
 const FOREST_SEEN = 1.4;
 const FOREST_RUN = 1.5;
-/** e) the forest masses (world/forest.ts) block like a collider but have no collider shape, so walk their edges the same
+/** e) the forest masses (world/forest.ts) block like a collider but have no collider shape, so walk their edges the
+ * same
  *  way: every stretch a hero can walk up to needs a trunk, brush or rock drawn beside it */
 function forestEdges(occ: ReturnType<typeof occupancy>) {
   const r = forestRaster();
@@ -465,7 +468,8 @@ function forestEdges(occ: ReturnType<typeof occupancy>) {
       if (!inSlice(x, z) || !walkable(x, z) || occ.near(x, z, FOREST_SEEN)) continue;
       const key = Math.floor(x / FOREST_RUN) * 100000 + Math.floor(z / FOREST_RUN);
       runs.set(key, (runs.get(key) ?? 0) + 1);
-      if (runs.get(key) === Math.round(FOREST_RUN / r.cell)) add("collider", "visible", x, z, "forest", `invisible forest wall: a walkable forest edge with nothing drawn within ${FOREST_SEEN} u`, FOREST_RUN);
+      if (runs.get(key) === Math.round(FOREST_RUN / r.cell)) add("collider", "visible", x, z, "forest",
+        `invisible forest wall: a walkable forest edge with nothing drawn within ${FOREST_SEEN} u`, FOREST_RUN);
     }
   }
 }

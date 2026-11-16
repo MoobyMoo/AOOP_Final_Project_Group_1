@@ -39,7 +39,10 @@ export function initCreekLevels(natural: (x: number, z: number) => number) {
   for (let i = 0; i < n; i++) {
     let sum = 0;
     let k = 0;
-    for (let j = Math.max(0, i - SMOOTH); j <= Math.min(n - 1, i + SMOOTH); j++) { sum += raw[j]; k++; }
+    for (let j = Math.max(0, i - SMOOTH); j <= Math.min(n - 1, i + SMOOTH); j++) {
+      sum += raw[j];
+      k++;
+    }
     out[i] = Math.min(sum / k, raw[i]);
     if (i > 0) out[i] = Math.min(out[i], out[i - 1]);
   }
@@ -59,12 +62,18 @@ function nearest(x: number, z: number) {
   let best = 1e9;
   for (let i = 0; i < CREEK_LINE.length; i++) {
     const d = Math.hypot(x - CREEK_LINE[i][0], z - CREEK_LINE[i][1]);
-    if (d < best) { best = d; near.i = i; }
+    if (d < best) {
+      best = d;
+      near.i = i;
+    }
   }
   near.d = best;
   return best < REACH;
 }
-const sstep = (x: number, a: number, b: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const sstep = (x: number, a: number, b: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
 /** the depth at the centre here: the full depth, or a crossing's */
 function centreDepth(x: number, z: number) {
   let depth = CREEK.depth;

@@ -9,7 +9,12 @@ import { placeEdgePiece } from "./dress";
 import { mulberry32 } from "../loot/tables";
 
 /** step along the edge (cells of the forest raster), how far inside the edge a piece stands (u), and the mixes */
-const FRONT = { spacing: 1, inset: 0.7, low: ["fern", "bush", "bigleaf", "fern"], tall: ["bush", "banana", "bigleaf", "bush", "rockm", "stump"] };
+const FRONT = {
+  spacing: 1,
+  inset: 0.7,
+  low: ["fern", "bush", "bigleaf", "fern"],
+  tall: ["bush", "banana", "bigleaf", "bush", "rockm", "stump"],
+};
 /** step from a point along the distance field's gradient to FRONT.inset inside the real (wobbled) edge, or null */
 function onEdge(x: number, z: number): [number, number] | null {
   for (let i = 0; i < 4; i++) {
@@ -30,8 +35,8 @@ function frontAt(x: number, z: number): [number, number] | null {
   if (at) return at;
   for (const r of [0.8, 1.4, 2]) {
     for (let a = 0; a < 8; a++) {
-      const px = x + Math.cos(a * Math.PI / 4) * r;
-      const pz = z + Math.sin(a * Math.PI / 4) * r;
+      const px = x + Math.cos((a * Math.PI) / 4) * r;
+      const pz = z + Math.sin((a * Math.PI) / 4) * r;
       const d = forestDist(px, pz);
       if (d < -0.3 && d > -1.3) return [px, pz];
     }
@@ -49,7 +54,10 @@ export function dressForestEdge(seed: number) {
       if (r.open[k]) continue;
       const touches = r.open[k - 1] || r.open[k + 1] || r.open[k - r.w] || r.open[k + r.w];
       if (!touches) continue;
-      const at = frontAt(r.x0 + (col + 0.5) * r.cell + (rng() - 0.5) * 0.6, r.z0 + (row + 0.5) * r.cell + (rng() - 0.5) * 0.6);
+      const at = frontAt(
+        r.x0 + (col + 0.5) * r.cell + (rng() - 0.5) * 0.6,
+        r.z0 + (row + 0.5) * r.cell + (rng() - 0.5) * 0.6,
+      );
       if (!at) continue;
       const [x, z] = at;
       const key = Math.floor(x / FRONT.spacing) * 100000 + Math.floor(z / FRONT.spacing);

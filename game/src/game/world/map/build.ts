@@ -34,7 +34,12 @@ export function outcrop(pts: Pt[], rng: Rng, scale = 1.6, beach = false): Placed
       const t = Math.min(1, (k + 0.5 + (rng() - 0.5) * OUTCROP.jitter) / n);
       const rocks = 2 + Math.floor(rng() * 4);
       for (let r = 0; r < rocks; r++) {
-        const [x, z] = along(pts[i], pts[i + 1], t + (rng() - 0.5) * 0.25, between(rng, -OUTCROP.shallow, OUTCROP.deep));
+        const [x, z] = along(
+          pts[i],
+          pts[i + 1],
+          t + (rng() - 0.5) * 0.25,
+          between(rng, -OUTCROP.shallow, OUTCROP.deep),
+        );
         const big = rng() < OUTCROP.bigChance;
         const s = scale * (big ? 0.78 : 1) * between(rng, 0.75, 1.2);
         out.push(pinVariant({ k: big ? "boulders" : "rockl", x, z, yaw: between(rng, 0, 6.28), s }));
@@ -68,7 +73,14 @@ export function treeLine(pts: Pt[], rng: Rng): Placed[] {
       } else {
         const f = rng();
         const kind = f < 0.55 ? "bush" : f < 0.8 ? "bigleaf" : "banana";
-        out.push({ k: kind, x, z, yaw: between(rng, 0, 6.28), s: between(rng, 1.1, 1.45), o: { solid: TREE_LINE.solid } });
+        out.push({
+          k: kind,
+          x,
+          z,
+          yaw: between(rng, 0, 6.28),
+          s: between(rng, 1.1, 1.45),
+          o: { solid: TREE_LINE.solid },
+        });
       }
     }
   }
@@ -130,15 +142,31 @@ export function planks(pts: Pt[], rng: Rng): Placed[] {
     const yaw = Math.atan2(-(bz - az), bx - ax);
     for (let k = 0; k < n; k++) {
       const t = (k + 0.5) / n;
-      out.push({ k: rng() < 0.25 ? "boardwalk_b" : "boardwalk_a", x: ax + (bx - ax) * t, z: az + (bz - az) * t, yaw, s: 1,
-        o: { len: len / n, deck: true } });
+      out.push({
+        k: rng() < 0.25 ? "boardwalk_b" : "boardwalk_a",
+        x: ax + (bx - ax) * t,
+        z: az + (bz - az) * t,
+        yaw,
+        s: 1,
+        o: { len: len / n, deck: true },
+      });
     }
   }
   return out;
 }
 
 /** structures and set pieces a road goes round, never moves (plus anything with an authored id) */
-const FIXED_KINDS = /^(building:|wall:|gate$|hatch$|bridge$|boardwalk|dock|zip_|ferry$|portal|lighthouse$|beacon_tower$|water_tower$|watchtower$|well$|tractor$|vat$|cove_boat$|raft$|pool$|waterfall$|giant$|vault|vine_door$|ruin_|pillar_|statue$|fusebox$|bomber|audit$|falls$|lean_to$|tent_|washing_line$)/;
+const FIXED_KINDS = new RegExp(
+  "^(" +
+    [
+      "building:", "wall:", "gate$", "hatch$", "bridge$", "boardwalk", "dock", "zip_", "ferry$", "portal",
+      "lighthouse$",
+      "beacon_tower$", "water_tower$", "watchtower$", "well$", "tractor$", "vat$", "cove_boat$", "raft$", "pool$",
+      "waterfall$", "giant$", "vault", "vine_door$", "ruin_", "pillar_", "statue$", "fusebox$", "bomber", "audit$",
+      "falls$", "lean_to$", "tent_", "washing_line$",
+    ].join("|") +
+    ")",
+);
 /** how far a piece's colliders reach from its origin (u) */
 function reach(p: Placed) {
   const s = p.s ?? 1;
@@ -172,7 +200,11 @@ function nearestOn(pts: readonly Pt[], x: number, z: number) {
 }
 /** the painted roads are kept clear (the lead: no collider poking into a corridor): loose dressing that stands on one
  *  is moved straight out to its edge. keepOut: areas whose pieces another worker owns (the foreman's yard) */
-export function clearRoads(list: Placed[], roads: { pts: Pt[]; w: number }[], keepOut: (x: number, z: number) => boolean) {
+export function clearRoads(
+  list: Placed[],
+  roads: { pts: Pt[]; w: number }[],
+  keepOut: (x: number, z: number) => boolean,
+) {
   let moved = 0;
   for (const p of list) {
     if (p.id || FIXED_KINDS.test(p.k) || keepOut(p.x, p.z)) continue;

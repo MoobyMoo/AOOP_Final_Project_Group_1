@@ -19,7 +19,10 @@ const CELL = 0.5;
 /** a reached cell further than this from the designed open ground is a leak (the edge's wobble is 1.3 u) */
 const LEAK_U = 2.2;
 
-const browser = await chromium.launch({ executablePath: "/usr/bin/chromium", args: ["--use-angle=gl", "--enable-gpu"] });
+const browser = await chromium.launch({
+  executablePath: "/usr/bin/chromium",
+  args: ["--use-angle=gl", "--enable-gpu"],
+});
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
@@ -33,13 +36,16 @@ const results = [];
 /** info: a measured comparison reported beside the gates, never failing the run */
 const gate = (id, name, pass, measured, details = undefined, info = false) => {
   results.push({ id, name, pass: !!pass || info, measured, details, info, inBand: !!pass });
-  console.log(`${info ? (pass ? "INFO in band" : "INFO outside band") : pass ? "PASS" : "FAIL"} ${id} ${name}: ${measured}`);
+  console.log(
+    `${info ? (pass ? "INFO in band" : "INFO outside band") : pass ? "PASS" : "FAIL"} ${id} ${name}: ${measured}`,
+  );
 };
 
 // ---------------------------------------------------------------- geometry
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 function segDist(p, a, b) {
-  const dx = b[0] - a[0], dz = b[1] - a[1];
+  const dx = b[0] - a[0],
+    dz = b[1] - a[1];
   const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / (dx * dx + dz * dz || 1)));
   return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dz * t);
 }
@@ -49,7 +55,8 @@ const polyLen = (pts) => pts.slice(1).reduce((a, q, i) => a + dist(pts[i], q), 0
 function along(pts, d) {
   for (let i = 0; i < pts.length - 1; i++) {
     const s = dist(pts[i], pts[i + 1]);
-    if (d <= s) return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * d / s, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * d / s];
+    if (d <= s)
+      return [pts[i][0] + ((pts[i + 1][0] - pts[i][0]) * d) / s, pts[i][1] + ((pts[i + 1][1] - pts[i][1]) * d) / s];
     d -= s;
   }
   return pts[pts.length - 1];
@@ -60,17 +67,27 @@ function edgePts(e, from) {
   const pts = roadOf(e.id)?.pts ?? [D.nodes[e.a], ...e.via, D.nodes[e.b]];
   return e.a === from ? pts : [...pts].reverse();
 }
-const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : 0; };
-const pct = (xs, q) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.floor(q * s.length))] : 0; };
+const median = (xs) => {
+  const s = [...xs].sort((a, b) => a - b);
+  return s.length ? s[Math.floor(s.length / 2)] : 0;
+};
+const pct = (xs, q) => {
+  const s = [...xs].sort((a, b) => a - b);
+  return s.length ? s[Math.min(s.length - 1, Math.floor(q * s.length))] : 0;
+};
 const inSlice = (x, z) => (x < -46 ? z > 12.5 : x <= 50 ? z > (x > 44 ? -8 : -3) : z > 14.6) && x < 120;
 const demoRoads = () => D.roads.filter((r) => r.cls && r.pts.some(([x, z]) => inSlice(x, z)));
 
 // ---------------------------------------------------------------- the designed graph
-const live = (e, st) => !D.locked.includes(e.a) && !D.locked.includes(e.b) && (!D.shortcuts[e.id] || st[D.shortcuts[e.id]]);
+const live = (e, st) =>
+  !D.locked.includes(e.a) && !D.locked.includes(e.b) && (!D.shortcuts[e.id] || st[D.shortcuts[e.id]]);
 /** adjacency; the camp's gates join inside its yard (the breach only when the palisade is broken) */
 function graph(st, extra = []) {
   const adj = {};
-  const link = (a, b, id) => { (adj[a] ??= []).push([b, id]); (adj[b] ??= []).push([a, id]); };
+  const link = (a, b, id) => {
+    (adj[a] ??= []).push([b, id]);
+    (adj[b] ??= []).push([a, id]);
+  };
   for (const e of D.edges) if (live(e, st)) link(e.a, e.b, e.id);
   for (const [a, b] of extra) link(a, b, `place:${a}|${b}`);
   link("camp-gate", "back-gate", "camp:yard");
@@ -87,7 +104,11 @@ function disjoint(adj, s, t) {
     const q = [s];
     while (q.length && !(t in prev)) {
       const u = q.shift();
-      for (const [v, id] of adj[u] ?? []) if (!(v in prev) && cap.get(`${u}|${v}|${id}`) > 0) { prev[v] = [u, id]; q.push(v); }
+      for (const [v, id] of adj[u] ?? [])
+        if (!(v in prev) && cap.get(`${u}|${v}|${id}`) > 0) {
+          prev[v] = [u, id];
+          q.push(v);
+        }
     }
     if (!(t in prev)) return flow;
     for (let v = t; prev[v]; v = prev[v][0]) {
@@ -107,15 +128,26 @@ function cycleRank(adj) {
     if (seen.has(n)) continue;
     comps++;
     const st = [n];
-    while (st.length) { const u = st.pop(); if (seen.has(u)) continue; seen.add(u); for (const [v] of adj[u]) st.push(v); }
+    while (st.length) {
+      const u = st.pop();
+      if (seen.has(u)) continue;
+      seen.add(u);
+      for (const [v] of adj[u]) st.push(v);
+    }
   }
   return edges.size - nodes.length + comps;
 }
-const nearestNode = (p) => Object.entries(D.nodes).filter(([k]) => !D.locked.includes(k))
-  .reduce((b, [k, q]) => (dist(p, q) < b[1] ? [k, dist(p, q)] : b), ["", 1e9])[0];
+const nearestNode = (p) =>
+  Object.entries(D.nodes)
+    .filter(([k]) => !D.locked.includes(k))
+    .reduce((b, [k, q]) => (dist(p, q) < b[1] ? [k, dist(p, q)] : b), ["", 1e9])[0];
 const STATES = [];
-for (const palisade of [false, true]) for (const hatch of [false, true]) for (const oar of [false, true]) STATES.push({ palisade, "bow-hatch": hatch, oar });
-const stateName = (st) => `palisade ${st.palisade ? "broken" : "whole"}, bow hatch ${st["bow-hatch"] ? "open" : "shut"}, oar ${st.oar ? "yes" : "no"}`;
+for (const palisade of [false, true])
+  for (const hatch of [false, true])
+    for (const oar of [false, true]) STATES.push({ palisade, "bow-hatch": hatch, oar });
+const stateName = (st) =>
+  `palisade ${st.palisade ? "broken" : "whole"}, bow hatch ${st["bow-hatch"] ? "open" : "shut"}, oar ` +
+    `${st.oar ? "yes" : "no"}`;
 async function setState(st) {
   await L("setGate", "palisade", !!st.palisade);
   await L("setGate", "bow-hatch", !!st["bow-hatch"]);
@@ -123,18 +155,75 @@ async function setState(st) {
 }
 const path = async (a, b, avoid = []) => L("pathAvoid", a[0], a[1], b[0], b[1], avoid);
 
-const ctx = { dist, segDist, polyDist, polyLen, along, edgePts, median, pct, inSlice, demoRoads, graph, disjoint, cycleRank,
-  nearestNode, STATES, stateName, setState, path, L, D, F, gate, results, page, HERO_R, CELL, LEAK_U, out, errors };
+const ctx = {
+  dist,
+  segDist,
+  polyDist,
+  polyLen,
+  along,
+  edgePts,
+  median,
+  pct,
+  inSlice,
+  demoRoads,
+  graph,
+  disjoint,
+  cycleRank,
+  nearestNode,
+  STATES,
+  stateName,
+  setState,
+  path,
+  L,
+  D,
+  F,
+  gate,
+  results,
+  page,
+  HERO_R,
+  CELL,
+  LEAK_U,
+  out,
+  errors,
+};
 const { runAll } = await import("./levelgates.mjs");
 await runAll(ctx);
 
-writeFileSync(`${out}/levelcheck.json`, JSON.stringify({ generated: new Date().toISOString(), results, errors }, null, 1));
-const md = ["# Levelcheck", "", "| Gate | Result | Measured |", "|---|---|---|",
-  ...results.map((r) => `| ${r.id} ${r.name} | ${r.info ? (r.inBand ? "in band (info)" : "outside band (info)") : r.pass ? "PASS" : "FAIL"} | ${String(r.measured).replace(/\|/g, "/")} |`)];
+writeFileSync(
+  `${out}/levelcheck.json`,
+  JSON.stringify({ generated: new Date().toISOString(), results, errors }, null, 1),
+);
+const md = [
+  "# Levelcheck",
+  "",
+  "| Gate | Result | Measured |",
+  "|---|---|---|",
+  ...results.map(
+    (r) =>
+      `| ${r.id} ${r.name} | ` +
+        `${r.info ? (r.inBand ? "in band (info)" : "outside band (info)") : r.pass ? "PASS" : "FAIL"} | ` +
+          `${String(r.measured).replace(/\|/g, "/")} |`,
+  ),
+];
 writeFileSync(`${out}/LEVELCHECK.md`, md.join("\n") + "\n");
+// the route graph as built (world/map/roads.ts), the table DEMO_LEVEL_DESIGN.md carries: C4 measured it against the
+// grid
+const graphRows = [
+  "| Road | From | To | Class | Length (u) | Corridor (u) | Purpose |",
+  "|---|---|---|---|---|---|---|",
+  ...D.edges.map(
+    (e) =>
+      `| ${e.name} (\`${e.id}\`) | ${e.a} | ${e.b} | ${e.cls} | ${polyLen(edgePts(e, e.a)).toFixed(0)} | ` +
+      `${e.corridor ?? D.forest.corridor[e.cls]} | ${e.why || ""} |`,
+  ),
+];
+writeFileSync(`${out}/route_graph.md`, graphRows.join("\n") + "\n");
 const svg = `${out}/leak_heatmap.svg`;
 spawnSync("rsvg-convert", ["-w", "2000", "-o", `${out}/leak_heatmap.png`, svg]);
 await browser.close();
 const failed = results.filter((r) => !r.pass);
-console.log(`${results.length - failed.length}/${results.length} gates pass${errors.length ? `; page errors: ${errors.length}` : ""}`);
+console.log(
+  `${results.length - failed.length}/${results.length} gates ` +
+    `pass${errors.length ? `; page errors: ${errors.length}` : ""}`,
+);
 process.exit(failed.length || errors.length ? 1 : 0);

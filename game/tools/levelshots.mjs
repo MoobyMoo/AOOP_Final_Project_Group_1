@@ -2,7 +2,7 @@
 // frame, the base the plan image is drawn over), each landmark from both of its approaches at the gameplay camera, the
 // dead ends' payoffs, and each designed route travelled as a short webm (the camera glides the hero along the grid
 // path at twice walking speed; screencast frames encoded with the system ffmpeg).
-//   DIST=/tmp/bv-build BASE=http://bv.localhost node --import ./tools/routed.mjs tools/levelshots.mjs <outdir> [--quick]
+// DIST=/tmp/bv-build BASE=http://bv.localhost node --import ./tools/routed.mjs tools/levelshots.mjs <outdir> [--quick]
 // --quick: the map and the bake only. Exit 1 on any page error.
 import { chromium } from "playwright-core";
 import { mkdirSync, writeFileSync, rmSync } from "node:fs";
@@ -17,15 +17,29 @@ mkdirSync(out, { recursive: true });
 const GLIDE = 9.2;
 /** how far from a landmark its view is taken (u): inside the 9 u+ the levelcheck proves it is in view */
 const VIEW_U = 9.5;
-const DEAD_ENDS = { spit: [-15.4, 114], skiff: [-46.5, 111], headland: [-99.4, 109], gull: [29.4, 110.6],
-  spring: [-67.6, 51], "east-beach": [80, 102], "jetty-end": [46, 68.6], "yard-west": [-15.4, 50], breach: [-42.6, 25.8] };
+const DEAD_ENDS = {
+  spit: [-15.4, 114],
+  skiff: [-46.5, 111],
+  headland: [-99.4, 109],
+  gull: [29.4, 110.6],
+  spring: [-67.6, 51],
+  "east-beach": [80, 102],
+  "jetty-end": [46, 68.6],
+  "yard-west": [-15.4, 50],
+  breach: [-42.6, 25.8],
+};
 
-const browser = await chromium.launch({ executablePath: "/usr/bin/chromium", args: ["--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist"] });
+const browser = await chromium.launch({
+  executablePath: "/usr/bin/chromium",
+  args: ["--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist"],
+});
 const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } });
 const page = await ctx.newPage();
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
-page.on("console", (m) => { if (m.type() === "error" && !m.text().includes("404")) errors.push(m.text()); });
+page.on("console", (m) => {
+  if (m.type() === "error" && !m.text().includes("404")) errors.push(m.text());
+});
 await page.goto(`${base}/game.html?fresh=1&raid=1&peace=1&dev=1&seed=4242&notutorial=1`);
 await page.waitForFunction(() => window.__g?.world?.() && window.__map && window.__g.level, null, { timeout: 120000 });
 await page.waitForTimeout(2500);
@@ -42,10 +56,16 @@ async function mapAndBake() {
   const bake = await page.evaluate(() => {
     const img = window.__map.imgs?.surface;
     if (!img) return null;
-    return { png: img.canvas.toDataURL("image/png"), frame: { minX: img.minX, maxX: img.maxX, minZ: img.minZ, maxZ: img.maxZ, w: img.w, h: img.h, ppu: img.ppu } };
+    return {
+      png: img.canvas.toDataURL("image/png"),
+      frame: { minX: img.minX, maxX: img.maxX, minZ: img.minZ, maxZ: img.maxZ, w: img.w, h: img.h, ppu: img.ppu },
+    };
   });
   await page.keyboard.press("KeyM");
-  if (!bake) { errors.push("no surface bake on window.__map.imgs"); return; }
+  if (!bake) {
+    errors.push("no surface bake on window.__map.imgs");
+    return;
+  }
   writeFileSync(`${out}/bake_surface.png`, Buffer.from(bake.png.split(",")[1], "base64"));
   writeFileSync(`${out}/bake_surface.json`, JSON.stringify(bake.frame, null, 1));
   const svg = await page.evaluate(() => window.__g.svg?.());
@@ -89,30 +109,64 @@ async function clip(name, line) {
     await cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }).catch(() => {});
   });
   await tp(line[0][0], line[0][1], 800);
-  await cdp.send("Page.startScreencast", { format: "jpeg", quality: 70, maxWidth: 960, maxHeight: 540, everyNthFrame: 3 });
-  await page.evaluate(([line, speed]) => new Promise((done) => {
-    let i = 0;
-    let x = line[0][0];
-    let z = line[0][1];
-    let last = performance.now();
-    const step = (now) => {
-      let left = (speed * Math.min(0.05, (now - last) / 1000));
-      last = now;
-      while (left > 0 && i < line.length - 1) {
-        const [tx, tz] = line[i + 1];
-        const d = Math.hypot(tx - x, tz - z);
-        if (d <= left) { x = tx; z = tz; i++; left -= d; } else { x += (tx - x) * left / d; z += (tz - z) * left / d; left = 0; }
-      }
-      window.__g.tp(x, z);
-      if (i >= line.length - 1) done(); else requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  }), [line, GLIDE]);
+  await cdp.send("Page.startScreencast", {
+    format: "jpeg",
+    quality: 70,
+    maxWidth: 960,
+    maxHeight: 540,
+    everyNthFrame: 3,
+  });
+  await page.evaluate(
+    ([line, speed]) =>
+      new Promise((done) => {
+        let i = 0;
+        let x = line[0][0];
+        let z = line[0][1];
+        let last = performance.now();
+        const step = (now) => {
+          let left = speed * Math.min(0.05, (now - last) / 1000);
+          last = now;
+          while (left > 0 && i < line.length - 1) {
+            const [tx, tz] = line[i + 1];
+            const d = Math.hypot(tx - x, tz - z);
+            if (d <= left) {
+              x = tx;
+              z = tz;
+              i++;
+              left -= d;
+            } else {
+              x += ((tx - x) * left) / d;
+              z += ((tz - z) * left) / d;
+              left = 0;
+            }
+          }
+          window.__g.tp(x, z);
+          if (i >= line.length - 1) done();
+          else requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      }),
+    [line, GLIDE],
+  );
   await page.waitForTimeout(600);
   await cdp.send("Page.stopScreencast").catch(() => {});
   await cdp.detach().catch(() => {});
-  const args = ["-y", "-loglevel", "error", "-framerate", "20", "-i", `${dir}/f%05d.jpg`, "-c:v", "libvpx", "-b:v", "1400k",
-    "-vf", "scale=960:-2", `${out}/route_${name}.webm`];
+  const args = [
+    "-y",
+    "-loglevel",
+    "error",
+    "-framerate",
+    "20",
+    "-i",
+    `${dir}/f%05d.jpg`,
+    "-c:v",
+    "libvpx",
+    "-b:v",
+    "1400k",
+    "-vf",
+    "scale=960:-2",
+    `${out}/route_${name}.webm`,
+  ];
   execFileSync("ffmpeg", args);
   rmSync(dir, { recursive: true, force: true });
   console.log(`route_${name}.webm: ${n} frames`);

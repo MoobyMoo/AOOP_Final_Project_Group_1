@@ -253,7 +253,9 @@ export const QUESTS: QuestDef[] = [
     brief: "Bring the Grove Keeper two Honey Pots in the mangrove. They know a secret.",
     offer: ["You are loud, suit-wearer. The lanterns are dim.", "Bring two pots of honey. The lanterns drink sap, and honey is close enough.", "Then I will show you where the old roots keep their seeds."],
     progress: "Two pots of honey. Bees keep it in baskets and sacks, like everyone on this island.",
-    done: ["The lanterns glow again.", "Under the great mangrove at the end of the Rootwalk, the roots hold a cellar. Take what the island gives. Leave some."],
+    done: ["The lanterns glow again.",
+      "Under the great mangrove at the end of the Rootwalk, the roots hold a cellar. " +
+      "Take what the island gives. Leave some."],
     tasks: [{ t: "fetch", item: "honey_pot", n: 2, text: "Honey Pots in your pack (hand them over at the camp)" }],
     rewards: [{ t: "unlock", key: "secret:root-cellar", text: "The Keepers' root cellar" }, { t: "item", item: "keeper_carving", n: 1 }],
     hint: "There's a Keeper trader camped by the jetty in the mangrove. Friendly. Don't make them unfriendly." },

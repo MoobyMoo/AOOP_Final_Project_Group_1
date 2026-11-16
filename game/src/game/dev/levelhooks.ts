@@ -11,32 +11,88 @@ import { rollEncounters } from "../ai/encounters";
 import { mulberry32 } from "../loot/tables";
 import { NODES, EDGES, ROAD_CLASS, LOCKED_ENDS, SHORTCUT_EDGES } from "../world/map/roads";
 import {
-  LEVEL_GATES, POIS, LANDMARKS_LEVEL, DEAD_ENDS, HIGH_VALUE, ISOLATED_WHY, ROUTES, ENTRIES, CREEK, FOREST, OUTCROPS,
-  TREE_LINES, CAMP_GAPS, DISCOVERIES,
+  LEVEL_GATES,
+  POIS,
+  LANDMARKS_LEVEL,
+  DEAD_ENDS,
+  HIGH_VALUE,
+  ISOLATED_WHY,
+  ROUTES,
+  ENTRIES,
+  CREEK,
+  FOREST,
+  OUTCROPS,
+  TREE_LINES,
+  CAMP_GAPS,
+  DISCOVERIES,
 } from "../world/map/level";
 import {
-  ROADS, CONTAINER_SOCKETS, CRATES, ENCOUNTERS, BOSS_ENCOUNTER, START, POI, STORY_SOCKETS, ZIPLINES, inDemo, ZONES, AREA_LABELS,
+  ROADS,
+  CONTAINER_SOCKETS,
+  CRATES,
+  ENCOUNTERS,
+  BOSS_ENCOUNTER,
+  START,
+  POI,
+  STORY_SOCKETS,
+  ZIPLINES,
+  inDemo,
+  ZONES,
+  AREA_LABELS,
 } from "../world/map/grove";
 import { CONTAINERS, type ContainerType } from "../loot/containers";
 
 /** every number the level gates read, as plain data */
 function data() {
   return {
-    gates: LEVEL_GATES, nodes: NODES, edges: EDGES, roadClass: ROAD_CLASS, locked: [...LOCKED_ENDS], shortcuts: SHORTCUT_EDGES,
+    gates: LEVEL_GATES,
+    nodes: NODES,
+    edges: EDGES,
+    roadClass: ROAD_CLASS,
+    locked: [...LOCKED_ENDS],
+    shortcuts: SHORTCUT_EDGES,
     roads: ROADS.map((r) => ({ id: r.id, pts: r.pts, w: r.w, cls: r.cls ?? null, ground: r.ground })),
-    pois: POIS, landmarks: LANDMARKS_LEVEL, deadEnds: DEAD_ENDS, highValue: HIGH_VALUE, isolatedWhy: ISOLATED_WHY,
-    routes: ROUTES, entries: ENTRIES, discoveries: DISCOVERIES, creek: CREEK, forest: FOREST, outcrops: OUTCROPS, treeLines: TREE_LINES,
-    campGaps: CAMP_GAPS, boss: { x: BOSS_ENCOUNTER.x, z: BOSS_ENCOUNTER.z, radius: BOSS_ENCOUNTER.radius,
-      retreat: BOSS_ENCOUNTER.retreat },
-    sockets: CONTAINER_SOCKETS.filter((s) => inDemo(s.x, s.z)).map((s) => ({ id: s.id, type: s.type, x: s.x, z: s.z,
-      in: s.in ?? null, always: !!s.always, presence: s.always ? 1 : CONTAINERS[s.type as ContainerType].presenceChance })),
-    crates: CRATES.filter((c) => inDemo(c.x, c.z)).map((c) => ({ x: c.x, z: c.z, tier: c.tier, fixed: c.fixed ?? null })),
+    pois: POIS,
+    landmarks: LANDMARKS_LEVEL,
+    deadEnds: DEAD_ENDS,
+    highValue: HIGH_VALUE,
+    isolatedWhy: ISOLATED_WHY,
+    routes: ROUTES,
+    entries: ENTRIES,
+    discoveries: DISCOVERIES,
+    creek: CREEK,
+    forest: FOREST,
+    outcrops: OUTCROPS,
+    treeLines: TREE_LINES,
+    campGaps: CAMP_GAPS,
+    boss: { x: BOSS_ENCOUNTER.x, z: BOSS_ENCOUNTER.z, radius: BOSS_ENCOUNTER.radius, retreat: BOSS_ENCOUNTER.retreat },
+    sockets: CONTAINER_SOCKETS.filter((s) => inDemo(s.x, s.z)).map((s) => ({
+      id: s.id,
+      type: s.type,
+      x: s.x,
+      z: s.z,
+      in: s.in ?? null,
+      always: !!s.always,
+      presence: s.always ? 1 : CONTAINERS[s.type as ContainerType].presenceChance,
+    })),
+    crates: CRATES.filter((c) => inDemo(c.x, c.z)).map((c) => ({
+      x: c.x,
+      z: c.z,
+      tier: c.tier,
+      fixed: c.fixed ?? null,
+    })),
     encounters: ENCOUNTERS.map((e) => ({ id: e.id, points: e.points, min: e.min, max: e.max })),
-    start: START, poi: POI, story: STORY_SOCKETS, ziplines: ZIPLINES,
+    start: START,
+    poi: POI,
+    story: STORY_SOCKETS,
+    ziplines: ZIPLINES,
     /** open places: inside one, every node reaches every other by design (the beach, the yards, the swamp) */
-    places: [{ id: "shore", pts: shorePolygon(), apron: 0 },
-      ...[...ZONES, ...AREA_LABELS].filter((z) => FOREST.zoneApron[z.id] !== undefined)
-        .map((z) => ({ id: z.id, pts: z.pts, apron: FOREST.zoneApron[z.id] }))],
+    places: [
+      { id: "shore", pts: shorePolygon(), apron: 0 },
+      ...[...ZONES, ...AREA_LABELS]
+        .filter((z) => FOREST.zoneApron[z.id] !== undefined)
+        .map((z) => ({ id: z.id, pts: z.pts, apron: FOREST.zoneApron[z.id] })),
+    ],
   };
 }
 /** the forest raster: 1 = designed open */
@@ -72,7 +128,9 @@ function islandMask(x0: number, z0: number, w: number, h: number, cell: number) 
 }
 /** a grid path that keeps out of some circles ([x, z, r]); its length, or -1 when there is none */
 function pathAvoid(ax: number, az: number, bx: number, bz: number, avoid: [number, number, number][] = []) {
-  const allow = avoid.length ? (x: number, z: number) => avoid.every(([cx, cz, cr]) => Math.hypot(x - cx, z - cz) > cr) : undefined;
+  const allow = avoid.length
+    ? (x: number, z: number) => avoid.every(([cx, cz, cr]) => Math.hypot(x - cx, z - cz) > cr)
+    : undefined;
   const pts = path(ax, az, bx, bz, 200000, allow);
   if (!pts.length) return { len: -1, pts: [] as { x: number; z: number }[] };
   return { len: pathLength(pts, ax, az), pts };
@@ -101,16 +159,40 @@ function sees(x: number, y: number, z: number) {
   G.stage.scene.traverseVisible((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh || (o as THREE.Points).isPoints || SEE_THROUGH.test(o.name)) return;
-    try { m.raycast(ray, hits); } catch { /* skinned and special meshes: skip */ }
+    try {
+      m.raycast(ray, hits);
+    } catch {
+      /* skinned and special meshes: skip */
+    }
   });
   hits.sort((a, b) => a.distance - b.distance);
   const first = hits[0];
   const clear = !first || first.distance >= dist - 2.2;
-  const hitAt = first ? [Math.round(first.point.x * 10) / 10, Math.round(first.point.y * 10) / 10, Math.round(first.point.z * 10) / 10] : null;
-  return { onScreen, clear, ndc: [Math.round(ndc.x * 100) / 100, Math.round(ndc.y * 100) / 100], hit: first?.object.name ?? null, hitAt };
+  const hitAt = first
+    ? [Math.round(first.point.x * 10) / 10, Math.round(first.point.y * 10) / 10, Math.round(first.point.z * 10) / 10]
+    : null;
+  return {
+    onScreen,
+    clear,
+    ndc: [Math.round(ndc.x * 100) / 100, Math.round(ndc.y * 100) / 100],
+    hit: first?.object.name ?? null,
+    hitAt,
+  };
 }
 export const levelHooks = {
-  data, forest, walkMask, islandMask, pathAvoid, roll, sees, forestDist, waterDepth, groundHeight, los,
+  data,
+  forest,
+  walkMask,
+  islandMask,
+  pathAvoid,
+  roll,
+  sees,
+  forestDist,
+  waterDepth,
+  groundHeight,
+  los,
   gates: () => gates.map((g) => ({ id: g.id, kind: g.kind, x: g.x, z: g.z, open: g.open })),
-  setGate, navPassable, objects: () => objects.map((o) => [o.x, o.z, o.k]),
+  setGate,
+  navPassable,
+  objects: () => objects.map((o) => [o.x, o.z, o.k]),
 };
