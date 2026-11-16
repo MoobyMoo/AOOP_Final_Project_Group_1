@@ -82,7 +82,7 @@ type Breakable = { kind: "sandbag" | "drum" | "crate"; obj: THREE.Object3D; bloc
 type Fight = {
   brain: BossBrain; decals: Partial<Record<BossAttack, Decal>>; flying: Flying[]; breakables: Breakable[];
   hired: Enemy[]; hireAt: number; contractEnd: number; hiredLeaving: boolean;
-  prevState: string; chargeHit: boolean; plated: number; tinkT: number; platedHint: boolean; shotsAtLastHit: number; lastHp: number; barkCd: number; taunts: number; started: boolean; koAt: number; stars: THREE.Group | null; fume: number;
+  prevState: string; chargeFrom: { x: number; z: number } | null; chargeStall: number; chargeHit: boolean; plated: number; tinkT: number; platedHint: boolean; shotsAtLastHit: number; lastHp: number; barkCd: number; taunts: number; started: boolean; koAt: number; stars: THREE.Group | null; fume: number;
 };
 const fights = new Map<Enemy, Fight>();
 let bubbleFor: Enemy | null = null;
@@ -132,7 +132,7 @@ export function resetBossFight() { fights.clear(); clearPuddles(); timers.length
 export function initBossFight(boss: Enemy, brain: BossBrain) {
   gunnerHooks.mayShoot = mayShoot; gunnerHooks.damageScale = e => e.tag === "foreman-hired" ? BOSS.hired.damage : 1;
   fights.set(boss, { brain, decals: {}, flying: [], breakables: spawnArena(), hired: [], hireAt: -1, contractEnd: -1, hiredLeaving: false,
-    prevState: "patrol", chargeHit: false, plated: 0, tinkT: 0, platedHint: false, shotsAtLastHit: 0, lastHp: boss.hp, barkCd: 0, taunts: 0, started: false, koAt: -1, stars: null, fume: 0 });
+    prevState: "patrol", chargeFrom: null, chargeStall: 0, chargeHit: false, plated: 0, tinkT: 0, platedHint: false, shotsAtLastHit: 0, lastHp: boss.hp, barkCd: 0, taunts: 0, started: false, koAt: -1, stars: null, fume: 0 });
 }
 /** fairness: Hired Guns on the foreman's contract hold fire while he telegraphs or charges */
 function mayShoot(e: Enemy) {
@@ -209,14 +209,17 @@ export function bossFrame(e: Enemy, events: BossEvent[], dt: number, nav: BossNa
     e.face = brain.lockedYaw; e.vel.set(0, 0, 0);
     const nx = e.p.x + fx * step, nz = e.p.z + fz * step;
     const hit = f.breakables.find(b => Math.hypot(b.x - (nx + fx * R), b.z - (nz + fz * R)) < b.r + 0.35);
-    if (hit || !walkable(nx + fx * R, nz + fz * R)) {
+    // stuck: wedged so collision pushes him back every frame (his front probe clear, his flank pinned): that's a wall too
+    const gained = f.chargeFrom ? (e.p.x - f.chargeFrom.x) * fx + (e.p.z - f.chargeFrom.z) * fz : step;
+    f.chargeStall = gained < step * 0.3 ? f.chargeStall + 1 : 0; f.chargeFrom = { x: e.p.x, z: e.p.z };
+    if (hit || !walkable(nx + fx * R, nz + fz * R) || f.chargeStall >= 4) {
       if (hit && (hit.kind !== "sandbag" || brain.phase >= 2)) breakProp(f, hit);
       bossChargeBlocked(brain); burst(V(nx + fx * R, nz + fz * R, e.p.y + 1.8), 16, "#ffd84a", 1.2);
     } else { e.p.x = nx; e.p.z = nz; }
     if (!f.chargeHit && flat(e.p, G.pp) < R + 0.6 && inAttackArea("charge", e.p, brain.lockedYaw, brain.target, G.pp, 0.3)) {
       f.chargeHit = true; if (hurtPlayer(e.p, "foreman charge", BOSS.charge.damage, undefined, BOSS.blunt)) { G.vel.addScaledVector(V(fx, fz), 5); bark(f, e, "hurt"); }
     }
-  } else f.chargeHit = false;
+  } else { f.chargeHit = false; f.chargeFrom = null; f.chargeStall = 0; }
   // ---- thrown crates in flight
   for (let i = f.flying.length - 1; i >= 0; i--) {
     const c = f.flying[i]; c.t += dt; const k = Math.min(1, c.t / BOSS.toss.flight);
@@ -275,10 +278,15 @@ function crateLands(f: Fight, c: Flying) {
   if (flat(at, G.pp) <= BOSS.toss.radius && hurtPlayer(at, "foreman crate", BOSS.toss.damage, undefined, BOSS.blunt)) bark(f, c.owner, "hurt");
   // it stays where it landed: new cover, and new bait for his charge (at most 4, never on top of you or off the yard)
   const crates = f.breakables.filter(b => b.kind === "crate");
-  if (crates.length < 4 && flat(at, G.pp) > 1.4 && walkable(at.x, at.z)) {
+  const keep = crates.length < 4 && flat(at, G.pp) > 1.4 && walkable(at.x, at.z) ? block(at.x, at.z, 0.6, true, true, "boss-crate") : null;
+  // ...and never boxes you in: it stays only if at least half the compass round you is still open ground at 1.6 u
+  if (keep && [0, 1, 2, 3, 4, 5, 6, 7].filter(i => walkable(G.pp.x + Math.sin(i * Math.PI / 4) * 1.6, G.pp.z + Math.cos(i * Math.PI / 4) * 1.6)).length < 4) unblock(keep);
+  else if (keep) {
     c.obj.position.copy(at); c.obj.rotation.set(0, c.obj.rotation.y, 0);
-    f.breakables.push({ kind: "crate", obj: c.obj, blockers: [block(at.x, at.z, 0.6, true, true, "boss-crate")], x: at.x, z: at.z, r: 0.6 });
-  } else { c.obj.removeFromParent(); burst(at.clone().setY(at.y + 0.6), 12, "#b88a52", 1.2); }
+    f.breakables.push({ kind: "crate", obj: c.obj, blockers: [keep], x: at.x, z: at.z, r: 0.6 });
+    return;
+  }
+  c.obj.removeFromParent(); burst(at.clone().setY(at.y + 0.6), 12, "#b88a52", 1.2);
 }
 function phaseShift(f: Fight, e: Enemy, phase: number) {
   G.stage.trauma = Math.min(1, G.stage.trauma + 0.55); sfx("roar"); hideDecals(f);

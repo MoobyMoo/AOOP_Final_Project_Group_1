@@ -74,7 +74,12 @@ window.__makeBossCtl = (kind, opts) => {
     }
     // ---- spacing: skilled keeps 6-8 u with a prop behind it (charge bait); facetank holds 4-5 u
     if (!moving) {
-      if (kind === 'facetank') { if (dBoss > 9 || !g.los(me.x, me.z, b.x, b.z)) input.move = [(b.x - me.x) / dBoss, (b.z - me.z) / dBoss]; } /* stands its ground */ else if (b.state === 'stunned' && dBoss < 4.5 && targetIsBoss) {
+      if (kind === 'facetank') { if (dBoss > 9 || !g.los(me.x, me.z, b.x, b.z)) input.move = [(b.x - me.x) / dBoss, (b.z - me.z) / dBoss]; } /* stands its ground */ else if (b.guarded && b.phase === 2 && [...escorts, ...hired].length) {
+        // he's supervising, guarded: go and deal with his help (close to 8 u of the nearest, keep moving so the pistols miss)
+        const near = [...escorts, ...hired].sort((l, r) => dist(me, l.p) - dist(me, r.p))[0], dn = dist(me, near.p);
+        if (dn > 8 || !g.los(me.x, me.z, near.p.x, near.p.z)) input.move = [(near.p.x - me.x) / dn, (near.p.z - me.z) / dn];
+        else { const s = Math.sin(G.raidT * 1.3) > 0 ? 1 : -1; input.move = [-(near.p.z - me.z) / dn * s, (near.p.x - me.x) / dn * s]; }
+      } else if (b.state === 'stunned' && dBoss < 4.5 && targetIsBoss) {
         if (dBoss > 2.2) input.move = [(b.x - me.x) / dBoss, (b.z - me.z) / dBoss];
       } else {
         const anchors = [...STATIC_BAIT.map(([x, z]) => ({ x, z })), ...(b.props ?? [])].filter(p => dist(p, b) > 7 && dist(p, b) < 15);
