@@ -8,7 +8,7 @@ if (new URL(base).port === "5318") throw new Error("port 5318 belongs to the own
 const b = await chromium.launch({ executablePath: "/usr/bin/chromium", args: ["--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist"] });
 const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
 const errs = []; p.on("pageerror", (e) => errs.push(String(e)));
-await p.goto(`${base}/game.html?fresh=1&raid=1&peace=1`); await p.waitForFunction(() => window.__g?.world?.(), null, { timeout: 90000 }); await p.waitForTimeout(2500);
+await p.goto(`${base}/game.html?fresh=1&raid=1&peace=1&dev=1`); await p.waitForFunction(() => window.__g?.world?.() && window.__ui, null, { timeout: 90000 }); await p.waitForTimeout(2500);
 await p.mouse.click(640, 300);
 const ev = (f, a) => p.evaluate(f, a);
 const gate = (id) => ev((id) => { const g = window.__g.gates.find((q) => q.id === id); return g && { x: g.x, z: g.z, nx: g.nx, nz: g.nz, open: g.open }; }, id);
@@ -28,7 +28,10 @@ const side = (g, k) => [g.x + g.nx * k, g.z + g.nz * k];
 // 2) a locked door: stays shut without its key, opens with it
 { const id = "radio:radio_door", g = await gate(id); await tp(...side(g, 1.3));
   await p.keyboard.press("e"); await p.waitForTimeout(500); const shut = !(await gate(id)).open;
-  await ev(() => window.__g.G.pack.push("radio_key")); await p.keyboard.press("e"); await p.waitForTimeout(500);
+  // items are owned instances since the settlement work, so the key goes in through own()
+  await ev(() => window.__g.G.pack.push(window.__ui.own("radio_key")));
+  await p.keyboard.press("e");
+  await p.waitForTimeout(500);
   check("locked door refuses without the key", shut); check("locked door opens with the Radio Shack Key", (await gate(id)).open); }
 // 3) breakables: the ferry's stern boards and the cellblock's cracked wall, with the briefcase
 for (const [id, k, hits] of [["hull-boards", -1.25, 6], ["cellblock:brk0", -1.3, 11]]) {
