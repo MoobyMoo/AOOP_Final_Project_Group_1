@@ -28,8 +28,12 @@ if (QS.get("pcf") !== "vogel") {
   }
 }
 /** key and camera-side fill (?sun= and ?bounce= override). The fill came down from 1.6 so props keep a shaded side; the
- *  sun went 6.0 -> 6.3 to hold the ground where it was (lumastats: colony p50 145, camp clip 0.3%, same as before). */
-export const SUN = 6.3, BOUNCE = 1.1;
+ *  sun went 6.0 -> 6.3 to hold the ground where it was (lumastats: colony p50 145, camp clip 0.3%, same as before).
+ *  Ground tune (after track C): the canopy cookie that track C replaced with clouds had been taking about a quarter off
+ *  the direct sun on average, so without it the open ground read milky (Palm Edge p50 106 -> 137). Sun 6.3 -> 5.2 and
+ *  the bounce 1.1 -> 0.75 put the light back near master's average and give actors and props a firmer shaded side;
+ *  world/terrain.ts GROUND_LOOK does the rest on the ground itself. */
+export const SUN = 5.2, BOUNCE = 0.75;
 
 export class Stage {
   renderer: THREE.WebGLRenderer;

@@ -94,7 +94,10 @@ function normalise(geo: THREE.BufferGeometry, mat: MatId, glow: number, m?: THRE
 //    them) and a per-asset value wobble, so a stack of crates isn't one swatch
 type Grade = { h?: number; hk?: number; s?: number; l?: number };
 const GRADE: Record<string, Grade> = {
-  crate_wood: { h: 0.075, hk: 0.5, s: 1.3, l: 1.1 }, crate_wood_b: { h: 0.075, hk: 0.5, s: 1.3, l: 1.1 }, crate_stack: { h: 0.075, hk: 0.4, s: 1.25, l: 1.08 },
+  // wood crates rich and a touch deep (they sat on light dirt and paths at 1.1; ground-tune pass): amber, not tan
+  crate_wood: { h: 0.075, hk: 0.5, s: 1.4, l: 0.9 }, crate_wood_b: { h: 0.075, hk: 0.5, s: 1.4, l: 0.9 }, crate_stack: { h: 0.075, hk: 0.4, s: 1.25, l: 1.0 },
+  // loot containers carry the richest colour in the scene, so they read off sunlit grass and dirt alike (ground-tune pass)
+  ...Object.fromEntries(["cont_weapon", "cont_food", "cont_ammo", "cont_parts", "cont_medical", "cont_lunchbox", "cont_toolbox", "cont_medcabinet", "cont_safe", "cont_trash", "cont_sack", "cont_jacket", "crate_green", "crate_gold"].map((k) => [k, { s: 1.45, l: 0.85 }])),
   barrel_wood: { h: 0.035, hk: 0.45, s: 1.25, l: 1.04 }, barrel_rust: { s: 1.15 }, barrel_teal: { s: 1.1 },
 };
 const AGED = /^(crate_|barrel_|sack|ammo_box|banana_stash|satchel|bedroll|log_bench|cart|wheelbarrow|toolbox|lockbox|crate)/;

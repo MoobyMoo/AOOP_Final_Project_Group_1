@@ -1,9 +1,10 @@
 // G1.5 council fix round, track C (light, grounding, visibility): before/after frames at the council's camera positions
 // and the hero-visibility measure.
 //   node tools/g15/trackc.mjs <outdir> [part,...] [--q "extra=query"]     BASE=http://127.0.0.1:5352 (never 5318 or 5340)
-// parts: areas tut croc boar notice spots boss vault
+// parts: areas ground tut croc boar notice spots boss vault
 //   areas  the council's area tour spots (tools/g15/council.mjs): beach, Palm Edge, plantation yard, mangrove, the two
 //          grotto halls (their file names match the packet's g01, g02, g05, g09, g12, g13)
+//   ground the five open areas with hero and loot masks (tools/g15/popstats.py reads them)
 //   tut    the first (tutorial) raid at Barney's crate, where v15b lost the hero behind the crate and a palm
 //   croc   the mangrove croc ambush at the jetty edge (g09b): frames through its windup and bite
 //   boar   the boar windup in the palm grove (c04): the telegraph at onset, mid-windup and in the charge
@@ -91,6 +92,44 @@ if (want("areas")) {
   await ev(p, () => { window.__ui.visitors.pirateAt = null; }); await p.addStyleTag({ content: QUIET });
   for (const [name, x, z] of [["g01_exile_beach", -22, 104.5], ["g02_palm_edge", 1, 73], ["g05_plantation_yard", 4, 19], ["g09_mangrove", 44, 63], ["g12_grotto_hall", 170, 27], ["g13_root_chamber", 154, -22]]) {
     await tpNear(p, x, z); await p.mouse.move(W * 0.62, H * 0.42); await p.waitForTimeout(2600); await settle(p); await shot(p, name, 300);
+  }
+  await p.ctx.close();
+}
+
+// ================================================================ ground: the open areas, with actor and loot masks
+// The judged open ground (beach, Palm Edge, the plantation yard, the mangrove, the foreman's yard) at the council's
+// spots (and three spots 3 u round each), plus <name>_mask.png: the hero in red, loot containers in green and enemies in
+// blue, as drawn (what shows of them). A script
+// (tools/g15/popstats.py) compares those pixels with the ground ring round them: does the actor pop off the ground?
+const masks = (p, file) => ev(p, () => {
+  const g = window.__g, G = g.G, st = G.stage, r = st.renderer, scene = st.scene, cam = st.camera;
+  const RT = st.composer.inputBuffer.constructor; let Basic = null;
+  scene.traverse((o) => { if (!Basic && o.isMesh && o.material?.isMeshBasicMaterial) Basic = o.material.constructor; });
+  const red = new Basic({ color: 0xff0000, fog: false, toneMapped: false }), green = new Basic({ color: 0x00ff00, fog: false, toneMapped: false }), blue = new Basic({ color: 0x0000ff, fog: false, toneMapped: false });
+  const w = r.domElement.width, h = r.domElement.height, rt = new RT(w, h), buf = new Uint8Array(w * h * 4), swaps = [], hid = [];
+  scene.traverse((o) => { if ((o.isSprite || o.isPoints || o.isLine || o.name === "telegraphLane") && o.visible) { o.visible = false; hid.push(o); } });
+  G.rig.root.traverse((o) => { if (o.isMesh) { swaps.push([o, o.material]); o.material = red; } });
+  for (const c of G.crates ?? []) c.obj?.traverse((o) => { if (o.isMesh) { swaps.push([o, o.material]); o.material = green; } });
+  for (const e of G.enemies) if (!e.down && e.rig.root.visible) e.rig.root.traverse((o) => { if (o.isMesh && !o.isSprite) { swaps.push([o, o.material]); o.material = blue; } });
+  r.setRenderTarget(rt); r.clear(); r.render(scene, cam); r.readRenderTargetPixels(rt, 0, 0, w, h, buf); r.setRenderTarget(null);
+  for (const [o, m] of swaps) o.material = m; for (const o of hid) o.visible = true; rt.dispose(); red.dispose(); green.dispose(); blue.dispose();
+  const c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d"), img = x.createImageData(w, h);
+  for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) {
+    const i = ((h - 1 - yy) * w + xx) * 4, o = (yy * w + xx) * 4, R = buf[i], Gc = buf[i + 1], B = buf[i + 2];
+    img.data[o] = R > 230 && Gc < 25 && B < 25 ? 255 : 0; img.data[o + 1] = Gc > 230 && R < 25 && B < 25 ? 255 : 0; img.data[o + 2] = B > 230 && R < 25 && Gc < 25 ? 255 : 0; img.data[o + 3] = 255;
+  }
+  x.putImageData(img, 0, 0); return c.toDataURL("image/png");
+}).then((d) => fs.writeFileSync(file, Buffer.from(d.split(",")[1], "base64")));
+if (want("ground")) {
+  const p = await open("seed=4242"); await freeze(p);
+  await ev(p, () => { window.__ui.visitors.pirateAt = null; }); await p.addStyleTag({ content: QUIET });
+  for (const [name, x, z] of [["g01_exile_beach", -22, 104.5], ["g02_palm_edge", 1, 73], ["g05_plantation_yard", 4, 19], ["g08_foremans_yard", 1, 43], ["g09_mangrove", 44, 63]]) {
+    // the council's spot, then three more standing spots 3 u round it (one frame can catch a cloud or a lucky shadow)
+    for (const [k, [dx, dz]] of [[0, 0], [3, 0], [-1.5, 2.6], [-1.5, -2.6]].entries()) {
+      await tpNear(p, x + dx, z + dz); await p.mouse.move(W * 0.62, H * 0.42); await p.waitForTimeout(k ? 1600 : 2600); await settle(p);
+      const nm = k ? `${name}~${k}` : name; await shot(p, nm, 300); await masks(p, `${OUT}/${nm}_mask.png`);
+      (vis.ground ??= []).push({ spot: nm, ...(await visible(p, ["hero"])) });
+    }
   }
   await p.ctx.close();
 }
