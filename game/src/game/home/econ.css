@@ -115,3 +115,11 @@
 .roll3d .out{margin:4px 0 0;font:700 30px/1.1 var(--a-font)}
 @media (prefers-reduced-motion:reduce){#ui > .panel.result{transition:none}}
 #ui:has(> .roll3d) .mkt3,#ui:has(> .roll3d) .home-hint,#ui:has(> .roll3d) .q3-track{opacity:0}
+/* a material bill: have/need per material (research/look/vault/PROGRESSION.md section 3) */
+.mats3{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:3px}
+.mats3 .m3{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.mats3 .m3 b{font-weight:700}
+.mats3 .m3.short b{color:#ff8a6a}
+/* the market board's own plate (E at the board): the HUD card's rows, in the panel's flow */
+.panel .mkt3.inpanel{position:static;width:auto;padding:0;pointer-events:auto}
+.panel .lvl3 .lvact{display:inline-flex;gap:6px}

@@ -80,3 +80,33 @@ export function armchairModel(): THREE.Group {
   const rug = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.02, 20), mat("#8a5a3a", { rough: 1 })); rug.position.set(-0.1, 0.01, 0.35); rug.scale.set(1.2, 1, 0.8); rug.receiveShadow = true; g.add(rug);
   return g;
 }
+
+/** Supply Shelves (2 x 1 cells, front +z): a plank shelving unit with crates, rope coils and jars, a bit crooked. The
+ *  first storage build (research/look/vault/PROGRESSION.md) */
+export function shelvesModel(): THREE.Group {
+  const g = new THREE.Group(); g.name = "fac_shelf";
+  for (const x of [-0.9, 0.9]) for (const z of [-0.36, 0.3]) box(0.07, 1.9, 0.07, "#5e3f26", x, 0.95, z, g);
+  for (const [y, tilt] of [[0.18, 0], [0.82, 0.015], [1.46, -0.01], [1.92, 0]] as const) { const b = box(1.9, 0.05, 0.74, y === 1.92 ? "#6a482c" : "#8a6a42", 0, y, -0.03, g); b.rotation.z = tilt; }
+  const crate = (w: number, h: number, x: number, y: number, c: string) => { box(w, h, 0.5, c, x, y + h / 2, -0.05, g); box(w * 0.9, 0.03, 0.02, "#5a3e24", x, y + h * 0.55, 0.21, g); };
+  crate(0.55, 0.4, -0.5, 0.2, "#a07a4a"); crate(0.45, 0.32, 0.25, 0.2, "#957444"); crate(0.5, 0.38, 0.45, 0.85, "#8a6a42");
+  for (const [x, y] of [[-0.55, 0.85], [0.6, 1.49]] as const) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.06, 6, 14), mat("#b8954a")); r.rotation.x = Math.PI / 2; r.position.set(x, y + 0.06, 0); g.add(r); }
+  for (let i = 0; i < 3; i++) { const j = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.22, 10), new THREE.MeshStandardMaterial({ color: ["#c9a24a", "#7ab07a", "#d9b06a"][i], transparent: true, opacity: 0.85, roughness: 0.2 })); j.position.set(-0.2 + i * 0.22, 1.6, 0.05); g.add(j); }
+  return g;
+}
+/** the Market Board (2 x 1, front +z): a chalkboard on an easel frame, the Fence's prices chalked up, two arrows. Its
+ *  face is a canvas label (board_face) */
+export function marketBoardModel(): THREE.Group {
+  const g = new THREE.Group(); g.name = "fac_market";
+  for (const x of [-0.8, 0.8]) { const leg = box(0.08, 2.0, 0.08, "#5e3f26", x, 1.0, 0, g); leg.rotation.x = -0.08; }
+  box(0.08, 1.2, 0.08, "#5e3f26", 0, 0.6, -0.4, g).rotation.x = 0.45;
+  box(1.8, 1.1, 0.06, "#6a482c", 0, 1.35, 0.06, g);
+  const c = document.createElement("canvas"); c.width = 256; c.height = 160; const x = c.getContext("2d")!;
+  x.fillStyle = "#24302a"; x.fillRect(0, 0, 256, 160); x.strokeStyle = "rgba(240,236,220,0.85)"; x.fillStyle = "rgba(240,236,220,0.9)"; x.lineWidth = 3;
+  x.font = "700 22px Georgia, serif"; x.fillText("TODAY", 16, 30);
+  for (let i = 0; i < 4; i++) { const y = 56 + i * 26; x.font = "600 16px Georgia, serif"; x.fillText(["🍌", "🥥", "⚙", "🪢"][i], 18, y + 6); x.beginPath(); x.moveTo(52, y); x.lineTo(150 + (i % 2) * 20, y); x.stroke(); x.fillStyle = i % 2 ? "#e98a7a" : "#9adf8a"; x.fillText(i % 2 ? "▼" : "▲", 200, y + 6); x.fillStyle = "rgba(240,236,220,0.9)"; }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(1.64, 0.98), new THREE.MeshStandardMaterial({ map: t, roughness: 0.95 })); face.position.set(0, 1.35, 0.095); face.name = "board_face"; g.add(face);
+  box(1.9, 0.06, 0.16, "#8a6a42", 0, 0.78, 0.12, g); // chalk ledge
+  box(0.12, 0.03, 0.03, "#f3ead6", 0.5, 0.82, 0.14, g);
+  return g;
+}

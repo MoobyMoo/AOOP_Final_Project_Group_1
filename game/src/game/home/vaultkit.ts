@@ -53,6 +53,31 @@ export function vaultModel(name: string): THREE.Group {
   return g;
 }
 
+/** part of a vault asset: only the triangles whose centre x (model space) passes keep(x), and only the part nodes
+ *  keepPart(name) wants. The locker and mirror share one kit asset (fac_locker): the lockers start in the vault, the
+ *  mirror is a build (research/look/vault/PROGRESSION.md) */
+export function vaultModelSplit(name: string, keep: (x: number) => boolean, keepPart: (node: string) => boolean): THREE.Group {
+  const b = asset(name), g = new THREE.Group(); g.name = name;
+  const by = new Map<string, THREE.BufferGeometry[]>();
+  for (const p of b.pieces) {
+    const src = p.geo.index ? p.geo.toNonIndexed() : p.geo, pos = src.getAttribute("position"), tris: number[] = [];
+    for (let t = 0; t < pos.count; t += 3) if (keep((pos.getX(t) + pos.getX(t + 1) + pos.getX(t + 2)) / 3)) tris.push(t);
+    if (!tris.length) continue;
+    const out = new THREE.BufferGeometry();
+    for (const [k, a] of Object.entries(src.attributes)) {
+      const at = a as THREE.BufferAttribute, arr = new (at.array.constructor as Float32ArrayConstructor)(tris.length * 3 * at.itemSize);
+      tris.forEach((t, i) => { for (let v = 0; v < 3; v++) for (let c = 0; c < at.itemSize; c++) arr[(i * 3 + v) * at.itemSize + c] = at.array[(t + v) * at.itemSize + c]; });
+      out.setAttribute(k, new THREE.BufferAttribute(arr, at.itemSize, at.normalized));
+    }
+    (by.get(p.mat) ?? by.set(p.mat, []).get(p.mat)!).push(out);
+  }
+  for (const [id, geos] of by) { const m = new THREE.Mesh(geos.length === 1 ? geos[0] : mergeGeometries(geos, false)!); m.name = `${name}__${id}`; dress(m, id); g.add(m); }
+  for (const c of [...b.parts.root.children]) if (!keepPart(c.name)) c.removeFromParent();
+  b.parts.root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) dress(m, (o.userData.mat as string) ?? "matte"); });
+  g.add(b.parts.root);
+  return g;
+}
+
 // ---------------------------------------------------------------- the room shell
 export const X0 = AREA.minX - 0.5, X1 = AREA.maxX + 0.5, Z0 = AREA.minZ - 0.5, Z1 = AREA.maxZ + 0.5;
 /** the back (north) wall from x = X0 east, and the side (east) wall from z = Z0 south: W wall 2 m, P pilaster 1 m,

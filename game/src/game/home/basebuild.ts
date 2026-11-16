@@ -12,8 +12,8 @@ import {
   AREA, CATALOG, STARTERS, anchorAt, build, canBuild, cellsOf, centreOf, checkPlace, defOf, frontRow, move, packUp, rotFoot, tokens, builtCount,
   type FacilityDef, type Item,
 } from "./facilities";
-import { buildShell, sconce, vaultModel, SCONCES_N, SCONCES_E } from "./vaultkit";
-import { radioDeskModel, armchairModel } from "../story/props";
+import { buildShell, sconce, vaultModel, vaultModelSplit, SCONCES_N, SCONCES_E } from "./vaultkit";
+import { radioDeskModel, armchairModel, shelvesModel, marketBoardModel } from "../story/props";
 import { lineModel, fenceProps } from "./factory-models";
 import { isLine } from "./factory";
 
@@ -32,6 +32,16 @@ type Spinner = { o: THREE.Object3D; axis: "x" | "z"; speed: number; power: boole
 export function facilityModel(id: string): THREE.Group {
   if (id === "radio") return radioDeskModel();
   if (id === "armchair") return armchairModel(); // Uncle Barney's corner (story/props.ts) // the Radio Operator's desk is procedural (story/props.ts), not in the vault kit
+  if (id === "shelf") return shelvesModel();
+  if (id === "market") return marketBoardModel();
+  // the kit's fac_locker is two lockers and a cheval mirror in one asset: the lockers start in the vault (2 cells, model
+  // x -1.5..0.2 re-centred), the mirror is a build (1 cell, model x 0.3..1.5 re-centred)
+  if (id === "locker" || id === "mirror") {
+    const g = new THREE.Group(); g.name = `fac_${id}`;
+    try { const m = vaultModelSplit("fac_locker", (x) => id === "locker" ? x < 0.25 : x >= 0.25, (n) => id === "mirror" ? n === "mirror_glass" : n !== "mirror_glass"); m.position.x = id === "locker" ? 0.65 : -0.86; g.add(m); }
+    catch (e) { console.warn(`facility model ${id}: vault kit missing, blockout`, e); }
+    if (g.children.length) return g;
+  }
   if (isLine(id)) return lineModel(id); // factory lines: the vault kit's fac_<id>, with their own moving parts (home/factory-models.ts)
   const g = new THREE.Group(); g.name = `fac_${id}`;
   try {

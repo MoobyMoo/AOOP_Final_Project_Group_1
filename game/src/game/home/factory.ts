@@ -22,7 +22,7 @@ import { CALIBERS, type Caliber } from "../combat/guns";
 import { TITLE, titleReason } from "../core/networth";
 import { credit, debit, econ, note, title, type LineState } from "../core/wallet";
 import { wantedItems } from "../core/quests";
-import { has, type FacilityId } from "./facilities";
+import { has, matsOk, takeMats, type FacilityId, type Mats } from "./facilities";
 
 export type LineId = Extract<FacilityId, "ripen" | "bottler" | "scrappress" | "coupon">;
 export type LineDef = {
@@ -31,16 +31,17 @@ export type LineDef = {
   inputs: Record<string, number>;
   /** ... and these arrive on the tray (items, cash, rounds) */
   out: Record<string, number>; cash?: number; rounds?: { caliber: Caliber; n: number };
-  /** tier 2 and tier 3: banana cost and the title each needs */
-  upgrade: readonly [number, number]; upgradeTitle: readonly [number, number];
+  /** tier 2 and tier 3: banana cost, raid materials (research/look/vault/PROGRESSION.md section 3) and the title each needs.
+   *  Paid at once: no timer */
+  upgrade: readonly [number, number]; upgradeMats: readonly [Mats, Mats]; upgradeTitle: readonly [number, number];
 };
 /** the lines. Margins are slim on purpose (npm run sim "Factory" holds the value-add cap): base values in, a bit
  *  more out */
 export const LINES: readonly LineDef[] = [
-  { id: "ripen", verb: "ripens", inputs: { banana: 2 }, out: { premium_bunch: 1 }, upgrade: [150, 300], upgradeTitle: [TITLE.associate, TITLE.manager] },
-  { id: "bottler", verb: "bottles", inputs: { banana: 2, coconut: 1 }, out: { smoothie: 2 }, upgrade: [180, 360], upgradeTitle: [TITLE.associate, TITLE.manager] },
-  { id: "scrappress", verb: "presses", inputs: { old_gear: 1, spring: 1, scrap_tin: 1 }, out: { machine_parts: 1 }, rounds: { caliber: "ammo_rifle", n: 10 }, upgrade: [260, 520], upgradeTitle: [TITLE.manager, TITLE.seniorManager] },
-  { id: "coupon", verb: "prints", inputs: { paper: 3, ink: 1 }, out: {}, cash: 22, upgrade: [400, 800], upgradeTitle: [TITLE.seniorManager, TITLE.director] },
+  { id: "ripen", verb: "ripens", inputs: { banana: 2 }, out: { premium_bunch: 1 }, upgrade: [150, 300], upgradeMats: [{ plank: 2, honey_pot: 1 }, { honey_pot: 2, old_gear: 1 }], upgradeTitle: [TITLE.associate, TITLE.manager] },
+  { id: "bottler", verb: "bottles", inputs: { banana: 2, coconut: 1 }, out: { smoothie: 2 }, upgrade: [180, 360], upgradeMats: [{ empty_bottle: 2, spring: 1 }, { empty_bottle: 2, old_gear: 1 }], upgradeTitle: [TITLE.associate, TITLE.manager] },
+  { id: "scrappress", verb: "presses", inputs: { old_gear: 1, spring: 1, scrap_tin: 1 }, out: { machine_parts: 1 }, rounds: { caliber: "ammo_rifle", n: 10 }, upgrade: [260, 520], upgradeMats: [{ old_gear: 2, scrap_tin: 2 }, { machine_parts: 2, old_gear: 2 }], upgradeTitle: [TITLE.manager, TITLE.seniorManager] },
+  { id: "coupon", verb: "prints", inputs: { paper: 3, ink: 1 }, out: {}, cash: 22, upgrade: [400, 800], upgradeMats: [{ paper: 3, ink: 1 }, { paper: 4, ink: 2 }], upgradeTitle: [TITLE.seniorManager, TITLE.director] },
 ];
 export const lineOf = (id: string) => LINES.find((l) => l.id === id);
 export const isLine = (id: string): id is LineId => !!lineOf(id);
@@ -102,17 +103,21 @@ export function collectLine(save: SaveV1, id: LineId, claim: (s: SaveV1) => void
   if (rounds && def.rounds) save.ammo[def.rounds.caliber] += rounds;
   return { items, cash, rounds };
 }
-export function canUpgrade(save: SaveV1, id: LineId): { ok: boolean; reason: string; cost: number } {
+export function canUpgrade(save: SaveV1, id: LineId): { ok: boolean; reason: string; cost: number; mats: Mats } {
   const def = lineOf(id)!, st = lineState(save, id);
-  if (st.tier >= 3) return { ok: false, reason: "Top tier", cost: 0 };
-  const cost = def.upgrade[st.tier - 1], need = def.upgradeTitle[st.tier - 1];
-  if (title(save) < need) return { ok: false, reason: titleReason(need), cost };
-  if (save.money < cost) return { ok: false, reason: `Needs 🍌 ${cost}`, cost };
-  return { ok: true, reason: "", cost };
+  if (st.tier >= 3) return { ok: false, reason: "Top tier", cost: 0, mats: {} };
+  const cost = def.upgrade[st.tier - 1], mats = def.upgradeMats[st.tier - 1], need = def.upgradeTitle[st.tier - 1];
+  if (title(save) < need) return { ok: false, reason: titleReason(need), cost, mats };
+  if (save.money < cost) return { ok: false, reason: `Needs 🍌 ${cost}`, cost, mats };
+  if (!matsOk(save, mats)) return { ok: false, reason: "Needs materials", cost, mats };
+  return { ok: true, reason: "", cost, mats };
 }
+/** pay the next tier: bananas and materials in one step, or nothing */
 export function upgradeLine(save: SaveV1, id: LineId): boolean {
   const can = canUpgrade(save, id); if (!can.ok) return false;
-  if (!debit(save, "lineUpgrade", can.cost, { note: `${id} tier ${lineState(save, id).tier + 1}` })) return false;
+  const tier = lineState(save, id).tier + 1;
+  if (!debit(save, "lineUpgrade", can.cost, { note: `${id} tier ${tier}` })) return false;
+  const used = takeMats(save, can.mats); if (used.length) note(save, "lineUpgrade", { in: used, note: `${id} tier ${tier} materials` });
   lineState(save, id).tier++; return true;
 }
 /** pause / resume a line (a paused line keeps its tray and skips runs) */

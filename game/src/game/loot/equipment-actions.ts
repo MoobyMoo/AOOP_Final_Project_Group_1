@@ -121,9 +121,10 @@ export function repair(slot: WearSlot): boolean {
   G.save.gear[slot] = fmtInst(inst); G.gear = { ...G.save.gear };
   refreshEquipment(); save(G.save); return true;
 }
-export function repairAll(): number {
+/** repair everything worn and stored; factor = the workbench's price factor by level (home/facilities.ts repairFactor) */
+export function repairAll(factor = 1): number {
   if (G.scene !== "bunker") return 0;
-  const cost = [...Object.values(G.save.gear), ...G.save.locker].reduce<number>((total, inst) => total + (inst ? repairCost(inst) : 0), 0);
+  const cost = Math.ceil([...Object.values(G.save.gear), ...G.save.locker].reduce<number>((total, inst) => total + (inst ? repairCost(inst) : 0), 0) * factor);
   if (!cost || !debit(G.save, "repair", cost, { note: "all" })) return 0;
   for (const slot of SLOTS) if (G.save.gear[slot] && repairCost(G.save.gear[slot]!) > 0) G.save.gear[slot] = fmtInst(G.save.gear[slot]!);
   G.save.locker = G.save.locker.map(inst => repairCost(inst) > 0 ? fmtInst(inst) : inst); G.gear = { ...G.save.gear };
