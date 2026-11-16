@@ -11,9 +11,22 @@ const p = await b.newPage({ viewport: { width: 1470, height: 956 }, deviceScaleF
 const HOME = process.env.SCENE === "bunker";
 if (HOME) {
   await p.goto(`${BASE}/game.html?fresh=1&dev&dpr=2&prof=1${extra}`); await p.waitForFunction(() => window.__G?.save && window.__g?.home, null, { timeout: 90000 });
-  await p.evaluate(() => localStorage.setItem("bv_g1", JSON.stringify({ ...window.__G.save, lookDone: true, money: 5000, salMovedIn: true, upgrades: { mag: 1, pack: 1, heart: 1 }, trophies: ["golden_banana", "banana_idol", "brass_compass"] })));
-  await p.goto(`${BASE}/game.html?dev&dpr=2&prof=1${extra}`); await p.waitForFunction(() => window.__G?.scene === "bunker" && window.__g?.home, null, { timeout: 90000 });
-  await p.evaluate(() => { const B = window.__g.home.build; B.open(); for (const [id, x, z, r] of [["fence", -13, -12, 0], ["bench", 6, -12, 0], ["sal", 10, -12, 0], ["trophy", 16, -4, 3], ["med", -14, 4, 0], ["stash", -9, 8, 0], ["stash", -5, 8, 0], ["generator", 12, 6, 0], ["press", 8, 6, 0], ["desk", -2, 3, 0], ["plant", 4, 4, 0], ["plant", 5, 4, 0], ["plant", 14, -2, 0]]) { B.choose(id); B.confirmAt(x, z, r); } B.close(); });
+  // the built-up vault as a saved layout (research/look/vault/PROGRESSION.md: builds cost materials now; an old
+  // layout's Fence and Sal become arrivals already seen), so the measured scene matches the earlier runs
+  const LAYOUT = [
+    ["fence", -13, -12, 0], ["bench", 6, -12, 0], ["sal", 10, -12, 0], ["trophy", 16, -4, 3], ["med", -14, 4, 0],
+    ["stash", -9, 8, 0], ["stash", -5, 8, 0], ["generator", 12, 6, 0], ["press", 8, 6, 0], ["desk", -2, 3, 0],
+    ["plant", 4, 4, 0], ["plant", 5, 4, 0], ["plant", 14, -2, 0],
+  ];
+  await p.evaluate((L) => {
+    const items = L.map(([def, x, z, r], i) => ({ uid: i + 1, def, x, z, r }));
+    const base = { v: 1, next: items.length + 1, tokens: {}, items };
+    const trophies = ["golden_banana", "banana_idol", "brass_compass"], upgrades = { mag: 1, pack: 1, heart: 1 };
+    const s = { ...window.__G.save, lookDone: true, money: 5000, salMovedIn: true, upgrades, trophies, base };
+    localStorage.setItem("bv_g1", JSON.stringify(s));
+  }, LAYOUT);
+  await p.goto(`${BASE}/game.html?dev&dpr=2&prof=1${extra}`);
+  await p.waitForFunction(() => window.__G?.scene === "bunker" && window.__g?.home, null, { timeout: 90000 });
   await p.waitForTimeout(3000);
 } else { await p.goto(`${BASE}/game.html?fresh=1&raid=1&dpr=2&prof=1${extra}`); await p.waitForFunction(() => window.__g?.G?.scene === "raid", null, { timeout: 90000 }); await p.waitForTimeout(4000); }
 await p.evaluate(() => { window.__ft = []; let last = performance.now(); const f = (t) => { window.__ft.push(t - last); last = t; requestAnimationFrame(f); }; requestAnimationFrame(f); });
