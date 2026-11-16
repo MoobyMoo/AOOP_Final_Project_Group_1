@@ -23,10 +23,10 @@ export const BOSS = {
   id: 'plantation-foreman', name: 'Foreman Knucklebark', title: 'Plantation Payroll',
   hp: 880, reaction: 0.3,
   /** where you hit him matters more than what you hit him with: the head is bare (x1); the plates on his chest and
-   *  arms take 60% off body hits from his front 140 degrees; his back and flanks take 15% off; the briefcase 30% off
+   *  arms are armour 3 on his front 140 degrees (60% off, 50% off for pen 1); his back, flanks and skull armour 0.35 (15% off, none at pen 1); the briefcase 30% off
    *  anywhere. A stunned foreman's plates hang loose: x1.5 on everything (BOSS_FINDINGS: Duckov armour 2/(A+2) at A=3
    *  is 0.4, the front plate factor). Shots that glance off the plates fill the stagger meter at 30% */
-  plates: { front: 0.6, back: 0.15, head: 0.15, briefcase: 0.3, arc: 70 * Math.PI / 180 }, guarded: 0.3, staggerLock: 6, bodyMitigation: 0.3, sight: 22, hearing: 1.5, escortHp: 75, leash: 30,
+  plates: { front: 3, back: 0.35, head: 0.35, briefcase: 0.3, arc: 70 * Math.PI / 180 }, guarded: 0.3, staggerLock: 6, bodyMitigation: 0.3, sight: 22, hearing: 1.5, escortHp: 75, leash: 30,
   /** chase speed per phase, u/s (the bandit's 4.4 x 1.15, then x1.25 enraged); the hero walks 4.6, sprints 6.6 */
   speed: [5.06, 5.06, 5.6] as ByPhase,
   /** HP fractions where phase 2 and 3 start; his last words at 10% */
@@ -109,21 +109,24 @@ export function windupTime(attack: BossAttack, phase: BossPhase, combo = false):
   if (attack === 'charge') return BOSS.charge.aim[phase - 1] + BOSS.charge.lock;
   return BOSS.toss.windup;
 }
-/** combat.ts damage hook: the plates take 60% off front body hits (15% off his back, 15% off his thick skull), a
+/** combat.ts damage hook: the plates take 60% off front body hits (15% off his back and his thick skull; penetration cuts through), a
  *  stunned foreman takes 1.25x with the plates hanging loose, a supervising one (phase 2 opening, behind his crates)
  *  takes 0.3x, and every hit fills the stagger meter (not while he is mid-charge, mid-roar, down, or within 6 s of a
  *  stagger) */
-export function bossDamage(enemy: { tag?: string; state?: string; face?: number; hp?: number }, damage: number, hit: 'head' | 'body' = 'body', by = 'pistol', dir?: { x: number; z: number }): number {
+/** Duckov's armour rule (BALANCE_RANGES: 2/(A+2), penetration subtracts from A): plates are armour 3 on his front
+ *  (0.4 at pen 0, 0.5 for the Kingpin's pen 1), 0.35 on his back and skull (0.85, gone at pen 1) */
+export const plateFactor = (armor: number, pen = 0) => 2 / (Math.max(0, armor - pen) + 2);
+export function bossDamage(enemy: { tag?: string; state?: string; face?: number; hp?: number }, damage: number, hit: 'head' | 'body' = 'body', by = 'pistol', dir?: { x: number; z: number }, pen = 0): number {
   if (!isBoss(enemy)) return damage;
   const brain = brains.get(enemy);
   let n = damage, plated = false;
   if (brain?.state === 'stunned') n *= BOSS.stunBonus;
   else if (by === 'briefcase') n *= 1 - BOSS.plates.briefcase;
-  else if (hit === 'head') n *= 1 - BOSS.plates.head;
+  else if (hit === 'head') n *= plateFactor(BOSS.plates.head, pen);
   else {
     // the shot comes from -dir; inside his front arc it meets the plates
     const front = !dir || enemy.face === undefined || -(dir.x * Math.sin(enemy.face) + dir.z * Math.cos(enemy.face)) / (Math.hypot(dir.x, dir.z) || 1) > Math.cos(BOSS.plates.arc);
-    n *= 1 - (front ? BOSS.plates.front : BOSS.plates.back);
+    n *= plateFactor(front ? BOSS.plates.front : BOSS.plates.back, pen);
     if (brain && front) brain.plated++;
     plated = front;
   }

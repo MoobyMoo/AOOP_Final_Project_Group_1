@@ -217,7 +217,7 @@ export function damage(e: Enemy, n: number, by: "pistol" | "briefcase" | "slam" 
   }
   const raw = n;
   if (e.armed?.faction === 'hired' && e.gear) n = protectFactionHit(e.gear, n, head);
-  n = Math.max(1, Math.round(bossDamage(e, n, head ? "head" : "body", by, dir)));
+  n = Math.max(1, Math.round(bossDamage(e, n, head ? "head" : "body", by, dir, by === "pistol" ? GUN.pen ?? 0 : 0)));
   const armoured = n < raw; // a helmet, a plate or the Foreman's hide took some of it: the protected-hit confirm
   e.hp -= n; e.flash = FEEL.flash; e.hitAt = G.raidT;
   const player = by === "pistol" || by === "briefcase", kill = e.hp <= 0;
