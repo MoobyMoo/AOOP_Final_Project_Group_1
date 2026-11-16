@@ -48,7 +48,9 @@ check(bossMarker(brain, { x: 0, z: 0 }).kind === 'danger-area', 'static marker b
 stepBoss(brain, view(), 0.01);
 check(st(brain) === 'notice', 'reaction starts on sight');
 run(brain, view(), 0.28); check(st(brain) === 'notice', 'reaction not skipped');
-const first = run(brain, view(), 0.05);
+run(brain, view(), 0.05); check(st(brain) === 'roar' && brain.introduced, 'the first sighting plays the intro beat');
+run(brain, view(), BOSS.introTime - 0.1); check(st(brain) === 'roar', 'no attack during the intro');
+const first = run(brain, view(), 0.12);
 check(st(brain) === 'windup' && brain.attack === 'swipe', 'phase 1 opens with the swipe at close range');
 check(first.some(e => e.type === 'windup' && e.attack === 'swipe'), 'wind-up event (decal, bark, sound) before the hit');
 check(bossMarker(brain, { x: 2, z: 3 }).x === 2, 'spotted marker moves');
