@@ -160,7 +160,8 @@ export function enterBunker(deploy: (req: DeployRequest) => void, mirror: () => 
 export function leaveBunker() { stopFactoryHums(); closeBuild(); closePanel(); clearBarks(); tutorialLeaveVault(); squish = 1; lift = 0; G.rig?.root.scale.setScalar(1); // the raid shares the rig: undo the pod's stretch
   // back to the raid's own light (stage.ts SUN and BOUNCE): this used to restore 6 and 1.6, the pre-G1-council fill, so
   // every raid entered from the vault ran brighter-flatter than a raid opened straight from the URL
-  const q = new URLSearchParams(location.search); U.uCloud.value = gfx.clouds ? CLOUD : 0; // the graphics preset may turn them off
+  const q = new URLSearchParams(location.search);
+  U.uCloud.value = gfx.clouds ? CLOUD : 0; // the graphics preset may turn them off
   G.stage.hemi.intensity = Number(q.get("fill") ?? 0.9); G.stage.sun.intensity = Number(q.get("sun") ?? SUN); G.stage.bounce.intensity = Number(q.get("bounce") ?? BOUNCE); }
 function drawHud() {
   const empty = !G.save.base.items.length;
