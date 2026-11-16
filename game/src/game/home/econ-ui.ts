@@ -20,9 +20,10 @@ import { itemType } from "../loot/instances";
 import { TIERS, TIER_KEYS, tierQuality } from "../loot/tiers";
 import { TITLES, titleName } from "../core/networth";
 import { econ, lifetime, markReviewed, pendingReview, title } from "../core/wallet";
-import { CATALOG, has } from "./facilities";
+import { CATALOG, has, matsRows, type Mats } from "./facilities";
+import { availableFor, reservedFor } from "../core/needs";
 import { LINES, canUpgrade, collectLine, feedable, isLine, lineOf, lineRate, lineState, recipeText, toggleLine, trayCap, trayBatches, upgradeLine, type LineId } from "./factory";
-import { unlocked } from "../core/quests";
+import { arrived, unlocked } from "../core/quests";
 import { WAGERS, STAKES, cancelWager, haulOffer, oddsLabel, payoutFor, placeWager, rollDouble, wagerOf, winChance, type Game } from "../core/gamble";
 import { LOCKBOXES, canOpen, isLockbox, lockboxOf, oddsRows, openLockbox } from "../loot/lockbox";
 import { marketMovers, marketPrice } from "../loot/market";
@@ -50,7 +51,21 @@ export function titleChipHtml() {
   const t = Math.min(title(G.save), G.save.econ?.reviewed ?? 0), next = TITLES[t + 1], due = title(G.save) > t;
   return `<span class="home-title" title="Net worth: lifetime bananas earned">${esc(titleName(t))}<small class="num">🍌 ${fmt(lifetime(G.save))}${due ? " · review due" : next ? ` / ${fmt(next.at)}` : ""}</small></span>`;
 }
+/** a material bill against the stash, one chip per material: icon, name, have/need (short ones marked). Data only; the
+ *  look is econ.css .mats3 (research/look/vault/PROGRESSION.md: show have/need clearly) */
+export function matsHtml(mats: Mats, sv = G.save) {
+  const rows = matsRows(sv, mats);
+  if (!rows.length) return "";
+  const chip = (r: { id: string; have: number; need: number }) => {
+    const cls = r.have < r.need ? "m3 short" : "m3", name = esc(itemDef(r.id).name);
+    const count = `<b class="num">${r.have}/${r.need}</b>`;
+    return `<span class="${cls}" data-item="${r.id}">${iconHtml(r.id, 18)}${name} ${count}</span>`;
+  };
+  return `<span class="mats3">${rows.map(chip).join("")}</span>`;
+}
+/** the market board on the vault HUD, once it's built (a Market Board facility: the Fence's job pays its blueprint) */
 export function marketBoardHtml() {
+  if (!has(G.save, "market")) return "";
   const movers = marketMovers(G.save);
   if (!movers.length) return "";
   return `<div class="mkt3"><i class="brk tl"></i><i class="brk br"></i><header><b>Black market</b><span>today's movers</span></header>${movers.map((m) => {
@@ -103,139 +118,37 @@ export function linePanelHtml(id: LineId) {
       : "");
   const tray = st.tray.length || st.cash || st.rounds;
   const groups = new Map<string, number>();
-  for (const i of st.tray) groups.set(itemType(i), (groups.get(itemType(i)) ?? 0) + countItems([i]));
-  return (
-    `` +
-    (`` +
-      `${head(
-        fac.name,
-        `Tier ` +
-          `${st.tier}` +
-          ` · ` +
-          `${rate}` +
-          ` batch` +
-          `${rate > 1 ? "es" : ""}` +
-          ` per raid` +
-          `${st.paused ? " · paused" : ""}`
-      )}`) +
-    `
-        <div class="line3" aria-label="` +
-    `${esc(`${r.in} makes ${r.out}`)}` +
-    `"><div class="lside"><em>In, per batch</em>` +
-    `${chips(def.inputs, true)}` +
-    `</div><div class="larrow">➜</div><div class="lside"><em>Out, per ` +
-    `batch</em>` +
-    `${outChips}` +
-    `</div></div>
-        <p class="dim lnote">Runs once after every raid ` +
-    `you finish, home safe or bonked: up to ` +
-    `${rate}` +
-    ` batch` +
-    `${rate > 1 ? "es" : ""}` +
-    `, fed from your stash (items a job still needs are kept back). ` +
-    `Your stash can feed ` +
-    `${feed}` +
-    ` now. It never makes anything without raided inputs.</p>
-        ` +
-    `<h4>Output tray <span class="q3-dim num">` +
-    `${batches}` +
-    ` of ` +
-    `${cap}` +
-    ` batches</span></h4>
-        ` +
-    `${
-      tray
-        ? `<div class="ltray">` +
-          `${[...groups]
-            .map(
-              ([t, n]) =>
-                `<span class="lchip" style="--rar:var(--rar-` +
-                `${itemDef(t).rarity}` +
-                `)">` +
-                `${iconHtml(t, 30)}` +
-                `<b class="num">×` +
-                `${n}` +
-                `</b></span>`
-            )
-            .join("")}` +
-          `${
-            st.cash
-              ? `<span class="lchip cash"><span class="emo">🍌</span><b ` +
-                `class="num">` +
-                `${st.cash}` +
-                `</b></span>`
-              : ""
-          }` +
-          `${
-            st.rounds
-              ? `<span class="lchip"><span class="emo">🔸</span><b class="num">×` + `${st.rounds}` + `</b></span>`
-              : ""
-          }` +
-          `</div>
-          <div class="actions"><button ` +
-          `data-econ="line:collect:` +
-          `${id}` +
-          `">Collect the tray</button></div>`
-        : `<p class="dim lnote">Empty. Finish a raid with ${esc(r.in)} in your stash.</p>`
-    }` +
-    `
-        ` +
-    `${batches >= cap ? `<p class="warn3 lnote">The tray is full: the line stalls until you collect.</p>` : ""}` +
-    `
-        <div class="rows" style="margin-top:12px">
-          <div ` +
-    `class="row"><b>` +
-    `${st.tier >= 3 ? "Top tier" : `Upgrade to tier ${st.tier + 1}`}` +
-    `</b><small>` +
-    (`` +
-      `${
-        st.tier >= 3
-          ? "Runs 3 batches per raid"
-          : `` +
-            `${lineRate({ tier: st.tier + 1, staff: st.staff })}` +
-            ` batches per raid` +
-            `${up.ok ? "" : `. ` + `${esc(up.reason)}`}`
-      }`) +
-    `</small>` +
-    (`` +
-      `${
-        st.tier >= 3
-          ? `<em class="act">Done</em>`
-          : `<button class="act" data-econ="line:up:` +
-            `${id}` +
-            `" ` +
-            `${up.ok ? "" : "disabled"}` +
-            `>🍌 ` +
-            `${up.cost}` +
-            `</button>`
-      }`) +
-    `</div>
-          <div class="row"><b>Staff</b><small>Nobody on the ` +
-    `line yet. Recruits will speed it up later.</small><em class="act ` +
-    `num">×` +
-    `${st.staff}` +
-    `</em></div>
-          <div class="row"><b>` +
-    `${st.paused ? "Paused" : "Running"}` +
-    `</b><small>` +
-    (`` +
-      `${
-        st.paused
-          ? "It keeps its tray and skips raids until you start it again"
-          : "Pause it to keep its inputs in your stash"
-      }`) +
-    `</small><button class="act ghost" data-econ="line:pause:` +
-    `${id}` +
-    `">` +
-    `${st.paused ? "Start" : "Pause"}` +
-    `</button></div>
-        </div>`
-  );
+  for (const inst of st.tray) {
+    groups.set(itemType(inst), (groups.get(itemType(inst)) ?? 0) + quantity(inst));
+  }
+  return `${head(fac.name, `Tier ${st.tier} · ${rate} batch${rate > 1 ? "es" : ""} per raid${st.paused ? " · paused" : ""}`)}
+    <div class="line3" aria-label="${esc(`${r.in} makes ${r.out}`)}"><div class="lside"><em>In, per batch</em>${chips(def.inputs, true)}</div><div class="larrow">➜</div><div class="lside"><em>Out, per batch</em>${outChips}</div></div>
+    <p class="dim lnote">Runs once after every raid you finish, home safe or bonked: up to ${rate} batch${rate > 1 ? "es" : ""}, fed from your stash (items a job still needs are kept back). Your stash can feed ${feed} now. It never makes anything without raided inputs.</p>
+    <h4>Output tray <span class="q3-dim num">${batches} of ${cap} batches</span></h4>
+    ${tray ? `<div class="ltray">${[...groups].map(([t, n]) => `<span class="lchip" style="--rar:var(--rar-${itemDef(t).rarity})">${iconHtml(t, 30)}<b class="num">×${n}</b></span>`).join("")}${st.cash ? `<span class="lchip cash"><span class="emo">🍌</span><b class="num">${st.cash}</b></span>` : ""}${st.rounds ? `<span class="lchip"><span class="emo">🔸</span><b class="num">×${st.rounds}</b></span>` : ""}</div>
+      <div class="actions"><button data-econ="line:collect:${id}">Collect the tray</button></div>` : `<p class="dim lnote">Empty. Finish a raid with ${esc(r.in)} in your stash.</p>`}
+    ${batches >= cap ? `<p class="warn3 lnote">The tray is full: the line stalls until you collect.</p>` : ""}
+    <div class="rows" style="margin-top:12px">
+      ${tierRowHtml(id, st, up)}
+      <div class="row"><b>Staff</b><small>Nobody on the line yet. Recruits will speed it up later.</small><em class="act num">×${st.staff}</em></div>
+      <div class="row"><b>${st.paused ? "Paused" : "Running"}</b><small>${st.paused ? "It keeps its tray and skips raids until you start it again" : "Pause it to keep its inputs in your stash"}</small><button class="act ghost" data-econ="line:pause:${id}">${st.paused ? "Start" : "Pause"}</button></div>
+    </div>`;
+}
+
+/** a line's next tier: its rate, why it's waiting, and its bill (bananas and materials, have/need); paid at once */
+function tierRowHtml(id: LineId, st: ReturnType<typeof lineState>, up: ReturnType<typeof canUpgrade>) {
+  const done = `<div class="row"><b>Top tier</b><small>Runs 3 batches per raid</small><em class="act">Done</em></div>`;
+  if (st.tier >= 3) return done;
+  const rate = lineRate({ tier: st.tier + 1, staff: st.staff }), why = up.ok ? "" : `. ${esc(up.reason)}`;
+  const pay = `<button class="act" data-econ="line:up:${id}" ${up.ok ? "" : "disabled"}>🍌 ${up.cost}</button>`;
+  const what = `<small>${rate} batches per raid${why}${matsHtml(up.mats)}</small>`;
+  return `<div class="row"><b>Upgrade to tier ${st.tier + 1}</b>${what}${pay}</div>`;
 }
 
 // ---------------------------------------------------------------- Sal's wagers (rows under his jobs)
 export function wagerRowsHtml() {
-  const sv = G.save; if (!has(sv, "sal")) return "";
+  const sv = G.save;
+  if (!arrived(sv, "sal")) return "";
   const w = econ(sv).wager, def = w && wagerOf(w.id), last = econ(sv).lastWager;
   const lastLine = last && last.raid === sv.settlements?.at(-1)?.id ? `<p class="wg3-last ${last.won ? "won" : "lost"}">Last raid: ${last.won ? `you called ${esc(wagerOf(last.id)?.short ?? "it")}. Paid 🍌 ${last.paid}.` : `${esc(wagerOf(last.id)?.short ?? "the bet")} didn't happen. Sal kept 🍌 ${last.stake}.`}</p>` : "";
   const riding = w && def ? `<div class="wg3-on"><b>On the books: 🍌 ${w.stake} on ${esc(def.short)}</b><small>Pays 🍌 ${payoutFor(def, w.stake)} if it happens. ${w.state === "placed" ? "The stake leaves your wallet when the pod launches." : "Riding on this raid."}</small>${w.state === "placed" ? `<button class="act ghost" data-econ="wager:cancel">Call it off</button>` : ""}</div>` : "";
@@ -243,7 +156,16 @@ export function wagerRowsHtml() {
 }
 
 // ---------------------------------------------------------------- the Fence: lockboxes and today's prices
-export const sellable = (sv = G.save) => sv.reserved.filter((i) => { const k = itemDef(i).kind; return k !== "key" && k !== "lockbox"; });
+/** what "Sell everything" takes: not keys or lockboxes, and not what an accepted job or your pinned plan still counts
+ *  on (core/needs.ts; DUCKOV_PLAYER_PAIN.md F1: a sale never silently eats reserved materials) */
+export function sellable(sv = G.save) {
+  return availableFor(sv, ["quest", "plan"], sv.reserved).filter((i) => {
+    const k = itemDef(i).kind;
+    return k !== "key" && k !== "lockbox";
+  });
+}
+/** the stash items held back from a sale */
+export const keptBack = (sv = G.save) => reservedFor(sv, ["quest", "plan"], sv.reserved);
 export function fenceCell(inst: string) {
   const d = itemDef(inst), p = marketPrice(G.save, inst), moved = p !== d.value;
   return (

@@ -199,7 +199,16 @@ export type SaveV1 = {
 };
 /** the vault's saved layout (Duckov BuildingManager save: building id, grid cell, rotation, tokens). x, z = the
  *  footprint's min-corner cell, r = quarter turns; tokens = facilities packed up into storage (placing one is free) */
-export type BaseLayout = { v: 1; next: number; items: { uid: number; def: string; x: number; z: number; r: 0 | 1 | 2 | 3 }[]; tokens: Record<string, number> };
+export type BaseLayout = {
+  v: 1 | 2;
+  next: number;
+  items: { uid: number; def: string; x: number; z: number; r: 0 | 1 | 2 | 3 }[];
+  tokens: Record<string, number>;
+  /** v2 (research/look/vault/PROGRESSION.md): a facility type's paid level (2 or 3; absent = 1) */
+  levels?: Record<string, number>;
+  /** the one pinned plan ("bench" to build, "lv:bench" its next level): its missing materials get the wrench badge */
+  pin?: string;
+};
 // core/save.ts exports: load(): SaveV1; save(s: SaveV1): void (called only at home); reset(): SaveV1; migrate(raw: unknown): SaveV1
 
 // ---------------------------------------------------------------- core/bot.ts (Codex Sol)

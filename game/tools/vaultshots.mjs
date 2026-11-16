@@ -30,11 +30,16 @@ await p.keyboard.press("b"); await p.waitForSelector(".bld3-cat"); await p.waitF
 await p.keyboard.press("Escape"); await p.waitForTimeout(300);
 
 // ---- built up: every facility, Sal moved in, the three upgrades bought, trophies on the wall
-await boot({ money: 5000, salMovedIn: true, upgrades: { mag: 1, pack: 1, heart: 1 }, trophies: ["golden_banana", "banana_idol", "brass_compass"] });
 const LAYOUT = [["fence", -14, -12, 0], ["stash", 11, -12, 0], ["stash", 14, -12, 0], ["trophy", 16, -9, 3], ["sal", 15, -4, 3], ["med", 16, 1, 3], ["bench", 4, -7, 0],
   ["generator", 10, -5, 0], ["press", 12, -5, 0], ["desk", -9, -6, 0], ["plant", -10, -7, 0], ["plant", -5, -7, 0], ["plant", 4, -12, 0]];
-const placed = await p.evaluate((L) => { const B = window.__g.home.build; B.open(); const out = L.map(([id, x, z, r]) => { B.choose(id); return [id, B.confirmAt(x, z, r)]; }); B.close(); return out; }, LAYOUT);
-console.log("placed", placed.filter(([, ok]) => ok).length, "of", placed.length, placed.filter(([, ok]) => !ok).map(([id]) => id).join(" "));
+// the layout goes in as a saved vault (research/look/vault/PROGRESSION.md: builds cost materials now; an old layout's
+// Fence and Sal become arrivals already seen, in their alcoves)
+const items = LAYOUT.map(([def, x, z, r], i) => ({ uid: i + 1, def, x, z, r }));
+const trophies = ["golden_banana", "banana_idol", "brass_compass"], upgrades = { mag: 1, pack: 1, heart: 1 };
+const base = { v: 1, next: items.length + 1, tokens: {}, items };
+await boot({ money: 5000, salMovedIn: true, upgrades, trophies, base });
+const built = await p.evaluate(() => window.__G.save.base.items.map((i) => i.def));
+console.log("placed", built.length, "of", LAYOUT.length - 2, "builds (the Fence and Sal moved in):", built.join(" "));
 await p.waitForTimeout(1200);
 await at(0, -8.2); await shot("10-built-spawn");
 await at(-10, -8); await shot("11-built-fence-locker-desk");

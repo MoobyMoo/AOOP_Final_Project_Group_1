@@ -17,7 +17,7 @@ import { itemDef, rollCrate, isUseful, type LootContext } from "./tables";
 import { bodyName, bodySearch } from './bodies';
 import { CONTAINERS, rollContainer, demoContainerType, type ContainerType } from './containers';
 import { createSearch, advanceSearch, take, type SearchSession } from './search';
-import { lootPriority } from './bot-priority';
+import { lootPriority, planBonus } from './bot-priority';
 export { bodyContents, bodySearch } from './bodies';
 export { advanceSearch, take, takeAll } from './search';
 import { equipDef, gearStats, isEquip } from "./equipment";
@@ -318,7 +318,16 @@ export function spawnPickup(id: string, from: THREE.Vector3, k = 0, n = 1, n2?: 
 /** can this item go into the pack (or onto you) right now. The lead's looting screen asks before take() */
 let botHealingReserve = 0;
 export function setBotHealingReserve(healing: number) { botHealingReserve = Math.max(0, healing); }
-const priority = (item: string) => G.bot && botHealingReserve > 0 ? lootPriority(item, G.pack, botHealingReserve) : worth(item);
+/** what the pacing bot's pinned plan still needs this raid (core/needs.ts shortfall, set at deploy) */
+let botPlanNeeds: Readonly<Record<string, number>> = {};
+export function setBotPlanNeeds(needs: Readonly<Record<string, number>>) {
+  botPlanNeeds = needs;
+}
+function priority(item: string) {
+  if (!G.bot) return worth(item);
+  const base = botHealingReserve > 0 ? lootPriority(item, G.pack, botHealingReserve) : worth(item);
+  return base + planBonus(item, G.pack, botPlanNeeds);
+}
 const cheapestLoot = () => G.pack.reduce((cheapest, item) => priority(item) < priority(cheapest) ? item : cheapest);
 export function fits(item: string) {
   const d = itemDef(item);
