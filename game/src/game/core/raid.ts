@@ -36,7 +36,7 @@ import { hud, closeLoot } from "../ui/hud";
 import { initFx, updateFx } from "../../fx";
 import { U } from "../render/shading";
 import { updateCutout, updateCapsules } from "../render/cutout";
-import { seeThroughCapsules, resetSeeThrough, seeThroughAll } from "./seethrough";
+import { seeThroughCapsules, resetSeeThrough, seeThroughAll, heroSilhouette, updateHeroSilhouette } from "./seethrough";
 import { surfaceAt } from "../combat/surface";
 import { bossWarmKit } from "../ai/bossfight";
 import { updateCampfires } from "../render/campfire";
@@ -167,6 +167,7 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   // warm-up: every shader compiled and linked now, behind the curtain (render/stage.ts warm), with the see-through
   // variant of every actor, the fight's first-use effects and the bullets' surface lookup made up front too
   seeThroughAll();
+  heroSilhouette(true);
   surfaceAt(G.pp.x, G.pp.z);
   const kit = bossWarmKit();
   raidScene.add(...kit);
@@ -265,6 +266,7 @@ export function renderRaid(dt: number) {
   G.stage.place(focus, dt, G.time);
   updateCutout(G.stage.camera, chest.copy(G.pp).setY(G.pp.y + 1.1), G.stage.renderer, G.aimPoint, G.pp.y);
   updateCapsules(G.stage.camera, G.stage.renderer, seeThroughCapsules(dt)); // the hero and his attackers stay visible
+  updateHeroSilhouette();
   updateCampfires(G.time, G.stage.scene, G.stage.renderer);
   void V; void itemDef;
 }

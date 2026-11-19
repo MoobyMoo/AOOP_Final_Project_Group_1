@@ -1,29 +1,36 @@
-// See-through for tall chunks (foliage, wall stubs, cliffs) on Duckov's mechanism, rebuilt from the recovered masked
-// shader (research/duckov-re/POLISH_FINDINGS.md section 10, SodaLit_Mask2 compiled instructions) + per-object selection:
-//  - WHICH pieces: Duckov swaps the material only on objects whose trigger the camera->player / camera->aim checkers
-//    enter. Ours does the same per piece (G1.5 glitch hunt): every tall chunk piece carries aObj = its base x, z, top y
-//    and reach (dress.ts), and a piece is affected only if it stands taller than the target, sits between the camera
-//    and the target on the ground plan and reaches up into the sight line there. Low plants beside the hero stay whole.
-//  - HOW: an opaque ORDERED 4x4 dither with Duckov's matrix (16 coverage levels): surviving pixels stay fully opaque and
-//    normally shaded, so it reads as partial opacity at distance. No translucency, no silhouette pass, shadows untouched.
-//  - WHERE on the piece: a height term. Kept below the player's feet + 0.25, coverage falls to 0 over 2 u (gone by
-//    feet + 2.25). The angular cone (0.95/0.96, ~16-18 deg half-angle) spans our whole frame at this camera.
-//  - SCREEN CAPSULES (G1.5 council fix round, track C): the tall-piece cut keeps everything below the hero's feet + 0.25
-//    and only reaches pieces taller than his chest, so a crate or a palm's lower trunk in front of him still hid him
-//    (v15b), and the canopy over an attacking croc hid its head (g09b). On top of it, every kit material (props, crates,
-//    trunks, shrubs, walls) dithers away where it covers a projected capsule round the hero (body, head and the gun) or
-//    round an enemy that is attacking: inside the capsule, and nearer the camera than the actor at that point of the
-//    capsule (so nothing behind him is cut, and the deck under his feet is never holed). Margin 16 px at 1080p, the
-//    edge ramps over the margin, and an attacker's capsule fades in and out over 0.12 s. Actors are never cut; the
-//    shadow pass and collision are untouched.
+// See-through, rebuilt on what Escape from Duckov shows in play (research/look/seethrough/FINDINGS.md: footage
+// NloRvSN2O0I studied frame by frame) on top of its recovered masked shader (research/duckov-re/POLISH_FINDINGS.md
+// section 10). Three things, as in the footage:
+//  - THE CLEARING (vegetation): every tall plant inside a round screen area about the hero, and a second one about
+//    the aim point, is cut down to its stump. The area is a quarter of the screen height in radius with a soft
+//    dithered rim (measured 0.23-0.27 H at 18:24, 18:06, 10:32). The recovered cone thresholds (0.95/0.96) would span
+//    our whole frame at this 24 deg camera; the footage shows the smaller circle, so the circle is what we draw.
+//    Plants behind the hero inside the area go too (the footage shows their stumps), up to CLEAR_BEHIND u back.
+//    Inside it Duckov's height term rules: kept below the feet + 0.25, gone by feet + 2.25. Each plant carries
+//    aObj = its base x, z, top y and reach (dress.ts); plants no taller than the hero's chest are never touched.
+//  - STRUCTURES (walls, towers, crates, cliffs, landmarks) are never cut: Duckov leaves them whole and draws the
+//    hidden hero as a stippled silhouette (render/silhouette.ts). Their aObj reach is stored negative.
+//  - ATTACKER CAPSULES (ours, G1.5 council fix round, track C; no Duckov counterpart found in the footage): every kit
+//    material dithers away where it covers a projected capsule round an enemy that is attacking, nearer the camera
+//    than the actor there. Margin 16 px at 1080p, fading in and out over 0.12 s. The hero's own two capsules are no
+//    longer cut out of the world (they read as a hero-shaped hole, 05_behind_wall); enemy bodies still dither over them.
+//  - HOW: an opaque ORDERED 4x4 dither with Duckov's matrix (16 coverage levels): surviving pixels stay fully opaque
+//    and normally shaded. No translucency; the shadow pass and collision are untouched (a cut tree keeps its shadow).
 import * as THREE from "three";
 
 /** Duckov serialized values: StartFadeHeight = playerY + 0.25, HeightFadeRange = 2 */
 export const START_ABOVE_FEET = 0.25, HEIGHT_FADE = 2.0;
+/** the clearing's rim as fractions of the screen height: fully cut inside the first, untouched outside the second
+ *  (footage NloRvSN2O0I 18:24: stumps to 215 px from the duck, whole trees from 262 px, half-cut ones between, at 1080p) */
+export const CLEAR_IN = 0.23;
+export const CLEAR_OUT = 0.27;
+/** how far behind the target (u, on the ground plan) a plant is still cleared: the area's depth at our camera. 0 would
+ *  spare everything behind the hero */
+export const CLEAR_BEHIND = 6;
 export const CUT = {
   uHeroPx: { value: new THREE.Vector2(-9999, -9999) }, uHeroDepth: { value: 0.5 },
   uAimPx: { value: new THREE.Vector2(-9999, -9999) }, uAimDepth: { value: 0.5 },
-  uFeetY: { value: 0 }, uCutOn: { value: 1 },
+  uFeetY: { value: 0 }, uCutOn: { value: 1 }, uClearPx: { value: new THREE.Vector2(1, 2) }, // rim radii, drawing-buffer px
   uHeroW: { value: new THREE.Vector3(0, -999, 0) }, uAimW: { value: new THREE.Vector3(0, -999, 0) }, // targets in world space
   // screen capsules (drawing-buffer px): P = (ax, ay, bx, by); R = (radius, margin, view depth at a, view depth at b);
   // X = (strength 0..1, lowest world y that may be cut, -, -). Strength 0 = slot unused
@@ -53,10 +60,11 @@ float cut_ordered(vec2 frag) {                                   // Duckov's row
   float m[16] = float[16](1.,9.,3.,11., 13.,5.,15.,7., 4.,12.,2.,10., 16.,8.,14.,6.);
   return m[i] / 16.0;
 }
-// coverage left by the actor capsules at this fragment: 1 = untouched, 0.12 = all but a trace of dither
+// coverage left by the attackers' capsules at this fragment: 1 = untouched, 0.12 = all but a trace of dither. Slots 0
+// and 1 are the hero's: the world leaves them alone (his silhouette shows instead), enemy bodies read them (cut_hcaps)
 float cut_caps(vec2 frag, vec3 w) {
   float cov = 1.0, dF = dot(w - cameraPosition, uCamFwd);
-  for (int i = 0; i < 6; i++) {
+  for (int i = 2; i < 6; i++) {
     float s = uCapX[i].x; if (s <= 0.0 || w.y < uCapX[i].y) continue;
     vec2 a = uCapP[i].xy, ab = uCapP[i].zw - a;
     float t = clamp(dot(frag - a, ab) / max(dot(ab, ab), 1e-3), 0.0, 1.0), d = length(frag - a - ab * t);
@@ -68,19 +76,26 @@ float cut_caps(vec2 frag, vec3 w) {
 }
 #endif`;
 const CUTGLSL = /* glsl */ `
-// is this piece an occluder of target T: taller than T (the chest), between the camera and T on the ground plan
-// (its reach may overhang T from just behind), within its reach + 0.9 u of the sight line, and up into the sight line
-bool cut_occl(vec3 T) {
-  if (T.y < -500.0) return false;
-  if (vObj.w < 0.01) return true;                                // no piece data (review pages): treat as an occluder
+// is this piece cleared about target T: a plant (reach >= 0; structures store it negative), taller than T (the
+// chest), and not further behind T than the clearing reaches
+bool cut_sel(vec3 T) {
+  if (T.y < -500.0 || vObj.w < 0.0) return false;
+  if (vObj.w < 0.01) return true;                                // no piece data (review pages): a plant
   if (vObj.z < T.y + 0.1) return false;                          // lower than about 1.2 u: never cut
-  vec2 c = cameraPosition.xz, ct = T.xz - c; float len = max(length(ct), 1e-3); vec2 dir = ct / len;
-  float along = dot(vObj.xy - c, dir);
-  if (along > len + vObj.w) return false;                        // behind the target
-  float a = clamp(along, 0.0, len), lat = length(c + dir * a - vObj.xy);
-  if (lat > vObj.w + 0.9) return false;                          // off to the side of the sight line
-  float los = mix(cameraPosition.y, T.y, clamp(along + vObj.w, 0.0, len) / len); // sight-line height over the piece's edge nearest T
-  return vObj.z > los - 0.6;
+  vec2 c = cameraPosition.xz;
+  vec2 ct = T.xz - c;
+  float len = max(length(ct), 1e-3);
+  return dot(vObj.xy - c, ct / len) <= len + vObj.w + ${CLEAR_BEHIND.toFixed(1)};
+}
+// what is left of a plant at this fragment (1 = whole): Duckov's max(rim keep, height keep), nearest target wins
+float cut_clear(vec2 frag, float y) {
+  float d = 1e9;
+  if (cut_sel(uHeroW)) d = distance(frag, uHeroPx);
+  if (cut_sel(uAimW)) d = min(d, distance(frag, uAimPx));
+  if (d >= uClearPx.y) return 1.0;
+  float rim = smoothstep(uClearPx.x, uClearPx.y, d);
+  float low = 1.0 - clamp((y - (uFeetY + ${START_ABOVE_FEET.toFixed(2)})) / ${HEIGHT_FADE.toFixed(2)}, 0.0, 1.0);
+  return min(1.0, max(rim, low) * 1.00001);
 }`;
 // guarded: whatever order the patches stack in (another wrapper, such as the foliage wind, can sit between them), each
 // declaration and the capsule test land once
@@ -103,7 +118,7 @@ export function withSeeThrough<T extends THREE.Material>(m: T): T {
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\n${CAPGLSL}`).replace("void main() {", `void main() {${CAPS_MAIN}`);
   };
   f.caps = true; m.onBeforeCompile = f;
-  m.customProgramCacheKey = () => (key ? key() : "") + "cap1";
+  m.customProgramCacheKey = () => (key ? key() : "") + "cap2";
   return m;
 }
 // An enemy standing between the camera and the hero (the foreman in a close fight, c05) hid him the same way a crate did.
@@ -161,21 +176,19 @@ export function withCutout<T extends THREE.Material>(m: T): T {
       .replace("#include <common>", "#include <common>\nattribute vec4 aObj;\nvarying vec4 vObj;" + VW_DECL)
       .replace("#include <begin_vertex>", `#include <begin_vertex>\n  vObj = aObj / vec4(${OBJ_SCALE.map((v) => v.toFixed(1)).join(", ")});\n  vCutW = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", `#include <common>\nuniform vec2 uHeroPx; uniform float uHeroDepth; uniform vec2 uAimPx; uniform float uAimDepth; uniform float uFeetY; uniform vec3 uHeroW; uniform vec3 uAimW;\nvarying vec4 vObj;\n${IGN}\n${CAPGLSL}\n${CUTGLSL}`)
+      .replace("#include <common>", `#include <common>\nuniform vec2 uHeroPx; uniform vec2 uAimPx; uniform vec2 uClearPx; uniform float uFeetY; uniform vec3 uHeroW; uniform vec3 uAimW;\nvarying vec4 vObj;\n${IGN}\n${CAPGLSL}\n${CUTGLSL}`)
       .replace("void main() {", `void main() {
-  if (uCutOn > 0.5 && (cut_occl(uHeroW) || cut_occl(uAimW))) {
-    float coverage = min(1.0, (1.0 - clamp((vCutW.y - (uFeetY + ${START_ABOVE_FEET.toFixed(2)})) / ${HEIGHT_FADE.toFixed(2)}, 0.0, 1.0)) * 1.00001);
-    if (coverage < cut_ordered(gl_FragCoord.xy)) discard;
-  }${CAPS_MAIN}`);
+  if (uCutOn > 0.5 && cut_clear(gl_FragCoord.xy, vCutW.y) < cut_ordered(gl_FragCoord.xy)) discard;${CAPS_MAIN}`);
   };
   f.caps = true; m.onBeforeCompile = f;
-  m.customProgramCacheKey = () => (key ? key() : "") + "cut7";
+  m.customProgramCacheKey = () => (key ? key() : "") + "cut8";
   return m;
 }
 const v = new THREE.Vector3(), size = new THREE.Vector2();
 /** call once per frame with the hero's chest position, the aim point and the hero's feet height */
 export function updateCutout(cam: THREE.Camera, hero: THREE.Vector3, renderer: THREE.WebGLRenderer, aim?: THREE.Vector3, feetY = hero.y - 1.1) {
   renderer.getDrawingBufferSize(size);
+  CUT.uClearPx.value.set(CLEAR_IN * size.y, CLEAR_OUT * size.y);
   CUT.uHeroW.value.copy(hero);
   if (aim) CUT.uAimW.value.copy(aim).setY(aim.y + 1.0); else CUT.uAimW.value.set(0, -999, 0);
   v.copy(hero).project(cam);

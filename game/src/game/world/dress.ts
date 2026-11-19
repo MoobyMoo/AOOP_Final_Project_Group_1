@@ -61,19 +61,19 @@ export function addPiece(p: KitPiece, x: number, z: number, yaw: number, s = 1, 
   if (tilt) tmpM.compose(tv.set(x, y ?? groundHeight(x, z) - 0.04, z), tq.setFromAxisAngle(UP, yaw).premultiply(tilt), ts.setScalar(s));
   else tmpM.copy(M(x, y ?? groundHeight(x, z) - 0.04, z, 0, yaw, 0, s));
   const geo = p.geo.clone().applyMatrix4(tmpM);
-  if (p.tall) tagObject(geo, x, z);
+  if (p.tall) tagObject(geo, !!p.veg);
   if (pieceRec.on && pieceRec.owner) pieceRec.list.push({ o: pieceRec.owner, geo: p.geo, m: tmpM.clone(), mat: p.mat, tall: p.tall });
   const key = `${Math.floor(x / CH)},${Math.floor(z / CH)}`, sub = `${p.mat}|${p.tall ? 1 : 0}`;
   const c = chunks.get(key) ?? chunks.set(key, new Map()).get(key)!;
   (c.get(sub) ?? c.set(sub, []).get(sub)!).push(geo);
 }
-/** a tall piece's base, top and reach on every vertex (aObj, Int16): the see-through cuts it only when it stands in the
- *  sight line to the hero or the aim point (render/cutout.ts) */
-function tagObject(geo: THREE.BufferGeometry, _x: number, _z: number) {
+/** a tall piece's base, top and reach on every vertex (aObj, Int16). The see-through clears plants round the hero and
+ *  the aim point; every other tall piece stores its reach negative and is never cut (render/cutout.ts) */
+function tagObject(geo: THREE.BufferGeometry, veg: boolean) {
   // the piece's own footprint (a wall run is several modules: each is tagged at its own centre)
   geo.computeBoundingBox(); const b = geo.boundingBox!, x = (b.min.x + b.max.x) / 2, z = (b.min.z + b.max.z) / 2, reach = Math.max(b.max.x - x, b.max.z - z);
   const n = geo.attributes.position.count, a = new Int16Array(n * 4), cl = (v: number) => Math.max(-32767, Math.min(32767, Math.round(v)));
-  const q = [cl(x * OBJ_SCALE[0]), cl(z * OBJ_SCALE[1]), cl(b.max.y * OBJ_SCALE[2]), cl(Math.max(0.1, reach) * OBJ_SCALE[3])];
+  const q = [cl(x * OBJ_SCALE[0]), cl(z * OBJ_SCALE[1]), cl(b.max.y * OBJ_SCALE[2]), cl(Math.max(0.1, reach) * OBJ_SCALE[3]) * (veg ? 1 : -1)];
   for (let i = 0; i < n; i++) a.set(q, i * 4);
   geo.setAttribute("aObj", new THREE.BufferAttribute(a, 4));
 }

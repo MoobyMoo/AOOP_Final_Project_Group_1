@@ -1,11 +1,12 @@
-// Who the see-through keeps visible (render/cutout.ts screen capsules; G1.5 council fix round, track C). The hero
-// always: his body from the feet to the hat, and his gun out along the aim. Plus the two nearest enemies that are
-// attacking you right now (a windup, a charge, a bite, a burst of fire): their body and the end they attack with (a
-// croc's jaws, a boar's tusks). An attacker's capsule fades in and out over FADE s, so a cut never pops. Enemy bodies
-// themselves let the hero show through where they cover him (seeThroughActor).
+// Who the see-through keeps visible. The hero always: behind a wall, a tower or a crate he shows as a stippled
+// silhouette (render/silhouette.ts, as in Duckov), and enemy bodies dither where they cover his two capsules (body,
+// gun; seeThroughActor). Plus the two nearest enemies that are attacking you right now (a windup, a charge, a bite, a
+// burst of fire): the world dithers away over their body and the end they attack with (render/cutout.ts screen
+// capsules; G1.5 council fix round, track C). An attacker's capsule fades in and out over FADE s, so a cut never pops.
 import * as THREE from "three";
 import { G, flat, type Enemy } from "./state";
 import { CAPS, seeThroughActor, type Capsule } from "../render/cutout";
+import { RENDER_ORDER, silhouetteOf, sizeSilhouette } from "../render/silhouette";
 
 /** states in which an enemy is coming for you (ai/enemies.ts, ai/fauna.ts, ai/gunners.ts, ai/boss.ts) */
 const ATTACKING = new Set(["windup", "charge", "bite", "gunwind", "burst", "cutlass", "slam", "swipe", "throwing", "lunge"]);
@@ -52,6 +53,44 @@ export function seeThroughCapsules(dt: number): Capsule[] {
     out.push(b, f);
   }
   return out;
+}
+let silhouette: THREE.SkinnedMesh | null = null;
+const bufferSize = new THREE.Vector2();
+const drawAfterWorld = (o: THREE.Object3D) => {
+  if ((o as THREE.Mesh).isMesh && o !== silhouette) o.renderOrder = RENDER_ORDER.hero;
+};
+function heroBody(): THREE.SkinnedMesh | null {
+  let body: THREE.SkinnedMesh | null = null;
+  G.rig.root.traverse((o) => {
+    if (!body && (o as THREE.SkinnedMesh).isSkinnedMesh && o.userData.rigBody) body = o as THREE.SkinnedMesh;
+  });
+  return body;
+}
+/** the hero's silhouette for this raid: made (or moved onto a new body) at raid start, so stage.warm compiles it behind
+ *  the curtain. show = false hides it (the vault has its own camera and no cover to stand behind) */
+export function heroSilhouette(show: boolean) {
+  if (!G.rig) return;
+  if (!show) {
+    if (silhouette) silhouette.visible = false;
+    return;
+  }
+  const body = heroBody();
+  if (!body || !body.parent) return;
+  if (!silhouette || silhouette.skeleton !== body.skeleton) {
+    silhouette?.removeFromParent();
+    silhouette = silhouetteOf(body);
+  }
+  if (silhouette.parent !== body.parent) body.parent.add(silhouette);
+  silhouette.visible = true;
+}
+/** per raid frame: the silhouette follows the body's look, and whatever the hero wears or holds now draws after it */
+export function updateHeroSilhouette() {
+  if (!silhouette || !silhouette.visible) return;
+  const body = silhouette.parent?.children.find((o) => o.userData.rigBody) as THREE.SkinnedMesh | undefined;
+  if (body && silhouette.geometry !== body.geometry) silhouette.geometry = body.geometry; // the look can change parts
+  if (body) silhouette.visible = body.visible && G.alive;
+  G.rig.root.traverse(drawAfterWorld);
+  sizeSilhouette(G.stage.renderer.getDrawingBufferSize(bufferSize).y);
 }
 /** forget the attackers (a new raid) */
 export function resetSeeThrough() { fade.clear(); heroIn = 0; }
