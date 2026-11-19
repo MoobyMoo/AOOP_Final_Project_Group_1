@@ -108,7 +108,7 @@ function reach(save: SaveV1, ctx: GuideCtx, g: Cued, depth = 0): Guidance {
  *  or the free beach (G13). The intended job keeps its title, so it is there again once the fare is in hand */
 function viaPod(save: SaveV1, ctx: GuideCtx, g: Cued, dest: string, depth: number): Guidance {
   const state = destinationState(dest, save);
-  if (state.ok) return { ...g, target: "station:pod", dest, key: g.key ?? "E" };
+  if (state.ok) return { ...g, target: "station:pod", dest };
   const def = destOf(dest);
   if (!state.unlocked && def) {
     const unmet = def.requires.find((p) => !prereqMet(p, save));
@@ -173,7 +173,13 @@ function tutorialGuide(save: SaveV1, active: QuestDef, ctx: GuideCtx): Cued {
   // landed but the launch isn't counted yet (tutorial.ts credits it on the first raid frame): the crate is next
   const step = !home && active.id === "barney_pod" ? TUTORIAL[TUTORIAL.indexOf(active) + 1] : active;
   if (!home && !RAID_STEPS.has(step.id)) {
-    return { purpose: `tutorial:${step.id}`, title: step.title, action: "Stand in the hatch ring", target: "exit" };
+    // a vault lesson, caught out on the island: the bench lesson's missing planks are worth picking up on the way
+    const bench = step.tasks.find((t) => t.t === "build");
+    const short = bench?.t === "build"
+      ? buildBlocker(ask(save, ctx, step.title, true), { id: bench.facility, level: false }, `tutorial:${step.id}`)
+      : null;
+    const ring = { purpose: `tutorial:${step.id}`, title: step.title, action: "Stand in the hatch ring", target: "exit" };
+    return short ?? ring;
   }
   if (step.id === "barney_sell" && ctx.sellable === 0) {
     return {
@@ -235,9 +241,10 @@ function questCue(save: SaveV1, q: QuestDef, ctx: GuideCtx): Cued {
         where: undefined, area: undefined,
       };
     }
-    return {
-      ...base, purpose, action: t.text, key: t.key, count, carried: carried || undefined, target: taskTarget(t),
-    };
+    // at home the rest is out on the island, even with some of it in the stash
+    const target = home ? "station:pod" : taskTarget(t);
+    const key = home ? undefined : t.key;
+    return { ...base, purpose, action: t.text, key, count, carried: carried || undefined, target };
   }
   if (t.t === "fetch") {
     // a raid giver counts your pack: at home, the job waits for the island
