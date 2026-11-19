@@ -17,3 +17,7 @@ research/audio/raw/
 
 /research/look/level/evidence/*
 !/research/look/level/evidence/README.md
+
+# Duckov footage frames pulled for the see-through study (study only; research/look/seethrough/FINDINGS.md lists them)
+research/duckov-footage/frames/see-through/
+research/refs/duckov-seethrough/

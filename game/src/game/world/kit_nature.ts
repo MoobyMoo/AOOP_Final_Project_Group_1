@@ -56,6 +56,8 @@ export const natureReady = () => LIB.size > 0;
 export const natureTypes = () => [...LIB].map(([type, v]) => ({ type, variants: v.length }));
 
 type Meta = { r: number; move?: boolean; shot?: boolean; tall?: boolean; tint?: number; squash?: number };
+/** the tall plants the see-through clears (render/cutout.ts); roots and cliffs are tall but stay whole, like Duckov's rocks */
+const VEG = new Set(["palm", "palmlean", "tree", "treefar", "mangrove", "giant", "banana"]);
 /** collision + variation per piece type. r = footprint radius at scale 1. tint = per-instance colour jitter on foliage. */
 const META: Record<string, Meta> = {
   palm: { r: 0.3, move: true, shot: true, tall: true, tint: 1, squash: 0.08 }, palmlean: { r: 0.3, move: true, shot: true, tall: true, tint: 1 },
@@ -86,7 +88,7 @@ export function naturePiece(type: string, rng: () => number, s = 1, o: { variant
   const v = 1 + (rng() * 2 - 1) * 0.07 * (m.tint ?? 0) * k, w = (rng() * 2 - 1) * 0.05 * (m.tint ?? 0) * k;
   return parts.map((p) => ({
     geo: instance(p, s, sy, p.mat === "emissive" ? 1 : v, p.mat === "foliage" ? w : w * 0.4), mat: p.mat,
-    footprint: m.r * s, blocksMove: !!m.move, blocksShot: !!m.shot, tall: !!m.tall,
+    footprint: m.r * s, blocksMove: !!m.move, blocksShot: !!m.shot, tall: !!m.tall, veg: VEG.has(type),
   }));
 }
 const B = (type: string, k = 1): Builder => (rng, s) => naturePiece(type, rng, s * k);
