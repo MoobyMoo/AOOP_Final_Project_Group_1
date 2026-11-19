@@ -1,62 +1,401 @@
-import { BOSS, bossPockets, createBossBrain, stepBoss, bossDamage, bossMarker, escortMayAttack, enemyHearingRange } from './boss';
+// Foreman Knucklebark's brain (ai/boss.ts): npm run test:boss. Pure, no world: telegraphs come before hits, every
+// attack has a recovery, the pattern is learnable, phases fire once each, stuns and the stagger meter work, the leash
+// holds, escorts never overlap a telegraph.
+import {
+  BOSS,
+  bossPockets,
+  createBossBrain,
+  stepBoss,
+  bossDamage,
+  bossMarker,
+  escortMayAttack,
+  enemyHearingRange,
+  registerBoss,
+  bossChargeBlocked,
+  inAttackArea,
+  windupTime,
+  phaseFor,
+  type BossEvent,
+  type BossAttack,
+  type BossBrain,
+  bossGuarded,
+} from "./boss";
+import { CRATE_RULES, inFiringSlot, openRound, placeCrate } from "./bossyard";
+import { blockers, debugGrid, resetRaidColliders, unblock } from "../world/grid";
+import { beatFov, cameraBeat, resetCameraBeat } from "../render/camerabeat";
+import * as botBoss from "../core/botboss";
+import { G } from "../core/state";
+import { MOLASSES, addPuddle, clearPuddles, slowAt, updatePuddles } from "../world/hazards";
 
 let checks = 0;
+const st = (b: BossBrain): string => b.state; // (assignments narrow b.state; read it through here)
 function check(value: unknown, message: string) {
   checks++;
   if (!value) throw new Error(message);
 }
+const view = (
+  over: Partial<{
+    hp: number;
+    position: { x: number; z: number };
+    target: { x: number; z: number };
+    visible: boolean;
+    onScreen: boolean;
+    alive: boolean;
+    escortsBusy: boolean;
+  }> = {},
+) => ({
+  hp: BOSS.hp,
+  position: { x: 0, z: 0 },
+  target: { x: 0, z: 2 },
+  visible: true,
+  onScreen: true,
+  alive: true,
+  ...over,
+});
+const run = (brain: BossBrain, v: ReturnType<typeof view>, seconds: number, dt = 0.01) => {
+  const out: BossEvent[] = [];
+  for (let t = 0; t < seconds - 1e-9; t += dt) out.push(...stepBoss(brain, v, dt));
+  return out;
+};
+
+// ---- numbers and hooks
+check(BOSS.hp === 800 && BOSS.hp >= 400 && BOSS.hp <= 2000, "HP inside Duckov boss band (400-2,000)");
+const enemy = { tag: BOSS.id, state: "chase" },
+  plain = {};
+const reg = createBossBrain({ x: 0, z: 0 });
+reg.state = "chase";
+registerBoss(enemy, reg);
+const front = { ...enemy, face: 0 },
+  plateBrain = createBossBrain({ x: 0, z: 0 });
+plateBrain.state = "active";
+registerBoss(front, plateBrain); // (mid-charge: no stagger meter, so each number stands alone)
+check(
+  Math.round(bossDamage(front, 100, "body", "pistol", { x: 0, z: -1 })) === 40,
+  "front plates take 60% off body shots",
+);
+check(Math.round(bossDamage(front, 100, "body", "pistol", { x: 0, z: 1 })) === 85, "his back takes 15% off");
+check(
+  Math.round(bossDamage(front, 100, "head", "pistol", { x: 0, z: -1 })) === 85,
+  "the head is bare (a thick skull: 15% off)",
+);
+check(
+  Math.round(bossDamage(front, 100, "body", "pistol", { x: 0, z: -1 }, 1)) === 50 &&
+    Math.round(bossDamage(front, 100, "head", "pistol", { x: 0, z: -1 }, 1)) === 100,
+  "penetration 1 (the Kingpin) beats some of the plate and all of the skull",
+);
+check(
+  Math.round(bossDamage(front, 100, "body", "briefcase", { x: 0, z: -1 })) === 70,
+  "the briefcase takes 30% off anywhere",
+);
+check(bossDamage(plain, 100, "body") === 100, "ordinary enemy unchanged");
+check(
+  enemyHearingRange({ tag: BOSS.id }, 14) === 21 && enemyHearingRange({}, 14) === 14,
+  "hearing scales the emitted sound radius",
+);
+const pockets = bossPockets(() => 0.99);
+check(
+  pockets.length === 2 && pockets.includes(BOSS.progressionItem) && pockets.includes("note_foreman_tally"),
+  "guaranteed seal and ledger",
+);
+check(
+  bossPockets(() => 0.49).includes("machine_parts") && !bossPockets(() => 0.5).includes("machine_parts"),
+  "50% Machined Part",
+);
+check(
+  phaseFor(800) === 1 && phaseFor(481) === 1 && phaseFor(480) === 2 && phaseFor(201) === 2 && phaseFor(200) === 3,
+  "phase thresholds 60% / 25%",
+);
+
+// ---- telegraph windows (Duckov reaction band: bosses 0.2-0.3 s; every wind-up must exceed reaction + a step)
+for (const phase of [1, 2, 3] as const)
+  for (const attack of ["swipe", "slam", "charge", "toss"] as BossAttack[])
+    check(windupTime(attack, phase) >= 0.45, `${attack} phase ${phase} wind-up >= 0.45 s`);
+check(windupTime("slam", 1) >= 1 && windupTime("charge", 1) >= 1, "phase 1 big attacks give a full second");
+
+// ---- the phase mark holds: damage can't push him past the next threshold before the change plays
+const markBrain = createBossBrain({ x: 0, z: 0 });
+markBrain.state = "active";
+const marked = { tag: BOSS.id, face: 0, hp: BOSS.hp * BOSS.phaseAt[0] + 10 };
+registerBoss(marked, markBrain);
+check(bossDamage(marked, 500, "head") <= 10, "phase 1 damage stops at the 60% mark");
+markBrain.phase = 3;
+check(Math.round(bossDamage(marked, 500, "head")) === 426, "no mark in phase 3");
+// ---- the stagger meter
+reg.poise = 0;
+for (let i = 0; i < 10 && st(reg) !== "stunned"; i++) bossDamage(enemy, 20, "body", "briefcase");
+check(st(reg) === "stunned" && reg.stunKind === "stagger", "enough damage staggers him");
+plateBrain.state = "stunned";
+check(
+  bossDamage(front, 100, "body", "pistol", { x: 0, z: -1 }) === 100 * BOSS.stunBonus,
+  `hits on a stunned foreman count ${BOSS.stunBonus}x, plates or not`,
+);
+
+// ---- notice, first move, wind-up identity lock, hit after wind-up, recovery
 const brain = createBossBrain({ x: 0, z: 0 });
-const view = { hp: 450, position: { x: 0, z: 0 }, target: { x: 0, z: 10 }, visible: true, onScreen: true, alive: true };
-check(BOSS.hp === 450 && bossDamage({ tag: BOSS.id }, 100, 'body') === 70 && bossDamage({ tag: BOSS.id }, 100, 'head') === 100, 'body armor exposes head');
-check(bossDamage({}, 100, 'body') === 100, 'ordinary enemy unchanged');
-check(enemyHearingRange({ tag: BOSS.id }, 14) === 21 && enemyHearingRange({}, 14) === 14, 'hearing scales the emitted sound radius');
-check(bossPockets(() => 0.9).join() === BOSS.progressionItem && bossPockets(() => 0).length === 2, 'progression reward plus separate modest bonus');
-check(bossMarker(brain, view.position).kind === 'danger-area', 'static marker before spotting');
-stepBoss(brain, view, 0.01);
-check(brain.state === 'notice', 'reaction starts on sight');
-stepBoss(brain, view, 0.29);
-check(brain.state === 'notice', 'reaction not skipped');
-stepBoss(brain, view, 0.02);
-stepBoss(brain, view, 0.01);
-check(brain.state === 'windup' && brain.attack === 'throw', 'first throw winds up');
-check(bossMarker(brain, { x: 2, z: 3 }).x === 2, 'spotted marker moves');
-check(stepBoss(brain, view, 0.69).length === 0, 'no early throw');
-check(stepBoss(brain, view, 0.02).some(event => event.type === 'attack' && event.attack === 'throw'), 'throw after windup');
-check(brain.state === 'recover', 'clear recovery');
-const phaseEvents = stepBoss(brain, { ...view, hp: 225 }, 0.01);
-check(phaseEvents.some(event => event.type === 'phase'), 'phase cue at 50 percent');
-check(!stepBoss(brain, { ...view, hp: 200 }, 0.01).some(event => event.type === 'phase'), 'phase cue exactly once');
-stepBoss(brain, { ...view, target: { x: 0, z: 40 } }, 0.01);
-check(brain.state === 'return', 'retreat cancels attacks beyond leash');
-check(!escortMayAttack(brain, 0, 1) && !escortMayAttack(brain, 1, 1), 'escorts do not pursue retreat');
-const owners = new Set<number>();
-brain.state = 'chase';
-for (let tick = 0; tick < 100; tick++) {
-  const time = tick / 10;
-  const permits = [0, 1].filter(index => escortMayAttack(brain, index, time));
-  check(permits.length <= 1, 'escort firing slots never overlap');
-  permits.forEach(owner => owners.add(owner));
-}
-check(owners.size === 2, 'both escorts get attack windows');
-stepBoss(brain, { ...view, hp: 0 }, 0.01);
-check(bossMarker(brain, view.position).kind === 'defeated', 'dead boss marker retires');
-const close = createBossBrain({ x: 0, z: 0 });
-const closeView = { ...view, hp: 200, target: { x: 0, z: 1 } };
-const counts = { throw: 0, swat: 0, slam: 0 };
-let phaseCues = 0;
-for (let tick = 0; tick < 3000; tick++) {
-  const before = close.state, attack = close.attack;
-  for (const event of stepBoss(close, closeView, 0.01)) {
-    if (event.type === 'phase') phaseCues++;
-    else {
-      counts[event.attack]++;
-      check(close.state === 'recover' && close.timer >= 1.25, 'every attack has a recovery window');
-      if (event.attack === 'throw') check(event.angles.length === 2, 'phase two adds a second throw angle');
-      if (event.attack !== 'swat') check(close.cooldown >= 6 && close.cooldown <= 8, 'special cooldown is bounded');
+check(bossMarker(brain, { x: 0, z: 0 }).kind === "danger-area", "static marker before spotting");
+stepBoss(brain, view(), 0.01);
+check(st(brain) === "notice", "reaction starts on sight");
+run(brain, view(), 0.28);
+check(st(brain) === "notice", "reaction not skipped");
+run(brain, view(), 0.05);
+check(st(brain) === "roar" && brain.introduced, "the first sighting plays the intro beat");
+run(brain, view(), BOSS.introTime - 0.1);
+check(st(brain) === "roar", "no attack during the intro");
+const first = run(brain, view(), 0.12);
+check(st(brain) === "windup" && brain.attack === "swipe", "phase 1 opens with the swipe at close range");
+check(
+  first.some((e) => e.type === "windup" && e.attack === "swipe"),
+  "wind-up event (pose, bark, sound, dust) before the hit",
+);
+check(bossMarker(brain, { x: 2, z: 3 }).x === 2, "spotted marker moves");
+const lockYaw = brain.lockedYaw;
+check(
+  !run(brain, view({ target: { x: 2, z: 0 } }), windupTime("swipe", 1) - 0.1).some((e) => e.type === "attack"),
+  "no early swipe",
+);
+check(brain.lockedYaw === lockYaw, "the swipe cone does not follow you once it is shown");
+check(
+  run(brain, view(), 0.2).some((e) => e.type === "attack" && e.attack === "swipe"),
+  "swipe lands after its wind-up",
+);
+check(st(brain) === "recover" && brain.timer >= 0.5, "clear recovery after the swipe");
+check(brain.move === "charge", "the pattern advances: swipe, then charge");
+
+// ---- hit areas (where he faces and what he winds up is what lands)
+check(inAttackArea("swipe", { x: 0, z: 0 }, 0, { x: 0, z: 0 }, { x: 0, z: 2.5 }), "swipe hits in front");
+check(!inAttackArea("swipe", { x: 0, z: 0 }, 0, { x: 0, z: 0 }, { x: 0, z: -2.5 }), "swipe misses behind");
+check(!inAttackArea("slam", { x: 0, z: 0 }, 0, { x: 0, z: 0 }, { x: 4.6, z: 0 }), "slam misses outside the ring");
+check(
+  inAttackArea("charge", { x: 0, z: 0 }, 0, { x: 0, z: 10 }, { x: 0.8, z: 9 }) &&
+    !inAttackArea("charge", { x: 0, z: 0 }, 0, { x: 0, z: 10 }, { x: 2, z: 9 }),
+  "charge lane width",
+);
+
+// ---- the charge: aims, locks, runs; into something solid = stun; open ground = skid and recovery
+const c = createBossBrain({ x: 0, z: 0 });
+c.state = "chase";
+c.move = "charge";
+c.step = 1;
+const far = view({ target: { x: 0, z: 9 } });
+check(
+  stepBoss(c, far, 0.01).some((e) => e.type === "windup" && e.attack === "charge") && !c.locked,
+  "charge aims first (lane tracks you)",
+);
+const lock = run(c, view({ target: { x: 1, z: 9 } }), BOSS.charge.aim[0]);
+check(lock.some((e) => e.type === "lock") && c.locked, "then locks with a cue");
+const yaw = c.lockedYaw;
+run(c, view({ target: { x: -3, z: 9 } }), 0.2);
+check(c.lockedYaw === yaw, "a locked lane never turns");
+run(c, far, BOSS.charge.lock - 0.15);
+check(st(c) === "active", "charge runs after the lock");
+bossChargeBlocked(c);
+check(
+  st(c) === "stunned" && c.timer === BOSS.chargeStun && c.stats.stuns.charge === 1,
+  "charging into something solid stuns him for 2.8 s",
+);
+check(
+  stepBoss(c, far, 0.01).some((e) => e.type === "stun"),
+  "stun event reaches the world",
+);
+run(c, far, BOSS.chargeStun + 0.4);
+check(st(c) === "chase" || st(c) === "windup", "he gets back up");
+const s2 = createBossBrain({ x: 0, z: 0 });
+s2.state = "chase";
+s2.move = "charge";
+run(s2, far, windupTime("charge", 1) + 0.05);
+const skid = run(s2, far, BOSS.charge.length / BOSS.charge.speed + 0.05);
+check(
+  skid.some((e) => e.type === "skid") && st(s2) === "recover" && s2.timer >= 1,
+  "a missed charge skids into a recovery window",
+);
+
+// ---- no dead zones: stuck 4 u away (out of pound start, inside charge minimum) he still attacks within ~4 s
+const dz = createBossBrain({ x: 0, z: 0 });
+dz.state = "chase";
+dz.introduced = true;
+dz.move = "slam";
+check(
+  run(dz, view({ target: { x: 0, z: 4.1 } }), BOSS.stallAfter + 0.2).some((e) => e.type === "windup"),
+  "a stalled chase forces an attack",
+);
+// ---- a long fight: pattern, phases once each, every attack recovers, escorts never overlap a telegraph
+const long = createBossBrain({ x: 0, z: 0 });
+long.state = "chase";
+const seen: Record<BossAttack, number> = { swipe: 0, slam: 0, charge: 0, toss: 0 };
+const phases: number[] = [];
+const order: BossAttack[] = [];
+let hp = BOSS.hp,
+  dist = 2,
+  t = 0;
+for (let tick = 0; tick < 24000; tick++) {
+  t += 0.01;
+  if (tick % 400 === 0) dist = [2, 7, 2.5, 9, 3][(tick / 400) % 5];
+  if (tick % 50 === 0 && hp > 40) hp -= 3;
+  for (const ev of stepBoss(long, view({ hp, target: { x: 0, z: dist } }), 0.01)) {
+    if (ev.type === "phase") phases.push(ev.phase);
+    if (ev.type === "attack") {
+      seen[ev.attack]++;
+      order.push(ev.attack);
+      if (ev.attack !== "charge")
+        check(st(long) === "recover", "every non-charge attack goes straight into a recovery");
     }
+    if (ev.type === "windup")
+      check(!escortMayAttack(long, 0, t) && !escortMayAttack(long, 1, t), "escorts hold while he winds up");
   }
-  if (before === 'windup' && close.state === 'windup') check(close.attack === attack, 'attack identity is locked during warning');
-  if (close.state === 'windup') check(!escortMayAttack(close, 0, tick / 100) && !escortMayAttack(close, 1, tick / 100), 'both escorts pause during boss warning');
+  if (st(long) === "active") {
+    if (tick % 2 === 0) bossChargeBlocked(long);
+  }
+  if (st(long) === "windup" || st(long) === "active")
+    check(!escortMayAttack(long, 0, t) && !escortMayAttack(long, 1, t), "escorts silent during a telegraph");
 }
-check(Object.values(counts).every(count => count > 0) && phaseCues === 1, 'all three attacks execute and phase cue never repeats');
-console.log(`Boss: ${checks} checks passed`);
+check(phases.join() === "2,3", "phase 2 then 3, each exactly once");
+const sup = createBossBrain({ x: 0, z: 0 });
+sup.state = "chase";
+const supEv = run(sup, view({ hp: BOSS.hp * 0.55, target: { x: 0, z: 9 } }), BOSS.roarTime + 6);
+check(
+  sup.phase === 2 &&
+    sup.supervise > 0 &&
+    supEv.filter((e) => e.type === "attack").every((e) => e.type === "attack" && e.attack === "toss") &&
+    supEv.some((e) => e.type === "attack"),
+  "phase 2 opens supervising: crates only from range",
+);
+check(
+  Object.values(seen).every((n) => n > 0),
+  `all four attacks happen (${JSON.stringify(seen)})`,
+);
+check(long.stats.phaseAt.length === 2, "phase times recorded");
+// ---- the leash: walk away and he goes home, attacks cancelled, no wind-up continues
+const leash = createBossBrain({ x: 0, z: 0 });
+leash.state = "windup";
+leash.attack = "slam";
+leash.timer = 0.5;
+stepBoss(leash, view({ target: { x: 0, z: 40 } }), 0.01);
+check(
+  st(leash) === "return" && !run(leash, view({ target: { x: 0, z: 40 } }), 1).some((e) => e.type === "attack"),
+  "leash cancels attacks and sends him home",
+);
+check(!escortMayAttack(leash, 0, 1) && !escortMayAttack(leash, 1, 1), "escorts do not pursue a retreat");
+// ---- escort slots never overlap
+const owners = new Set<number>();
+leash.state = "chase";
+for (let tick = 0; tick < 100; tick++) {
+  const permits = [0, 1].filter((index) => escortMayAttack(leash, index, tick / 10));
+  check(permits.length <= 1, "escort slots never overlap");
+  permits.forEach((o) => owners.add(o));
+}
+check(owners.size === 2, "both escorts get attack windows");
+// ---- down
+const down = stepBoss(long, view({ hp: 0 }), 0.01);
+check(
+  down.some((e) => e.type === "down") && st(long) === "down" && bossMarker(long, { x: 0, z: 0 }).kind === "defeated",
+  "KO event once, marker retires",
+);
+check(!stepBoss(long, view({ hp: 0 }), 0.01).some((e) => e.type === "down"), "KO event fires once");
+// ---- the guard (0.3x while he supervises or rages) and what clears it
+const guard = { tag: BOSS.id, face: 0, hp: BOSS.hp * 0.5 };
+const guardBrain = createBossBrain({ x: 0, z: 0 });
+guardBrain.state = "active";
+guardBrain.phase = 3;
+guardBrain.rage = 5;
+registerBoss(guard, guardBrain);
+check(bossGuarded(guardBrain), "a raging foreman is guarded");
+check(
+  Math.round(bossDamage(guard, 100, "head", "pistol", { x: 0, z: -1 }, 1)) === Math.round(100 * BOSS.guarded),
+  `a guarded foreman takes ${BOSS.guarded}x`,
+);
+guardBrain.attack = "charge";
+bossChargeBlocked(guardBrain);
+check(guardBrain.rage === 0 && !bossGuarded(guardBrain), "a charge into something solid ends the rage");
+const homeward = createBossBrain({ x: 0, z: 0 });
+homeward.state = "chase";
+homeward.phase = 2;
+homeward.supervise = 8;
+homeward.rage = 4;
+stepBoss(homeward, view({ hp: BOSS.hp * 0.5, target: { x: 0, z: 40 } }), 0.01);
+check(
+  st(homeward) === "return" && homeward.supervise === 0 && homeward.rage === 0,
+  "the leash clears the guard (no supervise or rage carries over)",
+);
+// ---- no per-frame allocation: stepBoss hands back the same list every step
+const reuse = createBossBrain({ x: 0, z: 0 });
+check(stepBoss(reuse, view(), 0.01) === stepBoss(reuse, view(), 0.01), "stepBoss reuses its event list");
+
+// ---- the yard rules (ai/bossyard.ts): Hired Guns take turns, crates never box the hero in
+for (let time = 0; time < 30; time += 0.05) {
+  check(!(inFiringSlot(0, time) && inFiringSlot(1, time)), "the two Hired Guns never fire in the same slot");
+}
+check(inFiringSlot(0, 0.1) && !inFiringSlot(0, BOSS.hired.window + 0.2), "each fires a window, then waits");
+resetRaidColliders();
+const blockedAt = (x: number, z: number) => blockers.some((b) => Math.hypot(x - b.x, z - b.z) < b.r);
+const field = (x: number, z: number) => Math.abs(x) < 30 && Math.abs(z) < 30 && !blockedAt(x, z);
+const hero = { x: 0, z: 0 };
+check(openRound(0, 0, CRATE_RULES.openRing, field) === 8, "open ground all round");
+check(!placeCrate({ x: 0.5, z: 0.5 }, 0, hero, field), "no crate stays on top of the hero");
+check(!placeCrate({ x: 6, z: 0 }, CRATE_RULES.max, hero, field), "no more than the crate cap");
+const ring = CRATE_RULES.openRing;
+const kept = [0, 1, 2, 3].map((i) =>
+  placeCrate({ x: Math.sin((i * Math.PI) / 4) * ring, z: Math.cos((i * Math.PI) / 4) * ring }, i, hero, field),
+);
+check(kept.every(Boolean) && openRound(0, 0, ring, field) === 4, "crates may close half the ring");
+const boxIn = placeCrate({ x: Math.sin(Math.PI) * ring, z: Math.cos(Math.PI) * ring }, 3, hero, field);
+check(!boxIn && blockers.length === 4, "a crate that would box the hero in does not stay (and blocks nothing)");
+// ---- grid.unblock frees exactly the cells its blocker took
+resetRaidColliders();
+const nav = debugGrid().navDyn;
+const other = placeCrate({ x: 5, z: 5 }, 0, hero, field)!;
+const before = nav.reduce((a, n) => a + n, 0);
+const extra = placeCrate({ x: 5.6, z: 6 }, 1, hero, field)!; // shares a cell with the first
+check(nav.reduce((a, n) => a + n, 0) > before, "a second crate marks its cells");
+unblock(extra);
+check(nav.reduce((a, n) => a + n, 0) === before && blockers.length === 1, "unblock frees only its own cells");
+unblock(other);
+check(nav.every((n) => n === 0) && blockers.length === 0, "all cells free again");
+
+// ---- molasses (world/hazards.ts): a puddle grows in, slows walking inside it, and clears with the fight
+(G as unknown as { stage: { scene: { add: () => void } } }).stage = { scene: { add: () => undefined } };
+addPuddle(10, 10, 2);
+check(slowAt(10, 10) === 1 || slowAt(10, 10) === MOLASSES.slow, "a fresh puddle is still small");
+updatePuddles(MOLASSES.grow);
+check(slowAt(11.5, 10) === MOLASSES.slow && slowAt(12.5, 10) === 1, "a grown puddle slows walking inside it only");
+clearPuddles();
+check(slowAt(10, 10) === 1, "cleared with the fight");
+
+// ---- the KO beat is the camera's, not the sim's: a FOV punch-in that eases back to 1
+resetCameraBeat();
+check(beatFov(0.016) === 1, "no beat, no change");
+cameraBeat(0.18, 1.6);
+let deepest = 1;
+for (let time = 0; time < 1.6; time += 0.016) deepest = Math.min(deepest, beatFov(0.016));
+check(Math.abs(deepest - 0.82) < 0.01, "the beat punches in by its depth");
+check(beatFov(0.1) === 1, "and is over after its length");
+
+// ---- the test bot reads his tells after its reaction lag (core/botboss.ts)
+const seenAt = new Map<string, number>();
+const slamOn = (x: number, z: number) => ({
+  attack: "slam" as BossAttack,
+  at: { x, z },
+  yaw: 0,
+  target: { x, z },
+  left: 0.4,
+});
+const me = { x: 0, z: 0 };
+check(botBoss.threatsToDodge(seenAt, [slamOn(0, 0)], 0, 0.25, me).length === 0, "no dodge inside the reaction lag");
+check(botBoss.threatsToDodge(seenAt, [slamOn(0, 0)], 0.3, 0.25, me).length === 1, "then it reads the slam");
+check(botBoss.threatsToDodge(seenAt, [slamOn(20, 0)], 0.6, 0.25, me).length === 0, "a slam elsewhere is no threat");
+check(seenAt.size === 1, "gone tells are forgotten");
+const danger = [slamOn(0, 0)];
+const way = botBoss.escapeHeading(me, danger, { x: 0, z: 0.5 }, () => true);
+check(way && !inAttackArea("slam", { x: 0, z: 0 }, 0, { x: 0, z: 0 }, { x: way.dx * way.d, z: way.dz * way.d }), "out");
+check(!botBoss.escapeHeading(me, danger, undefined, () => false), "no clear way, no escape");
+check(botBoss.mustRoll(5, danger) && !botBoss.mustRoll(0.1, danger), "dash only when walking is too slow");
+const farOff = botBoss.guardedCircle(me, { x: 20, z: 0, state: "chase" }, 0, () => true);
+const near = botBoss.guardedCircle(me, { x: 7, z: 0, state: "chase" }, 0, () => true);
+check(farOff === null && near !== null && Math.abs(near[0]) < 0.5, "a guarded foreman: circle him when near");
+check(botBoss.dryGunRetreat(me, { x: 7, z: 0 }, () => true) === null, "a dry gun far enough off stays put");
+const back = botBoss.dryGunRetreat(me, { x: 3, z: 0 }, () => true);
+check(back !== null && back[0] < 0, "a dry gun backs away from him");
+const monkey = { x: 2, z: 0, state: "rooted" };
+check(botBoss.escortMeleeSafe({ ...me, hp: 90, maxHp: 100 }, monkey, 0), "a rooted monkey is briefcase work");
+check(!botBoss.escortMeleeSafe({ ...me, hp: 90, maxHp: 100 }, monkey, 1), "not while a tell is up");
+check(!botBoss.escortMeleeSafe({ ...me, hp: 50, maxHp: 100 }, monkey, 0), "not when hurt");
+console.log(`Boss: ${checks} checks passed; pattern sample ${order.slice(0, 12).join(" ")}`);

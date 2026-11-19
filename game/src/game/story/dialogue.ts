@@ -5,6 +5,7 @@
 //             counter, the Keeper's trades) go underneath.
 //   quest log every job you're on or have finished, the tracked one first, plus the notes you've read (click to reread)
 //   tracker   one line for the HUD: the tracked job and its next unfinished task
+import { countItems } from "../loot/stacks";
 import type { SaveV1 } from "../contracts";
 import { QUESTS, unlocked, jobsOf, qs, questOf, questStatus, rewardText, taskProgress, trackedQuest, type NpcId, type QuestDef, type QuestStatus } from "../core/quests";
 import { NOTES, noteOf, BARNEY_LEDGER, CACHE_LABEL } from "../loot/storyitems";
@@ -19,7 +20,8 @@ const STATUS: Record<QuestStatus, string> = { locked: "Locked", available: "On o
 /** a job's task rows. items = what fetch tasks count (home: the stash; raid: the stash for home jobs, the pack for raid jobs) */
 export function tasksHtml(save: SaveV1, q: QuestDef, items?: readonly string[], pack: readonly string[] = []) {
   return `<ul class="q3-tasks">${q.tasks.map((t, i) => {
-    const p = taskProgress(save, q, i, items), carried = t.t === "fetch" && q.turnIn === "home" && !p.ok ? pack.filter((inst) => itemType(inst) === t.item).length : 0;
+    const p = taskProgress(save, q, i, items),
+      carried = t.t === "fetch" && q.turnIn === "home" && !p.ok ? countItems(pack, t.item) : 0;
     const where = (t.t === "fetch" || t.t === "note") && t.where && !p.ok ? `<small>${esc(t.where)}</small>` : "";
     return `<li class="${p.ok ? "ok" : ""}"><i>${p.ok ? "✔" : "◇"}</i><span>${esc(t.text)}${carried ? ` <em>(${carried} in your pack: get it home)</em>` : ""}${where}</span><b class="num">${p.need > 1 || t.t === "fetch" ? `${p.have}/${p.need}` : p.ok ? "" : ""}</b></li>`;
   }).join("")}</ul>`;
@@ -69,7 +71,7 @@ export function trackerHtml(save: SaveV1, o: { items?: readonly string[]; pack?:
   const st = questStatus(save, q.id, q.turnIn === "raid" ? o.pack : o.items);
   const i = q.tasks.findIndex((_, k) => !taskProgress(save, q, k, q.turnIn === "raid" ? o.pack : o.items).ok);
   const t = i >= 0 ? q.tasks[i] : null, p = t ? taskProgress(save, q, i, q.turnIn === "raid" ? o.pack : o.items) : null;
-  const carried = t?.t === "fetch" && q.turnIn === "home" ? (o.pack ?? []).filter((inst) => itemType(inst) === t.item).length : 0;
+  const carried = t?.t === "fetch" && q.turnIn === "home" ? countItems(o.pack ?? [], t.item) : 0;
   const line = st === "ready" ? `Hand it in to ${GIVER[q.giver]}` : t ? `${t.text}${p && (p.need > 1 || t.t === "fetch") ? ` <b class="num">${p.have}/${p.need}</b>` : ""}${carried ? ` <em>+${carried} in pack</em>` : ""}` : "";
   return `<span class="q3-dia">◆</span><span class="q3-t"><b>${esc(q.title)}</b><span>${line}</span></span>`;
 }

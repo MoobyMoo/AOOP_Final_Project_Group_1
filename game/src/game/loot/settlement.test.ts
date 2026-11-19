@@ -2,7 +2,7 @@ import { migrate, commitSave, load } from "../core/save";
 import { beginRaid, checkpointRaid, settleRaid, validateOwnership, ownedItems } from "../core/settlement";
 import { instanceId, own, itemType, withCount } from "./instances";
 import { fmtInst, parseInst, wear } from "./equipment";
-import { itemDef, mulberry32 } from "./tables";
+import { ITEMS, itemDef, mulberry32 } from "./tables";
 import { EXIT_DEFS, exitCondition, advanceExit, exitCosts } from "../world/extraction";
 import { G } from "../core/state";
 import { bindLootApi, lootHook } from "./lootables";
@@ -13,10 +13,12 @@ import { craft, stashCapacity, stashUsed } from "../home/facilities";
 import { deploy, cancelDeploy, settleDeploy, destOf } from "../core/deployment";
 import { qs, accept, grantArrivals, questStatus, skipTutorial } from "../core/quests";
 import { payQuest } from "../core/settlement";
+import { consumeInstance } from "../core/raid-journal";
+import { mergeStacks, insertStack, splitStack, quantity, countItems, takeUnits, unitKeys, stackLimit } from "./stacks";
 
 let checks = 0;
 function assert(ok: unknown, message: string): asserts ok { checks++; if (!ok) throw new Error(message); }
-const ids = (items: string[]) => items.map(instanceId).sort().join(",");
+const ids = (items: string[]) => unitKeys(items).sort().join(",");
 const data = new Map<string, string>();
 const storage = { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => { data.set(key, value); } };
 Object.defineProperty(globalThis, "localStorage", { configurable: true, value: storage });
@@ -26,6 +28,117 @@ const { startReload, updateReload, cancelReload } = await import("../combat/relo
 const { GUN_DEF } = await import("../combat/gunstats");
 const g = () => G as typeof G; // read through a call so TS does not narrow to the literals just assigned
 const total = (r: Rounds) => CALIBER_IDS.reduce((a, c) => a + r[c], 0);
+
+const singles = Array.from({ length: 12 }, () => own("banana"));
+const conditioned = [own("banana#0.5"), own("banana#0.5")];
+assert(mergeStacks(conditioned).length === 2, "conditioned items never merge, even at matching condition");
+{
+  const previousSave = G.save;
+  const home = load();
+  const original = withCount(own("bandage"), 3);
+  G.save = beginRaid(home, "partial-journal", [original], home.gear);
+  const [first, remainder] = splitStack(original, 1);
+  G.save.activeRaid!.pack = [remainder!];
+  consumeInstance(first);
+  consumeInstance(first);
+  assert(countItems(G.save.activeRaid!.consumed) === 1, "journal retries never duplicate a consumed unit");
+  const [second, last] = splitStack(remainder!, 1);
+  G.save.activeRaid!.pack = [last!];
+  consumeInstance(second);
+  assert(countItems(G.save.activeRaid!.consumed) === 2, "journal accepts distinct partial units from one source");
+  let overlapRejected = false;
+  try {
+    consumeInstance(original);
+  } catch {
+    overlapRejected = true;
+  }
+  assert(overlapRejected, "journal rejects consumption that partly overlaps an earlier consumption");
+  assert(
+    unitKeys([original]).sort().join() ===
+      unitKeys([...G.save.activeRaid!.pack, ...G.save.activeRaid!.consumed]).sort().join(),
+    "partial journal consumption conserves every original unit"
+  );
+  G.save = previousSave;
+}
+for (const definition of Object.values(ITEMS)) {
+  assert(
+    stackLimit(definition.id) === definition.maxStack,
+    `${definition.id}: inventory limit matches item definition`
+  );
+  assert(
+    Number.isSafeInteger(definition.maxStack) && definition.maxStack >= 1,
+    `${definition.id}: explicit bounded stack capacity`
+  );
+  if (["gun", "wear", "attachment", "key", "lockbox"].includes(definition.kind))
+    assert(definition.maxStack === 1, `${definition.id}: protected category never stacks`);
+}
+const stacked = mergeStacks(singles);
+const otherPlayer = mergeStacks([own("banana"), own("banana")]);
+const otherPlayerUnits = unitKeys(otherPlayer).join();
+insertStack(stacked, own("coconut"));
+assert(unitKeys(otherPlayer).join() === otherPlayerUnits, "merging one player's inventory leaves another untouched");
+stacked.pop();
+assert(stacked.length === 3 && countItems(stacked, "banana") === 12, "merge respects five-unit capacity");
+assert(unitKeys(singles).sort().join() === unitKeys(stacked).sort().join(), "merge conserves unit provenance");
+const [piece, remainder] = splitStack(stacked[0], 2);
+assert(quantity(piece) === 2 && quantity(remainder!) === 3, "split conserves counts");
+assert(
+  unitKeys([piece, remainder!]).sort().join() === unitKeys([stacked[0]]).sort().join(),
+  "split conserves provenance"
+);
+const fullStack = [remainder!];
+const overflow = insertStack(fullStack, stacked[1], 1);
+assert(
+  quantity(fullStack[0]) === 5 && overflow !== null && quantity(overflow) === 3,
+  "overflow remains at source when no slot fits"
+);
+const consumedUnits = takeUnits(fullStack, "banana", 2);
+assert(
+  countItems(fullStack, "banana") === 3 && countItems(consumedUnits, "banana") === 2,
+  "consume only requested units"
+);
+assert(
+  itemDef(stacked[0]).value === itemDef("banana").value * 5 &&
+    itemDef(stacked[0]).weight === itemDef("banana").weight! * 5,
+  "value and weight scale with count"
+);
+{
+  const save = commitSave(migrate(null)),
+    source = own("banana~3");
+  let raid = beginRaid(save, "stack-ledger", [source], save.gear);
+  const [used, rest] = splitStack(source, 1);
+  raid = checkpointRaid(raid, {
+    pack: [rest!],
+    gear: raid.gear,
+    world: [],
+    consumed: [used],
+    ammo: raid.ammo,
+    x: 0,
+    z: 0,
+    elapsed: 1
+  });
+  const result = settleRaid(raid, "hatch", 2),
+    record = result.settlements!.at(-1)!;
+  assert(
+    countItems(record.kept, "banana") === 2 && countItems(record.consumed, "banana") === 1 && record.value === 18,
+    "stacked haul settles its remaining units and exact value"
+  );
+  let rejected = false;
+  try {
+    checkpointRaid(raid, { ...raid.activeRaid!, pack: [withCount(rest!, 3)] });
+  } catch {
+    rejected = true;
+  }
+  assert(rejected, "changing a stack count cannot fabricate provenance");
+  const freshRaid = beginRaid(save, "legacy-count-ledger", [source], save.gear);
+  rejected = false;
+  try {
+    checkpointRaid(freshRaid, { ...freshRaid.activeRaid!, pack: [withCount(source, 4)] });
+  } catch {
+    rejected = true;
+  }
+  assert(rejected, "legacy UUID quantity increments cannot introduce extra units from a known source");
+}
 
 const helmet = own("hardhat#38");
 const ammo = own("ammo45"), half = withCount(ammo, 4);
@@ -65,11 +178,15 @@ for (let seed = 1; seed <= 150; seed++) {
   G.reserve = { ...current.ammo }; G.loaded = [0, 0]; G.slot = current.guns[0] ? 0 : 1;
   for (let step = 0; step < 100; step++) {
     G.save = current; // the journal hands back a fresh save each checkpoint; the arsenal reads through G.save
-    const choice = Math.floor(random() * 14), held = total(heldRounds());
+    const choice = Math.floor(random() * 18),
+      held = total(heldRounds());
     if (choice === 0 && pack.length < 8) { const inst = own(pick(["hardhat#38", "banana", "bandage", ...PARTS, ...GUN_LOOT, ...STACKS])); minted.push(inst); pack.push(inst); }
     if (choice === 1 && pack.length) ground.push(pack.splice(Math.floor(random() * pack.length), 1)[0]);
     if (choice === 2 && ground.length && pack.length < 8) pack.push(ground.pop()!);
-    if (choice === 3) { const index = pack.findIndex(inst => itemType(inst) === "bandage"); if (index >= 0) consumed.push(pack.splice(index, 1)[0]); }
+    if (choice === 3) {
+      const index = pack.findIndex((inst) => itemType(inst) === "bandage");
+      if (index >= 0) consumed.push(...takeUnits(pack, "bandage", 1));
+    }
     if (choice === 4) { const index = pack.findIndex(inst => itemType(inst) === "hardhat"); if (index >= 0) { const old = gear.head; gear.head = pack.splice(index, 1)[0]; if (old) { if (itemType(old) === "bowler") current.locker.push(old); else pack.push(old); } } }
     if (choice === 5) { const index = pack.findIndex(inst => !!attachmentDef(inst)); const k = pick([0, 1] as const); if (index >= 0 && gunOf(G.save.guns[k]?.inst)?.slots.includes(attachmentDef(pack[index])!.slot)) { const result = fit(pack.splice(index, 1)[0], k); if (result.ok && result.old) pack.push(result.old); } }
     if (choice === 6 && pack.length < 8) { const k = pick([0, 1] as const); const inst = unfit(pick([...ATT_SLOTS]), k); if (inst) pack.push(inst); }
@@ -80,6 +197,28 @@ for (let seed = 1; seed <= 150; seed++) {
     if (choice === 11 && GUN.armed) { if (startReload(GUN_DEF)) { if (random() < 0.3) { updateReload(G.reloadTime * 0.5); cancelReload(); } else for (let t = 0; t < 40 && G.reloadT >= 0; t++) updateReload(0.25); } }
     if (choice === 12 && GUN.armed && G.mag > 0) G.mag -= 1 + Math.floor(random() * Math.min(G.mag, 3)); // shots fired: these rounds are spent
     if (choice === 13) { const index = pack.findIndex(inst => itemDef(inst).kind === "ammo"); if (index >= 0) { const inst = pack.splice(index, 1)[0], cal = itemType(inst) as keyof Rounds; G.reserve[cal] += itemDef(inst).stack ?? 8; consumed.push(inst); } }
+    if (choice === 14) {
+      const merged = mergeStacks(pack);
+      pack.splice(0, pack.length, ...merged);
+    }
+    if (choice === 15 && pack.length < 8) {
+      const index = pack.findIndex((inst) => quantity(inst) > 1);
+      if (index >= 0) {
+        const [piece, rest] = splitStack(pack[index], Math.floor(quantity(pack[index]) / 2));
+        pack[index] = rest!;
+        pack.push(piece);
+      }
+    }
+    if (choice === 16 && ground.length) {
+      const rest = insertStack(pack, ground.pop()!, 8);
+      if (rest) ground.push(rest);
+    }
+    if (choice === 17 && pack.length < 8) {
+      const inst = own("banana~5");
+      minted.push(inst);
+      const rest = insertStack(pack, inst, 8);
+      if (rest) ground.push(rest);
+    }
     if (choice !== 12 && choice !== 13 && choice !== 0) assert(total(heldRounds()) === held, `seed ${seed} step ${step}: moving guns, parts and reloading never changes the rounds held`);
     for (const k of [0, 1] as const) { const def = gunOf(G.save.guns[k]?.inst); if (def) for (const [slot, a] of Object.entries(G.save.guns[k]!.atts)) if (a) assert(def.slots.includes(slot as never), `seed ${seed}: a part only sits in a slot its gun has`); }
     current = checkpointRaid(current, { pack, gear, guns: G.save.guns, world: ground, consumed, x: 4, z: 5, ammo: heldRounds(), elapsed: step });
@@ -157,7 +296,7 @@ const reloadGun = beginRaid(attachmentSave, "fitted-reload", [], attachmentSave.
 const reloadedGun = load();
 assert(!reloadedGun.guns[0]!.atts.mag && reloadedGun.satchel?.items.includes(attachmentSave.guns[0]!.atts.mag!), "reload detaches the same fitted attachment into a single satchel");
 const settled = settleRaid(full, "hatch", 2);
-assert(ownedItems(settled).length === ownedItems(full).length, "full home storage keeps extraction overflow owned");
+assert(ids(ownedItems(settled)) === ids(ownedItems(full)), "full home storage keeps extraction overflow owned");
 const recovery = beginRaid(settled, "reload", [own("banana"), own("banana"), own("coconut")], settled.gear);
 commitSave(recovery);
 const recovered = load();
@@ -177,7 +316,26 @@ G.save = safe; G.scene = "raid"; G.alive = true; G.pack = [];
 const session = createSearch(["banana", "banana"]); advanceSearch(session, 10);
 const target = { session, items: session.slots.map(slot => slot.item), opened: false } as typeof G.crates[number];
 let capacity = 0;
-bindLootApi({ session: () => session, begin: () => session, end: () => {}, current: () => target, nearest: () => target, fits: () => G.pack.length < capacity, give: inst => { if (G.pack.length >= capacity) return false; G.pack.push(inst); return true; }, take, nearby: () => [] });
+bindLootApi({
+  session: () => session,
+  begin: () => session,
+  end: () => {},
+  current: () => target,
+  nearest: () => target,
+  fits: () => G.pack.length < capacity,
+  give: (inst) => {
+    if (G.pack.length >= capacity) return false;
+    G.pack.push(inst);
+    return true;
+  },
+  transfer: (inst) => {
+    if (G.pack.length >= capacity) return { moved: null, rest: inst };
+    G.pack.push(inst);
+    return { moved: inst, rest: null };
+  },
+  take,
+  nearby: () => []
+});
 assert(lootHook.take(target, 0) === null && !session.slots[0].taken, "full capacity never removes source item");
 capacity = 8;
 const transfer = lootHook.take(target, 0);
@@ -206,7 +364,7 @@ assert(advanceExit(EXIT_DEFS.hatch, 2, 1, { inside: false, alive: true, open: tr
 assert(advanceExit(EXIT_DEFS.hatch, 2, 1, { inside: true, alive: false, open: true }) === 0, "death cancels countdown");
 {
   const home = commitSave(migrate(null));
-  home.reserved = Array.from({ length: stashCapacity(home) - 1 }, () => own("banana"));
+  home.reserved = Array.from({ length: stashCapacity(home) - 1 }, () => own("banana~5"));
   const brought = [own("oar"), own("att_laser"), own("hardhat#38")];
   const arrived = settleRaid(beginRaid(home, "overflow", brought, home.gear), "hatch", 2);
   const buffer = (arrived as typeof arrived & { delivery?: string[] }).delivery ?? [];
@@ -230,7 +388,10 @@ assert(advanceExit(EXIT_DEFS.hatch, 2, 1, { inside: true, alive: false, open: tr
   const original = [...home.reserved], money = home.money, rounds = home.ammo.ammo45;
   assert(craft(home, "bandage") && craft(home, "smoothie") && craft(home, "rounds8"), "crafting resolves identified inputs");
   assert(home.money === money && home.ammo.ammo45 === rounds + 8 && home.reserved.every(inst => !!instanceId(inst)), "craft outputs own identities and conserve currency and explicit ammunition output");
-  assert(!home.reserved.some(inst => original.includes(inst)) && home.reserved.length === 3, "crafting consumes each input identity once and mints exact outputs");
+  assert(
+    !home.reserved.some((inst) => original.includes(inst)) && countItems(home.reserved) === 3,
+    "crafting consumes each input identity once and mints exact outputs"
+  );
   const unchanged = JSON.stringify(home); assert(!craft(home, "rounds8") && JSON.stringify(home) === unchanged, "missing crafting inputs change nothing");
   home.stats.extracts = 1; qs(home).unlocks.push("dest:plantation"); // the road map job's unlock (core/quests.ts)
   const fare = destOf("plantation");

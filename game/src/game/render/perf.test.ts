@@ -3,6 +3,7 @@
 // classification, dynamic resolution, the pixel-ratio range, the fitted shadow box, the particle cap, grass density
 // and the three.js patches (matrix cache, depth variants, small casters, frozen statics, pre-cull).
 import * as THREE from "three";
+import "./warmactors.test";
 import { PRESETS, PRESET_NAMES, type GfxSettings } from "./gfx_presets";
 import { createGfxStore, matchPreset, GFX_KEY } from "./graphics";
 import { classify } from "./gfxdetect";

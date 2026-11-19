@@ -71,8 +71,26 @@ async function run(w, h) {
     if (!(await p.locator(".lv-them .c3.scan .ring").count())) return "no search ring";
     if (!(await until(() => window.__ui.lootDebug().them[0] !== "?", null, 4000))) return "first item never revealed";
     const before = await G(() => window.__G.pack.length);
+    const bandages = await G(() =>
+      window.__G.pack
+        .filter((inst) => window.__ui.itemType(inst) === "bandage")
+        .reduce((sum, inst) => sum + Number(/~([0-9]+)@/.exec(inst)?.[1] ?? 1), 0)
+    );
     await drag(cell("them", "Banana-Leaf Bandage"), '.lv-me [data-drop="pack:' + before + '"]');
-    if (!(await until((n) => window.__G.pack.length === n + 1, before, 1500))) return "drag into pack failed";
+    if (
+      !(await until(
+        (n) =>
+          window.__G.pack
+            .filter((inst) => window.__ui.itemType(inst) === "bandage")
+            .reduce((sum, inst) => sum + Number(/~([0-9]+)@/.exec(inst)?.[1] ?? 1), 0) ===
+          n + 1,
+        bandages,
+        1500
+      ))
+    )
+      return "drag into pack failed to conserve its bandage";
+    if ((await G(() => window.__G.pack.length)) !== before)
+      return "taking a bandage used a new slot instead of merging";
     await drag(cell("me", "Golden Banana"), ".lv-them .lv-grid");
     if (!(await until(() => window.__ui.lootDebug().them.includes("golden_banana"), null, 1500))) return "drag into body failed";
     await until(() => !window.__ui.lootDebug().them.includes("?"), null, 9000);
@@ -82,12 +100,56 @@ async function run(w, h) {
 
   // ---- Ctrl-drag splits an ammo stack
   await task("ctrl-drag splits a stack of rounds", async () => {
-    await G(() => { const g = window.__G; window.__ui.clearPack(); window.__ui.crate("ammo", ["ammo45"]); }); // the tin rolls every caliber now: make sure a .45 stack is in it
+    await G(() => {
+      const g = window.__G;
+      window.__ui.clearPack();
+      window.__ui.crate("ammo", ["ammo45", "bandage~3"]);
+    }); // the tin rolls every caliber now: make sure a .45 stack is in it
     await until(() => !window.__ui.lootDebug().them.includes("?"), null, 15000); // the tin rolls 6-7 (Sol) plus this stack
     const a0 = await G(() => window.__G.ammo);
     await drag(cell("them", ".45 Rounds"), '.lv-me [data-drop="pack:0"]', true);
     const a1 = await G(() => window.__G.ammo);
-    return (a1 - a0 === 4) || `took ${a1 - a0} rounds, expected 4 of 8`;
+    if (a1 - a0 !== 4) return `took ${a1 - a0} rounds, expected 4 of 8`;
+    await drag(cell("them", "Banana-Leaf Bandage"), '.lv-me [data-drop="pack:0"]', true);
+    const quantities = await G(() => {
+      const count = (inst) => Number(/~([0-9]+)(?:@|$)/.exec(inst)?.[1] ?? 1);
+      const pack = window.__G.pack
+        .filter((inst) => window.__ui.itemType(inst) === "bandage")
+        .reduce((sum, inst) => sum + count(inst), 0);
+      const debug = window.__ui.lootDebug();
+      const source = debug.them.reduce((sum, type, index) => sum + (type === "bandage" ? debug.counts[index] : 0), 0);
+      return { pack, source };
+    });
+    if (quantities.pack !== 1 || quantities.source !== 2)
+      return `generic split lost units: ${JSON.stringify(quantities)}`;
+    const slots = await G(() => {
+      const game = window.__G;
+      window.__ui.clearPack();
+      const slots = game.packSlots;
+      game.packSlots = 1;
+      game.pack.push(window.__ui.own("banana~4"));
+      window.__ui.body(["banana~12"]);
+      return slots;
+    });
+    if (!(await until(() => window.__ui.lootDebug().them.includes("banana"), null, 9000)))
+      return "overflow source never revealed";
+    await drag(cell("them", "Banana Bunch"), '.lv-me [data-src="pack:0"]', true);
+    const overflow = await G(() => {
+      const count = (inst) => Number(/~([0-9]+)(?:@|$)/.exec(inst)?.[1] ?? 1),
+        debug = window.__ui.lootDebug();
+      return {
+        pack: window.__G.pack.reduce((sum, inst) => sum + count(inst), 0),
+        source: debug.them.reduce((sum, type, index) => sum + (type === "banana" ? debug.counts[index] : 0), 0),
+        bounded: debug.counts.every((count) => count <= 5)
+      };
+    });
+    await G((slots) => {
+      window.__G.packSlots = slots;
+    }, slots);
+    return (
+      (overflow.pack === 5 && overflow.source === 11 && overflow.bounded) ||
+      `overflow transfer lost units: ${JSON.stringify(overflow)}`
+    );
   });
 
   // ---- 3 use a heal
@@ -203,9 +265,15 @@ async function run(w, h) {
 
   // ---- keys and layout
   await task("R sorts, E closes a target", async () => {
-    await G(() => { const g = window.__G; window.__ui.clearPack(); g.pack.push(...["banana", "golden_banana"].map(window.__ui.own)); });
+    await G(() => {
+      const g = window.__G;
+      window.__ui.clearPack();
+      g.pack.push(...["banana", "golden_banana", "banana", "banana"].map(window.__ui.own));
+    });
     await p.keyboard.press("Tab"); await p.waitForSelector(".lv"); await p.keyboard.press("r");
     if (await G(() => window.__ui.itemType(window.__G.pack[0])) !== "golden_banana") return "sort did nothing";
+    if (!(await G(() => window.__G.pack.length === 2 && window.__G.pack.some((inst) => /^banana~3@/.test(inst)))))
+      return "sort failed to merge all three bananas";
     if (await G(() => window.__G.reloadT) >= 0) return "R also reloaded";
     await p.keyboard.press("Escape"); await G(() => window.__ui.crate("food")); await p.waitForSelector(".lv"); await p.keyboard.press("e");
     return (await p.locator(".lv").count()) === 0 || "E did not close";

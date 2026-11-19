@@ -1,5 +1,6 @@
 import { CALIBERS, type GunDef } from '../combat/guns';
-import { itemType, stackCount, withCount } from '../loot/instances';
+import { splitStack } from "../loot/stacks";
+import { instanceId, itemType, stackCount, withCount } from "../loot/instances";
 import type { Gear } from '../contracts';
 import { equipDef, gearStats, wear } from '../loot/equipment';
 import { armorMult } from '../combat/weapons';
@@ -47,6 +48,16 @@ export function spendEnemyRound(carry: string[], gun: GunDef): string | null {
   const index = carry.findIndex(inst => itemType(inst) === gun.caliber);
   if (index < 0) return null;
   const inst = carry[index], count = stackCount(inst, CALIBERS[gun.caliber].stack);
-  if (count > 1) { carry[index] = withCount(inst, count - 1); return null; }
-  carry.splice(index, 1); return inst;
+  if (!instanceId(inst)) {
+    if (count > 1) {
+      carry[index] = withCount(inst, count - 1);
+      return null;
+    }
+    carry.splice(index, 1);
+    return inst;
+  }
+  const [spent, rest] = splitStack(inst, 1);
+  if (rest) carry[index] = rest;
+  else carry.splice(index, 1);
+  return spent;
 }

@@ -158,7 +158,8 @@ log(await done("barney_window"), "saying hello finishes step 7");
 // ---- 8 sell: "Sell everything"; Barney pays 30 and two planks (real owned items, through the settlement)
 await p.click('button[data-a="sellAll"]');
 log(await done("barney_sell"), "selling finishes step 8");
-{ const planks = await G(() => window.__G.save.reserved.filter((i) => /^plank@/.test(i)).length);
+{ const planks = await G(() => window.__G.save.reserved.reduce((total, inst) =>
+  total + (/^plank(?:[~@#]|$)/.test(inst) ? Number(inst.match(/~(\d+)/)?.[1] ?? 1) : 0), 0));
   log(planks >= 2, "Barney's two planks are in the stash, each with its own identity", `${planks} planks`); }
 log(await until(() => /Make It Yours/.test(document.querySelector(".panel.npc")?.textContent ?? ""), null, 4000),
   "Barney's next step: the first build");

@@ -4,7 +4,10 @@ import { chromium } from "playwright-core";
 
 const base = process.env.BASE ?? "http://127.0.0.1:5353";
 const out = process.env.SETTLEMENT_OUT ?? "/tmp/bv-settlement-input";
-assert.ok(["5352", "5353", "5354", "5355", "5356", "5357", "5358", "5359"].includes(new URL(base).port));
+assert.ok(
+  (process.env.DIST && base === "http://bv.localhost") ||
+    ["5352", "5353", "5354", "5355", "5356", "5357", "5358", "5359"].includes(new URL(base).port)
+);
 await mkdir(out, { recursive: true });
 const browser = await chromium.launch({ executablePath: "/usr/bin/chromium", headless: true, args: ["--no-sandbox", "--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist"] });
 const report = { actions: [], ledgers: [], errors: [] };
@@ -40,17 +43,32 @@ async function moveTo(x, z, tolerance = 0.65) {
   throw new Error(`walking timed out at ${JSON.stringify(await state())}`);
 }
 function ledger(record) {
-  const ids = items => items.map(inst => inst.split("@")[1]).sort();
+  const ids = (items) =>
+    items
+      .flatMap((inst) => {
+        const [body, identity] = inst.split("@"),
+          type = body.split(/[#~]/)[0],
+          count = Number(
+            body.match(/~([0-9]+)$/)?.[1] ??
+              { ammo45: 8, ammo_rifle: 15, ammo_shell: 6, ammo_sniper: 5, ammo_plasma: 6 }[type] ??
+              1
+          );
+        const units = identity.startsWith("units__")
+          ? identity.slice(7).split("__")
+          : Array.from({ length: count }, (_, index) => `${identity}-u${index}`);
+        assert.equal(units.length, count);
+        return units.map((unit) => `${type}:${unit}`);
+      })
+      .sort();
   assert.deepEqual(ids(record.before), ids([...record.after, ...record.consumed, ...record.abandoned]));
-  assert.equal(new Set(ids(record.before)).size, record.before.length);
-  // rounds are per caliber since the arsenal ({ ammo45, ammo_rifle, ... }); an old record holds plain numbers
-  const r = record.rounds;
-  const cals = typeof r.before === "number" ? [null] : Object.keys(r.before);
-  const at = (v, c) => (c === null ? v : v[c] ?? 0);
-  for (const c of cals) {
-    const out = at(r.after, c) + at(r.spent, c) + at(r.abandoned, c);
-    assert.equal(at(r.before, c), out, `ammunition ledger ${record.id}${c ? " " + c : ""}`);
-  }
+  assert.equal(new Set(ids(record.before)).size, ids(record.before).length);
+  for (const caliber of Object.keys(record.rounds.before))
+    assert.equal(
+      record.rounds.before[caliber],
+      (record.rounds.after[caliber] ?? 0) +
+        (record.rounds.spent[caliber] ?? 0) +
+        (record.rounds.abandoned[caliber] ?? 0)
+    );
   report.ledgers.push({ id: record.id, reason: record.reason, before: record.before.length, after: record.after.length, consumed: record.consumed.length, abandoned: record.abandoned.length, missing: [], duplicates: [], rounds: record.rounds });
 }
 async function hatch() {

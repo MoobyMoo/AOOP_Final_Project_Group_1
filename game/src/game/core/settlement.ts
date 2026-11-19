@@ -12,6 +12,7 @@ import { credit } from "./wallet";
 import { judgeWager, rideWager } from "./gamble";
 import { runLines, trayItems } from "../home/factory";
 import { refreshMarket } from "../loot/market";
+import { mergeStacks, insertStack, unitKeys, unitIds, fromUnits, takeUnits, quantity } from "../loot/stacks";
 
 /** ammo = every round held per caliber (loose reserve + loaded in both guns); rounds / spentRounds = the per-caliber
  *  ledger (Duckov caliber matching: a .45 found never becomes a rifle round) */
@@ -40,22 +41,36 @@ export function ownedItems(save: SaveV1): string[] {
 }
 export function identifySave(save: SaveV1): SaveV1 {
   const next = structuredClone(save);
-  next.boundWeapons = { kingpin: own(next.boundWeapons?.kingpin ?? "kingpin"), briefcase: own(next.boundWeapons?.briefcase ?? "briefcase") };
+  next.boundWeapons = {
+    kingpin: own(next.boundWeapons?.kingpin ?? "kingpin"),
+    briefcase: own(next.boundWeapons?.briefcase ?? "briefcase")
+  };
   for (const slot of SLOTS) if (next.gear[slot]) next.gear[slot] = own(next.gear[slot]!);
-  for (const gs of next.guns) if (gs) { gs.inst = gs.inst === next.boundWeapons.kingpin || itemType(gs.inst) === "kingpin" ? next.boundWeapons.kingpin : own(gs.inst); for (const slot of ATT_SLOTS) if (gs.atts[slot]) gs.atts[slot] = own(gs.atts[slot]!); }
-  next.locker = next.locker.map(own); next.reserved = next.reserved.map(own);
-  if (next.delivery) next.delivery = next.delivery.map(own);
-  if (next.satchel) next.satchel.items = next.satchel.items.map(own);
-  for (const line of Object.values(next.econ?.lines ?? {})) line.tray = line.tray.map(own);
+  for (const gs of next.guns)
+    if (gs) {
+      gs.inst =
+        gs.inst === next.boundWeapons.kingpin || itemType(gs.inst) === "kingpin"
+          ? next.boundWeapons.kingpin
+          : own(gs.inst);
+      for (const slot of ATT_SLOTS) if (gs.atts[slot]) gs.atts[slot] = own(gs.atts[slot]!);
+    }
+  next.locker = next.locker.map(own);
+  next.reserved = mergeStacks(next.reserved.map(own));
+  if (next.delivery) next.delivery = mergeStacks(next.delivery.map(own));
+  if (next.satchel) next.satchel.items = mergeStacks(next.satchel.items.map(own));
+  for (const line of Object.values(next.econ?.lines ?? {})) line.tray = mergeStacks(line.tray.map(own));
   return next;
 }
 /** what goes to the locker (gear, attachments and guns) rather than the reserved shelf */
 export const isLockerItem = (inst: string) => !!(equipDef(inst) || isAttachment(inst) || gunOf(inst));
 const EMPTY_ATTS = { sight: null, muzzle: null, mag: null, laser: null, grip: null, stock: null };
 export function claimDelivery(save: SaveV1) {
-  while (save.delivery?.length && stashUsed(save) < stashCapacity(save)) {
-    const inst = save.delivery.shift()!;
-    if (isLockerItem(inst)) save.locker.push(inst); else save.reserved.push(inst);
+  for (let index = 0; index < (save.delivery?.length ?? 0); index++) {
+    const inst = save.delivery![index],
+      list = isLockerItem(inst) ? save.locker : save.reserved;
+    const rest = insertStack(list, inst, list.length + Math.max(0, stashCapacity(save) - stashUsed(save)));
+    if (rest === null) save.delivery!.splice(index--, 1);
+    else save.delivery![index] = rest;
   }
 }
 export function validateOwnership(save: SaveV1) {
@@ -63,9 +78,12 @@ export function validateOwnership(save: SaveV1) {
   const fixed = new Set(Object.values(save.boundWeapons ?? {}));
   for (const [slot, inst] of Object.entries(save.boundWeapons ?? {})) if (itemType(inst) !== slot) throw new Error(`Invalid bound weapon: ${slot}`);
   for (const inst of ownedItems(save)) {
-    const identity = instanceId(inst);
-    if (!identity || seen.has(identity) || (itemDef(inst).icon === "❔" && !fixed.has(inst))) throw new Error(`Invalid item ownership: ${inst}`);
-    seen.add(identity);
+    if (!instanceId(inst) || (itemDef(inst).icon === "❔" && !fixed.has(inst)))
+      throw new Error(`Invalid item ownership: ${inst}`);
+    for (const identity of unitIds(inst)) {
+      if (seen.has(identity)) throw new Error(`Invalid item ownership: ${inst}`);
+      seen.add(identity);
+    }
   }
   for (const [slot, inst] of Object.entries(save.activeRaid?.gear ?? save.gear)) if (inst && equipDef(inst)?.slot !== slot) throw new Error(`Invalid equipment slot: ${slot}`);
   for (const gs of save.activeRaid?.guns ?? save.guns) {
@@ -78,9 +96,10 @@ export function validateOwnership(save: SaveV1) {
   const active = save.activeRaid;
   if (active && (!active.id || ![active.x, active.z, active.elapsed].every(Number.isFinite) || active.elapsed < 0 || !validRounds(active.ammo))) throw new Error("Invalid raid checkpoint");
   if (active) for (const inst of active.consumed) {
-    const identity = instanceId(inst);
-    if (!identity || seen.has(identity)) throw new Error(`Consumed item still owned or consumed twice: ${inst}`);
-    seen.add(identity);
+    for (const identity of unitIds(inst)) {
+      if (seen.has(identity)) throw new Error(`Consumed item still owned or consumed twice: ${inst}`);
+      seen.add(identity);
+    }
   }
 }
 export function beginRaid(save: SaveV1, id: string, pack: string[], gear: Gear): SaveV1 {
@@ -110,11 +129,18 @@ export function checkpointRaid(save: SaveV1, checkpoint: Omit<RaidCheckpoint, "i
   const next = structuredClone(save);
   next.activeRaid = { ...save.activeRaid, ...structuredClone(checkpoint) };
   const previous = [...save.activeRaid.origin, ...save.activeRaid.introduced];
-  const previousIds = new Set(previous.map(instanceId));
+  const previousIds = new Set(unitKeys(previous));
+  const previousSources = new Set(previous.flatMap(unitIds).map((unit) => unit.replace(/-u[0-9]+$/, "")));
   const present = [...ownedItems(next), ...checkpoint.consumed];
-  const presentIds = new Set(present.map(instanceId));
-  for (const inst of previous) if (!presentIds.has(instanceId(inst))) throw new Error(`Item disappeared during raid: ${inst}`);
-  const introduced = present.filter(inst => !previousIds.has(instanceId(inst)));
+  const presentIds = new Set(unitKeys(present));
+  for (const identity of previousIds)
+    if (!presentIds.has(identity)) throw new Error(`Item disappeared during raid: ${identity}`);
+  const introduced = present.flatMap((inst) => {
+    const units = unitIds(inst).filter((unit) => !previousIds.has(`${itemType(inst)}:${unit}`));
+    if (units.some((unit) => previousSources.has(unit.replace(/-u[0-9]+$/, ""))))
+      throw new Error(`Stack quantity appeared without a source: ${inst}`);
+    return units.length ? [units.length === quantity(inst) ? inst : fromUnits(inst, units)] : [];
+  });
   next.activeRaid.introduced = [...save.activeRaid.introduced, ...introduced];
   const rounds = addRounds(checkpoint.ammo, itemRounds(ownedItems(next)));
   const spent = subRounds(addRounds(asRounds(save.activeRaid.rounds ?? addRounds(asRounds(save.activeRaid.ammo), itemRounds(ownedItems(save)))), itemRounds(introduced)), rounds);
@@ -158,8 +184,9 @@ export function settleRaid(save: SaveV1, reason: string, pouchSlots: number, bon
   }
   claimDelivery(next);
   for (const inst of kept) {
-    if (stashUsed(next) >= stashCapacity(next)) (next.delivery ??= []).push(inst);
-    else if (isLockerItem(inst)) next.locker.push(inst); else next.reserved.push(inst);
+    const list = isLockerItem(inst) ? next.locker : next.reserved;
+    const rest = insertStack(list, inst, list.length + Math.max(0, stashCapacity(next) - stashUsed(next)));
+    if (rest) insertStack((next.delivery ??= []), rest);
     const def = itemDef(inst), type = itemType(inst);
     if (def.kind === "key" && !next.keys.includes(type)) next.keys.push(type);
     if (tierAtLeast(def.rarity, "epic") && !next.trophies.includes(type)) next.trophies.push(type);
@@ -175,8 +202,10 @@ export function settleRaid(save: SaveV1, reason: string, pouchSlots: number, bon
   const balance = subRounds(initialRounds, addRounds(remainingRounds, abandonedRounds, spentRounds));
   for (const c of CALIBER_IDS) if (balance[c] !== 0) throw new Error(`Settlement ammunition ledger does not balance: ${c}`);
   const record: Settlement = { id: active.id, reason, kept, lost, abandoned, consumed: [...active.consumed, ...costs], before, after: ownedItems(next), elapsed: active.elapsed, value, bonus, rounds: { before: initialRounds, after: remainingRounds, spent: spentRounds, abandoned: abandonedRounds } };
-  const source = record.before.map(instanceId).sort().join();
-  const destination = [...record.after, ...record.consumed, ...record.abandoned].map(instanceId).sort().join();
+  const source = unitKeys(record.before).sort().join();
+  const destination = unitKeys([...record.after, ...record.consumed, ...record.abandoned])
+    .sort()
+    .join();
   if (source !== destination) throw new Error("Settlement item ledger does not balance");
   next.settlements = [...(next.settlements ?? []), record];
   validateOwnership(next);
@@ -208,8 +237,14 @@ export function payQuest(save: SaveV1, id: string, raid?: { pack: readonly strin
   const pack = raid ? [...raid.pack] : undefined;
   const consumed: string[] = [], granted: string[] = [], drop: string[] = [], unlocks: string[] = [];
   const takeOne = (type: string) => {
-    if (pack) { const i = pack.findIndex(inst => itemType(inst) === type); return i >= 0 ? pack.splice(i, 1)[0] : null; }
-    for (const list of [next.reserved, next.locker, next.delivery ?? []]) { const i = list.findIndex(inst => itemType(inst) === type && !equipDef(inst)?.bound); if (i >= 0) return list.splice(i, 1)[0]; }
+    if (pack) {
+      const i = pack.findIndex((inst) => itemType(inst) === type);
+      return i >= 0 ? takeUnits(pack, type, 1)[0] : null;
+    }
+    for (const list of [next.reserved, next.locker, next.delivery ?? []]) {
+      const i = list.findIndex((inst) => itemType(inst) === type && !equipDef(inst)?.bound);
+      if (i >= 0) return takeUnits(list, type, 1)[0];
+    }
     return null;
   };
   for (const t of def.tasks) if (t.t === "fetch") for (let k = 0; k < t.n; k++) { const inst = takeOne(t.item); if (!inst) return null; consumed.push(inst); }
@@ -219,8 +254,10 @@ export function payQuest(save: SaveV1, id: string, raid?: { pack: readonly strin
     else if (r.t === "unlock") { if (!q.unlocks.includes(r.key)) q.unlocks.push(r.key); unlocks.push(r.key); if (r.key === "flag:salMovedIn") next.salMovedIn = true; }
     else for (let k = 0; k < r.n; k++) {
       const inst = own(r.item); granted.push(inst);
-      if (pack) { if (pack.length < raid!.slots) pack.push(inst); else drop.push(inst); }
-      else (next.delivery ??= []).push(inst);
+      if (pack) {
+        const rest = insertStack(pack, inst, raid!.slots);
+        if (rest) drop.push(rest);
+      } else insertStack((next.delivery ??= []), inst);
     }
   }
   q.active = q.active.filter(a => a !== id); q.done.push(id);
@@ -232,8 +269,9 @@ export function payQuest(save: SaveV1, id: string, raid?: { pack: readonly strin
     next.activeRaid.pack = [...pack]; next.activeRaid.consumed = [...next.activeRaid.consumed, ...consumed]; next.activeRaid.world = [...next.activeRaid.world, ...drop];
   } else claimDelivery(next);
   const after = pack ? [...pack, ...drop] : ownedItems(next);
-  const balance = (list: string[]) => list.map(instanceId).sort().join();
-  if (balance([...before.filter(inst => !consumed.includes(inst)), ...granted]) !== balance(after)) throw new Error("Job payout ledger does not balance");
+  const balance = (list: string[]) => unitKeys(list).sort().join();
+  if (balance([...before, ...granted]) !== balance([...after, ...consumed]))
+    throw new Error("Job payout ledger does not balance");
   validateOwnership(next);
   return { save: next, record, pack, drop };
 }

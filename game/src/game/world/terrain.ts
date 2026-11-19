@@ -7,6 +7,8 @@ import * as THREE from "three";
 import { ZONES, ROADS, PLACED, BOUNDS, UNDER_X, RIVER_Z, LAND, PIERS, PIER_Y, BORDER_BANDS } from "./map/grove";
 import { polySigned, segDist, inPoly, type Ground, type EdgeKind } from "./map/types";
 import { edgeDist, overDist, roadDist } from "./grid";
+import { initCreekLevels, creekCarve, creekLevel } from "./creekbed";
+import { MOUNDS } from "./map/level";
 import { fbm } from "./noise";
 import { patch } from "../render/shading";
 import { groundDetail, DETAIL_MEAN } from "./groundtex";
@@ -91,8 +93,8 @@ function deckAt(x: number, z: number, ground: number): number | null {
   }
   return null;
 }
-/** the authored height at a point (slow: the 1 u field below caches it) */
-function rawHeight(x: number, z: number) {
+/** the authored height at a point (slow: the 1 u field below caches it). carve: cut Banana Creek's bed into it */
+function rawHeight(x: number, z: number, carve = true) {
   const d = landDist(x, z, info), kind = info.kind;
   if (grottoAt(x, z)) {
     if (d > 0) return (fbm(x * 0.3, z * 0.3) - 0.5) * 0.16;
@@ -113,6 +115,12 @@ function rawHeight(x: number, z: number) {
   }
   for (const p of POOLS) { const r = Number(p.o?.r ?? 6), q = Math.hypot(x - p.x, z - p.z); if (q < r + 2) h -= 0.7 * (1 - sstep(q, r * 0.5, r + 1)); }
   if (road?.raise !== undefined) h = THREE.MathUtils.lerp(h, road.raise, 1 - sstep(rd, -0.2, 1.3));
+  // a mound's top is level (its height replaces the ground's rolls there), its ring eases back down to them
+  for (const m of MOUNDS) {
+    const k = (1 - sstep(Math.hypot(x - m.x, z - m.z), m.r * m.flat, m.r)) * (1 - flat);
+    h = h * (1 - k) + m.h * k;
+  }
+  if (carve) h = creekCarve(x, z, h);
   if (kind === "coast" || kind === "river") return shoreHeight(x, z, d, kind, h);
   if (d > 0) return h + bandRise(x, z) * (1 - flat);
   return h + edgeRise(x, z, -d, kind);
@@ -143,32 +151,31 @@ function edgeRise(x: number, z: number, out: number, kind: EdgeKind | "cave") {
   if (kind !== "cliff") return hills + sstep(out, 0, 7) * 2.4;
   return hills + sstep(out, 0.2, 3.2) * 4.4 + (fbm(x * 0.21, z * 0.21) - 0.5) * 1.2 * sstep(out, 1, 4);
 }
-/** the rock band behind a demo border line (grove BORDER_BANDS): 0..1, how far up the band a point is. Only on the
- *  line's closed (left) side */
-function bandK(x: number, z: number) {
-  let k = 0;
+/** the rock band behind a border line (grove BORDER_BANDS: the west seal, the central ridge): its height here, only on
+ *  the line's closed (left) side, the highest band winning */
+function bandRise(x: number, z: number) {
+  let rise = 0;
   for (const b of BORDER_BANDS) {
     const fx = b.fadeX ? 1 - sstep(x, b.fadeX[0], b.fadeX[1]) : 1;
     if (fx <= 0) continue;
     let q = 1e9;
     let side = 0;
-    for (let i = 0; i < b.pts.length - 1; i++) {
+    let past = false;
+    const last = b.pts.length - 2;
+    for (let i = 0; i <= last; i++) {
       const [ax, az] = b.pts[i];
       const [bx, bz] = b.pts[i + 1];
       const e = segDist(x, z, ax, az, bx, bz);
       if (e >= q) continue;
       q = e;
       side = (bx - ax) * (z - az) - (bz - az) * (x - ax);
+      // beyond the line's two ends there is no band (it used to spill round the end of a line onto the open side)
+      const t = ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2 || 1);
+      past = (i === 0 && t < 0) || (i === last && t > 1);
     }
-    if (side < 0 && q < 40) k = Math.max(k, sstep(q, 0.8, 7.5) * fx);
+    if (side < 0 && !past && q < 40) rise = Math.max(rise, sstep(q, 0.8, 7.5) * fx * b.rise);
   }
-  return k;
-}
-function bandRise(x: number, z: number) {
-  if (!BORDER_BANDS.length) return 0;
-  const k = bandK(x, z);
-  if (k <= 0) return 0;
-  return k * BORDER_BANDS[0].rise * (0.7 + 0.6 * fbm(x * 0.11 + 5, z * 0.11));
+  return rise * (0.7 + 0.6 * fbm(x * 0.11 + 5, z * 0.11));
 }
 // Water planes are flat; where the ground runs nearly level within a couple of cm of one, the two fight over a wide band
 // (G1.5-12: the swamp shallows and the river bank). The ground steps 2.5 cm clear of any water level it would graze, so
@@ -194,6 +201,8 @@ const WATER_LEVELS = (x: number, z: number, coastal = false) => {
   if (coastal || z < RIVER_Z + 16 || seaAt(x, z)) out.push(SEA_Y);
   for (const w of WET) if (inBB(w.bb, x, z)) out.push(w.z.water!);
   for (const p of POOLS) if (Math.hypot(x - p.x, z - p.z) < Number(p.o?.r ?? 6) + 1.3) out.push(POOL_Y);
+  const creek = creekLevel(x, z);
+  if (creek !== null) out.push(creek);
   return out;
 };
 /** is there open water over the ground here (sea, river, swamp shallows, the waterfall pool)? bullet impacts and splashes */
@@ -217,6 +226,7 @@ function ensureField() {
   if (field) return field;
   field = new Float32Array(FW * FH);
   building = true;
+  initCreekLevels((x, z) => rawHeight(x, z, false));
   for (let r = 0; r < FH; r++) {
     for (let c = 0; c < FW; c++) {
       const x = FX0 + c;
@@ -294,9 +304,12 @@ function ensureSea() {
 }
 /** the flooded cells (world/sea.ts draws them) */
 export const seaMask = () => ensureSea();
-/** how deep the sea or the river is over a point (0 where there is none) */
+/** how deep the sea, the river or Banana Creek is over a point (0 where there is none) */
 export function waterDepth(x: number, z: number) {
-  if (!(z < RIVER_WATER_Z || seaAt(x, z))) return 0;
+  if (!(z < RIVER_WATER_Z || seaAt(x, z))) {
+    const creek = creekLevel(x, z);
+    return creek === null ? 0 : Math.max(0, creek - terrainHeight(x, z));
+  }
   return Math.max(0, SEA_Y - terrainHeight(x, z));
 }
 /** is the open sea over this point's cell (the flood above; south of the field it is all sea) */

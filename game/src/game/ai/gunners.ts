@@ -60,7 +60,10 @@ function coverPoint(enemy: Enemy, target: THREE.Vector3, flee = false) {
   return best;
 }
 
+/** outside vetoes on starting a shot (ai/bossfight.ts: the foreman's Hired Guns hold fire while he telegraphs) */
+export const gunnerHooks = { mayShoot: (_enemy: Enemy) => true, damageScale: (_enemy: Enemy) => 1 };
 function squadMayShoot(enemy: Enemy) {
+  if (!gunnerHooks.mayShoot(enemy)) return false;
   const allies = G.enemies.filter(other => !other.down && other.active && other.group === enemy.group && other.armed && other.state !== 'patrol' && other.state !== 'return');
   if (allies.some(other => other !== enemy && ['gunwind', 'burst'].includes(other.state))) return false;
   const ready = allies.filter(other => other.armed!.loaded > 0 && other.state !== 'reload');
@@ -116,7 +119,9 @@ export function stepGunner(enemy: Enemy, dt: number, navigation: Navigation) {
       const depleted = spendEnemyRound(enemy.carry, gun); if (depleted) consumeInstance(depleted);
       brain.loaded--; brain.burst--; brain.fireT = 0;
       const from = enemy.p.clone().add(V(Math.sin(brain.yaw) * 0.65, Math.cos(brain.yaw) * 0.65, 1.1));
-      fireGun({ team: 'enemy', owner: enemy, from }, { ...gun, damage: gun.damage * preset.damage }, { yaws: shotYaws(gun, preset, brain.yaw, target.id === 0 && G.sprinting, G.rng) });
+      const damage = gun.damage * preset.damage * gunnerHooks.damageScale(enemy);
+      const yaws = shotYaws(gun, preset, brain.yaw, target.id === 0 && G.sprinting, G.rng);
+      fireGun({ team: 'enemy', owner: enemy, from }, { ...gun, damage }, { yaws });
       gunShot(gun.sound, 1, acousticAt(enemy.p)); // placed, filtered with distance, its interior tail indoors (combat/acoustics.ts)
       G.factionLog.shots[brain.faction]++;
       makeNoise(enemy.p, gun.noise, 'shot', enemy);

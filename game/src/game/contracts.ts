@@ -75,6 +75,7 @@ export interface Rig {
   bounds: { radius: number; height: number };
   pose(s: RigState): void;
   setLook?(look: MonkeyLook): void;   // monkeys: rebuild the changed parts live (creator)
+  fume?(k: number): void;             // the Plantation boss enraged (phase 3): 0..1 blends a redder, angrier face
   dressBoss?(): void;                 // gorillas: the Plantation boss look (bigger, armor plates, head left bare: headshots count)
   setGear?(gear: Gear): void;         // monkeys: swap wearables on the head/face/back sockets
   knockOff?(slot: WearSlot): THREE.Object3D | null; // detach a wearable (world space) for the hit gag; gameplay animates it and re-attaches via setGear
@@ -149,7 +150,17 @@ export type BuildingDef = {
  *  quality they always mapped to (common 1, uncommon 3, rare 4, epic 5), so no item changes worth by the extension. */
 export type Rarity = "junk" | "common" | "fine" | "uncommon" | "rare" | "epic" | "legendary";
 export type ItemKind = "sell" | "heal" | "key" | "ammo" | "attachment" | "part" | "wear" | "gun" | "note" | "lockbox"; // note = a readable lore note (loot/storyitems.ts); lockbox = a sealed box the Fence opens (loot/lockbox.ts)
-export type ItemDef = { id: string; name: string; icon: string; rarity: Rarity; value: number; kind: ItemKind; stack?: number; weight?: number }; // weight in kg-ish units (Duckov-style weight states)
+export type ItemDef = {
+  id: string;
+  name: string;
+  icon: string;
+  rarity: Rarity;
+  value: number;
+  kind: ItemKind;
+  maxStack: number;
+  stack?: number;
+  weight?: number;
+};
 export type CrateTier = "wood" | "green" | "gold";
 export type RaidLootCtx = { raid: number; cratesOpened: number; usefulFound: number; emptyStreak: number; ammoFound: number; orderNeeds: string[] };
 // loot/tables.ts exports: ITEMS, CRATE_TABLES, rollCrate(tier, ctx, rng): string[] (may be [] = honest empty), rollEnemyDrop(kind, ctx, rng): string[]
@@ -167,6 +178,7 @@ export type GunSlots = [GunSlot | null, GunSlot | null];
 
 // ---------------------------------------------------------------- core/save.ts (Codex Sol)
 export type SaveV1 = {
+  survival: import("./core/survival").SurvivalState;
   activeRaid?: import("./core/settlement").RaidCheckpoint;
   settlements?: import("./core/settlement").Settlement[];
   delivery?: string[];
@@ -215,5 +227,20 @@ export type BotView = {
   los(ax: number, az: number, bx: number, bz: number): boolean;
   raidT: number; money: number; raids: number; doorOpen: boolean; hasKey: boolean;
 };
-export type BotInput = { move: [number, number]; aim?: [number, number]; fire?: boolean; melee?: boolean; roll?: boolean; interact?: boolean; reload?: boolean; heal?: boolean; buy?: "mag" | "pack" | "heart"; ui?: "start" | "leave"; /** draw gun 1 or 2 */ swap?: 1 | 2 };
+export type BotInput = {
+  move: [number, number];
+  aim?: [number, number];
+  /** world height of the aim point (default chest height): aiming at a head */
+  aimY?: number;
+  fire?: boolean;
+  melee?: boolean;
+  roll?: boolean;
+  interact?: boolean;
+  reload?: boolean;
+  heal?: boolean;
+  buy?: "mag" | "pack" | "heart";
+  ui?: "start" | "leave";
+  /** draw gun 1 or 2 */
+  swap?: 1 | 2;
+};
 // core/bot.ts exports: createBot(opts: { greed: number; reactionLag: number; seed: number }): { tick(v: BotView, dt: number): BotInput; events: object[] }

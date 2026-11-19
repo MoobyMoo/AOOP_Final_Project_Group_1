@@ -9,16 +9,27 @@ blender -b --factory-startup --python tools/blender/build_wearables.py  # -> pub
 tools/blender/qa.sh                                                     # asset QA gate (run after the builds)
 blender -b tools/blender/build/monkey.blend --python-exit-code 1 --python tools/blender/clip_check.py -- --clean dash --ground dash   # clip gate: loop pops, one-frame spikes, clean start/end
 blender -b tools/blender/build/gorilla.blend --python-exit-code 1 --python tools/blender/clear_check.py -- --skip sleep              # boss helmet never inside an arm or pauldron, every clip
+BASE=HEAD tools/blender/clip_gate.sh                                    # all the clip gates at once, and no committed clip changed (glb_clips.py)
+blender -b tools/blender/build/gorilla.blend --python-exit-code 1 -P tools/blender/clip_preview.py -- gorilla /tmp/strips swipe:6,roar:8   # re-bake a few clips on a built .blend and render strips (5 s, no mesh build)
 ```
 Options: `-- --sheet out.png` renders an Eevee turnaround (front, 3/4, side, back); `-- --poses <dir> run:8,melee:6`
-renders clip strips. Editable `.blend` files land in `tools/blender/build/` (ignored by git; the scripts are the source).
+renders clip strips. On the gorilla, `--wear boss --view 30,55` puts the armour on and renders the strips on a floor from
+the gameplay angle (azimuth, elevation; 150,55 is from behind; on the monkey, swim clips get a water plane at the
+float line). Editable `.blend` files land in `tools/blender/build/` (ignored by git; the scripts are the source). The
+character files are saved in the rest pose with every clip track muted, so `qa.sh` checks the modelled pose. With the
+tracks live the file sat in the last clip's first frame, and the gate's verdict moved with the clip list: the open
+jacket's front (`p_front_open`) has two triangle pairs that go coplanar when the spine bends (`run`, `swimIdle`,
+`swimDrown`), which the gate only saw once a swim clip was last.
 
 | File | What it holds |
 |---|---|
 | `bv_common.py` | mesh helpers (cube-sphere, loft, tube, surface plates), subdivision, AO bake, weights, armature, GLB export, renders |
 | `monkey_parts.py` | every monkey part mesh + the joint positions (`J`, `TAIL`) |
 | `monkey_anim.py` | monkey clips and gait table (`GAITS`, `GAIT_LEN`) |
+| `gorilla_anim.py` | the gorilla's solver setup and the boss's fight clips (the nine older gorilla clips are in `build_gorilla.py`) |
 | `bv_anim.py` | pose solver (FK spine, two-bone IK hands/feet) and clip baking |
+| `clip_check.py`, `clear_check.py`, `glb_clips.py`, `clip_gate.sh` | clip gates: pops, spikes, eased starts and ends, pose chains between clips, helmet clearance, clip diff between two GLBs |
+| `clip_preview.py` | re-bakes named clips on a built `.blend` and renders pose strips, for iterating |
 | `build_*.py` | assembly: parts, armature, weights, AO, shape keys, clips, export |
 
 ## Stable interface (other meshes get rigged to this: do not rename)
@@ -96,9 +107,47 @@ sole fur2 ear square`), because they share the character's palette: the runtime 
 other zone as armour.
 
 ## Clips
-Monkey (30 fps samples): loops `idle walk run runBack strafeL strafeR cheer`, poses `aim carry`, timed `fire reload melee roll dash hurt throw use defeat`.
+Monkey (30 fps samples): loops `idle walk run runBack strafeL strafeR cheer swim swimIdle swimDrown swimSprint`, poses `aim carry`, timed `fire reload melee roll dash hurt throw use defeat`.
 `dash` (G1.5 row 14) is the ninja dash that replaces the roll: 20 frames played over 0.34 s, a low forward lunge with the arms swept back. It starts and ends on the same ready stance and eases out of and into it (drop in 0-0.2, hold 0.2-0.74, recover 0.74-1).
+**Swimming** (spec `research/look/boss/ASSETS_NEEDED.md` "The hero's swim", strips `research/look/boss/clips/swim*.jpg`). Four loops, authored for the
+root floating `SWIM.float` (0.95) under the surface, so the water line is 0.95 above the root. Empty hands, no props, the skeleton as it was.
+From the camera above, the head covers the shoulders, so every stroke is splayed out wide of it.
+
+| Clip | Frames, seconds | What it is | Against the water line |
+|---|---|---|---|
+| `swim` | 27, 0.9 | dog paddle: body 44 to 48 degrees forward, chin up, the paws circle forward in turn, two flutter kicks a cycle, the tail trails and sways | chin 1 cm over it, shoulder joints 6 to 8 cm, ears 0.33, hat socket 1.0 above; the tail's tip shows behind |
+| `swimIdle` | 48, 1.6 | treading water: a 3 cm bob, the hands scull out and in at the surface, a slow scissor kick | the same float, bobbing |
+| `swimSprint` | 18, 0.6 | a scrappy front crawl: body 49 to 53 degrees forward, the arms come over in turn (a hand is up to 0.23 above the surface), the body rolls 11 degrees into each stroke | the same float; the tail rides high |
+| `swimDrown` | 36, 1.2 | upright, head tipped back 30 degrees, both arms flapping wide of the head (0.3 to 0.57 above the surface at the top, a slap on it at the bottom), two sinks and gasps a loop, legs thrashing | sunk: the water is 12 to 19 cm up the chin, the ears stay 7 cm clear |
+
+`swimDrown`'s puffed cheeks are not in the clip: the face has no shape key for them and clips carry bone rotations only.
+
 Gorilla: loops `idle walk charge stunned sleep`, timed `windup slam hurt defeat`. Timed clips play at `actionT x clip length`.
+
+**The boss's fight clips** (`gorilla_anim.py`, spec `research/look/boss/ASSETS_NEEDED.md`, strips `research/look/boss/clips/`). All are in
+place (the root never moves), written to read from the gameplay camera: twists, a wide or narrow arm outline, where the head
+points. "Stance" is the first frame of `windup` and `hurt`. `t` is `actionT`; props are the game's, the clips only make room for them.
+
+| Clip | Frames, seconds | Starts on | Ends on | What happens (t) |
+|---|---|---|---|---|
+| `swipe_windup` | 18, 0.6 | stance | cocked, held | torso winds 42 degrees to his left with the right arm barred across the chest, left foot steps back; cocked at 0.72, a moving hold from 0.84 (the last 0.1 s) |
+| `swipe` | 11, 0.367 | `swipe_windup`'s last frame | wound the other way, held | right-arm backhand, his left to his right: the fist crosses his centre line at 0.27 (frame 3), is fully out to his right at 0.42, settles from 0.62 |
+| `charge_crouch` | 23, 0.767 | stance | loop | down on all fours with the head lowered by 0.55; frames 14 to 23 (t 0.609 to 1, 0.3 s) loop: the right foot paws back and out once a cycle. Play 0 to 1, then wrap to 0.609 |
+| `skid` | 15, 0.5 | a running lean | leaning back, arms wide | heels dug in by 0.3, body thrown back, arms windmill one and a half turns and end spread |
+| `toss_windup` | 23, 0.767 | stance | crate overhead, held | squats, fists close on the crate at 0.3 to 0.4, lifts, overhead and behind the head from 0.8 |
+| `toss` | 9, 0.3 | `toss_windup`'s last frame | fists down in front, held | overhead throw; the hands let go at 0.36 (frame 3) |
+| `roar` | 66, 2.2 | stance | arms wide, head back, held | rears up by 0.15; chest beats at 0.21, 0.32, 0.43 (right, left, right fist); a breath at 0.54; arms flung wide and head back from 0.68, shaking to 0.94 |
+| `radio` | 36, 1.2 | stance | stance | right fist to the left of the breastplate at 0.2, under the chin from 0.36 to 0.72 (three shouts), tucked back at 0.84 |
+| `stun_thunk` | 12, 0.4 | nose into the prop | `stunned`'s first frame | recoil with the head snapped back at 0.42, sits down hard at 0.72, then moves into the loop at the loop's own speed |
+| `stagger` | 60, 2.0 | stance | stance | thrown up off his knuckles, two steps back (0.08 to 0.33), clutches his plates (0.4 to 0.72), shakes his head three times (0.46 to 0.74), two steps home (0.76 to 0.96) |
+| `defeat_boss` | 36, 1.2 | stance | on his back, arms and legs spread | half a turn to his left by 0.43, sits at 0.57, topples onto his back by 0.81 with one bounce |
+
+Prop points, in the rig's metres before the 1.35 scale (x left, y up, z forward): the thrown crate sits between the fists, at
+(0, 0.29, 1.53) on the ground when they close on it, (0, 3.72, -0.64) overhead, (0, 2.72, 1.80) at the release. The
+walkie-talkie goes on `sk_hand_R` with its length along the socket's +Y: at the chin that axis points up, with the fist at
+(0.17, 2.45, 0.80). `defeat_boss` leaves him facing the way he came from: the breastplate is face up over (0, 1.0, 0.9)
+from 0.81 on, which is where a ledger can pop out.
+0.35 s and 0.75 s do not fall on a 30 fps frame, so `swipe`, `charge_crouch` and `toss_windup` are a third of a frame long.
 Gaits are stride-matched: one cycle covers `GAIT_LEN` metres (walk 0.8, run 2.2, runBack 1.64, strafe 1.18).
 
 ## Kingpin .45 and its attachments (`tools/blender/kingpin/`)
@@ -624,3 +673,101 @@ stroke's thickness in a three-step cycle and roots every stroke inside the board
 so a painted band needs its own rings. A rock that stands in water needs an underside: a hemisphere stops at the
 waterline and shows as a floating lens through the sea. Check a wide shot's frame by projecting the model's points
 with the shot's camera before choosing where a landmark stands.
+
+## The demo landmarks (`build/landmarks_demo.py`, in the `landmarks` group)
+
+The four tall pieces of `research/look/boss/ASSETS_NEEDED.md` "Demo landmarks". `world/dress.ts` already swaps each
+code stand-in for the kit asset of the same name, so they show as soon as the file loads.
+
+```
+B=/home/moo/.local/bin/blender
+$B -b --factory-startup --python-exit-code 1 --python tools/blender/build/build.py -- --group landmarks_demo --module landmarks_demo --out /tmp/lm   # these four alone, to a scratch folder (1 s)
+PYTHONHASHSEED=0 $B -b --factory-startup --python-exit-code 1 --python tools/blender/build/build.py -- --group landmarks
+python3 tools/blender/build/keep_committed.py landmarks              # the eleven older pieces go back in bit for bit (their hulls differ run to run)
+python3 tools/blender/build/glb_diff.py HEAD:public/models/build/landmarks.glb public/models/build/landmarks.glb
+python3 tools/blender/build/merge_manifest.py
+$B -b tools/blender/build/blend/landmarks.blend --python tools/blender/build/qa.py                                                         # asset QA
+$B -b tools/blender/build/blend/landmarks.blend --python-exit-code 1 --python tools/blender/build/coplanar_check.py -- --strict --only lighthouse,beacon_tower,water_tower,sos_mast
+node tools/blender/build/coplanar_glb.mjs public/models/build/landmarks.glb && node tools/blender/build/check_pieces.mjs landmarks
+MONKEY_BLEND=tools/blender/build/monkey.blend $B -b tools/blender/build/blend/landmarks.blend --python-exit-code 1 -P tools/blender/build/piece_review.py -- /tmp/lm_shots
+python3 tools/blender/build/piece_sheet.py /tmp/lm_shots research/look/level/assets                                                        # one sheet a piece
+```
+
+| Asset | Tris | Footprint, height | Nodes | Notes |
+|---|---|---|---|---|
+| `lighthouse` | 1,602 | 3.3 across, top at 11.97 | `lamp` (emissive: the glass), `col` | The door faces three.js -z (landward at yaw 0). Three windows climb the south-west side |
+| `beacon_tower` | 1,638 | 3.0 square at the feet, flame tip 9.1, flag staff 9.62 | `fire` (emissive: the flames; its origin is the glow point in the basket), `flag`, `col` | Girts, braces and the ladder start 1.9 u up: you walk under it. The coals are a static emissive mesh |
+| `water_tower` | 1,918 | legs 4.0 apart, roof 4.76 across, top at 10.98 | `col` | THRIFT &TRUST faces south-south-west. Ladder at three.js (1.95, 0), the pipe's foot at (-1.55, 0.6) |
+| `sos_mast` | 886 | pole 0.3; the stones cover 4.4 x 1.9, at most 0.22 high | `flag` (the shirt: its origin is on the mast), `col` | S.O.S is read from three.js +z. The stones are part of the static mesh, walk-over |
+
+`col` is an empty at the origin whose extra `circles` is the collider `map/colliders.ts` already uses, as a flat list
+of x, z, radius in three.js axes. It is not a mesh: the kit loader draws every mesh node. `check_pieces.mjs` holds
+each piece to it: no vertex under 1.8 u stands outside those circles.
+
+**New in the kit.** `Asset.point(name, pos, **extras)` puts custom properties on a point. An `&` in the stroke font.
+`build.py --module M --out DIR` builds one module's pieces to a scratch folder. `QA_OUT=DIR` sends `qa.py`'s report
+there. `keep_committed.py <group>` is the README's graft recipe turned round for a build that adds pieces.
+`piece_review.py` and `piece_sheet.py` shoot any kit piece alone: the real gameplay frame, the same angle through a
+long lens, a low 3/4.
+
+**QA habits that bit here.** A rung turned a fraction of a degree against a leaning rail reads as coplanar to the
+strict gate (it compares plane offsets): build rails and rungs as boxes in one frame. A stroke that crosses itself
+(`&`) is one ribbon on one plane: split it in two so each gets its own lift. Stones laid in a line count as floating
+unless each one overlaps the next: space them by less than a four-sided stone's inner radius, twice.
+
+## The Rum Runners' ship at anchor (`build/rum_ship.py`, in the `factions` group)
+
+`prop_rum_ship`, to `research/look/boss/ASSETS_NEEDED.md` "The Rum Runners' ship at anchor". Built, gated and shot
+like the landmarks above (`build.py --module rum_ship --out DIR` for the ship alone; `keep_committed.py factions`
+after the group build: the seven older faction pieces stay bit-identical). `factions/gate.sh` covers it through
+`factions/check_glb.mjs`; `build/check_pieces.mjs factions` holds its size and origin.
+
+| | |
+|---|---|
+| Size | 15.77 long (bowsprit tip at three.js z 8.54, rudder at -7.23), 4.46 in the beam, masthead 8.74 above the waterline, keel 0.9 under it. 2,824 triangles |
+| Origin | amidships on the waterline, the bow at +z in three.js. The camera's side at the spec's yaw 1.05 is port (three.js -x) |
+| Deck | level planks at y 1.0 (extra `deck`); bulwarks 1.0 high amidships, 1.42 at the bow, 1.2 at the stern; a 1.4 u gap in the port bulwark, z -1.0 to -2.4 in three.js (point `gangplank`); point `helm` where the helmsman stands |
+| `flag` | the red pennant, pivot on the mast at y 8.36. Turn it about y |
+| `sail` | boom, gaff and mainsail as one node, pivot on the mast at the boom (y 2.9). Sway it about y; the tan patch is one panel of the cloth |
+| `anchor_line` | the cable from the port bow hawse (y 1.37) down and forward to y -0.83, under the water at every point of the swell; pivot at the hawse |
+| `lantern` | the stern lantern's glass on `emissive` (the only emissive mesh), pivot at its centre. Its iron cage is static |
+| `ensign` | the crew's black flag (the longboat's skull over crossed bananas) on a staff on the cabin roof, pivot on the staff. Not in the spec's node list: flap it like the pennant, or leave it |
+
+**QA habits that bit here.** A wall built as a loft of rectangles needs its end caps wound against the side quads, or
+QA reports inconsistent winding. Deck planks that run to the transom share its plane: stop them inside the taffrail.
+A rudder whose top is level with the deck is coplanar with it where they overlap.
+
+## The Foreman's props (`build/g_boss.py`, the new group `boss`)
+
+The "Props" table of `research/look/boss/ASSETS_NEEDED.md` (on `lead/merge-boss`), without `molasses_puddle`, which
+stays procedural. One family: dark green steel and rails, amber paint. **The group is not loaded yet:** add `"boss"` to
+`BUILD_GROUPS` in `src/game/world/kit_build.ts` and the assets resolve through `asset()`. It has no hulls, so
+`boss.glb` rebuilds byte-identical; it is in `build_all.sh` and `qa_all.sh`.
+
+```
+B=/home/moo/.local/bin/blender
+$B -b --factory-startup --python-exit-code 1 --python tools/blender/build/build.py -- --group boss     # -> public/models/build/boss.glb + blend/boss.blend
+python3 tools/blender/build/merge_manifest.py
+$B -b tools/blender/build/blend/boss.blend --python tools/blender/build/qa.py
+$B -b tools/blender/build/blend/boss.blend --python-exit-code 1 --python tools/blender/build/coplanar_check.py -- --strict
+node tools/blender/build/coplanar_glb.mjs public/models/build/boss.glb && node tools/blender/build/check_pieces.mjs boss
+MONKEY_BLEND=tools/blender/build/monkey.blend GORILLA_BLEND=tools/blender/build/gorilla.blend $B -b tools/blender/build/blend/boss.blend --python-exit-code 1 -P tools/blender/build/piece_review.py -- /tmp/boss_shots
+python3 tools/blender/build/piece_sheet.py /tmp/boss_shots research/look/level/assets
+```
+
+| Asset | Tris | Footprint, height | Nodes | Notes |
+|---|---|---|---|---|
+| `molasses_drum` | 910 | 0.89 across, 1.06 | `lid` (origin at its centre, y 1.005) | MOLASSES twice round it, a letter to a facet. Stands in for `barrel_rust` at 1.15: this one is drawn at scale 1 |
+| `molasses_drum_burst` | 982 | 2.08 x 1.56, 1.05 | none | Same origin as the drum: swap in place. The split and the ooze face west-south-west (three.js -x, +z), the lid leans on the north-east side |
+| `crate_thrown` | 715 | 1.26 x 1.01, 0.91 | point `center` (0, 0.41, 0) | `crate_wood`'s size. Origin on the ground like every kit crate: spin it about `center` |
+| `crate_thrown_cracked` | 924 | 1.34 x 1.18, 0.92 | point `center` | The landed state: same origin and box |
+| `crate_debris` | 240 | 1.69 x 1.60, 0.28 | `piece0..7` (seven boards and a post, each node's origin at its own middle) | A static wisp of straw under them. The pieces rest in a heap; fling them from the origin and let them settle here |
+| `sandbags_burst` | 764 | 2.82 x 1.90, 0.38 | none | The `sandbags` line (along x), slumped: nothing stands higher than 0.38 |
+| `walkie_talkie` | 208 | 0.22 x 0.14, 0.67 | none | Origin at the middle of the grip (the body runs y -0.18 to 0.18, the aerial to 0.49). Aerial +y, speaker +z in three.js: on `sk_hand_R` that is aerial to the thumb side, speaker along the barrel. Kit `matte`, not the character palette |
+| `foreman_ledger` | 238 | 0.45 x 0.57, 0.12 | none | Lies flat, the spine at -x. A kit prop for the KO drop; the loot icon for `note_foreman_tally` still needs an item model in `tools/items` |
+
+**QA habits that bit here.** Wisps of straw laid flat at one level share their top and bottom planes: give each its
+own level and a degree or two of tilt. A board lying nearly flat over one of them is within 6 degrees of it, so the
+strict gate compares their offsets: keep 2 cm between the two undersides. Sand mounds under bags: put the mounds'
+flat undersides well below the bags' flattened ones. A straw bed inside a crate must not top out level with the dark
+interior box.

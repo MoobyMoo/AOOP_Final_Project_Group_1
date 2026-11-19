@@ -62,6 +62,17 @@
    "errors": [],
    "warnings": [],
    "ground_z": 0.0
+  },
+  "prop_rum_ship": {
+   "pass": true,
+   "tris": 2824,
+   "errors": [],
+   "warnings": [
+    "prop_rum_ship__matte: duplicate verts=2 loose verts=0",
+    "hidden back-to-back faces: prop_rum_ship__matte (8 pairs) - delete to save tris",
+    "asset lowest point z=-0.9 (not resting on ground plane z=0)"
+   ],
+   "ground_z": -0.9
   }
  }
 }

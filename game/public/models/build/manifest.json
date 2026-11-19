@@ -1,5 +1,106 @@
 {
  "groups": {
+  "boss": {
+   "glb_bytes": 230452,
+   "tris": 4981,
+   "assets": {
+    "molasses_drum": {
+     "tris": 910,
+     "parts": [
+      "lid"
+     ],
+     "points": [],
+     "footprint": 0.5,
+     "blocksMove": true,
+     "blocksShot": true,
+     "tall": false,
+     "glow": 1.8
+    },
+    "molasses_drum_burst": {
+     "tris": 982,
+     "parts": [],
+     "points": [],
+     "footprint": 0.9,
+     "blocksMove": false,
+     "blocksShot": false,
+     "tall": false,
+     "glow": 1.8
+    },
+    "crate_thrown": {
+     "tris": 715,
+     "parts": [],
+     "points": [
+      "center"
+     ],
+     "footprint": 0.7,
+     "blocksMove": true,
+     "blocksShot": true,
+     "tall": false,
+     "glow": 1.8
+    },
+    "crate_thrown_cracked": {
+     "tris": 924,
+     "parts": [],
+     "points": [
+      "center"
+     ],
+     "footprint": 0.7,
+     "blocksMove": true,
+     "blocksShot": true,
+     "tall": false,
+     "glow": 1.8
+    },
+    "crate_debris": {
+     "tris": 240,
+     "parts": [
+      "piece0",
+      "piece1",
+      "piece2",
+      "piece3",
+      "piece4",
+      "piece5",
+      "piece6",
+      "piece7"
+     ],
+     "points": [],
+     "footprint": 1.2,
+     "blocksMove": false,
+     "blocksShot": false,
+     "tall": false,
+     "glow": 1.8
+    },
+    "sandbags_burst": {
+     "tris": 764,
+     "parts": [],
+     "points": [],
+     "footprint": 1.3,
+     "blocksMove": false,
+     "blocksShot": false,
+     "tall": false,
+     "glow": 1.8
+    },
+    "walkie_talkie": {
+     "tris": 208,
+     "parts": [],
+     "points": [],
+     "footprint": 0.15,
+     "blocksMove": false,
+     "blocksShot": false,
+     "tall": false,
+     "glow": 1.8
+    },
+    "foreman_ledger": {
+     "tris": 238,
+     "parts": [],
+     "points": [],
+     "footprint": 0.3,
+     "blocksMove": false,
+     "blocksShot": false,
+     "tall": false,
+     "glow": 1.8
+    }
+   }
+  },
   "bunker": {
    "glb_bytes": 1147628,
    "tris": 23705,
@@ -624,8 +725,8 @@
    }
   },
   "factions": {
-   "glb_bytes": 424824,
-   "tris": 9050,
+   "glb_bytes": 571276,
+   "tris": 11874,
    "assets": {
     "prop_longboat": {
      "tris": 1718,
@@ -736,6 +837,29 @@
      "blocksShot": false,
      "tall": false,
      "glow": 1.8
+    },
+    "prop_rum_ship": {
+     "tris": 2824,
+     "parts": [
+      "anchor_line",
+      "ensign",
+      "flag",
+      "lantern",
+      "sail"
+     ],
+     "points": [
+      "gangplank",
+      "helm"
+     ],
+     "footprint": 2.4,
+     "blocksMove": true,
+     "blocksShot": false,
+     "tall": true,
+     "glow": 2.2,
+     "deck": 1.0,
+     "length": 15.7,
+     "beam": 4.5,
+     "draft": 0.9
     }
    }
   },
@@ -1759,8 +1883,8 @@
    }
   },
   "landmarks": {
-   "glb_bytes": 1011484,
-   "tris": 23582,
+   "glb_bytes": 1330864,
+   "tris": 29626,
    "assets": {
     "ferry": {
      "tris": 6218,
@@ -1888,6 +2012,61 @@
      "blocksMove": false,
      "blocksShot": false,
      "tall": false,
+     "glow": 1.8
+    },
+    "lighthouse": {
+     "tris": 1602,
+     "parts": [
+      "lamp"
+     ],
+     "points": [
+      "col"
+     ],
+     "footprint": 1.68,
+     "blocksMove": true,
+     "blocksShot": true,
+     "tall": true,
+     "glow": 1.8
+    },
+    "beacon_tower": {
+     "tris": 1638,
+     "parts": [
+      "fire",
+      "flag"
+     ],
+     "points": [
+      "col"
+     ],
+     "footprint": 1.5,
+     "blocksMove": true,
+     "blocksShot": true,
+     "tall": true,
+     "glow": 2.2
+    },
+    "water_tower": {
+     "tris": 1918,
+     "parts": [],
+     "points": [
+      "col"
+     ],
+     "footprint": 2.3,
+     "blocksMove": true,
+     "blocksShot": true,
+     "tall": true,
+     "glow": 1.8
+    },
+    "sos_mast": {
+     "tris": 886,
+     "parts": [
+      "flag"
+     ],
+     "points": [
+      "col"
+     ],
+     "footprint": 0.3,
+     "blocksMove": true,
+     "blocksShot": false,
+     "tall": true,
      "glow": 1.8
     }
    }
@@ -3413,6 +3592,6 @@
    }
   }
  },
- "total_tris": 271140,
- "total_bytes": 13683808
+ "total_tris": 284989,
+ "total_bytes": 14380092
 }

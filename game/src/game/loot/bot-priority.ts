@@ -2,9 +2,10 @@ import { HEALS } from '../combat/weapons';
 import { itemType } from './instances';
 import { itemDef } from './tables';
 
+import { countItems, quantity } from "./stacks";
 export function healingValue(inst: string): number {
   const heal = HEALS[itemType(inst)];
-  return heal?.heal ?? 0;
+  return (heal?.heal ?? 0) * quantity(inst);
 }
 
 /** what a pinned station plan still needs counts for this much over an item's value when the pacing bot picks what to
@@ -16,7 +17,7 @@ export const PLAN_BONUS = 500;
 export function planBonus(inst: string, pack: readonly string[], needs: Readonly<Record<string, number>>): number {
   const type = itemType(inst), need = needs[type];
   if (!need) return 0;
-  const held = pack.filter((item) => itemType(item) === type).length;
+  const held = countItems(pack, type);
   return held < need || (pack.includes(inst) && held <= need) ? PLAN_BONUS : 0;
 }
 export function lootPriority(inst: string, pack: readonly string[], healingReserve: number): number {

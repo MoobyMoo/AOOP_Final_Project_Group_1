@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
 import { buildEntry, captureBuild } from './botbuild.mjs';
+import { campaignClock, openCampaign } from './botclock.mjs';
 import { installCampaignMonitor } from './botmonitor.mjs';
 import { runInNewContext } from 'node:vm';
 
@@ -11,9 +12,22 @@ const campaignWallMs = Number(process.env.BOT_WALL_MS ?? 1_800_000);
 assert.ok(Number.isSafeInteger(campaignWallMs) && campaignWallMs > 0, 'positive campaign wall-clock allowance');
 
 function settlementLedger(record) {
-  const identity = inst => inst.split('@')[1];
-  const before = record.before.map(identity), after = record.after.map(identity);
-  const consumed = record.consumed.map(identity), abandoned = record.abandoned.map(identity);
+  const identities = (inst) => {
+    const [body, id] = inst.split("@"),
+      type = body.split(/[#~]/)[0];
+    assert.ok(id, "owned ledger instance");
+    const fallback = { ammo45: 8, ammo_rifle: 15, ammo_shell: 6, ammo_sniper: 5, ammo_plasma: 6 }[type] ?? 1;
+    const count = Number(/~([1-9][0-9]*)$/.exec(body)?.[1] ?? fallback);
+    const units = id.startsWith("units__")
+      ? id.slice(7).split("__")
+      : Array.from({ length: count }, (_, index) => `${id}-u${index}`);
+    assert.equal(units.length, count, "unit count matches provenance");
+    return units.map((unit) => `${type}:${unit}`);
+  };
+  const before = record.before.flatMap(identities),
+    after = record.after.flatMap(identities);
+  const consumed = record.consumed.flatMap(identities),
+    abandoned = record.abandoned.flatMap(identities);
   const accounted = [...after, ...consumed, ...abandoned];
   const missing = before.filter(id => !accounted.includes(id));
   const unexpected = accounted.filter(id => !before.includes(id));
@@ -27,7 +41,21 @@ function settlementLedger(record) {
   return { raidId: record.id, reason: record.reason, before, after, consumed, abandoned, missing, unexpected, duplicates, rounds: record.rounds };
 }
 
+function preparedClearGate(attempts, engagements) {
+  const clears = engagements.filter(row => row.bossState?.down && row.bossState.escortsDown === 2).length;
+  return {
+    name: 'Prepared campaign clears ≥70%',
+    pass: attempts > 0 && clears / attempts >= 0.7,
+    measured: `${clears}/${attempts} scheduled prepared raids cleared the boss and both escorts`,
+  };
+}
+
 async function selfTest() {
+  const clear = { bossState: { down: true, escortsDown: 2 } };
+  const partial = { bossState: { down: true, escortsDown: 1 } };
+  assert.equal(preparedClearGate(6, [clear, clear, clear, partial]).pass, false, 'two missed engagements are losses');
+  assert.equal(preparedClearGate(6, [clear, clear, clear, clear, partial, partial]).pass, false);
+  assert.equal(preparedClearGate(6, Array(5).fill(clear)).pass, true);
   {
     const enemy = { id: 1, hp: 150, down: false, p: { distanceTo: () => 10 } };
     const game = { scene: 'raid', save: { raids: 0, upgrades: {} }, pp: { x: 0, z: 0 }, extract: { t: 0 }, enemies: [enemy], log: { shots: 0, crates: 0 }, raidT: 0 };
@@ -58,7 +86,8 @@ async function selfTest() {
   const bundle = await rolldown({ input: "src/game/core/bot.ts" });
   const { output } = await bundle.generate({ format: "esm" });
   await bundle.close();
-  const { createBot, preparedResupply } = await import(`data:text/javascript;base64,${Buffer.from(output[0].code).toString("base64")}`);
+  const botModule = await import(`data:text/javascript;base64,${Buffer.from(output[0].code).toString("base64")}`);
+  const { createBot, preparedResupply, botResupply } = botModule;
   const weaponBundle = await rolldown({ input: "src/game/combat/weapons.ts" });
   const weaponOutput = await weaponBundle.generate({ format: "esm" });
   await weaponBundle.close();
@@ -72,16 +101,73 @@ async function selfTest() {
     path: () => [{ x: 0, z: 0 }], los: () => true,
     upgrades: { mag: 0, pack: 0, heart: 0 }, combatEvents: [],
   });
+  // the boss self-tests (G1.5 boss pass): a prepared bot on open ground, the foreman `ahead` u along +x
+  const preparedView = () => {
+    const view = observation();
+    view.bossRoute = 'prepared';
+    view.player.ammo = 120;
+    view.player.healing = 80;
+    view.walkable = () => true;
+    view.path = (fromX, fromZ, toX, toZ) => [{ x: toX, z: toZ }];
+    return view;
+  };
+  const foreman = (view, ahead, fields) =>
+    ({ id: 9, x: view.player.x + ahead, z: view.player.z, kind: 'brute', boss: true, ...fields });
+  /** the bot moves at some point in `ticks` steps of 0.3 s */
+  const movesWithin = (bot, view, ticks) => {
+    let moved = false;
+    for (let i = 0; i < ticks; i++) {
+      view.t = i * 0.3;
+      if (Math.hypot(...bot.tick(view, 0.3).move) > 0.1) moved = true;
+    }
+    return moved;
+  };
   const tests = [
+    ['prepared routes finish surviving escorts without extending the return deadline', () => {
+      for (const state of ['escort-alive', 'all-cleared', 'deadline']) {
+        const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
+        const view = observation();
+        view.demo = true;
+        view.bossRoute = 'prepared';
+        view.player.ammo = 100;
+        view.player.healing = 80;
+        view.walkable = () => true;
+        view.path = (fromX, fromZ, toX, toZ) => [{ x: toX, z: toZ }];
+        view.enemies = [
+          { id: 99, x: 6, z: 0, hp: 450, kind: 'brute', state: 'chase', boss: true },
+          { id: 100, x: 30, z: 0, hp: 75, kind: 'bandit', state: 'patrol', escort: true },
+        ];
+        bot.tick(view, 0.3);
+        assert.ok(bot.events.some(event => event.type === 'boss-engaged'));
+        view.enemies[0].hp = 0;
+        view.enemies[1].hp = state === 'all-cleared' ? 0 : 75;
+        view.player.healing = 0;
+        view.raidT = state === 'deadline' ? 240 : 190;
+        const input = bot.tick(view, 0.3);
+        assert.equal(input.move[0] > 0, state === 'escort-alive', state);
+      }
+    }],
+    ['ordinary routes buy one heal without supplying the unprepared stress profile', () => {
+      const stock = { rounds: 32, healing: 0, money: 100, freeSlots: 2 };
+      const prices = { ammo8: 24, smoothie: 36 };
+      assert.deepEqual(botResupply(stock, prices, null), ['buySmoothie']);
+      assert.deepEqual(botResupply(stock, prices, 'unprepared'), []);
+      assert.deepEqual(botResupply(stock, prices, 'prepared'), preparedResupply(stock, prices));
+      assert.deepEqual(botResupply({ ...stock, healing: 40 }, prices, null), []);
+      assert.deepEqual(botResupply({ ...stock, money: 35 }, prices, null), []);
+      assert.deepEqual(botResupply({ ...stock, freeSlots: 0 }, prices, null), []);
+    }],
     ['prepared route buys supplies with earned money at real shop prices', () => {
-      const plan = preparedResupply({ rounds: 80, healing: 40, money: 30, freeSlots: 2 }, { ammo8: 4, smoothie: 10 });
+      const plan = preparedResupply({ rounds: 152, healing: 40, money: 30, freeSlots: 2 }, { ammo8: 4, smoothie: 10 });
       assert.deepEqual(plan, ['buySmoothie', 'buyAmmo', 'buyAmmo']);
-      assert.deepEqual(preparedResupply({ rounds: 96, healing: 80, money: 100, freeSlots: 2 }, { ammo8: 4, smoothie: 10 }), []);
+      const stocked = { rounds: 168, healing: 80, money: 100, freeSlots: 2 };
+      assert.deepEqual(preparedResupply(stocked, { ammo8: 4, smoothie: 10 }), []);
     }],
     ['prepared shopping respects the wallet and reserved-pack capacity', () => {
       const plan = preparedResupply({ rounds: 80, healing: 0, money: 13, freeSlots: 1 }, { ammo8: 4, smoothie: 10 });
       assert.deepEqual(plan, ['buySmoothie']);
-      assert.deepEqual(preparedResupply({ rounds: 88, healing: 0, money: 8, freeSlots: 0 }, { ammo8: 4, smoothie: 10 }), ['buyAmmo']);
+      const short = { rounds: 160, healing: 0, money: 8, freeSlots: 0 };
+      assert.deepEqual(preparedResupply(short, { ammo8: 4, smoothie: 10 }), ['buyAmmo']);
     }],
     ['strafe while shooting an armed enemy instead of standing in its locked aim', () => {
       const bot = createBot({ greed: 0.5, reactionLag: 0, seed: 1 });
@@ -158,6 +244,52 @@ async function selfTest() {
       assert.equal(bot.tick(view, 0.3).swap, 2);
       const full = observation(); full.player.gun = { slot: 0, interval: 0.08, range: 26.5, drawing: false, other: { slot: 1, rounds: 20 } };
       assert.equal(bot.tick(full, 0.3).swap, undefined);
+    }],
+    ['boss tours go around a visible resting boar and leave it alone', () => {
+      for (const profile of ['prepared', 'unprepared']) {
+        const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 3 });
+        const v = preparedView();
+        v.bossRoute = profile;
+        v.boars = [{ x: 7, z: 0, notice: 9 }];
+        v.crates = [
+          { id: 1, x: 5, z: 0, tier: 'wood', opened: false },
+          { id: 2, x: -5, z: 0, tier: 'wood', opened: false },
+        ];
+        const input = bot.tick(v, 1 / 60);
+        assert.ok(input.move[0] < 0, profile);
+        assert.equal(!!input.fire, false);
+      }
+    }],
+    ['plan a path against a single snapshot of the tour and enemy hazards', () => {
+      const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 3 });
+      const v = preparedView();
+      v.demo = true;
+      v.enemies = [foreman(v, 85, { state: 'patrol', hp: 800 })];
+      let reads = 0;
+      const crate = { id: 3, x: 10, z: 0, tier: 'wood', get opened() { reads++; return false; } };
+      v.crates = [crate];
+      let searches = 0;
+      v.safePath = (x, z, tx, tz, allow) => {
+        searches++;
+        const before = reads;
+        for (let n = 0; n < 100; n++) {
+          assert.equal(allow(85, 0), false, 'an incomplete tour keeps the boss yard off limits');
+          assert.equal(allow(10, 0), true);
+        }
+        assert.equal(reads, before, 'a cell test must not scan the container list');
+        return [{ x: tx, z: tz }];
+      };
+      bot.tick(v, 1 / 60);
+      assert.ok(searches > 0);
+    }],
+    ['finish the last fraction of a repaired path into pickup range', () => {
+      const bot = createBot({ greed: 0.5, reactionLag: 0, seed: 3 });
+      const v = observation();
+      v.crates = [];
+      v.pickups = [{ id: 418, x: 1.04, z: 0, item: 'banana' }];
+      v.walkable = x => x <= 0.9;
+      v.path = () => [{ x: 0, z: 0 }];
+      assert.ok(bot.tick(v, 1 / 60).move[0] > 0, 'approach the pickup until it can be collected');
     }],
     ['repair a pinched corridor requiring an eighth-cell lateral step', () => {
       const bot = createBot({ greed: 0.5, reactionLag: 0, seed: 1 });
@@ -242,7 +374,8 @@ async function selfTest() {
       for (const deficit of ['none', 'ammo', 'heals', 'health', 'tour']) {
         const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
         const view = observation(); view.demo = true;
-        view.player.ammo = deficit === 'ammo' ? 55 : 56;
+        // + the 8 in the mag = the 112-round boss threshold (G1.5 boss pass; was 64)
+        view.player.ammo = deficit === 'ammo' ? 103 : 104;
         view.player.healing = deficit === 'heals' ? 59 : 60;
         view.player.hp = deficit === 'health' ? 79 : 80;
         view.walkable = () => true;
@@ -274,7 +407,7 @@ async function selfTest() {
     ['commit a prepared campaign to a distant boss after touring', () => {
       const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
       const view = observation(); view.demo = true; view.bossRoute = 'prepared'; view.raidT = 170;
-      view.player.ammo = 100; view.player.healing = 80;
+      view.player.ammo = 120; view.player.healing = 80;
       view.walkable = () => true; view.path = (fx, fz, tx, tz) => [{ x: tx, z: tz }];
       view.crates = Array.from({ length: 14 }, (_, id) => ({ id, x: -10, z: 0, tier: 'wood', opened: true, area: ['beach', 'camp', 'checkpoint'][id % 3] }));
       view.enemies = [{ id: 99, x: 50, z: 0, hp: 450, kind: 'brute', state: 'patrol', boss: true }];
@@ -285,7 +418,7 @@ async function selfTest() {
       for (const profile of ['prepared', 'unprepared', undefined]) {
         const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
         const view = observation(); view.bossRoute = profile;
-        view.player.ammo = 100; view.player.healing = profile === 'prepared' ? 80 : 0;
+        view.player.ammo = 120; view.player.healing = profile === 'prepared' ? 80 : 0;
         view.walkable = () => true; view.path = (fx, fz, tx, tz) => [{ x: tx, z: tz }];
         view.enemies = [{ id: 99, x: 8, z: 0, hp: 450, kind: 'brute', state: 'recover', boss: true }];
         const input = bot.tick(view, 0.3);
@@ -302,9 +435,31 @@ async function selfTest() {
       assert.ok(bot.tick(view, 0.3).move[0] > 0);
       assert.equal(bot.events.find(event => event.type === 'boss-detour')?.prepared, false);
     }],
+    ['unprepared routes finish the same eight-container tour before taking the risk', () => {
+      for (const opened of [6, 7, 8]) {
+        const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
+        const view = observation();
+        view.demo = true;
+        view.bossRoute = 'unprepared';
+        view.player.healing = 0;
+        view.walkable = () => true;
+        view.path = (fromX, fromZ, toX, toZ) => [{ x: toX, z: toZ }];
+        view.crates = Array.from({ length: opened }, (_, id) => ({
+          id, x: -10, z: 0, tier: 'wood', opened: true,
+          area: ['beach', 'camp', 'checkpoint'][id % 3],
+        }));
+        view.crates.push({ id: 20, x: -4, z: 0, tier: 'wood', opened: false, area: 'camp' });
+        view.enemies = [{ id: 99, x: 30, z: 0, hp: 450, kind: 'brute', state: 'patrol', boss: true }];
+        bot.tick(view, 0.3);
+        const detour = bot.events.find(event => event.type === 'boss-detour');
+        assert.equal(!!detour, opened === 8, `${opened} containers`);
+        if (detour) assert.equal(detour.prepared, false);
+      }
+    }],
     ['stop the boss tour at its configured area count instead of visiting every area', () => {
       const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
-      const view = observation(); view.demo = true; view.bossRoute = 'prepared'; view.player.ammo = 100; view.player.healing = 80;
+      const view = observation(); view.demo = true; view.bossRoute = 'prepared';
+      view.player.ammo = 120; view.player.healing = 80;
       view.walkable = () => true; view.path = (fx, fz, tx, tz) => [{ x: tx, z: tz }];
       view.crates = Array.from({ length: 3 }, (_, id) => ({ id, x: -10, z: 0, tier: 'wood', opened: true, area: ['beach', 'camp', 'checkpoint'][id] }));
       view.crates.push({ id: 4, x: -4, z: 0, tier: 'wood', opened: false, area: 'camp' }, { id: 5, x: 30, z: 0, tier: 'wood', opened: false, area: 'grotto' });
@@ -312,7 +467,8 @@ async function selfTest() {
     }],
     ['a supplied boss route commits after eight containers across three areas', () => {
       const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
-      const view = observation(); view.demo = true; view.bossRoute = 'prepared'; view.player.ammo = 100; view.player.healing = 80;
+      const view = observation(); view.demo = true; view.bossRoute = 'prepared';
+      view.player.ammo = 120; view.player.healing = 80;
       view.walkable = () => true; view.path = (fx, fz, tx, tz) => [{ x: tx, z: tz }];
       view.crates = Array.from({ length: 8 }, (_, id) => ({ id, x: -10, z: 0, tier: 'wood', opened: true, area: ['beach', 'camp', 'checkpoint'][id % 3] }));
       view.crates.push({ id: 8, x: -4, z: 0, tier: 'wood', opened: false, area: 'camp' });
@@ -321,7 +477,8 @@ async function selfTest() {
     }],
     ['an unsupplied boss route keeps seeking medicine within its expedition budget', () => {
       const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
-      const view = observation(); view.demo = true; view.bossRoute = 'prepared'; view.raidT = 190; view.player.ammo = 100; view.player.healing = 0;
+      const view = observation(); view.demo = true; view.bossRoute = 'prepared'; view.raidT = 190;
+      view.player.ammo = 120; view.player.healing = 0;
       view.walkable = () => true; view.path = (fx, fz, tx, tz) => [{ x: tx, z: tz }];
       view.crates = [{ id: 6, x: 10, z: 0, tier: 'wood', opened: false, area: 'camp', type: 'medical' }];
       view.enemies = [{ id: 9, x: 100, z: 0, hp: 450, kind: 'brute', state: 'patrol', boss: true }];
@@ -329,14 +486,14 @@ async function selfTest() {
     }],
     ['prepared routes shoot the ranged escort before the closer boss', () => {
       const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
-      const view = observation(); view.bossRoute = 'prepared'; view.player.ammo = 100; view.player.healing = 80;
+      const view = observation(); view.bossRoute = 'prepared'; view.player.ammo = 120; view.player.healing = 80;
       view.enemies = [{ id: 9, x: 12, z: 0, hp: 450, kind: 'brute', state: 'recover', boss: true }, { id: 10, x: 0, z: 14, hp: 75, kind: 'wild', state: 'throwing', escort: true }];
       const input = bot.tick(view, 0.3);
       assert.ok(input.fire); assert.deepEqual(input.aim, [0, 14]);
     }],
     ['a prepared boss route remains committed after fighting an escort spends healing', () => {
       const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
-      const view = observation(); view.bossRoute = 'prepared'; view.player.ammo = 100; view.player.healing = 80;
+      const view = observation(); view.bossRoute = 'prepared'; view.player.ammo = 120; view.player.healing = 80;
       view.walkable = () => true; view.path = (fx, fz, tx, tz) => [{ x: tx, z: tz }];
       view.enemies = [{ id: 9, x: 30, z: 0, hp: 450, kind: 'brute', state: 'patrol', boss: true }];
       bot.tick(view, 0.3);
@@ -356,14 +513,84 @@ async function selfTest() {
       const input = bot.tick(view, 0.3);
       assert.ok(input.roll); assert.ok(Math.abs(input.move[1]) > Math.abs(input.move[0]));
     }],
-    ['prepared routes dodge a distant boss throw sideways after reaction lag', () => {
+    ['a guarded foreman far off or walking home never freezes the bot (G1.5 boss pass softlock)', () => {
+      const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
+      const view = preparedView();
+      view.enemies = [foreman(view, 20, { hp: 300, state: 'chase', guarded: true })];
+      view.crates = [];
+      view.raidT = 300;
+      assert.ok(movesWithin(bot, view, 20));
+    }],
+    ['the bot keeps moving while a raging foreman is guarded close by (G1.5 boss pass softlock)', () => {
+      const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
+      const view = preparedView();
+      view.enemies = [foreman(view, 4.3, { hp: 220, state: 'chase', guarded: true })];
+      let still = 0;
+      for (let i = 0; i < 40; i++) {
+        view.t = i * 0.3;
+        const input = bot.tick(view, 0.3);
+        if (Math.hypot(...input.move) < 0.1) still++;
+        assert.notEqual(input.fire, true);
+      }
+      assert.ok(still < 5);
+    }],
+    ['a dry gun never parks next to a foreman walking home (G1.5 boss pass softlock)', () => {
+      const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
+      const view = preparedView();
+      view.player.ammo = 0;
+      view.player.mag = 0;
+      view.player.hp = 60;
+      view.enemies = [foreman(view, 7, { hp: 325, state: 'return' })];
+      // nothing to search, past the return time: it should be walking to the hatch
+      view.crates = [];
+      view.raidT = 300;
+      assert.ok(movesWithin(bot, view, 20));
+    }],
+    ['prepared routes sidestep a locked boss charge lane after reaction lag, and ignore one that misses', () => {
+      // G1.5 boss pass: the bot reads the foreman's marked areas (view.bossThreats) instead of dashing at any wind-up
       const bot = createBot({ greed: 0.8, reactionLag: 0.25, seed: 1 });
-      const view = observation(); view.bossRoute = 'prepared'; view.player.ammo = 100; view.player.healing = 80; view.player.stamina = 100;
-      view.walkable = () => true;
-      view.enemies = [{ id: 9, x: 12, z: 0, hp: 450, kind: 'brute', state: 'windup', boss: true, windup: true }];
+      const view = preparedView();
+      view.player.stamina = 100;
+      const px = view.player.x, pz = view.player.z;
+      view.enemies = [foreman(view, 12, { hp: 900, state: 'windup', windup: true })];
+      const charge = (dz) => ({
+        attack: 'charge',
+        at: { x: px + 12, z: pz + dz },
+        yaw: Math.atan2(-12, 0),
+        target: { x: px, z: pz + dz },
+        left: 0.3,
+      });
+      view.bossThreats = [charge(0)];
       bot.tick(view, 0.3); view.t = 0.6;
       const input = bot.tick(view, 0.3);
       assert.ok(input.roll); assert.ok(Math.abs(input.move[1]) > Math.abs(input.move[0]));
+      const calm = createBot({ greed: 0.8, reactionLag: 0.25, seed: 1 });
+      view.t = 0;
+      view.bossThreats = [charge(6)];
+      calm.tick(view, 0.3); view.t = 0.6;
+      assert.notEqual(calm.tick(view, 0.3).roll, true);
+    }],
+    ['a prepared bot dodging a guarded foreman spends no rounds on him (G1.5 boss pass ammo leak)', () => {
+      const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
+      const view = preparedView();
+      view.player.stamina = 100;
+      const px = view.player.x, pz = view.player.z;
+      view.enemies = [foreman(view, 6, { hp: 300, state: 'windup', windup: true, guarded: true })];
+      const toss = { attack: 'toss', at: { x: px + 6, z: pz }, yaw: 0, target: { x: px, z: pz }, left: 0.6 };
+      view.bossThreats = [toss];
+      let fired = false;
+      for (let i = 0; i < 6; i++) {
+        view.t = i * 0.3;
+        const input = bot.tick(view, 0.3);
+        assert.ok(Math.hypot(...input.move) > 0.1);
+        if (input.fire) fired = true;
+      }
+      assert.equal(fired, false);
+      view.enemies.push({ id: 10, x: px - 8, z: pz, hp: 70, kind: 'bandit', state: 'aim', armed: true, gunRange: 20 });
+      view.t = 3;
+      const input = bot.tick(view, 0.3);
+      assert.ok(input.fire);
+      assert.deepEqual(input.aim, [px - 8, pz]);
     }],
     ['prepared routes answer ranged population threats before starting a non-emergency heal', () => {
       const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
@@ -478,7 +705,7 @@ async function selfTest() {
       view.crates = [{ id: 1, x: 0, z: 20, type: 'ammo', tier: 'wood', opened: false }, { id: 2, x: -20, z: 0, type: 'ammo', tier: 'wood', opened: false }];
       view.enemies = [{ id: 1, x: 0, z: 30, hp: 450, kind: 'brute', boss: true, state: 'patrol', awake: true, windup: false }];
       assert.ok(bot.tick(view, 0.3).move[0] < 0);
-      view.player.ammo = 80; view.player.healing = 80; view.crates = [];
+      view.player.ammo = 120; view.player.healing = 80; view.crates = [];
       assert.ok(bot.tick(view, 0.3).move[1] > 0);
     }],
     ['never mistake a manual reload for new ammunition', () => {
@@ -651,19 +878,20 @@ async function runCampaign(browser, { raids, ts, greed, seed, lag = 0.25, bossRo
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", error => errors.push(String(error)));
-  await page.addInitScript(installCampaignMonitor);
   const base = process.env.BASE ?? "http://127.0.0.1:5352";
   assert.ok(Number(new URL(base).port) >= 5352 && Number(new URL(base).port) <= 5359, "campaigns use a systems-only port from 5352 to 5359");
   const url = `${base}/game.html?fresh=1&bot=1&ts=${ts}&post=0&dpr=1&fixdpr=1&greed=${greed}&lag=${lag}&seed=${seed}${bossRoute ? `&botroute=${bossRoute}` : ''}${process.env.BOT_GUN ? `&botgun=${process.env.BOT_GUN}` : ''}`; // BOT_GUN: start in gun 1 with this gun (main.ts, test only)
   const started = Date.now();
   const build = await captureBuild(buildDir, base);
-  const report = { config: { raids, ts, greed, seed, lag, bossRoute, url, wallClockMs: campaignWallMs }, build, started: new Date().toISOString(), errors, itemLedger: [] };
+  const report = { config: { raids, ts, greed, seed, lag, bossRoute, url, clock: campaignClock, wallClockMs: campaignWallMs }, build, started: new Date().toISOString(), errors, itemLedger: [] };
   const destination = `${outputDir}/g${greed}-s${seed}.json`;
   let logged = -1, lastProgress = 0;
   try {
-    await page.goto(url);
+    await openCampaign(page, url);
+    await page.evaluate(installCampaignMonitor);
     while (Date.now() - started < campaignWallMs) {
-      await page.waitForTimeout(2000);
+      // One frame and one monitor sample per 100 ms of browser time. The game still steps at 1/60.
+      for (let frame = 0; frame < 20; frame++) await page.clock.fastForward(campaignClock.frameMs);
       const state = await page.evaluate(() => ({
         raids: window.__raids ?? [], events: window.__bot?.events ?? [], monitor: window.__botMonitor,
         settlements: window.__g?.G.save.settlements ?? [],
@@ -721,6 +949,7 @@ async function writeReport() {
   const campaigns = await Promise.all(files.map(async file => JSON.parse(await readFile(`${outputDir}/${file}`, "utf8"))));
   assert.deepEqual(campaigns.map(campaign => [campaign.config.greed, campaign.config.seed, campaign.raids.length, campaign.config.bossRoute]), [[0.3, 1, 4, undefined], [0.5, 2, 4, undefined], [0.8, 3, 6, 'prepared'], [0.8, 4, 4, 'unprepared']], 'the matrix contains 4 low, 4 medium, 6 prepared-route and 4 unprepared-route raids');
   for (const campaign of campaigns) {
+    assert.deepEqual(campaign.config.clock, campaigns[0].config.clock, 'all campaigns use the same clock');
     assert.equal(campaign.config.ts, 4);
     assert.equal(campaign.config.lag, 0.25);
     assert.equal(campaign.complete, true, "all campaigns must finish before reporting");
@@ -772,7 +1001,7 @@ async function writeReport() {
   const preparedDetours = normalDetours.filter(event => event.prepared && event.ammo >= bossPolicy.ammo && event.healing >= bossPolicy.healing && event.hp >= event.maxHp * bossPolicy.healthFraction && event.opened >= bossPolicy.containers && new Set(event.areas).size >= bossPolicy.areas);
   const preparedRoutes = rows.filter(row => row.bossRoute === 'prepared' && row.bossEngaged && row.bossDetours.some(event => event.prepared));
   const unpreparedRoutes = rows.filter(row => row.bossRoute === 'unprepared' && row.bossEngaged && row.bossDetours.some(event => !event.prepared));
-  const preparedClears = preparedRoutes.filter(row => row.bossState?.down && row.bossState.escortsDown === 2);
+  const preparedAttempts = rows.filter(row => row.bossRoute === 'prepared').length;
   const unpreparedBonks = unpreparedRoutes.filter(row => row.how === 'bonked');
   const percentage = (numerator, denominator) => (100 * numerator / denominator).toFixed(1) + "%";
   const range = values => `${Math.min(...values).toFixed(2)}–${Math.max(...values).toFixed(2)}`;
@@ -784,7 +1013,7 @@ async function writeReport() {
     { name: 'Low-greed avoids the boss', pass: low.length > 0 && lowEngaged === 0, measured: `${lowEngaged}/${low.length} engaged` },
     { name: 'Prepared boss-route campaign coverage', pass: preparedRoutes.length >= 4, measured: `${preparedRoutes.length}/6 raids toured, prepared and engaged the live boss` },
     { name: 'Unprepared boss-route campaign coverage', pass: unpreparedRoutes.length >= 4, measured: `${unpreparedRoutes.length}/4 raids toured and knowingly engaged unprepared` },
-    { name: 'Prepared campaign clears ≥70%', pass: preparedRoutes.length >= 4 && preparedClears.length / preparedRoutes.length >= 0.7, measured: `${preparedClears.length}/${preparedRoutes.length} boss plus both escorts cleared` },
+    preparedClearGate(preparedAttempts, preparedRoutes),
     { name: 'Unprepared campaign bonks ≥40%', pass: unpreparedRoutes.length >= 4 && unpreparedBonks.length / unpreparedRoutes.length >= 0.4, measured: `${unpreparedBonks.length}/${unpreparedRoutes.length} bonked` },
     { name: 'Normal boss detours require supplies and area tour', pass: preparedDetours.length === normalDetours.length, measured: `${preparedDetours.length}/${normalDetours.length} non-stress detours met all preparation and tour thresholds` },
     { name: 'Settlement identity and round conservation', pass: true, measured: `${rows.length}/${rows.length} audited settlements; zero missing, unexpected or duplicate items and balanced ammunition` },
@@ -842,7 +1071,7 @@ See research/economy/G1_5_SYSTEMS.md for API details, the economy comparison and
 
 Build with npx vite build --outDir /tmp/bv-systems-dist and serve it on a free port 5352–5359. Set BASE to that server, BOT_DIST=/tmp/bv-systems-dist and BOT_OUT=<evidence-directory>, then run node tools/botrun.mjs --matrix and --report. Use --camp-regression with a separate output directory for the two six-raid regressions. Campaigns use isolated browser contexts, fresh saves, Chromium at /usr/bin/chromium, ts=4, post=0, dpr=1 and fixdpr=1. The runner rejects ports 5318 and 5340.
 
-The runner samples every 100 ms wall time. It aborts on no movement beyond 0.5 u for 20 simulated raid seconds outside extraction, or a raid above 900 s. It checks authoritative shot, kill and outcome events against game logs, rejects inferred outcomes and requires another deployment after each final result. Diagnostic runs are excluded from this aggregate. Bot seeds differ from actual world seeds; both are retained in raw evidence.
+The runner samples every 100 ms of ${campaigns[0].config.clock ? "fixed browser time" : "wall time"}. It aborts on no movement beyond 0.5 u for 20 simulated raid seconds outside extraction, or a raid above 900 s. It checks authoritative shot, kill and outcome events against game logs, rejects inferred outcomes and requires another deployment after each final result. Diagnostic runs are excluded from this aggregate. Bot seeds differ from actual world seeds; both are retained in raw evidence.
 
 Raw evidence: ${files.map(file => `\`${file}\``).join(", ")}; aggregate G1_PACING.json. Build entry: ${entry}; SHA-256: ${buildSha256}. The JSON records source hashes.
 `;
@@ -860,11 +1089,17 @@ if (!process.argv.includes("--self-test") && !process.argv.includes("--report") 
   try {
     if (process.argv.includes('--camp-regression')) {
       const campaigns = [];
-      campaigns.push(...await Promise.all([1, 2].map(seed => runCampaign(browser, { ts: 4, greed: 0.5, seed, raids: 6 }))));
+      for (const seed of [1, 2]) campaigns.push(await runCampaign(browser, { ts: 4, greed: 0.5, seed, raids: 6 }));
       assert.deepEqual(campaigns[0].build, campaigns[1].build, 'both camp regressions use one build');
       await writeFile(`${outputDir}/CAMP_REGRESSION.json`, JSON.stringify({ build: campaigns[0].build, completed: campaigns.reduce((sum, campaign) => sum + campaign.raids.length, 0), errors: campaigns.flatMap(campaign => campaign.errors), softlocks: campaigns.flatMap(campaign => campaign.monitor.softlocks), itemLedgers: campaigns.flatMap(campaign => campaign.itemLedger), rows: campaigns.flatMap(campaign => campaign.raids.map(raid => ({ botSeed: campaign.config.seed, ...raid }))) }, null, 2));
     } else if (process.argv.includes("--matrix")) {
-      await Promise.all([{ greed: 0.3, seed: 1, raids: 4 }, { greed: 0.5, seed: 2, raids: 4 }, { greed: 0.8, seed: 3, raids: 6, bossRoute: 'prepared' }, { greed: 0.8, seed: 4, raids: 4, bossRoute: 'unprepared' }].map(config => runCampaign(browser, { ts: 4, ...config })));
+      const matrix = [
+        { greed: 0.3, seed: 1, raids: 4 },
+        { greed: 0.5, seed: 2, raids: 4 },
+        { greed: 0.8, seed: 3, raids: 6, bossRoute: 'prepared' },
+        { greed: 0.8, seed: 4, raids: 4, bossRoute: 'unprepared' },
+      ];
+      for (const config of matrix) await runCampaign(browser, { ts: 4, ...config });
     } else {
       const [raids = "4", ts = "4", greed = "0.5", seed = "1", lag = "0.25"] = process.argv.slice(2);
       await runCampaign(browser, { raids: +raids, ts: +ts, greed: +greed, seed: +seed, lag: +lag });

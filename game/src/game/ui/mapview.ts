@@ -327,7 +327,12 @@ let miniOn = localStorage.getItem("bv_minimap") !== "0", miniLevel: Level | null
 const miniEls = new Map<string, HTMLElement>();
 const MINI_PX = 180, MINI_RANGE = 40; // world units across the circle
 export function toggleMinimap() { miniOn = !miniOn; localStorage.setItem("bv_minimap", miniOn ? "1" : "0"); if (mini) mini.style.display = miniOn ? "" : "none"; }
+/** the minimap's screen rect, cached (refreshed on resize and when it is rebuilt or was hidden) */
+let miniRect: DOMRect | null = null;
+const miniAim = new THREE.Vector3();
+addEventListener("resize", () => (miniRect = null));
 export function buildMinimap() {
+  miniRect = null;
   if (!imgs.surface) return; mini?.remove(); miniEls.clear(); miniLevel = null; miniTrailKey = -1;
   mini = document.createElement("div"); mini.className = "mm3";
   mini.innerHTML = `<div class="mm3-clip"><div class="mm3-plane"><img alt=""><svg class="mm3-vec"></svg></div><div class="mm3-icons"></div></div><b class="mm3-me">${ICON.me}</b><i class="mm3-n">N</i>`;
@@ -336,9 +341,22 @@ export function buildMinimap() {
 }
 export function updateMinimap() {
   if (!mini || !miniPlane || !miniVec || !miniIcons) return;
-  if (!miniOn || el) { mini.style.display = "none"; return; } mini.style.display = "";
+  if (!miniOn || el) {
+    mini.style.display = "none";
+    miniRect = null;
+    return;
+  }
+  mini.style.display = "";
   // fade to 30% when the aim point is over it (ZoinkCN's mod fix, research/duckov-map rule 5)
-  { const r = mini.getBoundingClientRect(), a = G.aimPoint.clone().project(G.stage.camera), ax = (a.x * 0.5 + 0.5) * innerWidth, ay = (-a.y * 0.5 + 0.5) * innerHeight; mini.classList.toggle("faded", ax > r.left - 20 && ax < r.right + 20 && ay > r.top - 20 && ay < r.bottom + 20); }
+  {
+    // the rect is cached (PERF_PLAN follow-up 1): read every frame after the HUD's style writes it forced a full
+    // layout, 10% of the boss fight's frame time. It refreshes on resize and whenever the minimap was hidden
+    const r = (miniRect ??= mini.getBoundingClientRect());
+    const a = miniAim.copy(G.aimPoint).project(G.stage.camera);
+    const ax = (a.x * 0.5 + 0.5) * innerWidth;
+    const ay = (-a.y * 0.5 + 0.5) * innerHeight;
+    mini.classList.toggle("faded", ax > r.left - 20 && ax < r.right + 20 && ay > r.top - 20 && ay < r.bottom + 20);
+  }
   const l = levelOf(G.pp.x), m = imgs[l]; if (!m) return;
   if (l !== miniLevel) {
     miniLevel = l; (miniPlane.querySelector("img") as HTMLImageElement).src = urlOf(m); miniPlane.style.width = m.w + "px"; miniPlane.style.height = m.h + "px";

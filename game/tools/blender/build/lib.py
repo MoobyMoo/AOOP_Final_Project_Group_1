@@ -440,6 +440,7 @@ GLYPHS = {
     "7": [[(0, 6), (4, 6), (1.5, 0)]],
     "8": [[(1, 3), (0, 4), (0, 5), (1, 6), (3, 6), (4, 5), (4, 4), (3, 3), (1, 3)], [(1, 3), (0, 2), (0, 1), (1, 0), (3, 0), (4, 1), (4, 2), (3, 3)]],
     "9": [[(0, 1), (1, 0), (3, 0), (4, 1), (4, 5), (3, 6), (1, 6), (0, 5), (0, 3.6), (1, 2.6), (3.38, 2.6)]],
+    "&": [[(4, 0), (0.9, 4.3), (0.9, 5.2), (1.7, 6), (2.5, 5.2), (2.5, 4.4)], [(2.5, 4.4), (0, 2), (0, 1), (1, 0), (2.2, 0), (4, 2.4)]],   # two strokes: they cross, so each needs its own lift
     "$": [[(4, 5), (3, 6), (1, 6), (0, 5), (0, 4), (1, 3), (3, 3), (4, 2), (4, 1), (3, 0), (1, 0), (0, 1)], [(2, -0.8), (2, 6.8)]],
     "!": [[(2, 6), (2, 2)], [(2, 0.7), (2, 0)]],
     "-": [[(0.6, 3), (3.4, 3)]],
@@ -735,6 +736,7 @@ class Asset:
         self.meta = dict(asset=name, footprint=footprint, blocksMove=blocksMove, blocksShot=blocksShot, tall=tall, glow=glow)
         self.rng = random.Random(seed if seed is not None else hash_str(name))
         self.static, self.parts, self.points = {}, {}, {}
+        self.point_extras = {}    # point name -> custom properties (glTF extras) on its empty
         self.ground, self.wall, self.ao_dist, self.ao_min, self.ao_self, self.note = ground, wall, ao_dist, ao_min, ao_self, note
         self.contact_z = 0.0      # the level the piece stands on (house floors sit at 0.08)
         self.objects = []
@@ -756,8 +758,11 @@ class Asset:
             self.parts[key] = g
         return self.parts[key]
 
-    def point(self, name, pos):
+    def point(self, name, pos, **extras):
+        """an empty at pos. Keyword arguments become custom properties on it (glTF extras: numbers, strings, flat lists)."""
         self.points[name] = Vector(pos)
+        if extras:
+            self.point_extras[name] = extras
 
     def label(self, name, M, w, h, col="#f2ead8", parent=None, mat="matte"):
         """a w x h quad in the plane M (local +x = the reading direction, +y = up, +z = out), as its own part, for text
@@ -958,6 +963,8 @@ def to_blender(asset, coll):
         e.parent = root
         e.location = pos
         e["kind"], e["part"] = "point", name
+        for k, v in asset.point_extras.get(name, {}).items():
+            e[k] = v
     return root
 
 

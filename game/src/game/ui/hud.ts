@@ -9,6 +9,8 @@
 // The DOM is touched only when a value changes (every write is behind a key compare), so the HUD costs no layout
 // per frame beyond the few follow-the-character transforms.
 // Tab and looting live in ui/lootview.ts (openLoot); hud.inventory() is the Tab toggle.
+import { countItems } from "../loot/stacks";
+import { survivalHtml, updateSurvivalHud } from "./survival-hud";
 import "@fontsource/barlow-condensed/500.css";
 import "@fontsource/barlow-condensed/600.css";
 import "@fontsource/barlow-condensed/700.css";
@@ -46,6 +48,48 @@ const BRK = `<i class="brk tl"></i><i class="brk tr"></i><i class="brk bl"></i><
 let E: Record<string, HTMLElement> = {};
 const proj = new THREE.Vector3();
 function toScreen(p: THREE.Vector3) { proj.copy(p).project(G.stage.camera); return { x: (proj.x * 0.5 + 0.5) * innerWidth, y: (-proj.y * 0.5 + 0.5) * innerHeight, on: Math.abs(proj.x) < 1 && Math.abs(proj.y) < 1 && proj.z < 1 }; }
+export type BossBar = {
+  name: string;
+  title: string;
+  hp: number;
+  max: number;
+  phase: number;
+  stagger: number;
+  stunned: boolean;
+  down: boolean;
+  marks: readonly number[];
+  guarded?: boolean;
+  guardWhy?: "hired" | "rage";
+};
+/** the boss bar's markup: name and title, three phase pips, HP with a lag ghost and two phase marks, the stagger
+ *  meter and the KO stamp */
+const BOSS_BAR_HTML =
+  `${BRK}<div class="hd"><b class="nm"></b><span class="tt"></span>` +
+  `<span class="pips"><i></i><i></i><i></i></span></div>` +
+  `<div class="bar"><i class="lag"></i><i class="fill"></i><u class="mk"></u><u class="mk"></u></div>` +
+  `<div class="stg"><i></i><span></span></div><em class="stamp">Bonked</em>`;
+/** what the stagger line says: the counter to his current state */
+const BOSS_STATUS = {
+  stagger: "Stagger",
+  stunned: "Stunned · plates off",
+  hired: "Guarded · deal with his Hired Guns",
+  rage: "Raging · bait a charge into something solid",
+};
+/** how long a bark bubble stays up (s) */
+const BARK_SECONDS = 2.4;
+/** what the bar last showed (compared field by field, so an unchanged frame allocates nothing) */
+const shownBoss = {
+  on: false,
+  name: "",
+  hp: -1,
+  max: 0,
+  phase: 0,
+  stagger: -1,
+  stunned: false,
+  down: false,
+  guard: "",
+};
+let barkT = 0, barkAt: (() => THREE.Vector3) | null = null;
 let lastHeard = "", lastEhp = "", lastArrows = "", lastClock = "", lastHp = -1, lastPrompt = "", lastStam = "", lastLoad = "", lastAmmo = "", lastQuick = "", lastRl = "", lastSearch = "", lastWeapons = "";
 let toastT = 0, bannerT = 0, promptT = 0, helpT = 0, shownScatter = 0, shownRest = 0, lastCross = "";
 let actA = 0, actK = 0, actLabel = "", wpT = 0, lastWp = "";
@@ -133,6 +177,63 @@ function wireKeys() {
 }
 const mmss = (t: number) => `${String(Math.floor(t / 60)).padStart(2, "0")}:${(t % 60).toFixed(3).padStart(6, "0")}`;
 
+function bossGuardText(b: BossBar) {
+  if (b.stunned) return BOSS_STATUS.stunned;
+  if (!b.guarded) return BOSS_STATUS.stagger;
+  return b.guardWhy === "rage" ? BOSS_STATUS.rage : BOSS_STATUS.hired;
+}
+function bossBarChanged(b: BossBar | null) {
+  const s = shownBoss;
+  const guard = b ? bossGuardText(b) : "";
+  const same = b
+    ? s.on && s.name === b.name && s.hp === Math.ceil(b.hp) && s.max === b.max && s.phase === b.phase &&
+      Math.abs(s.stagger - b.stagger) < 0.005 && s.stunned === b.stunned && s.down === b.down && s.guard === guard
+    : !s.on;
+  if (same) return false;
+  s.on = !!b;
+  if (!b) return true;
+  s.name = b.name;
+  s.hp = Math.ceil(b.hp);
+  s.max = b.max;
+  s.phase = b.phase;
+  s.stagger = b.stagger;
+  s.stunned = b.stunned;
+  s.down = b.down;
+  s.guard = guard;
+  return true;
+}
+function drawBossBar(el: HTMLElement, b: BossBar) {
+  set(el.querySelector(".nm") as HTMLElement, b.name);
+  set(el.querySelector(".tt") as HTMLElement, b.title);
+  el.classList.remove("p1", "p2", "p3");
+  el.classList.add(`p${b.phase}`);
+  el.classList.toggle("stun", b.stunned);
+  el.classList.toggle("down", b.down);
+  el.classList.toggle("guard", !!b.guarded);
+  const width = `${(Math.max(0, Math.min(1, b.hp / b.max)) * 100).toFixed(2)}%`;
+  (el.querySelector(".fill") as HTMLElement).style.width = width;
+  (el.querySelector(".lag") as HTMLElement).style.width = width;
+  el.querySelectorAll<HTMLElement>(".mk").forEach((m, i) => {
+    m.style.left = `${(b.marks[i] * 100).toFixed(1)}%`;
+    m.classList.toggle("past", b.phase > i + 1);
+  });
+  el.querySelectorAll<HTMLElement>(".pips i").forEach((p, i) => {
+    p.classList.toggle("on", i < b.phase);
+    p.classList.toggle("now", i === b.phase - 1);
+  });
+  (el.querySelector(".stg i") as HTMLElement).style.width = `${(Math.min(1, b.stagger) * 100).toFixed(1)}%`;
+  set(el.querySelector(".stg span") as HTMLElement, bossGuardText(b));
+}
+/** the bark bubble rides over the speaker's head until it times out or he leaves the screen */
+function followBark(bark: HTMLElement, dt: number) {
+  barkT -= dt;
+  const p = barkAt ? toScreen(barkAt()) : null;
+  if (barkT <= 0 || !p?.on) {
+    bark.classList.remove("on");
+    return;
+  }
+  bark.style.transform = `translate(${toRef(p.x).toFixed(1)}px,${toRef(p.y).toFixed(1)}px) translate(-50%,-100%)`;
+}
 export const hud = {
   build() {
     closeLoot();
@@ -152,6 +253,7 @@ export const hud = {
     E.ctltag = el("h3-ctltag shade", `<kbd>O</kbd> Controls`); if (helpT) E.ctltag.classList.add("gone");
     E.hp = el("plate h3-hp", `${BRK}<span class="heart" aria-hidden="true">♥</span><div class="bar"><i class="lag"></i><i class="fill"></i></div><b class="num"></b>`);
     E.armor = el("plate h3-badge h3-armor", `${BRK}<span class="k">armor</span><span class="v"></span><span class="k s"></span>`);
+    E.survival = el("survival-hud", survivalHtml(), scr);
     E.load = el("plate h3-badge h3-load", `${BRK}<span class="k">load</span><span class="v"></span><span class="k s"></span>`);
     E.ammo = el("plate h3-ammo", `${BRK}<span class="m"></span><span class="r"></span><span class="c"></span>`);
     E.weapons = el("h3-weapons", `<div class="plate h3-slot gun" data-k="0"></div><div class="plate h3-slot gun" data-k="1"></div><div class="plate h3-slot case"><span class="key">V</span><span class="emo" style="font-size:30px">💼</span></div>`);
@@ -162,6 +264,14 @@ export const hud = {
     // ... and its bar above the hotbar's middle with the cancel key under it (frames/reload: about 6% of the screen wide)
     E.act = el("h3-act", `<span class="l"></span><div class="bar"><i></i></div><div class="x"><kbd>X</kbd>Cancel</div>`);
     E.toast = el("plate h3-toast", ""); E.banner = el("h3-banner", ""); cur = held = null; queue = []; lastHurtAt = bannerAt = -1e9;
+    // the boss bar, top centre above the extract countdown (ai/bossfight.ts feeds it), and his speech bubble, which
+    // follows his head
+    E.boss = el("plate h3-boss", BOSS_BAR_HTML);
+    E.bark = el("plate h3-bark", "");
+    shownBoss.on = false;
+    shownBoss.name = "";
+    barkT = 0;
+    barkAt = null;
     E.stam = el("h3-stam");
     E.prompt = el("plate h3-prompt", "");
     E.search = el("h3-search", `<svg viewBox="0 0 40 40"><circle class="bg" cx="20" cy="20" r="19"/><circle class="tr" cx="20" cy="20" r="16"/><circle class="fg" cx="20" cy="20" r="16"/></svg><span class="glass"><svg viewBox="0 0 24 24" fill="none" stroke="#f3ead6" stroke-width="2.6" stroke-linecap="square"><circle cx="10" cy="10" r="6"/><path d="M15 15l5 5"/></svg></span>`);
@@ -220,11 +330,11 @@ export const hud = {
   /** quick slots 3-8 and the load badge */
   bar() {
     if (!E.quick) return; bindQuick();
-    const qk = quick.map((id) => (id ? `${id}:${G.pack.filter((p) => itemType(p) === id).length}` : "")).join(",") + "|" + (G.useItem?.id ?? "");
+    const qk = quick.map((id) => (id ? `${id}:${countItems(G.pack, id)}` : "")).join(",") + "|" + (G.useItem?.id ?? "");
     if (qk !== lastQuick) {
       lastQuick = qk;
       E.quick.innerHTML = quick.map((id, i) => {
-        const n = id ? G.pack.filter((p) => itemType(p) === id).length : 0;
+        const n = id ? countItems(G.pack, id) : 0;
         return `<div class="plate h3-q ${id && !n ? "none" : ""} ${id && G.useItem && itemType(G.useItem.id) === id ? "using" : ""}" ${id ? `title="${itemDef(id).name}"` : ""}><span class="key">${QUICK_KEYS[i]}</span>${id ? iconHtml(id, 56) + `<span class="n">${n}</span>` : ""}</div>`;
       }).join("");
     }
@@ -243,6 +353,22 @@ export const hud = {
   /** the loot screen owns E (and the E that closed it) */
   swallowInteract: () => lootSwallowsInteract(),
   prompt(t: string) { if (!E.prompt) return; if (t !== lastPrompt) { E.prompt.innerHTML = BRK + keyed(t); lastPrompt = t; } E.prompt.classList.add("on"); promptT = 0.15; },
+  /** the boss bar (null hides it) */
+  boss(b: BossBar | null) {
+    if (!E.boss || !bossBarChanged(b)) return;
+    E.boss.classList.toggle("on", !!b);
+    if (b) drawBossBar(E.boss, b);
+  },
+  /** a short line in a speech bubble over a speaker (the foreman's barks); at() gives the anchor each frame */
+  bark(t: string, at: () => THREE.Vector3) {
+    if (!E.bark) return;
+    E.bark.innerHTML = `${BRK}${t}`;
+    E.bark.classList.remove("on");
+    void E.bark.offsetWidth; // restart the pop-in
+    E.bark.classList.add("on");
+    barkT = BARK_SECONDS;
+    barkAt = at;
+  },
   /** a transient message (the scheduler below: one at a time, queued; "note" merges into a fresh completion;
    *  "radio" chatter is dropped in a fight) */
   toast(t: string, kind: NoteKind = "info") { if (!E.toast) return; notify({ html: t, kind }); },
@@ -288,6 +414,7 @@ export const hud = {
   },
   update(dt: number) {
     if (!E.cross) return;
+    updateSurvivalHud(E.survival, G.save.survival, prefs.survivalNumbers !== false);
     updateLoot(dt); menuTick();
     // follow-character pieces: projected each frame, written in reference px
     const me = toScreen(G.pp.clone().setY(G.pp.y + 1.2)), mx = toRef(me.x), my = toRef(me.y);
@@ -306,6 +433,7 @@ export const hud = {
     if ((wpT -= dt) <= 0) { wpT = 0.25; const w = waypoint(), k = w ? `${w.svg}|${w.label}|${Math.round(w.d)}` : "";
       if (k !== lastWp) { lastWp = k; E.wp.style.display = w ? "" : "none"; if (w) { (E.wp.querySelector(".ic") as HTMLElement).innerHTML = w.svg; E.wp.classList.toggle("pin", w.kind === "pin"); set(E.wp.querySelector("small") as HTMLElement, w.label); set(E.wp.querySelector("b") as HTMLElement, `${String(Math.round(w.d)).padStart(2, "0")} m`); } } }
     toastT -= dt; bannerT -= dt; promptT -= dt;
+    if (barkT > 0 && E.bark) followBark(E.bark, dt);
     if (prefs.controls) { if (E.help.classList.contains("gone")) E.help.classList.remove("gone"); helpT = Math.max(helpT, 0.01); }
     else if (helpT > 0) { helpT -= dt; if (helpT <= 0) { E.help.classList.add("gone"); E.ctltag?.classList.remove("gone"); } }
     if (held && performance.now() - held.t0 > 10000) held = null;

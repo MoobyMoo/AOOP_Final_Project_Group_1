@@ -5,6 +5,12 @@
 // models and build mode) for bananas and raid materials: the workbench, shelves and safe-deposit walls, the first-aid
 // kiosk, the generator and ammo press, the trophy wall, the market board, the mirror, the factory lines, decor.
 // Walk up, press E. No modal menus for walking around (advisor 27); stations open the ui3 ledger plates.
+import { suppliesHtml, buyFood } from "./supplies";
+import { recoverSurvival } from "../core/survival";
+import { completeUse, usefulConsumable } from "../core/consumables";
+import { FOODS } from "../core/survival-data";
+import { survivalHtml, updateSurvivalHud } from "../ui/survival-hud";
+import { prefs } from "../ui/settings";
 import { clearCapsules } from "../render/cutout";
 import { restoreSky } from "../world/buildings";
 import { SUN, BOUNCE } from "../render/stage";
@@ -12,6 +18,7 @@ import { blob, dynamicDecals, setDecalSurface } from "../world/decals";
 import { attachmentDef } from "../loot/attachments";
 import { refreshGun } from "../combat/gunstats";
 import { itemType } from "../loot/instances";
+import { countItems, extractUnits, unitKeys } from "../loot/stacks";
 import * as THREE from "three";
 import { G, V } from "../core/state";
 import { own, randomId } from "../loot/instances";
@@ -192,6 +199,9 @@ function iconTex(icon: string) { const c = document.createElement("canvas"); c.w
 let panel: HTMLDivElement | null = null, onDeploy: (req: DeployRequest) => void = () => {}, onMirror: () => void = () => {};
 const pp = new THREE.Vector3(), vel = new THREE.Vector3(); let face = 0, launching = false, lift = 0, squish = 1;
 export function enterBunker(deploy: (req: DeployRequest) => void, mirror: () => void, summary?: string) {
+  recoverSurvival(G.save.survival);
+  G.useItem = null;
+  save(G.save);
   onDeploy = deploy; onMirror = mirror; launching = false; lift = 0; squish = 1; buildRoom();
   initVault({ show: showPanel, close: closePanel, refresh: () => sync(), money }); setExtras({ sal: () => wagerRowsHtml() + salShopHtml() }); trackT = 0;
   initEconUi({ reopen: (id, uid) => { const st = stations.find((q) => q.id === id && (uid === undefined || q.uid === uid)); if (st) open(st); else closePanel(); }, money, refresh: () => sync(), closePanel,
@@ -228,7 +238,13 @@ function drawHud() {
   const ui = document.getElementById("ui")!; ui.innerHTML = `<div class="home-top"><div class="place"><b>The Vault</b><span>Under Exile Beach</span></div><span class="home-chips">${titleChipHtml()}<span class="home-stash num" title="Stash slots used">Stash <b>${stashUsed(G.save)}</b>/${stashCapacity(G.save)}</span><span class="home-money">🍌 <b>${G.save.money}</b></span></span></div><div class="hud-prompt" id="hp"></div>
     ${empty ? EMPTY_TIP : ""}
     ${marketBoardHtml()}
+    <div class="home-supplies"><div class="survival-hud">${survivalHtml()}</div>
+    <button data-supplies>Prepare supplies</button></div>
     <div class="home-hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk &nbsp;<kbd>E</kbd> use &nbsp;<kbd>B</kbd> build</div>`;
+  ui.querySelector("[data-supplies]")?.addEventListener("click", () => {
+    showPanel(suppliesHtml(G.save, !!G.useItem), "supplies");
+  });
+  updateSurvivalHud(ui.querySelector(".survival-hud"), G.save.survival, prefs.survivalNumbers !== false);
 }
 function money() { const el = document.querySelector(".home-money b"); if (el) el.textContent = String(G.save.money); const tc = document.querySelector(".home-title"); if (tc) tc.outerHTML = titleChipHtml(); const st = document.querySelector(".home-stash"); if (st) st.innerHTML = `Stash <b>${stashUsed(G.save)}</b>/${stashCapacity(G.save)}`; }
 const BRK = `<i class="brk tl"></i><i class="brk tr"></i><i class="brk bl"></i><i class="brk br"></i>`;
@@ -312,6 +328,9 @@ function landStation(id: string) {
 }
 let dashCd = 0;
 export function stepBunker(dt: number) {
+  updateSurvivalHud(document.querySelector(".home-supplies .survival-hud"),
+    G.save.survival, prefs.survivalNumbers !== false);
+  stepSupplies(dt);
   const i = G.intent; G.time += dt; U.uTime.value = G.time;
   if (launching) return;
   if (buildOpen()) { stepBuild(dt); tutorialHome(dt, 0, { sprint: false, roll: false }, tutTargets(), true); return; }
@@ -420,7 +439,7 @@ function sellHtml(sv: typeof G.save) {
   const none = `<p class="dim">Nothing to sell. Go get some loot.</p>`;
   const grid = items.length ? `<div class="grid">${items.map(fenceCell).join("")}</div>${total}${sell}` : none;
   const extras = keptLineHtml(sv) + lockboxRowsHtml() + gearSaleHtml();
-  return `${fenceHead(`${items.length} items in your stash`)}${grid}${extras}`;
+  return `${fenceHead(`${countItems(items)} items in your stash`)}${grid}${extras}`;
 }
 /** the Fence's window: his dialogue head (portrait, name, a line keyed to your progress) over the sell counter */
 const fenceHead = (sub: string) => dialogueHtml("fence", G.save, { lines: undefined }).replace(/<header>[\s\S]*?<\/header>/, `<header><h2>The Fence</h2><small>${sub}</small></header>`);
@@ -440,6 +459,9 @@ function salShopHtml() {
   const sv = G.save;
   if (!sv.salMovedIn) return "";
   return `<h4>Sal's shop <span class="q3-dim">cash only</span></h4><div class="rows">
+    ${["banana", "coconut"].map(type => `<div class="row"><b>${itemDef(type).name}</b>` +
+      `<small>Energy +${FOODS[type].energy}, water +${FOODS[type].water}. Real owned food.</small>` +
+      `<button class="act" data-a="food:buy:${type}">🍌 ${FOODS[type].price}</button></div>`).join("")}
     <div class="row"><b>8 rounds of .45</b><small>You carry ${sv.ammo.ammo45} rounds of .45 into the next raid${sv.ammo.ammo_rifle + sv.ammo.ammo_shell + sv.ammo.ammo_sniper ? ` (plus ${sv.ammo.ammo_rifle} rifle, ${sv.ammo.ammo_shell} shells, ${sv.ammo.ammo_sniper} sniper)` : ""}.</small><button class="act" data-a="buyAmmo">🍌 ${PRICES.ammo8}</button></div>
     <div class="row"><b>Banana-leaf bandage</b><small>Heals 15, quick to use</small><button class="act" data-a="buyBandage">🍌 ${PRICES.bandage}</button></div>
     <div class="row"><b>Banana smoothie</b><small>Heals 40, slow to drink</small><button class="act" data-a="buySmoothie">🍌 ${PRICES.smoothie}</button></div>
@@ -449,7 +471,9 @@ function salShopHtml() {
 function craftHtml(at: "med" | "press") {
   const sv = G.save, recipes = recipesAt(sv, at); // a levelled-up recipe replaces the one it improves
   const rows = recipes.map((r) => {
-    const can = canCraft(sv, r), need = Object.entries(r.inputs).map(([id, n]) => `${n} ${itemDef(id).name} (${sv.reserved.filter((inst) => itemDef(inst).id === id).length} in stash)`).join(", ");
+    const can = canCraft(sv, r);
+    const need = Object.entries(r.inputs).map(([id, n]) =>
+      `${n} ${itemDef(id).name} (${countItems(sv.reserved, id)} in stash)`).join(", ");
     const wanted = Object.keys(r.inputs).some((id) => wantedItems(sv).includes(id)) ? ". A job needs this too" : "";
     return `<div class="row"><b>${r.out === "ammo" ? "🔸" : iconHtml(r.out, 26)} ${r.name}</b><small>From ${need}${wanted}${can.ok ? "" : `. ${can.reason}`}</small><button class="act" data-a="craft:${r.id}" ${can.ok ? "" : "disabled"}>Make</button></div>`;
   }).join("");
@@ -520,6 +544,10 @@ const atFac = (id: string, up = 2.4) => { const o = facObj(id); return o ? o.pos
  *  and the curtain. onDeploy (main.ts) builds the raid behind the curtain. */
 function launch(id: string, instant = false) {
   if (launching) return;
+  if (G.useItem) {
+    sfx("nope");
+    return;
+  }
   if (G.save.deployReceipt) { sfx("nope"); floatText("Reload to finish the pending fare refund.", V(0, -9, 2.6), "#ffb648", 22); return; }
   const outbound = structuredClone(G.save);
   let r: ReturnType<typeof deploy>;
@@ -552,6 +580,7 @@ function podSequence(req: DeployRequest) {
 }
 function act(a: string) {
   const sv = G.save;
+  if (a.startsWith("food:")) return foodAction(a);
   if (a === "deploy") return launch("beach", true);        // the pacing bot and old callers: straight to the beach
   if (a.startsWith("deploy:")) return launch(a.slice(7), true);
   if (a === "dests") return showPanel(destinationsHtml(sv), "dest");
@@ -582,7 +611,7 @@ function act(a: string) {
   if (a === "sellAll") {
     if (!arrived(sv, "fence")) return sfx("nope"); // nobody to sell to until the Fence moves in (first extraction)
     const items = sellable(sv); const v = items.reduce((x, i) => x + marketPrice(sv, i), 0);
-    const gone = new Set(items); sv.reserved = sv.reserved.filter((i) => !gone.has(i));
+    extractUnits(sv.reserved, new Set(unitKeys(items)));
     let shown = 0; const start = sv.money; credit(sv, "sale", v, { in: items }); save(sv); if (items.length) tutorialAct("sell"); afterSale(v); // Barney's "Cash Is King"; the Fence and the tick (story/vault.ts)
     const tick = () => { shown = Math.min(v, shown + Math.max(1, Math.ceil(v / 30))); const el = document.querySelector(".home-money b"); if (el) el.textContent = String(start + shown); sfx("cash"); if (shown < v) setTimeout(tick, 33); else money(); };
     tick(); closePanel(); burst(atFac("fence", 1.4), 20, "#ffd84a", 1); floatText(`+🍌 ${v}`, atFac("fence"), "#ffd84a", 30); return;
@@ -629,6 +658,46 @@ function payLevel(id: FacilityId) {
     floatText(`${defOf(id)!.name}: level ${levelOf(sv, id)}!`, atFac(id, 3), "#fff3c4", 28);
   }
   if (st) open(st);
+}
+function foodAction(action: string): void {
+  const type = action.split(":")[2];
+  if (action === "food:cancel") G.useItem = null;
+  else if (action.startsWith("food:buy:")) {
+    if (!buyFood(G.save, type)) {
+      sfx("nope");
+      return;
+    }
+    save(G.save);
+    money();
+    sfx("buy");
+  } else if (action.startsWith("food:use:")) {
+    if (G.useItem || !FOODS[type] || !usefulConsumable(type, G.save.survival, 100, 100)) return;
+    const inst = G.save.reserved.find(item => itemType(item) === type);
+    if (!inst) return;
+    G.useItem = { id: inst, t: 0, time: FOODS[type].time };
+    sfx("ui");
+  }
+  showPanel(suppliesHtml(G.save, !!G.useItem), "supplies");
+}
+function stepSupplies(dt: number): void {
+  const use = G.useItem;
+  if (!use) return;
+  if (G.intent.roll || G.intent.esc) {
+    G.useItem = null;
+    return;
+  }
+  use.t += dt;
+  const status = document.querySelector(".supply-use");
+  if (status) status.textContent = `Using ${itemDef(use.id).name}: ${use.t.toFixed(1)}/${use.time}s`;
+  if (use.t < use.time) return;
+  const result = completeUse(G.save.reserved, use.id, G.save.survival, 100, 100, 1);
+  G.useItem = null;
+  if (result) {
+    save(G.save);
+    sfx("heal");
+    money();
+  }
+  if (panel?.classList.contains("supplies")) showPanel(suppliesHtml(G.save, false), "supplies");
 }
 /** a cell's screen position in CSS px (tests drive the build UI with the real mouse) */
 function cellToScreen(x: number, z: number) {

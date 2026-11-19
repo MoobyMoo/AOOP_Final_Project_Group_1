@@ -1,7 +1,7 @@
 import { G } from "./state";
 import { commitSave } from "./save";
 import { checkpointRaid } from "./settlement";
-import { instanceId } from "../loot/instances";
+import { unitKeys } from "../loot/stacks";
 import { heldRounds } from "../combat/arsenal";
 
 let signature = "";
@@ -9,7 +9,13 @@ let signature = "";
 export const externalHolders: (() => string[])[] = [];
 export function consumeInstance(inst: string) {
   const active = G.save.activeRaid;
-  if (active && instanceId(inst) && !active.consumed.some(item => instanceId(item) === instanceId(inst))) active.consumed.push(inst);
+  if (active) {
+    const consumed = new Set(unitKeys(active.consumed)),
+      units = unitKeys([inst]);
+    if (units.every((unit) => consumed.has(unit))) return;
+    if (units.some((unit) => consumed.has(unit))) throw new Error("Partially consumed stack recorded twice");
+    active.consumed.push(inst);
+  }
 }
 /** something a wager can ask about happened this raid ("ko:boss"); saved with the raid checkpoint, so a reload keeps it */
 export function noteFeat(feat: string) {

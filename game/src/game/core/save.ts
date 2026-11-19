@@ -12,6 +12,7 @@ import { freshQuests, grantArrivals, markArrived, qs, sanitizeQuests } from "./q
 import { own } from "../loot/instances";
 import { credit, freshEcon, sanitizeEcon } from "./wallet";
 import { refreshMarket } from "../loot/market";
+import { freshSurvival, sanitizeSurvival } from "./survival";
 
 export function retainKeys(save: SaveV1, kept: readonly string[]) {
   for (const id of kept) if (itemDef(id).kind === "key" && !save.keys.includes(itemType(id))) save.keys.push(itemType(id));
@@ -29,6 +30,7 @@ const choice = <Value extends string>(value: unknown, fallback: Value, choices: 
 
 function fresh(): SaveV1 {
   const out: SaveV1 = {
+    survival: freshSurvival(),
     v: 1, createdAt: new Date().toISOString(), raids: 0, money: 0, ammo: { ...noRounds(), ammo45: KINGPIN.startAmmo },
     look: structuredClone(DEFAULT_LOOK), lookDone: false, gear: { ...BOUND_KIT }, locker: [], satchel: null,
     upgrades: { mag: 0, pack: 0, heart: 0 }, keys: [], trophies: [], reserved: [], order: null,
@@ -135,6 +137,7 @@ export function migrate(value: unknown): SaveV1 {
     }
     const money = integer(raw.money, defaults.money);
     const out: SaveV1 = {
+      survival: sanitizeSurvival(raw.survival),
       ...(raw.activeRaid && typeof raw.activeRaid === "object" ? { activeRaid: structuredClone(raw.activeRaid) as SaveV1["activeRaid"] } : {}),
       ...(Array.isArray(raw.settlements) ? { settlements: structuredClone(raw.settlements) as SaveV1["settlements"] } : {}),
       ...(Array.isArray(raw.delivery) ? { delivery: loot(raw.delivery) } : {}),

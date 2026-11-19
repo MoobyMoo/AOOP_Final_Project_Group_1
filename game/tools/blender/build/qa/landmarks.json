@@ -111,6 +111,43 @@
     "asset lowest point z=-0.5418 (not resting on ground plane z=0)"
    ],
    "ground_z": -0.5418
+  },
+  "lighthouse": {
+   "pass": true,
+   "tris": 1602,
+   "errors": [],
+   "warnings": [
+    "asset lowest point z=-0.14 (not resting on ground plane z=0)"
+   ],
+   "ground_z": -0.14
+  },
+  "beacon_tower": {
+   "pass": true,
+   "tris": 1638,
+   "errors": [],
+   "warnings": [
+    "hidden back-to-back faces: beacon_tower__matte (1 pairs) - delete to save tris",
+    "asset lowest point z=-0.157 (not resting on ground plane z=0)"
+   ],
+   "ground_z": -0.157
+  },
+  "water_tower": {
+   "pass": true,
+   "tris": 1918,
+   "errors": [],
+   "warnings": [
+    "asset lowest point z=-0.1703 (not resting on ground plane z=0)"
+   ],
+   "ground_z": -0.1703
+  },
+  "sos_mast": {
+   "pass": true,
+   "tris": 886,
+   "errors": [],
+   "warnings": [
+    "asset lowest point z=-0.3029 (not resting on ground plane z=0)"
+   ],
+   "ground_z": -0.3029
   }
  }
 }

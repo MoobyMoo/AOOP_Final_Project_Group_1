@@ -5,6 +5,7 @@ import type { Rig, GunView, GunFx, Gear } from "../contracts";
 import type { Input, Intent } from "./input";
 import type { SaveV1 } from "../contracts";
 import { gunOf, noRounds, type Caliber } from "../combat/guns";
+import { PACK_CAPACITY } from "../loot/equipment-data";
 
 /** the caliber of the gun in the active slot (null: empty slot or melee) */
 export function activeCaliber(): Caliber | null {
@@ -64,7 +65,7 @@ export const G = {
   reloadTime: 1.2, // seconds the current reload takes (combat/reload.ts); reloadT is its 0..1 progress, -1 = none
   meleeT: -1, meleeHit: false, meleeCd: 0,
   rollT: -1, rollDir: new THREE.Vector3(), rollCd: 0, skidT: 0, rollBuffer: 0, hurtT: -1,
-  pack: [] as string[], packSlots: 8, pouchSlots: 2, gear: null as unknown as Gear,
+  pack: [] as string[], packSlots: PACK_CAPACITY.baseSlots as number, pouchSlots: 2, gear: null as unknown as Gear,
   equipping: null as null | { inst: string; slot: keyof Gear; source: "pack" | "worn"; t: number; time: number },
   equipmentEvents: [] as { type: "equipped" | "interrupted" | "hit" | "broken"; slot?: keyof Gear; inst?: string; message?: string; crit?: boolean; damage?: number }[],
   lockTarget: null as Enemy | null,

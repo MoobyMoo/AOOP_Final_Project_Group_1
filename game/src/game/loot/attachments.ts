@@ -101,7 +101,21 @@ export const MODEL_LIKE: Record<string, string> = { att_laser_gold: "att_laser",
 export const isAttachment = (id: string | null | undefined): boolean => typeof id === "string" && Object.hasOwn(ATTACHMENTS, itemType(id));
 export const attachmentDef = (id: string | null | undefined): AttachmentDef | undefined => (id && Object.hasOwn(ATTACHMENTS, itemType(id)) ? ATTACHMENTS[itemType(id)] : undefined);
 /** the loot-table entries (tables.ts ITEMS spreads these in) */
-export const ATTACHMENT_ITEMS: Record<string, ItemDef> = Object.fromEntries(Object.values(ATTACHMENTS).map((a) => [a.id, { id: a.id, name: a.name, icon: a.icon, rarity: a.rarity, value: a.value, kind: "attachment" as const, weight: a.weight }]));
+export const ATTACHMENT_ITEMS: Record<string, ItemDef> = Object.fromEntries(
+  Object.values(ATTACHMENTS).map((a) => [
+    a.id,
+    {
+      id: a.id,
+      name: a.name,
+      icon: a.icon,
+      rarity: a.rarity,
+      value: a.value,
+      maxStack: 1,
+      kind: "attachment" as const,
+      weight: a.weight
+    }
+  ])
+);
 
 /** Duckov's Stat.Value order: adds, then the summed percents, then each multiply */
 /** Duckov Stat.Recalculate (Stat.cs:106): (base + sum add) x max(0, 1 + sum percent) x product max(0, 1 + multiply) */

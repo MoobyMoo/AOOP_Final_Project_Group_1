@@ -10,6 +10,7 @@ import { Input } from "./core/input";
 import { G } from "./core/state";
 import { commitSave, load } from "./core/save";
 import { itemType } from "./loot/instances";
+import { countItems } from "./loot/stacks";
 import { unlockAudio, sfx, stepOn, gunShot, factoryHum, gunReload, sfxAt } from "./core/audio";
 import { musicTick, setMusic, sting, musicState } from "./core/music";
 import { interpSnap, interpApply, interpRestore } from "./core/interp";
@@ -44,11 +45,17 @@ import { createRig, preloadCharacters, RIG_TUNE } from "./actors/rig";
 import { createKingpin, createGunFx } from "./combat/kingpin";
 import { createGunView, gunPickupModel, preloadGunModels } from "./combat/gunmodels";
 import { groundHooks } from "./loot/ground";
+import { levelHooks } from "./dev/levelhooks";
 import { GUNS } from "./combat/guns";
 import { EMPTY_GUN } from "./loot/attachments";
 import { own } from "./loot/instances";
 import { arsenalHooks } from "./combat/arsenal";
 import { botTick, setBot } from "./core/botdrive";
+import { bossDebug, bossFights } from "./ai/bossfight";
+import { BOSS, inAttackArea } from "./ai/boss";
+import { headCenter } from "./combat/headshot";
+import type { Enemy } from "./core/state";
+import { puddleList } from "./world/hazards";
 import { createBot } from "./core/bot";
 import { hud } from "./ui/hud";
 import { canBeAt, shipDist } from "./actors/swim";
@@ -119,16 +126,29 @@ function onRaidEnd(r: RaidResult) {
   const kept = record.kept, value = record.value, bonus = record.bonus;
   // the payout slip (ui/payout.ts): B's appraisal receipt in A's palette
   const kills = Object.values(r.log.kills).reduce((x, y) => x + y, 0);
-  const vineKey = r.kept.some(inst => itemType(inst) === "vine_key");
-  const extra = slipExtrasHtml(record.id);
-  const html = payoutSlip({ raid: sv.raids, how: r.how, cause: r.cause, raidT: r.raidT, kills, crates: r.log.crates,
-    kept, lost: r.lost.length, value, bonus, vineKey, delivery: sv.delivery?.length, extra });
-  // the raid log for the tools (the bot matrix, tools/swimtest.mjs): the result, its cause and how it settled
+  const html = payoutSlip({
+    raid: sv.raids,
+    how: r.how,
+    cause: r.cause,
+    raidT: r.raidT,
+    kills,
+    crates: r.log.crates,
+    kept,
+    lost: countItems(r.lost),
+    value,
+    bonus,
+    vineKey: r.kept.some((inst) => itemType(inst) === "vine_key"),
+    delivery: countItems(sv.delivery ?? []),
+    extra: slipExtrasHtml(record.id)
+  });
   const raids = ((window as unknown as { __raids?: object[] }).__raids ??= []);
   const settlement = { id: record.id, reason: record.reason, kept: record.kept.length, lost: record.lost.length };
-  raids.push({ raid: sv.raids - 1, seed: G.seed, how: r.how, cause: r.cause, settlement, t: r.raidT, value, bonus,
+  raids.push({
+    raid: sv.raids - 1, seed: G.seed, how: r.how, cause: r.cause, settlement, t: r.raidT, value, bonus,
     kept: r.kept.length, lost: r.lost.length, log: structuredClone(r.log), factions: structuredClone(G.factionLog),
-    ammo: G.ammo + G.mag, hp: G.hp, maxHp: G.maxHp, usefulFound: G.lootCtx.usefulFound, upgrades: { ...sv.upgrades } });
+    ammo: G.ammo + G.mag, hp: G.hp, maxHp: G.maxHp,
+    usefulFound: G.lootCtx.usefulFound, upgrades: { ...sv.upgrades }, inventory: r.inventory
+  });
   const jobLines = jobs.map((n) => `<p class="q3-sum">◆ <b>${n.title}</b> · ${n.text}${n.ready ? ": ready to hand in" : ""}</p>`).join("");
   G.alive = true; goHome(jobLines ? html.replace('<p class="note">Sell your stash', `${jobLines}<p class="note">Sell your stash`) : html);
 }
@@ -179,6 +199,7 @@ function frame() {
 function neutral() { const i = G.intent; i.move = { x: 0, z: 0 }; i.fire = i.firePressed = i.melee = i.roll = i.interact = i.reload = i.heal = false; }
 (window as unknown as { __g: unknown }).__g = { G, path, walkable, los, collide, home: homeApi, info: () => ({ calls: G.stage.renderer.info.render.calls, tris: G.stage.renderer.info.render.triangles }),
   // map v3 checks: lint report, world build stats, objects in the current frame (G1-21), teleport, gates
+  level: levelHooks,
   lint: lintReport, exactReach, clearance, sockets: CONTAINER_SOCKETS, fauna: faunaStats, faunaList, areas: () => areaStats(houseFootprints()), areaAt, placeAt, feet: () => houseFootprints(), loot: { dropItem, placeItem }, world: () => worldStats, density: () => countVisible(G.stage.camera, [...G.crates, ...G.enemies.filter((e) => !e.down).map((e) => ({ x: e.p.x, z: e.p.z }))]),
   tp: (x: number, z: number) => { G.pp.set(x, groundHeight(x, z), z); G.vel.set(0, 0, 0); }, gates, setGate, pathLength, houses, svg: () => blockoutSvg(scattered),
   exits: () => exits.map((e) => ({ id: e.id, x: e.x, z: e.z, ...exitStatus(e) })), spawn: () => lastSpawn,
@@ -187,7 +208,22 @@ function neutral() { const i = G.intent; i.move = { x: 0, z: 0 }; i.fire = i.fir
   swim: () => ({ ship: shipDist(G.pp.x, G.pp.z), state: heroSwim.state, depth: heroSwim.depth, out: heroSwim.out,
     drowning: heroSwim.drowning, hinted: heroSwim.hinted, lost: heroSwim.lost, stamina: G.stamina, hp: G.hp,
     alive: G.alive, gun: G.gun.root.visible, mag: G.mag, sprinting: G.sprinting, x: G.pp.x, z: G.pp.z, y: G.pp.y,
-    tint: tintNow() }) };
+    tint: tintNow() }),
+  // the boss fight (tools/bossfight.mjs fixtures and captures): what is on screen, the puddles, a scripted controller
+  boss: bossDebug,
+  bossBrain: () => [...bossFights()][0] ?? null,
+  head: devHead,
+  bossConst: BOSS,
+  bossArea: inAttackArea,
+  puddles: puddleList,
+  setBot,
+};
+/** where a head is (dev hook for the boss fixtures: they aim there) */
+function devHead(e: Enemy) {
+  const v = new THREE.Vector3();
+  headCenter(e, v);
+  return { x: v.x, y: v.y, z: v.z };
+}
 
 /** the arrival plays once per save: after the creator on a new save (story/intro.ts); ?intro replays it for captures */
 /** a new player: the arrival, then Uncle Barney's tutorial starts in the vault (story/tutorial.ts). ?notutorial skips it */

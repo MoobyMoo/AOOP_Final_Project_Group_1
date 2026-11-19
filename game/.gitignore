@@ -14,3 +14,6 @@ tools/blender/build/blend/
 
 # raw ElevenLabs takes (processed copies in public/audio are committed)
 research/audio/raw/
+
+/research/look/level/evidence/*
+!/research/look/level/evidence/README.md

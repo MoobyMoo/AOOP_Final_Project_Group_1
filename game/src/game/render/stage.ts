@@ -15,6 +15,7 @@ import type { GfxSettings } from "./gfx_presets";
 import { shadowRadius } from "./shadowfilter";
 import { fitShadowBox } from "./shadowfit";
 import { DynRes, pixelRatioRange } from "./dynres";
+import { ActorWarmup } from "./warmactors";
 
 const QS = new URLSearchParams(location.search);
 const DPR_OVERRIDE = QS.has("dpr") ? Number(QS.get("dpr")) : null;
@@ -86,6 +87,13 @@ function warmKit() {
   const geo = new THREE.SphereGeometry(1, 6, 4);
   kitGroup.add(new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false })));
   kitGroup.add(new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, sizeAttenuation: false })));
+  kitGroup.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+    map: tex,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  })));
   for (const transparent of [false, true]) {
     kitGroup.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: "#ffffff", transparent })));
     const bullets = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: "#ffffff", transparent }), 1);
@@ -96,6 +104,7 @@ function warmKit() {
 }
 
 export class Stage {
+  private actorWarmup = new ActorWarmup();
   renderer: THREE.WebGLRenderer;
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(24, 1, 1, 220);
@@ -330,13 +339,20 @@ export class Stage {
     });
     const prev = this.scene;
     this.setScene(scene);
-    this.renderer.shadowMap.needsUpdate = true;
-    if (this.post) this.composer.render(0);
-    else this.renderer.render(scene, this.camera);
-    this.setScene(prev);
-    for (const o of hidden) o.visible = false;
-    for (const o of culled) o.frustumCulled = true;
-    scene.remove(kit);
+    const render = () => {
+      this.renderer.shadowMap.needsUpdate = true;
+      if (this.post) this.composer.render(0);
+      else this.renderer.render(scene, this.camera);
+    };
+    try {
+      render();
+      this.actorWarmup.run(scene, render);
+    } finally {
+      this.setScene(prev);
+      for (const object of hidden) object.visible = false;
+      for (const object of culled) object.frustumCulled = true;
+      scene.remove(kit);
+    }
   }
   /** world point under the mouse on the plane y = h */
   pick(ndcX: number, ndcY: number, h = 0.9) {

@@ -21,7 +21,7 @@ export function demoRaidLoot(seed: number, route: keyof typeof DEMO_ROUTES) {
     items.push(...bodyContents(enemy));
   }
   if (route === 'boss') {
-    items.push(...bossPockets(rng), 'boomerang', 'leaf_vest');
+    items.push(...bossPockets(rng), 'leaf_vest');
   }
   const values = items.filter(id => !['ammo', 'key', 'attachment'].includes(itemDef(id).kind)).map(id => itemDef(id).value).sort((left, right) => right - left);
   const rounds = items.filter(id => itemDef(id).kind === 'ammo').reduce((sum, id) => sum + (itemDef(id).stack ?? 1), 0);

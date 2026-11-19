@@ -12,6 +12,7 @@
                    own material `r1_eye`, dark: swap in a lit material for the gag (root extra `eyeOn` = its colour).
   prop_saucer      a retro flying saucer, 6 m across, that came in nose first: half buried at 24 degrees in a berm of
                    scorched earth. `lights` = the three portlights that still work (material `saucer_glow`).
+  prop_rum_ship    the Rum Runners' cutter at anchor off Smuggler's Cove: rum_ship.py.
   cont_alien_pod   a sealed pod thrown clear of it: a finned capsule with a glowing seam and porthole (material
                    `pod_glow`), the dome is the `lid`; the novelty ray-gun lies in its cradle inside.
 
@@ -19,6 +20,7 @@ A piece's parts that must be found by name are listed in tools/blender/factions/
 """
 from kit import *
 from g_containers import _hinges, _shell, gear_outline, hand, INSIDE, BRASS
+import rum_ship
 
 G = "factions"
 Geo.LIFT_STEP = 0.0026                      # stacked paint steps 2.6 mm: the game's z-fight gate takes 2 mm as one plane
@@ -491,6 +493,7 @@ def build():
     cont_alien_pod("cont_alien_pod", 75)
     tape_strip("prop_tape_strip", 76)
     voucher("prop_voucher", 77)
+    rum_ship.prop_rum_ship("prop_rum_ship", 78)
 
 
 REVIEW = dict(cols=3, cell=9.0, dist=44)

@@ -7,11 +7,13 @@ import {
   OFFERS_PER_GIVER,
 } from "../core/quests";
 import { ARRIVALS, MOVERS } from "../core/arrivals";
-import { allNeeds, needsOf, owned, reservedFor, shortfall } from "../core/needs";
+import { allNeeds, availableFor, needsOf, owned, reservedFor, shortfall } from "../core/needs";
+import { countItems, mergeStacks, unitKeys } from "../loot/stacks";
+import { planBonus } from "../loot/bot-priority";
 import { itemType, own } from "../loot/instances";
 import {
   AREA, ALCOVES, CATALOG, STARTERS, build, canLevel, checkPlace, defOf, levelOf, levelUp, packUp,
-  pinnedPlan, reservedCells, stashCapacity, togglePin, walkBlocked,
+  matsHave, takeMats, pinnedPlan, reservedCells, stashCapacity, togglePin, walkBlocked,
 } from "./facilities";
 import { feedable } from "./factory";
 import { LINES } from "./lines";
@@ -28,7 +30,7 @@ function assert(ok: unknown, message: string): asserts ok {
 const give = (s: SaveV1, mats: Record<string, number>) => {
   for (const [id, n] of Object.entries(mats)) for (let k = 0; k < n; k++) s.reserved.push(own(id));
 };
-const count = (s: SaveV1, id: string) => s.reserved.filter((inst) => itemType(inst) === id).length;
+const count = (s: SaveV1, id: string) => countItems(s.reserved, id);
 const cash = (s: SaveV1) => s.money; // read through a call: TS would narrow s.money to the last asserted literal
 
 { // the start state: the arrival corner only, nobody moved in, at least 90% of the lot vacant (POLISH_FINDINGS 11)
@@ -72,9 +74,9 @@ const cash = (s: SaveV1) => s.money; // read through a call: TS would narrow s.m
   const uid = s.base.items[0].uid;
   assert(packUp(s, uid).ok && levelOf(s, "bench") === 2, "packing up keeps the level");
   give(s, { plank: 2, vine_rope: 1 });
-  assert(build(s, "shelf", -8, 4, 0).ok && stashCapacity(s) === 32, "shelves level 1: +8");
+  assert(build(s, "shelf", -8, 4, 0).ok && stashCapacity(s) === 62, "shelves level 1: +30");
   give(s, { plank: 2, scrap_tin: 2 });
-  assert(levelUp(s, "shelf") && stashCapacity(s) === 40, "shelves level 2: +8 more");
+  assert(levelUp(s, "shelf") && stashCapacity(s) === 92, "shelves level 2: +30 more");
   for (const def of CATALOG) {
     const bills = [def.mats, ...(def.levels ?? []).map((l) => l.mats)];
     assert(bills.every((m) => Object.keys(m).length >= 1 && Object.keys(m).length <= 4),
@@ -192,5 +194,39 @@ const cash = (s: SaveV1) => s.money; // read through a call: TS would narrow s.m
   const paid = new Set(QUESTS.flatMap((q) => q.rewards.flatMap((r) => (r.t === "unlock" ? [r.key] : []))));
   assert(keys.every((k) => paid.has(k)), "every blueprint gate is paid by some job (no orphan gates)");
 }
-const covered = "start state, arrivals, builds, levels, needs, pacing, route, timeline";
+{
+  const s = migrate(null);
+  s.reserved = mergeStacks(Array.from({ length: 5 }, () => own("plank")));
+  const before = unitKeys(s.reserved).sort();
+  assert(matsHave(s, "plank") === 5, "material bills count units, not occupied slots");
+  const used = takeMats(s, { plank: 2 });
+  assert(countItems(used, "plank") === 2 && matsHave(s, "plank") === 3, "bills consume a partial stack");
+  assert(JSON.stringify(unitKeys([...used, ...s.reserved]).sort()) === JSON.stringify(before),
+    "material payment conserves every unit identity");
+  const snapshot = JSON.stringify(s);
+  let rejected = false;
+  try {
+    takeMats(s, { plank: 1, spring: 1 });
+  } catch {
+    rejected = true;
+  }
+  assert(rejected && JSON.stringify(s) === snapshot, "an invalid material bill cannot consume earlier rows");
+  togglePin(s, "bench");
+  const keep = [...reservedFor(s, ["plan"], s.reserved)];
+  const free = availableFor(s, ["plan"], s.reserved);
+  assert(countItems(keep, "plank") === 2 && countItems(free, "plank") === 1,
+    "a pinned bill reserves only its units, not the whole stack");
+  s.delivery = mergeStacks([own("plank"), own("plank")]);
+  const inPack = mergeStacks([own("plank"), own("plank")]);
+  const have = owned(s, "plank", inPack);
+  assert(have.stash === 5 && have.pack === 2 && have.total === 7, "needs count units in stash, delivery and pack");
+  qs(s).active.push("keeper_fruit");
+  s.reserved = mergeStacks(Array.from({ length: 6 }, () => own("banana")));
+  assert(feedable(s, LINES[0]) === 1, "a line can feed on the surplus above a four-unit job reservation");
+  assert(countItems(availableFor(s, ["quest"], s.reserved), "banana") === 2,
+    "Sell everything exposes only the two surplus units");
+  assert(planBonus(own("banana"), s.reserved, { banana: 4 }) === 0,
+    "the bot does not keep fetching materials after a stack covers its plan");
+}
+const covered = "start state, arrivals, builds, levels, needs, pacing, route, timeline, stacked materials";
 console.log(`Progression self-test: PASS (${checks} checks; ${covered})`);

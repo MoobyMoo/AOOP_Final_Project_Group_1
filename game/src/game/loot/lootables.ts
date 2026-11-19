@@ -22,8 +22,15 @@ export type Lootable = Crate;
 export type LootState = { label: string; kind: "crate" | "container" | "body"; type?: string; elapsed: number; duration: number; revealed: number; total: number; taken: number; done: boolean };
 // late-bound so this file has no import cycle with raidloot.ts (which calls lootHook.ui)
 let api: {
-  session: (t: Lootable) => SearchSession | null; begin: (t: Lootable) => SearchSession | null; end: () => void; current: () => Lootable | null;
-  nearest: () => Lootable | null; fits: (item: string) => boolean; give: (item: string, n?: number) => boolean; take: (s: SearchSession, i: number) => string | null;
+  session: (t: Lootable) => SearchSession | null;
+  begin: (t: Lootable) => SearchSession | null;
+  end: () => void;
+  current: () => Lootable | null;
+  nearest: () => Lootable | null;
+  fits: (item: string) => boolean;
+  give: (item: string, n?: number) => boolean;
+  take: (s: SearchSession, i: number) => string | null;
+  transfer: (item: string) => { moved: string | null; rest: string | null };
   nearby: (r: number) => { item: string; x: number; z: number; id: number }[];
 } | null = null;
 export const bindLootApi = (a: NonNullable<typeof api>) => { api = a; };
@@ -43,12 +50,17 @@ export const lootHook = {
     const s = api?.session(t); if (!s || !api) return null;
     const slot = s.slots[index]; if (!slot?.revealed || slot.taken || !api.fits(slot.item)) return null;
     const item = api.take(s, index); if (!item) return null;
-    if (!api.give(item)) { slot.taken = false; return null; }
+    const result = api.transfer(item);
+    if (result.rest) {
+      slot.item = result.rest;
+      slot.taken = false;
+    }
+    if (!result.moved) return null;
     const itemIndex = t.items?.indexOf(item) ?? -1;
-    if (itemIndex >= 0) t.items!.splice(itemIndex, 1);
+    if (itemIndex >= 0) t.items!.splice(itemIndex, 1, ...(result.rest ? [result.rest] : []));
     if (s.slots.every((q) => q.taken)) t.opened = true;
     checkpointInventory();
-    return item;
+    return result.moved;
   },
   takeAll(t: Lootable): string[] { const out: string[] = []; const s = api?.session(t); if (!s) return out; s.slots.forEach((_, i) => { const it = lootHook.take(t, i); if (it) out.push(it); }); return out; },
   nearbyItems(r = 3) { return api?.nearby(r) ?? []; },
