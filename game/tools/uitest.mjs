@@ -219,7 +219,7 @@ async function run(w, h) {
     const cap1 = await p.locator(".h3-ammo .c").innerText();
     const c = await center("#ui canvas, canvas"); await p.mouse.move(c.x, c.y); await p.mouse.wheel(0, 120);
     if (!(await until(() => window.__G.slot === 1, null, 1500))) throw new Error("the wheel did not cycle");
-    if (!/RIFLE/.test(cap2) || !/\.45/.test(cap1)) throw new Error(`ammo block captions: gun 2 "${cap2}", gun 1 "${cap1}"`);
+    if (!/rifle/i.test(cap2) || !/\.45/.test(cap1)) throw new Error(`ammo block captions: gun 2 "${cap2}", gun 1 "${cap1}"`);
     return `draw lock seen: ${drawing}; captions "${cap2}" / "${cap1}"`;
   });
   // ---- 7 reload uses the right caliber

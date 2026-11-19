@@ -260,7 +260,7 @@ await shot("b19-panel-before", 100);
 log(await until(() => /An investor has been asking after a certain exile/.test(document.querySelector(".panel.headline")?.textContent ?? ""), null, 4000), "the demo ends on Dial's investor headline");
 await shot("b23-headline");
 await p.keyboard.press("Escape"); await p.waitForTimeout(300);
-await p.keyboard.press("j"); await p.waitForSelector(".panel.qlog"); await p.click('.mb3 button[data-tab="notes"]').catch(() => {}); await p.waitForTimeout(300);
+await p.keyboard.press("Tab"); await p.waitForSelector(".panel.qlog"); await p.click('.mb3 button[data-tab="notes"]').catch(() => {}); await p.waitForTimeout(300);
 { const t = await p.locator(".panel.qlog").innerText(); log(/Trust Ledger, Page One/.test(t) && /Trust/.test(t), "the Trust page and the ninth tip are in Notes"); }
 await shot("b24-notes-trust"); await closeAll();
 // the Hedge: the receipt read, then a wager Sal judged as won (setup: the judged result, as a raid would leave it)

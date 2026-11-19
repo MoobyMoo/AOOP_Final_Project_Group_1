@@ -83,6 +83,7 @@ async function settingsShots(report) {
   await p.waitForTimeout(1500);
   await p.keyboard.press("Escape");
   await p.waitForSelector(".set3");
+  await p.click('.set3 [data-tab="graphics"]'); // UI v6: the pause screen's Settings are in tabs
   await p.waitForTimeout(300);
   await p.locator(".set3").screenshot({ path: join(OUT, "settings_graphics.png") });
   await p.click('.set3 button[data-preset="medium"]');

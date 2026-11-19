@@ -87,10 +87,12 @@ for (const [W, H] of SIZES) {
   await p.screenshot({ path: `${dir}/5-hud-bottom.jpg`, quality: 90, clip: { x: 0, y: H - Math.round(240 * H / 1080), width: W, height: Math.round(240 * H / 1080) } });
   const hudText = await G(() => {
     const s = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--s")) || 1, px = (sel) => [...document.querySelectorAll(sel)].map((e) => parseFloat(getComputedStyle(e).fontSize) * s);
-    const small = [".h3-badge .k", ".h3-slot.gun .cal", ".h3-slot.gun .n small", ".h3-slot .key", ".h3-q .key", ".h3-wp small"].flatMap(px);
-    return { armor: document.querySelector(".h3-armor")?.textContent.trim().replace(/\s+/g, " "), min: Math.min(...small.map((v) => v / s)) };
+    // UI v6: the slots show icons only (the caliber and rounds are on the ammo pill) and the armor badge left the HUD
+    // (Duckov shows armor in the inventory); the keycaps keep HANDOFF's 13 px
+    const small = [".h3-ammo .c", ".h3-q .band", ".h3-q .n", ".h3-wp small", ".survival-meter b", ".h3-load"].flatMap(px);
+    return { min: Math.min(...small.map((v) => v / s)) };
   });
-  log(!/head \d/.test(hudText.armor) && /crits/.test(hudText.armor) && hudText.min >= 14, `${tag} 5 the armor badge names its numbers; secondary HUD text >= 14 px at 1080p`, JSON.stringify(hudText));
+  log(hudText.min >= 14, `${tag} 5 secondary HUD text >= 14 px at 1080p`, JSON.stringify(hudText));
 
   // ---------------------------------------------------------------- 4 the pouch, 6 the loot tag
   await G(() => { const g = window.__G; window.__ui.clearPack(); g.pack.push(...["golden_banana", "brass_compass", "bandage", "honey_pot"].map(window.__ui.own)); window.__ui.hud.pack(); localStorage.setItem("bv_tag_help_seen", "5"); });

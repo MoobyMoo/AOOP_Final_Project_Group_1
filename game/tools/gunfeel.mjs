@@ -163,13 +163,13 @@ if (want("menu")) { // the Esc settings plate: open/pause/volume/controls/resume
   const s1 = await state(); await p.waitForTimeout(700); const s2 = await state();
   out.openPaused = { opened: s1.open, raidTBefore: s1.raidT, raidTAfter700ms: s2.raidT };
   await p.screenshot({ path: `${OUT}/menu_raid.png` });
+  await p.click('.set3 [data-tab="audio"]'); // UI v6: the pause screen's Settings are in tabs
   const slider = p.locator('.set3 input[data-bus="master"]'); await slider.focus(); for (let i = 0; i < 10; i++) await slider.press("ArrowLeft");
   out.master = await p.evaluate(() => ({ shown: document.querySelector('.set3 [data-v="master"]').textContent, stored: JSON.parse(localStorage.getItem("bv_volume") ?? "{}").master }));
-  await p.locator('.set3 button[data-a="controls"]').click();
-  out.controls = await p.evaluate(() => ({ pref: JSON.parse(localStorage.getItem("bv_settings") ?? "{}").controls, pressed: document.querySelector('.set3 button[data-a="controls"]').getAttribute("aria-pressed") }));
+  // the "show controls" key list is gone (UI v6, STATUS 2026-11-19): keys live in Settings > Controls
+  out.controls = await p.evaluate(() => ({ tab: !!document.querySelector('.set3 [data-tab="controls"]'), keyList: !!document.querySelector(".h3-help") }));
   await p.locator('.set3 button[data-a="resume"]').click(); await p.waitForTimeout(400);
   const s3 = await state(); out.resume = { closed: !s3.open, raidTRuns: s3.raidT > s2.raidT };
-  out.helpShown = await p.evaluate(() => { const h = document.querySelector(".h3-help"); return h && !h.classList.contains("gone"); });
   await p.keyboard.press("Escape"); await p.waitForTimeout(200); out.escOpens = (await state()).open;
   await p.keyboard.press("Escape"); await p.waitForTimeout(200); out.escCloses = !(await state()).open;
   // Tab loot screen: Esc closes it and does not open settings

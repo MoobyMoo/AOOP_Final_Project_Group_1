@@ -23,7 +23,10 @@ try {
     elements.map(element => ({
       width: element.getBoundingClientRect().width, height: element.getBoundingClientRect().height
     })));
-  assert.ok(boxes.every(box => box.width === 44 && box.height === 44), "rings stay 44 CSS pixels at 720p");
+  // UI v6: the rings are 75 reference px (HANDOFF section 9) and scale with the HUD (ui/scale.ts: 0.75 at 720p)
+  const scale = await page.evaluate(() => Number(getComputedStyle(document.documentElement).getPropertyValue("--s")));
+  assert.ok(boxes.every(box => Math.abs(box.width - 75 * scale) < 0.6 && Math.abs(box.height - 75 * scale) < 0.6),
+    `rings are 75 reference px at UI scale ${scale}: ${JSON.stringify(boxes)}`);
   await page.evaluate(() => {
     window.__G.save.survival.energy = 80;
     window.__G.save.survival.water = 95;
@@ -56,7 +59,8 @@ try {
   await page.keyboard.press("Escape");
   await page.screenshot({ path: "/tmp/bv-survival-raid.png" });
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "On", exact: true }).last().click();
+  await page.click('.set3 [data-tab="interface"]');
+  await page.click('.set3 [data-a="survivalNumbers"]');
   await page.keyboard.press("Escape");
   await page.waitForTimeout(200);
   assert.equal(await page.locator('[data-meter="energy"] b').textContent(), "", "numbers setting hides text only");
