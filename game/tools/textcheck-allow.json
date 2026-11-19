@@ -1,0 +1,26 @@
+[
+  {
+    "id": "src/main.ts:0358a22ac69e:0",
+    "rule": "meta",
+    "reason": "Legacy banana-stand prototype (src/main.ts), served only by feeltest.html for feel comparisons. The game never shows it; the game's own cue line has no Next: label (story/guidance.ts).",
+    "owner": "lead",
+    "approver": "lead (guidance-fixes brief, 2026-11-19)",
+    "expiry": "2027-05-19"
+  },
+  {
+    "id": "src/raid/main.ts:5559e33a7670:0",
+    "rule": "words",
+    "reason": "Legacy raid prototype (src/raid/main.ts), served only by raid.html. The game's Sleeper toast is the rewritten 14-word line in src/game/ai/enemies.ts.",
+    "owner": "lead",
+    "approver": "lead (guidance-fixes brief, 2026-11-19)",
+    "expiry": "2027-05-19"
+  },
+  {
+    "id": "src/raid/main.ts:798a631f7aec:0",
+    "rule": "words",
+    "reason": "Legacy raid prototype (src/raid/main.ts) controls line, served only by raid.html. The game teaches controls through Barney's tutorial cards instead.",
+    "owner": "lead",
+    "approver": "lead (guidance-fixes brief, 2026-11-19)",
+    "expiry": "2027-05-19"
+  }
+]

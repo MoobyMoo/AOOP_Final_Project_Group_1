@@ -5,6 +5,13 @@
   "type": "module",
   "scripts": {
     "test:survival": "rolldown src/game/core/survival.test.ts --file /tmp/bv-survival-test.mjs --platform node --banner \"globalThis.location ??= { search: \\\"\\\" };\" && node /tmp/bv-survival-test.mjs",
+    "textcheck": "node tools/textcheck.mjs --static --strict",
+    "textcheck:coverage": "node tools/textcheck.mjs --static --strict --coverage",
+    "test:textcheck": "node --test tools/textcheck.test.mjs",
+    "test:guidance": "node tools/guidancecheck.mjs",
+    "test:nextstep": "node --import ./tools/routed.mjs tools/nextstepcheck.mjs",
+    "test:progression": "node tools/progressioncheck.mjs",
+    "check:ux": "node tools/ux-checks.mjs",
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",

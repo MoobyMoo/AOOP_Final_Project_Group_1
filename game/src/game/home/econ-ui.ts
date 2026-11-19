@@ -123,7 +123,8 @@ export function linePanelHtml(id: LineId) {
   }
   return `${head(fac.name, `Tier ${st.tier} · ${rate} batch${rate > 1 ? "es" : ""} per raid${st.paused ? " · paused" : ""}`)}
     <div class="line3" aria-label="${esc(`${r.in} makes ${r.out}`)}"><div class="lside"><em>In, per batch</em>${chips(def.inputs, true)}</div><div class="larrow">➜</div><div class="lside"><em>Out, per batch</em>${outChips}</div></div>
-    <p class="dim lnote">Runs once after every raid you finish, home safe or bonked: up to ${rate} batch${rate > 1 ? "es" : ""}, fed from your stash (items a job still needs are kept back). Your stash can feed ${feed} now. It never makes anything without raided inputs.</p>
+    <ul class="dim lnote lfacts"><li>Runs up to ${rate} batch${rate > 1 ? "es" : ""} after each raid, home safe or bonked.</li>
+      <li>Feeds on raided stash supplies. Job supplies stay untouched.</li><li>Your stash can feed ${feed} batch${feed === 1 ? "" : "es"} now.</li></ul>
     <h4>Output tray <span class="q3-dim num">${batches} of ${cap} batches</span></h4>
     ${tray ? `<div class="ltray">${[...groups].map(([t, n]) => `<span class="lchip" style="--rar:var(--rar-${itemDef(t).rarity})">${iconHtml(t, 30)}<b class="num">×${n}</b></span>`).join("")}${st.cash ? `<span class="lchip cash"><span class="emo">🍌</span><b class="num">${st.cash}</b></span>` : ""}${st.rounds ? `<span class="lchip"><span class="emo">🔸</span><b class="num">×${st.rounds}</b></span>` : ""}</div>
       <div class="actions"><button data-econ="line:collect:${id}">Collect the tray</button></div>` : `<p class="dim lnote">Empty. Finish a raid with ${esc(r.in)} in your stash.</p>`}

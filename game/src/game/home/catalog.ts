@@ -149,8 +149,9 @@ export const CATALOG: FacilityDef[] = [
   },
   {
     id: "scrappress", name: "Scrap Press",
-    does: "Presses an old gear, a spring and scrap tin into machined parts and rifle rounds. " +
-      "Needs the ammo press and power",
+    // output first, then its inputs, then its gate: three adjacent lines on the card (the audit's rewrite 18)
+    does: "Make machined parts and rifle rounds. Feed it old gears, springs and scrap tin. " +
+      "Needs the ammo press and power.",
     w: 3, d: 2, cost: 260, mats: { old_gear: 2, spring: 2, scrap_tin: 2 }, maxCount: 1,
     requires: ["generator", "press"],
     station: "line", label: "Scrap press: tray and upgrades", netWorth: TITLE.manager,

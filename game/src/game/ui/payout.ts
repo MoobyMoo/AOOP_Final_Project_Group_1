@@ -13,6 +13,11 @@ export type PayoutInfo = {
   vineKey: boolean; delivery?: number;
   /** extra slip sections (main.ts): the wager result, the factory's run, Double or Nothing (home/econ-ui.ts) */
   extra?: string;
+  /** the jobs this raid moved (main.ts, one line each) */
+  jobs?: string;
+  /** the one thing to do now (story/guidance.ts receiptLine): the ride back after a first-raid bonk, never a sale
+   *  before the Fence has moved in (the audit's G9) */
+  closing?: string;
 };
 /** the slip's headline and the line under it, by how the raid ended ("sea": drowned, actors/swim.ts) */
 const ENDINGS: Record<string, [string, string]> = {
@@ -66,6 +71,13 @@ export function payoutSlip(p: PayoutInfo) {
     <table>${p.bonus ? `<tr><td>Raft bonus, paid now</td><td>🍌 ${p.bonus}</td></tr>` : ""}<tr class="tot"><td>Haul value</td><td>🍌 ${p.value + p.bonus}</td></tr></table>
     ${p.lost ? `<p class="lost">${p.lost} item${p.lost > 1 ? "s" : ""} stayed in your satchel where you fell. Recover it next raid.</p>` : ""}
     ${p.vineKey ? `<p class="note">The Vine Key is on your keyring. The vault opens next raid.</p>` : ""}
-    ${p.delivery ? `<p class="note">${p.delivery} owned item${p.delivery === 1 ? " is" : "s are"} safe in delivery. Free stash space or build a Safe-Deposit Wall to receive them automatically. Nothing expires.</p>` : ""}
-    ${p.extra ?? ""}<p class="note">Sell your stash at the Fence.</p><div class="barcode"></div></div>`;
+    ${p.delivery ? deliveryHtml(p.delivery) : ""}
+    ${p.extra ?? ""}${p.jobs ?? ""}${p.closing ? `<p class="note next">${esc(p.closing)}</p>` : ""}<div class="barcode"></div></div>`;
+}
+/** owned items waiting in delivery: the fact, then how they arrive one click below (the audit's rewrite 10) */
+function deliveryHtml(n: number) {
+  const items = n === 1 ? "item is" : "items are";
+  return `<p class="note">Your ${n} ${items} safe in delivery. Nothing expires.</p>` +
+    `<details class="note"><summary>How they arrive</summary><p>Free stash space for automatic delivery.</p>` +
+    `<p>Or build a Safe-Deposit Wall.</p></details>`;
 }

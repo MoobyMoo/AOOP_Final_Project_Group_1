@@ -13,6 +13,7 @@ import {
   canLevel, levelOf, levelUp, reservedCells, togglePin, type FacilityDef, type Item,
 } from "./facilities";
 import { matsHtml } from "./econ-ui";
+import { catalogHtml } from "./build-catalog";
 import "./vault.css";
 import { buildShell, sconce, vaultModel, vaultModelSplit, SCONCES_N, SCONCES_E } from "./vaultkit";
 import { radioDeskModel, armchairModel, shelvesModel, marketBoardModel } from "../story/props";
@@ -128,6 +129,7 @@ export const buildState = () => ({ mode, pick: pick?.id ?? null, rot, selected: 
 export function openBuild(h: Host) {
   reserved = reservedCells(G.save).map(({ x, z }) => ({ x, z, c: C_RES }));
   host = h; mode = "browse"; pick = null; moving = null; selected = null; rot = 0; lastHover = -1;
+  focusId = null; moreOpen = false;
   // centre the floor in the part of the screen right of the blueprint cards: shift the focus 4 u to screen-left
   const yaw = G.stage.cam.yaw; camFocus.set(-4 * Math.cos(yaw), 0, -1 + 4 * Math.sin(yaw));
   grid ??= gridLines(); if (!grid.parent) h.scene.add(grid); grid.visible = true;
@@ -291,42 +293,28 @@ export function placeBuildCamera(dt: number) {
 
 // ---------------------------------------------------------------- the build UI (ui3)
 const BRK = `<i class="brk tl"></i><i class="brk tr"></i><i class="brk bl"></i><i class="brk br"></i>`;
-/** a catalog card's price chip: in storage, or its bananas */
-function priceHtml(def: FacilityDef, free: boolean) {
-  if (free) return `<span class="bfree">In storage ×${tokens(G.save, def.id)}</span>`;
-  return def.cost ? `🍌 ${def.cost}` : `<span class="bfree">Free</span>`;
-}
-/** a catalog card: name, price, what it does, its materials against your stash (have/need), and a pin for the plan
- *  whose missing materials get the wrench badge in raids (research/look/vault/PROGRESSION.md section 3) */
-function cardHtml(def: FacilityDef) {
-  const can = canBuild(G.save, def.id), n = builtCount(G.save.base, def.id), done = n >= def.maxCount;
-  const short = can.reason.startsWith("Needs 🍌") || can.reason === "Needs materials";
-  const cls = can.ok ? "" : done ? " built" : short ? " poor" : " locked";
-  const pinned = G.save.base.pin === def.id, open = !done && !can.free;
-  const status = can.ok ? (def.maxCount > 1 ? `${n} of ${def.maxCount} built` : "Ready to place") : can.reason;
-  const pin = open
-    ? `<button class="bpin${pinned ? " on" : ""}" data-pin="${def.id}" aria-pressed="${pinned}"
-      title="Pin: its missing materials get a 🔧 in raids">${pinned ? "🔧 Pinned" : "Pin"}</button>`
-    : "";
-  return `<div class="bcardw"><button class="bcard${cls}${pick?.id === def.id ? " on" : ""}" data-b="${def.id}"
-      aria-label="${def.name}">
-    <span class="bt"><b>${def.name}</b><span class="bp num">${priceHtml(def, can.free)}</span></span>
-    <small>${def.does}</small>${open ? matsHtml(def.mats) : ""}
-    <span class="bf"><span class="num">${def.w}×${def.d}</span>${def.decor ? "<span>Decor</span>" : ""}
-      <span class="bs">${status}</span></span></button>${pin}</div>`;
-}
+/** the catalog's state: the card you clicked to read (it takes the top slot), and whether "All blueprints" is open */
+let focusId: string | null = null, moreOpen = false;
 function render() {
   if (!ui) return;
-  // Duckov's selection panel: entries you can take first, the ones you can't afford or haven't unlocked at the end
-  const order = [...CATALOG].sort((a, b) => Number(!canBuild(G.save, a.id).ok) - Number(!canBuild(G.save, b.id).ok));
   const sel = selected && defOf(selected.def);
+  const cards = catalogHtml({ picked: pick?.id ?? null, focus: focusId, moreOpen });
   ui.innerHTML = `<div class="bld3-cat">${BRK}<header><h2>Blueprints</h2><small class="num">🍌 ${G.save.money}</small></header><div class="tie"></div>
-      <div class="bcards">${order.map(cardHtml).join("")}</div></div>
+      ${cards}</div>
     <div class="bld3-hud${mode === "browse" && !sel ? " idle" : ""}"></div>
     <div class="bld3-keys">${mode === "place" || mode === "move" ? `<span><kbd>Click</kbd>${mode === "move" ? "Move here (free)" : "Build here"}</span><span><kbd>R</kbd>Rotate</span><span><kbd>Esc</kbd>Cancel</span>` : `<span><kbd>Click</kbd>a card, or a built facility</span>${sel ? `<span><kbd>M</kbd>Move</span><span><kbd>X</kbd>Pack up</span>` : ""}<span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>Look around</span><span><kbd>B</kbd> or <kbd>Esc</kbd>Done</span>`}</div>`;
-  ui.querySelectorAll<HTMLButtonElement>("[data-b]").forEach((b) => (b.onclick = () => choose(b.dataset.b!)));
+  ui.querySelectorAll<HTMLButtonElement>("[data-b]").forEach((b) => (b.onclick = () => cardClick(b.dataset.b!)));
   ui.querySelectorAll<HTMLButtonElement>("[data-pin]").forEach((b) => (b.onclick = () => pinCard(b.dataset.pin!)));
+  ui.querySelector<HTMLDetailsElement>(".bmore")?.addEventListener("toggle", (e) => {
+    moreOpen = (e.currentTarget as HTMLDetailsElement).open;
+  });
   hud();
+}
+/** a card click: build it if you can; otherwise bring its card (what it does, its bill, its pin) to the top */
+function cardClick(id: string) {
+  if (choose(id)) return;
+  focusId = id;
+  render();
 }
 /** pin or unpin a card's plan (one at a time; never pinned for you) */
 function pinCard(id: string) {
