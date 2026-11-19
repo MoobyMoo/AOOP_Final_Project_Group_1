@@ -14,6 +14,7 @@ CFG = dict(
     tail=["tail1", "tail2", "tail3", "tail4", "tail5"],
 )
 ANKLE = (0.155, 0.0, 0.10)
+SWIM_FLOAT = 0.95                # the game floats a swimmer with the root this far under the surface (actors/swim.ts SWIM.float)
 
 
 def tail(fn):
@@ -329,19 +330,124 @@ def cheer(t):
     return sp
 
 
+# ---------------------------------------------------------------- swimming (the sea, ASSETS_NEEDED.md "The hero's swim")
+# The game floats the root SWIM_FLOAT under the surface, so the water line is z = SWIM_FLOAT here. The body lies
+# 40-50 degrees forward with the hips lifted, which keeps the shoulders, the head, the ears and a hat out of the
+# water. Hands are placed in armature space (they work at the surface whatever the body does); legs ride the hips.
+# The head is wider than the shoulders, so every stroke is splayed out past it to show from the camera above.
+def _afloat(pitch, lift, back, roll=0.0, yaw=0.0, chin=4.0):
+    """the floating body: `pitch` degrees forward from upright in all, hips `lift` up and `back`, head kept level
+    with the chin a little up"""
+    return {"hips": (0, back, lift), "hips_rot": (pitch * 0.64, yaw, roll), "spine": (pitch * 0.22, -yaw * 0.4, -roll * 0.3),
+            "chest": (pitch * 0.14, -yaw * 0.5, -roll * 0.4), "neck": (-pitch * 0.42, 0, -roll * 0.15), "head": (-pitch * 0.58 - chin, -yaw * 0.3, -roll * 0.15)}
+
+
+def _kick(sp, ph, trail=24.0, swing=18.0, spread=0.0):
+    """flutter kick, left and right half a cycle apart: each leg swings `swing` degrees either side of `trail` degrees
+    behind the hips' own down. The knee stays a little bent (a straight leg makes the knee solve jump)"""
+    for s, sx, k in (("L", 1, S(ph)), ("R", -1, -S(ph))):
+        a, reach = math.radians(trail + swing * k), 0.33 - 0.02 * k
+        sp["foot_" + s] = (sx * (0.14 + spread), -reach * S(a), 0.46 - reach * C(a))
+        sp["foot_%s_rot" % s] = (38 - 16 * k, 0)
+        sp["knee_" + s] = (0.1 * sx, 1, 0.1)
+    return sp
+
+
+def _paw(sp, s, wrist, elbow=(0.8, -0.3, -0.6)):
+    """a paddling hand: palm down, fingers ahead, thumb inward"""
+    sx = 1 if s == "L" else -1
+    sp["hand_" + s] = wrist
+    sp["hand_%s_dir" % s] = (sx * 0.25, 0.9, -0.35)
+    sp["hand_%s_up" % s] = (-sx, 0.1, 0.25)
+    sp["elbow_" + s] = (sx * elbow[0], elbow[1], elbow[2])
+    return sp
+
+
+def swim(t):
+    """dog paddle: chin up, the paws circle forward in turn out past the head, a flutter kick, the tail trails and sways"""
+    p = t * TAU
+    sp = _afloat(46 + 2 * S(2 * p), 0.22 + 0.012 * S(2 * p + 0.6), -0.18, roll=4 * S(p), yaw=3 * S(p + 0.5))
+    for s, sx, a in (("L", 1, p), ("R", -1, p + math.pi)):
+        # a forward circle: over and out at the top (breaking the surface), down and back underneath
+        _paw(sp, s, (sx * (0.58 + 0.03 * C(a)), 0.36 + 0.09 * C(a), SWIM_FLOAT - 0.02 + 0.09 * S(a)))
+        sp["shoulder_" + s] = (4 + 6 * S(a), 8 + 8 * C(a))
+    _kick(sp, 2 * p)
+    sp.update({"ear_L": (-4 + 4 * S(2 * p), -3), "ear_R": (-4 + 4 * S(2 * p + 0.5), -3),
+               "tail": tail(lambda i: (-4 + 3 * S(2 * p - i * 0.6), (8 + 4 * i) * S(p - 0.5 - i * 0.6)))})
+    return sp
+
+
+def swim_idle(t):
+    """treading water: a slow bob, the hands scull out and in at the surface, a lazy scissor kick"""
+    p = t * TAU
+    sp = _afloat(43 + 1.5 * S(p), 0.2 + 0.03 * S(p - 0.8), -0.16, roll=1.5 * S(p - 0.4), chin=5 + 2 * S(p - 1.2))
+    for s, sx, a in (("L", 1, p * 2), ("R", -1, p * 2 + 0.5)):
+        _paw(sp, s, (sx * (0.5 + 0.1 * S(a)), 0.32 + 0.04 * C(a), SWIM_FLOAT - 0.03 + 0.015 * S(2 * a)), elbow=(0.8, -0.6, -0.5))
+        sp["shoulder_" + s] = (3 + 2 * S(p - 0.8), 4)
+    _kick(sp, 2 * p, trail=17, swing=13, spread=0.02)
+    sp.update({"ear_L": (3 * S(p - 1.6), 0), "ear_R": (3 * S(p - 1.2), 0),
+               "tail": tail(lambda i: (-2 + 2 * S(p - i * 0.5), (7 + 3 * i) * S(p - 0.8 - i * 0.55)))})
+    return sp
+
+
+def swim_drown(t):
+    """out of breath in deep water: upright and sunk to the chin, the head tipped back, both arms flailing above the
+    surface in turn, the legs thrashing. (The cheeks are the game's: there is no shape key for them.)"""
+    p = t * TAU
+    gasp = S(2 * p)                                          # two sinks and two gasps a loop
+    sp = _afloat(12 + 5 * gasp, -0.06 + 0.045 * gasp, -0.05, roll=5 * S(p), yaw=6 * S(p + 1.0), chin=30 - 5 * gasp)
+    for s, sx, a in (("L", 1, 2 * p), ("R", -1, 2 * p + 2.2)):
+        # thrown out wide of the head and flapping: up in the air, then a slap on the surface. Never under it
+        up = 0.5 + 0.5 * C(a)
+        sp["hand_" + s] = (sx * (0.74 - 0.2 * up), 0.1 + 0.07 * S(a), SWIM_FLOAT + 0.04 + 0.34 * up)
+        sp["hand_%s_dir" % s] = (sx * (1 - 0.5 * up), 0.2, 0.2 + 0.9 * up)
+        sp["hand_%s_up" % s] = (0, 1, 0.2)
+        sp["elbow_" + s] = (sx * 0.5, -0.4, -0.7)
+        sp["shoulder_" + s] = (10 + 16 * up, 0)
+    _kick(sp, 3 * p, trail=5, swing=17, spread=0.03)
+    sp.update({"ear_L": (-10 + 8 * gasp, -6), "ear_R": (-10 + 8 * S(2 * p + 0.7), -6),
+               "tail": tail(lambda i: (4 + 6 * S(3 * p - i * 0.7), (12 + 4 * i) * S(2 * p - i * 0.7)))})
+    return sp
+
+
+def swim_sprint(t):
+    """a scrappy front crawl: lower and flatter, the arms come over in turn and dig in wide of the head, the body
+    rolls into each stroke, a fast splashy kick with the feet at the surface"""
+    p = t * TAU
+    sp = _afloat(51 + 2 * S(2 * p), 0.24 + 0.015 * S(2 * p), -0.22, roll=11 * S(p - 0.4), yaw=5 * S(p - 0.4), chin=2)
+    for s, sx, a in (("L", 1, p), ("R", -1, p + math.pi)):
+        over = max(0.0, S(a))                                # the recovery, over the water
+        _paw(sp, s, (sx * (0.54 + 0.06 * over), 0.24 + 0.28 * C(a), SWIM_FLOAT - 0.07 + 0.25 * over - 0.07 * max(0.0, -S(a))),
+             elbow=(0.9, -0.5, 0.5 * over - 0.4 * (1 - over)))
+        sp["shoulder_" + s] = (6 + 14 * over, 14 * C(a))
+    _kick(sp, 2 * p, trail=28, swing=20)
+    sp.update({"ear_L": (-10 + 5 * S(2 * p), -8), "ear_R": (-10 + 5 * S(2 * p + 0.5), -8),
+               "tail": tail(lambda i: (-6 + 4 * S(2 * p - i * 0.7), (6 + 3 * i) * S(p - 0.9 - i * 0.6)))})
+    return sp
+
+
 # name -> (frames, loop, real seconds for one play: the game maps actionT 0..1 over the clip)
 CLIPS = {"idle": (60, True, 2.0), "walk": (24, True, 0.5), "run": (24, True, 0.45), "runBack": (24, True, 0.4), "strafeL": (24, True, 0.35), "strafeR": (24, True, 0.35),
          "aim": (2, True, 1.0), "carry": (2, True, 1.0), "fire": (12, False, 0.25),
          "reload": (36, False, 1.2), "melee": (27, False, 0.45), "roll": (20, False, 0.34), "dash": (20, False, 0.34), "hurt": (12, False, 0.35),
-         "throw": (30, False, 0.75), "use": (40, False, 1.6), "defeat": (40, False, 0.9), "cheer": (30, True, 0.9)}
+         "throw": (30, False, 0.75), "use": (40, False, 1.6), "defeat": (40, False, 0.9), "cheer": (30, True, 0.9),
+         "swim": (27, True, 0.9), "swimIdle": (48, True, 1.6), "swimDrown": (36, True, 1.2), "swimSprint": (18, True, 0.6)}
 
 
-def make_clips(solver):
+def clip_fns(solver):
+    """-> ({name: fn(t)}, {name: (hand space, foot space)}) for every clip in CLIPS"""
     b = solver.base
     fns = {"idle": idle, "walk": gait("walk"), "run": gait("run"), "runBack": gait("runBack"), "strafeL": gait("strafeL"), "strafeR": gait("strafeR"),
            "aim": aim, "carry": carry, "fire": fire(b), "reload": reload(b), "melee": melee(b),
-           "roll": roll(solver), "dash": dash(b), "hurt": hurt(b), "throw": throw(b), "use": use(b), "defeat": defeat(solver), "cheer": cheer}
-    spaces = {"roll": ("hips", "hips"), "defeat": ("hips", "hips")}
+           "roll": roll(solver), "dash": dash(b), "hurt": hurt(b), "throw": throw(b), "use": use(b), "defeat": defeat(solver), "cheer": cheer,
+           "swim": swim, "swimIdle": swim_idle, "swimDrown": swim_drown, "swimSprint": swim_sprint}
+    spaces = {"roll": ("hips", "hips"), "defeat": ("hips", "hips"),
+              "swim": ("arm", "hips"), "swimIdle": ("arm", "hips"), "swimDrown": ("arm", "hips"), "swimSprint": ("arm", "hips")}
+    return fns, spaces
+
+
+def make_clips(solver):
+    fns, spaces = clip_fns(solver)
     acts = []
     for name, (frames, loop, _dur) in CLIPS.items():
         sh, sf = spaces.get(name, ("arm", "arm"))

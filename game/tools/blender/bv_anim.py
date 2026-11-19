@@ -9,6 +9,13 @@ Pose spec (all optional; missing channels fall back to the clip base, then to BA
   foot_L / foot_R (x, f, z) ankle target      foot_L_rot (toe-down pitch, yaw-left) deg       knee_L (pole dir)
   tail [(curl, sway)] * n deg
 Clip-level: space_hand / space_foot = "arm" (armature space) or "hips" (carried by the posed hips).
+Extras a clip function may add to a pose (not splined: they are read straight from the spec, absent = off):
+  turn                deg: the whole body turns about the vertical axis through the root (+ = to the character's left).
+                      The hips' own yaw runs about the hips bone, which leans, so it cannot spin a leaning body level.
+  hand_L_carry / foot_L_carry   (bone, w): the target, written in rest-pose coordinates, rides that posed bone by weight
+                      w (0 = armature space, 1 = glued to the bone). "the fist is here on the chest" follows the chest;
+                      w can ramp to plant or free a limb inside one clip. Use with the "arm" clip space.
+  hand_L_fore         0..1: turn the fist toward the line of the forearm (1 = a straight wrist) instead of hand_L_dir.
 """
 import math
 import bpy
@@ -97,6 +104,10 @@ class Solver:
             fk(n)
         h = sp["hips"]
         L[hips] = (Vector((h[0], h[2], h[1])), q_axial(sp["hips_rot"]))     # bone-local axes: left, up, forward
+        if sp.get("turn"):
+            P = unposed(hips)
+            m = P.inverted() @ Matrix.Rotation(math.radians(sp["turn"]), 4, "Z") @ P @ Matrix.Translation(L[hips][0]) @ L[hips][1].to_matrix().to_4x4()
+            L[hips] = (m.translation.copy(), m.to_quaternion())
         fk(hips)
         carry = W[hips] @ rest[hips].inverted()          # rest-space -> posed-hips space
         for n in c["axial"]:
@@ -139,16 +150,22 @@ class Solver:
             L[b2] = (None, (R2.inverted() @ (q2.to_matrix() @ R2)).to_quaternion())
             fk(b2)
 
-        def to_world(v, space, point):
+        def to_world(v, space, point, cw=None):
             v = vf(v)
             if space == "hips":
                 return carry @ v if point else carry.to_3x3() @ v
+            if cw and cw[1]:                                 # (bone, weight): ride that posed bone
+                m = W[cw[0]] @ rest[cw[0]].inverted()
+                return v.lerp(m @ v if point else m.to_3x3() @ v, cw[1])
             return v
 
         for s, sh, up, fo, ha in c["arms"]:
-            two_bone(up, fo, to_world(sp["hand_" + s], space_hand, True), to_world(sp["elbow_" + s], space_hand, False))
-            yv = to_world(sp["hand_%s_dir" % s], space_hand, False).normalized()
-            zv = to_world(sp["hand_%s_up" % s], space_hand, False)
+            cw = sp.get("hand_%s_carry" % s)
+            two_bone(up, fo, to_world(sp["hand_" + s], space_hand, True, cw), to_world(sp["elbow_" + s], space_hand, False, cw))
+            yv = to_world(sp["hand_%s_dir" % s], space_hand, False, cw).normalized()
+            if sp.get("hand_%s_fore" % s):
+                yv = yv.lerp((W[fo].to_3x3() @ Y).normalized(), sp["hand_%s_fore" % s]).normalized()
+            zv = to_world(sp["hand_%s_up" % s], space_hand, False, cw)
             zv = (zv - yv * zv.dot(yv))
             zv = zv.normalized() if zv.length > 1e-5 else yv.orthogonal().normalized()
             xv = yv.cross(zv)
@@ -157,11 +174,15 @@ class Solver:
             L[ha] = (None, (P.inverted() @ R).to_quaternion())
             fk(ha)
         for s, th, shn, fo in c["legs"]:
-            two_bone(th, shn, to_world(sp["foot_" + s], space_foot, True), to_world(sp["knee_" + s], space_foot, False))
+            cw = sp.get("foot_%s_carry" % s)
+            two_bone(th, shn, to_world(sp["foot_" + s], space_foot, True, cw), to_world(sp["knee_" + s], space_foot, False, cw))
             pt, yw = (math.radians(a) for a in sp["foot_%s_rot" % s])
             R = Matrix.Rotation(yw, 3, "Z") @ Matrix.Rotation(pt, 3, "X") @ rest[fo].to_3x3()
             if space_foot == "hips":
                 R = carry.to_3x3() @ R
+            elif cw and cw[1]:
+                Rc = (W[cw[0]] @ rest[cw[0]].inverted()).to_3x3() @ R
+                R = R.to_quaternion().slerp(Rc.to_quaternion(), cw[1]).to_matrix()
             P = unposed(fo).to_3x3()
             L[fo] = (None, (P.inverted() @ R).to_quaternion())
             fk(fo)
@@ -294,6 +315,18 @@ def stash(ob, actions):
         st = tr.strips.new(act.name, 0, act)
         st.name = act.name
         tr.mute = True
+
+
+def rest(ob):
+    """mute every NLA track and clear the pose. The build scripts save their .blend like this, so the asset QA gate
+    checks the modelled pose: with the tracks live, the file sits in the last clip's first frame, whichever that is"""
+    ob.animation_data.action = None
+    for tr in ob.animation_data.nla_tracks:
+        tr.mute = True
+    for pb in ob.pose.bones:
+        pb.location = (0, 0, 0)
+        pb.rotation_quaternion = (1, 0, 0, 0)
+    bpy.context.scene.frame_set(0)
 
 
 def solo(ob, name):
