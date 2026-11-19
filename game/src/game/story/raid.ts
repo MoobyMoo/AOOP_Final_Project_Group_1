@@ -15,7 +15,7 @@ import { commitSave } from "../core/save";
 import { sfx } from "../core/audio";
 import { checkpointInventory, noteFeat } from "../core/raid-journal";
 import { debit } from "../core/wallet";
-import { accept, homeItems, qs, questEvent, questOf, questStatus, radioIn, track, trackedQuest, unlocked, wantedItems, wantsNote, type QuestNotice } from "../core/quests";
+import { accept, homeItems, jobsOf, qs, questEvent, questOf, questStatus, radioIn, track, trackedQuest, unlocked, wantedItems, wantsNote, type QuestNotice } from "../core/quests";
 import { payQuest } from "../core/settlement";
 import { FIRST_ROUTE, ROUTE_UNTIL } from "../home/route";
 import { has as built } from "../home/facilities";
@@ -38,6 +38,7 @@ import { npcRig, RADIO_TOASTS } from "./npcs";
 import { keeperCampModel, cellarModel, KEEPER_DECK_R } from "./props";
 import { dialogueHtml, esc, logRadio, noteTagHtml, questLogHtml, trackerHtml } from "./dialogue";
 import { guide, questGuide, type GuideCtx } from "./guidance";
+import { markOf, poseMark } from "./marks";
 import { questArea } from "./quest-areas";
 import { mountDialogue } from "./typewriter";
 import { menuPages, refreshPage } from "../ui/menubar";
@@ -102,6 +103,7 @@ export function storyExtras(socket: string): string[] {
 // ---------------------------------------------------------------- raid start
 export function storyRaidStart() {
   koSeen.clear(); spawned.clear(); lastArea = ""; trackT = 0; dirty = false; warned = false; closePanel();
+  markT = 0;
   stock = Object.fromEntries(TRADES.map((t) => [t.item, t.n]));
   for (const e of G.enemies) if (e.down) koSeen.add(e.id);
   // loose notes
@@ -119,6 +121,10 @@ export function storyRaidStart() {
     const rig = npcRig("keeper"); rig.root.position.set(k.x, gy, k.z); rig.root.rotation.y = k.yaw; rig.root.userData.perRaid = true; G.stage.scene.add(rig.root);
     block(k.x, k.z, 0.5, true); // the Keeper stands their ground: you walk round, not through
     keeper = { rig, camp, x: k.x, z: k.z, yaw: k.yaw };
+    const mark = markOf("keeper");
+    mark.visible = false;
+    mark.userData.perRaid = true;
+    G.stage.scene.add(mark);
   }
   // the root cellar (the Keeper's secret): a cache under the great mangrove, refilled each raid
   cellar?.removeFromParent(); cellar = null;
@@ -178,6 +184,7 @@ export function storyStep(dt: number) {
   // knockouts (fauna don't count: no job asks for them)
   for (const e of G.enemies) if (e.down && !koSeen.has(e.id)) { koSeen.add(e.id); if (!e.fauna) { if (isBoss(e)) noteFeat("ko:boss"); notify(questEvent(G.save, { t: "ko", kind: e.kind, boss: isBoss(e) })); } }
   // the Keeper
+  if (keeper) keeperMark(dt);
   if (keeper) {
     const d = flat(G.pp, keeper);
     if (panel && d > 3.4) closePanel();
@@ -198,6 +205,19 @@ export function storyStep(dt: number) {
   if ((trackT -= dt) <= 0) { trackT = 0.25; updateTracker(); }
   tutorialRaidStep(dt);
   stepPlants();
+}
+/** the Keeper's "!" (story/marks.ts): a job on offer or ready to hand over, full size when it's the cue's purpose. Rechecked
+ *  every half second, like the vault's marks */
+let markT = 0;
+let keeperWork = false;
+let keeperPrimary = false;
+function keeperMark(dt: number) {
+  if ((markT -= dt) <= 0) {
+    markT = 0.5;
+    keeperWork = jobsOf(G.save, "keeper", G.pack).some((j) => j.st === "available" || j.st === "ready");
+    keeperPrimary = guide(G.save, raidCtx()).npc === "keeper";
+  }
+  poseMark(markOf("keeper"), keeper!.rig.sockets.head, keeperWork || keeperPrimary, keeperPrimary, G.time);
 }
 /** Dial's tip for the tracked job a few seconds in, or a short bit of chatter: flavour and task recap, so it waits
  *  for a lull and for any open screen (ui/hud.ts "radio"), and it is kept in the Notes tab's radio log */

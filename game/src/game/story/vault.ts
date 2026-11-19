@@ -18,6 +18,7 @@ import { barneyPending } from "./tutorial";
 import { payQuest } from "../core/settlement";
 import { NPCS, BARKS, CHATTER, INVESTOR_HEADLINE, RESPONSES, SAL_COUNTS, chatterPages, npcRig } from "./npcs";
 import { guide } from "./guidance";
+import { markOf, poseMark } from "./marks";
 import { speak } from "./typewriter";
 import { panelReady } from "./plants";
 import { portrait } from "./portrait";
@@ -82,27 +83,12 @@ addEventListener("bv:tutorial-end", () => api?.refresh());
 /** scripted reactions by NPC (home/econ-ui.ts sets and clears them): up = head pitched up 0..1, act and its clock t (s) */
 export const npcReact: Partial<Record<NpcId, { up: number; act: "none" | "wince" | "cheer"; t: number }>> = {};
 const RQ = new THREE.Quaternion(), RX = new THREE.Vector3(1, 0, 0);
-/** the "!" over someone with work for you (Duckov's quest-giver marker: shown while a job is on offer or ready) */
-const marks = new Map<NpcId, THREE.Sprite>();
-let markTex: THREE.CanvasTexture | null = null;
-function markOf(id: NpcId) {
-  let m = marks.get(id);
-  if (!m) {
-    if (!markTex) { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d")!; x.fillStyle = "#ff8a2a"; x.beginPath(); x.arc(32, 32, 26, 0, 7); x.fill(); x.strokeStyle = "#24201c"; x.lineWidth = 5; x.stroke(); x.fillStyle = "#fff8ec"; x.font = "900 42px sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("!", 32, 35); markTex = new THREE.CanvasTexture(c); markTex.colorSpace = THREE.SRGBColorSpace; }
-    m = new THREE.Sprite(new THREE.SpriteMaterial({ map: markTex, depthTest: false, toneMapped: false, transparent: true }));
-    m.scale.setScalar(MARK.primary.scale); m.renderOrder = 20; m.name = `mark_${id}`; marks.set(id, m);
-  }
-  return m;
-}
 /** someone has work for you: a job on offer or ready (Barney too, once his lessons are over: Bottle Post, the audit's
  *  G4), or Barney while he's teaching or has something to say */
 const hasWork = (id: NpcId) => {
   if (id === "barney" && (qs(G.save).tutorial === "on" || barneyPending().length > 0)) return true;
   return jobsOf(G.save, id).some((j) => j.st === "available" || j.st === "ready");
 };
-/** the mark's look: the primary purpose's NPC (story/guidance.ts) gets the full "!", anyone else with work a smaller,
- *  fainter one, so a handoff never shows two equal destinations (the audit's G3) */
-const MARK = { primary: { scale: 0.55, opacity: 1 }, secondary: { scale: 0.38, opacity: 0.55 } };
 let workT = 0, work = new Set<NpcId>(), primary: NpcId | null = null;
 /** per render frame: idle, heads turned toward you when you're near */
 export function poseNpcs(time: number, pp: THREE.Vector3) {
@@ -113,16 +99,10 @@ export function poseNpcs(time: number, pp: THREE.Vector3) {
   }
   if (arrival) walkPose(time);
   for (const p of placed) {
-    const m = markOf(p.id);
-    if (!work.has(p.id)) { m.visible = false; continue; }
-    if (m.parent !== p.rig.root.parent) p.rig.root.parent?.add(m);
-    const look = p.id === primary ? MARK.primary : MARK.secondary;
-    m.visible = true;
-    m.scale.setScalar(look.scale);
-    (m.material as THREE.SpriteMaterial).opacity = look.opacity;
-    m.userData.primary = p.id === primary;
-    p.rig.sockets.head.getWorldPosition(m.position);
-    m.position.y += 0.75 + Math.sin(time * 3) * 0.06;
+    // the cue's giver always wears the full mark, even with no new job to offer (a wager to place, a job to report)
+    const m = markOf(p.id), show = work.has(p.id) || p.id === primary;
+    if (show && m.parent !== p.rig.root.parent) p.rig.root.parent?.add(m);
+    poseMark(m, p.rig.sockets.head, show, p.id === primary, time);
   }
   for (const p of placed) {
     if (arrival?.id === p.id && arrival.t < arrival.walk) continue; // walking in (walkPose)
