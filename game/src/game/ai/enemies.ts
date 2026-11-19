@@ -2,10 +2,12 @@
 // wild monkey = keeps distance, throws an out-and-back banana boomerang, rooted until it returns;
 // bandit = "!" notice cue, chases, swipe steals a loose pack item, flees to camp;
 // brute = slow, 0.9 s flashing wind-up with a ground ring, 2.6 u slam (also smashes breakable walls);
-// the Sleeper = sleeps (3 Z's), noise pops Z's, roars, aims a stripe, charges until he rams something; only stunned hits count.
+// the Sleeper = sleeps (3 Z's), noise pops Z's, roars, crouches and aims (dust, a glint at the lock), charges until
+// he rams something; only stunned hits count.
 // Activation: only enemies within 32 u think; at most 6 engaged at once. No wind-up may start off-screen (advisor 15).
 import * as THREE from "three";
 import { G, V, flat, type Enemy } from "../core/state";
+import type { RigAction, RigState } from "../contracts";
 import { ENEMY, PLAYER, aimRang } from "../combat/weapons";
 import { makeRangVisual } from "../combat/rangfx";
 import { createRig } from "../actors/rig";
@@ -24,22 +26,45 @@ import { damage, hitWall } from "../combat/combat";
 import { hud } from "../ui/hud";
 import { enemyGear, gearStats, visualGear } from "../loot/equipment";
 import { openDoorForEnemy } from "../world/buildings";
-import { BOSS, bossPockets, createBossBrain, stepBoss, isBoss, bossMarker, escortMayAttack, type BossBrain } from './boss';
+import {
+  BOSS,
+  bossPockets,
+  createBossBrain,
+  stepBoss,
+  isBoss,
+  bossMarker,
+  escortMayAttack,
+  registerBoss,
+  windupTime,
+  type BossBrain,
+  type BossEvent,
+  type BossView,
+} from './boss';
+import { initBossFight, bossFrame, hiredLeaving, resetBossFight, type BossNav } from './bossfight';
+import { updatePuddles } from '../world/hazards';
+import { BOSS_PROPS } from '../world/map/grove';
 import { seedEnemyInventory } from '../loot/bodies';
 import { armEnemy, stepGunner } from './gunners';
 import { AI_PRESETS, type Faction } from './factions';
-import { threatCue } from './telegraph';
+import { threatCue, impactRing, updateTells, clearTells } from './telegraph';
 
 const bossBrains = new Map<Enemy, BossBrain>();
 export { bossDamage, enemyHearingRange } from './boss';
 export function bossMarkers() { return [...bossBrains].map(([enemy, brain]) => bossMarker(brain, enemy.p)); }
-/** boss fight state for the music (core/music.ts): 'fight' while an awake boss is alerted or on the attack, 'down' once beaten */
+const FIGHTING: readonly string[] = ['notice', 'chase', 'windup', 'active', 'recover', 'stunned', 'roar'];
+/** boss fight state for the music (core/music.ts): 'fight' while an awake boss is alerted or on the attack, 'down'
+ *  once beaten */
 export function bossFight(): 'none' | 'fight' | 'down' {
   for (const [e, brain] of bossBrains) {
     if (e.down || brain.state === 'down') return 'down';
-    if (e.active && (brain.alerted || ['notice', 'chase', 'windup', 'recover'].includes(brain.state))) return 'fight';
+    if (e.active && (brain.alerted || FIGHTING.includes(brain.state))) return 'fight';
   }
   return 'none';
+}
+/** the boss's phase while he fights (core/music.ts layers on it); 0 = no fight */
+export function bossPhase(): number {
+  for (const [e, brain] of bossBrains) if (!e.down && brain.state !== 'down') return brain.phase;
+  return 0;
 }
 
 let nextId = 1;
@@ -56,32 +81,16 @@ const markTex = cueCanvas((x) => {
   x.beginPath(); x.moveTo(34, 78); x.lineTo(58, 98); x.lineTo(60, 80); x.closePath(); x.fill();                  // hide the outline where the tail joins
   x.fillStyle = "#2a1a12"; x.font = "bold 72px Trebuchet MS"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("!", 70, 60);
 });
-const windTex = cueCanvas((x) => {
-  x.translate(64, 64); x.fillStyle = "#e8402e"; x.strokeStyle = "#2a1a12"; x.lineWidth = 9;
-  x.beginPath(); for (let i = 0; i < 20; i++) { const a = (i / 20) * Math.PI * 2 - Math.PI / 2, r = i % 2 ? 36 : 56; x.lineTo(Math.cos(a) * r, Math.sin(a) * r); } x.closePath(); x.stroke(); x.fill();
-  x.strokeStyle = "#fff6e0"; x.lineWidth = 9;                                                                   // three claw slashes
-  for (const o of [-17, 0, 17]) { x.beginPath(); x.moveTo(o + 10, -22); x.quadraticCurveTo(o + 2, 0, o - 12, 22); x.stroke(); }
-});
-const windMat = new THREE.SpriteMaterial({ map: windTex, depthTest: false });
-const windMarks = new WeakMap<Enemy, THREE.Sprite>();
 /** the attack-ready cue: pops in when a wind-up starts, swells and beats faster until the hit lands */
+// everyone, the foreman too: ai/telegraph.ts (the small symbol and the tells at the attacker; no ground marks)
 function windCue(e: Enemy) {
-  const boss = bossBrains.get(e);
-  if (!boss) { threatCue(e, ENEMY.sleeper.aim * 0.5); return; } // everyone but the foreman: ai/telegraph.ts (screen-sized symbol, charge lanes)
-  let m = windMarks.get(e);
-  const total = boss ? { throw: BOSS.throwWindup, swat: BOSS.swatWindup, slam: BOSS.slamWindup }[boss.attack] : e.kind === "sleeper" ? ENEMY.sleeper.aim * 0.5 : ENEMY[e.kind].wind;
-  const on = !e.down && e.active && (e.state === "windup" || (e.kind === "sleeper" && e.state === "aim" && e.t < total));
-  if (!on) { if (m) m.visible = false; return; }
-  if (!m) { m = new THREE.Sprite(windMat); m.renderOrder = 22; m.center.copy(CUE_CENTER); e.rig.root.add(m); windMarks.set(e, m); }
-  if (e.alertMark) e.alertMark.visible = false;
-  const k = Math.min(1, Math.max(0, 1 - e.t / total)), pop = Math.min(1, k / 0.12), c = pop - 1, over = 1 + 2.7 * c * c * c + 1.7 * c * c;
-  m.position.set(0, e.rig.bounds.height + CUE_Y, 0); m.scale.setScalar(Math.max(0.01, over * (0.8 + 0.3 * k) + Math.sin(k * k * 34) * 0.07 * pop)); m.visible = true;
+  threatCue(e, ENEMY.sleeper.aim * 0.5);
 }
 const zTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d")!; x.fillStyle = "#e8f2ff"; x.strokeStyle = "#3a4a6a"; x.lineWidth = 5; x.font = "bold 50px Trebuchet MS"; x.textAlign = "center"; x.textBaseline = "middle"; x.strokeText("Z", 32, 34); x.fillText("Z", 32, 34); return new THREE.CanvasTexture(c); })();
 
 export function spawnEnemies(set: number) {
   sharedAlerts.clear();
-  bossBrains.clear();
+  bossBrains.clear(); resetBossFight(); clearTells();
   for (const e of G.enemies) e.rig.dispose(); G.enemies = [];
   // the demo slice rolls its encounters once per raid (G1.5 population pass, A05); the full map keeps its two patrol sets
   const demo = DEMO ? demoSpawns(G.rng) : null; G.encounters = demo ? demo.rolled.map((r) => ({ id: r.id, count: r.count })) : [];
@@ -103,8 +112,12 @@ export function spawnEnemies(set: number) {
     if (s.carry) e.carry.push(s.carry); // e.g. the Radio Shack Key on the lemon bandit: bonk him and it drops
     if (isBoss(e)) {
       rig.dressBoss?.();
-      e.hp = e.max = BOSS.hp; bossBrains.set(e, createBossBrain(e.home));
-      seedEnemyInventory(e, G.rng, { weapon: 'boomerang', pockets: bossPockets(G.rng) });
+      e.hp = e.max = BOSS.hp;
+      const brain = createBossBrain(e.home);
+      bossBrains.set(e, brain);
+      registerBoss(e, brain);
+      initBossFight(e, brain);
+      seedEnemyInventory(e, G.rng, { pockets: bossPockets(G.rng) });
     } else if (s.gun && s.faction) {
       armEnemy(e, s.faction, s.gun);
     } else {
@@ -124,6 +137,44 @@ export function spawnDummy(x: number, z: number, hp = 48): Enemy {
     stolen: [], carry: [], zs: 3, quiet: 0, lastSeen: null, lostT: 0, rang: null, active: false, down: false, downT: 0, wakeAt: 1e9 };
   rig.root.position.copy(e.p); G.stage.scene.add(rig.root); G.enemies.push(e); return e;
 }
+/** dev and captures only (ui/devhooks.ts): one plain enemy of a kind at a point, awake now (tools/bossshots.mjs puts a
+ *  brute next to the hero to film its slam tell) */
+export function spawnOne(kind: Enemy["kind"], x: number, z: number): Enemy {
+  const rig = createRig(kind === "brute" || kind === "sleeper" ? "gorilla" : "monkey", { kind, seed: 77 });
+  const hp = ENEMY[kind].hp;
+  const e: Enemy = {
+    id: nextId++,
+    kind,
+    rig,
+    p: V(x, z, standHeight(x, z)),
+    vel: new THREE.Vector3(),
+    face: 0,
+    hp,
+    max: hp,
+    state: "patrol",
+    t: 0,
+    actionT: 0,
+    home: V(x, z),
+    path: [],
+    repath: 0,
+    flash: 0,
+    stolen: [],
+    carry: [],
+    zs: 3,
+    quiet: 0,
+    lastSeen: null,
+    lostT: 0,
+    rang: null,
+    active: false,
+    down: false,
+    downT: 0,
+    wakeAt: G.raidT,
+  };
+  rig.root.position.copy(e.p);
+  G.stage.scene.add(rig.root);
+  G.enemies.push(e);
+  return e;
+}
 export function spawnFaction(x: number, z: number, faction: Faction, gun: string, group: string, melee = false) {
   const enemy = spawnDummy(x, z);
   enemy.wakeAt = G.raidT; enemy.group = group; enemy.face = Math.PI;
@@ -131,12 +182,19 @@ export function spawnFaction(x: number, z: number, faction: Faction, gun: string
   armEnemy(enemy, faction, gun, melee); enemy.rig.setGear?.(enemy.gear);
   return enemy;
 }
-const onScreen = (p: THREE.Vector3) => { const v = p.clone().setY(p.y + 1).project(G.stage.camera); return Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.92 && v.z < 1; };
-const toPlayer = (e: Enemy) => V(G.pp.x - e.p.x, G.pp.z - e.p.z);
+// scratch vectors for the per-frame AI (PERF_PLAN follow-ups 5 and 10: no allocation per enemy per frame)
+const scr = { screen: new THREE.Vector3(), want: new THREE.Vector3(), tp: new THREE.Vector3() };
+const onScreen = (p: THREE.Vector3) => {
+  const v = scr.screen.copy(p).setY(p.y + 1).project(G.stage.camera);
+  return Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.92 && v.z < 1;
+};
+/** the flat offset to the player, in a scratch vector: use it before the next call, clone it to keep it */
+const toPlayer = (e: Enemy) => scr.tp.set(G.pp.x - e.p.x, 0, G.pp.z - e.p.z);
 function sees(e: Enemy, range: number) {
   if (!G.alive || G.zipping) return false; const d = flat(e.p, G.pp); if (d > range * gearStats(G.gear).notice) return false;
-  const tp = toPlayer(e).normalize(), f = V(Math.sin(e.face), Math.cos(e.face));
-  return (tp.dot(f) > -0.25 || d < 3.5) && los(e.p.x, e.p.z, G.pp.x, G.pp.z);
+  const tp = toPlayer(e).normalize();
+  const facing = tp.x * Math.sin(e.face) + tp.z * Math.cos(e.face);
+  return (facing > -0.25 || d < 3.5) && los(e.p.x, e.p.z, G.pp.x, G.pp.z);
 }
 function mark(e: Enemy) {
   if (!e.alertMark) { e.alertMark = new THREE.Sprite(new THREE.SpriteMaterial({ map: markTex, depthTest: false })); e.alertMark.renderOrder = 21; e.alertMark.center.copy(CUE_CENTER); e.rig.root.add(e.alertMark); }
@@ -217,11 +275,16 @@ function goTo(e: Enemy, tx: number, tz: number, speed: number, dt: number) {
   }
   const w = e.path[0]; if (!w) { e.vel.multiplyScalar(0.8); return; }
   const d = Math.hypot(w.x - e.p.x, w.z - e.p.z); if (d < 0.5) { e.path.shift(); return; }
-  const want = V((w.x - e.p.x) / d, (w.z - e.p.z) / d).multiplyScalar(speed);
+  const want = scr.want.set(((w.x - e.p.x) / d) * speed, 0, ((w.z - e.p.z) / d) * speed);
   e.vel.lerp(want, Math.min(1, dt * 8)); e.face = Math.atan2(e.vel.x, e.vel.z);
 }
 // only enemies that are thinking count: one left frozen mid-swing out past 32 u held a slot for good (G1.5-12 bot run)
-const engaged = () => G.enemies.filter((e) => !e.down && e.active && ["windup", "swipe", "slam", "throwing", "charge"].includes(e.state)).length;
+const ENGAGING: readonly string[] = ["windup", "swipe", "slam", "throwing", "charge"];
+function engaged() {
+  let n = 0;
+  for (const e of G.enemies) if (!e.down && e.active && ENGAGING.includes(e.state)) n++;
+  return n;
+}
 /** bodies don't pass through each other or the hero: overlapping pairs are pushed apart along the line between them */
 function separate() {
   const live = G.enemies.filter((e) => e.active && !e.down);
@@ -249,6 +312,25 @@ function separate() {
     const nx = d > 1e-4 ? dx / d : Math.sin(G.moveYaw + Math.PI), nz = d > 1e-4 ? dz / d : Math.cos(G.moveYaw + Math.PI);
     G.pp.x += nx * (m - d); G.pp.z += nz * (m - d); collide(G.pp, PLAYER.radius); G.pp.y = standHeight(G.pp.x, G.pp.z);
   }
+  for (const a of live) unpin(a);
+}
+/** the player pinned between a body and a wall or a prop (the foreman's yard drums, G1.5 boss pass glitch probe:
+ *  0.09 u deep): the wall undid the push-out, so the body gives way by what is left. In the open a heavy body still
+ *  holds its ground (the passes above move the player first) */
+function unpin(a: Enemy) {
+  if (a.kind === "sleeper" && a.state === "charge") return;
+  const dx = a.p.x - G.pp.x;
+  const dz = a.p.z - G.pp.z;
+  const d = Math.hypot(dx, dz);
+  const m = playerGap(a);
+  if (d >= m - 0.01) return;
+  const nx = d > 1e-4 ? dx / d : Math.sin(a.face);
+  const nz = d > 1e-4 ? dz / d : Math.cos(a.face);
+  a.p.x += nx * (m - d);
+  a.p.z += nz * (m - d);
+  collide(a.p, a.rig.bounds.radius * 0.8);
+  a.p.y = waterlineOr(a, standHeight(a.p.x, a.p.z));
+  a.rig.root.position.copy(a.p);
 }
 /** the player's body against other characters (a little under PLAYER.radius, so a melee hug still reads as contact) */
 const PLAYER_BODY = 0.4;
@@ -272,13 +354,13 @@ export function updateEnemies(dt: number) {
     windCue(e);
     if (e.down) {
       if (e.armed) { e.armed.glint.visible = false; e.armed.view.root.visible = false; if (e.armed.blade) e.armed.blade.visible = false; }
-      const boss = bossBrains.get(e); if (boss) boss.state = 'down';
+      const boss = bossBrains.get(e);
+      // the KO beat, then the bar fades and the Hired Guns walk off
+      if (boss) bossFrame(e, boss.state === 'down' ? NO_EVENTS : stepDown(e, boss, dt), dt, bossNav);
       e.downT += dt; poseRig(e, dt);
       let stars = e.rig.root.getObjectByName('body-stars');
       if (!stars) {
-        stars = new THREE.Group(); stars.name = 'body-stars';
-        const geometry = new THREE.OctahedronGeometry(0.11), material = new THREE.MeshBasicMaterial({ color: '#ffd84a' });
-        for (let index = 0; index < 3; index++) { const star = new THREE.Mesh(geometry, material); const angle = index * Math.PI * 2 / 3; star.position.set(Math.cos(angle) * 0.45, 0, Math.sin(angle) * 0.45); stars.add(star); }
+        stars = koStars();
         e.rig.root.add(stars);
       }
       stars.position.y = 0.8; stars.rotation.y += dt * 2;
@@ -297,6 +379,7 @@ export function updateEnemies(dt: number) {
     }
     e.t -= dt;
     if (isBoss(e)) updateBoss(e, dt);
+    else if (hiredLeaving(e)) { /* ai/bossfight.ts walks them off the job */ }
     else if (e.armed) stepGunner(e, dt, { go: goTo, patrol, alert: alertEnemy, onScreen });
     else if (e.group === 'plantation-boss') updateEscort(e, dt, d);
     else switch (e.kind) { case "wild": wild(e, dt, d); break; case "bandit": bandit(e, dt, d); break; case "brute": brute(e, dt, d); break; case "sleeper": sleeper(e, dt, d); break; }
@@ -311,7 +394,25 @@ export function updateEnemies(dt: number) {
   }
   separate();
   updateRangs(dt);
+  updatePuddles(dt); updateTells(dt);
 }
+/** the dizzy stars over a KO'd body: one shared geometry and material (made once, warmed with the raid), so a KO
+ *  uploads nothing new (PERF_PLAN follow-up 10) */
+const KO_STAR = { geo: new THREE.OctahedronGeometry(0.11), mat: new THREE.MeshBasicMaterial({ color: '#ffd84a' }) };
+function koStars() {
+  const stars = new THREE.Group();
+  stars.name = 'body-stars';
+  for (let index = 0; index < 3; index++) {
+    const star = new THREE.Mesh(KO_STAR.geo, KO_STAR.mat);
+    const angle = index * Math.PI * 2 / 3;
+    star.position.set(Math.cos(angle) * 0.45, 0, Math.sin(angle) * 0.45);
+    stars.add(star);
+  }
+  return stars;
+}
+const poseScr = { support: new THREE.Vector3(), socket: new THREE.Quaternion(), turn: new THREE.Quaternion() };
+const UP = new THREE.Vector3(0, 1, 0);
+const longHold = { support: poseScr.support, reach: 0, bore: 0.3, scale: 0.7 };
 function poseRig(e: Enemy, dt: number) {
   const r = e.rig; r.root.position.copy(e.p);
   r.root.rotation.y = e.face;
@@ -331,17 +432,22 @@ function poseRig(e: Enemy, dt: number) {
     default: action = sp > 0.3 ? (e.kind === "brute" || e.kind === "sleeper" ? "walk" : "run") : "idle";
   }
   const armed = e.armed, view = armed?.view, blade = !!armed?.blade?.visible, long = !blade && view?.hold === 'two' && !!view.support;
-  const hold = long ? { support: view!.root.worldToLocal(view!.support!.getWorldPosition(new THREE.Vector3())), reach: view!.stockReach ?? 0, bore: 0.3, scale: 0.7 } : null;
+  let hold: typeof longHold | null = null;
+  if (long) {
+    view!.root.worldToLocal(view!.support!.getWorldPosition(poseScr.support));
+    longHold.reach = view!.stockReach ?? 0;
+    hold = longHold;
+  }
   if (armed && !e.down) { action = e.state === 'reload' ? 'reload' : e.state === 'cutlass' ? 'melee' : armed.fireT < 1 ? 'fire' : sp > 0.3 ? 'run' : 'idle'; at = e.state === 'cutlass' ? 1 - Math.max(0, e.t) / 0.6 : e.state === 'reload' ? 0.5 : armed.fireT; }
   r.pose({ time: G.time + e.id, speed: sp, moveYaw: e.face, faceYaw: e.face, action: action as never, actionT: at, armed: armed && !blade ? long ? 'long' : 'pistol' : 'none', hold, flash: e.flash > 0 ? 1 : 0 });
   if (view && !e.down) {
     r.root.updateMatrixWorld(true);
-    const socket = r.sockets.handR.getWorldQuaternion(new THREE.Quaternion());
-    view.root.quaternion.copy(socket.invert()).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), e.face));
+    const socket = r.sockets.handR.getWorldQuaternion(poseScr.socket);
+    view.root.quaternion.copy(socket.invert()).multiply(poseScr.turn.setFromAxisAngle(UP, e.face));
     view.root.scale.setScalar(0.7);
   }
   const boss = bossBrains.get(e);
-  if (boss && !e.down) r.pose({ time: G.time, speed: sp, moveYaw: e.face, faceYaw: e.face, action: boss.state === 'windup' ? 'windup' : boss.state === 'recover' ? 'stunned' : sp > 0.3 ? 'walk' : 'idle', actionT: boss.state === 'windup' ? 0.6 * (1 - boss.timer / { throw: BOSS.throwWindup, swat: BOSS.swatWindup, slam: BOSS.slamWindup }[boss.attack]) : 0, armed: 'none', flash: e.flash > 0 ? 1 : 0 });
+  if (boss && !e.down) bossPose(e, boss, sp);
   void dt;
 }
 
@@ -354,8 +460,10 @@ function wild(e: Enemy, dt: number, d: number) {
     case "kite": {
       if (!G.alive) { e.state = "return"; break; }
       const tp = toPlayer(e).normalize(); e.face = Math.atan2(tp.x, tp.z);
-      const want = d < s.keep[0] ? -1 : d > s.keep[1] ? 1 : 0, side = V(-tp.z, tp.x).multiplyScalar(Math.sin(G.time * 0.9 + e.id) * 0.8);
-      e.vel.lerp(tp.clone().multiplyScalar(want * s.speed).add(side.multiplyScalar(s.speed * 0.6)), Math.min(1, dt * 5));
+      const want = d < s.keep[0] ? -1 : d > s.keep[1] ? 1 : 0;
+      const sway = Math.sin(G.time * 0.9 + e.id) * 0.8 * s.speed * 0.6;
+      const goal = scr.want.set(tp.x * want * s.speed - tp.z * sway, 0, tp.z * want * s.speed + tp.x * sway);
+      e.vel.lerp(goal, Math.min(1, dt * 5));
       if (d > 14 && !los(e.p.x, e.p.z, G.pp.x, G.pp.z)) { goTo(e, G.pp.x, G.pp.z, s.speed, dt); }
       if (e.t <= 0 && d < s.rangMax + 1 && los(e.p.x, e.p.z, G.pp.x, G.pp.z) && onScreen(e.p) && engaged() < 6) { e.state = "windup"; e.t = s.wind; e.vel.set(0, 0, 0); sfx("windup", 0.5); }
       if (d > 26) e.state = "return";
@@ -367,10 +475,11 @@ function wild(e: Enemy, dt: number, d: number) {
     case "return": goTo(e, e.home.x, e.home.z, 2.5, dt); if (flat(e.p, e.home) < 1) e.state = "patrol"; if (sees(e, 7)) alertEnemy(e); break;
   }
 }
-function throwRang(e: Enemy, angle = 0) { // angle: the boss's phase-2 second throw (ai/boss.ts)
+function throwRang(e: Enemy, angle = 0) {
   const holder = makeRangVisual(); G.stage.scene.add(holder); // the readable look lives in combat/rangfx.ts (G1.5 row 19)
   const flight = e.group ? Math.min(0.5, flat(e.p, G.pp) / ENEMY.wild.rangSpeed) : 0;
-  const target = toPlayer(e).addScaledVector(G.vel, flight), out = Math.min(isBoss(e) ? BOSS.throwRange : ENEMY.wild.rangMax, flat(e.p, G.pp) + 1.5);
+  const target = toPlayer(e).clone().addScaledVector(G.vel, flight);
+  const out = Math.min(ENEMY.wild.rangMax, flat(e.p, G.pp) + 1.5);
   const aim = aimRang(target.x, target.z, out), dir = e.group ? V(aim.x, aim.z) : target.normalize();
   dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), angle);
   const r = { p: e.p.clone().setY(e.p.y + 1.1), from: e.p.clone(), dir, t: 0, out, mesh: holder, owner: e, hitDone: false, back: false };
@@ -383,9 +492,18 @@ function updateRangs(dt: number) {
     // out along dir with a sideways curve, then home to the owner along a mirrored curve
     if (!r.back && travelled > r.out) { r.back = true; r.hitDone = false; }
     if (!r.back) { const k = travelled / r.out; r.p.set(r.from.x + r.dir.x * travelled - r.dir.z * Math.sin(k * Math.PI) * 1.6, r.from.y + 1.1, r.from.z + r.dir.z * travelled + r.dir.x * Math.sin(k * Math.PI) * 1.6); }
-    else { const tgt = r.owner.down ? r.owner.p.clone().add(V(0, 0, 0)) : r.owner.p; const dd = V(tgt.x - r.p.x, tgt.z - r.p.z); const L = dd.length(); if (L < 0.8) { remove(i, r, r.owner.down); continue; } dd.normalize(); r.p.x += (dd.x + dd.z * 0.35) * sp * dt; r.p.z += (dd.z - dd.x * 0.35) * sp * dt; }
+    else {
+      const tgt = r.owner.p;
+      const dx = tgt.x - r.p.x;
+      const dz = tgt.z - r.p.z;
+      const L = Math.hypot(dx, dz);
+      if (L < 0.8) { remove(i, r, r.owner.down); continue; }
+      r.p.x += ((dx + dz * 0.35) / L) * sp * dt;
+      r.p.z += ((dz - dx * 0.35) / L) * sp * dt;
+    }
     r.mesh.position.copy(r.p); r.mesh.rotation.y += dt * 22;
-    if (flat(r.p, G.pp) < 0.8 && !r.hitDone) { if (hurtPlayer(r.p, "boomerang", isBoss(r.owner) ? BOSS.throwDamage : ENEMY.wild.dmg)) r.hitDone = true; } // it keeps flying: dodge the throw and the return
+    // it keeps flying: dodge the throw and the return
+    if (flat(r.p, G.pp) < 0.8 && !r.hitDone && hurtPlayer(r.p, "boomerang", ENEMY.wild.dmg)) r.hitDone = true;
     if (r.t > 4) remove(i, r, true);
   }
   function remove(i: number, r: typeof G.rangs[number], drop: boolean) {
@@ -425,16 +543,18 @@ function brute(e: Enemy, dt: number, d: number) {
       goTo(e, G.pp.x, G.pp.z, s.speed, dt);
       if (d < s.slam - 0.2 && onScreen(e.p)) {
         e.state = "windup"; e.t = s.wind; e.vel.set(0, 0, 0); sfx("windup");
-        if (!e.ring) { e.ring = new THREE.Mesh(new THREE.RingGeometry(s.slam - 0.25, s.slam, 48), new THREE.MeshBasicMaterial({ color: "#ff7a2a", transparent: true, opacity: 0.8, depthWrite: false })); e.ring.rotation.x = -Math.PI / 2; e.ring.renderOrder = 3; G.stage.scene.add(e.ring); const fill = new THREE.Mesh(new THREE.CircleGeometry(s.slam, 48), new THREE.MeshBasicMaterial({ color: "#ff7a2a", transparent: true, opacity: 0.25, depthWrite: false })); fill.name = "fill"; e.ring.add(fill); }
-        e.ring.visible = true; e.ring.position.set(e.p.x, e.p.y + 0.06, e.p.z);
       }
       if (d > 22) { e.lostT += dt; if (e.lostT > 3) e.state = "return"; } else e.lostT = 0;
       break;
     case "windup": {
-      const k = 1 - e.t / s.wind; const fill = e.ring!.getObjectByName("fill") as THREE.Mesh; fill.scale.setScalar(Math.max(0.05, k)); (e.ring!.material as THREE.MeshBasicMaterial).opacity = 0.5 + Math.abs(Math.sin(G.time * 18)) * 0.4;
-      // (no body strobe: the ground ring + the red windup cue carry the telegraph; strobing kept the dark brute pale grey)
+      // (no ground ring: fists up, dust at his feet and the lock glint carry the telegraph, ai/telegraph.ts)
       if (e.t <= 0) {
-        e.state = "slam"; e.t = 0.25; e.ring!.visible = false; sfx("slam"); G.stage.trauma = Math.min(1, G.stage.trauma + 0.45); burst(e.p.clone().setY(0.3), 22, "#c9a46a", 1.4, 2.2);
+        e.state = "slam";
+        e.t = 0.25;
+        impactRing(e.p, s.slam + 0.3);
+        sfx("slam");
+        G.stage.trauma = Math.min(1, G.stage.trauma + 0.45);
+        burst(e.p.clone().setY(0.3), 22, "#c9a46a", 1.4, 2.2);
         if (flat(e.p, G.pp) < s.slam + 0.3 && los(e.p.x, e.p.z, G.pp.x, G.pp.z)) hurtPlayer(e.p, "slam", s.dmg);
         for (const g of gates) if (g.hp !== undefined && !g.open && Math.hypot(g.x - e.p.x, g.z - e.p.z) < s.slam + 1.5 + g.w * 0.25) hitWall(g.id, 3, V(g.x, g.z, 1)); // the slam smashes breakable walls and boarded doors
         for (const o of G.enemies) if (o !== e && !o.down && flat(o.p, e.p) < s.slam) damage(o, 20, "slam", o.p.clone().sub(e.p).setY(0).normalize());
@@ -458,10 +578,9 @@ function sleeper(e: Enemy, dt: number, d: number) {
       break;
     case "roar": e.face = Math.atan2(G.pp.x - e.p.x, G.pp.z - e.p.z); if (e.t <= 0) { e.state = "aim"; e.t = s.aim; } break;
     case "aim": {
-      if (!inHollow || !G.alive) { e.state = "back"; if (e.stripe) e.stripe.visible = false; break; }
+      if (!inHollow || !G.alive) { e.state = "back"; break; }
       if (e.t > s.aim * 0.5) e.face = Math.atan2(G.pp.x - e.p.x, G.pp.z - e.p.z);
-      stripe(e, e.t < s.aim * 0.5);
-      if (e.t <= 0) { if (e.stripe) e.stripe.visible = false; e.state = "charge"; e.t = 2.2; }
+      if (e.t <= 0) { e.state = "charge"; e.t = 2.2; }
       break;
     }
     case "charge": {
@@ -486,45 +605,156 @@ function sleeper(e: Enemy, dt: number, d: number) {
       break;
   }
 }
-function stripe(e: Enemy, locked: boolean) {
-  if (!e.stripe) {
-    const g = new THREE.PlaneGeometry(1.9, 1); g.translate(0, 0.5, 0);
-    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: "#ff9a3a", transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide }));
-    m.rotation.x = Math.PI / 2; m.scale.y = 16; m.renderOrder = 3; e.stripe = new THREE.Group(); e.stripe.add(m); G.stage.scene.add(e.stripe);
+// the foreman's poses on the gorilla clips (research/look/boss/ASSETS_NEEDED.md lists the bespoke clips to replace
+// these): swipe = a half rear, slam = the full rear, toss = rear with the crate overhead, charge aim = crouched rear
+// then the charge loop once he locks, the follow-through = the slam clip, stunned = the dizzy loop, roar = the held
+// rear. The numbers are clip times (0..1) on the gorilla's windup and slam clips
+const BOSS_CLIP = {
+  rear: { slam: 0.6, toss: 0.5, swipe: 0.38, charge: 0.25, roar: 0.55 },
+  /** the rear reaches its hold a little before the wind-up ends */
+  rearLead: 1.15,
+  /** the follow-through: the slam clip from `from` to 1 over the first `time` s of recovery */
+  follow: { time: 0.35, from: 0.6 },
+};
+const bossPoseState = { action: 'idle', at: 0 };
+const bossRig: RigState = {
+  time: 0,
+  speed: 0,
+  moveYaw: 0,
+  faceYaw: 0,
+  action: 'idle',
+  actionT: 0,
+  armed: 'none',
+  flash: 0,
+};
+function bossPose(e: Enemy, boss: BossBrain, sp: number) {
+  const p = bossPoseState;
+  p.action = sp > 0.3 ? 'walk' : 'idle';
+  p.at = 0;
+  if (boss.state === 'windup') windupPose(boss);
+  else if (boss.state === 'active') p.action = 'charge';
+  else if (boss.state === 'recover') followThrough(boss);
+  else if (boss.state === 'stunned') p.action = 'stunned';
+  else if (boss.state === 'roar') {
+    p.action = 'windup';
+    p.at = BOSS_CLIP.rear.roar;
   }
-  e.stripe.visible = true; e.stripe.position.set(e.p.x, e.p.y + 0.06, e.p.z); e.stripe.rotation.set(0, e.face, 0);
-  ((e.stripe.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = locked ? 0.8 : 0.3 + Math.abs(Math.sin(G.time * 16)) * 0.3;
+  const s = bossRig;
+  s.time = G.time;
+  s.speed = sp;
+  s.moveYaw = s.faceYaw = e.face;
+  s.action = p.action as RigAction;
+  s.actionT = p.at;
+  s.flash = e.flash > 0 ? 1 : 0;
+  e.rig.pose(s);
 }
+function windupPose(boss: BossBrain) {
+  const p = bossPoseState;
+  if (boss.attack === 'charge') {
+    p.action = boss.locked ? 'charge' : 'windup';
+    p.at = BOSS_CLIP.rear.charge;
+    return;
+  }
+  const k = 1 - boss.timer / Math.max(0.01, windupTime(boss.attack, boss.phase));
+  p.action = 'windup';
+  p.at = BOSS_CLIP.rear[boss.attack] * Math.min(1, k * BOSS_CLIP.rearLead);
+}
+function followThrough(boss: BossBrain) {
+  if (boss.attack === 'charge') return;
+  const total = boss.queue.length ? BOSS.comboGap : BOSS[boss.attack].recover;
+  const el = total - boss.timer;
+  const f = BOSS_CLIP.follow;
+  if (el >= f.time) return;
+  bossPoseState.action = 'slam';
+  bossPoseState.at = f.from + (el / f.time) * (1 - f.from);
+}
+/** the foreman's body in the world (his brain is ai/bossbrain.ts, the fight around him ai/bossfight.ts). One view
+ *  object is reused every frame (no per-frame allocation) */
+const bossView: BossView = { hp: 0, position: V(0, 0), target: V(0, 0), visible: false, onScreen: false, alive: true };
+const NO_EVENTS: readonly BossEvent[] = [];
+/** facing decides what his plates cover (ai/bossrules.ts plateFactor): he turns at most this fast while he squares
+ *  up to you, so you can still circle him */
+const BOSS_TURN = 5;
+/** he walks to his office at this share of his speed while he supervises the Hired Guns */
+const SUPERVISE_PACE = 0.8;
 function updateBoss(e: Enemy, dt: number) {
   const brain = bossBrains.get(e)!;
   const before = brain.state;
-  const visible = G.alive && !G.zipping && flat(e.p, G.pp) <= BOSS.sight && los(e.p.x, e.p.z, G.pp.x, G.pp.z);
-  const escortsBusy = G.enemies.some(ally => ally !== e && ally.group === e.group && !ally.down && (['windup', 'throwing', 'rooted'].includes(ally.state) || !!ally.rang));
-  const events = stepBoss(brain, { hp: e.hp, position: e.p, target: G.pp, visible, onScreen: onScreen(e.p), alive: G.alive, escortsBusy }, dt);
-  e.state = brain.state; e.t = brain.timer;
-  if (brain.state === 'chase') goTo(e, G.pp.x, G.pp.z, ENEMY.bandit.speed * BOSS.speedMultiplier, dt);
-  else if (brain.state === 'return') goTo(e, e.home.x, e.home.z, ENEMY.bandit.speed * BOSS.speedMultiplier, dt);
-  else e.vel.set(0, 0, 0);
-  if (brain.state === 'windup') e.face = brain.lockedYaw;
-  if (brain.state === 'notice' && before !== 'notice') { mark(e); sfx('notice'); }
-  if (brain.state === 'windup' && before !== 'windup') sfx('windup');
-  if (!e.ring) {
-    e.ring = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 40), new THREE.MeshBasicMaterial({ color: '#ffae32', transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide }));
-    e.ring.rotation.x = -Math.PI / 2; G.stage.scene.add(e.ring);
+  const v = bossView;
+  v.hp = e.hp;
+  v.position = e.p;
+  v.target = G.pp;
+  v.visible = G.alive && !G.zipping && flat(e.p, G.pp) <= BOSS.sight && los(e.p.x, e.p.z, G.pp.x, G.pp.z);
+  v.onScreen = onScreen(e.p);
+  v.alive = G.alive;
+  v.escortsBusy = escortsBusy(e);
+  const events = stepBoss(brain, v, dt);
+  e.state = brain.state;
+  e.t = brain.timer;
+  bossWalk(e, brain, dt);
+  bossFacing(e, brain, dt);
+  if (brain.state === 'notice' && before !== 'notice') {
+    mark(e);
+    sfx('notice');
   }
-  e.ring.visible = brain.state === 'windup' && brain.attack !== 'throw';
-  e.ring.position.set(e.p.x, e.p.y + 0.08, e.p.z);
-  e.ring.scale.setScalar(brain.attack === 'slam' ? BOSS.slamRange : BOSS.swatRange);
-  for (const event of events) {
-    if (event.type === 'phase') { floatText('DOUBLE TROUBLE!', e.p.clone().setY(e.p.y + e.rig.bounds.height + 0.6), '#ffd84a', 28); sfx('roar'); }
-    else if (event.attack === 'throw') for (const angle of event.angles) throwRang(e, angle);
-    else {
-      const radius = event.attack === 'slam' ? BOSS.slamRange : BOSS.swatRange;
-      if (flat(e.p, G.pp) <= radius && los(e.p.x, e.p.z, G.pp.x, G.pp.z)) hurtPlayer(e.p, event.attack === 'slam' ? 'slam' : 'swipe', event.attack === 'slam' ? BOSS.slamDamage : BOSS.swatDamage);
-      sfx(event.attack === 'slam' ? 'slam' : 'bonk'); burst(e.p.clone().setY(e.p.y + 0.3), 14, '#ffd84a', 1.2);
-    }
-  }
+  bossFrame(e, events, dt, bossNav);
 }
+/** a KO'd foreman's brain still steps once to raise the "down" event */
+function stepDown(e: Enemy, brain: BossBrain, dt: number) {
+  const v = bossView;
+  v.hp = 0;
+  v.position = e.p;
+  v.target = G.pp;
+  v.visible = false;
+  v.onScreen = false;
+  v.alive = G.alive;
+  v.escortsBusy = false;
+  return stepBoss(brain, v, dt);
+}
+/** one of his monkeys is mid-throw (he holds his own attacks so the area never stacks: ai/bossrules.ts) */
+function escortsBusy(e: Enemy) {
+  for (const ally of G.enemies) {
+    if (ally === e || ally.group !== e.group || ally.down) continue;
+    if (ally.state === 'windup' || ally.state === 'throwing' || ally.rang) return true;
+  }
+  return false;
+}
+function bossWalk(e: Enemy, brain: BossBrain, dt: number) {
+  const speed = BOSS.speed[brain.phase - 1];
+  const face0 = e.face;
+  if (brain.state === 'chase' && brain.supervise > 0) {
+    const office = BOSS_PROPS.office;
+    if (flat(e.p, office) > 0.8) goTo(e, office.x, office.z, speed * SUPERVISE_PACE, dt);
+    else e.vel.set(0, 0, 0);
+    e.face = face0;
+  } else if (brain.state === 'chase') {
+    goTo(e, G.pp.x, G.pp.z, speed, dt);
+    e.face = face0; // goTo faces the way he walks; he faces you instead (bossFacing)
+  } else if (brain.state === 'return') goTo(e, e.home.x, e.home.z, speed, dt);
+  else e.vel.set(0, 0, 0);
+}
+/** he squares up to you while he chases, roars or notices you, and stays committed to the locked direction from
+ *  wind-up to recovery */
+function bossFacing(e: Enemy, brain: BossBrain, dt: number) {
+  if (brain.state === 'windup' || brain.state === 'active') {
+    e.face = brain.lockedYaw;
+    return;
+  }
+  const squaring = brain.state === 'chase' || brain.state === 'roar' || brain.state === 'notice';
+  if (!squaring || !G.alive) return;
+  const want = Math.atan2(G.pp.x - e.p.x, G.pp.z - e.p.z);
+  const d = Math.atan2(Math.sin(want - e.face), Math.cos(want - e.face));
+  e.face += Math.sign(d) * Math.min(Math.abs(d), BOSS_TURN * dt);
+}
+const bossNav: BossNav = {
+  go: goTo, onScreen, mark,
+  hire: (x, z, index) => {
+    const h = spawnFaction(x, z, 'hired', BOSS.hired.gun, 'plantation-hired');
+    h.tag = 'foreman-hired'; h.hp = h.max = BOSS.hired.hp; h.face = Math.atan2(G.pp.x - x, G.pp.z - z);
+    h.lastSeen = G.pp.clone(); alertEnemy(h); h.t = 0.6 + index * 0.5; mark(h);
+    return h;
+  },
+};
 function updateEscort(e: Enemy, dt: number, distance: number) {
   const leader = [...bossBrains].find(([boss]) => boss.group === e.group);
   if (!leader) { wild(e, dt, distance); return; }

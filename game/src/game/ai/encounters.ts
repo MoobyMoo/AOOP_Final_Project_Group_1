@@ -77,7 +77,8 @@ export function demoSpawns(rng: () => number, roster: RegionRoster = raidRoster(
     { kind: 'bandit', faction: 'hired', gun: 'contraband_carbine', group: 'hired-office', x: -10.2, z: 18.2, wake: 1.15 },
   ];
   // the lookout roll is always drawn, so a region without the sniper keeps every later roll the same
-  if (rng() < 0.35 && roster.hiredLookout) hired.push({ kind: 'bandit', faction: 'hired', gun: 'bean_counter', group: 'hired-lookout', x: -39, z: 63, wake: 1.3 });
+  if (rng() < 0.35 && roster.hiredLookout) hired.push({ kind: 'bandit', faction: 'hired', gun: 'bean_counter',
+    group: 'hired-lookout', x: -37.4, z: 62.4, wake: 1.3 });
   rolled.push({ id: 'hired-office', count: 2, spawns: hired.filter(spawn => spawn.group === 'hired-office') }, { id: 'hired-lookout', count: hired.length - 2, spawns: hired.filter(spawn => spawn.group === 'hired-lookout') });
   return { rolled, spawns: [...BOSS_ENCOUNTER.spawns.map((s) => ({ ...s, wake: 0 })), ...FIXED_SPAWNS.map((s) => ({ ...s, wake: 0.3 })), ...rolled.flatMap((r) => r.spawns)] };
 }

@@ -4,6 +4,7 @@
 // merged into one mesh per (material, tall) per chunk, so the draw-call budget holds (advisor G1 items 3, 32, 37).
 // Collision is not decided here: grid.ts builds it from the same placed list (map/colliders.ts).
 import * as THREE from "three";
+import { standIn } from "./landmarks";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { KitPiece, MatId, Placed } from "../contracts";
 import { bake, M, mergePieces, kitMaterial } from "./kitutil";
@@ -50,7 +51,10 @@ const chunks = new Map<string, Map<string, THREE.BufferGeometry[]>>();
 const tmpM = new THREE.Matrix4();
 /** glitch hunt (?glitch=1 only): every piece that goes into the chunks, with the thing it belongs to, so
  *  src/game/dev/glitch.ts can test bounds against the ground, the floors and each other (G1.5-12). Off in play. */
-export type PieceOwner = { src: "placed" | "scatter" | "edge" | "house" | "prop"; k: string; x: number; z: number; yaw: number; s: number; id?: string; p?: Placed };
+export type PieceOwner = {
+  src: "placed" | "scatter" | "edge" | "forest" | "house" | "prop";
+  k: string; x: number; z: number; yaw: number; s: number; id?: string; p?: Placed;
+};
 export const pieceRec = { on: typeof location !== "undefined" && /[?&]glitch\b/.test(location.search), owner: null as PieceOwner | null, list: [] as { o: PieceOwner; geo: THREE.BufferGeometry; m: THREE.Matrix4; mat: MatId; tall: boolean }[] };
 /** add one piece to its chunk at a world transform (y defaults to just under the ground, so bases embed) */
 export function addPiece(p: KitPiece, x: number, z: number, yaw: number, s = 1, y?: number, tilt?: THREE.Quaternion) {
@@ -334,7 +338,7 @@ function buildOne(scene: THREE.Scene, p: Placed, rng: () => number) {
   let b: K.Built;
   if (p.k.startsWith("wall:")) b = K.wallSection(p.k.slice(5) as K.WallKind, { length: Number(o.len ?? 2.5), seed: pieceSeed++ });
   else if (p.k === "gate") b = K.gate(!!o.open);
-  else b = K.asset(p.k);
+  else b = K.buildAssetMeta(p.k) ? K.asset(p.k) : standIn(p.k) ?? K.asset(p.k); // a code stand-in until its GLB lands
   let y = o.y !== undefined ? Number(o.y) : groundHeight(p.x, p.z) - (o.deck ? DECK_Y : p.k === "bridge" ? 0.72 : 0.04);
   // o.tilt [x, z] radians: an authored lean (a collapsed span hanging into the water); o.lift: raised off the ground by this much
   const tilt = Array.isArray(o.tilt) ? new THREE.Quaternion().setFromEuler(new THREE.Euler(Number(o.tilt[0]), 0, Number(o.tilt[1]))) : o.y === undefined && !o.deck ? settle(p.k, p.x, p.z) : undefined;
@@ -357,6 +361,16 @@ export function buildPlaced(scene: THREE.Scene, list: Placed[], rng: () => numbe
 const N = (type: string, rng: () => number, s: number) => naturePiece(type, rng, s);
 /** dense foliage on the berm, rock under the cliffs, cave rock round the grotto. Camera side (the camera sits
  *  south-south-west) stays low next to the play space, so the edge never hides the hero */
+/** one visual-only piece past a walkable edge (the island's or a forest mass's): drawn, counted as an object (G1-21),
+ *  recorded for the glitch check under `src` */
+export function placeEdgePiece(type: string, rng: () => number, s: number, x: number, z: number, yaw: number,
+  k: string, src: PieceOwner["src"] = "edge") {
+  const ps = naturePiece(type, rng, s);
+  crownOf(ps, x, z, yaw, groundHeight(x, z) - 0.04);
+  if (pieceRec.on) pieceRec.owner = { src, k: `${src}:${type}`, x, z, yaw, s: 1 };
+  addPieces(ps, x, z, yaw);
+  objects.push({ x, z, k, big: true });
+}
 export function dressEdges(rng: () => number) {
   const rr = (a: number, b: number) => a + rng() * (b - a), info = { kind: "jungle" as EdgeKind | "cave" };
   let n = 0;

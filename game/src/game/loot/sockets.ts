@@ -18,7 +18,9 @@ export function selectSockets(rng: () => number): CrateSocket[] {
   return DEMO ? fixed : [...fixed, ...optional.slice(0, Math.max(0, RAID_CRATES - fixed.length))];
 }
 /** typed containers for this raid (L01): every socket rolls its type's presence chance once per raid (always-on ones,
- *  the grotto's den, are always there). 61 sockets at 0.5-0.85 put about 43 in a raid */
+ *  the grotto's den, are always there). The authored count and the expected number per raid come from the data:
+ *  tools/levelcheck.mjs gate G1 publishes both (LEVEL_DESIGN_FINDINGS §5 gate 1), so no number is kept here to go stale
+  * */
 export function selectContainers(rng: () => number, forced?: ReadonlySet<string>): ContainerSocket[] {
   // forced = sockets a job needs this raid (story/raid.ts: the guard's coat while Sal wants the road map). The presence
   // roll is still drawn for them, so every other container rolls exactly as it would have

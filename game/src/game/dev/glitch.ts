@@ -26,6 +26,7 @@ import { G } from "../core/state";
 import { playerGap } from "../ai/enemies";
 import type { Collider } from "../contracts";
 import { CUT } from "../render/cutout";
+import { forestRaster, inSlice } from "../world/forest";
 
 export type Sev = "bug" | "visible" | "minor" | "accepted";
 export type Finding = { cat: string; sev: Sev; x: number; y: number; z: number; k: string; what: string; v: number; src?: string; id?: string; why?: string };
@@ -145,7 +146,7 @@ function grounding(list: Own[]) {
       if (g > hi) { hi = g; hxp = a[i]; hzp = a[i + 2]; }
     }
     if (!n) continue;
-    const edge = w.o.src === "edge", hard = w.hard.length > 0 && !edge, foot = Math.max(w.bb[3] - w.bb[0], w.bb[5] - w.bb[2]);
+    const edge = isEdge(w), hard = w.hard.length > 0 && !edge, foot = Math.max(w.bb[3] - w.bb[0], w.bb[5] - w.bb[2]);
     // a thing on a slope rests on its lowest corner: floating = even the lowest foot is above the ground
     if (lo > 0.06) add("ground", edge ? "minor" : lo > 0.15 ? "visible" : "minor", w.o.x, w.o.z, w.o.k, `floats ${r2(lo)} u above the ${houseAt(w.o.x, w.o.z) ? "floor" : "ground"} (${label(w)})`, lo, { src: w.o.src, id: w.o.id });
     else if (hard && !isNature(w.o.k) && hi > 0.12 && foot > 0.5) add("ground", hi > 0.25 ? "visible" : "minor", hxp, hzp, w.o.k, `one side lifts ${r2(hi)} u off the slope (${label(w)})`, hi, { src: w.o.src, id: w.o.id });
@@ -179,7 +180,7 @@ function solidOf(w: Own): W[] {
 const JOINT = /^(wall:|breakwall:|gate$|pillar_|ruin_wall|ruin_arch|wall_palisade_post|watchtower)/;
 const FLAT = /^(litter|pebbles|shells|flowers|ruin_floor|ruin_steps|bedroll|lily|boardwalk|dock|bridge|raft|audit|beachgrass|reeds)/;
 function overlaps(list: Own[]) {
-  const play = list.filter((w) => w.o.src !== "edge");
+  const play = list.filter((w) => !isEdge(w));
   const grid = new Map<number, Own[]>(), key = (c: number, r: number) => (c + 2000) * 4000 + (r + 2000);
   for (const w of play) for (let r = Math.floor(w.bb[2] / 4); r <= Math.floor(w.bb[5] / 4); r++) for (let c = Math.floor(w.bb[0] / 4); c <= Math.floor(w.bb[3] / 4); c++) { const k = key(c, r); (grid.get(k) ?? grid.set(k, []).get(k)!).push(w); }
   const seen = new Set<number>();
@@ -313,7 +314,8 @@ const NEAR = 0.03;
 function zfight(list: Own[], scene: THREE.Scene) {
   // a) between different placed things (hard faces of the play space)
   const tris: Tri[] = [];
-  for (const w of list) { if (w.o.src === "edge") continue; trisOf(w.hard, w.i, false, 0.004, tris); trisOf(w.leaf, w.i, true, 0.004, tris); }
+  for (const w of list) { if (isEdge(w)) continue; trisOf(w.hard, w.i, false, 0.004, tris); trisOf(w.leaf, w.i,
+    true, 0.004, tris); }
   const pairs = new Map<string, { t: Tri; u: Tri; area: number }>();
   for (const h of coplanar(tris, { cross: true })) { const k = h.t.o < h.u.o ? `${h.t.o}|${h.u.o}` : `${h.u.o}|${h.t.o}`, cur = pairs.get(k); if (!cur || cur.area < h.area) pairs.set(k, h); }
   /** a point with a face of the same owner above it within its footprint is inside that thing (a crate's inner floor): not seen */
@@ -328,7 +330,8 @@ function zfight(list: Own[], scene: THREE.Scene) {
     add("zfight", h.area > 0.05 ? "visible" : "minor", h.t.a[0], h.t.a[2], `${a.o.k}|${b.o.k}`, `coplanar faces of ${label(a)} and ${label(b)} overlap (${r2(h.area * 1000) / 1000} m2, normal ${h.t.n.map((q) => r2(q)).join(",")}, y ${r2(h.t.a[1])})`, h.area, { y: h.t.a[1] }); }
   // b) up-facing faces lying on the terrain mesh (floors, decks, tops of buried things)
   for (const w of list) {
-    if (w.o.src === "house" || w.o.src === "edge" || isNature(w.o.k)) continue; // (nature is planted below its origin on purpose)
+    // (nature is planted below its origin on purpose)
+    if (w.o.src === "house" || isEdge(w) || isNature(w.o.k)) continue;
     let n = 0, area = 0, at: number[] = [], worst = 1;
     const own = trisOf(w.hard, w.i, false, 0.0005);
     /** is there a face of the same thing above this point (the face is hidden inside it, e.g. a crate's inner floor) */
@@ -445,6 +448,31 @@ function occupancy(list: Own[], scene: THREE.Scene) {
 }
 /** pieces you walk under by design: the canopy, the platform or the line is above head height or a tarp sheet */
 const WALK_UNDER = /^(tarp|washing_line|watchtower|zip_tower)$/;
+/** visual-only pieces past a walkable edge: the island's edge band and the forest masses' front row */
+const isEdge = (w: Own) => w.o.src === "edge" || w.o.src === "forest";
+/** a forest edge stretch longer than this with nothing drawn within FOREST_SEEN u is an invisible wall */
+const FOREST_SEEN = 1.4;
+const FOREST_RUN = 1.5;
+/** e) the forest masses (world/forest.ts) block like a collider but have no collider shape, so walk their edges the
+ * same
+ *  way: every stretch a hero can walk up to needs a trunk, brush or rock drawn beside it */
+function forestEdges(occ: ReturnType<typeof occupancy>) {
+  const r = forestRaster();
+  const runs = new Map<number, number>();
+  for (let row = 1; row < r.h - 1; row++) {
+    for (let col = 1; col < r.w - 1; col++) {
+      const k = row * r.w + col;
+      if (!r.open[k] || (r.open[k - 1] && r.open[k + 1] && r.open[k - r.w] && r.open[k + r.w])) continue;
+      const x = r.x0 + (col + 0.5) * r.cell;
+      const z = r.z0 + (row + 0.5) * r.cell;
+      if (!inSlice(x, z) || !walkable(x, z) || occ.near(x, z, FOREST_SEEN)) continue;
+      const key = Math.floor(x / FOREST_RUN) * 100000 + Math.floor(z / FOREST_RUN);
+      runs.set(key, (runs.get(key) ?? 0) + 1);
+      if (runs.get(key) === Math.round(FOREST_RUN / r.cell)) add("collider", "visible", x, z, "forest",
+        `invisible forest wall: a walkable forest edge with nothing drawn within ${FOREST_SEEN} u`, FOREST_RUN);
+    }
+  }
+}
 function colliderMismatch(list: Own[], scene: THREE.Scene) {
   const occ = occupancy(list, scene), dg = debugGrid() as unknown as { cols: W[] };
   const ownerOf = (q: W) => { for (const w of list) for (const c of w.cols) if (Math.abs(c.x - q.x) < 0.01 && Math.abs(c.z - q.z) < 0.01 && Math.abs(c.r - q.r) < 0.2) return label(w) + (c.tag ? " " + c.tag : ""); return "?"; };
@@ -459,10 +487,11 @@ function colliderMismatch(list: Own[], scene: THREE.Scene) {
     if (miss === pts.length) add("collider", "bug", q.x, q.z, "collider", `invisible collider: nothing drawn round a ${q.circle ? "circle r " + r2(q.r) : "box " + r2(q.hx * 2) + "x" + r2(q.hz * 2)} (${ownerOf(q)})`, q.r);
     else if (len >= 0.8) add("collider", len > 1.5 ? "visible" : "minor", bx, bz, "collider", `invisible wall: ${r2(len)} u of the outline of ${q.circle ? "circle r " + r2(q.r) : "box " + r2(q.hx * 2) + "x" + r2(q.hz * 2)} (${ownerOf(q)}) has no mesh within 0.35 u`, len);
   }
+  forestEdges(occ);
   // b) walk-into meshes: hard body (0.2-1.8 u up) more than 0.4 u outside every collider; and solid-looking props with none
   const all = colIndex(dg.cols.filter((q) => q.flags! & 1));
   for (const w of list) {
-    if (w.o.src === "edge" || NO_GROUND.test(w.o.k) || WALK_UNDER.test(w.o.k)) continue;
+    if (isEdge(w) || NO_GROUND.test(w.o.k) || WALK_UNDER.test(w.o.k)) continue;
     const cells = new Map<number, [number, number]>();
     for (let i = 0; i + 8 < w.hard.length; i += 9) {
       const p = w.hard; let lo = 1e9, hi = -1e9; for (let k = 1; k < 9; k += 3) { lo = Math.min(lo, p[i + k]); hi = Math.max(hi, p[i + k]); }

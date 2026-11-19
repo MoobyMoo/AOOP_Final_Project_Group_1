@@ -1,6 +1,6 @@
 // An organic edge through control points (Moo, 2026-11-16: "the coast line may be too straight", "the map still looks
 // like rectangles"). The coast's control points are data in grove.ts; this turns them into the outline's vertices.
-import type { EdgeKind } from "./types";
+import type { EdgeKind, Pt } from "./types";
 
 export type EdgePt = [number, number, EdgeKind];
 /** the wobble: two sine waves along the sample count, mixed 60/40 (a long sway and a short ripple) */
@@ -47,4 +47,9 @@ export function organic(ctrl: EdgePt[], step = 2.6, wob = 0.55, seed = 1): EdgeP
   }
   out.push(ctrl[ctrl.length - 1]);
   return out;
+}
+/** the same curve for a plain polyline (roads, the creek): Catmull-Rom through the points, sampled every `step` u,
+ *  with the two-scale wobble; the points themselves are kept */
+export function spline(pts: readonly Pt[], step = 1, wob = 0.4, seed = 1): Pt[] {
+  return organic(pts.map(([x, z]): EdgePt => [x, z, "jungle"]), step, wob, seed).map(([x, z]): Pt => [x, z]);
 }

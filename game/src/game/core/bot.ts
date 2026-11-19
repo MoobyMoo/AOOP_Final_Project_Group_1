@@ -1,7 +1,8 @@
 import type { BotInput, BotView, SaveV1 } from "../contracts";
-import { BRIEFCASE, ENEMY, KINGPIN, PLAYER } from "../combat/weapons";
+import { BRIEFCASE, ENEMY, HEALS, KINGPIN, PLAYER } from "../combat/weapons";
 import { PRICES, itemDef, mulberry32 } from "../loot/tables";
 import { BOSS } from '../ai/boss';
+import * as botBoss from './botboss';
 import { AI_PRESETS } from '../ai/factions';
 import type { ContainerType } from '../loot/containers';
 import type { LootTiming } from '../loot/search';
@@ -11,9 +12,23 @@ type Weapon = "pistol" | "melee" | "unknown";
 /** the range of the gun in hand (the Kingpin's when the view does not say) */
 const gunRange = (v: { player: { gun?: { range: number } } }) => v.player.gun?.range ?? KINGPIN.range;
 export type BotObservation = Omit<BotView, "exits" | 'enemies' | 'crates'> & {
-  enemies: (BotView['enemies'][number] & { boss?: boolean; escort?: boolean; armed?: boolean; elite?: boolean; gunRange?: number })[];
+  enemies: (BotView['enemies'][number] & {
+    boss?: boolean;
+    escort?: boolean;
+    armed?: boolean;
+    elite?: boolean;
+    gunRange?: number;
+    /** the foreman's head height (core/botdrive.ts): the bot aims there */
+    headY?: number;
+    /** the foreman takes 0.3x damage right now (supervising or raging) */
+    guarded?: boolean;
+  })[];
+  /** the foreman's live tells and seconds until each lands (ai/bossfight.ts bossThreats): the telegraph state, which
+   *  the pose, sound and dust show on screen */
+  bossThreats?: botBoss.BossThreat[];
   crates: (BotView['crates'][number] & { type?: ContainerType; area?: string })[];
   bodies?: (Point & { id: number })[];
+  boars?: (Point & { notice: number })[];
   demo?: boolean;
   bossRoute?: 'prepared' | 'unprepared';
   lootTiming?: LootTiming;
@@ -47,26 +62,73 @@ type Snapshot = {
   enemies: BotView["enemies"]; crates: BotView["crates"]; pickups: BotView["pickups"]; exits: BotObservation["exits"];
 };
 const distance = (left: Point, right: Point) => Math.hypot(left.x - right.x, left.z - right.z);
+/** how far each kind's wind-up reaches (the reflex dodge triggers inside it) */
+const dodgeReach: Record<string, number> = {
+  wild: ENEMY.wild.rangMax,
+  bandit: ENEMY.bandit.reach,
+  brute: ENEMY.brute.slam,
+  sleeper: ENEMY.sleeper.charge,
+};
 const goalKey = (goal: Goal) => `${goal.kind}:${goal.id}${["arm", "break", "door"].includes(goal.kind) ? `:${goal.x}:${goal.z}` : ""}`;
 const dead = (enemy: BotView["enemies"][number]) => enemy.hp <= 0 || ["defeat", "dead"].includes(enemy.state);
 export const BOT_POLICY = {
+  supplies: { ordinaryHealing: HEALS.smoothie.heal, preparedHealing: 80, preparedRounds: 96 },
   demo: { baseContainers: 8, containersPerGreed: 8, returnSeconds: 165 },
   full: { baseContainers: 3, containersPerGreed: 9, returnSeconds: 270 },
-  boss: { minGreed: 0.75, ammo: 64, healing: 60, healthFraction: 0.8, combatHealingFraction: 0.4, containers: 8, areas: 3, unpreparedContainers: 6, unpreparedMelee: true, preparedEscortFirst: true, preparedRangedDodge: true, approachRange: 40, safetyMargin: 2, routeReturnSeconds: 240 },
+  // G1.5 boss pass: an 800 HP plated foreman takes about 130-170 Kingpin rounds, so the bot commits at 112 rounds
+  // and shops to 168 (was 64 and 96); it may stretch the return timer finishFightSeconds to end a fight it started
+  boss: {
+    minGreed: 0.75,
+    ammo: 112,
+    resupplyAmmo: 168,
+    healing: 60,
+    healthFraction: 0.8,
+    combatHealingFraction: 0.4,
+    containers: 8,
+    areas: 3,
+    unpreparedContainers: 8,
+    unpreparedMelee: true,
+    preparedEscortFirst: true,
+    preparedRangedDodge: true,
+    approachRange: 40,
+    safetyMargin: 2,
+    finishFightSeconds: 60,
+    routeReturnSeconds: 240,
+  },
   melee: { approachRange: 9, mobileWildRange: 8, stamina: 20 },
   navigation: { repairStep: 0.125, repairNodes: 6000, bridgeCells: 3 },
 } as const;
 
-export function preparedResupply(stock: { rounds: number; healing: number; money: number; freeSlots: number }, prices: { ammo8: number; smoothie: number }): ('buyAmmo' | 'buySmoothie')[] {
+type SupplyStock = { rounds: number; healing: number; money: number; freeSlots: number };
+type SupplyPrices = { ammo8: number; smoothie: number };
+type SupplyAction = 'buyAmmo' | 'buySmoothie';
+
+export function preparedResupply(stock: SupplyStock, prices: SupplyPrices): SupplyAction[] {
   const plan: ('buyAmmo' | 'buySmoothie')[] = [];
-  let money = stock.money, healing = stock.healing, rounds = stock.rounds, space = stock.freeSlots;
-  while (healing < 80 && space > 0 && prices.smoothie > 0 && money >= prices.smoothie) {
-    plan.push('buySmoothie'); healing += 40; space--; money -= prices.smoothie;
+  let money = stock.money;
+  let healing = stock.healing;
+  let rounds = stock.rounds;
+  let space = stock.freeSlots;
+  while (
+    healing < BOT_POLICY.supplies.preparedHealing && space > 0 && prices.smoothie > 0 && money >= prices.smoothie
+  ) {
+    plan.push('buySmoothie');
+    healing += HEALS.smoothie.heal;
+    space--;
+    money -= prices.smoothie;
   }
-  while (rounds < 96 && prices.ammo8 > 0 && money >= prices.ammo8) {
+  while (rounds < BOT_POLICY.boss.resupplyAmmo && prices.ammo8 > 0 && money >= prices.ammo8) {
     plan.push('buyAmmo'); rounds += 8; money -= prices.ammo8;
   }
   return plan;
+}
+
+export function botResupply(stock: SupplyStock, prices: SupplyPrices, profile: string | null): SupplyAction[] {
+  if (profile === 'prepared') return preparedResupply(stock, prices);
+  if (profile === 'unprepared') return [];
+  const needsMedicine = stock.healing < BOT_POLICY.supplies.ordinaryHealing;
+  const canBuy = stock.freeSlots > 0 && prices.smoothie > 0 && stock.money >= prices.smoothie;
+  return needsMedicine && canBuy ? ['buySmoothie'] : [];
 }
 
 export function createBot(opts: { greed: number; reactionLag: number; seed: number }): { tick(v: BotObservation, dt: number): BotInput; events: object[] } {
@@ -116,28 +178,49 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
     return greed >= BOT_POLICY.boss.minGreed && tourComplete(v) && (v.bossRoute === 'unprepared' ? !bossPrepared(v) : bossPrepared(v));
   }
 
-  function safe(v: BotObservation, point: Point): boolean {
-    return v.enemies.every(enemy => {
-      if (dead(enemy)) return true;
+  // An A* search probes thousands of cells against one observation. Capture its exclusions once.
+  function pathSafety(v: BotObservation) {
+    const hazards: { enemy: Point; radius: number; from: number }[] = [];
+    for (const boar of v.boars ?? []) {
+      hazards.push({ enemy: boar, radius: boar.notice, from: distance(v.player, boar) });
+    }
+    for (const enemy of v.enemies) {
+      if (dead(enemy)) continue;
+      let radius: number;
+      let from = distance(v.player, enemy);
+      const noise = v.player.shotNoise ?? KINGPIN.noise;
       if (enemy.elite && ['patrol', 'return'].includes(enemy.state)) {
-        const radius = Math.max(AI_PRESETS.hired.sight, (v.player.shotNoise ?? KINGPIN.noise) * AI_PRESETS.hired.hearing) + BOT_POLICY.boss.safetyMargin;
-        const currentDistance = distance(v.player, enemy), nextDistance = distance(point, enemy);
-        return nextDistance > radius || currentDistance <= radius && nextDistance >= currentDistance;
+        radius = Math.max(AI_PRESETS.hired.sight, noise * AI_PRESETS.hired.hearing) + BOT_POLICY.boss.safetyMargin;
+      } else if (enemy.boss && !bossAllowed(v) && !engagedBosses.has(enemy.id)) {
+        radius = Math.max(BOSS.sight, noise * BOSS.hearing) + BOT_POLICY.boss.safetyMargin;
+      } else if (!enemy.boss && greed < BOT_POLICY.boss.minGreed && enemy.kind === 'sleeper' && !enemy.awake) {
+        radius = ENEMY.sleeper.wake + PLAYER.radius + 0.5;
+        from = Infinity;
+      } else continue;
+      hazards.push({ enemy, radius, from });
+    }
+    return (x: number, z: number) => {
+      for (const { enemy, radius, from } of hazards) {
+        const dx = x - enemy.x, dz = z - enemy.z;
+        if (Math.abs(dx) > radius || Math.abs(dz) > radius) continue;
+        const d = Math.hypot(dx, dz);
+        if (d <= radius && d < from) return false;
       }
-      if (!enemy.boss) return greed >= BOT_POLICY.boss.minGreed || enemy.kind !== 'sleeper' || enemy.awake || distance(point, enemy) > ENEMY.sleeper.wake + PLAYER.radius + 0.5;
-      if (bossAllowed(v) || engagedBosses.has(enemy.id)) return true;
-      const radius = Math.max(BOSS.sight, (v.player.shotNoise ?? KINGPIN.noise) * BOSS.hearing) + BOT_POLICY.boss.safetyMargin;
-      const currentDistance = distance(v.player, enemy), nextDistance = distance(point, enemy);
-      return nextDistance > radius || currentDistance <= radius && nextDistance >= currentDistance;
-    });
+      return true;
+    };
+  }
+
+  function safe(v: BotObservation, point: Point) {
+    return pathSafety(v)(point.x, point.z);
   }
 
   function segment(v: BotObservation, from: Point, to: Point): boolean {
     if (v.portals?.some(portal => distance(from, portal) < 0.1 && distance(to, portal.to) < 0.1)) return true;
     const steps = Math.max(1, Math.ceil(distance(from, to) / 0.4));
+    const allowed = pathSafety(v);
     for (let index = 1; index <= steps; index++) {
       const point = { x: from.x + (to.x - from.x) * index / steps, z: from.z + (to.z - from.z) * index / steps };
-      if (!v.walkable(point.x, point.z) || !safe(v, point)) return false;
+      if (!v.walkable(point.x, point.z) || !allowed(point.x, point.z)) return false;
     }
     return true;
   }
@@ -189,9 +272,10 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
       const angle = index * Math.PI / 4;
       endpoints.push({ x: target.x + Math.cos(angle) * 1.1, z: target.z + Math.sin(angle) * 1.1 });
     }
+    const allowed = pathSafety(v);
     for (const endpoint of endpoints) {
-      if ((endpoint !== target && !v.walkable(endpoint.x, endpoint.z)) || !safe(v, endpoint)) continue;
-      const findPath = (origin: Point) => v.safePath ? v.safePath(origin.x, origin.z, endpoint.x, endpoint.z, (x, z) => safe(v, { x, z })) : v.path(origin.x, origin.z, endpoint.x, endpoint.z);
+      if ((endpoint !== target && !v.walkable(endpoint.x, endpoint.z)) || !allowed(endpoint.x, endpoint.z)) continue;
+      const findPath = (origin: Point) => v.safePath ? v.safePath(origin.x, origin.z, endpoint.x, endpoint.z, allowed) : v.path(origin.x, origin.z, endpoint.x, endpoint.z);
       let points = findPath(v.player);
       if (!points.length) {
         const start = { x: Math.floor(v.player.x) + 0.5, z: Math.floor(v.player.z) + 0.5 };
@@ -221,7 +305,7 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
       if (valid && distance(from, target) <= reach) return checked;
       if (valid && segment(v, from, target)) return [...checked, target];
       if (valid) {
-        const tail = repairRoute({ ...v, player: { ...v.player, ...from } }, target);
+        const tail = repairRoute({ ...v, player: { ...v.player, ...from } }, target, reach);
         if (tail) return [...checked, ...tail];
       }
     }
@@ -281,7 +365,9 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
     }
     const portal = v.portals?.find(portal => distance(v.player, portal) < 1.3 && waypoints.slice(waypoint).some(point => distance(point, portal.to) < 0.1));
     if (portal) { input.interact = true; pathAt = -Infinity; return; }
-    while (waypoint < waypoints.length && distance(v.player, waypoints[waypoint]) < 0.3 && (!waypoints[waypoint + 1] || segment(v, v.player, waypoints[waypoint + 1]))) waypoint++;
+    // The final waypoint can be less than one stride away while the item is still out of reach.
+    while (waypoint + 1 < waypoints.length && distance(v.player, waypoints[waypoint]) < 0.3
+      && segment(v, v.player, waypoints[waypoint + 1])) waypoint++;
     while (waypoint + 1 < waypoints.length && segment(v, v.player, waypoints[waypoint + 1])) waypoint++;
     const point = waypoints[waypoint];
     if (!point) return;
@@ -308,6 +394,7 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
   function observe(v: BotObservation) {
     if (v.scene === "raid" && previous?.scene !== "raid") {
       threats.clear(); weapons.clear(); failures.clear(); blocked.clear(); combatSeen.clear(); engagedBosses.clear();
+      bossTactics = false;
       extracting = false; ended = false; smoothies = 0; resupplied = false;
       nextShot = nextMelee = nextRoll = nextHeal = 0;
       setGoal(undefined, v.player);
@@ -404,7 +491,8 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
     const length = distance(v.player, enemy) || 1;
     const away: [number, number] = [(v.player.x - enemy.x) / length, (v.player.z - enemy.z) / length];
     const side: [number, number] = [-away[1] * turn, away[0] * turn];
-    const rangedBoss = enemy.boss && v.bossRoute === 'prepared' && BOT_POLICY.boss.preparedRangedDodge && length > BOSS.swatRange;
+    const rangedDodge = v.bossRoute === 'prepared' && BOT_POLICY.boss.preparedRangedDodge;
+    const rangedBoss = enemy.boss && rangedDodge && length > BOSS.swipe.reach;
     const options = enemy.armed || rangedBoss || enemy.kind === "wild" || enemy.kind === "sleeper" ? [side, away, [-side[0], -side[1]]] : [away, side, [-side[0], -side[1]]];
     for (const vector of options) {
       const target = { x: v.player.x + vector[0] * PLAYER.roll.dist, z: v.player.z + vector[1] * PLAYER.roll.dist };
@@ -418,8 +506,107 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
     return false;
   }
 
+  // The foreman's tells (G1.5 boss pass, core/botboss.ts): a prepared bot reads the telegraph state like a player
+  // reads his pose, after its reaction lag. It walks out of the area by the shortest clear line, dashes when walking
+  // would not make it in time (the dash's i-frames cover the hit) and keeps shooting while it moves.
+  const threatSeen = new Map<string, number>();
+  let bossTactics = false;
+  function bossEscape(v: BotObservation, input: BotInput): boolean {
+    const danger = botBoss.threatsToDodge(threatSeen, v.bossThreats ?? [], now, lag, v.player);
+    if (!danger.length) return false;
+    const boss = v.enemies.find(enemy => enemy.boss && !dead(enemy));
+    const way = botBoss.escapeHeading(v.player, danger, boss, to => segment(v, v.player, to));
+    if (!way) return false;
+    input.move = [way.dx, way.dz];
+    const target = boss?.guarded ? sideTarget(v) : boss;
+    if (target) shootWhileDodging(v, input, target);
+    if (botBoss.mustRoll(way.d, danger) && canRoll(v)) {
+      input.roll = true;
+      nextRoll = now + PLAYER.roll.time + PLAYER.roll.skid + PLAYER.roll.cooldown;
+    }
+    return true;
+  }
+  function shootWhileDodging(v: BotObservation, input: BotInput, target: BotObservation['enemies'][number]) {
+    input.aim = [target.x, target.z];
+    input.aimY = target.headY;
+    if (v.player.mag <= 0 || now < nextShot || !v.los(v.player.x, v.player.z, target.x, target.z)) return;
+    input.fire = true;
+    nextShot = now + (v.player.gun?.interval ?? KINGPIN.interval);
+    weapons.set(target.id, 'pistol');
+  }
+  // a guarded foreman (0.3x) is not worth rounds mid-dodge: the nearest of his crew in sight and in range instead
+  function sideTarget(v: BotObservation) {
+    let best: BotObservation['enemies'][number] | undefined;
+    for (const enemy of v.enemies) {
+      if (enemy.boss || dead(enemy) || distance(v.player, enemy) > gunRange(v)) continue;
+      if (!v.los(v.player.x, v.player.z, enemy.x, enemy.z)) continue;
+      if (!best || distance(v.player, enemy) < distance(v.player, best)) best = enemy;
+    }
+    return best;
+  }
+  function canRoll(v: BotObservation) {
+    const stamina = v.player.stamina ?? PLAYER.stamina.max;
+    return !v.player.rolling && stamina >= PLAYER.stamina.roll && now >= nextRoll;
+  }
+  // the foreman's tactics (read his tells, punish stuns, aim for the head) belong to any bot that takes him on
+  // prepared: the prepared route, or an opportunistic engagement that met the preparation thresholds when it began.
+  // Unprepared stress routes and under-supplied greedy bots keep the old reflex dodge and lose, as intended
+  function bossSkill(v: BotObservation) {
+    if (v.bossRoute === 'prepared') return true;
+    if (v.bossRoute === 'unprepared') return false;
+    if (bossTactics) return true;
+    const near = v.enemies.some(enemy => enemy.boss && !dead(enemy) && distance(v.player, enemy) < BOSS.leash);
+    return bossPrepared(v) && near;
+  }
+  // who to shoot: a stunned foreman in reach comes first (the punish window: plates off, hits 1.1x); a guarded one
+  // (0.3x) is not worth the rounds while anything else is in sight
+  function pickTarget(v: BotObservation, ready: BotObservation['enemies'], skill: boolean) {
+    const sees = (enemy: Point) => v.los(v.player.x, v.player.z, enemy.x, enemy.z);
+    const inGun = (enemy: Point) => distance(v.player, enemy) <= gunRange(v);
+    const stunned = skill ? ready.find(c => c.boss && c.state === 'stunned' && inGun(c) && sees(c)) : undefined;
+    if (stunned) return stunned;
+    const othersUp = skill && ready.some(other => !other.boss && sees(other));
+    return ready.find(c => sees(c) && !(othersUp && c.guarded));
+  }
+  // a dry gun against the foreman: no brawling in the open; swing only in his recovery window, else keep away
+  function dryGunBoss(v: BotObservation, input: BotInput, boss: BotObservation['enemies'][number], range: number) {
+    if (boss.state !== 'recover' || range >= botBoss.BOT_BOSS.dryGun.swingWithin) {
+      const away = botBoss.dryGunRetreat(v.player, boss, to => segment(v, v.player, to));
+      if (away) input.move = away;
+      return !!away;
+    }
+    if (range > BRIEFCASE.reach + 0.3) {
+      const l = range || 1;
+      input.move = [(boss.x - v.player.x) / l, (boss.z - v.player.z) / l];
+    } else if (now >= nextMelee) {
+      input.melee = true;
+      nextMelee = now + BRIEFCASE.cycle;
+      weapons.set(boss.id, 'melee');
+    }
+    return true;
+  }
+
+  // a prepared bot finishes the foreman fight it started (G1.5 boss pass: 60-120 s fights): the return timer waits up
+  // to finishFightSeconds while he is alive, engaged and near, and the bot is healthy enough with rounds left
+  function midFight(v: BotObservation) {
+    if (v.bossRoute === 'unprepared' || !bossTactics) return false;
+    const engaged = v.enemies.find(enemy => enemy.boss && !dead(enemy) && engagedBosses.has(enemy.id));
+    return !!engaged && botBoss.worthFinishing(v.player, engaged);
+  }
+  // the foreman as a goal: when the route allows him, or (midFight) one it already engaged even after its supplies
+  // dipped under the commit thresholds
+  function bossGoal(v: BotObservation, fighting: boolean) {
+    const allowed = bossAllowed(v);
+    if (!allowed && !fighting) return undefined;
+    const inRange = (enemy: Point) => !!v.bossRoute || distance(v.player, enemy) < BOT_POLICY.boss.approachRange;
+    return v.enemies.find(enemy =>
+      enemy.boss && !dead(enemy) && inRange(enemy) && (allowed || engagedBosses.has(enemy.id)));
+  }
+
   function combat(v: BotObservation, input: BotInput): boolean {
     const tactical = v.bossRoute === 'prepared';
+    const skill = bossSkill(v);
+    if (skill && bossEscape(v, input)) return true;
     const nearby = v.enemies.filter(enemy => !dead(enemy) && distance(v.player, enemy) <= Math.max(9, enemy.armed || enemy.boss || tactical && (enemy.escort || enemy.windup || enemy.state === 'throwing') ? gunRange(v) : enemy.kind === "sleeper" && enemy.awake ? ENEMY.sleeper.charge : 0))
       .filter(enemy => !enemy.elite || !['patrol', 'return'].includes(enemy.state))
       .filter(enemy => !enemy.boss || greed >= BOT_POLICY.boss.minGreed)
@@ -431,23 +618,50 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
       if (!enemy.windup) threat.windup = null;
     }
     for (const id of threats.keys()) if (!nearby.some(enemy => enemy.id === id)) threats.delete(id);
-    const ready = nearby.filter(enemy => now - threats.get(enemy.id)!.seen >= lag).sort((left, right) => (tactical && BOT_POLICY.boss.preparedEscortFirst ? Number(!!right.escort) - Number(!!left.escort) : 0) || distance(v.player, left) - distance(v.player, right) || left.id - right.id);
+    const escortFirst = skill && BOT_POLICY.boss.preparedEscortFirst;
+    const ready = nearby
+      .filter(enemy => now - threats.get(enemy.id)!.seen >= lag)
+      .sort((left, right) =>
+        (escortFirst ? Number(!!right.escort) - Number(!!left.escort) : 0)
+        || distance(v.player, left) - distance(v.player, right)
+        || left.id - right.id);
     for (const enemy of ready) {
       const threat = threats.get(enemy.id)!;
-      const range = enemy.gunRange ?? (enemy.boss ? tactical && BOT_POLICY.boss.preparedRangedDodge ? BOSS.throwRange : BOSS.swatRange : { wild: ENEMY.wild.rangMax, bandit: ENEMY.bandit.reach, brute: ENEMY.brute.slam, sleeper: ENEMY.sleeper.charge }[enemy.kind]);
+      if (skill && enemy.boss) continue; // a prepared bot reads the foreman's tells instead (bossEscape)
+      const bossReach = tactical && BOT_POLICY.boss.preparedRangedDodge ? BOSS.toss.max : BOSS.swipe.reach;
+      const range = enemy.gunRange ?? (enemy.boss ? bossReach : dodgeReach[enemy.kind]);
       if (enemy.windup && threat.windup !== null && now - threat.windup >= lag && distance(v.player, enemy) <= range + PLAYER.radius && dodge(v, input, enemy)) return true;
     }
-    const enemy = ready.find(candidate => v.los(v.player.x, v.player.z, candidate.x, candidate.z));
+    const enemy = pickTarget(v, ready, skill);
     if (!enemy || v.player.rolling) return false;
     const encounterBoss = enemy.boss ? enemy : enemy.escort && goal?.kind === 'boss' ? v.enemies.find(candidate => candidate.id === goal!.id && candidate.boss && !dead(candidate)) : undefined;
-    if (encounterBoss && !engagedBosses.has(encounterBoss.id)) { engagedBosses.add(encounterBoss.id); log(v, 'boss-engaged', { enemyId: encounterBoss.id, via: enemy.escort ? 'escort' : 'boss' }); }
+    if (encounterBoss && !engagedBosses.has(encounterBoss.id)) {
+      engagedBosses.add(encounterBoss.id);
+      bossTactics = skill;
+      log(v, 'boss-engaged', { enemyId: encounterBoss.id, via: enemy.escort ? 'escort' : 'boss' });
+    }
     input.aim = [enemy.x, enemy.z];
+    // his head is bare: the plates take 60% off body shots from the front
+    if (skill && enemy.boss) input.aimY = enemy.headY;
+    if (skill && enemy.boss && enemy.guarded) {
+      const move = botBoss.guardedCircle(v.player, enemy, now, to => segment(v, v.player, to));
+      if (move) input.move = move;
+      return !!move;
+    }
     const range = distance(v.player, enemy);
     if (enemy.kind === "sleeper" && enemy.state !== "stunned") return false;
-    const ordinary = !enemy.boss && !enemy.escort;
+    // the foreman's monkeys are briefcase work for a prepared bot, carefully (the rounds are for him)
+    const tells = v.bossThreats?.length ?? 0;
+    const ordinary = !enemy.boss && (!enemy.escort || skill && botBoss.escortMeleeSafe(v.player, enemy, tells));
     const meleeWindow = ordinary && (!enemy.armed || enemy.state === 'reload' || range < 1.5) && range <= BOT_POLICY.melee.approachRange && (enemy.kind === 'bandit' || enemy.kind === 'wild' && (range <= BOT_POLICY.melee.mobileWildRange || ['rooted', 'throwing'].includes(enemy.state))) && (v.player.stamina ?? PLAYER.stamina.max) >= BOT_POLICY.melee.stamina && segment(v, v.player, enemy);
     const recklessBoss = enemy.boss && v.bossRoute === 'unprepared' && BOT_POLICY.boss.unpreparedMelee && !bossPrepared(v);
-    const melee = (range <= BRIEFCASE.reach + 0.3 || meleeWindow || recklessBoss || v.player.ammo + v.player.mag === 0) && (v.player.stamina ?? PLAYER.stamina.max) >= 4;
+    const swingWithin = botBoss.BOT_BOSS.dryGun.swingWithin;
+    const stunPunish = skill && enemy.boss && enemy.state === 'stunned' && range < swingWithin;
+    const dry = v.player.ammo + v.player.mag === 0;
+    if (skill && enemy.boss && dry && !stunPunish) return dryGunBoss(v, input, enemy, range);
+    const inReach = range <= BRIEFCASE.reach + 0.3;
+    const wantsMelee = inReach || meleeWindow || recklessBoss || stunPunish || dry;
+    const melee = wantsMelee && (v.player.stamina ?? PLAYER.stamina.max) >= 4;
     if (melee) {
       if (range <= BRIEFCASE.reach + 0.3 && now >= nextMelee) {
         input.melee = true;
@@ -515,7 +729,10 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
     }
     if (goal?.kind === 'boss') {
       const boss = v.enemies.find(enemy => enemy.id === goal!.id);
-      if (!boss || dead(boss) || !bossAllowed(v) && !engagedBosses.has(boss.id)) setGoal(undefined, v.player);
+      const pursuingEscort = boss?.escort && v.bossRoute === 'prepared' && engagedBosses.size > 0;
+      if (!boss || dead(boss) || !bossAllowed(v) && !engagedBosses.has(boss.id) && !pursuingEscort) {
+        setGoal(undefined, v.player);
+      }
       else { goal.x = boss.x; goal.z = boss.z; }
     }
     if (goal?.kind === "crate" && !v.crates.some(crate => crate.id === goal!.id && !crate.opened)) setGoal(undefined, v.player);
@@ -529,20 +746,42 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
     const opened = v.crates.filter(crate => crate.opened).length;
     const doors: Goal[] = (v.gates ?? []).filter(gate => !gate.open && gate.usable && !gate.breakable && distance(v.player, gate) < 12).flatMap(gate => [-1, 1].map(side => ({ ...gate, x: gate.x + gate.nx * side * 1.3, z: gate.z + gate.nz * side * 1.3, kind: "door" as const })));
     const pacing = v.demo ? BOT_POLICY.demo : BOT_POLICY.full;
-    const bossObjective = !!v.bossRoute && greed >= BOT_POLICY.boss.minGreed && v.enemies.some(enemy => enemy.boss && !dead(enemy));
-    if ((!bossObjective && opened >= pacing.baseContainers + Math.round(greed * pacing.containersPerGreed)) || v.raidT >= (bossObjective ? BOT_POLICY.boss.routeReturnSeconds : pacing.returnSeconds) || (v.player.hearts <= 1 && smoothies === 0 && !input.heal && v.bossRoute !== 'unprepared')) extracting = true;
+    const liveBoss = v.enemies.some(enemy => enemy.boss && !dead(enemy));
+    const remainingEscort = v.bossRoute === 'prepared' && engagedBosses.size > 0 && !liveBoss
+      ? v.enemies.find(enemy => enemy.escort && !dead(enemy)) : undefined;
+    const bossObjective = !!v.bossRoute && greed >= BOT_POLICY.boss.minGreed && (liveBoss || !!remainingEscort);
+    const fighting = midFight(v);
+    const bossReturn = BOT_POLICY.boss.routeReturnSeconds + (fighting ? BOT_POLICY.boss.finishFightSeconds : 0);
+    const lootQuota = pacing.baseContainers + Math.round(greed * pacing.containersPerGreed);
+    const lootedEnough = !bossObjective && opened >= lootQuota;
+    const late = v.raidT >= (bossObjective ? bossReturn : pacing.returnSeconds);
+    const spent = v.player.hearts <= 1 && smoothies === 0 && !input.heal && v.bossRoute !== 'unprepared';
+    if (lootedEnough || late || spent) extracting = true;
     if (!extracting) {
       if (!goal || goal.kind === "exit") {
         const pickups: Goal[] = v.pickups.filter(pickup => distance(v.player, pickup) <= 6 && (v.player.packFree > 0 || ["ammo", "key", "attachment"].includes(itemDef(pickup.item).kind) || itemDef(pickup.item).value > (v.packMinValue ?? Infinity)))
           .map(pickup => ({ ...pickup, kind: "pickup" }));
-        const boss = bossAllowed(v) ? v.enemies.find(enemy => enemy.boss && !dead(enemy) && (v.bossRoute || distance(v.player, enemy) < BOT_POLICY.boss.approachRange)) : undefined;
+        const boss = remainingEscort ?? bossGoal(v, fighting);
         const supply = v.player.ammo + v.player.mag < (greed >= BOT_POLICY.boss.minGreed ? BOT_POLICY.boss.ammo : KINGPIN.startAmmo) || !resupplied ? choose(v, v.crates.filter(crate => !crate.opened && crate.type === 'ammo' && (resupplied || safe(v, crate))).map(crate => ({ ...crate, kind: 'crate' }))) : undefined;
         const medical = greed >= BOT_POLICY.boss.minGreed && v.bossRoute !== 'unprepared' && (v.player.healing ?? 0) < BOT_POLICY.boss.healing ? choose(v, v.crates.filter(crate => !crate.opened && (crate.type === 'medical' || crate.type === 'medcabinet')).map(crate => ({ ...crate, kind: 'crate' as const }))) : undefined;
         const visited = new Set(v.crates.filter(crate => crate.opened).map(crate => crate.area));
         const tour = v.demo && (!v.bossRoute || visited.size < BOT_POLICY.boss.areas) ? choose(v, v.crates.filter(crate => !crate.opened && crate.area && !visited.has(crate.area)).map(crate => ({ ...crate, kind: 'crate' as const }))) : undefined;
         const bodies: Goal[] = incidentalBodies ? (v.bodies ?? []).filter(body => distance(v.player, body) <= 6).map(body => ({ ...body, kind: 'body' })) : [];
         const selected = choose(v, pickups) ?? choose(v, bodies) ?? (boss ? { ...boss, kind: 'boss' as const } : supply ?? medical ?? tour ?? choose(v, v.crates.filter(crate => !crate.opened).map(crate => ({ ...crate, kind: "crate" }))) ?? choose(v, doors));
-        if (selected?.kind === 'boss') log(v, 'boss-detour', { enemyId: selected.id, profile: v.bossRoute ?? 'opportunistic', prepared: bossPrepared(v), ammo: v.player.ammo + v.player.mag, healing: v.player.healing, hp: v.player.hp, maxHp: v.player.maxHp, opened, areas: [...visited].filter(Boolean) });
+        // a fresh detour is logged, not a return to a fight already started
+        if (selected?.kind === 'boss' && !engagedBosses.has(Number(selected.id))) {
+          log(v, remainingEscort ? 'escort-pursuit' : 'boss-detour', {
+            enemyId: selected.id,
+            profile: v.bossRoute ?? 'opportunistic',
+            prepared: bossPrepared(v),
+            ammo: v.player.ammo + v.player.mag,
+            healing: v.player.healing,
+            hp: v.player.hp,
+            maxHp: v.player.maxHp,
+            opened,
+            areas: [...visited].filter(Boolean),
+          });
+        }
         setGoal(selected, v.player);
         if (!selected) extracting = true;
       }

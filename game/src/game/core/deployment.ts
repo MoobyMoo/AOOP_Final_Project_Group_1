@@ -15,7 +15,8 @@
 // opens with Sal's road map) or an item you keep in the stash (the cove needs a signal flare, like Duckov's item-gated
 // boat route).
 import type { SaveV1 } from "../contracts";
-import { ROADS, START } from "../world/layout";
+import { START } from "../world/layout";
+import { ENTRIES } from "../world/map/level";
 import { mulberry32 } from "../loot/tables";
 import { itemType } from "../loot/instances";
 import { homeItems, unlocked } from "./quests";
@@ -37,21 +38,11 @@ export type Prereq = { unlock: string; reason: string } | { item: string; reason
 export const prereqMet = (p: Prereq, save: SaveV1) => "unlock" in p ? unlocked(save, p.unlock) : "netWorth" in p ? title(save) >= p.netWorth : homeItems(save).some((inst) => itemType(inst) === p.item);
 export const SAFE_RADIUS = 12;
 const facePlantation = (x: number, z: number) => Math.atan2(4 - x, 21 - z); // yaw toward the Old Plantation's yard
-/** where each destination drops you. Beach: 3 authored spots around the hatch. Plantation road: taken from the road
- *  data (the west trail and the boardwalk where they leave the fork, and the hatch road's bend). */
-const road = (id: string, i: number) => { const p = ROADS.find((r) => r.id === id)?.pts[i]; return p ? { x: p[0], z: p[1] } : null; };
-export const ENTRY_POINTS: EntryPoint[] = [
-  { id: "beach-hatch", group: "beach", x: START.x, z: START.z, facing: Math.PI, safeRadius: SAFE_RADIUS },
-  { id: "beach-west", group: "beach", x: -24, z: 100.4, facing: Math.PI * 0.85, safeRadius: SAFE_RADIUS },
-  { id: "beach-east", group: "beach", x: 14, z: 101.2, facing: -Math.PI * 0.85, safeRadius: SAFE_RADIUS },
-  // Smuggler's Cove: on the sand inside the cove's rock arms, facing the water (the grotto cave is a short walk west)
-  { id: "cove-picnic", group: "cove", x: -76.4, z: 98.6, facing: -Math.PI * 0.6, safeRadius: SAFE_RADIUS },
-  { id: "cove-arm", group: "cove", x: -81.5, z: 94.2, facing: -Math.PI * 0.75, safeRadius: SAFE_RADIUS },
-  { id: "cove-trail", group: "cove", x: -74.5, z: 97.7, facing: -Math.PI * 0.5, safeRadius: SAFE_RADIUS },
-  ...([["west-trail", 1], ["boardwalk", 1], ["hatch-road", 2]] as const).flatMap(([id, i]) => {
-    const p = road(id, i); return p ? [{ id: `road-${id}`, group: "plantation-road", x: p.x, z: p.z, facing: facePlantation(p.x, p.z), safeRadius: SAFE_RADIUS }] : [];
-  }),
-];
+/** where each destination drops you: the level ledger's explicit points (world/map/level.ts ENTRIES) */
+export const ENTRY_POINTS: EntryPoint[] = ENTRIES.map((e) => ({
+  id: e.id, group: e.group, x: e.x, z: e.z, safeRadius: SAFE_RADIUS,
+  facing: e.face === "plantation" ? facePlantation(e.x, e.z) : e.face,
+}));
 export const DESTINATIONS: DestinationDef[] = [
   { id: "beach", name: "Exile Beach", region: "Exile Beach", entryGroup: "beach", map: "ground-zero", cost: 0, requires: [],
     blurb: "Land by the hatch on the sand. Crates in the palms, the prison ferry, the cove.", preview: { x: -2, z: 96, r: 26 } },

@@ -70,7 +70,7 @@ export const BRIEFCASE = { reach: 1.9, arc: Math.PI * 0.6, wind: 0.1, damage: 22
 export const ENEMY = {
   wild: { hp: 24, speed: 3.4, sight: 11, keep: [6.5, 9], wind: 0.55, rangMax: 9, rangSpeed: 11, recover: 0.5, dmg: 12 },
   bandit: { hp: 48, speed: 4.4, sight: 10, notice: 0.4, wind: 0.42, reach: 1.6, recover: 0.6, flee: 5.6, dmg: 10 },
-  brute: { hp: 150, speed: 3.1, sight: 9, wind: 0.9, slam: 2.6, recover: 1.3, dmg: 30 },
+  brute: { hp: 150, speed: 3.1, sight: 9, wind: 1.0, slam: 2.6, recover: 1.3, dmg: 30 },
   /** the Sleeper: awake hits plink for 0; stunned hits do full damage (advisor 18) */
   sleeper: { hp: 240, wake: 14, aim: 0.9, charge: 13, stun: 3.2, roar: 1.2, dmg: 35 },
 };

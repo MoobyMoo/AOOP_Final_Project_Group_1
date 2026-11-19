@@ -72,6 +72,14 @@ const BUILD: Record<string, Collider[]> = {
   // the vault interior (9.5 x 7.5): solid back (north) and east walls, low stub walls on the cutaway west side
   vault: [S(-4.5, -3.5, 4.5, -3.5, 0.6), S(4.5, -3.5, 4.5, 3.5, 0.6), S(-4.5, -3.5, -4.5, 3.5, 0.6)],
   vault_plinth: [B(2.0, 1.6)], fusebox: [C(0.5)], statue: [C(0.95, true, true)],
+  // the demo landmarks (code stand-ins in world/landmarks.ts until Fable's GLBs; same footprints as ASSETS_NEEDED.md)
+  lighthouse: [C(1.68, true, true)], sos_mast: [C(0.28, true, false)],
+  beacon_tower: [C(0.3, true, true, -1.35, -1.35), C(0.3, true, true, 1.35, -1.35), C(0.3, true, true, -1.35, 1.35),
+    C(0.3, true, true, 1.35, 1.35)],
+  // the four legs, the ladder up the east leg and the vat pipe's foot
+  water_tower: [C(0.32, true, true, -2.0, -2.0), C(0.32, true, true, 2.0, -2.0), C(0.32, true, true, -2.0, 2.0),
+    C(0.32, true, true, 2.0, 2.0), C(0.34, true, false, 1.95, 0), C(0.26, true, false, -1.55, 0.6)],
+  prop_tape_strip: [],
   // landmarks. ferry: the hull is the wall (stern open at local x -4 for the breakable boards); bow to the east
   // (from tools/blender/build/g_landmarks.py ferry(), three z = -blender y): the raised bow deck x 2.75-4.5 (1.07 u up,
   // with the wheelhouse and the funnel on it) is solid to the bow, the steps up to it, the leaning mast, cell 01 behind

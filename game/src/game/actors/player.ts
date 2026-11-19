@@ -1,5 +1,6 @@
 // Player controller on Duckov's body mechanisms (combat/weapons.ts header): HP + armor, stamina (sprint, dodge,
 // melee, pain), weight states, timed healing, aim-down-sights. Implements the roll contract and the one cancel rule.
+import { slowAt } from "../world/hazards";
 import * as THREE from "three";
 import { G, V, flat, angDiff, activeCaliber, type Enemy } from "../core/state";
 import { CALIBERS } from "../combat/guns";
@@ -136,6 +137,7 @@ export function updatePlayer(dt: number) {
   speed *= swimSpeed(heroSwim, G.sprinting); // wading 0.7x, a paddle, a sprint-paddle (swim.ts)
   if (G.equipping) speed *= EQUIP_MOVE;
   if (G.skidT > 0) speed *= PLAYER.roll.skidSpeed; G.skidT -= dt;
+  speed *= slowAt(G.pp.x, G.pp.z); // molasses (world/hazards.ts): walking only, the dash keeps its full distance
   if (G.painT > 0) speed *= 1 - PLAYER.pain.slow;
   if (G.useItem) speed *= 1 - HEALS[itemType(G.useItem.id)].slow;
   if (G.ads) speed *= H.adsWalk; else if (G.fireCd > -0.25) speed *= 0.85; // Duckov: walk x AdsWalkSpeedMultiplier while aiming
@@ -258,10 +260,10 @@ function move(d: THREE.Vector3) {
 export function playerArmor(crit = false) { const stats = gearStats(G.gear); return crit ? stats.headArmor : stats.bodyArmor; }
 
 /** the ROLL CONTRACT is enforced here: no damage while rolling, from any source. Returns damage dealt. */
-export function hurtPlayer(from: THREE.Vector3, src: string, dmg: number, steal?: Enemy): number {
+export function hurtPlayer(from: THREE.Vector3, src: string, dmg: number, steal?: Enemy, armorScale = 1): number {
   if (!G.alive || G.iframes > 0 || G.rollT >= 0 || G.zipping) return 0;
   const crit = G.rng() < ENEMY_CRIT.chance;
-  const raw = dmg * (crit ? ENEMY_CRIT.damage : 1), n = protectPlayerHit(raw, crit);
+  const raw = dmg * (crit ? ENEMY_CRIT.damage : 1), n = protectPlayerHit(raw, crit, armorScale);
   G.hp = Math.max(0, G.hp - n); G.iframes = PLAYER.iframesHurt; G.hurtT = 0; G.log.hurt += n;
   G.factionLog.damage[src] = (G.factionLog.damage[src] ?? 0) + n;
   if (G.hp <= 0) G.factionLog.deathCause = src;
