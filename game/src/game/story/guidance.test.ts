@@ -28,8 +28,9 @@ export function reachable(fixture: GuideFixture, target: string): string | null 
   }
   if (target === "station:pod") {
     const cue = guide(save, context);
-    const destination = cue.action.includes("Plantation") ? "plantation"
-      : cue.action.includes("Cove") ? "cove" : "beach";
+    // the cue's explicit departure (G8_G13_LOGIC_SPECS.md "One resolver"); the words are only a fallback
+    const destination = cue.dest ?? (cue.action.includes("Plantation") ? "plantation"
+      : cue.action.includes("Cove") ? "cove" : "beach");
     if (!destinationState(destination, save).ok) return `${destination} is unaffordable or locked`;
   }
   if (target === "exit" && context.scene !== "raid") return "No extraction ring in the vault";

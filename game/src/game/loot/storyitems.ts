@@ -36,6 +36,8 @@ export const NOTES: NoteDef[] = [
     text: "SEALED. CAPTAIN'S EYES ONLY. A certain investor, V.P., will make the crossing once the exile's enterprise is worth the trip. Extend every courtesy. Ask nothing. Our usual arrangement applies. Burn after reading. (Pressed in green wax: a bank seal, filed off. Badly.)" },
 ];
 export const noteOf = (id: string) => NOTES.find((n) => n.id === id);
+/** items with writing on them: clicking one reads its note (the Warden's crate and its label) */
+export const READS_AS: Record<string, string> = { warden_crate: "note_crate_label" };
 export const isNote = (type: string) => NOTES.some((n) => n.id === type);
 
 /** Uncle Barney's tutorial note: in the crate he leaves by the hatch on your first raid (story/tutorial.ts) */

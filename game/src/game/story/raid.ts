@@ -46,7 +46,7 @@ import { VISITOR_SOCKETS } from "../ai/raid-events";
 import { BOTTLE_NOTES } from "../loot/storyitems";
 import { BOSS_ENCOUNTER } from "../world/map/grove";
 import { walkable } from "../world/grid";
-import { NOTES, CACHE_LABEL } from "../loot/storyitems";
+import { NOTES, CACHE_LABEL, READS_AS } from "../loot/storyitems";
 import { extraMarks } from "../ui/mapdata";
 import { crate as crateKit } from "../world/kit_build";
 import { mergePieces } from "../world/kitutil";
@@ -224,8 +224,6 @@ function notify(list: QuestNotice[]) {
   trackT = 0;
 }
 /** a note was clicked in the loot or Tab screen (lootHooks.read) */
-/** items with writing on them: clicking one reads its note (the Warden's crate and its label) */
-const READS_AS: Record<string, string> = { warden_crate: "note_crate_label" };
 export function readNote(inst: string) {
   const type = READS_AS[itemType(inst)] ?? itemType(inst), first = !qs(G.save).notes.includes(type);
   const list = questEvent(G.save, { t: "note", note: type });
