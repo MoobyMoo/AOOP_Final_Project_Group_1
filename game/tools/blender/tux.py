@@ -37,6 +37,9 @@ def dinner_jacket(mesh, size=0):
                 breadth = .104 + .062 * smooth(.65, .76, p.z)
                 taper = 1 - smooth(.063, breadth, abs(p.x))
                 p.y *= 1 - ((.245 + size * .105) * belly + .087 * shirt) * taper
+                # Fair the shirt between the waist fold and collar so the V stays smooth as the chest turns.
+                placket = smooth(.70, .795, p.z) * (1 - smooth(.835, .895, p.z))
+                p.y += .031 * placket * (1 - smooth(.065, .138, abs(p.x)))
                 p.y += .044 * knot
                 inner, outer = widths(p.z)
                 if inner < abs(p.x) < outer:
