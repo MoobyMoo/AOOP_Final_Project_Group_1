@@ -83,6 +83,7 @@ function confirm(root: HTMLElement) {
     lines.click();
     return;
   }
-  const first = [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(visible)[0];
-  first?.focus({ preventScroll: true });
+  // nothing focused yet: the screen's one thing to do (Take the job, Continue), else its first control
+  const list = [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(visible);
+  (list.find((el) => el.matches(".pri")) ?? list[0])?.focus({ preventScroll: true });
 }

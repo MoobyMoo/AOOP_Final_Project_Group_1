@@ -285,11 +285,16 @@ function trackerTick(dt: number) {
 // Job log (Tab by default; the raid's Tab screen shows the same log beside your pack). J used to open it too, but J is
 // also Shoot's alternate, so it now belongs to Shoot alone (UI v6 build)
 addEventListener("keydown", (e) => {
-  if (!bindsTo(e.code, "jobs") || e.repeat || G.scene !== "bunker" || G.bot || launching || buildOpen() || lootOpen()) return;
-  if (arrivalPlaying()) return; // the job log waits for a move-in scene
-  e.preventDefault();
-  if (panel?.classList.contains("qlog")) { closePanel(); sfx("ui"); } else if (!panel) { openQuestLog(); sfx("ui"); }
+  if (!bindsTo(e.code, "jobs") || e.repeat) return;
+  if (toggleJobLog()) e.preventDefault();
 });
+/** Tab, or the pad's View (stepBunker): the job log opens, or closes if it is open. False when it can't now */
+function toggleJobLog() {
+  if (G.scene !== "bunker" || G.bot || launching || buildOpen() || lootOpen()) return false;
+  if (arrivalPlaying()) return false; // the job log waits for a move-in scene
+  if (panel?.classList.contains("qlog")) { closePanel(); sfx("ui"); } else if (!panel) { openQuestLog(); sfx("ui"); }
+  return true;
+}
 addEventListener("keydown", (e) => {
   if (!bindsTo(e.code, "build") || e.repeat || G.scene !== "bunker" || G.bot || launching) return;
   if (arrivalPlaying()) return; // someone is moving in: build mode waits for the scene (it would freeze it)
@@ -359,6 +364,7 @@ export function stepBunker(dt: number) {
   if (buildOpen()) { stepBuild(dt); tutorialHome(dt, 0, { sprint: false, roll: false }, tutTargets(), true); return; }
   if (lootOpen() || lootSwallowsInteract()) return; // the locker (ui/lootview.ts) owns Esc and E while open
   if (document.querySelector("#ui > .ov3")) return; // a roll or a lockbox reveal owns the keys (home/econ-ui.ts)
+  if (i.jobs) toggleJobLog();
   if (panel) { stepNpcs(dt, pp, true); tutorialHome(dt, 0, { sprint: false, roll: false }, tutTargets(), true); if (i.esc || (i.interact && !G.input.nav.confirm)) { closePanel(); sfx("ui"); } return; } // the pad's A presses the panel's buttons (ui/menunav.ts)
   tutorialCheck(); // pay a finished step first, so Barney's panel opens on the newest lines, not a stale step
   if (barneyPending().length) { const lines = barneyPending(); clearBarneyPending(); openNpc("barney", lines); return; } // Barney has something to say (story/tutorial.ts)

@@ -66,3 +66,7 @@ export function give(id: string) { return giveItem(own(id)); }
 // ---- floating labels (tools/hudcheck.mjs): a floater and a damage number at the same point must not overlap
 export { floatText } from "../../fx";
 export { damageNumber } from "../combat/feedback";
+// ---- item cell labels (tools/screens6.mjs): every item's short label fits a cell band and a quick-slot band
+export { ITEMS } from "../loot/tables";
+export { shortName } from "../loot/shortnames";
+export { HEALS } from "../combat/weapons";

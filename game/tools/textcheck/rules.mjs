@@ -17,6 +17,7 @@ export const FIX_CLASS = {
   graphemes: "Split at a writer-approved beat boundary",
   preservation: "Restore every authored paragraph in its original order",
   render: "Reflow the actual panel without clipping text or hiding controls",
+  "ui-budget": "Cut it: buttons 3 words, labels 4, hints 10, cell labels 2 words and 11 characters (no font shrink)",
 };
 
 export function checkEntry(entry) {

@@ -267,6 +267,9 @@ export function lootPad(n: PadNav) {
   }
   if (n.second && at) cardButton(':not([data-act="primary"]):not([data-act="drop"])');
   if (n.drop && at) cardButton('[data-act="drop"]');
+  // with the pad the card always describes the focused cell (a move or a take can leave nothing pinned)
+  const el = document.activeElement as HTMLElement | null;
+  if (el?.dataset.src && L.root?.contains(el) && !L.moving) pin(el);
 }
 /** B: put the moving item back, leave a gun's parts row, else close */
 function back(at: Src | null) {

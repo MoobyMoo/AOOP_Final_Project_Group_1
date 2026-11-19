@@ -5,6 +5,7 @@ import { checkEntry, validateAllowlist, FIX_CLASS } from "./textcheck/rules.mjs"
 import { scanSource } from "./textcheck/source.mjs";
 import { loadModule } from "./ux-bundle.mjs";
 import { renderCheck } from "./textcheck/render.mjs";
+import { CHROME_FILES, checkChrome } from "./textcheck/chrome.mjs";
 
 const flags = new Set(process.argv.slice(2));
 for (const flag of flags) {
@@ -63,6 +64,8 @@ for (const block of corpus.blocks) {
       detail: `Pagination changed authored text: ${displayed}` });
   }
 }
+// UI v6 phase 2: the budgets for the chrome of the screens it owns (tools/textcheck/chrome.mjs)
+for (const path of CHROME_FILES) issues.push(...checkChrome(path, await readFile(path, "utf8")));
 const exemptions = new Set(allowed.map((item) => `${item.id}:${item.rule}`));
 const failures = issues.filter((item) => !exemptions.has(`${item.id}:${item.rule}`));
 for (const item of allowed) {

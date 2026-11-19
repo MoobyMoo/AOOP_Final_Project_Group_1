@@ -23,6 +23,8 @@ export type Intent = {
   quick: number;
   /** cancel the timed action (reload, heal, putting gear on) */
   cancel: boolean;
+  /** the vault's job log from the pad (the keyboard's Tab is a keydown listener in home/bunker.ts) */
+  jobs?: boolean;
 };
 /** menu navigation from the controller, edges with key-repeat (the pause screen; focus everywhere is phase 3) */
 export type PadNav = {
@@ -186,6 +188,7 @@ export class Input {
       reload: this.hit("reload"), heal: this.hit("heal"), map: this.hit("map"), inv: this.hit("pack"),
       mini: this.hit("mini"), swap1: this.hit("gun1"), swap2: this.hit("gun2"), esc: this.hit("menu"),
       wheel: this.hit("swap") ? 1 : 0, quick, cancel: this.hit("cancel"),
+      jobs: this.pad.hit(buttonIndex(binding("jobs").pad)),
     };
     if (usingPad) {
       const r = this.pad.right;

@@ -7,7 +7,7 @@ import { itemDef } from "./raidloot";
 
 export const SHORT: Readonly<Record<string, string>> = {
   banana: "Bananas", golden_banana: "Gold Nana", sunset_mango: "Mango", brass_compass: "Compass", banana_idol: "Idol",
-  smoothie: "Smoothie", bandage: "Bandage", firstaid: "First Aid", boomerang: "Boomerang",
+  smoothie: "Smoothie", bandage: "Bandage", firstaid: "First Aid", boomerang: "Boomerang", honey_pot: "Honey",
   ammo45: ".45 Ammo", ammo_rifle: "Rifle Ammo", ammo_shell: "Shells", ammo_sniper: "Sniper", ammo_plasma: "Plasma",
   radio_key: "Radio Key", factory_parts: "Proto Parts", cutlass: "Cutlass", plantation_seal: "Seal", hide: "Hide",
   banana_notes: "Banknotes", paper: "Paper", ink: "Ink", premium_bunch: "Premium", machine_parts: "Parts",

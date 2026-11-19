@@ -118,3 +118,13 @@ test("pagination preserves every authored paragraph in order", async () => {
   }
   assert.deepEqual(changed, [], "Pagination must preserve authored text, including initials and abbreviations");
 });
+
+test("UI v6 chrome budgets: buttons 3 words, labels 4, hints 10, cell labels 2 words", async () => {
+  const { checkChrome } = await import("./textcheck/chrome.mjs");
+  const over = checkChrome("src/game/ui/loot-card.ts", 'x = `<button class="v6-btn">Take every single item</button>`;\n'
+    + 'say("This sentence explains far too much about what the layout already shows");\n  row("A long row label here", 1);');
+  assert.deepEqual(over.map((issue) => issue.detail.split(" ")[0]), ["button", "label", "hint"]);
+  const fine = checkChrome("src/game/ui/loot-card.ts", 'x = `<button class="v6-btn">Take all</button>`; say("Pack full"); row("Worth", 1);');
+  assert.equal(fine.length, 0);
+  assert.equal(checkChrome("src/game/loot/shortnames.ts", '  banana: "Banana Bunch Big",').length, 1);
+});

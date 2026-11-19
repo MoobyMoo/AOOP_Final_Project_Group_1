@@ -4,6 +4,10 @@
 // at rest, right-stick aim, the light aim assist, fire, reload, dash, a quick slot, the pause screen with the pad,
 // the loot screen's B and Y, and a short raid played with the pad only (a still dummy knocked out with stick aim and
 // the trigger, the nearest crate walked to and looted, then Give up the raid from the pause menu).
+// UI v6 phase 2, every new screen with the pad only: the Tab screen (focus by d-pad with its card, X move, RT drop,
+// A wear, A into a gun's parts and B out, LB and RB through Jobs and Map), the loot screen (A takes the focused item),
+// the vault's dialogue (Y skips, the d-pad reaches Take the job, A takes it, B closes), the vault's job log (View,
+// RB to Notes, B) and the payout slip (A, A).
 //   DIST=/tmp/bv-build BASE=http://bv.localhost node --import ./tools/routed.mjs tools/padtest.mjs [--shots DIR]
 import { chromium } from "playwright-core";
 const BASE = process.env.BASE ?? "http://bv.localhost";
@@ -148,6 +152,122 @@ const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: `${SHOTS
   await tap(p, 1);
   log(await until(p, () => !document.querySelector(".lv"), null, 1000), "B closes the loot screen");
   log(!errs.length, "no console errors (quiet beach)", errs.join(" | "));
+  await p.close();
+}
+
+// ================================================================ phase 2: the Tab and loot screens with the pad only
+{
+  const { p, errs } = await page("raid&dev&fresh&notutorial&peace&nofauna", 1280, 800);
+  const dbg = () => G(p, () => window.__ui.lootDebug());
+  const card = () => G(p, () => document.querySelector(".lv-card h3")?.textContent ?? null);
+  await G(p, () => {
+    const u = window.__ui, g = window.__G;
+    u.clearPack();
+    for (const id of ["leaf_vest", "brass_compass", "bandage", "banana"]) g.pack.push(u.own(id));
+    u.hud.pack();
+  });
+  await tap(p, 8); // View: the pack (the binding "Open pack")
+  log(await until(p, () => !!document.querySelector(".lv"), null, 1500), "View opens the Tab screen");
+  log((await dbg()).sel === "pack:0" && (await card()) === "Banana-Leaf Vest", "the pad starts on the first item with its card",
+    JSON.stringify({ sel: (await dbg()).sel, card: await card() }));
+  await tap(p, 15);
+  log((await dbg()).sel === "pack:1" && (await card()) === "Brass Compass", "the d-pad moves the focus and the card follows",
+    String(await card()));
+  await tap(p, 2); // X: pick it up
+  log((await dbg()).moving === "pack:1", "X picks the item up to move it");
+  await tap(p, 14); await tap(p, 0); // left, A: put it down there
+  log(await until(p, () => window.__ui.itemType(window.__G.pack[0] ?? "") === "brass_compass", null, 1000),
+    "A puts it down: the compass moved to the first slot");
+  const n0 = await G(p, () => window.__G.pack.length);
+  await tap(p, 7); // RT on the focused compass: drop
+  log(await until(p, (n) => window.__G.pack.length === n - 1 && !window.__G.pack.some((i) => i.startsWith("brass_compass")), n0, 1000),
+    "RT drops the focused item");
+  await tap(p, 0); // A on the vest (now first): wear it
+  log(await until(p, () => (window.__G.gear.body ?? "").startsWith("leaf_vest"), null, 4000), "A wears the vest");
+  await tap(p, 12); await tap(p, 12); // up, up: from the pack into the equipment row, Gun 1
+  log((await dbg()).sel === "gun:0", "the d-pad climbs into the equipment row", String((await dbg()).sel));
+  await tap(p, 0);
+  log(await until(p, async () => (window.__ui.lootDebug().focus ?? "").startsWith("att:0."), null, 800), "A on a gun steps into its parts on the card",
+    String((await dbg()).focus));
+  await tap(p, 1);
+  log((await dbg()).focus === "gun:0" && !!(await G(p, () => document.querySelector(".lv"))), "B steps back out to the gun, the screen stays");
+  await shot(p, "pad-tab");
+  await tap(p, 5); // RB: Jobs
+  log(await until(p, () => !!document.querySelector(".mb3-page .jlog6") && !document.querySelector(".lv"), null, 1000), "RB switches to the Jobs tab");
+  await tap(p, 5);
+  log(await until(p, () => !!document.querySelector(".mv3"), null, 1500), "RB again: the Map");
+  log(await G(p, () => !document.querySelector(".mb3-page")), "the d-pad up of the menus never opened or closed the map itself");
+  await tap(p, 4); await tap(p, 4);
+  log(await until(p, () => !!document.querySelector(".lv"), null, 1500), "LB, LB: back to the Pack");
+  await tap(p, 1);
+  log(await until(p, () => !document.querySelector(".lv, .mb3-page, .mv3"), null, 1000), "B closes the menu");
+  // the loot screen: walk the focus into the container and take one item with A
+  await G(p, () => window.__ui.crate("medical", ["bandage", "brass_compass"]));
+  await until(p, () => window.__ui.lootDebug().them.length > 0 && !window.__ui.lootDebug().them.includes("?"), null, 12000);
+  for (let k = 0; k < 8 && !((await dbg()).focus ?? "").startsWith("them:"); k++) await tap(p, 15);
+  const took = await G(p, () => window.__ui.lootDebug().them.length);
+  log(((await dbg()).focus ?? "").startsWith("them:"), "the d-pad crosses into the container", String((await dbg()).focus));
+  await tap(p, 0);
+  log(await until(p, (n) => window.__ui.lootDebug().them.length === n - 1, took, 1500), "A takes the focused item");
+  await tap(p, 1);
+  log(!errs.length, "no console errors (Tab and loot with the pad)", errs.join(" | "));
+  await p.close();
+}
+
+// ================================================================ phase 2: the vault's dialogue, job log and payout slip
+{
+  const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
+  const errs = [];
+  await p.addInitScript(SHIM);
+  await p.goto(`${BASE}/blank`);
+  await G(p, () => {
+    localStorage.clear();
+    localStorage.setItem("bv_g1", JSON.stringify({ lookDone: true, money: 400, salMovedIn: true,
+      base: { v: 1, next: 5, tokens: {}, items: [{ uid: 1, def: "fence", x: -13, z: -12, r: 0 },
+        { uid: 3, def: "sal", x: 10, z: -12, r: 0 }, { uid: 4, def: "radio", x: -9, z: -6, r: 1 }] },
+      quests: { intro: true, tutorial: "skipped", done: ["barney_welcome", "sal_roadmap", "sal_office", "sal_supplies", "radio_static"],
+        active: [], tracked: null, unlocks: ["flag:salMovedIn"], notes: ["note_guard_log"], seen: ["line:sal-counts", "arrive:fence", "arrive:sal", "arrive:radio"], progress: {} } }));
+  });
+  p.on("pageerror", (e) => errs.push(String(e)));
+  p.on("console", (m) => { if (m.type() === "error") errs.push(m.text()); });
+  await p.goto(`${BASE}/game.html?dev`);
+  await p.waitForFunction(() => window.__G?.scene === "bunker" && window.__g?.home, null, { timeout: 120000 });
+  await p.waitForTimeout(1500);
+  const sal = await G(p, () => window.__g.home.stations().find((s) => s.id === "sal"));
+  await G(p, ([x, z]) => window.__g.home.pos.set(x, 0, z + 1.6), [sal.x, sal.z]); // setup: stand at his desk
+  await p.waitForTimeout(400);
+  await tap(p, 0);
+  log(await until(p, () => !!document.querySelector(".panel.npc .talk-sub"), null, 2000), "A talks to Sal: the subtitle and his card");
+  await tap(p, 3); // Y: skip to the last page
+  log(await until(p, () => document.querySelector(".panel.npc .npc3-lines")?.dataset.state === "end", null, 1500), "Y skips his lines to the end");
+  await tap(p, 0); // A with nothing focused: the card's one thing to do
+  log(await G(p, () => document.activeElement?.dataset?.a === "q:accept:sal_payroll"), "A lands on Take the job",
+    await G(p, () => document.activeElement?.textContent ?? ""));
+  await tap(p, 13);
+  const below = await G(p, () => document.activeElement?.textContent ?? "");
+  await tap(p, 12);
+  log(!/Take the job/.test(below) && await G(p, () => document.activeElement?.dataset?.a === "q:accept:sal_payroll"),
+    "the d-pad moves off it and back", below.slice(0, 30));
+  await shot(p, "pad-talk");
+  await tap(p, 0);
+  log(await until(p, () => window.__G.save.quests.active.includes("sal_payroll"), null, 1500), "A takes the job");
+  await tap(p, 1);
+  log(await until(p, () => !document.querySelector("#ui > .panel"), null, 1000), "B closes the dialogue");
+  await p.waitForTimeout(300);
+  await tap(p, 8); // View: the job log in the vault
+  log(await until(p, () => /Foreman's Payroll/.test(document.querySelector(".panel.qlog")?.textContent ?? ""), null, 1500), "View opens the vault's job log",
+    await G(p, () => JSON.stringify({ panel: document.querySelector("#ui > .panel")?.className ?? null, scene: window.__G.scene })));
+  await tap(p, 5);
+  log(await until(p, () => document.querySelector(".panel.qlog")?.dataset.part === "notes", null, 1000), "RB: Notes");
+  await tap(p, 13);
+  log(await G(p, () => !!document.activeElement?.closest(".jlog6")), "the d-pad focuses a note");
+  await tap(p, 1);
+  log(await until(p, () => !document.querySelector("#ui > .panel"), null, 1000), "B closes the log");
+  await G(p, () => window.__ui.slip(false));
+  await until(p, () => !!document.querySelector(".panel.result .slip6"), null, 2000);
+  await tap(p, 0); await tap(p, 0);
+  log(await until(p, () => !document.querySelector(".panel.result"), null, 1500), "A, A: Continue closes the payout slip");
+  log(!errs.length, "no console errors (vault screens with the pad)", errs.join(" | "));
   await p.close();
 }
 
