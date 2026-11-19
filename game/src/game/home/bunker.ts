@@ -10,7 +10,8 @@ import { recoverSurvival } from "../core/survival";
 import { completeUse, usefulConsumable } from "../core/consumables";
 import { FOODS } from "../core/survival-data";
 import { survivalHtml, updateSurvivalHud } from "../ui/survival-hud";
-import { prefs } from "../ui/settings";
+import { prefs } from "../core/prefs";
+import { bindsTo } from "../core/bindings";
 import { clearCapsules } from "../render/cutout";
 import { restoreSky } from "../world/buildings";
 import { SUN, BOUNCE } from "../render/stage";
@@ -274,16 +275,16 @@ function trackerTick(dt: number) {
   if (!el) { el = document.createElement("div"); el.className = "q3-track home"; ui.appendChild(el); }
   if (el.innerHTML !== html) el.innerHTML = html; el.style.display = html ? "" : "none";
 }
-// Tab or J: the job log (the raid's Tab screen shows the same log beside your pack)
+// Job log (Tab by default; the raid's Tab screen shows the same log beside your pack). J used to open it too, but J is
+// also Shoot's alternate, so it now belongs to Shoot alone (UI v6 build)
 addEventListener("keydown", (e) => {
-  const k = e.key.toLowerCase();
-  if ((k !== "tab" && k !== "j") || e.repeat || G.scene !== "bunker" || G.bot || launching || buildOpen() || lootOpen()) return;
+  if (!bindsTo(e.code, "jobs") || e.repeat || G.scene !== "bunker" || G.bot || launching || buildOpen() || lootOpen()) return;
   if (arrivalPlaying()) return; // the job log waits for a move-in scene
   e.preventDefault();
   if (panel?.classList.contains("qlog")) { closePanel(); sfx("ui"); } else if (!panel) { openQuestLog(); sfx("ui"); }
 });
 addEventListener("keydown", (e) => {
-  if (e.key.toLowerCase() !== "b" || e.repeat || G.scene !== "bunker" || G.bot || launching) return;
+  if (!bindsTo(e.code, "build") || e.repeat || G.scene !== "bunker" || G.bot || launching) return;
   if (arrivalPlaying()) return; // someone is moving in: build mode waits for the scene (it would freeze it)
   if (buildOpen()) closeBuild(); else if (!panel && !lootOpen()) openBuildMode();
 });

@@ -3,6 +3,7 @@ import { beatFov, resetCameraBeat } from "../render/camerabeat";
 import * as THREE from "three";
 import { heroSwim } from "../actors/hero-water";
 import { resetHeroSwim } from "../actors/swimhero";
+import { resetStickAim } from "../actors/stickaim";
 import { G, V } from "./state";
 import { groundHeight, standHeight } from "../world/terrain";
 import { resetRaidColliders, walkable, isUnder } from "../world/grid";
@@ -152,6 +153,7 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   for (const c of raidScene.children) if (!before.has(c)) c.userData.perRaid = true;
   resetHandling();
   resetHeroSwim();
+  resetStickAim();
   hud.build();
   buildMinimap();
   resetTrail();

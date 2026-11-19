@@ -9,6 +9,8 @@
 // the settlement record (main.ts storyRaidEnd), so a reload can never credit it twice.
 import * as THREE from "three";
 import { G, flat, type Crate } from "../core/state";
+import { glyphs } from "../core/bindings";
+import { legacyCap } from "../ui/glyphs";
 import { hud } from "../ui/hud";
 import { lootHooks } from "../ui/lootview";
 import { commitSave } from "../core/save";
@@ -266,12 +268,21 @@ lootHooks.side = () => G.scene === "raid" ? `${BRK}<header class="lv-head"><h2>J
 function buildTracker() {
   const layer = document.querySelector("#ui .ui-ref.h3"); if (!layer) return;
   layer.querySelector(".q3-track")?.remove();
-  const el = document.createElement("div"); el.className = "q3-track raid shade"; layer.appendChild(el); updateTracker();
+  const el = document.createElement("div"); el.className = "q3-track raid v6-capsule"; layer.appendChild(el);
+  shownTrack = "";
+  updateTracker();
 }
+let shownTrack = "";
+/** the tracker's key labels become caps from the live bindings (ui/glyphs.ts); redrawn only when the text or the
+ *  bindings/device change */
 function updateTracker() {
   const el = document.querySelector<HTMLElement>("#ui .q3-track.raid"); if (!el) return;
   const html = trackerHtml(G.save, raidCtx());
-  if (el.innerHTML !== html) el.innerHTML = html; el.style.display = html ? "" : "none";
+  const key = `${glyphs.version}|${html}`;
+  if (key === shownTrack) return;
+  shownTrack = key;
+  el.innerHTML = html.replace(/<kbd>([^<]+)<\/kbd>/g, (_m, k: string) => legacyCap(k));
+  el.style.display = html ? "" : "none";
 }
 
 // ---------------------------------------------------------------- the Keeper's panel (raid: the world keeps moving)

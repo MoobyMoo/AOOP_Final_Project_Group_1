@@ -28,6 +28,8 @@ import { menuOpened, menuHooks, openPage } from "../ui/menubar";
 import type { Station } from "../home/bunker";
 import { ARRIVAL_ROW_Z, DOOR } from "../home/catalog";
 import { arrivalOf } from "../core/arrivals";
+import { binding } from "../core/bindings";
+import { keyName } from "../ui/glyphs";
 
 type NpcRig = ReturnType<typeof npcRig>;
 type Placed = { id: NpcId; rig: NpcRig; free: boolean; at: THREE.Vector3; yaw: number };
@@ -337,9 +339,9 @@ export function checkWagerWin() {
   if (!w?.won || s.seen.includes(`wager:${w.raid}`)) return;
   s.seen.push(`wager:${w.raid}`); questEvent(G.save, { t: "act", act: "wagerwin" }); save(G.save);
 }
-/** the job log (Tab or J): the menu bar's Jobs or Notes page, as a vault plate */
+/** the job log (Tab by default): the menu bar's Jobs or Notes page, as a vault plate */
 export function openQuestLog(part: "jobs" | "notes" = "jobs") {
-  api?.show(`<header><h2>${part === "jobs" ? "Jobs" : "Notes"}</h2><small>Tab or J</small></header>${questLogHtml(G.save, { part })}`, "qlog");
+  api?.show(`<header><h2>${part === "jobs" ? "Jobs" : "Notes"}</h2><small>${keyName(binding("jobs").key)}</small></header>${questLogHtml(G.save, { part })}`, "qlog");
   const el = document.querySelector<HTMLElement>(".panel.qlog"); if (el) el.dataset.part = part;
   menuOpened(part);
 }

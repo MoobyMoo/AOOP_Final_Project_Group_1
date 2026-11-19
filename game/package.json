@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "test:survival": "rolldown src/game/core/survival.test.ts --file /tmp/bv-survival-test.mjs --platform node --banner \"globalThis.location ??= { search: \\\"\\\" };\" && node /tmp/bv-survival-test.mjs",
+    "test:input": "rolldown src/game/core/input.test.ts --file /tmp/bv-input-test.mjs --platform node && node /tmp/bv-input-test.mjs",
     "textcheck": "node tools/textcheck.mjs --static --strict",
     "textcheck:coverage": "node tools/textcheck.mjs --static --strict --coverage",
     "test:textcheck": "node --test tools/textcheck.test.mjs",

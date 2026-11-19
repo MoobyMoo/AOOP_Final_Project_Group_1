@@ -18,7 +18,7 @@ import { startRaid, stepRaid, renderRaid, buildRaidWorld, raidScene, quitRaid, l
 import { settleDeploy, cancelDeploy, type DeployRequest } from "./core/deployment";
 import { hideCurtain } from "./home/dispatch";
 import { exits, exitStatus } from "./world/props";
-import { initSettings, settingsOpen } from "./ui/settings";
+import { initSettings, pauseNav, settingsOpen } from "./ui/settings";
 import { perf } from "./core/perf";
 import { cullStats, checkFrozen } from "./render/cull";
 import { gfx, gfxState } from "./render/graphics";
@@ -177,12 +177,15 @@ function frame() {
   acc += real; let n = 0;
   while (acc >= STEP && n++ < 8 * TS) {
     G.intent = G.bot ? botTick(STEP) : G.input.read(STEP);
+    if (!G.bot) pauseNav(G.input.nav); // Start opens the pause screen; the pad moves its focus (ui/settings.ts)
     if (settingsOpen()) { acc -= STEP; continue; } // paused under the settings plate: input is read and dropped
     if (G.intent.map && G.scene === "raid") toggleMap();
     if (G.intent.inv && G.scene === "raid") hud.inventory();
     if (hud.invOpen() && G.scene === "raid") Object.assign(G.intent, { fire: false, firePressed: false, ads: false, melee: false, reload: false, roll: false }); // the loot screen takes the mouse and R (sort)
     if (hud.swallowInteract() && G.scene === "raid") Object.assign(G.intent, { interact: false, interactHeld: false }); // E closes an open container; don't reopen it
     if (G.intent.mini && G.scene === "raid") toggleMinimap();
+    hud.actions(G.intent); // quick slots 3-8 and Cancel (ui/hud.ts)
+    if (G.scene === "raid" && !G.bot) hud.padLoot(G.input.nav);
     if (G.intent.esc && mapOpen()) toggleMap();
     if (G.scene === "raid") { interpSnap(); if (G.hitStop > 0) G.hitStop -= STEP; else { if (mapOpen() || menuPageOpen() || storyPanelOpen()) neutral(); stepRaid(STEP); } }
     else if (G.scene === "bunker") stepBunker(STEP);

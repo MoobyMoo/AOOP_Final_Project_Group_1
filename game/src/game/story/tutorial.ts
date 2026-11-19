@@ -34,6 +34,7 @@ import { floatText } from "../../fx";
 import { esc, logRadio } from "./dialogue";
 import { guide, type Guidance, type GuideCtx } from "./guidance";
 import { portrait } from "./portrait";
+import { legacyCap } from "../ui/glyphs";
 
 // ---------------------------------------------------------------- the card (one action at a time; <kbd> keys)
 /** what Dial says on the radio when a raid step starts (the first raid only). Flavour in Barney's voice, never a second
@@ -52,17 +53,17 @@ export const tutorialHintOpen = () => !!hint && hint.classList.contains("on");
 
 function hintEl(layer: Element) {
   if (hint && hint.parentElement !== layer) { hint.remove(); hint = null; }
-  if (!hint) { hint = document.createElement("div"); hint.className = "tut3 plate"; layer.appendChild(hint); hintFor = ""; }
+  if (!hint) { hint = document.createElement("div"); hint.className = "tut3"; layer.appendChild(hint); hintFor = ""; }
   return hint;
 }
-/** the card's words: the step, and the one action story/guidance.ts gives for it (the ride back after a bonk) */
-function cardHtml(step: QuestDef, g: Guidance) {
+/** the card's words (mockup "Barney's tip"): who and which step, the step's name, and the one action
+ *  story/guidance.ts gives for it with its key from the live bindings (the ride back after a bonk) */
+function cardHtml(step: QuestDef, g: Guidance, raid: boolean) {
   const i = TUTORIAL.indexOf(step), img = portrait("barney");
   const face = img ? `<img src="${img}" alt="">` : "B";
-  const key = g.key ? ` <kbd>${esc(g.key)}</kbd>` : "";
+  const key = g.key ? ` ${legacyCap(g.key, raid ? "raid" : "vault")}` : "";
   const count = g.count ? ` <b class="num">${g.count.have}/${g.count.need}</b>` : "";
-  const brk = `<i class="brk tl"></i><i class="brk tr"></i><i class="brk bl"></i><i class="brk br"></i>`;
-  return `${brk}<span class="tut3-face">${face}</span><span class="tut3-t">` +
+  return `<span class="tut3-face">${face}</span><span class="tut3-t">` +
     `<small>Uncle Barney · step ${i + 1} of ${TUTORIAL.length}</small><b>${esc(step.title)}</b>` +
     `<span>${esc(g.action)}${key}${count}</span></span>`;
 }
@@ -79,7 +80,7 @@ function updateHint(dt: number, busy: boolean, ctx: GuideCtx) {
   if (sig !== hintFor) {
     // a new action shows the card again (sequential steps: open the crate, then take something)
     hintFor = sig; shownT = 10; idleT = 0;
-    el.innerHTML = cardHtml(step, g);
+    el.innerHTML = cardHtml(step, g, raid);
     el.dataset.purpose = g.purpose;
   }
   // shown when an action starts (10 s), hidden while busy, back after 14 s without progress

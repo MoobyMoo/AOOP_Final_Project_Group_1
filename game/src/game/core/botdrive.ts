@@ -284,5 +284,11 @@ export function botTick(dt: number): Intent {
     const p = aimTmp.set(b.aim[0], b.aimY ?? G.pp.y + 1, b.aim[1]).project(G.stage.camera);
     aimNdc = { x: p.x, y: p.y };
   }
-  return { move: { x: mx / Math.max(1, l), z: mz / Math.max(1, l) }, aimNdc, fire: !!b.fire, firePressed: !!b.fire, ads: false, sprint: false, melee: !!b.melee, roll: !!b.roll, interact: !!b.interact, interactHeld: !!b.interact, map: false, inv: false, mini: false, reload: !!b.reload && !b.melee && !b.roll && !b.heal, heal: !!b.heal, swap1: b.swap === 1, swap2: b.swap === 2, swap3: false, esc: false, wheel: 0 };
+  return {
+    move: { x: mx / Math.max(1, l), z: mz / Math.max(1, l) }, aimNdc, aimStick: null,
+    fire: !!b.fire, firePressed: !!b.fire, ads: false, sprint: false, melee: !!b.melee, roll: !!b.roll,
+    interact: !!b.interact, interactHeld: !!b.interact, map: false, inv: false, mini: false,
+    reload: !!b.reload && !b.melee && !b.roll && !b.heal, heal: !!b.heal, swap1: b.swap === 1, swap2: b.swap === 2,
+    esc: false, wheel: 0, quick: -1, cancel: false,
+  };
 }

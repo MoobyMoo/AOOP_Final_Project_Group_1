@@ -14,7 +14,6 @@ canvas{display:block;width:100vw;height:100vh;cursor:none}
 kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;margin:0 2px;border-radius:5px;background:rgba(255,246,228,.9);color:var(--ink);font:800 11px/1 var(--body);text-shadow:none;vertical-align:1px}
 .emo{line-height:1}.ico{display:block;object-fit:contain}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
-.floater{position:fixed;transform:translate(-50%,-50%);font:800 18px/1 var(--body);pointer-events:none;-webkit-text-stroke:4px rgba(20,14,18,.85);paint-order:stroke fill;white-space:nowrap;z-index:5}
 .fade{position:fixed;inset:0;background:#120c08;opacity:0;pointer-events:none;transition:opacity .35s;z-index:20}.fade.on{opacity:1}
 /* the HUD layer sits above world-anchored text: the floaters (fx.ts, body, z 5) drew over the open pack and the bunker panels */
 #ui{z-index:6}

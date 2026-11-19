@@ -2,7 +2,8 @@
 // menu, inventory with its weight under it, character, quests, map, keys, notes; the open one in a filled circle).
 // Ours, in the ui3 suit: Pack (the Tab screen, your load under it), Jobs, Map and Notes in a raid; Jobs and Notes in
 // the vault's job log. Every menu screen reports itself here when it opens or closes; opening one closes the others,
-// so the bar switches screens in place. The keys stay as they were: Tab the pack, M the map, J the vault's job log.
+// so the bar switches screens in place. The keys come from the action map (core/bindings.ts): Tab the pack and the
+// vault's job log, M the map.
 // The raid's Jobs and Notes pages live here too (a ledger plate; their HTML comes from story/raid.ts).
 import { G } from "../core/state";
 import { sfx } from "../core/audio";
