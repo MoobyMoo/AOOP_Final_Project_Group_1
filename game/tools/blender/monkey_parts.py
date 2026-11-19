@@ -451,12 +451,11 @@ def front(surf, style):
         # piped edge of the V neck
         m.add(plate(surf, [(0.008, 0.668), (0.05, 0.662), (0.158, 0.94), (0.112, 0.968)], 2, 6, 0.014, "suit2", edge=0.2).both())
         m.add(_buttons(surf, [(0.0, 0.63), (0.0, 0.585), (0.0, 0.54)], 0.016))
-    elif style in ("open", "tux"):
+    elif style == "tux":
+        return _buttons(surf, [(0, 0.63)], 0.019)
+    elif style == "open":
         shirt = plate(surf, [(-0.1, 0.536), (0.1, 0.536), (0.118, 0.965), (-0.118, 0.965)],
                       5, 6, 0.007, "shirt", edge=0.08)
-        if style == "tux":
-            from tux import dinner_front
-            return dinner_front(surf, shirt, _buttons(surf, [(0, 0.63)], 0.016))
         m.add(shirt)
         m.add(plate(surf, [(0.082, 0.534), (0.168, 0.534), (0.182, 0.915), (0.098, 0.972)], 3, 7, 0.02, "suit2", edge=0.14,
                     bow=lambda s, t: (0.022 * math.sin(math.pi * t) * (s - 0.3), 0)).both())
