@@ -72,7 +72,7 @@ for name, names in jobs:
     if not r["pass"]:
         fails += 1
         print(f"[qa] FAIL {root.name}: " + " | ".join(r["errors"][:int(os.environ.get("QA_MAX", "6"))]))
-dst = os.path.join(os.path.dirname(os.path.abspath(__file__)), "qa")
+dst = os.environ.get("QA_OUT") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "qa")      # QA_OUT: a scratch report while authoring
 os.makedirs(dst, exist_ok=True)
 json.dump(out, open(os.path.join(dst, group + ".json"), "w"), indent=1)
 print(f"[qa] {group}: {len(out['assets']) - fails}/{len(out['assets'])} pass")

@@ -673,3 +673,101 @@ stroke's thickness in a three-step cycle and roots every stroke inside the board
 so a painted band needs its own rings. A rock that stands in water needs an underside: a hemisphere stops at the
 waterline and shows as a floating lens through the sea. Check a wide shot's frame by projecting the model's points
 with the shot's camera before choosing where a landmark stands.
+
+## The demo landmarks (`build/landmarks_demo.py`, in the `landmarks` group)
+
+The four tall pieces of `research/look/boss/ASSETS_NEEDED.md` "Demo landmarks". `world/dress.ts` already swaps each
+code stand-in for the kit asset of the same name, so they show as soon as the file loads.
+
+```
+B=/home/moo/.local/bin/blender
+$B -b --factory-startup --python-exit-code 1 --python tools/blender/build/build.py -- --group landmarks_demo --module landmarks_demo --out /tmp/lm   # these four alone, to a scratch folder (1 s)
+PYTHONHASHSEED=0 $B -b --factory-startup --python-exit-code 1 --python tools/blender/build/build.py -- --group landmarks
+python3 tools/blender/build/keep_committed.py landmarks              # the eleven older pieces go back in bit for bit (their hulls differ run to run)
+python3 tools/blender/build/glb_diff.py HEAD:public/models/build/landmarks.glb public/models/build/landmarks.glb
+python3 tools/blender/build/merge_manifest.py
+$B -b tools/blender/build/blend/landmarks.blend --python tools/blender/build/qa.py                                                         # asset QA
+$B -b tools/blender/build/blend/landmarks.blend --python-exit-code 1 --python tools/blender/build/coplanar_check.py -- --strict --only lighthouse,beacon_tower,water_tower,sos_mast
+node tools/blender/build/coplanar_glb.mjs public/models/build/landmarks.glb && node tools/blender/build/check_pieces.mjs landmarks
+MONKEY_BLEND=tools/blender/build/monkey.blend $B -b tools/blender/build/blend/landmarks.blend --python-exit-code 1 -P tools/blender/build/piece_review.py -- /tmp/lm_shots
+python3 tools/blender/build/piece_sheet.py /tmp/lm_shots research/look/level/assets                                                        # one sheet a piece
+```
+
+| Asset | Tris | Footprint, height | Nodes | Notes |
+|---|---|---|---|---|
+| `lighthouse` | 1,602 | 3.3 across, top at 11.97 | `lamp` (emissive: the glass), `col` | The door faces three.js -z (landward at yaw 0). Three windows climb the south-west side |
+| `beacon_tower` | 1,638 | 3.0 square at the feet, flame tip 9.1, flag staff 9.62 | `fire` (emissive: the flames; its origin is the glow point in the basket), `flag`, `col` | Girts, braces and the ladder start 1.9 u up: you walk under it. The coals are a static emissive mesh |
+| `water_tower` | 1,918 | legs 4.0 apart, roof 4.76 across, top at 10.98 | `col` | THRIFT &TRUST faces south-south-west. Ladder at three.js (1.95, 0), the pipe's foot at (-1.55, 0.6) |
+| `sos_mast` | 886 | pole 0.3; the stones cover 4.4 x 1.9, at most 0.22 high | `flag` (the shirt: its origin is on the mast), `col` | S.O.S is read from three.js +z. The stones are part of the static mesh, walk-over |
+
+`col` is an empty at the origin whose extra `circles` is the collider `map/colliders.ts` already uses, as a flat list
+of x, z, radius in three.js axes. It is not a mesh: the kit loader draws every mesh node. `check_pieces.mjs` holds
+each piece to it: no vertex under 1.8 u stands outside those circles.
+
+**New in the kit.** `Asset.point(name, pos, **extras)` puts custom properties on a point. An `&` in the stroke font.
+`build.py --module M --out DIR` builds one module's pieces to a scratch folder. `QA_OUT=DIR` sends `qa.py`'s report
+there. `keep_committed.py <group>` is the README's graft recipe turned round for a build that adds pieces.
+`piece_review.py` and `piece_sheet.py` shoot any kit piece alone: the real gameplay frame, the same angle through a
+long lens, a low 3/4.
+
+**QA habits that bit here.** A rung turned a fraction of a degree against a leaning rail reads as coplanar to the
+strict gate (it compares plane offsets): build rails and rungs as boxes in one frame. A stroke that crosses itself
+(`&`) is one ribbon on one plane: split it in two so each gets its own lift. Stones laid in a line count as floating
+unless each one overlaps the next: space them by less than a four-sided stone's inner radius, twice.
+
+## The Rum Runners' ship at anchor (`build/rum_ship.py`, in the `factions` group)
+
+`prop_rum_ship`, to `research/look/boss/ASSETS_NEEDED.md` "The Rum Runners' ship at anchor". Built, gated and shot
+like the landmarks above (`build.py --module rum_ship --out DIR` for the ship alone; `keep_committed.py factions`
+after the group build: the seven older faction pieces stay bit-identical). `factions/gate.sh` covers it through
+`factions/check_glb.mjs`; `build/check_pieces.mjs factions` holds its size and origin.
+
+| | |
+|---|---|
+| Size | 15.77 long (bowsprit tip at three.js z 8.54, rudder at -7.23), 4.46 in the beam, masthead 8.74 above the waterline, keel 0.9 under it. 2,824 triangles |
+| Origin | amidships on the waterline, the bow at +z in three.js. The camera's side at the spec's yaw 1.05 is port (three.js -x) |
+| Deck | level planks at y 1.0 (extra `deck`); bulwarks 1.0 high amidships, 1.42 at the bow, 1.2 at the stern; a 1.4 u gap in the port bulwark, z -1.0 to -2.4 in three.js (point `gangplank`); point `helm` where the helmsman stands |
+| `flag` | the red pennant, pivot on the mast at y 8.36. Turn it about y |
+| `sail` | boom, gaff and mainsail as one node, pivot on the mast at the boom (y 2.9). Sway it about y; the tan patch is one panel of the cloth |
+| `anchor_line` | the cable from the port bow hawse (y 1.37) down and forward to y -0.83, under the water at every point of the swell; pivot at the hawse |
+| `lantern` | the stern lantern's glass on `emissive` (the only emissive mesh), pivot at its centre. Its iron cage is static |
+| `ensign` | the crew's black flag (the longboat's skull over crossed bananas) on a staff on the cabin roof, pivot on the staff. Not in the spec's node list: flap it like the pennant, or leave it |
+
+**QA habits that bit here.** A wall built as a loft of rectangles needs its end caps wound against the side quads, or
+QA reports inconsistent winding. Deck planks that run to the transom share its plane: stop them inside the taffrail.
+A rudder whose top is level with the deck is coplanar with it where they overlap.
+
+## The Foreman's props (`build/g_boss.py`, the new group `boss`)
+
+The "Props" table of `research/look/boss/ASSETS_NEEDED.md` (on `lead/merge-boss`), without `molasses_puddle`, which
+stays procedural. One family: dark green steel and rails, amber paint. **The group is not loaded yet:** add `"boss"` to
+`BUILD_GROUPS` in `src/game/world/kit_build.ts` and the assets resolve through `asset()`. It has no hulls, so
+`boss.glb` rebuilds byte-identical; it is in `build_all.sh` and `qa_all.sh`.
+
+```
+B=/home/moo/.local/bin/blender
+$B -b --factory-startup --python-exit-code 1 --python tools/blender/build/build.py -- --group boss     # -> public/models/build/boss.glb + blend/boss.blend
+python3 tools/blender/build/merge_manifest.py
+$B -b tools/blender/build/blend/boss.blend --python tools/blender/build/qa.py
+$B -b tools/blender/build/blend/boss.blend --python-exit-code 1 --python tools/blender/build/coplanar_check.py -- --strict
+node tools/blender/build/coplanar_glb.mjs public/models/build/boss.glb && node tools/blender/build/check_pieces.mjs boss
+MONKEY_BLEND=tools/blender/build/monkey.blend GORILLA_BLEND=tools/blender/build/gorilla.blend $B -b tools/blender/build/blend/boss.blend --python-exit-code 1 -P tools/blender/build/piece_review.py -- /tmp/boss_shots
+python3 tools/blender/build/piece_sheet.py /tmp/boss_shots research/look/level/assets
+```
+
+| Asset | Tris | Footprint, height | Nodes | Notes |
+|---|---|---|---|---|
+| `molasses_drum` | 910 | 0.89 across, 1.06 | `lid` (origin at its centre, y 1.005) | MOLASSES twice round it, a letter to a facet. Stands in for `barrel_rust` at 1.15: this one is drawn at scale 1 |
+| `molasses_drum_burst` | 982 | 2.08 x 1.56, 1.05 | none | Same origin as the drum: swap in place. The split and the ooze face west-south-west (three.js -x, +z), the lid leans on the north-east side |
+| `crate_thrown` | 715 | 1.26 x 1.01, 0.91 | point `center` (0, 0.41, 0) | `crate_wood`'s size. Origin on the ground like every kit crate: spin it about `center` |
+| `crate_thrown_cracked` | 924 | 1.34 x 1.18, 0.92 | point `center` | The landed state: same origin and box |
+| `crate_debris` | 240 | 1.69 x 1.60, 0.28 | `piece0..7` (seven boards and a post, each node's origin at its own middle) | A static wisp of straw under them. The pieces rest in a heap; fling them from the origin and let them settle here |
+| `sandbags_burst` | 764 | 2.82 x 1.90, 0.38 | none | The `sandbags` line (along x), slumped: nothing stands higher than 0.38 |
+| `walkie_talkie` | 208 | 0.22 x 0.14, 0.67 | none | Origin at the middle of the grip (the body runs y -0.18 to 0.18, the aerial to 0.49). Aerial +y, speaker +z in three.js: on `sk_hand_R` that is aerial to the thumb side, speaker along the barrel. Kit `matte`, not the character palette |
+| `foreman_ledger` | 238 | 0.45 x 0.57, 0.12 | none | Lies flat, the spine at -x. A kit prop for the KO drop; the loot icon for `note_foreman_tally` still needs an item model in `tools/items` |
+
+**QA habits that bit here.** Wisps of straw laid flat at one level share their top and bottom planes: give each its
+own level and a degree or two of tilt. A board lying nearly flat over one of them is within 6 degrees of it, so the
+strict gate compares their offsets: keep 2 cm between the two undersides. Sand mounds under bags: put the mounds'
+flat undersides well below the bags' flattened ones. A straw bed inside a crate must not top out level with the dark
+interior box.

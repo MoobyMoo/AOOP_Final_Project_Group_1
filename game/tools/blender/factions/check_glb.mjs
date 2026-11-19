@@ -6,7 +6,7 @@
 //   public/models/wearables.glb        tricorn, pirate_bandana, pirate_coat, cutlass (+ the gorilla's pirate_bandana_g,
 //                                      eyepatch_g, and the eyepatch that was already there): one node each at the
 //                                      identity, region + AO in the UV channel, the gorilla fit in the node's extras
-//   public/models/build/factions.glb   prop_longboat, cont_treasure, npc_robot_r1, prop_saucer, cont_alien_pod: the
+//   public/models/build/factions.glb   prop_longboat, cont_treasure, npc_robot_r1, prop_saucer, cont_alien_pod, prop_rum_ship: the
 //                                      parts and points below, the named materials, and every hinge opening the right
 //                                      way under the standard lid rotation (rotation.x = CRATE_LID_OPEN). The story
 //                                      plants' prop_tape_strip and prop_voucher ride in the same file
@@ -72,6 +72,8 @@ const CRATE_LID_OPEN = -1.9;                                   // src/game/world
     npc_robot_r1: { parts: { panel: "matte", eye: "r1_eye" }, points: ["mark", "tape_slot"], hinge: "panel", max: 3000, extras: ["eyeOn"] },
     prop_saucer: { parts: { lights: "saucer_glow" }, points: ["pod", "smoke", "light"], max: 2500 },
     cont_alien_pod: { parts: { lid: "matte", glow: "pod_glow" }, points: ["mark", "voucher_slot"], hinge: "lid", max: 1800 },
+    // the ship at anchor (build/rum_ship.py): its size, origin and nodes are held by build/check_pieces.mjs too
+    prop_rum_ship: { parts: { flag: "matte", sail: "matte", anchor_line: "matte", ensign: "matte", lantern: "emissive" }, points: ["gangplank", "helm"], max: 3501, extras: ["deck", "length", "beam", "draft"] },
   };
   g.scene.updateMatrixWorld(true);
   for (const [name, want] of Object.entries(KIT)) {

@@ -1,6 +1,6 @@
 {
  "group": "factions",
- "glb_bytes": 424824,
+ "glb_bytes": 571276,
  "assets": {
   "prop_longboat": {
    "tris": 1718,
@@ -111,6 +111,29 @@
    "blocksShot": false,
    "tall": false,
    "glow": 1.8
+  },
+  "prop_rum_ship": {
+   "tris": 2824,
+   "parts": [
+    "anchor_line",
+    "ensign",
+    "flag",
+    "lantern",
+    "sail"
+   ],
+   "points": [
+    "gangplank",
+    "helm"
+   ],
+   "footprint": 2.4,
+   "blocksMove": true,
+   "blocksShot": false,
+   "tall": true,
+   "glow": 2.2,
+   "deck": 1.0,
+   "length": 15.7,
+   "beam": 4.5,
+   "draft": 0.9
   }
  }
 }
