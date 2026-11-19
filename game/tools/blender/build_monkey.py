@@ -189,6 +189,8 @@ def slot(n):
 
 for name, ob in PARTS.items():
     occ = [PARTS[d] for d in DEFAULT if slot(d) != slot(name)] + [ob]
+    if name == "front_tux":
+        occ.remove(PARTS["tie_tie"])  # Neckwear is optional. Keep its shadow off the plain dress shirt.
     if name in ("torso_fur", "torso_tee"):
         occ = [o for o in occ if not o.name.startswith(("tie_", "front_"))]
     C.bake_ao([ob], occ, samples=24, strength=1.15)

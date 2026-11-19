@@ -416,7 +416,7 @@ def belly(surf):
     return disc_plate(surf, 0, 0.66, lambda th: 0.2 * (1 + 0.16 * abs(math.sin(th))), 6, lambda x, z, rr: 0.016, "face", sink=0.014, rows=[0, 0.5, 0.94, 1.0])
 
 
-JACKETS = ("two", "double", "vest", "open")
+JACKETS = ("two", "double", "vest", "open", "tux")
 
 
 def _collar(surf):
@@ -451,8 +451,13 @@ def front(surf, style):
         # piped edge of the V neck
         m.add(plate(surf, [(0.008, 0.668), (0.05, 0.662), (0.158, 0.94), (0.112, 0.968)], 2, 6, 0.014, "suit2", edge=0.2).both())
         m.add(_buttons(surf, [(0.0, 0.63), (0.0, 0.585), (0.0, 0.54)], 0.016))
-    elif style == "open":
-        m.add(plate(surf, [(-0.1, 0.536), (0.1, 0.536), (0.118, 0.965), (-0.118, 0.965)], 5, 6, 0.007, "shirt", edge=0.08))
+    elif style in ("open", "tux"):
+        shirt = plate(surf, [(-0.1, 0.536), (0.1, 0.536), (0.118, 0.965), (-0.118, 0.965)],
+                      5, 6, 0.007, "shirt", edge=0.08)
+        if style == "tux":
+            from tux import dinner_front
+            return dinner_front(surf, shirt, _buttons(surf, [(0, 0.63)], 0.016))
+        m.add(shirt)
         m.add(plate(surf, [(0.082, 0.534), (0.168, 0.534), (0.182, 0.915), (0.098, 0.972)], 3, 7, 0.02, "suit2", edge=0.14,
                     bow=lambda s, t: (0.022 * math.sin(math.pi * t) * (s - 0.3), 0)).both())
         m.add(plate(surf, [(-0.096, 0.541), (0.096, 0.541), (0.096, 0.578), (-0.096, 0.578)], 4, 2, 0.021, "dark", edge=0.12, sink=-0.012))        # belt

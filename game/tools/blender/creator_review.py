@@ -48,15 +48,25 @@ def dress():
 
 actor = dress()
 if STYLE == "tux":
-    for azimuth, label in [(0, "Front"), (-28, "Three-quarter"), (180, "Back")]:
+    for azimuth, label in [(0, "Front"), (-28, "Three-quarter   /   open neck"), (180, "Back")]:
+        actor.obs["p_tie_bowtie"].hide_render = azimuth == -28
         actor.rig.rotation_euler.z = math.radians(azimuth)
         F.pose([actor], actor.clip("idle"))
         panel(label, "front", (0, -0.09, 0.84), 3.5, 22)
     actor.rig.rotation_euler.z = 0
-    for clip, moment, focus in [("run", 0.38, (0, -0.09, 1.0)), ("roll", 0.50, (0, 0, 0.80))]:
+    for clip, moment, focus in [("run", 0.38, (0, -0.09, 1.0)), ("roll", 0.40, (0, 0, 0.80))]:
+        actor.rig.rotation_euler.z = math.radians(-55 if clip == "roll" else 0)
         frame = actor.clip(clip, moment)
         F.pose([actor], frame)
         panel(f"{clip.title()}   /   frame {frame}", "q34", focus, 5, 26)
+    actor.rig.rotation_euler.z = 0
+    actor.obs["p_tie_bowtie"].hide_render = True
+    necktie = F.append(F.MONKEY_BLEND, ["p_tie_tie"])["p_tie_tie"]
+    necktie.parent = actor.rig
+    necktie.modifiers[0].object = actor.rig
+    frame = actor.clip("melee", 0.56)
+    F.pose([actor], frame)
+    panel(f"Melee   /   long tie   /   frame {frame}", "q34", (0, -0.12, 0.92), 5, 25)
 else:
     gear = []
     for name in ("shades", STYLE):
@@ -64,19 +74,31 @@ else:
         C.write_uv_and_col(ob, {"hat": "#175469", "lens": "#42305e"})
         gear.append(ob)
     actor.settle()
-    for view in ("mirror", "raid"):
+    for view in ("mirror", "raid", "pixels"):
         for i, name in enumerate(("shades", STYLE)):
             for j, ob in enumerate(gear):
                 ob.hide_render = i != j
             if view == "mirror":
                 panel(f"{name}   /   mirror", "q34", (0, -0.12, 1.43), 3.3, 25)
-            else:
+            elif view == "raid":
                 panel(f"{name}   /   raid crop", "raid", (0, -0.04, 1.29), 40, 2.45)
 
+            else:
+                # Full-size pixel crop from the 24 degree vertical game lens on a 1080p screen.
+                scene.render.resolution_y = 132
+                fov = math.degrees(2 * math.atan(math.tan(math.radians(12)) * 132 / 1080))
+                panel(f"{name}   /   1080p gameplay scale", "raid", (0, -0.04, 1.0), 40, fov)
+
 # Label outside the crop so every pixel of the silhouette stays visible.
-args = ["magick", "montage", "-font", subprocess.check_output(["fc-match", "-f", "%{file}", "sans"], text=True), "-pointsize", "16", "-fill", "#f5f4ec"]
-for path, label in panels:
-    args.extend(["-label", label, path])
-args.extend(["-tile", "3x2" if STYLE == "tux" else "2x2", "-geometry", "+3+5",
-             "-background", "#27353c", str(OUT / f"{STYLE}.png")])
-subprocess.run(args, check=True)
+font = subprocess.check_output(["fc-match", "-f", "%{file}", "sans"], text=True)
+cols = 3 if STYLE == "tux" else 2
+rows = []
+for i in range(0, len(panels), cols):
+    row = str(WORK / f"row-{i}.png")
+    args = ["magick", "montage", "-font", font, "-pointsize", "16", "-fill", "#f5f4ec"]
+    for path, label in panels[i:i + cols]:
+        args.extend(["-label", label, path])
+    args.extend(["-tile", f"{cols}x", "-geometry", "+3+5", "-background", "#27353c", row])
+    subprocess.run(args, check=True)
+    rows.append(row)
+subprocess.run(["magick", *rows, "-append", str(OUT / f"{STYLE}.png")], check=True)

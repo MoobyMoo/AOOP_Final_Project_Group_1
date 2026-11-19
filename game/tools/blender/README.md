@@ -67,7 +67,7 @@ Body zones a replacement body mesh must use: `fur` (head, tail, bare limbs), `fa
 
 **Parts.** Mesh objects are named `p_<slot>_<style>`; the runtime merges one style per slot into a single skinned mesh:
 `head`, `ears_{round,pointy,floppy}`, `eyes_/lids_{round,sleepy,sparkle,beady}`, `brows_{bold,thin,bushy}`, `mouth_{smile,grin,smirk,toothy,whistle}`,
-`torso_{suit,vest,fur,tee}` (torso + arms + legs), `front_{two,double,vest,open}` (suit front), `tie_{tie,bowtie}`, `square`, `hands`,
+`torso_{suit,vest,fur,tee}` (torso + arms + legs), `front_{two,double,vest,open,tux}` (suit front), `tie_{tie,bowtie}`, `square`, `hands`,
 `feet_{round,shoes}`, `tail`, `tuft`. Gorilla: `body`, `face`, `vest`, `sleepmask`, `chain` (the Sleeper), `boss_plates`, `boss_helmet` (the boss).
 
 **The boss gorilla (G1.5 row 26)** is the brute's body and skeleton plus two parts, so every gorilla clip plays on it: `boss_plates` (breastplate, two back
@@ -94,6 +94,18 @@ Body pieces must stay outside the suit with its lapels, buttons and tie (lift >=
 the body does not use (not `fur face suit pants tie feet shirt dark white pupil gold mouth tongue suit2 stripeA stripeB
 sole fur2 ear square`), because they share the character's palette: the runtime recolours and dulls (broken armour) every
 other zone as armour.
+
+### Creator cosmetics
+
+The `c_round`, `c_wide` and `c_halfrim` nodes in `wearables.glb` attach to `sk_face`.
+Each uses `hat` for the frame and `lens` for the lens accent. The `tux` cut combines `p_torso_suit` with
+`p_front_tux` and supports the existing tie, bow tie and build morph. The body carries `suit`, the facing
+carries `suit2`, the dress bib carries `shirt`, and the button carries `gold`.
+
+Run `creator_review.py -- <style>` in headless Blender after the two builds to render a sheet under
+`research/look/creator/`. Run `creator_clearance.py` on `monkey.blend` to compare all cuts. If the four swim
+actions live in a separate character build, pass `-- /path/to/swim-monkey.blend`. Add `--csv path.csv` after the
+Blender argument separator to save the per-clip counts. The script loads the extra actions for measurement in memory.
 
 ## Clips
 Monkey (30 fps samples): loops `idle walk run runBack strafeL strafeR cheer`, poses `aim carry`, timed `fire reload melee roll dash hurt throw use defeat`.
