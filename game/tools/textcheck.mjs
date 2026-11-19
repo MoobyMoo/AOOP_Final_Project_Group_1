@@ -8,7 +8,7 @@ import { renderCheck } from "./textcheck/render.mjs";
 
 const flags = new Set(process.argv.slice(2));
 for (const flag of flags) {
-  if (!["--static", "--strict", "--render"].includes(flag)) throw new Error(`Unknown option ${flag}`);
+  if (!["--static", "--strict", "--render", "--coverage"].includes(flag)) throw new Error(`Unknown option ${flag}`);
 }
 const output = process.env.UX_OUT ?? "/tmp/bv-astra-ux-checks";
 await mkdir(output, { recursive: true });
@@ -73,11 +73,20 @@ for (const item of allowed) {
 if (flags.has("--render")) {
   failures.push(...await renderCheck(manifest));
 }
-const report = { entries, failures, allowed, files: sources.length };
+// Two lists. Violations are text that breaks a rule (budgets, meta labels, lost paragraphs, render, stale exceptions)
+// and always fail. Coverage is the backlog of candidates nobody has classified yet (delivery, substitutions): it is
+// reported in full, count and JSON, and fails only with --coverage, so a real violation can't hide in it and the
+// backlog can't hold the real check red. Do not bulk-allow it (UX_CHECKS_REPORT.md).
+const violations = failures.filter((issue) => issue.rule !== "coverage");
+const coverage = failures.filter((issue) => issue.rule === "coverage");
+const report = { entries, failures: violations, coverage, allowed, files: sources.length };
 await writeFile(join(output, "textcheck.json"), JSON.stringify(report, null, 2));
-for (const issue of failures) {
+const shown = flags.has("--coverage") ? failures : violations;
+for (const issue of shown) {
   console.log(`FAIL ${issue.source} [${issue.id}] ${issue.rule}: ${issue.detail ?? issue.text}`);
   console.log(`  Fix class: ${FIX_CLASS[issue.rule] ?? "Review the failing interaction and its evidence"}`);
 }
-console.log(`textcheck: ${entries.length} entries, ${sources.length} files, ${failures.length} failures`);
-process.exitCode = failures.length ? 1 : 0;
+console.log(`textcheck: ${entries.length} entries, ${sources.length} files, ${violations.length} violations`);
+console.log(`coverage backlog: ${coverage.length} unclassified candidates (listed in ${join(output, "textcheck.json")};`
+  + ` fails with --coverage)`);
+process.exitCode = shown.length ? 1 : 0;

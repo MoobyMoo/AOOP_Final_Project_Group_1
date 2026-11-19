@@ -31,7 +31,8 @@ const confirmed = text.failures.filter((failure) =>
 for (const failure of confirmed) {
   if (!proposals[failure.id]) throw new Error(`Missing rewrite proposal for ${failure.id}`);
 }
-const coverage = text.failures.filter((failure) => failure.rule === "coverage");
+// textcheck.json keeps the unclassified backlog in its own list (tools/textcheck.mjs)
+const coverage = text.coverage ?? text.failures.filter((failure) => failure.rule === "coverage");
 const render = existsSync(`${output}/text-render.json`) ? read("text-render.json") : null;
 const replay = existsSync(`${output}/story-replay.json`) ? read("story-replay.json") : null;
 const interaction = existsSync(`${output}/text-interaction.json`) ? read("text-interaction.json") : null;

@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "textcheck": "node tools/textcheck.mjs --static --strict",
+    "textcheck:coverage": "node tools/textcheck.mjs --static --strict --coverage",
     "test:textcheck": "node --test tools/textcheck.test.mjs",
     "test:guidance": "node tools/guidancecheck.mjs",
     "test:nextstep": "node --import ./tools/routed.mjs tools/nextstepcheck.mjs",
