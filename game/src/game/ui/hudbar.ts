@@ -11,6 +11,7 @@ import { CALIBERS, gunOf } from "../combat/guns";
 import { carriedWeight } from "../actors/player";
 import { carryLimit } from "./equipui";
 import { iconHtml } from "./itemicon";
+import { shortName } from "../loot/shortnames";
 import { cap } from "./glyphs";
 import { QUICK_ACTIONS } from "../core/bindings-data";
 
@@ -28,7 +29,7 @@ const ROW_RIGHT = 42.75, GUN = 96, MELEE = 60, GAP = 15;
 export type BarEls = {
   hp: HTMLElement; load: HTMLElement; weapons: HTMLElement; quick: HTMLElement; ammo: HTMLElement;
 };
-const shown = { hp: "", load: "", weapons: "", quick: "", ammo: "", left: "" };
+const shown = { hp: "", load: "", weapons: "", quick: "", ammo: "", left: "", reload: "" };
 /** quick slots 3-8: each heal type you pick up takes the first free slot and keeps it for the raid (Duckov binds items
  *  to quick slots; ours bind themselves so a first-time player never has to) */
 let quick: (string | null)[] = [null, null, null, null, null, null];
@@ -45,12 +46,14 @@ export function buildBar(add: (cls: string, html: string) => HTMLElement): BarEl
     `<div class="fill"><span class="t"></span></div></div>`);
   const load = add("h3-load", `<span>Heavy load</span><span class="v num"></span>`);
   const gunSlot = (i: number) => `<div class="h3-slot gun" data-k="${i}"><div class="art"></div>` +
-    `<div class="fx"><i class="rl"></i><i class="draw"></i></div>${cap(`gun${i + 1}`, "under")}</div>`;
+    `<div class="fx"><i class="draw"></i></div>${cap(`gun${i + 1}`, "under")}</div>`;
   const weapons = add("h3-weapons", `${gunSlot(0)}${gunSlot(1)}` +
     `<div class="h3-slot case" title="Briefcase">${CASE}${cap("melee", "under")}</div>`);
   const quickEl = add("h3-quick", QUICK_ACTIONS.map((id) => `<div class="h3-q">${cap(id, "under")}</div>`).join(""));
-  const ammo = add("h3-ammo none", `<span class="c"></span><span class="pill"><b class="m num"></b><i>/</i>` +
-    `<b class="r num"></b>${cap("reload")}</span>`);
+  // the tag over the pill is also the one reload indicator (lead's phase 1 review): it fills as the reload runs and
+  // shows Cancel's glyph, so the centre action card stays out of reloads
+  const ammo = add("h3-ammo none", `<span class="c"><i class="k"></i><span class="t"></span>${cap("cancel", "x")}</span>` +
+    `<span class="pill"><b class="m num"></b><i>/</i><b class="r num"></b>${cap("reload")}</span>`);
   return { hp, load, weapons, quick: quickEl, ammo };
 }
 
@@ -119,7 +122,7 @@ export function drawAmmo(el: BarEls) {
   if (key === shown.ammo) return;
   shown.ammo = key;
   el.ammo.className = `h3-ammo ${st}`;
-  el.ammo.querySelector(".c")!.textContent = tag;
+  el.ammo.querySelector(".c .t")!.textContent = tag;
   el.ammo.querySelector(".m")!.textContent = String(G.mag).padStart(2, "0");
   el.ammo.querySelector(".r")!.textContent = String(G.ammo).padStart(2, "0");
 }
@@ -133,6 +136,14 @@ function bindQuick() {
 }
 /** the heal type in a quick slot (0-5 = slots 3-8) */
 export const quickItem = (k: number) => quick[k] ?? null;
+
+/** the reload's progress on the ammo tag (0..1), written only when the shown hundredth changes */
+export function drawReload(el: BarEls, k: number) {
+  const v = k.toFixed(2);
+  if (v === shown.reload) return;
+  shown.reload = v;
+  el.ammo.style.setProperty("--k", v);
+}
 
 /** quick slots 3-8: icon, count, name band; the key stays under each */
 export function drawQuick(el: BarEls) {
@@ -149,6 +160,6 @@ export function drawQuick(el: BarEls) {
     const kc = slot.querySelector(".under")!;
     slot.replaceChildren(kc);
     if (id) slot.insertAdjacentHTML("afterbegin", `${iconHtml(id, 54)}<span class="n num">${n}</span>` +
-      `<span class="band">${itemDef(id).name}</span>`);
+      `<span class="band">${shortName(id)}</span>`);
   });
 }

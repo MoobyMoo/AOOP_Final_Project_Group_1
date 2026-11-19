@@ -237,8 +237,8 @@ export function leaveBunker() {
 function drawHud() {
   const ui = document.getElementById("ui")!; ui.innerHTML = `<div class="home-top"><div class="place"><b>The Vault</b><span>Under Exile Beach</span></div><span class="home-chips">${titleChipHtml()}<span class="home-stash num" title="Stash slots used">Stash <b>${stashUsed(G.save)}</b>/${stashCapacity(G.save)}</span><span class="home-money">🍌 <b>${G.save.money}</b></span></span></div><div class="hud-prompt" id="hp"></div>
     ${marketBoardHtml()}
-    <div class="home-supplies"><div class="survival-hud">${survivalHtml()}</div>
-    <button data-supplies>Prepare supplies</button></div>
+    <div class="home-right"><div class="home-supplies"><div class="survival-hud">${survivalHtml()}</div>
+    <button data-supplies>Prepare supplies</button></div></div>
     <div class="home-hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk &nbsp;<kbd>E</kbd> use &nbsp;<kbd>B</kbd> build</div>`;
   ui.querySelector("[data-supplies]")?.addEventListener("click", () => {
     showPanel(suppliesHtml(G.save, !!G.useItem), "supplies");
@@ -270,9 +270,12 @@ let trackT = 0;
 function trackerTick(dt: number) {
   if ((trackT -= dt) > 0) return; trackT = 0.25;
   const ui = document.getElementById("ui"); if (!ui) return;
-  let el = ui.querySelector<HTMLElement>(":scope > .q3-track");
+  // the tracker stacks under the supplies in the vault's right column, so the two can never overlap (UI v6 phase 2:
+  // the owner's vault capture had "Seed Lanterns 0/2" drawn over the rings and "Prepare supplies")
+  const column = ui.querySelector<HTMLElement>(":scope > .home-right") ?? ui;
+  let el = column.querySelector<HTMLElement>(":scope > .q3-track");
   const html = trackerHtml(G.save, homeCtx());
-  if (!el) { el = document.createElement("div"); el.className = "q3-track home"; ui.appendChild(el); }
+  if (!el) { el = document.createElement("div"); el.className = "q3-track home"; column.appendChild(el); }
   if (el.innerHTML !== html) el.innerHTML = html; el.style.display = html ? "" : "none";
 }
 // Job log (Tab by default; the raid's Tab screen shows the same log beside your pack). J used to open it too, but J is

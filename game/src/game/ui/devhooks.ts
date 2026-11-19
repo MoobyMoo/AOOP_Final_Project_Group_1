@@ -63,3 +63,6 @@ export function rounds(cal: string, n: number) { return giveItem(withCount(own(c
 export function dummy(x: number, z: number, hp = 48, still: boolean | "knock" = false) { const e = spawnDummy(x, z, hp); if (still) { e.still = still; e.wakeAt = 0; } return e.id; }
 /** any item, picked up the real way */
 export function give(id: string) { return giveItem(own(id)); }
+// ---- floating labels (tools/hudcheck.mjs): a floater and a damage number at the same point must not overlap
+export { floatText } from "../../fx";
+export { damageNumber } from "../combat/feedback";

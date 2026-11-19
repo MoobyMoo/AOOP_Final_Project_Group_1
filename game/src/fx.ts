@@ -2,6 +2,7 @@
 // Rules from research/idle-arcade + research/game-feel: transfers fly on quadratic arcs (<0.22 s),
 // landings squash, nothing moves linearly.
 import * as THREE from "three";
+import { claimLabel, newLabelBox, placeLabel, releaseLabel, type LabelBox } from "./game/ui/labelstack";
 
 type Tw = { t: number; d: number; delay: number; f: (k: number) => void; done?: () => void };
 const tweens: Tw[] = [];
@@ -34,10 +35,13 @@ export function updateFx(dt: number) {
     const f = floaters[i]; f.t += dt; f.pos.y += dt * 1.4;
     const s = floatScratch.copy(f.pos).project(camera);
     // transform only (no layout per frame): UI v6 feel rule
-    const x = (s.x * 0.5 + 0.5) * innerWidth + f.dx, y = (-s.y * 0.5 + 0.5) * innerHeight + f.dy;
+    const x = (s.x * 0.5 + 0.5) * innerWidth + f.dx, y0 = (-s.y * 0.5 + 0.5) * innerHeight + f.dy;
+    // its size is read once, on its first frame; after that it stacks clear of older labels (ui/labelstack.ts)
+    if (!f.box.live) claimLabel(f.box, x, y0, f.el.offsetWidth, f.el.offsetHeight);
+    const y = placeLabel(f.box, x, y0, dt);
     f.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;
     f.el.style.opacity = String(1 - easeOut(Math.max(0, f.t - 0.55) / 0.5));
-    if (f.t > 1.05) { f.el.remove(); floaters.splice(i, 1); }
+    if (f.t > 1.05) { f.el.remove(); releaseLabel(f.box); floaters.splice(i, 1); }
   }
 }
 
@@ -89,7 +93,7 @@ export function burst(at: THREE.Vector3, n: number, color: string, power = 1, si
   }
 }
 
-const floaters: { el: HTMLDivElement; pos: THREE.Vector3; t: number; dx: number; dy: number }[] = [];
+const floaters: { el: HTMLDivElement; pos: THREE.Vector3; t: number; dx: number; dy: number; box: LabelBox }[] = [];
 const floatScratch = new THREE.Vector3();
 /** the floaters wear a dark ink stroke, so a dark fill (the old default brown, the lilac "skrrt") would vanish into it:
  *  lift any dark colour 60% toward white, keeping its hue */
@@ -114,5 +118,5 @@ export function floatText(text: string, at: THREE.Vector3, color = "#2a1a12", si
   el.style.color = inkable(color); el.style.fontSize = size + "px";
   el.style.transform = "translate(-9999px,0)";
   document.body.appendChild(el);
-  floaters.push({ el, pos: at.clone(), t: 0, dx, dy });
+  floaters.push({ el, pos: at.clone(), t: 0, dx, dy, box: newLabelBox() });
 }

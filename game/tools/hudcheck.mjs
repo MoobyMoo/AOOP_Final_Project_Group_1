@@ -7,6 +7,10 @@
 //               bottom-bar piece on screen, nothing overlapping, a keycap under every slot
 //   3 cost      a still raid for one second: no DOM writes in the HUD's reference layer (a MutationObserver)
 //   4 captures  raid calm, fight, Barney's tip and the Controls panel at the three sizes (with --shots DIR)
+//   5 labels    a floater and damage numbers born at one point stack clear of each other (phase 1 review: "WHOOPS!"
+//               printed over "23"); the reload shows one indicator, the tag over the ammo pill
+//   6 vault     the vault HUD at the three sizes with a job tracked: the tracker, the rings and Prepare supplies, the
+//               chips and the market board never overlap (the owner's master capture had the tracker over the rings)
 //   DIST=/tmp/bv-build BASE=http://bv.localhost node --import ./tools/routed.mjs tools/hudcheck.mjs [--shots DIR]
 import { chromium } from "playwright-core";
 const BASE = process.env.BASE ?? "http://bv.localhost";
@@ -138,6 +142,73 @@ async function controls(p) {
   await p.waitForTimeout(400);
 }
 
+/** floating labels: three born at one point in one frame; their drawn boxes, a moment later */
+const LABELS = async () => {
+  const u = window.__ui, g = window.__G, at = g.pp.clone().setY(g.pp.y + 1.6);
+  u.damageNumber(23, at, false);
+  u.floatText("WHOOPS!", at, "#ffd84a", 26);
+  u.damageNumber(41, at, true);
+  await new Promise((r) => setTimeout(r, 450));
+  const boxes = [...document.querySelectorAll(".floater i, .dmgnum")]
+    .filter((e) => getComputedStyle(e.closest(".floater, .dmgnum")).display !== "none")
+    .map((e) => { const r = e.getBoundingClientRect(); return { t: e.textContent, l: r.left, r: r.right, t0: r.top, b: r.bottom }; });
+  const hits = [];
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+    const a = boxes[i], c = boxes[j];
+    if (a.l < c.r - 1 && c.l < a.r - 1 && a.t0 < c.b - 1 && c.t0 < a.b - 1) hits.push(`${a.t}/${c.t}`);
+  }
+  return { n: boxes.length, hits };
+};
+/** the reload's indicators on screen right now */
+const RELOAD = () => {
+  const vis = (sel) => [...document.querySelectorAll(sel)].some((e) => {
+    const cs = getComputedStyle(e), r = e.getBoundingClientRect();
+    return cs.display !== "none" && cs.visibility !== "hidden" && Number(cs.opacity) > 0.05 && r.width > 0;
+  });
+  return { reloading: window.__G.reloadT >= 0, card: vis(".h3-act"), tag: vis(".h3-ammo.reloading .c .k"),
+    cancel: vis(".h3-ammo.reloading .c .x") };
+};
+/** the vault HUD's parts: on screen, none overlapping */
+const VAULT = () => {
+  const parts = { place: ".home-top .place", chips: ".home-chips", board: ".mkt3", supplies: ".home-supplies",
+    tracker: ".q3-track.home", hint: ".home-hint" };
+  const rs = Object.entries(parts).map(([k, sel]) => [k, document.querySelector(sel)?.getBoundingClientRect()])
+    .filter(([, r]) => r && r.width && r.height);
+  const off = rs.filter(([, r]) => r.left < 0 || r.top < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5)
+    .map(([k]) => k);
+  const hits = [];
+  for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) {
+    const [a, ra] = rs[i], [c, rc] = rs[j];
+    if (ra.left < rc.right - 0.5 && rc.left < ra.right - 0.5 && ra.top < rc.bottom - 0.5 && rc.top < ra.bottom - 0.5) {
+      hits.push(`${a}/${c}`);
+    }
+  }
+  return { shown: rs.map(([k]) => k), off, hits };
+};
+async function vault(w, h, tag) {
+  const p = await b.newPage({ viewport: { width: w, height: h } });
+  const errs = [];
+  await p.goto(`${BASE}/blank`);
+  await G(p, () => {
+    localStorage.clear();
+    localStorage.setItem("bv_g1", JSON.stringify({ lookDone: true, money: 1240, survival: { water: 64, energy: 38 },
+      quests: { intro: true, tutorial: "skipped", done: ["barney_welcome"], active: ["keeper_lanterns"],
+        tracked: "keeper_lanterns", unlocks: [], notes: [], seen: [], progress: {} } }));
+  });
+  p.on("pageerror", (e) => errs.push(String(e)));
+  p.on("console", (m) => { if (m.type() === "error") errs.push(m.text()); });
+  await p.goto(`${BASE}/game.html?dev`);
+  await p.waitForFunction(() => window.__G?.scene === "bunker" && window.__g?.home, null, { timeout: 120000 });
+  await G(p, () => document.fonts.ready);
+  await p.waitForTimeout(1500);
+  const v = await G(p, VAULT);
+  log(v.shown.includes("tracker") && v.shown.includes("supplies") && !v.hits.length && !v.off.length,
+    `${tag} vault HUD: tracker, rings and supplies, chips and board on screen, none overlapping`, JSON.stringify(v));
+  await shot(p, `${tag}-vault`);
+  log(!errs.length, `${tag} vault: no console errors`, errs.join(" | "));
+  await p.close();
+}
+
 // ---------------------------------------------------------------- layout and cost
 const LAYOUT = () => {
   const s = Number(getComputedStyle(document.documentElement).getPropertyValue("--s")), q = (sel) => document.querySelector(sel)?.getBoundingClientRect();
@@ -171,6 +242,11 @@ for (const [w, h, tag] of SIZES) {
   if (tag === "1080") await audit(p, "raid", "sand");
   await shot(p, `${tag}-raid`);
   await fight(p);
+  if (tag === "1080") {
+    const r = await G(p, RELOAD);
+    log(r.reloading && !r.card && r.tag && r.cancel, "a reload shows one indicator: the ammo tag fills, with Cancel's glyph",
+      JSON.stringify(r));
+  }
   await shot(p, `${tag}-fight`);
   if (tag === "1080") await audit(p, "fight", "sand");
   await calmAgain(p);
@@ -181,6 +257,14 @@ for (const [w, h, tag] of SIZES) {
   if (tag === "1080") await audit(p, "Pause: Controls", "sand");
   await shot(p, `${tag}-pause`);
   log(!errs.length, `${tag}: no console errors`, errs.join(" | "));
+  await p.close();
+}
+for (const [w, h, tag] of SIZES) await vault(w, h, tag);
+{ // floating labels born together stack clear of each other
+  const { p, errs } = await open(1920, 1080, PLACES.sand);
+  const r = await G(p, LABELS);
+  log(r.n >= 3 && !r.hits.length, `floating labels born at one point never overlap (${r.n} drawn)`, r.hits.join(", "));
+  log(!errs.length, "labels: no console errors", errs.join(" | "));
   await p.close();
 }
 { // cost: a raid held still (?ts=0: no sim steps) for a second; every HUD write sits behind a value compare

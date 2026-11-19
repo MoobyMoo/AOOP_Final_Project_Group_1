@@ -38,7 +38,8 @@ import { glyphs } from "../core/bindings";
 import type { Intent, PadNav } from "../core/input";
 import { itemType } from "../loot/instances";
 import { cap, legacyCap, refreshCaps } from "./glyphs";
-import { buildBar, drawAmmo, drawHealth, drawLoad, drawQuick, drawWeapons, quickItem, type BarEls } from "./hudbar";
+import { shortName } from "../loot/shortnames";
+import { buildBar, drawAmmo, drawHealth, drawLoad, drawQuick, drawReload, drawWeapons, quickItem, type BarEls } from "./hudbar";
 import {
   closeLoot, lootHooks, lootOpen, lootSwallowsInteract, openLoot, toggleInventory, updateLoot, useHeal, type LootTarget,
 } from "./lootview";
@@ -142,9 +143,10 @@ function notify(n: { html: string; kind: NoteKind }, first = false) {
 }
 /** the timed action in progress, for the ring and the bar: a reload, a heal, putting gear on, the 0.15 s draw */
 function currentAction(): { k: number; label: string; cancel: boolean; ringOnly?: boolean } | null {
-  if (G.reloadT >= 0) { const d = gunOf(G.save.guns[G.slot]?.inst); return { k: G.reloadT, label: `Reloading${d ? ` · ${d.name}` : ""}`, cancel: true }; }
-  if (G.useItem) return { k: G.useItem.t / G.useItem.time, label: itemDef(G.useItem.id).name, cancel: true };
-  if (G.equipping) return { k: G.equipping.t / G.equipping.time, label: `Putting on the ${itemDef(G.equipping.inst).name}`, cancel: true };
+  // a reload reads on the ammo tag (hudbar drawReload); here only the ring at the cursor
+  if (G.reloadT >= 0) return { k: G.reloadT, label: "", cancel: true, ringOnly: true };
+  if (G.useItem) return { k: G.useItem.t / G.useItem.time, label: shortName(G.useItem.id), cancel: true };
+  if (G.equipping) return { k: G.equipping.t / G.equipping.time, label: shortName(G.equipping.inst), cancel: true };
   if (G.drawT < DRAW_TIME) return { k: G.drawT / DRAW_TIME, label: "", cancel: false, ringOnly: true };
   return null;
 }
@@ -267,8 +269,7 @@ export const hud = {
     wpT = 0;
     lastWp = "";
     // ... and the action bar above the hotbar's middle with the cancel key under it (frames/reload)
-    E.act = el("h3-act", `<span class="l"></span><div class="bar"><i></i></div>` +
-      `<div class="x">${cap("cancel")}Cancel</div>`);
+    E.act = el("h3-act", `<span class="l"></span><div class="row"><div class="bar"><i></i></div>${cap("cancel", "x")}</div>`);
     E.extract = el("h3-extract", "");
     E.toast = el("h3-toast", ""); E.banner = el("h3-banner", ""); cur = held = null; queue = []; lastHurtAt = bannerAt = -1e9;
     // the boss bar, top centre above the extract countdown (ai/bossfight.ts feeds it), and his speech bubble, which
@@ -417,10 +418,10 @@ export const hud = {
     }
     if (promptT > 0) E.prompt.style.transform = `translate(${(mx + 46).toFixed(1)}px,${(my - 4).toFixed(1)}px)`;
     hud.ammo(); hud.load();
-    { const rl = G.reloadT >= 0 ? G.reloadT.toFixed(2) : "", dr = G.drawT < DRAW_TIME ? (G.drawT / DRAW_TIME).toFixed(2) : "";
-      if (bar && rl + dr !== lastRl) { lastRl = rl + dr; const c = bar.weapons.querySelector(`[data-k="${G.slot}"]`) as HTMLElement | null;
-        for (const q of bar.weapons.querySelectorAll<HTMLElement>(".rl")) q.style.setProperty("--rl", "0");
-        c?.querySelector<HTMLElement>(".rl")?.style.setProperty("--rl", rl || "0"); c?.querySelector<HTMLElement>(".draw")?.style.setProperty("--dr", dr || "1"); } }
+    if (bar && G.reloadT >= 0) drawReload(bar, G.reloadT);
+    { const dr = G.drawT < DRAW_TIME ? (G.drawT / DRAW_TIME).toFixed(2) : "";
+      if (bar && dr !== lastRl) { lastRl = dr; const c = bar.weapons.querySelector(`[data-k="${G.slot}"]`) as HTMLElement | null;
+        c?.querySelector<HTMLElement>(".draw")?.style.setProperty("--dr", dr || "1"); } }
     if ((wpT -= dt) <= 0) { wpT = 0.25; const w = waypoint(), k = w ? `${w.svg}|${w.label}|${Math.round(w.d)}` : "";
       if (k !== lastWp) { lastWp = k; E.wp.style.display = w ? "" : "none"; if (w) { (E.wp.querySelector(".ic") as HTMLElement).innerHTML = w.kind === "exit" ? WP_ICON : w.svg; E.wp.classList.toggle("pin", w.kind === "pin"); set(E.wp.querySelector("small") as HTMLElement, w.label); set(E.wp.querySelector("b") as HTMLElement, `${String(Math.round(w.d)).padStart(2, "0")} m`); } } }
     toastT -= dt; bannerT -= dt; promptT -= dt;

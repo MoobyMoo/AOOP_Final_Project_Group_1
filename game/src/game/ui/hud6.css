@@ -67,8 +67,6 @@
 .h3-slot .fx{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none}
 .h3-slot .draw{position:absolute;inset:0;background:rgba(0,0,0,.45);transform-origin:50% 100%;
   transform:scaleY(calc(1 - var(--dr,1)))}
-.h3-slot .rl{position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--v6-acc);transform-origin:0 50%;
-  transform:scaleX(var(--rl,0))}
 /* the keycap under every slot (HANDOFF: number keycaps under each slot), from the live bindings (ui/glyphs.ts) */
 .h3 .under{position:absolute;left:50%;bottom:-30px;transform:translateX(-50%)}
 
@@ -91,8 +89,14 @@
   align-items:center;gap:6px;
   transition:left .12s ease-out}
 .h3-ammo.none{display:none}
-.h3-ammo .c{height:21px;padding:0 8px;border-radius:6px;background:#a3a3a3;color:#121212;
-  font:800 14px/21px var(--v6-font);white-space:nowrap}
+.h3-ammo .c{position:relative;display:flex;align-items:center;gap:6px;height:21px;padding:0 8px;border-radius:6px;
+  background:#a3a3a3;color:#121212;font:800 14px/21px var(--v6-font);white-space:nowrap;overflow:hidden}
+.h3-ammo .c .t{position:relative}
+.h3-ammo .c .k{position:absolute;left:0;top:0;bottom:0;width:calc(var(--k,0) * 100%);background:var(--v6-acc);display:none}
+#ui .h3-ammo .c .x{display:none;position:relative;height:17px;min-width:17px;font-size:12px}
+.h3-ammo.reloading .c{padding-right:3px}
+.h3-ammo.reloading .c .k{display:block}
+#ui .h3-ammo.reloading .c .x:not([hidden]){display:inline-grid}
 .h3-ammo .pill{display:flex;align-items:center;gap:8px;height:28px;padding:0 6px 0 10px;border-radius:8px;
   background:rgba(0,0,0,.8)}
 .h3-ammo .pill b{font:700 17px/1 var(--v6-seg)}
@@ -109,11 +113,10 @@
   background:var(--v6-cap);text-align:center;pointer-events:none}
 .h3-act .l{display:block;min-height:18px;font:800 17px/1.1 var(--v6-font);white-space:nowrap;overflow:hidden;
   text-overflow:ellipsis}
-.h3-act .bar{height:10px;margin-top:7px;border-radius:5px;background:rgba(255,255,255,.14);overflow:hidden}
+.h3-act .row{display:flex;align-items:center;gap:8px;margin-top:7px}
+.h3-act .bar{flex:1;height:10px;border-radius:5px;background:rgba(255,255,255,.14);overflow:hidden}
 .h3-act .bar i{display:block;height:100%;border-radius:5px;background:var(--v6-acc-pale)}
-.h3-act .x{display:inline-flex;align-items:center;gap:6px;margin-top:8px;font:800 15px/1 var(--v6-font);
-  color:var(--v6-mute)}
-.h3-act.nocancel .x{display:none}.h3-act.ringonly{visibility:hidden}
+#ui .h3-act.nocancel .x{display:none}.h3-act.ringonly{visibility:hidden}
 
 /* ------------------------------------------------ messages: toast, banner, extract countdown */
 .h3 .h3-toast{position:absolute;left:50%;top:150px;transform:translateX(-50%) translateY(-6px);max-width:640px;
