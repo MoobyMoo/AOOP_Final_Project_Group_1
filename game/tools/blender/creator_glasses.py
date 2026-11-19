@@ -81,3 +81,32 @@ class Frames:
         path = [hinge] + self.around_head(hinge.z, 0.023, 5, 1.05, 1.8)
         frame.add(tube(path, [0.022, 0.024, 0.022, 0.018, 0.014, 0.011, 0.010], 6, "hat").both())
         return self.pieces(frame, lens)
+
+    def halfrim(self):
+        # A low reading lens with an exposed bevel. Only the arched upper edge has an acetate rim.
+        origin, u, v, normal = frame_at(self.face, self.x, self.z)
+        centre = origin + normal * 0.052
+        outline = [(-0.112, 0.032), (-0.116, 0.004), (-0.104, -0.038), (-0.082, -0.054),
+                   (-0.025, -0.064), (0.048, -0.060), (0.092, -0.046), (0.115, -0.013),
+                   (0.122, 0.040), (0.081, 0.049), (0, 0.052), (-0.070, 0.046)]
+
+        def glass(scale, depth):
+            return [centre + scale * (u * x + v * z) + normal * depth for x, z in outline]
+
+        lens = loft([glass(0.96, -0.006), glass(1, 0), glass(0.94, 0.006)], "lens",
+                    cap0=centre - normal * 0.009, cap1=centre + normal * 0.011)
+        rims = []
+        for x, z, thickness in [(-0.111, 0.014, 0.009), (-0.114, 0.038, 0.015), (-0.081, 0.048, 0.020),
+                                 (0, 0.052, 0.025), (0.076, 0.050, 0.027), (0.120, 0.044, 0.023),
+                                 (0.124, 0.013, 0.009)]:
+            p = centre + u * x + v * z
+            rims.append([p - v * thickness + normal * 0.007, p - v * thickness * 0.7 + normal * 0.016,
+                         p + v * thickness * 0.55 + normal * 0.013, p + v * thickness * 0.72 - normal * 0.009,
+                         p - v * thickness - normal * 0.008])
+        cap = loft(rims, "hat", cap0=sum(rims[0], Vector()) / 5, cap1=sum(rims[-1], Vector()) / 5)
+        pin = centre - u * 0.110 + v * 0.025
+        arch = [Vector((-pin.x, pin.y, pin.z)), self.point(-0.028, 0.030, 0.050),
+                self.point(0, 0.033, 0.052), self.point(0.028, 0.030, 0.050), pin]
+        frame = cap.both().add(tube(arch, [0.009] * 5, 5, "hat"))
+        frame.add(self.arms(centre + u * 0.119 + v * 0.035, 0.012))
+        return self.pieces(frame, lens.both())
