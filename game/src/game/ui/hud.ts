@@ -23,19 +23,17 @@ import { itemDef } from "../loot/raidloot";
 import { CLEARINGS } from "../world/layout";
 import { placeAt } from "../world/grid";
 import { drainEquipmentEvents, heardEnemies } from "../loot/equipment-actions";
-import { gunOf } from "../combat/guns";
 import { DRAW_TIME } from "../combat/arsenal";
 import { cancelReload } from "../combat/reload";
 import { interruptEquip } from "../loot/equipment-actions";
 import { sfx } from "../core/audio";
-import { menuTick } from "./menubar";
 import { waypoint } from "./mapview";
 import { toRef } from "./scale";
 import { HS, currentScatter, restScatter } from "../combat/handling";
 import { tuneObject } from "../core/tune";
 import { prefs } from "../core/prefs";
 import { glyphs } from "../core/bindings";
-import type { Intent, PadNav } from "../core/input";
+import type { Intent } from "../core/input";
 import { itemType } from "../loot/instances";
 import { cap, legacyCap, refreshCaps } from "./glyphs";
 import { shortName } from "../loot/shortnames";
@@ -319,11 +317,6 @@ export const hud = {
   load() { if (bar) drawLoad(bar); },
   /** the controller in the loot screen until its focus navigation lands (UI v6 phase 2): B closes it, Y takes
    *  everything searched */
-  padLoot(n: PadNav) {
-    if (!lootOpen()) return;
-    if (n.back) closeLoot();
-    else if (n.alt) document.querySelector<HTMLButtonElement>('.lv-them [data-act="takeall"]')?.click();
-  },
   /** the raid's actions that the HUD owns: a quick slot, and cancelling the timed action (main.ts, each sim step) */
   actions(i: Intent) {
     if (G.scene !== "raid") return;
@@ -403,7 +396,7 @@ export const hud = {
   update(dt: number) {
     if (!E.cross) return;
     updateSurvivalHud(E.survival, G.save.survival, prefs.survivalNumbers !== false);
-    updateLoot(dt); menuTick();
+    updateLoot(dt);
     // follow-character pieces: projected each frame, written in reference px
     const me = toScreen(heroAt.copy(G.pp).setY(G.pp.y + 1.2)), mx = toRef(me.x), my = toRef(me.y);
     if (glyphs.version !== shownGlyphs) { // a rebind or a device switch: redraw every keycap once

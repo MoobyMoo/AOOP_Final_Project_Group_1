@@ -52,9 +52,10 @@ export function updateSurvivalHud(root: HTMLElement | null, state: SurvivalState
 export function consumableFacts(type: string, state: SurvivalState, hp: number, maxHp: number, modifier = 1): string {
   if (!FOODS[type]) return "";
   const preview = consumablePreview(type, state, hp, maxHp, modifier);
+  // UI v6 phase 2 (less text): the rows only; "Eat it or sell it" is the card's two buttons
   const row = (label: string, restored: number, wasted: number) =>
-    `<li><span>${label}</span><span>+${restored.toFixed(1)}, unused ${wasted.toFixed(1)}</span></li>`;
+    `<li><span>${label}</span><span class="num">+${Math.round(restored)}` +
+    `${wasted >= 0.5 ? ` · ${Math.round(wasted)} unused` : ""}</span></li>`;
   return row("Energy", preview.energy, preview.wastedEnergy) + row("Water", preview.water, preview.wastedWater) +
-    row("Health", preview.healed, preview.wastedHeal) +
-    `<li><span>Choice</span><span>Eat it or sell it. Bananas are power.</span></li>`;
+    (preview.healed > 0 || preview.wastedHeal > 0 ? row("Health", preview.healed, preview.wastedHeal) : "");
 }

@@ -217,7 +217,7 @@ export function enterBunker(deploy: (req: DeployRequest) => void, mirror: () => 
   pp.set(SPAWN.x, 0, SPAWN.z); vel.set(0, 0, 0); face = 0; G.rig.root.position.copy(pp);
   if (pod) { pod.door.rotation.y = POD_DOOR_OPEN; pod.gauge.rotation.z = POD_GAUGE_REST; }
   sync(); drawHud(); checkWagerWin(); // a won wager counts for Sal's "A Hedge Is Not a Betrayal" (story/vault.ts)
-  if (summary) showPanel(summary, "result");
+  if (summary) showPanel(summary, "result v6");
 }
 export function leaveBunker() {
   finishArrival(); // a scene still playing is marked seen
@@ -252,11 +252,15 @@ function showPanel(html: string, cls = "") {
   closePanel();
   panel = document.createElement("div");
   panel.className = "panel " + cls;
-  const body = cls === "result" ? html : BRK + html.replace("</header>", `</header><div class="tie"></div>`);
-  panel.innerHTML = body + `<div class="foot"><kbd>E</kbd> or <kbd>Esc</kbd> to close</div>`;
+  // UI v6 screens (dialogue, job log, payout slip) bring their own layer and need no frame or "Esc to close" line;
+  // the station plates keep the ui3 frame until phase 3
+  const v6 = /\bv6\b/.test(cls);
+  const body = v6 ? html : BRK + html.replace("</header>", `</header><div class="tie"></div>`);
+  panel.innerHTML = body + (v6 ? "" : `<div class="foot"><kbd>E</kbd> or <kbd>Esc</kbd> to close</div>`);
   document.getElementById("ui")!.appendChild(panel);
   panel.style.pointerEvents = "auto";
   panel.querySelectorAll<HTMLButtonElement>("button[data-a]").forEach((b) => b.onclick = () => act(b.dataset.a!));
+  panel.querySelectorAll<HTMLButtonElement>("button[data-close]").forEach((b) => b.onclick = () => { closePanel(); sfx("ui"); });
   mountDialogue(panel); // the giver's lines, a page at a time (story/typewriter.ts)
 }
 function closePanel() { const part = panel?.classList.contains("qlog") ? (panel.dataset.part as "jobs" | "notes" | undefined) ?? "jobs" : null; panel?.remove(); panel = null; closeLoot(); if (part) menuClosed(part); }
@@ -355,7 +359,7 @@ export function stepBunker(dt: number) {
   if (buildOpen()) { stepBuild(dt); tutorialHome(dt, 0, { sprint: false, roll: false }, tutTargets(), true); return; }
   if (lootOpen() || lootSwallowsInteract()) return; // the locker (ui/lootview.ts) owns Esc and E while open
   if (document.querySelector("#ui > .ov3")) return; // a roll or a lockbox reveal owns the keys (home/econ-ui.ts)
-  if (panel) { stepNpcs(dt, pp, true); tutorialHome(dt, 0, { sprint: false, roll: false }, tutTargets(), true); if (i.esc || i.interact) { closePanel(); sfx("ui"); } return; }
+  if (panel) { stepNpcs(dt, pp, true); tutorialHome(dt, 0, { sprint: false, roll: false }, tutTargets(), true); if (i.esc || (i.interact && !G.input.nav.confirm)) { closePanel(); sfx("ui"); } return; } // the pad's A presses the panel's buttons (ui/menunav.ts)
   tutorialCheck(); // pay a finished step first, so Barney's panel opens on the newest lines, not a stale step
   if (barneyPending().length) { const lines = barneyPending(); clearBarneyPending(); openNpc("barney", lines); return; } // Barney has something to say (story/tutorial.ts)
   if (arrivalPlaying()) return stepArrival(dt); // someone is moving in (story/vault.ts)
@@ -477,15 +481,18 @@ function shopPrice(id: string) { return Math.max(40, Math.round(itemDef(id).valu
 function salShopHtml() {
   const sv = G.save;
   if (!sv.salMovedIn) return "";
-  return `<h4>Sal's shop <span class="q3-dim">cash only</span></h4><div class="rows">
+  // UI v6 phase 2 (less text): each row's small line says only what the item does
+  const food = (t: string) => [FOODS[t].energy ? `Energy +${FOODS[t].energy}` : "", FOODS[t].water ? `water +${FOODS[t].water}` : ""]
+    .filter(Boolean).join(", ");
+  return `<h4>Sal's shop</h4><div class="rows">
     ${["banana", "coconut"].map(type => `<div class="row"><b>${itemDef(type).name}</b>` +
-      `<small>Energy +${FOODS[type].energy}, water +${FOODS[type].water}. Real owned food.</small>` +
+      `<small>${food(type)}</small>` +
       `<button class="act" data-a="food:buy:${type}">🍌 ${FOODS[type].price}</button></div>`).join("")}
-    <div class="row"><b>8 rounds of .45</b><small>You carry ${sv.ammo.ammo45} rounds of .45 into the next raid${sv.ammo.ammo_rifle + sv.ammo.ammo_shell + sv.ammo.ammo_sniper ? ` (plus ${sv.ammo.ammo_rifle} rifle, ${sv.ammo.ammo_shell} shells, ${sv.ammo.ammo_sniper} sniper)` : ""}.</small><button class="act" data-a="buyAmmo">🍌 ${PRICES.ammo8}</button></div>
-    <div class="row"><b>Banana-leaf bandage</b><small>Heals 15, quick to use</small><button class="act" data-a="buyBandage">🍌 ${PRICES.bandage}</button></div>
-    <div class="row"><b>Banana smoothie</b><small>Heals 40, slow to drink</small><button class="act" data-a="buySmoothie">🍌 ${PRICES.smoothie}</button></div>
+    <div class="row"><b>8 rounds of .45</b><small>You have ${sv.ammo.ammo45}</small><button class="act" data-a="buyAmmo">🍌 ${PRICES.ammo8}</button></div>
+    <div class="row"><b>Banana-leaf bandage</b><small>Heals 15, quick</small><button class="act" data-a="buyBandage">🍌 ${PRICES.bandage}</button></div>
+    <div class="row"><b>Banana smoothie</b><small>Heals 40, slow</small><button class="act" data-a="buySmoothie">🍌 ${PRICES.smoothie}</button></div>
     ${STOCK.map((r) => unlocked(sv, r.key) ? `<div class="row"><b>${iconHtml(r.item, 26)} ${r.name}</b><small>${r.small}</small><button class="act" data-a="buyStock:${r.item}">🍌 ${r.price}</button></div>` : "").join("")}</div>
-    ${STOCK.some((r) => !unlocked(sv, r.key)) ? `<div class="dim" style="margin-top:8px">More stock arrives as you finish jobs.</div>` : ""}`;
+    ${STOCK.some((r) => !unlocked(sv, r.key)) ? `<div class="dim" style="margin-top:8px">More stock after jobs</div>` : ""}`;
 }
 function craftHtml(at: "med" | "press") {
   const sv = G.save, recipes = recipesAt(sv, at); // a levelled-up recipe replaces the one it improves

@@ -17,7 +17,14 @@
   --v6-ink:#16181a; --v6-text:#f6f1ec; --v6-mute:#dfe6e8; --v6-mute2:#c9d3d6; --v6-good:#b6f2a8; --v6-warn:#ff9230;
   --v6-font:"Nunito",system-ui,sans-serif; --v6-seg:"DSEG7",ui-monospace,monospace;
   --v6-comic:"Lilita One",system-ui,sans-serif;
+  /* loot/tiers.ts: Duckov quality roles q0..q6 (also in ui3.css until the bunker moves to v6 in phase 3) */
+  --rar-junk:#8a8172; --rar-common:#e6decd; --rar-fine:#86d23c; --rar-uncommon:#3db4ea; --rar-rare:#a862f2;
+  --rar-epic:#ff8a3a; --rar-legendary:#ff4b4b;
 }
+/* a reference layer: 1920x1080 px scaled to the window (ui/scale.ts) */
+.ui-ref{position:absolute;left:0;top:0;width:var(--rw);height:var(--rh);transform:scale(var(--s));transform-origin:0 0;
+  pointer-events:none;box-sizing:border-box}
+.ui-ref *{box-sizing:border-box}
 .v6{font-family:var(--v6-font);font-weight:700;color:#fff;text-shadow:none}
 .v6 .num,.v6.num{font-variant-numeric:tabular-nums}
 .seg7{font-family:var(--v6-seg);font-weight:700;font-style:normal;letter-spacing:.02em}

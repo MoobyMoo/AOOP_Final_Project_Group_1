@@ -105,8 +105,19 @@ export function cap(id: string, extra = "") {
   const cls = `${p ? p[0] : "kc"}${extra ? " " + extra : ""}`;
   return `<kbd class="${cls}" data-cap="${id}"${p ? ` aria-label="${p[2]}"` : " hidden"}>${p ? p[1] : ""}</kbd>`;
 }
+/** a controller button's glyph (standard mapping index) that shows only while the pad is the device in use: the
+ *  menus' fixed buttons (A confirm, B back, X move, Y the screen's second action, LB and RB tabs) */
+export function padButton(b: number) {
+  const [cls, inner] = padCap(`b${b}`);
+  return `<kbd class="${cls} padonly" data-padbtn="${b}" aria-label="${padName(`b${b}`)}">${inner}</kbd>`;
+}
 /** redraw every cap under `root` for the current device and bindings */
 export function refreshCaps(root: ParentNode) {
+  for (const el of root.querySelectorAll<HTMLElement>("[data-padbtn]")) {
+    const [cls, inner] = padCap(`b${el.dataset.padbtn}`);
+    el.className = `${cls} padonly`;
+    el.innerHTML = inner;
+  }
   for (const el of root.querySelectorAll<HTMLElement>("[data-cap]")) {
     const p = capParts(el.dataset.cap!);
     const keep = [...el.classList].filter((c) => !["kc", "face", "stick", "dpad"].includes(c));

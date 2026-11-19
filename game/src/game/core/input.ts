@@ -29,8 +29,12 @@ export type PadNav = {
   up: boolean; down: boolean; left: boolean; right: boolean; confirm: boolean; back: boolean; menu: boolean;
   /** the bumpers: the previous and next tab */
   prevTab: boolean; nextTab: boolean;
-  /** Y: a screen's second action (the loot screen's Take searched) */
+  /** Y: a screen's second action (the loot screen's Take all, the pack's Sort) */
   alt: boolean;
+  /** X: pick an item up to move it (the loot screen) */
+  move: boolean;
+  /** LT and RT: an item's second action and Drop (the loot screen) */
+  second: boolean; drop: boolean;
 };
 
 const QUICK = ["q3", "q4", "q5", "q6", "q7", "q8"];
@@ -47,7 +51,7 @@ export class Input {
   pad = new PadReader();
   nav: PadNav = {
     up: false, down: false, left: false, right: false, confirm: false, back: false, menu: false,
-    prevTab: false, nextTab: false, alt: false,
+    prevTab: false, nextTab: false, alt: false, move: false, second: false, drop: false,
   };
   /** while set (Settings > Controls is listening), the next key, mouse button or pad button goes here, not the game.
    *  Return false to let the event through (a click on another key button picks that key instead). Esc is never
@@ -229,6 +233,9 @@ export class Input {
     n.prevTab = p.hit(4);
     n.nextTab = p.hit(5);
     n.alt = p.hit(3);
+    n.move = p.hit(2);
+    n.second = p.hit(6);
+    n.drop = p.hit(7);
   }
   private idle(): Intent {
     this.pressed.clear();

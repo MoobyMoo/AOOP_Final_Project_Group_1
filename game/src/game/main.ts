@@ -9,7 +9,6 @@ import { Stage } from "./render/stage";
 import { Input } from "./core/input";
 import { G } from "./core/state";
 import { commitSave, load } from "./core/save";
-import { itemType } from "./loot/instances";
 import { countItems } from "./loot/stacks";
 import { unlockAudio, sfx, stepOn, gunShot, factoryHum, gunReload, sfxAt } from "./core/audio";
 import { musicTick, setMusic, sting, musicState } from "./core/music";
@@ -41,6 +40,7 @@ import { menuPageOpen } from "./ui/menubar";
 import { itemDef, dropItem, placeItem } from "./loot/raidloot";
 import { visualGear } from "./loot/equipment";
 import { payoutSlip } from "./ui/payout";
+import { padMenus } from "./ui/menunav";
 import { createRig, preloadCharacters, RIG_TUNE } from "./actors/rig";
 import { createKingpin, createGunFx } from "./combat/kingpin";
 import { createGunView, gunPickupModel, preloadGunModels } from "./combat/gunmodels";
@@ -140,7 +140,6 @@ function onRaidEnd(r: RaidResult) {
     lost: countItems(r.lost),
     value,
     bonus,
-    vineKey: r.kept.some((inst) => itemType(inst) === "vine_key"),
     delivery: countItems(sv.delivery ?? []),
     extra: slipExtrasHtml(record.id),
     jobs: jobLines,
@@ -185,7 +184,7 @@ function frame() {
     if (hud.swallowInteract() && G.scene === "raid") Object.assign(G.intent, { interact: false, interactHeld: false }); // E closes an open container; don't reopen it
     if (G.intent.mini && G.scene === "raid") toggleMinimap();
     hud.actions(G.intent); // quick slots 3-8 and Cancel (ui/hud.ts)
-    if (G.scene === "raid" && !G.bot) hud.padLoot(G.input.nav);
+    if (!G.bot) padMenus(G.input.nav); // the pad on the Tab, loot, Jobs, map and vault screens (ui/menunav.ts)
     if (G.intent.esc && mapOpen()) toggleMap();
     if (G.scene === "raid") { interpSnap(); if (G.hitStop > 0) G.hitStop -= STEP; else { if (mapOpen() || menuPageOpen() || storyPanelOpen()) neutral(); stepRaid(STEP); } }
     else if (G.scene === "bunker") stepBunker(STEP);

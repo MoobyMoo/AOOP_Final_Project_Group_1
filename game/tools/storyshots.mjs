@@ -96,7 +96,7 @@ await p.keyboard.press("Tab"); await p.waitForSelector(".panel.qlog");
 // the menu bar (UI v4): the notes are the bar's Notes tab
 await p.click('.mb3 button[data-tab="notes"]'); await p.waitForSelector('.panel.qlog[data-part="notes"]');
 { const t = await p.locator(".panel.qlog").innerText(); log(/Notes/.test(t) && /Checkpoint Guard Log/.test(t) && await p.locator('.mb3 button[data-tab="notes"].on').count() === 1, "the Notes tab: the notes read"); }
-await p.click(".q3-note summary >> nth=1"); await shot("s09-job-log");
+await p.click(".jlog6 [data-pick] >> nth=1"); await shot("s09-job-log");
 await p.keyboard.press("Tab"); await p.waitForTimeout(300);
 log(!(await p.locator(".panel.qlog").count()), "Tab closes the job log");
 
@@ -125,8 +125,11 @@ await p.keyboard.press("Escape"); await p.waitForTimeout(300);
 // a lore note in the pack, read in the Tab screen
 await G(() => { window.__G.pack.push("note_pirate_iou@n1"); });
 await p.keyboard.press("Tab"); await p.waitForSelector(".lv");
-log(await until(() => /Jobs/.test(document.querySelector(".lv-them")?.textContent ?? ""), null, 2000), "Tab: the job log sits beside your pack");
+// UI v6: Tab is your menu; the job log is its Jobs tab (no longer beside the pack)
+await p.click('.mb3 button[data-tab="jobs"]');
+log(await until(() => /Seed Lanterns/.test(document.querySelector(".mb3-page .jlog6")?.textContent ?? ""), null, 2000), "Tab, then the Jobs tab: the job log");
 await shot("s13-tab-joblog");
+await p.click('.mb3 button[data-tab="pack"]'); await p.waitForSelector(".lv");
 { const bb = await p.locator('.lv-me button[aria-label="Rum Runner IOU"]').first().boundingBox(); await p.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2); }
 log(await until(() => /Captain Saltbeard/.test(document.querySelector(".lv-tagwrap")?.textContent ?? ""), null, 2000), "clicking the note shows its text on the tag");
 log(await until(() => window.__G.save.quests.notes.includes("note_pirate_iou"), null, 2000), "reading it is remembered (counts for jobs)");

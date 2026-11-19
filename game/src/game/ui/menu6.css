@@ -1,0 +1,33 @@
+/* The menu tab bar and the full-screen menu pages in UI v6 (ui/menubar.ts; HANDOFF "Tabs", mockup Pack and Jobs):
+   white 35 px glyphs about 90 apart with a soft glow, the open one in a 60 px banana circle with a dark glyph, a 1 px
+   white hairline under the row, the pack's weight under its tab. The bar's own layer sits over every menu screen. */
+.mb3{position:fixed;inset:0;z-index:30;pointer-events:none;font-family:var(--v6-font);color:#fff}
+.mb3-row{position:absolute;left:50%;top:14px;transform:translateX(-50%);display:flex;gap:30px;align-items:center;
+  padding:0 30px 12px;pointer-events:auto}
+.mb3-row::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:rgba(255,255,255,.75)}
+.mb3-row button{position:relative;width:60px;height:60px;border:0;border-radius:50%;padding:0;background:transparent;
+  color:#fff;display:grid;place-items:center;cursor:pointer}
+.mb3-row button svg{width:35px;height:35px;filter:drop-shadow(0 0 6px rgba(255,255,255,.55))}
+.mb3-row button:hover{background:rgba(255,255,255,.1)}
+.mb3-row button.on{background:var(--v6-acc);color:var(--v6-ink)}
+.mb3-row button.on svg{filter:none}
+.mb3-row button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+/* LB and RB flank the row while a pad is in use */
+.mb3-row .kc{min-width:30px;font-size:12px}
+
+/* pad-only glyphs anywhere (ui/glyphs.ts padButton): shown by html.bv-pad */
+.padonly{display:none!important}
+html.bv-pad .padonly{display:inline-grid!important}
+html.bv-pad span.padonly,html.bv-pad .lv-act.padonly{display:inline-flex!important}
+
+/* the raid's Jobs and Notes pages (story/joblog.ts): the dimmed world, the panels on the reference layer */
+.mb3-page{position:fixed;inset:0;z-index:14;pointer-events:auto;font-family:var(--v6-font);color:#fff}
+.mb3-page .scrim,.lv .scrim,.panel.v6 .scrim{position:absolute;inset:0;background:rgba(6,12,20,.62)}
+.mb3-page .ui-ref{pointer-events:auto}
+
+/* the pad's focus ring on every menu (script focus is not always :focus-visible) */
+html.bv-pad .mb3-page :focus,html.bv-pad #ui > .panel :focus,html.bv-pad .lv button:focus{outline:2px solid #fff;
+  outline-offset:2px}
+html.bv-pad .lv .c6:focus{outline:0}
+html.bv-pad .lv .c6:focus::after{content:"";position:absolute;inset:1px;border-radius:12px;box-shadow:0 0 0 2px #fff;
+  pointer-events:none}

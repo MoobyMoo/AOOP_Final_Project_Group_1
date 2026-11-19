@@ -28,7 +28,7 @@ try {
   assert.ok(boxes.every(box => Math.abs(box.width - 75 * scale) < 0.6 && Math.abs(box.height - 75 * scale) < 0.6),
     `rings are 75 reference px at UI scale ${scale}: ${JSON.stringify(boxes)}`);
   await page.evaluate(() => {
-    window.__G.save.survival.energy = 80;
+    window.__G.save.survival.energy = 90; // a banana is +20: 10 of it would go unused, and the card says so
     window.__G.save.survival.water = 95;
     window.__G.hp = window.__G.maxHp;
     assertGive();
@@ -39,11 +39,12 @@ try {
   const before = await count("banana");
   assert.equal(before, 3);
   await page.keyboard.press("Tab");
-  const banana = page.locator('.lv-me [data-src^="pack:"]').filter({ hasText: "Banana Bunch" }).first();
+  const banana = page.locator('.lv-me [data-src^="pack:"][aria-label="Banana Bunch"]').first();
   await banana.click();
   await page.waitForTimeout(100);
-  assert.match(await page.locator(".tag3").textContent(), /unused/);
-  assert.match(await page.locator(".tag3").textContent(), /Bananas are power/);
+  // UI v6 phase 2 cut the card's "Eat it or sell it. Bananas are power." line (its buttons say it); the rows stay
+  assert.match(await page.locator(".lv-card").textContent(), /unused/);
+  assert.match(await page.locator(".lv-card").textContent(), /Energy/);
   await banana.dblclick();
   await page.waitForFunction(() => window.__G.useItem !== null);
   await page.keyboard.press("Escape");
@@ -51,7 +52,7 @@ try {
   await page.waitForTimeout(2100);
   assert.equal(await count("banana"), before, "interrupting leaves every food unit intact");
   await page.keyboard.press("Tab");
-  await page.locator('.lv-me [data-src^="pack:"]').filter({ hasText: "Banana Bunch" }).first().dblclick();
+  await page.locator('.lv-me [data-src^="pack:"][aria-label="Banana Bunch"]').first().dblclick();
   await page.waitForFunction(() => window.__G.useItem !== null);
   await page.waitForFunction(() => window.__G.useItem === null);
   assert.equal(await count("banana"), before - 1, "completed use consumes exactly one unit");

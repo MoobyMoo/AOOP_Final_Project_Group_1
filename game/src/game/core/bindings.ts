@@ -104,4 +104,6 @@ export function setDevice(device: "kbm" | "pad", pad?: "xbox" | "ps") {
   glyphs.device = device;
   if (pad) glyphs.pad = pad;
   glyphs.version++;
+  // pad-only hints (the loot screen's Y on Take all) show by a root class, so no screen re-renders for them
+  if (typeof document !== "undefined") document.documentElement.classList.toggle("bv-pad", device === "pad");
 }
