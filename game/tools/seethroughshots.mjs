@@ -165,14 +165,16 @@ async function stills() {
     check("behind the house: roof gone, walls up", roof === 1 && walls === 0, `roof ${roof} walls ${walls}`);
     await still("09_house_aim_in", 2 * FARM[0] - back[0], 2 * FARM[1] - back[1] + 2, FARM);
     const [roofAim, wallsAim] = await farmFades();
-    check("aiming into the house: roof gone, walls up", roofAim === 1 && wallsAim === 0, `roof ${roofAim} walls ${wallsAim}`);
+    const aimOk = roofAim === 1 && wallsAim === 0;
+    check("aiming into the house: roof gone, walls up", aimOk, `roof ${roofAim} walls ${wallsAim}`);
     await aimAt(2 * FARM[0] - back[0] + 6, 2 * FARM[1] - back[1] + 8);
     const [roofAway] = await farmFades();
     check("aiming away from the house: roof back", roofAway === 0, `roof ${roofAway}`);
   }
   await still("10_inside_house", FARM[0], FARM[1]);
   const [roofIn, wallsIn] = await farmFades();
-  check("inside the house: roof and camera-side walls gone", roofIn === 1 && wallsIn === 1, `roof ${roofIn} walls ${wallsIn}`);
+  const insideOk = roofIn === 1 && wallsIn === 1;
+  check("inside the house: roof and camera-side walls gone", insideOk, `roof ${roofIn} walls ${wallsIn}`);
   // an animal behind a tree, the hero off to the side aiming at it
   if (tree) {
     await tp(tree[2] - 6, tree[3] + 1.5, 1500);
@@ -210,10 +212,12 @@ async function clip(name, line) {
   await page.evaluate(() => {
     const el = document.createElement("div");
     el.id = "st-clock";
-    el.style.cssText = "position:fixed;left:8px;top:8px;z-index:99999;font:700 22px monospace;color:#ff0;background:#000a;padding:2px 6px";
+    el.style.cssText = "position:fixed;left:8px;top:8px;z-index:99999;padding:2px 6px";
+    el.style.cssText += ";font:700 22px monospace;color:#ff0;background:#000a";
     document.body.appendChild(el);
   });
-  await cdp.send("Page.startScreencast", { format: "jpeg", quality: 80, maxWidth: 1280, maxHeight: 720, everyNthFrame: 1 });
+  const cast = { format: "jpeg", quality: 80, maxWidth: 1280, maxHeight: 720, everyNthFrame: 1 };
+  await cdp.send("Page.startScreencast", cast);
   await page.evaluate(([line, speed]) => new Promise((done) => {
     const clock = document.getElementById("st-clock");
     const t0 = window.__g.G.time;
@@ -249,10 +253,12 @@ async function clip(name, line) {
   await cdp.send("Page.stopScreencast").catch(() => {});
   await cdp.detach().catch(() => {});
   await page.evaluate(() => document.getElementById("st-clock")?.remove());
-  const enc = ["-y", "-loglevel", "error", "-framerate", "20", "-i", `${dir}/f%05d.jpg`, "-c:v", "libvpx", "-b:v", "2400k"];
-  execFileSync("ffmpeg", [...enc, `${out}/clip_${name}.webm`]);
-  const strip = ["-y", "-loglevel", "error", "-i", `${dir}/f%05d.jpg`, "-vf", `select=not(mod(n\\,${Math.max(1, Math.floor(n / 12))})),scale=640:-2,tile=4x3`];
-  execFileSync("ffmpeg", [...strip, "-frames:v", "1", "-q:v", "3", `${out}/strip_${name}.jpg`]);
+  const frames = ["-y", "-loglevel", "error", "-framerate", "20", "-i", `${dir}/f%05d.jpg`];
+  const vp8 = ["-c:v", "libvpx", "-b:v", "2400k", "-deadline", "realtime", "-cpu-used", "6"];
+  execFileSync("ffmpeg", [...frames, ...vp8, `${out}/clip_${name}.webm`]);
+  const every = Math.max(1, Math.floor(n / 12));
+  const tile = ["-vf", `select=not(mod(n\\,${every})),scale=640:-2,tile=4x3`, "-frames:v", "1", "-q:v", "3"];
+  execFileSync("ffmpeg", [...frames, ...tile, `${out}/strip_${name}.jpg`]);
   rmSync(dir, { recursive: true, force: true });
   console.log(`clip_${name}.webm: ${n} frames`);
 }
@@ -260,11 +266,13 @@ async function clip(name, line) {
 await stills();
 if (!noClips) {
   await page.mouse.move(900, 380);
-  await clip("forest_walk", [[FOREST[0] - 9, FOREST[1] + 6], [FOREST[0] + 3, FOREST[1] - 1], [FOREST[0] + 12, FOREST[1] + 4]]);
+  const [fx, fz] = FOREST;
+  await clip("forest_walk", [[fx - 9, fz + 6], [fx + 3, fz - 1], [fx + 12, fz + 4]]);
   await page.evaluate(() => {
     for (const g of window.__g.gates) window.__g.setGate(g.id, true);
   });
-  await clip("into_house", [[FARM[0] + 1, FARM[1] + 12], [FARM[0] + 1, FARM[1] + 5.5], [FARM[0], FARM[1]], [FARM[0] - 3, FARM[1]]]);
+  const [hx, hz] = FARM;
+  await clip("into_house", [[hx + 1, hz + 12], [hx + 1, hz + 5.5], [hx, hz], [hx - 3, hz]]);
 }
 console.log(errors.length ? "errors:\n" + errors.slice(0, 8).join("\n") : "no page errors", "->", out);
 if (failed.length) console.log("failed checks:", failed.join("; "));

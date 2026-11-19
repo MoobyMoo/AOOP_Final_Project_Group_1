@@ -22,7 +22,9 @@ const CELL_PX = 1.5;
 const FILL = { inside: 0.3, outline: 0.8 };
 const uCell = { value: 1 };
 
-const material = new THREE.MeshMatcapMaterial({ color: COLOR, depthFunc: THREE.GreaterDepth, depthWrite: false, fog: false });
+const material = new THREE.MeshMatcapMaterial({ color: COLOR, fog: false });
+material.depthFunc = THREE.GreaterDepth;
+material.depthWrite = false;
 material.toneMapped = false;
 material.onBeforeCompile = (sh) => {
   sh.uniforms.uSilCell = uCell;
