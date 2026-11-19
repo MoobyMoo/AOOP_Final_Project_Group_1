@@ -116,10 +116,10 @@ function showTab(t: Tab, focusTab = false) {
   const body = el.querySelector<HTMLElement>(".tabbody")!;
   body.dataset.body = t;
   body.innerHTML = tabHtml(t);
-  if (t === "controls") mountControls(body);
-  if (t === "graphics") wireGfxSection(el);
-  if (t === "audio") wireAudio(body);
   body.querySelectorAll<HTMLButtonElement>("button[data-a]").forEach((b) => (b.onclick = () => act(b.dataset.a!, b)));
+  if (t === "controls") mountControls(body);
+  if (t === "graphics") wireGfxSection(el); // after the plate's own buttons: the section owns its Detect
+  if (t === "audio") wireAudio(body);
   if (focusTab) el.querySelector<HTMLElement>(`[data-tab="${t}"]`)?.focus({ preventScroll: true });
 }
 function wireAudio(body: HTMLElement) {
