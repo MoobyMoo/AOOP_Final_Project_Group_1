@@ -186,7 +186,7 @@ export const BARKS: Record<NpcId, (Line & { id: string })[]> = {
   barney: [
     { id: "barney-armchair", when: (s) => qs(s).tutorial === "done", text: "Back in my chair. The view's the same. So's the debt." },
     { id: "barney-rich", when: (s) => s.money >= 500, text: "Five hundred bananas. I had that once. Then I had a lawyer." },
-    { id: "barney-boss", when: (s) => done(s, "sal_payroll"), text: "You bonked the foreman? I used to do his books. Badly. On purpose." },
+    { id: "barney-boss", when: (s) => done(s, "sal_payroll"), text: "Bonked the foreman? I used to do his books. Badly. On purpose." },
     { id: "barney-case", when: (s) => qs(s).tutorial !== "on" && s.stats.extracts >= 2, text: "Good clasp on that briefcase. They stopped making those. I'd know." },
     { id: "barney-ledger", when: (s) => qs(s).notes.includes("note_foreman_ledger"), text: "'The Warden's cut.' Mm. Shocking handwriting, that foreman." },
     { id: "barney-count", when: (s) => s.money >= 200, text: "Two hundred. Somebody ought to be writing this down. Somebody is." },

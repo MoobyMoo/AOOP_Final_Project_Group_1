@@ -48,10 +48,11 @@ export function paginate(lines: readonly string[]): string[] {
       out.push(text);
       continue;
     }
-    const sentences = text.match(/[^.!?]+[.!?]+["')\]]*\s*|[^.!?]+$/g) ?? [text];
+    // a sentence ends at the space after its . ! or ? (and any closing quote or bracket), never inside "V.P.," or
+    // "I.O.U.": splitting at every full stop re-joined initials with spaces (tools/textcheck preservation)
+    const sentences = text.split(/(?<=[.!?]+["')\]]*)\s+/u);
     let page = "";
-    for (const raw of sentences) {
-      const s = raw.trim();
+    for (const s of sentences) {
       const joined = page ? `${page} ${s}` : s;
       if (page && !fits(joined)) {
         out.push(page);
