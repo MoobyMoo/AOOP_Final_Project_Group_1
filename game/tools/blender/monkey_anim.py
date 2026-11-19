@@ -14,6 +14,7 @@ CFG = dict(
     tail=["tail1", "tail2", "tail3", "tail4", "tail5"],
 )
 ANKLE = (0.155, 0.0, 0.10)
+SWIM_FLOAT = 0.95                # the game floats a swimmer with the root this far under the surface (actors/swim.ts SWIM.float)
 
 
 def tail(fn):
@@ -336,12 +337,18 @@ CLIPS = {"idle": (60, True, 2.0), "walk": (24, True, 0.5), "run": (24, True, 0.4
          "throw": (30, False, 0.75), "use": (40, False, 1.6), "defeat": (40, False, 0.9), "cheer": (30, True, 0.9)}
 
 
-def make_clips(solver):
+def clip_fns(solver):
+    """-> ({name: fn(t)}, {name: (hand space, foot space)}) for every clip in CLIPS"""
     b = solver.base
     fns = {"idle": idle, "walk": gait("walk"), "run": gait("run"), "runBack": gait("runBack"), "strafeL": gait("strafeL"), "strafeR": gait("strafeR"),
            "aim": aim, "carry": carry, "fire": fire(b), "reload": reload(b), "melee": melee(b),
            "roll": roll(solver), "dash": dash(b), "hurt": hurt(b), "throw": throw(b), "use": use(b), "defeat": defeat(solver), "cheer": cheer}
     spaces = {"roll": ("hips", "hips"), "defeat": ("hips", "hips")}
+    return fns, spaces
+
+
+def make_clips(solver):
+    fns, spaces = clip_fns(solver)
     acts = []
     for name, (frames, loop, _dur) in CLIPS.items():
         sh, sf = spaces.get(name, ("arm", "arm"))

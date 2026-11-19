@@ -741,6 +741,30 @@ def render_views(path, center, dist, views, res=(560, 640), frame=None):
 TURN = [("front", 0, 8), ("three_quarter", 35, 14), ("side", 90, 8), ("back", 180, 10)]
 
 
+def stage(z=0.0, water=False, size=80.0):
+    """a floor (or a see-through water surface) at height z for review renders: poses seen from the gameplay angle
+    need the ground under them. Returns the object; remove it before saving or exporting."""
+    me = bpy.data.meshes.new("stage")
+    h = size / 2
+    me.from_pydata([(-h, -h, z), (h, -h, z), (h, h, z), (-h, h, z)], [], [(0, 1, 2, 3)])
+    ob = bpy.data.objects.new("stage", me)
+    bpy.context.scene.collection.objects.link(ob)
+    mat = bpy.data.materials.new("stage_water" if water else "stage_floor")
+    if mat.node_tree is None:
+        mat.use_nodes = True
+    bsdf = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    bsdf.inputs["Base Color"].default_value = (0.16, 0.5, 0.72, 1) if water else (0.62, 0.56, 0.44, 1)
+    bsdf.inputs["Roughness"].default_value = 0.35 if water else 0.9
+    if water:
+        bsdf.inputs["Alpha"].default_value = 0.6
+        try:
+            mat.surface_render_method = "BLENDED"
+        except (AttributeError, TypeError):
+            pass
+    me.materials.append(mat)
+    return ob
+
+
 def render_strip(path, center, dist, az, el, frames, res=(360, 420), cols=8):
     """one view, many frames -> contact strip (motion review)"""
     import os
