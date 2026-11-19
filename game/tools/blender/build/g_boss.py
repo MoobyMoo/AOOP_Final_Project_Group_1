@@ -3,8 +3,10 @@ public/models/build/boss.glb. The Foreman's kit is one family: dark green steel 
 
   molasses_drum         a green steel drum, 1.05 u, MOLASSES stencilled twice round it in amber. `lid` is the dented
                         lid on its own node (origin at its centre): pop it, or swap the whole drum for the burst one.
-  molasses_drum_burst   the same drum split down its west side and peeled open, molasses in it and oozing out of the
-                        split, the lid leaning against it. Same origin: swap in place. (The puddle is the game's.)
+  molasses_drum_burst   the same drum burst flat: the bottom as a pan of molasses, the wall torn into four staves
+                        thrown outward round it (two green side up with what is left of the stencil, two molasses side
+                        up), pools between them, the lid lying on one. Nothing over 0.4 u: it has no collider and the
+                        Foreman stands in it for the phase-3 roar. Same origin: swap in place. (The puddle is the game's.)
   crate_thrown          the crate he throws: pale planks, green posts and battens, FRAGILE and an amber drop. Shut and
                         nailed. Point `center` is the middle of the box, to spin it about.
   crate_thrown_cracked  the same crate after it lands: the lid stove in, a board sprung, a post split, straw showing.
@@ -67,29 +69,49 @@ def molasses_drum(name, seed):
     return a
 
 
+# the burst drum's wall, torn into four staves and thrown flat round the bottom:
+#   angle  length  half width  tilt (degrees, + lifts the far end)  face up  letters
+STAVES = ((205.0, 0.74, 0.27, -5.0, "out", "MOLA"),
+          (292.0, 0.6, 0.25, 19.0, "in", ""),             # this one leans on the bottom's rim: the highest thing here
+          (22.0, 0.7, 0.28, -4.0, "out", "SSES"),
+          (112.0, 0.66, 0.24, -6.0, "in", ""))
+
+
+def _stave(g, r, th, L, hw, tilt, face, text):
+    """one stave of the wall: hinged at the bottom's rim, lying outward along `th`, its far end torn"""
+    TH = 0.022
+    jag = [r.uniform(-0.07, 0.07) for _ in range(3)]
+    far = [(L + jag[i], hw * 1.08 * (0.5 - 0.5 * i)) for i in range(3)]      # torn: three teeth across the far end
+    poly = [(-0.03, -hw), (L * 0.55, -hw * 1.12), (L - 0.04, -hw * 1.02)] + far[::-1] + [(L - 0.02, hw * 1.04), (L * 0.5, hw * 1.1), (-0.03, hw)]
+    top = DRUM if face == "out" else MOL_D                # outside up: the green paint. Inside up: coated in molasses
+    with g.at(T(rz=th) @ T(RD + 0.01, 0, 0.05, 0, -tilt, 0)):      # butted into the pan's side, under its top
+        g.emit(p_prism(poly, TH), {0: DRUM_D, 2: top}, None, jit=0.03, grad=(0.9, 1.06))
+        for x in (L * 0.2, L * 0.78):                     # the two rolled hoops, flattened with it (clear of the paint, and prouder than it)
+            g.box(0.05, hw * 2.06, 0.03, (x, 0, TH - 0.004), col=DRUM_L if face == "out" else MOL, b=0.0, jit=0.03)
+        for i, ch in enumerate(text):                     # what is left of the stencil, a letter to a facet as on the drum
+            g.paint_text(ch, 0.15, T(L * 0.49, (1.5 - i) * hw * 0.48, TH, 0, 0, -90), AMBER, w=0.03)
+
+
 def molasses_drum_burst(name, seed):
-    a = Asset(name, G, footprint=0.9, blocksMove=False, blocksShot=False, seed=seed, ao_dist=0.9)
+    """flat on the ground (he stands in it for the phase-3 roar, and it has no collider): nothing over 0.4 u"""
+    a = Asset(name, G, footprint=1.2, blocksMove=False, blocksShot=False, seed=seed, ao_dist=0.6)
     g, r = a.mesh(), a.rng
-    R, H, ARC, SEG, ROT = RD, HD, 280.0, 14, 240.0            # the wall runs from 240 degrees round to 160: the split faces west-south-west
-    prof = [(R - 0.03, 0.0), (R, 0.03), (R, 0.33), (R + 0.025, 0.36), (R, 0.39), (R, 0.69), (R + 0.025, 0.72), (R, 0.75), (R, H - 0.05), (R + 0.02, H - 0.03), (R + 0.02, H),
-            (R - 0.015, H), (R - 0.015, 0.05)]
-    with g.at(T(rz=ROT)):
-        g.lathe(prof, col={0: DRUM, 1: MOL_D, 2: DRUM_D}, n=SEG, arc=ARC, tags=[0] * 11 + [1], grad=(0.8, 1.06), cap0=False, cap1=False, smooth=50, jit=0.02)
-        _wrap(g, "MOLASSES", 0, 0.54, 0.18, AMBER, 0.032)
-    g.cyl(R - 0.01, 0.07, (0, 0, 0), col=DRUM_D, n=ND, b=0.0, jit=0.02)                        # the bottom
-    g.lathe([(R - 0.02, 0.05), (R - 0.02, 0.2), (0.2, 0.235), (0.0, 0.24)], col=MOL, n=ND, cap0=False, jit=0.02, smooth=70)   # what is left in it
-    for th, sgn in ((ROT, -1), (ROT + ARC, 1)):           # the two lips of the split, peeled outward
-        nv, tv = Vector((cos(radians(th)), sin(radians(th)), 0)), Vector((-sin(radians(th)), cos(radians(th)), 0)) * sgn
-        grid = [[nv * (R - 0.008) + tv * ja + nv * jb + Vector((0, 0, 0.1 + (H - 0.2) * i / 3 + 0.05 * j * (1 if i % 2 else -1))) for j, (ja, jb) in enumerate(((-0.02, 0.0), (0.16, 0.07), (0.25, 0.27)))] for i in range(4)]
-        g.sheet(grid, lambda c, tg: DRUM_D if tg == 1 else DRUM, 0.022, jit=0.03, smooth=50)
-    mid = radians(ROT - (360 - ARC) / 2)                  # molasses out of the split: a tongue, then a lobe
-    ux, uy = cos(mid), sin(mid)
-    g.ball(1.0, (ux * 0.42, uy * 0.42, -0.02), (0, 0, degrees(mid)), col=MOL, n=8, m=3, s=(0.56, 0.38, 0.2), z0=0.0, z1=1.0, jit=0.02, smooth=70, grad=(0.86, 1.2))
-    g.ball(1.0, (ux * 0.98 - uy * 0.12, uy * 0.98 + ux * 0.12, -0.025), (0, 0, degrees(mid) + 25), col=MOL, n=8, m=3, s=(0.5, 0.36, 0.1), z0=0.0, z1=1.0, jit=0.02, smooth=70, grad=(0.9, 1.25))
-    # the lid, blown off and come to rest leaning on the drum's north-east side
-    al, dr = 64.0, 35.0
-    Rl = R - 0.035
-    _lid(g, T(rz=dr) @ T(R + 0.018 + Rl * cos(radians(al)), 0, Rl * sin(radians(al)) + 0.012, 0, al, 0))
+    R = RD
+    g.cyl(R - 0.01, 0.09, (0, 0, 0), col=DRUM_D, n=ND, b=0.0, jit=0.02)                         # the bottom, a shallow pan now
+    g.lathe([(R - 0.04, 0.07), (R - 0.07, 0.125), (0.2, 0.165), (0.0, 0.175)], col=MOL, n=ND, cap0=False, jit=0.02, smooth=70, grad=(0.9, 1.2))   # what is left in it
+    for st in STAVES:
+        _stave(g, r, *st)
+    # the molasses, out between the staves (the game lays its own wide puddle under all of this): the long tongue
+    # runs west-south-west as the old split did
+    #        angle  out   long  wide  high  turn
+    pools = ((248.0, 0.7, 0.5, 0.27, 0.075, 0), (243.0, 1.2, 0.36, 0.26, 0.05, 25), (337.0, 0.68, 0.36, 0.25, 0.06, 15),
+             (66.0, 0.76, 0.46, 0.3, 0.065, -10), (158.0, 0.68, 0.38, 0.25, 0.06, 30))
+    for i, (ang, d, sx, sy, hz, turn) in enumerate(pools):
+        ux, uy = cos(radians(ang)), sin(radians(ang))
+        g.ball(1.0, (ux * d, uy * d, -0.012 - 0.002 * i), (0, 0, ang + turn), col=MOL if i % 2 == 0 else MOL_L, n=8, m=3, s=(sx, sy, hz), z0=0.0, z1=1.0, jit=0.02, smooth=70,
+               grad=(0.88, 1.22))
+    # the lid, blown off: flat on the north-east pool, one edge sunk in it
+    _lid(g, T(rz=66.0) @ T(0.98, 0.05, 0.09, 4, -7, 40))
     return a
 
 

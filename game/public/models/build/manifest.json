@@ -1,8 +1,8 @@
 {
  "groups": {
   "boss": {
-   "glb_bytes": 230452,
-   "tris": 4981,
+   "glb_bytes": 233160,
+   "tris": 4925,
    "assets": {
     "molasses_drum": {
      "tris": 910,
@@ -17,10 +17,10 @@
      "glow": 1.8
     },
     "molasses_drum_burst": {
-     "tris": 982,
+     "tris": 926,
      "parts": [],
      "points": [],
-     "footprint": 0.9,
+     "footprint": 1.2,
      "blocksMove": false,
      "blocksShot": false,
      "tall": false,
@@ -3592,6 +3592,6 @@
    }
   }
  },
- "total_tris": 284989,
- "total_bytes": 14380092
+ "total_tris": 284933,
+ "total_bytes": 14382800
 }

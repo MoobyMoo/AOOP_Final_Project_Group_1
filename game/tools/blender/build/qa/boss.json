@@ -1,21 +1,14 @@
 {
  "group": "boss",
  "assets": {
-  "molasses_drum": {
+  "crate_debris": {
    "pass": true,
-   "tris": 910,
-   "errors": [],
-   "warnings": [],
-   "ground_z": 0.0
-  },
-  "molasses_drum_burst": {
-   "pass": true,
-   "tris": 982,
+   "tris": 240,
    "errors": [],
    "warnings": [
-    "asset lowest point z=-0.025 (not resting on ground plane z=0)"
+    "asset lowest point z=-0.06 (not resting on ground plane z=0)"
    ],
-   "ground_z": -0.025
+   "ground_z": -0.06
   },
   "crate_thrown": {
    "pass": true,
@@ -31,14 +24,26 @@
    "warnings": [],
    "ground_z": -0.01
   },
-  "crate_debris": {
+  "foreman_ledger": {
    "pass": true,
-   "tris": 240,
+   "tris": 238,
    "errors": [],
-   "warnings": [
-    "asset lowest point z=-0.06 (not resting on ground plane z=0)"
-   ],
-   "ground_z": -0.06
+   "warnings": [],
+   "ground_z": -0.007
+  },
+  "molasses_drum": {
+   "pass": true,
+   "tris": 910,
+   "errors": [],
+   "warnings": [],
+   "ground_z": 0.0
+  },
+  "molasses_drum_burst": {
+   "pass": true,
+   "tris": 926,
+   "errors": [],
+   "warnings": [],
+   "ground_z": -0.02
   },
   "sandbags_burst": {
    "pass": true,
@@ -57,13 +62,6 @@
     "asset lowest point z=-0.18 (not resting on ground plane z=0)"
    ],
    "ground_z": -0.18
-  },
-  "foreman_ledger": {
-   "pass": true,
-   "tris": 238,
-   "errors": [],
-   "warnings": [],
-   "ground_z": -0.007
   }
  }
 }

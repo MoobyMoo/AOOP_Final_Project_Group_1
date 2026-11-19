@@ -1,6 +1,6 @@
 {
  "group": "boss",
- "glb_bytes": 230452,
+ "glb_bytes": 233160,
  "assets": {
   "molasses_drum": {
    "tris": 910,
@@ -15,10 +15,10 @@
    "glow": 1.8
   },
   "molasses_drum_burst": {
-   "tris": 982,
+   "tris": 926,
    "parts": [],
    "points": [],
-   "footprint": 0.9,
+   "footprint": 1.2,
    "blocksMove": false,
    "blocksShot": false,
    "tall": false,

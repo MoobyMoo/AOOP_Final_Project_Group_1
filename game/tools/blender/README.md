@@ -778,7 +778,7 @@ python3 tools/blender/build/piece_sheet.py /tmp/boss_shots research/look/level/a
 | Asset | Tris | Footprint, height | Nodes | Notes |
 |---|---|---|---|---|
 | `molasses_drum` | 910 | 0.89 across, 1.06 | `lid` (origin at its centre, y 1.005) | MOLASSES twice round it, a letter to a facet. Stands in for `barrel_rust` at 1.15: this one is drawn at scale 1 |
-| `molasses_drum_burst` | 982 | 2.08 x 1.56, 1.05 | none | Same origin as the drum: swap in place. The split and the ooze face west-south-west (three.js -x, +z), the lid leans on the north-east side |
+| `molasses_drum_burst` | 926 | 2.28 x 2.73, 0.29 | none | Same origin as the drum: swap in place. Burst flat, because it has no collider and the Foreman stands in it for the phase-3 roar: the bottom is a pan of molasses, the wall is four staves thrown outward (MOLA and SSES still show on two), the lid lies on the north-east pool. The long tongue of molasses runs west-south-west (three.js -x, +z). Nothing stands higher than 0.29 (`check_pieces.mjs` holds it under 0.4) |
 | `crate_thrown` | 715 | 1.26 x 1.01, 0.91 | point `center` (0, 0.41, 0) | `crate_wood`'s size. Origin on the ground like every kit crate: spin it about `center` |
 | `crate_thrown_cracked` | 924 | 1.34 x 1.18, 0.92 | point `center` | The landed state: same origin and box |
 | `crate_debris` | 240 | 1.69 x 1.60, 0.28 | `piece0..7` (seven boards and a post, each node's origin at its own middle) | A static wisp of straw under them. The pieces rest in a heap; fling them from the origin and let them settle here |
