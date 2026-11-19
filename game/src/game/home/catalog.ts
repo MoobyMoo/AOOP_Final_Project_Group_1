@@ -74,17 +74,17 @@ export const CATALOG: FacilityDef[] = [
     duckov: "H02 #01/#02 workshop (0 cash + 2 of one material in Duckov)",
   },
   {
-    id: "shelf", name: "Supply Shelves", does: "8 more stash slots. Upgrade it for 8 more, twice",
+    id: "shelf", name: "Supply Shelves", does: "30 more stash slots. Upgrade it for 30 more, twice",
     w: 2, d: 1, cost: 20, mats: { plank: 2, vine_rope: 1 }, maxCount: 1, requires: [],
     station: "shelf", label: "Supply shelves",
     levels: [
-      { cost: 40, mats: { plank: 2, scrap_tin: 2 }, does: "8 more stash slots" },
-      { cost: 80, mats: { old_gear: 1, spring: 2 }, does: "8 more stash slots" },
+      { cost: 40, mats: { plank: 2, scrap_tin: 2 }, does: "30 more stash slots" },
+      { cost: 80, mats: { old_gear: 1, spring: 2 }, does: "30 more stash slots" },
     ],
     duckov: "H04 player storage capacity (+slots); DUCKOV_YOUTUBE_PAIN theme 7 (stash full)",
   },
   {
-    id: "stash", name: "Safe-Deposit Wall", does: "12 more stash slots for loot and gear. You can build two",
+    id: "stash", name: "Safe-Deposit Wall", does: "50 more stash slots for loot and gear. You can build two",
     w: 3, d: 1, cost: 80, mats: { scrap_tin: 2, old_gear: 1 }, maxCount: 2, requires: ["shelf"],
     station: "stash", label: "Safe-deposit wall",
     duckov: "H04 player storage capacity (+slots)",
@@ -214,10 +214,10 @@ export const ARRIVAL_ROW_Z = -9.2;
 /** where you stand when you arrive (in front of the pod) */
 export const SPAWN = { x: 0, z: -8.2 };
 
-/** stash slots (Duckov PlayerStorage default 32 is not asserted final, H04; ours: 24 base and earned growth) */
-export const STASH_BASE = 24;
-export const STASH_PER_WALL = 12;
-export const STASH_PER_SHELF = 8;
+/** Duckov source default and +30–100 storage providers: GEAR_PORT.md [D5–D6]. */
+export const STASH_BASE = 32;
+export const STASH_PER_WALL = 50;
+export const STASH_PER_SHELF = 30;
 /** Barney clears a shelf for you after "Follow the Crate" (stash:trust) */
 export const TRUST_SHELF = 6;
 /** the workbench's repair price factor by level */

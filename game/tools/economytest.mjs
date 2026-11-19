@@ -25,7 +25,12 @@ const G = (fn, arg) => p.evaluate(fn, arg);
 const until = async (fn, arg, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await G(fn, arg)) return true; await p.waitForTimeout(50); } return false; };
 const shot = async (name, wait = 350) => { if (SHOTS) { await p.waitForTimeout(wait); await p.screenshot({ path: `${SHOTS}/${name}.png` }); } };
 const econ = () => G(() => JSON.parse(JSON.stringify({ money: window.__G.save.money, life: window.__G.save.econ.lifetime, reviewed: window.__G.save.econ.reviewed, wager: window.__G.save.econ.wager, lastWager: window.__G.save.econ.lastWager, lastGamble: window.__G.save.econ.lastGamble, lines: window.__G.save.econ.lines, reserved: window.__G.save.reserved, locker: window.__G.save.locker, delivery: window.__G.save.delivery ?? [], raids: window.__G.save.raids, ledger: window.__G.save.econ.ledger.slice(-12) })));
-const count = (list, type) => list.filter((i) => i.split(/[@#~]/)[0] === type).length;
+const count = (list, type) =>
+  list.reduce(
+    (sum, inst) =>
+      sum + (inst.split(/[@#~]/)[0] === type ? Number(inst.split("@")[0].match(/~([0-9]+)$/)?.[1] ?? 1) : 0),
+    0
+  );
 /** stand in front of a station and press E (the vault opens the nearest station within reach) */
 const useAt = async (x, z) => { await G(([a, c]) => window.__g.home.pos.set(a, 0, c), [x, z]); await p.waitForTimeout(250); await p.keyboard.press("e"); await p.waitForTimeout(400); };
 const closePanel = async () => { await p.keyboard.press("Escape"); await p.waitForTimeout(300); };
@@ -65,7 +70,8 @@ await p.click('.bcard[data-b="ripen"]');
 await shot("02-build-ripen-ghost");
 {
   const m0 = (await econ()).money;
-  const mats = () => G(() => window.__G.save.reserved.filter((i) => /^(plank|vine_rope)@/.test(i)).length);
+  const mats = () => G(() => window.__G.save.reserved.reduce((total, inst) =>
+    total + (/^(plank|vine_rope)(?:[~@#]|$)/.test(inst) ? Number(inst.match(/~(\d+)/)?.[1] ?? 1) : 0), 0));
   const k0 = await mats();
   await p.mouse.down();
   await p.mouse.up();
@@ -156,6 +162,28 @@ await shot("11-line-panel");
 { const before = await econ(); await p.click('[data-econ^="line:collect:"]'); await p.waitForTimeout(500);
   const after = await econ(); log(count([...after.reserved, ...after.delivery], "premium_bunch") === count([...before.reserved, ...before.delivery], "premium_bunch") + 1 && after.lines.ripen.tray.length === 0, "collected: the Premium Bunch is in the stash, the tray is empty"); }
 await shot("12-collected");
+await closePanel();
+
+await G(() => {
+  window.__G.save.econ.lines.ripen.tray = [`premium_bunch~3@${crypto.randomUUID()}`];
+});
+await useAt(ripen.x, -3.0);
+log((await p.locator(".ltray .num").innerText()) === "×3", "tray badge counts all three stacked units");
+{
+  const before = await econ();
+  await p.click('[data-econ^="line:collect:"]');
+  log(
+    await p.locator(".floater").filter({ hasText: "Collected 3 items" }).count() === 1,
+    "collection message counts units, not occupied tray slots"
+  );
+  const after = await econ();
+  log(
+    count([...after.reserved, ...after.delivery], "premium_bunch") ===
+      count([...before.reserved, ...before.delivery], "premium_bunch") + 3 &&
+      after.lines.ripen.tray.length === 0,
+    "stacked tray collection transfers all three units"
+  );
+}
 await closePanel();
 
 // ---- open the lockbox at the Fence

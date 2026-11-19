@@ -6,7 +6,11 @@ import { installFixtureLedger } from './botfixture.mjs';
 
 export async function runBossMatrix() {
   const base = process.env.BASE ?? 'http://127.0.0.1:5352';
-  assert.ok(Number(new URL(base).port) >= 5352 && Number(new URL(base).port) <= 5359, 'boss fixtures use a systems-only port from 5352 to 5359');
+  assert.ok(
+    (process.env.DIST && base === "http://bv.localhost") ||
+      (Number(new URL(base).port) >= 5352 && Number(new URL(base).port) <= 5359),
+    "boss fixtures use a systems-only port from 5352 to 5359"
+  );
   const output = process.env.BOT_OUT ?? '/tmp/bv-systems-boss';
   const directory = process.env.BOT_DIST ?? '/tmp/bv-systems-dist';
   const build = await captureBuild(directory, base);

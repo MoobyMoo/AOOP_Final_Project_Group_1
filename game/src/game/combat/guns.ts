@@ -21,6 +21,7 @@
 //    feel is kept), "auto" the same at full rate, "burst" fires `burst` rounds then pauses `burstGap`, "bolt" is semi
 //    with the cycle shown as a bolt throw. Duckov's TriggerMode 0/1/2 is auto/semi/bolt-or-pump.
 import type { AttSlot, Rarity } from "../contracts";
+import { AMMO_STACKS } from "../loot/stack-data";
 
 import type { GunSound } from "../core/audio";
 export type GunClass = "pistol" | "smg" | "rifle" | "shotgun" | "sniper" | "lmg";
@@ -233,13 +234,17 @@ export const CLASS_LABEL: Record<GunClass, string> = { pistol: "Pistol", smg: "S
 
 /** CALIBERS (Duckov: a bullet tag + a matching Caliber string; reload draws only the selected matching type;
  *  POLISH_FINDINGS 12). One ammo type per caliber here. stack = rounds in one found stack. */
-export const CALIBERS: Record<Caliber, { name: string; short: string; stack: number; icon: string }> = {
-  ammo45: { name: ".45 Rounds", short: ".45", stack: 8, icon: "🔸" },
-  ammo_rifle: { name: "Rifle Rounds", short: "RIFLE", stack: 15, icon: "🔶" },
-  ammo_shell: { name: "Shotgun Shells", short: "SHELL", stack: 6, icon: "🟥" },
-  ammo_sniper: { name: "Sniper Rounds", short: "SNIPER", stack: 5, icon: "🔷" },
-  ammo_plasma: { name: 'Plasma Cells', short: 'PLASMA', stack: 6, icon: '🔋' },
-};
+export const CALIBERS: Record<Caliber, { name: string; short: string; stack: number; maxStack: number; icon: string }> =
+  {
+    ammo45: ammoDefinition("ammo45", ".45 Rounds", ".45", "🔸"),
+    ammo_rifle: ammoDefinition("ammo_rifle", "Rifle Rounds", "RIFLE", "🔶"),
+    ammo_shell: ammoDefinition("ammo_shell", "Shotgun Shells", "SHELL", "🟥"),
+    ammo_sniper: ammoDefinition("ammo_sniper", "Sniper Rounds", "SNIPER", "🔷"),
+    ammo_plasma: ammoDefinition("ammo_plasma", "Plasma Cells", "PLASMA", "🔋")
+  };
+function ammoDefinition(id: Caliber, name: string, short: string, icon: string) {
+  return { name, short, icon, stack: AMMO_STACKS[id].pickup, maxStack: AMMO_STACKS[id].limit };
+}
 export const CALIBER_IDS = Object.keys(CALIBERS) as Caliber[];
 export const isCaliber = (id: string): id is Caliber => Object.hasOwn(CALIBERS, id);
 export type Rounds = Record<Caliber, number>;

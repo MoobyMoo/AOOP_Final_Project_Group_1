@@ -1,6 +1,8 @@
 // What an item is and does, in plain English, for the leather item tag (UI v3, G1.5 row 24: "find out what an item
 // does" without help). Numbers come from the systems (combat/weapons.ts HEALS, loot/equipment.ts); the words live here.
 import { HEALS } from "../combat/weapons";
+import { FOODS } from "../core/survival-data";
+import { itemType } from "../loot/instances";
 import { equipDef } from "../loot/equipment";
 import { itemDef } from "../loot/raidloot";
 import { equipLines, SLOT_NAME } from "./equipui";
@@ -50,7 +52,7 @@ const BLURB: Record<string, string> = {
 /** lines = the stat changes of a gun attachment, each marked better or worse for you (the tag colours them) */
 export type ItemCopy = { name: string; rarity: string; rarityLine: string; blurb: string; does: string[]; use: string; lines?: StatLine[] };
 export function itemCopy(inst: string): ItemCopy {
-  const d = itemDef(inst), e = equipDef(inst), id = inst.split(/[#@]/)[0];
+  const d = itemDef(inst), e = equipDef(inst), id = itemType(inst);
   const rarity = d.rarity, r = RARITY[rarity] ?? "Common";
   let does: string[] = [], use = "", lines: StatLine[] | undefined, blurb = BLURB[id] ?? STORY_BLURBS[id] ?? "";
   let rarityLine = `${r}, sells at the Fence`;
@@ -58,6 +60,12 @@ export function itemCopy(inst: string): ItemCopy {
     does = equipLines(inst);
     use = `Wear it on your ${SLOT_NAME[e.slot].toLowerCase()}`;
     rarityLine = e.bound ? "Yours for good: never lost" : `${r} ${SLOT_NAME[e.slot].toLowerCase()} gear`;
+  } else if (FOODS[id]) {
+    const food = FOODS[id];
+    does = [`Energy +${food.energy}, water +${food.water}`, `Takes ${food.time}s; a hit or dash interrupts`];
+    if (HEALS[id]?.heal) does.push(`Also heals up to ${HEALS[id].heal} health`);
+    use = "Eat it or sell it. Bananas are power. Double-click, quick key or Q to use";
+    rarityLine = `${r} food and drink`;
   } else if (d.kind === "heal") {
     const h = HEALS[id];
     does = h ? [`Heals ${h.heal} health`, `Takes ${h.time} s to use; you move slower meanwhile`, ...(h.uses ? [`${h.uses} uses`] : [])] : ["Heals you"];

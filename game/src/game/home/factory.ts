@@ -16,13 +16,14 @@
 // Every movement is ledgered (core/wallet.ts): a run leaves a "run" entry with the consumed and made instances; a
 // collection leaves "collect" (items) and "factory" (the coupon press's cash, counted toward net worth).
 import type { SaveV1 } from "../contracts";
-import { itemType, own } from "../loot/instances";
+import { quantity, countItems, takeUnits, insertStack } from "../loot/stacks";
+import { own } from "../loot/instances";
 import { itemDef } from "../loot/tables";
 import { CALIBERS } from "../combat/guns";
 import { titleReason } from "../core/networth";
 import { credit, debit, econ, note, title, type LineState } from "../core/wallet";
 import { has, matsOk, takeMats, type Mats } from "./facilities";
-import { reservedFor } from "../core/needs";
+import { availableFor } from "../core/needs";
 import { LINES, MAX_BATCHES, TIER_RATE, TRAY_RAIDS, type LineDef, type LineId } from "./lines";
 
 export { LINES, MAX_BATCHES, TIER_RATE } from "./lines";
@@ -38,7 +39,11 @@ export const trayCap = (st: LineState) => lineRate(st) * TRAY_RAIDS;
 /** batches waiting on the tray (items count in batches of the recipe's output) */
 export function trayBatches(def: LineDef, st: LineState) {
   const per = Object.values(def.out).reduce((a, b) => a + b, 0);
-  return per ? Math.ceil(st.tray.length / per) : def.cash ? Math.ceil(st.cash / def.cash) : 0;
+  return per
+    ? Math.ceil(st.tray.reduce((sum, inst) => sum + quantity(inst), 0) / per)
+    : def.cash
+      ? Math.ceil(st.cash / def.cash)
+      : 0;
 }
 /** base-value margin of one batch (out - in), and the rounds it adds */
 export function batchValueAdd(def: LineDef) {
@@ -48,8 +53,8 @@ export function batchValueAdd(def: LineDef) {
 /** how many batches the stash can feed now. What an accepted job or your pinned plan still counts on is kept back
  *  (core/needs.ts, the one query for "needs"; DUCKOV_PLAYER_PAIN.md F1: production never eats reserved materials) */
 export function feedable(save: SaveV1, def: LineDef) {
-  const keep = reservedFor(save, ["quest", "plan"], save.reserved);
-  const free = (id: string) => save.reserved.filter((inst) => itemType(inst) === id && !keep.has(inst)).length;
+  const available = availableFor(save, ["quest", "plan"], save.reserved);
+  const free = (id: string) => countItems(available, id);
   return Math.min(...Object.entries(def.inputs).map(([id, n]) => Math.floor(free(id) / n)));
 }
 export type RunReport = { id: LineId; batches: number; made: string[]; cash: number; rounds: number; stalled?: "inputs" | "tray" | "off" };
@@ -61,15 +66,36 @@ export function runLines(save: SaveV1, raidId: string): RunReport[] {
     const st = lineState(save, def.id);
     if (st.runs.includes(raidId)) continue;
     st.runs = [...st.runs, raidId].slice(-20);
-    if (st.paused) { out.push({ id: def.id, batches: 0, made: [], cash: 0, rounds: 0, stalled: "off" }); continue; }
-    const room = Math.max(0, trayCap(st) - trayBatches(def, st)), feed = feedable(save, def);
+    if (st.paused) {
+      out.push({ id: def.id, batches: 0, made: [], cash: 0, rounds: 0, stalled: "off" });
+      continue;
+    }
+    const room = Math.max(0, trayCap(st) - trayBatches(def, st)),
+      feed = feedable(save, def);
     const batches = Math.min(lineRate(st), feed, room);
-    if (batches <= 0) { out.push({ id: def.id, batches: 0, made: [], cash: 0, rounds: 0, stalled: room <= 0 ? "tray" : "inputs" }); continue; }
-    const consumed: string[] = [], made: string[] = [];
-    for (const [id, n] of Object.entries(def.inputs)) for (let k = 0; k < n * batches; k++) consumed.push(save.reserved.splice(save.reserved.findIndex((inst) => itemType(inst) === id), 1)[0]);
+    if (batches <= 0) {
+      out.push({ id: def.id, batches: 0, made: [], cash: 0, rounds: 0, stalled: room <= 0 ? "tray" : "inputs" });
+      continue;
+    }
+    const consumed: string[] = [],
+      made: string[] = [];
+    for (const [id, n] of Object.entries(def.inputs)) consumed.push(...takeUnits(save.reserved, id, n * batches));
     for (const [id, n] of Object.entries(def.out)) for (let k = 0; k < n * batches; k++) made.push(own(id));
-    st.tray.push(...made); st.cash += (def.cash ?? 0) * batches; st.rounds += (def.rounds?.n ?? 0) * batches;
-    note(save, "run", { raid: raidId, in: consumed, out: made, note: `${def.id} x${batches}${def.cash ? ` +${def.cash * batches} cash` : ""}${def.rounds ? ` +${def.rounds.n * batches} ${def.rounds.caliber}` : ""}` });
+    for (const inst of made) insertStack(st.tray, inst);
+    st.cash += (def.cash ?? 0) * batches;
+    st.rounds += (def.rounds?.n ?? 0) * batches;
+    note(save, "run", {
+      raid: raidId,
+      in: consumed,
+      out: made,
+      note:
+        `` +
+        `${def.id}` +
+        ` x` +
+        `${batches}` +
+        `${def.cash ? ` +` + `${def.cash * batches}` + ` cash` : ""}` +
+        `${def.rounds ? ` +` + `${def.rounds.n * batches}` + ` ` + `${def.rounds.caliber}` : ""}`
+    });
     out.push({ id: def.id, batches, made, cash: (def.cash ?? 0) * batches, rounds: (def.rounds?.n ?? 0) * batches });
   }
   return out;

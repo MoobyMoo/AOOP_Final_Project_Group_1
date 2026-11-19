@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "test:survival": "rolldown src/game/core/survival.test.ts --file /tmp/bv-survival-test.mjs --platform node --banner \"globalThis.location ??= { search: \\\"\\\" };\" && node /tmp/bv-survival-test.mjs",
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",

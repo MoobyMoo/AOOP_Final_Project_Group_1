@@ -4,6 +4,7 @@
 // them and handles their buttons (data-a).
 import type { SaveV1 } from "../contracts";
 import { itemDef } from "../loot/tables";
+import { quantity } from "../loot/stacks";
 import {
   canLevel, levelOf, pinnedPlan, stashCapacity, stashUsed, STASH_PER_SHELF, type FacilityId,
 } from "./facilities";
@@ -29,7 +30,9 @@ export function keptLineHtml(sv: SaveV1) {
   const kept = [...keptBack(sv)];
   if (!kept.length) return "";
   const counts = new Map<string, number>();
-  for (const inst of kept) counts.set(itemDef(inst).name, (counts.get(itemDef(inst).name) ?? 0) + 1);
+  for (const inst of kept) {
+    counts.set(itemDef(inst).name, (counts.get(itemDef(inst).name) ?? 0) + quantity(inst));
+  }
   const list = [...counts].map(([name, n]) => `${n} ${name}`).join(", ");
   return `<p class="dim kept3">Kept back for your jobs${pinnedPlan(sv) ? " and your pinned plan" : ""}: ${list}.</p>`;
 }

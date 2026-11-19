@@ -1,6 +1,7 @@
 import { AI_PRESETS, armedChance, rollRaidVisitors, shotYaws, spendEnemyRound, enemyRounds, factionHostile, protectFactionHit, factionGear } from './factions';
 import { GUNS, noRounds } from '../combat/guns';
 import { own, instanceId, itemType, withCount } from '../loot/instances';
+import { unitKeys, quantity, stackLimit } from "../loot/stacks";
 import { seedEnemyInventory, bodyContents, bodyName } from '../loot/bodies';
 import { migrate } from '../core/save';
 import { beginRaid, checkpointRaid, settleRaid, identifySave, asRounds } from '../core/settlement';
@@ -87,10 +88,21 @@ for (const gun of ['pocket_change', 'kingpin45', 'peel_sprayer', 'cash_flow', 'c
   check(enemy.carry.some(inst => itemType(inst) === gun), `${gun}: owned equipped weapon`);
   check(enemyRounds(enemy.carry, GUNS[gun]) > 0, `${gun}: matching-caliber ammunition`);
   check(!enemy.carry.some(inst => itemType(inst) === 'boomerang'), 'gunner invents no boomerang');
-  const ammo = enemy.carry.find(inst => itemType(inst) === GUNS[gun].caliber)!;
-  const original = instanceId(ammo), count = enemyRounds(enemy.carry, GUNS[gun]);
-  spendEnemyRound(enemy.carry, GUNS[gun]);
-  check(enemyRounds(enemy.carry, GUNS[gun]) === count - 1 && enemy.carry.some(inst => instanceId(inst) === original), 'firing preserves partial-stack identity');
+  const original = unitKeys(enemy.carry).sort().join(),
+    count = enemyRounds(enemy.carry, GUNS[gun]);
+  check(
+    enemy.carry.every((inst) => quantity(inst) <= stackLimit(inst)),
+    "enemy ammo overflow splits at its capacity"
+  );
+  const spent = spendEnemyRound(enemy.carry, GUNS[gun]);
+  check(
+    !!spent &&
+      enemyRounds(enemy.carry, GUNS[gun]) === count - 1 &&
+      unitKeys([...enemy.carry, spent])
+        .sort()
+        .join() === original,
+    "firing preserves every unit of partial-stack provenance"
+  );
   enemy.down = true;
   const first = [...bodyContents(enemy)];
   check(bodyContents(enemy).join() === first.join() && first.every(instanceId), 'body is owned and never rerolls');
@@ -98,9 +110,20 @@ for (const gun of ['pocket_change', 'kingpin45', 'peel_sprayer', 'cash_flow', 'c
 const save = identifySave(migrate({}));
 let raid = beginRaid(save, 'enemy-ammo', [], save.gear);
 const gun = GUNS.zapper, carry = [own('zapper'), withCount(own(gun.caliber), 3)];
-const snapshot = () => ({ pack: [] as string[], gear: save.gear, guns: save.guns, world: [...carry], consumed: [] as string[], ammo: { ...save.ammo }, x: 0, z: 90, elapsed: 200 });
+const consumed: string[] = [];
+const snapshot = () => ({
+  pack: [] as string[],
+  gear: save.gear,
+  guns: save.guns,
+  world: [...carry],
+  consumed: [...consumed],
+  ammo: { ...save.ammo },
+  x: 0,
+  z: 90,
+  elapsed: 200
+});
 raid = checkpointRaid(raid, snapshot());
-spendEnemyRound(carry, gun);
+consumed.push(spendEnemyRound(carry, gun)!);
 raid = checkpointRaid(raid, snapshot());
 check(raid.activeRaid?.spentRounds?.ammo_plasma === 1, 'enemy plasma expenditure reaches per-caliber journal');
 raid = settleRaid(raid, 'hatch', 2);

@@ -4,7 +4,10 @@ import { chromium } from 'playwright-core';
 import { captureBuild } from './botbuild.mjs';
 
 const base = process.env.BASE ?? 'http://127.0.0.1:5357';
-assert.ok(Number(new URL(base).port) >= 5352 && Number(new URL(base).port) <= 5359);
+assert.ok(
+  (process.env.DIST && base === "http://bv.localhost") ||
+    (Number(new URL(base).port) >= 5352 && Number(new URL(base).port) <= 5359)
+);
 const output = process.env.FACTION_OUT ?? 'playlogs/encounters-2026-11-16/live';
 await mkdir(output, { recursive: true });
 const directory = process.env.BOT_DIST ?? '/tmp/bv-factions-dist';

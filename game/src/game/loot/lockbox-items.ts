@@ -16,4 +16,9 @@ export const LOCKBOXES: readonly LockboxDef[] = [
   { id: "lockbox_epic", tier: "epic", name: "Boardroom Lockbox", fee: 130, odds: [0, 0, 28, 40, 24, 8] },
 ];
 export const lockboxOf = (type: string) => LOCKBOXES.find(b => b.id === type);
-export const LOCKBOX_ITEMS: Record<string, ItemDef> = Object.fromEntries(LOCKBOXES.map(b => [b.id, { id: b.id, name: b.name, icon: "🔐", rarity: b.tier, value: 0, kind: "lockbox" as const, weight: 1.2 }]));
+export const LOCKBOX_ITEMS: Record<string, ItemDef> = Object.fromEntries(
+  LOCKBOXES.map((b) => [
+    b.id,
+    { id: b.id, name: b.name, icon: "🔐", rarity: b.tier, value: 0, maxStack: 1, kind: "lockbox" as const, weight: 1.2 }
+  ])
+);

@@ -17,7 +17,8 @@
 // levels with no timers; one pinned plan whose missing materials get the wrench badge (MODS_FINDINGS 2).
 // Everything here reads and writes one save: unlocks, levels and the pin are per save, never global.
 import type { BaseLayout, SaveV1 } from "../contracts";
-import { itemType, own } from "../loot/instances";
+import { own } from "../loot/instances";
+import { countItems, takeUnits, insertStack } from "../loot/stacks";
 import { arrived, unlocked } from "../core/quests";
 import { titleReason } from "../core/networth";
 import { debit, note, title } from "../core/wallet";
@@ -183,9 +184,7 @@ export function findSpot(base: BaseLayout, def: FacilityDef): { x: number; z: nu
 }
 
 // ---------------------------------------------------------------- materials
-/** how many of an item type you have in the stash (what a build can take). Sol's stacking will make this
- *  stack-aware: this is the one place to change */
-export const matsHave = (save: SaveV1, id: string) => save.reserved.filter((inst) => itemType(inst) === id).length;
+export const matsHave = (save: SaveV1, id: string) => countItems(save.reserved, id);
 /** each material line of a bill against the stash: have / need */
 export function matsRows(save: SaveV1, mats: Mats) {
   return Object.entries(mats).map(([id, need]) => ({ id, need, have: Math.min(need, matsHave(save, id)) }));
@@ -193,12 +192,10 @@ export function matsRows(save: SaveV1, mats: Mats) {
 export const matsOk = (save: SaveV1, mats: Mats) => matsRows(save, mats).every((r) => r.have >= r.need);
 /** take a bill's materials out of the stash (call only after matsOk); returns the consumed instances */
 export function takeMats(save: SaveV1, mats: Mats): string[] {
+  if (!matsOk(save, mats)) throw new Error("Insufficient materials");
   const out: string[] = [];
   for (const [id, n] of Object.entries(mats)) {
-    for (let k = 0; k < n; k++) {
-      const at = save.reserved.findIndex((inst) => itemType(inst) === id);
-      out.push(save.reserved.splice(at, 1)[0]);
-    }
+    out.push(...takeUnits(save.reserved, id, n));
   }
   return out;
 }
@@ -353,9 +350,14 @@ export function canCraft(save: SaveV1, r: Recipe): { ok: boolean; reason: string
   if (r.power && !powered(save)) return no("No power: build the Vault Generator");
   if (r.unlock && !unlocked(save, r.unlock.key)) return no(r.unlock.reason);
   if (!matsOk(save, r.inputs)) return no("Not enough in your stash");
-  const grow = r.out === "ammo" ? 0 : r.n - Object.values(r.inputs).reduce((a, b) => a + b, 0);
-  const full = grow > 0 && stashUsed(save) + grow > stashCapacity(save);
-  if (full) return no("Stash full: sell something or build more storage");
+  const preview = [...save.reserved];
+  for (const [item, count] of Object.entries(r.inputs)) takeUnits(preview, item, count);
+  if (r.out !== "ammo") {
+    for (let index = 0; index < r.n; index++) insertStack(preview, own(r.out));
+  }
+  if (preview.length + save.locker.length > stashCapacity(save)) {
+    return no("Stash full: sell something or build more storage");
+  }
   return { ok: true, reason: "" };
 }
 /** consume inputs and add outputs in one step; nothing changes unless all of it can */
@@ -364,7 +366,7 @@ export function craft(save: SaveV1, id: string): boolean {
   if (!r || !canCraft(save, r).ok) return false;
   takeMats(save, r.inputs);
   if (r.out === "ammo") save.ammo.ammo45 += r.n;
-  else for (let k = 0; k < r.n; k++) save.reserved.push(own(r.out));
+  else for (let index = 0; index < r.n; index++) insertStack(save.reserved, own(r.out));
   return true;
 }
 

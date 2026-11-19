@@ -14,7 +14,7 @@ import type { SaveV1 } from "../contracts";
 import type { Settlement } from "./settlement";
 import { gunOf } from "../combat/guns";
 import { itemDef } from "../loot/tables";
-import { instanceId } from "../loot/instances";
+import { unitKeys, extractUnits } from "../loot/stacks";
 import { marketPrice } from "../loot/market";
 import { credit, debit, econ, type GambleResult } from "./wallet";
 import { unlocked } from "./quests";
@@ -74,8 +74,9 @@ const BONKED = ["bonked", "quit", "reload"];
 export function haulOffer(save: SaveV1, raidId: string): { items: string[]; sold: number; cap: number; rolled: boolean } | null {
   const record = save.settlements?.find((r) => r.id === raidId);
   if (!record || BONKED.includes(record.reason)) return null;
-  const home = new Set([...save.reserved, ...(save.delivery ?? [])].map(instanceId));
-  const items = record.kept.filter((inst) => itemDef(inst).kind === "sell" && home.has(instanceId(inst)));
+  const home = [...save.reserved, ...(save.delivery ?? [])];
+  const keys = new Set(unitKeys(record.kept.filter((inst) => itemDef(inst).kind === "sell")));
+  const items = extractUnits(home, keys);
   const sold = items.reduce((a, inst) => a + marketPrice(save, inst), 0);
   return { items, sold, cap: sold, rolled: econ(save).rolled.includes(raidId) };
 }
@@ -93,9 +94,10 @@ export function rollDouble(save: SaveV1, raidId: string, stake: number, game: Ga
   const offer = haulOffer(save, raidId);
   const picks = game === "coin" ? ["heads", "tails"] : ["red", "black"];
   if (!offer || offer.rolled || !offer.items.length || !picks.includes(pick) || !Number.isSafeInteger(stake) || stake < 1 || stake > offer.cap || !(u >= 0 && u < 1)) return null;
-  const next = structuredClone(save), gone = new Set(offer.items.map(instanceId));
-  next.reserved = next.reserved.filter((inst) => !gone.has(instanceId(inst)));
-  if (next.delivery) next.delivery = next.delivery.filter((inst) => !gone.has(instanceId(inst)));
+  const next = structuredClone(save),
+    gone = new Set(unitKeys(offer.items));
+  extractUnits(next.reserved, gone);
+  if (next.delivery) extractUnits(next.delivery, gone);
   credit(next, "sale", offer.sold, { raid: raidId, in: offer.items, note: "Double or Nothing: the Fence buys the haul" });
   if (!debit(next, "gambleStake", stake, { raid: raidId, note: game })) return null;
   const land = landed(game, pick, u), won = land.side === pick, payout = won ? stake * 2 : 0;

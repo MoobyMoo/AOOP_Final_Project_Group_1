@@ -13,7 +13,17 @@ import { gfxSectionHtml, wireGfxSection } from "./settings_gfx";
 
 const LS = "bv_settings";
 /** player preferences outside the audio buses */
-export const prefs = { controls: false, ...(() => { try { return JSON.parse(localStorage.getItem(LS) ?? "{}") as { controls?: boolean }; } catch { return {}; } })() };
+export const prefs = {
+  controls: false,
+  survivalNumbers: true,
+  ...(() => {
+    try {
+      return JSON.parse(localStorage.getItem(LS) ?? "{}") as { controls?: boolean; survivalNumbers?: boolean };
+    } catch {
+      return {};
+    }
+  })()
+};
 const savePrefs = () => localStorage.setItem(LS, JSON.stringify(prefs));
 const BRK = `<i class="brk tl"></i><i class="brk tr"></i><i class="brk bl"></i><i class="brk br"></i>`;
 const BUSES: [keyof typeof VOLUME, string][] = [["master", "Master"], ["sfx", "Effects"], ["ui", "Interface"], ["music", "Music"]];
@@ -42,6 +52,9 @@ export function openSettings() {
     <h4>Graphics</h4>
     ${gfxSectionHtml()}
     <h4>Screen</h4>
+    <div class="rows"><div class="srow"><b>Supply numbers</b><small>Show energy and water current/max</small>
+    <button class="tgl" data-a="survivalNumbers" aria-pressed="${prefs.survivalNumbers !== false}">
+    ${prefs.survivalNumbers !== false ? "On" : "Off"}</button></div></div>
     <div class="rows"><div class="srow"><b>Show controls</b><small>Keep the key list on screen in a raid</small><button class="tgl" data-a="controls" aria-pressed="${prefs.controls}">${prefs.controls ? "On" : "Off"}</button></div></div>
     ${qs(G.save).tutorial === "on" ? `<h4>Uncle Barney's tutorial</h4><div class="rows"><div class="srow"><b>Skip the tutorial</b><small>Barney's lessons stop; Sal's work opens and his ledger goes in your Notes</small><button class="tgl" data-a="skiptut">Skip</button></div></div>` : ""}
     <div class="actions"><button data-a="resume">Resume</button>${raid ? `<button class="ghost" data-a="quit">Quit to bunker</button>` : ""}</div>
@@ -58,6 +71,14 @@ export function openSettings() {
   sfx("ui");
 }
 function act(a: string, b: HTMLButtonElement) {
+  if (a === "survivalNumbers") {
+    prefs.survivalNumbers = prefs.survivalNumbers === false;
+    savePrefs();
+    b.setAttribute("aria-pressed", String(prefs.survivalNumbers));
+    b.textContent = prefs.survivalNumbers ? "On" : "Off";
+    sfx("ui");
+    return;
+  }
   if (a === "resume") closeSettings();
   else if (a === "skiptut") { if (skipTutorial(G.save)) { save(G.save); dispatchEvent(new Event("bv:tutorial")); } b.textContent = "Skipped"; b.disabled = true; sfx("ui"); }
   else if (a === "controls") { prefs.controls = !prefs.controls; savePrefs(); b.setAttribute("aria-pressed", String(prefs.controls)); b.textContent = prefs.controls ? "On" : "Off"; sfx("ui"); }

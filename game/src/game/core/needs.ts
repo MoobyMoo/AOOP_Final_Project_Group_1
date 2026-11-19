@@ -7,6 +7,7 @@
 // separate sources, so the UI can show them apart. Everything reads one save: needs are per player.
 import type { SaveV1 } from "../contracts";
 import { itemType } from "../loot/instances";
+import { countItems, takeUnits } from "../loot/stacks";
 import { qs, questOf } from "./quests";
 import { econ } from "./wallet";
 import { defOf, has, pinnedPlan } from "../home/facilities";
@@ -59,8 +60,8 @@ export function allNeeds(save: SaveV1): Need[] {
 }
 /** how many of an item type you own: the stash and delivery at home, plus a pack if you pass one (in a raid) */
 export function owned(save: SaveV1, item: string, pack: readonly string[] = []): Owned {
-  const count = (list: readonly string[]) => list.filter((inst) => itemType(inst) === item).length;
-  const stash = count(save.reserved) + count(save.delivery ?? []), inPack = count(pack);
+  const stash = countItems(save.reserved, item) + countItems(save.delivery ?? [], item);
+  const inPack = countItems(pack, item);
   return { stash, pack: inPack, total: stash + inPack };
 }
 /** one item's needs and what you own of it: what a tooltip or a badge shows */
@@ -79,11 +80,22 @@ export function shortfall(save: SaveV1, sources: readonly NeedSource[], pack: re
   return out;
 }
 /** the instances in `items` held back for these sources: per item type, up to the summed need */
-export function reservedFor(save: SaveV1, sources: readonly NeedSource[], items: readonly string[]): Set<string> {
-  const want = new Map<string, number>(), keep = new Set<string>();
-  for (const n of allNeeds(save)) if (sources.includes(n.source)) want.set(n.item, (want.get(n.item) ?? 0) + n.need);
-  for (const [item, need] of want) {
-    for (const inst of items.filter((i) => itemType(i) === item).slice(0, need)) keep.add(inst);
+function partitionNeeds(save: SaveV1, sources: readonly NeedSource[], items: readonly string[]) {
+  const want = new Map<string, number>();
+  const free = [...items];
+  const kept: string[] = [];
+  for (const need of allNeeds(save)) {
+    if (!sources.includes(need.source)) continue;
+    want.set(need.item, (want.get(need.item) ?? 0) + need.need);
   }
-  return keep;
+  for (const [item, need] of want) {
+    kept.push(...takeUnits(free, item, Math.min(need, countItems(free, item))));
+  }
+  return { kept, free };
+}
+export function reservedFor(save: SaveV1, sources: readonly NeedSource[], items: readonly string[]): Set<string> {
+  return new Set(partitionNeeds(save, sources, items).kept);
+}
+export function availableFor(save: SaveV1, sources: readonly NeedSource[], items: readonly string[]): string[] {
+  return partitionNeeds(save, sources, items).free;
 }

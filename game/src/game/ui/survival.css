@@ -1,0 +1,18 @@
+.survival-hud { display: flex; gap: 12px; pointer-events: auto; }
+.survival-meter { position: relative; width: 44px; text-align: center; font: 12px/16px var(--a-font); }
+.survival-meter .missing { display: none; position: absolute; bottom: 100%; white-space: nowrap; }
+.survival-meter .missing { left: 50%; transform: translateX(-50%); font: 12px/16px var(--a-font); }
+.survival-meter:hover .missing, .survival-meter:focus .missing { display: block; }
+.survival-meter svg { display: block; width: 44px; height: 44px; }
+.survival-meter circle { fill: none; stroke: var(--a-wool); stroke-width: 3; }
+.survival-meter .amount { stroke: var(--a-brass-hi); stroke-dasharray: var(--supply, 100) 100; }
+.survival-meter .amount { transform: rotate(-90deg); transform-origin: center; }
+.survival-meter b { display: block; margin-top: 4px; font: 500 13px/18px var(--a-font, sans-serif); }
+.survival-meter.low .amount { stroke: var(--a-hp, #e57060); stroke-width: 5; }
+.survival-meter.low span::before { content: "! "; }
+.h3-screen > .survival-hud { position: absolute; left: max(8px, calc(50% - 738px * var(--s))); }
+.h3-screen > .survival-hud { bottom: calc(90px * var(--s)); color: var(--a-ink); }
+.home-supplies { position: absolute; right: 20px; top: 76px; pointer-events: auto; }
+.home-supplies .survival-hud { margin-bottom: 8px; }
+.home-supplies button { font: inherit; }
+.supply-use { min-height: 24px; }

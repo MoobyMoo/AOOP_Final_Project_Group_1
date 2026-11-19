@@ -150,7 +150,17 @@ export type BuildingDef = {
  *  quality they always mapped to (common 1, uncommon 3, rare 4, epic 5), so no item changes worth by the extension. */
 export type Rarity = "junk" | "common" | "fine" | "uncommon" | "rare" | "epic" | "legendary";
 export type ItemKind = "sell" | "heal" | "key" | "ammo" | "attachment" | "part" | "wear" | "gun" | "note" | "lockbox"; // note = a readable lore note (loot/storyitems.ts); lockbox = a sealed box the Fence opens (loot/lockbox.ts)
-export type ItemDef = { id: string; name: string; icon: string; rarity: Rarity; value: number; kind: ItemKind; stack?: number; weight?: number }; // weight in kg-ish units (Duckov-style weight states)
+export type ItemDef = {
+  id: string;
+  name: string;
+  icon: string;
+  rarity: Rarity;
+  value: number;
+  kind: ItemKind;
+  maxStack: number;
+  stack?: number;
+  weight?: number;
+};
 export type CrateTier = "wood" | "green" | "gold";
 export type RaidLootCtx = { raid: number; cratesOpened: number; usefulFound: number; emptyStreak: number; ammoFound: number; orderNeeds: string[] };
 // loot/tables.ts exports: ITEMS, CRATE_TABLES, rollCrate(tier, ctx, rng): string[] (may be [] = honest empty), rollEnemyDrop(kind, ctx, rng): string[]
@@ -168,6 +178,7 @@ export type GunSlots = [GunSlot | null, GunSlot | null];
 
 // ---------------------------------------------------------------- core/save.ts (Codex Sol)
 export type SaveV1 = {
+  survival: import("./core/survival").SurvivalState;
   activeRaid?: import("./core/settlement").RaidCheckpoint;
   settlements?: import("./core/settlement").Settlement[];
   delivery?: string[];

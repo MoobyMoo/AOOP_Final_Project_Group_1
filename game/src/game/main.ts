@@ -10,6 +10,7 @@ import { Input } from "./core/input";
 import { G } from "./core/state";
 import { commitSave, load } from "./core/save";
 import { itemType } from "./loot/instances";
+import { countItems } from "./loot/stacks";
 import { unlockAudio, sfx, stepOn, gunShot, factoryHum, gunReload, sfxAt } from "./core/audio";
 import { musicTick, setMusic, sting, musicState } from "./core/music";
 import { interpSnap, interpApply, interpRestore } from "./core/interp";
@@ -125,16 +126,29 @@ function onRaidEnd(r: RaidResult) {
   const kept = record.kept, value = record.value, bonus = record.bonus;
   // the payout slip (ui/payout.ts): B's appraisal receipt in A's palette
   const kills = Object.values(r.log.kills).reduce((x, y) => x + y, 0);
-  const vineKey = r.kept.some(inst => itemType(inst) === "vine_key");
-  const extra = slipExtrasHtml(record.id);
-  const html = payoutSlip({ raid: sv.raids, how: r.how, cause: r.cause, raidT: r.raidT, kills, crates: r.log.crates,
-    kept, lost: r.lost.length, value, bonus, vineKey, delivery: sv.delivery?.length, extra });
-  // the raid log for the tools (the bot matrix, tools/swimtest.mjs): the result, its cause and how it settled
+  const html = payoutSlip({
+    raid: sv.raids,
+    how: r.how,
+    cause: r.cause,
+    raidT: r.raidT,
+    kills,
+    crates: r.log.crates,
+    kept,
+    lost: countItems(r.lost),
+    value,
+    bonus,
+    vineKey: r.kept.some((inst) => itemType(inst) === "vine_key"),
+    delivery: countItems(sv.delivery ?? []),
+    extra: slipExtrasHtml(record.id)
+  });
   const raids = ((window as unknown as { __raids?: object[] }).__raids ??= []);
   const settlement = { id: record.id, reason: record.reason, kept: record.kept.length, lost: record.lost.length };
-  raids.push({ raid: sv.raids - 1, seed: G.seed, how: r.how, cause: r.cause, settlement, t: r.raidT, value, bonus,
+  raids.push({
+    raid: sv.raids - 1, seed: G.seed, how: r.how, cause: r.cause, settlement, t: r.raidT, value, bonus,
     kept: r.kept.length, lost: r.lost.length, log: structuredClone(r.log), factions: structuredClone(G.factionLog),
-    ammo: G.ammo + G.mag, hp: G.hp, maxHp: G.maxHp, usefulFound: G.lootCtx.usefulFound, upgrades: { ...sv.upgrades } });
+    ammo: G.ammo + G.mag, hp: G.hp, maxHp: G.maxHp,
+    usefulFound: G.lootCtx.usefulFound, upgrades: { ...sv.upgrades }, inventory: r.inventory
+  });
   const jobLines = jobs.map((n) => `<p class="q3-sum">◆ <b>${n.title}</b> · ${n.text}${n.ready ? ": ready to hand in" : ""}</p>`).join("");
   G.alive = true; goHome(jobLines ? html.replace('<p class="note">Sell your stash', `${jobLines}<p class="note">Sell your stash`) : html);
 }

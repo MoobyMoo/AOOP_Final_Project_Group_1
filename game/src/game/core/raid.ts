@@ -13,6 +13,7 @@ import { resetHouses, updateHouses } from "../world/buildings";
 import { updateLightPool } from "../world/lights";
 import { buildWorld } from "../world/world";
 import { mulberry32 } from "../loot/tables";
+import { countItems, takeUnits, insertStack } from "../loot/stacks";
 import { startInteractions, updateInteractions, setOnExtract } from "../world/interact";
 import { createRig } from "../actors/rig";
 import { createKingpin, createGunFx } from "../combat/kingpin";
@@ -42,6 +43,7 @@ import { updateCampfires } from "../render/campfire";
 import { buildMinimap, updateMinimap, resetTrail, recordTrail } from "../ui/mapview";
 import { botTelemetry } from "./bot";
 import { visualGear } from "../loot/equipment";
+import { inventoryFill } from "../loot/inventory-metrics";
 import { refreshEquipment, restoreBoundKit } from "../loot/equipment-actions";
 import { pickEntry, type SpawnPick } from "./deployment";
 import { commitSave } from "./save";
@@ -88,6 +90,7 @@ export function buildRaidWorld() {
 }
 export type RaidResult = {
   raidId: string;
+  inventory: ReturnType<typeof inventoryFill>;
   how: "hatch" | "raft" | "tunnel" | "boat" | "bonked";
   kept: string[];
   lost: string[];
@@ -127,7 +130,8 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   const outbound = structuredClone(G.save);
   for (const h of ["firstaid", "smoothie", "bandage"]) {
     let index = -1;
-    while (G.pack.length < 3 && (index = outbound.reserved.findIndex(inst => itemType(inst) === h)) >= 0) G.pack.push(outbound.reserved.splice(index, 1)[0]);
+    while (countItems(G.pack) < 3 && (index = outbound.reserved.findIndex((inst) => itemType(inst) === h)) >= 0)
+      insertStack(G.pack, takeUnits(outbound.reserved, h, 1)[0]);
   }
   G.save = beginRaid(outbound, randomId(), G.pack, G.gear);
   G.discovered = new Set(); G.area = ""; G.lockTarget = null;
@@ -186,9 +190,10 @@ function finish(how: RaidResult["how"], bonus: number, reason: string = how) {
   const { kept, lost } = record;
   G.log.value = packValue();
   if (G.bot) botTelemetry.outcome = how === "bonked" ? { type: "bonk-out", raidT: G.raidT } : { type: "extract", exit: how, value: kept.reduce((value, id) => value + itemDef(id).value, 0), raidT: G.raidT };
+  const inventory = inventoryFill(G.pack, G.packSlots, next);
   G.pack = [];
   const cause = how === "bonked" && heroSwim.lost ? "sea" : undefined;
-  onEnd({ raidId: record.id, how, kept, lost, bonus, raidT: G.raidT, log: G.log, cause });
+  onEnd({ raidId: record.id, inventory, how, kept, lost, bonus, raidT: G.raidT, log: G.log, cause });
 }
 let bonkT = 0;
 /** the settings menu's "Quit to bunker": leaving mid-raid counts as a bonk-out (loose pack and worn gear stay behind,

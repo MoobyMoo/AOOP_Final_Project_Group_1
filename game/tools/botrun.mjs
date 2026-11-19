@@ -12,9 +12,22 @@ const campaignWallMs = Number(process.env.BOT_WALL_MS ?? 1_800_000);
 assert.ok(Number.isSafeInteger(campaignWallMs) && campaignWallMs > 0, 'positive campaign wall-clock allowance');
 
 function settlementLedger(record) {
-  const identity = inst => inst.split('@')[1];
-  const before = record.before.map(identity), after = record.after.map(identity);
-  const consumed = record.consumed.map(identity), abandoned = record.abandoned.map(identity);
+  const identities = (inst) => {
+    const [body, id] = inst.split("@"),
+      type = body.split(/[#~]/)[0];
+    assert.ok(id, "owned ledger instance");
+    const fallback = { ammo45: 8, ammo_rifle: 15, ammo_shell: 6, ammo_sniper: 5, ammo_plasma: 6 }[type] ?? 1;
+    const count = Number(/~([1-9][0-9]*)$/.exec(body)?.[1] ?? fallback);
+    const units = id.startsWith("units__")
+      ? id.slice(7).split("__")
+      : Array.from({ length: count }, (_, index) => `${id}-u${index}`);
+    assert.equal(units.length, count, "unit count matches provenance");
+    return units.map((unit) => `${type}:${unit}`);
+  };
+  const before = record.before.flatMap(identities),
+    after = record.after.flatMap(identities);
+  const consumed = record.consumed.flatMap(identities),
+    abandoned = record.abandoned.flatMap(identities);
   const accounted = [...after, ...consumed, ...abandoned];
   const missing = before.filter(id => !accounted.includes(id));
   const unexpected = accounted.filter(id => !before.includes(id));

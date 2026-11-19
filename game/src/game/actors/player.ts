@@ -7,6 +7,8 @@ import { CALIBERS } from "../combat/guns";
 import { PLAYER, BRIEFCASE, FEEL, HEALS } from "../combat/weapons";
 import { itemType } from "../loot/instances";
 import { consumeInstance } from "../core/raid-journal";
+import { completeUse, usefulConsumable } from "../core/consumables";
+import { tickSurvival, survivalRecovery, survivalMovement, survivalWarning, survivalDamage } from "../core/survival";
 import { updateHandling, kickedNdc } from "../combat/handling";
 import { tuneObject } from "../core/tune";
 import { ENEMY_CRIT, SLOTS, equipDef, gearStats } from "../loot/equipment";
@@ -74,8 +76,30 @@ export function updatePlayer(dt: number) {
   const i = G.intent, st = G.stage, S = PLAYER.stamina;
   G.iframes = Math.max(0, G.iframes - dt); G.fireCd -= dt; G.meleeCd -= dt; G.rollCd -= dt; G.fireT += dt / 0.25; G.painT -= dt;
   if (G.hurtT >= 0) { G.hurtT += dt / 0.35; if (G.hurtT >= 1) G.hurtT = -1; }
-  G.staminaDelay -= dt; if (G.staminaDelay <= 0 && !G.sprinting) G.stamina = Math.min(S.max, G.stamina + S.recover * dt);
   if (!G.alive || G.zipping) return;
+  const damage = survivalDamage(G.hp, tickSurvival(G.save.survival, dt, G.scene === "raid"),
+    G.tutorialRaid, G.save.raids);
+  if (damage > 0) {
+    G.hp -= damage;
+    G.log.hurt += damage;
+    G.factionLog.damage.starvation = (G.factionLog.damage.starvation ?? 0) + damage;
+    hud.health();
+    if (G.hp <= 0) {
+      G.factionLog.deathCause = "starvation";
+      G.alive = false;
+      hud.bonkOut();
+      return;
+    }
+  }
+  const warning = survivalWarning(G.save.survival);
+  if (warning) {
+    hud.toast(`${warning}: food and drink restore supplies`);
+    sfx("ui", 0.35);
+  }
+  G.staminaDelay -= dt;
+  if (G.staminaDelay <= 0 && !G.sprinting) {
+    G.stamina = Math.min(S.max, G.stamina + S.recover * survivalRecovery(G.save.survival) * dt);
+  }
   updateEquipment(dt);
   G.weight = carriedWeight();
 
@@ -134,6 +158,7 @@ export function updatePlayer(dt: number) {
   const wMul = ws === "light" ? 1 + W.lightBonus : ws === "heavy" ? 1 - W.heavySlow : ws === "over" ? 1 - W.overSlow : 1;
   const base = G.sprinting && !swimming ? PLAYER.sprint : PLAYER.speed;
   let speed = base * wMul * gearStats(G.gear).speed * GUN.moveSpeed; // attachments: Duckov MoveSpeedMultiplier
+  speed *= survivalMovement(G.save.survival);
   speed *= swimSpeed(heroSwim, G.sprinting); // wading 0.7x, a paddle, a sprint-paddle (swim.ts)
   if (G.equipping) speed *= EQUIP_MOVE;
   if (G.skidT > 0) speed *= PLAYER.roll.skidSpeed; G.skidT -= dt;
@@ -160,19 +185,32 @@ export function updatePlayer(dt: number) {
 
   // ---- healing: hold-free timed use (Q uses your best heal); a roll or a hit interrupts it
   if (G.useItem) {
-    G.useItem.t += dt; hud.use(G.useItem);
+    G.useItem.t += dt;
+    hud.use(G.useItem);
     if (G.useItem.t >= G.useItem.time) {
-      const h = HEALS[itemType(G.useItem.id)], amount = Math.round(h.heal * gearStats(G.gear).heal); G.hp = Math.min(G.maxHp, G.hp + amount); sfx("heal"); burst(G.pp.clone().setY(1.5), 12, "#ff9ec4", 0.6);
-      floatText(`+${amount}`, G.pp.clone().setY(2.6), "#6ad16a", 24);
-      const k = G.pack.indexOf(G.useItem.id); if (k >= 0) consumeInstance(G.pack.splice(k, 1)[0]);
-      G.useItem = null; hud.use(null); hud.health(); hud.pack();
+      const result = completeUse(G.pack, G.useItem.id, G.save.survival, G.hp, G.maxHp, gearStats(G.gear).heal);
+      if (result) {
+        G.hp = result.hp;
+        consumeInstance(result.used);
+        sfx("heal");
+        burst(G.pp.clone().setY(1.5), 12, "#ff9ec4", 0.6);
+        floatText(`+${result.healed} HP +${result.energy} energy +${result.water} water`,
+          G.pp.clone().setY(2.6), "#6ad16a", 24);
+      }
+      G.useItem = null;
+      hud.use(null);
+      hud.health();
+      hud.pack();
     }
   } else if (i.heal && !G.equipping && swimming) hud.toast(SWIM_TEXT.noHeal);
   else if (i.heal && !G.equipping) {
-    const id = G.pack.find(inst => ["firstaid", "smoothie", "bandage"].includes(itemType(inst)));
-    if (!id) hud.toast("No bandage or smoothie in your pack");
-    else if (G.hp >= G.maxHp) hud.toast("You're already at full health");
-    else { G.useItem = { id, t: 0, time: HEALS[itemType(id)].time }; cancelReload(); sfx("ui"); }
+    const id = G.pack.find(inst => usefulConsumable(itemType(inst), G.save.survival, G.hp, G.maxHp));
+    if (!id) hud.toast("No useful food, drink or medicine in your pack");
+    else {
+      G.useItem = { id, t: 0, time: HEALS[itemType(id)].time };
+      cancelReload();
+      sfx("ui");
+    }
   }
 
   // ---- weapon slots (combat/arsenal.ts): 1 / 2 draw a gun, the wheel cycles; a draw takes 0.15 s before it can fire

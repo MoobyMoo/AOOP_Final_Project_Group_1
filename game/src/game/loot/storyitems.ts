@@ -85,21 +85,63 @@ export const BARNEY_LEDGER: { title: string; text: string; unlock?: string }[] =
   { title: "Trust", text: "Never steal from a client. Steal for a client. It's the same work and you sleep better. I haven't slept in twenty years, but that's the armchair.", unlock: "codex:tip9" },
 ];
 export const STORY_ITEMS: Record<string, ItemDef> = {
-  ...Object.fromEntries(NOTES.map((n) => [n.id, { id: n.id, name: n.title, icon: "📜", rarity: "common" as const, value: 1, kind: "note" as const, weight: 0.05 }])),
+  ...Object.fromEntries(
+    NOTES.map((n) => [
+      n.id,
+      {
+        id: n.id,
+        name: n.title,
+        icon: "📜",
+        rarity: "common" as const,
+        value: 1,
+        maxStack: 1,
+        kind: "note" as const,
+        weight: 0.05
+      }
+    ])
+  ),
   // quest items: kind "key" keeps them safe from the Fence and in the cheek pouch. Tiers (loot/tiers.ts, Duckov quality):
   // notes are paper worth a banana, Petty (q1); the two quest items Premium (q3: blue, a 1 s reveal, never slowed down);
   // the carving is a trophy, Boardroom (q5)
-  road_map: { id: "road_map", name: "Foreman's Road Map", icon: "🗺️", rarity: "uncommon", value: 0, kind: "key", weight: 0.1 },
-  cove_flare: { id: "cove_flare", name: "Cove Signal Flare", icon: "🧨", rarity: "uncommon", value: 0, kind: "key", weight: 0.3 },
+  road_map: {
+    id: "road_map",
+    name: "Foreman's Road Map",
+    icon: "🗺️",
+    rarity: "uncommon",
+    value: 0,
+    maxStack: 1,
+    kind: "key",
+    weight: 0.1
+  },
+  cove_flare: {
+    id: "cove_flare",
+    name: "Cove Signal Flare",
+    icon: "🧨",
+    rarity: "uncommon",
+    value: 0,
+    maxStack: 1,
+    kind: "key",
+    weight: 0.3
+  },
   // the Grove Keeper's trade good: an epic curiosity (it goes on the trophy wall), priced above what the Fence pays
   // the story bible's demo items: Barney's bottles (food and trash finds), the Warden's crate (heavy: you waddle)
-  empty_bottle: { id: "empty_bottle", name: "Empty Bottle", icon: "🍾", rarity: "common", value: 2, kind: "sell", weight: 0.4 },
-  warden_crate: { id: "warden_crate", name: "The Warden's Crate", icon: "📦", rarity: "rare", value: 0, kind: "key", weight: 36 },
+  empty_bottle: {
+    id: "empty_bottle", name: "Empty Bottle", icon: "🍾", rarity: "common", value: 2,
+    maxStack: 1, kind: "sell", weight: 0.4
+  },
+  warden_crate: {
+    id: "warden_crate", name: "The Warden's Crate", icon: "📦", rarity: "rare", value: 0,
+    maxStack: 1, kind: "key", weight: 36
+  },
   // a build material only a job pays (research/look/vault/PROGRESSION.md: the Coupon Press needs it): Sal's hedge
   printing_plate: {
-    id: "printing_plate", name: "Printing Plate", icon: "🖨️", rarity: "rare", value: 0, kind: "key", weight: 1.2,
+    id: "printing_plate", name: "Printing Plate", icon: "🖨️", rarity: "rare", value: 0,
+    maxStack: 1, kind: "key", weight: 1.2,
   },
-  keeper_carving: { id: "keeper_carving", name: "Keeper Seed Carving", icon: "🪵", rarity: "epic", value: 70, kind: "sell", weight: 0.4 },
+  keeper_carving: {
+    id: "keeper_carving", name: "Keeper Seed Carving", icon: "🪵", rarity: "epic", value: 70,
+    maxStack: 1, kind: "sell", weight: 0.4
+  },
 };
 /** the item tag's one line about each (ui/itemcopy.ts BLURB style) */
 export const STORY_BLURBS: Record<string, string> = {

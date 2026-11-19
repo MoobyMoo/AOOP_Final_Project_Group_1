@@ -1,5 +1,6 @@
 // Bot hook: builds a BotView from game state, asks the bot (Sol's core/bot.ts once merged; a tiny built-in driver
 // until then) for a BotInput, and turns it into an Intent. Also drives the home loop through the bunker API.
+import { countItems } from "../loot/stacks";
 import { G, type Enemy } from "./state";
 import type { Intent } from "./input";
 import type { BotInput } from "../contracts";
@@ -10,7 +11,9 @@ import type { BotObservation } from "./bot";
 import { botTelemetry, BOT_POLICY, botResupply } from "./bot";
 import { path, walkable, collide, los, gates, areaAt, state as gridState } from "../world/grid";
 import { DEMO } from '../world/map/grove';
-import { PLAYER } from '../combat/weapons';
+import { PLAYER, HEALS } from '../combat/weapons';
+import { foodForDeficit, preparationFood } from "./consumables";
+import { cancelReload } from "../combat/reload";
 import { healingValue } from '../loot/bot-priority';
 import { GUN } from '../combat/gunstats';
 import { exits, exitStatus, portalMarks } from "../world/props";
@@ -97,39 +100,141 @@ function botGun() {
 }
 export function view(): BotObservation {
   return {
-    t: G.time, scene: G.scene === "map" ? "raid" : G.scene, demo: DEMO, bossRoute: routeProfile === 'prepared' || routeProfile === 'unprepared' ? routeProfile : undefined,
-    lootTiming: { searchSeconds: G.crates.reduce((sum, crate) => sum + (crate.session?.elapsed ?? 0), 0), itemsTaken: G.crates.reduce((sum, crate) => sum + (crate.session?.slots.filter(slot => slot.taken).length ?? 0), 0), opens: G.crates.filter(crate => crate.started).length },
-    raidId: botTelemetry.raidId, outcome: botTelemetry.outcome, combatEvents: botTelemetry.combatEvents,
-    homePanelOpen: homeApi.panelOpen(), searching: !!currentSearch(), extracting: !!G.extract.id,
+    t: G.time,
+    scene: G.scene === "map" ? "raid" : G.scene,
+    demo: DEMO,
+    bossRoute: routeProfile === "prepared" || routeProfile === "unprepared" ? routeProfile : undefined,
+    lootTiming: {
+      searchSeconds: G.crates.reduce((sum, crate) => sum + (crate.session?.elapsed ?? 0), 0),
+      itemsTaken: G.crates.reduce(
+        (sum, crate) => sum + (crate.session?.slots.filter((slot) => slot.taken).length ?? 0),
+        0
+      ),
+      opens: G.crates.filter((crate) => crate.started).length
+    },
+    raidId: botTelemetry.raidId,
+    outcome: botTelemetry.outcome,
+    combatEvents: botTelemetry.combatEvents,
+    homePanelOpen: homeApi.panelOpen(),
+    searching: !!currentSearch(),
+    extracting: !!G.extract.id,
     packMinValue: Math.min(...G.pack.map(worth)),
-    exitArmed: Object.fromEntries(exits.map(exit => [exit.id, exit.armed])),
-    player: { x: G.pp.x, z: G.pp.z, hearts: Math.ceil(G.hp / 34), maxHearts: Math.ceil(G.maxHp / 34), hp: G.hp, maxHp: G.maxHp, stamina: G.stamina, usingItem: !!G.useItem, ammo: G.ammo, mag: G.mag, reloading: G.reloadT >= 0, gun: botGun(), rolling: G.rollT >= 0, packFree: G.packSlots - G.pack.length, packValue: packValue(), healing: G.pack.reduce((sum, item) => sum + healingValue(item), 0), smoothies: G.pack.filter(inst => ["smoothie", "bandage", "firstaid"].includes(itemType(inst))).length, shotNoise: GUN.noise },
+    exitArmed: Object.fromEntries(exits.map((exit) => [exit.id, exit.armed])),
+    player: {
+      x: G.pp.x,
+      z: G.pp.z,
+      hearts: Math.ceil(G.hp / 34),
+      maxHearts: Math.ceil(G.maxHp / 34),
+      hp: G.hp,
+      maxHp: G.maxHp,
+      stamina: G.stamina,
+      usingItem: !!G.useItem,
+      ammo: G.ammo,
+      mag: G.mag,
+      reloading: G.reloadT >= 0,
+      gun: botGun(),
+      rolling: G.rollT >= 0,
+      packFree: G.packSlots - G.pack.length,
+      packValue: packValue(),
+      healing: G.pack.reduce((sum, item) => sum + healingValue(item), 0),
+      smoothies: ["smoothie", "bandage", "firstaid"].reduce((sum, type) => sum + countItems(G.pack, type), 0),
+      shotNoise: GUN.noise
+    },
     enemies: G.enemies.filter(botSees).map(botEnemy),
     boars: routeProfile ? G.enemies
       .filter(e => e.fauna === 'boar' && e.active && !e.down && los(G.pp.x, G.pp.z, e.p.x, e.p.z))
       .map(e => ({ x: e.p.x, z: e.p.z, notice: FAUNA.boar.noticeShot })) : undefined,
     bossThreats: bossThreats(),
-    crates: G.crates.filter(crate => crate.kind !== 'body').map((c) => { const area = areaAt(c.x, c.z); return { id: c.id, x: c.x, z: c.z, tier: c.tier, opened: c.opened, type: containerType(c), area: area === 'wreck' ? 'beach' : ['palms', 'westbend'].includes(area) ? 'checkpoint' : area }; }),
-    bodies: G.crates.filter(crate => crate.kind === 'body' && !crate.opened).map(crate => ({ id: crate.id, x: crate.x, z: crate.z })),
+    crates: G.crates
+      .filter((crate) => crate.kind !== "body")
+      .map((c) => {
+        const area = areaAt(c.x, c.z);
+        return {
+          id: c.id,
+          x: c.x,
+          z: c.z,
+          tier: c.tier,
+          opened: c.opened,
+          type: containerType(c),
+          area: area === "wreck" ? "beach" : ["palms", "westbend"].includes(area) ? "checkpoint" : area
+        };
+      }),
+    bodies: G.crates
+      .filter((crate) => crate.kind === "body" && !crate.opened)
+      .map((crate) => ({ id: crate.id, x: crate.x, z: crate.z })),
     pickups: G.pickups.map((p) => ({ id: p.id, x: p.p.x, z: p.p.z, item: p.item })),
-    exits: exits.map(e => ({ id: e.id, x: e.x, z: e.z, ...exitStatus(e) })),
-    portals: portalMarks.filter(portal => !portal.id.startsWith("zip-")).map(portal => ({ id: portal.id, x: portal.x, z: portal.z, to: portal.to })),
-    gates: gates.map(gate => ({ id: gate.id, x: gate.x, z: gate.z, nx: gate.nx, nz: gate.nz, open: gate.open, breakable: gate.hp !== undefined, usable: !gate.locked || G.pack.some(inst => itemType(inst) === gate.locked) || G.save.keys.includes(gate.locked) })),
-    stations: stations.flatMap((s) => { const id = s.id === "trophies" ? "orders" : s.id === "deploy" ? "ladder" : s.id === "locker" ? "mirror" : s.id; return id === "sell" || id === "bench" || id === "orders" || id === "ladder" || id === "mirror" || id === "sal" ? [{ id, x: s.x, z: s.z }] : []; }),
+    exits: exits.map((e) => ({ id: e.id, x: e.x, z: e.z, ...exitStatus(e) })),
+    portals: portalMarks
+      .filter((portal) => !portal.id.startsWith("zip-"))
+      .map((portal) => ({ id: portal.id, x: portal.x, z: portal.z, to: portal.to })),
+    gates: gates.map((gate) => ({
+      id: gate.id,
+      x: gate.x,
+      z: gate.z,
+      nx: gate.nx,
+      nz: gate.nz,
+      open: gate.open,
+      breakable: gate.hp !== undefined,
+      usable: !gate.locked || G.pack.some((inst) => itemType(inst) === gate.locked) || G.save.keys.includes(gate.locked)
+    })),
+    stations: stations.flatMap((s) => {
+      const id = s.id === "trophies" ? "orders" : s.id === "deploy" ? "ladder" : s.id === "locker" ? "mirror" : s.id;
+      return id === "sell" || id === "bench" || id === "orders" || id === "ladder" || id === "mirror" || id === "sal"
+        ? [{ id, x: s.x, z: s.z }]
+        : [];
+    }),
     upgrades: { ...G.save.upgrades },
-    walkable: botWalkable, path, safePath: (fx, fz, tx, tz, allow) => path(fx, fz, tx, tz, 60000, allow), los, raidT: G.raidT, money: G.save.money, raids: G.save.raids, doorOpen: gridState.doorOpen, hasKey: G.pack.some(inst => itemType(inst) === "vine_key"),
+    walkable: botWalkable,
+    path,
+    safePath: (fx, fz, tx, tz, allow) => path(fx, fz, tx, tz, 60000, allow),
+    los,
+    raidT: G.raidT,
+    money: G.save.money,
+    raids: G.save.raids,
+    doorOpen: gridState.doorOpen,
+    hasKey: G.pack.some((inst) => itemType(inst) === "vine_key")
   };
+}
+function prepareBotSupplies(): boolean {
+  if (G.useItem) return true;
+  const type = preparationFood(G.save.survival);
+  if (!type) return false;
+  let food = foodForDeficit(G.save.reserved, G.save.survival);
+  if (!food && G.save.salMovedIn) {
+    const before = G.save.money;
+    homeApi.act(`food:buy:${type}`);
+    if (G.save.money < before) {
+      bot?.events.push({ type: "food-bought", raid: G.save.raids, item: type, cost: before - G.save.money });
+    }
+    food = foodForDeficit(G.save.reserved, G.save.survival);
+  }
+  if (!food) return false;
+  homeApi.act(`food:use:${itemType(food)}`);
+  if (!G.useItem) return false;
+  bot?.events.push({ type: "food-prepared", raid: G.save.raids, item: itemType(food) });
+  return true;
 }
 export function botTick(dt: number): Intent {
   const healingReserve = routeProfile === 'prepared' ? BOT_POLICY.boss.healing : BOT_POLICY.supplies.ordinaryHealing;
   setBotHealingReserve(routeProfile === 'unprepared' ? 0 : healingReserve);
-  const v = view(), b: BotInput = bot ? bot.tick(v, dt) : { move: [0, 0] };
+  const v = view();
+  const preparing = G.scene === "bunker" && !deploying && prepareBotSupplies();
+  const b: BotInput = bot && !preparing ? bot.tick(v, dt) : { move: [0, 0] };
+  if (G.scene === "raid" && !G.useItem && !G.equipping && !G.extract.id && !b.fire && !b.roll && !b.melee) {
+    const food = foodForDeficit(G.pack, G.save.survival, true);
+    if (food) {
+      G.useItem = { id: food, t: 0, time: HEALS[itemType(food)].time };
+      cancelReload();
+      b.heal = false;
+      bot?.events.push({ type: "food-used", raid: G.save.raids, item: itemType(food) });
+    }
+  }
   if (G.scene === "raid" && !G.equipping && !G.extract.id && !currentSearch() && !v.player.reloading && !b.reload && !b.heal && !b.melee && !b.roll) {
     const index = G.pack.findIndex(inst => { const def = equipDef(inst); return def && betterEquipment(inst, G.gear[def.slot]); });
     if (index >= 0 && equipFromPack(index)) bot?.events.push({ type: "equipment-start", t: G.time, inst: G.pack[index] });
   }
   if (G.scene !== "bunker") deploying = false;
-  if (G.scene === "bunker" && !deploying) {
+  if (G.scene === "bunker" && !deploying && !preparing) {
     if (b.ui === "leave") b.interact = true;
     else if (b.buy) {
       const before = G.save.upgrades[b.buy], money = G.save.money;

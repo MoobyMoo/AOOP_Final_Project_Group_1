@@ -6,9 +6,12 @@ import {
 } from "../home/facilities";
 import { canDeploy, cancelDeploy, deploy, pickEntry, settleDeploy, ENTRY_POINTS } from "./deployment";
 import { startTutorial, skipTutorial, tutorialStep, questStatus as qst, advanceTutorial, tutorialRaid } from "./quests";
+import { countItems, quantity, unitKeys } from "../loot/stacks";
 import { instanceId, itemType, own, randomId } from "../loot/instances";
 import { beginRaid } from "./settlement";
 import "../loot/equipment.test";
+import "../loot/inventory-metrics.test";
+import "../home/storage-capacity.test";
 import "../loot/equipment-actions.test";
 import "../loot/search.test";
 import "../ai/boss.test";
@@ -30,6 +33,28 @@ const storage = {
   removeItem: (key: string) => { data.delete(key); },
 };
 Object.defineProperty(globalThis, "localStorage", { configurable: true, value: storage });
+
+{
+  const legacyStacks = migrate({
+    reserved: Array.from({ length: 17 }, () => "banana"),
+    locker: ["hardhat#38", "hardhat#38"]
+  });
+  save(legacyStacks);
+  const merged = load();
+  assert(
+    countItems(merged.reserved, "banana") === 17 && merged.reserved.length === 4,
+    "legacy singles merge without changing quantities"
+  );
+  assert(
+    merged.reserved.every((inst) => quantity(inst) <= 5),
+    "legacy migration respects stack limits"
+  );
+  const units = unitKeys(merged.reserved).sort().join();
+  save(merged);
+  assert(unitKeys(load().reserved).sort().join() === units, "migrated stack provenance survives repeated save/load");
+  assert(merged.locker.filter((inst) => itemType(inst) === "hardhat").length === 2, "migration never stacks worn gear");
+  data.clear();
+}
 
 // HTTP play over LAN/Tailscale has getRandomValues, but no secure-context randomUUID.
 const uuidDescriptor = Object.getOwnPropertyDescriptor(globalThis.crypto, "randomUUID");
@@ -272,7 +297,7 @@ const cash = (save: { money: number }) => save.money; // read through a call: TS
   assert(!build(c, "med", 4, 4, 0).ok && canBuild(c, "med").reason.includes("Workbench"), "the kiosk needs the bench");
   build(c, "bench", -8, 4, 0);
   assert(build(c, "med", 4, 4, 0).ok, "the kiosk: bench first, then bananas, rope and honey");
-  const bandages = () => c.reserved.filter((inst) => itemType(inst) === "bandage").length;
+  const bandages = () => countItems(c.reserved, "bandage");
   assert(craft(c, "bandage") && bandages() === 2, "a vine rope makes two bandages");
   assert(!canBuild(c, "generator").ok && canBuild(c, "generator").reason.includes("Dial"), "Dial wires the generator");
   c.quests!.unlocks.push("npc:radio");
@@ -283,14 +308,14 @@ const cash = (save: { money: number }) => save.money; // read through a call: TS
   assert(build(c, "press", 8, 4, 0).ok, "the press with its blueprint");
   const ammo = c.ammo.ammo45;
   assert(craft(c, "rounds8") && c.ammo.ammo45 === ammo + 8, "a spring presses 8 rounds");
-  assert(stashCapacity(c) === 24, "24 stash slots to start");
+  assert(stashCapacity(c) === 32, "32 stash slots to start");
   c.reserved.push(...["plank", "plank", "vine_rope"].map(own));
-  assert(build(c, "shelf", -12, 6, 0).ok && stashCapacity(c) === 32, "the supply shelves add 8");
+  assert(build(c, "shelf", -12, 6, 0).ok && stashCapacity(c) === 62, "the supply shelves add 30");
   c.reserved.push(...["scrap_tin", "scrap_tin", "old_gear"].map(own));
-  assert(build(c, "stash", -6, 8, 0).ok && stashCapacity(c) === 44, "a safe-deposit wall adds 12");
-  c.reserved = Array(44).fill("banana");
+  assert(build(c, "stash", -6, 8, 0).ok && stashCapacity(c) === 112, "a safe-deposit wall adds 50");
+  c.reserved = Array(112).fill("banana");
   c.locker = [];
-  assert(!craft(c, "smoothie") || c.reserved.length <= 44, "crafting respects the stash");
+  assert(!craft(c, "smoothie") || c.reserved.length <= 112, "crafting respects the expanded stash");
   assert(STARTERS.every((starter) => !CATALOG.some((def) => def.id === (starter.id as string))), "starters are not buildable");
 }
 { // deploying (G1.5 row 33): the plantation road opens after one return; the fare is paid once
