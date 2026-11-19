@@ -47,29 +47,43 @@ class Frames:
 
     def wide(self):
         # A single swept shield with a cutaway above the nose and tapered wings at the hinges.
-        profile = [(0, 0.077, -0.020), (0.030, 0.079, -0.025), (0.067, 0.081, -0.072),
+        profile = [(0, 0.077, -0.026), (0.019, 0.078, -0.029), (0.039, 0.079, -0.040),
+                   (0.061, 0.080, -0.059), (0.084, 0.082, -0.078), (0.105, 0.083, -0.089),
                    (0.13, 0.084, -0.096), (0.20, 0.086, -0.085), (0.27, 0.082, -0.059),
                    (0.33, 0.068, -0.022), (0.36, 0.053, 0.012)]
         columns = [(-x, hi, lo) for x, hi, lo in reversed(profile[1:])] + profile
         rails = []
         for x, hi, lo in columns:
-            brow = self.point(x, hi, 0.057)
+            brow = self.point(x, hi + 0.010, 0.064)
             foot = self.point(x, lo, 0.053)
             rail = [foot, self.point(x, lo + 0.012, 0.065), self.point(x, (hi + lo) / 2, 0.072),
-                    self.point(x, hi - 0.021, 0.067), brow, self.point(x, hi - 0.001, 0.027),
+                    self.point(x, hi - min(0.029, (hi - lo) * 0.36), 0.071), brow, self.point(x, hi + 0.006, 0.014),
                     self.point(x, lo + 0.003, 0.033)]
             rails.append(rail)
 
+        # Shear the lens grid across the bridge. The reflection stays visible from either camera side.
+        from bisect import bisect_right
+        xs = [row[0] for row in columns]
+        grid = [rail.copy() for rail in rails]
+        for row, x in enumerate(xs):
+            influence = max(0, 1 - abs(x + 0.05) / 0.16)
+            for k, shift in ((1, -0.023), (2, 0.002), (3, 0.042)):
+                sample = x + influence * shift
+                j = min(len(xs) - 2, max(0, bisect_right(xs, sample) - 1))
+                rails[row][k] = grid[j][k].lerp(grid[j + 1][k], (sample - xs[j]) / (xs[j + 1] - xs[j]))
+        reflection = xs.index(-0.061)
+
         # Panel boundaries share coordinates so the assembly welds into one continuous shell.
         frame, lens = M(), M()
-        for left, right in zip(rails, rails[1:]):
+        for column, (left, right) in enumerate(zip(rails, rails[1:])):
             for k in range(len(left)):
                 j = (k + 1) % len(left)
                 panel = M()
                 panel.v = [left[k], right[k], right[j], left[j]]
                 panel.f = [(0, 1, 2, 3)]
                 glazed = k in (1, 2)
-                (lens if glazed else frame).add(panel.reg("lens" if glazed else "hat"))
+                tint = "glass" if column == reflection else "lens"
+                (lens if glazed else frame).add(panel.reg(tint if glazed else "hat"))
         for end in (rails[0], rails[-1]):
             cap = M()
             cap.v = end + [sum(end, Vector()) / len(end)]
