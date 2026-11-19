@@ -33,10 +33,10 @@ else:
     import monkey_anim as MA
     solver = A.Solver(arm, MA.CFG)
     fns, spaces = MA.clip_fns(solver)
-    clips = {n: (MA.CLIPS[n][0], MA.CLIPS[n][1], fns[n], spaces.get(n, ("arm", "arm"))[0]) for n in fns}
+    clips = {n: (MA.CLIPS[n][0], MA.CLIPS[n][1], fns[n], spaces.get(n, ("arm", "arm"))) for n in fns}
     show = set("p_" + n for n in ("head", "ears_round", "eyes_round", "lids_round", "brows_bold", "mouth_smile", "torso_suit", "front_two", "tie_tie", "hands", "feet_round", "tail"))
     hide = tuple(o.name for o in bpy.data.objects if o.type == "MESH" and o.name not in show)
-    centre, dist, res = (0, 0, 1.0), 8.5, (330, 330)
+    centre, dist, res = (0, 0, 1.05), 7.0, (360, 360)
 for n in hide:
     bpy.data.objects[n].hide_render = True
 ad = arm.animation_data
@@ -52,7 +52,8 @@ arm.hide_render = True
 done = []
 for clip, n in specs:
     fr, lp, fn, sp = clips[clip]
-    act = A.bake_clip(solver, clip, fr, fn, sp, sp, lp)
+    sh, sf = (sp, sp) if isinstance(sp, str) else sp
+    act = A.bake_clip(solver, clip, fr, fn, sh, sf, lp)
     done.append(act)
     stage = C.stage(MA.SWIM_FLOAT if which == "monkey" and clip.startswith("swim") else 0.0, water=which == "monkey" and clip.startswith("swim"))
     n = int(n)

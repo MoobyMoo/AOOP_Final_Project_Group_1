@@ -221,11 +221,21 @@ if "--poses" in ARGS:
     out = ARGS[ARGS.index("--poses") + 1]
     if not bpy.context.scene.camera:
         C.setup_studio()
+    # --view az,el: another camera for the strips, over a floor (swim clips: the water, at the game's float line).
+    # 30,55 is the gameplay angle from the front quarter, 150,55 from behind, 90,5 side on at the water line
+    view = [float(v) for v in ARGS[ARGS.index("--view") + 1].split(",")] if "--view" in ARGS else None
     for spec in ARGS[ARGS.index("--poses") + 2].split(","):
         clip, n = spec.split(":")
         fr = MA.CLIPS[clip][0]
         A.solo(arm, clip)
-        C.render_strip(os.path.join(out, "pose_%s.png" % clip), (0, 0, 0.95), 7.5, 40, 22, [round(i * fr / (int(n) - 1)) if not MA.CLIPS[clip][1] else round(i * fr / int(n)) for i in range(int(n))])
+        frames = [round(i * fr / (int(n) - 1)) if not MA.CLIPS[clip][1] else round(i * fr / int(n)) for i in range(int(n))]
+        if view:
+            wet = clip.startswith("swim")
+            floor = C.stage(MA.SWIM_FLOAT if wet else 0.0, water=wet)
+            C.render_strip(os.path.join(out, "pose_%s.png" % clip), (0, 0, 1.05), 7.0, view[0], view[1], frames, res=(360, 360))
+            bpy.data.objects.remove(floor)
+        else:
+            C.render_strip(os.path.join(out, "pose_%s.png" % clip), (0, 0, 0.95), 7.5, 40, 22, frames)
     A.unmute(arm)
 
 for o in PARTS.values():

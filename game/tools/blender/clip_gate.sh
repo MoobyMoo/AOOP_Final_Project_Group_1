@@ -11,7 +11,7 @@ run() { # blend, script, args...
   [ "${PIPESTATUS[0]}" = 0 ] || FAIL=1
 }
 echo "== monkey clips"
-run monkey clip_check.py --clean dash --ground dash
+run monkey clip_check.py --clean dash --ground dash --spikes swim,swimIdle,swimDrown,swimSprint
 echo "== gorilla clips"
 # the boss's fight clips (gorilla_anim.py): which pose each starts and ends on is the contract the game cuts on
 run gorilla clip_check.py \

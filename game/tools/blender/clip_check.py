@@ -18,6 +18,7 @@ For every clip:  spikes = frames where one bone turns more than 45 degrees in a 
          them, and they must ease out of their first frame and into their last, as --clean clips do.
 --subloop clip:frame  a clip whose tail loops (the boss's charge_crouch): the pose at `frame` must equal the last
          frame (loop_check from there), no spikes, and it must ease out of its first frame.
+--spikes loops (or any clips) in which a spike is a failure too, not only a line in the report.
 --chain a>b  the last frame of clip a must be the first frame of clip b, bone for bone (0.5 deg, 1 mm), so the game
          can cut from one to the other. a=b: the two clips must start on the same pose.
 --arm    the armature to check, by object name (default: the first one in the file; fauna.blend holds five).
@@ -41,12 +42,12 @@ ad = arm.animation_data
 clips = {tr.name: tr.strips[0].action for tr in ad.nla_tracks}
 for tr in ad.nla_tracks:
     tr.mute = True
-MONKEY_LOOPS = ["idle", "walk", "run", "runBack", "strafeL", "strafeR", "cheer", "charge", "stunned", "sleep"]
+MONKEY_LOOPS = ["idle", "walk", "run", "runBack", "strafeL", "strafeR", "cheer", "charge", "stunned", "sleep", "swim", "swimIdle", "swimDrown", "swimSprint"]
 loops = opt("--loops") if opt("--loops") is not None else [c for c in MONKEY_LOOPS if c in clips]
-clean, ground, oneshot = opt("--clean") or [], opt("--ground") or [], opt("--oneshot") or []
+clean, ground, oneshot, nospike = opt("--clean") or [], opt("--ground") or [], opt("--oneshot") or [], opt("--spikes") or []
 subloop = {a: int(b) for a, b in (x.split(":") for x in opt("--subloop") or [])}
 chains = [(*x.split("=" if "=" in x else ">"), "=" in x) for x in opt("--chain") or []]
-for n in [*loops, *clean, *ground, *oneshot, *subloop, *(c for ch in chains for c in ch[:2])]:
+for n in [*(opt("--loops") or []), *clean, *ground, *oneshot, *nospike, *subloop, *(c for ch in chains for c in ch[:2])]:
     if n not in clips:
         sys.exit("clip_check: no clip named %s" % n)
 sc = bpy.context.scene
@@ -79,7 +80,7 @@ for name, act in clips.items():
                 spikes.append((k, f0 + i, round(x, 1)))
     peak = max(max(d.values()) for d in v)
     line = f"@@ {name:18s} frames {f0}-{f1}  peak {peak:5.1f} deg/frame  spikes {spikes or 'none'}"
-    bad = bool(spikes) and (name in clean or name in oneshot or name in subloop)
+    bad = bool(spikes) and (name in clean or name in oneshot or name in subloop or name in nospike)
     if name in oneshot or name in subloop:
         tot = [sum(d.values()) for d in v]
         line += f"  | ease in {tot[0]:.0f} < {tot[1]:.0f}"

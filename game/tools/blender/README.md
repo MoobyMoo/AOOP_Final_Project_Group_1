@@ -103,8 +103,21 @@ sole fur2 ear square`), because they share the character's palette: the runtime 
 other zone as armour.
 
 ## Clips
-Monkey (30 fps samples): loops `idle walk run runBack strafeL strafeR cheer`, poses `aim carry`, timed `fire reload melee roll dash hurt throw use defeat`.
+Monkey (30 fps samples): loops `idle walk run runBack strafeL strafeR cheer swim swimIdle swimDrown swimSprint`, poses `aim carry`, timed `fire reload melee roll dash hurt throw use defeat`.
 `dash` (G1.5 row 14) is the ninja dash that replaces the roll: 20 frames played over 0.34 s, a low forward lunge with the arms swept back. It starts and ends on the same ready stance and eases out of and into it (drop in 0-0.2, hold 0.2-0.74, recover 0.74-1).
+**Swimming** (spec `research/look/boss/ASSETS_NEEDED.md` "The hero's swim", strips `research/look/boss/clips/swim*.jpg`). Four loops, authored for the
+root floating `SWIM.float` (0.95) under the surface, so the water line is 0.95 above the root. Empty hands, no props, the skeleton as it was.
+From the camera above, the head covers the shoulders, so every stroke is splayed out wide of it.
+
+| Clip | Frames, seconds | What it is | Against the water line |
+|---|---|---|---|
+| `swim` | 27, 0.9 | dog paddle: body 44 to 48 degrees forward, chin up, the paws circle forward in turn, two flutter kicks a cycle, the tail trails and sways | chin 1 cm over it, shoulder joints 6 to 8 cm, ears 0.33, hat socket 1.0 above; the tail's tip shows behind |
+| `swimIdle` | 48, 1.6 | treading water: a 3 cm bob, the hands scull out and in at the surface, a slow scissor kick | the same float, bobbing |
+| `swimSprint` | 18, 0.6 | a scrappy front crawl: body 49 to 53 degrees forward, the arms come over in turn (a hand is up to 0.23 above the surface), the body rolls 11 degrees into each stroke | the same float; the tail rides high |
+| `swimDrown` | 36, 1.2 | upright, head tipped back 30 degrees, both arms flapping wide of the head (0.3 to 0.57 above the surface at the top, a slap on it at the bottom), two sinks and gasps a loop, legs thrashing | sunk: the water is 12 to 19 cm up the chin, the ears stay 7 cm clear |
+
+`swimDrown`'s puffed cheeks are not in the clip: the face has no shape key for them and clips carry bone rotations only.
+
 Gorilla: loops `idle walk charge stunned sleep`, timed `windup slam hurt defeat`. Timed clips play at `actionT x clip length`.
 
 **The boss's fight clips** (`gorilla_anim.py`, spec `research/look/boss/ASSETS_NEEDED.md`, strips `research/look/boss/clips/`). All are in
