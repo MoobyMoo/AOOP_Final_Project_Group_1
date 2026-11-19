@@ -88,7 +88,12 @@ export function runCatalogGuidanceChecks() {
       check(variant === "ready" ? allowed.ok : !allowed.ok, id, "fixture", allowed.reason);
       check(!cue.endpoint, id, "pinned-plan", `${allowed.reason || "Ready to build"}; ${cue.action}`);
       if (!allowed.ok) {
-        check(cue.target !== "station:desk", id, "build-gate", `Build action before ${allowed.reason}`);
+        // the desk is right only for building a missing prerequisite (G8 spec 2), never the gated facility itself
+        const required = variant.startsWith("station:") ? defOf(variant.slice(8)) : undefined;
+        const prerequisite = required?.name.replace(/^(The|A) /u, "") ?? "";
+        const buildsPrerequisite = !!prerequisite && cue.action === `Build the ${prerequisite}`;
+        check(cue.target !== "station:desk" || buildsPrerequisite, id, "build-gate",
+          `Build action before ${allowed.reason}: ${cue.action}`);
       }
     }
     definition.levels?.forEach((level, index) => {

@@ -22,82 +22,18 @@ import {
 } from "../core/quests";
 import { ARRIVALS } from "../core/arrivals";
 import { destOf, destinationState, prereqMet } from "../core/deployment";
-import { canBuild, defOf, matsRows, pinnedPlan } from "../home/facilities";
+import { matsRows, pinnedPlan } from "../home/facilities";
 import { itemDef } from "../loot/tables";
 import { itemType } from "../loot/instances";
 import { READS_AS } from "../loot/storyitems";
+import {
+  ACT_TARGET, DEST_NAMES, FREE_DEST, FREE_RIDE, GIVER, HEAR, LOOT_HOME, MAX_DEPTH, RAID_STEPS, countOf, plural,
+  type Cued, type GuideCtx, type Guidance,
+} from "./guidance-data";
+import { buildBlocker, buildCue, freeRide, shortName, wayOut, type BuildAsk, type Routes } from "./guidance-build";
 
-export type Cue = "tracker" | "npc-mark" | "world-pin" | "landmark";
-export type Guidance = {
-  /** what this cue is for; two cues with the same purpose are one instruction (a tracker line and its pin) */
-  purpose: string;
-  /** context above the action: the job's title */
-  title: string;
-  /** the action, verb first, at most 8 words */
-  action: string;
-  key?: string;
-  /** eligible / required, and how many more ride in your pack (counted at home once you extract) */
-  count?: { have: number; need: number };
-  carried?: number;
-  /** the place or the kind of container */
-  where?: string;
-  /** what the action points at: npc:<id>, station:<id>, area:<at>, exit, item:<type>, crate:barney, enemy:tutorial */
-  target: string;
-  /** with target station:pod, the departure the cue means (core/deployment.ts DESTINATIONS) */
-  dest?: string;
-  /** an NPC whose "!" is the primary cue (the others with work show a quieter one) */
-  npc?: NpcId;
-  /** the tracked task's map area (story/quest-areas.ts) */
-  area?: string;
-  /** the demo's story is over: optional play, no required task */
-  endpoint?: boolean;
-};
-export type GuideCtx = {
-  scene: "home" | "raid";
-  /** the live pack in a raid (empty at home) */
-  pack: readonly string[];
-  /** stash items the Fence would buy right now (home/econ-ui.ts sellable) */
-  sellable: number;
-};
-type Cued = Omit<Guidance, "target"> & { target?: string };
+export { GIVER, type Cue, type Guidance, type GuideCtx } from "./guidance-data";
 
-/** how each giver is named in a line ("Give Sal the road map") */
-export const GIVER: Record<NpcId, string> = {
-  sal: "Sal", fence: "the Fence", radio: "Dial", keeper: "the Keeper", barney: "Barney",
-};
-/** the line that sends you to a giver with work on offer, in the place they stand */
-const HEAR: Record<NpcId, string> = {
-  sal: "Hear Sal out at his desk",
-  fence: "Hear the Fence out at his window",
-  radio: "Hear Dial out at the radio desk",
-  keeper: "Find the Keeper by the mangrove jetty",
-  barney: "Hear Barney out by his armchair",
-};
-/** where generic materials turn up (the authored hints in core/quest-data.ts; a category, never an exact pin) */
-const SOURCES: Record<string, string> = {
-  plank: "crates and junk heaps", vine_rope: "sacks and crates", old_gear: "toolboxes", spring: "junk heaps",
-  scrap_tin: "junk heaps", honey_pot: "baskets and sacks", empty_bottle: "food baskets and junk heaps",
-  paper: "desks, filing and junk heaps", coconut: "palms and baskets", machine_parts: "the scrap press",
-};
-/** the tutorial steps that happen on the island (the rest are in the vault) */
-const RAID_STEPS = new Set(["barney_crate", "barney_note", "barney_fight", "barney_home"]);
-/** what each tutorial action points at */
-const ACT_TARGET: Record<string, string> = {
-  walk: "self", sprint: "self", dash: "self", deploy: "station:pod", open: "crate:barney", take: "crate:barney",
-  reload: "self", map: "self", fence: "station:sell", sell: "station:sell", panel: "station:barney",
-  wagerwin: "station:pod",
-};
-const DEST_NAMES: Record<string, string> = { plantation: "the Old Plantation Road", cove: "Smuggler's Cove" };
-/** the free landing: always open, so there is always a way out to the island */
-const FREE_DEST = "beach";
-/** the ride a short wallet or an unlocked gate falls back on (G13 recovery; the tutorial's nothing-to-sell line) */
-const FREE_RIDE = "Ride to Exile Beach for loot";
-/** how far a gate can chain (a job behind a job behind a giver) before the resolver stops looking */
-const MAX_DEPTH = 4;
-
-/** "2 Planks", "1 Old Gear" */
-const plural = (name: string, n: number) => (n === 1 || /s$|Paper$/.test(name) ? name : `${name}s`);
-const countOf = (list: readonly string[], item: string) => list.filter((i) => i.split(/[@#]/)[0] === item).length;
 const firstOpen = (save: SaveV1, q: QuestDef, items: readonly string[]) =>
   q.tasks.findIndex((_, i) => !taskProgress(save, q, i, items).ok);
 
@@ -120,7 +56,7 @@ export function guide(save: SaveV1, ctx: GuideCtx): Guidance {
     };
   }
   if (!home) {
-    return { purpose: "raid", title: "On the island", action: "Loot what you can, then get home", target: "exit" };
+    return { purpose: "raid", title: "On the island", action: LOOT_HOME, target: "exit" };
   }
   return {
     purpose: "raid", title: "The Banana Express", action: "Raid the island for loot", key: "E",
@@ -189,9 +125,6 @@ function viaPod(save: SaveV1, ctx: GuideCtx, g: Cued, dest: string, depth: numbe
   }
   return freeRide(`${g.purpose}:fare`, g.title, where);
 }
-const freeRide = (purpose: string, title: string, where?: string): Guidance => ({
-  purpose, title, action: FREE_RIDE, key: "E", target: "station:pod", dest: FREE_DEST, where,
-});
 /** a destination condition as the thing that grants it */
 const unmetKey = (p: { unlock: string } | { item: string } | { netWorth: number }) =>
   "unlock" in p ? { unlock: p.unlock } : "item" in p ? { item: p.item } : { netWorth: p.netWorth };
@@ -225,13 +158,6 @@ function arrivalRoute(save: SaveV1, npc: NpcId, ctx: GuideCtx, depth: number): G
   if (rule.t !== "extracts") return null;
   return reach(save, ctx, wayOut(ctx, `arrive:${npc}`, "The Banana Express"), depth);
 }
-/** the generic way forward when only a raid helps: out to the free beach, or home with what you found */
-function wayOut(ctx: GuideCtx, purpose: string, title: string, where?: string): Cued {
-  if (ctx.scene === "raid") {
-    return { purpose, title, action: "Loot what you can, then get home", where, target: "exit" };
-  }
-  return freeRide(purpose, title, where);
-}
 
 // ---------------------------------------------------------------- Barney's tutorial
 function tutorialGuide(save: SaveV1, active: QuestDef, ctx: GuideCtx): Cued {
@@ -258,7 +184,8 @@ function tutorialGuide(save: SaveV1, active: QuestDef, ctx: GuideCtx): Cued {
   const i = Math.max(0, firstOpen(save, step, items));
   const t = step.tasks[i];
   if (t.t === "build") {
-    const blocker = buildBlocker(save, { id: t.facility, level: false }, step.title, `tutorial:${step.id}`, ctx, true);
+    const build = { id: t.facility, level: false };
+    const blocker = buildBlocker(ask(save, ctx, step.title, true), build, `tutorial:${step.id}`);
     if (blocker) return blocker;
   }
   const p = taskProgress(save, step, i, items);
@@ -321,7 +248,7 @@ function questCue(save: SaveV1, q: QuestDef, ctx: GuideCtx): Cued {
     return { ...base, purpose, action: `Ride the pod to ${to}`, key: "E", target: "station:pod", dest: t.dest };
   }
   if (t.t === "build") {
-    const blocker = buildBlocker(save, { id: t.facility, level: false }, q.title, purpose, ctx, true);
+    const blocker = buildBlocker(ask(save, ctx, q.title, true), { id: t.facility, level: false }, purpose);
     if (blocker) return blocker;
     if (!home) return { ...base, purpose, action: `Get home to build the ${shortName(t.facility)}`, target: "exit" };
   }
@@ -361,49 +288,24 @@ function readyGuide(q: QuestDef, ctx: GuideCtx): Cued {
   return { purpose, title: q.title, action, target: `npc:${q.giver}`, npc: q.giver };
 }
 
-// ---------------------------------------------------------------- builds and upgrades (G8)
-/** a facility's name without its leading article ("Supply Shelves") */
-const shortName = (facility: string) => (defOf(facility)?.name ?? facility).replace(/^(The|A) /, "");
-type Build = { id: string; level: boolean };
+// ---------------------------------------------------------------- builds and upgrades (G8: story/guidance-build.ts)
+/** the jobs that open a blueprint or bring someone in, for the build resolver */
+const routes = (save: SaveV1, ctx: GuideCtx): Routes => ({
+  unlock: (key, depth) => sourceRoute(save, ctx, { unlock: key }, depth),
+  arrival: (npc, depth) => arrivalRoute(save, npc, ctx, depth),
+});
+const ask = (save: SaveV1, ctx: GuideCtx, title: string, named: boolean): BuildAsk =>
+  ({ save, ctx, title, named, routes: routes(save, ctx) });
 
-/** a build you can't start yet: the first thing missing, as an action (null when you can build it) */
-function buildBlocker(
-  save: SaveV1, plan: Build, title: string, purpose: string, ctx: GuideCtx, _named: boolean,
-): Cued | null {
-  const def = defOf(plan.id);
-  const can = canBuild(save, plan.id);
-  if (!def || can.ok) return null;
-  const missing = matsRows(save, def.mats).find((r) => r.have < r.need);
-  if (missing && !can.free) {
-    const n = missing.need - missing.have;
-    const name = plural(itemDef(missing.id).name, n);
-    return {
-      purpose: `${purpose}:short`, title, action: `Find ${n} ${name} for the ${shortName(plan.id)}`,
-      count: { have: missing.have, need: missing.need }, where: SOURCES[missing.id], target: `item:${missing.id}`,
-    };
-  }
-  if (can.reason.startsWith("Needs 🍌")) {
-    if (ctx.sellable > 0) {
-      return { purpose: `${purpose}:money`, title, action: "Sell spare loot at the Fence", key: "E", target: "station:sell" };
-    }
-    return wayOut(ctx, `${purpose}:money`, title);
-  }
-  return null;
-}
-
-/** a pinned plan that is short of materials, when nothing else is on */
+/** the pinned plan, when nothing else is on: whatever stands in its way, or the build itself (G8). An explicit pin
+ *  outlives the story's end */
 function planGuide(save: SaveV1, ctx: GuideCtx): Cued | null {
   const plan = pinnedPlan(save);
   if (!plan) return null;
-  const missing = matsRows(save, plan.mats).find((r) => r.have < r.need);
-  if (!missing) return null;
-  const n = missing.need - missing.have;
-  const inPack = countOf(ctx.pack, missing.id);
-  return {
-    purpose: `plan:${plan.key}`, title: plan.name, action: `Find ${n} ${plural(itemDef(missing.id).name, n)}`,
-    count: { have: missing.have, need: missing.need }, carried: inPack || undefined, where: SOURCES[missing.id],
-    target: `item:${missing.id}`,
-  };
+  const build = { id: plan.key.replace(/^lv:/, ""), level: plan.key.startsWith("lv:") };
+  const purpose = `plan:${plan.key}`;
+  const question = ask(save, ctx, plan.name, false);
+  return buildBlocker(question, build, purpose) ?? buildCue(question, build, purpose);
 }
 
 /** the pinned plan's shortage as a quiet second line under a job (the plan is never the primary purpose then) */
