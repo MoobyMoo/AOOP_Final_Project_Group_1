@@ -68,37 +68,37 @@ if STYLE == "tux":
     F.pose([actor], frame)
     panel(f"Melee   /   long tie   /   frame {frame}", "q34", (0, -0.12, 0.92), 5, 25)
 else:
-    gear = []
-    for name in ("shades", STYLE):
-        ob = actor.wear(name, "face")
-        C.write_uv_and_col(ob, {"hat": "#175469", "lens": "#42305e"})
-        gear.append(ob)
+    names = (STYLE, "shades", "banditmask", "goggles", "aviators")
+    gear = [actor.wear(name, "face") for name in names]
+    for ob, name in zip(gear, names):
+        if name in (STYLE, "shades"):
+            C.write_uv_and_col(ob, {"hat": "#175469", "lens": "#42305e"})
     actor.settle()
-    for view in ("mirror", "raid", "pixels"):
-        for i, name in enumerate(("shades", STYLE)):
-            for j, ob in enumerate(gear):
-                ob.hide_render = i != j
-            if view == "mirror":
-                panel(f"{name}   /   mirror", "q34", (0, -0.12, 1.43), 3.3, 25)
-            elif view == "raid":
-                panel(f"{name}   /   raid crop", "raid", (0, -0.04, 1.29), 40, 2.45)
 
-            else:
-                # Full-size pixel crop from the 24 degree vertical game lens on a 1080p screen.
-                scene.render.resolution_y = 132
-                fov = math.degrees(2 * math.atan(math.tan(math.radians(12)) * 132 / 1080))
-                panel(f"{name}   /   1080p gameplay scale", "raid", (0, -0.04, 1.0), 40, fov)
+    def show(index):
+        for j, ob in enumerate(gear):
+            ob.hide_render = index != j
+        actor.obs["p_brows_bold"].hide_render = names[index] == "banditmask"
+
+    show(0)
+    panel(f"{STYLE}   /   mirror", "q34", (0, -0.12, 1.43), 3.3, 25)
+    panel("55°   /   enlarged crop", "raid", (0, -0.04, 1.29), 40, 2.45)
+    scene.render.resolution_x, scene.render.resolution_y = 164, 144
+    fov = math.degrees(2 * math.atan(math.tan(math.radians(12)) * 144 / 1080))
+    for i, name in enumerate(names):
+        show(i)
+        panel(name, "raid", (0, -0.04, 1.0), 40, fov)
 
 # Label outside the crop so every pixel of the silhouette stays visible.
 font = subprocess.check_output(["fc-match", "-f", "%{file}", "sans"], text=True)
-cols = 3 if STYLE == "tux" else 2
+groups = [panels[:3], panels[3:]] if STYLE == "tux" else [panels[:2], panels[2:]]
 rows = []
-for i in range(0, len(panels), cols):
+for i, group in enumerate(groups):
     row = str(WORK / f"row-{i}.png")
     args = ["magick", "montage", "-font", font, "-pointsize", "16", "-fill", "#f5f4ec"]
-    for path, label in panels[i:i + cols]:
+    for path, label in group:
         args.extend(["-label", label, path])
-    args.extend(["-tile", f"{cols}x", "-geometry", "+3+5", "-background", "#27353c", row])
+    args.extend(["-tile", f"{len(group)}x", "-geometry", "+3+5", "-background", "#27353c", row])
     subprocess.run(args, check=True)
     rows.append(row)
 subprocess.run(["magick", *rows, "-append", str(OUT / f"{STYLE}.png")], check=True)

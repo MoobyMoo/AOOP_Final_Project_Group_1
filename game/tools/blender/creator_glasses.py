@@ -29,20 +29,20 @@ class Frames:
     def round(self):
         # A circular lens in the eye's tangent plane stays circular even where the cheek turns away.
         origin, u, v, normal = frame_at(self.face, self.x, self.z)
-        centre = origin + normal * 0.049
+        centre = origin + normal * 0.040 + v * 0.029
         outward = [u * math.cos(i * math.tau / 20) + v * math.sin(i * math.tau / 20) for i in range(20)]
 
         def rim(radius, height):
             return [centre + ray * radius + normal * height for ray in outward]
 
-        shell = loft([rim(0.072, -0.004), rim(0.079, -0.002), rim(0.080, 0.003), rim(0.073, 0.008)], "hat")
-        lens = loft([rim(0.073, 0.008)], "lens", cap1=centre + normal * 0.013).flip()
+        shell = loft([rim(0.093, -0.006), rim(0.107, -0.003), rim(0.109, 0.005), rim(0.094, 0.012)], "hat")
+        lens = loft([rim(0.094, 0.012)], "lens", cap1=centre + normal * 0.018).flip()
         # loft with one ring gives the bottom winding for its fan.
-        inner = centre - u * 0.076
-        arch = [Vector((-inner.x, inner.y, inner.z)), self.point(-0.039, 0.018, 0.051),
-                self.point(0, 0.026, 0.050), self.point(0.039, 0.018, 0.051), inner]
+        inner = centre - u * 0.101
+        arch = [Vector((-inner.x, inner.y, inner.z)), self.point(-0.036, 0.045, 0.044),
+                self.point(0, 0.051, 0.044), self.point(0.036, 0.045, 0.044), inner]
         frame = shell.both().add(tube(arch, [0.007] * 5, 5, "hat"))
-        frame.add(self.arms(centre + u * 0.077, 0.008))
+        frame.add(self.arms(centre + u * 0.102, 0.008))
         return self.pieces(frame, lens.both())
 
     def wide(self):
