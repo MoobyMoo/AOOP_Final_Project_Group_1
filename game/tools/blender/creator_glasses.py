@@ -44,3 +44,40 @@ class Frames:
         frame = shell.both().add(tube(arch, [0.007] * 5, 5, "hat"))
         frame.add(self.arms(centre + u * 0.077, 0.008))
         return self.pieces(frame, lens.both())
+
+    def wide(self):
+        # A single swept shield with a cutaway above the nose and tapered wings at the hinges.
+        profile = [(0, 0.077, -0.020), (0.030, 0.079, -0.025), (0.067, 0.081, -0.072),
+                   (0.13, 0.084, -0.096), (0.20, 0.086, -0.085), (0.27, 0.082, -0.059),
+                   (0.33, 0.068, -0.022), (0.36, 0.053, 0.012)]
+        columns = [(-x, hi, lo) for x, hi, lo in reversed(profile[1:])] + profile
+        rails = []
+        for x, hi, lo in columns:
+            brow = self.point(x, hi, 0.057)
+            foot = self.point(x, lo, 0.053)
+            rail = [foot, self.point(x, lo + 0.012, 0.065), self.point(x, (hi + lo) / 2, 0.072),
+                    self.point(x, hi - 0.021, 0.067), brow, self.point(x, hi - 0.001, 0.027),
+                    self.point(x, lo + 0.003, 0.033)]
+            rails.append(rail)
+
+        # Panel boundaries share coordinates so the assembly welds into one continuous shell.
+        frame, lens = M(), M()
+        for left, right in zip(rails, rails[1:]):
+            for k in range(len(left)):
+                j = (k + 1) % len(left)
+                panel = M()
+                panel.v = [left[k], right[k], right[j], left[j]]
+                panel.f = [(0, 1, 2, 3)]
+                glazed = k in (1, 2)
+                (lens if glazed else frame).add(panel.reg("lens" if glazed else "hat"))
+        for end in (rails[0], rails[-1]):
+            cap = M()
+            cap.v = end + [sum(end, Vector()) / len(end)]
+            cap.f = [(i, (i + 1) % len(end), len(end)) for i in range(len(end))]
+            if end is rails[-1]:
+                cap.flip()
+            frame.add(cap.reg("hat"))
+        hinge = (rails[-1][4] + rails[-1][6]) / 2
+        path = [hinge] + self.around_head(hinge.z, 0.023, 5, 1.05, 1.8)
+        frame.add(tube(path, [0.022, 0.024, 0.022, 0.018, 0.014, 0.011, 0.010], 6, "hat").both())
+        return self.pieces(frame, lens)
