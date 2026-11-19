@@ -317,6 +317,18 @@ def stash(ob, actions):
         tr.mute = True
 
 
+def rest(ob):
+    """mute every NLA track and clear the pose. The build scripts save their .blend like this, so the asset QA gate
+    checks the modelled pose: with the tracks live, the file sits in the last clip's first frame, whichever that is"""
+    ob.animation_data.action = None
+    for tr in ob.animation_data.nla_tracks:
+        tr.mute = True
+    for pb in ob.pose.bones:
+        pb.location = (0, 0, 0)
+        pb.rotation_quaternion = (1, 0, 0, 0)
+    bpy.context.scene.frame_set(0)
+
+
 def solo(ob, name):
     """mute every NLA track except one (for review renders)"""
     for tr in ob.animation_data.nla_tracks:

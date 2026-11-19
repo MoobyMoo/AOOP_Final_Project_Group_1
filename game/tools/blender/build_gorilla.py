@@ -530,7 +530,9 @@ for n, o in PARTS.items():
     o.hide_render = False
     o.name = o.data.name = "p_" + n
 os.makedirs(os.path.join(HERE, "build"), exist_ok=True)
+A.rest(arm_ob)                       # the .blend is saved in the rest pose (the QA gate reads it); the export needs the tracks live
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, "build", "gorilla.blend"))
+A.unmute(arm_ob)
 path = os.path.join(ROOT, "public", "models", "gorilla.glb")
 C.export_glb(path, [arm_ob] + list(PARTS.values()))
 print("@@GLB", path, os.path.getsize(path))

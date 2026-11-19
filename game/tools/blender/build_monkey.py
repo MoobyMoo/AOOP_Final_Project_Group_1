@@ -244,7 +244,9 @@ A.unmute(arm)
 for n, o in PARTS.items():          # "p_" keeps mesh nodes from colliding with bone names (head, tail) in the glTF
     o.name = o.data.name = "p_" + n
 os.makedirs(os.path.join(HERE, "build"), exist_ok=True)
+A.rest(arm)                          # the .blend is saved in the rest pose (the QA gate reads it); the export needs the tracks live
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, "build", "monkey.blend"))
+A.unmute(arm)
 out = os.path.join(ROOT, "public", "models", "monkey.glb")
 C.export_glb(out, [arm] + list(PARTS.values()))
 print("@@GLB", out, os.path.getsize(out))

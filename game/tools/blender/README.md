@@ -14,8 +14,12 @@ blender -b tools/blender/build/gorilla.blend --python-exit-code 1 -P tools/blend
 ```
 Options: `-- --sheet out.png` renders an Eevee turnaround (front, 3/4, side, back); `-- --poses <dir> run:8,melee:6`
 renders clip strips. On the gorilla, `--wear boss --view 30,55` puts the armour on and renders the strips on a floor from
-the gameplay angle (azimuth, elevation; 150,55 is from behind). Editable `.blend` files land in `tools/blender/build/`
-(ignored by git; the scripts are the source).
+the gameplay angle (azimuth, elevation; 150,55 is from behind; on the monkey, swim clips get a water plane at the
+float line). Editable `.blend` files land in `tools/blender/build/` (ignored by git; the scripts are the source). The
+character files are saved in the rest pose with every clip track muted, so `qa.sh` checks the modelled pose. With the
+tracks live the file sat in the last clip's first frame, and the gate's verdict moved with the clip list: the open
+jacket's front (`p_front_open`) has two triangle pairs that go coplanar when the spine bends (`run`, `swimIdle`,
+`swimDrown`), which the gate only saw once a swim clip was last.
 
 | File | What it holds |
 |---|---|
