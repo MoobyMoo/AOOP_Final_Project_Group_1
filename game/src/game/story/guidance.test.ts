@@ -6,7 +6,7 @@ import { destinationState } from "../core/deployment";
 import { beginRaid, ownedItems, payQuest, settleRaid } from "../core/settlement";
 import { commitSave, load, migrate } from "../core/save";
 import { own } from "../loot/instances";
-import { stashCapacity, stashUsed } from "../home/facilities";
+import { canBuild, canLevel, stashCapacity, stashUsed } from "../home/facilities";
 import { runCatalogGuidanceChecks } from "./catalog-guidance.test";
 
 export function reachable(fixture: GuideFixture, target: string): string | null {
@@ -62,17 +62,29 @@ export function runGuidanceChecks() {
     check(repeated.purpose === cue.purpose && repeated.action === cue.action,
       fixture.id, "reload", `${cue.purpose} -> ${repeated.purpose}`);
     if (fixture.family === "endpoint") check(cue.endpoint, fixture.id, "endpoint", "Do not invent a mandatory job");
-    if (fixture.family === "G8" && /\/money$/u.test(fixture.id)) {
+    if (fixture.family === "G8" && fixture.claim) {
+      // the fixture proves the state it claims before its cue counts (G8 spec: "A test fixture must first prove ...")
+      const pin = fixture.save.base.pin ?? "";
+      const reason = pin.startsWith("lv:")
+        ? canLevel(fixture.save, pin.slice(3)).reason
+        : canBuild(fixture.save, pin).reason;
+      check(fixture.claim.test(reason), fixture.id, "fixture", `Claimed ${fixture.claim}; the catalog says ${reason}`);
+    }
+    if (fixture.family === "G8" && /\/money(?:-spare)?$/u.test(fixture.id)) {
       check(!cue.endpoint, fixture.id, "plan-money", "An explicitly pinned unaffordable plan still needs recovery");
     }
     if (cue.area) check(!!questArea(cue.area), fixture.id, "area", cue.area);
     if (fixture.family === "fetch") {
       const [questId, boundary] = fixture.id.split("/");
       const quest = QUESTS.find((candidate) => candidate.id === questId)!;
-      const task = quest.tasks[Number(boundary)];
       const items = quest.turnIn !== "raid" ? homeItems(fixture.save)
         : fixture.context.scene === "raid" ? fixture.context.pack : [];
-      const progress = taskProgress(fixture.save, quest, Number(boundary), items);
+      // the cue describes the first task still open with these items: at home nothing counts for a raid giver, so an
+      // earlier task can be open again (its stock went to the stash on extraction)
+      const open = quest.tasks.findIndex((_, index) => !taskProgress(fixture.save, quest, index, items).ok);
+      const index = open >= 0 && open < Number(boundary) ? open : Number(boundary);
+      const task = quest.tasks[index];
+      const progress = taskProgress(fixture.save, quest, index, items);
       if (!progress.ok && task.t === "fetch") {
         check(cue.count?.have === progress.have && cue.count?.need === progress.need,
           fixture.id, "eligible-count", `Expected ${progress.have}/${progress.need}; got ${JSON.stringify(cue.count)}`);

@@ -178,8 +178,8 @@ function tutorialGuide(save: SaveV1, active: QuestDef, ctx: GuideCtx): Cued {
     const short = bench?.t === "build"
       ? buildBlocker(ask(save, ctx, step.title, true), { id: bench.facility, level: false }, `tutorial:${step.id}`)
       : null;
-    const ring = { purpose: `tutorial:${step.id}`, title: step.title, action: "Stand in the hatch ring", target: "exit" };
-    return short ?? ring;
+    const ring = "Stand in the hatch ring";
+    return short ?? { purpose: `tutorial:${step.id}`, title: step.title, action: ring, target: "exit" };
   }
   if (step.id === "barney_sell" && ctx.sellable === 0) {
     return {
