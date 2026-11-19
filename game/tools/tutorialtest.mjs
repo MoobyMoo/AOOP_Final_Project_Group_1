@@ -15,6 +15,7 @@
 // Also: the controls card on the first raid (O toggles it), and every step's prompt captured.
 // node tools/tutorialtest.mjs [--shots DIR] [--headed]   BASE=http://127.0.0.1:5358 (never 5318 or 5340). Exit 1 on failure.
 import { chromium } from "playwright-core";
+import { dialogueText } from "./dialogue-test.mjs";
 const BASE = process.env.BASE ?? "http://127.0.0.1:5358";
 if (["5318", "5340"].includes(new URL(BASE).port)) throw new Error("that port belongs to another server");
 const SHOTS = process.argv.includes("--shots") ? process.argv[process.argv.indexOf("--shots") + 1] : null;
@@ -40,7 +41,11 @@ log(await until(() => !!document.querySelector(".intro3"), null, 5000), "the arr
 await p.waitForTimeout(1500); await p.keyboard.press("Escape");
 log(await until(() => window.__G.scene === "bunker", null, 8000), "Esc skips to the vault");
 log(await until(() => /Barney/.test(document.querySelector(".panel.npc")?.textContent ?? ""), null, 4000), "Uncle Barney greets you at the bottom of the hatch");
-{ const t = await p.locator(".panel.npc").innerText(); log(/Name's Barney/.test(t) && /Stretch Your Legs/.test(t), "his first step is on: Stretch Your Legs", t.split("\n").slice(0, 3).join(" | ")); }
+{
+  const text = await dialogueText(p);
+  log(/Name's Barney/.test(text) && /Stretch Your Legs/.test(text),
+    "his first step is on: Stretch Your Legs", text.split("\n").slice(0, 3).join(" | "));
+}
 log((await q()).tutorial === "on" && (await step()) === "barney_legs", "the tutorial is running, step 1");
 log(!(await G(() => window.__G.save.quests.active.includes("sal_roadmap"))) && await G(() => window.__story.quests.questStatus(window.__G.save, "sal_roadmap") === "locked"), "Sal's work waits until Barney's done");
 await shot("t00-barney-greets");
@@ -53,7 +58,9 @@ await p.keyboard.down("s"); await p.waitForTimeout(1600); await p.keyboard.up("s
 await p.keyboard.down("d"); await p.keyboard.down("Shift"); await p.waitForTimeout(900); await p.keyboard.up("Shift"); await p.keyboard.up("d");
 await p.keyboard.press(" ");
 log(await done("barney_legs"), "walking, running and a dash finish step 1");
-log(await until(() => /You move like/.test(document.querySelector(".panel.npc")?.textContent ?? ""), null, 3000), "Barney's thanks and the next step's pitch");
+log(await until(() => Array.from(document.querySelectorAll(".panel.npc .npc3-page[data-text]"))
+  .some((page) => /You move like/.test(page.dataset.text)), null, 3000),
+"Barney's thanks and the next step's pitch");
 await shot("t02-legs-done"); await closePanels();
 
 // ---- 2 pod: the arrow, then the Banana Express
@@ -77,7 +84,22 @@ await p.keyboard.press("o"); await p.waitForTimeout(250);
 log(await G(() => document.querySelector(".h3-help")?.classList.contains("gone") && !document.querySelector(".h3-ctltag")?.classList.contains("gone")), "O hides it; the Controls [O] tag stays");
 await p.keyboard.press("o"); await p.waitForTimeout(250);
 log(await G(() => !document.querySelector(".h3-help")?.classList.contains("gone")), "O brings it back");
-log(await until(() => /Barney says/.test(document.querySelector(".h3-toast")?.textContent ?? ""), null, 6000), "Dial echoes the step on the radio", await G(() => document.querySelector(".h3-toast")?.textContent));
+// Dial waits for a lull. Step out of the spawn fight before waiting for the tutorial card to clear.
+const listeningSpot = await G(() => {
+  const { G: game, walkable, path } = window.__g;
+  for (let angle = 0; angle < Math.PI * 2; angle += Math.PI / 8) {
+    const x = game.pp.x + 24 * Math.cos(angle);
+    const z = game.pp.z + 24 * Math.sin(angle);
+    if (walkable(x, z) && game.enemies.every(e => e.down || Math.hypot(e.p.x - x, e.p.z - z) > 28)
+      && path(game.pp.x, game.pp.z, x, z).length) return { x, z };
+  }
+  throw new Error("No reachable quiet spot near the tutorial spawn");
+});
+await G(({ x, z }) => window.__g.tp(x, z), listeningSpot);
+// HUD retains held radio for 30 seconds. Check the actual toast while the card is off screen.
+log(await until(() => !document.querySelector(".tut3.on")
+  && /Barney says he's proud/.test(document.querySelector(".h3-toast.on")?.textContent ?? ""), null, 33000),
+  "Dial echoes the step after the card", await G(() => document.querySelector(".h3-toast")?.textContent));
 await shot("t04-raid-crate-step", 0);
 await p.keyboard.press("o"); await p.waitForTimeout(200);
 
@@ -98,7 +120,9 @@ await p.keyboard.press("e"); await p.waitForTimeout(400);
 // ---- 4 note: Tab, click it
 await p.keyboard.press("Tab"); await p.waitForSelector(".lv");
 { const bb = await p.locator(`.lv-me button[aria-label="Barney's Welcome Note"]`).first().boundingBox(); await p.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2); }
-log(await until(() => /that is most of the job/.test(document.querySelector(".lv-tagwrap")?.textContent ?? ""), null, 3000), "the note reads on the tag");
+log(await until(() => /That's most of the job\./.test(document.querySelector(".lv-tagwrap")?.textContent ?? ""),
+  null, 3000),
+  "the note reads on the tag");
 await shot("t06-note-read");
 log(await done("barney_note"), "reading it finishes step 4");
 await p.keyboard.press("Tab"); await p.waitForTimeout(400);
@@ -107,7 +131,7 @@ await p.keyboard.press("Tab"); await p.waitForTimeout(400);
 await p.mouse.move(800, 300); await p.mouse.down(); await p.waitForTimeout(80); await p.mouse.up(); await p.waitForTimeout(400); // a shot so there's a round to reload
 await p.keyboard.press("r");
 log(await until(() => window.__G.save.quests.progress["barney_fight/0"] === 1 || window.__G.save.quests.done.includes("barney_fight"), null, 3000), "R reloads (task counted)");
-log(await hintOn() || true, "the fight hint");
+log(await hintOn(), "the fight hint");
 await shot("t07-fight-hint", 0);
 for (let k = 0; k < 40 && !(await G(() => window.__G.save.quests.done.includes("barney_fight"))); k++) {
   const m = await G(() => { const pp = window.__G.pp, e = window.__G.enemies.filter((q) => !q.fauna && !q.down).sort((a, b) => Math.hypot(a.p.x - pp.x, a.p.z - pp.z) - Math.hypot(b.p.x - pp.x, b.p.z - pp.z))[0]; return e ? { x: e.p.x, y: e.p.y, z: e.p.z } : null; });
@@ -135,7 +159,7 @@ log(await until(() => window.__G.scene === "bunker", null, 20000), "extracted ho
 log(await done("barney_home"), "getting home finishes step 6");
 await p.waitForTimeout(800); await p.keyboard.press("e"); await p.waitForTimeout(500); // the payout slip
 log(await until(() => /Open a Window/.test(document.querySelector(".panel.npc")?.textContent ?? ""), null, 4000), "Barney has the next step ready when you're back");
-log(/dragging a counter down my stairs/.test(await p.locator(".panel.npc").innerText()), "he hears someone moving in");
+log(/dragging a counter down my stairs/.test(await dialogueText(p)), "he hears someone moving in");
 await shot("t11-window-offer"); await closePanels();
 
 // ---- 7 the Fence moves in (the first arrival, research/look/vault/PROGRESSION.md): his scene, then say hello

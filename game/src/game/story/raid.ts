@@ -15,7 +15,7 @@ import { commitSave } from "../core/save";
 import { sfx } from "../core/audio";
 import { checkpointInventory, noteFeat } from "../core/raid-journal";
 import { debit } from "../core/wallet";
-import { accept, homeItems, qs, questEvent, questOf, questStatus, radioIn, track, trackedQuest, unlocked, wantedItems, wantsNote, type QuestNotice } from "../core/quests";
+import { accept, homeItems, jobsOf, qs, questEvent, questOf, questStatus, radioIn, track, trackedQuest, unlocked, wantedItems, wantsNote, type QuestNotice } from "../core/quests";
 import { payQuest } from "../core/settlement";
 import { FIRST_ROUTE, ROUTE_UNTIL } from "../home/route";
 import { has as built } from "../home/facilities";
@@ -34,16 +34,20 @@ import { kitMaterial } from "../world/kitutil";
 import { labelMat, setLabel } from "./labels";
 import { supplyDropIn, supplyDropArea } from "../world/interact";
 import { floatText, burst } from "../../fx";
-import { npcRig, NPCS, CHATTER } from "./npcs";
+import { npcRig, RADIO_TOASTS } from "./npcs";
 import { keeperCampModel, cellarModel, KEEPER_DECK_R } from "./props";
-import { dialogueHtml, esc, noteTagHtml, questLogHtml, trackerHtml } from "./dialogue";
+import { dialogueHtml, esc, logRadio, noteTagHtml, questLogHtml, trackerHtml } from "./dialogue";
+import { guide, questGuide, type GuideCtx } from "./guidance";
+import { markOf, poseMark } from "./marks";
+import { questArea } from "./quest-areas";
+import { mountDialogue } from "./typewriter";
 import { menuPages, refreshPage } from "../ui/menubar";
 import { tutorialRaidStart, tutorialRaidStep, tutorialRaidEnd } from "./tutorial";
 import { VISITOR_SOCKETS } from "../ai/raid-events";
 import { BOTTLE_NOTES } from "../loot/storyitems";
 import { BOSS_ENCOUNTER } from "../world/map/grove";
 import { walkable } from "../world/grid";
-import { NOTES, CACHE_LABEL } from "../loot/storyitems";
+import { NOTES, CACHE_LABEL, READS_AS } from "../loot/storyitems";
 import { extraMarks } from "../ui/mapdata";
 import { crate as crateKit } from "../world/kit_build";
 import { mergePieces } from "../world/kitutil";
@@ -99,6 +103,7 @@ export function storyExtras(socket: string): string[] {
 // ---------------------------------------------------------------- raid start
 export function storyRaidStart() {
   koSeen.clear(); spawned.clear(); lastArea = ""; trackT = 0; dirty = false; warned = false; closePanel();
+  markT = 0;
   stock = Object.fromEntries(TRADES.map((t) => [t.item, t.n]));
   for (const e of G.enemies) if (e.down) koSeen.add(e.id);
   // loose notes
@@ -116,6 +121,10 @@ export function storyRaidStart() {
     const rig = npcRig("keeper"); rig.root.position.set(k.x, gy, k.z); rig.root.rotation.y = k.yaw; rig.root.userData.perRaid = true; G.stage.scene.add(rig.root);
     block(k.x, k.z, 0.5, true); // the Keeper stands their ground: you walk round, not through
     keeper = { rig, camp, x: k.x, z: k.z, yaw: k.yaw };
+    const mark = markOf("keeper");
+    mark.visible = false;
+    mark.userData.perRaid = true;
+    G.stage.scene.add(mark);
   }
   // the root cellar (the Keeper's secret): a cache under the great mangrove, refilled each raid
   cellar?.removeFromParent(); cellar = null;
@@ -147,9 +156,20 @@ export function storyRaidStart() {
 }
 const caches: THREE.Object3D[] = [];
 /** the caches you know of, on the map (ui/mapdata.ts marks) */
+/** the tracked job's current area on the map and the minimap (the audit's G7: the selected task only, from authored
+ *  areas, never every job's; it goes when the task is done or another job is tracked) */
+extraMarks.push(() => {
+  if (!G.save || G.scene !== "raid") return [];
+  const g = guide(G.save, raidCtx());
+  const area = g.purpose.startsWith("quest:") || g.purpose.startsWith("ready:") ? questArea(g.area) : null;
+  if (!area || !inDemo(area.x, area.z)) return [];
+  return [{ id: `job-${g.purpose}`, kind: "job" as const, x: area.x, z: area.z, r: area.r, label: `${g.title}: ${g.action}` }];
+});
 extraMarks.push(() => STORY_SOCKETS.caches.filter((q) => G.save && unlocked(G.save, `cache:${q.id}`)).map((q) => ({ id: `cache-${q.id}`, kind: "pin" as const, x: q.x, z: q.z, label: CACHE_LABEL[q.id], icon: 0, color: "#ffcf3a" })));
 export function raidEventBark(event: 'pirate-warning' | 'pirate-landing') {
-  const message = event === 'pirate-warning' ? "Longboat approaching Exile Beach. Rum Runners. They'll be ashore in twelve seconds. Extractions stay open." : "Rum Runners ashore at Exile Beach. Their chest is still in the boat.";
+  // a hazard: it shows at once, even mid-fight (the audit's G12: safety wins), and stays in the radio log
+  const message = event === 'pirate-warning' ? "Rum Runners' longboat, ashore at Exile Beach in twelve seconds." : "Rum Runners ashore at Exile Beach. Their chest is still in the boat.";
+  logRadio(message);
   hud.toast(`📻 <b>Dial:</b> ${message}`); sfx('notice');
   // the Rum Runners' parrot, Interest, as they land (the story bible's raid bark)
   if (event === 'pirate-landing') setTimeout(() => { if (G.scene !== "raid") return; const b = VISITOR_SOCKETS.boat; floatText("Awk! Decorative! One unit! Awk!", new THREE.Vector3(b.x, groundHeight(b.x, b.z) + 3.2, b.z), "#9be04a", 22); sfx("squawk"); }, 2200);
@@ -164,32 +184,66 @@ export function storyStep(dt: number) {
   // knockouts (fauna don't count: no job asks for them)
   for (const e of G.enemies) if (e.down && !koSeen.has(e.id)) { koSeen.add(e.id); if (!e.fauna) { if (isBoss(e)) noteFeat("ko:boss"); notify(questEvent(G.save, { t: "ko", kind: e.kind, boss: isBoss(e) })); } }
   // the Keeper
+  if (keeper) keeperMark(dt);
   if (keeper) {
     const d = flat(G.pp, keeper);
     if (panel && d > 3.4) closePanel();
     else if (!panel && !G.bot && d < KEEPER_DECK_R + 1.0 && !G.zipping) { hud.prompt("E · Talk to the Grove Keeper"); if (G.intent.interact) openKeeper(); }
   }
   // the Radio Operator
-  if (radioT > 0 && (radioT -= dt) <= 0) { const q = trackedQuest(G.save); hud.toast(`📻 <b>Dial:</b> ${esc(q?.hint ?? CHATTER[G.save.raids % CHATTER.length])}`); sfx("notice"); }
+  if (radioT > 0 && (radioT -= dt) <= 0) radioTip();
   const drop = supplyDropIn();
-  if (radioIn(G.save) && !warned && drop !== null && drop < 18 && drop > 0) { warned = true; const area = CLEARINGS.find((c) => c.id === supplyDropArea())?.name ?? "the island"; hud.toast(`📻 <b>Dial:</b> Bandit balloon's losing height over ${esc(area)}. Watch for red smoke.`); sfx("notice"); }
+  if (radioIn(G.save) && !warned && drop !== null && drop < 18 && drop > 0) {
+    warned = true;
+    const area = CLEARINGS.find((c) => c.id === supplyDropArea())?.name ?? "the island";
+    const line = `Bandit balloon's losing height over ${area}. Watch for red smoke.`;
+    logRadio(line);
+    hud.toast(`📻 <b>Dial:</b> ${esc(line)}`); // a hazard: at once
+    sfx("notice");
+  }
   if (dirty) { dirty = false; try { G.save = commitSave(G.save); } catch (e) { console.warn("story save", e); } }
   if ((trackT -= dt) <= 0) { trackT = 0.25; updateTracker(); }
   tutorialRaidStep(dt);
   stepPlants();
 }
+/** the Keeper's "!" (story/marks.ts): a job on offer or ready to hand over, full size when it's the cue's purpose. Rechecked
+ *  every half second, like the vault's marks */
+let markT = 0;
+let keeperWork = false;
+let keeperPrimary = false;
+function keeperMark(dt: number) {
+  if ((markT -= dt) <= 0) {
+    markT = 0.5;
+    keeperWork = jobsOf(G.save, "keeper", G.pack).some((j) => j.st === "available" || j.st === "ready");
+    keeperPrimary = guide(G.save, raidCtx()).npc === "keeper";
+  }
+  poseMark(markOf("keeper"), keeper!.rig.sockets.head, keeperWork || keeperPrimary, keeperPrimary, G.time);
+}
+/** Dial's tip for the tracked job a few seconds in, or a short bit of chatter: flavour and task recap, so it waits
+ *  for a lull and for any open screen (ui/hud.ts "radio"), and it is kept in the Notes tab's radio log */
+function radioTip() {
+  const q = trackedQuest(G.save);
+  const line = q?.hint ?? RADIO_TOASTS[G.save.raids % RADIO_TOASTS.length];
+  logRadio(line);
+  hud.toast(`📻 <b>Dial:</b> ${esc(line)}`, "radio");
+  sfx("notice");
+}
+const raidCtx = (): GuideCtx => ({ scene: "raid", pack: G.pack, sellable: 0 });
 function notify(list: QuestNotice[]) {
   if (!list.length) return;
   dirty = true;
   for (const n of list) {
-    if (n.ready) { const q = questOf(n.quest)!; hud.banner(`Job ready: ${n.title}`, q.turnIn === "raid" ? `Hand it over at the camp` : `Get home and see ${NPCS[q.giver].name}`); sfx("rare"); }
+    if (n.ready) {
+      // the banner says what finishing it takes from here: extract and hand it in, or hand it over at the camp
+      const q = questOf(n.quest)!;
+      hud.banner(`Job ready: ${n.title}`, esc(questGuide(G.save, q, raidCtx()).action));
+      sfx("rare");
+    }
     else hud.toast(`◆ <b>${esc(n.title)}</b> · ${esc(n.text)}${n.need > 1 ? ` <b class="num">${n.have}/${n.need}</b>` : " ✔"}`);
   }
   trackT = 0;
 }
 /** a note was clicked in the loot or Tab screen (lootHooks.read) */
-/** items with writing on them: clicking one reads its note (the Warden's crate and its label) */
-const READS_AS: Record<string, string> = { warden_crate: "note_crate_label" };
 export function readNote(inst: string) {
   const type = READS_AS[itemType(inst)] ?? itemType(inst), first = !qs(G.save).notes.includes(type);
   const list = questEvent(G.save, { t: "note", note: type });
@@ -216,7 +270,7 @@ function buildTracker() {
 }
 function updateTracker() {
   const el = document.querySelector<HTMLElement>("#ui .q3-track.raid"); if (!el) return;
-  const html = trackerHtml(G.save, { pack: G.pack });
+  const html = trackerHtml(G.save, raidCtx());
   if (el.innerHTML !== html) el.innerHTML = html; el.style.display = html ? "" : "none";
 }
 
@@ -230,11 +284,12 @@ function keeperExtra() {
 function openKeeper(lines?: string[]) {
   closePanel(false);
   panel = document.createElement("div"); panel.className = "panel npc raid";
-  const html = dialogueHtml("keeper", G.save, { lines, items: G.pack, pack: G.pack, extra: keeperExtra() });
+  const html = dialogueHtml("keeper", G.save, { lines, items: G.pack, pack: G.pack, extra: keeperExtra(), ctx: raidCtx() });
   panel.innerHTML = BRK + html.replace("</header>", `</header><div class="tie"></div>`) + `<div class="foot"><kbd>E</kbd> or <kbd>Esc</kbd> to close</div>`;
   panel.style.pointerEvents = "auto";
   document.getElementById("ui")!.appendChild(panel);
   panel.querySelectorAll<HTMLButtonElement>("button[data-a]").forEach((b) => (b.onclick = () => keeperAct(b.dataset.a!)));
+  mountDialogue(panel);
   if (!lines) sfx("ui");
 }
 function closePanel(sound = true) { if (!panel) return; panel.remove(); panel = null; if (sound) sfx("ui"); }
@@ -314,7 +369,12 @@ function stepPlants() {
     // the Warden's crate: on the loading dock once the foreman is down, while Dial wants it
     if (isBoss(e) && e.down && !plantSeen.has("crate") && s.active.includes("dial_crate") && !has("warden_crate")) {
       plantSeen.add("crate"); const at = clearSpot(BOSS_ENCOUNTER.x + 3, BOSS_ENCOUNTER.z - 2);
-      if (at) { placeItem(own("warden_crate"), at.x, at.z); hud.toast(`📻 <b>Dial:</b> That's her crate on the dock. Lift with your knees.`); }
+      if (at) {
+        placeItem(own("warden_crate"), at.x, at.z);
+        const line = "That's her crate on the dock. Lift with your knees.";
+        logRadio(line);
+        hud.toast(`📻 <b>Dial:</b> ${line}`, "radio"); // story and a task recap: it waits out the fight
+      }
     }
     // a Hired Gun, the first time one sees you
     if (e.armed?.faction === "hired" && !e.down && !plantSeen.has("merc") && !["patrol", "sleep", "return"].includes(e.state)) {

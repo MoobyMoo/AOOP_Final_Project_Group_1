@@ -61,6 +61,8 @@ await p.click('.dcard[data-a="dest:beach"]'); await p.waitForSelector(".panel.de
 await p.click('button[data-a="launch:beach"]');
 log(await until(() => window.__G.scene === "raid", null, 25000), "launched to Exile Beach");
 await p.waitForTimeout(1500);
+log(await until(() => /Search the checkpoint guard's coat/.test(document.querySelector(".q3-track")?.textContent ?? ""),
+  null, 3000), "without the map, the tracker names the search target");
 
 // ---- the guard's coat in the checkpoint hut: the road map is in it
 const coat = await G(() => { const c = window.__G.crates.find((q) => q.socket === "hut-jacket"); return c ? { x: c.x, z: c.z } : null; });
@@ -75,7 +77,9 @@ await shot("q04-coat-roadmap");
 { const bb = await p.locator(mapCell).first().boundingBox(); await p.mouse.dblclick(bb.x + bb.width / 2, bb.y + bb.height / 2); }
 log(await until(() => window.__G.pack.some((i) => i.startsWith("road_map")), null, 3000), "double-click takes the road map into the pack");
 await p.keyboard.press("e"); await p.waitForTimeout(400);
-log(await until(() => /in pack/i.test(document.querySelector(".q3-track")?.textContent ?? ""), null, 2000), "the tracker says the map is in the pack: get it home", await G(() => document.querySelector(".q3-track")?.textContent));
+log(await until(() => /Extract with the road map/.test(document.querySelector(".q3-track")?.textContent ?? ""),
+  null, 2000), "the carried map changes the action to extraction",
+await G(() => document.querySelector(".q3-track")?.textContent));
 await shot("q05-tracker-carrying");
 
 // ---- extract at the hatch

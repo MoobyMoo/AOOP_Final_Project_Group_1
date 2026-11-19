@@ -78,8 +78,18 @@ function trailPoints(m: MapImage, l: Level) {
 
 // ---------------------------------------------------------------- shared: a map plane and its markers
 const planePx = (m: MapImage, x: number, z: number) => ({ x: (x - m.minX) * m.ppu, y: (z - m.minZ) * m.ppu });
+/** a key that changes when an area circle comes or goes (redraw the vector layer then) */
+const areaKey = (list: Mark[]) => list.reduce((n, k) => {
+  if (k.kind === "danger") return n + 100000;
+  return k.kind === "job" ? n + 10000 + Math.round(k.x * 7 + k.z * 13) : n;
+}, 0);
+/** the area circles: the boss's danger pocket and the tracked job's search area */
 function dangerSvg(m: MapImage, list: Mark[]) {
-  return list.filter((k) => k.kind === "danger" && k.r).map((k) => { const p = planePx(m, k.x, k.z); return `<circle class="danger" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${(k.r! * m.ppu).toFixed(1)}"/>`; }).join("");
+  const areas = list.filter((k) => (k.kind === "danger" || k.kind === "job") && k.r);
+  return areas.map((k) => {
+    const p = planePx(m, k.x, k.z);
+    return `<circle class="${k.kind}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${(k.r! * m.ppu).toFixed(1)}"/>`;
+  }).join("");
 }
 
 // ---------------------------------------------------------------- the M map
@@ -305,7 +315,7 @@ function update() {
       e.dataset.x = String(k.x); e.dataset.z = String(k.z);
     }
     for (const [id, e] of markEls) if (!keep.has(id)) { e.remove(); markEls.delete(id); }
-    const key = trail.length * 7 + (level === "under" ? 1 : 0) + list.filter((k) => k.kind === "danger").length * 100000;
+    const key = trail.length * 7 + (level === "under" ? 1 : 0) + areaKey(list);
     if (key !== trailKey) { trailKey = key; (el.querySelector(".mv3-vec") as SVGSVGElement).innerHTML = dangerSvg(m, list) + `<g class="trail">${trailPoints(m, level)}</g>`; }
   }
   place();
@@ -316,6 +326,12 @@ function update() {
 export function waypoint(): { svg: string; label: string; d: number; kind: "pin" | "exit" } | null {
   const l = levelOf(G.pp.x);
   for (let i = pins.length - 1; i >= 0; i--) { const p = pins[i]; if (levelOf(p.x) === l) return { svg: pinSvg(p.i ?? 0, p.c ?? PIN_DEFAULT, 26), label: "Your marker", d: Math.hypot(p.x - G.pp.x, p.z - G.pp.z), kind: "pin" }; }
+  // no marker of yours: the tracked job's area, measured to its edge (an offscreen cue for the selected task, G7)
+  const job = marks(l, []).find((k) => k.kind === "job");
+  if (job) {
+    const d = Math.max(0, Math.hypot(job.x - G.pp.x, job.z - G.pp.z) - (job.r ?? 0));
+    if (d > 0) return { svg: ICON.job, label: job.label, d, kind: "pin" };
+  }
   let best: Mark | null = null, bd = 1e9;
   for (const k of marks(l, [])) if ((k.kind === "exit" || k.kind === "boat") && !/·/.test(k.label)) { const d = Math.hypot(k.x - G.pp.x, k.z - G.pp.z); if (d < bd) { bd = d; best = k; } }
   return best ? { svg: ICON[best.kind], label: best.label, d: bd, kind: "exit" } : null;
@@ -376,7 +392,7 @@ export function updateMinimap() {
       if (!e || e.dataset.sig !== sig) { e?.remove(); e = document.createElement("em"); e.className = "mk " + k.kind; e.dataset.kind = k.kind; e.dataset.sig = sig; e.innerHTML = face(k); miniIcons.appendChild(e); miniEls.set(k.id, e); }
     }
     for (const [id, e] of miniEls) if (!keep.has(id)) { e.remove(); miniEls.delete(id); }
-    const key = trail.length * 7 + miniMarks.filter((k) => k.kind === "danger").length * 100000;
+    const key = trail.length * 7 + areaKey(miniMarks);
     if (key !== miniTrailKey) { miniTrailKey = key; miniVec.innerHTML = dangerSvg(m, miniMarks) + `<g class="trail">${trailPoints(m, l)}</g>`; }
   }
   // icons: inside the ring they sit on their spot; exits, locks and the boss further out pin to the rim as bearings
@@ -384,7 +400,7 @@ export function updateMinimap() {
   for (const k of miniMarks) {
     const e = miniEls.get(k.id); if (!e) continue;
     const q = M.transformPoint(new DOMPoint((k.x - m.minX) * m.ppu, (k.z - m.minZ) * m.ppu)); let dx = q.x - MINI_PX / 2, dy = q.y - MINI_PX / 2; const d = Math.hypot(dx, dy);
-    const rim = k.kind === "exit" || k.kind === "boat" || k.kind === "boss";
+    const rim = k.kind === "exit" || k.kind === "boat" || k.kind === "boss" || k.kind === "job"; // a bearing when out of range
     if (d > R) { if (!rim) { e.style.display = "none"; continue; } dx *= R / d; dy *= R / d; e.classList.add("rim"); } else e.classList.remove("rim");
     e.style.display = ""; e.style.transform = `translate(${(MINI_PX / 2 + dx).toFixed(1)}px,${(MINI_PX / 2 + dy).toFixed(1)}px) translate(-50%,-50%)`;
   }

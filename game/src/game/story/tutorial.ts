@@ -31,28 +31,18 @@ import { exits } from "../world/props";
 import { isBoss } from "../ai/boss";
 import { spawnDummy } from "../ai/enemies";
 import { floatText } from "../../fx";
-import { esc } from "./dialogue";
+import { esc, logRadio } from "./dialogue";
+import { guide, type Guidance, type GuideCtx } from "./guidance";
 import { portrait } from "./portrait";
 
-// ---------------------------------------------------------------- the prompts (one per step; <kbd> keys)
-const K = (k: string) => `<kbd>${k}</kbd>`;
-const HINTS: Record<string, string> = {
-  barney_legs: `${K("W")}${K("A")}${K("S")}${K("D")} walk, hold ${K("Shift")} to run, ${K("Space")} to dash`,
-  barney_pod: `Walk into the brass pod and press ${K("E")}. Pick Exile Beach, then Launch`,
-  barney_crate: `Walk up to Barney's crate and press ${K("E")}. Double-click what turns up to take it`,
-  barney_note: `Press ${K("Tab")} for your pack, then click the note to read it`,
-  barney_fight: `Right-click to aim, click to shoot, ${K("R")} to reload. Or swing the briefcase: ${K("V")}`,
-  barney_home: `Press ${K("M")} for the map. Then stand in the hatch ring until it fills`,
-  barney_window: `Walk up to the Fence's new window and press ${K("E")}`,
-  barney_sell: `At the Fence's window: Sell everything`,
-  barney_bench: `Press ${K("B")} or use the blueprint desk. Pick the workbench, aim at the floor, click`,
-};
-/** what Dial says on the radio when a raid step starts (the first raid only) */
+// ---------------------------------------------------------------- the card (one action at a time; <kbd> keys)
+/** what Dial says on the radio when a raid step starts (the first raid only). Flavour in Barney's voice, never a second
+ *  copy of the card's instruction (the audit's attention rule: one instructional purpose on screen) */
 const ECHO: Record<string, string> = {
-  barney_crate: "Barney says: crates first, questions later.",
-  barney_note: "Barney says: read the fine print. Tab, then the note.",
+  barney_crate: "Barney says he's proud of you. Already. Don't let it go to your head.",
+  barney_note: "Barney says he wrote that note on his good paper. Mind the creases.",
   barney_fight: "Barney says there's a wild one about. Unarmed. Mostly.",
-  barney_home: "Barney says: M for the map, then the hatch ring. Five seconds, standing still.",
+  barney_home: "Barney says most first trips end in a stretcher. Not yours, he hopes.",
 };
 
 let hint: HTMLDivElement | null = null, hintFor = "", shownT = 0, idleT = 0, lastStep = "";
@@ -65,19 +55,34 @@ function hintEl(layer: Element) {
   if (!hint) { hint = document.createElement("div"); hint.className = "tut3 plate"; layer.appendChild(hint); hintFor = ""; }
   return hint;
 }
-/** show or hide the step's hint plate. busy = the player is doing the thing right now (a screen is open): hidden */
-function updateHint(dt: number, busy: boolean, raid: boolean) {
+/** the card's words: the step, and the one action story/guidance.ts gives for it (the ride back after a bonk) */
+function cardHtml(step: QuestDef, g: Guidance) {
+  const i = TUTORIAL.indexOf(step), img = portrait("barney");
+  const face = img ? `<img src="${img}" alt="">` : "B";
+  const key = g.key ? ` <kbd>${esc(g.key)}</kbd>` : "";
+  const count = g.count ? ` <b class="num">${g.count.have}/${g.count.need}</b>` : "";
+  const brk = `<i class="brk tl"></i><i class="brk tr"></i><i class="brk bl"></i><i class="brk br"></i>`;
+  return `${brk}<span class="tut3-face">${face}</span><span class="tut3-t">` +
+    `<small>Uncle Barney · step ${i + 1} of ${TUTORIAL.length}</small><b>${esc(step.title)}</b>` +
+    `<span>${esc(g.action)}${key}${count}</span></span>`;
+}
+/** show or hide the step's card. busy = the player is doing the thing right now (a screen is open): hidden */
+function updateHint(dt: number, busy: boolean, ctx: GuideCtx) {
   const step = tutorialStep(G.save);
+  const raid = ctx.scene === "raid";
   const layer = raid ? document.querySelector("#ui .ui-ref.h3") : document.getElementById("ui");
   if (!step || !layer) { hint?.classList.remove("on"); return; }
   const el = hintEl(layer);
   el.classList.toggle("raid", raid);
-  if (step.id !== hintFor) {
-    hintFor = step.id; shownT = 10; idleT = 0;
-    const i = TUTORIAL.indexOf(step), img = portrait("barney");
-    el.innerHTML = `<i class="brk tl"></i><i class="brk tr"></i><i class="brk bl"></i><i class="brk br"></i><span class="tut3-face">${img ? `<img src="${img}" alt="">` : "B"}</span><span class="tut3-t"><small>Uncle Barney · step ${i + 1} of ${TUTORIAL.length}</small><b>${esc(step.title)}</b><span>${HINTS[step.id] ?? esc(step.brief)}</span></span>`;
+  const g = guide(G.save, ctx);
+  const sig = `${step.id}|${g.purpose}|${g.action}`;
+  if (sig !== hintFor) {
+    // a new action shows the card again (sequential steps: open the crate, then take something)
+    hintFor = sig; shownT = 10; idleT = 0;
+    el.innerHTML = cardHtml(step, g);
+    el.dataset.purpose = g.purpose;
   }
-  // shown when a step starts (10 s), hidden while busy, back after 14 s without progress
+  // shown when an action starts (10 s), hidden while busy, back after 14 s without progress
   shownT -= dt; idleT += dt;
   if (idleT > 14) { shownT = 8; idleT = 0; }
   el.classList.toggle("on", shownT > 0 && !busy);
@@ -127,12 +132,17 @@ export function tutorialCheck(): QuestDef | null {
   if (paid.record.money) floatText(`+🍌 ${paid.record.money}`, (raid ? G.pp : new THREE.Vector3(0, 0, -8)).clone().setY(2.8), "#ffd84a", 26);
   pending = [...step.done, ...(next ? next.offer : [])];
   if (raid) {
-    hud.banner(`Step done: ${step.title}`, next ? `Next: ${next.title}` : "Barney's done with you. See Sal");
+    hud.banner(`Step done: ${step.title}`); // the card brings the new action; no "Next:" label (Moo)
     if (next && ECHO[next.id] && G.save.raids === 0) setTimeout(() => radio(ECHO[next.id]), 2600);
   }
   hintFor = ""; return next;
 }
-const radio = (line: string) => { if (G.scene !== "raid") return; hud.toast(`📻 <b>Dial:</b> ${esc(line)}`, "radio"); sfx("notice"); };
+const radio = (line: string) => {
+  if (G.scene !== "raid") return;
+  logRadio(line);
+  hud.toast(`📻 <b>Dial:</b> ${esc(line)}`, "radio"); // radio waits for a lull and for the card (ui/hud.ts)
+  sfx("notice");
+};
 
 // ---------------------------------------------------------------- the vault
 let walked = 0, sprintT = 0;
@@ -141,8 +151,11 @@ export function beginTutorial() {
   if (!startTutorial(G.save)) return;
   pending = [...questOf("barney_legs")!.offer]; save(G.save);
 }
-/** per vault step (home/bunker.ts): movement detection, the hint, the arrow. moved = metres walked this step */
-export function tutorialHome(dt: number, moved: number, i: { sprint: boolean; roll: boolean }, targets: { pod: THREE.Vector3; desk: THREE.Vector3; fence: THREE.Vector3 | null }, busy: boolean) {
+/** the vault's tutorial targets (home/bunker.ts): the pod, the blueprint desk, the Fence's window once it's built, and
+ *  how many stash items the Fence would buy (no sale possible means the step needs a raid first: the audit's G13) */
+export type VaultTargets = { pod: THREE.Vector3; desk: THREE.Vector3; fence: THREE.Vector3 | null; sellable: number };
+/** per vault step (home/bunker.ts): movement detection, the card, the arrow. moved = metres walked this step */
+export function tutorialHome(dt: number, moved: number, i: { sprint: boolean; roll: boolean }, targets: VaultTargets, busy: boolean) {
   const step = tutorialStep(G.save);
   if (!step) { hint?.classList.remove("on"); arrowAt(null); return; }
   if (step.id !== lastStep) { lastStep = step.id; walked = 0; sprintT = 0; }
@@ -152,15 +165,16 @@ export function tutorialHome(dt: number, moved: number, i: { sprint: boolean; ro
     if (i.roll) tutorialAct("dash");
   }
   tutorialCheck();
-  updateHint(dt, busy, false);
+  const ctx: GuideCtx = { scene: "home", pack: [], sellable: targets.sellable };
+  updateHint(dt, busy, ctx);
   const s = tutorialStep(G.save);
-  arrowAt(busy || !s ? null : arrowFor(s.id, targets));
+  arrowAt(busy || !s ? null : arrowFor(guide(G.save, ctx).target, targets));
 }
-/** where the arrow hangs in the vault for a step: the pod, the Fence's window, the blueprint desk */
-function arrowFor(step: string, t: { pod: THREE.Vector3; desk: THREE.Vector3; fence: THREE.Vector3 | null }) {
-  if (step === "barney_pod") return t.pod.clone().setY(4.6);
-  if ((step === "barney_window" || step === "barney_sell") && t.fence) return t.fence.clone().setY(2.6);
-  if (step === "barney_bench") return t.desk.clone().setY(1.7);
+/** where the arrow hangs in the vault: over whatever the guidance points at (the pod, the window, the desk) */
+function arrowFor(target: string, t: VaultTargets) {
+  if (target === "station:pod") return t.pod.clone().setY(4.6);
+  if (target === "station:sell" && t.fence) return t.fence.clone().setY(2.6);
+  if (target === "station:desk") return t.desk.clone().setY(1.7);
   return null;
 }
 export function tutorialLeaveVault() { hint?.classList.remove("on"); arrowAt(null); }
@@ -176,7 +190,8 @@ export function tutorialRaidStart() {
   // the tutorial raid's staging comes first: thinned monkeys must go before the first checkpoint records their pockets
   if (G.tutorialRaid) stageTutorialRaid();
   tutorialAct("deploy"); tutorialCheck();
-  if (G.tutorialRaid && G.save.raids === 0) setTimeout(() => radio(ECHO[tutorialStep(G.save)?.id ?? ""] ?? "Barney says: crates first, questions later."), 3000);
+  const echo = ECHO[tutorialStep(G.save)?.id ?? ""];
+  if (G.tutorialRaid && G.save.raids === 0 && echo) setTimeout(() => radio(echo), 3000);
 }
 function stageTutorialRaid() {
   // Barney's crate: a few steps in front of where you land, with his note in it
@@ -209,7 +224,7 @@ export function tutorialRaidStep(dt: number) {
   if (mapOpen() && !mapSeen) { mapSeen = true; tutorialAct("map"); }
   tutorialCheck();
   const now = tutorialStep(G.save), busy = !!document.querySelector(".lv, .mv3, .mb3-page, .panel");
-  updateHint(dt, busy, true);
+  updateHint(dt, busy, { scene: "raid", pack: G.pack, sellable: 0 });
   const hatch = exits.find((e) => e.id === "hatch");
   const t = !now || busy ? null
     : now.id === "barney_crate" && tutCrate && !tutCrate.opened ? { x: tutCrate.x, y: groundHeight(tutCrate.x, tutCrate.z) + 1.4, z: tutCrate.z }

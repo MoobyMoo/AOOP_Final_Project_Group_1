@@ -233,7 +233,7 @@ function wake(e: Enemy) {
   for (let i = 0; i < 3; i++) { const z = e.rig.root.getObjectByName("z" + i); if (z) z.visible = false; }
   e.state = "roar"; e.t = ENEMY.sleeper.roar; sfx("roar"); G.stage.trauma = Math.min(1, G.stage.trauma + 0.6);
   floatText("ROOAAR!", e.p.clone().setY(4.2), "#c0392b", 38);
-  hud.toast("The Sleeper is awake! Dodge his charge so he rams a tree, then hit him while he's dizzy");
+  hud.toast("The Sleeper's awake! Dodge his charge into a tree. Hit him while he's dizzy.");
 }
 /** a straight line you can walk on the exact colliders (straightWalk also wants open 1 u nav cells, which a pocket by
  *  sandbags or crates does not have) */

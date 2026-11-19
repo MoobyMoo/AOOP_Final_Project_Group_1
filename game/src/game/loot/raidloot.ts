@@ -388,7 +388,7 @@ export function giveItem(item: string, n?: number): boolean {
   if (d.kind === "attachment") hud.toast(`${d.name}: press Tab and drag it onto a gun to fit it`);
   if (d.kind === "gun") hud.toast(`${d.name} packed: both gun slots are full. Tab to swap it in`);
   if (itemType(item) === "vine_key")
-    hud.toast("The Vine Key! Get it home: the key opens the vault door from your next raid");
+    hud.toast("The Vine Key! Get it home and it opens the vault door next raid.");
   return true;
 }
 /** E on a ground item. Returns true if it was taken */

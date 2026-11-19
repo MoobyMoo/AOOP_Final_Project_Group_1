@@ -41,11 +41,16 @@ export const NOTES: NoteDef[] = [
     text: "SEALED. CAPTAIN'S EYES ONLY. A certain investor, V.P., will make the crossing once the exile's enterprise is worth the trip. Extend every courtesy. Ask nothing. Our usual arrangement applies. Burn after reading. (Pressed in green wax: a bank seal, filed off. Badly.)" },
 ];
 export const noteOf = (id: string) => NOTES.find((n) => n.id === id);
+/** items with writing on them: clicking one reads its note (the Warden's crate and its label) */
+export const READS_AS: Record<string, string> = { warden_crate: "note_crate_label" };
 export const isNote = (type: string) => NOTES.some((n) => n.id === type);
 
 /** Uncle Barney's tutorial note: in the crate he leaves by the hatch on your first raid (story/tutorial.ts) */
 NOTES.push({ id: "note_barney_welcome", title: "Barney's Welcome Note", where: "Barney's crate by the hatch",
-  text: "If you're reading this, you opened a crate. Congratulations: that is most of the job. Take what fits. Run from what doesn't. Get home before it gets you. The hatch ring is home. Tab is your pack. M is the map. Don't trust Sal. Do work for him. B." });
+  // the audit's rewrite 2: the same jokes and warnings, shown in three chunks (dialogue.ts paperHtml)
+  text: "Opened a crate? Congratulations. That's most of the job. Take what fits. Run from what doesn't. " +
+    "Get home before it gets you. The hatch ring is home. Tab opens your pack. M opens the map. " +
+    "Don't trust Sal. Do work for him. B." });
 // ---- the story bible's demo plants (research/story/STORY_BIBLE.md section 8): text as written
 NOTES.push(
   { id: "note_timeshare_brochure", title: "Soggy Timeshare Brochure", where: "the flotsam pile on Exile Beach",

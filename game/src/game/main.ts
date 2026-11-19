@@ -67,7 +67,8 @@ import { playIntro, introRunning } from "./story/intro";
 import { qs, skipTutorial } from "./core/quests";
 import { beginTutorial } from "./story/tutorial";
 import "./story/tick"; // the tick (never explained)
-import { slipExtrasHtml } from "./home/econ-ui";
+import { sellable, slipExtrasHtml } from "./home/econ-ui";
+import { receiptLine } from "./story/guidance";
 
 const QS = new URLSearchParams(location.search);
 G.stage = new Stage(document.getElementById("game") as HTMLCanvasElement);
@@ -126,6 +127,8 @@ function onRaidEnd(r: RaidResult) {
   const kept = record.kept, value = record.value, bonus = record.bonus;
   // the payout slip (ui/payout.ts): B's appraisal receipt in A's palette
   const kills = Object.values(r.log.kills).reduce((x, y) => x + y, 0);
+  const jobLines = jobs.map((n) => `<p class="q3-sum">◆ <b>${n.title}</b> · ${n.text}${n.ready ? ": ready to hand in" : ""}</p>`).join("");
+  const closing = receiptLine(G.save, sellable(G.save).length);
   const html = payoutSlip({
     raid: sv.raids,
     how: r.how,
@@ -139,8 +142,11 @@ function onRaidEnd(r: RaidResult) {
     bonus,
     vineKey: r.kept.some((inst) => itemType(inst) === "vine_key"),
     delivery: countItems(sv.delivery ?? []),
-    extra: slipExtrasHtml(record.id)
+    extra: slipExtrasHtml(record.id),
+    jobs: jobLines,
+    closing
   });
+  // the raid log for the tools (the bot matrix, tools/swimtest.mjs): the result, its cause and how it settled
   const raids = ((window as unknown as { __raids?: object[] }).__raids ??= []);
   const settlement = { id: record.id, reason: record.reason, kept: record.kept.length, lost: record.lost.length };
   raids.push({
@@ -149,8 +155,8 @@ function onRaidEnd(r: RaidResult) {
     ammo: G.ammo + G.mag, hp: G.hp, maxHp: G.maxHp,
     usefulFound: G.lootCtx.usefulFound, upgrades: { ...sv.upgrades }, inventory: r.inventory
   });
-  const jobLines = jobs.map((n) => `<p class="q3-sum">◆ <b>${n.title}</b> · ${n.text}${n.ready ? ": ready to hand in" : ""}</p>`).join("");
-  G.alive = true; goHome(jobLines ? html.replace('<p class="note">Sell your stash', `${jobLines}<p class="note">Sell your stash`) : html);
+  G.alive = true;
+  goHome(html);
 }
 const shownSettlements = new Set<string>();
 

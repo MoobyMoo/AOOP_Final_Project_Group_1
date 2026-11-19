@@ -55,6 +55,8 @@ import {
 } from "../story/vault";
 import { dialogueHtml } from "../story/dialogue";
 import { trackerHtml } from "../story/dialogue";
+import { mountDialogue } from "../story/typewriter";
+import type { GuideCtx } from "../story/guidance";
 import { credit, debit } from "../core/wallet";
 import { marketPrice } from "../loot/market";
 import {
@@ -64,7 +66,7 @@ import {
 import { isLine, lineOf, lineState, trayBatches } from "./factory";
 import { showTray } from "./factory-models";
 import {
-  tutorialHome, tutorialAct, tutorialCheck, tutorialLeaveVault, barneyPending, clearBarneyPending,
+  tutorialHome, tutorialAct, tutorialCheck, tutorialLeaveVault, barneyPending, clearBarneyPending, type VaultTargets,
 } from "../story/tutorial";
 import { isLockerItem } from "../core/settlement";
 import { syncPlants, panelReady, playPanel, panelPlaying } from "../story/plants";
@@ -232,12 +234,8 @@ export function leaveBunker() {
   const q = new URLSearchParams(location.search);
   U.uCloud.value = gfx.clouds ? CLOUD : 0; // the graphics preset may turn them off
   G.stage.hemi.intensity = Number(q.get("fill") ?? 0.9); G.stage.sun.intensity = Number(q.get("sun") ?? SUN); G.stage.bounce.intensity = Number(q.get("bounce") ?? BOUNCE); }
-const EMPTY_TIP = `<div class="home-tip">Your vault is empty. Press <kbd>B</kbd> or use the blueprint desk to build:
-  bananas and raid materials. People move in as you go.</div>`;
 function drawHud() {
-  const empty = !G.save.base.items.length && !qsTutorialOn();
   const ui = document.getElementById("ui")!; ui.innerHTML = `<div class="home-top"><div class="place"><b>The Vault</b><span>Under Exile Beach</span></div><span class="home-chips">${titleChipHtml()}<span class="home-stash num" title="Stash slots used">Stash <b>${stashUsed(G.save)}</b>/${stashCapacity(G.save)}</span><span class="home-money">🍌 <b>${G.save.money}</b></span></span></div><div class="hud-prompt" id="hp"></div>
-    ${empty ? EMPTY_TIP : ""}
     ${marketBoardHtml()}
     <div class="home-supplies"><div class="survival-hud">${survivalHtml()}</div>
     <button data-supplies>Prepare supplies</button></div>
@@ -250,7 +248,17 @@ function drawHud() {
 function money() { const el = document.querySelector(".home-money b"); if (el) el.textContent = String(G.save.money); const tc = document.querySelector(".home-title"); if (tc) tc.outerHTML = titleChipHtml(); const st = document.querySelector(".home-stash"); if (st) st.innerHTML = `Stash <b>${stashUsed(G.save)}</b>/${stashCapacity(G.save)}`; }
 const BRK = `<i class="brk tl"></i><i class="brk tr"></i><i class="brk bl"></i><i class="brk br"></i>`;
 // UI v3: every station is the same pinstripe plate as the raid screens (brass brackets, tie stripe under the title)
-function showPanel(html: string, cls = "") { closePanel(); panel = document.createElement("div"); panel.className = "panel " + cls; panel.innerHTML = (cls === "result" ? html : BRK + html.replace("</header>", `</header><div class="tie"></div>`)) + `<div class="foot"><kbd>E</kbd> or <kbd>Esc</kbd> to close</div>`; document.getElementById("ui")!.appendChild(panel); panel.style.pointerEvents = "auto"; panel.querySelectorAll<HTMLButtonElement>("button[data-a]").forEach((b) => b.onclick = () => act(b.dataset.a!)); }
+function showPanel(html: string, cls = "") {
+  closePanel();
+  panel = document.createElement("div");
+  panel.className = "panel " + cls;
+  const body = cls === "result" ? html : BRK + html.replace("</header>", `</header><div class="tie"></div>`);
+  panel.innerHTML = body + `<div class="foot"><kbd>E</kbd> or <kbd>Esc</kbd> to close</div>`;
+  document.getElementById("ui")!.appendChild(panel);
+  panel.style.pointerEvents = "auto";
+  panel.querySelectorAll<HTMLButtonElement>("button[data-a]").forEach((b) => b.onclick = () => act(b.dataset.a!));
+  mountDialogue(panel); // the giver's lines, a page at a time (story/typewriter.ts)
+}
 function closePanel() { const part = panel?.classList.contains("qlog") ? (panel.dataset.part as "jobs" | "notes" | undefined) ?? "jobs" : null; panel?.remove(); panel = null; closeLoot(); if (part) menuClosed(part); }
 function openBuildMode() {
   closePanel(); vel.set(0, 0, 0);
@@ -262,7 +270,8 @@ let trackT = 0;
 function trackerTick(dt: number) {
   if ((trackT -= dt) > 0) return; trackT = 0.25;
   const ui = document.getElementById("ui"); if (!ui) return;
-  let el = ui.querySelector<HTMLElement>(":scope > .q3-track"); const html = trackerHtml(G.save);
+  let el = ui.querySelector<HTMLElement>(":scope > .q3-track");
+  const html = trackerHtml(G.save, homeCtx());
   if (!el) { el = document.createElement("div"); el.className = "q3-track home"; ui.appendChild(el); }
   if (el.innerHTML !== html) el.innerHTML = html; el.style.display = html ? "" : "none";
 }
@@ -296,7 +305,13 @@ function collide() {
 }
 /** where Barney's arrow points in the vault: the pod, the blueprint desk, the Fence's window (once built) */
 const starterAt = (id: string) => { const st = STARTERS.find((q) => q.id === id)!, c = centreOf(st, st.x, st.z, st.r); return new THREE.Vector3(c.x, 0, c.z); };
-const tutTargets = () => { const f = stations.find((q) => q.id === "sell"); return { pod: starterAt("pod"), desk: starterAt("blueprints"), fence: f ? new THREE.Vector3(f.x, 0, f.z) : null }; };
+const tutTargets = (): VaultTargets => {
+  const f = stations.find((q) => q.id === "sell");
+  const fence = f ? new THREE.Vector3(f.x, 0, f.z) : null;
+  return { pod: starterAt("pod"), desk: starterAt("blueprints"), fence, sellable: sellable(G.save).length };
+};
+/** the vault's guidance context (story/guidance.ts): no pack at home, and what the Fence would buy */
+const homeCtx = (): GuideCtx => ({ scene: "home", pack: [], sellable: sellable(G.save).length });
 const qsTutorialOn = () => G.save.quests?.tutorial === "on";
 /** someone moves in: their station drops into its alcove as they reach it (PROGRESSION.md section 2). A bot skips the
  *  scene (it is marked seen, the station is simply there) */
@@ -436,7 +451,7 @@ function open(s: Station) {
 function sellHtml(sv: typeof G.save) {
   const items = sellable(sv), v = items.reduce((a, i) => a + marketPrice(sv, i), 0);
   const total = `<div class="total"><span>Stash value at today's prices</span><b>🍌 ${v}</b></div>`;
-  const sell = `<div class="actions"><button data-a="sellAll">Sell everything for 🍌 ${v}</button></div>`;
+  const sell = `<div class="actions"><button data-a="sellAll">Sell spare loot for 🍌 ${v}</button></div>`;
   const none = `<p class="dim">Nothing to sell. Go get some loot.</p>`;
   const grid = items.length ? `<div class="grid">${items.map(fenceCell).join("")}</div>${total}${sell}` : none;
   const extras = keptLineHtml(sv) + lockboxRowsHtml() + gearSaleHtml();

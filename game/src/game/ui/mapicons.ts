@@ -31,6 +31,8 @@ export const ICON: Record<MarkKind | "me", string> = {
   boss: svg(`<rect x="3" y="3" width="26" height="26" rx="6" fill="#ff5f5f" stroke="#2a0f0f" stroke-width="2.5"/><path d="M11.6 12.2a4.6 4.6 0 1 1 6.8 4c-1.6.9-2.4 1.8-2.4 3.6" fill="none" stroke="#fff4ec" stroke-width="3.2" stroke-linecap="round"/><circle cx="16" cy="24.2" r="2" fill="#fff4ec"/>`, 30),
   // before the fight: the pocket where the boss holds (a knuckle-dusted fist reads as "big hitter")
   danger: svg(`<path d="M16 3 30 27H2z" fill="#2a1414" stroke="#ff5b4a" stroke-width="2.5" stroke-linejoin="round"/><path d="M16 11v8" stroke="#ff8a7a" stroke-width="3.2" stroke-linecap="round"/><circle cx="16" cy="23" r="1.9" fill="#ff8a7a"/>`, 28),
+  // the tracked job's area: the same "!" disc the vault's quest givers wear (story/vault.ts markOf)
+  job: svg(`<circle cx="16" cy="16" r="13" fill="#ff8a2a" stroke="#24201c" stroke-width="2.6"/><path d="M16 8.6v9.4" stroke="#fff8ec" stroke-width="3.6" stroke-linecap="round"/><circle cx="16" cy="22.6" r="2.2" fill="#fff8ec"/>`, 26),
   down: svg(`<circle cx="16" cy="16" r="12" fill="${INK}" stroke="#7d7883" stroke-width="2.5"/><path d="M11 11l10 10M21 11 11 21" stroke="#b3a993" stroke-width="3" stroke-linecap="round"/>`, 24),
   // the player: a round avatar badge (Duckov's "You" pin): a tie-orange disc in a cream ring, a monkey head in ink,
   // and a notch on the ring pointing the way you face (the badge is rotated to the heading; the head turns with it)
@@ -44,7 +46,7 @@ export const TIPS: Record<MarkKind | "me", [string, string]> = {
   me: ["You", "Where you stand, pointing the way you face"], exit: ["Extract", "Stand in the ring to get home"], boat: ["Cove boat", "An extract: row home from the cove"],
   link: ["Way down or up", "A way between the surface and the grotto"], zip: ["Zipline", "A one-way ride down to the beach"],
   lock: ["Route closed", "Shut for the demo: opens in the full game"], danger: ["Boss territory", "The boss holds this ground"],
-  boss: ["Boss sighted", "Last seen here, and moving"], down: ["Boss bonked", "Taken care of"], pin: ["Your marker", "Right-click it to take it off the map"],
+  boss: ["Boss sighted", "Last seen here, and moving"], job: ["Your tracked job", "Somewhere in this circle"], down: ["Boss bonked", "Taken care of"], pin: ["Your marker", "Right-click it to take it off the map"],
 };
 
 // ---------------------------------------------------------------- the player's map markers (Duckov: a row of icons and

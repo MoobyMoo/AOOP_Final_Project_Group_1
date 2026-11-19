@@ -1,13 +1,11 @@
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
+import { systemsPortAllowed } from "./systems-port.mjs";
 import { chromium } from "playwright-core";
 
 const base = process.env.BASE ?? "http://127.0.0.1:5353";
 const out = process.env.SETTLEMENT_OUT ?? "/tmp/bv-settlement-input";
-assert.ok(
-  (process.env.DIST && base === "http://bv.localhost") ||
-    ["5352", "5353", "5354", "5355", "5356", "5357", "5358", "5359"].includes(new URL(base).port)
-);
+assert.ok((process.env.DIST && base === "http://bv.localhost") || systemsPortAllowed(base));
 await mkdir(out, { recursive: true });
 const browser = await chromium.launch({ executablePath: "/usr/bin/chromium", headless: true, args: ["--no-sandbox", "--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist"] });
 const report = { actions: [], ledgers: [], errors: [] };
