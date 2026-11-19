@@ -84,7 +84,21 @@ await p.keyboard.press("o"); await p.waitForTimeout(250);
 log(await G(() => document.querySelector(".h3-help")?.classList.contains("gone") && !document.querySelector(".h3-ctltag")?.classList.contains("gone")), "O hides it; the Controls [O] tag stays");
 await p.keyboard.press("o"); await p.waitForTimeout(250);
 log(await G(() => !document.querySelector(".h3-help")?.classList.contains("gone")), "O brings it back");
-log(await until(() => /Barney says/.test(document.querySelector(".h3-toast.on")?.textContent ?? ""), null, 16000),
+// Dial waits for a lull. Step out of the spawn fight before waiting for the tutorial card to clear.
+const listeningSpot = await G(() => {
+  const { G: game, walkable, path } = window.__g;
+  for (let angle = 0; angle < Math.PI * 2; angle += Math.PI / 8) {
+    const x = game.pp.x + 24 * Math.cos(angle);
+    const z = game.pp.z + 24 * Math.sin(angle);
+    if (walkable(x, z) && game.enemies.every(e => e.down || Math.hypot(e.p.x - x, e.p.z - z) > 28)
+      && path(game.pp.x, game.pp.z, x, z).length) return { x, z };
+  }
+  throw new Error("No reachable quiet spot near the tutorial spawn");
+});
+await G(({ x, z }) => window.__g.tp(x, z), listeningSpot);
+// HUD retains held radio for 30 seconds. Check the actual toast while the card is off screen.
+log(await until(() => !document.querySelector(".tut3.on")
+  && /Barney says he's proud/.test(document.querySelector(".h3-toast.on")?.textContent ?? ""), null, 33000),
   "Dial echoes the step after the card", await G(() => document.querySelector(".h3-toast")?.textContent));
 await shot("t04-raid-crate-step", 0);
 await p.keyboard.press("o"); await p.waitForTimeout(200);
