@@ -100,15 +100,19 @@ class Frames:
         # A low reading lens with an exposed bevel. Only the arched upper edge has an acetate rim.
         origin, u, v, normal = frame_at(self.face, self.x, self.z)
         centre = origin + normal * 0.057 + v * 0.018
-        outline = [(-0.112, 0.032), (-0.116, 0.004), (-0.104, -0.038), (-0.082, -0.054),
-                   (-0.025, -0.064), (0.048, -0.060), (0.092, -0.046), (0.115, -0.013),
-                   (0.122, 0.040), (0.081, 0.049), (0, 0.052), (-0.070, 0.046)]
+        outline = [(-0.112, 0.032)]
+        # Both quarter ellipses meet the lower edge on a horizontal tangent.
+        for cx, start in ((-0.061, math.pi), (0.063, 1.5 * math.pi)):
+            for step in range(5):
+                angle = start + step * math.pi / 8
+                outline.append((cx + 0.055 * math.cos(angle), -0.010 + 0.054 * math.sin(angle)))
+        outline.extend([(0.122, 0.040), (0.081, 0.049), (0, 0.052), (-0.070, 0.046)])
 
         def glass(scale, depth):
             return [centre + scale * (u * x * 1.10 + v * z * 1.44) + normal * depth for x, z in outline]
 
         # The game uses opaque vertex colours. Leave the optical centre clear and tint the bevel.
-        lens = loft([glass(0.77, 0.003), glass(0.96, 0.008), glass(1, 0), glass(0.94, -0.005),
+        lens = loft([glass(0.77, 0.003), glass(0.96, 0.008), glass(1, -0.003),
                      glass(0.77, 0.003)], "glass").flip()
         rims = []
         for x, z, thickness in [(-0.111, 0.014, 0.009), (-0.114, 0.038, 0.015), (-0.081, 0.048, 0.020),
