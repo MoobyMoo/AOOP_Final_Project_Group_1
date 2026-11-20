@@ -40,7 +40,7 @@ export function home() { G.save.lookDone = true; enterBunker(() => {}, () => {})
 /** the arrival panel with a sample payout slip */
 export function slip(bonked = false) {
   G.save.lookDone = true;
-  enterBunker(() => {}, () => {}, payoutSlip({ raid: 4, how: bonked ? "bonked" : "hatch", raidT: 221, kills: 3, crates: 5, kept: bonked ? ["banana"] : ["golden_banana", "brass_compass", "honey_pot", "coconut", "coconut", "leaf_vest#72", "vine_key"], lost: bonked ? 4 : 0, value: bonked ? 9 : 260, bonus: 0, vineKey: !bonked }));
+  enterBunker(() => {}, () => {}, payoutSlip({ raid: 4, how: bonked ? "bonked" : "hatch", raidT: 221, kills: 3, crates: 5, kept: bonked ? ["banana"] : ["golden_banana", "brass_compass", "honey_pot", "coconut", "coconut", "leaf_vest#72", "vine_key"], lost: bonked ? 4 : 0, value: bonked ? 9 : 260, bonus: 0 }));
 }
 import { placeItem } from "../loot/raidloot";
 /** lay items on the ground in a row in front of the player (captures of ground models) */
@@ -63,3 +63,10 @@ export function rounds(cal: string, n: number) { return giveItem(withCount(own(c
 export function dummy(x: number, z: number, hp = 48, still: boolean | "knock" = false) { const e = spawnDummy(x, z, hp); if (still) { e.still = still; e.wakeAt = 0; } return e.id; }
 /** any item, picked up the real way */
 export function give(id: string) { return giveItem(own(id)); }
+// ---- floating labels (tools/hudcheck.mjs): a floater and a damage number at the same point must not overlap
+export { floatText } from "../../fx";
+export { damageNumber } from "../combat/feedback";
+// ---- item cell labels (tools/screens6.mjs): every item's short label fits a cell band and a quick-slot band
+export { ITEMS } from "../loot/tables";
+export { shortName } from "../loot/shortnames";
+export { HEALS } from "../combat/weapons";

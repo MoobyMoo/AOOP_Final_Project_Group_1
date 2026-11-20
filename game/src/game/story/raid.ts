@@ -9,6 +9,8 @@
 // the settlement record (main.ts storyRaidEnd), so a reload can never credit it twice.
 import * as THREE from "three";
 import { G, flat, type Crate } from "../core/state";
+import { glyphs } from "../core/bindings";
+import { legacyCap } from "../ui/glyphs";
 import { hud } from "../ui/hud";
 import { lootHooks } from "../ui/lootview";
 import { commitSave } from "../core/save";
@@ -36,12 +38,16 @@ import { supplyDropIn, supplyDropArea } from "../world/interact";
 import { floatText, burst } from "../../fx";
 import { npcRig, RADIO_TOASTS } from "./npcs";
 import { keeperCampModel, cellarModel, KEEPER_DECK_R } from "./props";
-import { dialogueHtml, esc, logRadio, noteTagHtml, questLogHtml, trackerHtml } from "./dialogue";
+import { dialogueHtml, esc, logRadio, noteTagHtml, trackerHtml } from "./dialogue";
+import { jobLogHtml, joblogHooks, notesLogHtml } from "./joblog";
 import { guide, questGuide, type GuideCtx } from "./guidance";
 import { markOf, poseMark } from "./marks";
 import { questArea } from "./quest-areas";
 import { mountDialogue } from "./typewriter";
+import { mountScrollCues } from "../ui/scrollcue";
 import { menuPages, refreshPage } from "../ui/menubar";
+import { toggleMap } from "../ui/mapview";
+import { registerPadClose } from "../ui/menunav";
 import { tutorialRaidStart, tutorialRaidStep, tutorialRaidEnd } from "./tutorial";
 import { VISITOR_SOCKETS } from "../ai/raid-events";
 import { BOTTLE_NOTES } from "../loot/storyitems";
@@ -52,7 +58,6 @@ import { extraMarks } from "../ui/mapdata";
 import { crate as crateKit } from "../world/kit_build";
 import { mergePieces } from "../world/kitutil";
 
-const BRK = `<i class="brk tl"></i><i class="brk tr"></i><i class="brk bl"></i><i class="brk br"></i>`;
 let dest = "beach", lastArea = "", trackT = 0, dirty = false, radioT = -1, warned = false;
 const koSeen = new Set<number>(), spawned = new Set<string>();
 let keeper: { rig: ReturnType<typeof npcRig>; camp: THREE.Object3D; x: number; z: number; yaw: number } | null = null;
@@ -258,38 +263,46 @@ lootHooks.read = readNote;
 lootHooks.note = (type) => noteTagHtml(READS_AS[type] ?? type);
 lootHooks.readsAs = (type) => READS_AS[type] ?? null;
 // the menu bar's Jobs and Notes pages in a raid (ui/menubar.ts)
-menuPages.jobs = () => `<div class="q3-side">${questLogHtml(G.save, { pack: G.pack, part: "jobs" })}</div>`;
-menuPages.notes = () => `<div class="q3-side">${questLogHtml(G.save, { pack: G.pack, part: "notes" })}</div>`;
-lootHooks.side = () => G.scene === "raid" ? `${BRK}<header class="lv-head"><h2>Jobs</h2><small>${qs(G.save).active.length} on</small></header><div class="tie"></div><div class="lv-body q3-side">${questLogHtml(G.save, { pack: G.pack })}</div>` : "";
+menuPages.jobs = () => jobLogHtml(G.save, { items: G.pack, pack: G.pack, ctx: raidCtx() });
+menuPages.notes = () => notesLogHtml(G.save);
 
 // ---------------------------------------------------------------- the tracker line (HUD, under the minimap)
 function buildTracker() {
   const layer = document.querySelector("#ui .ui-ref.h3"); if (!layer) return;
   layer.querySelector(".q3-track")?.remove();
-  const el = document.createElement("div"); el.className = "q3-track raid shade"; layer.appendChild(el); updateTracker();
+  const el = document.createElement("div"); el.className = "q3-track raid v6-capsule"; layer.appendChild(el);
+  shownTrack = "";
+  updateTracker();
 }
+let shownTrack = "";
+/** the tracker's key labels become caps from the live bindings (ui/glyphs.ts); redrawn only when the text or the
+ *  bindings/device change */
 function updateTracker() {
   const el = document.querySelector<HTMLElement>("#ui .q3-track.raid"); if (!el) return;
   const html = trackerHtml(G.save, raidCtx());
-  if (el.innerHTML !== html) el.innerHTML = html; el.style.display = html ? "" : "none";
+  const key = `${glyphs.version}|${html}`;
+  if (key === shownTrack) return;
+  shownTrack = key;
+  el.innerHTML = html.replace(/<kbd>([^<]+)<\/kbd>/g, (_m, k: string) => legacyCap(k));
+  el.style.display = html ? "" : "none";
 }
 
 // ---------------------------------------------------------------- the Keeper's panel (raid: the world keeps moving)
 function keeperExtra() {
-  return `<h4>Trades <span class="q3-dim">🍌 ${G.save.money} in your wallet</span></h4><div class="rows">${TRADES.filter((t) => !t.unlock || unlocked(G.save, t.unlock)).map((t) => {
+  return `<h4>Trades <span class="q3-dim">🍌 ${G.save.money}</span></h4><div class="rows">${TRADES.filter((t) => !t.unlock || unlocked(G.save, t.unlock)).map((t) => {
     const left = stock[t.item] ?? 0;
     return `<div class="row"><b>${esc(t.name)}</b><small>${esc(t.small)}${left ? ` · ${left} left` : " · gone for now"}</small><button class="act" data-a="trade:${t.item}" ${left && G.save.money >= t.price ? "" : "disabled"}>🍌 ${t.price}</button></div>`;
   }).join("")}</div>`;
 }
 function openKeeper(lines?: string[]) {
   closePanel(false);
-  panel = document.createElement("div"); panel.className = "panel npc raid";
-  const html = dialogueHtml("keeper", G.save, { lines, items: G.pack, pack: G.pack, extra: keeperExtra(), ctx: raidCtx() });
-  panel.innerHTML = BRK + html.replace("</header>", `</header><div class="tie"></div>`) + `<div class="foot"><kbd>E</kbd> or <kbd>Esc</kbd> to close</div>`;
+  panel = document.createElement("div"); panel.className = "panel npc raid v6";
+  panel.innerHTML = dialogueHtml("keeper", G.save, { lines, items: G.pack, pack: G.pack, extra: keeperExtra(), ctx: raidCtx() });
   panel.style.pointerEvents = "auto";
   document.getElementById("ui")!.appendChild(panel);
   panel.querySelectorAll<HTMLButtonElement>("button[data-a]").forEach((b) => (b.onclick = () => keeperAct(b.dataset.a!)));
   mountDialogue(panel);
+  mountScrollCues(panel);
   if (!lines) sfx("ui");
 }
 function closePanel(sound = true) { if (!panel) return; panel.remove(); panel = null; if (sound) sfx("ui"); }
@@ -323,10 +336,20 @@ addEventListener("keydown", (e) => {
   if (!panel || e.repeat || (e.key !== "Escape" && e.key.toLowerCase() !== "e")) return;
   e.preventDefault(); e.stopImmediatePropagation(); closePanel();
 }, true);
-document.addEventListener("click", (e) => { // the job log's Track buttons in the Tab screen
-  const b = (e.target as HTMLElement | null)?.closest?.(".lv [data-a^='q:track:'], .mb3-page [data-a^='q:track:']") as HTMLElement | null; if (!b) return;
-  track(G.save, b.dataset.a!.split(":")[2]); dirty = true; trackT = 0; sfx("ui"); refreshPage();
+// the job log's Track and Show on map buttons on the raid's Jobs page; a pick redraws the page
+document.addEventListener("click", (e) => {
+  const b = (e.target as HTMLElement | null)?.closest?.<HTMLElement>(".mb3-page [data-a^='q:track:'], .mb3-page [data-a^='q:map:']");
+  if (!b) return;
+  const [, verb, id] = b.dataset.a!.split(":");
+  track(G.save, id);
+  dirty = true;
+  trackT = 0;
+  sfx("ui");
+  if (verb === "map") toggleMap(); // the map shows the tracked job's search area
+  else refreshPage();
 });
+joblogHooks.refresh = () => { if (G.scene === "raid") refreshPage(); };
+registerPadClose(".panel.npc.raid", () => closePanel());
 /** the raid ended: credit an extraction to the jobs that want one (main.ts, with the settlement record) */
 export function storyRaidEnd(record: { id: string; reason: string }) {
   closePanel(false); keeper = null;

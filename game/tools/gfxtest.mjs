@@ -50,6 +50,7 @@ function state() {
 }
 async function plate() {
   await page.keyboard.press("Escape");
+  await page.click('.set3 [data-tab="graphics"]'); // UI v6: the pause screen's Settings are in tabs
   await page.waitForSelector(".set3 .rows.gfx");
 }
 async function closePlate() {

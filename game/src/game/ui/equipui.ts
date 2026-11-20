@@ -5,29 +5,29 @@
 import type { Gear, WearSlot } from "../contracts";
 import { G } from "../core/state";
 import { PLAYER } from "../combat/weapons";
-import { SLOTS, equipDef, gearStats, isEquip, parseInst, repairCost } from "../loot/equipment";
-import { itemDef } from "../loot/raidloot";
+import { SLOTS, equipDef, gearStats, parseInst, repairCost } from "../loot/equipment";
 
 export const SLOT_NAME: Record<WearSlot, string> = { head: "Head", face: "Face", body: "Body", back: "Back", ears: "Ears" };
 const pct = (k: number) => `${Math.round(k * 100)}%`;
 
-/** what a piece does, in plain words (one line per effect) */
-export function equipLines(inst: string): string[] {
-  const d = equipDef(inst); if (!d) return [];
-  const p = d.perk ?? {}, out: string[] = [], broken = d.dur !== undefined && (parseInst(inst)?.dur ?? 100) <= 0;
-  if (d.headArmor) out.push(`Head armor ${d.headArmor}${broken ? " (broken)" : ""}: guards against critical hits`);
-  if (d.bodyArmor) out.push(`Body armor ${d.bodyArmor}${broken ? " (broken)" : ""}`);
-  if (d.packSlots) out.push(`${d.packSlots} more pack slot${d.packSlots > 1 ? "s" : ""}`);
-  if (d.maxWeight) out.push(`Carry ${d.maxWeight} kg more`);
-  if (p.crit) out.push(`Critical hit chance +${pct(p.crit)}`);
-  if (p.critDmg) out.push(`Critical hits do ${pct(p.critDmg)} more`);
-  if (p.aim) out.push(`Aim assist +${p.aim}°`);
-  if (p.notice) out.push(p.notice < 1 ? `Enemies spot you ${pct(1 - p.notice)} later` : `Enemies spot you ${pct(p.notice - 1)} sooner`);
-  if (p.search) out.push(`Search crates ${pct(1 - p.search)} faster`);
-  if (p.heal) out.push(`Heals restore ${pct(p.heal - 1)} more`);
-  if (p.hearing) out.push(`See footsteps within ${p.hearing} m`);
-  if (p.speed) out.push(p.speed < 1 ? `Move ${pct(1 - p.speed)} slower` : `Move ${pct(p.speed - 1)} faster`);
-  if (!out.length) out.push("Just looks sharp");
+/** what a piece does, as label and value rows for the item card (UI v6: no sentences, the label says what it is) */
+export function gearRows(inst: string): [string, string][] {
+  const d = equipDef(inst);
+  if (!d) return [];
+  const p = d.perk ?? {}, out: [string, string][] = [], broken = d.dur !== undefined && (parseInst(inst)?.dur ?? 100) <= 0;
+  const off = broken ? " (broken)" : "";
+  if (d.headArmor) out.push(["Head armor", `${d.headArmor}${off}`]);
+  if (d.bodyArmor) out.push(["Body armor", `${d.bodyArmor}${off}`]);
+  if (d.packSlots) out.push(["Pack slots", `+${d.packSlots}`]);
+  if (d.maxWeight) out.push(["Carry", `+${d.maxWeight} kg`]);
+  if (p.crit) out.push(["Crit chance", `+${pct(p.crit)}`]);
+  if (p.critDmg) out.push(["Crit damage", `+${pct(p.critDmg)}`]);
+  if (p.aim) out.push(["Aim assist", `+${p.aim}°`]);
+  if (p.notice) out.push(["Spotted", p.notice < 1 ? `${pct(1 - p.notice)} later` : `${pct(p.notice - 1)} sooner`]);
+  if (p.search) out.push(["Search", `${pct(1 - p.search)} faster`]);
+  if (p.heal) out.push(["Heals", `+${pct(p.heal - 1)}`]);
+  if (p.hearing) out.push(["Hear steps", `${p.hearing} m`]);
+  if (p.speed) out.push(["Speed", p.speed < 1 ? `−${pct(1 - p.speed)}` : `+${pct(p.speed - 1)}`]);
   return out;
 }
 /** durability 0..1, or null when the piece has none */

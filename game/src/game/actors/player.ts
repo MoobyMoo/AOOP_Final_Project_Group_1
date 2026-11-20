@@ -25,6 +25,7 @@ import { startReload, cancelReload, updateReload, emptyTrigger } from "../combat
 import { ARM, GUN, GUN_DEF, H } from "../combat/gunstats";
 import { switchTo, cycleGun, drawing } from "../combat/arsenal";
 import { startDash, dustColor } from "./dash";
+import { resolveStickAim } from "./stickaim";
 import { swimSpeed, swimY, canBeAt, type SwimEvents } from "./swim";
 import { heroSwim } from "./hero-water";
 import { stepHeroSwim, wadeStep } from "./swimhero";
@@ -106,6 +107,7 @@ export function updatePlayer(dt: number) {
   // ---- aim (RMB = aim down sights over 0.3 s: tighter scatter, longer camera lead, slower walk, wider magnet).
   // combat/handling.ts runs the aim amount, scatter recovery and the recoil kick; the kick moves the cursor itself, so
   // the aim point, the crosshair, the head check and the next shot all see it
+  resolveStickAim(i, dt); // the controller's right stick becomes the cursor here (actors/stickaim.ts)
   updateHandling(dt, i);
   if (i.aimNdc) {
     const ndc = kickedNdc(i.aimNdc);

@@ -1,57 +1,6 @@
 /* The story's UI (G1.5 row 40) in UI v3 direction A "Corner office" (ui/ui3.css tokens): dialogue plates with a
    portrait, job cards, the job log, the tracker line, barks over heads, the note's paper tag and the arrival intro. */
 
-/* ---------------------------------------------------------------- dialogue */
-.panel.npc{width:min(660px,94vw)}
-.npc3{display:grid;grid-template-columns:112px 1fr;gap:16px;align-items:center;margin:4px 20px 10px}
-.npc3-face{width:112px;height:112px;display:grid;place-items:center;overflow:hidden;position:relative;
-  background:radial-gradient(circle at 50% 38%,#4a4248,#1d1c20 70%);border:1px solid var(--a-brass);box-shadow:inset 0 0 0 3px #19181c,0 6px 16px rgba(0,0,0,.5)}
-.npc3-face img{width:112%;height:112%;object-fit:cover;object-position:50% 35%}
-.panel.npc header h2{white-space:nowrap}.panel.npc header small{text-align:right}
-.npc3-face b{font:700 54px/1 var(--a-font);color:var(--a-brass)}
-.npc3-lines p{margin:0 0 6px;font:500 20px/1.35 var(--a-font);color:#efe2c6;text-wrap:pretty}
-.npc3-lines p::before{content:"“";color:var(--a-brass);margin-right:2px}
-.npc3-lines p::after{content:"”";color:var(--a-brass);margin-left:1px}
-.q3-job{margin:10px 20px 0;padding:10px 12px 12px;border:1px solid var(--a-line);background:rgba(0,0,0,.18);position:relative}
-.q3-job.ready{border-color:var(--a-stam);box-shadow:inset 3px 0 0 var(--a-stam)}
-.q3-job.available{border-color:var(--a-brass);box-shadow:inset 3px 0 0 var(--a-tie)}
-.q3-job.tracked{box-shadow:inset 3px 0 0 var(--a-tie)}
-.q3-jh{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
-.q3-jh b{font:700 23px/1.1 var(--a-font)}
-.q3-jh em{font:600 15px/1 var(--a-font);font-style:normal;color:var(--a-brass);white-space:nowrap;text-transform:uppercase;letter-spacing:.06em}
-.q3-job.ready .q3-jh em{color:var(--a-stam)}
-.panel .q3-brief,.q3-brief{margin:4px 0 6px;font:500 17px/1.35 var(--a-font);color:var(--a-dim)}
-.q3-tasks{list-style:none;margin:4px 0 0;padding:0}
-.q3-tasks li{display:grid;grid-template-columns:20px 1fr auto;gap:6px;align-items:baseline;padding:4px 0;border-top:1px dashed var(--a-line);font:600 18px/1.3 var(--a-font)}
-.q3-tasks li i{font-style:normal;color:var(--a-brass)}
-.q3-tasks li.ok{color:var(--a-dim)}.q3-tasks li.ok i{color:var(--a-stam)}
-.q3-tasks li small{display:block;font:500 15px/1.3 var(--a-font);color:var(--a-faint)}
-.q3-tasks li em{font-style:normal;color:var(--a-warn);font-weight:600}
-.q3-tasks li b{font:700 18px/1 var(--a-font);font-variant-numeric:tabular-nums}
-.panel .q3-reward,.q3-reward{margin:8px 0 0;font:600 16px/1.3 var(--a-font);color:#f3d48a}
-.q3-reward span{color:var(--a-faint);text-transform:uppercase;letter-spacing:.08em;font-size:13px;margin-right:4px}
-.q3-job .actions{margin-top:10px}
-.q3-trk{font:600 15px/1 var(--a-font);font-style:normal;color:var(--a-tie);text-transform:uppercase;letter-spacing:.06em}
-.panel h4 .dim,.panel h4 .q3-dim{font-size:15px;margin-left:6px}
-
-/* ---------------------------------------------------------------- the job log (home panel, raid Tab screen) */
-.panel.qlog{width:min(640px,94vw)}
-.q3-log h4{margin:16px 0 6px;font:600 17px/1 var(--a-font);color:var(--a-brass)}
-.q3-log .q3-job{margin:10px 0 0}
-.panel .q3-log{margin:0 20px 6px}
-.q3-done{list-style:none;margin:0;padding:0;font:600 17px/1.6 var(--a-font);color:var(--a-dim)}
-.q3-note{border-top:1px solid var(--a-line);padding:6px 0}
-.q3-note summary{cursor:pointer;font:600 18px/1.3 var(--a-font);list-style:none}
-.q3-note summary::-webkit-details-marker{display:none}
-.q3-note[open] summary{color:var(--a-brass-hi)}
-.q3-note p{margin:6px 0 4px;padding:10px 12px;background:#efe3c4;color:#2a2018;font:500 17px/1.45 var(--a-font);box-shadow:inset 0 0 0 1px #c9b48a}
-.lv-them .q3-side{padding:0 16px 10px}
-.lv-them .q3-side .q3-job{margin:10px 0 0}
-.q3-dim{color:var(--a-dim);font:500 17px/1.35 var(--a-font)}
-.lv-them .q3-side p,.lv-them .q3-side .q3-dim{font:500 17px/1.35 var(--a-font);color:var(--a-dim)}
-.lv-them .q3-side button{font:700 16px/1 var(--a-font);background:#2a2125;color:var(--a-ink);border:1px solid var(--a-brass);padding:7px 12px;cursor:pointer}
-.lv-them .q3-side .actions{display:flex;gap:8px;margin-top:8px}
-
 /* ---------------------------------------------------------------- tracker line */
 .q3-track{position:absolute;display:flex;align-items:flex-start;gap:8px;max-width:400px;pointer-events:none;color:var(--a-ink)}
 .q3-track .q3-dia{color:var(--a-tie);font:700 20px/1.2 var(--a-font)}
@@ -59,9 +8,19 @@
 .q3-track .q3-t>b{font:700 21px/1.1 var(--a-font)}
 .q3-track .q3-t>span{font:600 17px/1.25 var(--a-font);color:#e6dac0}
 .q3-track .q3-t>span b{color:#f3d48a}.q3-track .q3-t>span em{font-style:normal;color:var(--a-warn)}
-.q3-track.raid{right:24px;top:236px;text-align:right;flex-direction:row-reverse;text-shadow:0 1px 3px rgba(0,0,0,.85),0 0 10px rgba(0,0,0,.35)}
-.q3-track.raid .q3-t{align-items:flex-end}
-.q3-track.home{right:22px;top:76px;text-align:right;flex-direction:row-reverse;text-shadow:0 1px 3px rgba(0,0,0,.85)}
+/* UI v6: the raid tracker is a capsule under the minimap, the action first and the job's name under it (mockup) */
+.q3-track.raid{right:18px;top:214px;width:340px;padding:10px 14px 12px;gap:10px;font-family:var(--v6-font);color:#fff}
+.q3-track.raid .q3-dia{width:10px;height:10px;margin-top:6px;flex:none;border-radius:2px;background:var(--v6-acc);transform:rotate(45deg);
+  font-size:0;color:transparent}
+.q3-track.raid .q3-t{gap:3px;min-width:0}
+.q3-track.raid .q3-t>span{order:-1;font:800 17px/1.25 var(--v6-font);color:#fff}
+.q3-track.raid .q3-t>span b{float:right;margin-left:10px;font:800 15px/1.4 var(--v6-font);color:var(--v6-mute)}
+.q3-track.raid .q3-t>span em{font-style:normal;color:var(--v6-acc-text)}
+.q3-track.raid .q3-t>b{font:700 14px/1.3 var(--v6-font);color:var(--v6-mute2)}
+.q3-track.raid .q3-t>small{font:700 14px/1.25 var(--v6-font);color:var(--v6-mute2)}
+#ui .q3-track.raid .kc{margin:0 3px}
+.q3-track.home{position:relative;right:auto;top:auto;margin-right:2px;text-align:right;flex-direction:row-reverse;
+  text-shadow:0 1px 3px rgba(0,0,0,.85)}
 .q3-track.home .q3-t{align-items:flex-end}
 #ui:has(> .panel) .q3-track.home,#ui:has(.bld3) .q3-track.home,#ui:has(.lv) .q3-track{opacity:0}
 /* the tutorial's next-step card is the one standing instruction: the tracker saying the same thing steps away */
@@ -76,12 +35,12 @@
 .npc3-bark.moved{border-left:4px solid var(--a-tie)}
 @keyframes q3-pop{from{transform:var(--t,none) scale(.6);opacity:0}}
 
-/* ---------------------------------------------------------------- a note's paper (loot / Tab item tag) */
-.tag3.note3 .q3-paper{margin:26px 18px 12px;padding:16px 18px 14px;background:linear-gradient(180deg,#f3e7c8,#e6d6ae);color:#2a2018;
+/* ---------------------------------------------------------------- a note's paper (the loot / Tab item card) */
+.lv-card.note .q3-paper{margin:0;padding:16px 18px 14px;background:linear-gradient(180deg,#f3e7c8,#e6d6ae);color:#2a2018;
   box-shadow:0 4px 0 rgba(0,0,0,.35),inset 0 0 0 1px #c9b48a;transform:rotate(-1deg)}
-.q3-paper h4{margin:0 0 8px;font:700 22px/1.15 var(--a-font);color:#3a2a1c}
-.q3-paper p{margin:0 0 10px;font:500 18px/1.45 var(--a-font);text-wrap:pretty}
-.q3-paper small{font:600 14px/1.2 var(--a-font);color:#7a6248}
+.q3-paper h4{margin:0 0 8px;font:800 22px/1.15 var(--v6-font);color:#3a2a1c}
+.q3-paper p{margin:0 0 10px;font:700 17px/1.45 var(--v6-font);text-wrap:pretty}
+.q3-paper small{font:700 14px/1.2 var(--v6-font);color:#7a6248}
 
 /* ---------------------------------------------------------------- payout slip line */
 .q3-sum{margin:4px 0;font:600 16px/1.35 var(--a-font)}
@@ -101,32 +60,28 @@
 .intro3 .blk.on{opacity:1}
 @media (prefers-reduced-motion:reduce){.intro3 .bar,.intro3 .blk{transition:none}.intro3 .cap.in{animation:none;opacity:1}.npc3-bark{animation:none}}
 
-/* ---------------------------------------------------------------- Uncle Barney's tutorial (story/tutorial.ts) */
-.tut3{position:absolute;left:22px;bottom:64px;width:420px;display:grid;grid-template-columns:54px 1fr;gap:10px;align-items:center;padding:10px 14px 11px 10px;
-  opacity:0;transform:translateX(-10px);transition:opacity .25s,transform .25s;pointer-events:none;z-index:4}
-.tut3.raid{left:11px;top:250px;bottom:auto}
+/* ---------------------------------------------------------------- Uncle Barney's tutorial (story/tutorial.ts)
+   UI v6 "Barney's tip" (mockup): a near-black card with the accent edge, his portrait, who and which step in accent,
+   the step's name, and the one action with its key. In a raid it sits top-centre under the extract countdown */
+.tut3{position:absolute;left:22px;bottom:64px;width:440px;display:grid;grid-template-columns:44px 1fr;gap:14px;align-items:center;
+  padding:12px 18px 13px 16px;border-radius:12px;background:var(--v6-tip);box-shadow:inset 4px 0 0 var(--v6-acc);color:#fff;
+  font-family:var(--v6-font);opacity:0;transform:translateY(8px);transition:opacity .22s,transform .22s cubic-bezier(.2,.8,.2,1);
+  pointer-events:none;z-index:4}
+.tut3.raid{left:50%;top:118px;bottom:auto;width:560px;margin-left:-280px}
+.h3:has(.h3-extract.on) .tut3.raid{top:170px}
 .tut3.on{opacity:1;transform:none}
-.tut3-face{width:54px;height:54px;overflow:hidden;display:grid;place-items:center;background:radial-gradient(circle at 50% 38%,#4a4248,#1d1c20 70%);border:1px solid var(--a-brass)}
+.tut3-face{width:44px;height:44px;border-radius:22px;overflow:hidden;display:grid;place-items:center;background:#2a3540;font:900 18px/1 var(--v6-font)}
 .tut3-face img{width:118%;height:118%;object-fit:cover;object-position:50% 35%}
-.tut3-t{display:flex;flex-direction:column;gap:2px}
-.tut3-t small{font:600 13px/1 var(--a-font);text-transform:uppercase;letter-spacing:.07em;color:var(--a-brass)}
-.tut3-t b{font:700 21px/1.1 var(--a-font)}
-.tut3-t>span{font:600 17px/1.4 var(--a-font);color:#e6dac0}
-.tut3-t kbd{margin:0 2px}
-.h3-ctltag{position:absolute;left:11px;top:118px;font:500 16px/1 var(--a-font);opacity:.85;transition:opacity .4s}
-.h3-ctltag.gone{opacity:0}
-@media (prefers-reduced-motion:reduce){.tut3{transition:none;transform:none}}
+.tut3-t{display:flex;flex-direction:column;gap:3px}
+.tut3-t small{font:800 15px/1.2 var(--v6-font);color:var(--v6-acc-text)}
+.tut3-t b{font:800 20px/1.15 var(--v6-font)}
+.tut3-t>span{font:700 17px/1.4 var(--v6-font);color:#fff}
+#ui .tut3-t .kc{margin:0 2px;min-width:24px;height:24px;font-size:14px}
+/* the tip and a toast never stack on each other */
+#ui:has(.tut3.raid.on) .h3-toast{top:214px}
+@media (prefers-reduced-motion:reduce){.tut3{transition:opacity .12s;transform:none}}
 
 /* ---------------------------------------------------------------- the story bible's demo plants */
-.npc3-lines p.npc3-you{color:var(--a-brass-hi);font-style:italic}
-.npc3-lines p.npc3-you::before{content:"You: “";color:var(--a-faint);font-style:normal}
-.npc3-lines p.npc3-you::after{content:"”"}
-.panel .say3{font-style:italic}
-.panel.headline .hl3{margin:6px 20px 4px;padding:12px 14px;background:#efe3c4;color:#2a2018;box-shadow:inset 0 0 0 1px #c9b48a;display:flex;flex-direction:column;gap:4px}
-.hl3-tag{font:700 13px/1 var(--a-font);text-transform:uppercase;letter-spacing:.1em;color:#b8400c}
-.hl3 b{font:700 26px/1.15 var(--a-font)}
-.hl3 small{font:600 16px/1.2 var(--a-font);color:#6a5444}
-.panel .hl3-end{margin:10px 20px 4px;font:500 16px/1.35 var(--a-font)}
 .home-money{position:relative}
 .tick3{position:absolute;right:-12px;top:-6px;font:700 16px/1 var(--a-font);font-style:normal;color:#f3ead6;pointer-events:none}
 .tape3{position:absolute;left:50%;top:330px;transform:translate(-50%,-14px);max-width:620px;padding:9px 16px;background:#f6f1e2;color:#1f1d1a;
@@ -139,25 +94,6 @@
 /* the dialogue card: one page at a time (story/typewriter.ts); the unrevealed part keeps its space */
 .npc3-lines[data-pages]{cursor:pointer;outline-offset:4px}
 .npc3-page .tw-rest{visibility:hidden}
-.npc3-foot{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:2px}
-.npc3-more{font:600 14px/1 var(--a-font);color:var(--a-faint);font-variant-numeric:tabular-nums}
-.npc3-lines[data-state="typing"] .npc3-more{opacity:.5}
-.npc3-skip{font:600 14px/1 var(--a-font);padding:4px 8px}
-.npc3-lines[data-state="end"] .npc3-skip{visibility:hidden}
-/* a job card leads with its one current task, then the reward and where to hand it in */
-.q3-now{display:grid;grid-template-columns:20px 1fr;gap:6px;margin:6px 0 0;font:600 18px/1.3 var(--a-font)}
-.q3-now i{font-style:normal;color:var(--a-brass)}
-.q3-now small{display:block;font:500 15px/1.3 var(--a-font);color:var(--a-faint)}
-.q3-now em{font-style:normal;color:var(--a-warn);font-weight:600}
-.panel .q3-turnin,.q3-turnin{margin:4px 0 0;font:500 15px/1.3 var(--a-font);color:var(--a-dim)}
-.q3-turnin span{color:var(--a-faint);text-transform:uppercase;letter-spacing:.08em;font-size:13px;margin-right:4px}
-/* one click below: the giver's other jobs, a job's story so far (with Replay), every step */
-.q3-more,.q3-story,.q3-steps{margin:8px 0 0}
-.q3-more{margin:10px 20px 0}
-.q3-more>summary,.q3-story>summary,.q3-steps>summary{cursor:pointer;font:600 15px/1.3 var(--a-font);color:var(--a-brass)}
-.q3-story .npc3-lines{margin:6px 0 4px}
-.q3-donejob{padding:4px 0;border-top:1px dashed var(--a-line)}
-.q3-radio{list-style:none;margin:0;padding:0;font:500 16px/1.4 var(--a-font);color:var(--a-dim)}
-/* the tracker's place and a pinned plan's shortage: quieter lines under the one action */
+.npc3-lines[data-state="typing"] .npc3-lines[data-state="end"] /* the tracker's place and a pinned plan's shortage: quieter lines under the one action */
 .q3-track .q3-t>small{font:500 15px/1.2 var(--a-font);color:var(--a-faint)}
 .q3-track kbd{margin-left:4px}

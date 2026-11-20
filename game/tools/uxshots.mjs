@@ -207,7 +207,7 @@ await scene(async () => {
   await until(() => !window.__g.home.arriving(), null, 20000);
   await closePanels();
   await shot("g11-after-payment", 1500);
-  await p.keyboard.press("j");
+  await p.keyboard.press("Tab"); // the job log moved off J (UI v6)
   await p.waitForSelector(".panel.qlog");
   await shot("g14-jobs-after-payment", 500);
   await closePanels();

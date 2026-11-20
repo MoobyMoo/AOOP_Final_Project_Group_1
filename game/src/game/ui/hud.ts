@@ -1,51 +1,53 @@
-// Raid HUD v3, direction A "Corner office" (G1.5 row 06; styles in ui3.css). Placement is Duckov's
-// (POLISH_FINDINGS 9 table, 1920x1080 reference px, scaled by ui/scale.ts): clock top-left at an 11 px inset,
-// extract countdown top-centre (centre y 106.8), health / armor / load bottom-left of centre, the weapon slots
-// (POLISH_FINDINGS 17 "HUD weapon display", Duckov's WeaponButtons row at 2560x1440 x 0.75: gun 1 96, gun 2 96,
-// briefcase 60, 15 px gaps, bottom 37.5, right edge at centre + 42.75), the ammo block floating 6 px above the gun in
-// hand and centred on it (Duckov's BulletTypeHUD moves to the selected card), quick slots 3-8 from centre + 56.25
-// (75 px, 15 px gaps), minimap top-right, prompt and stamina following the character, the action bar at y 225.
-// Duckov's cards show only the icon tinted by quality; ours also print loaded / reserve in the gun's caliber (Moo).
-// The DOM is touched only when a value changes (every write is behind a key compare), so the HUD costs no layout
-// per frame beyond the few follow-the-character transforms.
+// Raid HUD, UI v6 variant A "Duckov-close" (.lavish/ui-v6/HANDOFF.md, mockup scenes Raid, Fight and Barney's tip;
+// styles in ui/hud6.css on the tokens in ui/v6.css). Placement is Duckov's (POLISH_FINDINGS 9 table, 1920x1080
+// reference px, scaled by ui/scale.ts): the clock capsule top-left at an 11 px inset, the extract countdown top-centre,
+// the bottom bar (ui/hudbar.ts: health, thirst and hunger rings, guns, melee, quick slots 3-8, the ammo pill), the
+// waypoint readout bottom-right, the minimap and the job tracker top-right, prompt and stamina following the character.
+// No key list: keys show only as contextual keycaps (under the slots, on the ammo pill, beside a prompt), drawn from
+// the live bindings for the last device used (ui/glyphs.ts). The DOM is touched only when a value changes (every write
+// is behind a key compare), so the HUD costs no layout per frame beyond the follow-the-character transforms.
 // Tab and looting live in ui/lootview.ts (openLoot); hud.inventory() is the Tab toggle.
-import { countItems } from "../loot/stacks";
 import { survivalHtml, updateSurvivalHud } from "./survival-hud";
+import "@fontsource/nunito/900.css";
 import "@fontsource/barlow-condensed/500.css";
 import "@fontsource/barlow-condensed/600.css";
 import "@fontsource/barlow-condensed/700.css";
 import "@fontsource/ibm-plex-mono/500.css";
 import "@fontsource/ibm-plex-mono/700.css";
 import "./ui3.css";
+import "./v6.css";
+import "./hud6.css";
 import * as THREE from "three";
 import { G, flat, type Crate, type Enemy } from "../core/state";
 import { itemDef } from "../loot/raidloot";
 import { CLEARINGS } from "../world/layout";
 import { placeAt } from "../world/grid";
 import { drainEquipmentEvents, heardEnemies } from "../loot/equipment-actions";
-import { gearSummary, carryLimit } from "./equipui";
-import { iconHtml } from "./itemicon";
-import { iconUrl } from "./icons";
-import { carriedWeight } from "../actors/player";
-import { HEALS } from "../combat/weapons";
-import { CALIBERS, gunOf } from "../combat/guns";
 import { DRAW_TIME } from "../combat/arsenal";
 import { cancelReload } from "../combat/reload";
 import { interruptEquip } from "../loot/equipment-actions";
 import { sfx } from "../core/audio";
-import { menuTick } from "./menubar";
 import { waypoint } from "./mapview";
-import { itemType } from "../loot/instances";
 import { toRef } from "./scale";
 import { HS, currentScatter, restScatter } from "../combat/handling";
 import { tuneObject } from "../core/tune";
-import { prefs } from "./settings";
-import { closeLoot, lootHooks, lootOpen, lootSwallowsInteract, openLoot, toggleInventory, updateLoot, useHeal, type LootTarget } from "./lootview";
+import { prefs } from "../core/prefs";
+import { glyphs } from "../core/bindings";
+import type { Intent } from "../core/input";
+import { itemType } from "../loot/instances";
+import { cap, legacyCap, refreshCaps } from "./glyphs";
+import { shortName } from "../loot/shortnames";
+import { buildBar, drawAmmo, drawHealth, drawLoad, drawQuick, drawReload, drawWeapons, quickItem, type BarEls } from "./hudbar";
+import {
+  closeLoot, lootHooks, lootOpen, lootSwallowsInteract, openLoot, toggleInventory, updateLoot, useHeal, type LootTarget,
+} from "./lootview";
 
 export { openLoot, closeLoot, lootOpen, type LootTarget };
 const root = () => document.getElementById("ui")!;
-const BRK = `<i class="brk tl"></i><i class="brk tr"></i><i class="brk bl"></i><i class="brk br"></i>`;
 let E: Record<string, HTMLElement> = {};
+let bar: BarEls | null = null;
+/** the bindings/device the keycaps were last drawn for (core/bindings.ts glyphs.version) */
+let shownGlyphs = -1;
 const proj = new THREE.Vector3();
 function toScreen(p: THREE.Vector3) { proj.copy(p).project(G.stage.camera); return { x: (proj.x * 0.5 + 0.5) * innerWidth, y: (-proj.y * 0.5 + 0.5) * innerHeight, on: Math.abs(proj.x) < 1 && Math.abs(proj.y) < 1 && proj.z < 1 }; }
 export type BossBar = {
@@ -64,7 +66,7 @@ export type BossBar = {
 /** the boss bar's markup: name and title, three phase pips, HP with a lag ghost and two phase marks, the stagger
  *  meter and the KO stamp */
 const BOSS_BAR_HTML =
-  `${BRK}<div class="hd"><b class="nm"></b><span class="tt"></span>` +
+  `<div class="hd"><b class="nm"></b><span class="tt"></span>` +
   `<span class="pips"><i></i><i></i><i></i></span></div>` +
   `<div class="bar"><i class="lag"></i><i class="fill"></i><u class="mk"></u><u class="mk"></u></div>` +
   `<div class="stg"><i></i><span></span></div><em class="stamp">Bonked</em>`;
@@ -90,8 +92,8 @@ const shownBoss = {
   guard: "",
 };
 let barkT = 0, barkAt: (() => THREE.Vector3) | null = null;
-let lastHeard = "", lastEhp = "", lastArrows = "", lastClock = "", lastHp = -1, lastPrompt = "", lastStam = "", lastLoad = "", lastAmmo = "", lastQuick = "", lastRl = "", lastSearch = "", lastWeapons = "";
-let toastT = 0, bannerT = 0, promptT = 0, helpT = 0, shownScatter = 0, shownRest = 0, lastCross = "";
+let lastHeard = "", lastEhp = "", lastArrows = "", lastClock = "", lastHp = -1, lastPrompt = "", lastStam = "", lastRl = "", lastSearch = "";
+let toastT = 0, bannerT = 0, promptT = 0, shownScatter = 0, shownRest = 0, lastCross = "";
 let actA = 0, actK = 0, actLabel = "", wpT = 0, lastWp = "";
 // ---- the notification scheduler (council fix round, track B: v15b stacked a banner, a note toast, the next-step card,
 // the tracker and a prompt during damage). One transient message on screen at a time, the rest queued (3 at most);
@@ -115,8 +117,8 @@ function combatLive() {
 }
 function show(n: Note) {
   cur = { ...n, t0: performance.now() }; toastT = n.kind === "done" ? 3.2 : 4.5;
-  E.toast.className = `plate h3-toast${n.kind === "done" ? " compact" : ""}`;
-  E.toast.innerHTML = BRK + n.html + (n.merged ? `<small class="n">${n.merged}</small>` : "");
+  E.toast.className = `h3-toast${n.kind === "done" ? " compact" : ""}`;
+  E.toast.innerHTML = n.html + (n.merged ? `<small class="n">${n.merged}</small>` : "");
   void E.toast.offsetWidth; E.toast.classList.add("on");
 }
 function notify(n: { html: string; kind: NoteKind }, first = false) {
@@ -124,8 +126,8 @@ function notify(n: { html: string; kind: NoteKind }, first = false) {
   if (n.kind === "radio" && (combatLive() || screenUp())) { held = { ...n, t0: now }; return; } // chatter waits for a lull
   if (n.kind === "note") {
     // merge into a completion that has just shown: the banner, or the compact notice
-    if (now - bannerAt < 2500 && bannerDone && E.banner.classList.contains("on")) { const b = E.banner.querySelector(".plate .tie"); b?.insertAdjacentHTML("beforebegin", `<small class="n">${n.html}</small>`); return; }
-    if (cur?.kind === "done" && now - cur.t0 < 2500 && !cur.merged) { cur.merged = n.html; E.toast.querySelector(".tie")?.remove(); E.toast.insertAdjacentHTML("beforeend", `<small class="n">${n.html}</small>`); return; }
+    if (now - bannerAt < 2500 && bannerDone && E.banner.classList.contains("on")) { E.banner.querySelector(".bn")?.insertAdjacentHTML("beforeend", `<small class="n">${n.html}</small>`); return; }
+    if (cur?.kind === "done" && now - cur.t0 < 2500 && !cur.merged) { cur.merged = n.html; E.toast.insertAdjacentHTML("beforeend", `<small class="n">${n.html}</small>`); return; }
   }
   if (n.kind === "done" && cur?.kind === "note" && now - cur.t0 < 2500) { show({ ...n, t0: now, merged: cur.html }); return; } // the note rides along
   if (!cur && n.kind !== "info" && E.banner.classList.contains("on") && bannerT > 0) { queue.push({ ...n, t0: now }); if (queue.length > 3) queue.shift(); return; }
@@ -139,9 +141,10 @@ function notify(n: { html: string; kind: NoteKind }, first = false) {
 }
 /** the timed action in progress, for the ring and the bar: a reload, a heal, putting gear on, the 0.15 s draw */
 function currentAction(): { k: number; label: string; cancel: boolean; ringOnly?: boolean } | null {
-  if (G.reloadT >= 0) { const d = gunOf(G.save.guns[G.slot]?.inst); return { k: G.reloadT, label: `Reloading${d ? ` · ${d.name}` : ""}`, cancel: true }; }
-  if (G.useItem) return { k: G.useItem.t / G.useItem.time, label: itemDef(G.useItem.id).name, cancel: true };
-  if (G.equipping) return { k: G.equipping.t / G.equipping.time, label: `Putting on the ${itemDef(G.equipping.inst).name}`, cancel: true };
+  // a reload reads on the ammo tag (hudbar drawReload); here only the ring at the cursor
+  if (G.reloadT >= 0) return { k: G.reloadT, label: "", cancel: true, ringOnly: true };
+  if (G.useItem) return { k: G.useItem.t / G.useItem.time, label: shortName(G.useItem.id), cancel: true };
+  if (G.equipping) return { k: G.equipping.t / G.equipping.time, label: shortName(G.equipping.inst), cancel: true };
   if (G.drawT < DRAW_TIME) return { k: G.drawT / DRAW_TIME, label: "", cancel: false, ringOnly: true };
   return null;
 }
@@ -161,26 +164,29 @@ export const CROSS = tuneObject("crosshair", { base: 20, perDeg: 5, chase: 500 }
   chase: { min: 5, max: 2000, step: 5, label: "shown scatter chase (deg/s)" },
 }, { note: "crosshair (ui/hud.ts)" });
 const noiseRings: { m: THREE.Mesh; t: number }[] = [];
-const keyed = (t: string) => { const m = /^([A-Z0-9/]+) · (.*)$/.exec(t); return m ? `<kbd>${m[1]}</kbd><span>${m[2]}</span>` : `<span>${t}</span>`; };
+const heroAt = new THREE.Vector3(); // update() scratch: no allocation per frame
+/** "E · Search" -> the Interact cap and the word (prompts name their key by its default label; the cap follows the
+ *  live binding and the device) */
+const keyed = (t: string) => {
+  const m = /^([A-Za-z0-9/]+) · (.*)$/.exec(t);
+  return m ? `${legacyCap(m[1])}<span>${m[2]}</span>` : `<span>${t}</span>`;
+};
 const set = (el: HTMLElement | undefined, html: string) => { if (el && el.innerHTML !== html) el.innerHTML = html; };
-const QUICK_KEYS = ["3", "4", "5", "6", "7", "8"];
-/** quick slots 3-8: each heal type you pick up takes the first free slot and keeps it for the raid (Duckov binds
- *  items to quick slots; ours bind themselves so a first-time player never has to) */
-let quick: (string | null)[] = [null, null, null, null, null, null];
-function bindQuick() { for (const id of Object.keys(HEALS)) if (G.pack.some(inst => itemType(inst) === id) && !quick.includes(id)) { const k = quick.indexOf(null); if (k >= 0) quick[k] = id; } }
-let keysWired = false;
-function wireKeys() {
-  if (keysWired) return; keysWired = true;
-  addEventListener("keydown", (e) => {
-    if (G.scene !== "raid" || e.repeat) return;
-    if (e.code === "KeyX" && !lootOpen()) { if (cancelAction()) sfx("ui"); return; }
-    if (e.code === "KeyO") { helpT = E.help?.classList.contains("gone") ? 1e9 : 0.0001; E.help?.classList.toggle("gone", helpT < 1); E.ctltag?.classList.toggle("gone", helpT > 1); sfx("ui"); return; } // the controls card (Duckov's "Controls [O]")
-    const k = QUICK_KEYS.indexOf(e.key); if (k < 0) return;
-    const id = quick[k]; if (!id) return;
-    if (!useHeal(id) && !lootOpen()) { if (!G.pack.some(inst => itemType(inst) === id)) hud.toast(`No ${itemDef(id).name} left`); else if (G.hp >= G.maxHp) hud.toast("You're already at full health"); }
-  });
+/** a quick slot pressed (0-5 = slots 3-8): use that heal, or say why not */
+function quickUse(k: number) {
+  const id = quickItem(k);
+  if (!id || useHeal(id) || lootOpen()) return;
+  if (!G.pack.some((inst) => itemType(inst) === id)) hud.toast(`No ${itemDef(id).name} left`);
+  else if (G.hp >= G.maxHp) hud.toast("You're already at full health");
 }
 const mmss = (t: number) => `${String(Math.floor(t / 60)).padStart(2, "0")}:${(t % 60).toFixed(3).padStart(6, "0")}`;
+const pad2 = (n: number) => String(n).padStart(2, "0");
+/** the clock's word for the hour (Duckov shows the time of day under its clock) */
+const timeOfDay = (h: number) => (h >= 5 && h < 10 ? "Morning" : h < 17 ? "Day" : h < 20 ? "Evening" : "Night");
+const WP_ICON = `<svg viewBox="0 0 40 40" aria-hidden="true">` +
+  `<circle cx="20" cy="20" r="17" fill="none" stroke="#b6f2a8" ` +
+  `stroke-width="3"/><path d="M20 28V13M13.5 19.5L20 13l6.5 6.5" fill="none" stroke="#b6f2a8" stroke-width="3.2" ` +
+  `stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 function bossGuardText(b: BossBar) {
   if (b.stunned) return BOSS_STATUS.stunned;
@@ -242,77 +248,54 @@ function followBark(bark: HTMLElement, dt: number) {
 export const hud = {
   build() {
     closeLoot();
-    root().innerHTML = ""; E = {}; lastArrows = lastClock = lastPrompt = lastHeard = lastEhp = lastStam = lastLoad = lastAmmo = lastQuick = lastRl = lastSearch = lastWeapons = ""; lastHp = -1;
-    quick = [null, null, null, null, null, null]; wireKeys(); lootHooks.changed = () => { hud.health(); hud.pack(); hud.ammo(); };
+    root().innerHTML = ""; E = {}; lastArrows = lastClock = lastPrompt = lastHeard = lastEhp = lastStam = lastRl = lastSearch = ""; lastHp = -1;
+    lootHooks.changed = () => { hud.health(); hud.pack(); hud.ammo(); };
     const scr = document.createElement("div"); scr.className = "h3-screen"; scr.style.cssText = "position:absolute;inset:0;pointer-events:none"; root().appendChild(scr);
-    const ref = document.createElement("div"); ref.className = "ui-ref h3"; root().appendChild(ref);
+    const ref = document.createElement("div"); ref.className = "ui-ref h3 v6"; root().appendChild(ref);
     const el = (cls: string, html = "", parent: HTMLElement = ref) => { const d = document.createElement("div"); d.className = cls; d.innerHTML = html; parent.appendChild(d); return d; };
     E.hurt = el("h3-hurt", "", scr); E.heard = el("h3-heard", "", scr); E.ehp = el("h3-ehp", "", scr); E.arrows = el("h3-arrows", "", scr);
     E.cross = el("h3-cross", `<u class="ring"></u><u class="rest"></u><i></i><i></i><i></i><i></i><b></b>`, scr); shownScatter = shownRest = 0; lastCross = "";
     // the action ring at the cursor (Duckov's ActionProgressHUD, frames/reload: a ring nested inside the crosshair ticks)
     E.rl = el("h3-rl", `<svg viewBox="0 0 60 60"><circle class="tr" cx="30" cy="30" r="24"/><circle class="fg fgb" cx="30" cy="30" r="24" pathLength="100"/><circle class="fg" cx="30" cy="30" r="24" pathLength="100"/></svg>`, scr); actA = 0; actK = 0;
-    E.clock = el("h3-clock shade", "<b></b><span></span><em></em>");
-    E.help = el("h3-help shade", `<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move, <kbd>Shift</kbd> sprint, <kbd>Space</kbd> dash<br>Click to shoot, right-click to aim, <kbd>R</kbd> reload, <kbd>V</kbd> briefcase<br><kbd>E</kbd> search, <kbd>Q</kbd> or <kbd>3</kbd>–<kbd>8</kbd> heal, <kbd>Tab</kbd> pack, <kbd>M</kbd> map`);
-    helpT = G.save.raids === 0 ? 40 : 0; // the controls card shows itself on the first raid only; O brings it back (G1.5 row 51)
-    if (!helpT) E.help.classList.add("gone");
-    E.ctltag = el("h3-ctltag shade", `<kbd>O</kbd> Controls`); if (helpT) E.ctltag.classList.add("gone");
-    E.hp = el("plate h3-hp", `${BRK}<span class="heart" aria-hidden="true">♥</span><div class="bar"><i class="lag"></i><i class="fill"></i></div><b class="num"></b>`);
-    E.armor = el("plate h3-badge h3-armor", `${BRK}<span class="k">armor</span><span class="v"></span><span class="k s"></span>`);
-    E.survival = el("survival-hud", survivalHtml(), scr);
-    E.load = el("plate h3-badge h3-load", `${BRK}<span class="k">load</span><span class="v"></span><span class="k s"></span>`);
-    E.ammo = el("plate h3-ammo", `${BRK}<span class="m"></span><span class="r"></span><span class="c"></span>`);
-    E.weapons = el("h3-weapons", `<div class="plate h3-slot gun" data-k="0"></div><div class="plate h3-slot gun" data-k="1"></div><div class="plate h3-slot case"><span class="key">V</span><span class="emo" style="font-size:30px">💼</span></div>`);
-    E.quick = el("h3-quick");
-    E.extract = el("plate h3-extract", "");
-    // the waypoint table, bottom-right (Duckov's [M] distance readout): your newest map marker, else the nearest extract
-    E.wp = el("h3-wp shade", `<span class="ic"></span><span class="t"><small></small><b class="num"></b></span><kbd>M</kbd>`); wpT = 0; lastWp = "";
-    // ... and its bar above the hotbar's middle with the cancel key under it (frames/reload: about 6% of the screen wide)
-    E.act = el("h3-act", `<span class="l"></span><div class="bar"><i></i></div><div class="x"><kbd>X</kbd>Cancel</div>`);
-    E.toast = el("plate h3-toast", ""); E.banner = el("h3-banner", ""); cur = held = null; queue = []; lastHurtAt = bannerAt = -1e9;
+    E.clock = el("h3-clock v6-capsule", `<div class="top"><span class="digits">` +
+      `<span class="ghost" aria-hidden="true">88:88</span><b></b></span>` +
+      `<span class="tod"><span></span><b></b></span></div><div class="timer">Raid time <b class="num"></b></div>`);
+    bar = buildBar((cls, html) => el(cls, html));
+    E.survival = el("survival-hud", survivalHtml());
+    // the waypoint readout, bottom-right (Duckov's distance readout): your newest map marker, else the nearest extract
+    E.wp = el("h3-wp v6-capsule", `<span class="ic"></span><span class="t"><small></small><b class="num"></b></span>`);
+    wpT = 0;
+    lastWp = "";
+    // ... and the action bar above the hotbar's middle with the cancel key under it (frames/reload)
+    E.act = el("h3-act", `<span class="l"></span><div class="row"><div class="bar"><i></i></div>${cap("cancel", "x")}</div>`);
+    E.extract = el("h3-extract", "");
+    E.toast = el("h3-toast", ""); E.banner = el("h3-banner", ""); cur = held = null; queue = []; lastHurtAt = bannerAt = -1e9;
     // the boss bar, top centre above the extract countdown (ai/bossfight.ts feeds it), and his speech bubble, which
     // follows his head
-    E.boss = el("plate h3-boss", BOSS_BAR_HTML);
-    E.bark = el("plate h3-bark", "");
+    E.boss = el("h3-boss", BOSS_BAR_HTML);
+    E.bark = el("h3-bark", "");
     shownBoss.on = false;
     shownBoss.name = "";
     barkT = 0;
     barkAt = null;
     E.stam = el("h3-stam");
-    E.prompt = el("plate h3-prompt", "");
-    E.search = el("h3-search", `<svg viewBox="0 0 40 40"><circle class="bg" cx="20" cy="20" r="19"/><circle class="tr" cx="20" cy="20" r="16"/><circle class="fg" cx="20" cy="20" r="16"/></svg><span class="glass"><svg viewBox="0 0 24 24" fill="none" stroke="#f3ead6" stroke-width="2.6" stroke-linecap="square"><circle cx="10" cy="10" r="6"/><path d="M15 15l5 5"/></svg></span>`);
+    E.prompt = el("h3-prompt", "");
+    E.search = el("h3-search", `<svg viewBox="0 0 40 40"><circle class="bg" cx="20" cy="20" r="19"/><circle class="tr" cx="20" cy="20" r="16"/><circle class="fg" cx="20" cy="20" r="16"/></svg><span class="glass"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><circle cx="10" cy="10" r="6"/><path d="M15 15l5 5"/></svg></span>`);
+    shownGlyphs = glyphs.version;
     hud.health(); hud.ammo(); hud.pack();
   },
-  /** the two gun cards: icon (tier glow), key, loaded / reserve in the gun's caliber, the frame on the one in hand,
-   *  the reload strip and the draw sweep (Duckov holdStadyTime 0.15 s) */
+  /** the gun slots and the ammo block over the gun in hand (ui/hudbar.ts) */
   weapons() {
-    if (!E.weapons) return;
-    const k = G.save.guns.map((gs, i) => gs ? `${gs.inst}:${G.loaded[i]}:${G.reserve[gunOf(gs.inst)!.caliber]}` : "-").join("|") + "|" + G.slot;
-    if (k === lastWeapons) return; lastWeapons = k;
-    for (const i of [0, 1] as const) {
-      const card = E.weapons.querySelector(`[data-k="${i}"]`) as HTMLElement, gs = G.save.guns[i], def = gunOf(gs?.inst);
-      card.classList.toggle("on", !!gs && i === G.slot); card.classList.toggle("none", !gs);
-      if (!gs || !def) { card.style.removeProperty("--rar"); card.innerHTML = `${BRK}<span class="key">${i + 1}</span>`; continue; }
-      card.style.setProperty("--rar", `var(--rar-${def.tier})`);
-      const empty = G.loaded[i] === 0 && G.reserve[def.caliber] === 0;
-      card.innerHTML = `${BRK}<span class="key">${i + 1}</span>${iconHtml(gs.inst, 80)}<span class="n${empty ? " out" : ""}">${G.loaded[i]}<small>/${G.reserve[def.caliber]}</small></span><span class="cal">${CALIBERS[def.caliber].short}</span><i class="rl"></i><i class="draw"></i>`;
-      card.title = def.name;
-    }
-    lastRl = ""; // the reload strip lives in the card just rebuilt
-    // the ammo block floats above the gun in hand (Duckov: 8 px above the selected card at 2560, centred on it)
-    const right = 42.75, centre = G.slot === 0 ? right - 60 - 15 - 96 - 15 - 48 : right - 60 - 15 - 48;
-    if (E.ammo) E.ammo.style.left = `calc(50% + ${centre - 105}px)`;
+    if (bar && drawWeapons(bar)) lastRl = ""; // the reload strip lives in the slot just redrawn
   },
   health() {
-    if (!E.hp) return; const k = Math.max(0, G.hp / G.maxHp);
-    (E.hp.querySelector(".fill") as HTMLElement).style.width = k * 100 + "%"; (E.hp.querySelector(".lag") as HTMLElement).style.width = k * 100 + "%";
-    set(E.hp.querySelector("b") as HTMLElement, String(Math.ceil(G.hp))); E.hp.classList.toggle("low", k < 0.3);
-    const g = gearSummary(G.gear);
-    // what the armor numbers mean (council fix round B: "head 0.2" was opaque): Duckov's formula, damage x 2 / (A + 2)
-    // against unpiercing rounds, so A cuts A / (A + 2) of a hit. Body armor takes ordinary hits, head armor critical ones
-    const cut = (a: number) => Math.round((a / (a + 2)) * 100), b = cut(g.body), h = cut(g.head);
-    set(E.armor.querySelector(".v") as HTMLElement, b ? `−${b}%` : "0%"); set(E.armor.querySelector(".s") as HTMLElement, `crits −${h}%`);
-    E.armor.title = `Armor cuts ordinary hits by ${b}% (body armor ${g.body}) and critical hits by ${h}% (head armor ${g.head}). Piercing rounds cut through some of it.`;
-    if (lastHp >= 0 && G.hp < lastHp) { E.hp.classList.remove("shake"); void E.hp.offsetWidth; E.hp.classList.add("shake"); }
+    if (!bar) return;
+    drawHealth(bar, G.hp, G.maxHp);
+    if (lastHp >= 0 && G.hp < lastHp) { // a hit shakes the capsule (restart the animation)
+      bar.hp.classList.remove("shake");
+      void bar.hp.offsetWidth;
+      bar.hp.classList.add("shake");
+    }
     lastHp = G.hp;
   },
   /** heals report here from actors/player.ts; the action ring and bar read G.useItem, G.equipping and the reload directly
@@ -320,44 +303,37 @@ export const hud = {
   use(_u: { id: string; t: number; time: number } | null) {},
   money() {},
   ammo() {
-    if (!E.ammo) return;
+    if (!bar) return;
     hud.weapons();
-    const def = gunOf(G.save.guns[G.slot]?.inst);
-    const st = !def ? "empty" : G.reloadT >= 0 ? "reloading" : G.mag === 0 && G.ammo === 0 ? "empty" : "";
-    const other = G.save.guns[G.slot === 0 ? 1 : 0];
-    const cap = !def ? "No gun: swing V" : st === "reloading" ? "Reloading…" : st === "empty" ? (other ? `No ${CALIBERS[def.caliber].short}: press ${G.slot === 0 ? 2 : 1}` : "No rounds: swing V") : G.mag === 0 ? "Press R to reload" : def.name; // the caliber is on the card
-    const k = `${G.mag}|${G.ammo}|${st}|${cap}`; if (k === lastAmmo) return; lastAmmo = k;
-    E.ammo.className = `plate h3-ammo ${st}`;
-    set(E.ammo.querySelector(".m") as HTMLElement, String(G.mag).padStart(2, "0")); set(E.ammo.querySelector(".r") as HTMLElement, `/ ${String(G.ammo).padStart(2, "0")}`);
-    set(E.ammo.querySelector(".c") as HTMLElement, cap);
+    drawAmmo(bar);
   },
   pack() { hud.bar(); },
-  /** quick slots 3-8 and the load badge */
+  /** quick slots 3-8 and the weight chip */
   bar() {
-    if (!E.quick) return; bindQuick();
-    const qk = quick.map((id) => (id ? `${id}:${countItems(G.pack, id)}` : "")).join(",") + "|" + (G.useItem?.id ?? "");
-    if (qk !== lastQuick) {
-      lastQuick = qk;
-      E.quick.innerHTML = quick.map((id, i) => {
-        const n = id ? countItems(G.pack, id) : 0;
-        return `<div class="plate h3-q ${id && !n ? "none" : ""} ${id && G.useItem && itemType(G.useItem.id) === id ? "using" : ""}" ${id ? `title="${itemDef(id).name}"` : ""}><span class="key">${QUICK_KEYS[i]}</span>${id ? iconHtml(id, 56) + `<span class="n">${n}</span>` : ""}</div>`;
-      }).join("");
-    }
-    hud.load();
+    if (!bar) return;
+    drawQuick(bar);
+    drawLoad(bar);
   },
-  load() {
-    if (!E.load) return;
-    const w = carriedWeight(), lim = carryLimit(), r = w / lim, band = r > 1 ? "over" : r > 0.75 ? "heavy" : r <= 0.25 ? "light" : "normal";
-    const k = `${w.toFixed(1)}|${lim}|${band}`; if (k === lastLoad) return; lastLoad = k;
-    E.load.className = `plate h3-badge h3-load ${band}`;
-    set(E.load.querySelector(".v") as HTMLElement, w.toFixed(1)); set(E.load.querySelector(".s") as HTMLElement, band === "over" ? "overloaded" : `of ${lim} kg`);
+  load() { if (bar) drawLoad(bar); },
+  /** the controller in the loot screen until its focus navigation lands (UI v6 phase 2): B closes it, Y takes
+   *  everything searched */
+  /** the raid's actions that the HUD owns: a quick slot, and cancelling the timed action (main.ts, each sim step) */
+  actions(i: Intent) {
+    if (G.scene !== "raid") return;
+    if (i.quick >= 0) quickUse(i.quick);
+    if (i.cancel && !lootOpen() && cancelAction()) sfx("ui");
   },
   /** Tab: the shared loot screen with no target (ui/lootview.ts) */
   inventory(open?: boolean) { toggleInventory(open); },
   invOpen: () => lootOpen(),
   /** the loot screen owns E (and the E that closed it) */
   swallowInteract: () => lootSwallowsInteract(),
-  prompt(t: string) { if (!E.prompt) return; if (t !== lastPrompt) { E.prompt.innerHTML = BRK + keyed(t); lastPrompt = t; } E.prompt.classList.add("on"); promptT = 0.15; },
+  prompt(t: string) {
+    if (!E.prompt) return;
+    if (t !== lastPrompt) { E.prompt.innerHTML = keyed(t); lastPrompt = t; }
+    E.prompt.classList.add("on");
+    promptT = 0.15;
+  },
   /** the boss bar (null hides it) */
   boss(b: BossBar | null) {
     if (!E.boss || !bossBarChanged(b)) return;
@@ -367,7 +343,7 @@ export const hud = {
   /** a short line in a speech bubble over a speaker (the foreman's barks); at() gives the anchor each frame */
   bark(t: string, at: () => THREE.Vector3) {
     if (!E.bark) return;
-    E.bark.innerHTML = `${BRK}${t}`;
+    E.bark.textContent = t;
     E.bark.classList.remove("on");
     void E.bark.offsetWidth; // restart the pop-in
     E.bark.classList.add("on");
@@ -382,14 +358,13 @@ export const hud = {
   banner(t: string, sub = "", o: { force?: boolean } = {}) {
     if (!E.banner) return;
     if (!o.force && combatLive()) { notify({ html: `<b class="ck">✓</b><b>${t}</b>${sub ? `<small>${sub}</small>` : ""}`, kind: "done" }, true); return; }
-    // a note just read rides along under the banner instead of a second plate
     // a note read just now rides along under the banner instead of a second plate: on screen, or still waiting its turn
     const now = performance.now(); let merged = "";
     if (cur && cur.kind === "note" && now - cur.t0 < 2500) { merged = cur.html; cur = null; toastT = 0; E.toast.classList.remove("on"); }
     else { const k = queue.findIndex((q) => q.kind === "note" && now - q.t0 < 2500); if (k >= 0) { merged = queue[k].html; queue.splice(k, 1); } }
     // the banner is the one message now: whatever else was showing waits for it, first in line
     if (cur) { queue.unshift({ ...cur }); cur = null; toastT = 0; E.toast.classList.remove("on"); if (queue.length > 3) queue.length = 3; }
-    E.banner.innerHTML = `<div class="plate">${BRK}<b>${t}</b>${sub ? `<small>${sub}</small>` : ""}${merged ? `<small class="n">${merged}</small>` : ""}<div class="tie"></div></div>`;
+    E.banner.innerHTML = `<div class="bn"><b>${t}</b>${sub ? `<small>${sub}</small>` : ""}${merged ? `<small class="n">${merged}</small>` : ""}</div>`;
     E.banner.classList.remove("on"); void E.banner.offsetWidth; E.banner.classList.add("on"); bannerT = 2.8; bannerAt = performance.now();
     bannerDone = /^(Step done|Job ready)/.test(t); bannerForced = !!o.force;
   },
@@ -400,7 +375,7 @@ export const hud = {
     E.search.style.transform = `translate(${toRef(s.x).toFixed(1)}px,${toRef(s.y).toFixed(1)}px)`;
     (E.search.querySelector(".fg") as SVGCircleElement).style.strokeDashoffset = String(100.5 * (1 - Math.min(1, k)));
   },
-  hitMarker(kill: boolean) { void kill; /* combat/feedback.ts draws the four markers (restyled in ui3.css) */ },
+  hitMarker(kill: boolean) { void kill; /* combat/feedback.ts draws the four markers */ },
   hurt(_src: string) { lastHurtAt = performance.now(); if (!E.hurt) return; E.hurt.classList.remove("on"); void E.hurt.offsetWidth; E.hurt.classList.add("on"); },
   enemyDown(_e: Enemy) {},
   bonkOut() { hud.banner("Bonked!", "The crew is carrying you home", { force: true }); },
@@ -412,17 +387,23 @@ export const hud = {
   },
   /** top-centre extract countdown (Duckov EvacuationCountdownUI: minutes, seconds and a 3-digit millisecond field) */
   extract(label: string, k: number, secs: number | null = null) {
-    if (!E.extract) return; if (k <= 0) { E.extract.style.display = "none"; return; }
+    if (!E.extract) return;
+    if (k <= 0) { if (E.extract.classList.contains("on")) E.extract.classList.remove("on"); return; }
     const name = label.replace(/^\p{Extended_Pictographic}️?\s*/u, "");
-    E.extract.style.display = "block";
-    E.extract.innerHTML = `${BRK}<div class="l">${name}${secs === null ? "" : " in"}</div>${secs === null ? `<div class="t wait">Stand still</div>` : `<div class="t">${mmss(secs)}</div>`}<div class="bar"><i style="width:${Math.min(100, k * 100).toFixed(1)}%"></i></div>`;
+    if (!E.extract.classList.contains("on")) E.extract.classList.add("on");
+    E.extract.innerHTML = `<div class="l">${name}${secs === null ? "" : " in"}</div>${secs === null ? `<div class="t wait">Stand still</div>` : `<div class="t num">${mmss(secs)}</div>`}<div class="bar"><i style="width:${Math.min(100, k * 100).toFixed(1)}%"></i></div>`;
   },
   update(dt: number) {
     if (!E.cross) return;
     updateSurvivalHud(E.survival, G.save.survival, prefs.survivalNumbers !== false);
-    updateLoot(dt); menuTick();
+    updateLoot(dt);
     // follow-character pieces: projected each frame, written in reference px
-    const me = toScreen(G.pp.clone().setY(G.pp.y + 1.2)), mx = toRef(me.x), my = toRef(me.y);
+    const me = toScreen(heroAt.copy(G.pp).setY(G.pp.y + 1.2)), mx = toRef(me.x), my = toRef(me.y);
+    if (glyphs.version !== shownGlyphs) { // a rebind or a device switch: redraw every keycap once
+      shownGlyphs = glyphs.version;
+      refreshCaps(root());
+      lastPrompt = "";
+    }
     { // stamina ring beside the character, hidden when full (Duckov: stamina under FollowCharacterHUD, offset left)
       const k = G.stamina / 100, v = k >= 0.999 ? "full" : `${k.toFixed(2)}|${G.stamina < 20}`;
       if (v !== lastStam) { lastStam = v; E.stam.style.opacity = v === "full" ? "0" : "1"; E.stam.style.setProperty("--k", k.toFixed(3)); E.stam.classList.toggle("low", G.stamina < 20); }
@@ -430,17 +411,14 @@ export const hud = {
     }
     if (promptT > 0) E.prompt.style.transform = `translate(${(mx + 46).toFixed(1)}px,${(my - 4).toFixed(1)}px)`;
     hud.ammo(); hud.load();
-    hud.weapons();
-    { const rl = G.reloadT >= 0 ? G.reloadT.toFixed(2) : "", dr = G.drawT < DRAW_TIME ? (G.drawT / DRAW_TIME).toFixed(2) : "";
-      if (rl + dr !== lastRl) { lastRl = rl + dr; const c = E.weapons.querySelector(`[data-k="${G.slot}"]`) as HTMLElement | null;
-        for (const q of E.weapons.querySelectorAll<HTMLElement>(".rl")) q.style.setProperty("--rl", "0");
-        c?.querySelector<HTMLElement>(".rl")?.style.setProperty("--rl", rl || "0"); c?.querySelector<HTMLElement>(".draw")?.style.setProperty("--dr", dr || "1"); } }
+    if (bar && G.reloadT >= 0) drawReload(bar, G.reloadT);
+    { const dr = G.drawT < DRAW_TIME ? (G.drawT / DRAW_TIME).toFixed(2) : "";
+      if (bar && dr !== lastRl) { lastRl = dr; const c = bar.weapons.querySelector(`[data-k="${G.slot}"]`) as HTMLElement | null;
+        c?.querySelector<HTMLElement>(".draw")?.style.setProperty("--dr", dr || "1"); } }
     if ((wpT -= dt) <= 0) { wpT = 0.25; const w = waypoint(), k = w ? `${w.svg}|${w.label}|${Math.round(w.d)}` : "";
-      if (k !== lastWp) { lastWp = k; E.wp.style.display = w ? "" : "none"; if (w) { (E.wp.querySelector(".ic") as HTMLElement).innerHTML = w.svg; E.wp.classList.toggle("pin", w.kind === "pin"); set(E.wp.querySelector("small") as HTMLElement, w.label); set(E.wp.querySelector("b") as HTMLElement, `${String(Math.round(w.d)).padStart(2, "0")} m`); } } }
+      if (k !== lastWp) { lastWp = k; E.wp.style.display = w ? "" : "none"; if (w) { (E.wp.querySelector(".ic") as HTMLElement).innerHTML = w.kind === "exit" ? WP_ICON : w.svg; E.wp.classList.toggle("pin", w.kind === "pin"); set(E.wp.querySelector("small") as HTMLElement, w.label); set(E.wp.querySelector("b") as HTMLElement, `${String(Math.round(w.d)).padStart(2, "0")} m`); } } }
     toastT -= dt; bannerT -= dt; promptT -= dt;
     if (barkT > 0 && E.bark) followBark(E.bark, dt);
-    if (prefs.controls) { if (E.help.classList.contains("gone")) E.help.classList.remove("gone"); helpT = Math.max(helpT, 0.01); }
-    else if (helpT > 0) { helpT -= dt; if (helpT <= 0) { E.help.classList.add("gone"); E.ctltag?.classList.remove("gone"); } }
     if (held && performance.now() - held.t0 > RADIO_HOLD) held = null; // still in the Notes tab's radio log
     else if (held && !combatLive() && !screenUp()) { const h = held; held = null; notify(h); }
     const bannerUp = E.banner.classList.contains("on") && bannerT > 0;
@@ -507,9 +485,15 @@ export const hud = {
       h += `<div class="arrow ${e.state === "windup" || e.state === "aim" ? "hot" : ""}" style="left:${Math.round(cx + Math.cos(ang) * k)}px;top:${Math.round(cy + Math.sin(ang) * k)}px;transform:translate(-50%,-50%) rotate(${ang.toFixed(2)}rad)"></div>`;
     }
     if (h !== lastArrows) { E.arrows.innerHTML = h; lastArrows = h; }
-    // clock: the island's time of day (raid time runs it forward from 10:00) + area + raid time
+    // clock: the island's time of day (raid time runs it forward from 10:00), its word, the area and the raid time
     const m = Math.floor(G.raidT / 60), s = Math.floor(G.raidT % 60), day = 10 * 60 + Math.floor(G.raidT * 2), hh = Math.floor(day / 60) % 24, mm = day % 60;
     const area = CLEARINGS.find((c) => c.id === (G.area || placeAt(G.pp.x, G.pp.z)))?.name ?? "Exile Beach", key = `${hh}:${mm}|${area}|${m}:${s}`;
-    if (key !== lastClock) { lastClock = key; (E.clock.children[0] as HTMLElement).textContent = `${hh}:${String(mm).padStart(2, "0")}`; (E.clock.children[1] as HTMLElement).textContent = area; (E.clock.children[2] as HTMLElement).textContent = `Raid time ${m}:${String(s).padStart(2, "0")}`; }
+    if (key !== lastClock) {
+      lastClock = key;
+      E.clock.querySelector(".digits b")!.textContent = `${pad2(hh)}:${pad2(mm)}`;
+      E.clock.querySelector(".tod span")!.textContent = timeOfDay(hh);
+      E.clock.querySelector(".tod b")!.textContent = area;
+      E.clock.querySelector(".timer b")!.textContent = `${pad2(m)}:${pad2(s)}`;
+    }
   },
 };

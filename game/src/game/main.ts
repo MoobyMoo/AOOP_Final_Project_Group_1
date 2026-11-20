@@ -6,10 +6,10 @@ import "@fontsource/nunito/700.css";
 import "@fontsource/nunito/800.css";
 import * as THREE from "three";
 import { Stage } from "./render/stage";
-import { Input } from "./core/input";
+import { Input, type Intent } from "./core/input";
+import { glyphs } from "./core/bindings";
 import { G } from "./core/state";
 import { commitSave, load } from "./core/save";
-import { itemType } from "./loot/instances";
 import { countItems } from "./loot/stacks";
 import { unlockAudio, sfx, stepOn, gunShot, factoryHum, gunReload, sfxAt } from "./core/audio";
 import { musicTick, setMusic, sting, musicState } from "./core/music";
@@ -18,7 +18,7 @@ import { startRaid, stepRaid, renderRaid, buildRaidWorld, raidScene, quitRaid, l
 import { settleDeploy, cancelDeploy, type DeployRequest } from "./core/deployment";
 import { hideCurtain } from "./home/dispatch";
 import { exits, exitStatus } from "./world/props";
-import { initSettings, settingsOpen } from "./ui/settings";
+import { initSettings, pauseNav, settingsOpen } from "./ui/settings";
 import { perf } from "./core/perf";
 import { cullStats, checkFrozen } from "./render/cull";
 import { gfx, gfxState } from "./render/graphics";
@@ -41,6 +41,7 @@ import { menuPageOpen } from "./ui/menubar";
 import { itemDef, dropItem, placeItem } from "./loot/raidloot";
 import { visualGear } from "./loot/equipment";
 import { payoutSlip } from "./ui/payout";
+import { padMenus } from "./ui/menunav";
 import { createRig, preloadCharacters, RIG_TUNE } from "./actors/rig";
 import { createKingpin, createGunFx } from "./combat/kingpin";
 import { createGunView, gunPickupModel, preloadGunModels } from "./combat/gunmodels";
@@ -140,7 +141,6 @@ function onRaidEnd(r: RaidResult) {
     lost: countItems(r.lost),
     value,
     bonus,
-    vineKey: r.kept.some((inst) => itemType(inst) === "vine_key"),
     delivery: countItems(sv.delivery ?? []),
     extra: slipExtrasHtml(record.id),
     jobs: jobLines,
@@ -177,12 +177,17 @@ function frame() {
   acc += real; let n = 0;
   while (acc >= STEP && n++ < 8 * TS) {
     G.intent = G.bot ? botTick(STEP) : G.input.read(STEP);
+    if (!G.bot) pauseNav(G.input.nav); // Start opens the pause screen; the pad moves its focus (ui/settings.ts)
     if (settingsOpen()) { acc -= STEP; continue; } // paused under the settings plate: input is read and dropped
+    // a menu screen has the pad: its buttons are the menu's now (the d-pad is the quick slots, the map and Cancel in
+    // play), so the game hears none of them this step; View and Start still close and pause (ui/menunav.ts)
+    if (!G.bot && padMenus(G.input.nav) && glyphs.device === "pad") muteForMenu(G.intent);
     if (G.intent.map && G.scene === "raid") toggleMap();
     if (G.intent.inv && G.scene === "raid") hud.inventory();
     if (hud.invOpen() && G.scene === "raid") Object.assign(G.intent, { fire: false, firePressed: false, ads: false, melee: false, reload: false, roll: false }); // the loot screen takes the mouse and R (sort)
     if (hud.swallowInteract() && G.scene === "raid") Object.assign(G.intent, { interact: false, interactHeld: false }); // E closes an open container; don't reopen it
     if (G.intent.mini && G.scene === "raid") toggleMinimap();
+    hud.actions(G.intent); // quick slots 3-8 and Cancel (ui/hud.ts)
     if (G.intent.esc && mapOpen()) toggleMap();
     if (G.scene === "raid") { interpSnap(); if (G.hitStop > 0) G.hitStop -= STEP; else { if (mapOpen() || menuPageOpen() || storyPanelOpen()) neutral(); stepRaid(STEP); } }
     else if (G.scene === "bunker") stepBunker(STEP);
@@ -201,6 +206,12 @@ function frame() {
   lastFrame = p0;
   if (PROF) { const p3 = performance.now(); if (p3 - p0 > 20 || real > 0.033) prof.push({ t: Math.round(G.raidT * 10) / 10, sim: +(p1 - p0).toFixed(1), prep: +(p2 - p1).toFixed(1), draw: +(p3 - p2).toFixed(1), steps: n }); }
   requestAnimationFrame(frame);
+}
+function muteForMenu(i: Intent) {
+  Object.assign(i, {
+    map: false, mini: false, quick: -1, cancel: false, wheel: 0, reload: false, melee: false, heal: false, interact: false,
+    interactHeld: false, roll: false, fire: false, firePressed: false, ads: false, swap1: false, swap2: false,
+  });
 }
 function neutral() { const i = G.intent; i.move = { x: 0, z: 0 }; i.fire = i.firePressed = i.melee = i.roll = i.interact = i.reload = i.heal = false; }
 (window as unknown as { __g: unknown }).__g = { G, path, walkable, los, collide, home: homeApi, info: () => ({ calls: G.stage.renderer.info.render.calls, tris: G.stage.renderer.info.render.triangles }),

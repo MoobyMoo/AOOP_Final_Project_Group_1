@@ -3,9 +3,11 @@
 //   2 notices     a step completion and a note read during damage and a reload: one transient message, compact
 //   3 map labels  standing by Palm Edge: fitted, zoomed in and out, three markers close by, both floors; no two text
 //                 rectangles within 8 px (at 1080p), the whole You badge and word kept clear
-//   4 pouch       the Tab screen: the first pack cells bracketed "Pouch · kept on bonk", full and empty
+//   4 pouch       the Tab screen: the pouch cells carry the lock mark, full and empty, and a pouch item's card says
+//                 "Kept if bonked" (UI v6 phase 2 replaced the bracket and its words with the mark and the card row)
 //   5 HUD text    the armor badge names its numbers; secondary HUD text at 14 px or more at 1080p
-//   6 loot tag    after onboarding the controls collapse to one line, H brings them back; names on hover
+//   6 loot tag    UI v6 phase 2: no key row and no H help (the card carries the actions); a hovered cell names
+//                 itself on its card, a click pins the card with its buttons
 // node tools/trackbcheck.mjs <out> [--no-assert]   BASE=http://127.0.0.1:5359 (never 5318 or 5340). Exit 1 on a failed check.
 import { chromium } from "playwright-core";
 import { mkdirSync } from "node:fs";
@@ -87,16 +89,24 @@ for (const [W, H] of SIZES) {
   await p.screenshot({ path: `${dir}/5-hud-bottom.jpg`, quality: 90, clip: { x: 0, y: H - Math.round(240 * H / 1080), width: W, height: Math.round(240 * H / 1080) } });
   const hudText = await G(() => {
     const s = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--s")) || 1, px = (sel) => [...document.querySelectorAll(sel)].map((e) => parseFloat(getComputedStyle(e).fontSize) * s);
-    const small = [".h3-badge .k", ".h3-slot.gun .cal", ".h3-slot.gun .n small", ".h3-slot .key", ".h3-q .key", ".h3-wp small"].flatMap(px);
-    return { armor: document.querySelector(".h3-armor")?.textContent.trim().replace(/\s+/g, " "), min: Math.min(...small.map((v) => v / s)) };
+    // UI v6: the slots show icons only (the caliber and rounds are on the ammo pill) and the armor badge left the HUD
+    // (Duckov shows armor in the inventory); the keycaps keep HANDOFF's 13 px
+    const small = [".h3-ammo .c", ".h3-q .band", ".h3-q .n", ".h3-wp small", ".survival-meter b", ".h3-load"].flatMap(px);
+    return { min: Math.min(...small.map((v) => v / s)) };
   });
-  log(!/head \d/.test(hudText.armor) && /crits/.test(hudText.armor) && hudText.min >= 14, `${tag} 5 the armor badge names its numbers; secondary HUD text >= 14 px at 1080p`, JSON.stringify(hudText));
+  log(hudText.min >= 14, `${tag} 5 secondary HUD text >= 14 px at 1080p`, JSON.stringify(hudText));
 
   // ---------------------------------------------------------------- 4 the pouch, 6 the loot tag
   await G(() => { const g = window.__G; window.__ui.clearPack(); g.pack.push(...["golden_banana", "brass_compass", "bandage", "honey_pot"].map(window.__ui.own)); window.__ui.hud.pack(); localStorage.setItem("bv_tag_help_seen", "5"); });
   await p.keyboard.press("Tab"); await p.waitForSelector(".lv"); await shot("4-pouch-full", 600);
-  const pouch = await G(() => { const box = document.querySelector(".lv-me .lv-pouchbox"), cells = [...document.querySelectorAll('.lv-me [data-src^="pack:"], .lv-me .lv-grid .c3')].slice(0, 2); if (!box) return null; const r = box.getBoundingClientRect(), a = cells[0]?.getBoundingClientRect(), z = cells[1]?.getBoundingClientRect(); return { text: box.textContent, covers: !!a && !!z && r.left <= a.left + 2 && r.right >= z.right - 2 }; });
-  log(!!pouch && /kept on bonk/i.test(pouch.text) && pouch.covers, `${tag} 4 the first two pack cells bracketed "Pouch · kept on bonk"`, JSON.stringify(pouch));
+  const pouch = await G(() => {
+    const cells = [...document.querySelectorAll('.lv-me .lv-grid .c6')], marked = cells.map((c) => !!c.querySelector(".lock"));
+    return { pouch: window.__G.pouchSlots, marked: marked.filter(Boolean).length, first: marked.slice(0, window.__G.pouchSlots).every(Boolean) };
+  });
+  await p.locator('.lv-me [data-src="pack:0"]').click(); await p.waitForTimeout(200);
+  const row = await G(() => document.querySelector(".lv-card .facts")?.textContent ?? "");
+  log(pouch.pouch > 0 && pouch.marked === pouch.pouch && pouch.first && /Kept if bonked/.test(row),
+    `${tag} 4 the pouch cells carry the lock mark; a pouch item's card says "Kept if bonked"`, JSON.stringify(pouch));
   await p.keyboard.press("Tab"); await p.waitForTimeout(300);
   await G(() => { window.__ui.clearPack(); window.__ui.hud.pack(); });
   await p.keyboard.press("Tab"); await p.waitForSelector(".lv"); await shot("4b-pouch-empty", 500);
@@ -105,13 +115,14 @@ for (const [W, H] of SIZES) {
   const keys = await G(() => document.querySelectorAll(".lv-keys span").length);
   const cell = await p.locator(".lv-them button[aria-label]").nth(1).boundingBox();
   if (cell) await p.mouse.move(cell.x + cell.width / 2, cell.y + cell.height / 2);
-  await shot("6-loot-tag-collapsed", 400);
-  const nm = await G(() => { const c = document.querySelectorAll(".lv-them button[aria-label]")[1]; const n = c?.querySelector(".nm"); return n ? { name: n.textContent, shown: getComputedStyle(n).opacity === "1" } : null; });
-  log(keys === 2 && !!nm?.shown, `${tag} 6 after onboarding: the key row is one line (${keys} keys), the hovered cell names itself`, JSON.stringify(nm));
-  await p.keyboard.press("h"); await p.waitForTimeout(250); await p.mouse.move(W / 2, H * 0.6); await p.waitForTimeout(200);
-  const keys2 = await G(() => document.querySelectorAll(".lv-keys span").length);
-  log(keys2 >= 5, `${tag} 6 H brings the controls back`, `${keys2} keys`);
-  await shot("6b-loot-tag-help", 300);
+  await shot("6-loot-card-hover", 400);
+  const nm = await G(() => { const c = document.querySelectorAll(".lv-them button[aria-label]")[1]; return { name: c?.getAttribute("aria-label"), card: document.querySelector(".lv-card h3")?.textContent ?? null }; });
+  log(keys === 0 && !!nm.name && nm.name === nm.card, `${tag} 6 no key row; the hovered cell names itself on its card`, JSON.stringify(nm));
+  if (cell) await p.mouse.click(cell.x + cell.width / 2, cell.y + cell.height / 2);
+  await p.waitForTimeout(250);
+  const acts = await G(() => document.querySelectorAll(".lv-card .acts button").length);
+  log(acts >= 1, `${tag} 6 a click pins the card with its buttons`, `${acts} buttons`);
+  await shot("6b-loot-card-pinned", 300);
   await p.keyboard.press("Escape"); await p.waitForTimeout(300);
 
   // ---------------------------------------------------------------- 3 map labels by Palm Edge

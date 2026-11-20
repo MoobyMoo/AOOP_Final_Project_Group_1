@@ -10,9 +10,11 @@ import { recoverSurvival } from "../core/survival";
 import { completeUse, usefulConsumable } from "../core/consumables";
 import { FOODS } from "../core/survival-data";
 import { survivalHtml, updateSurvivalHud } from "../ui/survival-hud";
-import { prefs } from "../ui/settings";
+import { prefs } from "../core/prefs";
+import { bindsTo } from "../core/bindings";
 import { clearCapsules } from "../render/cutout";
 import { heroSilhouette } from "../core/seethrough";
+import { mountScrollCues } from "../ui/scrollcue";
 import { restoreSky } from "../world/buildings";
 import { SUN, BOUNCE } from "../render/stage";
 import { blob, dynamicDecals, setDecalSurface } from "../world/decals";
@@ -217,7 +219,7 @@ export function enterBunker(deploy: (req: DeployRequest) => void, mirror: () => 
   pp.set(SPAWN.x, 0, SPAWN.z); vel.set(0, 0, 0); face = 0; G.rig.root.position.copy(pp);
   if (pod) { pod.door.rotation.y = POD_DOOR_OPEN; pod.gauge.rotation.z = POD_GAUGE_REST; }
   sync(); drawHud(); checkWagerWin(); // a won wager counts for Sal's "A Hedge Is Not a Betrayal" (story/vault.ts)
-  if (summary) showPanel(summary, "result");
+  if (summary) showPanel(summary, "result v6");
 }
 export function leaveBunker() {
   finishArrival(); // a scene still playing is marked seen
@@ -237,8 +239,8 @@ export function leaveBunker() {
 function drawHud() {
   const ui = document.getElementById("ui")!; ui.innerHTML = `<div class="home-top"><div class="place"><b>The Vault</b><span>Under Exile Beach</span></div><span class="home-chips">${titleChipHtml()}<span class="home-stash num" title="Stash slots used">Stash <b>${stashUsed(G.save)}</b>/${stashCapacity(G.save)}</span><span class="home-money">🍌 <b>${G.save.money}</b></span></span></div><div class="hud-prompt" id="hp"></div>
     ${marketBoardHtml()}
-    <div class="home-supplies"><div class="survival-hud">${survivalHtml()}</div>
-    <button data-supplies>Prepare supplies</button></div>
+    <div class="home-right"><div class="home-supplies"><div class="survival-hud">${survivalHtml()}</div>
+    <button data-supplies>Prepare supplies</button></div></div>
     <div class="home-hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk &nbsp;<kbd>E</kbd> use &nbsp;<kbd>B</kbd> build</div>`;
   ui.querySelector("[data-supplies]")?.addEventListener("click", () => {
     showPanel(suppliesHtml(G.save, !!G.useItem), "supplies");
@@ -252,12 +254,17 @@ function showPanel(html: string, cls = "") {
   closePanel();
   panel = document.createElement("div");
   panel.className = "panel " + cls;
-  const body = cls === "result" ? html : BRK + html.replace("</header>", `</header><div class="tie"></div>`);
-  panel.innerHTML = body + `<div class="foot"><kbd>E</kbd> or <kbd>Esc</kbd> to close</div>`;
+  // UI v6 screens (dialogue, job log, payout slip) bring their own layer and need no frame or "Esc to close" line;
+  // the station plates keep the ui3 frame until phase 3
+  const v6 = /\bv6\b/.test(cls);
+  const body = v6 ? html : BRK + html.replace("</header>", `</header><div class="tie"></div>`);
+  panel.innerHTML = body + (v6 ? "" : `<div class="foot"><kbd>E</kbd> or <kbd>Esc</kbd> to close</div>`);
   document.getElementById("ui")!.appendChild(panel);
   panel.style.pointerEvents = "auto";
   panel.querySelectorAll<HTMLButtonElement>("button[data-a]").forEach((b) => b.onclick = () => act(b.dataset.a!));
+  panel.querySelectorAll<HTMLButtonElement>("button[data-close]").forEach((b) => b.onclick = () => { closePanel(); sfx("ui"); });
   mountDialogue(panel); // the giver's lines, a page at a time (story/typewriter.ts)
+  mountScrollCues(panel); // a side panel taller than the screen says it scrolls (ui/scrollcue.ts)
 }
 function closePanel() { const part = panel?.classList.contains("qlog") ? (panel.dataset.part as "jobs" | "notes" | undefined) ?? "jobs" : null; panel?.remove(); panel = null; closeLoot(); if (part) menuClosed(part); }
 function openBuildMode() {
@@ -270,21 +277,29 @@ let trackT = 0;
 function trackerTick(dt: number) {
   if ((trackT -= dt) > 0) return; trackT = 0.25;
   const ui = document.getElementById("ui"); if (!ui) return;
-  let el = ui.querySelector<HTMLElement>(":scope > .q3-track");
+  // the tracker stacks under the supplies in the vault's right column, so the two can never overlap (UI v6 phase 2:
+  // the owner's vault capture had "Seed Lanterns 0/2" drawn over the rings and "Prepare supplies")
+  const column = ui.querySelector<HTMLElement>(":scope > .home-right") ?? ui;
+  let el = column.querySelector<HTMLElement>(":scope > .q3-track");
   const html = trackerHtml(G.save, homeCtx());
-  if (!el) { el = document.createElement("div"); el.className = "q3-track home"; ui.appendChild(el); }
+  if (!el) { el = document.createElement("div"); el.className = "q3-track home"; column.appendChild(el); }
   if (el.innerHTML !== html) el.innerHTML = html; el.style.display = html ? "" : "none";
 }
-// Tab or J: the job log (the raid's Tab screen shows the same log beside your pack)
+// Job log (Tab by default; the raid's Tab screen shows the same log beside your pack). J used to open it too, but J is
+// also Shoot's alternate, so it now belongs to Shoot alone (UI v6 build)
 addEventListener("keydown", (e) => {
-  const k = e.key.toLowerCase();
-  if ((k !== "tab" && k !== "j") || e.repeat || G.scene !== "bunker" || G.bot || launching || buildOpen() || lootOpen()) return;
-  if (arrivalPlaying()) return; // the job log waits for a move-in scene
-  e.preventDefault();
-  if (panel?.classList.contains("qlog")) { closePanel(); sfx("ui"); } else if (!panel) { openQuestLog(); sfx("ui"); }
+  if (!bindsTo(e.code, "jobs") || e.repeat) return;
+  if (toggleJobLog()) e.preventDefault();
 });
+/** Tab, or the pad's View (stepBunker): the job log opens, or closes if it is open. False when it can't now */
+function toggleJobLog() {
+  if (G.scene !== "bunker" || G.bot || launching || buildOpen() || lootOpen()) return false;
+  if (arrivalPlaying()) return false; // the job log waits for a move-in scene
+  if (panel?.classList.contains("qlog")) { closePanel(); sfx("ui"); } else if (!panel) { openQuestLog(); sfx("ui"); }
+  return true;
+}
 addEventListener("keydown", (e) => {
-  if (e.key.toLowerCase() !== "b" || e.repeat || G.scene !== "bunker" || G.bot || launching) return;
+  if (!bindsTo(e.code, "build") || e.repeat || G.scene !== "bunker" || G.bot || launching) return;
   if (arrivalPlaying()) return; // someone is moving in: build mode waits for the scene (it would freeze it)
   if (buildOpen()) closeBuild(); else if (!panel && !lootOpen()) openBuildMode();
 });
@@ -352,7 +367,8 @@ export function stepBunker(dt: number) {
   if (buildOpen()) { stepBuild(dt); tutorialHome(dt, 0, { sprint: false, roll: false }, tutTargets(), true); return; }
   if (lootOpen() || lootSwallowsInteract()) return; // the locker (ui/lootview.ts) owns Esc and E while open
   if (document.querySelector("#ui > .ov3")) return; // a roll or a lockbox reveal owns the keys (home/econ-ui.ts)
-  if (panel) { stepNpcs(dt, pp, true); tutorialHome(dt, 0, { sprint: false, roll: false }, tutTargets(), true); if (i.esc || i.interact) { closePanel(); sfx("ui"); } return; }
+  if (i.jobs) toggleJobLog();
+  if (panel) { stepNpcs(dt, pp, true); tutorialHome(dt, 0, { sprint: false, roll: false }, tutTargets(), true); if (i.esc || (i.interact && !G.input.nav.confirm)) { closePanel(); sfx("ui"); } return; } // the pad's A presses the panel's buttons (ui/menunav.ts)
   tutorialCheck(); // pay a finished step first, so Barney's panel opens on the newest lines, not a stale step
   if (barneyPending().length) { const lines = barneyPending(); clearBarneyPending(); openNpc("barney", lines); return; } // Barney has something to say (story/tutorial.ts)
   if (arrivalPlaying()) return stepArrival(dt); // someone is moving in (story/vault.ts)
@@ -474,15 +490,18 @@ function shopPrice(id: string) { return Math.max(40, Math.round(itemDef(id).valu
 function salShopHtml() {
   const sv = G.save;
   if (!sv.salMovedIn) return "";
-  return `<h4>Sal's shop <span class="q3-dim">cash only</span></h4><div class="rows">
+  // UI v6 phase 2 (less text): each row's small line says only what the item does
+  const food = (t: string) => [FOODS[t].energy ? `Energy +${FOODS[t].energy}` : "", FOODS[t].water ? `water +${FOODS[t].water}` : ""]
+    .filter(Boolean).join(", ");
+  return `<h4>Sal's shop</h4><div class="rows">
     ${["banana", "coconut"].map(type => `<div class="row"><b>${itemDef(type).name}</b>` +
-      `<small>Energy +${FOODS[type].energy}, water +${FOODS[type].water}. Real owned food.</small>` +
+      `<small>${food(type)}</small>` +
       `<button class="act" data-a="food:buy:${type}">🍌 ${FOODS[type].price}</button></div>`).join("")}
-    <div class="row"><b>8 rounds of .45</b><small>You carry ${sv.ammo.ammo45} rounds of .45 into the next raid${sv.ammo.ammo_rifle + sv.ammo.ammo_shell + sv.ammo.ammo_sniper ? ` (plus ${sv.ammo.ammo_rifle} rifle, ${sv.ammo.ammo_shell} shells, ${sv.ammo.ammo_sniper} sniper)` : ""}.</small><button class="act" data-a="buyAmmo">🍌 ${PRICES.ammo8}</button></div>
-    <div class="row"><b>Banana-leaf bandage</b><small>Heals 15, quick to use</small><button class="act" data-a="buyBandage">🍌 ${PRICES.bandage}</button></div>
-    <div class="row"><b>Banana smoothie</b><small>Heals 40, slow to drink</small><button class="act" data-a="buySmoothie">🍌 ${PRICES.smoothie}</button></div>
+    <div class="row"><b>8 rounds of .45</b><small>You have ${sv.ammo.ammo45}</small><button class="act" data-a="buyAmmo">🍌 ${PRICES.ammo8}</button></div>
+    <div class="row"><b>Banana-leaf bandage</b><small>Heals 15, quick</small><button class="act" data-a="buyBandage">🍌 ${PRICES.bandage}</button></div>
+    <div class="row"><b>Banana smoothie</b><small>Heals 40, slow</small><button class="act" data-a="buySmoothie">🍌 ${PRICES.smoothie}</button></div>
     ${STOCK.map((r) => unlocked(sv, r.key) ? `<div class="row"><b>${iconHtml(r.item, 26)} ${r.name}</b><small>${r.small}</small><button class="act" data-a="buyStock:${r.item}">🍌 ${r.price}</button></div>` : "").join("")}</div>
-    ${STOCK.some((r) => !unlocked(sv, r.key)) ? `<div class="dim" style="margin-top:8px">More stock arrives as you finish jobs.</div>` : ""}`;
+    ${STOCK.some((r) => !unlocked(sv, r.key)) ? `<div class="dim" style="margin-top:8px">More stock after jobs</div>` : ""}`;
 }
 function craftHtml(at: "med" | "press") {
   const sv = G.save, recipes = recipesAt(sv, at); // a levelled-up recipe replaces the one it improves

@@ -2,6 +2,7 @@
 // Rules from research/idle-arcade + research/game-feel: transfers fly on quadratic arcs (<0.22 s),
 // landings squash, nothing moves linearly.
 import * as THREE from "three";
+import { claimLabel, newLabelBox, placeLabel, releaseLabel, type LabelBox } from "./game/ui/labelstack";
 
 type Tw = { t: number; d: number; delay: number; f: (k: number) => void; done?: () => void };
 const tweens: Tw[] = [];
@@ -32,11 +33,15 @@ export function updateFx(dt: number) {
   }
   for (let i = floaters.length - 1; i >= 0; i--) {
     const f = floaters[i]; f.t += dt; f.pos.y += dt * 1.4;
-    const s = f.pos.clone().project(camera);
-    f.el.style.left = (s.x * 0.5 + 0.5) * innerWidth + f.dx + "px";
-    f.el.style.top = (-s.y * 0.5 + 0.5) * innerHeight + f.dy + "px";
+    const s = floatScratch.copy(f.pos).project(camera);
+    // transform only (no layout per frame): UI v6 feel rule
+    const x = (s.x * 0.5 + 0.5) * innerWidth + f.dx, y0 = (-s.y * 0.5 + 0.5) * innerHeight + f.dy;
+    // its size is read once, on its first frame; after that it stacks clear of older labels (ui/labelstack.ts)
+    if (!f.box.live) claimLabel(f.box, x, y0, f.el.offsetWidth, f.el.offsetHeight);
+    const y = placeLabel(f.box, x, y0, dt);
+    f.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;
     f.el.style.opacity = String(1 - easeOut(Math.max(0, f.t - 0.55) / 0.5));
-    if (f.t > 1.05) { f.el.remove(); floaters.splice(i, 1); }
+    if (f.t > 1.05) { f.el.remove(); releaseLabel(f.box); floaters.splice(i, 1); }
   }
 }
 
@@ -88,14 +93,30 @@ export function burst(at: THREE.Vector3, n: number, color: string, power = 1, si
   }
 }
 
-const floaters: { el: HTMLDivElement; pos: THREE.Vector3; t: number; dx: number; dy: number }[] = [];
+const floaters: { el: HTMLDivElement; pos: THREE.Vector3; t: number; dx: number; dy: number; box: LabelBox }[] = [];
+const floatScratch = new THREE.Vector3();
+/** the floaters wear a dark ink stroke, so a dark fill (the old default brown, the lilac "skrrt") would vanish into it:
+ *  lift any dark colour 60% toward white, keeping its hue */
+function inkable(color: string) {
+  const m = /^#([0-9a-f]{6})$/i.exec(color);
+  if (!m) return color;
+  const v = parseInt(m[1], 16), rgb = [v >> 16, (v >> 8) & 255, v & 255];
+  const lum = (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255;
+  if (lum >= 0.45) return color;
+  return `rgb(${rgb.map((c) => Math.round(c + (255 - c) * 0.6)).join(",")})`;
+}
 /** rising text at a world point. dx/dy shift it in screen pixels, so a number can keep clear of whatever else is
  *  anchored at the same point (enemy health bar, alert badge) at any zoom */
 export function floatText(text: string, at: THREE.Vector3, color = "#2a1a12", size = 22, dx = 0, dy = 0) {
   const el = document.createElement("div");
   el.className = "floater";
-  el.textContent = text;
-  el.style.color = color; el.style.fontSize = size + "px";
+  const word = document.createElement("i");
+  word.textContent = text;
+  // a comic tilt each way (mockup "Fight": -7 to +6 deg); cosmetic randomness stays on Math.random (CODE_STANDARDS 6)
+  word.style.setProperty("--tilt", `${(Math.random() * 12 - 6).toFixed(1)}deg`);
+  el.appendChild(word);
+  el.style.color = inkable(color); el.style.fontSize = size + "px";
+  el.style.transform = "translate(-9999px,0)";
   document.body.appendChild(el);
-  floaters.push({ el, pos: at.clone(), t: 0, dx, dy });
+  floaters.push({ el, pos: at.clone(), t: 0, dx, dy, box: newLabelBox() });
 }

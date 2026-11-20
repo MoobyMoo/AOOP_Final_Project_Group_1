@@ -79,11 +79,10 @@ await p.waitForTimeout(1200);
 // ---- the safer first raid and the controls card
 { const r = await G(() => { const pp = window.__G.pp; const near = window.__G.enemies.filter((e) => !e.fauna && !e.down && Math.hypot(e.p.x - pp.x, e.p.z - pp.z) < 45); return { n: near.length, kinds: near.map((e) => e.kind) }; });
   log(r.n <= 1 && r.kinds.every((k) => k === "wild" || k === "bandit"), "near the spawn: at most one monkey, unarmed", JSON.stringify(r)); }
-log(await G(() => !document.querySelector(".h3-help")?.classList.contains("gone")), "the controls card is up on the first raid");
-await p.keyboard.press("o"); await p.waitForTimeout(250);
-log(await G(() => document.querySelector(".h3-help")?.classList.contains("gone") && !document.querySelector(".h3-ctltag")?.classList.contains("gone")), "O hides it; the Controls [O] tag stays");
-await p.keyboard.press("o"); await p.waitForTimeout(250);
-log(await G(() => !document.querySelector(".h3-help")?.classList.contains("gone")), "O brings it back");
+// UI v6 (STATUS 2026-11-19): no key list on the HUD; Barney's tip names the one key the step needs, from the bindings
+log(await G(() => !document.querySelector(".h3-help, .h3-ctltag")), "no key list on the first raid");
+log(await until(() => !!document.querySelector(".tut3.on .kc[data-cap]"), null, 4000), "Barney's tip carries the step's keycap",
+  await G(() => document.querySelector(".tut3")?.textContent));
 // Dial waits for a lull. Step out of the spawn fight before waiting for the tutorial card to clear.
 const listeningSpot = await G(() => {
   const { G: game, walkable, path } = window.__g;
@@ -101,7 +100,6 @@ log(await until(() => !document.querySelector(".tut3.on")
   && /Barney says he's proud/.test(document.querySelector(".h3-toast.on")?.textContent ?? ""), null, 33000),
   "Dial echoes the step after the card", await G(() => document.querySelector(".h3-toast")?.textContent));
 await shot("t04-raid-crate-step", 0);
-await p.keyboard.press("o"); await p.waitForTimeout(200);
 
 // ---- 3 crate: E, the search, take
 const crate = await G(() => { const c = window.__G.crates.find((q) => q.label === "Barney's crate"); return c ? { x: c.x, z: c.z } : null; });
@@ -229,7 +227,7 @@ await shot("t14b-sal-arrives", 0);
 log(await until(() => !window.__g.home.arriving(), null, 20000), "and ends");
 log(await G(() => !!window.__G.stage.scene.getObjectByName("plant_newspaper")?.parent),
   "his newspaper lies on his desk");
-await p.keyboard.press("j"); await p.waitForSelector(".panel.qlog");
+await p.keyboard.press("Tab"); await p.waitForSelector(".panel.qlog"); // the job log: Tab (J is Shoot's alternate only)
 await p.click('.mb3 button[data-tab="notes"]').catch(() => {}); await p.waitForTimeout(300);
 log(/Barney's ledger/.test(await p.locator(".panel.qlog").innerText()), "his ledger of island tips is in Notes");
 await shot("t15-ledger"); await closePanels();

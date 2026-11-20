@@ -65,10 +65,10 @@ async function run(w, h) {
   // ---- 2 move loot between panels
   await task("2 move loot (drag both ways, take all)", async () => {
     await G(() => window.__ui.body(["bandage", "brass_compass", "ammo45", "coconut", "peel_jacket#64"]));
-    await p.waitForSelector(".lv-them .c3.unk");
-    const unknownAtOpen = await p.locator(".lv-them .c3.unk").count();
+    await p.waitForSelector(".lv-them .c6.unk");
+    const unknownAtOpen = await p.locator(".lv-them .c6.unk").count();
     if (unknownAtOpen < 1) return "nothing was hidden at open";
-    if (!(await p.locator(".lv-them .c3.scan .ring").count())) return "no search ring";
+    if (!(await p.locator(".lv-them .c6.scan .ring").count())) return "no search ring";
     if (!(await until(() => window.__ui.lootDebug().them[0] !== "?", null, 4000))) return "first item never revealed";
     const before = await G(() => window.__G.pack.length);
     const bandages = await G(() =>
@@ -181,17 +181,19 @@ async function run(w, h) {
     await G(() => { const g = window.__G; window.__ui.clearPack(); for (const k of Object.keys(g.save.guns[0].atts)) window.__gunStats.unfit(k, 0); window.__ui.hud.pack(); window.__ui.crate("weapon", ["att_sight_2x"]); });
     if (!(await until(() => window.__ui.lootDebug().them.includes("att_sight_2x"), null, 9000))) return "the scope was never revealed";
     const z0 = await G(() => window.__gunStats.GUN.adsDist);
-    await drag('.lv-them button[aria-label="Lookout 2x Scope"]', '.lv-me [data-src="att:0.sight"]');
+    // UI v6: a gun's attachment slots sit on its card (Duckov shows a gun's slots in its details): pin gun 1 first
+    await click('.lv-me [data-src="gun:0"]'); await p.waitForTimeout(150);
+    await drag('.lv-them button[aria-label="Lookout 2x Scope"]', '.lv-tagwrap [data-src="att:0.sight"]');
     if (!(await until(() => window.__ui.itemType(window.__G.save.guns[0].atts.sight ?? "") === "att_sight_2x", null, 1500))) return "dragging onto the sight slot did not fit it";
     const z1 = await G(() => window.__gunStats.GUN.adsDist);
     const lines = await p.locator(".lv-tagwrap .does.stats").innerText();
     if (!/Aim zoom \+72%/.test(lines)) return `tag lines: ${lines.replace(/\n/g, " | ")}`;
-    if (!(await p.locator('.lv-me [data-src="att:0.sight"] img, .lv-me [data-src="att:0.sight"] .emo').count())) return "slot not redrawn";
-    await dbl('.lv-me [data-src="att:0.sight"]');
+    if (!(await p.locator('.lv-tagwrap [data-src="att:0.sight"] img, .lv-tagwrap [data-src="att:0.sight"] .emo').count())) return "slot not redrawn";
+    await dbl('.lv-tagwrap [data-src="att:0.sight"]');
     if (!(await until(() => window.__G.save.guns[0].atts.sight === null && window.__G.pack.some((i) => window.__ui.itemType(i) === "att_sight_2x"), null, 1500))) return "double-clicking the slot did not take it off";
     await dbl(cell("me", "Lookout 2x Scope"));
     if (!(await until(() => window.__ui.itemType(window.__G.save.guns[0].atts.sight ?? "") === "att_sight_2x" && !window.__G.pack.some((i) => window.__ui.itemType(i) === "att_sight_2x"), null, 1500))) return "double-clicking it in the pack did not fit it";
-    await drag('.lv-me [data-src="att:0.sight"]', '.lv-me .lv-grid');
+    await drag('.lv-tagwrap [data-src="att:0.sight"]', '.lv-me .lv-grid');
     if (!(await until(() => window.__G.save.guns[0].atts.sight === null && window.__G.pack.some((i) => window.__ui.itemType(i) === "att_sight_2x"), null, 1500))) return "dragging it off did not remove it";
     return `aim zoom x${z0.toFixed(2)} -> x${z1.toFixed(2)}; ${lines.replace(/\n/g, ", ")}`;
   });
@@ -202,12 +204,12 @@ async function run(w, h) {
     if (!(await until(() => window.__ui.lootDebug().them.includes("contraband_carbine"), null, 12000))) throw new Error("the carbine was never revealed");
     await drag('.lv-them button[aria-label="Contraband Carbine"]', '.lv-me [data-src="gun:1"]');
     if (!(await until(() => window.__ui.itemType(window.__G.save.guns[1]?.inst ?? "") === "contraband_carbine", null, 1500))) throw new Error("dragging onto gun 2 did not slot it");
-    if (!(await p.locator('.lv-me [data-src="gun:1"] .nm').innerText()).includes("Contraband")) throw new Error("gun 2 card not redrawn");
-    const atts = await p.locator('.lv-me .lv-gunrow:nth-child(2) .a3').count();
-    if (atts !== 6) throw new Error(`the carbine's row shows ${atts} attachment slots, expected 6`);
+    if (!(await p.locator('.lv-me [data-src="gun:1"]').getAttribute("aria-label")).includes("Contraband")) throw new Error("gun 2 card not redrawn");
     await click('.lv-me [data-src="gun:1"]'); await p.waitForTimeout(200);
-    const fitTag = await G(() => { const t = document.querySelector(".lv-tagwrap .tag3").getBoundingClientRect(), k = document.querySelector(".lv-keys span").getBoundingClientRect(); return { ok: t.bottom <= k.top + 1, t: t.bottom, k: k.top }; });
-    if (!fitTag.ok) throw new Error(`the gun tag runs into the key bar: ${JSON.stringify(fitTag)}`);
+    const atts = await p.locator('.lv-tagwrap .c6.part').count();
+    if (atts !== 6) throw new Error(`the carbine's card shows ${atts} attachment slots, expected 6`);
+    const fitTag = await G(() => { const t = document.querySelector(".lv-tagwrap .lv-card").getBoundingClientRect(), k = document.querySelector(".lv-hot").getBoundingClientRect(); return { ok: t.bottom <= innerHeight && (t.bottom <= k.top + 1 || t.right <= k.left || t.left >= k.right), t: t.bottom, k: k.top }; });
+    if (!fitTag.ok) throw new Error(`the gun card runs off screen or into the hotbar: ${JSON.stringify(fitTag)}`);
     await closeAll();
     await p.keyboard.press("2");
     if (!(await until(() => window.__G.slot === 1, null, 1000))) throw new Error("2 did not draw gun 2");
@@ -219,7 +221,7 @@ async function run(w, h) {
     const cap1 = await p.locator(".h3-ammo .c").innerText();
     const c = await center("#ui canvas, canvas"); await p.mouse.move(c.x, c.y); await p.mouse.wheel(0, 120);
     if (!(await until(() => window.__G.slot === 1, null, 1500))) throw new Error("the wheel did not cycle");
-    if (!/RIFLE/.test(cap2) || !/\.45/.test(cap1)) throw new Error(`ammo block captions: gun 2 "${cap2}", gun 1 "${cap1}"`);
+    if (!/rifle/i.test(cap2) || !/\.45/.test(cap1)) throw new Error(`ammo block captions: gun 2 "${cap2}", gun 1 "${cap1}"`);
     return `draw lock seen: ${drawing}; captions "${cap2}" / "${cap1}"`;
   });
   // ---- 7 reload uses the right caliber
@@ -280,8 +282,9 @@ async function run(w, h) {
   });
   await task("no overlap between panels and the tag", async () => {
     await G(() => window.__ui.body()); await until(() => window.__ui.lootDebug().them[0] !== "?", null, 4000); await click('.lv-them [data-src="them:0"]'); await p.waitForTimeout(200);
-    const r = await G(() => { const q = (s) => document.querySelector(s).getBoundingClientRect(); const a = q(".lv-me"), t = q(".lv-tagwrap .tag3"), z = q(".lv-them"), k = q(".lv-keys span");
-      return { ok: a.right <= t.left && t.right <= z.left && t.bottom <= k.top && z.bottom <= innerHeight && a.top >= 0, a: [a.left, a.right], t: [t.left, t.right, t.bottom], z: [z.left, z.right], k: k.top }; });
+    const r = await G(() => { const q = (s) => document.querySelector(s).getBoundingClientRect(); const a = q(".lv-me"), t = q(".lv-tagwrap .lv-card"), z = q(".lv-them .lv-box"), k = q(".lv-hot");
+      const clearOfHot = t.bottom <= k.top || t.right <= k.left || t.left >= k.right;
+      return { ok: a.right <= t.left && t.right <= z.left && clearOfHot && t.bottom <= innerHeight && z.bottom <= innerHeight && a.top >= 0, a: [a.left, a.right], t: [t.left, t.right, t.bottom], z: [z.left, z.right], k: k.top }; });
     return r.ok || JSON.stringify(r);
   });
   if (errs.length) { console.log("page errors:", errs.slice(0, 3)); failed++; }

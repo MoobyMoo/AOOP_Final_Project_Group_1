@@ -11,6 +11,7 @@
 import * as THREE from "three";
 import { G } from "../core/state";
 import { sfx } from "../core/audio";
+import { claimLabel, newLabelBox, placeLabel, releaseLabel, type LabelBox } from "../ui/labelstack";
 
 export type HitKind = "hit" | "crit" | "kill" | "critKill";
 const LIFE = 0.9, POP = 0.15, FADE = 0.45, SPEED = 6, GRAV = -10, POP0 = 1.87, CRIT_SIZE = 1.2, BASE_PX = 21, N = 24;
@@ -33,7 +34,12 @@ const CSS = `
 .hitmark.kill i{background:#ff6b57;height:10px;width:4px}
 .hitmark.critKill i{background:#ff6b57;height:11px;width:4px}.hitmark.critKill b{display:block}.hitmark.critKill u{display:block}
 `;
-type Num = { el: HTMLDivElement; t: number; p: THREE.Vector3; v: THREE.Vector3; size: number; live: boolean };
+type Num = {
+  el: HTMLDivElement; t: number; p: THREE.Vector3; v: THREE.Vector3; size: number; live: boolean; box: LabelBox;
+  digits: number;
+};
+/** the drawn size of a number at rest (ui/v6.css: Lilita One 26 px, crits 30 px, a 6 px ink stroke), for stacking */
+const NUM_PX = 26, CRIT_PX = 30, GLYPH_W = 0.62, STROKE = 8;
 const nums: Num[] = [];
 let mark: HTMLDivElement | null = null, markKind: HitKind = "hit", built = false, ring = 0;
 const proj = new THREE.Vector3();
@@ -47,7 +53,9 @@ function build() {
   const st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st);
   for (let i = 0; i < N; i++) {
     const el = document.createElement("div"); el.className = "dmgnum"; el.appendChild(document.createElement("b")); document.body.appendChild(el);
-    nums.push({ el, t: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), size: 1, live: false });
+    nums.push({
+      el, t: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), size: 1, live: false, box: newLabelBox(), digits: 1,
+    });
   }
   mark = document.createElement("div"); mark.className = "hitmark"; mark.innerHTML = "<i></i><i></i><i></i><i></i><b></b><u></u>"; document.body.appendChild(mark);
 }
@@ -60,11 +68,16 @@ export function damageNumber(n: number, at: THREE.Vector3, crit: boolean) {
   const ax = (G.rng() - 0.5) * 2 * 10 * Math.PI / 180, az = (G.rng() - 0.5) * 2 * 10 * Math.PI / 180; // +-10 deg in X and Z
   k.v.set(Math.sin(az) * SPEED, Math.cos(ax) * Math.cos(az) * SPEED, Math.sin(ax) * SPEED);
   k.el.className = crit ? "dmgnum crit" : "dmgnum"; (k.el.firstChild as HTMLElement).textContent = String(n); k.el.style.display = "block";
-  place(k);
-}
-function place(k: Num) {
+  k.digits = String(n).length;
   proj.copy(k.p).project(G.stage.camera);
-  const x = (proj.x * 0.5 + 0.5) * innerWidth, y = (-proj.y * 0.5 + 0.5) * innerHeight;
+  const px = crit ? CRIT_PX : NUM_PX;
+  claimLabel(k.box, (proj.x * 0.5 + 0.5) * innerWidth, (-proj.y * 0.5 + 0.5) * innerHeight,
+    k.digits * px * GLYPH_W + STROKE, px + STROKE);
+  place(k, 0);
+}
+function place(k: Num, dt: number) {
+  proj.copy(k.p).project(G.stage.camera);
+  const x = (proj.x * 0.5 + 0.5) * innerWidth, y = placeLabel(k.box, x, (-proj.y * 0.5 + 0.5) * innerHeight, dt);
   const pop = k.t < POP ? POP0 + (1 - POP0) * (k.t / POP) : 1, a = k.t <= LIFE - FADE ? 1 : Math.max(0, (LIFE - k.t) / FADE);
   k.el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) translate(-50%,-50%) scale(${(pop * k.size).toFixed(3)})`;
   k.el.style.opacity = a.toFixed(3);
@@ -98,10 +111,18 @@ export function updateFeedback(dt: number) {
   if (!built) return;
   for (const k of nums) {
     if (!k.live) continue;
-    k.t += dt; if (k.t >= LIFE) { k.live = false; k.el.style.display = "none"; continue; }
-    k.v.y += GRAV * dt; k.p.addScaledVector(k.v, dt); place(k);
+    k.t += dt; if (k.t >= LIFE) { k.live = false; k.el.style.display = "none"; releaseLabel(k.box); continue; }
+    k.v.y += GRAV * dt; k.p.addScaledVector(k.v, dt); place(k, dt);
   }
   if (markT < 2) { markT += dt; placeMark(); }
 }
 /** raid end / scene change: hide everything */
-export function clearFeedback() { for (const k of nums) { k.live = false; k.el.style.display = "none"; } markT = 9; if (mark) mark.style.opacity = "0"; }
+export function clearFeedback() {
+  for (const k of nums) {
+    k.live = false;
+    k.el.style.display = "none";
+    releaseLabel(k.box);
+  }
+  markT = 9;
+  if (mark) mark.style.opacity = "0";
+}
