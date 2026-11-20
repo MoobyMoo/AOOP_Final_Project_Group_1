@@ -132,7 +132,7 @@ export function preloadGroundItems(base = `${import.meta.env.BASE_URL}models/ite
 const PX = new Map<unknown, { d: Uint8ClampedArray; w: number; h: number } | null>();
 function pixels(img: unknown) {
   if (PX.has(img)) return PX.get(img)!;
-  let out: { d: Uint8ClampedArray; w: number; h: number } | null = null;
+  let out: { d: Uint8ClampedArray; w: number; h: number } | null;
   try {
     const im = img as { width: number; height: number },
       c = document.createElement("canvas");

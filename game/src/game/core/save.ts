@@ -379,7 +379,9 @@ export function load(profile: ProfileId = LOCAL_PROFILE): SaveV1 {
       return commitSave(refunded, profile);
     }
     if (JSON.stringify(next) !== raw) return commitSave(next, profile);
-  } catch {}
+  } catch {
+    // storage may be unavailable or full; return the migrated save in memory
+  }
   return next;
 }
 
@@ -404,7 +406,9 @@ export function reset(): SaveV1 {
   const value = identifySave(fresh());
   try {
     globalThis.localStorage.removeItem(profileKey());
-  } catch {}
+  } catch {
+    // ignore storage errors when clearing
+  }
   save(value);
   return value;
 }

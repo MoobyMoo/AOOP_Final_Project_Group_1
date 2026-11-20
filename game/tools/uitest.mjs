@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- standalone Playwright UI v6 end-to-end test */
 // UI usability check (G1.5 row 24): the four first-time tasks, done with real mouse and keys on the built game, each
 // timed and asserted. Setup (stocking the pack, opening a container) uses the ?dev hooks in src/game/ui/devhooks.ts
 // because the world's E-opens-the-loot-screen wiring is the world worker's; every task step itself is real input.

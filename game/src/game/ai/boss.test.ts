@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- flat unit test suite */
 // Foreman Knucklebark's brain (ai/boss.ts): npm run test:boss. Pure, no world: telegraphs come before hits, every
 // attack has a recovery, the pattern is learnable, phases fire once each, stuns and the stagger meter work, once he
 // has seen you he hunts you for the raid (and keeps his crates in his yard), escorts never overlap a telegraph, and

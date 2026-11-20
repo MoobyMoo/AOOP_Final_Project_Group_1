@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- standalone Playwright gamepad end-to-end test */
 // Controller support, end to end with a shimmed gamepad (PLAN: "Controller support is in the demo"; UI v6 phase 1).
 // navigator.getGamepads is replaced before the game loads, so the game reads a W3C standard-mapping pad that this
 // script moves: sticks, triggers, buttons. Checks: device switching (keycaps -> Xbox glyphs), analog movement, no drift

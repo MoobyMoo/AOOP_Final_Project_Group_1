@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- flat economy property test suite */
 // Property tests for the Progression v0.2 economy (run by npm run test:settlement, after its localStorage stub). Every
 // operation runs on real saves through Sol's settlement and is checked two ways:
 //   items   owned identities before - what left + what arrived = owned identities after (no item made or lost)

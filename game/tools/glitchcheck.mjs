@@ -1,7 +1,7 @@
 // Glitch hunt driver (G1.5-12). Runs src/game/dev/glitch.ts in the built game and writes the findings, then crops
 // every bug/visible finding (or the spots given with --at) at the default camera and a close one.
 //   node tools/glitchcheck.mjs [--base http://127.0.0.1:5344] [--out /tmp/bv-gh/glitch] [--seed 4242] [--crops 60]
-//                              [--no-assets] [--no-crops] [--at "name:x,z;name2:x,z"] [--min visible|minor|bug] [--cols]
+//                             [--no-assets] [--no-crops] [--at "name:x,z;name2:x,z"] [--min visible|minor|bug] [--cols]
 // --cols draws every movement collider as a red outline on the crops.
 // BASE env works too. Never port 5318 (Moo's server) or 5340. Exit code 1 when a bug-level finding is left.
 import { chromium } from "playwright-core";

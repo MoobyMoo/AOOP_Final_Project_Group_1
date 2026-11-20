@@ -3,9 +3,9 @@
 // Uncapped frame rate (no vsync), 1920x1080. The hero sprints in a straight line across Exile Beach; every drawn frame
 // (G.stage.render wrapped in the page, after the camera and the interpolation are applied) records where a fixed world
 // point lands on screen, stamped with that frame's requestAnimationFrame time (the time the frame is meant for; an
-// init script wraps rAF so scheduling noise inside the frame does not count). While the hero runs at a steady speed that
-// point should scroll at a steady speed. jitterPxS = RMS of each frame's screen speed (px/s) minus the 9-frame moving
-// median around it, over the steady middle of the run: frame-to-frame unevenness, not the camera's slow ease.
+// init script wraps rAF so scheduling noise inside the frame does not count). While the hero runs at a steady speed,
+// that point should scroll at a steady speed. jitterPxS = RMS of each frame's screen speed (px/s) minus the 9-frame
+// moving median around it, over the steady middle of the run: frame-to-frame unevenness, not the camera's slow ease.
 // Also reported: the global std dev of the speed, the mean scroll speed, frame count and median frame time.
 import { chromium } from "playwright-core";
 const RUNS = Number(process.argv[2] ?? 3);

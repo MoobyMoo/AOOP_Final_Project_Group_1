@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- standalone Playwright gun feel test and capture harness */
 // Gun-handling checks (scatter, recoil, ADS, ?tune, the Esc settings plate): real mouse and keys on the built game,
 // numbers read from the page (combat/handling.ts __gun, core/raid.ts __cam, core/tune.ts __tune), crops saved.
 //   node tools/gunfeel.mjs <outdir> [scenario,...]     BASE=http://127.0.0.1:5356 (never 5318 or 5340)

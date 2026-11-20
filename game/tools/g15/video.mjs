@@ -1,12 +1,13 @@
+/* eslint-disable max-lines -- standalone G1.5 council video capture script */
 // G1.5 council videos: real-time clips (ts=1) recorded through the CDP screencast, assembled with the system ffmpeg
 // into VP9 webm, plus a 12-frame contact sheet each (judges who only see stills).
 //   node tools/g15/video.mjs <outdir> [raid,dash]      BASE=http://127.0.0.1:5358 (never 5318 or 5340)
-//   raid   Palm Edge: walk to a container with WASD, E, the search reveals item by item, take searched, walk on; an armed
-//          wild monkey opens fire, the hero strafes and shoots it down, walks over and searches the body
+//   raid   Palm Edge: walk to a container with WASD, E, the search reveals item by item, take searched, walk on; an
+//          armed wild monkey opens fire, the hero strafes and shoots it down, walks over and searches the body
 //   dash   the beach, twice through: sprint, ninja dashes in four directions, a magazine emptied into a target dummy,
 //          the dry click and the reload ring, more dashes, a top-up reload on the move
 // Movement is real keys steered toward waypoints from the game's own A* (window.__g.path); aim and fire are the real
-// mouse. Setup through ?dev: the start teleport, the spawned monkey, and a health floor so a bad roll can't end the clip.
+// mouse. Setup via ?dev: the start teleport, the spawned monkey, and a health floor so a bad roll can't end the clip.
 import { chromium } from "playwright-core";
 import fs from "node:fs";
 import { execFileSync } from "node:child_process";

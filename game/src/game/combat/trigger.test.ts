@@ -144,8 +144,8 @@ for (const g of byClass("burst")) {
   const tap = (n: number) => triggerStep(kingpin, st, true, true, true, true, STEP, (n + 1) * STEP, 0);
   st.fireCd -= STEP;
   ok(tap(0) === "shot", "a bot tap on a ready gun fires");
-  let n = 1,
-    early = "none";
+  let n = 1;
+  let early: string;
   for (; ; n++) {
     st.fireCd -= STEP;
     if (st.fireCd - STEP <= 1e-6) {

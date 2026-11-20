@@ -3,7 +3,7 @@
 import { chromium } from "playwright-core";
 import fs from "node:fs";
 import path from "node:path";
-// serves a built game (DIST, default /tmp/bv-audio-dist: `npx vite build --outDir /tmp/bv-audio-dist`) through Playwright
+// serves a built game (DIST, default /tmp/bv-audio-dist: `npx vite build --outDir /tmp/bv-audio-dist`) via Playwright
 // request interception on https://bv.test: no TCP port (the shared 5352-5359 range may be busy), and https is a secure
 // context (crypto.randomUUID). Usage: node tools/g15/audio_clip.mjs <out-prefix>  -> <out-prefix>.webm, .cues.json
 const ROOT = process.env.DIST ?? "/tmp/bv-audio-dist",

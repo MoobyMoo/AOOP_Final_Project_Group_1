@@ -141,7 +141,7 @@ const look =
   (QS.get("look") && decodeLook(QS.get("look")!)) || LOOK_PRESETS[num("preset", 0)]?.look || LOOK_PRESETS[0].look;
 const armed = (QS.get("armed") ??
   (kind === "player" ? (action === "melee" ? "briefcase" : "pistol") : "none")) as RigState["armed"];
-let focus = new THREE.Vector3(0, 1.0, 0);
+const focus = new THREE.Vector3(0, 1.0, 0);
 if (view === "lineup") {
   const gears: Gear[] = [
     { ...DEFAULT_GEAR },

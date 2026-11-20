@@ -17,7 +17,7 @@ export function bake(
   m?: THREE.Matrix4,
   flat = false,
 ): THREE.BufferGeometry {
-  let g = geo.index ? geo.toNonIndexed() : geo.clone();
+  const g = geo.index ? geo.toNonIndexed() : geo.clone();
   for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal") g.deleteAttribute(k);
   if (m) g.applyMatrix4(m);
   if (flat || !g.attributes.normal) g.computeVertexNormals();

@@ -1,7 +1,8 @@
+/* eslint-disable max-lines -- standalone Playwright Barney tutorial end-to-end test */
 // Uncle Barney's tutorial end to end (G1.5 row 51; Duckov's Jeff model): a brand-new save played through every step
 // with real mouse and keys, to Sal's handoff. Setup through ?dev only where a test can't steer (standing next to a
 // crate or a monkey, the hatch teleport the base test uses); every step under test is real input:
-//   0 arrival   the creator's "Let's get to business", the intro (Esc skips), Barney greets you at the bottom of the hatch
+//   0 arrival   creator's "Let's get to business", the intro (Esc skips), Barney greets you at the bottom of the hatch
 //   1 legs      W walks, Shift runs, Space dashes (the hint plate shows; the step pays itself)
 //   2 pod       the arrow over the pod; E, Exile Beach, Launch
 //   3 crate     Barney's crate by the spawn; E, the search, double-click to take; Dial echoes the step on the radio

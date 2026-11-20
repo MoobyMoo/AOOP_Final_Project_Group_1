@@ -15,7 +15,7 @@ type Prefs = { survivalNumbers: boolean; keys: KeyBinds; pad: PadBinds; stick: P
 
 function load(): Prefs {
   const out: Prefs = { survivalNumbers: true, keys: {}, pad: {}, stick: { ...PAD_DEFAULTS } };
-  let raw: Record<string, unknown> = {};
+  let raw: Record<string, unknown>;
   try {
     raw = JSON.parse(globalThis.localStorage?.getItem(LS) ?? "{}") ?? {};
   } catch {

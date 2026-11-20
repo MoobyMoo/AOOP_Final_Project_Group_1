@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- flat settlement property test suite */
 import { migrate, commitSave, load } from "../core/save";
 import { beginRaid, checkpointRaid, settleRaid, validateOwnership, ownedItems, payQuest } from "../core/settlement";
 import { instanceId, own, itemType, withCount } from "./instances";
@@ -230,7 +231,7 @@ for (let seed = 1; seed <= 150; seed++) {
     pack: string[] = [],
     ground: string[] = [],
     consumed: string[] = [];
-  let gear = { ...initial.gear };
+  const gear = { ...initial.gear };
   let current = beginRaid(initial, `property-${seed}`, pack, gear);
   const minted: string[] = [],
     pick = <T>(list: T[]) => list[Math.floor(random() * list.length)];

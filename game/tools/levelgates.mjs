@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- standalone Playwright level gates check script */
 // The gates tools/levelcheck.mjs runs, one function each (it passes the shared context: the page, the level data, the
 // geometry helpers and gate()). Thresholds come from the build's own ledger (world/map/level.ts LEVEL_GATES).
 import { writeFileSync, readFileSync } from "node:fs";

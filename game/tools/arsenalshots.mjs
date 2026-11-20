@@ -1,7 +1,8 @@
 // Captures for the arsenal (two gun slots, 15 guns): the HUD bottom bar with two guns, the Tab screen with both gun
 // slots and their attachment rows, and every gun in hand (close camera), all on the built game with real keys.
 //   node tools/arsenalshots.mjs <outdir> [ids,...]     BASE=http://127.0.0.1:5359 (never 5318 or 5340)
-// Every hand-out goes through the real pickup path (ui/devhooks.ts gun2 / rounds), so the settlement ledger stays whole.
+// Every hand-out goes through the real pickup path (ui/devhooks.ts gun2 / rounds), so the settlement ledger stays
+// whole.
 import { chromium } from "playwright-core";
 import fs from "node:fs";
 const [OUT = "/tmp/bv-arsenal-shots", only = ""] = process.argv.slice(2);

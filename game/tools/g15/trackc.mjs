@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- standalone G1.5 Track C capture script */
 // G1.5 council fix round, track C (light, grounding, visibility): before/after frames at the council's camera positions
 // and the hero-visibility measure.
 //   node tools/g15/trackc.mjs <outdir> [part,...] [--q "extra=query"]     BASE=http://127.0.0.1:5352 (never 5318 or 5340)

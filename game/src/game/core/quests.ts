@@ -176,7 +176,7 @@ export function taskProgress(
   const t = q.tasks[i],
     n = need(t),
     s = qs(save);
-  let have = 0;
+  let have: number;
   if (s.done.includes(q.id)) have = n;
   else if (t.t === "fetch") have = countItems(items, t.item);
   else if (t.t === "build") have = isBuilt(save, t.facility) ? 1 : 0;

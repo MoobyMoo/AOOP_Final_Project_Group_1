@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- flat save & migration unit test suite */
 import { DEFAULT_LOOK } from "../actors/look";
 import { KINGPIN } from "../combat/weapons";
 import { SAVE_VERSION, load, migrate, reset, save, retainKeys } from "./save";

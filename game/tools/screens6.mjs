@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- standalone UI v6 screenshot capture script */
 // UI v6 phase 2 screens on the real game: the Tab screen, the loot screen, the Jobs log, NPC dialogue and the payout
 // slip (.lavish/ui-v6/BUILD_PLAN.md). Each scene is set up through ?dev, then checked and captured:
 //   words     the visible words on each screen (the owner's "way too verbose", 2026-11-20), printed per screen
