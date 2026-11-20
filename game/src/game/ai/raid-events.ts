@@ -8,7 +8,7 @@ import { groundHeight, standHeight, SEA_Y } from "../world/terrain-height";
 import { walkable } from "../world/grid-core";
 import { mulberry32 } from "../loot/tables";
 import { floatText } from "../../fx";
-import { asset } from "../world/kit_build";
+import { asset } from "../world/kit-load";
 import { kitMaterial } from "../world/kitutil";
 import { RUM_SHIP_ANCHOR } from "./ship-anchor";
 import { targetFor, targetablePlayers } from "../core/players";

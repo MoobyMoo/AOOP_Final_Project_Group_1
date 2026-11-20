@@ -20,7 +20,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { patch } from "../render/shading";
-import { asset } from "../world/kit_build";
+import { asset } from "../world/kit-load";
 import { kitMaterial } from "../world/kitutil";
 import { AREA } from "./facilities";
 

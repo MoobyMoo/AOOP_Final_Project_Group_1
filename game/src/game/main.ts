@@ -2,7 +2,7 @@
 // render per frame. ?bot=1 lets the pacing bot play; ?ts=N speeds time up; ?fresh=1 starts a new save; ?raid=1 skips
 // home.
 import "./styles"; // first: it fixes the order of every stylesheet
-import { preloadBuild } from "./world/kit_build";
+import { preloadBuild } from "./world/kit-load";
 import * as THREE from "three";
 import { Stage } from "./render/stage";
 import { Input, type Intent } from "./core/input";
