@@ -66,7 +66,7 @@ export type Spawn = {
   group?: string;
   tag?: "lemon" | "plantation-foreman" | "foreman-escort-0" | "foreman-escort-1";
   /** an item this one carries and drops when bonked (a key) */ carry?: string;
-  faction?: import("../../ai/factions").Faction;
+  faction?: import("../../contracts").Faction;
   gun?: string;
 };
 /** a point, possibly with extra fields after x and z */

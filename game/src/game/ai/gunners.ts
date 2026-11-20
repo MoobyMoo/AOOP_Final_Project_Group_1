@@ -1,14 +1,6 @@
 import * as THREE from "three";
 import { G, V, flat, type Enemy } from "../core/state";
-import {
-  AI_PRESETS,
-  enemyRounds,
-  factionHostile,
-  factionGear,
-  shotYaws,
-  spendEnemyRound,
-  type Faction,
-} from "./factions";
+import { AI_PRESETS, enemyRounds, factionHostile, factionGear, shotYaws, spendEnemyRound } from "./factions";
 import { GUNS } from "../combat/guns";
 import { createGunView } from "../combat/gunmodels";
 import { fireGun, damage, makeNoise } from "../combat/combat";
@@ -22,25 +14,9 @@ import { floatText } from "../../fx";
 import { hurtPlayer } from "../actors/player";
 import { sessionOf } from "../loot/raidloot";
 import { advanceSearch, take } from "../loot/search";
-import type { GunView } from "../contracts";
+import type { Faction } from "../contracts";
 import { buildWearable } from "../actors/wearables";
 
-export type ArmedEnemy = {
-  faction: Faction;
-  gun: string;
-  view: GunView;
-  blade: THREE.Object3D | null;
-  glint: THREE.Mesh;
-  loaded: number;
-  burst: number;
-  fireT: number;
-  yaw: number;
-  targetId: number;
-  cover: { x: number; z: number } | null;
-  relayAt: number;
-  memoryAt: number;
-  melee: boolean;
-};
 type Navigation = {
   go: (enemy: Enemy, x: number, z: number, speed: number, dt: number) => void;
   patrol: (enemy: Enemy, dt: number, speed: number) => void;

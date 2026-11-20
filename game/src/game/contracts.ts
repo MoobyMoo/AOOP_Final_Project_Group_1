@@ -2,12 +2,15 @@
 // types; only the lead edits this file. Units: world units (1 u ~ 1 m), seconds, radians. +y up; yaw 0 faces +z.
 // Gameplay owns all clocks: rigs and guns keep no timers of their own and must not allocate per frame.
 import type * as THREE from "three";
+import type { Rounds } from "./combat/calibers";
 
 // ---------------------------------------------------------------- actors/ (Fable A: rig v2)
 /** Everything the character creator sets (the body). DEFAULT_LOOK (actors/look.ts) = the brand Businessman (BRAND.md).
  *  Wearables are NOT part of the body: shades, hats and packs are gear on sockets (Duckov's CharacterModel has
  *  helmet/face/backpack/armor/hand sockets, and a helmet or mask can hide hair/mouth), so they can be swapped,
  *  found in raids and knocked off by hits. */
+/** the armed factions (ai/factions.ts has their gear and presets) */
+export type Faction = "wild" | "hired" | "pirate";
 export type MonkeyLook = {
   v: 2;
   fur: string;
@@ -298,11 +301,47 @@ export type GunAtts = Record<AttSlot, string | null>;
 export type GunSlot = { inst: string; atts: GunAtts };
 export type GunSlots = [GunSlot | null, GunSlot | null];
 
+/** a raid in progress, as saved (core/settlement.ts beginRaid writes it, settles it at the end) */
+export type RaidCheckpoint = {
+  id: string;
+  pack: string[];
+  gear: Gear;
+  guns?: GunSlots;
+  world: string[];
+  consumed: string[];
+  x: number;
+  z: number;
+  ammo: Rounds;
+  elapsed: number;
+  origin: string[];
+  introduced: string[];
+  rounds?: Rounds;
+  spentRounds?: Rounds;
+  /** what happened this raid that a wager can ask about ("ko:boss"), noted by core/raid-journal.ts noteFeat */
+  feats?: string[];
+};
+
+/** a settled raid: what was kept, lost, used and left behind (core/settlement.ts) */
+export type Settlement = {
+  id: string;
+  reason: string;
+  kept: string[];
+  lost: string[];
+  consumed: string[];
+  abandoned: string[];
+  before: string[];
+  after: string[];
+  elapsed: number;
+  value: number;
+  bonus: number;
+  rounds: { before: Rounds; after: Rounds; spent: Rounds; abandoned: Rounds };
+};
+
 // ---------------------------------------------------------------- core/save.ts (Codex Sol)
 export type SaveV1 = {
   survival: import("./core/survival").SurvivalState;
-  activeRaid?: import("./core/settlement").RaidCheckpoint;
-  settlements?: import("./core/settlement").Settlement[];
+  activeRaid?: RaidCheckpoint;
+  settlements?: Settlement[];
   delivery?: string[];
   deployReceipt?: { id: string; paid: number };
   boundWeapons?: { kingpin: string; briefcase: string };
@@ -311,7 +350,7 @@ export type SaveV1 = {
   raids: number;
   money: number;
   /** loose rounds at home, per caliber (combat/guns.ts CALIBERS). Guns are unloaded at home: their rounds live here */
-  ammo: import("./combat/calibers").Rounds;
+  ammo: Rounds;
   look: MonkeyLook;
   lookDone: boolean;
   gear: Gear;

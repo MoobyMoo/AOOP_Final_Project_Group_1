@@ -58,7 +58,8 @@ import { updatePuddles } from "../world/hazards";
 import { BOSS_PROPS } from "../world/map/grove";
 import { seedEnemyInventory } from "../loot/bodies";
 import { armEnemy, stepGunner } from "./gunners";
-import { AI_PRESETS, type Faction } from "./factions";
+import { AI_PRESETS } from "./factions";
+import type { Faction } from "../contracts";
 import { threatCue, impactRing, updateTells, clearTells } from "./telegraph";
 
 const bossBrains = new Map<Enemy, BossBrain>();

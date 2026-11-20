@@ -1,1 +1,3 @@
-[]
+[
+  "types src/game/core/state.ts ArmedEnemy"
+]

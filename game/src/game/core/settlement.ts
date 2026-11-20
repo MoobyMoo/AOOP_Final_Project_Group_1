@@ -1,4 +1,4 @@
-import type { Gear, GunSlots, SaveV1 } from "../contracts";
+import type { Gear, GunSlots, RaidCheckpoint, SaveV1, Settlement } from "../contracts";
 import { BOUND_KIT, SLOTS, equipDef } from "../loot/equipment";
 import { instanceId, own, itemType } from "../loot/instances";
 import { itemDef } from "../loot/tables";
@@ -17,38 +17,6 @@ import { mergeStacks, insertStack, unitKeys, unitIds, fromUnits, takeUnits, quan
 
 /** ammo = every round held per caliber (loose reserve + loaded in both guns); rounds / spentRounds = the per-caliber
  *  ledger (Duckov caliber matching: a .45 found never becomes a rifle round) */
-export type RaidCheckpoint = {
-  id: string;
-  pack: string[];
-  gear: Gear;
-  guns?: GunSlots;
-  world: string[];
-  consumed: string[];
-  x: number;
-  z: number;
-  ammo: Rounds;
-  elapsed: number;
-  origin: string[];
-  introduced: string[];
-  rounds?: Rounds;
-  spentRounds?: Rounds;
-  /** what happened this raid that a wager can ask about ("ko:boss"), noted by core/raid-journal.ts noteFeat */
-  feats?: string[];
-};
-export type Settlement = {
-  id: string;
-  reason: string;
-  kept: string[];
-  lost: string[];
-  consumed: string[];
-  abandoned: string[];
-  before: string[];
-  after: string[];
-  elapsed: number;
-  value: number;
-  bonus: number;
-  rounds: { before: Rounds; after: Rounds; spent: Rounds; abandoned: Rounds };
-};
 /** the items held in gun slots: each unbound gun and every fitted attachment (the bound Kingpin is in boundWeapons) */
 function slotItems(save: SaveV1, guns: GunSlots | undefined): string[] {
   const bound = new Set(Object.values(save.boundWeapons ?? {}));

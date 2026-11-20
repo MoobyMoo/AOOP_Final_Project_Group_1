@@ -115,11 +115,6 @@
       "count": 2
     }
   },
-  "src/game/core/settlement.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
   "src/game/core/tune.ts": {
     "prefer-const": {
       "count": 1

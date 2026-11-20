@@ -1,7 +1,7 @@
 // Shared raid state. Modules import G instead of passing a dozen references around.
 import * as THREE from "three";
 import type { Stage } from "../render/stage";
-import type { Rig, GunView, GunFx, Gear } from "../contracts";
+import type { Faction, Rig, GunView, GunFx, Gear } from "../contracts";
 import type { Input, Intent } from "./input";
 import type { SaveV1 } from "../contracts";
 import { gunOf } from "../combat/guns";
@@ -14,6 +14,24 @@ export function activeCaliber(): Caliber | null {
   if (!inst) return null;
   return gunOf(inst)?.caliber ?? null;
 }
+
+/** a gun- or cutlass-carrying enemy's fighting state (ai/gunners.ts runs it) */
+export type ArmedEnemy = {
+  faction: Faction;
+  gun: string;
+  view: GunView;
+  blade: THREE.Object3D | null;
+  glint: THREE.Mesh;
+  loaded: number;
+  burst: number;
+  fireT: number;
+  yaw: number;
+  targetId: number;
+  cover: { x: number; z: number } | null;
+  relayAt: number;
+  memoryAt: number;
+  melee: boolean;
+};
 
 export type Enemy = {
   id: number;
@@ -56,7 +74,7 @@ export type Enemy = {
   /** a test target (tools/gunfeel.mjs bench): counts as active (the aim magnet sees it, as it sees a real enemy) but
    *  runs no AI and never moves */
   still?: boolean | "knock"; // "knock": also slides from hits (the feel captures show the hit reaction)
-  armed?: import("../ai/gunners").ArmedEnemy;
+  armed?: ArmedEnemy;
   /** where floating UI over this body anchors (ui/hud.ts health bar, a bark bubble): the top of the body right now, for
    *  a rig whose clips lift the hands over the head or lay it flat (the foreman, ai/bosspose.ts bossTop). Without
    *  it the HUD uses bounds.height */

@@ -11,7 +11,7 @@
 // little wheel. Once per raid, a slight house edge (the coin lands on its edge 2% of the time; the wheel has one green
 // pocket in 37), so over many raids it is a banana sink, which npm run sim ("Gambling") confirms.
 import type { SaveV1 } from "../contracts";
-import type { Settlement } from "./settlement";
+import type { Settlement } from "../contracts";
 import { gunOf } from "../combat/guns";
 import { itemDef } from "../loot/tables";
 import { unitKeys, extractUnits } from "../loot/stacks";

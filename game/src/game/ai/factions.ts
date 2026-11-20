@@ -2,7 +2,7 @@ import { type GunDef } from "../combat/guns";
 import { CALIBERS } from "../combat/calibers";
 import { splitStack } from "../loot/stacks";
 import { instanceId, itemType, stackCount, withCount } from "../loot/instances";
-import type { Gear } from "../contracts";
+import type { Faction, Gear } from "../contracts";
 import { equipDef, gearStats, wear } from "../loot/equipment";
 import { armorMult } from "../combat/weapons";
 
@@ -18,7 +18,6 @@ export function protectFactionHit(gear: Gear, rawDamage: number, head: boolean) 
   return Math.max(1, Math.round(rawDamage * armorMult(armor)));
 }
 
-export type Faction = "wild" | "hired" | "pirate";
 export function factionGear(faction: Faction, member: number, gear: Gear): Gear {
   if (faction === "hired") return { ...gear, head: "guard_helmet", body: "guard_plate" };
   if (faction === "pirate")
