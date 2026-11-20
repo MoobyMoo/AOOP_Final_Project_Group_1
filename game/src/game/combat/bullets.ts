@@ -243,6 +243,8 @@ const IMPACT_SFX = {
   foliage: "impactFoliage",
   stone: "impactStone",
 } as const;
+const BULLET_ENEMY_COLOR = new THREE.Color("#ff413c"),
+  BULLET_HERO_COLOR = new THREE.Color("#ffffff");
 /** draw live bullets as streaks pointing along their flight (one draw call); a stopped round's tail runs in for 0.04
  *  s */
 export function renderBullets() {
@@ -257,7 +259,7 @@ export function renderBullets() {
     bs.set(1, 1, trail);
     bm.compose(b.p, bq, bs);
     m.setMatrixAt(n, bm);
-    m.setColorAt(n++, new THREE.Color(b.team === "enemy" ? "#ff413c" : "#ffffff"));
+    m.setColorAt(n++, b.team === "enemy" ? BULLET_ENEMY_COLOR : BULLET_HERO_COLOR);
   }
   m.count = n;
   m.instanceMatrix.needsUpdate = true;

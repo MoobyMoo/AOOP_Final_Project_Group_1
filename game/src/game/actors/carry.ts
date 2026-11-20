@@ -2,21 +2,27 @@
 // gear, both guns with their parts and every round. The controller (actors/player.ts) slows a heavy hero; the HUD
 // and the loot screen show the load.
 import { G, type Player } from "../core/state";
+import { CALIBER_IDS } from "../combat/calibers";
 import { PLAYER } from "../combat/weapons";
 import { itemDef } from "../loot/items";
 import { SLOTS, equipDef, gearStats } from "../loot/equipment";
 
 /** kg carried: the pack, worn gear, both guns with their parts, and every round (0.02 kg each, loaded or loose) */
 export function carriedWeight(hero: Player) {
-  let w =
-    hero.pack.reduce((a, id) => a + (itemDef(id).weight ?? 1), 0) +
-    SLOTS.reduce((total, slot) => total + (equipDef(hero.gear[slot])?.weight ?? 0), 0);
-  for (const gs of G.save.guns)
-    if (gs) {
-      w += itemDef(gs.inst).weight ?? 0;
-      for (const a of Object.values(gs.atts)) if (a) w += itemDef(a).weight ?? 0;
+  let w = 0;
+  for (let i = 0; i < hero.pack.length; i++) w += itemDef(hero.pack[i]).weight ?? 1;
+  for (let i = 0; i < SLOTS.length; i++) w += equipDef(hero.gear[SLOTS[i]])?.weight ?? 0;
+  for (let i = 0; i < G.save.guns.length; i++) {
+    const gs = G.save.guns[i];
+    if (!gs) continue;
+    w += itemDef(gs.inst).weight ?? 0;
+    for (const slot in gs.atts) {
+      const a = gs.atts[slot as keyof typeof gs.atts];
+      if (a) w += itemDef(a).weight ?? 0;
     }
-  const rounds = Object.values(hero.reserve).reduce((a, b) => a + b, 0) + hero.loaded[0] + hero.loaded[1];
+  }
+  let rounds = hero.loaded[0] + hero.loaded[1];
+  for (let i = 0; i < CALIBER_IDS.length; i++) rounds += hero.reserve[CALIBER_IDS[i]];
   return w + rounds * 0.02;
 }
 export function weightState(hero: Player) {

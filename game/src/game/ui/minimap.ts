@@ -31,6 +31,12 @@ export function toggleMinimap() {
   if (miniMap.mini) miniMap.mini.style.display = miniMap.miniOn ? "" : "none";
 }
 const miniAim = new THREE.Vector3();
+let miniImg: HTMLImageElement | null = null,
+  miniMe: HTMLElement | null = null,
+  miniNorth: HTMLElement | null = null,
+  lastPlaneTf = "",
+  lastMeTf = "",
+  lastNorthTf = "";
 export function buildMinimap() {
   miniMap.miniRect = null;
   if (!imgs.surface) return;
@@ -38,6 +44,7 @@ export function buildMinimap() {
   miniEls.clear();
   miniMap.miniLevel = null;
   miniMap.miniTrailKey = -1;
+  lastPlaneTf = lastMeTf = lastNorthTf = "";
   miniMap.mini = document.createElement("div");
   miniMap.mini.className = "mm3";
   miniMap.mini.innerHTML = `<div class="mm3-clip"><div class="mm3-plane"><img alt=""><svg class="mm3-vec"></svg></div><div class="mm3-icons"></div></div><b class="mm3-me">${ICON.me}</b><i class="mm3-n">N</i>`;
@@ -45,6 +52,9 @@ export function buildMinimap() {
   miniMap.miniPlane = miniMap.mini.querySelector(".mm3-plane");
   miniMap.miniVec = miniMap.mini.querySelector(".mm3-vec");
   miniMap.miniIcons = miniMap.mini.querySelector(".mm3-icons");
+  miniImg = miniMap.miniPlane?.querySelector("img") ?? null;
+  miniMe = miniMap.mini.querySelector(".mm3-me");
+  miniNorth = miniMap.mini.querySelector(".mm3-n");
 }
 export function updateMinimap() {
   const me = localPlayer();
@@ -73,7 +83,7 @@ export function updateMinimap() {
   if (!m) return;
   if (l !== miniMap.miniLevel) {
     miniMap.miniLevel = l;
-    (miniMap.miniPlane.querySelector("img") as HTMLImageElement).src = urlOf(m);
+    if (miniImg) miniImg.src = urlOf(m);
     miniMap.miniPlane.style.width = m.w + "px";
     miniMap.miniPlane.style.height = m.h + "px";
     miniMap.miniVec.setAttribute("viewBox", `0 0 ${m.w} ${m.h}`);
@@ -85,13 +95,21 @@ export function updateMinimap() {
   }
   const z = MINI_PX / MINI_RANGE / m.ppu,
     yaw = G.stage.cam.yaw,
-    p = planePx(m, me.pp.x, me.pp.z);
-  const M = new DOMMatrix()
-    .translate(MINI_PX / 2, MINI_PX / 2)
-    .rotate(deg(yaw))
-    .scale(z)
-    .translate(-p.x, -p.y);
-  miniMap.miniPlane.style.transform = M.toString();
+    p = planePx(m, me.pp.x, me.pp.z),
+    half = MINI_PX / 2,
+    cos = Math.cos(yaw),
+    sin = Math.sin(yaw),
+    ma = z * cos,
+    mb = z * sin,
+    mc = -mb,
+    md = ma,
+    meX = half - ma * p.x - mc * p.y,
+    mfY = half - mb * p.x - md * p.y;
+  const planeTf = `matrix(${ma}, ${mb}, ${mc}, ${md}, ${meX}, ${mfY})`;
+  if (planeTf !== lastPlaneTf) {
+    lastPlaneTf = planeTf;
+    miniMap.miniPlane.style.transform = planeTf;
+  }
   const now = performance.now();
   if (now - miniMap.miniMarksT > 250) {
     miniMap.miniMarksT = now;
@@ -115,13 +133,14 @@ export function updateMinimap() {
     }
   }
   // icons: inside the ring they sit on their spot; exits, locks and the boss further out pin to the rim as bearings
-  const R = MINI_PX / 2 - 12;
+  const R = half - 12;
   for (const k of miniMap.miniMarks) {
     const e = miniEls.get(k.id);
     if (!e) continue;
-    const q = M.transformPoint(new DOMPoint((k.x - m.minX) * m.ppu, (k.z - m.minZ) * m.ppu));
-    let dx = q.x - MINI_PX / 2,
-      dy = q.y - MINI_PX / 2;
+    const rx = (k.x - m.minX) * m.ppu - p.x,
+      ry = (k.z - m.minZ) * m.ppu - p.y;
+    let dx = rx * ma + ry * mc,
+      dy = rx * mb + ry * md;
     const d = Math.hypot(dx, dy);
     // a bearing when out of range
     const rim = k.kind === "exit" || k.kind === "boat" || k.kind === "boss" || k.kind === "job";
@@ -135,12 +154,19 @@ export function updateMinimap() {
       e.classList.add("rim");
     } else e.classList.remove("rim");
     e.style.display = "";
-    e.style.transform = `translate(${(MINI_PX / 2 + dx).toFixed(1)}px,${(MINI_PX / 2 + dy).toFixed(1)}px) translate(-50%,-50%)`;
+    const tf = `translate(${(half + dx).toFixed(1)}px,${(half + dy).toFixed(1)}px) translate(-50%,-50%)`;
+    if (e.style.transform !== tf) e.style.transform = tf;
   }
-  (miniMap.mini.querySelector(".mm3-me") as HTMLElement).style.transform =
-    `translate(-50%,-50%) rotate(${deg(yaw - me.moveYaw + Math.PI).toFixed(1)}deg)`;
+  const meTf = `translate(-50%,-50%) rotate(${deg(yaw - me.moveYaw + Math.PI).toFixed(1)}deg)`;
+  if (miniMe && meTf !== lastMeTf) {
+    lastMeTf = meTf;
+    miniMe.style.transform = meTf;
+  }
   const nx = Math.sin(yaw),
     ny = -Math.cos(yaw); // north (-z, image up) on screen: image-up turned by the map rotation
-  (miniMap.mini.querySelector(".mm3-n") as HTMLElement).style.transform =
-    `translate(${(MINI_PX / 2 + nx * (MINI_PX / 2 - 2)).toFixed(1)}px,${(MINI_PX / 2 + ny * (MINI_PX / 2 - 2)).toFixed(1)}px) translate(-50%,-50%)`;
+  const northTf = `translate(${(half + nx * (half - 2)).toFixed(1)}px,${(half + ny * (half - 2)).toFixed(1)}px) translate(-50%,-50%)`;
+  if (miniNorth && northTf !== lastNorthTf) {
+    lastNorthTf = northTf;
+    miniNorth.style.transform = northTf;
+  }
 }

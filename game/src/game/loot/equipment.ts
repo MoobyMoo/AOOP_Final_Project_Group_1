@@ -32,8 +32,41 @@ export const equipDef = (inst: string | null | undefined): EquipDef | undefined 
   const parsed = inst ? parseInst(inst) : null;
   return parsed ? EQUIP[parsed.id] : undefined;
 };
-export function gearStats(gear: Gear) {
-  const stats = {
+type GearStats = {
+  headArmor: number;
+  bodyArmor: number;
+  packSlots: number;
+  maxWeight: number;
+  crit: number;
+  critDmg: number;
+  aim: number;
+  notice: number;
+  search: number;
+  heal: number;
+  hearing: number;
+  speed: number;
+};
+type GearCache = {
+  head: string | null;
+  face: string | null;
+  body: string | null;
+  back: string | null;
+  ears: string | null;
+  stats: GearStats;
+};
+const gearStatsCache = new WeakMap<Gear, GearCache>();
+export function gearStats(gear: Gear): GearStats {
+  const cached = gearStatsCache.get(gear);
+  if (
+    cached &&
+    cached.head === gear.head &&
+    cached.face === gear.face &&
+    cached.body === gear.body &&
+    cached.back === gear.back &&
+    cached.ears === gear.ears
+  )
+    return cached.stats;
+  const stats: GearStats = {
     headArmor: 0,
     bodyArmor: 0,
     packSlots: 0,
@@ -62,6 +95,14 @@ export function gearStats(gear: Gear) {
     for (const key of ["notice", "search", "heal", "speed"] as const) stats[key] *= def.perk?.[key] ?? 1;
     stats.hearing = Math.max(stats.hearing, def.perk?.hearing ?? 0);
   }
+  gearStatsCache.set(gear, {
+    head: gear.head,
+    face: gear.face,
+    body: gear.body,
+    back: gear.back,
+    ears: gear.ears,
+    stats,
+  });
   return stats;
 }
 export function packCapacity(gear: Gear, packLevel: number): number {

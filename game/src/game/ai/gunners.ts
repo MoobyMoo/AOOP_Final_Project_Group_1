@@ -84,34 +84,55 @@ export function armEnemy(enemy: Enemy, faction: Faction, gun: string, melee = fa
   }
 }
 
-/** a target a gunner can see: every player up and on the ground, then every enemy of a hostile faction; the nearest */
-function visibleTarget(enemy: Enemy) {
-  const brain = enemy.armed!,
-    preset = AI_PRESETS[brain.faction];
-  type Seen = { ref: TargetRef; p: THREE.Vector3; player: Player | null };
-  const candidates: Seen[] = [
-    ...targetablePlayers()
-      .filter((p) => p.alive && !p.zipping)
-      .map((p) => ({ ref: playerRef(p), p: p.pp, player: p })),
-    ...G.enemies
-      .filter(
-        (other) => other !== enemy && !other.down && factionHostile(brain.faction, other.armed?.faction ?? "wild"),
-      )
-      .map((other) => ({ ref: { kind: "enemy" as const, id: other.id }, p: other.p, player: null })),
-  ].filter((target) => {
-    const distance = flat(enemy.p, target.p);
-    const yaw = Math.atan2(target.p.x - enemy.p.x, target.p.z - enemy.p.z),
+function closerVisible(
+  enemy: Enemy,
+  sight: number,
+  halfCone: number,
+  narrow: boolean,
+  p: THREE.Vector3,
+  bestDist: number,
+) {
+  const distance = flat(enemy.p, p);
+  if (distance >= bestDist || distance >= sight || Math.abs(p.y - enemy.p.y) >= 4) return -1;
+  if (narrow && distance >= 1.5) {
+    const yaw = Math.atan2(p.x - enemy.p.x, p.z - enemy.p.z),
       angle = Math.atan2(Math.sin(yaw - enemy.face), Math.cos(yaw - enemy.face));
-    return (
-      distance < preset.sight &&
-      Math.abs(target.p.y - enemy.p.y) < 4 &&
-      ((enemy.state !== "patrol" && enemy.state !== "return") ||
-        distance < 1.5 ||
-        Math.abs(angle) < (preset.angle * Math.PI) / 360) &&
-      los(enemy.p.x, enemy.p.z, target.p.x, target.p.z)
-    );
-  });
-  return candidates.sort((left, right) => flat(enemy.p, left.p) - flat(enemy.p, right.p))[0] ?? null;
+    if (Math.abs(angle) >= halfCone) return -1;
+  }
+  return los(enemy.p.x, enemy.p.z, p.x, p.z) ? distance : -1;
+}
+
+/** a target a gunner can see: every player up and on the ground, then every enemy of a hostile faction; the nearest */
+function visibleTarget(enemy: Enemy): { ref: TargetRef; p: THREE.Vector3; player: Player | null } | null {
+  const brain = enemy.armed!,
+    preset = AI_PRESETS[brain.faction],
+    halfCone = (preset.angle * Math.PI) / 360,
+    narrow = enemy.state === "patrol" || enemy.state === "return";
+  let bestDist = Infinity,
+    bestP: THREE.Vector3 | null = null,
+    bestPlayer: Player | null = null,
+    bestEnemyId = -1;
+  for (const p of targetablePlayers()) {
+    if (!p.alive || p.zipping) continue;
+    const distance = closerVisible(enemy, preset.sight, halfCone, narrow, p.pp, bestDist);
+    if (distance < 0) continue;
+    bestDist = distance;
+    bestP = p.pp;
+    bestPlayer = p;
+    bestEnemyId = -1;
+  }
+  for (const other of G.enemies) {
+    if (other === enemy || other.down || !factionHostile(brain.faction, other.armed?.faction ?? "wild")) continue;
+    const distance = closerVisible(enemy, preset.sight, halfCone, narrow, other.p, bestDist);
+    if (distance < 0) continue;
+    bestDist = distance;
+    bestP = other.p;
+    bestPlayer = null;
+    bestEnemyId = other.id;
+  }
+  if (!bestP) return null;
+  const ref: TargetRef = bestPlayer ? playerRef(bestPlayer) : { kind: "enemy", id: bestEnemyId };
+  return { ref, p: bestP, player: bestPlayer };
 }
 
 function coverPoint(enemy: Enemy, target: THREE.Vector3, flee = false) {
@@ -166,7 +187,8 @@ export function stepGunner(hero: Player, enemy: Enemy, dt: number, navigation: N
   const target = visibleTarget(enemy),
     targetWas = brain.target;
   if (target) {
-    enemy.lastSeen = target.p.clone();
+    if (enemy.lastSeen) enemy.lastSeen.copy(target.p);
+    else enemy.lastSeen = target.p.clone();
     brain.target = target.ref;
     enemy.lostT = 0;
     brain.memoryAt = G.raidT;

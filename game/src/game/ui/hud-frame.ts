@@ -228,7 +228,7 @@ export function hudUpdate(dt: number) {
     // headphones: footsteps you can hear show as small rings where the enemy is (Duckov SoundVisable)
     let f = "";
     for (const e of heardEnemies(you)) {
-      const s = toScreen(new THREE.Vector3(e.x, 0.2, e.z));
+      const s = toScreen(ehpAt.set(e.x, 0.2, e.z));
       if (s.on) f += `<i style="left:${Math.round(s.x)}px;top:${Math.round(s.y)}px"></i>`;
     }
     if (f !== hs.lastHeard) {

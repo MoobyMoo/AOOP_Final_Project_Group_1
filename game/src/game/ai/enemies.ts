@@ -56,9 +56,12 @@ function huntingBoss(): Enemy | null {
 }
 const huntsWith = (e: Enemy, boss: Enemy | null) =>
   !!boss && (e === boss || e.group === boss.group || (isHired(e) && !hiredLeaving(e)));
+const liveEnemies: Enemy[] = [];
 /** bodies don't pass through each other or the hero: overlapping pairs are pushed apart along the line between them */
 function separate() {
-  const live = G.enemies.filter((e) => e.active && !e.down);
+  liveEnemies.length = 0;
+  for (const e of G.enemies) if (e.active && !e.down) liveEnemies.push(e);
+  const live = liveEnemies;
   for (let i = 0; i < live.length; i++) {
     const a = live[i],
       ra = a.rig.bounds.radius * 0.8;

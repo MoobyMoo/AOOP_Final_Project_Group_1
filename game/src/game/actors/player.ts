@@ -65,7 +65,9 @@ tuneObject(
   { note: "movement and stamina (combat/weapons.ts PLAYER)" },
 );
 const UP = new THREE.Vector3(0, 1, 0);
-const tmp = new THREE.Vector3();
+const tmp = new THREE.Vector3(),
+  moveScratch = new THREE.Vector3(),
+  stepDelta = new THREE.Vector3();
 /** the gun in hand as the trigger sees it, refilled each step (no allocation per step) */
 const TRIG: TriggerGun = { fire: "semi", interval: 1 };
 
@@ -204,7 +206,7 @@ export function updatePlayer(hero: Player, dt: number) {
   if (hero.rollT >= 0) {
     hero.rollT += dt / PLAYER.roll.time;
     const sp = PLAYER.roll.dist / PLAYER.roll.time;
-    move(hero, hero.rollDir.clone().multiplyScalar(sp * dt));
+    move(hero, stepDelta.copy(hero.rollDir).multiplyScalar(sp * dt));
     hero.moveYaw = Math.atan2(hero.rollDir.x, hero.rollDir.z);
     hero.vel.copy(hero.rollDir).multiplyScalar(sp);
     if (hero.rollT >= 1) {
@@ -244,7 +246,7 @@ export function updatePlayer(hero: Player, dt: number) {
   if (hero.ads) speed *= hero.hand.h.adsWalk;
   else if (hero.fireCd > -0.25) speed *= 0.85; // Duckov: walk x AdsWalkSpeedMultiplier while aiming
   hero.vel.lerp(mv.multiplyScalar(speed), Math.min(1, dt * 14));
-  move(hero, hero.vel.clone().multiplyScalar(dt));
+  move(hero, stepDelta.copy(hero.vel).multiplyScalar(dt));
   if (hero.vel.lengthSq() > 0.3) {
     hero.moveYaw = Math.atan2(hero.vel.x, hero.vel.z);
     hero.stepT -= dt * hero.vel.length();
@@ -414,7 +416,7 @@ function swimHud(hero: Player, ev: SwimEvents) {
 /** where the hero may be: land, or the sea by a coast (made once, not per move) */
 const can = (x: number, z: number) => canBeAt(x, z, G.bot);
 function moveVec(m: { x: number; z: number }) {
-  return new THREE.Vector3(m.x, 0, m.z).applyAxisAngle(UP, G.stage.cam.yaw);
+  return moveScratch.set(m.x, 0, m.z).applyAxisAngle(UP, G.stage.cam.yaw);
 }
 function move(hero: Player, d: THREE.Vector3) {
   tmp.copy(hero.pp).add(d);
