@@ -38,7 +38,7 @@ import { placeItem } from "../loot/crates";
 import { checkpointInventory } from "../core/raid-journal";
 import { crate as crateKit } from "../world/kit_build";
 import { mergePieces } from "../world/kitutil";
-import { block } from "../world/grid";
+import { block } from "../world/grid-block";
 import { walkable } from "../world/grid-core";
 import { groundHeight } from "../world/terrain-height";
 import { exits } from "../world/props-live";

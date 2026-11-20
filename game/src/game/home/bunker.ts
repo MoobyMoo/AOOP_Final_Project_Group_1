@@ -14,36 +14,24 @@ import { heroSilhouette } from "../core/seethrough";
 import { restoreSky } from "../world/buildings-live";
 import { SUN, BOUNCE } from "../render/stage";
 import * as THREE from "three";
-import { G, V } from "../core/state";
-import { sfx, factoryHum, stopFactoryHums } from "../core/audio";
-import { type HumKind } from "../core/audio-mix";
+import { G } from "../core/state";
+import { sfx, stopFactoryHums } from "../core/audio";
 import { createRig } from "../actors/rig";
 import { createKingpin } from "../combat/kingpin";
 import { createGunFx } from "../combat/gunfx";
 import { save } from "../core/save";
-import { floatText, burst, initFx, updateFx, popIn } from "../../fx";
+import { floatText, burst, initFx, popIn } from "../../fx";
 import { U, CLOUD } from "../render/shading";
 import { PLAYER } from "../combat/weapons";
 import { lootOpen, lootSwallowsInteract } from "../ui/lootview";
-import { AREA, STARTERS, SPAWN, centreOf, powered } from "./facilities";
+import { STARTERS, SPAWN, centreOf } from "./facilities";
 import { cellsOf, defOf } from "./facilities-place";
-import { closeBuild, buildOpen, stepBuild, placeBuildCamera, confirmAt, buildState } from "./basebuild";
+import { closeBuild, buildOpen, stepBuild, confirmAt, buildState } from "./basebuild";
 import { choose, startMove, packSelected } from "./build-hud";
-import { animateFacilities } from "./vault-models";
 import { POD_DOOR_OPEN, POD_GAUGE_REST } from "./dispatch";
 import { type DeployRequest } from "../core/deployment";
 import { arrivalPending, markArrived, unlocked } from "../core/quests";
-import {
-  initVault,
-  poseNpcs,
-  stepNpcs,
-  npcBlockers,
-  openNpc,
-  openQuestLog,
-  setExtras,
-  runStoryQueue,
-  checkWagerWin,
-} from "../story/vault";
+import { initVault, stepNpcs, openNpc, openQuestLog, setExtras, runStoryQueue, checkWagerWin } from "../story/vault";
 import { playArrival, stepArrival, finishArrival, arrivalPlaying } from "../story/vault-arrival";
 import { clearBarks } from "../story/vault-barks";
 import { trackerHtml } from "../story/dialogue";
@@ -51,7 +39,6 @@ import type { GuideCtx } from "../story/guidance";
 import { wagerRowsHtml, maybeReview } from "./econ-ui";
 import { sellable } from "./econ-fence";
 import { initEconUi } from "./econ-host";
-import { isLine, lineState } from "./factory";
 import {
   tutorialHome,
   tutorialCheck,
@@ -69,6 +56,7 @@ import { act, open } from "./vault-stations";
 import { closePanel, drawHud, money, openBuildMode, showPanel } from "./vault-panel";
 import { VAULT_FILL, VAULT_SUN, atFac, buildRoom, facObj, sync } from "./vault-room";
 import { salShopHtml, stepSupplies } from "./station-shop";
+import { collide } from "./vault-walk";
 bunkerScene.background = new THREE.Color("#1d1a17");
 
 export function enterBunker(deploy: (req: DeployRequest) => void, mirror: () => void, summary?: string) {
@@ -191,42 +179,6 @@ function toggleJobLog() {
 
 const rectDist = (r: Station["rect"], p: { x: number; z: number }) =>
   Math.hypot(Math.max(r.x0 - p.x, 0, p.x - r.x1), Math.max(r.z0 - p.z, 0, p.z - r.z1));
-/** keep the player out of occupied cells and inside the vault floor (radius 0.35) */
-function collide() {
-  const R = 0.35;
-  for (const b of npcBlockers) {
-    const dx = pp.x - b.x,
-      dz = pp.z - b.z,
-      d = Math.hypot(dx, dz),
-      m = b.r + R;
-    if (d < m && d > 1e-5) {
-      pp.x = b.x + (dx / d) * m;
-      pp.z = b.z + (dz / d) * m;
-    }
-  } // free-standing NPCs
-  pp.x = THREE.MathUtils.clamp(pp.x, AREA.minX - 0.5 + R, AREA.maxX + 0.5 - R);
-  pp.z = THREE.MathUtils.clamp(pp.z, AREA.minZ - 0.5 + R, AREA.maxZ + 0.5 - R);
-  for (let pass = 0; pass < 2; pass++)
-    for (let cx = Math.round(pp.x) - 1; cx <= Math.round(pp.x) + 1; cx++)
-      for (let cz = Math.round(pp.z) - 1; cz <= Math.round(pp.z) + 1; cz++) {
-        if (!room.blocked.has(`${cx},${cz}`)) continue;
-        const qx = THREE.MathUtils.clamp(pp.x, cx - 0.5, cx + 0.5),
-          qz = THREE.MathUtils.clamp(pp.z, cz - 0.5, cz + 0.5),
-          dx = pp.x - qx,
-          dz = pp.z - qz,
-          d = Math.hypot(dx, dz);
-        if (d >= R) continue;
-        if (d > 1e-5) {
-          pp.x = qx + (dx / d) * R;
-          pp.z = qz + (dz / d) * R;
-        } else {
-          const ox = pp.x - cx,
-            oz = pp.z - cz;
-          if (Math.abs(ox) > Math.abs(oz)) pp.x = cx + Math.sign(ox || 1) * (0.5 + R);
-          else pp.z = cz + Math.sign(oz || 1) * (0.5 + R);
-        }
-      }
-}
 /** where Barney's arrow points in the vault: the pod, the blueprint desk, the Fence's window (once built) */
 const starterAt = (id: string) => {
   const st = STARTERS.find((q) => q.id === id)!,
@@ -351,71 +303,6 @@ function promptHtml(s: Station) {
   const shop = unlocked(G.save, "flag:salMovedIn") ? "Smuggler Sal: jobs and his shop" : "Smuggler Sal: jobs";
   const panel = s.id === "barney" && panelReady() ? "Look at the wall panel behind the armchair" : s.label;
   return `<kbd>E</kbd> ${s.id === "sal" ? shop : panel}`;
-}
-/** each placed factory line hums while it runs (not paused, and powered when it needs the generator), loudest within
- *  1.5 u of it and silent past 7.5 u; the four loops are core/audio.ts factoryHum */
-const HUM: Record<string, HumKind> = {
-  ripen: "facRipen",
-  bottler: "facBottler",
-  scrappress: "facScrappress",
-  coupon: "facCoupon",
-};
-function humFactories() {
-  const s = G.save,
-    level: Partial<Record<HumKind, number>> = {};
-  for (const it of s.base.items) {
-    const kind = HUM[it.def],
-      o = objects.get(it.uid);
-    if (!kind || !o || !isLine(it.def)) continue;
-    const runs = !lineState(s, it.def).paused && (!defOf(it.def)?.requires.includes("generator") || powered(s));
-    const d = Math.hypot(o.position.x - pp.x, o.position.z - pp.z);
-    level[kind] = Math.max(level[kind] ?? 0, runs ? Math.min(1, Math.max(0, 1 - (d - 1.5) / 6)) : 0);
-  }
-  for (const kind of Object.values(HUM)) factoryHum(kind, level[kind] ?? 0);
-}
-export function renderBunker(dt: number) {
-  const me = localPlayer();
-  me.rig.root.position.copy(pp);
-  me.rig.root.position.y += room.lift;
-  me.rig.root.rotation.y = room.face;
-  me.rig.root.scale.set(1 / Math.sqrt(room.squish), room.squish, 1 / Math.sqrt(room.squish));
-  me.rig.pose({
-    time: G.time,
-    speed: room.launching ? 0 : vel.length(),
-    moveYaw: room.face,
-    faceYaw: room.face,
-    action: !room.launching && vel.lengthSq() > 0.1 ? "run" : "idle",
-    actionT: 0,
-    armed: "none",
-    flash: 0,
-  });
-  poseNpcs(G.time, pp);
-  updateFx(dt);
-  animateFacilities(objects.values(), dt, G.time, powered(G.save));
-  humFactories();
-  if (buildOpen()) {
-    placeBuildCamera(dt);
-    return;
-  }
-  const f = (room.launching ? new THREE.Vector3(0, 0, -9.5) : pp.clone()).setY(0.5).add(V(0, -1.2)),
-    d = G.stage.cam.dist,
-    pitch = G.stage.cam.pitch,
-    yaw0 = G.stage.cam.yaw;
-  G.stage.cam.dist = 32;
-  // a close shot (home/econ-ui.ts: Double or Nothing at the Fence's counter), blended in by camShot.w
-  if (camShot.w > 0) {
-    const w = camShot.w;
-    f.lerp(camShot.focus, w);
-    G.stage.cam.dist = 32 + (camShot.dist - 32) * w;
-    G.stage.cam.pitch = pitch + (THREE.MathUtils.degToRad(camShot.pitch) - pitch) * w;
-    if (camShot.yaw !== null)
-      G.stage.cam.yaw = yaw0 + Math.atan2(Math.sin(camShot.yaw - yaw0), Math.cos(camShot.yaw - yaw0)) * w;
-  }
-  G.stage.setFov();
-  G.stage.place(f, dt, G.time);
-  G.stage.cam.dist = d;
-  G.stage.cam.pitch = pitch;
-  G.stage.cam.yaw = yaw0;
 }
 /** a cell's screen position in CSS px (tests drive the build UI with the real mouse) */
 function cellToScreen(x: number, z: number) {

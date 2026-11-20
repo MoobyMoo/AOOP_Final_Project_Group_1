@@ -9,7 +9,7 @@ import { PLACED, START, UNDER_X } from "../world/layout";
 import { inDemo } from "../world/map/grove";
 import { selectSockets, selectContainers } from "./sockets";
 import { groundHeight } from "../world/terrain-height";
-import { block } from "../world/grid";
+import { block } from "../world/grid-block";
 import { crate as crateKit, container as containerKit, satchel as satchelKit } from "../world/kit_build";
 import * as K from "../world/kit_build";
 import { mergePieces } from "../world/kitutil";
