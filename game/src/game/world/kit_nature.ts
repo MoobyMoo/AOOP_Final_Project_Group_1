@@ -51,7 +51,6 @@ export function preloadNature(base = `${import.meta.env.BASE_URL}models/nature/`
   })();
   return loading;
 }
-export const natureReady = () => LIB.size > 0;
 /** piece types and their variant counts (for the review page) */
 export const natureTypes = () => [...LIB].map(([type, v]) => ({ type, variants: v.length }));
 

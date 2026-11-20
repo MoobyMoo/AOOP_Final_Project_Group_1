@@ -129,5 +129,3 @@ export function collidersFor(k: string, o: Record<string, unknown> = {}): Collid
   if (OPEN_BUILD.has(k)) return [];
   return null;
 }
-/** true if a placed instance contributes no collision at all */
-export const isOpenPiece = (p: Placed) => (collidersFor(p.k, p.o)?.length ?? 0) === 0;

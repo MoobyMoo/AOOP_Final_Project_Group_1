@@ -32,7 +32,6 @@ export { ALCOVES, AREA, CATALOG, DOOR, RECIPES, SPAWN, STARTERS, STASH_PER_SHELF
 export type { AlcoveId, FacilityDef, FacilityId, Mats, StationId } from "./catalog";
 
 export const defOf = (id: string) => CATALOG.find((d) => d.id === id);
-export const alcoveOf = (id: string) => ALCOVES.find((a) => a.id === id);
 /** the alcoves whose people have moved in (this save) */
 export const openAlcoves = (save: SaveV1) => ALCOVES.filter((a) => arrived(save, a.npc));
 

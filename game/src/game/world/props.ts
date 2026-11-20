@@ -151,7 +151,6 @@ export function breakWallVisual(id: string) {
   }
   if (id === "grotto-rubble") { const e = exits.find((q) => q.id === "tunnel"); if (e) { e.open = true; e.ring.visible = e.fill.visible = true; } }
 }
-export function openDoorVisual() { setGate("vine", true); }
 const dq = new THREE.Quaternion(), ev = new THREE.Euler();
 // contact shades under the loot crates: they spawn per raid, so they get one small decal mesh of their own, rebuilt
 // when the crate list changes (one draw call for all of them)

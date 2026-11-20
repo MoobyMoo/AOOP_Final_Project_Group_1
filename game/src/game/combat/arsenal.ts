@@ -12,7 +12,7 @@
 // Guns at home are unloaded: their rounds go back to the caliber's loose reserve (save.ammo), so the settlement
 // ledger only ever counts loose rounds per caliber plus what is loaded in the two slots.
 import { G } from "../core/state";
-import { CALIBERS, GUNS, gunId, gunOf, type Caliber } from "./guns";
+import { GUNS, gunId, gunOf, type Caliber } from "./guns";
 import { cancelReload } from "./reload";
 import { refreshGun, gunDefOf } from "./gunstats";
 import { resetHandling } from "./handling";
@@ -118,7 +118,5 @@ export function heldRounds(): Record<Caliber, number> {
   for (const k of [0, 1] as const) { const def = gunDefOf(G.save.guns[k]?.inst); if (def) out[def.caliber] += G.loaded[k]; }
   return out;
 }
-/** short label for a caliber on the HUD */
-export const caliberShort = (c: Caliber) => CALIBERS[c].short;
 export const gunName = (inst: string | null | undefined) => gunOf(inst)?.name ?? "";
 (globalThis as unknown as { __arsenal: object }).__arsenal = { defs: () => GUNS, switchTo, cycleGun, equipFound, takeGun, placeGun, swapSlots, heldRounds, state: () => ({ slot: G.slot, loaded: [...G.loaded], reserve: { ...G.reserve }, guns: G.save?.guns?.map((g) => g && { inst: g.inst, atts: { ...g.atts } }), drawT: G.drawT }) };

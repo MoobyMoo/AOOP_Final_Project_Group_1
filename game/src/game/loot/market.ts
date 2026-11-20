@@ -55,4 +55,3 @@ export function marketMovers(save: SaveV1): Mover[] {
     .map(([id, factor]) => ({ id, name: ITEMS[id].name, icon: ITEMS[id].icon, base: ITEMS[id].value, price: Math.max(1, Math.round(ITEMS[id].value * factor)), factor }))
     .sort((a, b) => b.factor - a.factor);
 }
-export const priceApi = { factor: marketFactor, price: marketPrice, movers: marketMovers };

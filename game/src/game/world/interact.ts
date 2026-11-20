@@ -16,7 +16,6 @@ import { rollCrate } from "../loot/tables";
 import * as K from "./kit_build";
 import { mergePieces } from "./kitutil";
 
-export const EXTRACT_TIME = EXIT_DEFS.hatch.dwellSeconds;
 let lastPp = new THREE.Vector3(), lastHp = 100, fading = false;
 export let onExtract: (id: "hatch" | "raft" | "tunnel" | "boat", bonus: number) => void = () => {};
 export const setOnExtract = (f: typeof onExtract) => { onExtract = f; };

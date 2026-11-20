@@ -232,18 +232,10 @@ function rimFor(item: string): THREE.Material {
   const t = tierOf(itemDef(item).rarity); if (t.q < 2) return DARK;
   let m = RIMS.get(t.key); if (!m) { m = hullMaterial(t.color, 2.4); RIMS.set(t.key, m); } return m;
 }
-/** an item's ground model with no outline and no shade (a jacket left on a bench: a container, not a pickup) */
-export function plainModel(item: string): THREE.Group {
-  const t = template(modelKey(item)), g = new THREE.Group();
-  for (const m of t.meshes) { const mesh = new THREE.Mesh(m.geo, m.mat); mesh.castShadow = true; mesh.receiveShadow = true; g.add(mesh); }
-  return g;
-}
 export function releaseModel(obj: THREE.Object3D, key: string) {
   obj.visible = false; obj.removeFromParent();
   (pool.get(key) ?? pool.set(key, []).get(key)!).push(obj as THREE.Group);
 }
-/** size of a model's footprint (for spacing several items) */
-export const modelFoot = (item: string) => template(modelKey(item)).foot;
 
 // ---------------------------------------------------------------- the throw (Duckov's ItemExtensions numbers)
 const tmp = new THREE.Vector3();

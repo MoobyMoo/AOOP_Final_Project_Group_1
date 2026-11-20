@@ -2,7 +2,7 @@ import type { SaveV1 } from "../contracts";
 import { FOODS } from "../core/survival-data";
 import { consumableFacts } from "../ui/survival-hud";
 import { itemDef } from "../loot/tables";
-import { itemType, own } from "../loot/instances";
+import { own } from "../loot/instances";
 import { countItems, insertStack } from "../loot/stacks";
 import { stashCapacity, stashUsed } from "./facilities";
 import { debit } from "../core/wallet";

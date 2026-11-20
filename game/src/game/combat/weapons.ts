@@ -97,7 +97,6 @@ export const HEALS: Record<string, { heal: number; time: number; uses?: number; 
     .map(([id, food]) => [id, { ...food, heal: 0 }])),
 };
 /** armor from wearables (helmets), Duckov formula: damage x 2 / (max(0, armor - pen) + 2) */
-export const ARMOR: Record<string, number> = Object.fromEntries(Object.values(EQUIP).map(def => [def.id, def.headArmor ?? 0]));
 export const armorMult = (armor: number, pen = 0) => (armor > 0 ? 2 / (Math.max(0, armor - pen) + 2) : 1);
 /** feedback channels kept separate (rule 8): flash, sound, camera kick, knockback; hit-stop only on melee kills + the stun */
 export const FEEL = { flash: 0.09, shotKick: 0.09, killKick: 0.25, hurtTrauma: 0.5, hitStopKill: 0.05, hitStopStun: 0.08 };

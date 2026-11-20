@@ -82,14 +82,11 @@ export function preloadWearables(url = `${import.meta.env.BASE_URL}models/wearab
   });
   return loading;
 }
-export const wearablesReady = () => TMPL.size > 0;
 /** true when wearables.glb holds a mesh for this id (headsets also ship an "<id>_nb" neckband variant for under hats) */
 export const hasWearable = (id: string) => TMPL.has(id);
 /** the template geometries of a wearable (socket space); the monkey rig skins body armour from these */
 export const wearableGeos = (id: string): THREE.BufferGeometry[] => (TMPL.get(id) ?? []).map((t) => t.geo);
 
-/** triangles in a wearable/prop (budgets, review page) */
-export function wearableTris(id: string) { return (TMPL.get(id) ?? []).reduce((a, t) => a + (t.geo.index ? t.geo.index.count : t.geo.getAttribute("position").count) / 3, 0); }
 
 /** internal: a wearable/prop instance using the given materials (rigs pass per-instance ones for the hurt flash) */
 export function instWearable(id: string, mats: { matte: THREE.Material; gloss: THREE.Material }): THREE.Group {

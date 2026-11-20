@@ -219,7 +219,6 @@ export const GUNS: Record<string, GunDef> = {
 };
 
 export const GUN_IDS = Object.keys(GUNS);
-export const STARTER_GUN = "kingpin45";
 /** item types that name a gun row under another id: the bound Kingpin's instance has been "kingpin@uuid" since
  *  boundWeapons (core/settlement.ts), and its row/model/icon id is kingpin45 */
 export const GUN_ALIAS: Record<string, string> = { kingpin: "kingpin45" };

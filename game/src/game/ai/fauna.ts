@@ -71,7 +71,6 @@ export async function preloadFauna(url = `${import.meta.env.BASE_URL}models/faun
   if (tried) return; tried = true;
   try { const head = await fetch(url, { method: "HEAD" }); if (!head.ok) return; const g = await new GLTFLoader().loadAsync(url); GLB = g.scene; CLIPS = g.animations; } catch { GLB = null; }
 }
-export const faunaGlbLoaded = () => !!GLB;
 type PlayOpts = { once?: boolean; speed?: number; reverse?: boolean; restart?: boolean; fade?: number };
 type Model = { root: THREE.Group; parts: Record<string, THREE.Object3D>; glb: boolean; mixer?: THREE.AnimationMixer; play?: (name: string, o?: PlayOpts) => void; phase?: () => number };
 const PATCHED = new WeakSet<THREE.Material>();

@@ -4,7 +4,7 @@
 import { ROUTE_LOCKS, BOSS_ARENA, DEMO, DEMO_BORDER, inDemo as worldInDemo, portalOpen } from "../world/map/grove";
 import { CLEARINGS, PORTALS, ZIPLINES, UNDER_X } from "../world/layout";
 import { exits, exitStatus } from "../world/props";
-import { inPoly, type Pt } from "../world/map/types";
+import { type Pt } from "../world/map/types";
 import { bossMarkers } from "../ai/enemies";
 import type { MapFrame } from "./mapbake";
 /** Duckov's markers default to white (MAP_FINDINGS "Map UI"); ours is the cream of the ink */

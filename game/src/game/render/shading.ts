@@ -7,7 +7,6 @@ import * as THREE from "three";
 /** "toon" (default): the Shorts' cartoon look, flat bands + brown ink on everything. "soft": the round-3 council version */
 export const STYLE = new URLSearchParams(location.search).get("style") ?? "bright"; // bright (Moo's pick 2026-11-15) | toon | soft
 export const TOON = STYLE === "toon";
-export const BRIGHT = STYLE !== "soft";
 export const INK = "#2a1a12";
 const toonGrad = (() => { const d = new Uint8Array([120, 120, 200, 255, 255]); const t = new THREE.DataTexture(d, 5, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
 type AnyMat = THREE.MeshStandardMaterial | THREE.MeshToonMaterial;
@@ -94,29 +93,3 @@ export function mat(color: string, o: { flat?: boolean; rough?: number; rim?: nu
 
 // ---------- ink: a screen-space constant-width outline shell behind every solid mesh (the Shorts' brown line) ----------
 export const inkU = { uInkPx: { value: 2.2 }, uRes: { value: new THREE.Vector2(1280, 720) } };
-const inkMat = (() => {
-  const m = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
-  m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, inkU);
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uInkPx;\nuniform vec2 uRes;")
-      .replace("#include <project_vertex>", `#include <project_vertex>
-  { vec3 nv = normalize(normalMatrix * objectNormal);
-    vec2 dir = normalize((projectionMatrix * vec4(nv, 0.0)).xy + 1e-5);
-    gl_Position.xy += dir * uInkPx * 2.0 / uRes * gl_Position.w; }`);
-  };
-  m.customProgramCacheKey = () => "ink";
-  return m;
-})();
-/** add an ink shell to every solid, single-sided mesh under root (skips instanced, transparent, unlit and huge meshes) */
-export function inkAll(root: THREE.Object3D, skip: (m: THREE.Mesh) => boolean = () => false) {
-  const list: THREE.Mesh[] = [];
-  root.traverse((o) => {
-    const m = o as THREE.Mesh;
-    if (!m.isMesh || (m as THREE.InstancedMesh).isInstancedMesh || m.name === "ink" || skip(m)) return;
-    const mm = m.material as THREE.Material;
-    if (Array.isArray(m.material) ? false : (mm.transparent || mm.side === THREE.DoubleSide || (mm as THREE.MeshBasicMaterial).isMeshBasicMaterial)) return;
-    list.push(m);
-  });
-  for (const m of list) { const h = new THREE.Mesh(m.geometry, inkMat); h.name = "ink"; h.castShadow = false; h.receiveShadow = false; m.add(h); }
-  return list.length;
-}

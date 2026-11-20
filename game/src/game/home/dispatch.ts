@@ -131,4 +131,3 @@ export function hideCurtain(delay = 450) {
   const c = curtain; curtain = null; if (!c) return;
   setTimeout(() => { c.classList.remove("on"); setTimeout(() => c.remove(), 400); }, delay);
 }
-export const curtainUp = () => !!curtain;

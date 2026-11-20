@@ -81,6 +81,5 @@ export function importTune(json: string): number {
 }
 export const tuneGroups = () => [...groups.values()];
 export function onTune(f: (group: string, key: string, v: number) => void) { listeners.add(f); return () => listeners.delete(f); }
-export const tuneDefault = (groupName: string, key: string) => groups.get(groupName)?.keys.get(key)?.def ?? NaN;
 // test and capture handle
 (globalThis as unknown as { __tune: object }).__tune = { get: getTune, set: setTune, reset: resetGroup, resetAll, export: exportTune, import: importTune, groups: () => tuneGroups().map((g) => g.name) };

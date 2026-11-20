@@ -327,7 +327,6 @@ const tutTargets = (): VaultTargets => {
 };
 /** the vault's guidance context (story/guidance.ts): no pack at home, and what the Fence would buy */
 const homeCtx = (): GuideCtx => ({ scene: "home", pack: [], sellable: sellable(G.save).length });
-const qsTutorialOn = () => G.save.quests?.tutorial === "on";
 /** someone moves in: their station drops into its alcove as they reach it (PROGRESSION.md section 2). A bot skips the
  *  scene (it is marked seen, the station is simply there) */
 function startArrival(id: "fence" | "sal" | "radio") {

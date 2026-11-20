@@ -62,6 +62,5 @@ export const ACTIONS: readonly ActionDef[] = [
   a("menu", "Menu", "Interface", "any", "Escape", null, "b9", { lock: true }),
 ];
 
-export const GROUPS: readonly Group[] = ["Movement", "Combat", "Inventory", "Interface"];
 /** the quick-slot actions in slot order (the HUD's slots 3-8) */
 export const QUICK_ACTIONS = ["q3", "q4", "q5", "q6", "q7", "q8"] as const;

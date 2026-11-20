@@ -124,11 +124,9 @@ export function preloadHouse(base = `${import.meta.env.BASE_URL}models/build/`):
   })();
   return loading;
 }
-export const houseReady = () => LIB.size > 0;
 /** every asset name in the kit: the six prefabs plus the modules and props (tools/blender/build/manifest/house.json) */
 export const houseAssetNames = () => [...LIB.keys()];
 export const houseModuleNames = () => [...LIB.keys()].filter((n) => !(HOUSE_IDS as readonly string[]).includes(n));
-export const houseTris = (name: string) => LIB.get(name)?.tris ?? 0;
 
 const cloneCol = (c: Collider): Collider => ({ ...c });
 function src(name: string): Src {
