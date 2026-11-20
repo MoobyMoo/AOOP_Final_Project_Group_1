@@ -2,7 +2,6 @@
 // with its reveal times, what goes into the pack (and what it swaps out when full), dropping and picking up.
 import * as THREE from "three";
 import { shoreOf } from "../actors/swim";
-import { heroSwim } from "../actors/hero-water";
 import { G, V, flat, type Crate, type Pickup } from "../core/state";
 import { rollCrate, type LootContext } from "./tables";
 import { itemDef, isUseful } from "./items";
@@ -28,7 +27,6 @@ import { mergeStacks, insertStack, canInsert, unitKeys, splitStack, quantity } f
 import { consumeInstance } from "../core/raid-journal";
 import { storyExtras } from "../story/raid-items";
 import type { Player } from "../core/state";
-import { lootRun } from "./raidloot-state";
 import { makePickup, marks, placeItem } from "./crates";
 
 /** tier colours (loot/tiers.ts): the float text, item icons' rims, ground beams */
@@ -137,7 +135,7 @@ function lootTargetOf(hero: Player, c: Crate, s: SearchSession): LootTarget {
     search: s,
     near: () => hero.alive && hero.rollT < 0 && flat(c, hero.pp) < 2.2,
     onClose: () => {
-      if (lootRun.searching === c) lootRun.searching = null;
+      if (hero.searching === c) hero.searching = null;
       if (emptied(c)) c.opened = true;
     },
   };
@@ -168,44 +166,46 @@ export function beginSearch(hero: Player, c: Crate) {
     floatText(c.kind === "body" ? "pockets empty" : "empty... 🕸️", V(c.x, c.z, 1.6), "#8a7d6a", 22);
     return s;
   }
-  lootRun.searching = c;
+  hero.searching = c;
   searchSwaps.clear();
   if (!G.bot) lootScreen.open(lootTargetOf(hero, c, s));
   else sfx("crateTick");
   return s;
 }
-export function endSearch() {
-  if (lootRun.searching && lootScreen.isOpen() && lootScreen.target()) lootScreen.close();
-  lootRun.searching = null;
+export function endSearch(hero: Player) {
+  if (hero.searching && lootScreen.isOpen() && lootScreen.target()) lootScreen.close();
+  hero.searching = null;
   hud.search(null, 0);
 }
 /** one player's looting this step: what E does near them, and their search */
 export function updateLoot(hero: Player, dt: number) {
   // what E does here: the selected pickup if it is the nearer thing, else the nearest lootable
-  lootRun.selected = null;
+  hero.selectedPickup = null;
   let sd = PICK_REACH;
   for (const p of G.pickups) {
     if (!p.landed || p.t < 0.25) continue;
     const d = flat(p.p, hero.pp);
     if (d < sd) {
       sd = d;
-      lootRun.selected = p;
+      hero.selectedPickup = p;
     }
   }
   const near = nearestCrate(hero);
-  const pickFirst = !!lootRun.selected && (!near || sd < flat(near, hero.pp) - 0.35 || !!lootRun.searching);
+  const pickFirst = !!hero.selectedPickup && (!near || sd < flat(near, hero.pp) - 0.35 || !!hero.searching);
   if (hero.alive && !hero.zipping) {
-    if (pickFirst && lootRun.selected) {
-      const d = itemDef(lootRun.selected.item);
-      if (!lootRun.searching)
-        hud.prompt(`E · Pick up ${d.name}${lootRun.selected.n && d.kind === "ammo" ? ` (${lootRun.selected.n})` : ""}`);
-      if (hero.intent.interact && collect(hero, lootRun.selected)) {
-        const i = G.pickups.indexOf(lootRun.selected);
+    if (pickFirst && hero.selectedPickup) {
+      const d = itemDef(hero.selectedPickup.item);
+      if (!hero.searching)
+        hud.prompt(
+          `E · Pick up ${d.name}${hero.selectedPickup.n && d.kind === "ammo" ? ` (${hero.selectedPickup.n})` : ""}`,
+        );
+      if (hero.intent.interact && collect(hero, hero.selectedPickup)) {
+        const i = G.pickups.indexOf(hero.selectedPickup);
         if (i >= 0) G.pickups.splice(i, 1);
-        releaseModel(lootRun.selected.obj, lootRun.selected.key ?? "");
-        lootRun.selected = null;
+        releaseModel(hero.selectedPickup.obj, hero.selectedPickup.key ?? "");
+        hero.selectedPickup = null;
       }
-    } else if (near && !lootRun.searching) {
+    } else if (near && !hero.searching) {
       hud.prompt(`E · ${near.kind === "body" ? "Search" : near.started ? "Search" : "Open"} ${near.label ?? "crate"}`);
       if (hero.intent.interact) beginSearch(hero, near);
     }
@@ -215,13 +215,13 @@ export function updateLoot(hero: Player, dt: number) {
   // The bot can't use a screen, so for it the world runs the same session and does what "Take searched" does: each
   // revealed item goes straight into the pack, a better find swaps with the cheapest loose item (which goes back into
   // the container), and what doesn't fit stays inside.
-  if (lootRun.searching && !G.bot) {
-    if (!lootScreen.isOpen()) lootRun.searching = null;
-    else if (emptied(lootRun.searching)) lootRun.searching.opened = true;
-  } else if (lootRun.searching) {
-    const c = lootRun.searching,
+  if (hero.searching && !G.bot) {
+    if (!lootScreen.isOpen()) hero.searching = null;
+    else if (emptied(hero.searching)) hero.searching.opened = true;
+  } else if (hero.searching) {
+    const c = hero.searching,
       s = c.session;
-    if (flat(c, hero.pp) > 2.2 || hero.rollT >= 0 || !hero.alive || !s) endSearch();
+    if (flat(c, hero.pp) > 2.2 || hero.rollT >= 0 || !hero.alive || !s) endSearch(hero);
     else {
       const shown = advanceSearch(s, dt);
       c.search = s.duration > 0 ? s.elapsed / s.duration : 1;
@@ -262,7 +262,7 @@ export function updateLoot(hero: Player, dt: number) {
       // searched out, or fully revealed with only what it can't carry left: done with this one
       if (emptied(c) || (s.elapsed >= s.duration && s.slots.every((q) => q.taken || !fits(hero, q.item)))) {
         c.opened = true;
-        endSearch();
+        endSearch(hero);
       }
     }
   }
@@ -296,9 +296,9 @@ function squashOpen(c: Crate) {
   f();
 }
 /** drop an item with Duckov's toss: aim = world yaw it flies along (+-22.5 deg), 1.5-3 u/s out and 2.5 up, no spin */
-export function dropItem(item: string, from: THREE.Vector3, aim: number, n?: number) {
+export function dropItem(hero: Player, item: string, from: THREE.Vector3, aim: number, n?: number) {
   // in the water (actors/swim.ts) it washes up on the nearest land instead: no loot ever sits in the sea
-  if (G.scene === "raid" && heroSwim.state !== "dry") {
+  if (G.scene === "raid" && hero.swim.state !== "dry") {
     const q = shoreOf(from.x, from.z);
     return placeItem(item, q.x, q.z, n);
   }
@@ -309,8 +309,8 @@ export function dropItem(item: string, from: THREE.Vector3, aim: number, n?: num
 }
 function priority(hero: Player, item: string) {
   if (!G.bot) return worth(item);
-  const base = lootRun.botHealingReserve > 0 ? lootPriority(item, hero.pack, lootRun.botHealingReserve) : worth(item);
-  return base + planBonus(item, hero.pack, lootRun.botPlanNeeds);
+  const base = hero.botHealingReserve > 0 ? lootPriority(item, hero.pack, hero.botHealingReserve) : worth(item);
+  return base + planBonus(item, hero.pack, hero.botPlanNeeds);
 }
 const cheapestLoot = (hero: Player) =>
   hero.pack.reduce((cheapest, item) => (priority(hero, item) < priority(hero, cheapest) ? item : cheapest));
@@ -391,7 +391,7 @@ function collect(hero: Player, p: Pickup): boolean {
     const cheapest = cheapestLoot(hero);
     if (priority(hero, cheapest) < priority(hero, p.item)) {
       hero.pack.splice(hero.pack.indexOf(cheapest), 1);
-      dropItem(cheapest, hero.pp.clone().setY(hero.pp.y + 1), hero.aimYaw);
+      dropItem(hero, cheapest, hero.pp.clone().setY(hero.pp.y + 1), hero.aimYaw);
       hero.pack.push(p.item);
       const equipment = equipDef(p.item);
       if (equipment && !hero.gear[equipment.slot]) equipFromPack(hero, hero.pack.length - 1);

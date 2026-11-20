@@ -12,7 +12,6 @@ import { alertEnemy, hearNoise } from "../ai/senses";
 import { dropLoot } from "../loot/raidloot";
 import { recordBotCombat } from "../core/bot";
 import type { KingpinFx } from "./gunfx-state";
-import { GUN } from "./gunstats";
 import { headCenter } from "./headshot";
 import { damageNumber, hitMarker, clearFeedback } from "./feedback";
 import { surfaceAt, groundAt } from "./surface";
@@ -298,7 +297,10 @@ export function damage(
   }
   const raw = n;
   if (e.armed?.faction === "hired" && e.gear) n = protectFactionHit(e.gear, n, head);
-  n = Math.max(1, Math.round(bossDamage(e, n, head ? "head" : "body", by, dir, by === "pistol" ? (GUN.pen ?? 0) : 0)));
+  n = Math.max(
+    1,
+    Math.round(bossDamage(e, n, head ? "head" : "body", by, dir, by === "pistol" ? (hero.hand.stats.pen ?? 0) : 0)),
+  );
   const armoured = n < raw; // a helmet, a plate or the Foreman's hide took some of it: the protected-hit confirm
   e.hp -= n;
   e.flash = FEEL.flash;

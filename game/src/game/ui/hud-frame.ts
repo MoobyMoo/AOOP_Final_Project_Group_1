@@ -12,7 +12,7 @@ import { DRAW_TIME } from "../combat/arsenal";
 import { waypoint } from "./mapview";
 import { toRef } from "./scale";
 import { bossHud } from "./hudboss";
-import { HS, currentScatter, restScatter } from "../combat/handling";
+import { currentScatter, restScatter } from "../combat/handling";
 import { tuneObject } from "../core/tune";
 import { prefs } from "../core/prefs";
 import { glyphs } from "../core/bindings";
@@ -182,22 +182,22 @@ export function hudUpdate(dt: number) {
   {
     // scatter gap, ADS ring (CROSS above)
     const step = CROSS.chase * dt,
-      cs = currentScatter(),
-      rs = restScatter() * HS.move;
+      cs = currentScatter(you),
+      rs = restScatter(you) * you.handling.move;
     hs.shownScatter =
       Math.abs(cs - hs.shownScatter) <= step ? cs : hs.shownScatter + Math.sign(cs - hs.shownScatter) * step;
     hs.shownRest = Math.abs(rs - hs.shownRest) <= step ? rs : hs.shownRest + Math.sign(rs - hs.shownRest) * step;
     const k = innerHeight / 1440,
       gap = (CROSS.base + CROSS.perDeg * hs.shownScatter) * k,
       rest = (CROSS.base + CROSS.perDeg * hs.shownRest) * k;
-    const key = `${gap.toFixed(1)}|${rest.toFixed(1)}|${HS.ads.toFixed(2)}`;
+    const key = `${gap.toFixed(1)}|${rest.toFixed(1)}|${you.handling.ads.toFixed(2)}`;
     if (key !== hs.lastCross) {
       hs.lastCross = key;
       const st = hs.E.cross.style;
       st.setProperty("--spread", gap.toFixed(1) + "px");
       st.setProperty("--rest", rest.toFixed(1) + "px");
-      st.setProperty("--ads", HS.ads.toFixed(2));
-      hs.E.cross.classList.toggle("ads", HS.ads > 0.5);
+      st.setProperty("--ads", you.handling.ads.toFixed(2));
+      hs.E.cross.classList.toggle("ads", you.handling.ads > 0.5);
     }
   }
   const lock = !you.intent.aimNdc;

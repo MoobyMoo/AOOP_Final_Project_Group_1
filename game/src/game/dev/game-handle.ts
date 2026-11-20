@@ -33,7 +33,6 @@ import { headCenter } from "../combat/headshot";
 import type { Enemy } from "../core/state";
 import { puddleList } from "../world/hazards";
 import { canBeAt, shipDist } from "../actors/swim";
-import { heroSwim } from "../actors/hero-water";
 import { tintNow } from "../actors/swimfx";
 
 /** set window.__g (tools/*.mjs read it) */
@@ -58,7 +57,11 @@ export function installGameHandle() {
     areaAt,
     placeAt,
     feet: () => houseFootprints(),
-    loot: { dropItem, placeItem },
+    loot: {
+      dropItem: (item: string, from: THREE.Vector3, aim: number, n?: number) =>
+        dropItem(localPlayer(), item, from, aim, n),
+      placeItem,
+    },
     world: () => worldStats,
     density: () =>
       countVisible(G.stage.camera, [
@@ -80,12 +83,12 @@ export function installGameHandle() {
     canBe: (x: number, z: number) => canBeAt(x, z, G.bot),
     swim: () => ({
       ship: shipDist(localPlayer().pp.x, localPlayer().pp.z),
-      state: heroSwim.state,
-      depth: heroSwim.depth,
-      out: heroSwim.out,
-      drowning: heroSwim.drowning,
-      hinted: heroSwim.hinted,
-      lost: heroSwim.lost,
+      state: localPlayer().swim.state,
+      depth: localPlayer().swim.depth,
+      out: localPlayer().swim.out,
+      drowning: localPlayer().swim.drowning,
+      hinted: localPlayer().swim.hinted,
+      lost: localPlayer().swim.lost,
       stamina: localPlayer().stamina,
       hp: localPlayer().hp,
       alive: localPlayer().alive,

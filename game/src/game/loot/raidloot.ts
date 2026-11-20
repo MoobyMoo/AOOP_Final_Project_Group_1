@@ -21,7 +21,7 @@ import { stepThrow, poseModel } from "./ground";
 
 export const containerType = (crate: Crate) => crate.type;
 export const packValue = (hero: Player) => hero.pack.reduce((a, id) => a + itemDef(id).value, 0);
-export const currentSearch = () => lootRun.searching;
+export const currentSearch = (hero: Player) => hero.searching;
 
 /** the supply balloon's gondola is a container too (gold-tier contents, searched in the looting screen like any
  *  other) */
@@ -84,15 +84,15 @@ export function updatePickups(dt: number) {
     if (p.v) stepThrow(p, dt);
   }
 }
-/** per render frame: pose every ground item */
-export function renderLoot(dt: number) {
-  for (const p of G.pickups) poseModel(p.obj, p.p, p.land, p === lootRun.selected, dt);
+/** per render frame: pose every ground item (the viewer's selected one drawn with a warm rim) */
+export function renderLoot(viewer: Player, dt: number) {
+  for (const p of G.pickups) poseModel(p.obj, p.p, p.land, p === viewer.selectedPickup, dt);
 }
 /** the old entry point: k of n items around a point. Placed at rest on open ground in reach of the point */
 export function spawnPickup(hero: Player, id: string, from: THREE.Vector3, k = 0, n = 1, n2?: number) {
   // dropped by you (the loot screen's Drop: from your own position): Duckov's toss along your aim, not a placement
   if (n === 1 && k === 0 && G.scene === "raid" && flat(from, hero.pp) < 0.3)
-    return dropItem(id, from.clone().setY(hero.pp.y + 1), hero.aimYaw, n2);
+    return dropItem(hero, id, from.clone().setY(hero.pp.y + 1), hero.aimYaw, n2);
   let a = (k / Math.max(1, n)) * Math.PI * 2 + simRandom(),
     r = 1.2 + simRandom() * 0.5,
     tx = from.x,
@@ -111,12 +111,12 @@ export function spawnPickup(hero: Player, id: string, from: THREE.Vector3, k = 0
   return placeItem(id, tx, tz, n2);
 }
 
-export function setBotHealingReserve(healing: number) {
-  lootRun.botHealingReserve = Math.max(0, healing);
+export function setBotHealingReserve(hero: Player, healing: number) {
+  hero.botHealingReserve = Math.max(0, healing);
 }
 
-export function setBotPlanNeeds(needs: Readonly<Record<string, number>>) {
-  lootRun.botPlanNeeds = needs;
+export function setBotPlanNeeds(hero: Player, needs: Readonly<Record<string, number>>) {
+  hero.botPlanNeeds = needs;
 }
 
 // the looting screen's hook (loot/lootables.ts)
@@ -134,8 +134,8 @@ export function initRaidLoot() {
   bindLootApi({
     session: (c) => sessionOf(localPlayer(), c),
     begin: (c) => beginSearch(localPlayer(), c),
-    end: endSearch,
-    current: currentSearch,
+    end: () => endSearch(localPlayer()),
+    current: () => currentSearch(localPlayer()),
     nearest: () => nearestCrate(localPlayer()),
     fits: (item) => fits(localPlayer(), item),
     give: (item) => giveItem(localPlayer(), item),

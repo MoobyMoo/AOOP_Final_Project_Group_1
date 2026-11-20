@@ -63,8 +63,10 @@ export function setupCrates() {
   G.pickups = [];
   for (const k of marks) k.m.removeFromParent();
   marks.length = 0;
-  lootRun.searching = null;
-  lootRun.selected = null;
+  for (const hero of G.players) {
+    hero.searching = null;
+    hero.selectedPickup = null;
+  }
   hullResolution(G.stage.renderer.domElement.clientWidth || 1920, G.stage.renderer.domElement.clientHeight || 1080);
   // generic crates: the fixed rewards (the watchtower key crate in the demo) and, with the north open, its tiered
   // sockets

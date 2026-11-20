@@ -17,7 +17,6 @@ import { PLAYER, HEALS, MED_HEALS } from "../combat/weapons";
 import { foodForDeficit, preparationFood } from "./consumables";
 import { cancelReload } from "../combat/reload";
 import { healingValue } from "../loot/bot-priority";
-import { GUN } from "../combat/gunstats";
 import { exitStatus, portalMarks } from "../world/props";
 import { exits } from "../world/props-live";
 import { itemType } from "../loot/instances";
@@ -113,8 +112,8 @@ function botGun() {
     od = gunOf(G.save?.guns?.[o]?.inst);
   return {
     slot: me.slot,
-    interval: GUN.interval,
-    range: GUN.range,
+    interval: me.hand.stats.interval,
+    range: me.hand.stats.range,
     drawing: drawing(me),
     other: od ? { slot: o as 0 | 1, rounds: me.loaded[o] + me.reserve[od.caliber] } : null,
   };
@@ -138,7 +137,7 @@ function view(): BotObservation {
     outcome: botTelemetry.outcome,
     combatEvents: botTelemetry.combatEvents,
     homePanelOpen: homeApi.panelOpen(),
-    searching: !!currentSearch(),
+    searching: !!currentSearch(me),
     extracting: !!me.extract.id,
     packMinValue: Math.min(...me.pack.map(worth)),
     exitArmed: Object.fromEntries(exits.map((exit) => [exit.id, exit.armed])),
@@ -160,7 +159,7 @@ function view(): BotObservation {
       packValue: packValue(me),
       healing: me.pack.reduce((sum, item) => sum + healingValue(item), 0),
       smoothies: MED_HEALS.reduce((sum, type) => sum + countItems(me.pack, type), 0),
-      shotNoise: GUN.noise,
+      shotNoise: me.hand.stats.noise,
     },
     enemies: G.enemies.filter(botSees).map(botEnemy),
     boars: routeProfile
@@ -243,7 +242,7 @@ function prepareBotSupplies(): boolean {
 export function botTick(dt: number): Intent {
   const me = localPlayer();
   const healingReserve = routeProfile === "prepared" ? BOT_POLICY.boss.healing : BOT_POLICY.supplies.ordinaryHealing;
-  setBotHealingReserve(routeProfile === "unprepared" ? 0 : healingReserve);
+  setBotHealingReserve(me, routeProfile === "unprepared" ? 0 : healingReserve);
   const v = view();
   const preparing = G.scene === "bunker" && !deploying && prepareBotSupplies();
   const b: ReturnType<Bot["tick"]> = bot && !preparing ? bot.tick(v, dt) : { move: [0, 0] };
@@ -260,7 +259,7 @@ export function botTick(dt: number): Intent {
     G.scene === "raid" &&
     !me.equipping &&
     !me.extract.id &&
-    !currentSearch() &&
+    !currentSearch(me) &&
     !v.player.reloading &&
     !b.reload &&
     !b.heal &&
@@ -315,7 +314,7 @@ export function botTick(dt: number): Intent {
           });
       }
       botPlan(); // pinned before the first raid too, so the plan's materials are worth carrying from the start
-      setBotPlanNeeds(shortfall(G.save, ["plan"]));
+      setBotPlanNeeds(localPlayer(), shortfall(G.save, ["plan"]));
       deploying = true;
       homeApi.act("deploy");
     } else if (b.interact && !homeApi.panelOpen()) {

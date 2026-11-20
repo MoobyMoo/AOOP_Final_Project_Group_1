@@ -6,7 +6,6 @@
 import * as THREE from "three";
 import { G } from "../core/state";
 import { rayShot } from "../world/grid-query";
-import { GUN } from "./gunstats";
 import { tuneObject } from "../core/tune";
 import { localPlayer } from "../core/players";
 
@@ -96,7 +95,8 @@ export function updateLaser() {
   const k = 1 / Math.max(1e-6, Math.hypot(dir.x, dir.z)),
     fx = dir.x * k,
     fz = dir.z * k;
-  let reach = Math.min(GUN.range, Math.max(0.3, flatLen), rayShot(from.x, from.z, fx, fz, GUN.range));
+  const range = me.hand.stats.range;
+  let reach = Math.min(range, Math.max(0.3, flatLen), rayShot(from.x, from.z, fx, fz, range));
   for (const e of G.enemies) {
     // stop on the first enemy across the line
     if (e.down) continue;

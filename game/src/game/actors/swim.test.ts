@@ -2,7 +2,6 @@
 // its sprint doubling, drowning and the bonk at 0 HP, the rip current's push toward land, the hard stop, the ship's
 // keep-out, the bot kept on land, and two swimmers side by side keeping separate states (no global hero).
 import {
-  createSwimState,
   createSwimEvents,
   updateSwim,
   canBeAt,
@@ -13,6 +12,7 @@ import {
   shoreOf,
   type Swimmer,
 } from "./swim";
+import { createSwimState } from "./swim-state";
 import { SWIM } from "./swim-data";
 import { RUM_SHIP_ANCHOR, SHIP_KEEP } from "../ai/ship-anchor";
 import { edgeDist } from "../world/grid-outline";

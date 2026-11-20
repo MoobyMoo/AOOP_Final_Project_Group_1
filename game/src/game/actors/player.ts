@@ -26,13 +26,11 @@ import { carriedWeight, weightState } from "./carry";
 import { floatText, burst } from "../../fx";
 import { updateAimHead, aimHead } from "../combat/headshot";
 import { startReload, cancelReload, updateReload, emptyTrigger } from "../combat/reload";
-import { ARM, GUN, GUN_DEF, H } from "../combat/gunstats";
 import { switchTo, cycleGun, drawing } from "../combat/arsenal";
 import { PULL_BUFFER, triggerStep, type TriggerGun } from "../combat/trigger";
 import { startDash, dustColor } from "./dash";
 import { resolveStickAim } from "./stickaim";
 import { swimSpeed, swimY, canBeAt, type SwimEvents } from "./swim";
-import { heroSwim } from "./hero-water";
 import { stepHeroSwim, wadeStep } from "./swimhero";
 import { SWIM_TEXT } from "./swim-data";
 import type { KingpinFx } from "../combat/gunfx-state";
@@ -68,8 +66,6 @@ tuneObject(
 );
 const UP = new THREE.Vector3(0, 1, 0);
 const tmp = new THREE.Vector3();
-let stepT = 0,
-  dryLatch = false;
 /** the gun in hand as the trigger sees it, refilled each step (no allocation per step) */
 const TRIG: TriggerGun = { fire: "semi", interval: 1 };
 
@@ -148,7 +144,7 @@ export function updatePlayer(hero: Player, dt: number) {
   resolveStickAim(hero, i, dt); // the controller's right stick becomes the cursor here (actors/stickaim.ts)
   updateHandling(hero, dt, i);
   if (i.aimNdc) {
-    const ndc = kickedNdc(i.aimNdc);
+    const ndc = kickedNdc(hero, i.aimNdc);
     const p = st.pick(ndc.x, ndc.y, hero.pp.y + 1.0);
     hero.aimPoint.copy(p);
     // on a head (headshot.ts): half the correction toward the head centre, Duckov's aim-height fix, so the shot and the
@@ -177,7 +173,7 @@ export function updatePlayer(hero: Player, dt: number) {
   if (i.roll) hero.rollBuffer = PLAYER.roll.buffer;
   else hero.rollBuffer -= dt;
   const meleeWindup = hero.meleeT >= 0 && hero.meleeT < BRIEFCASE.wind / BRIEFCASE.cycle;
-  if (hero.rollBuffer > 0 && heroSwim.state === "swim") hero.rollBuffer = 0; // no dash in deep water
+  if (hero.rollBuffer > 0 && hero.swim.state === "swim") hero.rollBuffer = 0; // no dash in deep water
   if (hero.rollBuffer > 0 && hero.rollT < 0 && hero.rollCd <= 0 && !meleeWindup) {
     if (hero.stamina < S.roll) {
       if (i.roll) {
@@ -224,8 +220,8 @@ export function updatePlayer(hero: Player, dt: number) {
     moving = mv.lengthSq() > 0.01;
   // reloading does not stop a sprint (row 20)
   const busy = hero.fireCd > -0.25 || i.ads || hero.useItem || hero.equipping || hero.meleeT >= 0;
-  const wading = heroSwim.state === "wade";
-  const swimming = heroSwim.state === "swim";
+  const wading = hero.swim.state === "wade";
+  const swimming = hero.swim.state === "swim";
   if (hero.sprinting) {
     if (!i.sprint || !moving || busy || hero.stamina <= 0 || wading) hero.sprinting = false;
   } else if (i.sprint && moving && !busy && hero.stamina >= S.sprintStart && !wading) hero.sprinting = true;
@@ -235,29 +231,30 @@ export function updatePlayer(hero: Player, dt: number) {
   const wMul =
     ws === "light" ? 1 + W.lightBonus : ws === "heavy" ? 1 - W.heavySlow : ws === "over" ? 1 - W.overSlow : 1;
   const base = hero.sprinting && !swimming ? PLAYER.sprint : PLAYER.speed;
-  let speed = base * wMul * gearStats(hero.gear).speed * GUN.moveSpeed; // attachments: Duckov MoveSpeedMultiplier
+  // attachments: Duckov MoveSpeedMultiplier
+  let speed = base * wMul * gearStats(hero.gear).speed * hero.hand.stats.moveSpeed;
   speed *= survivalMovement(G.save.survival);
-  speed *= swimSpeed(heroSwim, hero.sprinting); // wading 0.7x, a paddle, a sprint-paddle (swim.ts)
+  speed *= swimSpeed(hero.swim, hero.sprinting); // wading 0.7x, a paddle, a sprint-paddle (swim.ts)
   if (hero.equipping) speed *= EQUIP_MOVE;
   if (hero.skidT > 0) speed *= PLAYER.roll.skidSpeed;
   hero.skidT -= dt;
   speed *= slowAt(hero.pp.x, hero.pp.z); // molasses (world/hazards.ts): walking only, the dash keeps its full distance
   if (hero.painT > 0) speed *= 1 - PLAYER.pain.slow;
   if (hero.useItem) speed *= 1 - HEALS[itemType(hero.useItem.id)].slow;
-  if (hero.ads) speed *= H.adsWalk;
+  if (hero.ads) speed *= hero.hand.h.adsWalk;
   else if (hero.fireCd > -0.25) speed *= 0.85; // Duckov: walk x AdsWalkSpeedMultiplier while aiming
   hero.vel.lerp(mv.multiplyScalar(speed), Math.min(1, dt * 14));
   move(hero, hero.vel.clone().multiplyScalar(dt));
   if (hero.vel.lengthSq() > 0.3) {
     hero.moveYaw = Math.atan2(hero.vel.x, hero.vel.z);
-    stepT -= dt * hero.vel.length();
-    if (stepT < 0) {
-      stepT = 1.7;
-      if (heroSwim.state !== "dry") wadeStep(hero);
+    hero.stepT -= dt * hero.vel.length();
+    if (hero.stepT < 0) {
+      hero.stepT = 1.7;
+      if (hero.swim.state !== "dry") wadeStep(hero);
       else stepOn(groundUnder(hero.pp.x, hero.pp.z), ws === "heavy" || ws === "over" ? 1 : 0.6);
       if (hero.sprinting || ws === "heavy" || ws === "over") makeNoise(hero, hero.pp, hero.sprinting ? 7 : 5, "step");
       // footstep dust: one puff per sprinting step on loose ground (POLISH_FINDINGS 4)
-      const dc = hero.sprinting && heroSwim.state === "dry" ? dustColor(hero.pp.x, hero.pp.z) : null;
+      const dc = hero.sprinting && hero.swim.state === "dry" ? dustColor(hero.pp.x, hero.pp.z) : null;
       if (dc) (hero.fx as KingpinFx).dust(hero.pp, -hero.vel.x * 0.08, -hero.vel.z * 0.08, 1, dc, 0.8);
     }
   } else if (Math.abs(angDiff(hero.aimYaw, hero.moveYaw)) > 1.3) hero.moveYaw = hero.aimYaw;
@@ -315,7 +312,7 @@ export function updatePlayer(hero: Player, dt: number) {
   // ---- reload (combat/reload.ts): R, or the trigger on an empty gun; walk and run freely meanwhile
   const loaded = hero.mag;
   if (!hero.useItem) updateReload(hero, dt);
-  if (i.reload && !hero.useItem && !swimming) startReload(hero, GUN_DEF);
+  if (i.reload && !hero.useItem && !swimming) startReload(hero, hero.hand.def);
   if (hero.mag !== loaded) hud.ammo();
 
   // ---- melee (V): the briefcase; costs stamina
@@ -347,14 +344,20 @@ export function updatePlayer(hero: Player, dt: number) {
   // and a burst gun one burst per pull (playtester 2026-11-20: "pistols should be semi auto not full auto fire"), with
   // a short press buffer so a fast clicker's early click still fires. Empty: a dry click (one per 200 ms) and a fresh
   // pull starts the reload; autoReload guns (the single-shot) reload by themselves after the shot
-  if (!(i.fire || i.firePressed)) dryLatch = false;
+  if (!(i.fire || i.firePressed)) hero.dryLatch = false;
   // guns stay put away in deep water
   const ready =
-    hero.meleeT < 0 && hero.reloadT < 0 && !hero.useItem && !hero.equipping && GUN.armed && !drawing(hero) && !swimming;
-  TRIG.fire = ARM.fire;
-  TRIG.interval = GUN.interval;
-  TRIG.burst = ARM.burst;
-  TRIG.burstGap = ARM.burstGap;
+    hero.meleeT < 0 &&
+    hero.reloadT < 0 &&
+    !hero.useItem &&
+    !hero.equipping &&
+    hero.hand.stats.armed &&
+    !drawing(hero) &&
+    !swimming;
+  TRIG.fire = hero.hand.arm.fire;
+  TRIG.interval = hero.hand.stats.interval;
+  TRIG.burst = hero.hand.arm.burst;
+  TRIG.burstGap = hero.hand.arm.burstGap;
   // the bot gets no press buffer: it aims and taps in the same step, on its own clock at the gun's interval
   // (core/bot.ts nextShot), and drops a tap the gun can't take. A buffered bot tap fired later at a stale aim (seed 3's
   // boss raid: hits 101 -> 88, bonked); with no buffer every bot run replays exactly as before the semi rule
@@ -378,13 +381,13 @@ export function updatePlayer(hero: Player, dt: number) {
     if (hero.log.firstShot < 0) hero.log.firstShot = G.raidT;
     if (hero.mag === 0) {
       hero.burstLeft = 0;
-      if (GUN_DEF.autoReload) startReload(hero, GUN_DEF);
+      if (hero.hand.def.autoReload) startReload(hero, hero.hand.def);
     }
   } else if (pull !== "none") {
     const fresh = pull === "dryPull";
-    const click = fresh || !dryLatch;
-    dryLatch = true;
-    const reloading = emptyTrigger(hero, GUN_DEF, click, fresh);
+    const click = fresh || !hero.dryLatch;
+    hero.dryLatch = true;
+    const reloading = emptyTrigger(hero, hero.hand.def, click, fresh);
     if (!reloading && hero.ammo <= 0 && fresh) {
       hud.toast(`Out of ${GUN_CAL(hero)}: switch guns (1 / 2) or bonk them with the briefcase (V)`);
     }
@@ -423,7 +426,7 @@ function move(hero: Player, d: THREE.Vector3) {
   hero.pp.x = tmp.x;
   hero.pp.z = tmp.z;
   collide(hero.pp, PLAYER.radius, !G.bot);
-  hero.pp.y = swimY(heroSwim, standHeight(hero.pp.x, hero.pp.z));
+  hero.pp.y = swimY(hero.swim, standHeight(hero.pp.x, hero.pp.z));
 }
 
 /** Enemy rounds (fireGun with team "enemy") land through hurtPlayer, so the roll contract and armour apply. Called

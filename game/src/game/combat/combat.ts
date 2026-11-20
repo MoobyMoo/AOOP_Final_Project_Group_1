@@ -14,7 +14,6 @@ import { breakWallVisual } from "../world/props-live";
 import { recordBotCombat } from "../core/bot";
 import { gearStats } from "../loot/equipment";
 import { onShot, scatterDev } from "./handling";
-import { ARM, GUN } from "./gunstats";
 import type { GunDef } from "./guns";
 import { aimHead, headCenter } from "./headshot";
 import { surfaceAt, groundAt } from "./surface";
@@ -62,7 +61,7 @@ export function fireGun(
 }
 /** crit damage multiplier for the gun in hand with the worn gear (weapons.ts CRITS) */
 export function critMultiplier(hero: Player) {
-  return GUN.critMult * (1 + gearStats(hero.gear).critDmg - GEAR_CRIT_BASE);
+  return hero.hand.stats.critMult * (1 + gearStats(hero.gear).critDmg - GEAR_CRIT_BASE);
 }
 const yaws: number[] = [];
 export function shoot(hero: Player) {
@@ -72,11 +71,11 @@ export function shoot(hero: Player) {
   const stats = gearStats(hero.gear);
   let yaw = hero.aimYaw,
     target: Enemy | null = null,
-    bestA = (hero.ads ? ARM.magnetAds : ARM.magnet) + (stats.aim * Math.PI) / 180;
+    bestA = (hero.ads ? hero.hand.arm.magnetAds : hero.hand.arm.magnet) + (stats.aim * Math.PI) / 180;
   for (const e of G.enemies) {
     if (e.down || !e.active) continue;
     const d = flat(hero.pp, e.p);
-    if (d > GUN.range) continue;
+    if (d > hero.hand.stats.range) continue;
     const a =
       Math.abs(angDiff(Math.atan2(e.p.x - hero.pp.x, e.p.z - hero.pp.z), hero.aimYaw)) -
       Math.atan2(e.rig.bounds.radius, d);
@@ -106,22 +105,22 @@ export function shoot(hero: Player) {
     .project(G.stage.camera);
   yaws.length = 0;
   yaws.push(yaw + onShot(hero, { x: tmp.x * innerWidth * 0.5, y: tmp.y * innerHeight * 0.5 }));
-  for (let k = 1; k < GUN.pellets; k++) yaws.push(yaw + scatterDev());
+  for (let k = 1; k < hero.hand.stats.pellets; k++) yaws.push(yaw + scatterDev(hero));
   hero.fx.fire(hero.gun.muzzle, hero.gun.eject, to, "none"); // flash, light, brass; the bullet itself draws the tracer
   // crit at aim time (headshot.ts): the cursor on a head makes this shot critical; body shots crit only via gear perks
   const head = hero.intent.aimNdc ? aimHead.enemy : null,
     critical = !!head || simRandom() < stats.crit;
-  fireGun({ team: "player", from: to, player: hero }, GUN, {
+  fireGun({ team: "player", from: to, player: hero }, hero.hand.stats, {
     yaws,
     crit: critical,
     head,
     critMult: critMultiplier(hero),
   });
-  gunShot(ARM.sound, 1, acousticAt(hero.pp, true));
+  gunShot(hero.hand.arm.sound, 1, acousticAt(hero.pp, true));
   // indoor tail inside; brass by the floor (a ray gun drops none)
-  if (ARM.sound.set !== "zapper") shellOn(groundAt(hero.pp.x, hero.pp.z));
-  G.stage.kick.add(tmp.set(-Math.sin(yaw), 0, -Math.cos(yaw)).multiplyScalar(FEEL.shotKick * ARM.kick));
-  makeNoise(hero, hero.pp, GUN.noise, "shot"); // a suppressor shrinks this (combat/gunstats.ts)
+  if (hero.hand.arm.sound.set !== "zapper") shellOn(groundAt(hero.pp.x, hero.pp.z));
+  G.stage.kick.add(tmp.set(-Math.sin(yaw), 0, -Math.cos(yaw)).multiplyScalar(FEEL.shotKick * hero.hand.arm.kick));
+  makeNoise(hero, hero.pp, hero.hand.stats.noise, "shot"); // a suppressor shrinks this (combat/gunstats.ts)
 }
 export function swingBriefcase(hero: Player) {
   const fx = Math.sin(hero.aimYaw),

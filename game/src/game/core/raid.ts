@@ -1,7 +1,6 @@
 // The raid scene: builds Banana Grove once, starts/steps/ends a raid. Fixed-step sim (advisor 31).
 import { beatAim, beatAiming, beatFov, resetCameraBeat } from "../render/camerabeat";
 import * as THREE from "three";
-import { heroSwim } from "../actors/hero-water";
 import type { SwimStroke } from "../contracts";
 import type { ExitId } from "../world/extraction";
 import { resetHeroSwim } from "../actors/swimhero";
@@ -25,8 +24,7 @@ import { createRig } from "../actors/rig";
 import { createKingpin } from "../combat/kingpin";
 import { createGunFx } from "../combat/gunfx";
 import { HEART_HP, MED_HEALS, PLAYER } from "../combat/weapons";
-import { HS, resetHandling } from "../combat/handling";
-import { GUN } from "../combat/gunstats";
+import { resetHandling } from "../combat/handling";
 import { loadForRaid, mountActiveGun } from "../combat/arsenal";
 import { updateLaser } from "../combat/laser";
 import { tuneObject } from "./tune";
@@ -281,16 +279,16 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   placeItem(own("oar"), START.x + 3, START.z + 3);
   for (const c of raidScene.children) if (!before.has(c)) c.userData.perRaid = true;
   resetHandling(me);
-  resetHeroSwim();
+  resetHeroSwim(me);
   resetStickAim();
   hud.build();
   buildMinimap();
   resetTrail();
   clearBullets();
   clearRangFx();
-  clearDashFx();
+  clearDashFx(me);
   startInteractions(me);
-  bonkT = 0;
+  me.bonkT = 0;
   resetCameraBeat();
   storyRaidStart(); // the Keeper camp, loose notes, the root cellar, the job tracker, the radio (story/raid.ts)
   startVisitors();
@@ -347,7 +345,7 @@ function finishParticipant(
           };
   const inventory = inventoryFill(hero.pack, hero.packSlots, next);
   hero.pack = [];
-  const cause = how === "bonked" && heroSwim.lost ? "sea" : undefined;
+  const cause = how === "bonked" && hero.swim.lost ? "sea" : undefined;
   return { raidId: record.id, inventory, how, kept, lost, bonus, raidT: G.raidT, log: hero.log, cause };
 }
 /** the raid is over on this machine: back to the vault with the local player's result */
@@ -358,7 +356,6 @@ function finishRaid(result: RaidResult | null) {
 function finish(how: RaidResult["how"], bonus: number, reason: string = how) {
   finishRaid(finishParticipant(localPlayer(), how, bonus, reason));
 }
-let bonkT = 0;
 /** the settings menu's "Quit to bunker": leaving mid-raid counts as a bonk-out (loose pack and worn gear stay behind,
  *  the pouch comes home), so quitting can never be a free extract */
 export function quitRaid() {
@@ -397,15 +394,15 @@ export function stepRaid(dt: number) {
   recordTrail();
   checkpointInventory();
   if (!me.alive && me.hp <= 0) {
-    bonkT += dt;
-    if (bonkT > 1.8 && bonkT - dt <= 1.8) finish("bonked", 0);
+    me.bonkT += dt;
+    if (me.bonkT > 1.8 && me.bonkT - dt <= 1.8) finish("bonked", 0);
   }
 }
 /** the hero's swim loop: flailing once out of breath, else by pace (a paddle moves at 2.3 u/s, a sprint-paddle 3.6) */
 const STROKE_MOVING = 0.6;
 function strokeFor(speed: number): SwimStroke {
   const me = localPlayer();
-  if (heroSwim.drowning) return "drown";
+  if (me.swim.drowning) return "drown";
   if (speed < STROKE_MOVING) return "idle";
   return me.sprinting ? "sprint" : "swim";
 }
@@ -430,7 +427,7 @@ export function renderRaid(dt: number) {
                   : "idle";
   const at =
     action === "defeat"
-      ? Math.min(1, bonkT / 0.9)
+      ? Math.min(1, me.bonkT / 0.9)
       : action === "roll"
         ? me.rollT
         : action === "melee"
@@ -444,7 +441,7 @@ export function renderRaid(dt: number) {
                 : 0;
   me.rig.root.rotation.y = me.moveYaw;
   // SMG, rifle, shotgun, sniper, LMG: shouldered, two hands
-  const long = me.gun.hold === "two" && !!me.gun.support && GUN.armed;
+  const long = me.gun.hold === "two" && !!me.gun.support && me.hand.stats.armed;
   // in gun space, read through the gun's last world pose (the support can ride a pump's fore-end)
   if (long) {
     me.gun.root.updateMatrixWorld(true);
@@ -452,7 +449,7 @@ export function renderRaid(dt: number) {
     HOLD.reach = me.gun.stockReach ?? 0;
     HOLD.bore = me.gun.root.worldToLocal(me.gun.muzzle.getWorldPosition(chest)).y;
   }
-  const swimming = heroSwim.state === "swim" && me.alive; // deep water: the gun is put away and the rig paddles
+  const swimming = me.swim.state === "swim" && me.alive; // deep water: the gun is put away and the rig paddles
   const armed = swimming ? "none" : me.meleeT >= 0 ? "briefcase" : long ? "long" : "pistol";
   const faceYaw = action === "roll" || swimming ? me.moveYaw : me.aimYaw;
   const flash = me.iframes > 0.25 ? 1 : 0;
@@ -475,7 +472,7 @@ export function renderRaid(dt: number) {
   me.rig.root.updateMatrixWorld(true);
   me.rig.sockets.handR.getWorldQuaternion(sockQ);
   me.gun.root.quaternion.copy(sockQ.invert()).multiply(yawQ.setFromAxisAngle(UPV, me.aimYaw));
-  me.gun.root.visible = me.meleeT < 0 && me.alive && GUN.armed && !swimming;
+  me.gun.root.visible = me.meleeT < 0 && me.alive && me.hand.stats.armed && !swimming;
   me.gun.root.scale.setScalar(GUN_SCALE);
   me.gun.pose({ fireT: Math.min(1, me.fireT), reloadT: me.reloadT });
   updateDashFx(me, dt); // after the pose: the afterimages copy it
@@ -489,20 +486,20 @@ export function renderRaid(dt: number) {
   updateMinimap();
   updateHouses(dt, isUnder(me.pp.x));
   updateProps(dt);
-  renderLoot(dt);
+  renderLoot(me, dt);
   updateLightPool(dt, me.pp);
   U.uTime.value = G.time;
   U.uPlayer.value.copy(me.pp);
   // camera: damped follow + a lead toward the aim point (CODE_FINDINGS 8.1: aim lookahead, kept modest, rule 19). ADS
   // pushes it: lead factor and cap x the gun's ADS lead factor, FOV x its ADS scale, both by the aim amount
   // (POLISH_FINDINGS 16, Duckov GameCamera.LateUpdate / UpdateFov)
-  // the lead factor and the FOV scale are the gun's with its sight fitted (combat/gunstats.ts GUN)
+  // the lead factor and the FOV scale are the gun's with its sight fitted (the player's hand.stats, combat/gunstats.ts)
   const C = CAMERA,
-    push = 1 + (GUN.adsDist - 1) * HS.ads;
+    push = 1 + (me.hand.stats.adsDist - 1) * me.handling.ads;
   G.stage.cam.pitch = THREE.MathUtils.degToRad(C.pitch);
   G.stage.cam.yaw = THREE.MathUtils.degToRad(C.yaw);
   G.stage.cam.dist = C.dist;
-  const adsFov = 1 + (GUN.adsFov - 1) * HS.ads;
+  const adsFov = 1 + (me.hand.stats.adsFov - 1) * me.handling.ads;
   G.stage.setFov(C.fov, C.fovPortrait, adsFov * beatFov(dt)); // beatFov: a camera-only punch-in (the boss KO)
   const lead = leadV.copy(me.aimPoint).sub(me.pp).setY(0);
   const L = Math.min(lead.length(), C.leadMax * push);

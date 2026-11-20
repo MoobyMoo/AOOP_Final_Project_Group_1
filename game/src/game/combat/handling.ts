@@ -12,7 +12,7 @@
 import type { Intent } from "../core/input";
 import { KINGPIN, KINGPIN_HANDLING, PLAYER } from "./weapons";
 import { tuneObject } from "../core/tune";
-import { GUN, H, refreshGun } from "./gunstats";
+import { refreshGun } from "./gunstats";
 import type { Player } from "../core/state";
 import { simRandom } from "../core/state";
 
@@ -65,43 +65,29 @@ tuneObject("kingpin", KINGPIN, {
 // the rest of the handling numbers are read straight from H.
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const toward = (v: number, to: number, step: number) => (Math.abs(to - v) <= step ? to : v + Math.sign(to - v) * step);
-/** live handling state (read by the HUD, the camera and the capture tools) */
-export const HS = {
-  /** Duckov scatterBeforeControl: degrees, before the movement multiplier */
-  scatter: 6,
-  /** aim amount 0..1 */
-  ads: 0,
-  /** movement multiplier on the cone */
-  move: 1,
-  /** recoil offset of the cursor, CSS px, y up */
-  rx: 0,
-  ry: 0,
-  shots: 0,
-};
-let kickX = 0,
-  kickY = 0,
-  kickT = 1e9,
-  kickDur = 0.06,
-  mouseX = NaN,
-  mouseY = NaN;
-const shotsPerSecond = () => 1 / Math.max(0.01, GUN.interval);
-export const restScatter = () => lerp(GUN.rest, GUN.restAds, HS.ads);
-const maxScatter = () => lerp(GUN.max, GUN.maxAds, HS.ads);
-const growScatter = () => lerp(GUN.grow, GUN.growAds, HS.ads);
+// Each player's handling state is hero.handling (combat/gun-in-hand.ts newHandling): the scatter, the aim amount, the
+// movement multiplier, the recoil offset and the kick in progress. GUN below is the player's hand.stats, H its base
+// handling.
+const shotsPerSecond = (hero: Player) => 1 / Math.max(0.01, hero.hand.stats.interval);
+export const restScatter = (hero: Player) => lerp(hero.hand.stats.rest, hero.hand.stats.restAds, hero.handling.ads);
+export const maxScatter = (hero: Player) => lerp(hero.hand.stats.max, hero.hand.stats.maxAds, hero.handling.ads);
+const growScatter = (hero: Player) => lerp(hero.hand.stats.grow, hero.hand.stats.growAds, hero.handling.ads);
 /** degrees per second back toward rest (Duckov: lerp(rec, recADS, ads) x ScatterGrow x ShootSpeed) */
-const recoverScatter = () => lerp(H.recover, GUN.recoverAds, HS.ads) * growScatter() * shotsPerSecond();
+export const recoverScatter = (hero: Player) =>
+  lerp(hero.hand.h.recover, hero.hand.stats.recoverAds, hero.handling.ads) * growScatter(hero) * shotsPerSecond(hero);
 /** the cone a round leaves in right now, degrees (Duckov CurrentScatter = scatterBeforeControl x character
  *  multiplier) */
-export const currentScatter = () => HS.scatter * HS.move;
+export const currentScatter = (hero: Player) => hero.handling.scatter * hero.handling.move;
 export function resetHandling(hero: Player) {
   refreshGun(hero);
-  HS.scatter = GUN.rest;
+  const HS = hero.handling;
+  HS.scatter = hero.hand.stats.rest;
   HS.ads = 0;
   HS.move = 1;
   HS.rx = HS.ry = 0;
   HS.shots = 0;
-  kickT = 1e9;
-  mouseX = mouseY = NaN;
+  HS.kickT = 1e9;
+  HS.mouseX = HS.mouseY = NaN;
 }
 /** Duckov IsInAdsInput: the button, and no sprint or other action running */
 const adsInput = (hero: Player, i: Intent) =>
@@ -110,30 +96,33 @@ const pxScale = () => innerHeight / 1440;
 
 /** per sim step, before the aim point is picked */
 export function updateHandling(hero: Player, dt: number, i: Intent) {
+  const HS = hero.handling,
+    GUN = hero.hand.stats,
+    H = hero.hand.h;
   const want = adsInput(hero, i);
   hero.ads = want;
   const rate = 1 / Math.max(0.01, GUN.adsTime);
   HS.ads = toward(HS.ads, want ? 1 : 0, dt * (want ? rate : Math.max(rate, 4)));
   // scatter: clamp to max, then recover toward rest (6x when below it, after ADS lowered the floor's opposite)
-  const rest = restScatter(),
-    max = maxScatter();
+  const rest = restScatter(hero),
+    max = maxScatter(hero);
   if (HS.scatter > max) HS.scatter = max;
-  HS.scatter = toward(HS.scatter, rest, recoverScatter() * dt * (HS.scatter < rest ? 6 : 1));
+  HS.scatter = toward(HS.scatter, rest, recoverScatter(hero) * dt * (HS.scatter < rest ? 6 : 1));
   // movement multiplier: walk share of the walk speed, plus the sprint extra, eased
   const speed = Math.hypot(hero.vel.x, hero.vel.z),
     walkK = Math.min(1, speed / PLAYER.speed);
   const target = 1 + (H.walk * walkK + (hero.sprinting ? H.sprint : 0)) * lerp(1, H.adsMove, HS.ads);
   HS.move += (target - HS.move) * (1 - Math.exp(-dt * H.moveRate));
-  // recoil: the kick runs over kickDur, then holds, then settles at recoverSpeed
+  // recoil: the kick runs over HS.kickDur, then holds, then settles at recoverSpeed
   const ndc = i.aimNdc;
   if (ndc) {
     const mx = ndc.x * innerWidth * 0.5,
       my = ndc.y * innerHeight * 0.5;
-    if (Number.isFinite(mouseX)) {
+    if (Number.isFinite(HS.mouseX)) {
       // moving the mouse against the kick cancels that much of it (Duckov's counter-pull)
       const len = Math.hypot(HS.rx, HS.ry);
       if (len > 1e-3) {
-        const pull = -((mx - mouseX) * HS.rx + (my - mouseY) * HS.ry) / len;
+        const pull = -((mx - HS.mouseX) * HS.rx + (my - HS.mouseY) * HS.ry) / len;
         if (pull > 0) {
           const k = Math.max(0, len - pull) / len;
           HS.rx *= k;
@@ -141,17 +130,17 @@ export function updateHandling(hero: Player, dt: number, i: Intent) {
         }
       }
     }
-    mouseX = mx;
-    mouseY = my;
+    HS.mouseX = mx;
+    HS.mouseY = my;
   } else {
     HS.rx = HS.ry = 0;
-    mouseX = mouseY = NaN;
+    HS.mouseX = HS.mouseY = NaN;
   }
-  let step = Math.min(dt, Math.max(0, kickDur - kickT));
+  let step = Math.min(dt, Math.max(0, HS.kickDur - HS.kickT));
   if (step > 0) {
-    HS.rx += ((kickX * step) / kickDur) * pxScale();
-    HS.ry += ((kickY * step) / kickDur) * pxScale();
-  } else if (kickT > H.recoverDelay) {
+    HS.rx += ((HS.kickX * step) / HS.kickDur) * pxScale();
+    HS.ry += ((HS.kickY * step) / HS.kickDur) * pxScale();
+  } else if (HS.kickT > H.recoverDelay) {
     const len = Math.hypot(HS.rx, HS.ry);
     if (len > 0) {
       step = H.recoverSpeed * pxScale() * dt;
@@ -160,18 +149,22 @@ export function updateHandling(hero: Player, dt: number, i: Intent) {
       HS.ry *= k;
     }
   }
-  kickT += dt;
+  HS.kickT += dt;
 }
 /** the cursor with the recoil offset, in NDC (what the aim point is picked from) */
-export function kickedNdc(ndc: { x: number; y: number }) {
+export function kickedNdc(hero: Player, ndc: { x: number; y: number }) {
+  const HS = hero.handling;
   return { x: ndc.x + HS.rx / (innerWidth * 0.5), y: ndc.y + HS.ry / (innerHeight * 0.5) };
 }
 /** one more pellet's yaw deviation (rad) inside the current cone, without growing it (a shotgun's extra pellets) */
-export const scatterDev = () => ((simRandom() - 0.5) * currentScatter() * Math.PI) / 180;
+export const scatterDev = (hero: Player) => ((simRandom() - 0.5) * currentScatter(hero) * Math.PI) / 180;
 /** a shot leaves: returns its yaw deviation (rad) inside the current cone, then grows scatter and starts the kick */
 export function onShot(hero: Player, heroPx: { x: number; y: number } | null): number {
-  const dev = scatterDev();
-  HS.scatter = Math.min(maxScatter(), Math.max(restScatter(), HS.scatter + growScatter()));
+  const HS = hero.handling,
+    GUN = hero.hand.stats,
+    H = hero.hand.h;
+  const dev = scatterDev(hero);
+  HS.scatter = Math.min(maxScatter(hero), Math.max(restScatter(hero), HS.scatter + growScatter(hero)));
   HS.shots++;
   // kick direction: outward along hero -> cursor on screen (V) and across it (H, Duckov's -Perpendicular)
   if (heroPx && hero.intent.aimNdc) {
@@ -182,20 +175,10 @@ export function onShot(hero: Player, heroPx: { x: number; y: number } | null): n
       ny = cy / l;
     const v = lerp(H.vMin, H.vMax, simRandom()) * GUN.scaleV * H.recoilMul,
       h = lerp(H.hMin, H.hMax, simRandom()) * GUN.scaleH * H.recoilMul;
-    kickX = nx * v + h * ny;
-    kickY = ny * v - h * nx;
-    kickDur = Math.max(0.005, Math.min(H.recoilTime, 1 / shotsPerSecond()));
-    kickT = 0;
+    HS.kickX = nx * v + h * ny;
+    HS.kickY = ny * v - h * nx;
+    HS.kickDur = Math.max(0.005, Math.min(H.recoilTime, 1 / shotsPerSecond(hero)));
+    HS.kickT = 0;
   }
   return dev;
 }
-// capture and test handle
-(globalThis as unknown as { __gun: object }).__gun = {
-  HS,
-  H,
-  GUN,
-  currentScatter,
-  restScatter,
-  maxScatter,
-  recoverScatter,
-};

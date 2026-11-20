@@ -19,10 +19,9 @@ import { tuneObject } from "../core/tune";
 import type { EdgeKind } from "../world/map/types";
 import { SWIM, SWIM_RANGES } from "./swim-data";
 import { cosmeticRandom } from "../core/rngs";
+import { SwimState, WaterState, createSwimState } from "./swim-state";
 
 tuneObject("swim", SWIM, SWIM_RANGES, { note: "the sea: wading, swimming, drowning, the rip (actors/swim-data.ts)" });
-
-type WaterState = "dry" | "wade" | "swim";
 /** someone who can be in the water: the fields the sea reads and changes (the hero's G has them all) */
 export type Swimmer = {
   pp: { x: number; y: number; z: number };
@@ -32,22 +31,6 @@ export type Swimmer = {
   alive: boolean;
   /** the bot keeps to the land (Sol's pacing gates assume it never swims) */
   bot: boolean;
-};
-/** one swimmer's water state, kept per swimmer */
-export type SwimState = {
-  state: WaterState;
-  depth: number;
-  /** u past the waterline (< 0 on land) */
-  out: number;
-  drowning: boolean;
-  drownT: number;
-  /** the rip hint was shown this raid */
-  hinted: boolean;
-  /** drowned: the raid ends as "Swept out to sea" */
-  lost: boolean;
-  gaspT: number;
-  glubT: number;
-  wakeT: number;
 };
 /** what one step did, for the caller to report (HUD, sounds, the raid log): reused, never reallocated */
 export type SwimEvents = {
@@ -61,21 +44,6 @@ export type SwimEvents = {
   gasp: boolean;
   wake: number;
 };
-
-export function createSwimState(): SwimState {
-  return {
-    state: "dry",
-    depth: 0,
-    out: 0,
-    drowning: false,
-    drownT: 0,
-    hinted: false,
-    lost: false,
-    gaspT: 0,
-    glubT: 0,
-    wakeT: 0,
-  };
-}
 export function resetSwim(s: SwimState) {
   Object.assign(s, createSwimState());
 }

@@ -8,6 +8,7 @@ import { cycleGun, equipFound, heldRounds, placeGun, swapSlots, switchTo, takeGu
 import { critMultiplier } from "../combat/combat";
 import { damage, groundImpact } from "../combat/bullets";
 import { fit, fitted, refreshGun, unfit } from "../combat/gunstats";
+import { currentScatter, maxScatter, recoverScatter, restScatter } from "../combat/handling";
 
 const HERO_FIELDS = new Set(Object.keys(Object.getOwnPropertyDescriptors(createPlayer(0 as never, "" as never, true))));
 
@@ -66,5 +67,21 @@ export function installToolHandles() {
     fit: forMe(fit),
     unfit: forMe(unfit),
     refreshGun: forMe(refreshGun),
+    arm: () => localPlayer().hand.arm,
   });
+  // the gun in hand is each player's now (combat/gun-in-hand.ts): the tools read the local player's
+  Object.defineProperty(handles.__gunStats, "GUN", { get: () => localPlayer().hand.stats, configurable: true });
+  // window.__gun: the local player's handling (combat/handling.ts): HS, H and GUN, and the scatter readouts
+  const gun = {
+    currentScatter: forMe(currentScatter),
+    restScatter: forMe(restScatter),
+    maxScatter: forMe(maxScatter),
+    recoverScatter: forMe(recoverScatter),
+  };
+  Object.defineProperties(gun, {
+    HS: { get: () => localPlayer().handling, enumerable: true },
+    H: { get: () => localPlayer().hand.h, enumerable: true },
+    GUN: { get: () => localPlayer().hand.stats, enumerable: true },
+  });
+  (globalThis as unknown as { __gun: object }).__gun = gun;
 }

@@ -399,7 +399,7 @@ export function tutorialRaidStep(dt: number) {
   for (const inst of me.pack)
     if (!packIds.has(inst)) {
       packIds.add(inst);
-      if (currentSearch()) tutorialAct("take");
+      if (currentSearch(me)) tutorialAct("take");
     }
   // a reload begun, the map opened
   const rl = me.reloadT >= 0;

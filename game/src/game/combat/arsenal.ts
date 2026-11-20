@@ -29,19 +29,18 @@ export const arsenalHooks = {
   createView: null as null | ((id: string) => GunView),
   changed: null as null | (() => void),
 };
-let viewId = "";
 /** put the model of the gun in hand on the right hand (or hide it for an empty slot) */
 export function mountActiveGun(hero: Player) {
   const gs = G.save?.guns?.[hero.slot],
     id = gunId(gs?.inst) ?? "";
   if (hero.rig && arsenalHooks.createView) {
-    if (id && id !== viewId) {
+    if (id && id !== hero.gunViewId) {
       const old = hero.gun;
       const view = arsenalHooks.createView(id);
       if (old?.root.parent) old.root.parent.remove(old.root);
       hero.rig.sockets.handR.add(view.root);
       hero.gun = view;
-      viewId = id;
+      hero.gunViewId = id;
     }
     if (hero.gun) hero.gun.root.visible = !!id && G.scene === "raid";
   }

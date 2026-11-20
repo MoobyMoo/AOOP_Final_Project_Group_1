@@ -32,10 +32,9 @@ const storage = {
   },
 };
 Object.defineProperty(globalThis, "localStorage", { configurable: true, value: storage });
-const { fit, unfit, GUN } = await import("../combat/gunstats");
+const { fit, unfit } = await import("../combat/gunstats");
 const { takeGun, swapSlots, switchTo, equipFound, heldRounds, drawing, DRAW_TIME } = await import("../combat/arsenal");
 const { startReload, updateReload, cancelReload } = await import("../combat/reload");
-const { GUN_DEF } = await import("../combat/gunstats");
 const g = () => localPlayer(); // read through a call so TS does not narrow to the literals just assigned
 const total = (r: Rounds) => CALIBER_IDS.reduce((a, c) => a + r[c], 0);
 
@@ -305,8 +304,8 @@ for (let seed = 1; seed <= 150; seed++) {
     }
     if (choice === 9) swapSlots(localPlayer());
     if (choice === 10) switchTo(localPlayer(), localPlayer().slot === 0 ? 1 : 0);
-    if (choice === 11 && GUN.armed) {
-      if (startReload(localPlayer(), GUN_DEF)) {
+    if (choice === 11 && g().hand.stats.armed) {
+      if (startReload(localPlayer(), g().hand.def)) {
         if (random() < 0.3) {
           updateReload(localPlayer(), localPlayer().reloadTime * 0.5);
           cancelReload(localPlayer());
@@ -314,7 +313,7 @@ for (let seed = 1; seed <= 150; seed++) {
       }
     }
     // shots fired: these rounds are spent
-    if (choice === 12 && GUN.armed && localPlayer().mag > 0)
+    if (choice === 12 && g().hand.stats.armed && localPlayer().mag > 0)
       localPlayer().mag -= 1 + Math.floor(random() * Math.min(localPlayer().mag, 3));
     if (choice === 13) {
       const index = pack.findIndex((inst) => itemDef(inst).kind === "ammo");
@@ -432,7 +431,7 @@ for (let seed = 1; seed <= 150; seed++) {
   localPlayer().reserve = { ...G.save.ammo };
   localPlayer().loaded = [0, 0];
   localPlayer().slot = 0;
-  GUN.armed = true;
+  g().hand.stats.armed = true;
   assert(localPlayer().ammo === 5, "the Kingpin's reserve is the .45 count");
   assert(
     switchTo(localPlayer(), 1) && g().slot === 1 && drawing(localPlayer()) && g().ammo === 40,
@@ -440,14 +439,14 @@ for (let seed = 1; seed <= 150; seed++) {
   );
   localPlayer().drawT = DRAW_TIME;
   assert(!drawing(localPlayer()), "after 0.15 s the gun is live");
-  assert(startReload(localPlayer(), GUN_DEF), "the carbine reloads");
+  assert(startReload(localPlayer(), g().hand.def), "the carbine reloads");
   for (let t = 0; t < 20 && localPlayer().reloadT >= 0; t++) updateReload(localPlayer(), 0.25);
   assert(
     localPlayer().loaded[1] === 30 && localPlayer().reserve.ammo_rifle === 10 && localPlayer().reserve.ammo45 === 5,
     "reload draws only rifle rounds (caliber matching)",
   );
   localPlayer().loaded[1] = 2;
-  assert(startReload(localPlayer(), GUN_DEF), "a top-up starts");
+  assert(startReload(localPlayer(), g().hand.def), "a top-up starts");
   updateReload(localPlayer(), 1);
   assert(
     switchTo(localPlayer(), 0) &&
@@ -457,7 +456,7 @@ for (let seed = 1; seed <= 150; seed++) {
     "switching cancels a full-mag reload: nothing went in, nothing lost",
   );
   assert(
-    localPlayer().loaded[0] === 0 && localPlayer().mag === 0 && startReload(localPlayer(), GUN_DEF),
+    localPlayer().loaded[0] === 0 && localPlayer().mag === 0 && startReload(localPlayer(), g().hand.def),
     "each gun keeps its own magazine; the Kingpin reloads from .45",
   );
   for (let t = 0; t < 20 && localPlayer().reloadT >= 0; t++) updateReload(localPlayer(), 0.25);
@@ -474,7 +473,7 @@ for (let seed = 1; seed <= 150; seed++) {
   assert(equipFound(localPlayer(), own("pipe_dream")) === -1, "both full: the pickup goes to the pack");
   switchTo(localPlayer(), 1);
   localPlayer().drawT = 1;
-  assert(startReload(localPlayer(), GUN_DEF), "the pump loads shell by shell");
+  assert(startReload(localPlayer(), g().hand.def), "the pump loads shell by shell");
   updateReload(localPlayer(), 0.85);
   const shells = localPlayer().loaded[1];
   assert(

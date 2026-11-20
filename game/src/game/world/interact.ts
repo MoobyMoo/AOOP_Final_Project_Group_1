@@ -21,9 +21,6 @@ import * as K from "./kit_build";
 import { mergePieces } from "./kitutil";
 import type { Player } from "../core/state";
 
-let lastPp = new THREE.Vector3(),
-  lastHp = 100,
-  fading = false;
 export let onExtract: (id: ExitId, bonus: number) => void = () => {};
 export const setOnExtract = (f: typeof onExtract) => {
   onExtract = f;
@@ -41,35 +38,35 @@ export const supplyDropIn = () => (drop && !drop.done ? drop.t - G.raidT : null)
 export const supplyDropArea = () => drop?.at.area ?? "";
 
 export function startInteractions(hero: Player) {
-  lastPp.copy(hero.pp);
-  lastHp = hero.hp;
+  hero.interact.lastHp = hero.hp;
   hero.extract = { id: "", t: 0 };
-  fading = false;
+  hero.interact.fading = false;
   for (const e of exits) e.armed = false;
   drop?.smoke?.removeFromParent();
   drop?.gondola?.removeFromParent();
   const at = SUPPLY_DROPS[Math.floor(simRandom() * SUPPLY_DROPS.length)];
   drop = { t: 90 + simRandom() * 60, at, done: false };
 }
-function fadeTo(f: () => void) {
+/** a portal or an extraction: the screen fades out, f runs, it fades back; the player is held meanwhile */
+function fadeTo(hero: Player, f: () => void) {
   let d = document.querySelector(".fade") as HTMLDivElement;
   if (!d) {
     d = document.createElement("div");
     d.className = "fade";
     document.body.appendChild(d);
   }
-  fading = true;
+  hero.interact.fading = true;
   d.classList.add("on");
   setTimeout(() => {
     f();
     setTimeout(() => {
       d.classList.remove("on");
-      fading = false;
+      hero.interact.fading = false;
     }, 120);
   }, 380);
 }
 export function updateInteractions(hero: Player, dt: number) {
-  if (!hero.alive || fading) return;
+  if (!hero.alive || hero.interact.fading) return;
   // ---- area discovery
   const a = areaAt(hero.pp.x, hero.pp.z);
   if (a !== hero.area) {
@@ -83,8 +80,8 @@ export function updateInteractions(hero: Player, dt: number) {
     }
   } // no sign over a fight (G1 council)
   // ---- extraction
-  const hit = hero.hp < lastHp;
-  lastHp = hero.hp;
+  const hit = hero.hp < hero.interact.lastHp;
+  hero.interact.lastHp = hero.hp;
   let inEx: (typeof exits)[number] | null = null;
   // an exit arms once you've been more than 8 u away from it (no accidental extraction at the spawn)
   for (const e of exits) {
@@ -127,7 +124,7 @@ export function updateInteractions(hero: Player, dt: number) {
       const b = inEx.bonus,
         id = inEx.id;
       hero.alive = false;
-      fadeTo(() => onExtract(id, b));
+      fadeTo(hero, () => onExtract(id, b));
     }
   } else {
     if (hero.extract.id) {
@@ -147,7 +144,7 @@ export function updateInteractions(hero: Player, dt: number) {
       if (pm.id.startsWith("zip-")) startZip(hero);
       else {
         sfx("door");
-        fadeTo(() => {
+        fadeTo(hero, () => {
           hero.pp.set(pm.to.x, groundHeight(pm.to.x, pm.to.z), pm.to.z);
           hero.vel.set(0, 0, 0);
         });
