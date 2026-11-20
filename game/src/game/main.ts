@@ -163,6 +163,7 @@ const shownSettlements = new Set<string>();
 const NOLERP = QS.has("nolerp"); // A/B switch for core/interp.ts
 const STEP = 1 / 60, TS = Number(QS.get("ts") ?? 1);
 let acc = 0; const clock = new THREE.Clock();
+let pullInStop = false; // a fire press made during a hit-stop, delivered the step after it
 let lastFrame = 0; // the previous frame's start, for core/perf.ts
 const PROF = QS.has("prof"), prof: { t: number; sim: number; prep: number; draw: number; steps: number }[] = [];
 (window as unknown as { __prof: unknown }).__prof = prof;
@@ -189,7 +190,20 @@ function frame() {
     if (G.intent.mini && G.scene === "raid") toggleMinimap();
     hud.actions(G.intent); // quick slots 3-8 and Cancel (ui/hud.ts)
     if (G.intent.esc && mapOpen()) toggleMap();
-    if (G.scene === "raid") { interpSnap(); if (G.hitStop > 0) G.hitStop -= STEP; else { if (mapOpen() || menuPageOpen() || storyPanelOpen()) neutral(); stepRaid(STEP); } }
+    if (G.scene === "raid") {
+      interpSnap();
+      if (G.hitStop > 0) {
+        G.hitStop -= STEP;
+        // a click inside a hit-stop is kept for the step after it: a semi gun fires only on a fresh pull, so a dropped
+        // press is a lost shot (combat/trigger.ts). The bot presses on every step it fires, so it needs none of this
+        pullInStop ||= G.intent.firePressed && !G.bot;
+      } else {
+        if (pullInStop && !hud.invOpen()) G.intent.firePressed = true; // the loot screen took the mouse since
+        pullInStop = false;
+        if (mapOpen() || menuPageOpen() || storyPanelOpen()) neutral();
+        stepRaid(STEP);
+      }
+    }
     else if (G.scene === "bunker") stepBunker(STEP);
     acc -= STEP;
   }

@@ -62,6 +62,8 @@ export const G = {
   get ammo(): number { const c = activeCaliber(); return c ? this.reserve[c] : 0; },
   set ammo(v: number) { const c = activeCaliber(); if (c) this.reserve[c] = v; },
   magSize: 8, fireCd: 0, fireT: 1, reloadT: -1, reloadPaused: false,
+  /** the sim time (raidT) of the last unspent trigger pull (combat/trigger.ts; -Infinity: none) */
+  pullAt: -Infinity,
   reloadTime: 1.2, // seconds the current reload takes (combat/reload.ts); reloadT is its 0..1 progress, -1 = none
   meleeT: -1, meleeHit: false, meleeCd: 0,
   rollT: -1, rollDir: new THREE.Vector3(), rollCd: 0, skidT: 0, rollBuffer: 0, hurtT: -1,
