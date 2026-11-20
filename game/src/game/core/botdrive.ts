@@ -3,10 +3,9 @@
 import { countItems } from "../loot/stacks";
 import { G, type Enemy } from "./state";
 import type { Intent } from "./input";
-import { gunOf } from "../combat/guns";
-import { GUNS } from "../combat/guns";
+import { gunOf, GUNS } from "../combat/guns";
 import { drawing } from "../combat/arsenal";
-import type { BotObservation, TestBotInput } from "./bot";
+import type { BotObservation, TestBotInput } from "./bot-state";
 import { botTelemetry } from "./bot";
 import { BOT_POLICY, botResupply } from "./bot-policy";
 import { los, areaAt, state as gridState } from "../world/grid";
