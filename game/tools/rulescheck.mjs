@@ -115,11 +115,10 @@ for (const file of copiesOf(/(type )?Caliber = "ammo45"/, code, "src/game/combat
   check(false, "calibers", `${file} declares the Caliber union again; import it from combat/calibers.ts`);
 
 // ---- 5. the .45 bundle: combat/calibers.ts AMMO_BUNDLE; the vault's words say its size
-const bunker = read("src/game/home/bunker.ts");
 check(
-  bunker.includes(`<b>${D.AMMO_BUNDLE.rounds} rounds of .45</b>`),
+  read("src/game/home/station-shop.ts").includes(`<b>${D.AMMO_BUNDLE.rounds} rounds of .45</b>`),
   "the .45 bundle",
-  `home/bunker.ts's Ammo row must read "${D.AMMO_BUNDLE.rounds} rounds of .45" (AMMO_BUNDLE.rounds)`,
+  `home/station-shop.ts's Ammo row must read "${D.AMMO_BUNDLE.rounds} rounds of .45" (AMMO_BUNDLE.rounds)`,
 );
 for (const file of copiesOf(/\bammo45 \+= \d|\brounds \+= \d/, code, null))
   check(
@@ -137,9 +136,9 @@ check(
 
 // ---- 6. player HP, the heart upgrade, start ammo: combat/weapons.ts PLAYER, HEART_HP, KINGPIN.startAmmo
 check(
-  bunker.includes(`"${D.HEART_HP} more max HP"`),
+  read("src/game/home/station-bench.ts").includes(`"${D.HEART_HP} more max HP"`),
   "heart upgrade",
-  `home/bunker.ts's Banana Breakfast row must say "${D.HEART_HP} more max HP" (HEART_HP)`,
+  `home/station-bench.ts's Banana Breakfast row must say "${D.HEART_HP} more max HP" (HEART_HP)`,
 );
 const state = read("src/game/core/state.ts");
 check(
@@ -156,9 +155,9 @@ for (const file of copiesOf(/"hatch" \| "raft" \| "tunnel" \| "boat"/, code, "sr
 const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 const dwell = D.EXIT_DEFS.hatch.dwellSeconds;
 check(
-  read("src/game/core/quest-data.ts").includes(`Stand in it and count to ${WORDS[dwell]}.`),
+  read("src/game/core/quests-barney.ts").includes(`Stand in it and count to ${WORDS[dwell]}.`),
   "extraction dwell",
-  `core/quest-data.ts's hatch line must say "count to ${WORDS[dwell]}" (EXIT_DEFS.hatch.dwellSeconds = ${dwell})`,
+  `core/quests-barney.ts's hatch line must say "count to ${WORDS[dwell]}" (EXIT_DEFS.hatch.dwellSeconds = ${dwell})`,
 );
 check(
   read("src/game/loot/storyitems.ts").includes(`The hatch ring wants ${WORDS[dwell]} seconds`),
@@ -166,14 +165,14 @@ check(
   `loot/storyitems.ts's ring note must say "${WORDS[dwell]} seconds"`,
 );
 
-// ---- 8. the hatch: world/map/grove.ts HATCH (POI.hatch); START and the brass plate are placed from it
+// ---- 8. the hatch: world/map/grove-data.ts HATCH (POI.hatch); START and the brass plate are placed from it
 const near = (p, q, dx, dz) => Math.abs(p.x - q.x - dx) < 1e-9 && Math.abs(p.z - q.z - dz) < 1e-9;
 check(
   near(D.START, D.POI.hatch, 2.5, -4.6) && near(D.STORY_READS.brassPlate, D.POI.hatch, -2.1, 0.4),
   "hatch",
-  "START and STORY_READS.brassPlate moved apart from the hatch; place them from HATCH in world/map/grove.ts",
+  "START and STORY_READS.brassPlate moved apart from the hatch; place them from HATCH (world/map/grove-data.ts)",
 );
-for (const file of copiesOf(/-10\.1, 102\.4|"[^"\n]*@-8,102"/, code, "src/game/world/map/grove.ts"))
+for (const file of copiesOf(/-10\.1, 102\.4|"[^"\n]*@-8,102"/, code, "src/game/world/map/grove-data.ts"))
   check(false, "hatch", `${file} types out the hatch's position; read POI.hatch or STORY_READS`);
 
 // ---- 9. rarity colours: loot/tiers.ts TIERS, written once for CSS in ui/rarity.css
