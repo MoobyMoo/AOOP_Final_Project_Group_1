@@ -5,7 +5,7 @@ import { save } from "../core/save";
 import { credit, debit } from "../core/wallet";
 import { armorMult } from "../combat/weapons";
 import { attachmentDef } from "./attachments";
-import { BOUND_KIT, EQUIP_MOVE, EQUIP_TIME, SLOTS, equipDef, fmtInst, gearStats, parseInst, repairCost, saleValue, visualGear, wear } from "./equipment";
+import { BOUND_KIT, EQUIP_MOVE, EQUIP_TIME, SLOTS, equipDef, fmtInst, gearStats, parseInst, repairCost, saleValue, wear } from "./equipment";
 
 export { EQUIP_MOVE };
 const currentGear = () => G.scene === "bunker" ? G.save.gear : G.gear;

@@ -13,8 +13,8 @@ import { updateHandling, kickedNdc } from "../combat/handling";
 import { tuneObject } from "../core/tune";
 import { ENEMY_CRIT, SLOTS, equipDef, gearStats } from "../loot/equipment";
 import { EQUIP_MOVE, interruptEquip, protectPlayerHit, updateEquipment } from "../loot/equipment-actions";
-import { collide, walkable, zoneAt, roadDist } from "../world/grid";
-import { groundHeight, standHeight } from "../world/terrain";
+import { collide, zoneAt, roadDist } from "../world/grid";
+import { standHeight } from "../world/terrain";
 import { sfx, stepOn } from "../core/audio";
 import { shoot, swingBriefcase, makeNoise, bulletHooks } from "../combat/combat";
 import { hud } from "../ui/hud";
@@ -311,7 +311,6 @@ function move(d: THREE.Vector3) {
   collide(G.pp, PLAYER.radius, !G.bot);
   G.pp.y = swimY(heroSwim, standHeight(G.pp.x, G.pp.z));
 }
-export function playerArmor(crit = false) { const stats = gearStats(G.gear); return crit ? stats.headArmor : stats.bodyArmor; }
 
 /** the ROLL CONTRACT is enforced here: no damage while rolling, from any source. Returns damage dealt. */
 export function hurtPlayer(from: THREE.Vector3, src: string, dmg: number, steal?: Enemy, armorScale = 1): number {

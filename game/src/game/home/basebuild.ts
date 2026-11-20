@@ -9,7 +9,7 @@ import { sfx } from "../core/audio";
 import { save } from "../core/save";
 import { burst, floatText, popIn, squash } from "../../fx";
 import {
-  AREA, CATALOG, STARTERS, anchorAt, build, canBuild, cellsOf, centreOf, checkPlace, defOf, frontRow, move, packUp, rotFoot, tokens, builtCount,
+  AREA, STARTERS, anchorAt, build, canBuild, cellsOf, centreOf, checkPlace, defOf, frontRow, move, packUp,
   canLevel, levelOf, levelUp, reservedCells, togglePin, type FacilityDef, type Item,
 } from "./facilities";
 import { matsHtml } from "./econ-ui";
@@ -366,4 +366,3 @@ addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
   if (k === "m") startMove(); else if (k === "x" || k === "delete") packSelected();
 });
-export const buildDebug = () => ({ ...buildState(), rotFoot, ghost: !!ghost?.visible });

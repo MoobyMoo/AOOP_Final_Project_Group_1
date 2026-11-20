@@ -5,7 +5,7 @@
 // Controller: twin-stick. The left stick moves (analog: a small tilt walks slowly), the right stick aims
 // (actors/stickaim.ts turns it into the aim point), the triggers aim and fire. Sprint latches on a stick click until
 // you stop. The last device used picks the glyphs (keycaps, Xbox or PlayStation).
-import { actionsOf, binding, glyphs, setDevice } from "./bindings";
+import { binding, glyphs, setDevice } from "./bindings";
 import { PadReader, buttonIndex, type Stick } from "./gamepad";
 import { prefs } from "./prefs";
 
@@ -250,5 +250,3 @@ export class Input {
     };
   }
 }
-/** the actions a keyboard event triggers (for screens that listen to keydown themselves) */
-export const keyActions = (e: KeyboardEvent) => actionsOf(e.code);

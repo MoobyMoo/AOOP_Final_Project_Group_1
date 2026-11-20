@@ -66,7 +66,6 @@ export const canDeploy = (id: string, save: SaveV1) => { const s = destinationSt
 
 export type DeployRequest = { destinationId: string; name: string; entryGroup: string; map: MapId; paid: number };
 let pending: DeployRequest | null = null;
-export const pendingDeploy = () => pending;
 /** Confirm: re-check, pay the fare once and write the save (core/save.ts save, passed in), and hand back the request. Refuses while a launch is already on its
  *  way, so a double-click can't pay twice. The caller starts the raid, then calls settleDeploy() (or cancelDeploy()
  *  if loading failed, which refunds). */

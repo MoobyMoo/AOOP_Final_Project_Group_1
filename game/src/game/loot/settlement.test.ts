@@ -23,7 +23,7 @@ const data = new Map<string, string>();
 const storage = { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => { data.set(key, value); } };
 Object.defineProperty(globalThis, "localStorage", { configurable: true, value: storage });
 const { fit, unfit, GUN } = await import("../combat/gunstats");
-const { placeGun, takeGun, swapSlots, switchTo, equipFound, heldRounds, drawing, DRAW_TIME } = await import("../combat/arsenal");
+const { takeGun, swapSlots, switchTo, equipFound, heldRounds, drawing, DRAW_TIME } = await import("../combat/arsenal");
 const { startReload, updateReload, cancelReload } = await import("../combat/reload");
 const { GUN_DEF } = await import("../combat/gunstats");
 const g = () => G as typeof G; // read through a call so TS does not narrow to the literals just assigned

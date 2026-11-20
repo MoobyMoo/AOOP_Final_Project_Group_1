@@ -65,5 +65,3 @@ function need(b: LabelBox) {
   }
   return Math.max(0, lift);
 }
-/** for tests: the live boxes as drawn */
-export const labelBoxes = () => boxes.filter((b) => b.live).map((b) => ({ x: b.x, y: b.y - b.lift, w: b.w, h: b.h }));

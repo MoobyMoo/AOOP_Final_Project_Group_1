@@ -28,13 +28,8 @@ export const tierOf = (r: Rarity | undefined): TierDef => TIERS[r ?? "common"] ?
 export const tierQuality = (r: Rarity | undefined): number => tierOf(r).q;
 export const tierColor = (r: Rarity | undefined): string => tierOf(r).color;
 export const tierAtLeast = (r: Rarity | undefined, min: Rarity): boolean => tierQuality(r) >= TIERS[min].q;
-export const isRarity = (v: unknown): v is Rarity => typeof v === "string" && Object.hasOwn(TIERS, v);
 /** Duckov's per-quality search reveal (GameplayDataSettings looting.inspectingTimes), seconds, indexed by quality 0..6 */
 export const TIER_REVEAL = [1, 1, 1, 1, 1.5, 2, 1] as const;
-/** Duckov's commonest container quality table (q1..q6 weights 1200/100/20/8/3/1, LootBoxLoader; POLISH_FINDINGS 17).
- *  Ours flattens it (hand-weighted pools already carry the scarcity); a container scales each pool entry by its
- *  tier's weight here, then by its own qualityWeights. */
-export const TIER_DROP: Record<Rarity, number> = { junk: 1, common: 1, fine: 1, uncommon: 1, rare: 1, epic: 1, legendary: 1 };
 /** Duckov's map bonus: a draw from U[(1 - 1/Q) W, W] over the cumulative weights in tier order cuts the low end instead of
  *  multiplying rare weights (RandomContainer.cs:34). Q = 1 is no bonus. Returns the index picked. */
 export function truncatedPick(weights: readonly number[], q: number, u: number): number {

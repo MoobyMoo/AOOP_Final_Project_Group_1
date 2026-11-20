@@ -23,8 +23,6 @@ export const STAT_DUCKOV: Record<GunStat, string> = {
   mag: "Capacity", reload: "ReloadTime", critMult: "CritDamageFactor", moveSpeed: "MoveSpeedMultiplier",
 };
 export type ModType = "add" | "percent" | "multiply";
-/** Duckov ModifierType numbers (the serialized `type` field) */
-export const MOD_TYPE_CODE: Record<ModType, number> = { add: 0, percent: 100, multiply: 200 };
 export type Modifier = { stat: GunStat; type: ModType; value: number };
 /** duckov = the live Duckov item whose modifiers this one carries (POLISH_FINDINGS "Attachments", the catalog) */
 export type AttachmentDef = { id: string; slot: AttSlot; name: string; rarity: Rarity; value: number; weight: number; icon: string; mods: Modifier[]; blurb: string; duckov: string };

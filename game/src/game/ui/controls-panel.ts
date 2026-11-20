@@ -6,7 +6,7 @@
 // Bindings and stick settings save with the settings (core/prefs.ts) the moment they change.
 import { G } from "../core/state";
 import { sfx } from "../core/audio";
-import { ACTIONS, GROUPS, type ActionDef, type Group } from "../core/bindings-data";
+import { ACTIONS, type ActionDef, type Group } from "../core/bindings-data";
 import {
   actionDef, binding, conflictFor, glyphs, isDefault, resetBinds, setBind, swapBind, type Conflict, type Slot,
 } from "../core/bindings";

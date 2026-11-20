@@ -6,7 +6,7 @@ import { G } from "../core/state";
 import type { MonkeyLook, Gear, WearSlot } from "../contracts";
 import { DEFAULT_LOOK, LOOK_PRESETS, randomLook, encodeLook, decodeLook, lookExt } from "../actors/look";
 import { WEAR_ZONES } from "../actors/wearables";
-import { BOUND_KIT, visualGear } from "../loot/equipment";
+import { BOUND_KIT } from "../loot/equipment";
 import { regionDefault } from "../actors/charmat";
 import { save } from "../core/save";
 import { sfx } from "../core/audio";

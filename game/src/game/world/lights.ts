@@ -24,4 +24,3 @@ export function updateLightPool(dt: number, at: THREE.Vector3) {
     slot.light.intensity += (want - slot.light.intensity) * Math.min(1, dt * 6);
   }
 }
-export const lampCount = () => lamps.length;

@@ -99,6 +99,3 @@ export function creekLevel(x: number, z: number): number | null {
   if (!levels || !nearest(x, z) || near.d > HALF + 0.6) return null;
   return levels[near.i];
 }
-/** the level at each sample (creek.ts builds the water from it) */
-export const creekLevels = () => levels;
-export const CREEK_HALF = HALF;

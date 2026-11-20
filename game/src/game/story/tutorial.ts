@@ -49,7 +49,6 @@ const ECHO: Record<string, string> = {
 let hint: HTMLDivElement | null = null, hintFor = "", shownT = 0, idleT = 0, lastStep = "";
 let arrow: THREE.Group | null = null;
 const tutorialOn = () => qs(G.save).tutorial === "on";
-export const tutorialHintOpen = () => !!hint && hint.classList.contains("on");
 
 function hintEl(layer: Element) {
   if (hint && hint.parentElement !== layer) { hint.remove(); hint = null; }
@@ -105,7 +104,6 @@ function arrowAt(target: { x: number; y: number; z: number } | null) {
   arrow.visible = true;
   arrow.position.set(target.x, target.y + 0.35 + Math.sin(G.time * 4) * 0.18, target.z); arrow.rotation.y += 0.04;
 }
-export const clearArrow = () => { arrow?.removeFromParent(); };
 
 // ---------------------------------------------------------------- paying a finished step and taking the next
 /** what Barney has to say next time you're in the vault (a finished step's thanks and the next one's pitch) */

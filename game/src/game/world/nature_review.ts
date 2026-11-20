@@ -19,7 +19,6 @@ const stage = new Stage(document.getElementById("game") as HTMLCanvasElement);
 stage.sunDir.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - Number(QS.get("sunel") ?? 50)), THREE.MathUtils.degToRad(Number(QS.get("sunaz") ?? 160)));
 const scene = stage.scene;
 let seed = 4242; const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-const rr = (a: number, b: number) => a + rng() * (b - a);
 const labels: { el: HTMLElement; p: THREE.Vector3 }[] = [];
 const target = new THREE.Vector3();
 const info = document.getElementById("info")!;

@@ -105,7 +105,6 @@ function addGate(g: Gate) { gateIdx.set(g.id, gates.length); gates.push(g); retu
 /** open or close a gate (door opened/closed, wall broken). Collision, A* and sight follow at once */
 export function setGate(id: string, open: boolean) { const g = gate(id); if (g) g.open = open; }
 export const state = { get doorOpen() { return !!gate("vine")?.open; } };
-export const setDoorOpen = (v: boolean) => setGate("vine", v);
 export const breakWall = (id: string) => setGate(id, true);
 
 function addCollider(c: Collider, tf: { x: number; z: number; yaw?: number; s?: number }, gateI = -1, ram = false, whenOpen = false) {
@@ -565,6 +564,5 @@ const SHORTCUTS = new Set(["palisade", "bow-hatch"]);
 /** placed kinds too small to count as "something on the road" */
 const SOFT = new Set(["bush", "fern", "bigleaf", "flowers", "reeds", "lily", "beachgrass", "litter", "rocks", "pebbles", "shells", "banana", "tree", "palm", "palmlean", "mangrove", "rockl", "boulders", "boardwalk_a", "boardwalk_b"]);
 export const lint = () => lintReport().errors;
-export const gridInfo = () => ({ GW, GH, open: cells.reduce((a, v) => a + (v === OPEN ? 1 : 0), 0), colliders: cols.length, gates: gates.length });
 /** raw data for debug overlays and the blockout dump */
 export const debugGrid = () => ({ cells, navStatic, navDyn, gateOf, cols, zoneOf, minX: BOUNDS.minX, minZ: BOUNDS.minZ });
