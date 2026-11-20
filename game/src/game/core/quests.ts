@@ -11,7 +11,7 @@
 //    money, items and shop-stock unlocks; a finished task queues a notice.
 // Ours: rewards pay together at the turn-in, in one atomic transaction with a ledger record (payQuest). Event credit
 // is de-duplicated per raid (extracts by settlement id; knockouts by enemy id inside the raid that saw them).
-import type { SaveV1 } from "../contracts";
+import type { SaveV1, SettlementKey } from "../contracts";
 import { countItems } from "../loot/stacks";
 import { ARRIVALS, MOVERS, type ArrivalRule, type Mover } from "./arrivals";
 
@@ -34,6 +34,7 @@ export type QuestPayout = {
   quest: string;
   at: "home" | "raid";
   raid?: string;
+  participation?: SettlementKey;
   consumed: string[];
   granted: string[];
   money: number;

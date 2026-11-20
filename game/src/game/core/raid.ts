@@ -213,7 +213,12 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
     while (countItems(me.pack) < 3 && outbound.reserved.some((inst) => itemType(inst) === h))
       insertStack(me.pack, takeUnits(outbound.reserved, h, 1)[0]);
   }
-  G.save = beginRaid(outbound, randomId(), me.pack, me.gear);
+  const raidId = randomId();
+  G.save = beginRaid(outbound, raidId, me.pack, me.gear, {
+    sessionId: raidId,
+    profileId: me.profileId,
+    participationId: raidId,
+  });
   me.discovered = new Set();
   me.area = "";
   me.lockTarget = null;

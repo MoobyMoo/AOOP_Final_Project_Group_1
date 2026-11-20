@@ -301,9 +301,18 @@ export type GunAtts = Record<AttSlot, string | null>;
 export type GunSlot = { inst: string; atts: GunAtts };
 export type GunSlots = [GunSlot | null, GunSlot | null];
 
+/** per-participant settlement identity (COOP_FEASIBILITY.md §6E): distinguishes a participant's stay in a session
+ *  (reconnect reuses participationId; a later re-entry gets a new one) */
+export type SettlementKey = {
+  sessionId: string;
+  profileId: string;
+  participationId: string;
+};
+
 /** a raid in progress, as saved (core/settlement.ts beginRaid writes it, settles it at the end) */
 export type RaidCheckpoint = {
   id: string;
+  participation?: SettlementKey;
   pack: string[];
   gear: Gear;
   guns?: GunSlots;
@@ -324,6 +333,7 @@ export type RaidCheckpoint = {
 /** a settled raid: what was kept, lost, used and left behind (core/settlement.ts) */
 export type Settlement = {
   id: string;
+  participation?: SettlementKey;
   reason: string;
   kept: string[];
   lost: string[];
@@ -338,6 +348,7 @@ export type Settlement = {
 };
 
 // ---------------------------------------------------------------- core/save.ts (Codex Sol)
+// v2 adds per-participant settlement keys (SettlementKey); v0/v1 saves migrate in place with nothing lost.
 export type SaveV1 = {
   survival: import("./core/survival").SurvivalState;
   activeRaid?: RaidCheckpoint;
@@ -345,7 +356,7 @@ export type SaveV1 = {
   delivery?: string[];
   deployReceipt?: { id: string; paid: number };
   boundWeapons?: { kingpin: string; briefcase: string };
-  v: 1;
+  v: 2;
   createdAt: string;
   raids: number;
   money: number;
