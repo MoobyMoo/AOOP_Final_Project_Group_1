@@ -3,11 +3,13 @@
 // cutout.ts (no sorting, no blending); the shadow pass is untouched, so a faded roof still shades its room.
 // The dither is interleaved gradient noise, not a 4x4 Bayer matrix: a frame caught mid-fade reads as grain, never as
 // a checkerboard (G1 council fix 3). buildings.ts runs the fade end to end in FADE_T and it never rests in between.
+// FADE_T is two frames: Duckov's roof is there in one 60 fps frame and gone in the next (footage NloRvSN2O0I
+// 11:11.07 -> 11:11.08, its ShadowsOnly mode is a renderer switch), where ours used to dissolve over 0.12 s.
 import * as THREE from "three";
 import { IGN } from "./cutout";
 
 /** seconds for a roof or wall to go from solid to gone (and back) */
-export const FADE_T = 0.12;
+export const FADE_T = 0.033;
 /** move a fade uniform toward 0 or 1 at a constant rate; it lands exactly on the end value */
 export function stepFade(fade: { value: number }, to: number, dt: number) {
   const d = to - fade.value; if (d === 0) return;

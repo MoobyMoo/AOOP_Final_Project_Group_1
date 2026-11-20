@@ -18,6 +18,7 @@ from mathutils import Vector, Matrix
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import bv_common as C  # noqa: E402
+from creator_glasses import Frames
 import monkey_parts as P  # noqa: E402
 from bv_common import V, M, lathe, box, ell, tube, plate, disc_plate, qsphere, ring, loft, smooth, lerp  # noqa: E402
 
@@ -1340,7 +1341,10 @@ def g_eyepatch_g():
     return [(q.move(-G["sk_face"]), 0, None) for q in (patch, strap_)]
 
 
-BUILD = {"bowler": hat_bowler, "tophat": hat_tophat, "fedora": hat_fedora, "cap": hat_cap, "hardhat": hat_hardhat, "pith": hat_pith,
+creator_frames = Frames(surfF, FACE0, EX, EZ, around_head)
+
+BUILD = {"c_round": creator_frames.round, "c_wide": creator_frames.wide, "c_halfrim": creator_frames.halfrim,
+         "bowler": hat_bowler, "tophat": hat_tophat, "fedora": hat_fedora, "cap": hat_cap, "hardhat": hat_hardhat, "pith": hat_pith,
          "beanie": hat_beanie, "crown": hat_crown, "shades": g_shades, "aviators": g_aviators, "monocle": g_monocle, "eyepatch": g_eyepatch,
          "goggles": g_goggles, "heartglasses": g_heart, "banditmask": g_banditmask, "satchel": p_satchel, "bigpack": p_bigpack,
          "cratepack": p_cratepack, "prop_briefcase": p_briefcase, "prop_boomerang": p_boomerang, "prop_sack": p_sack, "prop_bandana": g_bandana,

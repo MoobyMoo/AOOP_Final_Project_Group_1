@@ -78,7 +78,7 @@ Body zones a replacement body mesh must use: `fur` (head, tail, bare limbs), `fa
 
 **Parts.** Mesh objects are named `p_<slot>_<style>`; the runtime merges one style per slot into a single skinned mesh:
 `head`, `ears_{round,pointy,floppy}`, `eyes_/lids_{round,sleepy,sparkle,beady}`, `brows_{bold,thin,bushy}`, `mouth_{smile,grin,smirk,toothy,whistle}`,
-`torso_{suit,vest,fur,tee}` (torso + arms + legs), `front_{two,double,vest,open}` (suit front), `tie_{tie,bowtie}`, `square`, `hands`,
+`torso_{suit,vest,tux,fur,tee}` (torso + arms + legs), `front_{two,double,vest,open,tux}` (suit front), `tie_{tie,bowtie}`, `square`, `hands`,
 `feet_{round,shoes}`, `tail`, `tuft`. Gorilla: `body`, `face`, `vest`, `sleepmask`, `chain` (the Sleeper), `boss_plates`, `boss_helmet` (the boss).
 
 **The boss gorilla (G1.5 row 26)** is the brute's body and skeleton plus two parts, so every gorilla clip plays on it: `boss_plates` (breastplate, two back
@@ -105,6 +105,26 @@ Body pieces must stay outside the suit with its lapels, buttons and tie (lift >=
 the body does not use (not `fur face suit pants tie feet shirt dark white pupil gold mouth tongue suit2 stripeA stripeB
 sole fur2 ear square`), because they share the character's palette: the runtime recolours and dulls (broken armour) every
 other zone as armour.
+
+### Creator cosmetics
+
+The `c_round`, `c_wide` and `c_halfrim` nodes in `wearables.glb` attach to `sk_face`.
+Use `hat` for all three frames. Use `lens` for the round lenses and visor, and `glass` for the half-rim
+lens accent. The visor has a fixed pale `glass` glint. The half-rim uses the monocle tint on an open bevel
+so the eyes show through the centre with the opaque character material.
+
+For cut `tux`, show `p_torso_tux` and `p_front_tux`. Hide `p_torso_suit`, `p_torso_vest`,
+`p_torso_fur`, `p_torso_tee`, `p_front_two`, `p_front_double`, `p_front_vest` and `p_front_open`.
+Hide both tux nodes for all other cuts. Independently show `p_tie_tie`, `p_tie_bowtie` or neither.
+Drive the existing `build` morph on both selected tux meshes and neckwear. The jacket uses the stock
+sleeves, legs and MonkeyRig. The torso carries the `suit` body, `suit2` shawl and `shirt` V.
+The front carries the raised `gold` button.
+
+
+Run `creator_review.py -- <style>` in headless Blender after the two builds to render a sheet under
+`research/look/creator/`. Run `creator_clearance.py` on `monkey.blend` to compare all cuts. If the four swim
+actions live in a separate character build, pass `-- /path/to/swim-monkey.blend`. Add `--csv path.csv` after the
+Blender argument separator to save the per-clip counts. The script loads the extra actions for measurement in memory.
 
 ## Clips
 Monkey (30 fps samples): loops `idle walk run runBack strafeL strafeR cheer swim swimIdle swimDrown swimSprint`, poses `aim carry`, timed `fire reload melee roll dash hurt throw use defeat`.

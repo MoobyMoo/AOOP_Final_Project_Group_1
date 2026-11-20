@@ -13,6 +13,7 @@ import { survivalHtml, updateSurvivalHud } from "../ui/survival-hud";
 import { prefs } from "../core/prefs";
 import { bindsTo } from "../core/bindings";
 import { clearCapsules } from "../render/cutout";
+import { heroSilhouette } from "../core/seethrough";
 import { restoreSky } from "../world/buildings";
 import { SUN, BOUNCE } from "../render/stage";
 import { blob, dynamicDecals, setDecalSurface } from "../world/decals";
@@ -209,7 +210,7 @@ export function enterBunker(deploy: (req: DeployRequest) => void, mirror: () => 
   initVault({ show: showPanel, close: closePanel, refresh: () => sync(), money }); setExtras({ sal: () => wagerRowsHtml() + salShopHtml() }); trackT = 0;
   initEconUi({ reopen: (id, uid) => { const st = stations.find((q) => q.id === id && (uid === undefined || q.uid === uid)); if (st) open(st); else closePanel(); }, money, refresh: () => sync(), closePanel,
     showPanel, float: (text, fac, color) => floatText(text, atFac(fac), color ?? "#fff3c4", 24), fence: () => facObj("fence"), cam: camShot });
-  G.scene = "bunker"; clearCapsules(); restoreSky(); U.uCloud.value = 0; /* no clouds over a vault */ G.stage.setScene(bunkerScene, false); bunkerScene.fog = null; initFx(bunkerScene, G.stage.camera);
+  G.scene = "bunker"; clearCapsules(); heroSilhouette(false); restoreSky(); U.uCloud.value = 0; /* no clouds over a vault */ G.stage.setScene(bunkerScene, false); bunkerScene.fog = null; initFx(bunkerScene, G.stage.camera);
   G.stage.hemi.intensity = VAULT_FILL; G.stage.sun.intensity = VAULT_SUN; G.stage.bounce.intensity = 0.5;
   if (!G.rig) { G.rig = createRig("monkey", G.save.look); G.gun = createKingpin(); G.fx = createGunFx(bunkerScene); G.rig.sockets.handR.add(G.gun.root); }
   G.rig.setLook?.(G.save.look); G.gear = { ...G.save.gear }; G.rig.setGear?.(G.save.gear); G.pack = []; bunkerScene.add(G.rig.root); G.rig.root.visible = true; G.gun.root.visible = false; // holstered at home (the raid shows it each frame)

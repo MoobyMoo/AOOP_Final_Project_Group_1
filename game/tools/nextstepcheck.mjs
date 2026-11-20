@@ -54,14 +54,19 @@ async function boot(fixture) {
   if (raid) await page.evaluate((pack) => {
     for (const item of pack) if (!window.__G.pack.includes(item)) window.__G.pack.push(item);
   }, fixture.context.pack);
-  for (let attempt = 0; attempt < 6 && await page.locator("#ui > .panel, .lv, .set3").count(); attempt++) {
-    await page.keyboard.press("Escape");
-  }
   await page.evaluate(async () => {
     window.__ux = await import("/__ux/guidance.mjs");
     await document.fonts.ready;
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
   });
+  // The vault consumes Escape on a sim tick. A second press after dismissal opens Settings.
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const panel = await page.$("#ui > .panel, .lv, .set3");
+    if (!panel) break;
+    await page.keyboard.press("Escape");
+    await panel.waitForElementState("hidden", { timeout: 5000 });
+    await panel.dispose();
+  }
 }
 
 async function evidence() {
@@ -102,7 +107,8 @@ async function evidence() {
       })),
       cards: cards.map((element) => ({ purpose: element.dataset.purpose, text: element.innerText })),
       marks, jobPins: Array.from(document.querySelectorAll('[data-kind="job"]')).filter(visible).length,
-      panel: Array.from(document.querySelectorAll("#ui > .panel, .lv, .set3")).some(visible),
+      panels: Array.from(document.querySelectorAll("#ui > .panel, .lv, .set3"))
+        .filter(visible).map((panel) => panel.className),
       visibleText: document.body.innerText,
     };
   });
@@ -128,7 +134,7 @@ try {
       }, null, { timeout: 3000 }).catch(() => undefined);
       const actual = await evidence();
       const purposes = new Set([...actual.trackers, ...actual.cards].map((element) => element.purpose));
-      check(!actual.panel, "menu-free", "A modal still owns the screen");
+      check(actual.panels.length === 0, "menu-free", actual.panels);
       check(purposes.size === 1 && purposes.has(actual.cue.purpose), "one-purpose", [...purposes]);
       check(actual.trackers.every((tracker) => tracker.target === actual.cue.target
         && tracker.text.includes(actual.cue.action)), "tracker", actual.trackers);

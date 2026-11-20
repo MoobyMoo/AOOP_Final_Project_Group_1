@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- Dev-server only (not a build input): lets a playtester send their save when a bug depends on it. -->
+<meta charset="utf-8">
+<title>Bananaville: send your save</title>
+<style>
+  body { font: 18px/1.5 system-ui, sans-serif; background: #1d2a26; color: #f4ecd8; max-width: 640px; margin: 64px auto; padding: 0 24px; }
+  button { font: inherit; padding: 10px 20px; border: 0; border-radius: 6px; background: #ffd84a; color: #1d2a26; cursor: pointer; }
+  p small { color: #b9c4bd; }
+</style>
+<h1>Send your save</h1>
+<p>This downloads your Bananaville save as a file. Nothing is changed or deleted.</p>
+<p><button id="dl">Download my save</button></p>
+<p id="out"><small></small></p>
+<script>
+  const data = {};
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k.startsWith("bv")) data[k] = localStorage.getItem(k);
+  }
+  const n = Object.keys(data).length;
+  document.querySelector("#out small").textContent = n ? `${n} saved entries found.` : "No save found in this browser.";
+  document.getElementById("dl").onclick = () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
+    a.download = "bananaville-save.json";
+    a.click();
+  };
+</script>

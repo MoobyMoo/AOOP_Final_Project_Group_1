@@ -116,7 +116,9 @@ export interface GunFx {   // pooled; no per-shot allocation
 // ---------------------------------------------------------------- world/kit (Fable C)
 export type MatId = "matte" | "foliage" | "emissive";
 /** geometry, not meshes: the world merges pieces per 16 u chunk (draw-call budget <= 700 per frame) */
-export type KitPiece = { geo: THREE.BufferGeometry /* position, normal, color (vertex colours) */; mat: MatId; footprint: number; blocksMove: boolean; blocksShot: boolean; tall: boolean };
+export type KitPiece = { geo: THREE.BufferGeometry /* position, normal, color (vertex colours) */; mat: MatId; footprint: number; blocksMove: boolean; blocksShot: boolean; tall: boolean;
+  /** a tall plant: the see-through clears it round the hero and the aim point (render/cutout.ts). Other tall pieces stay whole */
+  veg?: boolean };
 // ---------------------------------------------------------------- map v3 (G1-22, lead-owned)
 /** collision shapes in a piece's local space (+y up, front +z, origin on the ground). move = blocks walking;
  *  shot = blocks bullets and LOS; low = waist-high cover (blocks walking, not shots or sight over it). */

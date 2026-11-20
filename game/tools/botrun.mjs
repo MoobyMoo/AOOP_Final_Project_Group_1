@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
+import { systemsPortAllowed } from './systems-port.mjs';
 import { buildEntry, captureBuild } from './botbuild.mjs';
 import { campaignClock, openCampaign } from './botclock.mjs';
 import { installCampaignMonitor } from './botmonitor.mjs';
@@ -879,7 +880,7 @@ async function runCampaign(browser, { raids, ts, greed, seed, lag = 0.25, bossRo
   const errors = [];
   page.on("pageerror", error => errors.push(String(error)));
   const base = process.env.BASE ?? "http://127.0.0.1:5352";
-  assert.ok(Number(new URL(base).port) >= 5352 && Number(new URL(base).port) <= 5359, "campaigns use a systems-only port from 5352 to 5359");
+  assert.ok(systemsPortAllowed(base), "campaigns require a systems port or the wave-1 loopback server");
   const url = `${base}/game.html?fresh=1&bot=1&ts=${ts}&post=0&dpr=1&fixdpr=1&greed=${greed}&lag=${lag}&seed=${seed}${bossRoute ? `&botroute=${bossRoute}` : ''}${process.env.BOT_GUN ? `&botgun=${process.env.BOT_GUN}` : ''}`; // BOT_GUN: start in gun 1 with this gun (main.ts, test only)
   const started = Date.now();
   const build = await captureBuild(buildDir, base);
@@ -1069,7 +1070,7 @@ See research/economy/G1_5_SYSTEMS.md for API details, the economy comparison and
 
 ## Reproduction and evidence
 
-Build with npx vite build --outDir /tmp/bv-systems-dist and serve it on a free port 5352–5359. Set BASE to that server, BOT_DIST=/tmp/bv-systems-dist and BOT_OUT=<evidence-directory>, then run node tools/botrun.mjs --matrix and --report. Use --camp-regression with a separate output directory for the two six-raid regressions. Campaigns use isolated browser contexts, fresh saves, Chromium at /usr/bin/chromium, ts=4, post=0, dpr=1 and fixdpr=1. The runner rejects ports 5318 and 5340.
+Build with npx vite build --outDir /tmp/bv-systems-dist and serve it on a free port 5352–5359 or the wave-1 server at 127.0.0.1:5362. Set BASE to that server, BOT_DIST=/tmp/bv-systems-dist and BOT_OUT=<evidence-directory>, then run node tools/botrun.mjs --matrix and --report. Use --camp-regression with a separate output directory for the two six-raid regressions. Campaigns use isolated browser contexts, fresh saves, Chromium at /usr/bin/chromium, ts=4, post=0, dpr=1 and fixdpr=1. The runner rejects ports 5318 and 5340.
 
 The runner samples every 100 ms of ${campaigns[0].config.clock ? "fixed browser time" : "wall time"}. It aborts on no movement beyond 0.5 u for 20 simulated raid seconds outside extraction, or a raid above 900 s. It checks authoritative shot, kill and outcome events against game logs, rejects inferred outcomes and requires another deployment after each final result. Diagnostic runs are excluded from this aggregate. Bot seeds differ from actual world seeds; both are retained in raw evidence.
 

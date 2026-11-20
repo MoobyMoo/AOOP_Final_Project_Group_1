@@ -1,8 +1,11 @@
 // Enterable buildings at runtime (G1_BRIEF "Map v3" rule 3; mechanisms from the Duckov census: OcclusionFade,
 // DarkRoomFade, SodaPointLight, Door, Breakable). A building is a kit_house HouseDef placed by the map:
 //   - floors, wall bottoms (to 1.1 u), door frames, bars and furniture are static and go into the world chunks;
-//   - the roof and the upper walls dither-fade. Inside: the roof, the camera-side walls and the partitions go, the far
-//     walls stay so the room keeps its shape (W2's "smart" fade). Standing behind the building: everything fades;
+//   - the roof goes, whole and at once, when the sight line from the camera to the hero or to the aim point crosses the
+//     building (Duckov footage NloRvSN2O0I 11:11.1: gone in one frame while the duck aims at the house from the yard;
+//     research/look/seethrough/FINDINGS.md). The walls stay up, as in Duckov: behind one the hero shows as his
+//     silhouette (render/silhouette.ts). Ours only: inside, the camera-side upper walls and the partitions go too, so
+//     the room reads at our wall heights (W2's "smart" fade); the far walls always stay;
 //   - inside, the daylight drops (dark-room tint) and the building's lamps come on through the light pool;
 //   - doors are gates in the grid: E/F opens and closes them, locked ones need their key, plank ones can be smashed;
 //   - cracked wall sections are breakable gates too: intact -> flying debris + the remains.
@@ -28,9 +31,9 @@ type Door = { id: string; gateId: string; leaf: THREE.Object3D; closed: number; 
 type Chunk = { o: THREE.Object3D; p0: THREE.Vector3; q0: THREE.Quaternion; v: THREE.Vector3; w: THREE.Vector3; rest: boolean };
 type Crack = { gateId: string; intact: THREE.Object3D; debris: THREE.Object3D; remains: THREE.Object3D; chunks: Chunk[]; t: number };
 export type House = {
-  id: string; kind: string; p: Placed; def: HouseDef; y: number; near: { value: number }; far: { value: number }; want: number; inside: boolean;
+  id: string; kind: string; p: Placed; def: HouseDef; y: number; roof: { value: number }; near: { value: number }; want: number; inside: boolean;
   /** footprint centre and half extents in building space, wall height (occlusion test) */
-  cx: number; cz: number; hx: number; hz: number; h: number; doors: Door[]; cracks: Crack[]; root: THREE.Object3D; nearParts: THREE.Object3D[]; farParts: THREE.Object3D[];
+  cx: number; cz: number; hx: number; hz: number; h: number; doors: Door[]; cracks: Crack[]; root: THREE.Object3D; roofParts: THREE.Object3D[]; nearParts: THREE.Object3D[];
 };
 export const houses: House[] = [];
 const defs = new Map<string, HouseDef>();
@@ -54,21 +57,22 @@ const FLOOR = 0.05;
 /** add every building to the world: static pieces into the chunk store, fading and moving parts into the scene */
 export function buildHouses(scene: THREE.Scene) {
   for (const p of placedHouses()) {
-    const def = houseDef(p), y = groundHeight(p.x, p.z) - FLOOR, yaw = p.yaw ?? 0, near = { value: 0 }, far = { value: 0 }, s = def.size;
+    const def = houseDef(p), y = groundHeight(p.x, p.z) - FLOOR, yaw = p.yaw ?? 0, roof = { value: 0 }, near = { value: 0 }, s = def.size;
     if (pieceRec.on) pieceRec.owner = { src: "house", k: p.k, x: p.x, z: p.z, yaw, s: 1, id: p.id, p };
     // the building's statics (floor, lower walls, furniture, the barrels on its porch) never go into the see-through: the
     // building fades its own roof and walls, and as one tall piece the cutout dissolved its floor and porch (G1.5-12)
     addPieces(def.pieces.map((q) => (q.tall ? { ...q, tall: false } : q)), p.x, p.z, yaw, 1, y); pieceRec.owner = null;
     const root = def.parts.root; root.position.set(p.x, y, p.z); root.rotation.y = yaw; scene.add(root); root.updateMatrixWorld(true);
-    // two fade uniforms per building: the roof + camera-side walls + partitions, and the far walls (north and east in world)
-    const mats = new Map<string, THREE.Material>(), nearParts: THREE.Object3D[] = [], farParts: THREE.Object3D[] = [];
+    // two fade uniforms per building: the roof, and the camera-side walls + partitions. The far walls (north and east
+    // in world) keep the kit material: they never fade
+    const mats = new Map<string, THREE.Material>(), roofParts: THREE.Object3D[] = [], nearParts: THREE.Object3D[] = [];
     const fadeAll = (o: THREE.Object3D | undefined, u: { value: number }, tag: string, list: THREE.Object3D[]) => {
       if (!o) return; list.push(o);
       o.traverse((c) => { const m = c as THREE.Mesh; if (!m.isMesh) return; const src = m.material as THREE.Material; if (src === kitMaterial("emissive")) return; const key = tag + src.uuid; m.material = mats.get(key) ?? mats.set(key, fadeMaterial(src, u)).get(key)!; });
     };
-    fadeAll(def.parts.roof, near, "n", nearParts);
+    fadeAll(def.parts.roof, roof, "r", roofParts);
     const sides: [string, number, number][] = [["upper_s", 0, 1], ["upper_n", 0, -1], ["upper_e", 1, 0], ["upper_w", -1, 0]];
-    for (const [key, lx, lz] of sides) { const [wx, wz] = toWorld({ x: 0, z: 0, yaw }, lx, lz), isFar = wz < -0.5 || wx > 0.5; fadeAll(def.parts[key], isFar ? far : near, isFar ? "f" : "n", isFar ? farParts : nearParts); }
+    for (const [key, lx, lz] of sides) { const [wx, wz] = toWorld({ x: 0, z: 0, yaw }, lx, lz), isFar = wz < -0.5 || wx > 0.5; if (!isFar) fadeAll(def.parts[key], near, "n", nearParts); }
     fadeAll(def.parts.upper_i, near, "n", nearParts);
     const openIds = new Set<string>(Array.isArray(p.o?.open) ? (p.o.open as string[]) : []), allOpen = p.o?.open === true;
     const doors: Door[] = def.doors.map((d) => { const leaf = def.parts[d.leaf]; return { id: d.id, gateId: `${p.id}:${d.id}`, leaf, closed: leaf.rotation.y, open: d.open, k: 0, locked: d.locked, startOpen: !d.locked && (allOpen || openIds.has(d.id)) }; });
@@ -76,7 +80,7 @@ export function buildHouses(scene: THREE.Scene) {
       const debris = def.parts[b.debris], chunks: Chunk[] = (debris?.children ?? []).map((o) => ({ o, p0: o.position.clone(), q0: o.quaternion.clone(), v: new THREE.Vector3(), w: new THREE.Vector3(), rest: true }));
       return { gateId: `${p.id}:${b.id}`, intact: def.parts[b.intact], debris, remains: def.parts[b.remains], chunks, t: -1 };
     });
-    const h: House = { id: p.id!, kind: p.k.slice(9), p, def, y, near, far, want: 0, inside: false, cx: s.x, cz: s.z, hx: s.w / 2, hz: s.d / 2, h: Math.max(3, ...def.interiors.map((i) => i.h)), doors, cracks, root, nearParts, farParts };
+    const h: House = { id: p.id!, kind: p.k.slice(9), p, def, y, roof, near, want: 0, inside: false, cx: s.x, cz: s.z, hx: s.w / 2, hz: s.d / 2, h: Math.max(3, ...def.interiors.map((i) => i.h)), doors, cracks, root, roofParts, nearParts };
     for (const key of def.lights) { // lamps (W2: intensity 14, range 7): on only while the player is in or next to this building
       const pos = def.parts[key].getWorldPosition(new THREE.Vector3()); pos.y = Math.max(pos.y, y + 1.5);
       addLamp({ pos, color: "#ffc27a", power: 14, range: 8, on: () => h.want > 0 || nearHouse(h, 5) });
@@ -125,11 +129,11 @@ let underK = 0;
 const UQ = new URLSearchParams(location.search);
 // UNDER_SUN 0.3 -> 0.15 with the ground tune's sun 6.3 -> 5.2: the same absolute directional light in the grotto
 const UNDER_SUN = Number(UQ.get("usun") ?? 0.15), UNDER_FILL = Number(UQ.get("ufill") ?? 0.6), UNDER_SKY = new THREE.Color("#" + (UQ.get("usky") ?? "9fb2dc")), UNDER_GROUND = new THREE.Color("#2e3440");
-const chest = new THREE.Vector3();
+const chest = new THREE.Vector3(), aimAt = new THREE.Vector3();
 /** start of a raid: doors as authored, cracked walls whole again unless the save keeps them open */
 export function resetHouses() {
   for (const h of houses) {
-    h.near.value = h.far.value = 0; h.want = 0; h.inside = false;
+    h.roof.value = h.near.value = 0; h.want = 0; h.inside = false;
     for (const d of h.doors) { d.k = d.startOpen ? 1 : 0; d.leaf.visible = true; d.leaf.rotation.y = d.startOpen ? d.open : d.closed; setGate(d.gateId, d.startOpen); }
     for (const c of h.cracks) {
       const open = G.save.fixtures.includes("open:" + c.gateId); c.t = -1; setGate(c.gateId, open);
@@ -146,15 +150,22 @@ const dq = new THREE.Quaternion(), ev = new THREE.Euler();
 export function updateHouses(dt: number, under = false) {
   const st = G.stage; base ??= { sun: st.sun.intensity, hemi: st.hemi.intensity, bounce: st.bounce.intensity, sky: st.hemi.color.clone(), ground: st.hemi.groundColor.clone() };
   chest.copy(G.pp).setY(G.pp.y + 1.1);
+  aimAt.copy(G.aimPoint).setY(G.aimPoint.y + 1.0);
   let inside = false;
   for (const h of houses) {
     const d = Math.hypot(G.pp.x - h.p.x, G.pp.z - h.p.z);
     let inn = false, occ = false;
-    if (d < 44) { inn = insideHouse(h, G.pp, 0.2); occ = !inn && occludes(h, st.camera.position, chest); inside ||= inn; }
+    if (d < 44) {
+      inn = insideHouse(h, G.pp, 0.2);
+      // the sight line to the hero or to the aim point crosses the building: its roof is in the way
+      occ = !inn && (occludes(h, st.camera.position, chest) || occludes(h, st.camera.position, aimAt));
+      inside ||= inn;
+    }
     h.inside = inn; h.want = inn || occ ? 1 : 0;
-    // 0 -> 1 in FADE_T at a constant rate, landing exactly on the ends: the dither never holds mid-range (G1 council fix 3)
-    stepFade(h.near, h.want, dt); stepFade(h.far, occ ? 1 : 0, dt);
-    for (const o of h.nearParts) o.visible = h.near.value < 1; for (const o of h.farParts) o.visible = h.far.value < 1;
+    stepFade(h.roof, h.want, dt);
+    stepFade(h.near, inn ? 1 : 0, dt);
+    for (const o of h.roofParts) o.visible = h.roof.value < 1;
+    for (const o of h.nearParts) o.visible = h.near.value < 1;
     for (const dr of h.doors) { const g = gate(dr.gateId), to = g?.open ? 1 : 0; if (dr.k !== to) { dr.k += Math.sign(to - dr.k) * Math.min(Math.abs(to - dr.k), dt * 4.5); dr.leaf.rotation.y = dr.closed + (dr.open - dr.closed) * (dr.k * dr.k * (3 - 2 * dr.k)); } }
     for (const c of h.cracks) {
       if (c.t < 0) continue; c.t += dt;
