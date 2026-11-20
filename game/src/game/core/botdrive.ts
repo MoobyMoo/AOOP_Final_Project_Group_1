@@ -18,19 +18,14 @@ import { foodForDeficit, preparationFood } from "./consumables";
 import { cancelReload } from "../combat/reload";
 import { healingValue } from "../loot/bot-priority";
 import { GUN } from "../combat/gunstats";
-import { exits, exitStatus, portalMarks } from "../world/props";
+import { exitStatus, portalMarks } from "../world/props";
+import { exits } from "../world/props-live";
 import { itemType } from "../loot/instances";
 import { homeApi } from "../home/bunker";
 import { PRICES } from "../home/station-shop";
 import { stations } from "../home/bunker-state";
-import {
-  containerType,
-  packValue,
-  currentSearch,
-  worth,
-  setBotHealingReserve,
-  setBotPlanNeeds,
-} from "../loot/raidloot";
+import { containerType, packValue, currentSearch, setBotHealingReserve, setBotPlanNeeds } from "../loot/raidloot";
+import { worth } from "../loot/loot-search";
 import { shortfall } from "./needs";
 import { SLOTS, equipDef } from "../loot/equipment";
 import { betterEquipment, equipFromLocker, equipFromPack, repair, sellEquip } from "../loot/equipment-actions";

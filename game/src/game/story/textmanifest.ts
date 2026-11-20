@@ -2,7 +2,8 @@ import { QUESTS, TUTORIAL_RECOVERY } from "../core/quest-data";
 import { ARRIVALS } from "../core/arrivals";
 import { CATALOG } from "../home/catalog";
 import { NOTES, BARNEY_LEDGER } from "../loot/storyitems";
-import { BARKS, CHATTER, GREET, INVESTOR_HEADLINE, RADIO_TOASTS, RESPONSES, SAL_COUNTS } from "./npcs";
+import { INVESTOR_HEADLINE, RADIO_TOASTS, SAL_COUNTS } from "./npcs";
+import { BARKS, CHATTER, GREET, RESPONSES } from "./npc-lines";
 import { paginate } from "./typewriter";
 
 export type TextEntry = {

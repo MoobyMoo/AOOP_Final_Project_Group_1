@@ -5,7 +5,8 @@
 import { G, createPlayer, type Player } from "../core/state";
 import { localPlayer } from "../core/players";
 import { cycleGun, equipFound, heldRounds, placeGun, swapSlots, switchTo, takeGun } from "../combat/arsenal";
-import { critMultiplier, damage, groundImpact } from "../combat/combat";
+import { critMultiplier } from "../combat/combat";
+import { damage, groundImpact } from "../combat/bullets";
 import { fit, fitted, refreshGun, unfit } from "../combat/gunstats";
 
 const HERO_FIELDS = new Set(Object.keys(Object.getOwnPropertyDescriptors(createPlayer(0 as never, "" as never, true))));

@@ -3,7 +3,8 @@
 // break, locked ones need their key), readable easter eggs, area discovery banners, the supply drop.
 import * as THREE from "three";
 import { G, V, flat, simRandom } from "../core/state";
-import { exits, exitStatus, portalMarks, reads, zipAnchors } from "./props";
+import { exitStatus, portalMarks, reads, zipAnchors } from "./props";
+import { exits } from "./props-live";
 import { advanceExit, EXIT_DEFS, type ExitId } from "./extraction";
 import { areaAt, doorNear, block } from "./grid";
 import { groundHeight } from "./terrain-height";
@@ -11,7 +12,8 @@ import { CLEARINGS, SUPPLY_DROPS, ZIPLINES } from "./layout";
 import { doorPrompt, useDoor } from "./buildings";
 import { sfx } from "../core/audio";
 import { hud } from "../ui/hudport";
-import { nearestCrate, addSupplyCrate } from "../loot/raidloot";
+import { addSupplyCrate } from "../loot/raidloot";
+import { nearestCrate } from "../loot/loot-search";
 import * as K from "./kit_build";
 import { mergePieces } from "./kitutil";
 import type { Player } from "../core/state";

@@ -32,7 +32,8 @@ import {
 import { payQuest } from "../core/settlement";
 import { own } from "../loot/instances";
 import { createSearch } from "../loot/search";
-import { currentSearch, sortPack } from "../loot/raidloot";
+import { currentSearch } from "../loot/raidloot";
+import { sortPack } from "../loot/loot-search";
 import { placeItem } from "../loot/crates";
 import { checkpointInventory } from "../core/raid-journal";
 import { crate as crateKit } from "../world/kit_build";
@@ -40,7 +41,7 @@ import { mergePieces } from "../world/kitutil";
 import { block } from "../world/grid";
 import { walkable } from "../world/grid-core";
 import { groundHeight } from "../world/terrain-height";
-import { exits } from "../world/props";
+import { exits } from "../world/props-live";
 import { isBoss } from "../ai/boss";
 import { spawnDummy } from "../ai/enemy-spawn";
 import { floatText } from "../../fx";

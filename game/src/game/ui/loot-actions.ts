@@ -5,7 +5,8 @@
 // why in a few words over the hotbar.
 import { G } from "../core/state";
 import { itemDef } from "../loot/items";
-import { sortPack, spawnPickup } from "../loot/raidloot";
+import { spawnPickup } from "../loot/raidloot";
+import { sortPack } from "../loot/loot-search";
 import { equipDef, isEquip } from "../loot/equipment";
 import { collectEquipment, equipFromLocker, equipFromPack, unequip } from "../loot/equipment-actions";
 import { HEALS } from "../combat/weapons";

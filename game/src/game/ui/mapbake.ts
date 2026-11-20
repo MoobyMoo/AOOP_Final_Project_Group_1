@@ -18,7 +18,7 @@ import * as THREE from "three";
 import { G } from "../core/state";
 import { CUT } from "../render/cutout";
 import { U } from "../render/shading";
-import { exits } from "../world/props";
+import { exits } from "../world/props-live";
 import { roadLayer, crownLayer } from "./maplayers";
 import { cutout, blueprint, type Closed, type MapShape } from "./mapshape";
 
