@@ -2,6 +2,7 @@
 // supply shelves, the market board, and the line at the Fence that says what "Sell everything" kept back. Markup only
 // (the ui3 plate classes; vault.css for layout), data from home/facilities.ts and core/needs.ts. home/bunker.ts shows
 // them and handles their buttons (data-a).
+import { head } from "./plate";
 import type { SaveV1 } from "../contracts";
 import { itemDef } from "../loot/items";
 import { quantity } from "../loot/stacks";
@@ -14,10 +15,8 @@ import {
   STASH_PER_SHELF,
   type FacilityId,
 } from "./facilities";
-import { keptBack, marketBoardHtml, matsHtml } from "./econ-ui";
-
-export const head = (title: string, sub = "") =>
-  `<header><h2>${title}</h2>${sub ? `<small>${sub}</small>` : ""}</header>`;
+import { keptBack, marketBoardHtml } from "./econ-ui";
+import { matsHtml } from "./econ-line";
 
 /** a station's next paid level: what it does and its bill (bananas and materials, have/need), paid at once, no timer.
  *  Pin it to badge its missing materials in raids */

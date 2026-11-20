@@ -29,7 +29,7 @@ import {
   type FacilityDef,
   type Item,
 } from "./facilities";
-import { matsHtml } from "./econ-ui";
+import { matsHtml } from "./econ-line";
 import { catalogHtml } from "./build-catalog";
 import "./vault.css";
 import { buildShell, sconce, vaultModel, vaultModelSplit, SCONCES_N, SCONCES_E } from "./vaultkit";

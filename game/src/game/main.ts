@@ -86,7 +86,9 @@ import { playIntro, introRunning } from "./story/intro";
 import { qs, skipTutorial } from "./core/quests";
 import { beginTutorial, initTutorial } from "./story/tutorial";
 import { initTick } from "./story/tick"; // the tick (never explained)
-import { sellable, slipExtrasHtml, initEconClicks } from "./home/econ-ui";
+import { initEconClicks } from "./home/econ-ui";
+import { sellable } from "./home/econ-fence";
+import { slipExtrasHtml } from "./home/econ-don";
 import { receiptLine } from "./story/guidance";
 
 import { initGunStats } from "./combat/gunstats";

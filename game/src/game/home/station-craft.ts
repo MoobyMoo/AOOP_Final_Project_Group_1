@@ -21,7 +21,8 @@ import {
   togglePin,
   type FacilityId,
 } from "./facilities";
-import { head, levelRowHtml } from "./vaultpanels";
+import { levelRowHtml } from "./vaultpanels";
+import { head } from "./plate";
 import { wantedItems } from "../core/quests";
 import { vault } from "./vault-port";
 import { Station, room, stations } from "./bunker-state";

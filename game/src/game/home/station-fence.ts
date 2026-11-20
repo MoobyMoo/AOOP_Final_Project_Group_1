@@ -16,7 +16,7 @@ import { afterSale } from "../story/vault";
 import { dialogueHtml } from "../story/dialogue";
 import { credit } from "../core/wallet";
 import { marketPrice } from "../loot/market";
-import { lockboxRowsHtml, fenceCell, sellable } from "./econ-ui";
+import { lockboxRowsHtml, fenceCell, sellable } from "./econ-fence";
 import { tutorialAct } from "../story/tutorial";
 import { vault } from "./vault-port";
 import { stations } from "./bunker-state";

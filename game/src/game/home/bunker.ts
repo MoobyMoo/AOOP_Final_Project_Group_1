@@ -59,7 +59,9 @@ import {
 } from "../story/vault";
 import { trackerHtml } from "../story/dialogue";
 import type { GuideCtx } from "../story/guidance";
-import { initEconUi, wagerRowsHtml, sellable, maybeReview } from "./econ-ui";
+import { wagerRowsHtml, maybeReview } from "./econ-ui";
+import { sellable } from "./econ-fence";
+import { initEconUi } from "./econ-host";
 import { isLine, lineState } from "./factory";
 import {
   tutorialHome,
