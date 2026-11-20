@@ -875,7 +875,7 @@ export const GUN_IDS = Object.keys(GUNS);
  *  tools/blender/guns builds them (roster.py ORDER, manifest.json); tools/rulescheck.mjs checks those lists */
 export const GLB_GUN_IDS = GUN_IDS.filter((id) => id !== "kingpin45");
 /** the fourteen kit guns: each also has a ground model (loot/ground.ts), an icon (ui/icons.ts) and a placeholder look
- *  (combat/gunmodels.ts KIT_LOOKS). The Zapper (Factions v0.2) has its GLB but none of those three */
+ *  (combat/gun-placeholders.ts KIT_LOOKS). The Zapper (Factions v0.2) has its GLB but none of those three */
 export const KIT_GUN_IDS = GLB_GUN_IDS.filter((id) => id !== "zapper");
 /** item types that name a gun row under another id: the bound Kingpin's instance has been "kingpin@uuid" since
  *  boundWeapons (core/settlement.ts), and its row/model/icon id is kingpin45 */

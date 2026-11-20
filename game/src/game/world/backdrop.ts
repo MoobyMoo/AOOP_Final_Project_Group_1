@@ -12,7 +12,7 @@ import { overDist } from "./grid";
 import { terrainHeight, SEA_Y } from "./terrain";
 import { fbm } from "./noise";
 import { patch } from "../render/shading";
-import { UNDER_X } from "./map/grove";
+import { UNDER_X } from "./map/outline";
 import type { EdgeKind } from "./map/types";
 
 /** the canopy's layout (looks only, tuned by eye at the gameplay camera and on the map) */

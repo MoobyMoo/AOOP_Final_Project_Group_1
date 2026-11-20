@@ -9,23 +9,17 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import type { KitPiece, MatId, Placed } from "../contracts";
 import { M, mergePieces, kitMaterial } from "./kitutil";
 import { edgeDist, inside, isUnder } from "./grid";
-import {
-  groundHeight,
-  terrainHeight,
-  meshHeight,
-  meshHeightMax,
-  grassColor,
-  turfAt,
-  POOL_Y,
-  GROUND_LOOK,
-} from "./terrain";
+import { groundHeight, terrainHeight, meshHeight, meshHeightMax, grassColor, turfAt, POOL_Y } from "./terrain";
+import { GROUND_LOOK } from "./terrain-shader";
 /** the ground's desaturation applied to a tuft colour (linear, luminance kept), so tufts match the turf they grow
  *  from */
 const desat = (c: THREE.Color, k: number) => {
   const l = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
   c.setRGB(l + (c.r - l) * k, l + (c.g - l) * k, l + (c.b - l) * k);
 };
-import { BOUNDS, UNDER_X, PATHS, ROADS } from "./map/grove";
+import { PATHS } from "./map/grove";
+import { ROADS } from "./map/road-paint";
+import { BOUNDS, UNDER_X } from "./map/outline";
 import type { EdgeKind } from "./map/types";
 import { withCutout, OBJ_SCALE } from "../render/cutout";
 import { patch } from "../render/shading";

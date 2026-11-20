@@ -5,19 +5,14 @@
 // edge dressing grows brush in front and trees behind it, low on the camera's side, and the backdrop's instanced
 // canopy fills it. So the masses cost no new draw calls and nothing can fight from inside one. Data: map/level.ts
 // FOREST; Ground Zero's numbers: research/duckov-re/FOREST_FINDINGS.md.
-import {
-  ROADS,
-  ZONES,
-  AREA_LABELS,
-  CONTAINER_SOCKETS,
-  CRATES,
-  STORY_SOCKETS,
-  SUPPLY_DROPS_ALL,
-  PORTALS,
-  POI,
-  UNDER_X,
-} from "./map/grove";
-import { FOREST, FOREST_BANDS, CREEK, LANDMARKS_LEVEL, ENTRIES } from "./map/level";
+import { CONTAINER_SOCKETS, CRATES, STORY_SOCKETS, PORTALS, POI } from "./map/grove";
+import { ROADS } from "./map/road-paint";
+import { ZONES, AREA_LABELS } from "./map/zones";
+import { UNDER_X } from "./map/outline";
+import { SUPPLY_DROPS_ALL } from "./map/wildlife";
+import { CREEK, ENTRIES } from "./map/level";
+import { FOREST, FOREST_BANDS } from "./map/level-forest";
+import { LANDMARKS_LEVEL } from "./map/level-places";
 import { polySigned, inPoly, segDist, type Pt } from "./map/types";
 import { fbm } from "./noise";
 

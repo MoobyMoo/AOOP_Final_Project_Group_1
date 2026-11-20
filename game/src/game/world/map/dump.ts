@@ -1,7 +1,10 @@
 // Top-down SVG blockout of the map as the game actually built it (outline, zones, roads, every collider, gates,
 // sockets, scatter). tools/mapdump.mjs loads the built game and reads this through window.__g.svg().
 import type { Placed } from "../../contracts";
-import { PLACED, ZONES, ROADS, CRATES, SPAWNS, PORTALS, POI, BOUNDS, SUPPLY_DROPS, START } from "./grove";
+import { PLACED, CRATES, SPAWNS, PORTALS, POI, SUPPLY_DROPS, START } from "./grove";
+import { ROADS } from "./road-paint";
+import { ZONES } from "./zones";
+import { BOUNDS } from "./outline";
 import { debugGrid, GW, GH } from "../grid";
 
 export function blockoutSvg(scatter: Placed[] = []): string {

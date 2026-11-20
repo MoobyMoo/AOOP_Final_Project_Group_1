@@ -11,13 +11,13 @@ import {
   PORTALS,
   ZIPLINES,
   PLACED,
-  UNDER_X,
   DEMO,
   COVE_BOAT,
   ROUTE_LOCKS,
   portalOpen,
   STORY_READS,
 } from "./map/grove";
+import { UNDER_X } from "./map/outline";
 import { houseModule } from "./kit_house";
 import { groundHeight } from "./terrain";
 import { setGate, gate } from "./grid";

@@ -3,21 +3,8 @@
 // sockets and roads. It is pure data: the result is more Placed pieces, so their colliders go into the grid and the
 // lint checks the map with them in. Seeded (mulberry32): the same world seed always grows the same island.
 import type { Placed } from "../../contracts";
-import {
-  PLACED,
-  CRATES,
-  SPAWNS,
-  PORTALS,
-  POI,
-  ZIPLINES,
-  SUPPLY_DROPS,
-  START,
-  WALLS,
-  DOOR,
-  BOUNDS,
-  UNDER_X,
-  LANDMARKS,
-} from "./grove";
+import { PLACED, CRATES, SPAWNS, PORTALS, POI, ZIPLINES, SUPPLY_DROPS, START, WALLS, DOOR, LANDMARKS } from "./grove";
+import { BOUNDS, UNDER_X } from "./outline";
 import type { Biome } from "./types";
 import { collidersFor, pinVariant } from "./colliders";
 import { edgeDist, zoneAt, roadDist } from "../grid";

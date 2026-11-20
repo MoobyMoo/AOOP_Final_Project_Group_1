@@ -9,9 +9,6 @@
 import type { Collider, Placed, BuildingDef } from "../contracts";
 import { forestDist } from "./forest";
 import {
-  BOUNDS,
-  SHAPES,
-  ZONES,
   PLACED,
   WALLS,
   DOOR,
@@ -19,8 +16,6 @@ import {
   CRATES,
   SPAWNS,
   POI,
-  UNDER_X,
-  ROADS,
   ZIPLINES,
   SUPPLY_DROPS,
   START,
@@ -30,9 +25,11 @@ import {
   SEAL_PROBES,
   CONTAINER_SOCKETS,
   portalOpen,
-  ENCOUNTERS,
-  AREA_LABELS,
 } from "./map/grove";
+import { ROADS } from "./map/road-paint";
+import { ZONES, AREA_LABELS } from "./map/zones";
+import { BOUNDS, SHAPES, UNDER_X } from "./map/outline";
+import { ENCOUNTERS } from "./map/encounters";
 import { collidersFor, RAM } from "./map/colliders";
 import { inPoly, segDist, toWorld, type EdgeKind, type Zone } from "./map/types";
 

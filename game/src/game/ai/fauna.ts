@@ -26,7 +26,8 @@ import { mat, patch } from "../render/shading";
 import { hurtPlayer } from "../actors/player";
 import { sfx } from "../core/audio";
 import { burst } from "../../fx";
-import { PLACED, FAUNA_SPAWNS, type FaunaId } from "../world/map/grove";
+import { PLACED } from "../world/map/grove";
+import { FAUNA_SPAWNS, type FaunaId } from "../world/map/wildlife";
 
 export type { FaunaId };
 /** the numbers (ours; tuned for a 2 u monkey walking 4.6 u/s) */

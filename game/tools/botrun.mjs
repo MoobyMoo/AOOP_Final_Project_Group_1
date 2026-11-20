@@ -169,7 +169,12 @@ async function selfTest() {
   const { output } = await bundle.generate({ format: "esm" });
   await bundle.close();
   const botModule = await import(`data:text/javascript;base64,${Buffer.from(output[0].code).toString("base64")}`);
-  const { createBot, preparedResupply, botResupply } = botModule;
+  const { createBot } = botModule;
+  const policyBundle = await rolldown({ input: "src/game/core/bot-policy.ts" });
+  const policyOutput = await policyBundle.generate({ format: "esm" });
+  await policyBundle.close();
+  const policy = `data:text/javascript;base64,${Buffer.from(policyOutput.output[0].code).toString("base64")}`;
+  const { preparedResupply, botResupply } = await import(policy);
   const weaponBundle = await rolldown({ input: "src/game/combat/weapons.ts" });
   const weaponOutput = await weaponBundle.generate({ format: "esm" });
   await weaponBundle.close();
@@ -1747,7 +1752,7 @@ async function writeReport() {
   const { estimateHumanRaid } = await import(
     `data:text/javascript;base64,${Buffer.from(timingOutput.output[0].code).toString("base64")}`
   );
-  const policyBundle = await rolldown({ input: "src/game/core/bot.ts" });
+  const policyBundle = await rolldown({ input: "src/game/core/bot-policy.ts" });
   const policyOutput = await policyBundle.generate({ format: "esm" });
   await policyBundle.close();
   const { BOT_POLICY: botPolicy } = await import(

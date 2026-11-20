@@ -4,7 +4,8 @@
 //                           area round it, not an exact pin, because the player still has to search
 //   ring:<group id>         an encounter's ring (GROUP_RINGS: the foreman's yard, the gang camp, the plantation)
 //   keeper                  the Grove Keeper's camp (a raid giver's turn-in)
-import { CONTAINER_SOCKETS, GROUP_RINGS, STORY_SOCKETS } from "../world/map/grove";
+import { CONTAINER_SOCKETS, STORY_SOCKETS } from "../world/map/grove";
+import { GROUP_RINGS } from "../world/map/wildlife";
 
 export type QuestArea = { x: number; z: number; r: number };
 /** the search radius round a known container (m): the building it stands in, not the exact shelf */

@@ -67,7 +67,7 @@ import { registerPadClose } from "../ui/menunav";
 import { tutorialRaidStart, tutorialRaidStep, tutorialRaidEnd } from "./tutorial";
 import { VISITOR_SOCKETS } from "../ai/raid-events";
 import { BOTTLE_NOTES } from "../loot/storyitems";
-import { BOSS_ENCOUNTER } from "../world/map/grove";
+import { BOSS_ENCOUNTER } from "../world/map/boss-encounter";
 import { walkable } from "../world/grid";
 import { NOTES, CACHE_LABEL, READS_AS } from "../loot/storyitems";
 import { extraMarks } from "../ui/mapdata";

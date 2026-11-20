@@ -14,7 +14,8 @@ const entry = `
   export { GUN_IDS, GLB_GUN_IDS, KIT_GUN_IDS } from "./src/game/combat/guns";
   export { PLAYER, HEART_HP, HEALS, MED_HEALS } from "./src/game/combat/weapons";
   export { BOSS } from "./src/game/ai/bossdata";
-  export { BOSS_ENCOUNTER, POI, START, STORY_READS } from "./src/game/world/map/grove";
+  export { POI, START, STORY_READS } from "./src/game/world/map/grove";
+  export { BOSS_ENCOUNTER } from "./src/game/world/map/boss-encounter";
   export { EXIT_DEFS } from "./src/game/world/extraction";
   export { TIERS } from "./src/game/loot/tiers";
 `;
@@ -53,9 +54,10 @@ const code = tracked("src/*.ts", "tools/*.mjs", "tools/*.js").filter((file) => f
 
 // ---- 1. the boss's yard: ai/bossdata.ts BOSS.yard
 check(
-  D.BOSS_ENCOUNTER.radius === D.BOSS.yard && /\n {2}radius: BOSS\.yard,\n/.test(read("src/game/world/map/grove.ts")),
+  D.BOSS_ENCOUNTER.radius === D.BOSS.yard &&
+    /\n {2}radius: BOSS\.yard,\n/.test(read("src/game/world/map/boss-encounter.ts")),
   "boss yard",
-  "world/map/grove.ts BOSS_ENCOUNTER.radius must read BOSS.yard",
+  "world/map/boss-encounter.ts BOSS_ENCOUNTER.radius must read BOSS.yard",
 );
 
 // ---- 2. boss HP: ai/bossdata.ts BOSS.hp. The bot's self-test fixtures read it (tools/botrun.mjs)
@@ -76,10 +78,10 @@ check(
   "gun roster",
   "loot/ground.ts GUN_GLBS must be KIT_GUN_IDS",
 );
-const looks = read("src/game/combat/gunmodels.ts");
+const looks = read("src/game/combat/gun-placeholders.ts");
 const lookBlock = looks.slice(looks.indexOf("const KIT_LOOKS"), looks.indexOf("};", looks.indexOf("const KIT_LOOKS")));
 const lookIds = [...lookBlock.matchAll(/^ {2}(\w+): \{/gm)].map((m) => m[1]);
-check(same(lookIds, kit), "gun roster", `combat/gunmodels.ts KIT_LOOKS has ${lookIds}, not ${kit}`);
+check(same(lookIds, kit), "gun roster", `combat/gun-placeholders.ts KIT_LOOKS has ${lookIds}, not ${kit}`);
 const roster = read("tools/blender/guns/roster.py");
 const order = JSON.parse(roster.match(/^ORDER = (\[[^\]]*\])/m)[1]);
 const glb = [...D.GLB_GUN_IDS].sort();

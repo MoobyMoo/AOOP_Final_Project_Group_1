@@ -50,11 +50,6 @@
       "count": 1
     }
   },
-  "src/game/combat/gunmodels.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
   "src/game/combat/guns.ts": {
     "max-lines": {
       "count": 1
@@ -117,11 +112,6 @@
   },
   "src/game/core/tune.ts": {
     "prefer-const": {
-      "count": 1
-    }
-  },
-  "src/game/dev/glitch.ts": {
-    "max-lines": {
       "count": 1
     }
   },
@@ -284,11 +274,6 @@
     }
   },
   "src/game/world/map/grove.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "src/game/world/map/level.ts": {
     "max-lines": {
       "count": 1
     }

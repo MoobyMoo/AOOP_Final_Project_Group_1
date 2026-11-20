@@ -12,35 +12,32 @@ import { mulberry32 } from "../loot/tables";
 import { NODES, EDGES, ROAD_CLASS, LOCKED_ENDS, SHORTCUT_EDGES } from "../world/map/roads";
 import {
   LEVEL_GATES,
-  POIS,
-  LANDMARKS_LEVEL,
   DEAD_ENDS,
   HIGH_VALUE,
   ISOLATED_WHY,
-  ROUTES,
   ENTRIES,
   CREEK,
-  FOREST,
-  OUTCROPS,
   TREE_LINES,
   CAMP_GAPS,
   DISCOVERIES,
 } from "../world/map/level";
+import { FOREST, OUTCROPS } from "../world/map/level-forest";
+import { POIS, LANDMARKS_LEVEL } from "../world/map/level-places";
+import { ROUTES } from "../world/map/level-routes";
 import {
-  ROADS,
   CONTAINER_SOCKETS,
   CRATES,
-  ENCOUNTERS,
-  BOSS_ENCOUNTER,
   START,
   POI,
   STORY_SOCKETS,
   STORY_READS,
   ZIPLINES,
   inDemo,
-  ZONES,
-  AREA_LABELS,
 } from "../world/map/grove";
+import { ROADS } from "../world/map/road-paint";
+import { ZONES, AREA_LABELS } from "../world/map/zones";
+import { BOSS_ENCOUNTER } from "../world/map/boss-encounter";
+import { ENCOUNTERS } from "../world/map/encounters";
 import { CONTAINERS, type ContainerType } from "../loot/containers";
 
 /** every number the level gates read, as plain data */

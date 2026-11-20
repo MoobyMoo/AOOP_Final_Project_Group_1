@@ -8,7 +8,8 @@
 import * as THREE from "three";
 import { crowns } from "../world/dress";
 import { groundHeight } from "../world/terrain";
-import { ROADS, UNDER_X } from "../world/map/grove";
+import { ROADS } from "../world/map/road-paint";
+import { UNDER_X } from "../world/map/outline";
 import type { MapFrame } from "./mapbake";
 
 /** the ribbons: one width for every road, a soft darker verge under a warm dirt core, lifted clear of the ground */

@@ -13,7 +13,7 @@
 // All of it runs once per level at load (mapbake.ts); nothing per frame.
 import { edgeDist, overDist } from "../world/grid";
 import { SHELF } from "../world/terrain";
-import { LAND, UNDER_X } from "../world/map/grove";
+import { LAND, UNDER_X } from "../world/map/outline";
 import { type Pt, type EdgeKind } from "../world/map/types";
 import type { MapFrame } from "./mapbake";
 

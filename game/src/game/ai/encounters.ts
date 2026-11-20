@@ -2,7 +2,10 @@
 // rng gives the same raid, and nothing here re-rolls when a map or a screen opens. The result is kept in G.encounters
 // so the active population is observable (fps log, bot report).
 import type { Spawn } from "../world/map/types";
-import { ENCOUNTERS, FIXED_SPAWNS, BOSS_ENCOUNTER, START, type EncounterDef } from "../world/map/grove";
+import { START } from "../world/map/grove";
+import { FIXED_SPAWNS } from "../world/map/wildlife";
+import { BOSS_ENCOUNTER } from "../world/map/boss-encounter";
+import { ENCOUNTERS, type EncounterDef } from "../world/map/encounters";
 import { armedChance, rollRaidVisitors, WILD_GUNS } from "./factions";
 
 // Regions own their factions (LORE.md "Regions own their factions"; G1.5 row 55). Duckov's first map, Ground Zero, is

@@ -2,11 +2,13 @@
 // outline, sockets); this file keeps the v2 export names so combat, AI, loot, HUD and the bot keep working.
 // CLEARINGS is now derived from the zones (name, centre and rough radius): zones are labels and ground paint, they
 // no longer decide where you can walk.
-import { ZONES, AREA_LABELS } from "./map/grove";
+import { ZONES, AREA_LABELS } from "./map/zones";
 export type { CrateSocket } from "./map/types";
-export { PLACED, PORTALS, ZIPLINES, CRATES, SPAWNS, GROUP_RINGS, SUPPLY_DROPS, UNDER_X, START } from "./map/grove";
+export { PLACED, PORTALS, ZIPLINES, CRATES, SPAWNS, SUPPLY_DROPS, START } from "./map/grove";
+export { UNDER_X } from "./map/outline";
+export { GROUP_RINGS } from "./map/wildlife";
 import type { Ground } from "./map/types";
-export { BOSS_ENCOUNTER } from "./map/grove";
+export { BOSS_ENCOUNTER } from "./map/boss-encounter";
 
 export type Clearing = {
   id: string;

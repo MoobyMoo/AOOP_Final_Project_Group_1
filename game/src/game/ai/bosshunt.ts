@@ -3,7 +3,8 @@
 // so he never stands idle: a cave mouth when you went underground, the nearest land when you're in the water (he
 // can't swim, so the path takes the long way round to it), and a nudge along his path when he wedges on something
 // off screen. Moo, 2026-11-20: "bosses should chase u down completely not stop!"
-import { PORTALS, UNDER_X } from "../world/map/grove";
+import { PORTALS } from "../world/map/grove";
+import { UNDER_X } from "../world/map/outline";
 import { walkable } from "../world/grid";
 import type { BossPoint } from "./bossdata";
 
