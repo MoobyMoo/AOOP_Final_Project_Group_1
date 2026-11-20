@@ -126,7 +126,7 @@ export class Layer {
     }
   }
 }
-type GearMats = { pal: Float32Array; matte: THREE.MeshStandardMaterial; gloss: THREE.MeshStandardMaterial };
+export type GearMats = { pal: Float32Array; matte: THREE.MeshStandardMaterial; gloss: THREE.MeshStandardMaterial };
 export abstract class CharRig implements Rig {
   root = new THREE.Group();
   /** inner group: turns to the facing and carries the seeded size + squash, so gameplay owns root entirely */
