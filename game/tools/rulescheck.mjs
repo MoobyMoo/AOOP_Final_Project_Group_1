@@ -74,9 +74,9 @@ check(
   `ui/icons.ts ICON_IDS lacks ${kit.filter((id) => !iconIds.includes(id))}`,
 );
 check(
-  read("src/game/loot/ground.ts").includes("const GUN_GLBS = KIT_GUN_IDS;"),
+  read("src/game/loot/ground-models.ts").includes("const GUN_GLBS = KIT_GUN_IDS;"),
   "gun roster",
-  "loot/ground.ts GUN_GLBS must be KIT_GUN_IDS",
+  "loot/ground-models.ts GUN_GLBS must be KIT_GUN_IDS",
 );
 const looks = read("src/game/combat/gun-placeholders.ts");
 const lookBlock = looks.slice(looks.indexOf("const KIT_LOOKS"), looks.indexOf("};", looks.indexOf("const KIT_LOOKS")));
