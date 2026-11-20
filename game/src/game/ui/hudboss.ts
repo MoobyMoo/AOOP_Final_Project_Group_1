@@ -4,7 +4,7 @@
 // The status line, the edge badge, the edge-pinned bark and the floater floor are Fable's hunt and wiring review
 // fixes 5, 6 and 11 (2026-11-20, research/look/boss/fixes/NOTES.md), ported from the pre-v6 HUD.
 import * as THREE from "three";
-import { floatClear } from "../../fx";
+import { labelFloor } from "./labelstack";
 import { toRef } from "./scale";
 
 /** the part of an enemy the boss HUD reads (core/state.ts Enemy fits it). Kept structural so this module stays out of
@@ -54,8 +54,10 @@ const BARK_SECONDS = 2.4;
 /** edge placement in reference px: how far in from the screen edge the badge sits, its half size, and the gap
  *  between the badge and a bark pinned beside it */
 const EDGE = { inset: 34, marker: 30, gap: 12 };
-/** screen px a floater's middle keeps below the boss bar's bottom: half a floater line */
-const FLOAT_BELOW_BAR = 14;
+/** the bubble's tail: hud6.css .h3-bark lifts it this far over its anchor (margin-top) */
+const BARK_TAIL = 14;
+/** screen px between the boss bar's bottom and the floating labels kept under it */
+const LABEL_GAP = 6;
 
 const els = { bar: null as HTMLElement | null, bark: null as HTMLElement | null, edge: null as HTMLElement | null };
 /** what the bar last showed (compared field by field, so an unchanged frame allocates nothing) */
@@ -212,6 +214,8 @@ function followBark(el: HTMLElement, dt: number) {
   let y = p.y;
   el.classList.toggle("edge", !p.on);
   if (!p.on) [x, y] = edgePin(p, bark.w, bark.h);
+  // near the top of the frame his bubble stays under the boss bar (it covered his name and the status line)
+  else if (barBox.bottom) y = Math.max(y, barBox.bottom + BARK_TAIL + EDGE.gap + bark.h);
   el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;
 }
 /** his face on the edge toward him while he hunts you off screen, a pointer on its outer side */
@@ -247,7 +251,7 @@ export const bossHud = {
     bark.at = null;
     edgeKey = "";
     barBox.bottom = 0;
-    floatClear.top = 0;
+    labelFloor.top = 0;
   },
   /** the boss bar (null hides it) */
   feed(b: BossBar | null) {
@@ -263,8 +267,8 @@ export const bossHud = {
       measureMinimap();
     }
     if (!b) barBox.bottom = 0;
-    // floating words (a Hired Gun's line) keep clear of the bar: they live in screen px (fx.ts)
-    floatClear.top = b ? (barBox.bottom / toRef(innerWidth)) * innerWidth + FLOAT_BELOW_BAR : 0;
+    // floating words and damage numbers keep clear of the bar: they live in screen px (ui/labelstack.ts)
+    labelFloor.top = b ? (barBox.bottom / toRef(innerWidth)) * innerWidth + LABEL_GAP : 0;
   },
   /** a short line in a speech bubble over a speaker; at() gives the anchor each frame */
   bark(t: string, at: () => THREE.Vector3) {

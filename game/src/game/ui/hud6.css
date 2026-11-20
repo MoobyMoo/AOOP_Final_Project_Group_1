@@ -149,6 +149,10 @@
   border-radius:14px;
   background:var(--v6-cap);text-align:center;display:none}
 .h3-extract.on{display:block}
+/* the boss bar (bottom at 109 with its status line) takes the top centre: the countdown and a toast step under it,
+   since the Foreman follows you to the exit */
+.h3:has(.h3-boss.on) .h3-extract{top:117px}
+.h3:has(.h3-boss.on):has(.h3-extract.on) .h3-toast{top:205px}
 .h3-extract .l{font:800 16px/1 var(--v6-font);color:var(--v6-mute);white-space:nowrap}
 .h3-extract .t{font:700 28px/1.05 var(--v6-seg);color:var(--v6-good);margin-top:5px}
 .h3-extract .t.wait{font:800 22px/1.1 var(--v6-font);color:#ffd08a}

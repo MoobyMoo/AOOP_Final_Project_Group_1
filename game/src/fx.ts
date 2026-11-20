@@ -38,7 +38,7 @@ export function updateFx(dt: number) {
     const x = (s.x * 0.5 + 0.5) * innerWidth + f.dx, y0 = (-s.y * 0.5 + 0.5) * innerHeight + f.dy;
     // its size is read once, on its first frame; after that it stacks clear of older labels (ui/labelstack.ts)
     if (!f.box.live) claimLabel(f.box, x, y0, f.el.offsetWidth, f.el.offsetHeight);
-    const y = Math.max(floatClear.top, placeLabel(f.box, x, y0, dt));
+    const y = placeLabel(f.box, x, y0, dt);
     f.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;
     f.el.style.opacity = String(1 - easeOut(Math.max(0, f.t - 0.55) / 0.5));
     if (f.t > 1.05) { f.el.remove(); releaseLabel(f.box); floaters.splice(i, 1); }
@@ -105,9 +105,6 @@ function inkable(color: string) {
   if (lum >= 0.45) return color;
   return `rgb(${rgb.map((c) => Math.round(c + (255 - c) * 0.6)).join(",")})`;
 }
-/** screen px from the top that floating words keep their middle below: the boss bar while it shows (ui/hud.ts sets
- *  it). A Hired Gun's line slid under the bar (Fable's hunt review 2026-11-20) */
-export const floatClear = { top: 0 };
 /** rising text at a world point. dx/dy shift it in screen pixels, so a number can keep clear of whatever else is
  *  anchored at the same point (enemy health bar, alert badge) at any zoom */
 export function floatText(text: string, at: THREE.Vector3, color = "#2a1a12", size = 22, dx = 0, dy = 0) {
