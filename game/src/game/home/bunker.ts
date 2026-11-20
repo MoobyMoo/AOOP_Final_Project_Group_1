@@ -49,14 +49,11 @@ import {
   openNpc,
   openQuestLog,
   setExtras,
-  clearBarks,
   runStoryQueue,
   checkWagerWin,
-  playArrival,
-  stepArrival,
-  finishArrival,
-  arrivalPlaying,
 } from "../story/vault";
+import { playArrival, stepArrival, finishArrival, arrivalPlaying } from "../story/vault-arrival";
+import { clearBarks } from "../story/vault-barks";
 import { trackerHtml } from "../story/dialogue";
 import type { GuideCtx } from "../story/guidance";
 import { wagerRowsHtml, maybeReview } from "./econ-ui";

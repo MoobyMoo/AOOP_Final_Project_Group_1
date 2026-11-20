@@ -10,7 +10,8 @@ import { STARTERS, SPAWN, ALCOVES, centreOf, defOf, walkBlocked, openAlcoves, po
 import { buildVault, facilityModel, LAMPS } from "./basebuild";
 import { makePod, makeBoard } from "./dispatch";
 import { grantArrivals } from "../core/quests";
-import { syncNpcs, stationWaiting } from "../story/vault";
+import { syncNpcs } from "../story/vault";
+import { stationWaiting } from "../story/vault-arrival";
 import { isLine, lineOf, lineState, trayBatches } from "./factory";
 import { showTray } from "./factory-models";
 import { syncPlants } from "../story/plants";
