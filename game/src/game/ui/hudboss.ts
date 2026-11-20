@@ -65,9 +65,11 @@ const shown = { on: false, name: "", hp: -1, max: 0, phase: 0, stagger: -1, stun
 /** the bar last fed (null when hidden): the edge badge and the generic arrows read who it is for */
 let fed: BossBar | null = null;
 const bark = { t: 0, at: null as (() => THREE.Vector3) | null, w: 0, h: 0 };
-/** the boss bar's box and the minimap's box in reference px, measured once as the bar appears (one layout read) */
+/** the boss bar's box, and the boxes his edge badge keeps out of (the minimap and the raid's quest tracker under
+ *  it), in reference px, measured once as the bar appears (one layout read each) */
 const barBox = { bottom: 0, width: 0 };
-const mmRect = { l: 0, t: 0, r: 0, b: 0 };
+const KEEP_OUT = [".mm3", ".q3-track.raid"];
+const keepOut = KEEP_OUT.map(() => ({ l: 0, t: 0, r: 0, b: 0 }));
 let edgeKey = "";
 const scr = { x: 0, y: 0, on: false, behind: false };
 const edgeAt = { x: 0, y: 0, ang: 0 };
@@ -157,16 +159,25 @@ function statusLine(el: HTMLElement, b: BossBar) {
   void span.offsetWidth; // restart the pulse
   span.classList.add("say");
 }
-function measureMinimap() {
-  const r = document.querySelector(".mm3")?.getBoundingClientRect();
-  const on = !!r && r.width > 0;
-  mmRect.l = on ? toRef(r.left) : 0;
-  mmRect.t = on ? toRef(r.top) : 0;
-  mmRect.r = on ? toRef(r.right) : 0;
-  mmRect.b = on ? toRef(r.bottom) : 0;
+function measureKeepOut() {
+  KEEP_OUT.forEach((sel, i) => {
+    const r = document.querySelector(sel)?.getBoundingClientRect();
+    const on = !!r && r.width > 0;
+    const box = keepOut[i];
+    box.l = on ? toRef(r.left) : 0;
+    box.t = on ? toRef(r.top) : 0;
+    box.r = on ? toRef(r.right) : 0;
+    box.b = on ? toRef(r.bottom) : 0;
+  });
+}
+/** inside one of the keep-out boxes, with the badge's half size as margin */
+function keptOut(x: number, y: number) {
+  const m = EDGE.marker;
+  for (const k of keepOut) if (k.r > 0 && x > k.l - m && x < k.r + m && y > k.t - m && y < k.b + m) return true;
+  return false;
 }
 /** where a ray from the screen's middle toward an off-screen point leaves the screen, `inset` reference px in. It
- *  stops under the boss bar (the badge sat on his name) and walks in until clear of the minimap */
+ *  stops under the boss bar (the badge sat on his name) and walks in until clear of the minimap and the tracker */
 function edgePoint(p: typeof scr, inset: number) {
   const cx = toRef(innerWidth) / 2;
   const cy = toRef(innerHeight) / 2;
@@ -178,13 +189,7 @@ function edgePoint(p: typeof scr, inset: number) {
   if (barBox.bottom && dy < 0 && Math.abs(dx * k) < barBox.width / 2 + EDGE.marker) {
     k = Math.min(kx, (cy - barBox.bottom - inset) / Math.max(1e-3, -dy));
   }
-  const m = EDGE.marker;
-  for (let i = 0; i < 30 && mmRect.r > 0; i++) {
-    const x = cx + dx * k;
-    const y = cy + dy * k;
-    if (x < mmRect.l - m || x > mmRect.r + m || y < mmRect.t - m || y > mmRect.b + m) break;
-    k *= 0.95;
-  }
+  for (let i = 0; i < 30 && keptOut(cx + dx * k, cy + dy * k); i++) k *= 0.95;
   edgeAt.x = cx + dx * k;
   edgeAt.y = cy + dy * k;
   edgeAt.ang = Math.atan2(dy, dx);
@@ -264,7 +269,7 @@ export const bossHud = {
     if (appearing) {
       barBox.bottom = el.offsetTop + el.offsetHeight;
       barBox.width = el.offsetWidth;
-      measureMinimap();
+      measureKeepOut();
     }
     if (!b) barBox.bottom = 0;
     // floating words and damage numbers keep clear of the bar: they live in screen px (ui/labelstack.ts)

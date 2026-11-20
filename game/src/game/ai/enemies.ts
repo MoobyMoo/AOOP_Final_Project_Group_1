@@ -313,6 +313,11 @@ function huntGo(e: Enemy, tx: number, tz: number, speed: number, dt: number) {
     goal.z = mouth.from.z;
   } else if (!landNear(goal, huntScr.from, goal)) return;
   goTo(e, goal.x, goal.z, speed, dt, flat(e.p, goal) > HUNT_NAV.farFrom);
+  unwedge(e, goal, dt);
+}
+/** after a walk step toward `goal`: no headway for a while (ai/bosshunt.ts wedged) and he steps along his path off
+ *  screen or to one side on it */
+function unwedge(e: Enemy, goal: { x: number; z: number }, dt: number) {
   let u = unsticks.get(e);
   if (!u) unsticks.set(e, (u = newUnstick()));
   if (!wedged(u, e.p, goal, dt)) return;
@@ -775,8 +780,12 @@ function bossWalk(e: Enemy, brain: BossBrain, dt: number) {
   } else if (brain.state === 'chase') {
     // in his yard he closes on you as the tuned fight always had him (tools/bossfight.mjs); out on the hunt he trails
     // where he last saw or heard you
-    if (bossView.inYard) goTo(e, G.pp.x, G.pp.z, speed, dt);
-    else huntGo(e, brain.lastKnown.x, brain.lastKnown.z, speed, dt);
+    if (bossView.inYard) {
+      goTo(e, G.pp.x, G.pp.z, speed, dt);
+      // the yard reaches 30 u, so the hero can stand on its rim while he walks into a block the 1 u nav grid lets
+      // through: he walked in place there for 650 s (12-gate matrix, seed 11; tools/bosshunt.mjs rim)
+      unwedge(e, G.pp, dt);
+    } else huntGo(e, brain.lastKnown.x, brain.lastKnown.z, speed, dt);
     e.face = face0; // goTo faces the way he walks; he faces you instead (bossFacing)
   } else if (brain.state === 'return') huntGo(e, e.home.x, e.home.z, speed, dt);
   else e.vel.set(0, 0, 0);

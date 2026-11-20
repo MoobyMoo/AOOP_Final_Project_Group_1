@@ -3,8 +3,9 @@
 // spot (or through the cove cave into the grotto, or out into the sea) and waits. Pass: he never goes home, never
 // stalls (no headway for STALL s while hunting and far off), and reaches the hero within CATCH u. The hero is kept
 // topped up so the run measures the chase, not a fight; every other enemy is removed.
-//   node tools/bosshunt.mjs [--base http://127.0.0.1:5354] [--out /tmp/bv-hunt] [--runs west,east,grotto,sea,p2]
+//   node tools/bosshunt.mjs [--base http://127.0.0.1:5354] [--out /tmp/bv-hunt] [--runs west,east,grotto,sea]
 //                           [--ts 2] [--video] [--frames] [--linger s]   (--video: tools/screencast.mjs, the system ffmpeg)
+// Runs: west, east, grotto and sea by default; also p2, yard and rim (below).
 // p2 starts him at 55% HP: the hero leaves as the phase-2 roar starts, so the radio call goes out in the yard and his
 // supervising walk away from it (BOSS.hunt.superviseGap behind his Hired Guns) is what's judged. While the hero
 // is moving he must never stand still, supervising or not (Fable's hunt review 2026-11-20: "he stopped").
@@ -80,6 +81,10 @@ const RUNS = {
     wait: 45,
   },
   yard: { via: [], wait: 0, stay: true },
+  // the yard's rim (25.7 u from his home: still "in his yard" for BOSS.yard = 30), where the 12-gate matrix found him
+  // walking in place into a block his body catches on for 650 s (seed 11, raid 3). He is put on that spot once the
+  // hero is there
+  rim: { via: [[-24.6, 50.5]], bossAt: [-1.9, 56.6], wait: 45, inYard: true },
 };
 const LINGER = Number(arg("linger", 0));
 /** the keys held down right now */
@@ -173,6 +178,15 @@ async function runOne(name, run) {
   }
   const frames = flag("frames") ? { n: 0, dir } : null;
   for (const spot of run.via) await runTo(page, spot, frames);
+  if (run.bossAt) {
+    await keys(page, new Set());
+    await page.evaluate(([x, z]) => {
+      const [e] = window.__g.bossBrain();
+      e.p.set(x, e.p.y, z);
+      e.path = [];
+      e.repath = 0;
+    }, run.bossAt);
+  }
   if (run.portal) await usePortal(page);
   for (const spot of run.swim ?? []) await runTo(page, spot, frames, true);
   for (const spot of run.after ?? []) await runTo(page, spot, frames);
@@ -301,7 +315,9 @@ function judge(name, all, arrived, errors, run) {
   const yard = stunRate(trace, true);
   const away = stunRate(trace, false);
   const p2away = trace.filter((p) => p.supervise && Math.hypot(p.hx - 1, p.hz - 48.5) > 30).length / 10; // (the hero out)
-  const pass = run.stay ? !errors.length : !went && hunting && worst < STALL && caught && leftYard && !errors.length;
+  const pass = run.stay
+    ? !errors.length
+    : !went && hunting && worst < STALL && caught && (leftYard || run.inYard) && !errors.length;
   const tail = last.t - arrived;
   const summary =
     `boss walked ${travelled.toFixed(0)} u, left the yard ${leftYard}, home ${went} samples, ` +
