@@ -23,7 +23,7 @@ import type { Rig } from "../contracts";
 import { walkable } from "../world/grid";
 import { groundHeight } from "../world/terrain";
 import { mat, patch } from "../render/shading";
-import { hurtPlayer } from "../actors/player";
+import { hurtPlayer } from "../actors/player-hit";
 import { sfx } from "../core/audio";
 import { burst } from "../../fx";
 import { PLACED } from "../world/map/grove";

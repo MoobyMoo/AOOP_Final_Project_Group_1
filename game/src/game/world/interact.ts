@@ -10,7 +10,7 @@ import { groundHeight } from "./terrain";
 import { CLEARINGS, SUPPLY_DROPS, ZIPLINES } from "./layout";
 import { doorPrompt, useDoor } from "./buildings";
 import { sfx } from "../core/audio";
-import { hud } from "../ui/hud";
+import { hud } from "../ui/hudport";
 import { nearestCrate, addSupplyCrate } from "../loot/raidloot";
 import * as K from "./kit_build";
 import { mergePieces } from "./kitutil";

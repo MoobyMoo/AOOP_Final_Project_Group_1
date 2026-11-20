@@ -4,7 +4,8 @@
 // tries an empty slot first, Ctrl splits a stack. UI v6: success needs no message (the cells show it); a refusal says
 // why in a few words over the hotbar.
 import { G } from "../core/state";
-import { itemDef, sortPack, spawnPickup } from "../loot/raidloot";
+import { itemDef } from "../loot/tables";
+import { sortPack, spawnPickup } from "../loot/raidloot";
 import { take } from "../loot/search";
 import { equipDef, isEquip } from "../loot/equipment";
 import { collectEquipment, equipFromLocker, equipFromPack, unequip } from "../loot/equipment-actions";

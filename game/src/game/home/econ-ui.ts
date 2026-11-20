@@ -825,12 +825,6 @@ export function maybeReview(): boolean {
 }
 
 // ---------------------------------------------------------------- actions (one delegated listener)
-addEventListener("click", (ev) => {
-  const b = (ev.target as HTMLElement | null)?.closest<HTMLElement>("[data-econ]");
-  if (!b || (b as HTMLButtonElement).disabled || G.scene !== "bunker") return;
-  ev.stopPropagation();
-  act(b.dataset.econ!);
-});
 function act(a: string) {
   const sv = G.save,
     [k, verb, arg] = a.split(":");
@@ -976,3 +970,14 @@ if (typeof location !== "undefined" && new URLSearchParams(location.search).has(
         : null;
     },
   };
+
+/** Clicks on any [data-econ] button in the vault go to act(). Called once by main.ts at boot, in its fixed order (it
+ *  used to run when this module loaded) */
+export function initEconClicks() {
+  addEventListener("click", (ev) => {
+    const b = (ev.target as HTMLElement | null)?.closest<HTMLElement>("[data-econ]");
+    if (!b || (b as HTMLButtonElement).disabled || G.scene !== "bunker") return;
+    ev.stopPropagation();
+    act(b.dataset.econ!);
+  });
+}

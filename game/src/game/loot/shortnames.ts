@@ -3,7 +3,7 @@
 // stays on the tooltip, the aria-label and everywhere else. A name that already fits needs no entry.
 // tools/screens6.mjs renders every item's label in a real cell band and quick-slot band and fails on any overflow.
 import { itemType } from "./instances";
-import { itemDef } from "./raidloot";
+import { itemDef } from "./tables";
 
 const SHORT: Readonly<Record<string, string>> = {
   banana: "Bananas",

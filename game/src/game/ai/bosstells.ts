@@ -9,7 +9,7 @@ import { BOSS, BOSS_TELLS, type BossPoint } from "./bossdata";
 import { walkable } from "../world/grid";
 import { sfx } from "../core/audio";
 import { burst } from "../../fx";
-import { hurtPlayer } from "../actors/player";
+import { hurtPlayer } from "../actors/player-hit";
 import { glint, dust } from "./telegraph";
 import * as arena from "./bossarena";
 import { bossClipOf } from "./bosspose";

@@ -3,7 +3,7 @@
 // caliber tag above the gun in hand. Every write sits behind a key compare, so an unchanged frame touches no DOM.
 // Duckov's slots show only the icon (POLISH_FINDINGS 17); the rounds in hand and in reserve live on the pill.
 import { G } from "../core/state";
-import { itemDef } from "../loot/raidloot";
+import { itemDef } from "../loot/tables";
 import { countItems } from "../loot/stacks";
 import { itemType } from "../loot/instances";
 import { HEALS } from "../combat/weapons";

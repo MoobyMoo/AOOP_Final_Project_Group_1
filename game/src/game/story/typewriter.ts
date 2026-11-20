@@ -188,8 +188,18 @@ function skip(r: Reveal) {
   showPage(r, r.pages.length - 1, true);
 }
 
-// one listener for every card, wherever it is (the vault's panels, the Keeper's panel, the job log in a raid)
-if (typeof document !== "undefined") {
+/** murmur a line said all at once (a bark over a head): one grain per spoken letter at the reveal pace, capped, so
+ *  barks have the speaker's voice too */
+const SPEAK_MAX = 24;
+export function speak(voice: Voice, text: string) {
+  const letters = graphemes(text).filter((c) => SPOKEN.test(c)).length;
+  const gap = 1000 / Math.max(15, REVEAL.cps || 30);
+  for (let k = 0; k < Math.min(letters, SPEAK_MAX); k++) setTimeout(() => murmur(voice), k * gap);
+}
+
+/** One click listener for every dialogue card, wherever it is (the vault's panels, the Keeper's panel, the job log in a
+ *  raid). Called once by main.ts at boot, in its fixed order (it used to run when this module loaded) */
+export function initTypewriter() {
   document.addEventListener("click", (e) => {
     const t = e.target as HTMLElement | null;
     const replay = t?.closest?.<HTMLElement>(".npc3-replay");
@@ -222,13 +232,4 @@ if (typeof document !== "undefined") {
     },
     true,
   );
-}
-
-/** murmur a line said all at once (a bark over a head): one grain per spoken letter at the reveal pace, capped, so
- *  barks have the speaker's voice too */
-const SPEAK_MAX = 24;
-export function speak(voice: Voice, text: string) {
-  const letters = graphemes(text).filter((c) => SPOKEN.test(c)).length;
-  const gap = 1000 / Math.max(15, REVEAL.cps || 30);
-  for (let k = 0; k < Math.min(letters, SPEAK_MAX); k++) setTimeout(() => murmur(voice), k * gap);
 }

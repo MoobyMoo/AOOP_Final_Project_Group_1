@@ -160,9 +160,6 @@ export function refreshGun() {
   }
   setShotSuppressed(GUN.suppressed);
 }
-onTune((group) => {
-  if (group === "gun" || group === "kingpin" || group === "sight") refreshGun();
-});
 
 export type FitResult = { ok: true; old: string | null } | { ok: false; why: string };
 /** fit an attachment id into its slot on gun slot `on` (default: the gun in hand); returns the one it replaced (the
@@ -202,3 +199,11 @@ export function unfit(slot: AttSlot, on: 0 | 1 = G.slot): string | null {
   statsFor,
   arm: () => ARM,
 };
+
+/** A tune change to the gun, the Kingpin or the sights rebuilds the gun in hand. Called once by main.ts at boot, in its
+ *  fixed order (it used to run when this module loaded) */
+export function initGunStats() {
+  onTune((group) => {
+    if (group === "gun" || group === "kingpin" || group === "sight") refreshGun();
+  });
+}

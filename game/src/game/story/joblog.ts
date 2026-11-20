@@ -181,8 +181,9 @@ export function notesLogHtml(save: SaveV1) {
   return `<div class="jlog6" data-part="notes"><div class="v6-panel jl"><div class="jscroll">${groups}</div></div>${body}</div>`;
 }
 
-// a row picked: remember it and redraw the page in place
-if (typeof document !== "undefined") {
+/** A job log row picked: remember it and redraw the page in place. Called once by main.ts at boot, in its fixed order
+ *  (it used to run when this module loaded) */
+export function initJobLog() {
   document.addEventListener("click", (e) => {
     const b = (e.target as HTMLElement | null)?.closest?.<HTMLElement>(".jlog6 [data-pick]");
     if (!b) return;

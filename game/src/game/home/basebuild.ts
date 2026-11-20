@@ -634,10 +634,15 @@ function hud() {
   on("pack", () => packSelected());
   on("level", () => levelSelected());
 }
-// M moves and X / Delete packs up the selected facility (keys the shared Intent doesn't carry)
-addEventListener("keydown", (e) => {
-  if (mode !== "browse" || !selected || G.scene !== "bunker") return;
-  const k = e.key.toLowerCase();
-  if (k === "m") startMove();
-  else if (k === "x" || k === "delete") packSelected();
-});
+
+/** M moves and X / Delete packs up the selected facility (keys the shared Intent doesn't carry). Called once by main.ts
+ *  at boot, in its fixed order (it used to run when this module loaded) */
+export function initBaseBuild() {
+  // M moves and X / Delete packs up the selected facility (keys the shared Intent doesn't carry)
+  addEventListener("keydown", (e) => {
+    if (mode !== "browse" || !selected || G.scene !== "bunker") return;
+    const k = e.key.toLowerCase();
+    if (k === "m") startMove();
+    else if (k === "x" || k === "delete") packSelected();
+  });
+}

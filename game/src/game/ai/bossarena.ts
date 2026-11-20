@@ -11,7 +11,7 @@ import { standHeight } from "../world/terrain";
 import { BOSS_PROPS } from "../world/map/grove";
 import { sfx } from "../core/audio";
 import { floatText, burst } from "../../fx";
-import { hurtPlayer } from "../actors/player";
+import { hurtPlayer } from "../actors/player-hit";
 import { addPuddle } from "../world/hazards";
 import { impactRing } from "./telegraph";
 import { prop, remains, crateProp, crateRestY, crackCrate, shatterCrate } from "./bossprops";

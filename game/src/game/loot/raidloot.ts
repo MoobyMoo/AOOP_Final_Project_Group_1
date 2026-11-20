@@ -35,18 +35,17 @@ import * as K from "../world/kit_build";
 import { mergePieces } from "../world/kitutil";
 import { sfx } from "../core/audio";
 import { floatText, popIn } from "../../fx";
-import { hud } from "../ui/hud";
+import { hud, lootScreen } from "../ui/hudport";
 import { CALIBERS, isCaliber, type Caliber } from "../combat/calibers";
 import { equipFound, freeGunSlot } from "../combat/arsenal";
 import { TIERS, tierAtLeast } from "./tiers";
-import { makeNoise } from "../combat/combat";
+import { makeNoise } from "../combat/noise";
 import { takeModel, releaseModel, throwVelocity, stepThrow, poseModel, PICK_REACH, hullResolution } from "./ground";
-import { openLoot, closeLoot, lootOpen, type LootTarget } from "../ui/hud";
-import { lootTarget } from "../ui/lootview";
+import type { LootTarget } from "../ui/loot-state";
 import { own, itemType, withCount } from "./instances";
 import { mergeStacks, insertStack, canInsert, unitKeys, splitStack, quantity } from "./stacks";
 import { consumeInstance } from "../core/raid-journal";
-import { storyExtras, storyForced } from "../story/raid";
+import { storyExtras, storyForced } from "../story/raid-items";
 
 export const containerType = (crate: Crate) => crate.type;
 /** tier colours (loot/tiers.ts): the float text, item icons' rims, ground beams */
@@ -69,7 +68,6 @@ const TYPE_COLOR: Record<ContainerType, string> = {
   sack: "#e3c48a",
   jacket: "#d9b37a",
 };
-export { itemDef };
 export const worth = (id: string) => {
   const d = itemDef(id);
   return d.kind === "key" ? 999 : d.value;
@@ -334,12 +332,12 @@ export function beginSearch(c: Crate) {
   }
   searching = c;
   searchSwaps.clear();
-  if (!G.bot) openLoot(lootTargetOf(c, s));
+  if (!G.bot) lootScreen.open(lootTargetOf(c, s));
   else sfx("crateTick");
   return s;
 }
 function endSearch() {
-  if (searching && lootOpen() && lootTarget()) closeLoot();
+  if (searching && lootScreen.isOpen() && lootScreen.target()) lootScreen.close();
   searching = null;
   hud.search(null, 0);
 }
@@ -440,7 +438,7 @@ export function updateLoot(dt: number) {
   // revealed item goes straight into the pack, a better find swaps with the cheapest loose item (which goes back into
   // the container), and what doesn't fit stays inside.
   if (searching && !G.bot) {
-    if (!lootOpen()) searching = null;
+    if (!lootScreen.isOpen()) searching = null;
     else if (emptied(searching)) searching.opened = true;
   } else if (searching) {
     const c = searching,
@@ -771,15 +769,20 @@ function transferItem(item: string, count?: number): { moved: string | null; res
   if (!giveItem(moved)) return { moved: null, rest: item };
   return { moved, rest };
 }
-bindLootApi({
-  session: sessionOf,
-  begin: beginSearch,
-  end: endSearch,
-  current: currentSearch,
-  nearest: () => nearestCrate(),
-  fits,
-  give: giveItem,
-  transfer: transferItem,
-  take,
-  nearby: (r) => nearbyPickups(r).map((p) => ({ item: p.item, x: p.p.x, z: p.p.z, id: p.id })),
-});
+
+/** Hand the loot screen its raid-side calls (searching, giving, moving items). Called once by main.ts at boot, in its
+ *  fixed order (it used to run when this module loaded) */
+export function initRaidLoot() {
+  bindLootApi({
+    session: sessionOf,
+    begin: beginSearch,
+    end: endSearch,
+    current: currentSearch,
+    nearest: () => nearestCrate(),
+    fits,
+    give: giveItem,
+    transfer: transferItem,
+    take,
+    nearby: (r) => nearbyPickups(r).map((p) => ({ item: p.item, x: p.p.x, z: p.p.z, id: p.id })),
+  });
+}

@@ -1,6 +1,5 @@
 // Shots, melee, damage, knockouts, breakable walls, noise. Feedback channels are separate (CODE_FINDINGS rule 8):
 // enemy flash 90 ms, sound, camera kick on the shot and on kills/hurt only, knockback, hit-stop only on melee kills.
-import { faunaHear } from "../ai/fauna";
 import * as THREE from "three";
 import { G, V, flat, angDiff, type Enemy } from "../core/state";
 import { BRIEFCASE, ENEMY, FEEL, GEAR_CRIT_BASE } from "./weapons";
@@ -8,8 +7,9 @@ import { rayShot, wallAt, breakWall, isWall, gate, los } from "../world/grid";
 import { sfx, sfxAt, gunShot, shellOn } from "../core/audio";
 import { acousticAt } from "./acoustics";
 import { burst, floatText } from "../../fx";
-import { hud } from "../ui/hud";
-import { alertEnemy, hearNoise } from "../ai/enemies";
+import { hud } from "../ui/hudport";
+import { alertEnemy, hearNoise } from "../ai/senses";
+import { makeNoise } from "./noise";
 import { dropLoot } from "../loot/raidloot";
 import { breakWallVisual } from "../world/props";
 import { recordBotCombat } from "../core/bot";
@@ -22,9 +22,9 @@ import { aimHead, headCenter } from "./headshot";
 import { damageNumber, hitMarker, clearFeedback } from "./feedback";
 import { surfaceAt, groundAt } from "./surface";
 import { throwDemo } from "./rangfx";
-import { bossDamage, enemyHearingRange } from "./boss_hooks"; // -> ../ai/boss once Sol's row-26 commit is merged
+import { bossDamage } from "./boss_hooks"; // -> ../ai/boss once Sol's row-26 commit is merged
 import { zoneAt } from "../world/grid";
-import { AI_PRESETS, factionHostile, protectFactionHit } from "../ai/factions";
+import { factionHostile, protectFactionHit } from "../ai/factions";
 
 const tmp = new THREE.Vector3(),
   to = new THREE.Vector3(),
@@ -502,16 +502,6 @@ function knockOut(e: Enemy, by: string) {
 }
 
 /** noise: a visible ring when loud; wakes/alerts listeners inside the radius (rule 10: predictable) */
-export function makeNoise(at: THREE.Vector3, r: number, kind: string, source?: Enemy) {
-  faunaHear(at, r, kind); // gunfire and the like scatter the ambient animals (ai/fauna.ts)
-  for (const e of G.enemies) {
-    if (e.down || (source && !factionHostile(source.armed?.faction ?? "wild", e.armed?.faction ?? "wild"))) continue;
-    const d = flat(at, e.p);
-    if (d < (e.armed ? r * AI_PRESETS[e.armed.faction].hearing : enemyHearingRange(e, r)))
-      hearNoise(e, kind === "shot" ? 1 : kind === "smash" ? 1 : 0.5, at);
-  }
-  if (r >= 8) hud.noiseRing(at, r);
-}
 void isWall;
 void tmp;
 void ENEMY;

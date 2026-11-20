@@ -418,9 +418,14 @@ export function tutorialRaidEnd(_list: QuestNotice[]) {
   hint?.classList.remove("on");
   if (tutorialOn()) tutorialCheck();
 }
-/** the settings menu skipped it: the plate and the arrow go */
-addEventListener("bv:tutorial", () => {
-  hint?.classList.remove("on");
-  arrowAt(null);
-  pending = [];
-});
+
+/** The settings menu skipped the tutorial: the plate and the arrow go. Called once by main.ts at boot, in its fixed
+ *  order (it used to run when this module loaded) */
+export function initTutorial() {
+  /** the settings menu skipped it: the plate and the arrow go */
+  addEventListener("bv:tutorial", () => {
+    hint?.classList.remove("on");
+    arrowAt(null);
+    pending = [];
+  });
+}

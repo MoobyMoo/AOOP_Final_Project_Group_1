@@ -4,21 +4,23 @@ import { slowAt } from "../world/hazards";
 import * as THREE from "three";
 import { G, V, flat, angDiff, activeCaliber, type Enemy } from "../core/state";
 import { CALIBERS } from "../combat/calibers";
-import { PLAYER, BRIEFCASE, FEEL, HEALS } from "../combat/weapons";
+import { PLAYER, BRIEFCASE, HEALS } from "../combat/weapons";
 import { itemType } from "../loot/instances";
 import { consumeInstance } from "../core/raid-journal";
 import { completeUse, usefulConsumable } from "../core/consumables";
 import { tickSurvival, survivalRecovery, survivalMovement, survivalWarning, survivalDamage } from "../core/survival";
 import { updateHandling, kickedNdc } from "../combat/handling";
 import { tuneObject } from "../core/tune";
-import { ENEMY_CRIT, SLOTS, equipDef, gearStats } from "../loot/equipment";
-import { EQUIP_MOVE, interruptEquip, protectPlayerHit, updateEquipment } from "../loot/equipment-actions";
+import { SLOTS, equipDef, gearStats } from "../loot/equipment";
+import { EQUIP_MOVE, interruptEquip, updateEquipment } from "../loot/equipment-actions";
 import { collide, zoneAt, roadDist } from "../world/grid";
 import { standHeight } from "../world/terrain";
 import { sfx, stepOn } from "../core/audio";
-import { shoot, swingBriefcase, makeNoise, bulletHooks } from "../combat/combat";
-import { hud } from "../ui/hud";
-import { itemDef } from "../loot/raidloot";
+import { shoot, swingBriefcase, bulletHooks } from "../combat/combat";
+import { makeNoise } from "../combat/noise";
+import { hud } from "../ui/hudport";
+import { itemDef } from "../loot/tables";
+import { hurtPlayer, useStamina } from "./player-hit";
 import { floatText, burst } from "../../fx";
 import { updateAimHead, aimHead } from "../combat/headshot";
 import { startReload, cancelReload, updateReload, emptyTrigger } from "../combat/reload";
@@ -91,10 +93,6 @@ function nearestToRay(maxD: number, maxAng: number, from = G.pp, yaw = G.aimYaw)
     }
   }
   return best;
-}
-function useStamina(n: number) {
-  G.stamina = Math.max(0, G.stamina - n);
-  G.staminaDelay = PLAYER.stamina.delay;
 }
 /** kg carried: the pack, worn gear, both guns with their parts, and every round (0.02 kg each, loaded or loose) */
 export function carriedWeight() {
@@ -393,10 +391,6 @@ const GUN_CAL = () => {
   const c = activeCaliber();
   return c ? CALIBERS[c].name.toLowerCase() : "rounds";
 };
-// enemy rounds (fireGun with team "enemy") land through hurtPlayer, so the roll contract and armour apply
-bulletHooks.hitPlayer = (from, damage, owner) => {
-  hurtPlayer(from, `${owner?.armed?.faction ?? "wild"} gun`, damage);
-};
 
 /** the sea's lines on the HUD for one step (actors/swimhero.ts returns the events) */
 function swimHud(ev: SwimEvents) {
@@ -429,45 +423,10 @@ function move(d: THREE.Vector3) {
   G.pp.y = swimY(heroSwim, standHeight(G.pp.x, G.pp.z));
 }
 
-/** the ROLL CONTRACT is enforced here: no damage while rolling, from any source. Returns damage dealt. */
-export function hurtPlayer(from: THREE.Vector3, src: string, dmg: number, steal?: Enemy, armorScale = 1): number {
-  if (!G.alive || G.iframes > 0 || G.rollT >= 0 || G.zipping) return 0;
-  const crit = G.rng() < ENEMY_CRIT.chance;
-  const raw = dmg * (crit ? ENEMY_CRIT.damage : 1),
-    n = protectPlayerHit(raw, crit, armorScale);
-  G.hp = Math.max(0, G.hp - n);
-  G.iframes = PLAYER.iframesHurt;
-  G.hurtT = 0;
-  G.log.hurt += n;
-  G.factionLog.damage[src] = (G.factionLog.damage[src] ?? 0) + n;
-  if (G.hp <= 0) G.factionLog.deathCause = src;
-  G.painT = PLAYER.pain.time;
-  useStamina(PLAYER.stamina.pain);
-  G.sprinting = false;
-  if (G.useItem) {
-    G.useItem = null;
-    hud.use(null);
-    hud.toast("Interrupted!");
-  }
-  const away = G.pp.clone().sub(from).setY(0).normalize();
-  G.vel.addScaledVector(away, 6);
-  G.stage.trauma = Math.min(1, G.stage.trauma + FEEL.hurtTrauma * Math.min(1, n / 20 + 0.3));
-  G.stage.kick.addScaledVector(away, 0.22);
-  G.hitStop = 0.05;
-  sfx("hurt");
-  if (n < Math.round(raw)) sfx("hitArmour", 0.7); // your armour took some of it
-  floatText(`-${n}`, G.pp.clone().setY(2.5), "#ff5a4a", 26);
-  hud.hurt(src);
-  hud.health(); // an ordinary hit never cancels a reload (row 20)
-  if (steal && G.pack.length > G.pouchSlots) {
-    const loose = G.pack.splice(G.pouchSlots, 1)[0];
-    steal.stolen.push(loose);
-    hud.toast(`A bandit snatched your ${itemDef(loose).name}! Bonk him to get it back`);
-    hud.pack();
-  }
-  if (G.hp <= 0) {
-    G.alive = false;
-    hud.bonkOut();
-  }
-  return n;
+/** Enemy rounds (fireGun with team "enemy") land through hurtPlayer, so the roll contract and armour apply. Called
+ *  once by main.ts at boot, in its fixed order (it used to run when this module loaded) */
+export function initPlayer() {
+  bulletHooks.hitPlayer = (from, damage, owner) => {
+    hurtPlayer(from, `${owner?.armed?.faction ?? "wild"} gun`, damage);
+  };
 }

@@ -20,7 +20,7 @@ import "./v6.css";
 import "./hud6.css";
 import * as THREE from "three";
 import { G, flat, type Crate, type Enemy } from "../core/state";
-import { itemDef } from "../loot/raidloot";
+import { itemDef } from "../loot/tables";
 import { CLEARINGS } from "../world/layout";
 import { placeAt } from "../world/grid";
 import { drainEquipmentEvents, heardEnemies } from "../loot/equipment-actions";
@@ -50,19 +50,9 @@ import {
   quickItem,
   type BarEls,
 } from "./hudbar";
-import {
-  closeLoot,
-  lootHooks,
-  lootOpen,
-  lootSwallowsInteract,
-  openLoot,
-  toggleInventory,
-  updateLoot,
-  useHeal,
-  type LootTarget,
-} from "./lootview";
+import { closeLoot, lootHooks, lootOpen, lootSwallowsInteract, toggleInventory, updateLoot, useHeal } from "./lootview";
 
-export { openLoot, closeLoot, lootOpen, type LootTarget };
+export { closeLoot };
 const root = () => document.getElementById("ui")!;
 let E: Record<string, HTMLElement> = {};
 let bar: BarEls | null = null;
@@ -104,7 +94,7 @@ let actA = 0,
 // note read just after or before a completion merges into it; completions in a live fight are a compact notice in the
 // toast slot (44 px), never the big banner; radio chatter waits for a lull (dropped after 10 s). The tutorial's
 // next-step card is the one standing instruction (story.css hides the duplicate tracker while it shows).
-export type NoteKind = "info" | "note" | "radio" | "done";
+import type { NoteKind } from "./hudport";
 type Note = { html: string; kind: NoteKind; t0: number; merged?: string };
 let held: Note | null = null,
   cur: Note | null = null,

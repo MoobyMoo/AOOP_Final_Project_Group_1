@@ -87,7 +87,7 @@
   "4f2d2b2416d4 botrun.mjs botrun.mjs",
   "507a8c9a39e1 game/dev/glitch/colliders.ts game/dev/glitch/probes.ts",
   "5456c381e44a systemsrun.mjs systemsrun.mjs",
-  "56473d96ce26 game/ai/enemies.ts game/ai/telegraph.ts",
+  "56473d96ce26 game/ai/senses.ts game/ai/telegraph.ts",
   "57591da48e15 game/world/map/grove.ts game/world/map/grove.ts",
   "5829eaf1107d g15/council.mjs g15/trackc.mjs",
   "588bdbb4b20e g15/council.mjs trackbcheck.mjs",

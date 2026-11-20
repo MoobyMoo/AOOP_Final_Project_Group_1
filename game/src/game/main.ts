@@ -1,10 +1,8 @@
 // Bananaville G1 entry. Scene flow: creator (first launch) → bunker → raid → bunker (summary). Fixed-step sim (1/60),
 // render per frame. ?bot=1 lets the pacing bot play; ?ts=N speeds time up; ?fresh=1 starts a new save; ?raid=1 skips
 // home.
+import "./styles"; // first: it fixes the order of every stylesheet
 import { preloadBuild } from "./world/kit_build";
-import "@fontsource/lilita-one";
-import "@fontsource/nunito/700.css";
-import "@fontsource/nunito/800.css";
 import * as THREE from "three";
 import { Stage } from "./render/stage";
 import { Input, type Intent } from "./core/input";
@@ -33,7 +31,8 @@ import { perf } from "./core/perf";
 import { cullStats, checkFrozen } from "./render/cull";
 import { gfx, gfxState } from "./render/graphics";
 import { autoDetect } from "./render/gfxdetect";
-import { lootOpen } from "./ui/lootview";
+import { closeLoot, lootOpen, lootTarget, openLoot } from "./ui/lootview";
+import { bindHud } from "./ui/hudport";
 import {
   path,
   walkable,
@@ -85,16 +84,54 @@ import { hud } from "./ui/hud";
 import { canBeAt, shipDist } from "./actors/swim";
 import { heroSwim } from "./actors/hero-water";
 import { tintNow } from "./actors/swimfx";
-import "./story/story.css";
 import { setRaidDestination, storyRaidEnd, storyPanelOpen } from "./story/raid";
 import { playIntro, introRunning } from "./story/intro";
 import { qs, skipTutorial } from "./core/quests";
 import { beginTutorial } from "./story/tutorial";
-import "./story/tick"; // the tick (never explained)
+import { initTick } from "./story/tick"; // the tick (never explained)
 import { sellable, slipExtrasHtml } from "./home/econ-ui";
 import { receiptLine } from "./story/guidance";
 
+import { initGunStats } from "./combat/gunstats";
+import { initScale } from "./ui/scale";
+import { initLootView } from "./ui/lootview";
+import { initTypewriter } from "./story/typewriter";
+import { initJobLog } from "./story/joblog";
+import { initMapView } from "./ui/mapview";
+import { initTutorial } from "./story/tutorial";
+import { initStoryRaid } from "./story/raid";
+import { initRaidLoot } from "./loot/raidloot";
+import { initPlayer } from "./actors/player";
+import { initGraphicsClass } from "./render/graphics";
+import { initVaultStory } from "./story/vault";
+import { initEconClicks } from "./home/econ-ui";
+import { initBaseBuild } from "./home/basebuild";
+import { initBunkerKeys } from "./home/bunker";
+
 const QS = new URLSearchParams(location.search);
+
+// ---- wiring, in one fixed order. No module registers a listener or fills another module's hooks when it loads: each
+// does it in its init function, called here before anything else runs. So the order modules load in (which follows
+// the import graph) can't change which listener runs first or which hook wins. This order is the one these ran in
+// when they still ran at load (master d047cbb's module order), so behaviour is unchanged; keep it.
+// The game's systems reach the HUD and the loot screen through ui/hudport.ts: plug them in before anything can call
+bindHud(hud, { open: openLoot, close: closeLoot, isOpen: lootOpen, target: lootTarget });
+initGunStats();
+initScale();
+initLootView();
+initTypewriter();
+initJobLog();
+initMapView();
+initTutorial();
+initStoryRaid();
+initRaidLoot();
+initPlayer();
+initGraphicsClass();
+initVaultStory();
+initEconClicks();
+initBaseBuild();
+initBunkerKeys();
+initTick();
 G.stage = new Stage(document.getElementById("game") as HTMLCanvasElement);
 // first launch only: a GPU-name check and a short fill test pick the graphics preset (render/gfxdetect.ts)
 autoDetect(G.stage.renderer);

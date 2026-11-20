@@ -34,6 +34,11 @@ function tick() {
     };
   flash();
 }
-ledgerWatchers.push((e) => {
-  if (dubious(e)) tick();
-});
+
+/** The tick watches the ledger. Called once by main.ts at boot, in its fixed order (it used to run when this module
+ *  loaded) */
+export function initTick() {
+  ledgerWatchers.push((e) => {
+    if (dubious(e)) tick();
+  });
+}

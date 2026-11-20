@@ -186,13 +186,6 @@ function close() {
   removeEventListener("keydown", onKey, true);
   menuClosed("map");
 }
-registerMenu("map", {
-  open: () => {
-    if (!el) open();
-  },
-  close,
-  isOpen: () => !!el,
-});
 function onKey(e: KeyboardEvent) {
   if (e.code === "KeyL" || e.code === "PageUp" || e.code === "PageDown") {
     setLevel(level === "surface" ? "under" : "surface");
@@ -728,7 +721,6 @@ export function toggleMinimap() {
 /** the minimap's screen rect, cached (refreshed on resize and when it is rebuilt or was hidden) */
 let miniRect: DOMRect | null = null;
 const miniAim = new THREE.Vector3();
-addEventListener("resize", () => (miniRect = null));
 export function buildMinimap() {
   miniRect = null;
   if (!imgs.surface) return;
@@ -846,4 +838,17 @@ export function updateMinimap() {
     ny = -Math.cos(yaw); // north (-z, image up) on screen: image-up turned by the map rotation
   (mini.querySelector(".mm3-n") as HTMLElement).style.transform =
     `translate(${(MINI_PX / 2 + nx * (MINI_PX / 2 - 2)).toFixed(1)}px,${(MINI_PX / 2 + ny * (MINI_PX / 2 - 2)).toFixed(1)}px) translate(-50%,-50%)`;
+}
+
+/** The menu bar's Map tab, and the minimap's cached rect dropped on resize. Called once by main.ts at boot, in its
+ *  fixed order (it used to run when this module loaded) */
+export function initMapView() {
+  registerMenu("map", {
+    open: () => {
+      if (!el) open();
+    },
+    close,
+    isOpen: () => !!el,
+  });
+  addEventListener("resize", () => (miniRect = null));
 }

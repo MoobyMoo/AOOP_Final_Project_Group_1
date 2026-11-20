@@ -15,7 +15,7 @@
 // loot-card.ts (the item card), spatialnav.ts (focus by direction). Styles: loot6.css.
 import { menuOpened, menuClosed, menuStep, registerMenu } from "./menubar";
 import { G } from "../core/state";
-import { itemDef } from "../loot/raidloot";
+import { itemDef } from "../loot/tables";
 import { advanceSearch } from "../loot/search";
 import { tierAtLeast } from "../loot/tiers";
 import { itemType } from "../loot/instances";
@@ -201,14 +201,6 @@ export function closeLoot() {
   sfx("ui");
   menuClosed("pack");
 }
-// the menu bar's Pack tab (ui/menubar.ts): in a raid the Tab screen and the loot screen are its first page
-registerMenu("pack", {
-  open: () => {
-    if (!L.root) openLoot(null);
-  },
-  close: closeLoot,
-  isOpen: () => !!L.root,
-});
 /** Tab: toggle the screen without a target (or close whatever is open) */
 export function toggleInventory(open = !L.root) {
   if (open && !L.root) openLoot(null);
@@ -501,3 +493,16 @@ export const lootDebug = () => ({
   focus: (document.activeElement as HTMLElement | null)?.dataset?.src ?? null,
   guns: G.save.guns.map((g) => g && { inst: g.inst, atts: { ...g.atts } }),
 });
+
+/** The menu bar's Pack tab (ui/menubar.ts): in a raid the Tab screen and the loot screen are its first page. Called
+ *  once by main.ts at boot, in its fixed order (it used to run when this module loaded) */
+export function initLootView() {
+  // the menu bar's Pack tab (ui/menubar.ts): in a raid the Tab screen and the loot screen are its first page
+  registerMenu("pack", {
+    open: () => {
+      if (!L.root) openLoot(null);
+    },
+    close: closeLoot,
+    isOpen: () => !!L.root,
+  });
+}

@@ -27,7 +27,6 @@ import * as THREE from "three";
 import { G, V } from "../core/state";
 import { own, randomId } from "../loot/instances";
 import { sfx, factoryHum, stopFactoryHums, type HumKind } from "../core/audio";
-import { itemDef } from "../loot/raidloot";
 import { createRig } from "../actors/rig";
 import { createKingpin, createGunFx } from "../combat/kingpin";
 import { commitSave, save } from "../core/save";
@@ -35,7 +34,7 @@ import { floatText, burst, initFx, updateFx, popIn, squash, tween, easeInOut } f
 import { U, CLOUD } from "../render/shading";
 import { PLAYER } from "../combat/weapons";
 import { iconHtml } from "../ui/itemicon";
-import { PRICES as LOOT_PRICES } from "../loot/tables";
+import { itemDef, PRICES as LOOT_PRICES } from "../loot/tables";
 import { equipDef } from "../loot/equipment";
 import { sellEquip, repairAll } from "../loot/equipment-actions";
 import { repairBill } from "../ui/equipui";
@@ -578,12 +577,6 @@ function trackerTick(dt: number) {
   if (el.innerHTML !== html) el.innerHTML = html;
   el.style.display = html ? "" : "none";
 }
-// Job log (Tab by default; the raid's Tab screen shows the same log beside your pack). J used to open it too, but J is
-// also Shoot's alternate, so it now belongs to Shoot alone (UI v6 build)
-addEventListener("keydown", (e) => {
-  if (!bindsTo(e.code, "jobs") || e.repeat) return;
-  if (toggleJobLog()) e.preventDefault();
-});
 /** Tab, or the pad's View (stepBunker): the job log opens, or closes if it is open. False when it can't now */
 function toggleJobLog() {
   if (G.scene !== "bunker" || G.bot || launching || buildOpen() || lootOpen()) return false;
@@ -597,12 +590,6 @@ function toggleJobLog() {
   }
   return true;
 }
-addEventListener("keydown", (e) => {
-  if (!bindsTo(e.code, "build") || e.repeat || G.scene !== "bunker" || G.bot || launching) return;
-  if (arrivalPlaying()) return; // someone is moving in: build mode waits for the scene (it would freeze it)
-  if (buildOpen()) closeBuild();
-  else if (!panel && !lootOpen()) openBuildMode();
-});
 let near: Station | null = null;
 const rectDist = (r: Station["rect"], p: { x: number; z: number }) =>
   Math.hypot(Math.max(r.x0 - p.x, 0, p.x - r.x1), Math.max(r.z0 - p.z, 0, p.z - r.z1));
@@ -1421,3 +1408,20 @@ export const homeApi = {
     },
   },
 };
+
+/** The vault's own keys: the job log and build mode (B). Called once by main.ts at boot, in its fixed order (it used
+ *  to run when this module loaded) */
+export function initBunkerKeys() {
+  // Job log (Tab by default; the raid's Tab screen shows the same log beside your pack). J used to open it too, but J
+  // is also Shoot's alternate, so it now belongs to Shoot alone (UI v6 build)
+  addEventListener("keydown", (e) => {
+    if (!bindsTo(e.code, "jobs") || e.repeat) return;
+    if (toggleJobLog()) e.preventDefault();
+  });
+  addEventListener("keydown", (e) => {
+    if (!bindsTo(e.code, "build") || e.repeat || G.scene !== "bunker" || G.bot || launching) return;
+    if (arrivalPlaying()) return; // someone is moving in: build mode waits for the scene (it would freeze it)
+    if (buildOpen()) closeBuild();
+    else if (!panel && !lootOpen()) openBuildMode();
+  });
+}

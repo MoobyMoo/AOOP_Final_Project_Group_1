@@ -30,15 +30,11 @@ import {
   trackedQuest,
   unlocked,
   wantedItems,
-  wantsNote,
   type QuestNotice,
 } from "../core/quests";
 import { payQuest } from "../core/settlement";
-import { FIRST_ROUTE, ROUTE_UNTIL } from "../home/route";
-import { has as built } from "../home/facilities";
 import { STORY_SOCKETS, inDemo } from "../world/map/grove";
 import { CLEARINGS } from "../world/layout";
-import { isNote } from "../loot/storyitems";
 import { itemType, own } from "../loot/instances";
 import { itemDef, mulberry32 } from "../loot/tables";
 import { placeItem, giveItem, sortPack } from "../loot/raidloot";
@@ -55,7 +51,7 @@ import { floatText, burst } from "../../fx";
 import { npcRig, RADIO_TOASTS } from "./npcs";
 import { keeperCampModel, cellarModel, KEEPER_DECK_R } from "./props";
 import { dialogueHtml, esc, logRadio, noteTagHtml, trackerHtml } from "./dialogue";
-import { jobLogHtml, joblogHooks, notesLogHtml } from "./joblog";
+import { jobLogHtml, notesLogHtml } from "./joblog";
 import { guide, questGuide, type GuideCtx } from "./guidance";
 import { markOf, poseMark } from "./marks";
 import { questArea } from "./quest-areas";
@@ -65,7 +61,7 @@ import { menuPages, refreshPage } from "../ui/menubar";
 import { toggleMap } from "../ui/mapview";
 import { registerPadClose } from "../ui/menunav";
 import { tutorialRaidStart, tutorialRaidStep, tutorialRaidEnd } from "./tutorial";
-import { VISITOR_SOCKETS } from "../ai/raid-events";
+import { spawned, wanted } from "./raid-items";
 import { BOTTLE_NOTES } from "../loot/storyitems";
 import { BOSS_ENCOUNTER } from "../world/map/boss-encounter";
 import { walkable } from "../world/grid";
@@ -80,8 +76,7 @@ let dest = "beach",
   dirty = false,
   radioT = -1,
   warned = false;
-const koSeen = new Set<number>(),
-  spawned = new Set<string>();
+const koSeen = new Set<number>();
 let keeper: { rig: ReturnType<typeof npcRig>; camp: THREE.Object3D; x: number; z: number; yaw: number } | null = null;
 let cellar: THREE.Object3D | null = null;
 let panel: HTMLDivElement | null = null;
@@ -118,40 +113,6 @@ export const setRaidDestination = (id: string) => {
   dest = id;
 };
 export const storyPanelOpen = () => !!panel;
-
-// ---------------------------------------------------------------- what turns up where
-const ownedAnywhere = (type: string) =>
-  [...homeItems(G.save), ...(G.save.satchel?.items ?? []), ...G.pack].some((inst) => itemType(inst) === type);
-/** a job item turns up while its job is on and you don't already have one; a note until you've read it */
-function wanted(type: string) {
-  if (isNote(type)) return !qs(G.save).notes.includes(type) && !ownedAnywhere(type);
-  return wantedItems(G.save).includes(type) && !ownedAnywhere(type);
-}
-/** the first-station route is on while a plank build it feeds isn't up (home/route.ts) */
-const routeOn = () => ROUTE_UNTIL.some((id) => !built(G.save, id));
-/** containers a job or the first-station route needs present this raid (loot/sockets.ts selectContainers) */
-export function storyForced(): Set<string> {
-  const out = new Set<string>();
-  for (const s of STORY_SOCKETS.items)
-    if (s.container && wanted(s.item) && (!isNote(s.item) || wantsNote(G.save, s.item))) out.add(s.container);
-  if (routeOn()) for (const stop of FIRST_ROUTE) out.add(stop.container);
-  return out;
-}
-/** the story items hidden in a container (once per raid each), and the route's guaranteed material */
-export function storyExtras(socket: string): string[] {
-  const out: string[] = [];
-  for (const s of STORY_SOCKETS.items)
-    if (s.container === socket && !spawned.has(s.item) && wanted(s.item)) {
-      spawned.add(s.item);
-      out.push(own(s.item));
-    }
-  const stop = FIRST_ROUTE.find((r) => r.container === socket);
-  if (stop && routeOn() && !spawned.has(`route:${socket}`)) {
-    spawned.add(`route:${socket}`);
-    for (let k = 0; k < stop.n; k++) out.push(own(stop.item));
-  }
-  return out;
-}
 
 // ---------------------------------------------------------------- raid start
 export function storyRaidStart() {
@@ -289,55 +250,6 @@ export function storyRaidStart() {
   tutorialRaidStart(); // Uncle Barney's tutorial: the launch counts; a gentler first raid (story/tutorial.ts)
 }
 const caches: THREE.Object3D[] = [];
-/** the caches you know of, on the map (ui/mapdata.ts marks) */
-/** the tracked job's current area on the map and the minimap (the audit's G7: the selected task only, from authored
- *  areas, never every job's; it goes when the task is done or another job is tracked) */
-extraMarks.push(() => {
-  if (!G.save || G.scene !== "raid") return [];
-  const g = guide(G.save, raidCtx());
-  const area = g.purpose.startsWith("quest:") || g.purpose.startsWith("ready:") ? questArea(g.area) : null;
-  if (!area || !inDemo(area.x, area.z)) return [];
-  return [
-    { id: `job-${g.purpose}`, kind: "job" as const, x: area.x, z: area.z, r: area.r, label: `${g.title}: ${g.action}` },
-  ];
-});
-extraMarks.push(() =>
-  STORY_SOCKETS.caches
-    .filter((q) => G.save && unlocked(G.save, `cache:${q.id}`))
-    .map((q) => ({
-      id: `cache-${q.id}`,
-      kind: "pin" as const,
-      x: q.x,
-      z: q.z,
-      label: CACHE_LABEL[q.id],
-      icon: 0,
-      color: "#ffcf3a",
-    })),
-);
-export function raidEventBark(event: "pirate-warning" | "pirate-landing") {
-  // a hazard: it shows at once, even mid-fight (the audit's G12: safety wins), and stays in the radio log
-  const message =
-    event === "pirate-warning"
-      ? "Rum Runners' longboat, ashore at Exile Beach in twelve seconds."
-      : "Rum Runners ashore at Exile Beach. Their chest is still in the boat.";
-  logRadio(message);
-  hud.toast(`📻 <b>Dial:</b> ${message}`);
-  sfx("notice");
-  // the Rum Runners' parrot, Interest, as they land (the story bible's raid bark)
-  if (event === "pirate-landing")
-    setTimeout(() => {
-      if (G.scene !== "raid") return;
-      const b = VISITOR_SOCKETS.boat;
-      floatText(
-        "Awk! Decorative! One unit! Awk!",
-        new THREE.Vector3(b.x, groundHeight(b.x, b.z) + 3.2, b.z),
-        "#9be04a",
-        22,
-      );
-      sfx("squawk");
-    }, 2200);
-  window.dispatchEvent(new CustomEvent("bananaville:raid-event", { detail: { type: event, raidT: G.raidT } }));
-}
 
 // ---------------------------------------------------------------- per sim step
 export function storyStep(dt: number) {
@@ -461,12 +373,6 @@ function readNote(inst: string) {
     } catch {}
   }
 }
-lootHooks.read = readNote;
-lootHooks.note = (type) => noteTagHtml(READS_AS[type] ?? type);
-lootHooks.readsAs = (type) => READS_AS[type] ?? null;
-// the menu bar's Jobs and Notes pages in a raid (ui/menubar.ts)
-menuPages.jobs = () => jobLogHtml(G.save, { items: G.pack, pack: G.pack, ctx: raidCtx() });
-menuPages.notes = () => notesLogHtml(G.save);
 
 // ---------------------------------------------------------------- the tracker line (HUD, under the minimap)
 function buildTracker() {
@@ -602,36 +508,74 @@ function keeperAct(a: string) {
   }
 }
 const cellarHint = () => unlocked(G.save, "secret:root-cellar");
-// E or Esc closes the Keeper's panel (capture: the settings plate must not open on the same Esc)
-addEventListener(
-  "keydown",
-  (e) => {
-    if (!panel || e.repeat || (e.key !== "Escape" && e.key.toLowerCase() !== "e")) return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    closePanel();
-  },
-  true,
-);
-// the job log's Track and Show on map buttons on the raid's Jobs page; a pick redraws the page
-document.addEventListener("click", (e) => {
-  const b = (e.target as HTMLElement | null)?.closest?.<HTMLElement>(
-    ".mb3-page [data-a^='q:track:'], .mb3-page [data-a^='q:map:']",
+/** Wire the raid's story into the map, the loot screen, the menu bar and the keys. main.ts calls it once at boot, in
+ *  its fixed order (these used to run when the module loaded, so the load order decided who registered first). */
+export function initStoryRaid() {
+  // the tracked job's current area on the map and the minimap (the audit's G7: the selected task only, from authored
+  // areas, never every job's; it goes when the task is done or another job is tracked), and the caches you know of
+  extraMarks.push(() => {
+    if (!G.save || G.scene !== "raid") return [];
+    const g = guide(G.save, raidCtx());
+    const area = g.purpose.startsWith("quest:") || g.purpose.startsWith("ready:") ? questArea(g.area) : null;
+    if (!area || !inDemo(area.x, area.z)) return [];
+    return [
+      {
+        id: `job-${g.purpose}`,
+        kind: "job" as const,
+        x: area.x,
+        z: area.z,
+        r: area.r,
+        label: `${g.title}: ${g.action}`,
+      },
+    ];
+  });
+  extraMarks.push(() =>
+    STORY_SOCKETS.caches
+      .filter((q) => G.save && unlocked(G.save, `cache:${q.id}`))
+      .map((q) => ({
+        id: `cache-${q.id}`,
+        kind: "pin" as const,
+        x: q.x,
+        z: q.z,
+        label: CACHE_LABEL[q.id],
+        icon: 0,
+        color: "#ffcf3a",
+      })),
   );
-  if (!b) return;
-  const [, verb, id] = b.dataset.a!.split(":");
-  track(G.save, id);
-  dirty = true;
-  trackT = 0;
-  sfx("ui");
-  if (verb === "map")
-    toggleMap(); // the map shows the tracked job's search area
-  else refreshPage();
-});
-joblogHooks.refresh = () => {
-  if (G.scene === "raid") refreshPage();
-};
-registerPadClose(".panel.npc.raid", () => closePanel());
+  lootHooks.read = readNote;
+  lootHooks.note = (type) => noteTagHtml(READS_AS[type] ?? type);
+  lootHooks.readsAs = (type) => READS_AS[type] ?? null;
+  // the menu bar's Jobs and Notes pages in a raid (ui/menubar.ts)
+  menuPages.jobs = () => jobLogHtml(G.save, { items: G.pack, pack: G.pack, ctx: raidCtx() });
+  menuPages.notes = () => notesLogHtml(G.save);
+  // E or Esc closes the Keeper's panel (capture: the settings plate must not open on the same Esc)
+  addEventListener(
+    "keydown",
+    (e) => {
+      if (!panel || e.repeat || (e.key !== "Escape" && e.key.toLowerCase() !== "e")) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      closePanel();
+    },
+    true,
+  );
+  // the job log's Track and Show on map buttons on the raid's Jobs page; a pick redraws the page
+  document.addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement | null)?.closest?.<HTMLElement>(
+      ".mb3-page [data-a^='q:track:'], .mb3-page [data-a^='q:map:']",
+    );
+    if (!b) return;
+    const [, verb, id] = b.dataset.a!.split(":");
+    track(G.save, id);
+    dirty = true;
+    trackT = 0;
+    sfx("ui");
+    if (verb === "map")
+      toggleMap(); // the map shows the tracked job's search area
+    else refreshPage();
+  });
+  registerPadClose(".panel.npc.raid", () => closePanel());
+}
 /** the raid ended: credit an extraction to the jobs that want one (main.ts, with the settlement record) */
 export function storyRaidEnd(record: { id: string; reason: string }) {
   closePanel(false);
