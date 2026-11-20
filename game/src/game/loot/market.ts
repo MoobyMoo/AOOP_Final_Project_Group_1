@@ -18,19 +18,42 @@ import { econ } from "../core/wallet";
 
 const STORY = /^(note_|road_map|cove_flare|printing_plate|keeper_carving|plantation_seal|oar$)/;
 /** what the market trades: loot you sell, parts and heals with a value (not gear, guns, attachments, keys or boxes) */
-export const MARKET_POOL: readonly string[] = Object.values(ITEMS).filter(d => ["sell", "part", "heal"].includes(d.kind) && d.value > 0 && !STORY.test(d.id)).map(d => d.id).sort();
+export const MARKET_POOL: readonly string[] = Object.values(ITEMS)
+  .filter((d) => ["sell", "part", "heal"].includes(d.kind) && d.value > 0 && !STORY.test(d.id))
+  .map((d) => d.id)
+  .sort();
 /** [factor, weight]: Duckov's demand table, softened (mean about 1.04) */
-export const MARKET_FACTORS: readonly (readonly [number, number])[] = [[0.7, 25], [0.85, 25], [1.2, 25], [1.35, 15], [1.6, 8], [2, 2]];
-export const MOVERS_PER_RAID = 6;
-const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
+const MARKET_FACTORS: readonly (readonly [number, number])[] = [
+  [0.7, 25],
+  [0.85, 25],
+  [1.2, 25],
+  [1.35, 15],
+  [1.6, 8],
+  [2, 2],
+];
+const MOVERS_PER_RAID = 6;
+const hash = (s: string) => {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+};
 /** the movers for one market serial (deterministic per save and raid count) */
 export function marketRoll(seed: string, serial: number): Record<string, number> {
-  const rng = mulberry32((hash(seed) ^ Math.imul(serial + 1, 0x9e3779b1)) >>> 0), pool = [...MARKET_POOL], out: Record<string, number> = {};
+  const rng = mulberry32((hash(seed) ^ Math.imul(serial + 1, 0x9e3779b1)) >>> 0),
+    pool = [...MARKET_POOL],
+    out: Record<string, number> = {};
   const total = MARKET_FACTORS.reduce((a, [, w]) => a + w, 0);
   for (let k = 0; k < MOVERS_PER_RAID && pool.length; k++) {
     const id = pool.splice(Math.floor(rng() * pool.length), 1)[0];
-    let r = rng() * total; let f = 1;
-    for (const [factor, w] of MARKET_FACTORS) { r -= w; if (r < 0) { f = factor; break; } }
+    let r = rng() * total;
+    let f = 1;
+    for (const [factor, w] of MARKET_FACTORS) {
+      r -= w;
+      if (r < 0) {
+        f = factor;
+        break;
+      }
+    }
     out[id] = f;
   }
   return out;
@@ -42,16 +65,25 @@ export function refreshMarket(save: SaveV1) {
   e.market = { serial: save.raids, movers: marketRoll(save.createdAt, save.raids) };
 }
 // ---------------------------------------------------------------- the price API
-export const marketFactor = (save: SaveV1, type: string) => save.econ?.market.movers[type] ?? 1;
+const marketFactor = (save: SaveV1, type: string) => save.econ?.market.movers[type] ?? 1;
 /** what the Fence pays today for one item: base value x today's factor for market goods, the base value otherwise */
 export function marketPrice(save: SaveV1, inst: string): number {
-  const d = itemDef(inst), f = marketFactor(save, itemType(inst));
+  const d = itemDef(inst),
+    f = marketFactor(save, itemType(inst));
   return d.value > 0 && f !== 1 ? Math.max(1, Math.round((d.value / quantity(inst)) * f)) * quantity(inst) : d.value;
 }
 export type Mover = { id: string; name: string; icon: string; base: number; price: number; factor: number };
 /** today's movers, biggest rise first */
 export function marketMovers(save: SaveV1): Mover[] {
-  return Object.entries(save.econ?.market.movers ?? {}).filter(([id]) => Object.hasOwn(ITEMS, id))
-    .map(([id, factor]) => ({ id, name: ITEMS[id].name, icon: ITEMS[id].icon, base: ITEMS[id].value, price: Math.max(1, Math.round(ITEMS[id].value * factor)), factor }))
+  return Object.entries(save.econ?.market.movers ?? {})
+    .filter(([id]) => Object.hasOwn(ITEMS, id))
+    .map(([id, factor]) => ({
+      id,
+      name: ITEMS[id].name,
+      icon: ITEMS[id].icon,
+      base: ITEMS[id].value,
+      price: Math.max(1, Math.round(ITEMS[id].value * factor)),
+      factor,
+    }))
     .sort((a, b) => b.factor - a.factor);
 }

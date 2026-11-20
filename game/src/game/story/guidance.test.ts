@@ -29,8 +29,8 @@ export function reachable(fixture: GuideFixture, target: string): string | null 
   if (target === "station:pod") {
     const cue = guide(save, context);
     // the cue's explicit departure (G8_G13_LOGIC_SPECS.md "One resolver"); the words are only a fallback
-    const destination = cue.dest ?? (cue.action.includes("Plantation") ? "plantation"
-      : cue.action.includes("Cove") ? "cove" : "beach");
+    const destination =
+      cue.dest ?? (cue.action.includes("Plantation") ? "plantation" : cue.action.includes("Cove") ? "cove" : "beach");
     if (!destinationState(destination, save).ok) return `${destination} is unaffordable or locked`;
   }
   if (target === "exit" && context.scene !== "raid") return "No extraction ring in the vault";
@@ -59,8 +59,12 @@ export function runGuidanceChecks() {
     check(!problem, fixture.id, "reachable", problem ?? cue.target);
     check(before === JSON.stringify(fixture.save), fixture.id, "pure", "Guidance must not consume or advance state");
     const repeated = guide(migrate(JSON.parse(before)), fixture.context);
-    check(repeated.purpose === cue.purpose && repeated.action === cue.action,
-      fixture.id, "reload", `${cue.purpose} -> ${repeated.purpose}`);
+    check(
+      repeated.purpose === cue.purpose && repeated.action === cue.action,
+      fixture.id,
+      "reload",
+      `${cue.purpose} -> ${repeated.purpose}`,
+    );
     if (fixture.family === "endpoint") check(cue.endpoint, fixture.id, "endpoint", "Do not invent a mandatory job");
     if (fixture.family === "G8" && fixture.claim) {
       // the fixture proves the state it claims before its cue counts (G8 spec: "A test fixture must first prove ...")
@@ -77,8 +81,12 @@ export function runGuidanceChecks() {
     if (fixture.family === "fetch") {
       const [questId, boundary] = fixture.id.split("/");
       const quest = QUESTS.find((candidate) => candidate.id === questId)!;
-      const items = quest.turnIn !== "raid" ? homeItems(fixture.save)
-        : fixture.context.scene === "raid" ? fixture.context.pack : [];
+      const items =
+        quest.turnIn !== "raid"
+          ? homeItems(fixture.save)
+          : fixture.context.scene === "raid"
+            ? fixture.context.pack
+            : [];
       // the cue describes the first task still open with these items: at home nothing counts for a raid giver, so an
       // earlier task can be open again (its stock went to the stash on extraction)
       const open = quest.tasks.findIndex((_, index) => !taskProgress(fixture.save, quest, index, items).ok);
@@ -86,8 +94,12 @@ export function runGuidanceChecks() {
       const task = quest.tasks[index];
       const progress = taskProgress(fixture.save, quest, index, items);
       if (!progress.ok && task.t === "fetch") {
-        check(cue.count?.have === progress.have && cue.count?.need === progress.need,
-          fixture.id, "eligible-count", `Expected ${progress.have}/${progress.need}; got ${JSON.stringify(cue.count)}`);
+        check(
+          cue.count?.have === progress.have && cue.count?.need === progress.need,
+          fixture.id,
+          "eligible-count",
+          `Expected ${progress.have}/${progress.need}; got ${JSON.stringify(cue.count)}`,
+        );
         const carried = fixture.context.pack.filter((item) => item.split(/[@#]/u)[0] === task.item).length;
         if (quest.turnIn !== "raid" && fixture.context.scene === "raid" && progress.have + carried >= progress.need) {
           check(cue.target === "exit" && /^Extract\b/u.test(cue.action), fixture.id, "carry", cue.action);
@@ -101,8 +113,12 @@ export function runGuidanceChecks() {
   const roadmap = QUESTS.find((quest) => quest.id === "sal_roadmap")!;
   const pinned = fixtureFor(roadmap, 0, "home").save;
   qs(pinned).unlocks.push("npc:fence");
-  check(accept(pinned, "fence_quiet") && qs(pinned).tracked === roadmap.id,
-    "G6", "pin", "Accepting a side job must preserve the main pin");
+  check(
+    accept(pinned, "fence_quiet") && qs(pinned).tracked === roadmap.id,
+    "G6",
+    "pin",
+    "Accepting a side job must preserve the main pin",
+  );
   const paidFixture = fixtureFor(roadmap, roadmap.tasks.length, "home");
   while (paidFixture.save.reserved.length < stashCapacity(paidFixture.save)) {
     paidFixture.save.reserved.push(own("plank"));
@@ -123,8 +139,12 @@ export function runGuidanceChecks() {
   check(reward?.save.delivery?.length === 1, "G13/reward-overflow", "delivery", "Item reward waits in delivery");
   if (reward) {
     const restored = migrate(JSON.parse(JSON.stringify(reward.save)));
-    check(ownedItems(restored).includes(reward.record.granted[0]),
-      "G13/reward-overflow", "ownership", "Overflow reward survives reload with its identity");
+    check(
+      ownedItems(restored).includes(reward.record.granted[0]),
+      "G13/reward-overflow",
+      "ownership",
+      "Overflow reward survives reload with its identity",
+    );
     check(payQuest(restored, hedge.id) === null, "G13/reward-overflow", "idempotent", "Reward pays once");
   }
   const fight = QUESTS.find((quest) => quest.id === "barney_fight")!;
@@ -139,13 +159,21 @@ export function runGuidanceChecks() {
       const cue = guide(recovered, { scene: "home", pack: [], sellable: 0 });
       check(qs(recovered).progress[`${fight.id}/0`] === 1, id, "credit", "Reload credit must survive recovery");
       check(cue.target === "station:pod" && cue.purpose === "recover:tutorial-raid", id, "cue", cue.action);
-      check(inPouch ? homeItems(recovered).includes(note) : recovered.satchel?.items.includes(note),
-        id, "note", "The note must be in the eligible pouch or recoverable satchel");
+      check(
+        inPouch ? homeItems(recovered).includes(note) : recovered.satchel?.items.includes(note),
+        id,
+        "note",
+        "The note must be in the eligible pouch or recoverable satchel",
+      );
       const again = beginRaid(recovered, `${id}-again`, [], recovered.gear);
       const replaced = settleRaid(again, "bonked", 2);
       check(inPouch || !replaced.satchel?.items.includes(note), id, "satchel-replaced", "Second bonk replaces satchel");
-      check(guide(replaced, { scene: "home", pack: [], sellable: 0 }).target === "station:pod",
-        id, "repeat-cue", "The old satchel must not be required to resume the tutorial");
+      check(
+        guide(replaced, { scene: "home", pack: [], sellable: 0 }).target === "station:pod",
+        id,
+        "repeat-cue",
+        "The old satchel must not be required to resume the tutorial",
+      );
     }
   }
   const previousStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
@@ -154,22 +182,38 @@ export function runGuidanceChecks() {
     configurable: true,
     value: {
       getItem: (key: string) => storage.get(key) ?? null,
-      setItem: (key: string, value: string) => { storage.set(key, value); },
-      removeItem: (key: string) => { storage.delete(key); },
+      setItem: (key: string, value: string) => {
+        storage.set(key, value);
+      },
+      removeItem: (key: string) => {
+        storage.delete(key);
+      },
     },
   });
   try {
-    const interrupted = fixtureFor(QUESTS.find((quest) => quest.id === "sal_office")!, 0, "home").save;
+    const interrupted = fixtureFor(
+      QUESTS.find((quest) => quest.id === "sal_office")!,
+      0,
+      "home",
+    ).save;
     interrupted.money = 0;
     interrupted.deployReceipt = { id: "G13-transition", paid: 20 };
     commitSave(interrupted);
     const refunded = load();
-    check(refunded.money === 20 && !refunded.deployReceipt,
-      "G13/deploy-reload", "refund", "Reload before raid entry refunds exactly one fare");
+    check(
+      refunded.money === 20 && !refunded.deployReceipt,
+      "G13/deploy-reload",
+      "refund",
+      "Reload before raid entry refunds exactly one fare",
+    );
     check(load().money === 20, "G13/deploy-reload", "idempotent", "A second reload cannot refund twice");
     const cue = guide(refunded, { scene: "home", pack: [], sellable: 0 });
-    check(destinationState("plantation", refunded).ok && cue.target === "station:pod",
-      "G13/deploy-reload", "cue", "After refund, the intended route is reachable again");
+    check(
+      destinationState("plantation", refunded).ok && cue.target === "station:pod",
+      "G13/deploy-reload",
+      "cue",
+      "After refund, the intended route is reachable again",
+    );
   } finally {
     if (previousStorage) Object.defineProperty(globalThis, "localStorage", previousStorage);
     else Reflect.deleteProperty(globalThis, "localStorage");

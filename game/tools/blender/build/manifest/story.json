@@ -1,50 +1,46 @@
 {
- "group": "story",
- "glb_bytes": 178428,
- "assets": {
-  "story_brass_plate": {
-   "tris": 164,
-   "parts": [],
-   "points": [],
-   "footprint": 0.2,
-   "blocksMove": false,
-   "blocksShot": false,
-   "tall": false,
-   "glow": 1.8
-  },
-  "story_paperweight": {
-   "tris": 536,
-   "parts": [],
-   "points": [],
-   "footprint": 0.08,
-   "blocksMove": false,
-   "blocksShot": false,
-   "tall": false,
-   "glow": 1.8
-  },
-  "landmark_ferris": {
-   "tris": 2072,
-   "parts": [],
-   "points": [
-    "top"
-   ],
-   "footprint": 6.0,
-   "blocksMove": true,
-   "blocksShot": false,
-   "tall": true,
-   "glow": 1.8
-  },
-  "landmark_billboard": {
-   "tris": 626,
-   "parts": [
-    "billboard_label"
-   ],
-   "points": [],
-   "footprint": 3.0,
-   "blocksMove": true,
-   "blocksShot": false,
-   "tall": true,
-   "glow": 1.8
+  "group": "story",
+  "glb_bytes": 178428,
+  "assets": {
+    "story_brass_plate": {
+      "tris": 164,
+      "parts": [],
+      "points": [],
+      "footprint": 0.2,
+      "blocksMove": false,
+      "blocksShot": false,
+      "tall": false,
+      "glow": 1.8
+    },
+    "story_paperweight": {
+      "tris": 536,
+      "parts": [],
+      "points": [],
+      "footprint": 0.08,
+      "blocksMove": false,
+      "blocksShot": false,
+      "tall": false,
+      "glow": 1.8
+    },
+    "landmark_ferris": {
+      "tris": 2072,
+      "parts": [],
+      "points": ["top"],
+      "footprint": 6.0,
+      "blocksMove": true,
+      "blocksShot": false,
+      "tall": true,
+      "glow": 1.8
+    },
+    "landmark_billboard": {
+      "tris": 626,
+      "parts": ["billboard_label"],
+      "points": [],
+      "footprint": 3.0,
+      "blocksMove": true,
+      "blocksShot": false,
+      "tall": true,
+      "glow": 1.8
+    }
   }
- }
 }

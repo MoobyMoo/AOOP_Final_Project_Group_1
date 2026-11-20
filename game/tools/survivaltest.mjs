@@ -4,29 +4,38 @@ import { chromium } from "playwright-core";
 const base = process.env.BASE ?? "http://bv.localhost";
 const browser = await chromium.launch({
   executablePath: "/usr/bin/chromium",
-  args: ["--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist"]
+  args: ["--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist"],
 });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const errors = [];
-page.on("pageerror", error => errors.push(String(error)));
+page.on("pageerror", (error) => errors.push(String(error)));
 const state = () => page.evaluate(() => structuredClone(window.__G.save.survival));
-const count = type => page.evaluate(type => window.__G.pack.reduce((sum, inst) => {
-  return sum + (window.__ui.itemType(inst) === type ? Number(inst.match(/~(\d+)/)?.[1] ?? 1) : 0);
-}, 0), type);
+const count = (type) =>
+  page.evaluate(
+    (type) =>
+      window.__G.pack.reduce((sum, inst) => {
+        return sum + (window.__ui.itemType(inst) === type ? Number(inst.match(/~(\d+)/)?.[1] ?? 1) : 0);
+      }, 0),
+    type,
+  );
 try {
   await page.goto(`${base}/game.html?raid&dev&fresh&peace&nofauna&notutorial&post=0`);
   await page.waitForFunction(() => window.__ui && window.__G?.scene === "raid", null, { timeout: 90000 });
   await page.waitForTimeout(1000);
   assert.equal(await page.locator(".survival-meter").count(), 2, "two enabled-by-default meters");
   assert.match(await page.locator('[data-meter="energy"] b').textContent(), /\d+\/100/);
-  const boxes = await page.locator(".survival-meter svg").evaluateAll(elements =>
-    elements.map(element => ({
-      width: element.getBoundingClientRect().width, height: element.getBoundingClientRect().height
-    })));
+  const boxes = await page.locator(".survival-meter svg").evaluateAll((elements) =>
+    elements.map((element) => ({
+      width: element.getBoundingClientRect().width,
+      height: element.getBoundingClientRect().height,
+    })),
+  );
   // UI v6: the rings are 75 reference px (HANDOFF section 9) and scale with the HUD (ui/scale.ts: 0.75 at 720p)
   const scale = await page.evaluate(() => Number(getComputedStyle(document.documentElement).getPropertyValue("--s")));
-  assert.ok(boxes.every(box => Math.abs(box.width - 75 * scale) < 0.6 && Math.abs(box.height - 75 * scale) < 0.6),
-    `rings are 75 reference px at UI scale ${scale}: ${JSON.stringify(boxes)}`);
+  assert.ok(
+    boxes.every((box) => Math.abs(box.width - 75 * scale) < 0.6 && Math.abs(box.height - 75 * scale) < 0.6),
+    `rings are 75 reference px at UI scale ${scale}: ${JSON.stringify(boxes)}`,
+  );
   await page.evaluate(() => {
     window.__G.save.survival.energy = 90; // a banana is +20: 10 of it would go unused, and the card says so
     window.__G.save.survival.water = 95;
@@ -86,11 +95,17 @@ try {
   await page.locator('[data-a="food:use:coconut"]').click();
   await page.waitForFunction(() => window.__G.useItem !== null);
   await page.evaluate(() => window.__g.home.act("launch:beach"));
-  assert.equal(await page.evaluate(() => window.__g.home.launching()), false,
-    "the real launch route refuses while food is in use");
+  assert.equal(
+    await page.evaluate(() => window.__g.home.launching()),
+    false,
+    "the real launch route refuses while food is in use",
+  );
   await page.locator('[data-a="food:cancel"]').click();
   await page.waitForTimeout(2200);
-  assert.ok(await page.evaluate(inst => window.__G.save.reserved.includes(inst), owned), "vault cancel preserves food");
+  assert.ok(
+    await page.evaluate((inst) => window.__G.save.reserved.includes(inst), owned),
+    "vault cancel preserves food",
+  );
   await page.locator('[data-a="food:use:coconut"]').click();
   await page.waitForFunction(() => window.__G.useItem === null);
   const drank = await state();
@@ -99,8 +114,9 @@ try {
   await page.evaluate(() => window.__g.home.act("food:buy:coconut"));
   const bought = await page.evaluate(() => ({
     money: window.__G.save.money,
-    units: window.__G.save.reserved.filter(inst => window.__ui.itemType(inst) === "coconut")
-      .reduce((sum, inst) => sum + Number(inst.match(/~(\d+)/)?.[1] ?? 1), 0)
+    units: window.__G.save.reserved
+      .filter((inst) => window.__ui.itemType(inst) === "coconut")
+      .reduce((sum, inst) => sum + Number(inst.match(/~(\d+)/)?.[1] ?? 1), 0),
   }));
   assert.equal(bought.money, 180, "Sal charges the displayed 20 bananas");
   assert.equal(bought.units, 2, "Sal delivers a real owned coconut into the partial stack");
@@ -118,8 +134,10 @@ try {
     window.__g.home.act("sellAll");
     return {
       kept: save.reserved.reduce((sum, inst) => sum + Number(inst.match(/~(\d+)/)?.[1] ?? 1), 0),
-      sold: save.econ.ledger.filter(row => row.k === "sale").at(-1).in
-        .reduce((sum, inst) => sum + Number(inst.match(/~(\d+)/)?.[1] ?? 1), 0)
+      sold: save.econ.ledger
+        .filter((row) => row.k === "sale")
+        .at(-1)
+        .in.reduce((sum, inst) => sum + Number(inst.match(/~(\d+)/)?.[1] ?? 1), 0),
     };
   });
   assert.deepEqual(sale, { kept: 2, sold: 3 }, "Fence sells only surplus units above the pinned material bill");

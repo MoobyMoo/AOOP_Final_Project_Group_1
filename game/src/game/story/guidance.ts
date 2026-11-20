@@ -17,8 +17,20 @@
 // anything out on the island goes through the pod, and the pod checks the fare first (G13).
 import type { SaveV1 } from "../contracts";
 import {
-  QUESTS, arrived, homeItems, jobsOf, qs, questOf, questStatus, taskProgress, trackedQuest, tutorialStep, TUTORIAL,
-  type NpcId, type QuestDef, type TaskDef,
+  QUESTS,
+  arrived,
+  homeItems,
+  jobsOf,
+  qs,
+  questOf,
+  questStatus,
+  taskProgress,
+  trackedQuest,
+  tutorialStep,
+  TUTORIAL,
+  type NpcId,
+  type QuestDef,
+  type TaskDef,
 } from "../core/quests";
 import { ARRIVALS } from "../core/arrivals";
 import { destOf, destinationState, prereqMet } from "../core/deployment";
@@ -27,12 +39,24 @@ import { itemDef } from "../loot/tables";
 import { itemType } from "../loot/instances";
 import { READS_AS } from "../loot/storyitems";
 import {
-  ACT_TARGET, DEST_NAMES, FREE_DEST, FREE_RIDE, GIVER, HEAR, LOOT_HOME, MAX_DEPTH, RAID_STEPS, countOf, plural,
-  type Cued, type GuideCtx, type Guidance,
+  ACT_TARGET,
+  DEST_NAMES,
+  FREE_DEST,
+  FREE_RIDE,
+  GIVER,
+  HEAR,
+  LOOT_HOME,
+  MAX_DEPTH,
+  RAID_STEPS,
+  countOf,
+  plural,
+  type Cued,
+  type GuideCtx,
+  type Guidance,
 } from "./guidance-data";
 import { buildBlocker, buildCue, freeRide, shortName, wayOut, type BuildAsk, type Routes } from "./guidance-build";
 
-export { GIVER, type Cue, type Guidance, type GuideCtx } from "./guidance-data";
+export { GIVER, type Guidance, type GuideCtx } from "./guidance-data";
 
 const firstOpen = (save: SaveV1, q: QuestDef, items: readonly string[]) =>
   q.tasks.findIndex((_, i) => !taskProgress(save, q, i, items).ok);
@@ -51,23 +75,36 @@ export function guide(save: SaveV1, ctx: GuideCtx): Guidance {
   const home = ctx.scene === "home";
   if (s.done.includes("dial_crate")) {
     return {
-      purpose: "endpoint", title: "The island's yours", action: "Raid, sell and build as you like",
-      target: home ? "station:pod" : "exit", dest: home ? FREE_DEST : undefined, endpoint: true,
+      purpose: "endpoint",
+      title: "The island's yours",
+      action: "Raid, sell and build as you like",
+      target: home ? "station:pod" : "exit",
+      dest: home ? FREE_DEST : undefined,
+      endpoint: true,
     };
   }
   if (!home) {
     return { purpose: "raid", title: "On the island", action: LOOT_HOME, target: "exit" };
   }
   return {
-    purpose: "raid", title: "The Banana Express", action: "Raid the island for loot", key: "E",
-    target: "station:pod", dest: FREE_DEST,
+    purpose: "raid",
+    title: "The Banana Express",
+    action: "Raid the island for loot",
+    key: "E",
+    target: "station:pod",
+    dest: FREE_DEST,
   };
 }
 
 /** the job to recommend when nothing is tracked: the critical path first, then a vault giver's side job */
 export function recommendedOffer(save: SaveV1): QuestDef | null {
-  const offered = QUESTS.filter((q) => !q.tutorial && q.giver !== "keeper"
-    && questStatus(save, q.id) === "available" && jobsOf(save, q.giver).some((j) => j.q.id === q.id));
+  const offered = QUESTS.filter(
+    (q) =>
+      !q.tutorial &&
+      q.giver !== "keeper" &&
+      questStatus(save, q.id) === "available" &&
+      jobsOf(save, q.giver).some((j) => j.q.id === q.id),
+  );
   return offered.find((q) => q.main) ?? offered[0] ?? null;
 }
 function offerGuide(q: QuestDef, ctx: GuideCtx): Cued {
@@ -119,8 +156,12 @@ function viaPod(save: SaveV1, ctx: GuideCtx, g: Cued, dest: string, depth: numbe
   const where = `🍌 ${save.money} of the 🍌 ${fare} fare`;
   if (arrived(save, "fence") && ctx.sellable > 0) {
     return {
-      purpose: `${g.purpose}:fare`, title: g.title, action: "Sell spare loot at the Fence", key: "E",
-      target: "station:sell", where,
+      purpose: `${g.purpose}:fare`,
+      title: g.title,
+      action: "Sell spare loot at the Fence",
+      key: "E",
+      target: "station:sell",
+      where,
     };
   }
   return freeRide(`${g.purpose}:fare`, g.title, where);
@@ -131,12 +172,17 @@ const unmetKey = (p: { unlock: string } | { item: string } | { netWorth: number 
 
 /** the job behind an unlock, an item reward or a giver's arrival, as that job's cue. null: nothing routable */
 function sourceRoute(
-  save: SaveV1, ctx: GuideCtx, need: { unlock: string } | { item: string } | { netWorth: number }, depth: number,
+  save: SaveV1,
+  ctx: GuideCtx,
+  need: { unlock: string } | { item: string } | { netWorth: number },
+  depth: number,
 ): Guidance | null {
   if ("netWorth" in need) return null;
-  const job = QUESTS.find((q) => q.rewards.some((r) => ("unlock" in need
-    ? r.t === "unlock" && r.key === need.unlock
-    : r.t === "item" && r.item === need.item)));
+  const job = QUESTS.find((q) =>
+    q.rewards.some((r) =>
+      "unlock" in need ? r.t === "unlock" && r.key === need.unlock : r.t === "item" && r.item === need.item,
+    ),
+  );
   return job ? jobRoute(save, job, ctx, depth) : null;
 }
 /** a job as the way to something: its own cue if you're on it, the giver's offer if it's open, else what it waits on */
@@ -166,7 +212,10 @@ function tutorialGuide(save: SaveV1, active: QuestDef, ctx: GuideCtx): Cued {
   // back, and Barney's crate is laid out again for any step before the note is read (tutorial.ts stageTutorialRaid)
   if (home && RAID_STEPS.has(active.id)) {
     return {
-      purpose: "recover:tutorial-raid", title: active.title, action: "Ride back to Exile Beach", key: "E",
+      purpose: "recover:tutorial-raid",
+      title: active.title,
+      action: "Ride back to Exile Beach",
+      key: "E",
       target: "station:pod",
     };
   }
@@ -175,15 +224,20 @@ function tutorialGuide(save: SaveV1, active: QuestDef, ctx: GuideCtx): Cued {
   if (!home && !RAID_STEPS.has(step.id)) {
     // a vault lesson, caught out on the island: the bench lesson's missing planks are worth picking up on the way
     const bench = step.tasks.find((t) => t.t === "build");
-    const short = bench?.t === "build"
-      ? buildBlocker(ask(save, ctx, step.title, true), { id: bench.facility, level: false }, `tutorial:${step.id}`)
-      : null;
+    const short =
+      bench?.t === "build"
+        ? buildBlocker(ask(save, ctx, step.title, true), { id: bench.facility, level: false }, `tutorial:${step.id}`)
+        : null;
     const ring = "Stand in the hatch ring";
     return short ?? { purpose: `tutorial:${step.id}`, title: step.title, action: ring, target: "exit" };
   }
   if (step.id === "barney_sell" && ctx.sellable === 0) {
     return {
-      purpose: "recover:nothing-to-sell", title: step.title, action: FREE_RIDE, key: "E", target: "station:pod",
+      purpose: "recover:nothing-to-sell",
+      title: step.title,
+      action: FREE_RIDE,
+      key: "E",
+      target: "station:pod",
     };
   }
   const items = home ? homeItems(save) : ctx.pack;
@@ -196,8 +250,12 @@ function tutorialGuide(save: SaveV1, active: QuestDef, ctx: GuideCtx): Cued {
   }
   const p = taskProgress(save, step, i, items);
   return {
-    purpose: `tutorial:${step.id}`, title: step.title, action: t.text, key: t.key,
-    count: p.need > 1 ? { have: p.have, need: p.need } : undefined, target: taskTarget(t),
+    purpose: `tutorial:${step.id}`,
+    title: step.title,
+    action: t.text,
+    key: t.key,
+    count: p.need > 1 ? { have: p.have, need: p.need } : undefined,
+    target: taskTarget(t),
   };
 }
 
@@ -237,8 +295,14 @@ function questCue(save: SaveV1, q: QuestDef, ctx: GuideCtx): Cued {
     const carried = countOf(ctx.pack, t.item);
     if (!home && p.have + carried >= p.need) {
       return {
-        ...base, purpose: `${purpose}:carry`, action: `Extract with ${t.noun}`, count, carried, target: "exit",
-        where: undefined, area: undefined,
+        ...base,
+        purpose: `${purpose}:carry`,
+        action: `Extract with ${t.noun}`,
+        count,
+        carried,
+        target: "exit",
+        where: undefined,
+        area: undefined,
       };
     }
     // at home the rest is out on the island, even with some of it in the stash
@@ -251,7 +315,7 @@ function questCue(save: SaveV1, q: QuestDef, ctx: GuideCtx): Cued {
     return { ...base, purpose, action: t.text, count, target: `npc:${q.giver}` };
   }
   if (t.t === "extract" && home) {
-    const to = t.dest ? DEST_NAMES[t.dest] ?? "the island" : "the island";
+    const to = t.dest ? (DEST_NAMES[t.dest] ?? "the island") : "the island";
     return { ...base, purpose, action: `Ride the pod to ${to}`, key: "E", target: "station:pod", dest: t.dest };
   }
   if (t.t === "build") {
@@ -283,8 +347,12 @@ function readyGuide(q: QuestDef, ctx: GuideCtx): Cued {
   const purpose = `ready:${q.id}`;
   if (q.turnIn === "raid") {
     return {
-      purpose, title: q.title, action: `Give ${who} ${q.deliver ?? "the goods"}`, target: `npc:${q.giver}`,
-      npc: q.giver, area: "keeper",
+      purpose,
+      title: q.title,
+      action: `Give ${who} ${q.deliver ?? "the goods"}`,
+      target: `npc:${q.giver}`,
+      npc: q.giver,
+      area: "keeper",
     };
   }
   if (ctx.scene === "raid") {
@@ -301,8 +369,13 @@ const routes = (save: SaveV1, ctx: GuideCtx): Routes => ({
   unlock: (key, depth) => sourceRoute(save, ctx, { unlock: key }, depth),
   arrival: (npc, depth) => arrivalRoute(save, npc, ctx, depth),
 });
-const ask = (save: SaveV1, ctx: GuideCtx, title: string, named: boolean): BuildAsk =>
-  ({ save, ctx, title, named, routes: routes(save, ctx) });
+const ask = (save: SaveV1, ctx: GuideCtx, title: string, named: boolean): BuildAsk => ({
+  save,
+  ctx,
+  title,
+  named,
+  routes: routes(save, ctx),
+});
 
 /** the pinned plan, when nothing else is on: whatever stands in its way, or the build itself (G8). An explicit pin
  *  outlives the story's end */

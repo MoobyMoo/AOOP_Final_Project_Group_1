@@ -1,6 +1,6 @@
-// What an item is and does, for the item card (UI v3 G1.5 row 24 "find out what an item does" without help; UI v6 cut it
-// to a kind tag and label/value rows). Numbers come from the systems (combat/weapons.ts HEALS, loot/equipment.ts); the
-// words live here.
+// What an item is and does, for the item card (UI v3 G1.5 row 24 "find out what an item does" without help; UI v6 cut
+// it to a kind tag and label/value rows). Numbers come from the systems (combat/weapons.ts HEALS, loot/equipment.ts);
+// the words live here.
 import { HEALS } from "../combat/weapons";
 import { FOODS } from "../core/survival-data";
 import { itemType } from "../loot/instances";
@@ -9,11 +9,12 @@ import { itemDef } from "../loot/raidloot";
 import { gearRows, SLOT_NAME } from "./equipui";
 import { attachmentDef, SLOT_LABEL, statLines, type StatLine } from "../loot/attachments";
 import { TIERS } from "../loot/tiers";
-import { CALIBERS, CLASS_LABEL, gunOf, isCaliber } from "../combat/guns";
+import { CLASS_LABEL, gunOf } from "../combat/guns";
+import { CALIBERS, isCaliber } from "../combat/calibers";
 import { STORY_BLURBS } from "../loot/storyitems";
 
 /** the tier names (loot/tiers.ts) */
-const RARITY: Record<string, string> = Object.fromEntries(Object.values(TIERS).map(t => [t.key, t.name]));
+const RARITY: Record<string, string> = Object.fromEntries(Object.values(TIERS).map((t) => [t.key, t.name]));
 /** one short line about the thing itself, written as the Businessman would label it */
 const BLURB: Record<string, string> = {
   banana: "A bunch of island bananas. The Fence takes them by the crate.",
@@ -51,14 +52,24 @@ const BLURB: Record<string, string> = {
 };
 
 /** the item card's words (UI v6, mockup "Pack"): a short kind tag for the white pill, the label/value rows, and an
- *  attachment's stat lines (each marked better or worse for you). How to use it is the card's buttons, not a sentence */
+ *  attachment's stat lines (each marked better or worse for you). How to use it is the card's buttons, not a
+ *  sentence */
 export type ItemCopy = {
-  name: string; rarity: string; tag: string; blurb: string; rows: [string, string][]; lines?: StatLine[];
+  name: string;
+  rarity: string;
+  tag: string;
+  blurb: string;
+  rows: [string, string][];
+  lines?: StatLine[];
 };
 export function itemCopy(inst: string): ItemCopy {
-  const d = itemDef(inst), e = equipDef(inst), id = itemType(inst);
+  const d = itemDef(inst),
+    e = equipDef(inst),
+    id = itemType(inst);
   const r = RARITY[d.rarity] ?? "Common";
-  let rows: [string, string][] = [], lines: StatLine[] | undefined, tag = "Valuable";
+  let rows: [string, string][] = [],
+    lines: StatLine[] | undefined,
+    tag = "Valuable";
   let blurb = BLURB[id] ?? STORY_BLURBS[id] ?? "";
   if (e) {
     rows = gearRows(inst);
@@ -67,7 +78,12 @@ export function itemCopy(inst: string): ItemCopy {
     tag = "Food";
   } else if (d.kind === "heal") {
     const h = HEALS[id];
-    if (h) rows = [["Heals", `${h.heal}`], ["Takes", `${h.time} s`], ...(h.uses ? [["Uses", `${h.uses}`] as [string, string]] : [])];
+    if (h)
+      rows = [
+        ["Heals", `${h.heal}`],
+        ["Takes", `${h.time} s`],
+        ...(h.uses ? [["Uses", `${h.uses}`] as [string, string]] : []),
+      ];
     tag = "Healing";
   } else if (d.kind === "gun") {
     const g = gunOf(inst);

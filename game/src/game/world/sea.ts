@@ -9,10 +9,13 @@ import { seaMask, SEA_GRID, SEA_Y, DEEP_Y, SWIM_DEPTH, terrainHeight } from "./t
 
 /** the water's look: shallow and deep colours, and the depth band (u either side of SWIM_DEPTH) they blend over */
 const SEA_LOOK = {
-  shallow: "#4fc2c0", deep: "#2a6f93",
-  blendBelow: 0.14, blendAbove: 0.3,
+  shallow: "#4fc2c0",
+  deep: "#2a6f93",
+  blendBelow: 0.14,
+  blendAbove: 0.3,
   /** 0.9 -> 0.8 (G1 council): the shallows show their sand, the water deepens away from the shore */
-  opacity: 0.8, roughness: 0.4,
+  opacity: 0.8,
+  roughness: 0.4,
   /** how far the open planes run past the field (u) */
   far: 700,
 };
@@ -58,13 +61,23 @@ function seaGeometry() {
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
   g.setIndex(idx);
-  g.setAttribute("normal", new THREE.Float32BufferAttribute(pos.map((_, k) => (k % 3 === 1 ? 1 : 0)), 3));
+  g.setAttribute(
+    "normal",
+    new THREE.Float32BufferAttribute(
+      pos.map((_, k) => (k % 3 === 1 ? 1 : 0)),
+      3,
+    ),
+  );
   g.computeBoundingSphere();
   return g;
 }
 function waterMaterial(color: string, vertexColors: boolean) {
   const m = new THREE.MeshStandardMaterial({
-    color, vertexColors, roughness: SEA_LOOK.roughness, transparent: true, opacity: SEA_LOOK.opacity,
+    color,
+    vertexColors,
+    roughness: SEA_LOOK.roughness,
+    transparent: true,
+    opacity: SEA_LOOK.opacity,
   });
   return patch(m, { rim: 0, water: true });
 }

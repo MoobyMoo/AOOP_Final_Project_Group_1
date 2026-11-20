@@ -10,7 +10,7 @@ No upstream file is copied or edited. Upstream location:
 `/home/moo/Workspace/Brainrot-Boss-Rush/pipeline/tripo/`.
 Its method-registry check still validates the shared Brainrot implementation.
 All input approvals, consistency notes, ledger and override paths point here,
-not at Brainrot's approvals. Only the skill's provenance *path* is rebound;
+not at Brainrot's approvals. Only the skill's provenance _path_ is rebound;
 its live gate-rule values are unchanged.
 
 The wrapper requires `--dry-run`, refuses alternate gate roots and `--no-quad`,

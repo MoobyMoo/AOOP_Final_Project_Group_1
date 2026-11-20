@@ -13,12 +13,20 @@
 // effect. Any other first-time compile fails the gate. Tighten to 0 when follow-up 9 lands.
 export const GATES = [
   {
-    label: "low-4x", tier: "low", w: 1280, h: 720, throttle: 4,
+    label: "low-4x",
+    tier: "low",
+    w: 1280,
+    h: 720,
+    throttle: 4,
     budget: { p95: 80, jsP95: 65, calls: 300, tris: 900_000, hitchesPerMin: 120 },
     journey: { extractionWorst: 1000, programsAfterWarmup: 3, saveMaxMs: 16, fightHitchesPerMin: 120 },
   },
   {
-    label: "medium", tier: "medium", w: 1920, h: 1080, throttle: 1,
+    label: "medium",
+    tier: "medium",
+    w: 1920,
+    h: 1080,
+    throttle: 1,
     budget: { p95: 16.7, jsP95: 12, calls: 450, tris: 1_400_000, hitchesPerMin: 30 },
     journey: { extractionWorst: 100, programsAfterWarmup: 3, saveMaxMs: 4, fightHitchesPerMin: 30 },
   },

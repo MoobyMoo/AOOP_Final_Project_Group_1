@@ -3,68 +3,225 @@
    header strips, banana-yellow accent, Nunito 700-800, DSEG7 for numerals, Lilita One floaters with an ink stroke.
    Sizes are 1920x1080 reference px inside .ui-ref layers (ui/scale.ts). Screens move to these tokens slice by slice
    (.lavish/ui-v6/BUILD_PLAN.md); a screen's old ui3.css rules go when it does. */
-@font-face{font-family:"DSEG7";font-weight:700;font-style:normal;font-display:block;
-  src:url(./fonts/DSEG7Classic-Bold.woff2) format("woff2")}
-@font-face{font-family:"DSEG7";font-weight:700;font-style:italic;font-display:block;
-  src:url(./fonts/DSEG7Classic-BoldItalic.woff2) format("woff2")}
-:root{
-  --v6-panel:rgba(20,40,60,.80); --v6-strip:#1c2831; --v6-strip-t:#b5c2c6; --v6-cell:#354244;
-  --v6-cell-line:rgba(131,141,142,.45);
+@font-face {
+  font-family: "DSEG7";
+  font-weight: 700;
+  font-style: normal;
+  font-display: block;
+  src: url(./fonts/DSEG7Classic-Bold.woff2) format("woff2");
+}
+@font-face {
+  font-family: "DSEG7";
+  font-weight: 700;
+  font-style: italic;
+  font-display: block;
+  src: url(./fonts/DSEG7Classic-BoldItalic.woff2) format("woff2");
+}
+:root {
+  --v6-panel: rgba(20, 40, 60, 0.8);
+  --v6-strip: #1c2831;
+  --v6-strip-t: #b5c2c6;
+  --v6-cell: #354244;
+  --v6-cell-line: rgba(131, 141, 142, 0.45);
   /* the dark translucent capsule behind any text that floats over the world (HANDOFF next step 2: >= 55%) */
-  --v6-cap:rgba(6,12,18,.62);
-  --v6-acc:#ffd84a; --v6-acc-pale:#fff1b8; --v6-acc-text:#ffe58a; --v6-key:#eaeae7; --v6-coral:#fc8c8b;
-  --v6-tip:rgba(9,11,11,.92);
-  --v6-ink:#16181a; --v6-text:#f6f1ec; --v6-mute:#dfe6e8; --v6-mute2:#c9d3d6; --v6-good:#b6f2a8; --v6-warn:#ff9230;
-  --v6-font:"Nunito",system-ui,sans-serif; --v6-seg:"DSEG7",ui-monospace,monospace;
-  --v6-comic:"Lilita One",system-ui,sans-serif;
-  /* loot/tiers.ts: Duckov quality roles q0..q6 (also in ui3.css until the bunker moves to v6 in phase 3) */
-  --rar-junk:#8a8172; --rar-common:#e6decd; --rar-fine:#86d23c; --rar-uncommon:#3db4ea; --rar-rare:#a862f2;
-  --rar-epic:#ff8a3a; --rar-legendary:#ff4b4b;
+  --v6-cap: rgba(6, 12, 18, 0.62);
+  --v6-acc: #ffd84a;
+  --v6-acc-pale: #fff1b8;
+  --v6-acc-text: #ffe58a;
+  --v6-key: #eaeae7;
+  --v6-coral: #fc8c8b;
+  --v6-tip: rgba(9, 11, 11, 0.92);
+  --v6-ink: #16181a;
+  --v6-text: #f6f1ec;
+  --v6-mute: #dfe6e8;
+  --v6-mute2: #c9d3d6;
+  --v6-good: #b6f2a8;
+  --v6-warn: #ff9230;
+  --v6-font: "Nunito", system-ui, sans-serif;
+  --v6-seg: "DSEG7", ui-monospace, monospace;
+  --v6-comic: "Lilita One", system-ui, sans-serif;
+  /* the quality colours --rar-* are in ui/rarity.css */
 }
 /* a reference layer: 1920x1080 px scaled to the window (ui/scale.ts) */
-.ui-ref{position:absolute;left:0;top:0;width:var(--rw);height:var(--rh);transform:scale(var(--s));transform-origin:0 0;
-  pointer-events:none;box-sizing:border-box}
-.ui-ref *{box-sizing:border-box}
-.v6{font-family:var(--v6-font);font-weight:700;color:#fff;text-shadow:none}
-.v6 .num,.v6.num{font-variant-numeric:tabular-nums}
-.seg7{font-family:var(--v6-seg);font-weight:700;font-style:normal;letter-spacing:.02em}
+.ui-ref {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--rw);
+  height: var(--rh);
+  transform: scale(var(--s));
+  transform-origin: 0 0;
+  pointer-events: none;
+  box-sizing: border-box;
+}
+.ui-ref * {
+  box-sizing: border-box;
+}
+.v6 {
+  font-family: var(--v6-font);
+  font-weight: 700;
+  color: #fff;
+  text-shadow: none;
+}
+.v6 .num,
+.v6.num {
+  font-variant-numeric: tabular-nums;
+}
+.seg7 {
+  font-family: var(--v6-seg);
+  font-weight: 700;
+  font-style: normal;
+  letter-spacing: 0.02em;
+}
 
 /* ---------------------------------------------------------------- primitives */
-.v6-panel{background:var(--v6-panel);border-radius:12px;padding:6px}
-.v6-strip{display:flex;align-items:center;justify-content:space-between;height:32px;padding:0 10px;border-radius:7px;
-  background:var(--v6-strip);color:var(--v6-strip-t);font:800 20px/1 var(--v6-font);letter-spacing:.02em}
-.v6-strip small{font:800 15px/1 var(--v6-font);letter-spacing:0}
-.v6-capsule{background:var(--v6-cap);border-radius:14px}
+.v6-panel {
+  background: var(--v6-panel);
+  border-radius: 12px;
+  padding: 6px;
+}
+.v6-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 7px;
+  background: var(--v6-strip);
+  color: var(--v6-strip-t);
+  font: 800 20px/1 var(--v6-font);
+  letter-spacing: 0.02em;
+}
+.v6-strip small {
+  font: 800 15px/1 var(--v6-font);
+  letter-spacing: 0;
+}
+.v6-capsule {
+  background: var(--v6-cap);
+  border-radius: 14px;
+}
 
 /* keycaps (HANDOFF: #EAEAE7, about 20 px, radius 4, dark 13 px 800) and the controller glyphs (ui/glyphs.ts) */
 /* #ui kbd (ui3.css, the old cream key) would outrank a bare .kc */
-#ui .kc,.kc{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;margin:0;border-radius:4px;
-  background:var(--v6-key);
-  color:var(--v6-ink);font:800 13px/1 var(--v6-font);box-shadow:0 1px 0 rgba(0,0,0,.45);vertical-align:middle;
-  white-space:nowrap;
-  text-shadow:none;font-style:normal}
-#ui .kc[hidden],.kc[hidden]{display:none}
-#ui .kc svg,.kc svg{width:12px;height:15px;display:block}
-#ui .kc.face,.kc.face{min-width:22px;width:22px;height:22px;padding:0;border-radius:50%;background:#1b1e22;
-  box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55),
-  0 1px 0 rgba(0,0,0,.45)}
-#ui .kc.face b,.kc.face b{font:900 13px/1 var(--v6-font)}
-#ui .kc.face svg,.kc.face svg{width:14px;height:14px}
-#ui .kc.dpad svg,.kc.dpad svg{width:16px;height:16px}
-#ui .kc.stick,.kc.stick{min-width:22px;width:22px;height:22px;padding:0;border-radius:50%;
-  box-shadow:inset 0 0 0 3px #9aa3a6,0 1px 0 rgba(0,0,0,.45)}
+#ui .kc,
+.kc {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  margin: 0;
+  border-radius: 4px;
+  background: var(--v6-key);
+  color: var(--v6-ink);
+  font: 800 13px/1 var(--v6-font);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+  vertical-align: middle;
+  white-space: nowrap;
+  text-shadow: none;
+  font-style: normal;
+}
+#ui .kc[hidden],
+.kc[hidden] {
+  display: none;
+}
+#ui .kc svg,
+.kc svg {
+  width: 12px;
+  height: 15px;
+  display: block;
+}
+#ui .kc.face,
+.kc.face {
+  min-width: 22px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  background: #1b1e22;
+  box-shadow:
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.55),
+    0 1px 0 rgba(0, 0, 0, 0.45);
+}
+#ui .kc.face b,
+.kc.face b {
+  font: 900 13px/1 var(--v6-font);
+}
+#ui .kc.face svg,
+.kc.face svg {
+  width: 14px;
+  height: 14px;
+}
+#ui .kc.dpad svg,
+.kc.dpad svg {
+  width: 16px;
+  height: 16px;
+}
+#ui .kc.stick,
+.kc.stick {
+  min-width: 22px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 0 3px #9aa3a6,
+    0 1px 0 rgba(0, 0, 0, 0.45);
+}
 
 /* ---------------------------------------------------------------- the comic layer: floaters (fx.ts) and damage numbers
    (combat/feedback.ts) in Lilita One with a 7 px ink stroke and a hard drop (mockup "Fight"); ui3.css used to force
    them into Barlow, which made the gags read like a spreadsheet */
-.floater{position:fixed;left:0;top:0;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap;z-index:5;
-  font:400 22px/1 var(--v6-comic);letter-spacing:.01em;-webkit-text-stroke:7px #1a1214;paint-order:stroke fill;
-  text-shadow:0 4px 0 #1a1214}
-.floater i{display:block;font-style:normal;transform:rotate(var(--tilt,-6deg));
-  animation:v6-pop .26s cubic-bezier(.3,1.4,.5,1) backwards}
-@keyframes v6-pop{0%{transform:rotate(var(--tilt,-6deg)) scale(.2)}32%{transform:rotate(var(--tilt,-6deg)) scale(1.28)}
-  50%{transform:rotate(var(--tilt,-6deg)) scale(.93)}66%,100%{transform:rotate(var(--tilt,-6deg)) scale(1)}}
-.dmgnum{font-family:var(--v6-comic)!important;font-weight:400!important;font-size:26px!important;color:#fff8ec;
-  -webkit-text-stroke:6px #1a1214!important;paint-order:stroke fill;text-shadow:0 3px 0 #1a1214}
-.dmgnum.crit{color:#ffe14a;font-size:30px!important}
-@media (prefers-reduced-motion:reduce){.floater i{animation:none}}
+.floater {
+  position: fixed;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  white-space: nowrap;
+  z-index: 5;
+  font: 400 22px/1 var(--v6-comic);
+  letter-spacing: 0.01em;
+  -webkit-text-stroke: 7px #1a1214;
+  paint-order: stroke fill;
+  text-shadow: 0 4px 0 #1a1214;
+}
+.floater i {
+  display: block;
+  font-style: normal;
+  transform: rotate(var(--tilt, -6deg));
+  animation: v6-pop 0.26s cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
+}
+@keyframes v6-pop {
+  0% {
+    transform: rotate(var(--tilt, -6deg)) scale(0.2);
+  }
+  32% {
+    transform: rotate(var(--tilt, -6deg)) scale(1.28);
+  }
+  50% {
+    transform: rotate(var(--tilt, -6deg)) scale(0.93);
+  }
+  66%,
+  100% {
+    transform: rotate(var(--tilt, -6deg)) scale(1);
+  }
+}
+.dmgnum {
+  font-family: var(--v6-comic) !important;
+  font-weight: 400 !important;
+  font-size: 26px !important;
+  color: #fff8ec;
+  -webkit-text-stroke: 6px #1a1214 !important;
+  paint-order: stroke fill;
+  text-shadow: 0 3px 0 #1a1214;
+}
+.dmgnum.crit {
+  color: #ffe14a;
+  font-size: 30px !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .floater i {
+    animation: none;
+  }
+}

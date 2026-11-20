@@ -25,8 +25,15 @@ export type TriggerResult = "shot" | "dryPull" | "dryHeld" | "none";
  *  one burst of `burst` rounds at its interval then rests burstGap; holding never repeats them. A pull made up to
  *  `buffer` before the gun is ready fires when it becomes ready. */
 export function triggerStep(
-  gun: TriggerGun, st: TriggerState, held: boolean, pressed: boolean, loaded: boolean, ready: boolean, dt: number,
-  now: number, buffer = PULL_BUFFER,
+  gun: TriggerGun,
+  st: TriggerState,
+  held: boolean,
+  pressed: boolean,
+  loaded: boolean,
+  ready: boolean,
+  dt: number,
+  now: number,
+  buffer = PULL_BUFFER,
 ): TriggerResult {
   // recorded against the clock, so a step that never reaches the trigger leaves no stale pull
   if (pressed) st.pullAt = now;

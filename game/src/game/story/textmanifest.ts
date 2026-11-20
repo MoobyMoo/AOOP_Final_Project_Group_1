@@ -25,8 +25,16 @@ export function textCorpus() {
   const blocks: { id: string; lines: readonly string[] }[] = [];
   function add(id: string, source: string, text: string, kind: string, speaker: string, optional = false) {
     entries.push({
-      id, source, text, kind, speaker, optional, audience: "player", trigger: id,
-      delivery: kind === "dialogue" ? "paged" : optional ? "on-demand" : "required", substitutions: {},
+      id,
+      source,
+      text,
+      kind,
+      speaker,
+      optional,
+      audience: "player",
+      trigger: id,
+      delivery: kind === "dialogue" ? "paged" : optional ? "on-demand" : "required",
+      substitutions: {},
     });
   }
   function pages(id: string, source: string, lines: readonly string[], speaker: string) {

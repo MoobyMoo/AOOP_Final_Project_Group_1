@@ -6,7 +6,7 @@
 // Scaled layers (.ui-ref) are sized to innerWidth / s by innerHeight / s and transformed by s, so CSS inside them
 // anchors to edges and the centre in reference pixels. World-anchored elements convert screen px with toRef().
 let s = 1;
-export function computeScale(w = innerWidth, h = innerHeight) {
+function computeScale(w = innerWidth, h = innerHeight) {
   const base = w / h >= 16 / 9 ? h / 1080 : w / 1920;
   return Math.min(Math.max(base, 0.75), w / 1680, 3);
 }

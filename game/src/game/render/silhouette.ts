@@ -29,18 +29,24 @@ material.toneMapped = false;
 material.onBeforeCompile = (sh) => {
   sh.uniforms.uSilCell = uCell;
   // nearer along the view ray: the screen position does not move
-  sh.vertexShader = sh.vertexShader.replace("#include <project_vertex>", `#include <project_vertex>
+  sh.vertexShader = sh.vertexShader.replace(
+    "#include <project_vertex>",
+    `#include <project_vertex>
   mvPosition.xyz *= 1.0 - ${NEARER_U.toFixed(2)} / max(length(mvPosition.xyz), 1.0);
-  gl_Position = projectionMatrix * mvPosition;`);
+  gl_Position = projectionMatrix * mvPosition;`,
+  );
   sh.fragmentShader = sh.fragmentShader
     .replace("#include <common>", "#include <common>\nuniform float uSilCell;")
-    .replace("#include <dithering_fragment>", `#include <dithering_fragment>
+    .replace(
+      "#include <dithering_fragment>",
+      `#include <dithering_fragment>
   float silRim = 1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition)));
   float silFill = mix(${FILL.inside.toFixed(2)}, ${FILL.outline.toFixed(2)}, smoothstep(0.35, 0.8, silRim));
   vec2 silCell = mod(floor(gl_FragCoord.xy / uSilCell), 2.0);
   float silThreshold = (silCell.x * 2.0 + silCell.y * 3.0 - silCell.x * silCell.y * 4.0 + 0.5) / 4.0; // 2x2 ordered
   if (silFill < silThreshold) discard;
-  gl_FragColor = vec4(diffuse * mix(0.8, 1.25, silRim), 1.0);`);
+  gl_FragColor = vec4(diffuse * mix(0.8, 1.25, silRim), 1.0);`,
+    );
 };
 material.customProgramCacheKey = () => "herosil1";
 

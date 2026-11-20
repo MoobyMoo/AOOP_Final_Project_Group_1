@@ -198,7 +198,9 @@ const back = `${g0.out.toFixed(1)} -> ${g1.out.toFixed(1)} u out`;
 log(g1.out < g0.out - 0.5, "rip: let go, the current pushes you back", back);
 
 // ---------------------------------------------------------------- the anchored ship
-await p.evaluate(() => { window.__G.stamina = 100; });
+await p.evaluate(() => {
+  window.__G.stamina = 100;
+});
 await tp(-86, 112.4);
 await wait(500);
 let closest = 99;
@@ -264,7 +266,10 @@ const st = raid?.settlement;
 const settled = st?.reason === "bonked" && st?.kept >= 2 && st?.lost >= 1;
 log(settled, "sea: settled like any bonk (the pouch kept, the loose item lost)", JSON.stringify(st));
 const slipText = () => [...document.querySelectorAll(".how")].map((e) => e.textContent).join("|");
-const slip = await p.waitForFunction(slipText, null, { timeout: 20000 }).then((h) => h.jsonValue()).catch(() => "");
+const slip = await p
+  .waitForFunction(slipText, null, { timeout: 20000 })
+  .then((h) => h.jsonValue())
+  .catch(() => "");
 log(/Swept out to sea/.test(slip), "sea: the payout slip says Swept out to sea", JSON.stringify(slip));
 await shot("sea_04_slip");
 log(errs.length === 0, "no page errors", errs.slice(0, 3).join(" | "));

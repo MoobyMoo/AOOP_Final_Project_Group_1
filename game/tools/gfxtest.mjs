@@ -88,14 +88,17 @@ await page.click('.set3 button[data-g="bloom"]');
 await page.waitForTimeout(200);
 const custom = await state();
 log(custom.preset === "custom" && custom.bloom, "turning Bloom on makes the choice Custom");
-log(await page.locator('.set3 button[role="radio"][disabled]').count() === 1, "the plate shows Custom");
+log((await page.locator('.set3 button[role="radio"][disabled]').count()) === 1, "the plate shows Custom");
 await page.focus('.set3 input[data-g="renderScale"]');
 await page.keyboard.press("ArrowLeft");
 await page.locator('.set3 input[data-g="renderScale"]').dispatchEvent("change");
 await page.waitForTimeout(300);
 const scaled = await state();
-log(Math.abs(scaled.renderScale - 0.95) < 1e-9 && scaled.width < custom.width, "render scale 95% shrinks the 3D view",
-  `${custom.width} -> ${scaled.width} px`);
+log(
+  Math.abs(scaled.renderScale - 0.95) < 1e-9 && scaled.width < custom.width,
+  "render scale 95% shrinks the 3D view",
+  `${custom.width} -> ${scaled.width} px`,
+);
 await closePlate();
 await open();
 const customAgain = await state();

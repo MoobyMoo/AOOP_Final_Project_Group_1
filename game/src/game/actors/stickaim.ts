@@ -16,18 +16,30 @@ import { prefs } from "../core/prefs";
 import { tuneObject } from "../core/tune";
 import type { Intent } from "../core/input";
 
-export const STICK = tuneObject("stickAim", {
-  reachMin: 0.12, reachMax: 0.34, reachAds: 0.44, turn: 18, hold: 0.4, assistDeg: 9, assistPull: 0.6, assistRange: 22,
-}, {
-  reachMin: { min: 0.02, max: 0.4, step: 0.01, label: "reach at small tilt (x screen height)" },
-  reachMax: { min: 0.1, max: 0.5, step: 0.01, label: "reach at full tilt" },
-  reachAds: { min: 0.1, max: 0.6, step: 0.01, label: "reach at full tilt, aiming" },
-  turn: { min: 4, max: 60, step: 1, label: "cursor ease rate (/s at sensitivity 1)" },
-  hold: { min: 0, max: 2, step: 0.05, label: "aim hold after release (s)" },
-  assistDeg: { min: 0, max: 25, step: 0.5, label: "assist cone (deg)" },
-  assistPull: { min: 0, max: 1, step: 0.05, label: "assist pull share" },
-  assistRange: { min: 4, max: 40, step: 1, label: "assist range (u)" },
-}, { note: "controller aim (actors/stickaim.ts)" });
+const STICK = tuneObject(
+  "stickAim",
+  {
+    reachMin: 0.12,
+    reachMax: 0.34,
+    reachAds: 0.44,
+    turn: 18,
+    hold: 0.4,
+    assistDeg: 9,
+    assistPull: 0.6,
+    assistRange: 22,
+  },
+  {
+    reachMin: { min: 0.02, max: 0.4, step: 0.01, label: "reach at small tilt (x screen height)" },
+    reachMax: { min: 0.1, max: 0.5, step: 0.01, label: "reach at full tilt" },
+    reachAds: { min: 0.1, max: 0.6, step: 0.01, label: "reach at full tilt, aiming" },
+    turn: { min: 4, max: 60, step: 1, label: "cursor ease rate (/s at sensitivity 1)" },
+    hold: { min: 0, max: 2, step: 0.05, label: "aim hold after release (s)" },
+    assistDeg: { min: 0, max: 25, step: 0.5, label: "assist cone (deg)" },
+    assistPull: { min: 0, max: 1, step: 0.05, label: "assist pull share" },
+    assistRange: { min: 4, max: 40, step: 1, label: "assist range (u)" },
+  },
+  { note: "controller aim (actors/stickaim.ts)" },
+);
 
 const scratch = new THREE.Vector3();
 const out = { x: 0, y: 0 };
@@ -46,14 +58,18 @@ function screenOf(x: number, y: number, z: number) {
 /** pull the target angle and reach toward the enemy nearest the stick's line */
 function assist(hx: number, hy: number, ang: number, reach: number, H: number, W: number) {
   const cone = (STICK.assistDeg * Math.PI) / 180;
-  let best = cone, bx = 0, by = 0;
+  let best = cone,
+    bx = 0,
+    by = 0;
   for (const e of G.enemies) {
     if (e.down || !e.active) continue;
-    const dx = e.p.x - G.pp.x, dz = e.p.z - G.pp.z;
+    const dx = e.p.x - G.pp.x,
+      dz = e.p.z - G.pp.z;
     if (dx * dx + dz * dz > STICK.assistRange * STICK.assistRange) continue;
     const s = screenOf(e.p.x, e.p.y + 1, e.p.z);
     if (s.z > 1 || Math.abs(s.x) > 1 || Math.abs(s.y) > 1) continue;
-    const ex = (s.x * 0.5 + 0.5) * W - hx, ey = (-s.y * 0.5 + 0.5) * H - hy;
+    const ex = (s.x * 0.5 + 0.5) * W - hx,
+      ey = (-s.y * 0.5 + 0.5) * H - hy;
     const d = Math.abs(angDiff(Math.atan2(ey, ex), ang));
     if (d < best) {
       best = d;
@@ -71,14 +87,17 @@ function assist(hx: number, hy: number, ang: number, reach: number, H: number, W
 export function resolveStickAim(i: Intent, dt: number) {
   const s = i.aimStick;
   if (!s) return;
-  const W = innerWidth, H = innerHeight;
+  const W = innerWidth,
+    H = innerHeight;
   const h = screenOf(G.pp.x, G.pp.y + 1, G.pp.z);
-  const hx = (h.x * 0.5 + 0.5) * W, hy = (-h.y * 0.5 + 0.5) * H;
+  const hx = (h.x * 0.5 + 0.5) * W,
+    hy = (-h.y * 0.5 + 0.5) * H;
   if (!cursor.live) {
     // start where the aim already is (the mouse's last point, or the walking direction)
     cursor.live = true;
     const a = screenOf(G.aimPoint.x, G.aimPoint.y, G.aimPoint.z);
-    const ax = (a.x * 0.5 + 0.5) * W - hx, ay = (-a.y * 0.5 + 0.5) * H - hy;
+    const ax = (a.x * 0.5 + 0.5) * W - hx,
+      ay = (-a.y * 0.5 + 0.5) * H - hy;
     cursor.ang = Math.atan2(ay, ax);
     cursor.reach = Math.max(STICK.reachMin * H, Math.min(STICK.reachMax * H, Math.hypot(ax, ay)));
     cursor.tAng = cursor.ang;

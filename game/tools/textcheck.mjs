@@ -21,8 +21,11 @@ async function visit(directory) {
   for (const file of await readdir(directory, { withFileTypes: true })) {
     const path = join(directory, file.name);
     if (file.isDirectory()) await visit(path);
-    else if (/\.(?:ts|css)$/u.test(path) && !/\.(?:test|d)\.ts$/u.test(path)
-      && !/\/(?:textmanifest|guidance-fixtures)\.ts$/u.test(path)) {
+    else if (
+      /\.(?:ts|css)$/u.test(path) &&
+      !/\.(?:test|d)\.ts$/u.test(path) &&
+      !/\/(?:textmanifest|guidance-fixtures)\.ts$/u.test(path)
+    ) {
       sources.push(path);
     }
   }
@@ -36,9 +39,15 @@ for (const path of sources.sort()) {
       if (!/[\p{L}]/u.test(declaration.value) || declaration.value === "none") return;
       entries.push({
         id: `${path}:${declaration.source.start.line}:content`,
-        source: `${path}:${declaration.source.start.line}`, text: declaration.value,
-        audience: "player-candidate", kind: "text", delivery: "unknown", speaker: "system",
-        trigger: declaration.parent.selector, optional: null, substitutions: {},
+        source: `${path}:${declaration.source.start.line}`,
+        text: declaration.value,
+        audience: "player-candidate",
+        kind: "text",
+        delivery: "unknown",
+        speaker: "system",
+        trigger: declaration.parent.selector,
+        optional: null,
+        substitutions: {},
       });
     });
     continue;
@@ -47,7 +56,12 @@ for (const path of sources.sort()) {
   for (const entry of scanned) {
     const local = manifest.filter((item) => item.source.split(":")[0] === path);
     const groups = Object.groupBy(local, (item) => item.id.replace(/\/page\/\d+$/u, ""));
-    const known = Object.values(groups).find((group) => group.map((item) => item.text).join(" ").includes(entry.text));
+    const known = Object.values(groups).find((group) =>
+      group
+        .map((item) => item.text)
+        .join(" ")
+        .includes(entry.text),
+    );
     if (!known) entries.push(entry);
     else for (const item of known) item.source = entry.source;
   }
@@ -60,8 +74,13 @@ for (const block of corpus.blocks) {
   const displayed = normalize(paginate(block.lines).join(" "));
   if (original !== displayed) {
     const entry = manifest.find((item) => item.id === block.id || item.id.startsWith(`${block.id}/page/`));
-    issues.push({ id: block.id, source: entry?.source, text: original, rule: "preservation",
-      detail: `Pagination changed authored text: ${displayed}` });
+    issues.push({
+      id: block.id,
+      source: entry?.source,
+      text: original,
+      rule: "preservation",
+      detail: `Pagination changed authored text: ${displayed}`,
+    });
   }
 }
 // UI v6 phase 2: the budgets for the chrome of the screens it owns (tools/textcheck/chrome.mjs)
@@ -74,7 +93,7 @@ for (const item of allowed) {
   }
 }
 if (flags.has("--render")) {
-  failures.push(...await renderCheck(manifest));
+  failures.push(...(await renderCheck(manifest)));
 }
 // Two lists. Violations are text that breaks a rule (budgets, meta labels, lost paragraphs, render, stale exceptions)
 // and always fail. Coverage is the backlog of candidates nobody has classified yet (delivery, substitutions): it is
@@ -90,6 +109,8 @@ for (const issue of shown) {
   console.log(`  Fix class: ${FIX_CLASS[issue.rule] ?? "Review the failing interaction and its evidence"}`);
 }
 console.log(`textcheck: ${entries.length} entries, ${sources.length} files, ${violations.length} violations`);
-console.log(`coverage backlog: ${coverage.length} unclassified candidates (listed in ${join(output, "textcheck.json")};`
-  + ` fails with --coverage)`);
+console.log(
+  `coverage backlog: ${coverage.length} unclassified candidates (listed in ${join(output, "textcheck.json")};` +
+    ` fails with --coverage)`,
+);
 process.exitCode = shown.length ? 1 : 0;

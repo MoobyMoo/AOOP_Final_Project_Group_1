@@ -18,7 +18,7 @@ import { SWIM, SWIM_RANGES } from "./swim-data";
 
 tuneObject("swim", SWIM, SWIM_RANGES, { note: "the sea: wading, swimming, drowning, the rip (actors/swim-data.ts)" });
 
-export type WaterState = "dry" | "wade" | "swim";
+type WaterState = "dry" | "wade" | "swim";
 /** someone who can be in the water: the fields the sea reads and changes (the hero's G has them all) */
 export type Swimmer = {
   pp: { x: number; y: number; z: number };
@@ -59,15 +59,34 @@ export type SwimEvents = {
 };
 
 export function createSwimState(): SwimState {
-  return { state: "dry", depth: 0, out: 0, drowning: false, drownT: 0, hinted: false, lost: false, gaspT: 0, glubT: 0,
-    wakeT: 0 };
+  return {
+    state: "dry",
+    depth: 0,
+    out: 0,
+    drowning: false,
+    drownT: 0,
+    hinted: false,
+    lost: false,
+    gaspT: 0,
+    glubT: 0,
+    wakeT: 0,
+  };
 }
 export function resetSwim(s: SwimState) {
   Object.assign(s, createSwimState());
 }
 export function createSwimEvents(): SwimEvents {
-  return { entered: false, left: false, breathless: false, hint: false, damage: 0, drowned: false, glub: false,
-    gasp: false, wake: 0 };
+  return {
+    entered: false,
+    left: false,
+    breathless: false,
+    hint: false,
+    damage: 0,
+    drowned: false,
+    glub: false,
+    gasp: false,
+    wake: 0,
+  };
 }
 function clearEvents(e: SwimEvents) {
   e.entered = false;

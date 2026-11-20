@@ -9,54 +9,75 @@ import { G } from "../core/state";
 import { gunReload, gunDry, type GunSound } from "../core/audio";
 import type { GunDef } from "./weapons";
 
-export type ReloadEvent = "start" | "round" | "done" | "cancel" | "dry" | "empty";
-const listeners = new Set<(e: ReloadEvent) => void>();
-/** subscribe to reload events (the HUD); returns an unsubscribe function */
-export function onReload(fn: (e: ReloadEvent) => void) { listeners.add(fn); return () => listeners.delete(fn); }
-const emit = (e: ReloadEvent) => { for (const f of listeners) f(e); };
-
-let elapsed = 0, need = 0, inserted = 0, mode: GunDef["reloadMode"] = "mag", lastDry = -1, snd: GunSound = { set: "pistol", gain: 1, tail: 1 };
+let elapsed = 0,
+  need = 0,
+  inserted = 0,
+  mode: GunDef["reloadMode"] = "mag",
+  lastDry = -1,
+  snd: GunSound = { set: "pistol", gain: 1, tail: 1 };
 /** reload-speed gain from gear or skills later (Duckov: time / (1 + gain)); 0 today */
 const speedGain = () => 0;
 
-export const reloading = () => G.reloadT >= 0;
 /** start a reload if the gun is not full and the reserve has rounds; returns true if it started */
 export function startReload(gun: GunDef): boolean {
   if (G.reloadT >= 0 || G.mag >= G.magSize || G.ammo <= 0 || G.useItem) return false;
-  mode = gun.reloadMode; need = Math.min(G.magSize - G.mag, G.ammo); inserted = 0; elapsed = 0;
+  mode = gun.reloadMode;
+  need = Math.min(G.magSize - G.mag, G.ammo);
+  inserted = 0;
+  elapsed = 0;
   G.reloadTime = (mode === "round" ? need * gun.perRound : gun.reload) / (1 + speedGain());
-  G.reloadT = 0; snd = gun.sound; gunReload(snd, "open"); emit("start"); // the class's reload sounds (core/audio.ts GUN_KITS)
+  G.reloadT = 0;
+  snd = gun.sound;
+  gunReload(snd, "open"); // the class's reload sounds (core/audio.ts GUN_KITS)
   return true;
 }
 /** stop a reload (dash, briefcase, heal, death). "round" mode keeps the rounds already inserted */
 export function cancelReload() {
   if (G.reloadT < 0) return;
-  G.reloadT = -1; emit("cancel");
+  G.reloadT = -1;
 }
 export function updateReload(dt: number) {
   if (G.reloadT < 0) return;
-  const before = elapsed; elapsed += dt;
-  const T = G.reloadTime, k0 = before / T, k1 = elapsed / T;
+  const before = elapsed;
+  elapsed += dt;
+  const T = G.reloadTime,
+    k0 = before / T,
+    k1 = elapsed / T;
   if (mode === "mag") {
     if (k0 < 0.15 && k1 >= 0.15) gunReload(snd, "out");
     if (k0 < 0.65 && k1 >= 0.65) gunReload(snd, "in");
     if (k0 < 0.85 && k1 >= 0.85) gunReload(snd, "close");
-    if (k1 >= 1) { const n = Math.min(G.magSize - G.mag, G.ammo); G.mag += n; G.ammo -= n; G.reloadT = -1; emit("done"); return; }
+    if (k1 >= 1) {
+      const n = Math.min(G.magSize - G.mag, G.ammo);
+      G.mag += n;
+      G.ammo -= n;
+      G.reloadT = -1;
+      return;
+    }
   } else {
     const per = T / Math.max(1, need);
     while (inserted < need && elapsed >= (inserted + 1) * per) {
       if (G.ammo <= 0 || G.mag >= G.magSize) break;
-      G.mag++; G.ammo--; inserted++; gunReload(snd, "round"); emit("round");
+      G.mag++;
+      G.ammo--;
+      inserted++;
+      gunReload(snd, "round");
     }
-    if (inserted >= need || G.ammo <= 0 || G.mag >= G.magSize) { G.reloadT = -1; if (snd.close) gunReload(snd, "close"); emit("done"); return; } // a pump racks after loading
+    if (inserted >= need || G.ammo <= 0 || G.mag >= G.magSize) {
+      G.reloadT = -1;
+      if (snd.close) gunReload(snd, "close");
+      return;
+    } // a pump racks after loading
   }
   G.reloadT = Math.min(0.999, k1);
 }
 /** the trigger on an empty gun: a dry click (at most one per 200 ms) and, on a fresh pull with rounds in reserve, a
  *  reload. click = this attempt should click (a fresh pull, or the first held attempt after the gun ran dry) */
 export function emptyTrigger(gun: GunDef, click: boolean, fresh: boolean): boolean {
-  if (click && G.time - lastDry >= 0.2) { lastDry = G.time; gunDry(gun.sound); emit("dry"); }
+  if (click && G.time - lastDry >= 0.2) {
+    lastDry = G.time;
+    gunDry(gun.sound);
+  }
   if (G.ammo > 0) return fresh && startReload(gun);
-  if (fresh) emit("empty");
   return false;
 }

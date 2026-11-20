@@ -161,7 +161,8 @@ export const BOSS_VOICE: { gap: number; override: readonly BossBark[] } = {
 };
 
 /** the Hired Guns' lines (STORY_BIBLE: "We're already behind you"); the first to arrive speaks. Four words or fewer,
- *  like his barks (Fable's hunt review 2026-11-20: the five-word first-sighting line ran long and slid under the bar) */
+ *  like his barks (Fable's hunt review 2026-11-20: the five-word first-sighting line ran long and slid under the
+ *  bar) */
 export const HIRED_LINES = {
   arrive: ["We're already behind you."],
   /** the first time one of them sees you (story/raid.ts) */

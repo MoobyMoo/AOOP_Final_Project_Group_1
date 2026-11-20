@@ -20,8 +20,13 @@ const hit = new THREE.Vector3();
 
 /** writes the half extents (light-space x and y) into `out`, never larger than `full`; false if a corner ray misses
  *  the receiver planes (then `out` is `full`) */
-export function fitShadowBox(cam: THREE.Camera, focus: THREE.Vector3, sunDir: THREE.Vector3,
-  full: { x: number; y: number }, out: { x: number; y: number }): boolean {
+export function fitShadowBox(
+  cam: THREE.Camera,
+  focus: THREE.Vector3,
+  sunDir: THREE.Vector3,
+  full: { x: number; y: number },
+  out: { x: number; y: number },
+): boolean {
   out.x = full.x;
   out.y = full.y;
   cam.updateMatrixWorld();

@@ -42,8 +42,8 @@ function stage([sc]) {
   if (sc.boss) {
     const boss = G.enemies.find((e) => e.tag === "plantation-foreman");
     const ring = Array.from({ length: 32 }, (_, i) => ({
-      x: boss.home.x + Math.sin(i * Math.PI / 16) * 11,
-      z: boss.home.z + Math.cos(i * Math.PI / 16) * 11,
+      x: boss.home.x + Math.sin((i * Math.PI) / 16) * 11,
+      z: boss.home.z + Math.cos((i * Math.PI) / 16) * 11,
     }));
     const p = ring.find((pt) => g.walkable(pt.x, pt.z) && g.los(pt.x, pt.z, boss.p.x, boss.p.z));
     g.tp(p.x, p.z);
@@ -86,7 +86,7 @@ function bossOnScreen() {
   const v = b.p.clone();
   v.y += 1;
   v.project(G.stage.camera);
-  return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight];
+  return [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight];
 }
 /** in the page: everything the row reports */
 function collect() {
@@ -117,8 +117,11 @@ function collect() {
       geometries: r.info.memory.geometries,
     },
     scene: { meshes, visible, casters },
-    shadow: { map: sh.mapSize.x, radius: sh.radius,
-      box: [+(sh.camera.right * 2).toFixed(1), +(sh.camera.top * 2).toFixed(1)] },
+    shadow: {
+      map: sh.mapSize.x,
+      radius: sh.radius,
+      box: [+(sh.camera.right * 2).toFixed(1), +(sh.camera.top * 2).toFixed(1)],
+    },
     px: [r.domElement.width, r.domElement.height],
     dpr: r.getPixelRatio(),
     preset: window.__perf.gfxState?.preset ?? "n/a",
@@ -158,26 +161,52 @@ function summarise(key, raw, gpuName, load, errors) {
   const js = f.sim.map((s, i) => s + f.prep[i] + f.submit[i]);
   const steps = Math.max(1, sum(f.steps));
   const g = raw.gp;
-  const gpuMs = !g.available ? null : {
-    shadow: +g.shadow.toFixed(2), scene: +g.scene.toFixed(2), post: +g.post.toFixed(2),
-    total: +(g.shadow + g.scene + g.post).toFixed(2), p95: quantile(g.samples, 0.95),
-  };
+  const gpuMs = !g.available
+    ? null
+    : {
+        shadow: +g.shadow.toFixed(2),
+        scene: +g.scene.toFixed(2),
+        post: +g.post.toFixed(2),
+        total: +(g.shadow + g.scene + g.post).toFixed(2),
+        p95: quantile(g.samples, 0.95),
+      };
   return {
-    scene: key, name: SCENES[key].name, gpu: gpuName, load, frames: f.dt.length,
-    median: quantile(dt, 0.5), p95: quantile(dt, 0.95), p99: quantile(dt, 0.99),
+    scene: key,
+    name: SCENES[key].name,
+    gpu: gpuName,
+    load,
+    frames: f.dt.length,
+    median: quantile(dt, 0.5),
+    p95: quantile(dt, 0.95),
+    p99: quantile(dt, 0.99),
     over33: dt.filter((x) => x > 33.4).length,
     ...hitches(dt),
     cpu: {
-      sim: quantile(f.sim, 0.5), ai: quantile(f.ai, 0.5), prep: quantile(f.prep, 0.5), submit: quantile(f.submit, 0.5),
-      js: quantile(js, 0.5), jsP95: quantile(js, 0.95),
-      simPerStep: +(sum(f.sim) / steps).toFixed(2), aiPerStep: +(sum(f.ai) / steps).toFixed(2),
+      sim: quantile(f.sim, 0.5),
+      ai: quantile(f.ai, 0.5),
+      prep: quantile(f.prep, 0.5),
+      submit: quantile(f.submit, 0.5),
+      js: quantile(js, 0.5),
+      jsP95: quantile(js, 0.95),
+      simPerStep: +(sum(f.sim) / steps).toFixed(2),
+      aiPerStep: +(sum(f.ai) / steps).toFixed(2),
       stepsPerFrame: +(sum(f.steps) / Math.max(1, f.dt.length)).toFixed(2),
     },
     gpuMs,
-    calls: quantile(raw.calls, 0.5), callsP95: quantile(raw.calls, 0.95), callsMax: Math.max(...raw.calls),
-    tris: quantile(raw.tris, 0.5), shadowCalls: quantile(raw.shCalls, 0.5),
-    ...raw.info, ...raw.scene, shadow: raw.shadow, px: raw.px, dpr: raw.dpr, preset: raw.preset, cull: raw.cull,
-    active: raw.active, errors,
+    calls: quantile(raw.calls, 0.5),
+    callsP95: quantile(raw.calls, 0.95),
+    callsMax: Math.max(...raw.calls),
+    tris: quantile(raw.tris, 0.5),
+    shadowCalls: quantile(raw.shCalls, 0.5),
+    ...raw.info,
+    ...raw.scene,
+    shadow: raw.shadow,
+    px: raw.px,
+    dpr: raw.dpr,
+    preset: raw.preset,
+    cull: raw.cull,
+    active: raw.active,
+    errors,
   };
 }
 

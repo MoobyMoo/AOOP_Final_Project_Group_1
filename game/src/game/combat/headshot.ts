@@ -11,15 +11,24 @@ import { G, flat, type Enemy } from "../core/state";
 import { HEAD } from "./weapons";
 import { GUN } from "./gunstats";
 
-const ray = new THREE.Ray(), ndc = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), sc = new THREE.Vector3(), hit = new THREE.Vector3();
+const ray = new THREE.Ray(),
+  ndc = new THREE.Vector3(),
+  a = new THREE.Vector3(),
+  b = new THREE.Vector3(),
+  sc = new THREE.Vector3(),
+  hit = new THREE.Vector3();
 /** the head under the cursor this frame (null if none); `point` is its centre */
 export const aimHead = { enemy: null as Enemy | null, point: new THREE.Vector3(), radius: 0 };
 
 /** world centre and radius of an enemy's head target; returns the radius */
 export function headCenter(e: Enemy, out: THREE.Vector3): number {
-  const top = e.rig.sockets.head, bone = (e.rig.sockets as { ears?: THREE.Object3D }).ears?.parent ?? top.parent;
+  const top = e.rig.sockets.head,
+    bone = (e.rig.sockets as { ears?: THREE.Object3D }).ears?.parent ?? top.parent;
   top.getWorldPosition(out);
-  if (bone) { bone.getWorldPosition(a); out.add(a).multiplyScalar(0.5); }
+  if (bone) {
+    bone.getWorldPosition(a);
+    out.add(a).multiplyScalar(0.5);
+  }
   top.getWorldScale(sc);
   return HEAD.radius * sc.y;
 }
@@ -31,13 +40,22 @@ export function updateAimHead(cursor: { x: number; y: number } | null): Enemy | 
   if (!cursor) return null;
   const cam = G.stage.camera;
   ray.origin.setFromMatrixPosition(cam.matrixWorld);
-  ray.direction.copy(ndc.set(cursor.x, cursor.y, 0.5).unproject(cam)).sub(ray.origin).normalize();
+  ray.direction
+    .copy(ndc.set(cursor.x, cursor.y, 0.5).unproject(cam))
+    .sub(ray.origin)
+    .normalize();
   let best = Infinity;
   for (const e of G.enemies) {
     if (e.down || !e.active || flat(e.p, G.pp) > GUN.range + 2) continue;
     const r = headCenter(e, b);
-    const t = ray.distanceSqToPoint(b) <= r * r ? (ray.closestPointToPoint(b, hit), hit.distanceTo(ray.origin)) : Infinity;
-    if (t < best) { best = t; aimHead.enemy = e; aimHead.point.copy(b); aimHead.radius = r; }
+    const t =
+      ray.distanceSqToPoint(b) <= r * r ? (ray.closestPointToPoint(b, hit), hit.distanceTo(ray.origin)) : Infinity;
+    if (t < best) {
+      best = t;
+      aimHead.enemy = e;
+      aimHead.point.copy(b);
+      aimHead.radius = r;
+    }
   }
   return aimHead.enemy;
 }

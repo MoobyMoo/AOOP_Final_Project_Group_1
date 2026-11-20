@@ -17,12 +17,22 @@ export async function checkTypewriter(page) {
         card.click();
         const repeatedClick = card.dataset.page;
         card.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", repeat: true, bubbles: true }));
-        return { initial, completed, repeatedClick, repeatedKey: card.dataset.page,
-          pages: Number(card.dataset.pages), voice: card.dataset.voice };
+        return {
+          initial,
+          completed,
+          repeatedClick,
+          repeatedKey: card.dataset.page,
+          pages: Number(card.dataset.pages),
+          voice: card.dataset.voice,
+        };
       }, giver);
-      if (observation.initial !== "typing" || observation.completed.state !== "done"
-        || observation.completed.page !== "1" || observation.repeatedClick !== "1"
-        || observation.repeatedKey !== "1") {
+      if (
+        observation.initial !== "typing" ||
+        observation.completed.state !== "done" ||
+        observation.completed.page !== "1" ||
+        observation.repeatedClick !== "1" ||
+        observation.repeatedKey !== "1"
+      ) {
         failures.push({ id: `interaction/${giver}`, rule: "reveal-input", detail: JSON.stringify(observation) });
       }
       await page.waitForTimeout(150);
@@ -39,8 +49,11 @@ export async function checkTypewriter(page) {
         window.__ux.mountDialogue(document.querySelector(".panel.npc"), true);
         const card = document.querySelector(".npc3-lines");
         const paragraph = card.querySelector(".npc3-page:not([hidden])");
-        return { state: card.dataset.state, shown: paragraph.querySelector(".tw-on").textContent,
-          expected: paragraph.dataset.text };
+        return {
+          state: card.dataset.state,
+          shown: paragraph.querySelector(".tw-on").textContent,
+          expected: paragraph.dataset.text,
+        };
       });
       if (instant.state === "typing" || instant.shown !== instant.expected) {
         failures.push({ id: `interaction/${giver}`, rule: "instant", detail: JSON.stringify(instant) });
@@ -48,7 +61,9 @@ export async function checkTypewriter(page) {
       measurements.push({ giver, ...observation, advanced, skipped, instant });
     }
   } finally {
-    await page.evaluate(() => { window.__ux.REVEAL.cps = 30; });
+    await page.evaluate(() => {
+      window.__ux.REVEAL.cps = 30;
+    });
     await page.emulateMedia({ reducedMotion: "reduce" });
   }
   return { failures, measurements };

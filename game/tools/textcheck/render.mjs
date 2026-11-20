@@ -2,7 +2,7 @@ import { chromium } from "playwright-core";
 import { rolldown } from "rolldown";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { loadModule } from "../ux-bundle.mjs";
+import { ignoreCss, loadModule } from "../ux-bundle.mjs";
 import { checkStoryReplay } from "./story.mjs";
 import { checkTypewriter } from "./interaction.mjs";
 
@@ -12,13 +12,14 @@ export async function renderCheck(manifest) {
   if (!dist || !base) throw new Error("--render requires DIST, BASE and tools/routed.mjs");
   const output = process.env.UX_OUT ?? "/tmp/bv-astra-ux-checks";
   await mkdir(resolve(dist, "__ux"), { recursive: true });
-  const build = await rolldown({ input: "tools/ux-runtime.ts", platform: "browser" });
+  const build = await rolldown({ input: "tools/ux-runtime.ts", platform: "browser", plugins: [ignoreCss] });
   await build.write({ file: resolve(dist, "__ux/text.mjs"), format: "esm" });
   await build.close();
   const { guidanceFixtures } = await loadModule("src/game/story/guidance-fixtures.ts", "guidance-fixtures");
   const fixture = guidanceFixtures().find((item) => item.id === "sal_roadmap/0/home");
   const browser = await chromium.launch({
-    executablePath: "/usr/bin/chromium", headless: true,
+    executablePath: "/usr/bin/chromium",
+    headless: true,
     args: ["--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist"],
   });
   const page = await browser.newPage({ reducedMotion: "reduce" });
@@ -40,26 +41,36 @@ export async function renderCheck(manifest) {
         const card = document.querySelector(".npc3-lines");
         const bounds = card?.getBoundingClientRect();
         window.__textExposure.push({
-          timestamp: performance.now(), kind, id: card?.dataset.key, text: card?.innerText,
-          state: card?.dataset.state, opacity: card ? getComputedStyle(card).opacity : null,
+          timestamp: performance.now(),
+          kind,
+          id: card?.dataset.key,
+          text: card?.innerText,
+          state: card?.dataset.state,
+          opacity: card ? getComputedStyle(card).opacity : null,
           controlCaptured: !!document.querySelector("#ui > .panel"),
           visible: !!bounds?.width && !!bounds?.height,
         });
       };
       new MutationObserver(() => record("mutation")).observe(document.getElementById("ui"), {
-        subtree: true, childList: true, characterData: true, attributes: true,
+        subtree: true,
+        childList: true,
+        characterData: true,
+        attributes: true,
         attributeFilter: ["class", "style", "hidden", "data-state", "data-page"],
       });
       document.addEventListener("transitionend", () => record("transition-complete"));
       await document.fonts.ready;
     });
     const dialogue = manifest.filter((entry) => entry.kind === "dialogue");
-    for (const [width, height] of [[1280, 720], [1600, 900], [1920, 1080]]) {
+    for (const [width, height] of [
+      [1280, 720],
+      [1600, 900],
+      [1920, 1080],
+    ]) {
       await page.setViewportSize({ width, height });
       for (const entry of dialogue) {
         const measurement = await page.evaluate(async (item) => {
-          const speaker = ["sal", "fence", "radio", "keeper", "barney"].includes(item.speaker)
-            ? item.speaker : "radio";
+          const speaker = ["sal", "fence", "radio", "keeper", "barney"].includes(item.speaker) ? item.speaker : "radio";
           document.querySelector(".npc3-lines").outerHTML = window.__ux.linesHtml(speaker, [item.text], {
             key: item.id,
           });
@@ -73,7 +84,9 @@ export async function renderCheck(manifest) {
           const panel = document.querySelector(".panel.npc");
           const bounds = paragraph.getBoundingClientRect();
           return {
-            id: item.id, lines: lines.size, text: paragraph.textContent,
+            id: item.id,
+            lines: lines.size,
+            text: paragraph.textContent,
             overflow: paragraph.scrollWidth > paragraph.clientWidth + 1,
             visible: bounds.width > 0 && bounds.height > 0 && bounds.top >= 0 && bounds.bottom <= innerHeight,
             panelOverflow: panel.scrollWidth > panel.clientWidth + 1,
@@ -97,8 +110,12 @@ export async function renderCheck(manifest) {
     const events = await page.evaluate(() => window.__textExposure);
     await writeFile(`${output}/text-exposure.json`, JSON.stringify(events, null, 2));
   } catch (error) {
-    failures.push({ id: "render", source: "tools/textcheck/render.mjs", rule: "render-execution",
-      detail: String(error) });
+    failures.push({
+      id: "render",
+      source: "tools/textcheck/render.mjs",
+      rule: "render-execution",
+      detail: String(error),
+    });
   } finally {
     await writeFile(`${output}/text-render.json`, JSON.stringify({ measurements, failures }, null, 2));
     await browser.close();

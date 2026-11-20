@@ -82,7 +82,7 @@ function nearestEnemyOnScreen() {
   const v = best.p.clone();
   v.y += 1;
   v.project(G.stage.camera);
-  return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight];
+  return [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight];
 }
 async function firstFight(page) {
   await page.evaluate(([x, z]) => {

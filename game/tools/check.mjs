@@ -15,15 +15,12 @@ const RUN = mkdtempSync(join(tmpdir(), "bv-check-"));
 const DIST = join(RUN, "dist");
 mkdirSync(join(RUN, "logs"));
 
-// package.json scripts that are not node self-tests, and why
-const NOT_SELF_TESTS = {
-  "test:nextstep":
-    "a browser suite; broken on master since rolldown 1.2 dropped CSS bundling (research/code-health/AUDIT.md)",
-};
+// package.json test scripts that need the build, so they run in the browser lane after it
+const BROWSER_SCRIPTS = ["test:nextstep"];
 const scripts = JSON.parse(readFileSync("package.json", "utf8")).scripts;
 const selfTests = Object.keys(scripts)
   .filter((name) => /^test:/.test(name) || ["sim", "textcheck"].includes(name))
-  .filter((name) => !(name in NOT_SELF_TESTS));
+  .filter((name) => !BROWSER_SCRIPTS.includes(name));
 
 // the browser suites named in CODE_STANDARDS.md safety net item 2, served from the build through tools/routed.mjs
 const BROWSER_SUITES = ["uitest", "basetest", "questtest", "storyshots", "tutorialtest", "plantcheck", "glitchcheck"];
@@ -53,8 +50,9 @@ const STATIC = [
 ];
 
 const BASELINE = [
+  // record new findings first (prune refuses to run while any are unrecorded), then drop the fixed ones
+  ["eslint-record", "npx", ["eslint", ".", "--suppress-all", "--pass-on-unpruned-suppressions"]],
   ["eslint-prune", "npx", ["eslint", ".", "--prune-suppressions"]],
-  ["eslint-record", "npx", ["eslint", ".", "--suppress-all"]],
   [
     "cycles-record",
     "npx",
@@ -119,6 +117,7 @@ if (process.argv.includes("--update-baselines")) {
         "node",
         ["--import", "./tools/routed.mjs", `tools/${suite}.mjs`, ...(suiteArgs[suite] ?? [])],
       ]);
+      suites.push(...BROWSER_SCRIPTS.map((name) => [name, "npm", ["run", "-s", name]]));
       await lane(suites, 1);
     })();
     await Promise.all([nodeLane, browserLane]);

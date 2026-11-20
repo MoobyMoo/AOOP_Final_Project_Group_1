@@ -51,5 +51,10 @@ export function organic(ctrl: EdgePt[], step = 2.6, wob = 0.55, seed = 1): EdgeP
 /** the same curve for a plain polyline (roads, the creek): Catmull-Rom through the points, sampled every `step` u,
  *  with the two-scale wobble; the points themselves are kept */
 export function spline(pts: readonly Pt[], step = 1, wob = 0.4, seed = 1): Pt[] {
-  return organic(pts.map(([x, z]): EdgePt => [x, z, "jungle"]), step, wob, seed).map(([x, z]): Pt => [x, z]);
+  return organic(
+    pts.map(([x, z]): EdgePt => [x, z, "jungle"]),
+    step,
+    wob,
+    seed,
+  ).map(([x, z]): Pt => [x, z]);
 }

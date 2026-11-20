@@ -1,4 +1,5 @@
 # businessman_body: by-eye consistency check (Codex, 2026-11-15)
+
 verdict: pending
 side_faces: image-right
 weapons_match: pending

@@ -13,8 +13,14 @@ function run(name, command, args, timeout = 600000) {
   const start = Date.now();
   const child = spawnSync(command, args, { env: environment, stdio: ["ignore", descriptor, descriptor], timeout });
   closeSync(descriptor);
-  const result = { name, status: child.status, signal: child.signal, error: child.error?.message, log,
-    seconds: Math.round((Date.now() - start) / 1000) };
+  const result = {
+    name,
+    status: child.status,
+    signal: child.signal,
+    error: child.error?.message,
+    log,
+    seconds: Math.round((Date.now() - start) / 1000),
+  };
   results.push(result);
   writeFileSync(`${output}/results.json`, JSON.stringify(results, null, 2));
   console.log(`${child.status === 0 ? "PASS" : "FAIL"} ${name} (${result.seconds}s) ${log}`);
@@ -29,10 +35,22 @@ for (const script of ["test:save", "test:settlement", "test:progression", "test:
 run("guidance", "npm", ["run", "test:guidance"]);
 run("textcheck", "npm", ["run", "textcheck"]);
 if (built) {
-  for (const suite of ["tutorialtest", "storyshots", "questtest", "uitest", "basetest", "economytest",
-    "plantcheck", "nextstepcheck"]) {
-    run(suite, "node", ["--import", "./tools/routed.mjs", `tools/${suite}.mjs`],
-      suite === "nextstepcheck" ? 3600000 : 600000);
+  for (const suite of [
+    "tutorialtest",
+    "storyshots",
+    "questtest",
+    "uitest",
+    "basetest",
+    "economytest",
+    "plantcheck",
+    "nextstepcheck",
+  ]) {
+    run(
+      suite,
+      "node",
+      ["--import", "./tools/routed.mjs", `tools/${suite}.mjs`],
+      suite === "nextstepcheck" ? 3600000 : 600000,
+    );
   }
   run("text-render", "node", ["--import", "./tools/routed.mjs", "tools/textcheck.mjs", "--render"]);
 }

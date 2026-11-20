@@ -5,7 +5,10 @@
 // their last placement (at most a frame old), so nothing reads layout per frame and nothing allocates.
 export type LabelBox = {
   /** screen centre before the shift, and size, in px */
-  x: number; y: number; w: number; h: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
   /** its place in the order labels appeared, so older labels win */
   born: number;
   /** the upward shift in px it wears now (eased, so a label never jumps when the one under it fades) */
@@ -58,7 +61,8 @@ function need(b: LabelBox) {
     let moved = false;
     for (const o of boxes) {
       if (o === b || !o.live || o.born > b.born) continue;
-      const oy = o.y - o.lift, by = b.y - lift;
+      const oy = o.y - o.lift,
+        by = b.y - lift;
       const overlapX = Math.abs(o.x - b.x) < (o.w + b.w) / 2;
       const overlapY = Math.abs(oy - by) < (o.h + b.h) / 2 + GAP;
       if (!overlapX || !overlapY) continue;

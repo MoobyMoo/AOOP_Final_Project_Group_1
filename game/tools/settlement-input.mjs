@@ -2,32 +2,62 @@ import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { systemsPortAllowed } from "./systems-port.mjs";
 import { chromium } from "playwright-core";
+import { CALIBERS } from "../src/game/combat/calibers.ts";
 
 const base = process.env.BASE ?? "http://127.0.0.1:5353";
 const out = process.env.SETTLEMENT_OUT ?? "/tmp/bv-settlement-input";
 assert.ok((process.env.DIST && base === "http://bv.localhost") || systemsPortAllowed(base));
 await mkdir(out, { recursive: true });
-const browser = await chromium.launch({ executablePath: "/usr/bin/chromium", headless: true, args: ["--no-sandbox", "--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist"] });
+const browser = await chromium.launch({
+  executablePath: "/usr/bin/chromium",
+  headless: true,
+  args: ["--no-sandbox", "--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist"],
+});
 const report = { actions: [], ledgers: [], errors: [] };
 const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
 const page = await context.newPage();
-page.on("pageerror", error => report.errors.push(String(error)));
-const state = () => page.evaluate(() => {
-  const game = window.__g.G;
-  return { scene: game.scene, alive: game.alive, x: game.pp.x, z: game.pp.z, hp: game.hp, pack: [...game.pack], extract: { ...game.extract }, save: structuredClone(game.save), pickups: game.pickups.map(pickup => ({ item: pickup.item, x: pickup.p.x, z: pickup.p.z })) };
-});
-async function action(label, run) { await run(); report.actions.push(label); console.log(label); assert.deepEqual(report.errors, []); }
+page.on("pageerror", (error) => report.errors.push(String(error)));
+const state = () =>
+  page.evaluate(() => {
+    const game = window.__g.G;
+    return {
+      scene: game.scene,
+      alive: game.alive,
+      x: game.pp.x,
+      z: game.pp.z,
+      hp: game.hp,
+      pack: [...game.pack],
+      extract: { ...game.extract },
+      save: structuredClone(game.save),
+      pickups: game.pickups.map((pickup) => ({ item: pickup.item, x: pickup.p.x, z: pickup.p.z })),
+    };
+  });
+async function action(label, run) {
+  await run();
+  report.actions.push(label);
+  console.log(label);
+  assert.deepEqual(report.errors, []);
+}
 async function moveTo(x, z, tolerance = 0.65) {
   for (let step = 0; step < 900; step++) {
-    const next = await page.evaluate(({ x, z, tolerance }) => {
-      const { G: game, path } = window.__g;
-      if (game.scene !== "raid" || !game.alive) return { ended: true };
-      if (Math.hypot(game.pp.x - x, game.pp.z - z) < tolerance) return { arrived: true };
-      const route = path(game.pp.x, game.pp.z, x, z);
-      const point = route.find(point => Math.hypot(point.x - game.pp.x, point.z - game.pp.z) > 0.65) ?? { x, z };
-      const dx = point.x - game.pp.x, dz = point.z - game.pp.z, yaw = game.stage.cam.yaw;
-      return { mx: dx * Math.cos(yaw) - dz * Math.sin(yaw), mz: dx * Math.sin(yaw) + dz * Math.cos(yaw), route: route.length };
-    }, { x, z, tolerance });
+    const next = await page.evaluate(
+      ({ x, z, tolerance }) => {
+        const { G: game, path } = window.__g;
+        if (game.scene !== "raid" || !game.alive) return { ended: true };
+        if (Math.hypot(game.pp.x - x, game.pp.z - z) < tolerance) return { arrived: true };
+        const route = path(game.pp.x, game.pp.z, x, z);
+        const point = route.find((point) => Math.hypot(point.x - game.pp.x, point.z - game.pp.z) > 0.65) ?? { x, z };
+        const dx = point.x - game.pp.x,
+          dz = point.z - game.pp.z,
+          yaw = game.stage.cam.yaw;
+        return {
+          mx: dx * Math.cos(yaw) - dz * Math.sin(yaw),
+          mz: dx * Math.sin(yaw) + dz * Math.cos(yaw),
+          route: route.length,
+        };
+      },
+      { x, z, tolerance },
+    );
     if (next.arrived) return;
     assert.ok(!next.ended, `raid ended while walking to ${x},${z}`);
     const keys = [];
@@ -46,11 +76,7 @@ function ledger(record) {
       .flatMap((inst) => {
         const [body, identity] = inst.split("@"),
           type = body.split(/[#~]/)[0],
-          count = Number(
-            body.match(/~([0-9]+)$/)?.[1] ??
-              { ammo45: 8, ammo_rifle: 15, ammo_shell: 6, ammo_sniper: 5, ammo_plasma: 6 }[type] ??
-              1
-          );
+          count = Number(body.match(/~([0-9]+)$/)?.[1] ?? CALIBERS[type]?.stack ?? 1);
         const units = identity.startsWith("units__")
           ? identity.slice(7).split("__")
           : Array.from({ length: count }, (_, index) => `${identity}-u${index}`);
@@ -65,9 +91,19 @@ function ledger(record) {
       record.rounds.before[caliber],
       (record.rounds.after[caliber] ?? 0) +
         (record.rounds.spent[caliber] ?? 0) +
-        (record.rounds.abandoned[caliber] ?? 0)
+        (record.rounds.abandoned[caliber] ?? 0),
     );
-  report.ledgers.push({ id: record.id, reason: record.reason, before: record.before.length, after: record.after.length, consumed: record.consumed.length, abandoned: record.abandoned.length, missing: [], duplicates: [], rounds: record.rounds });
+  report.ledgers.push({
+    id: record.id,
+    reason: record.reason,
+    before: record.before.length,
+    after: record.after.length,
+    consumed: record.consumed.length,
+    abandoned: record.abandoned.length,
+    missing: [],
+    duplicates: [],
+    rounds: record.rounds,
+  });
 }
 async function hatch() {
   await moveTo(-2.5, 93);
@@ -81,23 +117,27 @@ async function hatch() {
 try {
   await page.goto(`${base}/game.html?raid&peace&fresh&post=0&dpr=1&fixdpr=1&ts=2`);
   await page.waitForFunction(() => window.__g?.G.save.activeRaid);
-  const oar = (await state()).pickups.find(pickup => pickup.item.startsWith("oar@"));
+  const oar = (await state()).pickups.find((pickup) => pickup.item.startsWith("oar@"));
   assert.ok(oar);
   await action("Walk to the oar and loot with E", async () => {
-    await moveTo(oar.x, oar.z); await page.keyboard.press("e");
-    await page.waitForFunction(item => window.__g.G.pack.includes(item), oar.item);
+    await moveTo(oar.x, oar.z);
+    await page.keyboard.press("e");
+    await page.waitForFunction((item) => window.__g.G.pack.includes(item), oar.item);
   });
   await action("Drop the owned oar through the inventory", async () => {
     await page.keyboard.press("Tab");
     await page.locator('[data-src="pack:0"]').click();
     await page.locator('[data-act="drop"]').click();
-    await page.keyboard.press("Escape"); await page.waitForTimeout(1800);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(1800);
     assert.ok(!(await state()).pack.includes(oar.item));
   });
   await action("Retake the same item identity from the ground", async () => {
-    const dropped = (await state()).pickups.find(pickup => pickup.item === oar.item); assert.ok(dropped);
-    await moveTo(dropped.x, dropped.z); await page.keyboard.press("e");
-    await page.waitForFunction(item => window.__g.G.pack.includes(item), oar.item);
+    const dropped = (await state()).pickups.find((pickup) => pickup.item === oar.item);
+    assert.ok(dropped);
+    await moveTo(dropped.x, dropped.z);
+    await page.keyboard.press("e");
+    await page.waitForFunction((item) => window.__g.G.pack.includes(item), oar.item);
   });
   await action("Extract through the hatch with inventory open", hatch);
   assert.ok((await state()).save.reserved.includes(oar.item));
@@ -105,7 +145,15 @@ try {
   await context.clearCookies();
   await page.addInitScript(() => {
     if (!sessionStorage.getItem("settlement-death-fixture")) {
-      localStorage.setItem("bv_g1", JSON.stringify({ v: 1, lookDone: true, reserved: ["firstaid", "smoothie", "bandage"], gun: { mag: "att_mag_ext" } }));
+      localStorage.setItem(
+        "bv_g1",
+        JSON.stringify({
+          v: 1,
+          lookDone: true,
+          reserved: ["firstaid", "smoothie", "bandage"],
+          gun: { mag: "att_mag_ext" },
+        }),
+      );
       sessionStorage.setItem("settlement-death-fixture", "1");
     }
   });
@@ -116,11 +164,13 @@ try {
     await page.waitForFunction(() => window.__g.G.scene === "bunker", null, { timeout: 120000 });
     ledger((await state()).save.settlements.at(-1));
   });
-  const corpse = (await state()).save.satchel; assert.ok(corpse?.items.some(inst => inst.startsWith("att_mag_ext@")));
+  const corpse = (await state()).save.satchel;
+  assert.ok(corpse?.items.some((inst) => inst.startsWith("att_mag_ext@")));
   await action("Redeploy, walk to the satchel and recover with real loot clicks", async () => {
     await page.goto(`${base}/game.html?raid&peace&post=0&dpr=1&fixdpr=1&ts=2`);
     await page.waitForFunction(() => window.__g?.G.save.activeRaid);
-    await moveTo(corpse.x, corpse.z, 1.3); await page.keyboard.press("e");
+    await moveTo(corpse.x, corpse.z, 1.3);
+    await page.keyboard.press("e");
     await page.waitForTimeout(3500);
     await page.locator('[data-act="takeall"]').click();
     for (const item of corpse.items) assert.ok((await state()).pack.includes(item), `recovered ${item}`);
@@ -133,7 +183,8 @@ try {
   await page.screenshot({ path: `${out}/recovered.png` });
   report.complete = true;
 } catch (error) {
-  report.failure = String(error); report.state = await state().catch(() => null);
+  report.failure = String(error);
+  report.state = await state().catch(() => null);
   await page.screenshot({ path: `${out}/failure.png` });
   throw error;
 } finally {

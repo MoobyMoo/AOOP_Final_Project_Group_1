@@ -1,8 +1,8 @@
 // The blueprint catalog's markup (build mode, home/basebuild.ts). The first build used to put all fifteen cards, each
-// with its description and bill, on screen at once: about 420 words at minute 7 (research/ux/NEXT_STEP_AND_TEXT_AUDIT.md,
-// review verdict 5). Now one recommended card leads with what it does and its materials as have/need; every other
-// blueprint sits one click below as a compact row (name, price, what stops it). Click a compact row you can't build
-// yet and it takes the top slot, so its bill is never more than a click away.
+// with its description and bill, on screen at once: about 420 words at minute 7
+// (research/ux/NEXT_STEP_AND_TEXT_AUDIT.md, review verdict 5). Now one recommended card leads with what it does and its
+// materials as have/need; every other blueprint sits one click below as a compact row (name, price, what stops it).
+// Click a compact row you can't build yet and it takes the top slot, so its bill is never more than a click away.
 //
 // The recommendation is data, not a hand-kept list: the build the tutorial step or the tracked job asks for, else the
 // plan you pinned, else the first blueprint in catalog order that nothing but bananas or materials holds back.
@@ -20,7 +20,7 @@ const open = (save: SaveV1, def: FacilityDef) => {
 };
 
 /** the blueprint to put first (null when there is nothing left to work toward) */
-export function recommendedBuild(save: SaveV1): string | null {
+function recommendedBuild(save: SaveV1): string | null {
   const q = tutorialStep(save) ?? trackedQuest(save);
   if (q) {
     const items = homeItems(save);
@@ -41,21 +41,27 @@ function priceHtml(def: FacilityDef, free: boolean) {
 }
 /** what a card says about itself: ready, how many built, or what stops it */
 function statusOf(def: FacilityDef) {
-  const can = canBuild(G.save, def.id), n = builtCount(G.save.base, def.id);
+  const can = canBuild(G.save, def.id),
+    n = builtCount(G.save.base, def.id);
   if (can.ok) return def.maxCount > 1 ? `${n} of ${def.maxCount} built` : "Ready to place";
   return can.reason;
 }
 /** the full card: what it does (one line per sentence), its bill against your stash, and the pin for its plan, whose
  *  missing materials get the wrench badge in raids (research/look/vault/PROGRESSION.md section 3) */
 function fullCard(def: FacilityDef, picked: boolean, label: string) {
-  const can = canBuild(G.save, def.id), done = builtCount(G.save.base, def.id) >= def.maxCount;
+  const can = canBuild(G.save, def.id),
+    done = builtCount(G.save.base, def.id) >= def.maxCount;
   const cls = can.ok ? "" : done ? " built" : shortOnly(can.reason) ? " poor" : " locked";
-  const pinned = G.save.base.pin === def.id, unbuilt = !done && !can.free;
+  const pinned = G.save.base.pin === def.id,
+    unbuilt = !done && !can.free;
   const pin = unbuilt
     ? `<button class="bpin${pinned ? " on" : ""}" data-pin="${def.id}" aria-pressed="${pinned}"
       title="Pin: its missing materials get a 🔧 in raids">${pinned ? "🔧 Pinned" : "Pin its materials"}</button>`
     : "";
-  const does = def.does.split(/(?<=\.)\s+/).map((line) => `<small>${line}</small>`).join("");
+  const does = def.does
+    .split(/(?<=\.)\s+/)
+    .map((line) => `<small>${line}</small>`)
+    .join("");
   return `<div class="bcardw blead"><span class="blabel">${label}</span>
     <button class="bcard${cls}${picked ? " on" : ""}" data-b="${def.id}" aria-label="${def.name}">
     <span class="bt"><b>${def.name}</b><span class="bp num">${priceHtml(def, can.free)}</span></span>
@@ -65,7 +71,8 @@ function fullCard(def: FacilityDef, picked: boolean, label: string) {
 }
 /** a compact row: name, price and what stops it */
 function rowCard(def: FacilityDef, picked: boolean) {
-  const can = canBuild(G.save, def.id), done = builtCount(G.save.base, def.id) >= def.maxCount;
+  const can = canBuild(G.save, def.id),
+    done = builtCount(G.save.base, def.id) >= def.maxCount;
   const cls = can.ok ? "" : done ? " built" : shortOnly(can.reason) ? " poor" : " locked";
   return `<div class="bcardw"><button class="bcard brow${cls}${picked ? " on" : ""}" data-b="${def.id}"
     aria-label="${def.name}"><span class="bt"><b>${def.name}</b><span class="bp num">${priceHtml(def, can.free)}</span></span>
@@ -77,8 +84,9 @@ export function catalogHtml(o: { picked: string | null; focus: string | null; mo
   const leadId = o.focus ?? recommendedBuild(G.save);
   const lead = leadId ? defOf(leadId) : undefined;
   // Duckov's selection panel: entries you can take first, the ones you can't afford or haven't unlocked at the end
-  const rest = CATALOG.filter((d) => d !== lead)
-    .sort((a, b) => Number(!canBuild(G.save, a.id).ok) - Number(!canBuild(G.save, b.id).ok));
+  const rest = CATALOG.filter((d) => d !== lead).sort(
+    (a, b) => Number(!canBuild(G.save, a.id).ok) - Number(!canBuild(G.save, b.id).ok),
+  );
   const label = o.focus ? "Blueprint" : "Recommended";
   const leadHtml = lead ? fullCard(lead, o.picked === lead.id, label) : "";
   return `${leadHtml}<details class="bmore"${o.moreOpen ? " open" : ""}>

@@ -1,5 +1,6 @@
 // The NPC dialogue, the job rows and the tracker line. Pure HTML from the save; the vault (story/vault.ts) and the raid
-// (story/raid.ts) show them and handle the clicks; story/typewriter.ts animates the lines; story/joblog.ts is the job log.
+// (story/raid.ts) show them and handle the clicks; story/typewriter.ts animates the lines; story/joblog.ts is the job
+// log.
 //   dialogue  UI v6 (mockup scene "Dialogue", Duckov's DoSubtitle): the giver's lines in a subtitle box at the bottom
 //             centre, paged and typed (every line kept: the audit's G2), your replies as pills under it; on the right
 //             ONE job card (ready, else the one you're on, else the recommended offer) with its current task first, the
@@ -7,7 +8,14 @@
 //   tracker   one line for the HUD from story/guidance.ts: the one thing to do, in the game's voice. Never "Next:"
 import type { SaveV1 } from "../contracts";
 import {
-  TUTORIAL_RECOVERY, jobsOf, qs, rewardText, taskProgress, type NpcId, type QuestDef, type QuestStatus,
+  TUTORIAL_RECOVERY,
+  jobsOf,
+  qs,
+  rewardText,
+  taskProgress,
+  type NpcId,
+  type QuestDef,
+  type QuestStatus,
 } from "../core/quests";
 import { noteOf } from "../loot/storyitems";
 import { countItems } from "../loot/stacks";
@@ -18,10 +26,15 @@ import { paginate } from "./typewriter";
 import { legacyCap } from "../ui/glyphs";
 import "./talk6.css";
 
-export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+export const esc = (s: string) =>
+  s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 /** the side card's strip, by the job's state */
 const STRIP: Record<QuestStatus, string> = {
-  locked: "Job", available: "New job", active: "Your job", ready: "Job done", done: "Done",
+  locked: "Job",
+  available: "New job",
+  active: "Your job",
+  ready: "Job done",
+  done: "Done",
 };
 /** a task's key as a glyph from the live bindings (ui/glyphs.ts) */
 const kbd = (key: string | undefined, ctx: "raid" | "vault" = "vault") => (key ? ` ${legacyCap(key, ctx)}` : "");
@@ -33,11 +46,15 @@ const rawKbd = (key: string | undefined) => (key ? ` <kbd>${esc(key)}</kbd>` : "
  *  of the same lines keeps its place instead of retyping) */
 export function linesHtml(id: NpcId, lines: readonly string[], o: { you?: string; key?: string } = {}) {
   const pages = paginate(lines);
-  const pageHtml = pages.map((text, i) => {
-    const hidden = i ? " hidden" : "";
-    return `<p class="npc3-page" data-text="${esc(text)}"${hidden}><span class="tw-on">${esc(text)}</span>` +
-      `<span class="tw-rest"></span></p>`;
-  }).join("");
+  const pageHtml = pages
+    .map((text, i) => {
+      const hidden = i ? " hidden" : "";
+      return (
+        `<p class="npc3-page" data-text="${esc(text)}"${hidden}><span class="tw-on">${esc(text)}</span>` +
+        `<span class="tw-rest"></span></p>`
+      );
+    })
+    .join("");
   const you = o.you ? `<p class="npc3-you">${esc(o.you)}</p>` : "";
   const many = pages.length > 1;
   const foot = many
@@ -45,8 +62,10 @@ export function linesHtml(id: NpcId, lines: readonly string[], o: { you?: string
       `<button type="button" class="ghost npc3-skip">Skip</button></span>`
     : "";
   const key = esc(o.key ?? pages.join("|").slice(0, 80));
-  return `<div class="npc3-lines" data-voice="${NPCS[id].voice}" data-key="${key}" data-pages="${pages.length}" ` +
-    `data-state="${many ? "done" : "end"}" tabindex="0">${you}${pageHtml}${foot}</div>`;
+  return (
+    `<div class="npc3-lines" data-voice="${NPCS[id].voice}" data-key="${key}" data-pages="${pages.length}" ` +
+    `data-state="${many ? "done" : "end"}" tabindex="0">${you}${pageHtml}${foot}</div>`
+  );
 }
 
 // ---------------------------------------------------------------- job rows
@@ -54,38 +73,51 @@ export function linesHtml(id: NpcId, lines: readonly string[], o: { you?: string
 export function tasksHtml(save: SaveV1, q: QuestDef, items?: readonly string[], pack: readonly string[] = []) {
   const rows = q.tasks.map((t, i) => {
     const p = taskProgress(save, q, i, items);
-    const carried = t.t === "fetch" && q.turnIn === "home" && !p.ok
-      ? countItems(pack, t.item)
-      : 0;
+    const carried = t.t === "fetch" && q.turnIn === "home" && !p.ok ? countItems(pack, t.item) : 0;
     const where = "where" in t && t.where && !p.ok ? `<small>${esc(t.where)}</small>` : "";
     const inPack = carried ? ` <em>+${carried} in your pack</em>` : "";
     const num = p.need > 1 || t.t === "fetch" ? `${p.have}/${p.need}` : "";
-    return `<li class="${p.ok ? "ok" : ""}"><i>${p.ok ? "✔" : "◇"}</i>` +
-      `<span>${esc(t.text)}${kbd(t.key)}${inPack}${where}</span><b class="num">${num}</b></li>`;
+    return (
+      `<li class="${p.ok ? "ok" : ""}"><i>${p.ok ? "✔" : "◇"}</i>` +
+      `<span>${esc(t.text)}${kbd(t.key)}${inPack}${where}</span><b class="num">${num}</b></li>`
+    );
   });
   return `<ul class="q3-tasks">${rows.join("")}</ul>`;
 }
 /** the reward as one line: the bananas big, the rest after them */
 function rewardHtml(q: QuestDef) {
-  const all = q.rewards.map(rewardText), money = all.find((r) => r.startsWith("🍌")), rest = all.filter((r) => r !== money);
+  const all = q.rewards.map(rewardText),
+    money = all.find((r) => r.startsWith("🍌")),
+    rest = all.filter((r) => r !== money);
   const perks = rest.length > 2 ? `${rest.slice(0, 2).join(", ")}, +${rest.length - 2} more` : rest.join(", ");
-  return `<div class="rwd">${money ? `<span class="bunch" aria-hidden="true">🍌</span><b class="num">` +
-    `${esc(money.replace("🍌", "").trim())}</b>` : ""}<span>${esc(perks)}</span></div>`;
+  return `<div class="rwd">${
+    money
+      ? `<span class="bunch" aria-hidden="true">🍌</span><b class="num">` + `${esc(money.replace("🍌", "").trim())}</b>`
+      : ""
+  }<span>${esc(perks)}</span></div>`;
 }
 /** the one current-task line for a job: the same words the tracker uses when it's tracked */
 function nowHtml(g: Guidance) {
   const count = g.count ? `${g.count.have}/${g.count.need}` : "";
   const carried = g.carried ? ` <em>+${g.carried} in pack</em>` : "";
   const where = g.where ? `<span class="where">${esc(g.where)}</span>` : "";
-  return `<div class="obj"><i></i><b>${esc(g.action)}${kbd(g.key)}${carried}</b><span class="cnt num">${count}</span>` +
-    `${where}</div>`;
+  return (
+    `<div class="obj"><i></i><b>${esc(g.action)}${kbd(g.key)}${carried}</b><span class="cnt num">${count}</span>` +
+    `${where}</div>`
+  );
 }
-/** the current task of one job: a tutorial step asks the tutorial (it may be the ride back), any other job its own state */
-const cueFor = (save: SaveV1, q: QuestDef, ctx: GuideCtx): Guidance => (q.tutorial ? guide(save, ctx) : questGuide(save, q, ctx));
+/** the current task of one job: a tutorial step asks the tutorial (it may be the ride back), any other job its own
+ *  state */
+const cueFor = (save: SaveV1, q: QuestDef, ctx: GuideCtx): Guidance =>
+  q.tutorial ? guide(save, ctx) : questGuide(save, q, ctx);
 
 // ---------------------------------------------------------------- the dialogue
 type DialogueOpts = {
-  lines?: string[]; you?: string; extra?: string; items?: readonly string[]; pack?: readonly string[];
+  lines?: string[];
+  you?: string;
+  extra?: string;
+  items?: readonly string[];
+  pack?: readonly string[];
   /** your replies, as pill buttons under the subtitle */
   foot?: string;
   ctx?: GuideCtx;
@@ -110,15 +142,20 @@ function leadOffer(save: SaveV1, jobs: { q: QuestDef; st: QuestStatus }[]) {
  *  thing to do with it */
 function jobCard(save: SaveV1, q: QuestDef, st: QuestStatus, o: DialogueOpts, ctx: GuideCtx) {
   const tracked = qs(save).tracked === q.id;
-  const action = st === "available"
-    ? `<button class="v6-btn pri" data-a="q:accept:${q.id}">Take the job</button>`
-    : st === "ready"
-      ? `<button class="v6-btn pri" data-a="q:turnin:${q.id}">Hand it in</button>`
-      : tracked ? "" : `<button class="v6-btn" data-a="q:track:${q.id}">Track it</button>`;
+  const action =
+    st === "available"
+      ? `<button class="v6-btn pri" data-a="q:accept:${q.id}">Take the job</button>`
+      : st === "ready"
+        ? `<button class="v6-btn pri" data-a="q:turnin:${q.id}">Hand it in</button>`
+        : tracked
+          ? ""
+          : `<button class="v6-btn" data-a="q:track:${q.id}">Track it</button>`;
   const body = st === "available" ? tasksHtml(save, q, o.items, o.pack) : nowHtml(cueFor(save, q, ctx));
   const tag = tracked && st === "active" ? `<small>Tracked</small>` : "";
-  return `<div class="q3-job ${st}"><div class="v6-strip">${STRIP[st]}${tag}</div><div class="jh"><b>${esc(q.title)}</b>` +
-    `</div><div class="gp">${body}${rewardHtml(q)}</div>${action ? `<div class="btnrow">${action}</div>` : ""}</div>`;
+  return (
+    `<div class="q3-job ${st}"><div class="v6-strip">${STRIP[st]}${tag}</div><div class="jh"><b>${esc(q.title)}</b>` +
+    `</div><div class="gp">${body}${rewardHtml(q)}</div>${action ? `<div class="btnrow">${action}</div>` : ""}</div>`
+  );
 }
 /** the dialogue: the subtitle at the bottom, the side card on the right. lines = override (a turn-in's thanks); extra =
  *  NPC-specific rows under the jobs; foot = your replies */
@@ -137,12 +174,15 @@ export function dialogueHtml(id: NpcId, save: SaveV1, o: DialogueOpts = {}) {
     ? `<details class="more q3-more"><summary>More work <span class="num">${rest.length}</span></summary>` +
       `${rest.map((j) => jobCard(save, j.q, j.st, o, ctx)).join("")}</details>`
     : "";
-  const side = lead || more || o.extra
-    ? `<div class="v6-panel talk-side"><div class="who"><span class="npc3-face">${face}</span><b>${esc(npc.name)}</b></div>` +
-      `${lead ? jobCard(save, lead.q, lead.st, o, ctx) : ""}${more}${o.extra ? `<div class="xtra">${o.extra}</div>` : ""}</div>`
-    : "";
-  return `<div class="ui-ref"><div class="talk-sub"><div class="who">${esc(npc.name)}</div>` +
-    `${linesHtml(id, lines, { you: o.you })}${o.foot ? `<div class="replies">${o.foot}</div>` : ""}</div>${side}</div>`;
+  const side =
+    lead || more || o.extra
+      ? `<div class="v6-panel talk-side"><div class="who"><span class="npc3-face">${face}</span><b>${esc(npc.name)}</b></div>` +
+        `${lead ? jobCard(save, lead.q, lead.st, o, ctx) : ""}${more}${o.extra ? `<div class="xtra">${o.extra}</div>` : ""}</div>`
+      : "";
+  return (
+    `<div class="ui-ref"><div class="talk-sub"><div class="who">${esc(npc.name)}</div>` +
+    `${linesHtml(id, lines, { you: o.you })}${o.foot ? `<div class="replies">${o.foot}</div>` : ""}</div>${side}</div>`
+  );
 }
 
 /** what Dial said on the radio in this session's raids, newest first: radio story is deferred, never deleted (G12) */
@@ -165,13 +205,18 @@ export function trackerHtml(save: SaveV1, ctx: GuideCtx) {
   const where = g.where ? `<small class="q3-where">${esc(g.where)}</small>` : "";
   const note = g.purpose.startsWith("plan:") ? "" : planNote(save);
   const plan = note ? `<small class="q3-plan">🔧 ${esc(note)}</small>` : "";
-  return `<span class="q3-dia">◆</span><span class="q3-t" data-purpose="${esc(g.purpose)}" data-target="${esc(g.target)}">` +
-    `<b>${esc(g.title)}</b><span>${esc(g.action)}${rawKbd(g.key)}${count}${carried}</span>${where}${plan}</span>`;
+  return (
+    `<span class="q3-dia">◆</span><span class="q3-t" data-purpose="${esc(g.purpose)}" data-target="${esc(g.target)}">` +
+    `<b>${esc(g.title)}</b><span>${esc(g.action)}${rawKbd(g.key)}${count}${carried}</span>${where}${plan}</span>`
+  );
 }
 
 /** a note's full text for the item tag (read in the loot or Tab screen), one paragraph per chunk */
 export function noteTagHtml(type: string) {
-  const n = noteOf(type); if (!n) return "";
-  const paper = paginate([n.text]).map((t) => `<p>${esc(t)}</p>`).join("");
+  const n = noteOf(type);
+  if (!n) return "";
+  const paper = paginate([n.text])
+    .map((t) => `<p>${esc(t)}</p>`)
+    .join("");
   return `<div class="q3-paper"><h4>${esc(n.title)}</h4>${paper}<small>Found: ${esc(n.where)}</small></div>`;
 }

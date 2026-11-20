@@ -136,7 +136,7 @@ await scene("phase1-telegraphs", async ({ page, shot, until }) => {
     // the charge needs room: the hero waits 8 u in front of him until the lane locks, then sidesteps
     if (m === "charge")
       await page.evaluate(() => {
-        const { G, tp } = window.__g;
+        const { tp } = window.__g;
         const [e] = window.__g.bossBrain();
         tp(e.p.x + Math.sin(e.face) * 8, e.p.z + Math.cos(e.face) * 8);
         window.__hold = true;

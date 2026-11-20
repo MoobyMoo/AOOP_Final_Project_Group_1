@@ -87,8 +87,14 @@ class GpuTimer {
   report() {
     const n = Math.max(1, this.frames);
     const s = this.sums;
-    return { available: this.available, frames: this.frames, shadow: s.shadow / n, scene: s.scene / n, post: s.post / n,
-      samples: this.samples };
+    return {
+      available: this.available,
+      frames: this.frames,
+      shadow: s.shadow / n,
+      scene: s.scene / n,
+      post: s.post / n,
+      samples: this.samples,
+    };
   }
 }
 export const gpu = new GpuTimer();

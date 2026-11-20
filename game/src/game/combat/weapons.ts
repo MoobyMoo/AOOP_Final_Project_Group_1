@@ -3,12 +3,17 @@
 // 10 stamina, 0.5 s cooldown; protection = active action), 2.5 (pain buff 0.5 s, -30% move, 5 stamina), 6.1 (weight
 // states at 25/75/100%), 6.3 (stamina 100, sprint 7/s, recover 20/s after 1.5 s, sprint start >= 20%), Drug.cs /
 // CA_UseItem.cs (heal value + use time, multi-use kits). Survival is owner-approved in core/survival-data.ts.
-import { EQUIP } from "../loot/equipment";
 import { FOODS } from "../core/survival-data";
 import { GUNS, type ReloadMode } from "./guns";
 
+/** max HP each Banana Breakfast (the vault bench's heart upgrade, home/bunker.ts) adds to PLAYER.hp */
+export const HEART_HP = 25;
 export const PLAYER = {
-  hp: 100, speed: 4.6, sprint: 6.6, radius: 0.45, iframesHurt: 0.35,
+  hp: 100,
+  speed: 4.6,
+  sprint: 6.6,
+  radius: 0.45,
+  iframesHurt: 0.35,
   stamina: { max: 100, sprintDrain: 7, recover: 20, delay: 1.5, sprintStart: 20, roll: 10, melee: 8, pain: 5 },
   pain: { time: 0.5, slow: 0.3 },
   /** ROLL CONTRACT: 0.34 s, protects from every enemy damage source (melee swipe, slam ring, charge, boomerang,
@@ -18,28 +23,31 @@ export const PLAYER = {
   roll: { time: 0.34, dist: 3.2, skid: 0.2, skidSpeed: 0.6, cooldown: 0.6, noise: 4, buffer: 0.12 },
   /** weight states (ratio = carried / maxWeight): light <= 0.25 +15%, normal, heavy > 0.75 -40% + louder steps,
    *  overweight > 1 -70% (a crawl, never a freeze: rule 17). Pack slots still cap the count. */
-  // maxWeight 45 = Duckov; Kingpin interval 0.2 = slowest Duckov pistol (heavy .45); noise 20 = Duckov pistol band (BALANCE_RANGES top 10, lead 11-15)
-  maxWeight: 45, weight: { light: 0.25, heavy: 0.75, lightBonus: 0.15, heavySlow: 0.4, overSlow: 0.7 },
+  // maxWeight 45 = Duckov; Kingpin interval 0.2 = slowest Duckov pistol (heavy .45); noise 20 = Duckov pistol band
+  // (BALANCE_RANGES top 10, lead 11-15)
+  maxWeight: 45,
+  weight: { light: 0.25, heavy: 0.75, lightBonus: 0.15, heavySlow: 0.4, overSlow: 0.7 },
 };
 /** CANCEL RULE (G1.5 row 20, POLISH_FINDINGS 12 on Duckov's CA_Reload priorities): a dash cancels a reload, and so do
  *  the briefcase swing (a weapon swap) and using a heal; you can walk and run while reloading, and ordinary hits never
  *  cancel it. A dash also interrupts firing, melee recovery and item use; it never interrupts the 0.1 s melee wind-up.
  *
  *  RELOAD (combat/reload.ts). Two modes: "mag" loads the whole missing amount when the timer completes (one timer for a
- *  top-up and an empty gun, no chamber +1, as in Duckov); "round" inserts one round per perRound seconds and keeps every
- *  completed insert when cancelled (for a future scatter gun). autoReload off by default: pulling the trigger on an
- *  empty gun starts the reload instead, with a dry click limited to one per 200 ms.
- *  Kingpin numbers, chosen on purpose: Duckov's low-tier demo pistol is 13 rounds / 1.1 s / 9 damage, its 8-round
- *  pistols reload in 1.8 s. The Kingpin is our heavy .45: 8 rounds (12 with the extended mag) of 12 damage, so one
- *  magazine (96) sits just under their 13 x 9 = 117, and its 1.2 s reload sits between their two. 1.2 s also matches
- *  the authored gun and arm reload clips (kingpin45.glb "reload", monkey.glb "reload"), so nothing is time-stretched.
+ *  top-up and an empty gun, no chamber +1, as in Duckov); "round" inserts one round per perRound seconds and keeps
+ *  every completed insert when cancelled (for a future scatter gun). autoReload off by default: pulling the trigger on
+ *  an empty gun starts the reload instead, with a dry click limited to one per 200 ms. Kingpin numbers, chosen on
+ *  purpose: Duckov's low-tier demo pistol is 13 rounds / 1.1 s / 9 damage, its 8-round pistols reload in 1.8 s. The
+ *  Kingpin is our heavy .45: 8 rounds (12 with the extended mag) of 12 damage, so one magazine (96) sits just under
+ *  their 13 x 9 = 117, and its 1.2 s reload sits between their two. 1.2 s also matches the authored gun and arm reload
+ *  clips (kingpin45.glb "reload", monkey.glb "reload"), so nothing is time-stretched.
  *
  *  CRITS (G1.5 row 02, POLISH_FINDINGS 3, Duckov's aim-time classification): a shot fired while the cursor is on an
  *  enemy's head target is critical; anything else is a body shot, which only crits through gear perks (perk.crit).
  *  Crit damage = damage x critMult x (1 + gear critDmg bonus), where the bonus is gearStats().critDmg - 1.5 (the
  *  eyepatch's +0.15 makes the Kingpin crit 1.3 x 1.15 = 1.5). Duckov's form is (gun + ammo) x (1 + holder). */
 // The Kingpin is now one row of the arsenal (combat/guns.ts GUNS.kingpin45, the numbers above unchanged). KINGPIN and
-// KINGPIN_HANDLING stay as views of that row for the Kingpin-specific readers (?tune "kingpin" / "gun", the review page).
+// KINGPIN_HANDLING stay as views of that row for the Kingpin-specific readers (?tune "kingpin" / "gun", the review
+// page).
 export const KINGPIN = Object.assign(GUNS.kingpin45, {
   /** what the extended mag attachment (att_mag_ext, +50%) makes it */ extMag: 12,
   /** rounds of .45 a new save starts with */ startAmmo: 24,
@@ -58,10 +66,16 @@ export const KINGPIN = Object.assign(GUNS.kingpin45, {
  *  ADS: adsTime to full aim, adsWalk = walk multiplier while aiming, adsDist = camera lead factor (Duckov
  *  ADSAimDistanceFactor), adsFov = FOV scale at full aim. Every other gun's handling is its class median in guns.ts. */
 export const KINGPIN_HANDLING = GUNS.kingpin45.h;
-export type { ReloadMode } from "./guns";
 import type { GunSound } from "../core/audio";
 /** a gun as the reload loop sees it */
-export type GunDef = { mag: number; reload: number; reloadMode: ReloadMode; perRound: number; autoReload: boolean; /** the class's reload and dry sounds */ sound: GunSound };
+export type GunDef = {
+  mag: number;
+  reload: number;
+  reloadMode: ReloadMode;
+  perRound: number;
+  autoReload: boolean;
+  /** the class's reload and dry sounds */ sound: GunSound;
+};
 /** the head target: a sphere this big (world units at rig scale 1) around the middle of the head (Duckov: 0.42) */
 export const HEAD = { radius: 0.42 };
 /** gear crit-damage bonus on top of the gun's multiplier (gearStats starts critDmg at 1.5) */
@@ -77,14 +91,15 @@ export const ENEMY = {
 };
 export function aimRang(targetX: number, targetZ: number, out: number) {
   const distance = Math.hypot(targetX, targetZ);
-  let lower = 0, upper = Math.min(distance, out);
+  let lower = 0,
+    upper = Math.min(distance, out);
   for (let iteration = 0; iteration < 12; iteration++) {
     const travel = (lower + upper) / 2;
-    if (Math.hypot(travel, Math.sin(travel / out * Math.PI) * 1.6) < distance) lower = travel;
+    if (Math.hypot(travel, Math.sin((travel / out) * Math.PI) * 1.6) < distance) lower = travel;
     else upper = travel;
   }
   const travel = (lower + upper) / 2;
-  const angle = Math.atan2(targetZ, targetX) - Math.atan2(Math.sin(travel / out * Math.PI) * 1.6, travel);
+  const angle = Math.atan2(targetZ, targetX) - Math.atan2(Math.sin((travel / out) * Math.PI) * 1.6, travel);
   return { x: Math.cos(angle), z: Math.sin(angle), travel };
 }
 /** healing items: heal value + use time (Drug.cs / CA_UseItem.cs mechanism); uses > 1 = a multi-use kit */
@@ -92,11 +107,24 @@ export const HEALS: Record<string, { heal: number; time: number; uses?: number; 
   bandage: { heal: 15, time: 1.0, slow: 0.5 },
   smoothie: { heal: 40, time: 2.4, slow: 0.6 },
   firstaid: { heal: 25, time: 1.6, uses: 3, slow: 0.5 },
-  ...Object.fromEntries(Object.entries(FOODS)
-    .filter(([id]) => id !== "smoothie")
-    .map(([id, food]) => [id, { ...food, heal: 0 }])),
+  ...Object.fromEntries(
+    Object.entries(FOODS)
+      .filter(([id]) => id !== "smoothie")
+      .map(([id, food]) => [id, { ...food, heal: 0 }]),
+  ),
 };
+/** the HEALS that restore HP (the rest are foods), best first: the order a raid packs them from the vault
+ *  (core/raid.ts) */
+export const MED_HEALS = ["firstaid", "smoothie", "bandage"] as const;
 /** armor from wearables (helmets), Duckov formula: damage x 2 / (max(0, armor - pen) + 2) */
 export const armorMult = (armor: number, pen = 0) => (armor > 0 ? 2 / (Math.max(0, armor - pen) + 2) : 1);
-/** feedback channels kept separate (rule 8): flash, sound, camera kick, knockback; hit-stop only on melee kills + the stun */
-export const FEEL = { flash: 0.09, shotKick: 0.09, killKick: 0.25, hurtTrauma: 0.5, hitStopKill: 0.05, hitStopStun: 0.08 };
+/** feedback channels kept separate (rule 8): flash, sound, camera kick, knockback; hit-stop only on melee kills + the
+ *  stun */
+export const FEEL = {
+  flash: 0.09,
+  shotKick: 0.09,
+  killKick: 0.25,
+  hurtTrauma: 0.5,
+  hitStopKill: 0.05,
+  hitStopStun: 0.08,
+};

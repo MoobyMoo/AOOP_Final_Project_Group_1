@@ -1,44 +1,210 @@
 /* The Jobs and Notes pages in UI v6 (story/joblog.ts; mockup scene "Jobs"): the list on the left (x60, 480), the picked
    entry on the right (x580, 720), both from y150 to 112.5 above the bottom, under the menu bar. The vault's Tab uses the
    same markup on its .panel.qlog layer; the raid's on the menu page. */
-.jlog6 .jl,.jlog6 .jd{position:absolute;top:150px;bottom:112.5px;display:flex;flex-direction:column}
-.jlog6 .jl{left:60px;width:480px}
-.jlog6 .jd{left:580px;width:720px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.25) transparent}
-.panel.qlog.v6 .scrim{position:absolute;inset:0;background:rgba(6,12,20,.62);pointer-events:auto}
-.jscroll{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.25) transparent}
-.jlog6 .grp{margin-top:12px}
-.jrow{display:grid;grid-template-columns:1fr auto;gap:2px 12px;width:100%;margin-top:4px;padding:10px 12px;border:0;
-  border-radius:10px;background:none;color:#fff;text-align:left;cursor:pointer;font-family:var(--v6-font)}
-.panel.v6 .jrow{font:inherit;padding:10px 12px;border-radius:10px;background:none;color:#fff}
-.jrow:hover{background:rgba(255,255,255,.06)}
-.jrow.on,.panel.v6 .jrow.on{background:rgba(255,255,255,.1);box-shadow:inset 3px 0 0 var(--v6-acc)}
-.jrow:focus-visible{outline:2px solid #fff;outline-offset:-2px}
-.jrow b{font:800 17px/1.3 var(--v6-font)}
-.jrow .sub{font:700 14px/1.3 var(--v6-font);color:var(--v6-mute2)}
-.jrow .sub .tr{color:var(--v6-acc-text)}
-.jrow .c2{grid-row:1/3;grid-column:2;align-self:center;font:800 15px/1 var(--v6-font);color:var(--v6-mute)}
-.jdim{margin:12px;font:700 15px/1.4 var(--v6-font);color:var(--v6-mute2)}
-.jlog6 .ttl{padding:14px 10px 12px}
-.jlog6 .ttl b{display:block;font:800 30px/1.1 var(--v6-font)}
-.jlog6 .from{display:flex;align-items:center;gap:8px;margin-top:8px;font:700 15px/1 var(--v6-font);color:var(--v6-mute)}
-.jlog6 .from img{width:26px;height:26px;border-radius:13px;object-fit:cover}
-.jpill,.panel.v6 .jpill{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border:0;border-radius:8px;
-  background:var(--v6-acc-pale);color:var(--v6-ink);font:800 14px/1 var(--v6-font);white-space:nowrap;cursor:pointer}
-.jpill svg{width:14px;height:14px}
-.jpill.ghost,.panel.v6 .jpill.ghost{background:rgba(255,255,255,.14);color:#fff}
-.jpill:focus-visible{outline:2px solid #fff;outline-offset:2px}
-.jlog6 .v6-strip .jpill{height:24px}
-.jlog6 details.more .say{display:flex;gap:12px;padding:2px 14px 6px;text-align:left}
-.jlog6 details.more .say img{width:34px;height:34px;border-radius:17px;object-fit:cover;flex:none}
-.jlog6 .say .npc3-lines{flex:1}
-.jlog6 .say .npc3-lines p{margin:0 0 6px;font:700 16px/1.45 var(--v6-font);color:#fff}
-.jlog6 .say .npc3-lines p::before,.jlog6 .say .npc3-lines p::after{content:none}
-.jlog6 .say .npc3-foot{display:flex;align-items:center;gap:10px}
-.jlog6 .say .npc3-more{font:700 14px/1 var(--v6-font);color:var(--v6-mute2)}
-.jlog6 .say .npc3-skip{height:24px;padding:0 10px;border:0;border-radius:7px;background:rgba(255,255,255,.14);color:#fff;
-  font:800 14px/24px var(--v6-font);cursor:pointer}
-.jlog6 .replay{padding:0 14px 12px}
+.jlog6 .jl,
+.jlog6 .jd {
+  position: absolute;
+  top: 150px;
+  bottom: 112.5px;
+  display: flex;
+  flex-direction: column;
+}
+.jlog6 .jl {
+  left: 60px;
+  width: 480px;
+}
+.jlog6 .jd {
+  left: 580px;
+  width: 720px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+}
+.panel.qlog.v6 .scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(6, 12, 20, 0.62);
+  pointer-events: auto;
+}
+.jscroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+}
+.jlog6 .grp {
+  margin-top: 12px;
+}
+.jrow {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  width: 100%;
+  margin-top: 4px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: #fff;
+  text-align: left;
+  cursor: pointer;
+  font-family: var(--v6-font);
+}
+.panel.v6 .jrow {
+  font: inherit;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: none;
+  color: #fff;
+}
+.jrow:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+.jrow.on,
+.panel.v6 .jrow.on {
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 3px 0 0 var(--v6-acc);
+}
+.jrow:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+}
+.jrow b {
+  font: 800 17px/1.3 var(--v6-font);
+}
+.jrow .sub {
+  font: 700 14px/1.3 var(--v6-font);
+  color: var(--v6-mute2);
+}
+.jrow .sub .tr {
+  color: var(--v6-acc-text);
+}
+.jrow .c2 {
+  grid-row: 1/3;
+  grid-column: 2;
+  align-self: center;
+  font: 800 15px/1 var(--v6-font);
+  color: var(--v6-mute);
+}
+.jdim {
+  margin: 12px;
+  font: 700 15px/1.4 var(--v6-font);
+  color: var(--v6-mute2);
+}
+.jlog6 .ttl {
+  padding: 14px 10px 12px;
+}
+.jlog6 .ttl b {
+  display: block;
+  font: 800 30px/1.1 var(--v6-font);
+}
+.jlog6 .from {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font: 700 15px/1 var(--v6-font);
+  color: var(--v6-mute);
+}
+.jlog6 .from img {
+  width: 26px;
+  height: 26px;
+  border-radius: 13px;
+  object-fit: cover;
+}
+.jpill,
+.panel.v6 .jpill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--v6-acc-pale);
+  color: var(--v6-ink);
+  font: 800 14px/1 var(--v6-font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.jpill svg {
+  width: 14px;
+  height: 14px;
+}
+.jpill.ghost,
+.panel.v6 .jpill.ghost {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+.jpill:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.jlog6 .v6-strip .jpill {
+  height: 24px;
+}
+.jlog6 details.more .say {
+  display: flex;
+  gap: 12px;
+  padding: 2px 14px 6px;
+  text-align: left;
+}
+.jlog6 details.more .say img {
+  width: 34px;
+  height: 34px;
+  border-radius: 17px;
+  object-fit: cover;
+  flex: none;
+}
+.jlog6 .say .npc3-lines {
+  flex: 1;
+}
+.jlog6 .say .npc3-lines p {
+  margin: 0 0 6px;
+  font: 700 16px/1.45 var(--v6-font);
+  color: #fff;
+}
+.jlog6 .say .npc3-lines p::before,
+.jlog6 .say .npc3-lines p::after {
+  content: none;
+}
+.jlog6 .say .npc3-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.jlog6 .say .npc3-more {
+  font: 700 14px/1 var(--v6-font);
+  color: var(--v6-mute2);
+}
+.jlog6 .say .npc3-skip {
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font: 800 14px/24px var(--v6-font);
+  cursor: pointer;
+}
+.jlog6 .replay {
+  padding: 0 14px 12px;
+}
 /* a note's paper and a plain entry */
-.jlog6 .paper{margin:4px 10px 12px;padding:16px 18px 6px;border-radius:6px;background:#efe3c4;color:#2a2018}
-.jlog6 .paper p{margin:0 0 10px;font:700 17px/1.5 var(--v6-font)}
-.jlog6 .plain{margin:0 10px;font:700 17px/1.5 var(--v6-font);color:#fff}
+.jlog6 .paper {
+  margin: 4px 10px 12px;
+  padding: 16px 18px 6px;
+  border-radius: 6px;
+  background: #efe3c4;
+  color: #2a2018;
+}
+.jlog6 .paper p {
+  margin: 0 0 10px;
+  font: 700 17px/1.5 var(--v6-font);
+}
+.jlog6 .plain {
+  margin: 0 10px;
+  font: 700 17px/1.5 var(--v6-font);
+  color: #fff;
+}

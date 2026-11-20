@@ -71,7 +71,8 @@ export function needsOf(save: SaveV1, item: string, pack: readonly string[] = []
 }
 /** item type -> how many more each source still needs beyond what you own (only the short ones) */
 export function shortfall(save: SaveV1, sources: readonly NeedSource[], pack: readonly string[] = []) {
-  const want = new Map<string, number>(), out: Record<string, number> = {};
+  const want = new Map<string, number>(),
+    out: Record<string, number> = {};
   for (const n of allNeeds(save)) if (sources.includes(n.source)) want.set(n.item, (want.get(n.item) ?? 0) + n.need);
   for (const [item, need] of want) {
     const short = need - owned(save, item, pack).total;

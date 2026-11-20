@@ -33,11 +33,21 @@ const until = async (fn, arg, ms = 8000) => {
 };
 const texts = {};
 /** what guidance a player can read right now: the tracker, the tutorial card, the open panel */
-const visibleText = () => G(() => {
-  const vis = (el) => !!el && getComputedStyle(el).display !== "none" && getComputedStyle(el).opacity !== "0";
-  const pick = (sel) => [...document.querySelectorAll(sel)].filter(vis).map((el) => el.innerText.trim()).join(" | ");
-  return { tracker: pick(".q3-track"), card: pick(".tut3.on"), panel: pick("#ui > .panel"), toast: pick(".h3-toast.on") };
-});
+const visibleText = () =>
+  G(() => {
+    const vis = (el) => !!el && getComputedStyle(el).display !== "none" && getComputedStyle(el).opacity !== "0";
+    const pick = (sel) =>
+      [...document.querySelectorAll(sel)]
+        .filter(vis)
+        .map((el) => el.innerText.trim())
+        .join(" | ");
+    return {
+      tracker: pick(".q3-track"),
+      card: pick(".tut3.on"),
+      panel: pick("#ui > .panel"),
+      toast: pick(".h3-toast.on"),
+    };
+  });
 const shot = async (name, ms = 400) => {
   await wait(ms);
   await p.screenshot({ path: `${SHOTS}/${name}.png` });
@@ -50,14 +60,29 @@ const closePanels = async () => {
     await wait(250);
   }
 };
-const BARNEY = ["barney_legs", "barney_pod", "barney_crate", "barney_note", "barney_fight", "barney_home",
-  "barney_window", "barney_sell", "barney_bench"];
+const BARNEY = [
+  "barney_legs",
+  "barney_pod",
+  "barney_crate",
+  "barney_note",
+  "barney_fight",
+  "barney_home",
+  "barney_window",
+  "barney_sell",
+  "barney_bench",
+];
 const upTo = (id) => BARNEY.slice(0, BARNEY.indexOf(id));
 const VAULT_BASE = { v: 2, next: 3, tokens: {}, levels: {}, items: [{ uid: 1, def: "fence", x: -13, z: -12, r: 0 }] };
 const WITH_SAL = {
-  v: 2, next: 4, tokens: {}, levels: {},
-  items: [{ uid: 1, def: "fence", x: -13, z: -12, r: 0 }, { uid: 2, def: "bench", x: 6, z: -12, r: 0 },
-    { uid: 3, def: "sal", x: 10, z: -12, r: 0 }],
+  v: 2,
+  next: 4,
+  tokens: {},
+  levels: {},
+  items: [
+    { uid: 1, def: "fence", x: -13, z: -12, r: 0 },
+    { uid: 2, def: "bench", x: 6, z: -12, r: 0 },
+    { uid: 3, def: "sal", x: 10, z: -12, r: 0 },
+  ],
 };
 const SEEN_ALL = ["arrive:fence", "arrive:sal", "line:sal-counts"];
 /** load a save fixture: the current save with these fields over it, then the vault or a raid. The fixture is written
@@ -72,14 +97,18 @@ const boot = async (patch, query = "") => {
   });
   const base = pristine;
   await p.goto(`${BASE}/blank`);
-  await G(([s, pt]) => {
-    const quests = { ...s.quests, ...(pt.quests ?? {}) };
-    localStorage.setItem("bv_g1", JSON.stringify({ ...s, lookDone: true, ...pt, quests }));
-  }, [base, patch]);
+  await G(
+    ([s, pt]) => {
+      const quests = { ...s.quests, ...(pt.quests ?? {}) };
+      localStorage.setItem("bv_g1", JSON.stringify({ ...s, lookDone: true, ...pt, quests }));
+    },
+    [base, patch],
+  );
   await p.goto(`${BASE}/game.html?dev${query}`);
   const raid = query.includes("raid");
-  await p.waitForFunction((r) => window.__G?.scene === (r ? "raid" : "bunker") && (r || window.__g?.home), raid,
-    { timeout: 120000 });
+  await p.waitForFunction((r) => window.__G?.scene === (r ? "raid" : "bunker") && (r || window.__g?.home), raid, {
+    timeout: 120000,
+  });
   if (!raid) await until(() => !window.__g.home.arriving(), null, 20000);
   await wait(1500);
 };
@@ -128,12 +157,31 @@ const scene = async (fn) => {
 
 // ---- G12 and G9 and G1: the tutorial raid at the crate step, Dial's echo over the card, a bonk, the receipt, home
 await scene(async () => {
-  await boot({ money: 0, stats: { ...(await G(() => window.__G.save.stats)), extracts: 0 },
-    quests: { intro: true, tutorial: "on", active: ["barney_crate"], tracked: "barney_crate", done: upTo("barney_crate"),
-      unlocks: [], notes: [], seen: [], progress: {} } }, "&raid");
+  await boot(
+    {
+      money: 0,
+      stats: { ...(await G(() => window.__G.save.stats)), extracts: 0 },
+      quests: {
+        intro: true,
+        tutorial: "on",
+        active: ["barney_crate"],
+        tracked: "barney_crate",
+        done: upTo("barney_crate"),
+        unlocks: [],
+        notes: [],
+        seen: [],
+        progress: {},
+      },
+    },
+    "&raid",
+  );
   await wait(2200);
   await shot("g12-raid-echo-and-card", 0);
-  await G(() => { window.__G.hp = 0; window.__G.alive = false; window.__ui.hud.bonkOut(); });
+  await G(() => {
+    window.__G.hp = 0;
+    window.__G.alive = false;
+    window.__ui.hud.bonkOut();
+  });
   await until(() => window.__G.scene === "bunker", null, 20000);
   await shot("g09-receipt-first-bonk", 1500);
   await closePanels();
@@ -142,24 +190,52 @@ await scene(async () => {
 
 // ---- G13: the tutorial note lost (the note step, at home)
 await scene(async () => {
-  await boot({ quests: { intro: true, tutorial: "on", active: ["barney_note"], tracked: "barney_note", done: upTo("barney_note"),
-    unlocks: [], notes: [], seen: [], progress: {} } });
+  await boot({
+    quests: {
+      intro: true,
+      tutorial: "on",
+      active: ["barney_note"],
+      tracked: "barney_note",
+      done: upTo("barney_note"),
+      unlocks: [],
+      notes: [],
+      seen: [],
+      progress: {},
+    },
+  });
   await closePanels();
   await shot("g13-note-lost-home", 800);
 });
 
 // ---- G2: the Fence sale finishes "Cash Is King": Barney's thanks and the workbench pitch
 await scene(async () => {
-  await boot({ money: 0, reserved: ["coconut", "banana"], base: VAULT_BASE,
-    quests: { intro: true, tutorial: "on", active: ["barney_sell"], tracked: "barney_sell", done: upTo("barney_sell"),
-      unlocks: ["npc:fence"], notes: [], seen: ["arrive:fence"], progress: {} } });
+  await boot({
+    money: 0,
+    reserved: ["coconut", "banana"],
+    base: VAULT_BASE,
+    quests: {
+      intro: true,
+      tutorial: "on",
+      active: ["barney_sell"],
+      tracked: "barney_sell",
+      done: upTo("barney_sell"),
+      unlocks: ["npc:fence"],
+      notes: [],
+      seen: ["arrive:fence"],
+      progress: {},
+    },
+  });
   await closePanels();
   await standAt("sell");
   await p.keyboard.press("e");
   await p.waitForSelector('button[data-a="sellAll"]');
   await shot("g13-fence-counter", 300);
   await p.click('button[data-a="sellAll"]');
-  await until(() => /Make It Yours|vault, not a home/.test(document.querySelector(".panel.npc")?.textContent ?? ""), null, 5000);
+  await until(
+    () => /Make It Yours|vault, not a home/.test(document.querySelector(".panel.npc")?.textContent ?? ""),
+    null,
+    5000,
+  );
   await pages("g02-sell-done");
   await closePanels();
   await shot("g02-after-dialogue", 800);
@@ -173,28 +249,66 @@ await scene(async () => {
 
 // ---- G13: nothing to sell at the Fence's step
 await scene(async () => {
-  await boot({ money: 0, reserved: [], base: VAULT_BASE,
-    quests: { intro: true, tutorial: "on", active: ["barney_sell"], tracked: "barney_sell", done: upTo("barney_sell"),
-      unlocks: ["npc:fence"], notes: [], seen: ["arrive:fence"], progress: {} } });
+  await boot({
+    money: 0,
+    reserved: [],
+    base: VAULT_BASE,
+    quests: {
+      intro: true,
+      tutorial: "on",
+      active: ["barney_sell"],
+      tracked: "barney_sell",
+      done: upTo("barney_sell"),
+      unlocks: ["npc:fence"],
+      notes: [],
+      seen: ["arrive:fence"],
+      progress: {},
+    },
+  });
   await closePanels();
   await shot("g13-nothing-to-sell", 800);
 });
 
 // ---- G3 and G4: the tutorial handed off, Sal and the Fence moved in, no job taken
 await scene(async () => {
-  await boot({ money: 40, reserved: [], base: WITH_SAL,
-    quests: { intro: true, tutorial: "done", active: [], tracked: null, done: [...BARNEY],
-      unlocks: ["npc:fence", "npc:sal", "codex:barney"], notes: ["note_barney_welcome"], seen: SEEN_ALL, progress: {} } });
+  await boot({
+    money: 40,
+    reserved: [],
+    base: WITH_SAL,
+    quests: {
+      intro: true,
+      tutorial: "done",
+      active: [],
+      tracked: null,
+      done: [...BARNEY],
+      unlocks: ["npc:fence", "npc:sal", "codex:barney"],
+      notes: ["note_barney_welcome"],
+      seen: SEEN_ALL,
+      progress: {},
+    },
+  });
   await closePanels();
   await shot("g03-handoff-overview", 1500);
 });
 
 // ---- G10 and G11 and G14: Sal with a ready job and more on offer; hand it in; the job log after
 await scene(async () => {
-  await boot({ money: 60, reserved: ["vine_rope", "vine_rope", "vine_rope", "old_gear"], base: WITH_SAL,
-    quests: { intro: true, tutorial: "done", active: ["sal_supplies"], tracked: "sal_supplies",
-      done: [...BARNEY, "sal_roadmap", "sal_office"], unlocks: ["npc:fence", "npc:sal", "codex:barney", "dest:plantation"],
-      notes: [], seen: SEEN_ALL, progress: { "sal_office/0": 1 } } });
+  await boot({
+    money: 60,
+    reserved: ["vine_rope", "vine_rope", "vine_rope", "old_gear"],
+    base: WITH_SAL,
+    quests: {
+      intro: true,
+      tutorial: "done",
+      active: ["sal_supplies"],
+      tracked: "sal_supplies",
+      done: [...BARNEY, "sal_roadmap", "sal_office"],
+      unlocks: ["npc:fence", "npc:sal", "codex:barney", "dest:plantation"],
+      notes: [],
+      seen: SEEN_ALL,
+      progress: { "sal_office/0": 1 },
+    },
+  });
   await closePanels();
   await standAt("sal", 1.2);
   await p.keyboard.press("e");
@@ -215,10 +329,21 @@ await scene(async () => {
 
 // ---- G6: the payroll tracked, then the Fence's job taken
 await scene(async () => {
-  await boot({ money: 60, base: WITH_SAL,
-    quests: { intro: true, tutorial: "skipped", active: ["sal_payroll"], tracked: "sal_payroll",
-      done: ["sal_roadmap"], unlocks: ["npc:fence", "npc:sal", "codex:barney", "dest:plantation"], notes: [],
-      seen: SEEN_ALL, progress: {} } });
+  await boot({
+    money: 60,
+    base: WITH_SAL,
+    quests: {
+      intro: true,
+      tutorial: "skipped",
+      active: ["sal_payroll"],
+      tracked: "sal_payroll",
+      done: ["sal_roadmap"],
+      unlocks: ["npc:fence", "npc:sal", "codex:barney", "dest:plantation"],
+      notes: [],
+      seen: SEEN_ALL,
+      progress: {},
+    },
+  });
   await closePanels();
   await standAt("sell");
   await p.keyboard.press("e");
@@ -233,10 +358,22 @@ await scene(async () => {
 
 // ---- G8: Sal's shelves with no materials; the build screen, then the vault
 await scene(async () => {
-  await boot({ money: 30, reserved: [], base: WITH_SAL,
-    quests: { intro: true, tutorial: "done", active: ["sal_office"], tracked: "sal_office",
-      done: [...BARNEY, "sal_roadmap"], unlocks: ["npc:fence", "npc:sal", "codex:barney", "dest:plantation"],
-      notes: [], seen: SEEN_ALL, progress: { "sal_office/0": 1 } } });
+  await boot({
+    money: 30,
+    reserved: [],
+    base: WITH_SAL,
+    quests: {
+      intro: true,
+      tutorial: "done",
+      active: ["sal_office"],
+      tracked: "sal_office",
+      done: [...BARNEY, "sal_roadmap"],
+      unlocks: ["npc:fence", "npc:sal", "codex:barney", "dest:plantation"],
+      notes: [],
+      seen: SEEN_ALL,
+      progress: { "sal_office/0": 1 },
+    },
+  });
   await closePanels();
   await p.keyboard.press("b");
   await p.waitForSelector(".bld3-cat");
@@ -248,9 +385,24 @@ await scene(async () => {
 
 // ---- G5 and G7: the road map job tracked, in the raid; then the map
 await scene(async () => {
-  await boot({ money: 0, base: WITH_SAL,
-    quests: { intro: true, tutorial: "done", active: ["sal_roadmap"], tracked: "sal_roadmap", done: [...BARNEY],
-      unlocks: ["npc:fence", "npc:sal", "codex:barney"], notes: [], seen: SEEN_ALL, progress: {} } }, "&raid&peace");
+  await boot(
+    {
+      money: 0,
+      base: WITH_SAL,
+      quests: {
+        intro: true,
+        tutorial: "done",
+        active: ["sal_roadmap"],
+        tracked: "sal_roadmap",
+        done: [...BARNEY],
+        unlocks: ["npc:fence", "npc:sal", "codex:barney"],
+        notes: [],
+        seen: SEEN_ALL,
+        progress: {},
+      },
+    },
+    "&raid&peace",
+  );
   await shot("g05-raid-roadmap-tracker", 1500);
   await p.keyboard.press("m");
   await wait(800);
@@ -263,9 +415,21 @@ await scene(async () => {
 
 // ---- the dialogue pages: Sal's first pitch (the roadmap offer), paged
 await scene(async () => {
-  await boot({ money: 40, base: WITH_SAL,
-    quests: { intro: true, tutorial: "done", active: [], tracked: null, done: [...BARNEY],
-      unlocks: ["npc:fence", "npc:sal", "codex:barney"], notes: [], seen: SEEN_ALL, progress: {} } });
+  await boot({
+    money: 40,
+    base: WITH_SAL,
+    quests: {
+      intro: true,
+      tutorial: "done",
+      active: [],
+      tracked: null,
+      done: [...BARNEY],
+      unlocks: ["npc:fence", "npc:sal", "codex:barney"],
+      notes: [],
+      seen: SEEN_ALL,
+      progress: {},
+    },
+  });
   await closePanels();
   await standAt("sal", 1.2);
   await p.keyboard.press("e");

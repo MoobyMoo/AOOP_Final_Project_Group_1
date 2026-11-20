@@ -1,12 +1,10 @@
-// SYSTEMS_PORT L03 and STACKING_PORT.md: compact port limits, not literal Duckov capacities.
+import { CALIBER_IDS, CALIBERS } from "../combat/calibers";
+
+// SYSTEMS_PORT L03 and STACKING_PORT.md: compact port limits, not literal Duckov capacities (combat/calibers.ts).
 // Pickup yields preserve the pre-stacking round economy; capacity must not change loot yield.
-export const AMMO_STACKS: Readonly<Record<string, { pickup: number; limit: number }>> = {
-  ammo45: { pickup: 8, limit: 40 },
-  ammo_rifle: { pickup: 15, limit: 40 },
-  ammo_shell: { pickup: 6, limit: 20 },
-  ammo_sniper: { pickup: 5, limit: 20 },
-  ammo_plasma: { pickup: 6, limit: 20 }
-};
+export const AMMO_STACKS: Readonly<Record<string, { pickup: number; limit: number }>> = Object.fromEntries(
+  CALIBER_IDS.map((id) => [id, { pickup: CALIBERS[id].stack, limit: CALIBERS[id].maxStack }]),
+);
 
 // Material IDs and limits are shared with vault progression; see STACKING_PORT.md's full table.
 export const ITEM_STACK_LIMITS: Readonly<Record<string, number>> = {
@@ -28,5 +26,5 @@ export const ITEM_STACK_LIMITS: Readonly<Record<string, number>> = {
   paper: 5,
   ink: 5,
   premium_bunch: 5,
-  machine_parts: 5
+  machine_parts: 5,
 };

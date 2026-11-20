@@ -28,6 +28,7 @@
     "test:boss": "node tools/tstest.mjs src/game/ai/boss.test.ts --location",
     "test:perf": "node tools/tstest.mjs src/game/render/perf.test.ts --single-file --location",
     "test:tune": "node tools/tstest.mjs src/game/core/tune.test.ts",
+    "test:rules": "node tools/rulescheck.mjs",
     "perf": "vite build --outDir /tmp/bv-perf-gate --emptyOutDir && DIST=/tmp/bv-perf-gate BASE=http://bv.localhost node --import ./tools/routed.mjs tools/perfgate.mjs"
   },
   "dependencies": {
@@ -49,6 +50,7 @@
     "jscpd": "^5.4.3",
     "knip": "^6.46.1",
     "playwright-core": "^1.65.1",
+    "postcss": "^8.5.32",
     "prettier": "^3.10.1",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript-eslint": "^8.73.0",

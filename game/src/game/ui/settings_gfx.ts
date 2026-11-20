@@ -17,43 +17,71 @@ type Row = { k: Key; name: string; note: string } & (
 /** the rows, in menu order */
 const ROWS: Row[] = [
   {
-    k: "renderScale", name: "Render scale", note: "3D view resolution; the HUD stays sharp",
-    kind: "range", min: 50, max: 100, step: 5,
+    k: "renderScale",
+    name: "Render scale",
+    note: "3D view resolution; the HUD stays sharp",
+    kind: "range",
+    min: 50,
+    max: 100,
+    step: 5,
   },
   {
-    k: "dynRes", name: "Dynamic resolution", note: "Lowers the render scale while the GPU can't hold 60 fps",
+    k: "dynRes",
+    name: "Dynamic resolution",
+    note: "Lowers the render scale while the GPU can't hold 60 fps",
     kind: "toggle",
   },
   {
-    k: "shadowMap", name: "Shadow detail", note: "Sun shadow map size",
-    kind: "pick", values: [1024, 2048, 4096], labels: ["Low", "Medium", "High"],
+    k: "shadowMap",
+    name: "Shadow detail",
+    note: "Sun shadow map size",
+    kind: "pick",
+    values: [1024, 2048, 4096],
+    labels: ["Low", "Medium", "High"],
   },
   { k: "shadowSoft", name: "Soft shadows", note: "Smooth shadow edges (4 samples instead of 1)", kind: "toggle" },
   {
-    k: "shadowFit", name: "Fitted shadows", note: "Shadow area fitted to the view: faster and sharper",
+    k: "shadowFit",
+    name: "Fitted shadows",
+    note: "Shadow area fitted to the view: faster and sharper",
     kind: "toggle",
   },
   {
-    k: "shadowHalfRate", name: "Half-rate shadows", note: "Redraw shadows every other frame; moving shadows trail",
+    k: "shadowHalfRate",
+    name: "Half-rate shadows",
+    note: "Redraw shadows every other frame; moving shadows trail",
     kind: "toggle",
   },
   {
-    k: "smallCasters", name: "Small-prop shadows", note: "Rocks, crates and low props cast shadows too",
+    k: "smallCasters",
+    name: "Small-prop shadows",
+    note: "Rocks, crates and low props cast shadows too",
     kind: "toggle",
   },
   { k: "bloom", name: "Bloom", note: "Glow around bright lights and flashes", kind: "toggle" },
   { k: "smaa", name: "Edge smoothing", note: "SMAA anti-aliasing", kind: "toggle" },
   {
-    k: "grass", name: "Grass density", note: "Share of grass tufts drawn",
-    kind: "range", min: 25, max: 100, step: 5,
+    k: "grass",
+    name: "Grass density",
+    note: "Share of grass tufts drawn",
+    kind: "range",
+    min: 25,
+    max: 100,
+    step: 5,
   },
   {
-    k: "vfx", name: "Particles", note: "Sparks and dust puffs alive at once",
-    kind: "pick", values: [24, 64, 999], labels: ["Few", "More", "All"],
+    k: "vfx",
+    name: "Particles",
+    note: "Sparks and dust puffs alive at once",
+    kind: "pick",
+    values: [24, 64, 999],
+    labels: ["Few", "More", "All"],
   },
   { k: "clouds", name: "Cloud shadows", note: "Drifting cloud shade on the ground", kind: "toggle" },
   {
-    k: "reducedTransparency", name: "Reduced transparency", note: "Solid panels instead of see-through glass",
+    k: "reducedTransparency",
+    name: "Reduced transparency",
+    note: "Solid panels instead of see-through glass",
     kind: "toggle",
   },
 ];
@@ -71,10 +99,13 @@ function toggleRow(r: Row) {
 }
 /** a range sits like the Sound rows: slider in the middle, value on the right, its note underneath */
 function rangeRow(r: Row & { kind: "range" }) {
-  const input = `<input type="range" min="${r.min}" max="${r.max}" step="${r.step}" value="${pct(r.k)}" `
-    + `data-g="${r.k}" aria-label="${r.name}">`;
-  return `<label class="srow"><b>${r.name}</b>${input}<span class="num" data-gv="${r.k}">${pct(r.k)}%</span>`
-    + `<small>${r.note}</small></label>`;
+  const input =
+    `<input type="range" min="${r.min}" max="${r.max}" step="${r.step}" value="${pct(r.k)}" ` +
+    `data-g="${r.k}" aria-label="${r.name}">`;
+  return (
+    `<label class="srow"><b>${r.name}</b>${input}<span class="num" data-gv="${r.k}">${pct(r.k)}%</span>` +
+    `<small>${r.note}</small></label>`
+  );
 }
 function pickRow(r: Row & { kind: "pick" }) {
   const label = r.labels[Math.max(0, r.values.indexOf(gfx[r.k] as number))];
@@ -89,8 +120,10 @@ function rowHtml(r: Row) {
 function presetButtons() {
   const buttons = PRESET_ORDER.map((p) => {
     const on = gfxState.preset === p;
-    return `<button class="tgl" role="radio" data-preset="${p}" aria-checked="${on}" aria-pressed="${on}">`
-      + `${PRESET_NAMES[p]}</button>`;
+    return (
+      `<button class="tgl" role="radio" data-preset="${p}" aria-checked="${on}" aria-pressed="${on}">` +
+      `${PRESET_NAMES[p]}</button>`
+    );
   });
   if (gfxState.preset === "custom") {
     buttons.push(`<button class="tgl" role="radio" aria-checked="true" aria-pressed="true" disabled>Custom</button>`);
@@ -107,8 +140,9 @@ function detectNote() {
 /** the section's HTML (the plate puts it under a "Graphics" heading) */
 export function gfxSectionHtml() {
   const open = gfxState.preset === "custom" ? " open" : "";
-  const preset = `<div class="srow presets"><b>Graphics</b>${presetButtons()}<small>${detectNote()}</small>`
-    + `<button class="tgl" data-a="detect">Detect</button></div>`;
+  const preset =
+    `<div class="srow presets"><b>Graphics</b>${presetButtons()}<small>${detectNote()}</small>` +
+    `<button class="tgl" data-a="detect">Detect</button></div>`;
   const rows = ROWS.map(rowHtml).join("");
   const custom = `<details class="gfxmore"${open}><summary>Custom settings</summary>${rows}</details>`;
   return `<div class="rows gfx">${preset}${custom}</div>`;

@@ -8,8 +8,22 @@ const results = new Map(read("results.json").map((result) => [result.name, resul
 if (existsSync(`${output}/reruns.json`)) {
   for (const result of read("reruns.json")) results.set(result.name, result);
 }
-const required = ["tsc", "test-save", "test-settlement", "test-progression", "tutorialtest", "storyshots",
-  "questtest", "uitest", "basetest", "economytest", "plantcheck", "textcheck", "guidance", "nextstepcheck"];
+const required = [
+  "tsc",
+  "test-save",
+  "test-settlement",
+  "test-progression",
+  "tutorialtest",
+  "storyshots",
+  "questtest",
+  "uitest",
+  "basetest",
+  "economytest",
+  "plantcheck",
+  "textcheck",
+  "guidance",
+  "nextstepcheck",
+];
 for (const name of required) {
   if (!results.has(name)) throw new Error(`Cannot report an unrun check: ${name}`);
 }
@@ -27,7 +41,8 @@ for (const file of process.argv.slice(2)) {
 }
 const proposals = JSON.parse(readFileSync("tools/textcheck/proposals.json", "utf8"));
 const confirmed = text.failures.filter((failure) =>
-  ["words", "meta", "graphemes", "action-first", "preservation"].includes(failure.rule));
+  ["words", "meta", "graphemes", "action-first", "preservation"].includes(failure.rule),
+);
 for (const failure of confirmed) {
   if (!proposals[failure.id]) throw new Error(`Missing rewrite proposal for ${failure.id}`);
 }
@@ -36,54 +51,82 @@ const coverage = text.coverage ?? text.failures.filter((failure) => failure.rule
 const render = existsSync(`${output}/text-render.json`) ? read("text-render.json") : null;
 const replay = existsSync(`${output}/story-replay.json`) ? read("story-replay.json") : null;
 const interaction = existsSync(`${output}/text-interaction.json`) ? read("text-interaction.json") : null;
-const groups = (rows) => Object.entries(Object.groupBy(rows, (entry) => entry.rule))
-  .map(([rule, entries]) => `${rule}: ${entries.length}`).join("; ");
-const escape = (value) => String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;")
-  .replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+const groups = (rows) =>
+  Object.entries(Object.groupBy(rows, (entry) => entry.rule))
+    .map(([rule, entries]) => `${rule}: ${entries.length}`)
+    .join("; ");
+const escape = (value) =>
+  String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 const htmlText = (value) => escape(value).replace(/(.{1,90})\s+/gu, "$1\n");
-const table = [...results.values()].map((result) =>
-  `| ${result.name} | ${result.status === 0 ? "PASS" : "FAIL / BLOCKED"} | ${result.status ?? result.signal} |`
-).join("\n");
-const copyRows = confirmed.map((failure, index) => {
-  const proposal = proposals[failure.id];
-  return `### ${index + 1}. ${failure.source}\n\n`
-    + `- ID: \`${failure.id}\`\n- Rule: ${failure.detail}\n- Current: ${failure.text}\n`
-    + `- Proposed: **${proposal.rewrite}**\n- Reason: ${proposal.reason}\n`;
-}).join("\n");
+const table = [...results.values()]
+  .map(
+    (result) =>
+      `| ${result.name} | ${result.status === 0 ? "PASS" : "FAIL / BLOCKED"} | ${result.status ?? result.signal} |`,
+  )
+  .join("\n");
+const copyRows = confirmed
+  .map((failure, index) => {
+    const proposal = proposals[failure.id];
+    return (
+      `### ${index + 1}. ${failure.source}\n\n` +
+      `- ID: \`${failure.id}\`\n- Rule: ${failure.detail}\n- Current: ${failure.text}\n` +
+      `- Proposed: **${proposal.rewrite}**\n- Reason: ${proposal.reason}\n`
+    );
+  })
+  .join("\n");
 const source = readFileSync(`${output}/build/game.html`, "utf8");
 const asset = source.match(/src="(\/assets\/game-[^\"]+\.js)"/)?.[1];
-const buildHash = asset ? createHash("sha256").update(readFileSync(`${output}/build${asset}`)).digest("hex") : null;
+const buildHash = asset
+  ? createHash("sha256")
+      .update(readFileSync(`${output}/build${asset}`))
+      .digest("hex")
+  : null;
 const failures = [...results.values()].filter((result) => result.status !== 0);
-const failureLogs = Object.fromEntries(failures.filter((result) => existsSync(result.log))
-  .filter((result) => !["guidance", "textcheck", "text-render", "nextstepcheck"].includes(result.name))
-  .map((result) => [result.name, readFileSync(result.log, "utf8").slice(-16000)]));
+const failureLogs = Object.fromEntries(
+  failures
+    .filter((result) => existsSync(result.log))
+    .filter((result) => !["guidance", "textcheck", "text-render", "nextstepcheck"].includes(result.name))
+    .map((result) => [result.name, readFileSync(result.log, "utf8").slice(-16000)]),
+);
 const glitch = existsSync(`${output}/glitch/glitch.json`) ? read("glitch/glitch.json") : null;
 const why = {
-  guidance: "Unreachable scene/fare targets, lost pinned plans and incorrect eligible/carry states; "
-    + "see every case in JSON.",
+  guidance:
+    "Unreachable scene/fare targets, lost pinned plans and incorrect eligible/carry states; " +
+    "see every case in JSON.",
   nextstepcheck: "Remaining rendered cue/target failures are listed by fixture and rule in JSON after targeted reruns.",
-  "nextstep-targeted": "A focused rerun still reports the retained assertions that fail; "
-    + "its results replace matching cases.",
-  textcheck: "Literal budgets/meta labels, five abbreviation-preservation defects "
-    + "and unreviewed delivery/substitutions.",
-  "text-render": "This command also runs the static gate. A nonzero exit is not itself a wrapping failure; "
-    + "see counts below.",
-  "test-textcheck": "13 checker regressions pass; "
-    + "the production paragraph-preservation regression fails on five notes.",
+  "nextstep-targeted":
+    "A focused rerun still reports the retained assertions that fail; " + "its results replace matching cases.",
+  textcheck:
+    "Literal budgets/meta labels, five abbreviation-preservation defects " + "and unreviewed delivery/substitutions.",
+  "text-render":
+    "This command also runs the static gate. A nonzero exit is not itself a wrapping failure; " + "see counts below.",
+  "test-textcheck":
+    "13 checker regressions pass; " + "the production paragraph-preservation regression fails on five notes.",
   storyshots: "The courier slip loses exact V.P. punctuation in paginate(); the original assertion remains in place.",
-  "bot-matrix": "The existing runner rejects bv.localhost without a port: "
-    + "it requires ports 5352–5359 before any campaign.",
-  glitchcheck: `Existing geometry/combat findings: ${JSON.stringify(glitch?.bySev ?? "see log")}. `
-    + "No gameplay fix was made.",
+  "bot-matrix":
+    "The existing runner rejects bv.localhost without a port: " + "it requires ports 5352–5359 before any campaign.",
+  glitchcheck:
+    `Existing geometry/combat findings: ${JSON.stringify(glitch?.bySev ?? "see log")}. ` + "No gameplay fix was made.",
 };
-const causes = failures.map((result) => `- **${result.name}:** ${why[result.name] ?? "See the retained failure log."}`)
+const causes = failures
+  .map((result) => `- **${result.name}:** ${why[result.name] ?? "See the retained failure log."}`)
   .join("\n");
 const evidence = {
-  date: new Date().toISOString(), branch: "astra/ux-checks", checkpoint: "e5d70c5", master: "7c1baec",
-  build: { asset, sha256: buildHash }, results: [...results.values()], guidance,
+  date: new Date().toISOString(),
+  branch: "astra/ux-checks",
+  checkpoint: "e5d70c5",
+  master: "7c1baec",
+  build: { asset, sha256: buildHash },
+  results: [...results.values()],
+  guidance,
   next: { ...next, superseded, originalFailureCount: originalNext.failures.length },
   text: { files: text.files, entries: text.entries.length, failures: text.failures, allowed: text.allowed },
-  proposals, render, replay, interaction, failureLogs, glitch,
+  proposals,
+  render,
+  replay,
+  interaction,
+  failureLogs,
+  glitch,
 };
 const report = `# UX checks: test-engineer report
 
@@ -227,10 +270,15 @@ The home-placement audit fails on four pre-existing entries:
 \`~/nltk_data\`, \`~/shorts-pilot\` and \`~/tiny-apps\`. Their creation dates precede this task.
 They were not moved or deleted. Task outputs stay in the worktree and the named temporary directory.
 `;
-const rows = [...results.values()].map((result) => `<tr><td>${escape(result.name)}</td><td>`
-  + `${result.status === 0 ? "PASS" : "FAIL / BLOCKED"}</td><td>${result.seconds ?? "—"}s</td></tr>`).join("\n");
+const rows = [...results.values()]
+  .map(
+    (result) =>
+      `<tr><td>${escape(result.name)}</td><td>` +
+      `${result.status === 0 ? "PASS" : "FAIL / BLOCKED"}</td><td>${result.seconds ?? "—"}s</td></tr>`,
+  )
+  .join("\n");
 const passed = results.size - failures.length;
-const percentage = passed / results.size * 100;
+const percentage = (passed / results.size) * 100;
 const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Bananaville UX checks</title>
 <style>
@@ -258,9 +306,14 @@ Use G8_G13_LOGIC_SPECS.md for the decision rules and acceptance cases.</p>
 ${coverage.length} unreviewed text candidates are coverage gaps, not proven bad copy.</p></div>
 <h2>Text violations: proposed, not applied</h2><input id="filter" aria-label="Filter text violations"
 placeholder="Filter by source or text"><ol id="findings">
-${confirmed.map((failure) => `<li><code>${escape(failure.source)}</code><br>\n`
-  + `${htmlText(failure.text)}<br><strong>\n${htmlText(proposals[failure.id].rewrite)}</strong><br>\n`
-  + `${htmlText(proposals[failure.id].reason)}</li>`).join("\n")}</ol>
+${confirmed
+  .map(
+    (failure) =>
+      `<li><code>${escape(failure.source)}</code><br>\n` +
+      `${htmlText(failure.text)}<br><strong>\n${htmlText(proposals[failure.id].rewrite)}</strong><br>\n` +
+      `${htmlText(proposals[failure.id].reason)}</li>`,
+  )
+  .join("\n")}</ol>
 <p class="muted">Limits: no semantic writer sign-off, all-surface exposure baseline or physical pathfinding proof.
 Lavish is unavailable. See the Markdown report for test-harness corrections and remaining coverage.</p>
 <script>
@@ -274,13 +327,29 @@ document.getElementById('filter').addEventListener('input', function() {
 function patch(path, contents) {
   if (existsSync(path)) {
     const old = readFileSync(path, "utf8");
-    return `*** Update File: ${path}\n@@\n${old.trimEnd().split("\n").map((line) => `-${line}`).join("\n")}\n`
-      + `${contents.trimEnd().split("\n").map((line) => `+${line}`).join("\n")}\n`;
+    return (
+      `*** Update File: ${path}\n@@\n${old
+        .trimEnd()
+        .split("\n")
+        .map((line) => `-${line}`)
+        .join("\n")}\n` +
+      `${contents
+        .trimEnd()
+        .split("\n")
+        .map((line) => `+${line}`)
+        .join("\n")}\n`
+    );
   }
-  return `*** Add File: ${path}\n${contents.trimEnd().split("\n").map((line) => `+${line}`).join("\n")}\n`;
+  return `*** Add File: ${path}\n${contents
+    .trimEnd()
+    .split("\n")
+    .map((line) => `+${line}`)
+    .join("\n")}\n`;
 }
-process.stdout.write("*** Begin Patch\n"
-  + patch("research/ux/UX_CHECKS_REPORT.md", report)
-  + patch("research/ux/UX_CHECKS_EVIDENCE.json", JSON.stringify(evidence, null, 2))
-  + patch(".lavish/ux-checks/report.html", html)
-  + "*** End Patch\n");
+process.stdout.write(
+  "*** Begin Patch\n" +
+    patch("research/ux/UX_CHECKS_REPORT.md", report) +
+    patch("research/ux/UX_CHECKS_EVIDENCE.json", JSON.stringify(evidence, null, 2)) +
+    patch(".lavish/ux-checks/report.html", html) +
+    "*** End Patch\n",
+);

@@ -4,22 +4,28 @@ export async function checkStoryReplay(page) {
   const quests = await page.evaluate(() => window.__ux.QUESTS.map((quest) => quest.id));
   for (const id of quests) {
     for (const phase of ["active", "done"]) {
-      const expected = await page.evaluate(({ id, phase }) => {
-        const quest = window.__ux.QUESTS.find((candidate) => candidate.id === id);
-        const save = structuredClone(window.__G.save);
-        save.quests.active = phase === "active" ? [id] : [];
-        save.quests.done = phase === "done" ? [id] : [];
-        save.quests.tracked = phase === "active" ? id : null;
-        save.quests.tutorial = "skipped";
-        const before = JSON.stringify(save);
-        const panel = document.querySelector(".panel.npc");
-        panel.innerHTML = window.__ux.questLogHtml(save, { part: "jobs" });
-        window.__ux.mountDialogue(panel, true);
-        window.__storySave = save;
-        const lines = phase === "done" ? [...quest.offer, ...(quest.almost ?? []), ...quest.done] : quest.offer;
-        return { text: lines.join(" ").replace(/\s+/gu, " ").trim(), before,
-          initiallyClosed: !document.querySelector(".q3-story").open };
-      }, { id, phase });
+      const expected = await page.evaluate(
+        ({ id, phase }) => {
+          const quest = window.__ux.QUESTS.find((candidate) => candidate.id === id);
+          const save = structuredClone(window.__G.save);
+          save.quests.active = phase === "active" ? [id] : [];
+          save.quests.done = phase === "done" ? [id] : [];
+          save.quests.tracked = phase === "active" ? id : null;
+          save.quests.tutorial = "skipped";
+          const before = JSON.stringify(save);
+          const panel = document.querySelector(".panel.npc");
+          panel.innerHTML = window.__ux.jobLogHtml(save, { ctx: { scene: "home", pack: [], sellable: 1 } });
+          window.__ux.mountDialogue(panel, true);
+          window.__storySave = save;
+          const lines = phase === "done" ? [...quest.offer, ...(quest.almost ?? []), ...quest.done] : quest.offer;
+          return {
+            text: lines.join(" ").replace(/\s+/gu, " ").trim(),
+            before,
+            initiallyClosed: !document.querySelector(".q3-story").open,
+          };
+        },
+        { id, phase },
+      );
       await page.locator(".q3-story > summary").click();
       const observed = await page.evaluate(() => {
         const story = document.querySelector(".q3-story");
@@ -29,7 +35,9 @@ export async function checkStoryReplay(page) {
           open: story.open,
           visible: bounds.width > 0 && bounds.height > 0,
           text: Array.from(story.querySelectorAll(".npc3-page"), (entry) => entry.dataset.text)
-            .join(" ").replace(/\s+/gu, " ").trim(),
+            .join(" ")
+            .replace(/\s+/gu, " ")
+            .trim(),
         };
       });
       if (!expected.initiallyClosed || !observed.open || !observed.visible || observed.text !== expected.text) {

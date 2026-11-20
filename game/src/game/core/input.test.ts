@@ -1,13 +1,12 @@
 // The action map and the stick maths (npm run test:input): defaults, the J fix, conflicts by scene, Swap, Reset,
 // what gets saved, and the radial dead zone (no drift at rest, direction kept, full tilt reaches 1).
 import { ACTIONS } from "./bindings-data";
-import {
-  actionsOf, binding, bindsTo, conflictFor, isDefault, resetBinds, setBind, swapBind,
-} from "./bindings";
+import { actionsOf, binding, bindsTo, conflictFor, isDefault, resetBinds, setBind, swapBind } from "./bindings";
 import { prefs } from "./prefs";
 import { padKind, radialStick, type Stick } from "./gamepad";
 
-let failed = 0, passed = 0;
+let failed = 0,
+  passed = 0;
 function ok(cond: unknown, what: string) {
   if (cond) passed++;
   else {
@@ -22,8 +21,10 @@ const ids = ACTIONS.map((a) => a.id);
 ok(new Set(ids).size === ids.length, "action ids are unique");
 ok(bindsTo("KeyJ", "fire") && !bindsTo("KeyJ", "jobs"), "J is Shoot's alternate only (the job log moved off J)");
 ok(actionsOf("KeyJ").length === 1, "J triggers one action");
-ok(binding("jobs").key === "Tab" && binding("pack").key === "Tab",
-  "Tab opens the pack in a raid and the job log in the vault");
+ok(
+  binding("jobs").key === "Tab" && binding("pack").key === "Tab",
+  "Tab opens the pack in a raid and the job log in the vault",
+);
 ok(conflictFor("jobs", "key", "Tab") === null, "pack (raid) and job log (vault) never clash");
 // no two actions share a key or button in an overlapping scene by default
 for (const a of ACTIONS) {
@@ -44,15 +45,19 @@ ok(binding("reload").key === "KeyG" && !isDefault("reload", "key"), "Reload is n
 ok(JSON.stringify(prefs.keys.reload) === JSON.stringify(["KeyG", null]), "only the change is saved");
 ok(actionsOf("KeyR").length === 0 && actionsOf("KeyG")[0] === "reload", "the reverse index follows");
 swapBind("reload", "key", "KeyQ", hit!);
-ok(binding("reload").key === "KeyQ" && binding("heal").key === "KeyG",
-  "Swap: Reload takes Q, Heal takes Reload's old G");
+ok(
+  binding("reload").key === "KeyQ" && binding("heal").key === "KeyG",
+  "Swap: Reload takes Q, Heal takes Reload's old G",
+);
 setBind("melee", "alt", "KeyV");
 ok(binding("melee").key === null && binding("melee").alt === "KeyV", "one action never holds a key twice");
 setBind("menu", "key", "KeyP");
 ok(binding("menu").key === "Escape", "Menu (Esc) is fixed");
 resetBinds("keys");
-ok(binding("reload").key === "KeyR" && binding("heal").key === "KeyQ" && binding("melee").key === "KeyV",
-  "Reset to defaults");
+ok(
+  binding("reload").key === "KeyR" && binding("heal").key === "KeyQ" && binding("melee").key === "KeyV",
+  "Reset to defaults",
+);
 ok(Object.keys(prefs.keys).length === 0, "a reset saves nothing");
 // the pad has its own slot and its own conflicts
 ok(conflictFor("reload", "pad", "b1")?.id === "dash", "B on Reload conflicts with Dash");
@@ -72,8 +77,13 @@ radialStick(0.6, 0.8, 0.15, s);
 ok(near(s.m, 1) && near(s.x, 0.6) && near(s.y, 0.8), "full tilt reaches 1 and keeps the direction");
 radialStick(0.7, 0.7, 0.15, s);
 ok(near(s.m, 1) && near(s.x / s.y, 1), "diagonals reach full too (radial, not per axis)");
-let prev = -1, mono = true;
-for (let r = 0; r <= 1; r += 0.05) { radialStick(r, 0, 0.15, s); if (s.m < prev) mono = false; prev = s.m; }
+let prev = -1,
+  mono = true;
+for (let r = 0; r <= 1; r += 0.05) {
+  radialStick(r, 0, 0.15, s);
+  if (s.m < prev) mono = false;
+  prev = s.m;
+}
 ok(mono, "the response rises with tilt");
 const DUALSENSE = "DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)";
 const XBOX = "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)";

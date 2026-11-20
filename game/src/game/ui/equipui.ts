@@ -7,14 +7,22 @@ import { G } from "../core/state";
 import { PLAYER } from "../combat/weapons";
 import { SLOTS, equipDef, gearStats, parseInst, repairCost } from "../loot/equipment";
 
-export const SLOT_NAME: Record<WearSlot, string> = { head: "Head", face: "Face", body: "Body", back: "Back", ears: "Ears" };
+export const SLOT_NAME: Record<WearSlot, string> = {
+  head: "Head",
+  face: "Face",
+  body: "Body",
+  back: "Back",
+  ears: "Ears",
+};
 const pct = (k: number) => `${Math.round(k * 100)}%`;
 
 /** what a piece does, as label and value rows for the item card (UI v6: no sentences, the label says what it is) */
 export function gearRows(inst: string): [string, string][] {
   const d = equipDef(inst);
   if (!d) return [];
-  const p = d.perk ?? {}, out: [string, string][] = [], broken = d.dur !== undefined && (parseInst(inst)?.dur ?? 100) <= 0;
+  const p = d.perk ?? {},
+    out: [string, string][] = [],
+    broken = d.dur !== undefined && (parseInst(inst)?.dur ?? 100) <= 0;
   const off = broken ? " (broken)" : "";
   if (d.headArmor) out.push(["Head armor", `${d.headArmor}${off}`]);
   if (d.bodyArmor) out.push(["Body armor", `${d.bodyArmor}${off}`]);
@@ -32,12 +40,14 @@ export function gearRows(inst: string): [string, string][] {
 }
 /** durability 0..1, or null when the piece has none */
 export function condition(inst: string | null | undefined): number | null {
-  const d = equipDef(inst ?? undefined); if (!d || d.dur === undefined || !inst) return null;
+  const d = equipDef(inst ?? undefined);
+  if (!d || d.dur === undefined || !inst) return null;
   return (parseInst(inst)?.dur ?? 100) / 100;
 }
 /** armor and carry totals for the summary row */
-export function gearSummary(gear: Gear) {
-  const s = gearStats(gear), limit = PLAYER.maxWeight + 4 * G.save.upgrades.pack + s.maxWeight;
+function gearSummary(gear: Gear) {
+  const s = gearStats(gear),
+    limit = PLAYER.maxWeight + 4 * G.save.upgrades.pack + s.maxWeight;
   return { head: s.headArmor, body: s.bodyArmor, limit, hearing: s.hearing };
 }
 export const carryLimit = () => gearSummary(G.gear).limit;

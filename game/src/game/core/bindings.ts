@@ -20,12 +20,13 @@ export const glyphs = { device: "kbm" as "kbm" | "pad", pad: "xbox" as "xbox" | 
 
 export const actionDef = (id: string) => DEF.get(id);
 export const binding = (id: string): Bound => live.get(id) ?? { key: null, alt: null, pad: null };
-export const overlap = (a: Ctx, b: Ctx) => a === "any" || b === "any" || a === b;
+const overlap = (a: Ctx, b: Ctx) => a === "any" || b === "any" || a === b;
 
 function rebuild() {
   byInput.clear();
   for (const d of ACTIONS) {
-    const k = prefs.keys[d.id], p = prefs.pad[d.id];
+    const k = prefs.keys[d.id],
+      p = prefs.pad[d.id];
     const b: Bound = { key: k ? k[0] : d.key, alt: k ? k[1] : d.alt, pad: p !== undefined ? p : d.pad };
     live.set(d.id, b);
     for (const code of [b.key, b.alt, b.pad]) if (code) byInput.set(code, [...(byInput.get(code) ?? []), d.id]);
@@ -60,7 +61,8 @@ export function conflictFor(id: string, slot: Slot, code: string): Conflict | nu
 }
 
 function persist(id: string) {
-  const d = DEF.get(id)!, b = binding(id);
+  const d = DEF.get(id)!,
+    b = binding(id);
   if (b.key === d.key && b.alt === d.alt) delete prefs.keys[id];
   else prefs.keys[id] = [b.key, b.alt];
   if (b.pad === d.pad) delete prefs.pad[id];

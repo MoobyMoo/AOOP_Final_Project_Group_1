@@ -11,12 +11,26 @@ import { join, extname, normalize } from "node:path";
 const BASE = process.env.BASE ?? "http://bv.localhost";
 const OUT = process.env.OUT ?? "/tmp/bv-perfshots";
 const BEFORE = BASE.replace("://", "://before.");
-const VIEWS = [["yard", "4,19"], ["mangrove", "44,63"], ["grotto", "170,27"]];
+const VIEWS = [
+  ["yard", "4,19"],
+  ["mangrove", "44,63"],
+  ["grotto", "170,27"],
+];
 const OFF_LINE = 8;
 const MIME = {
-  ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json",
-  ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".glb": "model/gltf-binary",
-  ".woff2": "font/woff2", ".woff": "font/woff", ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".wav": "audio/wav",
+  ".html": "text/html",
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".json": "application/json",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".webp": "image/webp",
+  ".glb": "model/gltf-binary",
+  ".woff2": "font/woff2",
+  ".woff": "font/woff",
+  ".mp3": "audio/mpeg",
+  ".ogg": "audio/ogg",
+  ".wav": "audio/wav",
 };
 await mkdir(OUT, { recursive: true });
 const args = ["--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist"];
@@ -46,11 +60,12 @@ async function frame(q, file, base = BASE) {
 }
 /** in a page: mean absolute difference per channel (0-255) and the share of pixels off by more than OFF_LINE */
 async function pixelDiff([a, b, line]) {
-  const load = (s) => new Promise((ok) => {
-    const i = new Image();
-    i.onload = () => ok(i);
-    i.src = "data:image/png;base64," + s;
-  });
+  const load = (s) =>
+    new Promise((ok) => {
+      const i = new Image();
+      i.onload = () => ok(i);
+      i.src = "data:image/png;base64," + s;
+    });
   const [ia, ib] = await Promise.all([load(a), load(b)]);
   const c = new OffscreenCanvas(ia.width, ia.height);
   const x = c.getContext("2d");

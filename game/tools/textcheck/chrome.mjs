@@ -5,9 +5,17 @@
 import { words } from "./rules.mjs";
 
 export const CHROME_FILES = [
-  "src/game/ui/lootview.ts", "src/game/ui/loot-html.ts", "src/game/ui/loot-card.ts", "src/game/ui/loot-actions.ts",
-  "src/game/ui/menubar.ts", "src/game/ui/payout.ts", "src/game/ui/itemcopy.ts", "src/game/ui/equipui.ts",
-  "src/game/story/joblog.ts", "src/game/story/dialogue.ts", "src/game/loot/shortnames.ts",
+  "src/game/ui/lootview.ts",
+  "src/game/ui/loot-html.ts",
+  "src/game/ui/loot-card.ts",
+  "src/game/ui/loot-actions.ts",
+  "src/game/ui/menubar.ts",
+  "src/game/ui/payout.ts",
+  "src/game/ui/itemcopy.ts",
+  "src/game/ui/equipui.ts",
+  "src/game/story/joblog.ts",
+  "src/game/story/dialogue.ts",
+  "src/game/loot/shortnames.ts",
 ];
 export const BUDGET = { button: 3, label: 4, hint: 10 };
 /** the patterns that hold chrome text in those files, by budget. Each captures the text in group 1 */
@@ -29,7 +37,12 @@ const PATTERNS = [
   ["hint", /class="(?:jdim|none)">([^<$]+)/gu],
   ["hint", /`([^`$\n]{1,200}?(?:satchel|delivery|bonus)[^`$\n]{0,200}?)`/gu],
 ];
-const clean = (s) => s.replace(/\$\{[^}]*\}/gu, " ").replace(/<[^>]*>/gu, " ").replace(/&[a-z]+;/gu, " ").trim();
+const clean = (s) =>
+  s
+    .replace(/\$\{[^}]*\}/gu, " ")
+    .replace(/<[^>]*>/gu, " ")
+    .replace(/&[a-z]+;/gu, " ")
+    .trim();
 
 /** every chrome string over its budget in one file's source */
 export function checkChrome(path, text) {
@@ -41,16 +54,26 @@ export function checkChrome(path, text) {
       if (!t || !/[\p{L}]/u.test(t)) continue;
       const n = words(t);
       if (n > BUDGET[kind]) {
-        issues.push({ id: `${path}:${line(m.index)}:${kind}`, source: `${path}:${line(m.index)}`, text: t, rule: "ui-budget",
-          detail: `${kind} has ${n} words; at most ${BUDGET[kind]}` });
+        issues.push({
+          id: `${path}:${line(m.index)}:${kind}`,
+          source: `${path}:${line(m.index)}`,
+          text: t,
+          rule: "ui-budget",
+          detail: `${kind} has ${n} words; at most ${BUDGET[kind]}`,
+        });
       }
     }
   }
   if (path.endsWith("shortnames.ts")) {
     for (const m of text.matchAll(/\b[a-z0-9_]+: "([^"]+)"/gu)) {
       if (words(m[1]) > 2 || m[1].length > 11) {
-        issues.push({ id: `${path}:${line(m.index)}:short`, source: `${path}:${line(m.index)}`, text: m[1],
-          rule: "ui-budget", detail: "a cell label: at most 2 words and 11 characters" });
+        issues.push({
+          id: `${path}:${line(m.index)}:short`,
+          source: `${path}:${line(m.index)}`,
+          text: m[1],
+          rule: "ui-budget",
+          detail: "a cell label: at most 2 words and 11 characters",
+        });
       }
     }
   }

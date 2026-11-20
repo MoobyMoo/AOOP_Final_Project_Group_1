@@ -1,7 +1,7 @@
 // The factory lines' data (Progression v0.2; research/look/vault/PROGRESSION.md section 3): one batch's inputs and
 // outputs, and each tier's bananas, raid materials and title. Data only: home/factory.ts runs them, core/needs.ts reads
 // a running line's next batch as a reservation.
-import type { Caliber } from "../combat/guns";
+import type { Caliber } from "../combat/calibers";
 import { TITLE } from "../core/networth";
 import type { FacilityId, Mats } from "./catalog";
 
@@ -24,24 +24,53 @@ export type LineDef = {
  *  more out */
 export const LINES: readonly LineDef[] = [
   {
-    id: "ripen", verb: "ripens", inputs: { banana: 2 }, out: { premium_bunch: 1 },
-    upgrade: [150, 300], upgradeMats: [{ plank: 2, honey_pot: 1 }, { honey_pot: 2, old_gear: 1 }],
+    id: "ripen",
+    verb: "ripens",
+    inputs: { banana: 2 },
+    out: { premium_bunch: 1 },
+    upgrade: [150, 300],
+    upgradeMats: [
+      { plank: 2, honey_pot: 1 },
+      { honey_pot: 2, old_gear: 1 },
+    ],
     upgradeTitle: [TITLE.associate, TITLE.manager],
   },
   {
-    id: "bottler", verb: "bottles", inputs: { banana: 2, coconut: 1 }, out: { smoothie: 2 },
-    upgrade: [180, 360], upgradeMats: [{ empty_bottle: 2, spring: 1 }, { empty_bottle: 2, old_gear: 1 }],
+    id: "bottler",
+    verb: "bottles",
+    inputs: { banana: 2, coconut: 1 },
+    out: { smoothie: 2 },
+    upgrade: [180, 360],
+    upgradeMats: [
+      { empty_bottle: 2, spring: 1 },
+      { empty_bottle: 2, old_gear: 1 },
+    ],
     upgradeTitle: [TITLE.associate, TITLE.manager],
   },
   {
-    id: "scrappress", verb: "presses", inputs: { old_gear: 1, spring: 1, scrap_tin: 1 }, out: { machine_parts: 1 },
+    id: "scrappress",
+    verb: "presses",
+    inputs: { old_gear: 1, spring: 1, scrap_tin: 1 },
+    out: { machine_parts: 1 },
     rounds: { caliber: "ammo_rifle", n: 10 },
-    upgrade: [260, 520], upgradeMats: [{ old_gear: 2, scrap_tin: 2 }, { machine_parts: 2, old_gear: 2 }],
+    upgrade: [260, 520],
+    upgradeMats: [
+      { old_gear: 2, scrap_tin: 2 },
+      { machine_parts: 2, old_gear: 2 },
+    ],
     upgradeTitle: [TITLE.manager, TITLE.seniorManager],
   },
   {
-    id: "coupon", verb: "prints", inputs: { paper: 3, ink: 1 }, out: {}, cash: 22,
-    upgrade: [400, 800], upgradeMats: [{ paper: 3, ink: 1 }, { paper: 4, ink: 2 }],
+    id: "coupon",
+    verb: "prints",
+    inputs: { paper: 3, ink: 1 },
+    out: {},
+    cash: 22,
+    upgrade: [400, 800],
+    upgradeMats: [
+      { paper: 3, ink: 1 },
+      { paper: 4, ink: 2 },
+    ],
     upgradeTitle: [TITLE.seniorManager, TITLE.director],
   },
 ];

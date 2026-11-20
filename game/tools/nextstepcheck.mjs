@@ -2,7 +2,7 @@ import { chromium } from "playwright-core";
 import { rolldown } from "rolldown";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { loadModule } from "./ux-bundle.mjs";
+import { ignoreCss, loadModule } from "./ux-bundle.mjs";
 
 const base = process.env.BASE;
 const dist = process.env.DIST;
@@ -11,17 +11,19 @@ const output = process.env.UX_OUT ?? "/tmp/bv-astra-ux-checks";
 const { guidanceFixtures } = await loadModule("src/game/story/guidance-fixtures.ts", "guidance-fixtures");
 const { reachable } = await loadModule("src/game/story/guidance.test.ts", "guidance-test");
 await mkdir(resolve(dist, "__ux"), { recursive: true });
-const bundle = await rolldown({ input: "tools/ux-runtime.ts", platform: "browser" });
+const bundle = await rolldown({ input: "tools/ux-runtime.ts", platform: "browser", plugins: [ignoreCss] });
 await bundle.write({ file: resolve(dist, "__ux/guidance.mjs"), format: "esm" });
 await bundle.close();
 const fixtures = guidanceFixtures().filter((fixture) => fixture.family !== "fetch");
 const only = process.env.UX_CASE;
 const pattern = process.env.UX_CASE_PATTERN ? new RegExp(process.env.UX_CASE_PATTERN, "u") : null;
-const selected = fixtures.filter((fixture) => (!only || fixture.id.includes(only))
-  && (!pattern || pattern.test(fixture.id)));
+const selected = fixtures.filter(
+  (fixture) => (!only || fixture.id.includes(only)) && (!pattern || pattern.test(fixture.id)),
+);
 if (!selected.length) throw new Error(`No fixture matches ${only}`);
 const browser = await chromium.launch({
-  executablePath: "/usr/bin/chromium", headless: true,
+  executablePath: "/usr/bin/chromium",
+  headless: true,
   args: ["--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist"],
 });
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
@@ -42,18 +44,18 @@ async function boot(fixture) {
   await page.evaluate((save) => localStorage.setItem("bv_g1", JSON.stringify(save)), fixture.save);
   const raid = fixture.context.scene === "raid";
   await page.goto(`${base}/game.html?dev&peace${raid ? "&raid" : ""}`);
-  await page.waitForFunction((isRaid) => window.__G?.scene === (isRaid ? "raid" : "bunker"), raid,
-    { timeout: 120000 });
+  await page.waitForFunction((isRaid) => window.__G?.scene === (isRaid ? "raid" : "bunker"), raid, { timeout: 120000 });
   if (fixture.family === "transition") {
     await page.waitForFunction(() => window.__g?.home?.arriving(), null, { timeout: 10000 });
     await page.reload();
     await page.waitForFunction(() => window.__G?.scene === "bunker", null, { timeout: 120000 });
   }
-  if (!raid) await page.waitForFunction(() => window.__g?.home && !window.__g.home.arriving(), null,
-    { timeout: 30000 });
-  if (raid) await page.evaluate((pack) => {
-    for (const item of pack) if (!window.__G.pack.includes(item)) window.__G.pack.push(item);
-  }, fixture.context.pack);
+  if (!raid)
+    await page.waitForFunction(() => window.__g?.home && !window.__g.home.arriving(), null, { timeout: 30000 });
+  if (raid)
+    await page.evaluate((pack) => {
+      for (const item of pack) if (!window.__G.pack.includes(item)) window.__G.pack.push(item);
+    }, fixture.context.pack);
   await page.evaluate(async () => {
     window.__ux = await import("/__ux/guidance.mjs");
     await document.fonts.ready;
@@ -74,8 +76,15 @@ async function evidence() {
     const visible = (element) => {
       if (!element) return false;
       const bounds = element.getBoundingClientRect();
-      if (!bounds.width || !bounds.height || bounds.right <= 0 || bounds.bottom <= 0
-        || bounds.left >= innerWidth || bounds.top >= innerHeight) return false;
+      if (
+        !bounds.width ||
+        !bounds.height ||
+        bounds.right <= 0 ||
+        bounds.bottom <= 0 ||
+        bounds.left >= innerWidth ||
+        bounds.top >= innerHeight
+      )
+        return false;
       for (let parent = element; parent; parent = parent.parentElement) {
         const style = getComputedStyle(parent);
         if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0) return false;
@@ -85,7 +94,8 @@ async function evidence() {
     const game = window.__G;
     const scene = game.scene === "raid" ? "raid" : "home";
     const context = {
-      scene, pack: scene === "raid" ? game.pack : [],
+      scene,
+      pack: scene === "raid" ? game.pack : [],
       sellable: scene === "raid" ? 0 : window.__ux.sellableCount(game.save),
     };
     const cue = window.__ux.guide(game.save, context);
@@ -101,14 +111,20 @@ async function evidence() {
       if (shown && object.material?.opacity > 0) marks.push({ name: object.name, inView });
     });
     return {
-      save: game.save, context, cue,
+      save: game.save,
+      context,
+      cue,
       trackers: trackers.map((element) => ({
-        purpose: element.dataset.purpose, target: element.dataset.target, text: element.innerText,
+        purpose: element.dataset.purpose,
+        target: element.dataset.target,
+        text: element.innerText,
       })),
       cards: cards.map((element) => ({ purpose: element.dataset.purpose, text: element.innerText })),
-      marks, jobPins: Array.from(document.querySelectorAll('[data-kind="job"]')).filter(visible).length,
+      marks,
+      jobPins: Array.from(document.querySelectorAll('[data-kind="job"]')).filter(visible).length,
       panels: Array.from(document.querySelectorAll("#ui > .panel, .lv, .set3"))
-        .filter(visible).map((panel) => panel.className),
+        .filter(visible)
+        .map((panel) => panel.className),
       visibleText: document.body.innerText,
     };
   });
@@ -118,42 +134,70 @@ try {
   for (const fixture of selected) {
     try {
       await boot(fixture);
-      await page.waitForFunction(() => {
-        return Array.from(document.querySelectorAll(".q3-t[data-purpose], .tut3.on[data-purpose]"))
-          .some((element) => element.getBoundingClientRect().width > 0);
-      }, null, { timeout: 6000 });
-      await page.waitForFunction(() => {
-        const game = window.__G;
-        const cue = window.__ux.guide(game.save, {
-          scene: game.scene === "raid" ? "raid" : "home", pack: game.pack,
-          sellable: game.scene === "raid" ? 0 : window.__ux.sellableCount(game.save),
-        });
-        if (!cue.npc) return true;
-        const mark = game.stage.scene.getObjectByName(`mark_${cue.npc}`);
-        return mark?.userData.primary && mark.visible && mark.material.opacity > 0;
-      }, null, { timeout: 3000 }).catch(() => undefined);
+      await page.waitForFunction(
+        () => {
+          return Array.from(document.querySelectorAll(".q3-t[data-purpose], .tut3.on[data-purpose]")).some(
+            (element) => element.getBoundingClientRect().width > 0,
+          );
+        },
+        null,
+        { timeout: 6000 },
+      );
+      await page
+        .waitForFunction(
+          () => {
+            const game = window.__G;
+            const cue = window.__ux.guide(game.save, {
+              scene: game.scene === "raid" ? "raid" : "home",
+              pack: game.pack,
+              sellable: game.scene === "raid" ? 0 : window.__ux.sellableCount(game.save),
+            });
+            if (!cue.npc) return true;
+            const mark = game.stage.scene.getObjectByName(`mark_${cue.npc}`);
+            return mark?.userData.primary && mark.visible && mark.material.opacity > 0;
+          },
+          null,
+          { timeout: 3000 },
+        )
+        .catch(() => undefined);
       const actual = await evidence();
       const purposes = new Set([...actual.trackers, ...actual.cards].map((element) => element.purpose));
       check(actual.panels.length === 0, "menu-free", actual.panels);
       check(purposes.size === 1 && purposes.has(actual.cue.purpose), "one-purpose", [...purposes]);
-      check(actual.trackers.every((tracker) => tracker.target === actual.cue.target
-        && tracker.text.includes(actual.cue.action)), "tracker", actual.trackers);
-      check(actual.cards.every((card) => card.text.includes(actual.cue.action)), "tutorial-card", actual.cards);
+      check(
+        actual.trackers.every(
+          (tracker) => tracker.target === actual.cue.target && tracker.text.includes(actual.cue.action),
+        ),
+        "tracker",
+        actual.trackers,
+      );
+      check(
+        actual.cards.every((card) => card.text.includes(actual.cue.action)),
+        "tutorial-card",
+        actual.cards,
+      );
       check(actual.marks.length <= 1, "primary-marks", actual.marks);
       if (actual.cue.npc) {
-        check(actual.marks.some((mark) => mark.name === `mark_${actual.cue.npc}`), "npc-mark", actual.marks);
+        check(
+          actual.marks.some((mark) => mark.name === `mark_${actual.cue.npc}`),
+          "npc-mark",
+          actual.marks,
+        );
       } else {
         check(actual.marks.length === 0, "unrelated-primary", actual.marks);
       }
       const problem = reachable({ ...fixture, save: actual.save, context: actual.context }, actual.cue.target);
       check(!problem, "reachable", problem);
       check(!/\b(?:Next:|Next step|Objective:|what do I do next)/iu.test(actual.visibleText), "meta", actual.cue);
-      if (actual.context.scene === "raid" && actual.cue.area
-        && /^(?:quest:|ready:)/u.test(actual.cue.purpose)) {
+      if (actual.context.scene === "raid" && actual.cue.area && /^(?:quest:|ready:)/u.test(actual.cue.purpose)) {
         check(actual.jobPins === 1, "menu-free-job-pin", actual.jobPins);
       }
       results.push({
-        id: current, cue: actual.cue, trackers: actual.trackers, cards: actual.cards, marks: actual.marks,
+        id: current,
+        cue: actual.cue,
+        trackers: actual.trackers,
+        cards: actual.cards,
+        marks: actual.marks,
       });
       const checkpoint = { results, failures, selected: selected.length };
       await writeFile(`${output}/nextstep.json`, JSON.stringify(checkpoint, null, 2));

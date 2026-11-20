@@ -13,7 +13,7 @@ import { G, flat, type Enemy } from "../core/state";
 import { bossGuarded, bossInYard, bossTelegraphing, inAttackArea, type BossBrain, type BossEvent } from "./boss";
 import { BOSS, BOSS_BARKS, BOSS_HINTS, BOSS_TELLS, BOSS_VOICE } from "./bossdata";
 import type { BossAttack, BossBark, BossPoint } from "./bossdata";
-import { walkable, los } from "../world/grid";
+import { los } from "../world/grid";
 import { sfx } from "../core/audio";
 import { floatText, burst } from "../../fx";
 import { hurtPlayer } from "../actors/player";
@@ -335,7 +335,8 @@ function phaseShift(f: Fight, e: Enemy, phase: number) {
     const a = (i / 10) * Math.PI * 2;
     dust(tmp.set(e.p.x + Math.cos(a) * 1.4, e.p.y, e.p.z + Math.sin(a) * 1.4), 2); // the roar kicks up the yard
   }
-  // the bar's status line says the counter (ui/hud.ts, ui/hudboss.ts); the radio line waits for the walkie (ai/bossanim.ts radio clip)
+  // the bar's status line says the counter (ui/hud.ts, ui/hudboss.ts); the radio line waits for the walkie
+  // (ai/bossanim.ts radio clip)
   if (phase === 2) f.radioAt = G.raidT + BOSS_ANIM.roar.radioAt;
   else bark(f, e, "overtime");
 }

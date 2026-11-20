@@ -11,8 +11,13 @@ export type SurvivalState = {
 };
 export function freshSurvival(): SurvivalState {
   return {
-    energy: SURVIVAL.max, water: SURVIVAL.max, tickRemainder: 0,
-    zeroSeconds: 0, damageRemainder: 0, warnedEnergy: false, warnedWater: false
+    energy: SURVIVAL.max,
+    water: SURVIVAL.max,
+    tickRemainder: 0,
+    zeroSeconds: 0,
+    damageRemainder: 0,
+    warnedEnergy: false,
+    warnedWater: false,
   };
 }
 export function sanitizeSurvival(value: unknown): SurvivalState {
@@ -21,8 +26,8 @@ export function sanitizeSurvival(value: unknown): SurvivalState {
   const raw = value as Record<string, unknown>;
   for (const key of ["energy", "water", "tickRemainder", "zeroSeconds", "damageRemainder"] as const) {
     const number = raw[key];
-    const limit = key === "tickRemainder" ? SURVIVAL.tick
-      : key === "damageRemainder" ? SURVIVAL.damageInterval : Infinity;
+    const limit =
+      key === "tickRemainder" ? SURVIVAL.tick : key === "damageRemainder" ? SURVIVAL.damageInterval : Infinity;
     if (typeof number !== "number" || !Number.isFinite(number) || number < 0 || number >= limit) continue;
     state[key] = key === "energy" || key === "water" ? Math.min(SURVIVAL.max, number) : number;
   }
@@ -59,8 +64,12 @@ export function recoverSurvival(state: SurvivalState): void {
   state.warnedWater = false;
 }
 export function survivalRecovery(state: SurvivalState): number {
-  const hunger = state.energy > 0 ? 1
-    : state.zeroSeconds >= SURVIVAL.sustainedAfter ? SURVIVAL.sustainedRecovery : SURVIVAL.hungerRecovery;
+  const hunger =
+    state.energy > 0
+      ? 1
+      : state.zeroSeconds >= SURVIVAL.sustainedAfter
+        ? SURVIVAL.sustainedRecovery
+        : SURVIVAL.hungerRecovery;
   return Math.min(hunger, state.water > 0 ? 1 : SURVIVAL.thirstRecovery);
 }
 export function survivalMovement(state: SurvivalState): number {
@@ -69,7 +78,7 @@ export function survivalMovement(state: SurvivalState): number {
 export function survivalEffects(state: SurvivalState) {
   return {
     recovery: survivalRecovery(state),
-    movement: survivalMovement(state)
+    movement: survivalMovement(state),
   };
 }
 export function restorePreview(state: SurvivalState, type: string) {
@@ -77,9 +86,10 @@ export function restorePreview(state: SurvivalState, type: string) {
   const energy = Math.min(SURVIVAL.max - state.energy, food?.energy ?? 0);
   const water = Math.min(SURVIVAL.max - state.water, food?.water ?? 0);
   return {
-    energy, water,
+    energy,
+    water,
     wastedEnergy: (food?.energy ?? 0) - energy,
-    wastedWater: (food?.water ?? 0) - water
+    wastedWater: (food?.water ?? 0) - water,
   };
 }
 export function restoreSurvival(state: SurvivalState, type: string) {
@@ -95,8 +105,8 @@ export function restoreSurvival(state: SurvivalState, type: string) {
   return restored;
 }
 export function survivalWarning(state: SurvivalState): string | null {
-  if ((state.energy > SURVIVAL.warning || state.warnedEnergy) &&
-      (state.water > SURVIVAL.warning || state.warnedWater)) return null;
+  if ((state.energy > SURVIVAL.warning || state.warnedEnergy) && (state.water > SURVIVAL.warning || state.warnedWater))
+    return null;
   const low = [];
   if (state.energy <= SURVIVAL.warning && !state.warnedEnergy) low.push("Energy");
   if (state.water <= SURVIVAL.warning && !state.warnedWater) low.push("Water");

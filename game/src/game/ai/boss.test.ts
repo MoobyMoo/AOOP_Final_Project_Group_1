@@ -218,8 +218,8 @@ check(
 );
 
 // ---- on the hunt, a charge only down an open lane (Fable's hunt review 2026-11-20: he stunned himself on rocks short
-// of a standing hero). Blocked, he keeps walking: no charge from the plan, the forced attack or the chase-give; the double
-// charge's second run is dropped. Open again, the plan's charge goes
+// of a standing hero). Blocked, he keeps walking: no charge from the plan, the forced attack or the chase-give; the
+// double charge's second run is dropped. Open again, the plan's charge goes
 {
   const blocked = view({ target: { x: 0, z: 9 }, inYard: false, laneClear: () => false });
   const b = createBossBrain({ x: 0, z: 0 });

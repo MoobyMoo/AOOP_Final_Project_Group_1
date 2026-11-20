@@ -9,12 +9,13 @@ import type { Rarity } from "../contracts";
 
 export const TIER_KEYS: readonly Rarity[] = ["junk", "common", "fine", "uncommon", "rare", "epic", "legendary"];
 export type TierDef = { key: Rarity; q: number; name: string; color: string; beam: boolean };
-/** names: the island's money ladder (ours). Colours follow Duckov's per-quality roles (displayQuality: q1 white, q2 green,
- *  q3 blue, q4 purple, q5 orange, q6 red; q0 has no colour) in the Corner office palette (ui3.css --rar-*). Unlike
- *  Duckov's data, where most loot has no display quality, every item shows its tier (POLISH_FINDINGS 17, PROPOSED rule).
- *  beam = the ground item throws a light column (rare finds beam). The four pre-tier keys keep their quality (common 1,
- *  uncommon 3, rare 4, epic 5), so their colours move to Duckov's roles: uncommon green -> blue, rare blue -> purple,
- *  epic purple -> orange. */
+/** names: the island's money ladder (ours). Colours follow Duckov's per-quality roles (displayQuality: q1 white, q2
+ *  green, q3 blue, q4 purple, q5 orange, q6 red; q0 has no colour) in the Corner office palette (ui/rarity.css
+ *  --rar-*).
+ *  Unlike Duckov's data, where most loot has no display quality, every item shows its tier (POLISH_FINDINGS 17,
+ *  PROPOSED rule). beam = the ground item throws a light column (rare finds beam). The four pre-tier keys keep their
+ *  quality (common 1, uncommon 3, rare 4, epic 5), so their colours move to Duckov's roles: uncommon green -> blue,
+ *  rare blue -> purple, epic purple -> orange. */
 export const TIERS: Record<Rarity, TierDef> = {
   junk: { key: "junk", q: 0, name: "Scrap", color: "#8a8172", beam: false },
   common: { key: "common", q: 1, name: "Petty", color: "#e6decd", beam: false },
@@ -28,13 +29,18 @@ export const tierOf = (r: Rarity | undefined): TierDef => TIERS[r ?? "common"] ?
 export const tierQuality = (r: Rarity | undefined): number => tierOf(r).q;
 export const tierColor = (r: Rarity | undefined): string => tierOf(r).color;
 export const tierAtLeast = (r: Rarity | undefined, min: Rarity): boolean => tierQuality(r) >= TIERS[min].q;
-/** Duckov's per-quality search reveal (GameplayDataSettings looting.inspectingTimes), seconds, indexed by quality 0..6 */
+/** Duckov's per-quality search reveal (GameplayDataSettings looting.inspectingTimes), seconds, indexed by quality
+ *  0..6 */
 export const TIER_REVEAL = [1, 1, 1, 1, 1.5, 2, 1] as const;
-/** Duckov's map bonus: a draw from U[(1 - 1/Q) W, W] over the cumulative weights in tier order cuts the low end instead of
- *  multiplying rare weights (RandomContainer.cs:34). Q = 1 is no bonus. Returns the index picked. */
+/** Duckov's map bonus: a draw from U[(1 - 1/Q) W, W] over the cumulative weights in tier order cuts the low end instead
+ *  of multiplying rare weights (RandomContainer.cs:34). Q = 1 is no bonus. Returns the index picked. */
 export function truncatedPick(weights: readonly number[], q: number, u: number): number {
-  const total = weights.reduce((a, b) => a + b, 0), low = q > 1 ? (1 - 1 / q) * total : 0;
+  const total = weights.reduce((a, b) => a + b, 0),
+    low = q > 1 ? (1 - 1 / q) * total : 0;
   let r = low + u * (total - low);
-  for (let i = 0; i < weights.length; i++) { r -= weights[i]; if (r < 0) return i; }
+  for (let i = 0; i < weights.length; i++) {
+    r -= weights[i];
+    if (r < 0) return i;
+  }
   return weights.length - 1;
 }

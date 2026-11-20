@@ -16,18 +16,36 @@ import { countItems } from "../loot/stacks";
 import { ARRIVALS, MOVERS, type ArrivalRule, type Mover } from "./arrivals";
 
 import { QUESTS, type NpcId, type QuestDef, type RewardDef, type TaskDef } from "./quest-data";
-export { QUESTS, TUTORIAL_RECOVERY, type KoKind, type NpcId, type QuestDef, type RewardDef, type TaskDef } from "./quest-data";
+export {
+  QUESTS,
+  TUTORIAL_RECOVERY,
+  type KoKind,
+  type NpcId,
+  type QuestDef,
+  type RewardDef,
+  type TaskDef,
+} from "./quest-data";
 
 export const questOf = (id: string) => QUESTS.find((q) => q.id === id);
 
 // ---------------------------------------------------------------- saved state
 /** one paid job (the ledger, like Sol's raid settlements): what left, what arrived, and when */
-export type QuestPayout = { quest: string; at: "home" | "raid"; raid?: string; consumed: string[]; granted: string[]; money: number; unlocks: string[] };
+export type QuestPayout = {
+  quest: string;
+  at: "home" | "raid";
+  raid?: string;
+  consumed: string[];
+  granted: string[];
+  money: number;
+  unlocks: string[];
+};
 export type QuestSave = {
   v: 1;
   /** the arrival intro has played */
   intro: boolean;
-  active: string[]; done: string[]; tracked: string | null;
+  active: string[];
+  done: string[];
+  tracked: string | null;
   /** task counters: "<quest>/<task index>" -> count (Duckov saves per-task status) */
   progress: Record<string, number>;
   /** notes read (ever) */
@@ -39,25 +57,53 @@ export type QuestSave = {
   /** settlement ids already credited to extract tasks (the last 40) */
   counted: string[];
   ledger: QuestPayout[];
-  /** Uncle Barney's intro chain (the tutorial): "new" = not started (it starts when a new player arrives), "on" = running,
-   *  "done" = finished, "skipped" = skipped in the settings or by a save that already had progress */
+  /** Uncle Barney's intro chain (the tutorial): "new" = not started (it starts when a new player arrives), "on" =
+   *  running, "done" = finished, "skipped" = skipped in the settings or by a save that already had progress */
   tutorial: "new" | "on" | "done" | "skipped";
 };
-export const freshQuests = (): QuestSave => ({ v: 1, intro: false, active: [], done: [], tracked: null, progress: {}, notes: [], unlocks: [], seen: [], counted: [], ledger: [], tutorial: "new" });
+export const freshQuests = (): QuestSave => ({
+  v: 1,
+  intro: false,
+  active: [],
+  done: [],
+  tracked: null,
+  progress: {},
+  notes: [],
+  unlocks: [],
+  seen: [],
+  counted: [],
+  ledger: [],
+  tutorial: "new",
+});
 /** the quest state on a save (a save written before quests gets an empty one) */
-export function qs(save: SaveV1): QuestSave { return (save.quests ??= freshQuests()); }
+export function qs(save: SaveV1): QuestSave {
+  return (save.quests ??= freshQuests());
+}
 
-const strs = (v: unknown): string[] => Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string" && x.length > 0 && x.length < 80))] : [];
-const obj = (v: unknown): Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : {};
+const strs = (v: unknown): string[] =>
+  Array.isArray(v)
+    ? [...new Set(v.filter((x): x is string => typeof x === "string" && x.length > 0 && x.length < 80))]
+    : [];
+const obj = (v: unknown): Record<string, unknown> =>
+  v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
 /** validate a saved QuestSave, or build one for a save from before jobs (the migration). legacy = the raw save. An old
- *  save keeps what it already had: Sal moved in (his first three jobs count as done) and, after a return, the plantation
- *  road that one extraction used to open (with the road map job done). The intro never plays for a save that has already been played. */
-export function sanitizeQuests(value: unknown, legacy: { salMovedIn: boolean; extracts: number; raids: number; lookDone: boolean }): QuestSave {
-  const raw = obj(value), out = freshQuests();
-  if (!Object.keys(raw).length) { // migration from a save with no jobs
+ *  save keeps what it already had: Sal moved in (his first three jobs count as done) and, after a return, the
+ *  plantation road that one extraction used to open (with the road map job done). The intro never plays for a save that
+ *  has already been played. */
+export function sanitizeQuests(
+  value: unknown,
+  legacy: { salMovedIn: boolean; extracts: number; raids: number; lookDone: boolean },
+): QuestSave {
+  const raw = obj(value),
+    out = freshQuests();
+  if (!Object.keys(raw).length) {
+    // migration from a save with no jobs
     out.intro = legacy.lookDone || legacy.raids > 0;
     if (out.intro) out.tutorial = "skipped"; // a played save skips Barney's tutorial
-    if (legacy.extracts > 0) { out.done.push("sal_roadmap"); out.unlocks.push("dest:plantation"); }
+    if (legacy.extracts > 0) {
+      out.done.push("sal_roadmap");
+      out.unlocks.push("dest:plantation");
+    }
     if (legacy.salMovedIn) {
       out.done.push(...(legacy.extracts > 0 ? [] : ["sal_roadmap"]), "sal_office", "sal_supplies");
       out.unlocks.push("flag:salMovedIn", "npc:radio");
@@ -67,21 +113,39 @@ export function sanitizeQuests(value: unknown, legacy: { salMovedIn: boolean; ex
   const known = (id: string) => !!questOf(id);
   out.intro = raw.intro === true;
   // saves from before the tutorial existed skip it; otherwise keep its state
-  out.tutorial = typeof raw.tutorial === "string" && ["new", "on", "done", "skipped"].includes(raw.tutorial) ? raw.tutorial as QuestSave["tutorial"] : "skipped";
+  out.tutorial =
+    typeof raw.tutorial === "string" && ["new", "on", "done", "skipped"].includes(raw.tutorial)
+      ? (raw.tutorial as QuestSave["tutorial"])
+      : "skipped";
   out.done = strs(raw.done).filter(known);
   out.active = strs(raw.active).filter((id) => known(id) && !out.done.includes(id));
-  out.tracked = typeof raw.tracked === "string" && out.active.includes(raw.tracked) ? raw.tracked : out.active[0] ?? null;
+  out.tracked =
+    typeof raw.tracked === "string" && out.active.includes(raw.tracked) ? raw.tracked : (out.active[0] ?? null);
   for (const [k, n] of Object.entries(obj(raw.progress))) {
-    const [q, i] = k.split("/"), def = questOf(q), task = def?.tasks[Number(i)];
+    const [q, i] = k.split("/"),
+      def = questOf(q),
+      task = def?.tasks[Number(i)];
     if (task && typeof n === "number" && Number.isSafeInteger(n) && n > 0) out.progress[k] = Math.min(n, need(task));
   }
-  out.notes = strs(raw.notes); out.unlocks = strs(raw.unlocks); out.seen = strs(raw.seen).slice(-200); out.counted = strs(raw.counted).slice(-40);
-  out.ledger = Array.isArray(raw.ledger) ? raw.ledger.filter((r) => typeof obj(r).quest === "string" && known(obj(r).quest as string)).map((r) => structuredClone(r) as QuestPayout) : [];
+  out.notes = strs(raw.notes);
+  out.unlocks = strs(raw.unlocks);
+  out.seen = strs(raw.seen).slice(-200);
+  out.counted = strs(raw.counted).slice(-40);
+  out.ledger = Array.isArray(raw.ledger)
+    ? raw.ledger
+        .filter((r) => typeof obj(r).quest === "string" && known(obj(r).quest as string))
+        .map((r) => structuredClone(r) as QuestPayout)
+    : [];
   // a paid job is done even if the done list was damaged (the ledger is the authority: it can never pay twice)
-  for (const r of out.ledger) if (!out.done.includes(r.quest)) { out.done.push(r.quest); out.active = out.active.filter((id) => id !== r.quest); }
+  for (const r of out.ledger)
+    if (!out.done.includes(r.quest)) {
+      out.done.push(r.quest);
+      out.active = out.active.filter((id) => id !== r.quest);
+    }
   // a job finished before it paid a newer unlock (G1.5 row 51 added blueprints and stock to old jobs): grant the unlock
   // now. Unlocks only: money and items were paid when the job was (the ledger keeps what was paid)
-  for (const id of out.done) for (const r of questOf(id)!.rewards) if (r.t === "unlock" && !out.unlocks.includes(r.key)) out.unlocks.push(r.key);
+  for (const id of out.done)
+    for (const r of questOf(id)!.rewards) if (r.t === "unlock" && !out.unlocks.includes(r.key)) out.unlocks.push(r.key);
   return out;
 }
 
@@ -91,8 +155,11 @@ const need = (t: TaskDef) => ("n" in t ? t.n : 1);
 export const taskKey = (quest: string, i: number) => `${quest}/${i}`;
 /** what you own at home that a fetch task can count (the stash, the locker and anything waiting in delivery) */
 export const homeItems = (save: SaveV1) => [...save.reserved, ...save.locker, ...(save.delivery ?? [])];
-export const unlocked = (save: SaveV1, key: string) => qs(save).unlocks.includes(key) || (key === "flag:salMovedIn" && save.salMovedIn);
-export function isBuilt(save: SaveV1, facility: string) { return save.base.items.some((i) => i.def === facility); }
+export const unlocked = (save: SaveV1, key: string) =>
+  qs(save).unlocks.includes(key) || (key === "flag:salMovedIn" && save.salMovedIn);
+export function isBuilt(save: SaveV1, facility: string) {
+  return save.base.items.some((i) => i.def === facility);
+}
 
 // ---------------------------------------------------------------- who has moved in (PROGRESSION.md)
 export type { Mover } from "./arrivals";
@@ -107,7 +174,8 @@ function ruleMet(save: SaveV1, rule: ArrivalRule) {
 }
 /** grant every arrival whose rule is met (saved in unlocks); returns the new ones */
 export function grantArrivals(save: SaveV1): Mover[] {
-  const s = qs(save), out: Mover[] = [];
+  const s = qs(save),
+    out: Mover[] = [];
   for (const a of ARRIVALS) {
     const key = `npc:${a.id}`;
     if (s.unlocks.includes(key) || !ruleMet(save, a.rule)) continue;
@@ -129,28 +197,39 @@ export function markArrived(save: SaveV1, id: Mover) {
 export const radioIn = (save: SaveV1) => arrived(save, "radio");
 
 /** one task's progress. items = what a fetch task counts (default: what you own at home) */
-export function taskProgress(save: SaveV1, q: QuestDef, i: number, items: readonly string[] = homeItems(save)): { have: number; need: number; ok: boolean } {
-  const t = q.tasks[i], n = need(t), s = qs(save);
+export function taskProgress(
+  save: SaveV1,
+  q: QuestDef,
+  i: number,
+  items: readonly string[] = homeItems(save),
+): { have: number; need: number; ok: boolean } {
+  const t = q.tasks[i],
+    n = need(t),
+    s = qs(save);
   let have = 0;
   if (s.done.includes(q.id)) have = n;
   else if (t.t === "fetch") have = countItems(items, t.item);
   else if (t.t === "build") have = isBuilt(save, t.facility) ? 1 : 0;
-  else if (t.t === "note") have = s.notes.includes(t.note) ? 1 : 0; // a note read before the job still counts: notes are found once
+  else if (t.t === "note")
+    have = s.notes.includes(t.note) ? 1 : 0; // a note read before the job still counts: notes are found once
   else have = s.progress[taskKey(q.id, i)] ?? 0;
   have = Math.min(have, n);
   return { have, need: n, ok: have >= n };
 }
-export function giverPresent(save: SaveV1, giver: NpcId) { return arrived(save, giver); }
+export function giverPresent(save: SaveV1, giver: NpcId) {
+  return arrived(save, giver);
+}
 /** Duckov MeetsPrerequisit: every required quest finished (and the giver is around to offer it) */
 export function meetsPrereqs(save: SaveV1, q: QuestDef) {
   const s = qs(save);
   if (q.giver === "sal" && s.tutorial === "on") return false; // Barney hands you to Sal when he's done with you
-  if (q.tutorial && s.tutorial !== "on") return false;      // his steps only run while the tutorial does
-  if (q.afterTutorial && s.tutorial === "on") return false;                 // Barney's own jobs wait until his lessons are over
+  if (q.tutorial && s.tutorial !== "on") return false; // his steps only run while the tutorial does
+  if (q.afterTutorial && s.tutorial === "on") return false; // Barney's own jobs wait until his lessons are over
   return q.requires.every((r) => s.done.includes(r)) && giverPresent(save, q.giver);
 }
 export function questStatus(save: SaveV1, id: string, items?: readonly string[]): QuestStatus {
-  const q = questOf(id), s = qs(save);
+  const q = questOf(id),
+    s = qs(save);
   if (!q) return "locked";
   if (s.done.includes(id)) return "done";
   if (s.active.includes(id)) return q.tasks.every((_, i) => taskProgress(save, q, i, items).ok) ? "ready" : "active";
@@ -168,12 +247,15 @@ export function jobsOf(save: SaveV1, giver: NpcId, items?: readonly string[]) {
     if (j.st !== "available" || j.q.main) return true;
     return offers++ < OFFERS_PER_GIVER;
   };
-  return QUESTS.filter((q) => q.giver === giver).map((q) => ({ q, st: questStatus(save, q.id, items) })).filter(shown);
+  return QUESTS.filter((q) => q.giver === giver)
+    .map((q) => ({ q, st: questStatus(save, q.id, items) }))
+    .filter(shown);
 }
 /** take a job (Duckov: the quest giver's accept). Tracks it only if nothing you're still on is tracked: a job you
  *  pinned keeps its pin, and "Track it" is the separate choice (the audit's G6) */
 export function accept(save: SaveV1, id: string): boolean {
-  const s = qs(save), q = questOf(id);
+  const s = qs(save),
+    q = questOf(id);
   if (questStatus(save, id) !== "available") return false;
   if (q && !q.tutorial && !jobsOf(save, q.giver).some((j) => j.q.id === id)) return false; // not on offer yet
   s.active.push(id);
@@ -181,16 +263,31 @@ export function accept(save: SaveV1, id: string): boolean {
   if (!pinned) s.tracked = id;
   return true;
 }
-export function track(save: SaveV1, id: string | null) { const s = qs(save); if (id === null || s.active.includes(id)) s.tracked = id; }
-export const trackedQuest = (save: SaveV1) => { const s = qs(save), id = s.tracked && s.active.includes(s.tracked) ? s.tracked : s.active[0]; return id ? questOf(id) ?? null : null; };
+export function track(save: SaveV1, id: string | null) {
+  const s = qs(save);
+  if (id === null || s.active.includes(id)) s.tracked = id;
+}
+export const trackedQuest = (save: SaveV1) => {
+  const s = qs(save),
+    id = s.tracked && s.active.includes(s.tracked) ? s.tracked : s.active[0];
+  return id ? (questOf(id) ?? null) : null;
+};
 /** the item types active fetch tasks still want (loot weighting, quest item spawns) */
 export function wantedItems(save: SaveV1, items?: readonly string[]): string[] {
   const out = new Set<string>();
-  for (const id of qs(save).active) { const q = questOf(id)!; q.tasks.forEach((t, i) => { if (t.t === "fetch" && !taskProgress(save, q, i, items).ok) out.add(t.item); }); }
+  for (const id of qs(save).active) {
+    const q = questOf(id)!;
+    q.tasks.forEach((t, i) => {
+      if (t.t === "fetch" && !taskProgress(save, q, i, items).ok) out.add(t.item);
+    });
+  }
   return [...out];
 }
 /** does any active job still need this note read */
-export const wantsNote = (save: SaveV1, note: string) => qs(save).active.some((id) => questOf(id)!.tasks.some((t, i) => t.t === "note" && t.note === note && !taskProgress(save, questOf(id)!, i).ok));
+export const wantsNote = (save: SaveV1, note: string) =>
+  qs(save).active.some((id) =>
+    questOf(id)!.tasks.some((t, i) => t.t === "note" && t.note === note && !taskProgress(save, questOf(id)!, i).ok),
+  );
 
 // ---------------------------------------------------------------- events (raid and home)
 export type QuestEvent =
@@ -204,29 +301,46 @@ export type QuestNotice = { quest: string; title: string; text: string; have: nu
 /** credit an event to every active job that wants it (Duckov: tasks listen only while their quest is active). Returns
  *  the notices for the tasks that moved. Notes are remembered as read even with no job asking. */
 export function questEvent(save: SaveV1, ev: QuestEvent): QuestNotice[] {
-  const s = qs(save), out: QuestNotice[] = [];
+  const s = qs(save),
+    out: QuestNotice[] = [];
   if (ev.t === "note" && !s.notes.includes(ev.note)) s.notes.push(ev.note);
-  if (ev.t === "extract") { if (s.counted.includes(ev.raid)) return out; s.counted = [...s.counted, ev.raid].slice(-40); }
+  if (ev.t === "extract") {
+    if (s.counted.includes(ev.raid)) return out;
+    s.counted = [...s.counted, ev.raid].slice(-40);
+  }
   for (const id of s.active) {
     const q = questOf(id)!;
     q.tasks.forEach((t, i) => {
-      const k = taskKey(id, i), before = taskProgress(save, q, i);
+      const k = taskKey(id, i),
+        before = taskProgress(save, q, i);
       if (before.ok) return;
-      const hit = (ev.t === "ko" && t.t === "ko" && (t.kind === "any" || (t.kind === "boss" ? ev.boss : !ev.boss && t.kind === ev.kind)))
-        || (ev.t === "act" && t.t === "act" && t.act === ev.act)
-        || (ev.t === "visit" && t.t === "visit" && t.area === ev.area)
-        || (ev.t === "note" && t.t === "note" && t.note === ev.note)
-        || (ev.t === "extract" && t.t === "extract" && (!t.dest || t.dest === ev.dest));
+      const hit =
+        (ev.t === "ko" &&
+          t.t === "ko" &&
+          (t.kind === "any" || (t.kind === "boss" ? ev.boss : !ev.boss && t.kind === ev.kind))) ||
+        (ev.t === "act" && t.t === "act" && t.act === ev.act) ||
+        (ev.t === "visit" && t.t === "visit" && t.area === ev.area) ||
+        (ev.t === "note" && t.t === "note" && t.note === ev.note) ||
+        (ev.t === "extract" && t.t === "extract" && (!t.dest || t.dest === ev.dest));
       if (!hit) return;
       s.progress[k] = Math.min(need(t), (s.progress[k] ?? 0) + 1);
       const now = taskProgress(save, q, i);
-      out.push({ quest: id, title: q.title, text: t.text, have: now.have, need: now.need, ready: questStatus(save, id) === "ready" });
+      out.push({
+        quest: id,
+        title: q.title,
+        text: t.text,
+        have: now.have,
+        need: now.need,
+        ready: questStatus(save, id) === "ready",
+      });
     });
   }
   return out;
 }
 const REWARD_NAMES: Record<string, string> = {
-  cove_flare: "Cove Signal Flare", keeper_carving: "Keeper Seed Carving", plank: "Planks",
+  cove_flare: "Cove Signal Flare",
+  keeper_carving: "Keeper Seed Carving",
+  plank: "Planks",
   printing_plate: "Printing Plate (for the Coupon Press)",
 };
 /** the job's rewards in plain words (dialogue, quest log) */
@@ -240,18 +354,23 @@ export function rewardText(r: RewardDef): string {
 export const TUTORIAL = QUESTS.filter((q) => q.tutorial);
 /** the step running now (null when the tutorial isn't) */
 export function tutorialStep(save: SaveV1): QuestDef | null {
-  const s = qs(save); if (s.tutorial !== "on") return null;
+  const s = qs(save);
+  if (s.tutorial !== "on") return null;
   return TUTORIAL.find((q) => s.active.includes(q.id)) ?? null;
 }
 /** start it (a new player arriving): the first step is taken and tracked */
 export function startTutorial(save: SaveV1) {
-  const s = qs(save); if (s.tutorial !== "new") return false;
-  s.tutorial = "on"; accept(save, TUTORIAL[0].id); return true;
+  const s = qs(save);
+  if (s.tutorial !== "new") return false;
+  s.tutorial = "on";
+  accept(save, TUTORIAL[0].id);
+  return true;
 }
 /** the next step after a paid one (Duckov: the guide's next quest becomes available; ours is taken for you). When the
  *  last is done the tutorial is done and Sal's first job is tracked as the next thing to do */
 export function advanceTutorial(save: SaveV1) {
-  const s = qs(save); if (s.tutorial !== "on") return null;
+  const s = qs(save);
+  if (s.tutorial !== "on") return null;
   const next = TUTORIAL.find((q) => !s.done.includes(q.id));
   if (!next) {
     s.tutorial = "done";
@@ -264,8 +383,10 @@ export function advanceTutorial(save: SaveV1) {
 }
 /** skip it (the settings menu): the steps not yet done are dropped unpaid; Barney's ledger is yours anyway */
 export function skipTutorial(save: SaveV1) {
-  const s = qs(save); if (s.tutorial !== "on" && s.tutorial !== "new") return false;
-  s.active = s.active.filter((id) => !questOf(id)?.tutorial); s.tutorial = "skipped";
+  const s = qs(save);
+  if (s.tutorial !== "on" && s.tutorial !== "new") return false;
+  s.active = s.active.filter((id) => !questOf(id)?.tutorial);
+  s.tutorial = "skipped";
   if (!s.unlocks.includes("codex:barney")) s.unlocks.push("codex:barney");
   if (s.tracked && !s.active.includes(s.tracked)) s.tracked = s.active[0] ?? null;
   grantArrivals(save); // skipped is over too: Sal moves in

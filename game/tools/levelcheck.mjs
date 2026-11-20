@@ -147,7 +147,7 @@ for (const palisade of [false, true])
     for (const oar of [false, true]) STATES.push({ palisade, "bow-hatch": hatch, oar });
 const stateName = (st) =>
   `palisade ${st.palisade ? "broken" : "whole"}, bow hatch ${st["bow-hatch"] ? "open" : "shut"}, oar ` +
-    `${st.oar ? "yes" : "no"}`;
+  `${st.oar ? "yes" : "no"}`;
 async function setState(st) {
   await L("setGate", "palisade", !!st.palisade);
   await L("setGate", "bow-hatch", !!st["bow-hatch"]);
@@ -201,8 +201,8 @@ const md = [
   ...results.map(
     (r) =>
       `| ${r.id} ${r.name} | ` +
-        `${r.info ? (r.inBand ? "in band (info)" : "outside band (info)") : r.pass ? "PASS" : "FAIL"} | ` +
-          `${String(r.measured).replace(/\|/g, "/")} |`,
+      `${r.info ? (r.inBand ? "in band (info)" : "outside band (info)") : r.pass ? "PASS" : "FAIL"} | ` +
+      `${String(r.measured).replace(/\|/g, "/")} |`,
   ),
 ];
 writeFileSync(`${out}/LEVELCHECK.md`, md.join("\n") + "\n");

@@ -1,6 +1,7 @@
 // The controller on every menu screen that is not the pause screen (ui/settings.ts has its own): the Tab and loot
-// screen (ui/lootview.ts lootPad), the raid's Jobs and Notes pages, the map, and any panel on #ui (the vault's dialogue,
-// job log and payout slip, the Keeper's dialogue, the vault's stations). Called once per sim step from main.ts.
+// screen (ui/lootview.ts lootPad), the raid's Jobs and Notes pages, the map, and any panel on #ui (the vault's
+// dialogue, job log and payout slip, the Keeper's dialogue, the vault's stations). Called once per sim step from
+// main.ts.
 //   d-pad / left stick  focus moves by direction (ui/spatialnav.ts)
 //   A                   presses the focused button, opens a disclosure, or advances the dialogue
 //   Y                   skips the dialogue to its last page
@@ -13,9 +14,12 @@ import { closePage, menuBarOpen, menuPageOpen, menuStep } from "./menubar";
 import { mapOpen, toggleMap } from "./mapview";
 import { nearestInDirection, type Dir } from "./spatialnav";
 
-/** how B closes a screen, by the selector of its root (story/vault.ts: the vault's panels; story/raid.ts: the Keeper) */
+/** how B closes a screen, by the selector of its root (story/vault.ts: the vault's panels; story/raid.ts: the
+ *  Keeper) */
 const closers: { sel: string; close: () => void }[] = [];
-export function registerPadClose(sel: string, close: () => void) { closers.push({ sel, close }); }
+export function registerPadClose(sel: string, close: () => void) {
+  closers.push({ sel, close });
+}
 
 /** how much of a panel one d-pad press past its last button scrolls: most of a page, keeping a line for context */
 const PAGE = 0.7;
@@ -35,8 +39,10 @@ const visible = (el: HTMLElement) => {
 };
 function step(root: HTMLElement, dir: Dir) {
   const list = [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(visible);
-  const cur = document.activeElement instanceof HTMLElement && root.contains(document.activeElement)
-    ? document.activeElement : null;
+  const cur =
+    document.activeElement instanceof HTMLElement && root.contains(document.activeElement)
+      ? document.activeElement
+      : null;
   const next = cur ? nearestInDirection(cur, dir, list) : list[0];
   if (!next) {
     // past the last button: a panel with words below it (Sal's book, ui/scrollcue.ts) scrolls the rest into view

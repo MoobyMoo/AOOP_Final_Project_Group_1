@@ -50,7 +50,10 @@ function check(name, ok, detail) {
 async function silhouettePixels() {
   const [hx, hy] = await page.evaluate(() => {
     const g = window.__g;
-    const v = g.G.pp.clone().setY(g.G.pp.y + 1).project(g.G.stage.camera);
+    const v = g.G.pp
+      .clone()
+      .setY(g.G.pp.y + 1)
+      .project(g.G.stage.camera);
     return [(v.x * 0.5 + 0.5) * innerWidth, (0.5 - v.y * 0.5) * innerHeight];
   });
   const clip = { x: Math.max(0, hx - 120), y: Math.max(0, hy - 120), width: 240, height: 240 };
@@ -71,10 +74,11 @@ async function silhouettePixels() {
   }, png);
 }
 /** the farmhouse's fades: [roof, camera-side walls], 0 = solid, 1 = gone */
-const farmFades = () => page.evaluate(() => {
-  const h = window.__g.houses.find((q) => q.id === "farmhouse");
-  return [h.roof?.value, h.near?.value];
-});
+const farmFades = () =>
+  page.evaluate(() => {
+    const h = window.__g.houses.find((q) => q.id === "farmhouse");
+    return [h.roof?.value, h.near?.value];
+  });
 const shot = (n) => page.screenshot({ path: `${out}/${n}.jpg`, type: "jpeg", quality: 90 });
 /** put the hero somewhere and let the camera and the fades settle */
 async function tp(x, z, settle = 1600) {
@@ -83,11 +87,17 @@ async function tp(x, z, settle = 1600) {
 }
 /** where a ground point is on the page (CSS px) */
 function screenOf(x, z) {
-  return page.evaluate(([x, z]) => {
-    const g = window.__g;
-    const v = g.G.pp.clone().set(x, g.G.pp.y + 1, z).project(g.G.stage.camera);
-    return [(v.x * 0.5 + 0.5) * innerWidth, (0.5 - v.y * 0.5) * innerHeight];
-  }, [x, z]);
+  return page.evaluate(
+    ([x, z]) => {
+      const g = window.__g;
+      const v = g.G.pp
+        .clone()
+        .set(x, g.G.pp.y + 1, z)
+        .project(g.G.stage.camera);
+      return [(v.x * 0.5 + 0.5) * innerWidth, (0.5 - v.y * 0.5) * innerHeight];
+    },
+    [x, z],
+  );
 }
 /** aim the mouse at a ground point, or at the hero's own feet side (a neutral aim) */
 async function aimAt(x, z) {
@@ -97,22 +107,25 @@ async function aimAt(x, z) {
 }
 /** the walkable spot behind the nearest object of a kind, seen from the camera: [x, z] or null */
 function behind(kind, from, gap) {
-  return page.evaluate(([kind, from, gap]) => {
-    const g = window.__g;
-    const cam = g.G.stage.camera.position;
-    const focus = g.G.pp;
-    const dx = focus.x - cam.x;
-    const dz = focus.z - cam.z;
-    const l = Math.hypot(dx, dz);
-    const list = g.level.objects().filter((o) => o[2] === kind);
-    list.sort((a, b) => Math.hypot(a[0] - from[0], a[1] - from[1]) - Math.hypot(b[0] - from[0], b[1] - from[1]));
-    for (const [ox, oz] of list) {
-      const x = ox + (dx / l) * gap;
-      const z = oz + (dz / l) * gap;
-      if (g.walkable(x, z)) return [x, z, ox, oz];
-    }
-    return null;
-  }, [kind, from, gap]);
+  return page.evaluate(
+    ([kind, from, gap]) => {
+      const g = window.__g;
+      const cam = g.G.stage.camera.position;
+      const focus = g.G.pp;
+      const dx = focus.x - cam.x;
+      const dz = focus.z - cam.z;
+      const l = Math.hypot(dx, dz);
+      const list = g.level.objects().filter((o) => o[2] === kind);
+      list.sort((a, b) => Math.hypot(a[0] - from[0], a[1] - from[1]) - Math.hypot(b[0] - from[0], b[1] - from[1]));
+      for (const [ox, oz] of list) {
+        const x = ox + (dx / l) * gap;
+        const z = oz + (dz / l) * gap;
+        if (g.walkable(x, z)) return [x, z, ox, oz];
+      }
+      return null;
+    },
+    [kind, from, gap],
+  );
 }
 async function still(name, x, z, aim) {
   await tp(x, z);
@@ -178,13 +191,16 @@ async function stills() {
   // an animal behind a tree, the hero off to the side aiming at it
   if (tree) {
     await tp(tree[2] - 6, tree[3] + 1.5, 1500);
-    const home = await page.evaluate(([x, z]) => {
-      const e = window.__g.G.enemies.find((q) => !q.down);
-      if (!e) return null;
-      const from = [e.p.x, e.p.z];
-      e.p.set(x, e.p.y, z);
-      return from;
-    }, [tree[0], tree[1]]);
+    const home = await page.evaluate(
+      ([x, z]) => {
+        const e = window.__g.G.enemies.find((q) => !q.down);
+        if (!e) return null;
+        const from = [e.p.x, e.p.z];
+        e.p.set(x, e.p.y, z);
+        return from;
+      },
+      [tree[0], tree[1]],
+    );
     await aimAt(tree[0], tree[1]);
     await shot("11_animal_behind_tree_aimed");
     // send it home and mend the hero: it must not hunt him through the clips
@@ -218,37 +234,41 @@ async function clip(name, line) {
   });
   const cast = { format: "jpeg", quality: 80, maxWidth: 1280, maxHeight: 720, everyNthFrame: 1 };
   await cdp.send("Page.startScreencast", cast);
-  await page.evaluate(([line, speed]) => new Promise((done) => {
-    const clock = document.getElementById("st-clock");
-    const t0 = window.__g.G.time;
-    let i = 0;
-    let x = line[0][0];
-    let z = line[0][1];
-    let last = performance.now();
-    const step = (now) => {
-      let left = speed * Math.min(0.05, (now - last) / 1000);
-      last = now;
-      while (left > 0 && i < line.length - 1) {
-        const [tx, tz] = line[i + 1];
-        const d = Math.hypot(tx - x, tz - z);
-        if (d <= left) {
-          x = tx;
-          z = tz;
-          i++;
-          left -= d;
-        } else {
-          x += ((tx - x) * left) / d;
-          z += ((tz - z) * left) / d;
-          left = 0;
-        }
-      }
-      window.__g.tp(x, z);
-      clock.textContent = (window.__g.G.time - t0).toFixed(2) + " s";
-      if (i >= line.length - 1) done();
-      else requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  }), [line, WALK]);
+  await page.evaluate(
+    ([line, speed]) =>
+      new Promise((done) => {
+        const clock = document.getElementById("st-clock");
+        const t0 = window.__g.G.time;
+        let i = 0;
+        let x = line[0][0];
+        let z = line[0][1];
+        let last = performance.now();
+        const step = (now) => {
+          let left = speed * Math.min(0.05, (now - last) / 1000);
+          last = now;
+          while (left > 0 && i < line.length - 1) {
+            const [tx, tz] = line[i + 1];
+            const d = Math.hypot(tx - x, tz - z);
+            if (d <= left) {
+              x = tx;
+              z = tz;
+              i++;
+              left -= d;
+            } else {
+              x += ((tx - x) * left) / d;
+              z += ((tz - z) * left) / d;
+              left = 0;
+            }
+          }
+          window.__g.tp(x, z);
+          clock.textContent = (window.__g.G.time - t0).toFixed(2) + " s";
+          if (i >= line.length - 1) done();
+          else requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      }),
+    [line, WALK],
+  );
   await page.waitForTimeout(700);
   await cdp.send("Page.stopScreencast").catch(() => {});
   await cdp.detach().catch(() => {});
@@ -267,12 +287,21 @@ await stills();
 if (!noClips) {
   await page.mouse.move(900, 380);
   const [fx, fz] = FOREST;
-  await clip("forest_walk", [[fx - 9, fz + 6], [fx + 3, fz - 1], [fx + 12, fz + 4]]);
+  await clip("forest_walk", [
+    [fx - 9, fz + 6],
+    [fx + 3, fz - 1],
+    [fx + 12, fz + 4],
+  ]);
   await page.evaluate(() => {
     for (const g of window.__g.gates) window.__g.setGate(g.id, true);
   });
   const [hx, hz] = FARM;
-  await clip("into_house", [[hx + 1, hz + 12], [hx + 1, hz + 5.5], [hx, hz], [hx - 3, hz]]);
+  await clip("into_house", [
+    [hx + 1, hz + 12],
+    [hx + 1, hz + 5.5],
+    [hx, hz],
+    [hx - 3, hz],
+  ]);
 }
 console.log(errors.length ? "errors:\n" + errors.slice(0, 8).join("\n") : "no page errors", "->", out);
 if (failed.length) console.log("failed checks:", failed.join("; "));

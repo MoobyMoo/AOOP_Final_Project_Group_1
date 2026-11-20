@@ -17,12 +17,18 @@ import { GATES, QUIET_LOAD_PER_CPU } from "./perf/budgets.mjs";
 
 const BASE = process.env.BASE ?? "http://127.0.0.1:5352";
 if (["5318", "5340"].includes(new URL(BASE).port)) throw new Error("that port belongs to another server");
-const argv = Object.fromEntries(process.argv.slice(2).map((a) => {
-  const [k, v] = a.replace(/^--/, "").split("=");
-  return [k, v ?? true];
-}));
+const argv = Object.fromEntries(
+  process.argv.slice(2).map((a) => {
+    const [k, v] = a.replace(/^--/, "").split("=");
+    return [k, v ?? true];
+  }),
+);
 const CHROME_ARGS = [
-  "--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist", "--disable-frame-rate-limit", "--disable-gpu-vsync",
+  "--use-angle=gl",
+  "--enable-gpu",
+  "--ignore-gpu-blocklist",
+  "--disable-frame-rate-limit",
+  "--disable-gpu-vsync",
 ];
 const QUIET_LOAD = QUIET_LOAD_PER_CPU * cpus().length;
 const sceneList = () => String(argv.scenes ?? Object.keys(SCENES).join(",")).split(",");
@@ -91,8 +97,9 @@ function judgeJourney(j, g) {
 }
 
 function printScenes(all) {
-  console.log("\n| gate | scene | median ms | p95 ms | JS p95 ms | hitches/min | draw calls p95 | tris | load "
-    + "| result |");
+  console.log(
+    "\n| gate | scene | median ms | p95 ms | JS p95 ms | hitches/min | draw calls p95 | tris | load " + "| result |",
+  );
   console.log("|---|---|---|---|---|---|---|---|---|---|");
   for (const r of all) {
     const tris = `${Math.round(r.tris / 1000)}k`;
@@ -101,20 +108,38 @@ function printScenes(all) {
   }
 }
 function printJourneys(all) {
-  console.log("\n| gate | vault hitches/min | raid start worst ms (curtain) | fight hitches/min | fight worst ms | "
-    + "extraction worst ms | home hitches/min | shaders after warm-up | save max ms | result |");
+  console.log(
+    "\n| gate | vault hitches/min | raid start worst ms (curtain) | fight hitches/min | fight worst ms | " +
+      "extraction worst ms | home hitches/min | shaders after warm-up | save max ms | result |",
+  );
   console.log("|---|---|---|---|---|---|---|---|---|---|");
   for (const j of all) {
-    const cells = [j.gate, j.vault.hitchesPerMin, j.raidStart.worst, j.fight.hitchesPerMin, j.fight.worst,
-      j.extraction.worst, j.home.hitchesPerMin, j.programsAfterWarmup, j.saves.maxMs];
+    const cells = [
+      j.gate,
+      j.vault.hitchesPerMin,
+      j.raidStart.worst,
+      j.fight.hitchesPerMin,
+      j.fight.worst,
+      j.extraction.worst,
+      j.home.hitchesPerMin,
+      j.programsAfterWarmup,
+      j.saves.maxMs,
+    ];
     console.log(`| ${cells.join(" | ")} | ${j.result} |`);
   }
 }
 
 async function probe() {
   const cfg = {
-    label: argv.label ?? "probe", tier: argv.tier ?? "none", w: +(argv.w ?? 1280), h: +(argv.h ?? 720),
-    throttle: +(argv.throttle ?? 1), secs: +(argv.secs ?? 12), reps: +(argv.reps ?? 1), q: argv.q, scenes: sceneList(),
+    label: argv.label ?? "probe",
+    tier: argv.tier ?? "none",
+    w: +(argv.w ?? 1280),
+    h: +(argv.h ?? 720),
+    throttle: +(argv.throttle ?? 1),
+    secs: +(argv.secs ?? 12),
+    reps: +(argv.reps ?? 1),
+    q: argv.q,
+    scenes: sceneList(),
   };
   const out = await withBrowser(async (browser) => ({
     rows: argv.journey && !argv.scenes ? [] : await runScenes(browser, cfg),
@@ -135,8 +160,24 @@ function judgeAll(scenes, journeys) {
     row.why = [...j.why, ...j.timing];
     if (row.result !== "PASS") lines.push(`${row.result} ${what}: ${row.why.join("; ")} (load ${row.load})`);
   };
-  for (const r of scenes) judge(r, judgeScene(r, GATES.find((g) => g.label === r.gate)), `${r.gate} ${r.scene}`);
-  for (const j of journeys) judge(j, judgeJourney(j, GATES.find((g) => g.label === j.gate)), `${j.gate} journey`);
+  for (const r of scenes)
+    judge(
+      r,
+      judgeScene(
+        r,
+        GATES.find((g) => g.label === r.gate),
+      ),
+      `${r.gate} ${r.scene}`,
+    );
+  for (const j of journeys)
+    judge(
+      j,
+      judgeJourney(
+        j,
+        GATES.find((g) => g.label === j.gate),
+      ),
+      `${j.gate} journey`,
+    );
   return lines;
 }
 async function measure() {

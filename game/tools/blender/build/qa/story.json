@@ -1,42 +1,40 @@
 {
- "group": "story",
- "assets": {
-  "landmark_billboard": {
-   "pass": true,
-   "tris": 626,
-   "errors": [],
-   "warnings": [
-    "hidden back-to-back faces: landmark_billboard__matte (4 pairs) - delete to save tris",
-    "asset lowest point z=-0.74 (not resting on ground plane z=0)"
-   ],
-   "ground_z": -0.74
-  },
-  "landmark_ferris": {
-   "pass": true,
-   "tris": 2072,
-   "errors": [],
-   "warnings": [
-    "asset lowest point z=-1.525 (not resting on ground plane z=0)"
-   ],
-   "ground_z": -1.525
-  },
-  "story_brass_plate": {
-   "pass": true,
-   "tris": 164,
-   "errors": [],
-   "warnings": [
-    "hidden back-to-back faces: story_brass_plate__gloss (14 pairs) - delete to save tris",
-    "hidden back-to-back faces: story_brass_plate__gloss<->story_brass_plate__matte (4 pairs) - delete to save tris",
-    "asset lowest point z=0.49 (not resting on ground plane z=0)"
-   ],
-   "ground_z": 0.49
-  },
-  "story_paperweight": {
-   "pass": true,
-   "tris": 536,
-   "errors": [],
-   "warnings": [],
-   "ground_z": 0.0
+  "group": "story",
+  "assets": {
+    "landmark_billboard": {
+      "pass": true,
+      "tris": 626,
+      "errors": [],
+      "warnings": [
+        "hidden back-to-back faces: landmark_billboard__matte (4 pairs) - delete to save tris",
+        "asset lowest point z=-0.74 (not resting on ground plane z=0)"
+      ],
+      "ground_z": -0.74
+    },
+    "landmark_ferris": {
+      "pass": true,
+      "tris": 2072,
+      "errors": [],
+      "warnings": ["asset lowest point z=-1.525 (not resting on ground plane z=0)"],
+      "ground_z": -1.525
+    },
+    "story_brass_plate": {
+      "pass": true,
+      "tris": 164,
+      "errors": [],
+      "warnings": [
+        "hidden back-to-back faces: story_brass_plate__gloss (14 pairs) - delete to save tris",
+        "hidden back-to-back faces: story_brass_plate__gloss<->story_brass_plate__matte (4 pairs) - delete to save tris",
+        "asset lowest point z=0.49 (not resting on ground plane z=0)"
+      ],
+      "ground_z": 0.49
+    },
+    "story_paperweight": {
+      "pass": true,
+      "tris": 536,
+      "errors": [],
+      "warnings": [],
+      "ground_z": 0.0
+    }
   }
- }
 }

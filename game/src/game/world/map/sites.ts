@@ -248,5 +248,3 @@ export function sitePieces(): Placed[] {
   }
   return out;
 }
-/** placed kinds the sites bring that were not in the kit before (code-built stand-ins until Fable's assets land) */
-export const STAND_INS = ["lighthouse", "beacon_tower", "water_tower", "sos_mast"] as const;

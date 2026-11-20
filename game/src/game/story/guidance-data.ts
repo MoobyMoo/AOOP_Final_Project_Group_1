@@ -2,7 +2,6 @@
 // where materials turn up, and what each tutorial action points at. Data only.
 import type { NpcId } from "../core/quests";
 
-export type Cue = "tracker" | "npc-mark" | "world-pin" | "landmark";
 export type Guidance = {
   /** what this cue is for; two cues with the same purpose are one instruction (a tracker line and its pin) */
   purpose: string;
@@ -39,7 +38,11 @@ export type Cued = Omit<Guidance, "target"> & { target?: string };
 
 /** how each giver is named in a line ("Give Sal the road map") */
 export const GIVER: Record<NpcId, string> = {
-  sal: "Sal", fence: "the Fence", radio: "Dial", keeper: "the Keeper", barney: "Barney",
+  sal: "Sal",
+  fence: "the Fence",
+  radio: "Dial",
+  keeper: "the Keeper",
+  barney: "Barney",
 };
 /** the line that sends you to a giver with work on offer, in the place they stand */
 export const HEAR: Record<NpcId, string> = {
@@ -51,20 +54,37 @@ export const HEAR: Record<NpcId, string> = {
 };
 /** where generic materials turn up (the authored hints in core/quest-data.ts; a category, never an exact pin) */
 export const SOURCES: Record<string, string> = {
-  plank: "crates and junk heaps", vine_rope: "sacks and crates", old_gear: "toolboxes", spring: "junk heaps",
-  scrap_tin: "junk heaps", honey_pot: "baskets and sacks", empty_bottle: "food baskets and junk heaps",
-  paper: "desks, filing and junk heaps", coconut: "palms and baskets", machine_parts: "the scrap press",
+  plank: "crates and junk heaps",
+  vine_rope: "sacks and crates",
+  old_gear: "toolboxes",
+  spring: "junk heaps",
+  scrap_tin: "junk heaps",
+  honey_pot: "baskets and sacks",
+  empty_bottle: "food baskets and junk heaps",
+  paper: "desks, filing and junk heaps",
+  coconut: "palms and baskets",
+  machine_parts: "the scrap press",
 };
 /** the tutorial steps that happen on the island (the rest are in the vault) */
 export const RAID_STEPS = new Set(["barney_crate", "barney_note", "barney_fight", "barney_home"]);
 /** what each tutorial action points at */
 export const ACT_TARGET: Record<string, string> = {
-  walk: "self", sprint: "self", dash: "self", deploy: "station:pod", open: "crate:barney", take: "crate:barney",
-  reload: "self", map: "self", fence: "station:sell", sell: "station:sell", panel: "station:barney",
+  walk: "self",
+  sprint: "self",
+  dash: "self",
+  deploy: "station:pod",
+  open: "crate:barney",
+  take: "crate:barney",
+  reload: "self",
+  map: "self",
+  fence: "station:sell",
+  sell: "station:sell",
+  panel: "station:barney",
   wagerwin: "station:pod",
 };
 export const DEST_NAMES: Record<string, string> = {
-  plantation: "the Old Plantation Road", cove: "Smuggler's Cove",
+  plantation: "the Old Plantation Road",
+  cove: "Smuggler's Cove",
 };
 /** the free landing: always open, so there is always a way out to the island */
 export const FREE_DEST = "beach";

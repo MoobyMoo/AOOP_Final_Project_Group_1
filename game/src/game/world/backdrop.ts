@@ -12,24 +12,45 @@ import { overDist } from "./grid";
 import { terrainHeight, SEA_Y } from "./terrain";
 import { fbm } from "./noise";
 import { patch } from "../render/shading";
-import { UNDER_X } from "./map/grove";
+import { UNDER_X } from "./map/outline";
 import type { EdgeKind } from "./map/types";
 
 /** the canopy's layout (looks only, tuned by eye at the gameplay camera and on the map) */
 const CANOPY = {
   /** instancing block (u) and the jittered sampling grid: its step and extent */
-  block: 64, step: 3.3, x0: -194, z0: -140, z1: 176, eastGap: 2,
+  block: 64,
+  step: 3.3,
+  x0: -194,
+  z0: -140,
+  z1: 176,
+  eastGap: 2,
   /** where the crowns start past a cliff or a jungle edge (u): the kit trees own the first 6-7 u, and the crowns
    *  fade in over `fadeIn` u as the kit thins out (the overlap hides the seam) */
-  cliffStart: 5.5, jungleStart: 4.5, fadeIn: 4, keepBase: 0.25,
+  cliffStart: 5.5,
+  jungleStart: 4.5,
+  fadeIn: 4,
+  keepBase: 0.25,
   /** never in water, and clearings where a slow noise dips (`gap` keeps a few crowns in them) */
-  dryAbove: 0.3, clearFreq: 0.045, clear: 0.33, gap: 0.35,
+  dryAbove: 0.3,
+  clearFreq: 0.045,
+  clear: 0.33,
+  gap: 0.35,
   /** crown radius: base, spread, and a bump far out (past `farBand` u) */
-  radius: 1.9, radiusRange: 1.5, far: 0.5, farBand: 14,
+  radius: 1.9,
+  radiusRange: 1.5,
+  far: 0.5,
+  farBand: 14,
   /** the crown's centre over the ground, as a share of its radius; its squash and the lean jitter */
-  lift: 0.42, squash: 0.72, squashRange: 0.18, depth: 0.9, depthRange: 0.2, tiltX: 0.5, tiltZ: 0.4,
+  lift: 0.42,
+  squash: 0.72,
+  squashRange: 0.18,
+  depth: 0.9,
+  depthRange: 0.2,
+  tiltX: 0.5,
+  tiltZ: 0.4,
   /** shade jitter */
-  value: 0.92, valueRange: 0.16,
+  value: 0.92,
+  valueRange: 0.16,
 };
 /** canopy olive to deep green (linear): the edge band's kit trees sit in this range under the game's grade */
 const GREENS = ["#4f6e33", "#5b7a37", "#466530", "#62803c", "#3f5c2c", "#6e8a42"].map((c) => new THREE.Color(c));
