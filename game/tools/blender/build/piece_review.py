@@ -41,7 +41,7 @@ PIECES = {
     "sos_mast": dict(ground=SAND, monkey=(3.0, -0.3, -25), extra=[("top", "from straight above: the stones")]),
     "prop_rum_ship": dict(sea=True, monkey=(0.9, 1.6, 200), monkey_z=1.0, yaw=1.05, extra=[("top", "from straight above: the deck"), ("north", "from astern"), ("bow", "from ahead")], wide=True),
     "molasses_drum": dict(ground=DIRT, monkey=(1.3, 0.2, -20), gorilla=(-2.6, 0.9, 40, 1.35)),
-    "molasses_drum_burst": dict(ground=DIRT, monkey=(1.9, 0.4, -20)),
+    "molasses_drum_burst": dict(ground=DIRT, monkey=(1.9, 0.4, -20), extra=[("top", "from straight above")]),
     "crate_thrown": dict(ground=DIRT, monkey=(1.7, 0.2, -20), gorilla=(-2.8, 0.9, 40, 1.35)),
     "crate_thrown_cracked": dict(ground=DIRT, monkey=(1.7, 0.2, -20)),
     "crate_debris": dict(ground=DIRT, monkey=(2.2, 0.3, -20)),

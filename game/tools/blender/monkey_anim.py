@@ -411,16 +411,22 @@ def swim_drown(t):
 
 
 def swim_sprint(t):
-    """a scrappy front crawl: lower and flatter, the arms come over in turn and dig in wide of the head, the body
-    rolls into each stroke, a fast splashy kick with the feet at the surface"""
+    """a flat-out front crawl, made to read from the camera above (the head hides everything close to it): the body
+    lies 15 degrees flatter than the paddle so the back and the kick trail out behind the head, each arm swings
+    forward wide and high over the water and digs in ahead of the face, the shoulders roll 20 degrees into each
+    stroke and the head turns with them. The recovery over the water is the quick half of the stroke"""
     p = t * TAU
-    sp = _afloat(51 + 2 * S(2 * p), 0.24 + 0.015 * S(2 * p), -0.22, roll=11 * S(p - 0.4), yaw=5 * S(p - 0.4), chin=2)
+    lead = C(p - 0.3)                                        # +1 with the left arm over the water, -1 with the right
+    sp = _afloat(64 + 2 * S(2 * p), 0.3 + 0.015 * S(2 * p), -0.3, roll=20 * lead, yaw=9 * lead, chin=-3)
+    sp["head"] = (sp["head"][0], sp["head"][1] + 13 * lead, sp["head"][2] + 5 * lead)       # a look to the side of the arm coming over
     for s, sx, a in (("L", 1, p), ("R", -1, p + math.pi)):
-        over = max(0.0, S(a))                                # the recovery, over the water
-        _paw(sp, s, (sx * (0.54 + 0.06 * over), 0.24 + 0.28 * C(a), SWIM_FLOAT - 0.07 + 0.25 * over - 0.07 * max(0.0, -S(a))),
-             elbow=(0.9, -0.5, 0.5 * over - 0.4 * (1 - over)))
-        sp["shoulder_" + s] = (6 + 14 * over, 14 * C(a))
-    _kick(sp, 2 * p, trail=28, swing=20)
+        th = a + 0.45 * S(a)                                 # the stroke's own clock: fast over the top, slow through the pull
+        up, fwd = C(th), S(th)                               # up: 1 at the top of the recovery, -1 at the bottom of the pull
+        over, under = max(0.0, up), max(0.0, -up)
+        _paw(sp, s, (sx * (0.52 + 0.28 * over - 0.06 * under), 0.14 + 0.56 * fwd, SWIM_FLOAT - 0.05 + 0.42 * over - 0.12 * under),
+             elbow=(0.9, -0.5, 0.7 * over - 0.4 * (1 - over)))
+        sp["shoulder_" + s] = (8 + 22 * over, 22 * fwd)
+    _kick(sp, 3 * p, trail=30, swing=24)
     sp.update({"ear_L": (-10 + 5 * S(2 * p), -8), "ear_R": (-10 + 5 * S(2 * p + 0.5), -8),
                "tail": tail(lambda i: (-6 + 4 * S(2 * p - i * 0.7), (6 + 3 * i) * S(p - 0.9 - i * 0.6)))})
     return sp

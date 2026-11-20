@@ -137,7 +137,7 @@ From the camera above, the head covers the shoulders, so every stroke is splayed
 |---|---|---|---|
 | `swim` | 27, 0.9 | dog paddle: body 44 to 48 degrees forward, chin up, the paws circle forward in turn, two flutter kicks a cycle, the tail trails and sways | chin 1 cm over it, shoulder joints 6 to 8 cm, ears 0.33, hat socket 1.0 above; the tail's tip shows behind |
 | `swimIdle` | 48, 1.6 | treading water: a 3 cm bob, the hands scull out and in at the surface, a slow scissor kick | the same float, bobbing |
-| `swimSprint` | 18, 0.6 | a scrappy front crawl: body 49 to 53 degrees forward, the arms come over in turn (a hand is up to 0.23 above the surface), the body rolls 11 degrees into each stroke | the same float; the tail rides high |
+| `swimSprint` | 18, 0.6 | a flat-out front crawl, made to read from the camera above: the body lies 62 to 67 degrees forward (15 more than the paddle), so the back and the kick trail out behind the head; each arm swings forward wide and high over the water (a hand is up to 0.33 above the surface, 0.69 out to the side) and travels 0.92 front to back, the quick half of the stroke being the one over the water; the shoulders roll 20 degrees into each stroke and the head turns 13 degrees with them; three kicks a loop | the chin is 1 to 2 cm under it, shoulder joints 5 to 10 cm above, hat socket 0.96 above; the tail rides high |
 | `swimDrown` | 36, 1.2 | upright, head tipped back 30 degrees, both arms flapping wide of the head (0.3 to 0.57 above the surface at the top, a slap on it at the bottom), two sinks and gasps a loop, legs thrashing | sunk: the water is 12 to 19 cm up the chin, the ears stay 7 cm clear |
 
 `swimDrown`'s puffed cheeks are not in the clip: the face has no shape key for them and clips carry bone rotations only.
@@ -778,7 +778,7 @@ python3 tools/blender/build/piece_sheet.py /tmp/boss_shots research/look/level/a
 | Asset | Tris | Footprint, height | Nodes | Notes |
 |---|---|---|---|---|
 | `molasses_drum` | 910 | 0.89 across, 1.06 | `lid` (origin at its centre, y 1.005) | MOLASSES twice round it, a letter to a facet. Stands in for `barrel_rust` at 1.15: this one is drawn at scale 1 |
-| `molasses_drum_burst` | 982 | 2.08 x 1.56, 1.05 | none | Same origin as the drum: swap in place. The split and the ooze face west-south-west (three.js -x, +z), the lid leans on the north-east side |
+| `molasses_drum_burst` | 926 | 2.28 x 2.73, 0.29 | none | Same origin as the drum: swap in place. Burst flat, because it has no collider and the Foreman stands in it for the phase-3 roar: the bottom is a pan of molasses, the wall is four staves thrown outward (MOLA and SSES still show on two), the lid lies on the north-east pool. The long tongue of molasses runs west-south-west (three.js -x, +z). Nothing stands higher than 0.29 (`check_pieces.mjs` holds it under 0.4) |
 | `crate_thrown` | 715 | 1.26 x 1.01, 0.91 | point `center` (0, 0.41, 0) | `crate_wood`'s size. Origin on the ground like every kit crate: spin it about `center` |
 | `crate_thrown_cracked` | 924 | 1.34 x 1.18, 0.92 | point `center` | The landed state: same origin and box |
 | `crate_debris` | 240 | 1.69 x 1.60, 0.28 | `piece0..7` (seven boards and a post, each node's origin at its own middle) | A static wisp of straw under them. The pieces rest in a heap; fling them from the origin and let them settle here |
