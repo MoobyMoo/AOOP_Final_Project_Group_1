@@ -12,6 +12,10 @@ export type LabelBox = {
   lift: number;
   live: boolean;
 };
+/** screen px from the top that every label keeps clear of: the boss bar's bottom while it shows (ui/hudboss.ts sets
+ *  it). A Hired Gun's line and the damage numbers on a foreman near the top of the frame slid under the bar (Fable's
+ *  hunt review 2026-11-20, boss-fixes 11). Applied after stacking, so labels under the bar may touch each other */
+export const labelFloor = { top: 0 };
 const boxes: LabelBox[] = [];
 let seq = 0;
 const GAP = 4;
@@ -45,7 +49,7 @@ export function placeLabel(b: LabelBox, x: number, y: number, dt: number) {
   const want = need(b);
   b.lift += (want - b.lift) * Math.min(1, dt * EASE);
   if (b.lift < want) b.lift = want; // rising to clear is immediate; settling back down is eased
-  return y - b.lift;
+  return labelFloor.top ? Math.max(labelFloor.top + b.h / 2, y - b.lift) : y - b.lift;
 }
 /** how far up b must sit to clear every older label (as they are drawn now) */
 function need(b: LabelBox) {

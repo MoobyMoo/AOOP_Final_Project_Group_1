@@ -37,6 +37,7 @@ export const BOT_BOSS = {
     flipEvery: 2.5,
     lookAhead: 1.5,
   },
+  breakContact: { reach: 14, seconds: 1.5 },
   /** his monkeys: briefcase work only within reach u, rooted after a throw, the bot above minHealth, no tell up */
   escort: { reach: 4, minHealth: 0.6 },
   /** a dry gun: swing only within swingWithin u of a stunned or recovering foreman, else keep keepOff u away */
@@ -144,8 +145,38 @@ export function guardedCircle(
   const l = Math.hypot(wx, wz) || 1;
   probe.x = me.x + (wx / l) * g.lookAhead;
   probe.z = me.z + (wz / l) * g.lookAhead;
-  const sign = clear(probe) ? 1 : -1;
-  return [(sign * wx) / l, (sign * wz) / l];
+  if (clear(probe)) return [wx / l, wz / l];
+  return coverHeading(me, boss, [], clear, () => true);
+}
+
+/** Prefer a clear flank that breaks sight to the most guns and opens space from the Foreman. */
+export function coverHeading(
+  me: Point,
+  boss: Point,
+  hired: readonly Point[],
+  clear: (to: Point) => boolean,
+  los: (x: number, z: number, tx: number, tz: number) => boolean,
+): [number, number] | null {
+  const current = distance(me, boss);
+  let best = -Infinity;
+  let heading: [number, number] | null = null;
+  for (const reach of [E.reach, BOT_BOSS.guarded.lookAhead]) {
+    for (let i = 0; i < E.headings; i++) {
+      const angle = (i * Math.PI * 2) / E.headings;
+      const dx = Math.cos(angle);
+      const dz = Math.sin(angle);
+      probe.x = me.x + dx * reach;
+      probe.z = me.z + dz * reach;
+      if (!clear(probe)) continue;
+      const gain = distance(probe, boss) - current;
+      const covered = [boss, ...hired].filter((enemy) => !los(probe.x, probe.z, enemy.x, enemy.z)).length;
+      const score = covered * E.reach * 2 + gain;
+      if (score <= best) continue;
+      best = score;
+      heading = [dx, dz];
+    }
+  }
+  return heading;
 }
 
 /** a dry gun backing off him: the move away, or null when it is already keepOff away or the way back is blocked */
@@ -171,7 +202,11 @@ export function escortMeleeSafe(me: Point & Health, escort: Point & { state: str
 }
 
 /** a fight worth finishing: he is near and the bot is healthy enough with rounds left */
-export function worthFinishing(me: Point & Health & { ammo: number; mag: number }, boss: Point) {
+export function worthFinishing(
+  me: Point & Health & { ammo: number; mag: number },
+  boss: Point,
+  range: number = BOT_BOSS.midFight.near,
+) {
   const m = BOT_BOSS.midFight;
-  return distance(me, boss) < m.near && healthShare(me) > m.minHealth && me.ammo + me.mag > 0;
+  return distance(me, boss) < range && healthShare(me) > m.minHealth && me.ammo + me.mag > 0;
 }

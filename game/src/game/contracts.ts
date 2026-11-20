@@ -53,6 +53,7 @@ export type EnemyStyle = { kind: "wild" | "bandit" | "brute" | "sleeper"; seed: 
 export type RigAction =
   | "idle" | "run" | "fire" | "reload" | "melee" | "roll" | "hurt" | "throw" | "defeat"    // monkey
   | "sleep" | "walk" | "windup" | "slam" | "charge" | "stunned";                           // gorilla (+ idle, hurt, defeat)
+export type SwimStroke = "idle" | "swim" | "sprint" | "drown";
 export type RigState = {
   time: number;          // gameplay clock (s), for loops (breath, tail, run cycle phase)
   speed: number;         // u/s along moveYaw; drives the run cycle; strafing/backpedal must look right
@@ -65,9 +66,14 @@ export type RigState = {
   /** the long-gun hold (armed "long"): the off hand's point on the gun (gun space), how far the stock reaches behind
    *  the grip and the bore's height above it (gun units), and the gun's scale in the hand */
   hold?: { support: THREE.Vector3; reach: number; bore: number; scale: number } | null;
-  /** 0..1: swimming in deep water (actors/swim.ts): the body lies forward and paddles (a procedural stand-in until the
-   *  "swim" clip lands, research/look/boss/ASSETS_NEEDED.md) */
+  /** 0..1: swimming in deep water (actors/swim.ts); `stroke` picks the loop (Fable's swim clips in monkey.glb):
+   *  treading water, the dog paddle, the sprint crawl, or flailing while drowning */
   swim?: number;
+  stroke?: SwimStroke;
+  /** gorillas: a clip played on the full-body layer at actionT (ai/bossanim.ts), crossfading over `blend` s; null =
+   *  the walk and idle blend only. When present it takes the place of `action` */
+  clip?: string | null;
+  blend?: number;
 };
 export interface Rig {
   root: THREE.Group;     // gameplay sets root.position and root.rotation.y = moveYaw; pose() never moves root.position

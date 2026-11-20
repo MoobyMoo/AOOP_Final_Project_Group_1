@@ -6,37 +6,49 @@
 //  - nothing hits you that wasn't telegraphed on screen first: every hit is checked against the area locked at the
 //    wind-up and line of sight, and no wind-up starts off-screen (the brain needs onScreen)
 //  - one telegraph at a time: escorts and Hired Guns hold fire while he winds up or charges
-//  - a way out: the leash sends everyone home; the Hired Guns' contract runs out, and voids when he falls
+//  - a way out: you outrun him at a sprint and extract (there is no leash: he hunts you for the raid); the Hired
+//    Guns' contract runs out, and voids when he falls
 import * as THREE from "three";
 import { G, flat, type Enemy } from "../core/state";
-import { bossGuarded, bossTelegraphing, inAttackArea, type BossBrain, type BossEvent } from "./boss";
-import { BOSS, BOSS_BARKS, BOSS_HINTS, BOSS_TELLS, type BossAttack, type BossBark, type BossPoint } from "./bossdata";
+import { bossGuarded, bossInYard, bossTelegraphing, inAttackArea, type BossBrain, type BossEvent } from "./boss";
+import { BOSS, BOSS_BARKS, BOSS_HINTS, BOSS_TELLS, BOSS_VOICE } from "./bossdata";
+import type { BossAttack, BossBark, BossPoint } from "./bossdata";
 import { walkable, los } from "../world/grid";
 import { sfx } from "../core/audio";
 import { floatText, burst } from "../../fx";
 import { hurtPlayer } from "../actors/player";
-import { hud, type BossBar } from "../ui/hud";
+import { hud } from "../ui/hud";
+import type { BossBar } from "../ui/hudboss";
 import { clearPuddles, puddleWarmKit } from "../world/hazards";
 import { gunnerHooks } from "./gunners";
 import { glint, dust, impactRing, tellWarmKit } from "./telegraph";
 import { cameraBeat } from "../render/camerabeat";
 import * as arena from "./bossarena";
-import { charge, resetCharge, tells, type ChargeState, type TellState } from "./bosstells";
+import { charge, laneClear, resetCharge, tells, type ChargeState, type TellState } from "./bosstells";
 import { callIn, crewStep, isHired, newCrew, type Crew, type CrewNav, type CrewState } from "./bosshired";
 import { inFiringSlot } from "./bossyard";
+import { updateBossProps, resetBossProps } from "./bossprops";
+import { BOSS_ANIM } from "./bossanim";
+import { bossTop } from "./bosspose";
+import { CLIP_INFO } from "../actors/clipinfo";
 
 export type BossNav = CrewNav & { mark: (e: Enemy) => void };
 
-/** feedback timings: bark spacing, the plate "tink" throttle and hint, the miss taunt, the KO beat */
+/** feedback timings: the plate "tink" throttle and hint, the miss taunt, the KO beat (bark spacing: BOSS_VOICE).
+ *  platedHintBar: the hint waits this long after the boss bar is up (it used to show ~4 s before the bar and the
+ *  intro bark, Fable's hunt review 2026-11-20). barkAbove: the bubble's tail over the top of his body (bossTop).
+ *  ko.aimShare: the KO beat frames the hero-foreman line this far toward him, so his fall is in the middle of the
+ *  shot and the hero stays in it */
 const FEEL = {
-  barkGap: 1.6,
   tinkEvery: 0.35,
   platedHintAfter: 12,
+  platedHintBar: 1.2,
   missTauntAfter: 6,
   barShowRange: 26,
   barAfterKo: 4,
   spillDelay: 1.0,
-  ko: { beatDepth: 0.18, beatSeconds: 1.6, trauma: 0.7 },
+  barkAbove: 0.5,
+  ko: { beatDepth: 0.18, beatSeconds: 1.6, trauma: 0.7, aimShare: 0.8 },
 } as const;
 
 type Fight = {
@@ -45,7 +57,6 @@ type Fight = {
   crew: Crew;
   tell: TellState;
   run: ChargeState;
-  prevState: string;
   plated: number;
   tinkT: number;
   platedHint: boolean;
@@ -54,7 +65,14 @@ type Fight = {
   barkCd: number;
   taunts: number;
   started: boolean;
+  /** he has followed you out of his yard (the hunt bark plays once) */
+  roaming: boolean;
+  /** raid time the fight (and the boss bar) started, the KO card's time, and the last line he said */
+  startedAt: number;
+  koCardAt: number;
+  lastLine: string;
   spillAt: number;
+  radioAt: number;
   koAt: number;
   stars: THREE.Group | null;
   fume: number;
@@ -75,14 +93,18 @@ const bar: BossBar = {
   marks: BOSS.phaseAt,
   guarded: false,
   guardWhy: "hired",
+  enemy: null,
+  hunting: false,
 };
 
 /** a new raid: no fight and no puddles (ai/enemies.ts spawnEnemies) */
 export function resetBossFight() {
   fights.clear();
   clearPuddles();
+  resetBossProps();
 }
 export function initBossFight(boss: Enemy, brain: BossBrain) {
+  boss.top = (out) => bossTop(boss, out); // his health bar rides the top of his clips (ui/hud.ts, ui/hudboss.ts)
   gunnerHooks.mayShoot = mayShoot;
   gunnerHooks.damageScale = (e) => (isHired(e) ? BOSS.hired.damage : 1);
   fights.set(boss, {
@@ -91,7 +113,6 @@ export function initBossFight(boss: Enemy, brain: BossBrain) {
     crew: newCrew(),
     tell: { tellT: 0, glinted: false },
     run: { from: null, stall: 0, hit: false },
-    prevState: "patrol",
     plated: 0,
     tinkT: 0,
     platedHint: false,
@@ -100,7 +121,12 @@ export function initBossFight(boss: Enemy, brain: BossBrain) {
     barkCd: 0,
     taunts: 0,
     started: false,
+    roaming: false,
+    startedAt: -1,
+    koCardAt: -1,
+    lastLine: "",
     spillAt: -1,
+    radioAt: -1,
     koAt: -1,
     stars: null,
     fume: 0,
@@ -112,6 +138,10 @@ function mayShoot(e: Enemy) {
   if (!inFiringSlot(e.id, G.raidT)) return false;
   for (const f of fights.values()) if (bossTelegraphing(f.brain)) return false;
   return true;
+}
+/** a charge at you from where he stands would reach you (nothing solid between; ai/bosstells.ts laneClear) */
+export function bossLaneClear(e: Enemy): boolean {
+  return laneClear(fights.get(e)?.yard ?? null, e, G.pp);
 }
 /** is this a Hired Gun on the foreman's contract walking off the job (enemies.ts skips their gun brain) */
 export function hiredLeaving(e: Enemy): boolean {
@@ -126,12 +156,29 @@ function voice(text: string, phase: number) {
   if (phase === 1) return text.toUpperCase();
   return phase === 3 && !/^[a-z.]/.test(text) ? text.toLowerCase() : text;
 }
-function bark(f: Fight, e: Enemy, key: BossBark, force = false) {
-  if (!force && f.barkCd > 0) return;
-  const list = BOSS_BARKS[key];
-  const line = list[(f.brain.stats.attacks.swipe + f.brain.stats.attacks.charge + f.taunts) % list.length];
-  hud.bark(voice(line, f.brain.phase), () => tmp.set(e.p.x, e.p.y + e.rig.bounds.height + 0.5, e.p.z));
-  f.barkCd = FEEL.barkGap;
+/** at most one line every BOSS_VOICE.gap s; a phase change or the KO cuts in. The same line never plays twice in a
+ *  row: the list's next line instead, or silence when it has no other ("MISSED A SPOT!" twice running, Fable's hunt
+ *  review 2026-11-20) */
+function bark(f: Fight, e: Enemy, key: BossBark) {
+  const override = BOSS_VOICE.override.includes(key);
+  if (f.barkCd > 0 && !override) return;
+  const list: readonly string[] = BOSS_BARKS[key];
+  const pick = f.brain.stats.attacks.swipe + f.brain.stats.attacks.charge + f.taunts;
+  let line = list[pick % list.length];
+  if (line === f.lastLine && !override) {
+    if (list.length < 2) return;
+    line = list[(pick + 1) % list.length];
+  }
+  f.lastLine = line;
+  hud.bark(voice(line, f.brain.phase), () => barkAnchor(e));
+  f.barkCd = BOSS_VOICE.gap;
+}
+/** the bubble's tail: just over the top of his body as the clips hold it now (a raised fist, his downed body) */
+const barkAt = new THREE.Vector3();
+function barkAnchor(e: Enemy) {
+  bossTop(e, barkAt);
+  barkAt.y += FEEL.barkAbove;
+  return barkAt;
 }
 
 // ---------------------------------------------------------------- the frame
@@ -147,14 +194,25 @@ export function bossFrame(e: Enemy, events: readonly BossEvent[], dt: number, na
   if (f.brain.state !== "active" || f.brain.attack !== "charge") resetCharge(f.run);
   else if (charge(f.run, f.brain, f.yard, e, dt)) bark(f, e, "hurt");
   if (arena.updateFlying(f.yard, dt)) bark(f, e, "hurt");
+  updateBossProps(dt);
+  if (f.radioAt > 0 && G.raidT >= f.radioAt) {
+    f.radioAt = -1;
+    bark(f, e, "radio"); // a phase change cuts in (BOSS_VOICE.override)
+  }
   if (f.spillAt > 0 && G.raidT >= f.spillAt) spillNow(f);
+  if (f.koCardAt > 0 && G.raidT >= f.koCardAt) {
+    f.koCardAt = -1; // the card waits for his fall to finish (defeat_boss) so it never covers it
+    hud.banner(BOSS_HINTS.koTitle, BOSS_HINTS.koSub, { force: true, low: true }); // under the hero, clear of him
+  }
   starsAndFume(f, e, dt);
   const down = e.down || f.brain.state === "down";
   const state: CrewState = down ? "down" : f.brain.state === "return" ? "home" : "fighting";
-  if (crewStep(f.crew, state, dt, nav) && f.brain.supervise > BOSS.superviseAfterHired) {
+  const roaming = f.brain.hunting && !(bossInYard(f.brain, e.p) && bossInYard(f.brain, G.pp));
+  const lead = roaming ? f.brain.lastKnown : null;
+  if (crewStep(f.crew, state, dt, nav, lead, e.p) && f.brain.supervise > BOSS.superviseAfterHired) {
     // both down: a few more crates from his end of the yard, then out he comes
     f.brain.supervise = BOSS.superviseAfterHired;
-    bark(f, e, "myself", true);
+    bark(f, e, "myself");
   }
   feedBar(f, e);
 }
@@ -168,11 +226,9 @@ function onEvent(f: Fight, e: Enemy, ev: BossEvent) {
   else if (ev.type === "stun") stunned(f, e, ev.kind);
   else if (ev.type === "skid") floatText("skrrt", tmp.set(e.p.x, e.p.y + 3, e.p.z), "#5a4a6a", 18);
   else if (ev.type === "phase") phaseShift(f, e, ev.phase);
-  else if (ev.type === "radio") callIn(f.crew);
-  else if (ev.type === "spill") {
-    bark(f, e, "spill", true);
-    f.spillAt = G.raidT + FEEL.spillDelay;
-  } else if (ev.type === "lastWords") bark(f, e, "lastWords", true);
+  else if (ev.type === "radio") callIn(f.crew, e.p, G.pp, bossInYard(f.brain, e.p));
+  else if (ev.type === "spill") f.spillAt = G.raidT + FEEL.spillDelay;
+  else if (ev.type === "lastWords") bark(f, e, "lastWords");
   else if (ev.type === "down") knockedOut(f, e);
 }
 function windupStarts(f: Fight, e: Enemy, attack: BossAttack, combo: boolean) {
@@ -180,8 +236,8 @@ function windupStarts(f: Fight, e: Enemy, attack: BossAttack, combo: boolean) {
   sfx(name, gain);
   f.tell.glinted = false;
   f.tell.tellT = 0;
-  if (!combo || attack === "charge") bark(f, e, combo && attack !== "charge" ? "combo" : attack, true);
-  else if (attack === "swipe" && f.brain.queue.length === 1) bark(f, e, "combo", true);
+  if (!combo || attack === "charge") bark(f, e, combo && attack !== "charge" ? "combo" : attack);
+  else if (attack === "swipe" && f.brain.queue.length === 1) bark(f, e, "combo");
   if (attack === "toss") arena.hoistCrate(f.yard, e);
 }
 function stunned(f: Fight, e: Enemy, kind: "charge" | "stagger") {
@@ -189,22 +245,25 @@ function stunned(f: Fight, e: Enemy, kind: "charge" | "stagger") {
   G.stage.trauma = Math.min(1, G.stage.trauma + (thunk ? 0.6 : 0.35));
   G.hitStop = 0.08;
   sfx(thunk ? "thunk" : "bonk");
-  const text = thunk ? "THUNK! He's seeing stars, hit him!" : "STAGGERED!";
+  const text = thunk ? "THUNK!" : "STAGGERED!";
   floatText(text, tmp.set(e.p.x, e.p.y + e.rig.bounds.height + 1.1, e.p.z), "#ffd84a", thunk ? 26 : 24);
-  bark(f, e, thunk ? "stunCharge" : "stagger", true);
+  bark(f, e, thunk ? "stunCharge" : "stagger");
 }
 function fightStarts(f: Fight, e: Enemy) {
   const state = f.brain.state;
   if (!f.started && (state === "chase" || state === "windup")) {
     f.started = true;
+    f.startedAt = G.raidT;
     f.shotsAtLastHit = G.log.shots;
-    bark(f, e, "intro", true);
-    hud.toast(BOSS_HINTS.intro);
+    bark(f, e, "intro");
   }
-  if (state === "return" && f.started && f.prevState !== "return") bark(f, e, "leash", true);
-  f.prevState = state;
+  if (f.started && !f.roaming && f.brain.hunting && !bossInYard(f.brain, e.p)) {
+    f.roaming = true; // he has followed you out of his yard: he isn't stopping
+    bark(f, e, "hunt");
+  }
 }
-/** front body hits glance (a silver "tink", throttled; one hint after a dozen); a run of misses earns a taunt */
+/** front body hits glance (a silver "tink", throttled; one hint after a dozen, once his bar is up); a run of misses
+ *  earns a taunt, but not while he is guarded: then your shots belong on his Hired Guns (Fable's hunt review) */
 function platesAndTaunts(f: Fight, e: Enemy, dt: number) {
   f.tinkT -= dt;
   if (f.brain.plated > f.plated) {
@@ -214,13 +273,15 @@ function platesAndTaunts(f: Fight, e: Enemy, dt: number) {
       floatText("tink", at, "#c9d2dc", 16);
       f.tinkT = FEEL.tinkEvery;
     }
-    if (!f.platedHint && f.brain.plated >= FEEL.platedHintAfter) {
-      f.platedHint = true;
-      hud.toast(BOSS_HINTS.plates);
-    }
     f.plated = f.brain.plated;
   }
-  if (e.hp < f.lastHp) {
+  const barUp = f.started && G.raidT - f.startedAt >= FEEL.platedHintBar;
+  const phase1 = f.brain.phase === 1 && f.brain.state !== "down"; // the hint teaches phase 1 (BOSS_HINTS)
+  if (!f.platedHint && barUp && phase1 && f.brain.plated >= FEEL.platedHintAfter) {
+    f.platedHint = true;
+    hud.toast(BOSS_HINTS.plates);
+  }
+  if (e.hp < f.lastHp || bossGuarded(f.brain)) {
     f.lastHp = e.hp;
     f.shotsAtLastHit = G.log.shots;
   }
@@ -274,12 +335,9 @@ function phaseShift(f: Fight, e: Enemy, phase: number) {
     const a = (i / 10) * Math.PI * 2;
     dust(tmp.set(e.p.x + Math.cos(a) * 1.4, e.p.y, e.p.z + Math.sin(a) * 1.4), 2); // the roar kicks up the yard
   }
-  if (phase === 2) {
-    bark(f, e, "radio", true);
-    hud.toast(BOSS_HINTS.phase2);
-  } else hud.toast(BOSS_HINTS.phase3);
-  const at = tmp.set(e.p.x, e.p.y + e.rig.bounds.height + 0.9, e.p.z);
-  floatText(phase === 2 ? "HIRED HELP!" : "OVERTIME!", at, phase === 2 ? "#ffb648" : "#ff4b4b", 32);
+  // the bar's status line says the counter (ui/hud.ts, ui/hudboss.ts); the radio line waits for the walkie (ai/bossanim.ts radio clip)
+  if (phase === 2) f.radioAt = G.raidT + BOSS_ANIM.roar.radioAt;
+  else bark(f, e, "overtime");
 }
 function spillNow(f: Fight) {
   f.spillAt = -1;
@@ -292,12 +350,20 @@ function knockedOut(f: Fight, e: Enemy) {
   e.rig.root.scale.set(1, 1, 1);
   e.rig.root.rotation.x = 0;
   f.koAt = G.raidT;
-  cameraBeat(FEEL.ko.beatDepth, FEEL.ko.beatSeconds); // the KO beat lives in the camera, not the sim clock
+  f.koCardAt = G.raidT + CLIP_INFO.defeat_boss.dur;
+  // the KO beat lives in the camera, not the sim clock, and frames his fall (he was off screen under a hero-centred
+  // punch-in, Fable's wiring review 2026-11-20)
+  cameraBeat(FEEL.ko.beatDepth, FEEL.ko.beatSeconds, () => koAim(e));
   G.stage.trauma = Math.min(1, G.stage.trauma + FEEL.ko.trauma);
-  bark(f, e, "ko", true);
-  hud.banner(BOSS_HINTS.koTitle, BOSS_HINTS.koSub, { force: true });
+  bark(f, e, "ko");
   burst(tmp.set(e.p.x, e.p.y + 2, e.p.z), 40, "#ffd84a", 2.2, 1.8);
   if (f.stars) f.stars.visible = false;
+}
+/** the KO beat's aim: on the line from the hero to his falling body, FEEL.ko.aimShare of the way to him */
+const koAt = new THREE.Vector3();
+function koAim(e: Enemy) {
+  (e.rig.sockets.body ?? e.rig.root).getWorldPosition(koAt);
+  return koAt.lerp(G.pp, 1 - FEEL.ko.aimShare);
 }
 /** stars over his head while stunned; in phase 3 he fumes (a redder face, puffs of steam) */
 function starsAndFume(f: Fight, e: Enemy, dt: number) {
@@ -351,6 +417,8 @@ function feedBar(f: Fight, e: Enemy) {
   bar.down = b.state === "down";
   bar.guarded = bossGuarded(b);
   bar.guardWhy = b.rage > 0 ? "rage" : "hired";
+  bar.enemy = e;
+  bar.hunting = b.hunting && !bar.down;
   hud.boss(bar);
 }
 

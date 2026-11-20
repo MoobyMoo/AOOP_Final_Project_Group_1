@@ -14,12 +14,26 @@ export function installCampaignMonitor() {
     }
     const { x, z } = game.pp, extracting = game.extract.t > 0;
     const boss = game.enemies.find(enemy => enemy.tag === 'plantation-foreman');
-    if (boss) monitor.bosses[raid] = { id: boss.id, hp: boss.hp, down: boss.down, escortsDown: game.enemies.filter(enemy => enemy.group === 'plantation-boss' && enemy !== boss && enemy.down).length };
+    if (boss && (game.raidT - sampledAt >= 1 || game.alive === false || boss.down && !monitor.bosses[raid]?.down)) {
+      const debug = window.__g.boss?.();
+      monitor.bosses[raid] = {
+        id: boss.id,
+        hp: boss.hp,
+        down: boss.down,
+        phase: debug?.phase,
+        state: debug?.state,
+        guarded: debug?.guarded,
+        fightT: debug?.fightT,
+        hiredActive: game.enemies.filter(enemy => enemy.tag === 'foreman-hired' && !enemy.down).length,
+        escortsDown: game.enemies.filter(enemy => enemy.group === 'plantation-boss' && enemy !== boss && enemy.down).length,
+        deathCause: game.factionLog?.deathCause,
+      };
+    }
     const damage = game.log.shots > shots && game.enemies.some(enemy => enemy.hp < (health.get(enemy.id) ?? enemy.hp));
     health = new Map(game.enemies.map(enemy => [enemy.id, enemy.hp])); shots = game.log.shots;
     if (!anchor || Math.hypot(x - anchor.x, z - anchor.z) > 0.5 || extracting || damage) { anchor = { x, z }; progressAt = game.raidT; }
     if (game.raidT - progressAt >= 20 || game.raidT > 900) {
-      if (!stalled) monitor.softlocks.push({ raid, raidT: game.raidT, stillFor: game.raidT - progressAt, x, z, hp: game.hp, ammo: game.ammo + game.mag, intent: game.intent, usingItem: game.useItem, equipping: game.equipping, extract: { ...game.extract }, enemies: game.enemies.filter(enemy => !enemy.down && enemy.p.distanceTo(game.pp) < 15).map(enemy => ({ id: enemy.id, kind: enemy.kind, state: enemy.state, hp: enemy.hp, x: enemy.p.x, z: enemy.p.z })) });
+      if (!stalled) monitor.softlocks.push({ raid, raidT: game.raidT, stillFor: game.raidT - progressAt, x, z, hp: game.hp, ammo: game.ammo + game.mag, intent: game.intent, usingItem: game.useItem && { ...game.useItem, id: game.useItem.id.split('@')[0] }, equipping: game.equipping, extract: { ...game.extract }, enemies: game.enemies.filter(enemy => !enemy.down && enemy.p.distanceTo(game.pp) < 15).map(enemy => ({ id: enemy.id, kind: enemy.kind, state: enemy.state, hp: enemy.hp, x: enemy.p.x, z: enemy.p.z })) });
       stalled = true;
     }
     if (game.raidT - sampledAt >= 1) {

@@ -21,7 +21,6 @@
   "exports src/game/actors/rig.ts LONG_HOLD",
   "exports src/game/actors/rig.ts charactersReady",
   "exports src/game/actors/stickaim.ts STICK",
-  "exports src/game/ai/bossarena.ts prop",
   "exports src/game/ai/bosshired.ts HIRED_TAG",
   "exports src/game/ai/bossrules.ts plateFactor",
   "exports src/game/ai/bossrules.ts stun",
@@ -259,6 +258,7 @@
   "types src/game/world/map/types.ts Placed",
   "types src/game/world/terrain.ts GroundMask",
   "unlisted tools/textcheck.mjs postcss",
+  "unresolved tools/bot-loot-cycle.test.mjs /src/game/loot/raidloot.ts",
   "unresolved tools/nextstepcheck.mjs /__ux/guidance.mjs",
   "unresolved tools/textcheck/render.mjs /__ux/text.mjs"
 ]

@@ -83,14 +83,20 @@ const SITES: Site[] = [
   },
   { id: "water-tower", x: -15.8, z: 31.4, note: "the vat's water tower", items: [["water_tower", 0, 0, 0.2]] },
   {
+    // beside the hatch on level sand, off the Coast Road and the spit track (1.2 u clear of the nearer edge: road
+    // clearing drops a piece with a collider it can't push off a road, map/build.ts clearRoads), with Fable's SOS
+    // stones (4.4 x 1.9, out to the mast's +z) 0.5 u clear of every solid neighbour over 0.16 u of slope. The old
+    // spot laid the stones into a beach rock (wave-1 wiring, 2026-11-20). The rocks and shells sit behind the mast;
+    // they stay in the list in this order because the dressing's seeded stream runs through every site piece
+    // (dropping one reshuffled a bush 50 u away, levelcheck N1)
     id: "sos-mast",
-    x: -15.8,
-    z: 103.6,
+    x: -8.8,
+    z: 106,
     note: "the last exile's SOS mast by the hatch",
     items: [
       ["sos_mast", 0, 0, 0.5],
-      ["rocks", 1.6, 1.2, 0, 1.2],
-      ["shells", -1.4, 1.6],
+      ["rocks", -3, -0.4, 0, 1.2],
+      ["shells", -1.6, -1],
     ],
   },
   {

@@ -265,7 +265,7 @@ async function gate11Boss() {
   const pass = west.len > 0 && east.len > 0 && retreat.len > 0 && out > b.radius;
   C.gate(
     "G11",
-    "the boss is a choice: two bypasses outside his sight, a retreat past the leash",
+    "the boss is a choice: two bypasses outside his sight, a retreat out of his yard",
     pass,
     `west bypass ${Math.round(west.len)} u, east ${Math.round(east.len)} u, retreat ` +
       `${Math.round(retreat.len)} u to ${out.toFixed(1)} u out`,
@@ -292,11 +292,24 @@ async function firstSeen(l, a) {
   }
   return { d: 0, s: null };
 }
+/** the ledger's landmarks that are placed world pieces (the ship, the smokes and the zip tower are not): each must
+ *  stand within PLACED_U of its ledger point. A piece the road clearing drops (map/build.ts clearRoads) or a site
+ *  that drifts from the ledger is otherwise invisible to the sight test, which looks at the ledger point */
+const PLACED_PIECES = new Set(["sos_mast", "lighthouse", "beacon_tower", "water_tower", "ferry", "watchtower"]);
+const PLACED_U = 1.5;
 async function gate12Landmarks() {
   const rows = [];
   let ok = 0;
   let n = 0;
+  const objects = await C.L("objects");
   for (const l of C.D.landmarks) {
+    if (PLACED_PIECES.has(l.piece)) {
+      n++;
+      const at = objects.filter((o) => o[2] === l.piece).map((o) => C.dist([o[0], o[1]], [l.x, l.z]));
+      const d = at.length ? Math.min(...at) : Infinity;
+      if (d <= PLACED_U) ok++;
+      rows.push(`${l.id}: ${l.piece} ${Number.isFinite(d) ? `stands ${d.toFixed(2)} u from its ledger point` : "is not placed"}`);
+    }
     for (const a of l.approaches) {
       n++;
       const r = await firstSeen(l, a);
@@ -308,7 +321,7 @@ async function gate12Landmarks() {
   }
   C.gate(
     "G12",
-    `every landmark in view at the gameplay camera from ${G().landmarkSeenU} u+ on both approaches`,
+    `every landmark placed at its ledger point and in view at the gameplay camera from ${G().landmarkSeenU} u+ on both approaches`,
     ok === n,
     `${ok}/${n}`,
     rows,

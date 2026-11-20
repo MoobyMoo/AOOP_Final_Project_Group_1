@@ -767,8 +767,9 @@ export const CRATES: CrateSocket[] = [
   { x: 173.6, z: 33, tier: "gold" }, { x: 157.6, z: -27.6, tier: "gold" }, { x: 146.6, z: 67.4, tier: "wood" },
 ];
 /** Foreman Knucklebark's encounter (ai/boss.ts, Sol's numbers): the loading yard on the road from the fork to the
- *  plantation's south gate. radius = the 30 u leash; the retreat is the way out you can always take (south to the fork,
- *  then west along the trail), and it ends outside the leash (npm run sim checks both). */
+ *  plantation's south gate. radius = his yard (ai/bossdata.ts BOSS.yard; there is no leash: once he has seen you he
+ *  hunts you for the raid). The retreat is the way out you can always take (south to the fork, then west along the
+ *  trail); npm run sim checks it, and that a sprinting hero beats him from the yard to the hatch. */
 /** Typed containers (G1.5-27): Sol's five pools (loot/containers.ts CONTAINERS) placed by his rules, which follow the
  *  room: ammo tins at guard posts, food baskets in kitchens and camps, parts crates by workshops and boats, medical boxes
  *  at rest and treatment spots, weapon crates in the two secured places. Budget 8 food, 6 ammo, 8 parts, 4 medical,

@@ -29,6 +29,7 @@ import { interruptEquip } from "../loot/equipment-actions";
 import { sfx } from "../core/audio";
 import { waypoint } from "./mapview";
 import { toRef } from "./scale";
+import { bossHud, type BossBar } from "./hudboss";
 import { HS, currentScatter, restScatter } from "../combat/handling";
 import { tuneObject } from "../core/tune";
 import { prefs } from "../core/prefs";
@@ -49,49 +50,9 @@ let bar: BarEls | null = null;
 /** the bindings/device the keycaps were last drawn for (core/bindings.ts glyphs.version) */
 let shownGlyphs = -1;
 const proj = new THREE.Vector3();
+/** the enemy health-bar anchor scratch */
+const ehpAt = new THREE.Vector3();
 function toScreen(p: THREE.Vector3) { proj.copy(p).project(G.stage.camera); return { x: (proj.x * 0.5 + 0.5) * innerWidth, y: (-proj.y * 0.5 + 0.5) * innerHeight, on: Math.abs(proj.x) < 1 && Math.abs(proj.y) < 1 && proj.z < 1 }; }
-export type BossBar = {
-  name: string;
-  title: string;
-  hp: number;
-  max: number;
-  phase: number;
-  stagger: number;
-  stunned: boolean;
-  down: boolean;
-  marks: readonly number[];
-  guarded?: boolean;
-  guardWhy?: "hired" | "rage";
-};
-/** the boss bar's markup: name and title, three phase pips, HP with a lag ghost and two phase marks, the stagger
- *  meter and the KO stamp */
-const BOSS_BAR_HTML =
-  `<div class="hd"><b class="nm"></b><span class="tt"></span>` +
-  `<span class="pips"><i></i><i></i><i></i></span></div>` +
-  `<div class="bar"><i class="lag"></i><i class="fill"></i><u class="mk"></u><u class="mk"></u></div>` +
-  `<div class="stg"><i></i><span></span></div><em class="stamp">Bonked</em>`;
-/** what the stagger line says: the counter to his current state */
-const BOSS_STATUS = {
-  stagger: "Stagger",
-  stunned: "Stunned · plates off",
-  hired: "Guarded · deal with his Hired Guns",
-  rage: "Raging · bait a charge into something solid",
-};
-/** how long a bark bubble stays up (s) */
-const BARK_SECONDS = 2.4;
-/** what the bar last showed (compared field by field, so an unchanged frame allocates nothing) */
-const shownBoss = {
-  on: false,
-  name: "",
-  hp: -1,
-  max: 0,
-  phase: 0,
-  stagger: -1,
-  stunned: false,
-  down: false,
-  guard: "",
-};
-let barkT = 0, barkAt: (() => THREE.Vector3) | null = null;
 let lastHeard = "", lastEhp = "", lastArrows = "", lastClock = "", lastHp = -1, lastPrompt = "", lastStam = "", lastRl = "", lastSearch = "";
 let toastT = 0, bannerT = 0, promptT = 0, shownScatter = 0, shownRest = 0, lastCross = "";
 let actA = 0, actK = 0, actLabel = "", wpT = 0, lastWp = "";
@@ -188,63 +149,6 @@ const WP_ICON = `<svg viewBox="0 0 40 40" aria-hidden="true">` +
   `stroke-width="3"/><path d="M20 28V13M13.5 19.5L20 13l6.5 6.5" fill="none" stroke="#b6f2a8" stroke-width="3.2" ` +
   `stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
-function bossGuardText(b: BossBar) {
-  if (b.stunned) return BOSS_STATUS.stunned;
-  if (!b.guarded) return BOSS_STATUS.stagger;
-  return b.guardWhy === "rage" ? BOSS_STATUS.rage : BOSS_STATUS.hired;
-}
-function bossBarChanged(b: BossBar | null) {
-  const s = shownBoss;
-  const guard = b ? bossGuardText(b) : "";
-  const same = b
-    ? s.on && s.name === b.name && s.hp === Math.ceil(b.hp) && s.max === b.max && s.phase === b.phase &&
-      Math.abs(s.stagger - b.stagger) < 0.005 && s.stunned === b.stunned && s.down === b.down && s.guard === guard
-    : !s.on;
-  if (same) return false;
-  s.on = !!b;
-  if (!b) return true;
-  s.name = b.name;
-  s.hp = Math.ceil(b.hp);
-  s.max = b.max;
-  s.phase = b.phase;
-  s.stagger = b.stagger;
-  s.stunned = b.stunned;
-  s.down = b.down;
-  s.guard = guard;
-  return true;
-}
-function drawBossBar(el: HTMLElement, b: BossBar) {
-  set(el.querySelector(".nm") as HTMLElement, b.name);
-  set(el.querySelector(".tt") as HTMLElement, b.title);
-  el.classList.remove("p1", "p2", "p3");
-  el.classList.add(`p${b.phase}`);
-  el.classList.toggle("stun", b.stunned);
-  el.classList.toggle("down", b.down);
-  el.classList.toggle("guard", !!b.guarded);
-  const width = `${(Math.max(0, Math.min(1, b.hp / b.max)) * 100).toFixed(2)}%`;
-  (el.querySelector(".fill") as HTMLElement).style.width = width;
-  (el.querySelector(".lag") as HTMLElement).style.width = width;
-  el.querySelectorAll<HTMLElement>(".mk").forEach((m, i) => {
-    m.style.left = `${(b.marks[i] * 100).toFixed(1)}%`;
-    m.classList.toggle("past", b.phase > i + 1);
-  });
-  el.querySelectorAll<HTMLElement>(".pips i").forEach((p, i) => {
-    p.classList.toggle("on", i < b.phase);
-    p.classList.toggle("now", i === b.phase - 1);
-  });
-  (el.querySelector(".stg i") as HTMLElement).style.width = `${(Math.min(1, b.stagger) * 100).toFixed(1)}%`;
-  set(el.querySelector(".stg span") as HTMLElement, bossGuardText(b));
-}
-/** the bark bubble rides over the speaker's head until it times out or he leaves the screen */
-function followBark(bark: HTMLElement, dt: number) {
-  barkT -= dt;
-  const p = barkAt ? toScreen(barkAt()) : null;
-  if (barkT <= 0 || !p?.on) {
-    bark.classList.remove("on");
-    return;
-  }
-  bark.style.transform = `translate(${toRef(p.x).toFixed(1)}px,${toRef(p.y).toFixed(1)}px) translate(-50%,-100%)`;
-}
 export const hud = {
   build() {
     closeLoot();
@@ -272,12 +176,7 @@ export const hud = {
     E.toast = el("h3-toast", ""); E.banner = el("h3-banner", ""); cur = held = null; queue = []; lastHurtAt = bannerAt = -1e9;
     // the boss bar, top centre above the extract countdown (ai/bossfight.ts feeds it), and his speech bubble, which
     // follows his head
-    E.boss = el("h3-boss", BOSS_BAR_HTML);
-    E.bark = el("h3-bark", "");
-    shownBoss.on = false;
-    shownBoss.name = "";
-    barkT = 0;
-    barkAt = null;
+    bossHud.build((cls, html = "") => el(cls, html), G.stage.camera);
     E.stam = el("h3-stam");
     E.prompt = el("h3-prompt", "");
     E.search = el("h3-search", `<svg viewBox="0 0 40 40"><circle class="bg" cx="20" cy="20" r="19"/><circle class="tr" cx="20" cy="20" r="16"/><circle class="fg" cx="20" cy="20" r="16"/></svg><span class="glass"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><circle cx="10" cy="10" r="6"/><path d="M15 15l5 5"/></svg></span>`);
@@ -336,26 +235,18 @@ export const hud = {
   },
   /** the boss bar (null hides it) */
   boss(b: BossBar | null) {
-    if (!E.boss || !bossBarChanged(b)) return;
-    E.boss.classList.toggle("on", !!b);
-    if (b) drawBossBar(E.boss, b);
+    bossHud.feed(b);
   },
   /** a short line in a speech bubble over a speaker (the foreman's barks); at() gives the anchor each frame */
   bark(t: string, at: () => THREE.Vector3) {
-    if (!E.bark) return;
-    E.bark.textContent = t;
-    E.bark.classList.remove("on");
-    void E.bark.offsetWidth; // restart the pop-in
-    E.bark.classList.add("on");
-    barkT = BARK_SECONDS;
-    barkAt = at;
+    bossHud.bark(t, at);
   },
   /** a transient message (the scheduler below: one at a time, queued; "note" merges into a fresh completion;
    *  "radio" chatter is dropped in a fight) */
   toast(t: string, kind: NoteKind = "info") { if (!E.toast) return; notify({ html: t, kind }); },
   /** a big banner (area names, step and job completions). In a live fight it becomes the compact notice instead
    *  (council fix round B: no banners in combat); force = always the banner (Bonked!) */
-  banner(t: string, sub = "", o: { force?: boolean } = {}) {
+  banner(t: string, sub = "", o: { force?: boolean; low?: boolean } = {}) {
     if (!E.banner) return;
     if (!o.force && combatLive()) { notify({ html: `<b class="ck">✓</b><b>${t}</b>${sub ? `<small>${sub}</small>` : ""}`, kind: "done" }, true); return; }
     // a note read just now rides along under the banner instead of a second plate: on screen, or still waiting its turn
@@ -365,6 +256,7 @@ export const hud = {
     // the banner is the one message now: whatever else was showing waits for it, first in line
     if (cur) { queue.unshift({ ...cur }); cur = null; toastT = 0; E.toast.classList.remove("on"); if (queue.length > 3) queue.length = 3; }
     E.banner.innerHTML = `<div class="bn"><b>${t}</b>${sub ? `<small>${sub}</small>` : ""}${merged ? `<small class="n">${merged}</small>` : ""}</div>`;
+    E.banner.classList.toggle("low", !!o.low); // under the hero: the foreman's KO happens above him
     E.banner.classList.remove("on"); void E.banner.offsetWidth; E.banner.classList.add("on"); bannerT = 2.8; bannerAt = performance.now();
     bannerDone = /^(Step done|Job ready)/.test(t); bannerForced = !!o.force;
   },
@@ -418,7 +310,7 @@ export const hud = {
     if ((wpT -= dt) <= 0) { wpT = 0.25; const w = waypoint(), k = w ? `${w.svg}|${w.label}|${Math.round(w.d)}` : "";
       if (k !== lastWp) { lastWp = k; E.wp.style.display = w ? "" : "none"; if (w) { (E.wp.querySelector(".ic") as HTMLElement).innerHTML = w.kind === "exit" ? WP_ICON : w.svg; E.wp.classList.toggle("pin", w.kind === "pin"); set(E.wp.querySelector("small") as HTMLElement, w.label); set(E.wp.querySelector("b") as HTMLElement, `${String(Math.round(w.d)).padStart(2, "0")} m`); } } }
     toastT -= dt; bannerT -= dt; promptT -= dt;
-    if (barkT > 0 && E.bark) followBark(E.bark, dt);
+    bossHud.update(dt);
     if (held && performance.now() - held.t0 > RADIO_HOLD) held = null; // still in the Notes tab's radio log
     else if (held && !combatLive() && !screenUp()) { const h = held; held = null; notify(h); }
     const bannerUp = E.banner.classList.contains("on") && bannerT > 0;
@@ -471,7 +363,10 @@ export const hud = {
       for (const e of G.enemies) {
         const recent = e.hitAt !== undefined && G.raidT - e.hitAt < 4, engaged = !["patrol", "sleep", "return"].includes(e.state) && flat(e.p, G.pp) < 24;
         if (e.down || !e.active || !(recent || engaged)) continue;
-        const s = toScreen(e.p.clone().setY(e.rig.bounds.height + 0.35)); if (!s.on) continue;
+        // a body with a moving top (the foreman's raised fists, measured in ai/bosspose.ts) carries the bar on it
+        const top = e.top ? e.top(ehpAt) : ehpAt.copy(e.p).setY(e.rig.bounds.height);
+        const s = toScreen(top.setY(top.y + 0.35));
+        if (!s.on) continue;
         b += `<i style="left:${Math.round(s.x)}px;top:${Math.round(s.y)}px"><b style="width:${Math.max(0, Math.round((e.hp / e.max) * 100))}%"></b></i>`;
       }
       if (b !== lastEhp) { E.ehp.innerHTML = b; lastEhp = b; }
@@ -479,6 +374,7 @@ export const hud = {
     let h = "";
     for (const e of G.enemies) {
       if (e.down || !e.active || ["patrol", "sleep", "return"].includes(e.state) || flat(e.p, G.pp) > 24) continue;
+      if (bossHud.marks(e)) continue; // his own edge badge shows him (ui/hudboss.ts)
       const s = toScreen(e.p.clone().setY(1)); if (s.on) continue;
       const cx = innerWidth / 2, cy = innerHeight / 2, ang = Math.atan2(s.y - cy, s.x - cx), rx = innerWidth / 2 - 40, ry = innerHeight / 2 - 40;
       const k = Math.min(rx / Math.abs(Math.cos(ang) || 1e-3), ry / Math.abs(Math.sin(ang) || 1e-3));

@@ -258,7 +258,7 @@ function noticeRects() {
   if (noticeAt === G.time) return notices;
   noticeAt = G.time;
   notices.length = 0;
-  for (const q of document.querySelectorAll(".h3-toast.on, .h3-banner.on .plate")) {
+  for (const q of document.querySelectorAll(".h3-toast.on, .h3-banner.on .bn")) {
     const r = q.getBoundingClientRect();
     if (r.width > 0 && r.height > 0) notices.push(r);
   }

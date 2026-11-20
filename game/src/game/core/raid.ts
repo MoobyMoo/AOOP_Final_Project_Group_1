@@ -1,7 +1,8 @@
 // The raid scene: builds Banana Grove once, starts/steps/ends a raid. Fixed-step sim (advisor 31).
-import { beatFov, resetCameraBeat } from "../render/camerabeat";
+import { beatAim, beatAiming, beatFov, resetCameraBeat } from "../render/camerabeat";
 import * as THREE from "three";
 import { heroSwim } from "../actors/hero-water";
+import type { SwimStroke } from "../contracts";
 import { resetHeroSwim } from "../actors/swimhero";
 import { resetStickAim } from "../actors/stickaim";
 import { G, V } from "./state";
@@ -223,6 +224,13 @@ export function stepRaid(dt: number) {
   checkpointInventory();
   if (!G.alive && G.hp <= 0) { bonkT += dt; if (bonkT > 1.8 && bonkT - dt <= 1.8) finish("bonked", 0); }
 }
+/** the hero's swim loop: flailing once out of breath, else by pace (a paddle moves at 2.3 u/s, a sprint-paddle 3.6) */
+const STROKE_MOVING = 0.6;
+function strokeFor(speed: number): SwimStroke {
+  if (heroSwim.drowning) return "drown";
+  if (speed < STROKE_MOVING) return "idle";
+  return G.sprinting ? "sprint" : "swim";
+}
 /** per render frame (not per sim step): pose, camera, FX */
 export function renderRaid(dt: number) {
   const action = !G.alive && G.hp <= 0 ? "defeat" : G.rollT >= 0 ? "roll" : G.meleeT >= 0 ? "melee" : G.reloadT >= 0 ? "reload" : G.hurtT >= 0 ? "hurt" : G.fireT < 1 ? "fire" : G.vel.lengthSq() > 0.3 ? "run" : "idle";
@@ -238,7 +246,7 @@ export function renderRaid(dt: number) {
   const hold = long && !swimming ? HOLD : null;
   const speed = G.vel.length();
   G.rig.pose({ time: G.time, speed, moveYaw: G.moveYaw, faceYaw, action, actionT: at, armed, flash, hold,
-    swim: swimming ? 1 : 0 });
+    swim: swimming ? 1 : 0, stroke: swimming ? strokeFor(speed) : undefined });
   // level the gun in the hand and point it along the aim (the socket's own rotation follows the arm pose)
   G.rig.root.updateMatrixWorld(true); G.rig.sockets.handR.getWorldQuaternion(sockQ);
   G.gun.root.quaternion.copy(sockQ.invert()).multiply(yawQ.setFromAxisAngle(UPV, G.aimYaw));
@@ -262,8 +270,8 @@ export function renderRaid(dt: number) {
   const L = Math.min(lead.length(), C.leadMax * push);
   lead.setLength(L * C.lead * push);
   { const y = focus.y;
-    const follow = G.fireCd > -0.2 ? C.followFiring : C.follow;
-    focus.lerp(goalV.copy(G.pp).add(lead), Math.min(1, dt * follow));
+    const follow = G.fireCd > -0.2 && !beatAiming() ? C.followFiring : C.follow;
+    focus.lerp(beatAim(goalV.copy(G.pp).add(lead)), Math.min(1, dt * follow)); // beatAim: the KO frames the foreman
     focus.y = y + (G.pp.y - y) * Math.min(1, dt * C.heightFollow); } // ground bumps reach the camera slowly: no step-by-step bob (Moo: dizzy)
   camLead.copy(lead); camFocus.copy(focus);
   G.stage.place(focus, dt, G.time);

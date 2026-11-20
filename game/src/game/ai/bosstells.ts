@@ -12,6 +12,8 @@ import { burst } from "../../fx";
 import { hurtPlayer } from "../actors/player";
 import { glint, dust } from "./telegraph";
 import * as arena from "./bossarena";
+import { bossClipOf } from "./bosspose";
+import { BOSS_BEATS } from "../actors/clipinfo";
 
 export type TellState = { tellT: number; glinted: boolean };
 export type ChargeState = { from: BossPoint | null; stall: number; hit: boolean };
@@ -32,13 +34,31 @@ export function tells(t: TellState, brain: BossBrain, yard: arena.Arena, e: Enem
       t.glinted = true;
       glint(e);
     }
-    arena.holdCrate(yard, e, k);
+    if (brain.attack === "toss") holdTossCrate(yard, e);
   } else if (brain.state === "active") {
     pose = BOSS_TELLS.pose.active;
     k = 1;
   }
   posePush(e, pose, k, dt);
 }
+/** the crate waits on the ground until his fists close on it (toss_windup), then rides between them to the release */
+function holdTossCrate(yard: arena.Arena, e: Enemy) {
+  const c = bossClipOf(e);
+  const u = c?.u ?? 0;
+  const grip = c?.clip === "toss" ? 1 : c?.clip === "toss_windup" ? smooth(BOSS_BEATS.tossGrip, GRIP_CLOSED, u) : 0;
+  e.rig.root.updateMatrixWorld(true);
+  e.rig.sockets.handL.getWorldPosition(tmp);
+  e.rig.sockets.handR.getWorldPosition(hands);
+  hands.add(tmp).multiplyScalar(0.5);
+  arena.holdCrate(yard, e, grip, hands);
+}
+/** toss_windup: the fists are shut on the crate by here (tools/blender/README.md: they close at 0.3 to 0.4) */
+const GRIP_CLOSED = 0.4;
+const hands = new THREE.Vector3();
+const smooth = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
 /** knuckles digging in before a charge (dirt thrown back), a dust swirl round his feet before a pound */
 function windupDust(t: TellState, brain: BossBrain, e: Enemy, dt: number) {
   t.tellT -= dt;
@@ -96,6 +116,38 @@ export function charge(run: ChargeState, brain: BossBrain, yard: arena.Arena, e:
   G.vel.z += fz * 5;
   return true;
 }
+/** what a charge from here at `to` would meet before it reaches you: probes across his body width (LANE_PROBES),
+ *  swept along the lane to your near side. False when something solid stands between: he keeps
+ *  walking instead of charging into it (he stunned himself on rocks 6 u short of a standing hero, Fable's hunt review
+ *  2026-11-20). A prop behind you is fair bait and is not in the sweep */
+export function laneClear(yard: arena.Arena | null, e: Enemy, to: BossPoint): boolean {
+  return bodyLane(yard, e.p, to, e.rig.bounds.radius * 0.8, LANE_STOP);
+}
+/** his whole body can travel from `from` to `stop` u short of `to`: the front probes across his width (reach u),
+ *  swept along the line (ai/enemies.ts uses it for a sidestep round something his hunt walk is wedged on) */
+export function bodyLane(yard: arena.Arena | null, from: BossPoint, to: BossPoint, reach: number, stop = 0): boolean {
+  const dx = to.x - from.x;
+  const dz = to.z - from.z;
+  const d = Math.hypot(dx, dz);
+  if (d <= reach) return true;
+  const fx = dx / d;
+  const fz = dz / d;
+  for (let s = LANE_STEP; s + reach < d - stop; s += LANE_STEP) {
+    const nx = from.x + fx * s;
+    const nz = from.z + fz * s;
+    if (yard && arena.breakableAt(yard, nx + fx * reach, nz + fz * reach)) return false;
+    for (const o of LANE_PROBES) {
+      if (!walkable(nx + fx * reach + fz * o * reach, nz + fz * reach - fx * o * reach)) return false;
+    }
+  }
+  return true;
+}
+/** across his whole body, wider than the run's own front probes: a tent's posts slipped between those and the
+ *  collision push stopped him anyway (the stall), so the sweep reads his full width */
+const LANE_PROBES = [0, -0.5, 0.5, -1, 1] as const;
+/** the sweep's step (u, under a run's per-frame step at 60 fps) and how short of your middle it stops (your body) */
+const LANE_STEP = 0.2;
+const LANE_STOP = 0.4;
 /** his whole front, not just the centreline: a stack that clips a shoulder stops him too */
 function frontBlocked(nx: number, nz: number, fx: number, fz: number, reach: number): boolean {
   for (const o of FRONT_PROBES) {

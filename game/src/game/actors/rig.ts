@@ -26,21 +26,16 @@ import { tuneObject } from "../core/tune";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
-import type { Rig, RigState, RigAction, MonkeyLook, EnemyStyle, Gear, WearSlot } from "../contracts";
+import type { Rig, RigState, RigAction, MonkeyLook, EnemyStyle, Gear, WearSlot, SwimStroke } from "../contracts";
 import { charMaterial, newPalette, setRegion, shade, regionBytes, regionDefault, STATIC_PALETTE, REGIONS, type Region } from "./charmat";
 import { preloadWearables, instWearable, wearable, wearableGeos, hasWearable, baseId, instDur, WEAR_ZONES } from "./wearables";
 import { monkeyEnemy, mulberry, DEFAULT_LOOK, lookExt, type MonkeyEnemySpec } from "./look";
 import { EQUIP, enemyGear, visualGear } from "../loot/equipment";
+import { CLIP_INFO } from "./clipinfo";
 
 /** actions the rigs can play beyond the contract's RigAction (report: contracts.ts lacks these) */
 export type RigActionX = RigAction | "use" | "cheer";
-/** real seconds for one play of each timed clip (the game maps actionT 0..1 over it); loops give their period */
-export const CLIP_INFO: Record<string, { dur: number; loop?: boolean }> = {
-  idle: { dur: 2, loop: true }, walk: { dur: 0.5, loop: true }, run: { dur: 0.45, loop: true }, runBack: { dur: 0.4, loop: true }, strafeL: { dur: 0.35, loop: true },
-  strafeR: { dur: 0.35, loop: true }, aim: { dur: 1, loop: true }, carry: { dur: 1, loop: true }, fire: { dur: 0.25 }, reload: { dur: 1.2 },
-  melee: { dur: 0.45 }, roll: { dur: 0.34 }, dash: { dur: 0.34 }, hurt: { dur: 0.35 }, throw: { dur: 0.75 }, use: { dur: 1.6 }, defeat: { dur: 0.9 }, cheer: { dur: 0.9, loop: true },
-  windup: { dur: 0.9 }, slam: { dur: 0.6 }, charge: { dur: 0.5, loop: true }, stunned: { dur: 1.6, loop: true }, sleep: { dur: 3.2, loop: true },
-};
+export { CLIP_INFO };
 /** metres one cycle of each gait covers with planted feet (from tools/blender/monkey_anim.py GAIT_LEN / build_gorilla.py) */
 export const GAIT_LEN = { walk: 0.8, run: 2.2, runBack: 1.636, strafe: 1.0, gorillaWalk: 1.7 };
 
@@ -239,15 +234,22 @@ function spring(s: Spring, target: number, w: number, z: number, h: number) { s.
 class Layer {
   private cur: Clip | null = null; private curU = 0; private curW = 0;
   private prv: Clip | null = null; private prvU = 0; private prvW = 0;
-  constructor(private tin: number, private tout: number) {}
-  /** dt < 0 = snap (first frame or a clock jump) */
-  set(clip: Clip | null, u: number, dt: number, snapIn = false) {
+  private rateIn: number; private rateOut: number;
+  constructor(private tin: number, private tout: number) {
+    this.rateIn = 1 / tin;
+    this.rateOut = 1 / tout;
+  }
+  /** dt < 0 = snap (first frame or a clock jump). fade (s), when given, is this change's crossfade both ways
+   *  (ai/bossanim.ts picks one per transition); otherwise the layer's own in and out times */
+  set(clip: Clip | null, u: number, dt: number, snapIn = false, fade = -1) {
     if (clip !== this.cur) {
       if (this.cur && this.curW > 0.01 && dt >= 0) { this.prv = this.cur; this.prvU = this.curU; this.prvW = this.curW; }
       this.cur = clip; this.curW = dt < 0 || snapIn ? 1 : 0;
+      this.rateIn = 1 / Math.max(1e-3, fade >= 0 ? fade : this.tin);
+      this.rateOut = 1 / Math.max(1e-3, fade >= 0 ? fade : this.tout);
     }
-    if (clip) { this.curU = u; this.curW = dt < 0 ? 1 : Math.min(1, this.curW + dt / this.tin); }
-    this.prvW = dt < 0 ? 0 : Math.max(0, this.prvW - dt / this.tout);
+    if (clip) { this.curU = u; this.curW = dt < 0 ? 1 : Math.min(1, this.curW + dt * this.rateIn); }
+    this.prvW = dt < 0 ? 0 : Math.max(0, this.prvW - dt * this.rateOut);
     if (this.prvW <= 0) this.prv = null;
   }
   get weight() { return Math.min(1, (this.cur ? this.curW : 0) + (this.prv ? this.prvW : 0)); }
@@ -356,6 +358,11 @@ tuneObject("rig", RIG_TUNE, {
 }, { note: "procedural rig (actors/rig.ts)" });
 const TW_MAX = 1.3;   // the gun arm can lead or trail the body by up to ~75 deg
 
+/** the swim loops by stroke (contracts.ts SwimStroke), and how fast the swim takes over (per s): in and out of the
+ *  water, and from one stroke to the next (about 0.25 s to settle) */
+const STROKES = ["swimIdle", "swim", "swimSprint", "swimDrown"] as const;
+const STROKE_INDEX: Record<SwimStroke, number> = { idle: 0, swim: 1, sprint: 2, drown: 3 };
+const SWIM_BLEND = { water: 6, stroke: 9 };
 /** how far a pack moves out when body armour is worn under it (fractions added to the back socket's x / z scale) */
 const ARMOR_FIT = { x: 0.1, z: 0.09 };
 class MonkeyRig extends CharRig {
@@ -370,7 +377,7 @@ class MonkeyRig extends CharRig {
   private tSway: Spring = { x: 0, v: 0 }; private tSway2: Spring = { x: 0, v: 0 }; private tLift: Spring = { x: 0, v: 0 }; private ear: Spring = { x: 0, v: 0 };
   private arms: THREE.Bone[]; private dashK = 0;   // upperarm L/R, forearm L/R; dash pose weight
   private swimK = 0;
-  private swimPh = 0;   // the swim pose: its weight and its stroke phase
+  private swimW = new Float32Array(STROKES.length);   // the swim's weight, and each stroke's share of it
   private tips: THREE.Object3D[] = []; private longK = 0; // the hand sockets (IK end points) L, R; long-gun hold weight
   private headSm = new THREE.Quaternion(); private headSmOn = false; // the stabilised head, in the character's frame
 
@@ -484,32 +491,31 @@ class MonkeyRig extends CharRig {
     this.gearObj[slot] = null; this.gear = { ...this.gear, [slot]: null }; this.refresh();
     return o;
   }
-  /** procedural swim (actors/swim.ts), a stand-in until a "swim" clip lands (research/look/boss/ASSETS_NEEDED.md):
-   *  the body lies forward in the water, the head tips back to keep the face up, the arms paddle in turn (faster when
-   *  moving) and the legs keep the run cycle's kick. In and out over about 0.2 s */
-  private swimPose(s: RigState, dt: number, snap: boolean) {
+  /** the swim (actors/swim.ts; Fable's four loops in monkey.glb, research/look/boss/clips/swim*.jpg): the whole body
+   *  takes the stroke in deep water, authored for the root floating SWIM.float under the surface. The strokes
+   *  crossfade by eased weights (like the gait blend), so tapping sprint or stopping never pops; in and out of the
+   *  water over about 0.2 s. Returns the swim's weight */
+  private swimLayer(s: RigState, dt: number, snap: boolean) {
     const sw = clamp(s.swim ?? 0, 0, 1);
-    this.swimK = snap ? sw : this.swimK + (sw - this.swimK) * (1 - Math.exp(-dt * 6));
-    if (this.swimK <= 0.002) return;
-    const k = this.swimK;
-    this.swimPh += (snap ? 0 : dt) * (2.2 + s.speed * 1.4);
-    const a = Math.sin(this.swimPh * 2.4);
-    const b = Math.sin(this.swimPh * 2.4 + Math.PI);
-    this.spine.quaternion.multiply(Q.setFromAxisAngle(XA, 0.75 * k));
-    this.chest.quaternion.multiply(Q.setFromAxisAngle(XA, 0.25 * k));
-    this.neck.quaternion.multiply(Q.setFromAxisAngle(XA, -0.55 * k));
-    this.head.quaternion.multiply(Q.setFromAxisAngle(XA, -0.45 * k));
-    this.arms[0].quaternion.multiply(Q.setFromAxisAngle(XA, (1.6 + a * 0.9) * k));
-    this.arms[1].quaternion.multiply(Q.setFromAxisAngle(XA, (1.6 + b * 0.9) * k));
-    this.arms[2].quaternion.multiply(Q.setFromAxisAngle(XA, (0.5 - a * 0.5) * k));
-    this.arms[3].quaternion.multiply(Q.setFromAxisAngle(XA, (0.5 - b * 0.5) * k));
+    this.swimK = snap ? sw : this.swimK + (sw - this.swimK) * (1 - Math.exp(-dt * SWIM_BLEND.water));
+    if (this.swimK <= 0.002) return 0;
+    const want = STROKE_INDEX[s.stroke ?? "swim"];
+    const k = snap ? 1 : 1 - Math.exp(-dt * SWIM_BLEND.stroke);
+    let acc = 0;
+    for (let i = 0; i < STROKES.length; i++) {
+      this.swimW[i] += ((i === want ? 1 : 0) - this.swimW[i]) * k;
+      acc = this.dir(STROKES[i], this.swimW[i], frac(s.time / CLIP_INFO[STROKES[i]].dur + this.seed), acc);
+    }
+    if (acc > 0) blend(PA, PC, this.swimK, this.nb, null);
+    return this.swimK;
   }
   pose(s: RigState) {
     const nb = this.nb, dt = this.tick(s), snap = dt < 0, h = snap ? 0 : Math.min(dt, 1 / 30), act = s.action as string;
     // the dash (action "roll", G1.5 row 14): plays a "dash" clip when monkey.glb has one, else a procedural ninja lean
     // over the run cycle (below). The old front-flip "roll" clip is no longer used.
     const dashing = act === "roll", dashClip = dashing && this.model.clips.dash ? "dash" : undefined;
-    const fullClip = dashing ? dashClip : M_FULL[act], atkClip = M_ATTACK[act];
+    // in deep water the stroke owns the body: no upper-body flinch over it (the flash and the squash still show)
+    const fullClip = dashing ? dashClip : M_FULL[act], atkClip = (s.swim ?? 0) > 0 ? undefined : M_ATTACK[act];
     // ---- facing: the body faces faceYaw (eased); the gun arm chases it at aimRate so it never snaps
     let yawRate = 0;
     if (snap) { this.yaw = s.faceYaw; this.aimYaw = s.faceYaw; }
@@ -540,6 +546,7 @@ class MonkeyRig extends CharRig {
     const long = s.armed === "long" && !!s.hold;
     this.hand.set(act === "reload" && !long ? this.clip("reload") : s.armed === "pistol" || long ? this.clip("aim") : s.armed === "briefcase" ? this.clip("carry") : null, act === "reload" ? clamp(s.actionT, 0, 1) : 0, dt);
     this.hand.apply(nb, this.aimMask);
+    const swimK = this.swimLayer(s, dt, snap);
     // ---- attack layer (spine and up) and the full-body state (roll, defeat)
     this.attack.set(atkClip ? this.clip(atkClip) : null, clamp(s.actionT, 0, 1), dt);
     this.attack.apply(nb, this.upper);
@@ -551,7 +558,7 @@ class MonkeyRig extends CharRig {
     this.aimK += ((s.armed === "pistol" || s.armed === "long" ? 1 : 0) - this.aimK) * (snap ? 1 : 1 - Math.exp(-dt * 10));
     const twist = clamp(wrap(this.aimYaw - this.yaw), -TW_MAX, TW_MAX) * this.aimK * free;
     if (twist !== 0) { this.spine.quaternion.premultiply(Q.setFromAxisAngle(UP, twist * 0.35)); this.chest.quaternion.premultiply(Q.setFromAxisAngle(UP, twist * 0.65)); }
-    const look = (clamp(wrap(s.faceYaw - this.yaw), -0.8, 0.8) - twist) * free, up = RIG_TUNE.headUp * free;
+    const look = (clamp(wrap(s.faceYaw - this.yaw), -0.8, 0.8) - twist) * free, up = RIG_TUNE.headUp * free * (1 - swimK); // the swim clips carry their own chin-up
     this.neck.quaternion.premultiply(Q.setFromAxisAngle(UP, look * 0.4)).multiply(Q.setFromAxisAngle(XA, -up * 0.4));
     this.head.quaternion.premultiply(Q.setFromAxisAngle(UP, look * 0.6)).multiply(Q.setFromAxisAngle(XA, -up * 0.6));
     // tail: a follow-through chain (two springs in series) dragged by turning, side-stepping and the hop; ears wobble
@@ -577,7 +584,6 @@ class MonkeyRig extends CharRig {
       this.arms[0].quaternion.multiply(Q.setFromAxisAngle(XA, -1.05 * k)); this.arms[1].quaternion.multiply(Q.setFromAxisAngle(XA, -0.95 * k));
       this.arms[2].quaternion.multiply(Q.setFromAxisAngle(XA, -0.3 * k)); this.arms[3].quaternion.multiply(Q.setFromAxisAngle(XA, -0.3 * k));
     }
-    this.swimPose(s, dt, snap);
     this.stabiliseHead(dt, snap);
     this.longK = snap ? (long ? 1 : 0) : this.longK + ((long ? 1 : 0) - this.longK) * (1 - Math.exp(-dt * 14));
     if (this.longK > 0.002 && s.hold) this.longHold(s, act === "reload" ? clamp(s.actionT, 0, 1) : -1, this.longK * free);
@@ -686,6 +692,14 @@ class GorillaRig extends CharRig {
     this.setParts(["body", "face", "boss_plates"]);
   }
   private fumeK = -1;
+  private prevClip: string | null = null;
+  /** eyes shut: asleep and dizzy all the way, the KOs as he goes over */
+  private eyesShut(clip: string, u: number) {
+    if (clip === "sleep" || clip === "stunned") return 1;
+    if (clip === "defeat") return smooth(0.4, 0.6, u);
+    if (clip === "defeat_boss") return smooth(0.55, 0.81, u);
+    return 0;
+  }
   /** phase 3 (ai/bossfight.ts): skin flushes toward brick red as he loses his temper */
   fume(k: number) {
     if (Math.abs(k - this.fumeK) < 0.01) return;
@@ -703,15 +717,22 @@ class GorillaRig extends CharRig {
     if (wMove > 0.001) { sample(this.clip("walk"), frac(this.phase), PC, nb); blend(PA, PC, wMove, nb, null); }
     this.attack.set(act === "hurt" ? this.clip("hurt") : null, clamp(s.actionT, 0, 1), dt);
     this.attack.apply(nb, this.upper);
-    const loop = act === "charge" || act === "stunned" || act === "sleep";
-    this.full.set(fullClip ? this.clip(fullClip) : null, loop ? frac(s.time / CLIP_INFO[act].dur + this.seed) : clamp(s.actionT, 0, 1), dt, act === "slam");
+    const explicit = s.clip !== undefined;
+    if (explicit) this.full.set(s.clip ? this.clip(s.clip) : null, clamp(s.actionT, 0, 1), dt, false, s.blend ?? -1);
+    else {
+      const loop = act === "charge" || act === "stunned" || act === "sleep";
+      const u = loop ? frac(s.time / CLIP_INFO[act].dur + this.seed) : clamp(s.actionT, 0, 1);
+      this.full.set(fullClip ? this.clip(fullClip) : null, u, dt, act === "slam");
+    }
     this.full.apply(nb, null);
     this.write();
     const look = clamp(wrap(s.faceYaw - this.yaw), -0.7, 0.7) * (1 - this.full.weight);
     if (look !== 0) { this.neckB.quaternion.premultiply(Q.setFromAxisAngle(UP, look * 0.4)); this.headB.quaternion.premultiply(Q.setFromAxisAngle(UP, look * 0.6)); }
-    this.squashStep(s, h, act === "slam" && s.actionT >= 0.6 && (this.prevAct !== "slam" || this.prevAT < 0.6));
+    const pound = explicit ? s.clip === "slam" && this.prevClip !== "slam" : act === "slam" && s.actionT >= 0.6 && (this.prevAct !== "slam" || this.prevAT < 0.6);
+    this.prevClip = explicit ? s.clip ?? null : null;
+    this.squashStep(s, h, pound);
     const mi = this.mesh.morphTargetInfluences!;
-    mi[0] = act === "sleep" || act === "stunned" ? 1 : act === "defeat" ? smooth(0.4, 0.6, s.actionT) : this.blink(s.time);
+    mi[0] = Math.max(this.blink(s.time), this.eyesShut(explicit ? s.clip ?? "idle" : act, s.actionT));
     this.flash(s.flash);
   }
 }

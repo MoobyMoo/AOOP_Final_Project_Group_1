@@ -760,8 +760,8 @@ A rudder whose top is level with the deck is coplanar with it where they overlap
 ## The Foreman's props (`build/g_boss.py`, the new group `boss`)
 
 The "Props" table of `research/look/boss/ASSETS_NEEDED.md` (on `lead/merge-boss`), without `molasses_puddle`, which
-stays procedural. One family: dark green steel and rails, amber paint. **The group is not loaded yet:** add `"boss"` to
-`BUILD_GROUPS` in `src/game/world/kit_build.ts` and the assets resolve through `asset()`. It has no hulls, so
+stays procedural. One family: dark green steel and rails, amber paint. The game loads the group (`"boss"` in
+`BUILD_GROUPS`, `src/game/world/kit_build.ts`); `src/game/ai/bossprops.ts` places the pieces. It has no hulls, so
 `boss.glb` rebuilds byte-identical; it is in `build_all.sh` and `qa_all.sh`.
 
 ```

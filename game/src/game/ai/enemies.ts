@@ -7,12 +7,11 @@
 // Activation: only enemies within 32 u think; at most 6 engaged at once. No wind-up may start off-screen (advisor 15).
 import * as THREE from "three";
 import { G, V, flat, type Enemy } from "../core/state";
-import type { RigAction, RigState } from "../contracts";
 import { ENEMY, PLAYER, aimRang } from "../combat/weapons";
 import { makeRangVisual } from "../combat/rangfx";
 import { createRig } from "../actors/rig";
 import { SPAWNS, GROUP_RINGS } from "../world/layout";
-import { inDemo, DEMO } from "../world/map/grove";
+import { inDemo, DEMO, portalOpen } from "../world/map/grove";
 import { demoSpawns } from "./encounters";
 import { spawnFauna } from "./fauna";
 const QS_NOFAUNA = typeof location !== "undefined" && /[?&]nofauna\b/.test(location.search);
@@ -35,12 +34,16 @@ import {
   bossMarker,
   escortMayAttack,
   registerBoss,
-  windupTime,
+  bossInYard,
   type BossBrain,
   type BossEvent,
   type BossView,
 } from './boss';
-import { initBossFight, bossFrame, hiredLeaving, resetBossFight, type BossNav } from './bossfight';
+import { initBossFight, bossFrame, bossLaneClear, hiredLeaving, resetBossFight, type BossNav } from './bossfight';
+import { bodyLane } from './bosstells';
+import { isHired } from './bosshired';
+import { landNear, newUnstick, portalFor, superviseRange, superviseSpot, wedged, type Unstick } from './bosshunt';
+import { poseBoss, resetBossPose } from './bosspose';
 import { updatePuddles } from '../world/hazards';
 import { BOSS_PROPS } from '../world/map/grove';
 import { seedEnemyInventory } from '../loot/bodies';
@@ -90,7 +93,7 @@ const zTex = (() => { const c = document.createElement("canvas"); c.width = c.he
 
 export function spawnEnemies(set: number) {
   sharedAlerts.clear();
-  bossBrains.clear(); resetBossFight(); clearTells();
+  bossBrains.clear(); resetBossFight(); resetBossPose(); clearTells();
   for (const e of G.enemies) e.rig.dispose(); G.enemies = [];
   // the demo slice rolls its encounters once per raid (G1.5 population pass, A05); the full map keeps its two patrol sets
   const demo = DEMO ? demoSpawns(G.rng) : null; G.encounters = demo ? demo.rolled.map((r) => ({ id: r.id, count: r.count })) : [];
@@ -227,6 +230,8 @@ export function hearNoise(e: Enemy, loud: number, at?: THREE.Vector3) {
     if (e.zs <= 0) wake(e);
     return;
   }
+  const boss = bossBrains.get(e);
+  if (boss && at) { boss.lastKnown.x = at.x; boss.lastKnown.z = at.z; boss.unseenT = 0; } // he heads for what he heard
   if ((e.state === "patrol" || e.state === "return") && at) { e.lastSeen = at.clone(); if (e.armed) e.armed.memoryAt = G.raidT; alertEnemy(e, true); }
 }
 function wake(e: Enemy) {
@@ -242,13 +247,17 @@ function openWalk(ax: number, az: number, bx: number, bz: number) {
   for (let k = 1; k <= n; k++) if (!walkable(ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n)) return false;
   return true;
 }
-function goTo(e: Enemy, tx: number, tz: number, speed: number, dt: number) {
+/** walk toward a point along the nav grid. `far` (a hunter across the map, ai/bosshunt.ts) searches the whole map and
+ *  re-plans less often, since a long route changes little between plans */
+function goTo(e: Enemy, tx: number, tz: number, speed: number, dt: number, far = false) {
   if (e.state !== "patrol" && e.state !== "return") for (const door of gates) {
     if (door.kind === "door" && !door.locked && !door.open && Math.hypot(door.x - e.p.x, door.z - e.p.z) < 2.4 && openDoorForEnemy(door.id)) { e.path = []; e.repath = 0; }
   }
   e.repath -= dt;
   if (e.repath <= 0 || !e.path.length) {
-    e.repath = 0.45 + G.rng() * 0.2; e.path = straightWalk(e.p.x, e.p.z, tx, tz) ? [{ x: tx, z: tz }] : findPath(e.p.x, e.p.z, tx, tz, 6000);
+    e.repath = (far ? HUNT_NAV.repath : 0.45) + G.rng() * 0.2;
+    const nodes = far ? HUNT_NAV.nodes : 6000;
+    e.path = straightWalk(e.p.x, e.p.z, tx, tz) ? [{ x: tx, z: tz }] : findPath(e.p.x, e.p.z, tx, tz, nodes);
     // the target can stand where you can walk but its 1 u nav cell is blocked (against sandbags or a crate): A* then ends at
     // the nearest open cell, often on the far side of the cover, and the chaser waits there forever (G1.5-12 bot softlock).
     // Aim at an open spot beside the target that has a clear straight walk to it instead.
@@ -278,6 +287,70 @@ function goTo(e: Enemy, tx: number, tz: number, speed: number, dt: number) {
   const want = scr.want.set(((w.x - e.p.x) / d) * speed, 0, ((w.z - e.p.z) / d) * speed);
   e.vel.lerp(want, Math.min(1, dt * 8)); e.face = Math.atan2(e.vel.x, e.vel.z);
 }
+/** a hunter's long walk: the A* node budget for a route across the whole map (the overworld is ~57,000 cells), how
+ *  often it re-plans past `farFrom` u, how close to a cave mouth counts as taking it */
+const HUNT_NAV = { nodes: 60000, repath: 1.1, farFrom: 24, mouth: 1.6 } as const;
+const huntScr = { goal: { x: 0, z: 0 }, from: { x: 0, z: 0 } };
+const unsticks = new WeakMap<Enemy, Unstick>();
+/** the foreman and his crew on the hunt (ai/bosshunt.ts): through the cave you took, to the nearest land when you're
+ *  swimming (the path goes round by the bridge), and along his path when he wedges on something off screen */
+function huntGo(e: Enemy, tx: number, tz: number, speed: number, dt: number) {
+  const goal = huntScr.goal;
+  huntScr.from.x = e.p.x;
+  huntScr.from.z = e.p.z;
+  goal.x = tx;
+  goal.z = tz;
+  const mouth = portalFor(huntScr.from, goal, portalOpen);
+  if (mouth && Math.hypot(mouth.from.x - e.p.x, mouth.from.z - e.p.z) < HUNT_NAV.mouth) {
+    e.p.x = mouth.to.x; // through the cave, as you went
+    e.p.z = mouth.to.z;
+    e.path = [];
+    e.repath = 0;
+    return;
+  }
+  if (mouth) {
+    goal.x = mouth.from.x;
+    goal.z = mouth.from.z;
+  } else if (!landNear(goal, huntScr.from, goal)) return;
+  goTo(e, goal.x, goal.z, speed, dt, flat(e.p, goal) > HUNT_NAV.farFrom);
+  unwedge(e, goal, dt);
+}
+/** after a walk step toward `goal`: no headway for a while (ai/bosshunt.ts wedged) and he steps along his path off
+ *  screen or to one side on it */
+function unwedge(e: Enemy, goal: { x: number; z: number }, dt: number) {
+  let u = unsticks.get(e);
+  if (!u) unsticks.set(e, (u = newUnstick()));
+  if (!wedged(u, e.p, goal, dt)) return;
+  const next = e.path[0];
+  if (next && !onScreen(e.p) && walkable(next.x, next.z)) { // never seen to jump: only off screen
+    e.p.x = next.x;
+    e.p.z = next.z;
+    e.path.shift();
+  } else if (!sidestep(e, goal)) e.repath = 0;
+}
+/** on screen and wedged on something the 1 u nav grid lets through (a rock his body catches on): a step to one side
+ *  his whole body can take, then on to the goal. Before the charge lane check he got loose by charging into it and
+ *  stunning himself; without a sidestep he stood (bosshunt sea run, 11.7 s) */
+const SIDESTEP = { out: [2.5, 4] as const, back: 0.5, hold: 1.5 };
+function sidestep(e: Enemy, goal: { x: number; z: number }) {
+  const dx = goal.x - e.p.x, dz = goal.z - e.p.z, d = Math.hypot(dx, dz) || 1;
+  const fx = dx / d, fz = dz / d, reach = e.rig.bounds.radius * 0.8;
+  for (const r of SIDESTEP.out) for (const side of [1, -1]) {
+    const x = e.p.x + fz * r * side - fx * SIDESTEP.back, z = e.p.z - fx * r * side - fz * SIDESTEP.back;
+    if (!walkable(x, z) || !bodyLane(null, e.p, { x, z }, reach) || !bodyLane(null, { x, z }, goal, reach)) continue;
+    e.path = [{ x, z }, { x: goal.x, z: goal.z }];
+    e.repath = SIDESTEP.hold;
+    return true;
+  }
+  return false;
+}
+/** the boss whose hunt is on (he and his crew stay awake however far you run), or null */
+function huntingBoss(): Enemy | null {
+  for (const [e, brain] of bossBrains) if (brain.hunting && !e.down) return e;
+  return null;
+}
+const huntsWith = (e: Enemy, boss: Enemy | null) =>
+  !!boss && (e === boss || e.group === boss.group || isHired(e) && !hiredLeaving(e));
 // only enemies that are thinking count: one left frozen mid-swing out past 32 u held a slot for good (G1.5-12 bot run)
 const ENGAGING: readonly string[] = ["windup", "swipe", "slam", "throwing", "charge"];
 function engaged() {
@@ -347,9 +420,11 @@ export function updateEnemies(dt: number) {
     alert.delay -= dt;
     if (alert.delay <= 0) { sharedAlerts.delete(ally); if (!ally.down && ["patrol", "return"].includes(ally.state)) { ally.lastSeen = alert.at; alertEnemy(ally); } }
   }
+  const hunter = huntingBoss();
   for (const e of G.enemies) {
     const d = flat(e.p, G.pp);
-    e.active = e.still ? true : d < 32 && G.raidT >= (e.wakeAt ?? 0); // staggered activation (A05)
+    // staggered activation (A05); a boss's hunt stays awake however far you run
+    e.active = e.still ? true : (d < 32 || huntsWith(e, hunter)) && G.raidT >= (e.wakeAt ?? 0);
     e.flash = Math.max(0, e.flash - dt);
     windCue(e);
     if (e.down) {
@@ -380,7 +455,10 @@ export function updateEnemies(dt: number) {
     e.t -= dt;
     if (isBoss(e)) updateBoss(e, dt);
     else if (hiredLeaving(e)) { /* ai/bossfight.ts walks them off the job */ }
-    else if (e.armed) stepGunner(e, dt, { go: goTo, patrol, alert: alertEnemy, onScreen });
+    else if (e.armed) {
+      const go = huntsWith(e, hunter) ? huntGo : goTo; // a Hired Gun on his hunt walks the long way with him
+      stepGunner(e, dt, { go, patrol, alert: alertEnemy, onScreen });
+    }
     else if (e.group === 'plantation-boss') updateEscort(e, dt, d);
     else switch (e.kind) { case "wild": wild(e, dt, d); break; case "bandit": bandit(e, dt, d); break; case "brute": brute(e, dt, d); break; case "sleeper": sleeper(e, dt, d); break; }
     if (e.kind !== "sleeper" || e.state !== "charge") {
@@ -416,6 +494,12 @@ const longHold = { support: poseScr.support, reach: 0, bore: 0.3, scale: 0.7 };
 function poseRig(e: Enemy, dt: number) {
   const r = e.rig; r.root.position.copy(e.p);
   r.root.rotation.y = e.face;
+  const boss = bossBrains.get(e);
+  if (boss) {
+    if (e.down) r.root.visible = true;
+    poseBoss(e, boss);
+    return;
+  }
   let action: string = "idle", at = 0;
   const sp = Math.hypot(e.vel.x, e.vel.z);
   switch (e.state) {
@@ -446,8 +530,6 @@ function poseRig(e: Enemy, dt: number) {
     view.root.quaternion.copy(socket.invert()).multiply(poseScr.turn.setFromAxisAngle(UP, e.face));
     view.root.scale.setScalar(0.7);
   }
-  const boss = bossBrains.get(e);
-  if (boss && !e.down) bossPose(e, boss, sp);
   void dt;
 }
 
@@ -605,82 +687,33 @@ function sleeper(e: Enemy, dt: number, d: number) {
       break;
   }
 }
-// the foreman's poses on the gorilla clips (research/look/boss/ASSETS_NEEDED.md lists the bespoke clips to replace
-// these): swipe = a half rear, slam = the full rear, toss = rear with the crate overhead, charge aim = crouched rear
-// then the charge loop once he locks, the follow-through = the slam clip, stunned = the dizzy loop, roar = the held
-// rear. The numbers are clip times (0..1) on the gorilla's windup and slam clips
-const BOSS_CLIP = {
-  rear: { slam: 0.6, toss: 0.5, swipe: 0.38, charge: 0.25, roar: 0.55 },
-  /** the rear reaches its hold a little before the wind-up ends */
-  rearLead: 1.15,
-  /** the follow-through: the slam clip from `from` to 1 over the first `time` s of recovery */
-  follow: { time: 0.35, from: 0.6 },
-};
-const bossPoseState = { action: 'idle', at: 0 };
-const bossRig: RigState = {
-  time: 0,
-  speed: 0,
-  moveYaw: 0,
-  faceYaw: 0,
-  action: 'idle',
-  actionT: 0,
-  armed: 'none',
-  flash: 0,
-};
-function bossPose(e: Enemy, boss: BossBrain, sp: number) {
-  const p = bossPoseState;
-  p.action = sp > 0.3 ? 'walk' : 'idle';
-  p.at = 0;
-  if (boss.state === 'windup') windupPose(boss);
-  else if (boss.state === 'active') p.action = 'charge';
-  else if (boss.state === 'recover') followThrough(boss);
-  else if (boss.state === 'stunned') p.action = 'stunned';
-  else if (boss.state === 'roar') {
-    p.action = 'windup';
-    p.at = BOSS_CLIP.rear.roar;
-  }
-  const s = bossRig;
-  s.time = G.time;
-  s.speed = sp;
-  s.moveYaw = s.faceYaw = e.face;
-  s.action = p.action as RigAction;
-  s.actionT = p.at;
-  s.flash = e.flash > 0 ? 1 : 0;
-  e.rig.pose(s);
-}
-function windupPose(boss: BossBrain) {
-  const p = bossPoseState;
-  if (boss.attack === 'charge') {
-    p.action = boss.locked ? 'charge' : 'windup';
-    p.at = BOSS_CLIP.rear.charge;
-    return;
-  }
-  const k = 1 - boss.timer / Math.max(0.01, windupTime(boss.attack, boss.phase));
-  p.action = 'windup';
-  p.at = BOSS_CLIP.rear[boss.attack] * Math.min(1, k * BOSS_CLIP.rearLead);
-}
-function followThrough(boss: BossBrain) {
-  if (boss.attack === 'charge') return;
-  const total = boss.queue.length ? BOSS.comboGap : BOSS[boss.attack].recover;
-  const el = total - boss.timer;
-  const f = BOSS_CLIP.follow;
-  if (el >= f.time) return;
-  bossPoseState.action = 'slam';
-  bossPoseState.at = f.from + (el / f.time) * (1 - f.from);
-}
 /** the foreman's body in the world (his brain is ai/bossbrain.ts, the fight around him ai/bossfight.ts). One view
  *  object is reused every frame (no per-frame allocation) */
-const bossView: BossView = { hp: 0, position: V(0, 0), target: V(0, 0), visible: false, onScreen: false, alive: true };
+let viewBoss: Enemy | null = null;
+const bossView: BossView = {
+  hp: 0,
+  position: V(0, 0),
+  target: V(0, 0),
+  visible: false,
+  onScreen: false,
+  alive: true,
+  inYard: true,
+  laneClear: () => !viewBoss || bossLaneClear(viewBoss),
+};
 const NO_EVENTS: readonly BossEvent[] = [];
 /** facing decides what his plates cover (ai/bossrules.ts plateFactor): he turns at most this fast while he squares
  *  up to you, so you can still circle him */
 const BOSS_TURN = 5;
-/** he walks to his office at this share of his speed while he supervises the Hired Guns */
+/** he walks to his office at this share of his speed while he supervises the Hired Guns; away from the yard he stops
+ *  within SUPERVISE_HOLD u of his supervising spot (ai/bosshunt.ts superviseSpot) */
 const SUPERVISE_PACE = 0.8;
+const SUPERVISE_HOLD = 1.5;
+const superviseScr = { spot: { x: 0, z: 0 }, guns: { x: 0, z: 0 } };
 function updateBoss(e: Enemy, dt: number) {
   const brain = bossBrains.get(e)!;
   const before = brain.state;
   const v = bossView;
+  viewBoss = e;
   v.hp = e.hp;
   v.position = e.p;
   v.target = G.pp;
@@ -688,6 +721,7 @@ function updateBoss(e: Enemy, dt: number) {
   v.onScreen = onScreen(e.p);
   v.alive = G.alive;
   v.escortsBusy = escortsBusy(e);
+  v.inYard = bossInYard(brain, e.p) && bossInYard(brain, G.pp);
   const events = stepBoss(brain, v, dt);
   e.state = brain.state;
   e.t = brain.timer;
@@ -709,6 +743,7 @@ function stepDown(e: Enemy, brain: BossBrain, dt: number) {
   v.onScreen = false;
   v.alive = G.alive;
   v.escortsBusy = false;
+  v.inYard = bossInYard(brain, e.p);
   return stepBoss(brain, v, dt);
 }
 /** one of his monkeys is mid-throw (he holds his own attacks so the area never stacks: ai/bossrules.ts) */
@@ -719,19 +754,58 @@ function escortsBusy(e: Enemy) {
   }
   return false;
 }
+/** out of his yard he walks to where he last saw or heard you (brain.lastKnown: never idle, ai/bossbrain.ts track);
+ *  supervising, to his office in the yard, or BOSS.hunt.superviseGap u behind his Hired Guns away from it */
 function bossWalk(e: Enemy, brain: BossBrain, dt: number) {
   const speed = BOSS.speed[brain.phase - 1];
   const face0 = e.face;
-  if (brain.state === 'chase' && brain.supervise > 0) {
-    const office = BOSS_PROPS.office;
+  const office = BOSS_PROPS.office;
+  if (brain.state === 'chase' && brain.supervise > 0 && bossView.inYard) {
     if (flat(e.p, office) > 0.8) goTo(e, office.x, office.z, speed * SUPERVISE_PACE, dt);
     else e.vel.set(0, 0, 0);
     e.face = face0;
+  } else if (brain.state === 'chase' && brain.supervise > 0) {
+    // out of his yard he follows BOSS.hunt.superviseGap u behind his Hired Guns: never standing while you leave, and
+    // never backing off as you come at him
+    // (out of sight he walks right up to where he last saw you, so his tracking catches up: ai/bossbrain.ts track)
+    const hero = brain.lastKnown;
+    const guns = hiredMiddle();
+    const seen = brain.unseenT === 0;
+    const toGuns = guns && seen ? Math.hypot(guns.x - hero.x, guns.z - hero.z) : 0;
+    const range = seen ? superviseRange(BOSS.hunt.superviseGap, toGuns, BOSS.hunt.gunLead) : 0;
+    const spot = superviseSpot(hero, e.p, range, superviseScr.spot);
+    if (flat(e.p, hero) > range + SUPERVISE_HOLD) huntGo(e, spot.x, spot.z, speed, dt);
+    else e.vel.set(0, 0, 0);
+    e.face = face0;
   } else if (brain.state === 'chase') {
-    goTo(e, G.pp.x, G.pp.z, speed, dt);
+    // in his yard he closes on you as the tuned fight always had him (tools/bossfight.mjs); out on the hunt he trails
+    // where he last saw or heard you
+    if (bossView.inYard) {
+      goTo(e, G.pp.x, G.pp.z, speed, dt);
+      // the yard reaches 30 u, so the hero can stand on its rim while he walks into a block the 1 u nav grid lets
+      // through: he walked in place there for 650 s (12-gate matrix, seed 11; tools/bosshunt.mjs rim)
+      unwedge(e, G.pp, dt);
+    } else huntGo(e, brain.lastKnown.x, brain.lastKnown.z, speed, dt);
     e.face = face0; // goTo faces the way he walks; he faces you instead (bossFacing)
-  } else if (brain.state === 'return') goTo(e, e.home.x, e.home.z, speed, dt);
+  } else if (brain.state === 'return') huntGo(e, e.home.x, e.home.z, speed, dt);
   else e.vel.set(0, 0, 0);
+}
+/** the middle of the Hired Guns still on his contract, or null when none are up */
+function hiredMiddle() {
+  const m = superviseScr.guns;
+  let n = 0;
+  m.x = 0;
+  m.z = 0;
+  for (const h of G.enemies) {
+    if (!isHired(h) || h.down || hiredLeaving(h)) continue;
+    m.x += h.p.x;
+    m.z += h.p.z;
+    n++;
+  }
+  if (!n) return null;
+  m.x /= n;
+  m.z /= n;
+  return m;
 }
 /** he squares up to you while he chases, roars or notices you, and stays committed to the locked direction from
  *  wind-up to recovery */
@@ -755,13 +829,21 @@ const bossNav: BossNav = {
     return h;
   },
 };
+/** past this, an escort on his hunt walks to you instead of kiting (ENEMY.wild keep and range are inside it) */
+const ESCORT_CATCH_UP = 20;
 function updateEscort(e: Enemy, dt: number, distance: number) {
   const leader = [...bossBrains].find(([boss]) => boss.group === e.group);
   if (!leader) { wild(e, dt, distance); return; }
   const [, brain] = leader;
   const index = e.tag === 'foreman-escort-0' ? 0 : 1;
-  const outside = flat(G.pp, brain.home) > BOSS.leash;
-  if (outside || brain.state === 'return') { e.state = 'return'; goTo(e, e.home.x, e.home.z, ENEMY.wild.speed, dt); return; }
+  if (brain.state === 'return') { e.state = 'return'; huntGo(e, e.home.x, e.home.z, ENEMY.wild.speed, dt); return; }
+  // on his hunt they come too: out of throwing range they close in on you (a wild monkey alone would give up at 26 u)
+  if (brain.hunting && distance > ESCORT_CATCH_UP) {
+    e.state = 'kite';
+    huntGo(e, G.pp.x, G.pp.z, ENEMY.wild.speed, dt);
+    return;
+  }
+  if (brain.hunting && e.state === 'return') e.state = 'kite';
   if (brain.state !== 'patrol' && e.state === 'patrol') { e.state = 'notice'; e.t = BOSS.reaction + index * 0.4; mark(e); }
   if (!escortMayAttack(brain, index, G.raidT) && ['windup', 'kite'].includes(e.state)) {
     e.state = 'kite'; e.t = 0.15;

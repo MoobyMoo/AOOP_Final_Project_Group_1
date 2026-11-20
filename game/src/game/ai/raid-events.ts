@@ -4,7 +4,7 @@ import { regionVisitors } from './encounters';
 import { spawnFaction } from './enemies';
 import { own } from '../loot/instances';
 import { createSearch } from '../loot/search';
-import { standHeight } from '../world/terrain';
+import { standHeight, SEA_Y } from '../world/terrain';
 import { walkable } from '../world/grid';
 import { mulberry32 } from '../loot/tables';
 import { floatText } from '../../fx';
@@ -112,48 +112,41 @@ function puffTexture() {
   context.fillStyle = gradient; context.fillRect(0, 0, 64, 64);
   return (puff = new THREE.CanvasTexture(canvas));
 }
-/** a cylinder or box in one flat colour, ready for the kit's matte material (vertex colours) */
-function tinted(geometry: THREE.BufferGeometry, color: string) {
-  const c = new THREE.Color(color), count = geometry.attributes.position.count, colors = new Float32Array(count * 3);
-  for (let index = 0; index < count; index++) colors.set([c.r, c.g, c.b], index * 3);
-  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  const mesh = new THREE.Mesh(geometry, kitMaterial('matte')); mesh.castShadow = true; mesh.userData.ownedGeometry = true;
-  return mesh;
-}
-/** the Rum Runners' ship at anchor (a teaser, no fight). There's no ship model yet (research/look/boss/ASSETS_NEEDED.md
- *  has the spec for Fable), so this stand-in is Fable's longboat at ship scale with a tall mast, a patched sail, a crow's
- *  nest and the crew's red pennant. It rides the swell; it has no collider and sits past the walkable outline. */
+/** the Rum Runners' ship at anchor (a teaser, no fight): Fable's prop_rum_ship (factions.glb, tools/blender/README.md
+ *  "The Rum Runners' ship at anchor"). Its origin is amidships on the waterline, the bow at +z, so it sits on the sea
+ *  at the socket's yaw and rides the swell. No collider: it lies past the walkable outline and actors/swim.ts keeps
+ *  swimmers off it */
 function anchorShip() {
-  const at = RUM_SHIP_ANCHOR, scale = 1.7;
-  // the longboat's origin is at its bow (the hull runs local z -6.25..3.06): shift it so the socket is amidships
-  const mid = -1.6 * scale;
-  ship = prop('prop_longboat', at.x - Math.sin(at.yaw) * mid, at.z - Math.cos(at.yaw) * mid);
+  const at = RUM_SHIP_ANCHOR;
+  ship = prop('prop_rum_ship', at.x, at.z);
   ship.name = 'rum-runner-ship';
-  ship.scale.setScalar(scale); ship.rotation.y = at.yaw;
-  // amidships, on the keel line; the rig turns a quarter so the sail is fore-and-aft, its face to the camera
-  const rig = new THREE.Group(); rig.position.set(0.05, 0.35, -1.6); rig.rotation.y = Math.PI / 2; ship.add(rig);
-  const mast = tinted(new THREE.CylinderGeometry(0.07, 0.11, 6.2, 8), '#6b4a2e'); mast.position.y = 3.1; rig.add(mast);
-  const yard = tinted(new THREE.CylinderGeometry(0.045, 0.045, 3.2, 6), '#6b4a2e'); yard.rotation.z = Math.PI / 2; yard.position.y = 4.85; rig.add(yard);
-  const sailShape = new THREE.BoxGeometry(2.9, 2.6, 0.06, 6, 4, 1), sp = sailShape.attributes.position as THREE.BufferAttribute;
-  for (let index = 0; index < sp.count; index++) sp.setZ(index, sp.getZ(index) + 0.32 * (1 - (sp.getX(index) / 1.45) ** 2)); // bellied by the wind
-  const sail = tinted(sailShape, '#efe2bf'); sail.position.set(0, 3.5, 0.08); rig.add(sail);
-  const patch = tinted(new THREE.BoxGeometry(0.6, 0.55, 0.07), '#c9a36a'); patch.position.set(-0.6, 3.1, 0.42); rig.add(patch);
-  const nest = tinted(new THREE.CylinderGeometry(0.32, 0.26, 0.3, 10, 1, true), '#5a3d25'); nest.position.y = 5.6; rig.add(nest);
-  const pennant = tinted(new THREE.BoxGeometry(1.1, 0.42, 0.03), '#b8322a'); pennant.position.set(0.58, 6.05, 0); rig.add(pennant);
-  ship.userData.baseY = -0.27; ship.userData.pennant = pennant; // the keel under the sea (-0.32), the open hull dry inside at the bottom of the swell
-  ship.position.y = ship.userData.baseY;
+  ship.rotation.y = at.yaw;
+  ship.userData.baseY = SEA_Y;
+  ship.position.y = SEA_Y;
 }
+/** the swell on the ship: heave, roll and a little pitch; the pennant and the ensign flap, the mainsail sways */
+function rideSwell(boat: THREE.Object3D) {
+  const parts = boat.userData.parts as Record<string, THREE.Object3D | undefined>;
+  const S = SHIP_SWELL;
+  boat.position.y = boat.userData.baseY + Math.sin(G.time * S.heaveRate) * S.heave;
+  boat.rotation.z = Math.sin(G.time * S.rollRate) * S.roll;
+  boat.rotation.x = Math.sin(G.time * S.pitchRate + 1) * S.pitch;
+  if (parts.flag) parts.flag.rotation.y = Math.sin(G.time * S.flagRate) * S.flag;
+  if (parts.ensign) parts.ensign.rotation.y = Math.sin(G.time * S.flagRate * 0.8 + 2) * S.flag * 0.8;
+  if (parts.sail) parts.sail.rotation.y = Math.sin(G.time * S.sailRate) * S.sail;
+}
+/** the swell's amplitudes (u, rad) and rates (rad/s); the flag flaps +-0.25 rad (ASSETS_NEEDED.md) */
+const SHIP_SWELL = {
+  heave: 0.14, heaveRate: 0.8, roll: 0.035, rollRate: 0.55, pitch: 0.015, pitchRate: 0.42,
+  flag: 0.25, flagRate: 3.1, sail: 0.05, sailRate: 0.35,
+};
 export function triggerPirates(delay = 12) {
   if (visitors.landed) return;
   visitors.pirateAt = G.raidT + Math.max(0, delay); visitors.warned = false;
 }
 export function updateVisitors(dt: number) {
   if (!G.alive) return;
-  if (ship) { // a slow swell: heave, roll and a little pitch, the pennant flapping
-    ship.position.y = ship.userData.baseY + Math.sin(G.time * 0.8) * 0.14;
-    ship.rotation.z = Math.sin(G.time * 0.55) * 0.035; ship.rotation.x = Math.sin(G.time * 0.42 + 1) * 0.015;
-    (ship.userData.pennant as THREE.Object3D).rotation.y = Math.sin(G.time * 3.1) * 0.25;
-  }
+  if (ship) rideSwell(ship);
   if (smoke) {
     const positions = smoke.geometry.attributes.position as THREE.BufferAttribute;
     for (let index = 0; index < positions.count; index++) {

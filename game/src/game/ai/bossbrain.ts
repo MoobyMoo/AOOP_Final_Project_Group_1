@@ -53,6 +53,13 @@ function rangedFits(move: BossMove, d: number) {
   return d >= BOSS.charge.min && d <= BOSS.charge.max;
 }
 const meleeFits = (move: BossMove, d: number) => d <= (move === "slam" ? BOSS.slam.start : BOSS.swipe.start);
+/** on the hunt he only charges down an open lane: with something solid between you he keeps walking (he stunned
+ *  himself on rocks short of a standing hero, Fable's hunt review 2026-11-20). Baiting him into what stands behind
+ *  you still works. His yard is left as tuned: its crates, sandbags and drums are there to be charged into (with the
+ *  check in the yard too, the skilled fixture won 1 of 6 fights against 6 of 6: he stopped charging at a hero behind
+ *  cover and lobbed crates instead) */
+const charges = (move: BossMove) => move === "charge" || move === "charge2";
+const laneOpen = (view: BossView) => view.inYard || !view.laneClear || view.laneClear();
 
 // ---------------------------------------------------------------- the step
 /** one step of his brain. The returned events list is brain.out, reused every step: read it before the next one */
@@ -69,10 +76,12 @@ export function stepBoss(brain: BossBrain, view: BossView, dt: number): BossEven
   }
   if (brain.state === "down") return events;
   if (view.visible && view.onScreen) brain.spotted = true;
+  if (brain.spotted && FIGHTING.includes(brain.state)) brain.hunting = true;
   notePhase(brain, view, events);
-  if (leashed(brain, view)) return events;
+  if (homeward(brain, view)) return events;
+  track(brain, view, dt);
   tick(brain, dt);
-  if (startPhase(brain, events)) return events;
+  if (startPhase(brain, view, events)) return events;
   const d = distance(view.position, view.target);
   if (brain.state === "patrol") patrol(brain, view, d);
   else if (brain.state === "notice") notice(brain);
@@ -93,10 +102,14 @@ function notePhase(brain: BossBrain, view: BossView, events: BossEvent[]) {
   brain.lastWords = true;
   events.push({ type: "lastWords" });
 }
-/** past the leash (or you're down): home, attacks cancelled, temper cooled (no guard carries over) */
-function leashed(brain: BossBrain, view: BossView): boolean {
-  const outside = distance(view.target, brain.home) > BOSS.leash || distance(view.position, brain.home) > BOSS.leash;
-  if (view.alive && !outside) return false;
+/** home, attacks cancelled, temper cooled (no guard carries over) when you're down (all of you, in co-op), or when
+ *  something he never saw drew him past his yard. Once he has seen you there is no leash: he hunts you for the raid
+ *  (Moo, 2026-11-20; Duckov has no give-up rule in code, BOSS_FINDINGS 1.6) */
+function homeward(brain: BossBrain, view: BossView): boolean {
+  if (!view.alive) brain.hunting = false;
+  const yard = BOSS.yard;
+  const strayed = distance(view.target, brain.home) > yard || distance(view.position, brain.home) > yard;
+  if (view.alive && (brain.hunting || !strayed)) return false;
   if (brain.state !== "return") {
     brain.state = "return";
     brain.timer = 0;
@@ -109,6 +122,16 @@ function leashed(brain: BossBrain, view: BossView): boolean {
   brain.alerted = false;
   return true;
 }
+/** in sight he knows where you are; out of it he heads for where he last saw (or heard) you, and once he gets there or
+ *  BOSS.hunt.recheck s pass he roughly knows where you went (ai/enemies.ts walks him to brain.lastKnown) */
+function track(brain: BossBrain, view: BossView, dt: number) {
+  brain.unseenT = view.visible ? 0 : brain.unseenT + dt;
+  const there = distance(view.position, brain.lastKnown) < BOSS.hunt.reach;
+  if (!view.visible && !there && brain.unseenT < BOSS.hunt.recheck) return;
+  brain.lastKnown.x = view.target.x;
+  brain.lastKnown.z = view.target.z;
+  if (!view.visible) brain.unseenT = 0;
+}
 function tick(brain: BossBrain, dt: number) {
   brain.timer = Math.max(0, brain.timer - dt);
   brain.rage = Math.max(0, brain.rage - dt);
@@ -116,8 +139,9 @@ function tick(brain: BossBrain, dt: number) {
   if (brain.sinceHit > BOSS.poiseDelay) brain.poise = Math.max(0, brain.poise - BOSS.poiseDrain * dt);
   if (FIGHTING.includes(brain.state)) brain.stats.fightT += dt;
 }
-/** a wind-up is cancelled by the roar; a charge in flight plays out first */
-function startPhase(brain: BossBrain, events: BossEvent[]): boolean {
+/** a wind-up is cancelled by the roar; a charge in flight plays out first. The drum smash is the yard's: away from it
+ *  phase 3 opens with the roar and the rage alone */
+function startPhase(brain: BossBrain, view: BossView, events: BossEvent[]): boolean {
   if (!brain.pendingPhase || !PHASE_CAN_START.includes(brain.state)) return false;
   brain.phase = brain.pendingPhase;
   brain.pendingPhase = 0;
@@ -135,7 +159,9 @@ function startPhase(brain: BossBrain, events: BossEvent[]): boolean {
     brain.tossCd = 1.5; // counts down once the roar is over
   }
   if (brain.phase === 3) brain.rage = BOSS.rage + BOSS.roarTime;
-  events.push({ type: "phase", phase: brain.phase }, { type: brain.phase === 2 ? "radio" : "spill" });
+  events.push({ type: "phase", phase: brain.phase });
+  if (brain.phase === 2) events.push({ type: "radio" });
+  else if (view.inYard) events.push({ type: "spill" });
   return true;
 }
 function patrol(brain: BossBrain, view: BossView, d: number) {
@@ -171,43 +197,46 @@ function chase(brain: BossBrain, view: BossView, d: number, dt: number, events: 
     supervising(brain, view, d, dt, events);
     return;
   }
-  const hidden = !view.visible && view.onScreen && !view.escortsBusy;
+  const hidden = !view.visible && view.onScreen && !view.escortsBusy && view.inYard;
   if (hidden && brain.chaseT > BOSS.flushAfter && d >= 3 && d <= BOSS.toss.max) {
     substitute(brain, "toss", view, events); // you've hidden a while: a crate over the cover
     return;
   }
   if (!view.visible || !view.onScreen || view.escortsBusy) return;
   if (brain.chaseT > BOSS.stallAfter && forceAttack(brain, view, d, events)) return;
+  if (brain.move === "toss" && !view.inYard) finishMove(brain); // his crates are the yard's: next step of the plan
   let move = brain.move;
   if (!MELEE.includes(move) && !rangedFits(move, d) && d < BOSS.charge.min) {
     finishMove(brain);
     move = brain.move;
   }
   if (MELEE.includes(move)) chaseToMelee(brain, view, d, move, events);
-  else if (rangedFits(move, d)) beginMove(brain, move, view, events);
+  else if (rangedFits(move, d) && (!charges(move) || laneOpen(view))) beginMove(brain, move, view, events);
   else if (d <= BOSS.swipe.start) offPlan(brain, "swipe", view, events);
 }
-/** supervising (phase 2 opening): crates from his end of the yard, a swipe if you walk up to him */
+/** supervising (phase 2 opening): crates from his end of the yard, a swipe if you walk up to him. Away from the yard
+ *  he hangs back behind his Hired Guns (ai/enemies.ts keeps him BOSS.hunt.superviseGap u off) with no crates */
 function supervising(brain: BossBrain, view: BossView, d: number, dt: number, events: BossEvent[]) {
   brain.supervise -= dt;
   brain.tossCd -= dt;
   if (!view.visible || !view.onScreen) return;
   if (d <= BOSS.swipe.start) {
     offPlan(brain, "swipe", view, events);
-  } else if (brain.tossCd <= 0 && rangedFits("toss", d)) {
+  } else if (view.inYard && brain.tossCd <= 0 && rangedFits("toss", d)) {
     brain.tossCd = BOSS.superviseToss;
     offPlan(brain, "toss", view, events);
   }
 }
 /** a chase that started nothing for stallAfter s (you're in a nook he can't path into, between pound and charge
- *  range): the pound if you're inside its ring, else a crate lobbed on you */
+ *  range): the pound if you're inside its ring, else a crate lobbed on you (in his yard) or a charge (out of it) */
 function forceAttack(brain: BossBrain, view: BossView, d: number, events: BossEvent[]): boolean {
   if (d <= BOSS.slam.radius - 0.3) {
     substitute(brain, "slam", view, events);
     return true;
   }
-  if (d < 2.5 || d > BOSS.toss.max) return false;
-  substitute(brain, "toss", view, events);
+  const ranged: BossMove = view.inYard ? "toss" : "charge";
+  if (d < 2.5 || d > BOSS[ranged].max || (ranged === "charge" && !laneOpen(view))) return false;
+  substitute(brain, ranged, view, events);
   return true;
 }
 function chaseToMelee(brain: BossBrain, view: BossView, d: number, move: BossMove, events: BossEvent[]) {
@@ -223,8 +252,8 @@ function chaseToMelee(brain: BossBrain, view: BossView, d: number, move: BossMov
   if (brain.chaseT <= BOSS.chaseGive || d < BOSS.charge.min) return;
   // you kept out of reach: he closes the gap his way (phase 1 charges; later he alternates crates and charges)
   const tossedMore = brain.stats.attacks.toss > brain.stats.attacks.charge;
-  const sub: BossMove = brain.phase === 1 || tossedMore ? "charge" : "toss";
-  if (rangedFits(sub, d)) offPlan(brain, sub, view, events);
+  const sub: BossMove = brain.phase === 1 || tossedMore || !view.inYard ? "charge" : "toss";
+  if (rangedFits(sub, d) && (sub !== "charge" || laneOpen(view))) offPlan(brain, sub, view, events);
 }
 function windup(brain: BossBrain, view: BossView, events: BossEvent[]) {
   if (brain.attack === "charge" && !brain.locked) {
@@ -254,6 +283,7 @@ function windup(brain: BossBrain, view: BossView, events: BossEvent[]) {
 function charging(brain: BossBrain, view: BossView, events: BossEvent[]) {
   if (brain.timer > 0) return;
   events.push({ type: "skid" });
+  if (brain.queue.length && !laneOpen(view)) brain.queue.length = 0; // the second run only down an open lane
   if (!brain.queue.length) {
     brain.state = "recover";
     brain.timer = BOSS.charge.recover;

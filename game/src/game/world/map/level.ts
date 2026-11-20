@@ -227,8 +227,8 @@ export const LANDMARKS_LEVEL: Landmark[] = [
   {
     id: "hatch-mast",
     poi: "hatch",
-    x: -12.6,
-    z: 104.4,
+    x: -8.8,
+    z: 106,
     height: 8,
     approaches: [
       [-21, 98.4],

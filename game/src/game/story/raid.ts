@@ -31,6 +31,7 @@ import { createSearch } from "../loot/search";
 import { block, zoneAt } from "../world/grid";
 import { groundHeight, meshHeightMax } from "../world/terrain";
 import { isBoss } from "../ai/boss";
+import { HIRED_LINES } from "../ai/bossdata";
 import { asset as kitAsset } from "../world/kit_build";
 import { kitMaterial } from "../world/kitutil";
 import { labelMat, setLabel } from "./labels";
@@ -401,7 +402,7 @@ function stepPlants() {
     }
     // a Hired Gun, the first time one sees you
     if (e.armed?.faction === "hired" && !e.down && !plantSeen.has("merc") && !["patrol", "sleep", "return"].includes(e.state)) {
-      plantSeen.add("merc"); floatText("Nothing personal. It's a subscription.", e.p.clone().setY(e.p.y + 2.6), "#f3ead6", 20);
+      plantSeen.add("merc"); floatText(HIRED_LINES.firstSight, e.p.clone().setY(e.p.y + 2.6), "#f3ead6", 20);
     }
   }
   for (const c of G.crates) {

@@ -186,6 +186,7 @@ const FIXED_KINDS = new RegExp(
       "lighthouse$",
       "beacon_tower$",
       "water_tower$",
+      "sos_mast$",
       "watchtower$",
       "well$",
       "tractor$",

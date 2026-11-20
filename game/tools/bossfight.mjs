@@ -10,10 +10,13 @@
 // 3 smoothies and a mid-tier gun (Cash Flow, 330 rounds). The players themselves: tools/bossctl.browser.js.
 //   node tools/bossfight.mjs smoke|skilled|facetank|matrix [runs] [gun]
 // BASE must be a free systems port 5352-5359 (never 5318 or 5340). Writes BOSS_OUT (default /tmp/bv-bossfight).
+// TEXTLOG=1 records every bark, toast and banner the fight puts on screen (row.text: [raid s, kind, text]).
+// CAST=1 records each fight at real speed through tools/screencast.mjs (the system ffmpeg) to BOSS_OUT/<kind>-<seed>.webm.
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
 import { CONTROLLER_PATH, setup } from "./bosskit.mjs";
+import { startCast } from "./screencast.mjs";
 
 const base = process.env.BASE ?? "http://127.0.0.1:5355";
 const port = Number(new URL(base).port);
@@ -30,12 +33,14 @@ async function runOne(browser, { kind, seed, gun, video }) {
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
-  const ts = video ? 1 : 4;
+  const cast = process.env.CAST === "1";
+  const ts = video || cast ? 1 : 4;
   await page.goto(
-    `${base}/game.html?fresh=1&raid=1&bot=1&dev&ts=${ts}&post=${video ? 1 : 0}&dpr=1&fixdpr=1&seed=${seed}&notutorial`,
+    `${base}/game.html?fresh=1&raid=1&bot=1&dev&ts=${ts}&post=${video || cast ? 1 : 0}&dpr=1&fixdpr=1&seed=${seed}&notutorial`,
   );
   await setup(page, { gun, kind });
   await page.addScriptTag({ path: CONTROLLER_PATH });
+  const caster = cast ? await startCast(context, page) : null;
   await page.evaluate((kind) => {
     const g = window.__g;
     if (kind !== "idle") {
@@ -55,6 +60,7 @@ async function runOne(browser, { kind, seed, gun, video }) {
     } else g.setBot({ events: [], tick: () => ({ move: [0, 0] }) });
   }, kind);
   const limit = kind === "idle" ? 30 : 240;
+  if (process.env.TEXTLOG === "1") await page.evaluate(logText);
   await page.evaluate(() => {
     window.__trace = [];
     setInterval(() => {
@@ -87,7 +93,7 @@ async function runOne(browser, { kind, seed, gun, video }) {
       );
     },
     limit,
-    { timeout: (limit * 1000) / (video ? 1 : 3) + 60000, polling: 250 },
+    { timeout: (limit * 1000) / (video || cast ? 1 : 3) + 60000, polling: 250 },
   );
   const row = await page.evaluate(() => {
     const { G } = window.__g,
@@ -115,11 +121,31 @@ async function runOne(browser, { kind, seed, gun, video }) {
       hired: b?.hired?.length ?? 0,
       props: b?.props?.map((p) => p.kind),
       trace: b?.state === "down" ? undefined : window.__trace.slice(-12),
+      text: window.__text,
     };
   });
   if (kind === "idle") await page.screenshot({ path: `${out}/smoke-${seed}.jpg`, quality: 85 });
+  if (caster) await caster.stop(`${out}/${kind}-${seed}.webm`);
   await context.close();
   return { kind, seed, gun, ...row, errors };
+}
+
+/** in the page: each new bark, toast or banner text, with the raid time it appeared */
+function logText() {
+  window.__text = [];
+  const seen = { bark: "", toast: "", banner: "" };
+  setInterval(() => {
+    const t = +(window.__g.G.raidT - window.__bossFixture.start).toFixed(1);
+    for (const [kind, sel] of [
+      ["bark", ".h3-bark.on"],
+      ["toast", ".h3-toast.on"],
+      ["banner", ".h3-banner.on"],
+    ]) {
+      const text = document.querySelector(sel)?.textContent?.trim() ?? "";
+      if (text && text !== seen[kind]) window.__text.push([t, kind, text]);
+      seen[kind] = text;
+    }
+  }, 100);
 }
 
 const browser = await chromium.launch({
