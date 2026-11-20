@@ -16,7 +16,7 @@ export function activeCaliber(): Caliber | null {
 }
 
 /** a gun- or cutlass-carrying enemy's fighting state (ai/gunners.ts runs it) */
-export type ArmedEnemy = {
+type ArmedEnemy = {
   faction: Faction;
   gun: string;
   view: GunView;
