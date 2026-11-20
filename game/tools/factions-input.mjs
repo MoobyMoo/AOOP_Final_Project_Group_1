@@ -65,7 +65,15 @@ try {
     });
     if (state.down) break;
     if (!state.mag) { await page.keyboard.press('r'); await page.waitForTimeout(1500); }
-    await page.mouse.move(state.x, state.y); await page.mouse.down(); await page.waitForTimeout(180); await page.mouse.up(); await page.waitForTimeout(300);
+    await page.mouse.move(state.x, state.y);
+    // a double tap: the pistol fires once per pull (combat/trigger.ts), so the 180 ms this held now takes two clicks
+    for (let k = 0; k < 2; k++) {
+      await page.mouse.down();
+      await page.waitForTimeout(40);
+      await page.mouse.up();
+      await page.waitForTimeout(60);
+    }
+    await page.waitForTimeout(200);
   }
   await page.waitForFunction(() => window.__g.G.enemies.find(enemy => enemy.id === window.__fixtureGunner).down);
   await page.screenshot({ path: `${output}/gunner-ko.png` });

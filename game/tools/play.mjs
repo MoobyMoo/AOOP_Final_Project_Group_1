@@ -32,7 +32,14 @@ if (script === "combat") {
     const e = await nearestEnemy(); if (!e || e.d > 14) { await p.waitForTimeout(150); continue; }
     const s = await scr(e.x, e.z); await p.mouse.move(s.x, s.y);
     if (e.d < 2.4) await p.keyboard.press("v");
-    else { await p.mouse.down(); await p.waitForTimeout(240); await p.mouse.up(); }
+    else { // a double tap: the pistol fires once per pull (combat/trigger.ts); the 240 ms this held is two clicks now
+      for (let k = 0; k < 2; k++) {
+        await p.mouse.down();
+        await p.waitForTimeout(40);
+        await p.mouse.up();
+        await p.waitForTimeout(80);
+      }
+    }
     if (e.state === "windup" || e.state === "throwing") { await p.keyboard.press(" "); }
     if (i === 4 || i === 12) await snap("fight" + i);
     await p.waitForTimeout(120);

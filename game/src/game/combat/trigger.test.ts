@@ -54,14 +54,16 @@ const kingpin = GUNS.kingpin45;
 {
   const slow = run(kingpin, clicks(Math.max(kingpin.interval * 1.5, 0.1)), 2).shots;
   const expect = Math.ceil(2 / Math.max(kingpin.interval * 1.5, 0.1));
-  ok(Math.abs(slow.length - expect) <= 1, `Kingpin clicked slower than its interval fires every click (${slow.length} ~ ${expect})`);
+  ok(Math.abs(slow.length - expect) <= 1,
+    `Kingpin clicked slower than its interval fires every click (${slow.length} ~ ${expect})`);
   const mash = run(kingpin, clicks(STEP * 2, STEP), 2).shots;
   const cap = 2 / kingpin.interval;
   ok(mash.length <= cap + 1, `Kingpin mashed at 30 /s stays at its interval cap (${mash.length} <= ${cap + 1})`);
   ok(mash.length >= cap - 1, `Kingpin mashed at 30 /s still reaches its cap (${mash.length} >= ${cap - 1})`);
   for (let k = 1; k < mash.length; k++) {
     if (mash[k] - mash[k - 1] < kingpin.interval - STEP - 1e-9) {
-      ok(false, `Kingpin gap ${k} is ${(mash[k] - mash[k - 1]).toFixed(3)} s, under its ${kingpin.interval} s interval`);
+      const gap = (mash[k] - mash[k - 1]).toFixed(3);
+      ok(false, `Kingpin gap ${k} is ${gap} s, under its ${kingpin.interval} s interval`);
       break;
     }
   }
@@ -72,7 +74,8 @@ for (const g of semi) {
   const early = g.interval - PULL_BUFFER + 2 * STEP; // released long before the gun is ready
   const second = (t: number) => t <= STEP + 1e-9 || (t > early && t <= early + STEP + 1e-9);
   const { shots } = run(g, second, g.interval + 0.5);
-  ok(shots.length === 2, `${g.id}: a click ${(g.interval - early).toFixed(3)} s before ready still fires (${shots.length})`);
+  const before = (g.interval - early).toFixed(3);
+  ok(shots.length === 2, `${g.id}: a click ${before} s before ready still fires (${shots.length})`);
   if (shots.length === 2) {
     ok(Math.abs(shots[1] - shots[0] - g.interval) <= STEP + 1e-9, `${g.id}: the buffered click fires as soon as ready`);
   }
@@ -87,7 +90,8 @@ for (const g of semi) {
 for (const g of byClass("auto")) {
   const { shots } = run(g, hold, 2);
   const rate = (shots.length - 1) / (shots[shots.length - 1] - shots[0]);
-  ok(Math.abs(rate - 1 / g.interval) < 0.05 / g.interval, `${g.id} (auto) held fires at ${(1 / g.interval).toFixed(2)} /s (${rate.toFixed(2)})`);
+  ok(Math.abs(rate - 1 / g.interval) < 0.05 / g.interval,
+    `${g.id} (auto) held fires at ${(1 / g.interval).toFixed(2)} /s (${rate.toFixed(2)})`);
 }
 
 // ---- burst: one burst per pull; holding does not chain bursts

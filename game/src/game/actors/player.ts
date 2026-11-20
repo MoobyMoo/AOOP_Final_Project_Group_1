@@ -243,9 +243,9 @@ export function updatePlayer(dt: number) {
     }
   }
 
-  // ---- fire (combat/trigger.ts): an auto gun fires while the trigger is held; a semi or bolt gun fires once per pull and
-  // a burst gun one burst per pull (playtester 2026-11-20: "pistols should be semi auto not full auto fire"), with a
-  // short press buffer so a fast clicker's early click still fires. Empty: a dry click (one per 200 ms) and a fresh
+  // ---- fire (combat/trigger.ts): an auto gun fires while the trigger is held; a semi or bolt gun fires once per pull
+  // and a burst gun one burst per pull (playtester 2026-11-20: "pistols should be semi auto not full auto fire"), with
+  // a short press buffer so a fast clicker's early click still fires. Empty: a dry click (one per 200 ms) and a fresh
   // pull starts the reload; autoReload guns (the single-shot) reload by themselves after the shot
   if (!(i.fire || i.firePressed)) dryLatch = false;
   const ready = G.meleeT < 0 && G.reloadT < 0 && !G.useItem && !G.equipping && GUN.armed && !drawing()
@@ -254,9 +254,9 @@ export function updatePlayer(dt: number) {
   TRIG.interval = GUN.interval;
   TRIG.burst = ARM.burst;
   TRIG.burstGap = ARM.burstGap;
-  // the bot gets no press buffer: it aims and taps in the same step, on its own clock at the gun's interval (core/bot.ts
-  // nextShot), and drops a tap the gun can't take. A buffered bot tap fired later at a stale aim (seed 3's boss raid:
-  // hits 101 -> 88, bonked); with no buffer every bot run replays exactly as before the semi rule
+  // the bot gets no press buffer: it aims and taps in the same step, on its own clock at the gun's interval
+  // (core/bot.ts nextShot), and drops a tap the gun can't take. A buffered bot tap fired later at a stale aim (seed 3's
+  // boss raid: hits 101 -> 88, bonked); with no buffer every bot run replays exactly as before the semi rule
   const pull = triggerStep(TRIG, G, i.fire, i.firePressed, G.mag > 0, ready, dt, G.raidT, G.bot ? 0 : PULL_BUFFER);
   if (pull !== "none") G.sprinting = false;
   if (pull === "shot") {

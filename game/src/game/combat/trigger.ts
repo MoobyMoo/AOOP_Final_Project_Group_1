@@ -8,9 +8,10 @@ export type TriggerGun = { fire: FireMode; interval: number; burst?: number; bur
  *  the sim time (G.raidT) of the last fresh pull not yet spent (-Infinity: none) */
 export type TriggerState = { fireCd: number; burstLeft: number; pullAt: number };
 /** how early a pull may land before the gun is ready and still fire when it is (s). A fast clicker's next click often
- *  lands a step or a few before a semi gun's interval runs out (the Kingpin cycles in 0.15 s); without the buffer those
- *  clicks would be lost. 0.12 s is under a semi interval, so it never fires a click that came well before the last
- *  round (playtester request 2026-11-20, "pistols should be semi auto"; the usual input-buffer size for a shooter) */
+ *  lands a few steps before a semi gun's interval runs out (the Kingpin cycles in 0.2 s, the quickest semi in 0.15 s);
+ *  without the buffer those clicks would be lost. 0.12 s is under every semi and bolt interval, and a pull made before
+ *  a round is spent by that round, so one click never fires twice (ours, playtester request 2026-11-20 "pistols should
+ *  be semi auto"; a lead pick inside the brief's 0.1-0.15 s, not a Duckov measurement) */
 export const PULL_BUFFER = 0.12;
 /** what one step of the trigger did: a round went off, the trigger was worked on an empty gun (`dryPull` on a fresh
  *  pull, `dryHeld` while an auto gun's trigger stays down), or nothing */
@@ -18,15 +19,17 @@ export type TriggerResult = "shot" | "dryPull" | "dryHeld" | "none";
 
 /** One sim step. `ready` is everything outside the trigger that lets the gun fire (not reloading, drawing, healing,
  *  swinging or swimming); the fire timer is checked here. `held` is the button down, `pressed` a fresh press this step,
- *  `loaded` a round in the mag, `now` the sim clock, `buffer` how long a pull waits for the gun (PULL_BUFFER). The rule (playtester, 2026-11-20: "pistols should be semi auto
- *  not full auto fire"; Duckov's TriggerMode): an auto gun fires while the trigger is held, at its interval. A semi or
- *  bolt gun fires one round per pull, and a burst gun one burst of `burst` rounds at its interval then rests burstGap;
- *  holding never repeats them. A pull made up to `buffer` before the gun is ready fires when it becomes ready. */
+ *  `loaded` a round in the mag, `now` the sim clock, `buffer` how long a pull waits for the gun (PULL_BUFFER).
+ *  The rule (playtester, 2026-11-20: "pistols should be semi auto not full auto fire"; Duckov's TriggerMode): an auto
+ *  gun fires while the trigger is held, at its interval. A semi or bolt gun fires one round per pull, and a burst gun
+ *  one burst of `burst` rounds at its interval then rests burstGap; holding never repeats them. A pull made up to
+ *  `buffer` before the gun is ready fires when it becomes ready. */
 export function triggerStep(
   gun: TriggerGun, st: TriggerState, held: boolean, pressed: boolean, loaded: boolean, ready: boolean, dt: number,
   now: number, buffer = PULL_BUFFER,
 ): TriggerResult {
-  if (pressed) st.pullAt = now; // recorded against the clock, so a step that never reaches the trigger leaves no stale pull
+  // recorded against the clock, so a step that never reaches the trigger leaves no stale pull
+  if (pressed) st.pullAt = now;
   const auto = gun.fire === "auto";
   const age = now - st.pullAt; // negative: a pull from an earlier raid's clock, never spent
   const trigger = auto ? held || pressed : age >= 0 && age <= buffer; // a tap shorter than one sim step fires too

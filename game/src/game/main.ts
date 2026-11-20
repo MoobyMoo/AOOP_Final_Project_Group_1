@@ -195,7 +195,7 @@ function frame() {
       if (G.hitStop > 0) {
         G.hitStop -= STEP;
         // a click inside a hit-stop is kept for the step after it: a semi gun fires only on a fresh pull, so a dropped
-        // press is a lost shot (combat/trigger.ts). The bot presses on every step it fires, so it needs none of this
+        // press is a lost shot (combat/trigger.ts). Not the bot's: its taps are never buffered, so its runs replay
         pullInStop ||= G.intent.firePressed && !G.bot;
       } else {
         if (pullInStop && !hud.invOpen()) G.intent.firePressed = true; // the loot screen took the mouse since
