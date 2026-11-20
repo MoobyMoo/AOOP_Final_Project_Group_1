@@ -71,11 +71,47 @@ export function addPiece(p: KitPiece, x: number, z: number, yaw: number, s = 1, 
  *  the aim point; every other tall piece stores its reach negative and is never cut (render/cutout.ts) */
 function tagObject(geo: THREE.BufferGeometry, veg: boolean) {
   // the piece's own footprint (a wall run is several modules: each is tagged at its own centre)
-  geo.computeBoundingBox(); const b = geo.boundingBox!, x = (b.min.x + b.max.x) / 2, z = (b.min.z + b.max.z) / 2, reach = Math.max(b.max.x - x, b.max.z - z);
-  const n = geo.attributes.position.count, a = new Int16Array(n * 4), cl = (v: number) => Math.max(-32767, Math.min(32767, Math.round(v)));
-  const q = [cl(x * OBJ_SCALE[0]), cl(z * OBJ_SCALE[1]), cl(b.max.y * OBJ_SCALE[2]), cl(Math.max(0.1, reach) * OBJ_SCALE[3]) * (veg ? 1 : -1)];
+  geo.computeBoundingBox();
+  tagWith(geo, objCode(geo.boundingBox!, veg));
+}
+/** aObj for a world box: its base centre, top and reach (render/cutout.ts OBJ_SCALE). Only plants are cleared, so a
+ *  structure's reach is stored negative */
+function objCode(b: THREE.Box3, veg: boolean) {
+  const x = (b.min.x + b.max.x) / 2;
+  const z = (b.min.z + b.max.z) / 2;
+  const reach = Math.max(b.max.x - x, b.max.z - z);
+  const cl = (v: number) => Math.max(-32767, Math.min(32767, Math.round(v)));
+  const top = cl(b.max.y * OBJ_SCALE[2]);
+  return [cl(x * OBJ_SCALE[0]), cl(z * OBJ_SCALE[1]), top, cl(Math.max(0.1, reach) * OBJ_SCALE[3]) * (veg ? 1 : -1)];
+}
+function tagWith(geo: THREE.BufferGeometry, q: number[]) {
+  const n = geo.attributes.position.count;
+  const a = new Int16Array(n * 4);
   for (let i = 0; i < n; i++) a.set(q, i * 4);
   geo.setAttribute("aObj", new THREE.BufferAttribute(a, 4));
+}
+/** a tall asset's moving parts (Gull Point's lamp, the beacon's fire and flag, the SOS mast's shirt) see-through with
+ *  its body: each part mesh takes the cutout material and the body's own aObj, so a lamp never hangs in the air over
+ *  a tower the cut has dithered away (wave-1 wiring: the code stand-ins had no moving parts) */
+function cutPartsWithBody(root: THREE.Object3D, pieces: KitPiece[]) {
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3(), part = new THREE.Box3();
+  for (const p of pieces) {
+    if (!p.tall) continue;
+    p.geo.computeBoundingBox();
+    box.union(part.copy(p.geo.boundingBox!).applyMatrix4(root.matrixWorld));
+  }
+  if (box.isEmpty()) return;
+  // the set pieces with moving parts are structures (lighthouse, beacon, SOS mast): never cleared, like their bodies
+  const q = objCode(box, false);
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    const id = (o.userData.mat ?? "matte") as MatId;
+    if (!mesh.isMesh || mesh.material !== kitMaterial(id)) return; // a part with a material of its own keeps it
+    mesh.geometry = mesh.geometry.clone();
+    tagWith(mesh.geometry, q);
+    mesh.material = tallMaterial(id);
+  });
 }
 export function addPieces(ps: KitPiece[], x: number, z: number, yaw: number, s = 1, y?: number, tilt?: THREE.Quaternion) { for (const p of ps) addPiece(p, x, z, yaw, s, y, tilt); }
 const tv = new THREE.Vector3(), tq = new THREE.Quaternion(), ts = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
@@ -348,7 +384,7 @@ function buildOne(scene: THREE.Scene, p: Placed, rng: () => number) {
   // collinear deck sections also share their side boards where they overlap: every other one sits 6 mm to the side
   const side = o.deck && p.k !== "boardwalk_ramp" ? (deckSide++ % 2 ? 0.006 : -0.006) : 0;
   addPieces(b.pieces, p.x + Math.sin(yaw) * side, p.z + Math.cos(yaw) * side, yaw, s, y, tilt); // (a section runs along its local x)
-  if (b.parts.root.children.length) { b.parts.root.position.set(p.x, y, p.z); b.parts.root.quaternion.setFromAxisAngle(UP, yaw).premultiply(tilt ?? new THREE.Quaternion()); b.parts.root.scale.setScalar(s); scene.add(b.parts.root); clearFlatParts(b.parts.root); if (p.id) placedParts.set(p.id, b.parts); }
+  if (b.parts.root.children.length) { b.parts.root.position.set(p.x, y, p.z); b.parts.root.quaternion.setFromAxisAngle(UP, yaw).premultiply(tilt ?? new THREE.Quaternion()); b.parts.root.scale.setScalar(s); scene.add(b.parts.root); clearFlatParts(b.parts.root); cutPartsWithBody(b.parts.root, b.pieces); if (p.id) placedParts.set(p.id, b.parts); }
   else if (p.id) placedParts.set(p.id, b.parts);
 }
 export function buildPlaced(scene: THREE.Scene, list: Placed[], rng: () => number, src: "placed" | "scatter" = "placed") {

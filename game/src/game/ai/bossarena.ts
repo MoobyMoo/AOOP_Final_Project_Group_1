@@ -5,8 +5,6 @@
 import * as THREE from "three";
 import { G, V, flat, type Enemy } from "../core/state";
 import { BOSS, type BossPoint } from "./bossdata";
-import { asset, buildReady } from "../world/kit_build";
-import { mergePieces } from "../world/kitutil";
 import { block, unblock, type Blocker } from "../world/grid";
 import { CRATE_RULES, placeCrate } from "./bossyard";
 import { standHeight } from "../world/terrain";
@@ -16,6 +14,7 @@ import { floatText, burst } from "../../fx";
 import { hurtPlayer } from "../actors/player";
 import { addPuddle } from "../world/hazards";
 import { impactRing } from "./telegraph";
+import { prop, remains, crateProp, crateRestY, crackCrate, shatterCrate } from "./bossprops";
 
 /** what a breakable leaves behind when it goes (colour, text); the thrown-crate rules are ai/bossyard.ts */
 const ARENA = {
@@ -27,6 +26,10 @@ const ARENA = {
   drumRadius: 0.55,
   /** the toss arc's peak height (u) and the crate's tumble (rad/s) */
   arc: 4.2,
+  /** the crate he grabs: on the ground this far ahead of him (toss_windup's grip point, 1.53 x the boss's 1.35
+   *  scale), growing in from nothing at this share a step */
+  grabAhead: 2.07,
+  popIn: 0.12,
   tumble: { x: 7, z: 4 },
 } as const;
 
@@ -85,21 +88,6 @@ function dropShadow(m: THREE.Mesh) {
   shadowSpare.push(m);
 }
 
-/** a separate mesh for one kit asset (a stand-in box until the kit has loaded); it goes with the raid */
-export function prop(name: string, x: number, z: number, yaw: number, scale = 1) {
-  let obj: THREE.Object3D;
-  if (buildReady()) {
-    const b = asset(name);
-    obj = mergePieces(b.pieces);
-    obj.add(b.parts.root);
-  } else obj = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: "#8a6a3a" }));
-  obj.position.set(x, standHeight(x, z), z);
-  obj.rotation.y = yaw;
-  obj.scale.setScalar(scale);
-  obj.userData.perRaid = true;
-  G.stage.scene.add(obj);
-  return obj;
-}
 /** circles along a box footprint: the per-raid blockers a long prop needs (block() only knows circles) */
 function footprintBlockers(obj: THREE.Object3D, shots: boolean) {
   obj.updateMatrixWorld(true);
@@ -125,7 +113,7 @@ export function spawnArena(): Arena {
     breakables.push({ kind: "sandbag", obj, ...footprintBlockers(obj, false) });
   }
   for (const d of BOSS_PROPS.drums) {
-    const obj = prop("barrel_rust", d.x, d.z, d.x * 1.7, 1.15);
+    const obj = prop("molasses_drum", d.x, d.z, d.x * 1.7);
     obj.name = "molasses-drum";
     const blockers = [block(d.x, d.z, ARENA.drumRadius, true, true, "boss-prop")];
     breakables.push({ kind: "drum", obj, blockers, x: d.x, z: d.z, r: ARENA.drumRadius, puddle: { ...d } });
@@ -138,13 +126,23 @@ export function breakProp(arena: Arena, b: Breakable) {
   if (i < 0) return;
   arena.breakables.splice(i, 1);
   for (const k of b.blockers) unblock(k);
-  b.obj.removeFromParent();
+  leaveRemains(b);
   const bits = ARENA.bits[b.kind];
   const at = V(b.x, b.z, standHeight(b.x, b.z) + 0.6);
   burst(at, bits.n, bits.color, bits.power, bits.power);
   floatText(bits.word, at.setY(at.y + 1.4), bits.wordColor, bits.wordSize);
   if (b.puddle) addPuddle(b.puddle.x, b.puddle.z, b.puddle.r);
   sfx("thunk");
+}
+/** a drum bursts open where it stood, sandbags slump into rubble, a crate's planks fly into a heap (Fable's boss
+ *  kit). The remains have no blockers: rubble you walk and shoot over, like the bits before them */
+function leaveRemains(b: Breakable) {
+  if (b.kind === "drum") remains("molasses_drum_burst", b.obj);
+  else if (b.kind === "sandbag") remains("sandbags_burst", b.obj);
+  else {
+    b.obj.removeFromParent();
+    shatterCrate(b.x, b.z, b.obj.rotation.y);
+  }
 }
 /** the phase-3 smash: every drum left bursts */
 export function burstDrums(arena: Arena) {
@@ -166,14 +164,27 @@ export function breakableAt(arena: Arena, x: number, z: number): Breakable | nul
 }
 
 // ---------------------------------------------------------------- crates
-/** the toss tell: he hoists a crate over his head and holds it there until it flies */
+/** the toss tell: a crate pops up on the ground in front of him for him to grab (toss_windup's grip point), then
+ *  rides between his fists until it flies */
 export function hoistCrate(arena: Arena, e: Enemy) {
-  if (!arena.held) arena.held = prop("crate_wood", e.p.x, e.p.z, 0);
+  if (arena.held) return;
+  arena.held = crateProp();
+  arena.held.scale.setScalar(0.01);
+  placeOnGround(arena.held, e);
 }
-export function holdCrate(arena: Arena, e: Enemy, lift: number) {
-  if (!arena.held) return;
-  arena.held.position.set(e.p.x, e.p.y + e.rig.bounds.height * (0.95 + 0.25 * lift), e.p.z);
-  arena.held.rotation.set(0.2, e.face, 0);
+/** grip 0..1: how far his fists have closed on it (0 = it waits on the ground); hands = the point between them */
+export function holdCrate(arena: Arena, e: Enemy, grip: number, hands: THREE.Vector3) {
+  const c = arena.held;
+  if (!c) return;
+  c.scale.setScalar(Math.min(1, c.scale.x + ARENA.popIn));
+  placeOnGround(c, e);
+  if (grip > 0) c.position.lerp(hands, grip);
+  c.rotation.set(0, e.face, 0);
+}
+function placeOnGround(c: THREE.Object3D, e: Enemy) {
+  const x = e.p.x + Math.sin(e.face) * ARENA.grabAhead;
+  const z = e.p.z + Math.cos(e.face) * ARENA.grabAhead;
+  c.position.set(x, crateRestY(standHeight(x, z)), z);
 }
 export function dropHeld(arena: Arena) {
   if (!arena.held) return;
@@ -182,7 +193,7 @@ export function dropHeld(arena: Arena) {
 }
 /** the crate he has been holding overhead flies at where you stood when he grabbed it */
 export function throwCrate(arena: Arena, e: Enemy, target: BossPoint) {
-  const obj = arena.held ?? prop("crate_wood", e.p.x, e.p.z, 0);
+  const obj = arena.held ?? crateProp();
   arena.held = null;
   const overhead = obj.position.y > e.p.y + 1;
   const hand = V(Math.sin(e.face) * 0.8, Math.cos(e.face) * 0.8, 2.6);
@@ -201,12 +212,13 @@ export function updateFlying(arena: Arena, dt: number): boolean {
     const ground = standHeight(c.to.x, c.to.z);
     const x = c.from.x + (c.to.x - c.from.x) * k;
     const z = c.from.z + (c.to.z - c.from.z) * k;
-    const y = c.from.y + (ground - c.from.y) * k + Math.sin(k * Math.PI) * ARENA.arc;
+    const rest = crateRestY(ground);
+    const y = c.from.y + (rest - c.from.y) * k + Math.sin(k * Math.PI) * ARENA.arc;
     c.obj.position.set(x, y, z);
     c.obj.rotation.x += dt * ARENA.tumble.x;
     c.obj.rotation.z += dt * ARENA.tumble.z;
     // its own soft shadow, under the crate as it flies: darker and tighter as it comes down
-    const h = y - ground;
+    const h = y - rest;
     c.shadow.position.set(x, ground + 0.05, z);
     c.shadow.scale.setScalar(1.2 + h * 0.18);
     (c.shadow.material as THREE.MeshBasicMaterial).opacity = Math.max(0.15, 0.7 - h * 0.08);
@@ -227,6 +239,7 @@ function crateLands(arena: Arena, c: Flying): boolean {
   const hit = inRing && hurtPlayer(at, "foreman crate", BOSS.toss.damage, undefined, BOSS.blunt) > 0;
   if (keepCrate(arena, c, at)) return hit;
   c.obj.removeFromParent();
+  shatterCrate(at.x, at.z, c.obj.rotation.y);
   burst(V(at.x, at.z, at.y + 0.6), 12, ARENA.bits.crate.color, 1.2);
   return hit;
 }
@@ -236,10 +249,11 @@ function keepCrate(arena: Arena, c: Flying, at: THREE.Vector3): boolean {
   for (const b of arena.breakables) if (b.kind === "crate") standing++;
   const blocker = placeCrate(at, standing, G.pp);
   if (!blocker) return false;
-  c.obj.position.copy(at);
+  c.obj.position.set(at.x, crateRestY(at.y), at.z);
   c.obj.rotation.set(0, c.obj.rotation.y, 0);
+  const obj = crackCrate(c.obj);
   const r = CRATE_RULES.radius;
-  arena.breakables.push({ kind: "crate", obj: c.obj, blockers: [blocker], x: at.x, z: at.z, r });
+  arena.breakables.push({ kind: "crate", obj, blockers: [blocker], x: at.x, z: at.z, r });
   return true;
 }
 /** a phase change or the KO clears the air: no crate in flight, none held */

@@ -32,6 +32,11 @@ export type BossBrain = {
   spotted: boolean;
   alerted: boolean;
   introduced: boolean;
+  /** he has seen you and the fight is on: he follows you anywhere until one of you is down or you're gone */
+  hunting: boolean;
+  /** where he last saw or heard you, and how long he has gone without seeing you */
+  lastKnown: BossPoint;
+  unseenT: number;
   /** the plan step, the move it is on, the attack winding up or landing, what is left of a combo */
   step: number;
   move: BossMove;
@@ -66,6 +71,10 @@ export type BossView = {
   onScreen: boolean;
   alive: boolean;
   escortsBusy?: boolean;
+  /** he and you are both in his yard (bossInYard): the only place his crates and his office are */
+  inYard: boolean;
+  /** nothing solid stands between him and you for a charge (ai/bosstells.ts laneClear); unset = open (the tests) */
+  laneClear?: () => boolean;
 };
 
 export const distance = (a: BossPoint, b: BossPoint) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -97,6 +106,9 @@ export function createBossBrain(home: BossPoint): BossBrain {
     spotted: false,
     alerted: false,
     introduced: false,
+    hunting: false,
+    lastKnown: { ...home },
+    unseenT: 0,
     step: 0,
     move: BOSS.plans[1][0],
     attack: "swipe",
@@ -124,6 +136,8 @@ export function createBossBrain(home: BossPoint): BossBrain {
 export function isBoss(enemy: { tag?: string }): boolean {
   return enemy.tag === BOSS.id;
 }
+/** a point inside his yard (BOSS.yard u from home) */
+export const bossInYard = (brain: BossBrain, p: BossPoint) => distance(p, brain.home) <= BOSS.yard;
 /** the phase his HP puts him in */
 export function phaseFor(hp: number): BossPhase {
   if (hp <= BOSS.hp * BOSS.phaseAt[1]) return 3;
@@ -241,7 +255,7 @@ export function bossMarker(brain: BossBrain, position: BossPoint) {
     kind,
     x: at.x,
     z: at.z,
-    radius: brain.spotted ? 0 : BOSS.leash,
+    radius: brain.spotted ? 0 : BOSS.yard,
     spotted: brain.spotted,
   };
 }

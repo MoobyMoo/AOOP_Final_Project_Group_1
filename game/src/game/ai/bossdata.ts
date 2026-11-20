@@ -1,7 +1,8 @@
 // Foreman Knucklebark's numbers and words: data only (CODE_STANDARDS 3-4). The brain is ai/boss.ts, the fight in the
 // world ai/bossfight.ts. Sources: research/duckov-re/BOSS_FINDINGS.md (section numbers below) and BALANCE_RANGES
-// "Boss presets". Duckov has no phase engine, stun, poise, leash or ground telegraph in code (BOSS_FINDINGS 1.2, 1.5,
-// 1.6, 1.8): those mechanics and their numbers are ours, tuned with tools/bossfight.mjs and tools/botrun.mjs.
+// "Boss presets". Duckov has no phase engine, stun, poise or ground telegraph in code (BOSS_FINDINGS 1.2, 1.5, 1.8):
+// those mechanics and their numbers are ours, tuned with tools/bossfight.mjs and tools/botrun.mjs. It has no leash or
+// give-up rule either (1.6), and neither do we: once he has seen you he hunts you for the raid (Moo, 2026-11-20).
 export type BossPoint = { x: number; z: number };
 /** the attacks that hit (each has one telegraph); combo and charge2 are plan entries made of them */
 export type BossAttack = "swipe" | "slam" | "charge" | "toss";
@@ -22,7 +23,14 @@ export const BOSS = {
   /** a multiplier on a sound's radius, like Duckov's hearingAbility (bosses 0.75-3) */
   hearing: 1.5,
   escortHp: 75,
-  leash: 30,
+  /** his yard, u from home (world/map/grove.ts BOSS_ENCOUNTER.radius): the office, the drums and his crates belong to
+   *  it. Before he has seen you a noise from outside it doesn't draw him out; after, he follows you anywhere */
+  yard: 30,
+  /** the hunt. Out of sight he heads for where he last saw or heard you; recheck s later, or once he gets within
+   *  reach u of that spot, he roughly knows where you went again (Duckov re-paths its trace every 0.15 s and never
+   *  gives up, BOSS_FINDINGS 1.6). Supervising away from his office he follows superviseGap u behind his Hired Guns
+   *  (their distance from you counted up to gunLead u, about a Hired Gun's fighting range) */
+  hunt: { recheck: 3, reach: 2, superviseGap: 10, gunLead: 12 },
   /** armour on Duckov's rule 2/(A - pen + 2) (BALANCE_RANGES): 3 on his front 140 degrees (0.4 at pen 0, 0.5 at pen 1),
    *  0.35 on his back, flanks and skull (0.85, none at pen 1). The briefcase takes a flat 30% off anywhere */
   plates: { front: 3, back: 0.35, head: 0.35, briefcase: 0.3, arc: (70 * Math.PI) / 180 },
@@ -84,7 +92,8 @@ export const BOSS = {
   /** a chase that starts nothing this long forces an attack (no dead zones) */
   stallAfter: 4,
   /** the radio call: two Basic-tier Hired Guns walk in after `delay` s; each fires in a `window` s slot of every
-   *  `cycle` s, at `damage` x the Hired Guns preset; they leave when the contract runs out, he falls or he leashes */
+   *  `cycle` s, at `damage` x the Hired Guns preset; they follow his hunt and leave when the contract runs out, he
+   *  falls or you're down */
   hired: { delay: 4, contract: 35, hp: 70, gun: "pocket_change", window: 1.2, cycle: 3, damage: 0.6 },
   /** the learnable patterns: worked through in order and looped (a step he can't do from where you stand is skipped) */
   plans: {
@@ -105,13 +114,16 @@ export const BOSS_POCKETS = {
 };
 
 /** the tells on his body (no ground marks): pose targets at the end of a wind-up (scale y, scale xz, lean in rad;
- *  positive leans in), how often dust kicks up, and how long before the hit the glint pops */
+ *  positive leans in), how often dust kicks up, and how long before the hit the glint pops. The swipe, the toss and
+ *  the charge's crouch carry their read in Fable's clips (ai/bossanim.ts), so no code push goes on top of them (it
+ *  doubled the twist and tipped his feet into the ground); the pound still rears on the old windup clip and the run
+ *  on the old charge loop, so those keep theirs */
 export const BOSS_TELLS = {
   pose: {
     slam: { sy: 0.16, sxz: -0.06, lean: -0.1 },
-    swipe: { sy: 0.07, sxz: 0, lean: -0.16 },
-    toss: { sy: 0.1, sxz: 0, lean: -0.12 },
-    charge: { sy: -0.15, sxz: 0.08, lean: 0.26 },
+    swipe: { sy: 0, sxz: 0, lean: 0 },
+    toss: { sy: 0, sxz: 0, lean: 0 },
+    charge: { sy: 0, sxz: 0, lean: 0 },
     active: { sy: -0.12, sxz: 0.05, lean: 0.22 },
   },
   poseBlend: 18,
@@ -121,44 +133,50 @@ export const BOSS_TELLS = {
 } as const;
 
 /** his barks (STORY_BIBLE: "a bellow that gets quieter the more trouble he is in"): phase 1 shouts in capitals,
- *  phase 2 talks, phase 3 mutters in lowercase (ai/bossfight.ts voice) */
+ *  phase 2 talks, phase 3 mutters in lowercase (ai/bossfight.ts voice). Four words or so, two lines at most (Moo,
+ *  2026-11-20: "way too verbose... like the fight with foreman") */
 export const BOSS_BARKS = {
-  intro: ["WHO SIGNED YOU IN?!", "OFF MY YARD, SUIT!", "THIS YARD IS STAFF ONLY!"],
-  swipe: ["LINE ITEM!", "DOCKED!", "STRIKE ONE!"],
-  slam: ["AUDIT!", "QUARTERLY REVIEW!"],
-  charge: ["YOU'RE FIRED!", "CLOCKING OUT? NO!"],
-  toss: ["INVENTORY!", "SIGN FOR THIS!"],
-  combo: ["OVERTIME!", "DOUBLE SHIFT!"],
-  stunCharge: ["...who put a crate THERE.", "That's coming out of YOUR pay.", "...nice footwork. Don't tell anyone."],
-  stagger: ["Ow. Noted.", "I'll be filing a complaint.", "That one goes in the minutes."],
-  miss: ["ROUNDING ERROR!", "PAID BY THE MISS, ARE YOU?", "I'VE SEEN BETTER AIM FROM A COCONUT!"],
-  hurt: ["THAT'S ONE FOR THE TALLY!", "DEDUCTED!"],
-  radio: ["Hired Guns! Earn your keep!"],
-  spill: ["fine. FINE. everybody's on molasses time."],
-  lastWords: ["you can't audit me... i keep TWO ledgers..."],
-  ko: ["...that's a bonk. i keep a tally. only honest ledger i've got."],
-  leash: ["AND STAY OFF MY BOOKS!"],
-  myself: ["Useless. Fine. I'll do it MYSELF."],
+  intro: ["WHO SIGNED YOU IN?!", "OFF MY YARD!"],
+  hunt: ["NO CLOCKING OUT!"],
+  swipe: ["DOCKED!"],
+  slam: ["AUDIT!"],
+  charge: ["YOU'RE FIRED!"],
+  toss: ["SIGN FOR THIS!"],
+  combo: ["DOUBLE SHIFT!"],
+  stunCharge: ["...who put that THERE."],
+  stagger: ["Ow. Noted."],
+  miss: ["ROUNDING ERROR!", "MISSED A SPOT!"],
+  hurt: ["DEDUCTED!"],
+  radio: ["Hired Guns! Earn it!"],
+  overtime: ["fine. overtime."],
+  lastWords: ["i keep TWO ledgers..."],
+  ko: ["...that's a bonk."],
+  myself: ["Useless. I'll do it."],
 } as const;
 export type BossBark = keyof typeof BOSS_BARKS;
+/** he speaks at most once every `gap` s (a bark bubble lasts 2.4 s, ui/hud.ts); the phase changes and the KO cut in */
+export const BOSS_VOICE: { gap: number; override: readonly BossBark[] } = {
+  gap: 7,
+  override: ["radio", "overtime", "ko"],
+};
 
-/** the Hired Guns' lines (STORY_BIBLE: "We're already behind you"; "Flanking is in the Premium tier") */
+/** the Hired Guns' lines (STORY_BIBLE: "We're already behind you"); the first to arrive speaks. Four words or fewer,
+ *  like his barks (Fable's hunt review 2026-11-20: the five-word first-sighting line ran long and slid under the bar) */
 export const HIRED_LINES = {
-  arrive: ["We're already behind you.", "Basic tier. Flanking is Premium."],
+  arrive: ["We're already behind you."],
+  /** the first time one of them sees you (story/raid.ts) */
+  firstSight: "It's just a subscription.",
   insolvent: "Client's insolvent. We're out.",
   offClock: "Off the clock.",
-  contractUp: "Contract's up. Overtime's extra.",
+  contractUp: "Contract's up.",
   inbound: "HIRED GUNS INBOUND",
 } as const;
 
-/** on-screen hints the fight gives once each */
+/** the fight's on-screen words beyond the bar (Duckov shows the name and the HP bar and almost nothing else): one
+ *  short hint in phase 1 if your shots keep glancing, the KO banner. Phases 2 and 3 say it with the bar's status line
+ *  and his body */
 export const BOSS_HINTS = {
-  intro: `${BOSS.name}: watch him, not the ground. Every attack shows in his body first`,
-  plates: "His plates soak shots from the front. Go for the head, his back after a charge, or a stun",
-  phase2: "Phase 2: two Hired Guns in 4 s. He hangs back, guarded, until they're down. His crates stay where they land",
-  phase3:
-    "Phase 3: overtime. He's raging, plates locked: bait a charge into something solid to crack them. " +
-    "The molasses slows you, not him",
+  plates: "Plates glance. Aim for his head.",
   koTitle: "Foreman bonked!",
-  koSub: "The payroll's yours. Search him before you go",
+  koSub: "Search him.",
 } as const;

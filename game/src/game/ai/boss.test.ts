@@ -1,6 +1,7 @@
 // Foreman Knucklebark's brain (ai/boss.ts): npm run test:boss. Pure, no world: telegraphs come before hits, every
-// attack has a recovery, the pattern is learnable, phases fire once each, stuns and the stagger meter work, the leash
-// holds, escorts never overlap a telegraph.
+// attack has a recovery, the pattern is learnable, phases fire once each, stuns and the stagger meter work, once he
+// has seen you he hunts you for the raid (and keeps his crates in his yard), escorts never overlap a telegraph, and
+// the fight's words stay short.
 import {
   BOSS,
   bossPockets,
@@ -20,12 +21,16 @@ import {
   type BossBrain,
   bossGuarded,
 } from "./boss";
+import { BOSS_BARKS, BOSS_HINTS, BOSS_VOICE, HIRED_LINES } from "./bossdata";
+import { portalFor, superviseRange, superviseSpot } from "./bosshunt";
+import { PORTALS } from "../world/map/grove";
 import { CRATE_RULES, inFiringSlot, openRound, placeCrate } from "./bossyard";
 import { blockers, debugGrid, resetRaidColliders, unblock } from "../world/grid";
-import { beatFov, cameraBeat, resetCameraBeat } from "../render/camerabeat";
+import { beatAim, beatFov, cameraBeat, resetCameraBeat } from "../render/camerabeat";
 import * as botBoss from "../core/botboss";
 import { G } from "../core/state";
 import { MOLASSES, addPuddle, clearPuddles, slowAt, updatePuddles } from "../world/hazards";
+import { bossAnimChecks } from "./bossanim.test";
 
 let checks = 0;
 const st = (b: BossBrain): string => b.state; // (assignments narrow b.state; read it through here)
@@ -42,6 +47,8 @@ const view = (
     onScreen: boolean;
     alive: boolean;
     escortsBusy: boolean;
+    inYard: boolean;
+    laneClear: () => boolean;
   }> = {},
 ) => ({
   hp: BOSS.hp,
@@ -50,6 +57,7 @@ const view = (
   visible: true,
   onScreen: true,
   alive: true,
+  inYard: true,
   ...over,
 });
 const run = (brain: BossBrain, v: ReturnType<typeof view>, seconds: number, dt = 0.01) => {
@@ -209,6 +217,54 @@ check(
   "a missed charge skids into a recovery window",
 );
 
+// ---- on the hunt, a charge only down an open lane (Fable's hunt review 2026-11-20: he stunned himself on rocks short
+// of a standing hero). Blocked, he keeps walking: no charge from the plan, the forced attack or the chase-give; the double
+// charge's second run is dropped. Open again, the plan's charge goes
+{
+  const blocked = view({ target: { x: 0, z: 9 }, inYard: false, laneClear: () => false });
+  const b = createBossBrain({ x: 0, z: 0 });
+  b.state = "chase";
+  b.introduced = true;
+  b.hunting = true;
+  b.move = "charge";
+  const walked = run(b, blocked, BOSS.stallAfter + BOSS.chaseGive + 1);
+  check(!walked.some((e) => e.type === "windup" && e.attack === "charge"), "no charge into a blocked lane");
+  check(st(b) === "chase", "he keeps walking instead");
+  const open = view({ target: { x: 0, z: 9 }, inYard: false, laneClear: () => true });
+  check(run(b, open, 0.05).some((e) => e.type === "windup" && e.attack === "charge"), "an open lane: he charges");
+  const two = createBossBrain({ x: 0, z: 0 });
+  two.state = "chase";
+  two.introduced = true;
+  two.phase = 3;
+  two.move = "charge2";
+  let clear = true;
+  const lane = view({ target: { x: 0, z: 9 }, inYard: false, laneClear: () => clear });
+  run(two, lane, windupTime("charge", 3) + 0.05);
+  check(st(two) === "active" && two.queue.length === 1, "the double charge's first run");
+  clear = false;
+  const second = run(two, lane, BOSS.charge.length / BOSS.charge.speed + 0.05);
+  check(!second.some((e) => e.type === "windup") && st(two) === "recover", "no second run into a blocked lane");
+  // his yard keeps its tuned fight: its props are there to be charged into
+  const yard = createBossBrain({ x: 0, z: 0 });
+  yard.state = "chase";
+  yard.introduced = true;
+  yard.move = "charge";
+  const inYard = view({ target: { x: 0, z: 9 }, laneClear: () => false });
+  check(run(yard, inYard, 0.05).some((e) => e.type === "windup" && e.attack === "charge"), "in his yard he still charges");
+}
+// ---- supervising out of his yard he follows superviseGap u behind his Hired Guns (Fable's hunt review: holding
+// 10 u off read as "he stopped"): the range is the gap past their distance from you (capped), on his side of you
+{
+  const H = BOSS.hunt;
+  check(superviseRange(H.superviseGap, 8, H.gunLead) === H.superviseGap + 8, "10 u behind Hired Guns 8 u from you");
+  check(superviseRange(H.superviseGap, 0, H.gunLead) === H.superviseGap, "none up: 10 u from you");
+  check(superviseRange(H.superviseGap, 60, H.gunLead) === H.superviseGap + H.gunLead, "a straggler never parks him");
+  const out = { x: 0, z: 0 };
+  superviseSpot({ x: 0, z: 0 }, { x: 0, z: 30 }, 18, out);
+  check(Math.abs(out.x) < 1e-9 && Math.abs(out.z - 18) < 1e-9, "on his line, the range from you");
+  superviseSpot({ x: 5, z: 5 }, { x: 5, z: 5 }, 10, out);
+  check(Math.abs(Math.hypot(out.x - 5, out.z - 5) - 10) < 1e-9, "a spot even when he stands on you");
+}
 // ---- no dead zones: stuck 4 u away (out of pound start, inside charge minimum) he still attacks within ~4 s
 const dz = createBossBrain({ x: 0, z: 0 });
 dz.state = "chase";
@@ -217,6 +273,16 @@ dz.move = "slam";
 check(
   run(dz, view({ target: { x: 0, z: 4.1 } }), BOSS.stallAfter + 0.2).some((e) => e.type === "windup"),
   "a stalled chase forces an attack",
+);
+const dzOut = createBossBrain({ x: 0, z: 0 });
+dzOut.state = "chase";
+dzOut.introduced = true;
+dzOut.hunting = true;
+dzOut.move = "slam";
+const stallOut = run(dzOut, view({ target: { x: 0, z: 4.1 }, inYard: false }), BOSS.stallAfter + 0.2);
+check(
+  stallOut.some((e) => e.type === "windup" && e.attack === "charge"),
+  "away from his yard a stalled chase forces a charge (no crates there)",
 );
 // ---- a long fight: pattern, phases once each, every attack recovers, escorts never overlap a telegraph
 const long = createBossBrain({ x: 0, z: 0 });
@@ -264,22 +330,123 @@ check(
   `all four attacks happen (${JSON.stringify(seen)})`,
 );
 check(long.stats.phaseAt.length === 2, "phase times recorded");
-// ---- the leash: walk away and he goes home, attacks cancelled, no wind-up continues
-const leash = createBossBrain({ x: 0, z: 0 });
-leash.state = "windup";
-leash.attack = "slam";
-leash.timer = 0.5;
-stepBoss(leash, view({ target: { x: 0, z: 40 } }), 0.01);
+// ---- the hunt (Moo, 2026-11-20: "bosses should chase u down completely not stop!"; Duckov has no leash or give-up
+// rule in code, BOSS_FINDINGS 1.6): once he has seen you he never goes home while you're up
+const hunt = createBossBrain({ x: 0, z: 0 });
+check(!hunt.hunting, "no hunt before he has seen you");
+run(hunt, view(), 0.4);
+check(hunt.hunting, "seeing you starts the hunt");
+const farAway = view({ position: { x: 0, z: 150 }, target: { x: 0, z: 158 }, inYard: false });
+hunt.state = "windup";
+hunt.attack = "slam";
+hunt.timer = 0.5;
+const roamEv = run(hunt, farAway, 1);
 check(
-  st(leash) === "return" && !run(leash, view({ target: { x: 0, z: 40 } }), 1).some((e) => e.type === "attack"),
-  "leash cancels attacks and sends him home",
+  st(hunt) !== "return" && roamEv.some((e) => e.type === "attack" && e.attack === "slam"),
+  "150 u from his yard a wind-up still lands (no leash)",
 );
-check(!escortMayAttack(leash, 0, 1) && !escortMayAttack(leash, 1, 1), "escorts do not pursue a retreat");
+run(hunt, view({ position: { x: 0, z: 150 }, target: { x: 0, z: 200 }, visible: false, inYard: false }), 30);
+check(st(hunt) === "chase" && hunt.hunting, "out of sight and far from home, he keeps hunting");
+// out of sight he goes where he last saw you, then works out where you went
+const trail = createBossBrain({ x: 0, z: 0 });
+trail.state = "chase";
+trail.introduced = true;
+trail.hunting = true;
+stepBoss(trail, view({ target: { x: 5, z: 5 } }), 0.01);
+const hidden = view({ target: { x: 20, z: 30 }, visible: false, onScreen: false });
+run(trail, hidden, BOSS.hunt.recheck - 0.1);
+check(trail.lastKnown.x === 5 && trail.lastKnown.z === 5, "out of sight he heads for where he last saw you");
+run(trail, hidden, 0.2);
+check(trail.lastKnown.x === 20 && trail.lastKnown.z === 30, "then he roughly knows where you went");
+stepBoss(trail, view({ target: { x: 40, z: 40 }, visible: false, position: { x: 20, z: 30.5 } }), 0.01);
+check(trail.lastKnown.x === 40, "reaching the spot with you gone, he picks up your trail at once (never idle)");
+// before he has seen you, a noise outside his yard doesn't draw him out of it
+const ears = createBossBrain({ x: 0, z: 0 });
+ears.alerted = true;
+stepBoss(ears, view({ target: { x: 0, z: BOSS.yard + 5 }, visible: false, onScreen: false, inYard: false }), 0.01);
+check(st(ears) === "return" && !ears.hunting && !ears.alerted, "an unseen noise past his yard: he stays home");
+// you're down: home, attacks cancelled, temper cooled (no guard carries over)
+const downed = createBossBrain({ x: 0, z: 0 });
+downed.state = "windup";
+downed.attack = "slam";
+downed.timer = 0.5;
+downed.hunting = true;
+downed.phase = 2;
+downed.supervise = 8;
+downed.rage = 4;
+stepBoss(downed, view({ hp: BOSS.hp * 0.5, alive: false }), 0.01);
+check(
+  st(downed) === "return" && !run(downed, view({ alive: false }), 1).some((e) => e.type === "attack"),
+  "you're down: attacks cancelled, he goes home",
+);
+check(
+  downed.supervise === 0 && downed.rage === 0 && !downed.hunting,
+  "and the hunt and the guard end with it",
+);
+check(!escortMayAttack(downed, 0, 1) && !escortMayAttack(downed, 1, 1), "escorts stand down when you're down");
+// away from his yard: no crates (they're the yard's), no drum smash; his other attacks all still come
+const roam = createBossBrain({ x: 0, z: 0 });
+roam.state = "chase";
+roam.introduced = true;
+roam.hunting = true;
+const roamSeen: Record<BossAttack, number> = { swipe: 0, slam: 0, charge: 0, toss: 0 };
+const roamPhases: number[] = [];
+let roamHp = BOSS.hp,
+  roamDist = 2,
+  spilled = 0;
+for (let tick = 0; tick < 24000; tick++) {
+  if (tick % 400 === 0) roamDist = [2, 7, 2.5, 9, 3, 12][(tick / 400) % 6];
+  if (tick % 50 === 0 && roamHp > 40) roamHp -= 3;
+  const at = { x: 60, z: 80 };
+  const v = view({ hp: roamHp, position: at, target: { x: 60, z: 80 + roamDist }, inYard: false });
+  for (const ev of stepBoss(roam, v, 0.01)) {
+    if (ev.type === "attack") roamSeen[ev.attack]++;
+    if (ev.type === "phase") roamPhases.push(ev.phase);
+    if (ev.type === "spill") spilled++;
+  }
+  if (st(roam) === "active" && tick % 2 === 0) bossChargeBlocked(roam);
+}
+check(roamSeen.toss === 0, `no crates outside his yard (${JSON.stringify(roamSeen)})`);
+check(roamSeen.swipe > 0 && roamSeen.slam > 0 && roamSeen.charge > 0, "swipe, pound and charge still come");
+check(roamPhases.join() === "2,3" && spilled === 0, "phases still turn; the drums stay in the yard");
+const hiding = createBossBrain({ x: 0, z: 0 });
+hiding.state = "chase";
+hiding.introduced = true;
+hiding.hunting = true;
+hiding.move = "charge";
+const behindCover = view({ target: { x: 0, z: 9 }, visible: false, inYard: false });
+check(
+  !run(hiding, behindCover, BOSS.flushAfter + 1).some((e) => e.type === "windup" && e.attack === "toss"),
+  "hiding outside the yard brings no crate over the cover",
+);
+// the grotto: he follows you through the cave mouth you took (world/map/grove.ts PORTALS)
+const cave = PORTALS.find((p) => p.id === "cove-cave")!;
+const into = portalFor({ x: -80, z: 90 }, { x: 150, z: 60 }, () => true);
+check(into?.from.x === cave.a.x && into.to.x === cave.b.x, "hunting you into the grotto, he takes the cave");
+const outOf = portalFor({ x: 150, z: 60 }, { x: -80, z: 90 }, () => true);
+check(outOf?.from.x === cave.b.x && outOf.to.x === cave.a.x, "and back out");
+check(!portalFor({ x: 150, z: 60 }, { x: -80, z: 90 }, () => false), "never through a closed way");
+check(!portalFor({ x: -80, z: 90 }, { x: -60, z: 30 }, () => true), "no cave needed on the same side");
+
+// ---- the fight talks far less (Moo, 2026-11-20: "a lot of parts are still way too verbose"): a name, a bar, and
+// a few short words. Hints are short phrases; barks four words or so, rate-limited, phase changes and KO override
+const words = (text: string) => text.trim().split(/\s+/).length;
+for (const [key, hint] of Object.entries(BOSS_HINTS)) check(words(hint) <= 6, `hint ${key} is a short phrase: ${hint}`);
+for (const [key, lines] of Object.entries(BOSS_BARKS)) {
+  check(lines.length <= 2, `bark ${key}: two lines at most`);
+  for (const line of lines) check(words(line) <= 4, `bark ${key} is four words or fewer: ${line}`);
+}
+for (const line of [...HIRED_LINES.arrive, HIRED_LINES.firstSight, HIRED_LINES.insolvent, HIRED_LINES.offClock,
+  HIRED_LINES.contractUp])
+  check(words(line) <= 4, `the Hired Guns keep it short: ${line}`);
+check(BOSS_VOICE.gap >= 6 && BOSS_VOICE.gap <= 8, "he speaks at most once every 6-8 s");
+check(BOSS_VOICE.override.join() === "radio,overtime,ko", "only the phase changes and the KO cut in");
+check(!("leash" in BOSS) && !("leash" in BOSS_BARKS), "no leash, no leash bark");
 // ---- escort slots never overlap
 const owners = new Set<number>();
-leash.state = "chase";
+downed.state = "chase";
 for (let tick = 0; tick < 100; tick++) {
-  const permits = [0, 1].filter((index) => escortMayAttack(leash, index, tick / 10));
+  const permits = [0, 1].filter((index) => escortMayAttack(downed, index, tick / 10));
   check(permits.length <= 1, "escort slots never overlap");
   permits.forEach((o) => owners.add(o));
 }
@@ -306,16 +473,6 @@ check(
 guardBrain.attack = "charge";
 bossChargeBlocked(guardBrain);
 check(guardBrain.rage === 0 && !bossGuarded(guardBrain), "a charge into something solid ends the rage");
-const homeward = createBossBrain({ x: 0, z: 0 });
-homeward.state = "chase";
-homeward.phase = 2;
-homeward.supervise = 8;
-homeward.rage = 4;
-stepBoss(homeward, view({ hp: BOSS.hp * 0.5, target: { x: 0, z: 40 } }), 0.01);
-check(
-  st(homeward) === "return" && homeward.supervise === 0 && homeward.rage === 0,
-  "the leash clears the guard (no supervise or rage carries over)",
-);
 // ---- no per-frame allocation: stepBoss hands back the same list every step
 const reuse = createBossBrain({ x: 0, z: 0 });
 check(stepBoss(reuse, view(), 0.01) === stepBoss(reuse, view(), 0.01), "stepBoss reuses its event list");
@@ -368,6 +525,22 @@ let deepest = 1;
 for (let time = 0; time < 1.6; time += 0.016) deepest = Math.min(deepest, beatFov(0.016));
 check(Math.abs(deepest - 0.82) < 0.01, "the beat punches in by its depth");
 check(beatFov(0.1) === 1, "and is over after its length");
+// the KO beat frames him, not the hero (Fable's wiring review): the follow goal sits on the aim for the whole beat
+{
+  const aim = { x: 10, y: 0, z: 4 };
+  cameraBeat(0.18, 1.6, () => aim);
+  let held = true;
+  for (let time = 0.3; time < 1.55; time += 0.05) {
+    beatFov(time === 0.3 ? 0.3 : 0.05);
+    const goal = beatAim({ x: 0, y: 0, z: 0 });
+    held &&= Math.abs(goal.x - 10) < 1e-6 && Math.abs(goal.z - 4) < 1e-6;
+  }
+  check(held, "the KO beat aims at him to its end");
+  beatFov(0.2);
+  const after = beatAim({ x: 0, y: 0, z: 0 });
+  check(after.x === 0 && after.z === 0, "and lets the camera go after");
+  resetCameraBeat();
+}
 
 // ---- the test bot reads his tells after its reaction lag (core/botboss.ts)
 const seenAt = new Map<string, number>();
@@ -398,4 +571,5 @@ const monkey = { x: 2, z: 0, state: "rooted" };
 check(botBoss.escortMeleeSafe({ ...me, hp: 90, maxHp: 100 }, monkey, 0), "a rooted monkey is briefcase work");
 check(!botBoss.escortMeleeSafe({ ...me, hp: 90, maxHp: 100 }, monkey, 1), "not while a tell is up");
 check(!botBoss.escortMeleeSafe({ ...me, hp: 50, maxHp: 100 }, monkey, 0), "not when hurt");
+bossAnimChecks(check);
 console.log(`Boss: ${checks} checks passed; pattern sample ${order.slice(0, 12).join(" ")}`);

@@ -26,6 +26,10 @@ export type Enemy = {
    *  runs no AI and never moves */
   still?: boolean | "knock"; // "knock": also slides from hits (the feel captures show the hit reaction)
   armed?: import('../ai/gunners').ArmedEnemy;
+  /** where floating UI over this body anchors (ui/hud.ts health bar, a bark bubble): the top of the body right now, for
+   *  a rig whose clips lift the hands over the head or lay it flat (the foreman, ai/bosspose.ts bossTop). Without
+   *  it the HUD uses bounds.height */
+  top?: (out: THREE.Vector3) => THREE.Vector3;
 };
 export type Rang = { p: THREE.Vector3; from: THREE.Vector3; dir: THREE.Vector3; t: number; out: number; mesh: THREE.Object3D; owner: Enemy; hitDone: boolean; back: boolean };
 /** anything you search with E (G1.5 rows 18, 27): a generic crate (tiered, fixed rewards), a typed container or a

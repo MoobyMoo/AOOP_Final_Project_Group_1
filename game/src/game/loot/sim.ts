@@ -1,7 +1,10 @@
 import type { BuildingDef } from "../contracts";
 import { BOSS_ENCOUNTER } from "../world/layout";
 import manifest from "../../../public/models/build/manifest.json";
-import { initGrid, path, walkable } from "../world/grid";
+import { initGrid, path, pathLength, walkable } from "../world/grid";
+import { POI } from "../world/map/grove";
+import { BOSS } from "../ai/bossdata";
+import { PLAYER } from "../combat/weapons";
 import { CRATE_TABLES, PRICES, isUseful, itemDef, mulberry32, rollCrate, rollEnemyDrop, type LootContext } from "./tables";
 import { demoRaidLoot, DEMO_ROUTES, upgradePacing } from './demo-economy';
 import { CATALOG, defOf } from '../home/facilities';
@@ -75,7 +78,34 @@ const prefabs = manifest.groups.prefab.assets;
 initGrid(placed => JSON.parse(prefabs[placed.k.slice(9) as keyof typeof prefabs].def) as BuildingDef);
 for (const spawn of BOSS_ENCOUNTER.spawns) assert(walkable(spawn.x, spawn.z), 'boss and escorts spawn on walkable ground');
 assert(path(BOSS_ENCOUNTER.x, BOSS_ENCOUNTER.z, BOSS_ENCOUNTER.retreat.x, BOSS_ENCOUNTER.retreat.z).length > 0, 'arena has an accessible retreat route');
-assert(Math.hypot(BOSS_ENCOUNTER.retreat.x - BOSS_ENCOUNTER.x, BOSS_ENCOUNTER.retreat.z - BOSS_ENCOUNTER.z) > BOSS_ENCOUNTER.radius, 'retreat ends outside the leash');
+// no leash (Moo, 2026-11-20): once he has seen you he hunts you for the raid, so the way out is to outrun him to an
+// extract. A hero who breaks off at his swipe reach and runs the walkable route from his yard to the hatch, sprinting
+// whenever stamina allows (walking while it recovers), must get there before he does at his fastest (phase 3)
+{
+  const route = path(BOSS_ENCOUNTER.x, BOSS_ENCOUNTER.z, POI.hatch.x, POI.hatch.z);
+  assert(route.length > 0, 'a route from his yard to the hatch exists');
+  const length = pathLength(route, BOSS_ENCOUNTER.x, BOSS_ENCOUNTER.z);
+  const hero = sprintTime(length);
+  const boss = (length + BOSS.swipe.reach) / Math.max(...BOSS.speed);
+  const times = `${hero.toFixed(1)} s vs ${boss.toFixed(1)} s`;
+  assert(hero < boss, `a sprinting hero beats the hunting foreman to the hatch (${times})`);
+  console.log(`Hunt: yard to hatch ${length.toFixed(0)} u; a sprinting hero vs the foreman ${times}`);
+}
+/** seconds to cover `distance` sprinting while stamina lasts, walking while it recovers (PLAYER.stamina, Duckov 6.3) */
+function sprintTime(distance: number) {
+  const s = PLAYER.stamina;
+  let stamina = s.max, rest = 0, sprinting = true, covered = 0, t = 0;
+  const dt = 0.02;
+  while (covered < distance) {
+    if (sprinting && stamina <= 0) { sprinting = false; rest = 0; }
+    if (!sprinting && stamina >= s.sprintStart) sprinting = true;
+    covered += (sprinting ? PLAYER.sprint : PLAYER.speed) * dt;
+    if (sprinting) stamina -= s.sprintDrain * dt;
+    else if ((rest += dt) >= s.delay) stamina = Math.min(s.max, stamina + s.recover * dt);
+    t += dt;
+  }
+  return t;
+}
 
 const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
 function percentile(values: number[], fraction: number) {

@@ -555,7 +555,7 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
     if (v.bossRoute === 'prepared') return true;
     if (v.bossRoute === 'unprepared') return false;
     if (bossTactics) return true;
-    const near = v.enemies.some(enemy => enemy.boss && !dead(enemy) && distance(v.player, enemy) < BOSS.leash);
+    const near = v.enemies.some(enemy => enemy.boss && !dead(enemy) && distance(v.player, enemy) < BOSS.yard);
     return bossPrepared(v) && near;
   }
   // who to shoot: a stunned foreman in reach comes first (the punish window: plates off, hits 1.1x); a guarded one

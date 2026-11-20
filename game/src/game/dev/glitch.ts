@@ -45,6 +45,7 @@ export const ALLOW: { cat: string; at: string; what: RegExp; why: string }[] = [
   { cat: "ground", at: "placed:portal_cave_dark#cove-cave-back@141.5,63", what: /uphill side buried/, why: "the cave mouth is cut into the grotto's rock slope: its back half is meant to run into the ground" },
   { cat: "ground", at: "placed:portal_roots#hollow-roots-back@150,-31.4", what: /whole base buried/, why: "the root arch grows out of the floor like the nature roots (planted, never set on top); the tunnel behind it is the cave-in" },
   { cat: "collider", at: "placed:portal_roots#hollow-roots-back@150,-31.4", what: /reaches .* past its collider/, why: "the root curtain hangs in the hollow's mouth: it is the portal surface you push into (the cave-in lock blocks it in the demo)" },
+  { cat: "ground", at: "placed:sos_mast@-8.8,106", what: /whole base buried/, why: "Fable's mast poles are dug 0.30 u into the sand (landmarks.glb, mesh min y -0.303), which is all this check sees as the base; the SOS stones lie on the surface (research/look/boss/wired/landmark-sos-mast-close.jpg)" },
 ];
 /** the owner label appears whole in the text (so "@-8,102" never matches "@-8,1025") */
 const labelIn = (what: string, at: string) => { const i = what.indexOf(at); return i >= 0 && !/[\d.]/.test(what[i + at.length] ?? ""); };
