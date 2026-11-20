@@ -21,7 +21,7 @@ import { groundHeight, meshHeightMax } from "../world/terrain";
 import { walkable } from "../world/grid";
 import { baseId, buildWearable, hasWearable, WEARABLES } from "../actors/wearables";
 import { MODEL_LIKE } from "./attachments";
-import { gunId } from "../combat/guns";
+import { KIT_GUN_IDS, gunId } from "../combat/guns";
 import { itemDef } from "./tables";
 import { tierOf } from "./tiers";
 /** guns on the ground (combat/gunmodels.ts gunPickupModel, set by main.ts so node tests never load three's GLB code) */
@@ -106,22 +106,7 @@ const GLBS = [
 ];
 /** the kit guns (public/models/guns/<gunId>.glb, tools/blender/guns): a gun on the ground is its own model, lying on
  *  its side at the size it has in the hand (core/raid.ts GUN_SCALE) */
-const GUN_GLBS = [
-  "pocket_change",
-  "golden_parachute",
-  "peel_sprayer",
-  "cash_flow",
-  "insider_trader",
-  "bootleg_rifle",
-  "contraband_carbine",
-  "board_meeting",
-  "pipe_dream",
-  "coconut_cracker",
-  "the_audit",
-  "bean_counter",
-  "long_ledger",
-  "hostile_takeover",
-];
+const GUN_GLBS = KIT_GUN_IDS;
 const GUNS = new Set(GUN_GLBS),
   GUN_SCALE = 0.65;
 /** flat things stood upright in their GLB (a jacket, a magazine, a monocle): they lie on their back on the ground */

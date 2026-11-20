@@ -402,9 +402,10 @@ log(
 log(await readTab("Receipt for a Warning", "Notarised by S", "b03-note-receipt"), "the Receipt for a Warning reads");
 log(await readTab("Quarterly Return No. 80", "I give him a year", "b04-note-bottle80"), "Barney's first bottle reads");
 log(await readTab("Laminated Voucher", "nine pages", "b05-note-voucher"), "the Laminated Voucher reads");
-// the edited and new reads in the world
-for (const [x, z, re, name, what] of [
-  [-10.1, 102.4, "NO AUDITORS", "b06-brass-plate", "the brass plate by the hatch"],
+// the edited and new reads in the world (where they stand: world/map/grove.ts STORY_READS)
+const reads = await G(() => window.__g.level.data().reads);
+for (const [{ x, z }, re, name, what] of [
+  [reads.brassPlate, "NO AUDITORS", "b06-brass-plate", "the brass plate by the hatch"],
 ]) {
   await G(([a, c]) => window.__g.tp(a, c), [x, z]);
   await p.waitForTimeout(400);

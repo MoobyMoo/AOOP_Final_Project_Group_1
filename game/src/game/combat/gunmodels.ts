@@ -26,7 +26,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import type { GunView, GunAtts, AttSlot } from "../contracts";
-import { GUNS, GUN_IDS, type GunDef } from "./guns";
+import { GUNS, GLB_GUN_IDS, type GunDef } from "./guns";
 import { tierColor } from "../loot/tiers";
 import { createKingpin, preloadKingpin, attachmentAsset, gunMaterial, gunMat, SOCKET_OF } from "./kingpin";
 
@@ -388,6 +388,25 @@ function lmg(k: Kit, st: Style) {
   k.socket("mag", 0, -0.16, 0.25, MAG);
 }
 
+/** per-gun looks of the kit guns (every id in combat/guns.ts KIT_GUN_IDS; tools/rulescheck.mjs checks): furniture,
+ *  metal and magazine colours, size, on top of the class silhouette */
+const KIT_LOOKS: Record<string, Partial<Style>> = {
+  pocket_change: { metal: C.tin, frame: C.steel, furn: C.walnut, mag: C.dark, scale: 0.87 },
+  golden_parachute: { metal: C.gold, furn: C.walnut, mag: C.gold, scale: 1.04 },
+  peel_sprayer: { metal: C.tin, frame: C.steel, furn: C.poly, mag: C.steel },
+  cash_flow: { furn: "#2d4a33", mag: C.dark },
+  insider_trader: { metal: C.poly, frame: C.dark, mag: C.dark },
+  bootleg_rifle: { metal: C.steel, furn: C.walnut, furn2: C.oak, mag: C.rust },
+  contraband_carbine: { furn: C.olive, furn2: C.olive, mag: C.dark },
+  board_meeting: { furn: C.poly, furn2: C.walnut, mag: C.dark },
+  pipe_dream: { metal: C.pipe, frame: C.rust, furn: C.oak, furn2: C.oak },
+  coconut_cracker: { furn: C.walnut, furn2: C.oak },
+  the_audit: { metal: C.poly, furn: C.dark, furn2: C.poly, mag: C.dark },
+  bean_counter: { furn: C.oak, furn2: C.oak, mag: C.dark },
+  long_ledger: { furn: C.walnut, furn2: C.walnut, frame: C.brass, mag: C.dark },
+  hostile_takeover: { furn: C.poly, mag: C.olive },
+};
+
 /** per-gun looks: furniture, metal and magazine colours, size (on top of the class silhouette) */
 function styleOf(d: GunDef): Style {
   const accent = "#" + new THREE.Color(tierColor(d.tier)).multiplyScalar(0.62).getHexString();
@@ -400,50 +419,7 @@ function styleOf(d: GunDef): Style {
     accent,
     scale: 1,
   };
-  switch (d.id) {
-    case "pocket_change":
-      Object.assign(s, { metal: C.tin, frame: C.steel, furn: C.walnut, mag: C.dark, scale: 0.87 });
-      break;
-    case "golden_parachute":
-      Object.assign(s, { metal: C.gold, furn: C.walnut, mag: C.gold, scale: 1.04 });
-      break;
-    case "peel_sprayer":
-      Object.assign(s, { metal: C.tin, frame: C.steel, furn: C.poly, mag: C.steel });
-      break;
-    case "cash_flow":
-      Object.assign(s, { furn: "#2d4a33", mag: C.dark });
-      break;
-    case "insider_trader":
-      Object.assign(s, { metal: C.poly, frame: C.dark, mag: C.dark });
-      break;
-    case "bootleg_rifle":
-      Object.assign(s, { metal: C.steel, furn: C.walnut, furn2: C.oak, mag: C.rust });
-      break;
-    case "contraband_carbine":
-      Object.assign(s, { furn: C.olive, furn2: C.olive, mag: C.dark });
-      break;
-    case "board_meeting":
-      Object.assign(s, { furn: C.poly, furn2: C.walnut, mag: C.dark });
-      break;
-    case "pipe_dream":
-      Object.assign(s, { metal: C.pipe, frame: C.rust, furn: C.oak, furn2: C.oak });
-      break;
-    case "coconut_cracker":
-      Object.assign(s, { furn: C.walnut, furn2: C.oak });
-      break;
-    case "the_audit":
-      Object.assign(s, { metal: C.poly, furn: C.dark, furn2: C.poly, mag: C.dark });
-      break;
-    case "bean_counter":
-      Object.assign(s, { furn: C.oak, furn2: C.oak, mag: C.dark });
-      break;
-    case "long_ledger":
-      Object.assign(s, { furn: C.walnut, furn2: C.walnut, frame: C.brass, mag: C.dark });
-      break;
-    case "hostile_takeover":
-      Object.assign(s, { furn: C.poly, mag: C.olive });
-      break;
-  }
+  Object.assign(s, KIT_LOOKS[d.id]);
   return s;
 }
 
@@ -716,7 +692,7 @@ let preloading: Promise<void> | null = null;
  *  placeholder. One console.info lists the guns on placeholders. */
 export function preloadGunModels(): Promise<void> {
   return (preloading ??= (async () => {
-    const ids = GUN_IDS.filter((id) => id !== KINGPIN_ID);
+    const ids = GLB_GUN_IDS;
     const [kp, ...got] = await Promise.allSettled([preloadKingpin(), ...ids.map(loadGlb)]);
     if (kp.status === "rejected") console.warn("preloadGunModels: the Kingpin did not load", kp.reason);
     got.forEach((r, i) => {

@@ -3,6 +3,7 @@ import { beatAim, beatAiming, beatFov, resetCameraBeat } from "../render/camerab
 import * as THREE from "three";
 import { heroSwim } from "../actors/hero-water";
 import type { SwimStroke } from "../contracts";
+import type { ExitId } from "../world/extraction";
 import { resetHeroSwim } from "../actors/swimhero";
 import { resetStickAim } from "../actors/stickaim";
 import { G, V } from "./state";
@@ -19,7 +20,7 @@ import { countItems, takeUnits, insertStack } from "../loot/stacks";
 import { startInteractions, updateInteractions, setOnExtract } from "../world/interact";
 import { createRig } from "../actors/rig";
 import { createKingpin, createGunFx } from "../combat/kingpin";
-import { PLAYER } from "../combat/weapons";
+import { HEART_HP, MED_HEALS, PLAYER } from "../combat/weapons";
 import { HS, resetHandling } from "../combat/handling";
 import { GUN } from "../combat/gunstats";
 import { loadForRaid, mountActiveGun } from "../combat/arsenal";
@@ -113,7 +114,7 @@ export function buildRaidWorld() {
 export type RaidResult = {
   raidId: string;
   inventory: ReturnType<typeof inventoryFill>;
-  how: "hatch" | "raft" | "tunnel" | "boat" | "bonked";
+  how: ExitId | "bonked";
   kept: string[];
   lost: string[];
   bonus: number;
@@ -171,7 +172,7 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   G.vel.set(0, 0, 0);
   G.moveYaw = Math.PI;
   G.aimYaw = Math.PI;
-  G.maxHp = PLAYER.hp + 25 * G.save.upgrades.heart;
+  G.maxHp = PLAYER.hp + HEART_HP * G.save.upgrades.heart;
   G.hp = G.maxHp;
   G.stamina = PLAYER.stamina.max;
   G.staminaDelay = 0;
@@ -199,7 +200,7 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   refreshEquipment();
   // heals bought at home come along (up to 3)
   const outbound = structuredClone(G.save);
-  for (const h of ["firstaid", "smoothie", "bandage"]) {
+  for (const h of MED_HEALS) {
     while (countItems(G.pack) < 3 && outbound.reserved.some((inst) => itemType(inst) === h))
       insertStack(G.pack, takeUnits(outbound.reserved, h, 1)[0]);
   }

@@ -6,6 +6,8 @@
 import { FOODS } from "../core/survival-data";
 import { GUNS, type ReloadMode } from "./guns";
 
+/** max HP each Banana Breakfast (the vault bench's heart upgrade, home/bunker.ts) adds to PLAYER.hp */
+export const HEART_HP = 25;
 export const PLAYER = {
   hp: 100,
   speed: 4.6,
@@ -111,6 +113,9 @@ export const HEALS: Record<string, { heal: number; time: number; uses?: number; 
       .map(([id, food]) => [id, { ...food, heal: 0 }]),
   ),
 };
+/** the HEALS that restore HP (the rest are foods), best first: the order a raid packs them from the vault
+ *  (core/raid.ts) */
+export const MED_HEALS = ["firstaid", "smoothie", "bandage"] as const;
 /** armor from wearables (helmets), Duckov formula: damage x 2 / (max(0, armor - pen) + 2) */
 export const armorMult = (armor: number, pen = 0) => (armor > 0 ? 2 / (Math.max(0, armor - pen) + 2) : 1);
 /** feedback channels kept separate (rule 8): flash, sound, camera kick, knockback; hit-stop only on melee kills + the

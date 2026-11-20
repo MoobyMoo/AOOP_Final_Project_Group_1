@@ -4,7 +4,8 @@ import type { Stage } from "../render/stage";
 import type { Rig, GunView, GunFx, Gear } from "../contracts";
 import type { Input, Intent } from "./input";
 import type { SaveV1 } from "../contracts";
-import { gunOf, noRounds, type Caliber } from "../combat/guns";
+import { gunOf } from "../combat/guns";
+import { noRounds, type Caliber } from "../combat/calibers";
 import { PACK_CAPACITY } from "../loot/equipment-data";
 
 /** the caliber of the gun in the active slot (null: empty slot or melee) */

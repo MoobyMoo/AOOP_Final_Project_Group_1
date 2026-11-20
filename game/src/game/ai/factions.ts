@@ -1,4 +1,5 @@
-import { CALIBERS, type GunDef } from "../combat/guns";
+import { type GunDef } from "../combat/guns";
+import { CALIBERS } from "../combat/calibers";
 import { splitStack } from "../loot/stacks";
 import { instanceId, itemType, stackCount, withCount } from "../loot/instances";
 import type { Gear } from "../contracts";

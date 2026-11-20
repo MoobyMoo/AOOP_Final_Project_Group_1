@@ -1,5 +1,7 @@
 import type { BotInput, BotView, SaveV1 } from "../contracts";
+import type { ExitId } from "../world/extraction";
 import { BRIEFCASE, ENEMY, HEALS, KINGPIN, PLAYER } from "../combat/weapons";
+import { AMMO_BUNDLE } from "../combat/calibers";
 import { PRICES, itemDef, mulberry32 } from "../loot/tables";
 import { BOSS } from "../ai/boss";
 import * as botBoss from "./botboss";
@@ -35,7 +37,7 @@ export type BotObservation = Omit<BotView, "exits" | "enemies" | "crates"> & {
   demo?: boolean;
   bossRoute?: "prepared" | "unprepared";
   lootTiming?: LootTiming;
-  exits: { id: "hatch" | "raft" | "tunnel" | "boat"; x: number; z: number; open?: boolean }[];
+  exits: { id: ExitId; x: number; z: number; open?: boolean }[];
   portals?: (Point & { id: string; to: Point })[];
   gates?: (Point & { id: string; open: boolean; breakable: boolean; usable: boolean; nx: number; nz: number })[];
   safePath?: (fx: number, fz: number, tx: number, tz: number, allow: (x: number, z: number) => boolean) => Point[];
@@ -64,9 +66,7 @@ export type BotObservation = Omit<BotView, "exits" | "enemies" | "crates"> & {
   extracting?: boolean;
   exitArmed?: Record<string, boolean | undefined>;
   upgrades?: SaveV1["upgrades"];
-  outcome?:
-    | { type: "extract"; exit: "hatch" | "raft" | "tunnel" | "boat"; value: number; raidT: number }
-    | { type: "bonk-out"; raidT?: number };
+  outcome?: { type: "extract"; exit: ExitId; value: number; raidT: number } | { type: "bonk-out"; raidT?: number };
   combatEvents?: {
     serial: number;
     type: "shot" | "kill";
@@ -167,7 +167,7 @@ export function preparedResupply(stock: SupplyStock, prices: SupplyPrices): Supp
   }
   while (rounds < BOT_POLICY.boss.resupplyAmmo && prices.ammo8 > 0 && money >= prices.ammo8) {
     plan.push("buyAmmo");
-    rounds += 8;
+    rounds += AMMO_BUNDLE.rounds;
     money -= prices.ammo8;
   }
   return plan;

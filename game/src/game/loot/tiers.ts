@@ -10,7 +10,8 @@ import type { Rarity } from "../contracts";
 export const TIER_KEYS: readonly Rarity[] = ["junk", "common", "fine", "uncommon", "rare", "epic", "legendary"];
 export type TierDef = { key: Rarity; q: number; name: string; color: string; beam: boolean };
 /** names: the island's money ladder (ours). Colours follow Duckov's per-quality roles (displayQuality: q1 white, q2
- *  green, q3 blue, q4 purple, q5 orange, q6 red; q0 has no colour) in the Corner office palette (ui3.css --rar-*).
+ *  green, q3 blue, q4 purple, q5 orange, q6 red; q0 has no colour) in the Corner office palette (ui/rarity.css
+ *  --rar-*).
  *  Unlike Duckov's data, where most loot has no display quality, every item shows its tier (POLISH_FINDINGS 17,
  *  PROPOSED rule). beam = the ground item throws a light column (rare finds beam). The four pre-tier keys keep their
  *  quality (common 1, uncommon 3, rare 4, epic 5), so their colours move to Duckov's roles: uncommon green -> blue,

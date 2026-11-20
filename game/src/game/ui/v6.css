@@ -40,14 +40,7 @@
   --v6-font: "Nunito", system-ui, sans-serif;
   --v6-seg: "DSEG7", ui-monospace, monospace;
   --v6-comic: "Lilita One", system-ui, sans-serif;
-  /* loot/tiers.ts: Duckov quality roles q0..q6 (also in ui3.css until the bunker moves to v6 in phase 3) */
-  --rar-junk: #8a8172;
-  --rar-common: #e6decd;
-  --rar-fine: #86d23c;
-  --rar-uncommon: #3db4ea;
-  --rar-rare: #a862f2;
-  --rar-epic: #ff8a3a;
-  --rar-legendary: #ff4b4b;
+  /* the quality colours --rar-* are in ui/rarity.css */
 }
 /* a reference layer: 1920x1080 px scaled to the window (ui/scale.ts) */
 .ui-ref {

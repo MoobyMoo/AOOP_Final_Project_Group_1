@@ -1,7 +1,7 @@
 // The factory lines' data (Progression v0.2; research/look/vault/PROGRESSION.md section 3): one batch's inputs and
 // outputs, and each tier's bananas, raid materials and title. Data only: home/factory.ts runs them, core/needs.ts reads
 // a running line's next batch as a reservation.
-import type { Caliber } from "../combat/guns";
+import type { Caliber } from "../combat/calibers";
 import { TITLE } from "../core/networth";
 import type { FacilityId, Mats } from "./catalog";
 

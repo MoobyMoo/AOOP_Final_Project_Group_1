@@ -3,7 +3,7 @@
 import { slowAt } from "../world/hazards";
 import * as THREE from "three";
 import { G, V, flat, angDiff, activeCaliber, type Enemy } from "../core/state";
-import { CALIBERS } from "../combat/guns";
+import { CALIBERS } from "../combat/calibers";
 import { PLAYER, BRIEFCASE, FEEL, HEALS } from "../combat/weapons";
 import { itemType } from "../loot/instances";
 import { consumeInstance } from "../core/raid-journal";

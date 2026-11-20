@@ -9,7 +9,8 @@ import {
   protectFactionHit,
   factionGear,
 } from "./factions";
-import { GUNS, noRounds } from "../combat/guns";
+import { GUNS } from "../combat/guns";
+import { noRounds } from "../combat/calibers";
 import { own, instanceId, itemType, withCount } from "../loot/instances";
 import { unitKeys, quantity, stackLimit } from "../loot/stacks";
 import { seedEnemyInventory, bodyContents, bodyName } from "../loot/bodies";

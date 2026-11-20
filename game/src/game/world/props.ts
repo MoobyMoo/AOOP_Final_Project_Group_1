@@ -28,7 +28,7 @@ import { mergePieces } from "./kitutil";
 import { breakDoorVisual } from "./buildings";
 import * as K from "./kit_build";
 import { burst } from "../../fx";
-import { EXIT_DEFS, exitCondition, type ExitDef } from "./extraction";
+import { EXIT_DEFS, exitCondition, type ExitDef, type ExitId } from "./extraction";
 import { buildStoryProps } from "./storyprops";
 
 type Chunk = {
@@ -44,7 +44,7 @@ const walls = new Map<string, BreakWall>();
 const yawOf = (a: number[], b: number[]) => Math.atan2(b[0] - a[0], b[1] - a[1]);
 
 export type Exit = {
-  id: "hatch" | "raft" | "tunnel" | "boat";
+  id: ExitId;
   x: number;
   z: number;
   ring: THREE.Mesh;

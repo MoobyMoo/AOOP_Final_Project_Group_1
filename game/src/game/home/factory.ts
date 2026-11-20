@@ -19,7 +19,7 @@ import type { SaveV1 } from "../contracts";
 import { quantity, countItems, takeUnits, insertStack } from "../loot/stacks";
 import { own } from "../loot/instances";
 import { itemDef } from "../loot/tables";
-import { CALIBERS } from "../combat/guns";
+import { CALIBERS } from "../combat/calibers";
 import { titleReason } from "../core/networth";
 import { credit, debit, econ, note, title, type LineState } from "../core/wallet";
 import { has, matsOk, takeMats, type Mats } from "./facilities";

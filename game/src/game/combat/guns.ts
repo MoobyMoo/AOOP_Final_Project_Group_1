@@ -22,11 +22,10 @@
 //    repeated while held), capped by the interval; "burst" fires `burst` rounds per pull then pauses `burstGap`; "bolt"
 //    is semi with the cycle shown as a bolt throw. Duckov's TriggerMode 0/1/2 is auto/semi/bolt-or-pump.
 import type { AttSlot, Rarity } from "../contracts";
-import { AMMO_STACKS } from "../loot/stack-data";
+import type { Caliber } from "./calibers";
 
 import type { GunSound } from "../core/audio";
 export type GunClass = "pistol" | "smg" | "rifle" | "shotgun" | "sniper" | "lmg";
-export type Caliber = "ammo45" | "ammo_rifle" | "ammo_shell" | "ammo_sniper" | "ammo_plasma";
 export type FireMode = "semi" | "auto" | "burst" | "bolt";
 export type ReloadMode = "mag" | "round";
 /** handling: scatter, recoil and ADS (combat/handling.ts reads these; units as KINGPIN_HANDLING in weapons.ts) */
@@ -872,6 +871,12 @@ export const GUNS: Record<string, GunDef> = {
 };
 
 export const GUN_IDS = Object.keys(GUNS);
+/** the guns drawn from public/models/guns/<id>.glb: all but the Kingpin, which has its own (combat/kingpin.ts).
+ *  tools/blender/guns builds them (roster.py ORDER, manifest.json); tools/rulescheck.mjs checks those lists */
+export const GLB_GUN_IDS = GUN_IDS.filter((id) => id !== "kingpin45");
+/** the fourteen kit guns: each also has a ground model (loot/ground.ts), an icon (ui/icons.ts) and a placeholder look
+ *  (combat/gunmodels.ts KIT_LOOKS). The Zapper (Factions v0.2) has its GLB but none of those three */
+export const KIT_GUN_IDS = GLB_GUN_IDS.filter((id) => id !== "zapper");
 /** item types that name a gun row under another id: the bound Kingpin's instance has been "kingpin@uuid" since
  *  boundWeapons (core/settlement.ts), and its row/model/icon id is kingpin45 */
 const GUN_ALIAS: Record<string, string> = { kingpin: "kingpin45" };
@@ -895,21 +900,3 @@ export const CLASS_LABEL: Record<GunClass, string> = {
   sniper: "Sniper",
   lmg: "Light machine gun",
 };
-
-/** CALIBERS (Duckov: a bullet tag + a matching Caliber string; reload draws only the selected matching type;
- *  POLISH_FINDINGS 12). One ammo type per caliber here. stack = rounds in one found stack. */
-export const CALIBERS: Record<Caliber, { name: string; short: string; stack: number; maxStack: number; icon: string }> =
-  {
-    ammo45: ammoDefinition("ammo45", ".45 Rounds", ".45", "🔸"),
-    ammo_rifle: ammoDefinition("ammo_rifle", "Rifle Rounds", "RIFLE", "🔶"),
-    ammo_shell: ammoDefinition("ammo_shell", "Shotgun Shells", "SHELL", "🟥"),
-    ammo_sniper: ammoDefinition("ammo_sniper", "Sniper Rounds", "SNIPER", "🔷"),
-    ammo_plasma: ammoDefinition("ammo_plasma", "Plasma Cells", "PLASMA", "🔋"),
-  };
-function ammoDefinition(id: Caliber, name: string, short: string, icon: string) {
-  return { name, short, icon, stack: AMMO_STACKS[id].pickup, maxStack: AMMO_STACKS[id].limit };
-}
-export const CALIBER_IDS = Object.keys(CALIBERS) as Caliber[];
-export const isCaliber = (id: string): id is Caliber => Object.hasOwn(CALIBERS, id);
-export type Rounds = Record<Caliber, number>;
-export const noRounds = (): Rounds => ({ ammo45: 0, ammo_rifle: 0, ammo_shell: 0, ammo_sniper: 0, ammo_plasma: 0 });

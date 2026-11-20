@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { G, V, flat } from "../core/state";
 import { exits, exitStatus, portalMarks, reads, zipAnchors } from "./props";
-import { advanceExit, EXIT_DEFS } from "./extraction";
+import { advanceExit, EXIT_DEFS, type ExitId } from "./extraction";
 import { areaAt, doorNear, block } from "./grid";
 import { groundHeight } from "./terrain";
 import { CLEARINGS, SUPPLY_DROPS, ZIPLINES } from "./layout";
@@ -18,7 +18,7 @@ import { mergePieces } from "./kitutil";
 let lastPp = new THREE.Vector3(),
   lastHp = 100,
   fading = false;
-export let onExtract: (id: "hatch" | "raft" | "tunnel" | "boat", bonus: number) => void = () => {};
+export let onExtract: (id: ExitId, bonus: number) => void = () => {};
 export const setOnExtract = (f: typeof onExtract) => {
   onExtract = f;
 };

@@ -2805,6 +2805,7 @@
     "unresolvedTo": "../combat/guns",
     "dependencyTypes": [
       "local",
+      "type-only",
       "import"
     ],
     "rule": {
@@ -2816,6 +2817,7 @@
         "name": "src/game/combat/guns.ts",
         "dependencyTypes": [
           "local",
+          "type-only",
           "import"
         ]
       },
@@ -4272,10 +4274,17 @@
         ]
       },
       {
-        "name": "src/game/combat/guns.ts",
+        "name": "src/game/core/settlement.ts",
         "dependencyTypes": [
           "local",
           "type-import"
+        ]
+      },
+      {
+        "name": "src/game/combat/guns.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
         ]
       }
     ]
@@ -5318,7 +5327,15 @@
         ]
       },
       {
-        "name": "src/game/combat/guns.ts",
+        "name": "src/game/home/catalog.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "src/game/core/quests.ts",
         "dependencyTypes": [
           "local",
           "type-only",
@@ -5389,44 +5406,6 @@
         "dependencyTypes": [
           "local",
           "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "src/game/core/settlement.ts",
-    "to": "src/game/combat/guns.ts",
-    "unresolvedTo": "../combat/guns",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular"
-    },
-    "cycle": [
-      {
-        "name": "src/game/combat/guns.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "src/game/contracts.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "src/game/core/settlement.ts",
-        "dependencyTypes": [
-          "local",
-          "type-import"
         ]
       }
     ]
@@ -5561,13 +5540,6 @@
     "cycle": [
       {
         "name": "src/game/home/factory.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "src/game/combat/guns.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -6176,45 +6148,6 @@
   {
     "type": "cycle",
     "from": "src/game/home/factory.ts",
-    "to": "src/game/contracts.ts",
-    "unresolvedTo": "../contracts",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular"
-    },
-    "cycle": [
-      {
-        "name": "src/game/contracts.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "src/game/core/settlement.ts",
-        "dependencyTypes": [
-          "local",
-          "type-import"
-        ]
-      },
-      {
-        "name": "src/game/home/factory.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "src/game/home/factory.ts",
     "to": "src/game/core/needs.ts",
     "unresolvedTo": "../core/needs",
     "dependencyTypes": [
@@ -6369,7 +6302,15 @@
         ]
       },
       {
-        "name": "src/game/combat/guns.ts",
+        "name": "src/game/home/catalog.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "src/game/core/quests.ts",
         "dependencyTypes": [
           "local",
           "type-only",
@@ -6445,68 +6386,6 @@
       },
       {
         "name": "src/game/home/factory.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "src/game/home/lines.ts",
-    "to": "src/game/home/catalog.ts",
-    "unresolvedTo": "./catalog",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular"
-    },
-    "cycle": [
-      {
-        "name": "src/game/home/catalog.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "src/game/core/quests.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "src/game/contracts.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "src/game/core/settlement.ts",
-        "dependencyTypes": [
-          "local",
-          "type-import"
-        ]
-      },
-      {
-        "name": "src/game/home/factory.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "src/game/home/lines.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -14688,6 +14567,7 @@
         "name": "src/game/combat/guns.ts",
         "dependencyTypes": [
           "local",
+          "type-only",
           "import"
         ]
       },
@@ -14978,6 +14858,7 @@
         "name": "src/game/combat/guns.ts",
         "dependencyTypes": [
           "local",
+          "type-only",
           "import"
         ]
       },
@@ -15067,6 +14948,7 @@
         "name": "src/game/combat/guns.ts",
         "dependencyTypes": [
           "local",
+          "type-only",
           "import"
         ]
       },
@@ -15156,6 +15038,7 @@
         "name": "src/game/combat/guns.ts",
         "dependencyTypes": [
           "local",
+          "type-only",
           "import"
         ]
       },
@@ -15371,6 +15254,7 @@
         "name": "src/game/combat/guns.ts",
         "dependencyTypes": [
           "local",
+          "type-only",
           "import"
         ]
       },
@@ -15526,6 +15410,7 @@
         "name": "src/game/combat/guns.ts",
         "dependencyTypes": [
           "local",
+          "type-only",
           "import"
         ]
       },
@@ -15696,6 +15581,7 @@
         "name": "src/game/combat/guns.ts",
         "dependencyTypes": [
           "local",
+          "type-only",
           "import"
         ]
       },
@@ -15784,6 +15670,7 @@
         "name": "src/game/combat/guns.ts",
         "dependencyTypes": [
           "local",
+          "type-only",
           "import"
         ]
       },

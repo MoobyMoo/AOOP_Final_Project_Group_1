@@ -3,7 +3,8 @@ import { createSearch, type SearchSession } from "./search";
 import { isUseful } from "./tables";
 import { own } from "./instances";
 import { insertStack, quantity, stackLimit } from "./stacks";
-import { CALIBERS, gunOf } from "../combat/guns";
+import { gunOf } from "../combat/guns";
+import { CALIBERS } from "../combat/calibers";
 
 export type LootEnemy = { kind: EnemyStyle["kind"]; down: boolean; gear?: Gear; carry: string[]; stolen: string[] };
 const bodies = new WeakMap<LootEnemy, SearchSession>();

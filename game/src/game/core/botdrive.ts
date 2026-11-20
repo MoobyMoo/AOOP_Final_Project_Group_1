@@ -10,7 +10,7 @@ import type { BotObservation, TestBotInput } from "./bot";
 import { botTelemetry, BOT_POLICY, botResupply } from "./bot";
 import { path, walkable, collide, los, gates, areaAt, state as gridState } from "../world/grid";
 import { DEMO } from "../world/map/grove";
-import { PLAYER, HEALS } from "../combat/weapons";
+import { PLAYER, HEALS, MED_HEALS } from "../combat/weapons";
 import { foodForDeficit, preparationFood } from "./consumables";
 import { cancelReload } from "../combat/reload";
 import { healingValue } from "../loot/bot-priority";
@@ -155,7 +155,7 @@ function view(): BotObservation {
       packFree: G.packSlots - G.pack.length,
       packValue: packValue(),
       healing: G.pack.reduce((sum, item) => sum + healingValue(item), 0),
-      smoothies: ["smoothie", "bandage", "firstaid"].reduce((sum, type) => sum + countItems(G.pack, type), 0),
+      smoothies: MED_HEALS.reduce((sum, type) => sum + countItems(G.pack, type), 0),
       shotNoise: GUN.noise,
     },
     enemies: G.enemies.filter(botSees).map(botEnemy),

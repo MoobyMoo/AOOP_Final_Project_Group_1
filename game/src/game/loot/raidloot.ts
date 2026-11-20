@@ -36,7 +36,7 @@ import { mergePieces } from "../world/kitutil";
 import { sfx } from "../core/audio";
 import { floatText, popIn } from "../../fx";
 import { hud } from "../ui/hud";
-import { CALIBERS, isCaliber, type Caliber } from "../combat/guns";
+import { CALIBERS, isCaliber, type Caliber } from "../combat/calibers";
 import { equipFound, freeGunSlot } from "../combat/arsenal";
 import { TIERS, tierAtLeast } from "./tiers";
 import { makeNoise } from "../combat/combat";

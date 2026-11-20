@@ -12,7 +12,8 @@
 // Guns at home are unloaded: their rounds go back to the caliber's loose reserve (save.ammo), so the settlement
 // ledger only ever counts loose rounds per caliber plus what is loaded in the two slots.
 import { G } from "../core/state";
-import { GUNS, gunId, type Caliber } from "./guns";
+import { GUNS, gunId } from "./guns";
+import { type Caliber } from "./calibers";
 import { cancelReload } from "./reload";
 import { refreshGun, gunDefOf } from "./gunstats";
 import { resetHandling } from "./handling";

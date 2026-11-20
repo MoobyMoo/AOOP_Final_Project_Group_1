@@ -14,6 +14,7 @@ import "@fontsource/barlow-condensed/600.css";
 import "@fontsource/barlow-condensed/700.css";
 import "@fontsource/ibm-plex-mono/500.css";
 import "@fontsource/ibm-plex-mono/700.css";
+import "./rarity.css";
 import "./ui3.css";
 import "./v6.css";
 import "./hud6.css";

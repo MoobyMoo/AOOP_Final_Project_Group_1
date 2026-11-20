@@ -3,7 +3,8 @@ import type { CrateSocket } from "../world/layout";
 import { EQUIP, enemyGear, parseInst, saleValue } from "./equipment";
 import { rollContainer, type ContainerType } from "./containers";
 import { ATTACHMENT_ITEMS } from "./attachments";
-import { CALIBERS, GUNS, type GunClass } from "../combat/guns";
+import { GUNS, type GunClass } from "../combat/guns";
+import { CALIBERS } from "../combat/calibers";
 import { tierQuality } from "./tiers";
 
 const GUN_ICON: Record<GunClass, string> = {
@@ -347,9 +348,12 @@ export function mulberry32(seed: number): () => number {
   };
 }
 
+/** a sell item counts as a useful find from this value up (a Sunset Mango's worth) */
+const USEFUL_SELL_VALUE = 39;
 export function isUseful(id: string, ctx: Pick<RaidLootCtx, "orderNeeds">): boolean {
   const item = itemDef(id);
-  return Boolean(item && (item.kind !== "sell" || item.value >= 39 || ctx.orderNeeds.includes(itemType(id))));
+  const worth = item?.kind === "sell" && item.value >= USEFUL_SELL_VALUE;
+  return Boolean(item && (item.kind !== "sell" || worth || ctx.orderNeeds.includes(itemType(id))));
 }
 
 function draw(pool: Record<string, number>, ctx: RaidLootCtx, rng: () => number): string {
@@ -411,7 +415,9 @@ export function rollCrate(tier: CrateTier, ctx: LootContext, rng: () => number):
     ctx.ownsExtendedMag = true;
   }
   if (ctx.usefulFound === 0 && !found.some((id) => isUseful(id, ctx))) found.push("smoothie");
-  if (ctx.ammoFound < Math.floor((ctx.cratesOpened + 1) / 3) * 8 && !found.includes("ammo45")) found.push("ammo45");
+  // every third crate makes sure a stack of .45 has turned up
+  const owed = Math.floor((ctx.cratesOpened + 1) / 3) * CALIBERS.ammo45.stack;
+  if (ctx.ammoFound < owed && !found.includes("ammo45")) found.push("ammo45");
   const result = record(found, ctx);
   ctx.cratesOpened++;
   ctx.emptyStreak = result.length ? 0 : ctx.emptyStreak + 1;

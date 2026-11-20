@@ -68,7 +68,7 @@ const NOT_PIECES = ["chunk", "grass", "terrain", "water", "decals", "glitch-cols
 export const ALLOW: { cat: string; at: string; what: RegExp; why: string }[] = [
   {
     cat: "collider",
-    at: "placed:hatch#hatch@-8,102",
+    at: `placed:hatch#hatch@${POI.hatch.x},${POI.hatch.z}`,
     what: /reaches .* past its collider/,
     why: "the bunker hatch's rim and lid frame are the 0.3-0.6 u step you stand on to open it (the hatch route); the raised lid has its own collider",
   },
@@ -109,7 +109,7 @@ export const ALLOW: { cat: string; at: string; what: RegExp; why: string }[] = [
     why: "Fable's mast poles are dug 0.30 u into the sand (landmarks.glb, mesh min y -0.303), which is all this check sees as the base; the SOS stones lie on the surface (research/look/boss/wired/landmark-sos-mast-close.jpg)",
   },
 ];
-/** the owner label appears whole in the text (so "@-8,102" never matches "@-8,1025") */
+/** the owner label appears whole in the text (so "@5,12" never matches "@5,125") */
 const labelIn = (what: string, at: string) => {
   const i = what.indexOf(at);
   return i >= 0 && !/[\d.]/.test(what[i + at.length] ?? "");

@@ -1,5 +1,9 @@
 import { itemType } from "../loot/instances";
 
+/** seconds you stand in an exit ring before you leave (the hatch's "count to five" in core/quest-data.ts and the
+ *  ring note in loot/storyitems.ts; tools/rulescheck.mjs checks those words) */
+const DWELL_SECONDS = 5;
+/** the raid's ways out; EXIT_DEFS below has the rules of each */
 export type ExitId = "hatch" | "raft" | "tunnel" | "boat";
 type ExitRequirement =
   | { kind: "item"; item: string; consume: boolean }
@@ -7,15 +11,15 @@ type ExitRequirement =
   | { kind: "timed"; from: number; until: number };
 export type ExitDef = { id: ExitId; dwellSeconds: number; requirements: ExitRequirement[]; interruptOnDamage: boolean };
 export const EXIT_DEFS: Record<ExitId, ExitDef> = {
-  hatch: { id: "hatch", dwellSeconds: 5, requirements: [], interruptOnDamage: false },
+  hatch: { id: "hatch", dwellSeconds: DWELL_SECONDS, requirements: [], interruptOnDamage: false },
   boat: {
     id: "boat",
-    dwellSeconds: 5,
+    dwellSeconds: DWELL_SECONDS,
     requirements: [{ kind: "item", item: "oar", consume: false }],
     interruptOnDamage: false,
   },
-  raft: { id: "raft", dwellSeconds: 5, requirements: [], interruptOnDamage: false },
-  tunnel: { id: "tunnel", dwellSeconds: 5, requirements: [], interruptOnDamage: false },
+  raft: { id: "raft", dwellSeconds: DWELL_SECONDS, requirements: [], interruptOnDamage: false },
+  tunnel: { id: "tunnel", dwellSeconds: DWELL_SECONDS, requirements: [], interruptOnDamage: false },
 };
 export function exitCondition(
   def: ExitDef,

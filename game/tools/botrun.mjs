@@ -15,18 +15,23 @@ import {
   preparedSeeds,
 } from "./botmatrix.mjs";
 import { runInNewContext } from "node:vm";
+import { CALIBERS } from "../src/game/combat/calibers.ts";
+import { BOSS } from "../src/game/ai/bossdata.ts";
 
 const outputDir = process.env.BOT_OUT ?? "/tmp/bv-systems-bot";
 const buildDir = process.env.BOT_DIST ?? "/tmp/bv-systems-dist";
 const campaignWallMs = Number(process.env.BOT_WALL_MS ?? 1_800_000);
 assert.ok(Number.isSafeInteger(campaignWallMs) && campaignWallMs > 0, "positive campaign wall-clock allowance");
 
+/** the foreman at his phase-2 mark: the self-test fixtures that open phase 2 */
+const PHASE2_HP = BOSS.hp * BOSS.phaseAt[0];
+
 function settlementLedger(record) {
   const identities = (inst) => {
     const [body, id] = inst.split("@"),
       type = body.split(/[#~]/)[0];
     assert.ok(id, "owned ledger instance");
-    const fallback = { ammo45: 8, ammo_rifle: 15, ammo_shell: 6, ammo_sniper: 5, ammo_plasma: 6 }[type] ?? 1;
+    const fallback = CALIBERS[type]?.stack ?? 1;
     const count = Number(/~([1-9][0-9]*)$/.exec(body)?.[1] ?? fallback);
     const units = id.startsWith("units__")
       ? id.slice(7).split("__")
@@ -243,7 +248,7 @@ async function selfTest() {
           view.walkable = () => true;
           view.path = (fromX, fromZ, toX, toZ) => [{ x: toX, z: toZ }];
           view.enemies = [
-            { id: 99, x: 6, z: 0, hp: 450, kind: "brute", state: "chase", boss: true },
+            { id: 99, x: 6, z: 0, hp: BOSS.hp, kind: "brute", state: "chase", boss: true },
             { id: 100, x: 30, z: 0, hp: 75, kind: "bandit", state: "patrol", escort: true },
           ];
           bot.tick(view, 0.3);
@@ -447,7 +452,7 @@ async function selfTest() {
         const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 3 });
         const v = preparedView();
         v.demo = true;
-        v.enemies = [foreman(v, 85, { state: "patrol", hp: 800 })];
+        v.enemies = [foreman(v, 85, { state: "patrol", hp: BOSS.hp })];
         let reads = 0;
         const crate = {
           id: 3,
@@ -534,7 +539,7 @@ async function selfTest() {
         const view = observation();
         view.walkable = () => true;
         view.path = (fromX, fromZ, toX, toZ) => [{ x: toX, z: toZ }];
-        view.enemies = [{ id: 99, x: 32, z: 0, hp: 450, kind: "brute", state: "patrol", boss: true }];
+        view.enemies = [{ id: 99, x: 32, z: 0, hp: BOSS.hp, kind: "brute", state: "patrol", boss: true }];
         view.crates = [
           { id: 1, x: 4, z: 0, tier: "wood", opened: false },
           { id: 2, x: -10, z: 0, tier: "wood", opened: false },
@@ -585,7 +590,7 @@ async function selfTest() {
         view.demo = true;
         view.walkable = () => true;
         view.path = (fromX, fromZ, toX, toZ) => [{ x: toX, z: toZ }];
-        view.enemies = [{ id: 99, x: 5, z: 0, hp: 450, kind: "brute", state: "chase", boss: true }];
+        view.enemies = [{ id: 99, x: 5, z: 0, hp: BOSS.hp, kind: "brute", state: "chase", boss: true }];
         bot.tick(view, 0.3);
         view.player.ammo = 0;
         view.player.mag = 0;
@@ -600,7 +605,7 @@ async function selfTest() {
         view.demo = true;
         view.walkable = () => true;
         view.path = (fromX, fromZ, toX, toZ) => [{ x: toX, z: toZ }];
-        view.enemies = [{ id: 99, x: 2.5, z: 0, hp: 450, kind: "brute", state: "chase", boss: true }];
+        view.enemies = [{ id: 99, x: 2.5, z: 0, hp: BOSS.hp, kind: "brute", state: "chase", boss: true }];
         bot.tick(view, 0.3);
         view.enemies[0].windup = true;
         view.enemies[0].state = "windup";
@@ -635,7 +640,7 @@ async function selfTest() {
           view.player.hp = deficit === "health" ? 79 : 80;
           view.walkable = () => true;
           view.path = (fromX, fromZ, toX, toZ) => [{ x: toX, z: toZ }];
-          view.enemies = [{ id: 99, x: 30, z: 0, hp: 450, kind: "brute", state: "patrol", boss: true }];
+          view.enemies = [{ id: 99, x: 30, z: 0, hp: BOSS.hp, kind: "brute", state: "patrol", boss: true }];
           view.crates = Array.from({ length: 10 }, (_, index) => ({
             id: index,
             x: -10,
@@ -716,7 +721,7 @@ async function selfTest() {
           opened: true,
           area: ["beach", "camp", "checkpoint"][id % 3],
         }));
-        view.enemies = [{ id: 99, x: 50, z: 0, hp: 450, kind: "brute", state: "patrol", boss: true }];
+        view.enemies = [{ id: 99, x: 50, z: 0, hp: BOSS.hp, kind: "brute", state: "patrol", boss: true }];
         assert.ok(bot.tick(view, 0.3).move[0] > 0);
         assert.equal(bot.events.find((event) => event.type === "boss-detour")?.profile, "prepared");
       },
@@ -732,7 +737,7 @@ async function selfTest() {
           view.player.healing = profile === "prepared" ? 80 : 0;
           view.walkable = () => true;
           view.path = (fx, fz, tx, tz) => [{ x: tx, z: tz }];
-          view.enemies = [{ id: 99, x: 8, z: 0, hp: 450, kind: "brute", state: "recover", boss: true }];
+          view.enemies = [{ id: 99, x: 8, z: 0, hp: BOSS.hp, kind: "brute", state: "recover", boss: true }];
           const input = bot.tick(view, 0.3);
           assert.equal(!!input.fire, profile !== "unprepared");
           assert.equal(input.move[0] > 0, profile === "unprepared");
@@ -757,7 +762,7 @@ async function selfTest() {
           opened: true,
           area: ["beach", "camp", "checkpoint"][id % 3],
         }));
-        view.enemies = [{ id: 99, x: 30, z: 0, hp: 450, kind: "brute", state: "patrol", boss: true }];
+        view.enemies = [{ id: 99, x: 30, z: 0, hp: BOSS.hp, kind: "brute", state: "patrol", boss: true }];
         assert.ok(bot.tick(view, 0.3).move[0] > 0);
         assert.equal(bot.events.find((event) => event.type === "boss-detour")?.prepared, false);
       },
@@ -782,7 +787,7 @@ async function selfTest() {
             area: ["beach", "camp", "checkpoint"][id % 3],
           }));
           view.crates.push({ id: 20, x: -4, z: 0, tier: "wood", opened: false, area: "camp" });
-          view.enemies = [{ id: 99, x: 30, z: 0, hp: 450, kind: "brute", state: "patrol", boss: true }];
+          view.enemies = [{ id: 99, x: 30, z: 0, hp: BOSS.hp, kind: "brute", state: "patrol", boss: true }];
           bot.tick(view, 0.3);
           const detour = bot.events.find((event) => event.type === "boss-detour");
           assert.equal(!!detour, opened === 8, `${opened} containers`);
@@ -836,7 +841,7 @@ async function selfTest() {
           area: ["beach", "camp", "checkpoint"][id % 3],
         }));
         view.crates.push({ id: 8, x: -4, z: 0, tier: "wood", opened: false, area: "camp" });
-        view.enemies = [{ id: 9, x: 30, z: 0, hp: 450, kind: "brute", state: "patrol", boss: true }];
+        view.enemies = [{ id: 9, x: 30, z: 0, hp: BOSS.hp, kind: "brute", state: "patrol", boss: true }];
         assert.ok(bot.tick(view, 0.3).move[0] > 0);
       },
     ],
@@ -853,7 +858,7 @@ async function selfTest() {
         view.walkable = () => true;
         view.path = (fx, fz, tx, tz) => [{ x: tx, z: tz }];
         view.crates = [{ id: 6, x: 10, z: 0, tier: "wood", opened: false, area: "camp", type: "medical" }];
-        view.enemies = [{ id: 9, x: 100, z: 0, hp: 450, kind: "brute", state: "patrol", boss: true }];
+        view.enemies = [{ id: 9, x: 100, z: 0, hp: BOSS.hp, kind: "brute", state: "patrol", boss: true }];
         assert.ok(bot.tick(view, 0.3).move[0] > 0);
       },
     ],
@@ -863,7 +868,7 @@ async function selfTest() {
         const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
         const view = preparedView();
         view.enemies = [
-          foreman(view, 7, { hp: 480, state: "chase", guarded: true, supervising: true }),
+          foreman(view, 7, { hp: PHASE2_HP, state: "chase", guarded: true, supervising: true }),
           { id: 10, x: 0, z: 12, hp: 75, kind: "bandit", state: "patrol", armed: true, elite: true, hiredGun: true },
         ];
         const input = bot.tick(view, 0.3);
@@ -882,7 +887,7 @@ async function selfTest() {
           const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
           const view = preparedView();
           view.player.stamina = stamina;
-          view.enemies = [foreman(view, 4, { hp: 480, state: "chase", guarded: true, supervising: true })];
+          view.enemies = [foreman(view, 4, { hp: PHASE2_HP, state: "chase", guarded: true, supervising: true })];
           view.los = (x) => x >= -2;
           const input = bot.tick(view, 0.3);
           assert.ok(input.move[0] < 0);
@@ -898,10 +903,10 @@ async function selfTest() {
         const view = preparedView();
         view.crates = [];
         view.player.stamina = 100;
-        const boss = foreman(view, 7, { hp: 500, state: "recover" });
+        const boss = foreman(view, 7, { hp: PHASE2_HP + 20, state: "recover" });
         view.enemies = [boss];
         assert.ok(bot.tick(view, 0.3).fire);
-        Object.assign(boss, { hp: 480, guarded: true, supervising: true });
+        Object.assign(boss, { hp: PHASE2_HP, guarded: true, supervising: true });
         const opening = bot.tick(view, 0.3);
         assert.ok(opening.sprint && opening.move[0] < 0);
         for (let step = 0; step < 15; step++) bot.tick(view, 0.3);
@@ -919,7 +924,7 @@ async function selfTest() {
         const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
         const view = preparedView();
         view.crates = [];
-        view.enemies = [foreman(view, 12, { hp: 480, state: "chase", guarded: true })];
+        view.enemies = [foreman(view, 12, { hp: PHASE2_HP, state: "chase", guarded: true })];
         view.los = () => false;
         view.walkable = (x) => x < 1;
         view.path = () => [];
@@ -933,7 +938,7 @@ async function selfTest() {
       () => {
         const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
         const view = preparedView();
-        view.enemies = [foreman(view, 4, { hp: 480, state: "chase", guarded: true })];
+        view.enemies = [foreman(view, 4, { hp: PHASE2_HP, state: "chase", guarded: true })];
         view.walkable = (x, z) => Math.abs(z) >= Math.abs(x);
         assert.ok(Math.abs(bot.tick(view, 0.3).move[1]) > 0.5);
       },
@@ -947,7 +952,7 @@ async function selfTest() {
         view.player.ammo = 120;
         view.player.healing = 80;
         view.enemies = [
-          { id: 9, x: 12, z: 0, hp: 450, kind: "brute", state: "recover", boss: true },
+          { id: 9, x: 12, z: 0, hp: BOSS.hp, kind: "brute", state: "recover", boss: true },
           { id: 10, x: 0, z: 14, hp: 75, kind: "wild", state: "throwing", escort: true },
         ];
         const input = bot.tick(view, 0.3);
@@ -965,7 +970,7 @@ async function selfTest() {
         view.player.healing = 80;
         view.walkable = () => true;
         view.path = (fx, fz, tx, tz) => [{ x: tx, z: tz }];
-        view.enemies = [{ id: 9, x: 30, z: 0, hp: 450, kind: "brute", state: "patrol", boss: true }];
+        view.enemies = [{ id: 9, x: 30, z: 0, hp: BOSS.hp, kind: "brute", state: "patrol", boss: true }];
         bot.tick(view, 0.3);
         view.enemies.push({ id: 10, x: 0, z: 14, hp: 75, kind: "wild", state: "throwing", escort: true });
         const attack = bot.tick(view, 0.3);
@@ -1154,7 +1159,7 @@ async function selfTest() {
         view.player.healing = 80;
         view.walkable = () => true;
         view.path = (fromX, fromZ, toX, toZ) => [{ x: toX, z: toZ }];
-        view.enemies = [{ id: 9, x: 30, z: 0, hp: 450, kind: "brute", state: "patrol", boss: true }];
+        view.enemies = [{ id: 9, x: 30, z: 0, hp: BOSS.hp, kind: "brute", state: "patrol", boss: true }];
         view.crates = [{ id: 2, x: -10, z: 0, tier: "wood", opened: false, area: "camp", type: "parts" }];
         assert.ok(bot.tick(view, 0.3).move[0] < 0);
       },
@@ -1169,7 +1174,7 @@ async function selfTest() {
         view.path = (fromX, fromZ, toX, toZ) => [{ x: toX, z: toZ }];
         bot.tick(view, 0.3);
         view.player.ammo = 80;
-        view.enemies = [{ id: 9, x: 30, z: 0, hp: 450, kind: "brute", state: "patrol", boss: true }];
+        view.enemies = [{ id: 9, x: 30, z: 0, hp: BOSS.hp, kind: "brute", state: "patrol", boss: true }];
         view.crates = [{ id: 2, x: -10, z: 0, tier: "wood", opened: false, type: "medical" }];
         assert.ok(bot.tick(view, 0.3).move[0] < 0);
       },
@@ -1286,7 +1291,7 @@ async function selfTest() {
         view.crates = [];
         view.pickups = [{ id: 2, item: "ammo45", x: 1.2, z: 0 }];
         view.enemies = [
-          { id: 1, x: 0, z: 30, hp: 450, kind: "brute", boss: true, state: "patrol", awake: true, windup: false },
+          { id: 1, x: 0, z: 30, hp: BOSS.hp, kind: "brute", boss: true, state: "patrol", awake: true, windup: false },
         ];
         const input = bot.tick(view, 0.3);
         assert.ok(input.move[0] > 0);
@@ -1305,7 +1310,7 @@ async function selfTest() {
           { id: 2, x: -20, z: 0, type: "ammo", tier: "wood", opened: false },
         ];
         view.enemies = [
-          { id: 1, x: 0, z: 30, hp: 450, kind: "brute", boss: true, state: "patrol", awake: true, windup: false },
+          { id: 1, x: 0, z: 30, hp: BOSS.hp, kind: "brute", boss: true, state: "patrol", awake: true, windup: false },
         ];
         assert.ok(bot.tick(view, 0.3).move[0] < 0);
         view.player.ammo = 120;
@@ -1325,7 +1330,7 @@ async function selfTest() {
         view.player.ammo = 24;
         view.crates = [{ id: 2, x: -20, z: 0, type: "ammo", tier: "wood", opened: false }];
         view.enemies = [
-          { id: 1, x: 0, z: 30, hp: 450, kind: "brute", boss: true, state: "patrol", awake: true, windup: false },
+          { id: 1, x: 0, z: 30, hp: BOSS.hp, kind: "brute", boss: true, state: "patrol", awake: true, windup: false },
         ];
         bot.tick(view, 0.3);
         view.player.mag = 8;

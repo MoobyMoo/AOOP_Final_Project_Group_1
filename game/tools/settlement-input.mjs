@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { systemsPortAllowed } from "./systems-port.mjs";
 import { chromium } from "playwright-core";
+import { CALIBERS } from "../src/game/combat/calibers.ts";
 
 const base = process.env.BASE ?? "http://127.0.0.1:5353";
 const out = process.env.SETTLEMENT_OUT ?? "/tmp/bv-settlement-input";
@@ -75,11 +76,7 @@ function ledger(record) {
       .flatMap((inst) => {
         const [body, identity] = inst.split("@"),
           type = body.split(/[#~]/)[0],
-          count = Number(
-            body.match(/~([0-9]+)$/)?.[1] ??
-              { ammo45: 8, ammo_rifle: 15, ammo_shell: 6, ammo_sniper: 5, ammo_plasma: 6 }[type] ??
-              1,
-          );
+          count = Number(body.match(/~([0-9]+)$/)?.[1] ?? CALIBERS[type]?.stack ?? 1);
         const units = identity.startsWith("units__")
           ? identity.slice(7).split("__")
           : Array.from({ length: count }, (_, index) => `${identity}-u${index}`);

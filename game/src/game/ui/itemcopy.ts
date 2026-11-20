@@ -9,7 +9,8 @@ import { itemDef } from "../loot/raidloot";
 import { gearRows, SLOT_NAME } from "./equipui";
 import { attachmentDef, SLOT_LABEL, statLines, type StatLine } from "../loot/attachments";
 import { TIERS } from "../loot/tiers";
-import { CALIBERS, CLASS_LABEL, gunOf, isCaliber } from "../combat/guns";
+import { CLASS_LABEL, gunOf } from "../combat/guns";
+import { CALIBERS, isCaliber } from "../combat/calibers";
 import { STORY_BLURBS } from "../loot/storyitems";
 
 /** the tier names (loot/tiers.ts) */

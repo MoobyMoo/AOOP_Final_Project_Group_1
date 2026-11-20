@@ -311,7 +311,7 @@ export type SaveV1 = {
   raids: number;
   money: number;
   /** loose rounds at home, per caliber (combat/guns.ts CALIBERS). Guns are unloaded at home: their rounds live here */
-  ammo: import("./combat/guns").Rounds;
+  ammo: import("./combat/calibers").Rounds;
   look: MonkeyLook;
   lookDone: boolean;
   gear: Gear;
@@ -379,7 +379,7 @@ export type BotView = {
   crates: { id: number; x: number; z: number; tier: CrateTier; opened: boolean }[];
   pickups: { id: number; x: number; z: number; item: string }[];
   // tunnel opens once the grotto rubble is broken
-  exits: { id: "hatch" | "raft" | "tunnel" | "boat"; x: number; z: number; open?: boolean }[];
+  exits: { id: import("./world/extraction").ExitId; x: number; z: number; open?: boolean }[];
   stations: { id: "sell" | "bench" | "orders" | "ladder" | "mirror" | "sal"; x: number; z: number }[];
   walkable(x: number, z: number): boolean;
   path(fx: number, fz: number, tx: number, tz: number): { x: number; z: number }[];

@@ -20,6 +20,7 @@ import { SUN, BOUNCE } from "../render/stage";
 import { blob, dynamicDecals, setDecalSurface } from "../world/decals";
 import { attachmentDef } from "../loot/attachments";
 import { refreshGun } from "../combat/gunstats";
+import { AMMO_BUNDLE } from "../combat/calibers";
 import { itemType } from "../loot/instances";
 import { countItems, extractUnits, unitKeys } from "../loot/stacks";
 import * as THREE from "three";
@@ -1297,7 +1298,7 @@ function act(a: string) {
   };
   if (a === "buyAmmo")
     buy(PRICES.ammo8, 0, () => {
-      sv.ammo.ammo45 += 8;
+      sv.ammo[AMMO_BUNDLE.caliber] += AMMO_BUNDLE.rounds;
     });
   if (a === "buyBandage")
     buy(PRICES.bandage, 1, () => {

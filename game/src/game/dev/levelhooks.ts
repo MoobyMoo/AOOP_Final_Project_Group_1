@@ -35,6 +35,7 @@ import {
   START,
   POI,
   STORY_SOCKETS,
+  STORY_READS,
   ZIPLINES,
   inDemo,
   ZONES,
@@ -85,6 +86,7 @@ function data() {
     start: START,
     poi: POI,
     story: STORY_SOCKETS,
+    reads: STORY_READS,
     ziplines: ZIPLINES,
     /** open places: inside one, every node reaches every other by design (the beach, the yards, the swamp) */
     places: [
