@@ -12,7 +12,7 @@ import { payQuest } from "../core/settlement";
 import { own } from "../loot/instances";
 import { giveItem, sortPack } from "../loot/raidloot";
 import { placeItem } from "../loot/crates";
-import { groundHeight } from "../world/terrain";
+import { groundHeight } from "../world/terrain-height";
 import { floatText, burst } from "../../fx";
 import { dialogueHtml, esc } from "./dialogue";
 import { type GuideCtx } from "./guidance";

@@ -1,5 +1,5 @@
 import { migrate, commitSave, load } from "../core/save";
-import { beginRaid, checkpointRaid, settleRaid, validateOwnership, ownedItems } from "../core/settlement";
+import { beginRaid, checkpointRaid, settleRaid, validateOwnership, ownedItems, payQuest } from "../core/settlement";
 import { instanceId, own, itemType, withCount } from "./instances";
 import { fmtInst, parseInst, wear } from "./equipment";
 import { mulberry32 } from "./tables";
@@ -14,7 +14,6 @@ import { CALIBER_IDS, noRounds, type Rounds } from "../combat/calibers";
 import { craft, stashCapacity, stashUsed } from "../home/facilities";
 import { deploy, cancelDeploy, settleDeploy, destOf } from "../core/deployment";
 import { qs, accept, grantArrivals, questStatus, skipTutorial } from "../core/quests";
-import { payQuest } from "../core/settlement";
 import { consumeInstance } from "../core/raid-journal";
 import { mergeStacks, insertStack, splitStack, quantity, countItems, takeUnits, unitKeys, stackLimit } from "./stacks";
 import { localPlayer } from "../core/players";

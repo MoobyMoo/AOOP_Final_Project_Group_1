@@ -18,7 +18,7 @@ import {
   SUPPLY_DROPS,
 } from "../../world/map/grove";
 import { ENCOUNTERS } from "../../world/map/encounters";
-import { groundHeight } from "../../world/terrain";
+import { groundHeight } from "../../world/terrain-height";
 import { G } from "../../core/state";
 import * as THREE from "three";
 

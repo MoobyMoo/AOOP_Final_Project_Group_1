@@ -2,11 +2,11 @@
 // the grotto and back (E, fade), the zipline (E, ride, safe while riding), doors (E/F opens and closes; boarded ones
 // break, locked ones need their key), readable easter eggs, area discovery banners, the supply drop.
 import * as THREE from "three";
-import { G, V, flat } from "../core/state";
+import { G, V, flat, simRandom } from "../core/state";
 import { exits, exitStatus, portalMarks, reads, zipAnchors } from "./props";
 import { advanceExit, EXIT_DEFS, type ExitId } from "./extraction";
 import { areaAt, doorNear, block } from "./grid";
-import { groundHeight } from "./terrain";
+import { groundHeight } from "./terrain-height";
 import { CLEARINGS, SUPPLY_DROPS, ZIPLINES } from "./layout";
 import { doorPrompt, useDoor } from "./buildings";
 import { sfx } from "../core/audio";
@@ -15,7 +15,6 @@ import { nearestCrate, addSupplyCrate } from "../loot/raidloot";
 import * as K from "./kit_build";
 import { mergePieces } from "./kitutil";
 import type { Player } from "../core/state";
-import { simRandom } from "../core/state";
 
 let lastPp = new THREE.Vector3(),
   lastHp = 100,

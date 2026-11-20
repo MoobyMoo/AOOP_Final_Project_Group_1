@@ -1,7 +1,7 @@
 // The hero takes a hit (code-health C: out of actors/player.ts, so the enemies, the boss and the animals can hurt the
 // hero without importing the whole controller, which imports combat, which imports them: an import cycle).
 import type * as THREE from "three";
-import { G, type Enemy } from "../core/state";
+import { G, type Enemy, simRandom } from "../core/state";
 import { PLAYER, FEEL } from "../combat/weapons";
 import { ENEMY_CRIT } from "../loot/equipment";
 import { protectPlayerHit } from "../loot/equipment-actions";
@@ -11,7 +11,6 @@ import { itemDef } from "../loot/items";
 import { floatText } from "../../fx";
 import type { Player } from "../core/state";
 import { holdWorld } from "../core/session";
-import { simRandom } from "../core/state";
 
 /** spend stamina; recovery waits PLAYER.stamina.delay */
 export function useStamina(hero: Player, n: number) {

@@ -6,7 +6,7 @@ import type * as THREE from "three";
 import { G, V, flat, type Enemy } from "../core/state";
 import { BOSS, HIRED_LINES, type BossPoint } from "./bossdata";
 import { walkable } from "../world/grid-core";
-import { standHeight } from "../world/terrain";
+import { standHeight } from "../world/terrain-height";
 import { BOSS_PROPS } from "../world/map/grove";
 import { sfx } from "../core/audio";
 import { floatText } from "../../fx";

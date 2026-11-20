@@ -48,7 +48,7 @@ import { preloadNature } from "./world/kit_nature";
 import { preloadHouse, houses, houseFootprints } from "./world/buildings";
 import { preloadGroundItems } from "./loot/ground";
 import { preloadFauna, faunaStats, faunaList } from "./ai/fauna";
-import { groundHeight } from "./world/terrain";
+import { groundHeight } from "./world/terrain-height";
 import { CONTAINER_SOCKETS } from "./world/map/grove";
 import { enterBunker, stepBunker, renderBunker, leaveBunker, homeApi, initBunkerKeys } from "./home/bunker";
 import { bunkerScene } from "./home/bunker-state";

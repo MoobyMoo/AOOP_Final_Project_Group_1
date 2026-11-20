@@ -10,7 +10,7 @@ import { ENEMY, PLAYER } from "../combat/weapons";
 import { zoneAt } from "../world/grid";
 import { collide } from "../world/grid-collide";
 import { walkable } from "../world/grid-core";
-import { standHeight } from "../world/terrain";
+import { standHeight } from "../world/terrain-height";
 import { isBoss, bossMarker, type BossEvent } from "./boss";
 import { bossFrame, hiredLeaving } from "./bossfight";
 import { isHired } from "./bosshired";

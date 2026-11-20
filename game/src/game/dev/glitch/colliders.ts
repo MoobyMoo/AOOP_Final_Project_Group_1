@@ -2,7 +2,7 @@
 // walk-into meshes (a mesh far outside its colliders).
 import { type Own, NOT_PROPS, add, type W, label, perimeter, r2, colIndex, NO_GROUND } from "./core";
 import * as THREE from "three";
-import { groundHeight } from "../../world/terrain";
+import { groundHeight } from "../../world/terrain-height";
 import { G } from "../../core/state";
 import { forestRaster, inSlice } from "../../world/forest";
 import { debugGrid } from "../../world/grid";

@@ -9,7 +9,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import type { KitPiece, MatId, Placed } from "../contracts";
 import { mergePieces, kitMaterial } from "./kitutil";
 import { isUnder } from "./grid-path";
-import { groundHeight, terrainHeight, meshHeight, meshHeightMax, POOL_Y } from "./terrain";
+import { groundHeight, terrainHeight, meshHeight, meshHeightMax, POOL_Y } from "./terrain-height";
 import { PATHS } from "./map/grove";
 import { ROADS } from "./map/road-paint";
 import { UNDER_X } from "./map/outline";

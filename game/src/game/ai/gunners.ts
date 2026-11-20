@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { G, V, flat, type Enemy } from "../core/state";
+import { G, V, flat, type Enemy, simRandom } from "../core/state";
 import { AI_PRESETS, enemyRounds, factionHostile, factionGear, shotYaws, spendEnemyRound } from "./factions";
 import { GUNS } from "../combat/guns";
 import { createGunView } from "../combat/gunmodels";
@@ -9,7 +9,7 @@ import { seedEnemyInventory } from "../loot/bodies";
 import { consumeInstance } from "../core/raid-journal";
 import { los } from "../world/grid";
 import { walkable } from "../world/grid-core";
-import { standHeight } from "../world/terrain";
+import { standHeight } from "../world/terrain-height";
 import { gunShot, sfx } from "../core/audio";
 import { acousticAt } from "../combat/acoustics";
 import { floatText } from "../../fx";
@@ -20,7 +20,6 @@ import type { Faction } from "../contracts";
 import { buildWearable } from "../actors/wearables";
 import type { Player, TargetRef } from "../core/state";
 import { playerRef, sameTarget, targetFor, targetablePlayers } from "../core/players";
-import { simRandom } from "../core/state";
 
 type Navigation = {
   go: (enemy: Enemy, x: number, z: number, speed: number, dt: number) => void;

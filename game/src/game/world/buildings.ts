@@ -16,7 +16,7 @@ import { G } from "../core/state";
 import { PLACED } from "./map/grove";
 import { toWorld } from "./map/types";
 import type { Footprint } from "./map/scatter";
-import { groundHeight } from "./terrain";
+import { groundHeight } from "./terrain-height";
 import { addPieces, objects, pieceRec } from "./dress-pieces";
 import { kitMaterial } from "./kitutil";
 import { fadeMaterial, stepFade } from "../render/fade";

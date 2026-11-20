@@ -15,7 +15,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { G } from "../core/state";
-import { groundHeight, meshHeightMax } from "../world/terrain";
+import { groundHeight, meshHeightMax } from "../world/terrain-height";
 import { walkable } from "../world/grid-core";
 import { baseId, hasWearable } from "../actors/wearables";
 import { MODEL_LIKE } from "./attachments";

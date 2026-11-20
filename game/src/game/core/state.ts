@@ -1,9 +1,8 @@
 // Shared raid state. Modules import G instead of passing a dozen references around.
 import * as THREE from "three";
 import type { Stage } from "../render/stage";
-import type { Faction, Rig, GunView, GunFx, Gear } from "../contracts";
+import type { Faction, Rig, GunView, GunFx, Gear, SaveV1 } from "../contracts";
 import type { Input, Intent } from "./input";
-import type { SaveV1 } from "../contracts";
 import { gunOf } from "../combat/guns";
 import { noRounds, type Caliber } from "../combat/calibers";
 import { PACK_CAPACITY } from "../loot/equipment-data";

@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { Stage } from "../render/stage";
 import { U } from "../render/shading";
 import { updateCutout } from "../render/cutout";
-import { groundHeight } from "./terrain";
+import { groundHeight } from "./terrain-height";
 import { buildWorld, preloadWorldKits } from "./world";
 import { mergePieces } from "./kitutil";
 import { createRig } from "../actors/rig";

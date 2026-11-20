@@ -4,7 +4,7 @@ import { regionVisitors } from "./encounters";
 import { spawnFaction } from "./enemy-spawn";
 import { own } from "../loot/instances";
 import { createSearch } from "../loot/search";
-import { groundHeight, standHeight, SEA_Y } from "../world/terrain";
+import { groundHeight, standHeight, SEA_Y } from "../world/terrain-height";
 import { walkable } from "../world/grid-core";
 import { mulberry32 } from "../loot/tables";
 import { floatText } from "../../fx";

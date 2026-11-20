@@ -7,7 +7,7 @@
 //     mass with soft depth shading instead of scattered leaf cards.
 import * as THREE from "three";
 import { crowns } from "../world/dress-pieces";
-import { groundHeight } from "../world/terrain";
+import { groundHeight } from "../world/terrain-height";
 import { ROADS } from "../world/map/road-paint";
 import { UNDER_X } from "../world/map/outline";
 import type { MapFrame } from "./mapbake";

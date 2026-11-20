@@ -5,7 +5,7 @@ import { createSearch } from "../loot/search";
 import { rollContainer, CONTAINERS, type ContainerType } from "../loot/containers";
 import { gearStats } from "../loot/equipment";
 import { openLoot, closeLoot, lootDebug, type LootTarget } from "./lootview";
-import { own, itemType } from "../loot/instances";
+import { own, itemType, withCount } from "../loot/instances";
 /** settlement (G1.5 Wave 1): every item is an owned instance "type…@id"; tests seed through own() and compare by
  *  itemType() */
 export { own, itemType };
@@ -103,7 +103,6 @@ export function lay(items: string[], spacing = 1.1) {
 // ---- arsenal (tools/gunfeel.mjs, captures): every hand-out goes through the real pickup path (raidloot giveItem), so
 // the settlement journal sees an item that arrived and was used, never rounds from nothing
 import { giveItem } from "../loot/raidloot";
-import { withCount } from "../loot/instances";
 import { takeGun } from "../combat/arsenal";
 import { spawnDummy } from "../ai/enemy-spawn";
 import { localPlayer } from "../core/players";

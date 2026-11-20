@@ -8,7 +8,7 @@ import { BOSS, type BossPoint } from "./bossdata";
 import { block, unblock } from "../world/grid";
 import { type Blocker } from "../world/grid-core";
 import { CRATE_RULES, placeCrate } from "./bossyard";
-import { standHeight } from "../world/terrain";
+import { standHeight } from "../world/terrain-height";
 import { BOSS_PROPS } from "../world/map/grove";
 import { sfx } from "../core/audio";
 import { floatText, burst } from "../../fx";

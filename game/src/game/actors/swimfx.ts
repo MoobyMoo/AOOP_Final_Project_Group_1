@@ -2,7 +2,7 @@
 // Cosmetic only, so its randomness is Math.random (CODE_STANDARDS 6). One small pool, kept across raids: a ring or a
 // bubble is a mesh that is shown, scaled and hidden again, so nothing is allocated per frame once the pool is warm.
 import * as THREE from "three";
-import { SEA_Y } from "../world/terrain";
+import { SEA_Y } from "../world/terrain-height";
 import { cosmeticRandom } from "../core/rngs";
 
 type Particle = { m: THREE.Mesh; t: number; life: number; r0: number; r1: number; vy: number; bubble: boolean };

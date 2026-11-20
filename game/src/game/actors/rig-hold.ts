@@ -3,8 +3,7 @@
 import * as THREE from "three";
 import type { RigState } from "../contracts";
 import { clamp } from "./rig-load";
-import { Q } from "./rig-math";
-import { UP } from "./rig-math";
+import { Q, UP } from "./rig-math";
 import { RIG_TUNE } from "./rig-tune";
 
 /** LONG-GUN HOLD (armed "long"; Fable 2026-11-15: stocks reach ~0.7 u behind the grip, so the one-handed pistol pose

@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { G } from "../core/state";
 import { sfx } from "../core/audio";
 import { floatText } from "../../fx";
-import { SEA_Y } from "../world/terrain";
+import { SEA_Y } from "../world/terrain-height";
 import { createSwimEvents, resetSwim, updateSwim, drownTint, type SwimEvents } from "./swim";
 import { heroSwim } from "./hero-water";
 import { ring, bubbles, setTint, updateSwimFx } from "./swimfx";

@@ -4,7 +4,7 @@
 // used to it"). Puddles are per-raid: cleared when a fight starts and with the raid scene.
 import * as THREE from "three";
 import { G } from "../core/state";
-import { standHeight } from "./terrain";
+import { standHeight } from "./terrain-height";
 
 export const MOLASSES = { slow: 0.55, grow: 0.8 };
 type Puddle = { x: number; z: number; r: number; t: number; mesh: THREE.Mesh };

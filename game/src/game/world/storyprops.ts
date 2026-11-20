@@ -10,7 +10,7 @@ import * as THREE from "three";
 import { patch } from "../render/shading";
 import { POI, PLACED } from "./map/grove";
 import { toWorld } from "./map/types";
-import { groundHeight } from "./terrain";
+import { groundHeight } from "./terrain-height";
 import { placedParts } from "./dress";
 import { addPieces } from "./dress-pieces";
 import { kitMaterial } from "./kitutil";

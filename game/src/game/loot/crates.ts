@@ -2,13 +2,13 @@
 // ground, the pickups' models and the quality marks over unsearched crates. Split from loot/raidloot.ts (code-health
 // C).
 import * as THREE from "three";
-import { G, type Crate, type Pickup } from "../core/state";
+import { G, type Crate, type Pickup, simRandom } from "../core/state";
 import { itemDef } from "./items";
 import { CONTAINERS, demoContainerType, type ContainerType } from "./containers";
 import { PLACED, START, UNDER_X } from "../world/layout";
 import { inDemo } from "../world/map/grove";
 import { selectSockets, selectContainers } from "./sockets";
-import { groundHeight } from "../world/terrain";
+import { groundHeight } from "../world/terrain-height";
 import { block } from "../world/grid";
 import { crate as crateKit, container as containerKit, satchel as satchelKit } from "../world/kit_build";
 import * as K from "../world/kit_build";
@@ -17,7 +17,6 @@ import { popIn } from "../../fx";
 import { takeModel, releaseModel, hullResolution } from "./ground";
 import { own, withCount } from "./instances";
 import { storyForced } from "../story/raid-items";
-import { simRandom } from "../core/state";
 import { lootRun } from "./raidloot-state";
 
 /** type colours for the readability mark (kit_build container(): slate-blue weapon, straw food, olive ammo, teal parts,

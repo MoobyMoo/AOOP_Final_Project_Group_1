@@ -1,11 +1,6 @@
 import type { Gear, WearSlot } from "../contracts";
-import { packCapacity } from "./equipment";
-import { G, flat } from "../core/state";
-import { save } from "../core/save";
-import { credit, debit } from "../core/wallet";
-import { armorMult } from "../combat/weapons";
-import { attachmentDef } from "./attachments";
 import {
+  packCapacity,
   BOUND_KIT,
   EQUIP_MOVE,
   EQUIP_TIME,
@@ -18,6 +13,11 @@ import {
   saleValue,
   wear,
 } from "./equipment";
+import { G, flat } from "../core/state";
+import { save } from "../core/save";
+import { credit, debit } from "../core/wallet";
+import { armorMult } from "../combat/weapons";
+import { attachmentDef } from "./attachments";
 import type { Player } from "../core/state";
 
 export { EQUIP_MOVE };

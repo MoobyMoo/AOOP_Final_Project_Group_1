@@ -2,7 +2,7 @@
 // heard (code-health C: out of ai/enemies.ts, so combat can alert and wake enemies without importing the enemy
 // module, which imports combat back: an import cycle). ai/enemies.ts owns the rest of the brains and reads these maps.
 import * as THREE from "three";
-import { G, flat, type Enemy } from "../core/state";
+import { G, flat, type Enemy, simRandom } from "../core/state";
 import { ENEMY } from "../combat/weapons";
 import { GROUP_RINGS } from "../world/layout";
 import { sfx } from "../core/audio";
@@ -10,7 +10,6 @@ import { floatText, burst } from "../../fx";
 import { hud } from "../ui/hudport";
 import { BOSS, type BossBrain } from "./boss";
 import { AI_PRESETS } from "./factions";
-import { simRandom } from "../core/state";
 
 /** the boss brains by enemy (ai/boss.ts); set at raid start by ai/enemies.ts */
 export const bossBrains = new Map<Enemy, BossBrain>();

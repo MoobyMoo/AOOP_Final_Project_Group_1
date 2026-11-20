@@ -17,7 +17,7 @@ import { SWIM } from "./swim-data";
 import { RUM_SHIP_ANCHOR, SHIP_KEEP } from "../ai/ship-anchor";
 import { edgeDist } from "../world/grid-outline";
 import { walkable } from "../world/grid-core";
-import { SEA_Y } from "../world/terrain";
+import { SEA_Y } from "../world/terrain-height";
 
 let checks = 0;
 function check(value: unknown, message: string): asserts value {

@@ -12,7 +12,7 @@
 import * as THREE from "three";
 import { shoreOf } from "../actors/swim";
 import { heroSwim } from "../actors/hero-water";
-import { G, V, flat, type Crate, type Pickup, type Enemy } from "../core/state";
+import { G, V, flat, type Crate, type Pickup, type Enemy, simRandom } from "../core/state";
 import { rollCrate, type LootContext } from "./tables";
 import { itemDef, isUseful } from "./items";
 import { bodyName, bodySearch } from "./bodies";
@@ -21,7 +21,7 @@ import { createSearch, advanceSearch, take, type SearchSession } from "./search"
 import { lootPriority, planBonus } from "./bot-priority";
 import { equipDef, gearStats, isEquip } from "./equipment";
 import { collectEquipment, equipFromPack } from "./equipment-actions";
-import { groundHeight } from "../world/terrain";
+import { groundHeight } from "../world/terrain-height";
 import { los } from "../world/grid";
 import { walkable } from "../world/grid-core";
 import { CRATE_LID_OPEN } from "../world/kit_build";
@@ -519,7 +519,6 @@ function collect(hero: Player, p: Pickup): boolean {
 import { bindLootApi } from "./lootables";
 import type { Player } from "../core/state";
 import { localPlayer } from "../core/players";
-import { simRandom } from "../core/state";
 import { lootRun } from "./raidloot-state";
 import { addMark, makePickup, marks, placeItem } from "./crates";
 function transferItem(hero: Player, item: string, count?: number): { moved: string | null; rest: string | null } {

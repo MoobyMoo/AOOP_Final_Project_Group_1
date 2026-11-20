@@ -2,7 +2,7 @@
 // colliders in world space and every placed thing (owner) with its world triangles. Read-only.
 import { POI } from "../../world/map/grove";
 import { PIERS } from "../../world/map/outline";
-import { groundHeight, meshHeight } from "../../world/terrain";
+import { groundHeight, meshHeight } from "../../world/terrain-height";
 import { houses } from "../../world/buildings";
 import type { Collider } from "../../contracts";
 import { toWorld } from "../../world/map/types";

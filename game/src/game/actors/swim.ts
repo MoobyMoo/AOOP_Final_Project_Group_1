@@ -12,7 +12,8 @@
 import { waterCell } from "../world/grid";
 import { edgeDist } from "../world/grid-outline";
 import { walkable } from "../world/grid-core";
-import { waterDepth, SEA_Y, SWIM_DEPTH } from "../world/terrain";
+import { SWIM_DEPTH } from "../world/terrain";
+import { waterDepth, SEA_Y } from "../world/terrain-height";
 import { RUM_SHIP_ANCHOR, SHIP_KEEP } from "../ai/ship-anchor";
 import { tuneObject } from "../core/tune";
 import type { EdgeKind } from "../world/map/types";

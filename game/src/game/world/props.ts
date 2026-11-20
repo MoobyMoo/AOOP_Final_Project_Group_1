@@ -19,7 +19,7 @@ import {
 } from "./map/grove";
 import { UNDER_X } from "./map/outline";
 import { houseModule } from "./kit_house";
-import { groundHeight } from "./terrain";
+import { groundHeight } from "./terrain-height";
 import { setGate, gate } from "./grid";
 import { placedParts, contactShade } from "./dress";
 import { addPieces, pieceRec } from "./dress-pieces";

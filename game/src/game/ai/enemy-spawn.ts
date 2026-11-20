@@ -2,7 +2,7 @@
 // dummy for the tutorial, an armed faction member (spawnFaction: the Hired Guns, the Rum Runners) and the ids they all
 // share. Out of ai/enemies.ts (code-health C).
 import * as THREE from "three";
-import { G, V, type Enemy } from "../core/state";
+import { G, V, type Enemy, simRandom } from "../core/state";
 import { ENEMY } from "../combat/weapons";
 import { createRig } from "../actors/rig";
 import { SPAWNS } from "../world/layout";
@@ -10,7 +10,7 @@ import { inDemo, DEMO } from "../world/map/grove";
 import { demoSpawns } from "./encounters";
 import { spawnFauna } from "./fauna";
 import type { Spawn } from "../world/map/types";
-import { standHeight } from "../world/terrain";
+import { standHeight } from "../world/terrain-height";
 import { enemyGear } from "../loot/equipment";
 import { BOSS, bossPockets, createBossBrain, isBoss, registerBoss } from "./boss";
 import { initBossFight, resetBossFight } from "./bossfight";
@@ -20,7 +20,6 @@ import { armEnemy } from "./gunners";
 import type { Faction } from "../contracts";
 import { clearTells } from "./telegraph";
 import { bossBrains, sharedAlerts } from "./senses";
-import { simRandom } from "../core/state";
 
 const QS_NOFAUNA = typeof location !== "undefined" && /[?&]nofauna\b/.test(location.search);
 let nextId = 1;

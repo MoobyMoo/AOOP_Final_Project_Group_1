@@ -7,7 +7,7 @@ import type { ExitId } from "../world/extraction";
 import { resetHeroSwim } from "../actors/swimhero";
 import { resetStickAim } from "../actors/stickaim";
 import { G, V, type Player, type PlayerLog } from "./state";
-import { groundHeight, standHeight } from "../world/terrain";
+import { groundHeight, standHeight } from "../world/terrain-height";
 import { resetRaidColliders } from "../world/grid";
 import { isUnder } from "../world/grid-path";
 import { walkable } from "../world/grid-core";

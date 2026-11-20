@@ -18,10 +18,10 @@ import { own } from "../loot/instances"; // settlement: every item is an owned i
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone as skClone } from "three/addons/utils/SkeletonUtils.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { G, V, flat, type Enemy } from "../core/state";
+import { G, V, flat, type Enemy, simRandom } from "../core/state";
 import type { Rig } from "../contracts";
 import { walkable } from "../world/grid-core";
-import { groundHeight } from "../world/terrain";
+import { groundHeight } from "../world/terrain-height";
 import { mat, patch } from "../render/shading";
 import { sfx } from "../core/audio";
 import { burst } from "../../fx";
@@ -29,7 +29,6 @@ import { PLACED } from "../world/map/grove";
 import { FAUNA_SPAWNS, type FaunaId } from "../world/map/wildlife";
 import type { Player } from "../core/state";
 import { targetFor } from "../core/players";
-import { simRandom } from "../core/state";
 import { FAUNA, Model, PlayOpts, boar, croc, models, tmp } from "./fauna-hostile";
 
 export type { FaunaId };

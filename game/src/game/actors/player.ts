@@ -15,7 +15,7 @@ import { gearStats } from "../loot/equipment";
 import { EQUIP_MOVE, interruptEquip, updateEquipment } from "../loot/equipment-actions";
 import { zoneAt, roadDist } from "../world/grid";
 import { collide } from "../world/grid-collide";
-import { standHeight } from "../world/terrain";
+import { standHeight } from "../world/terrain-height";
 import { sfx, stepOn } from "../core/audio";
 import { shoot, swingBriefcase, bulletHooks } from "../combat/combat";
 import { makeNoise } from "../combat/noise";

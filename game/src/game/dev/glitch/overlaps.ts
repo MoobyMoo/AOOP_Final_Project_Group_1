@@ -6,7 +6,7 @@ import { collidersFor } from "../../world/map/colliders";
 import { houses } from "../../world/buildings";
 import { roadDist } from "../../world/grid";
 import { gates } from "../../world/grid-core";
-import { groundHeight } from "../../world/terrain";
+import { groundHeight } from "../../world/terrain-height";
 
 // ---------------------------------------------------------------- 2. overlaps between static things
 /** owner's solid volume: its colliders (any flag), else its hard mesh box shrunk to 80 % */

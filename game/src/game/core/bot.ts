@@ -4,9 +4,19 @@
 import type { BotInput } from "../contracts";
 import { BRIEFCASE } from "../combat/weapons";
 import { itemDef } from "../loot/items";
-import { BotObservation, BotState, Snapshot, TestBotInput, dead, distance, goalKey, log, setGoal } from "./bot-state";
+import {
+  BotObservation,
+  BotState,
+  Snapshot,
+  TestBotInput,
+  dead,
+  distance,
+  goalKey,
+  log,
+  setGoal,
+  createBotState,
+} from "./bot-state";
 import { raid } from "./bot-raid";
-import { createBotState } from "./bot-state";
 import { bunker } from "./bot-home";
 export const botTelemetry: {
   raidId: number;

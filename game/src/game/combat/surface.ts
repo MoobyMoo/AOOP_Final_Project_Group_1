@@ -11,7 +11,7 @@ import { collidersFor } from "../world/map/colliders";
 import { houseFootprints } from "../world/buildings";
 import { wallAt, zoneAt, roadDist } from "../world/grid";
 import { edgeDist } from "../world/grid-outline";
-import { waterAt } from "../world/terrain";
+import { waterAt } from "../world/terrain-height";
 import type { Ground } from "../world/map/types";
 import { segDist } from "../world/map/types";
 

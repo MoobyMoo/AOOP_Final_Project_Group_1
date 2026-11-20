@@ -9,7 +9,7 @@ import { clearance } from "../world/grid-collide";
 import { path, pathLength } from "../world/grid-path";
 import { walkable, gates } from "../world/grid-core";
 import { forestDist, forestRaster, shorePolygon } from "../world/forest";
-import { groundHeight, waterDepth } from "../world/terrain";
+import { groundHeight, waterDepth } from "../world/terrain-height";
 import { objects } from "../world/dress-pieces";
 import { rollEncounters } from "../ai/encounters";
 import { mulberry32 } from "../loot/tables";
