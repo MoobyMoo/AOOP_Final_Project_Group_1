@@ -16,7 +16,7 @@ import {
 } from "./facilities";
 import { keptBack, marketBoardHtml, matsHtml } from "./econ-ui";
 
-const head = (title: string, sub = "") => `<header><h2>${title}</h2>${sub ? `<small>${sub}</small>` : ""}</header>`;
+export const head = (title: string, sub = "") => `<header><h2>${title}</h2>${sub ? `<small>${sub}</small>` : ""}</header>`;
 
 /** a station's next paid level: what it does and its bill (bananas and materials, have/need), paid at once, no timer.
  *  Pin it to badge its missing materials in raids */

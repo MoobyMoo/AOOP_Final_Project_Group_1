@@ -20,7 +20,8 @@ import { healingValue } from "../loot/bot-priority";
 import { GUN } from "../combat/gunstats";
 import { exits, exitStatus, portalMarks } from "../world/props";
 import { itemType } from "../loot/instances";
-import { homeApi, PRICES } from "../home/bunker";
+import { homeApi } from "../home/bunker";
+import { PRICES } from "../home/vault-room";
 import { stations } from "../home/bunker-state";
 import {
   containerType,
