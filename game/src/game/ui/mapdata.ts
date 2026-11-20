@@ -7,7 +7,7 @@ import { exitStatus } from "../world/props";
 import { exits } from "../world/props-live";
 import { type Pt } from "../world/map/types";
 import { bossMarkers } from "../ai/enemies";
-import type { MapFrame } from "./mapbake";
+import type { MapFrame } from "./mapshape";
 /** Duckov's markers default to white (MAP_FINDINGS "Map UI"); ours is the cream of the ink */
 export const PIN_DEFAULT = "#f3ead6";
 

@@ -5,8 +5,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { KitPiece, MatId } from "../contracts";
-import type { Builder } from "./dress";
-import { kitMaterial } from "./kitutil";
+import { kitMaterial, type Builder } from "./kitutil";
 import { U } from "../render/shading";
 import { withCutout } from "../render/cutout";
 

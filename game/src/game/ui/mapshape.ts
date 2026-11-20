@@ -15,8 +15,8 @@ import { edgeDist, overDist } from "../world/grid-outline";
 import { SHELF } from "../world/terrain-height";
 import { LAND, UNDER_X } from "../world/map/outline";
 import { type Pt, type EdgeKind } from "../world/map/types";
-import type { MapFrame } from "./mapbake";
 
+export type MapFrame = { minX: number; maxX: number; minZ: number; maxZ: number };
 export type Closed = { edge: Pt[]; poly: Pt[] };
 /** the piece's shape, kept with the image: the field for hit tests, and the outline in image px for framing */
 export type MapShape = {

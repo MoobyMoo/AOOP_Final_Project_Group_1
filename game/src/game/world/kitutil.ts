@@ -7,6 +7,8 @@ import { patch } from "../render/shading";
 import { withSeeThrough } from "../render/cutout";
 import type { KitPiece, MatId } from "../contracts";
 
+export type Builder = (rng: () => number, s: number) => KitPiece[];
+
 const tmpC = new THREE.Color();
 /** bake one colour (or a per-vertex function) into a non-indexed copy of geo, transformed by m */
 export function bake(

@@ -15,8 +15,6 @@ import { naturePiece, natureTypes, waterfall } from "./kit_nature";
 import * as K from "./kit_build";
 import { PieceOwner, UP, addPieces, chunks, crownOf, objCode, objects, pieceRec, tagWith } from "./dress-pieces";
 import { contact, dressGround, shade } from "./dress-ground";
-
-export type Builder = (rng: () => number, s: number) => KitPiece[];
 /** a tall asset's moving parts (Gull Point's lamp, the beacon's fire and flag, the SOS mast's shirt) see-through with
  *  its body: each part mesh takes the cutout material and the body's own aObj, so a lamp never hangs in the air over
  *  a tower the cut has dithered away (wave-1 wiring: the code stand-ins had no moving parts) */

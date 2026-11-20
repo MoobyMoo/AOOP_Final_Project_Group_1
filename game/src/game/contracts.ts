@@ -3,6 +3,8 @@
 // Gameplay owns all clocks: rigs and guns keep no timers of their own and must not allocate per frame.
 import type * as THREE from "three";
 import type { Rounds } from "./combat/calibers";
+import type { EconSave, QuestSave, SettlementKey } from "./core/save-types";
+export type { SettlementKey };
 
 // ---------------------------------------------------------------- actors/ (Fable A: rig v2)
 /** Everything the character creator sets (the body). DEFAULT_LOOK (actors/look.ts) = the brand Businessman (BRAND.md).
@@ -301,14 +303,6 @@ export type GunAtts = Record<AttSlot, string | null>;
 export type GunSlot = { inst: string; atts: GunAtts };
 export type GunSlots = [GunSlot | null, GunSlot | null];
 
-/** per-participant settlement identity (COOP_FEASIBILITY.md §6E): distinguishes a participant's stay in a session
- *  (reconnect reuses participationId; a later re-entry gets a new one) */
-export type SettlementKey = {
-  sessionId: string;
-  profileId: string;
-  participationId: string;
-};
-
 /** a raid in progress, as saved (core/settlement.ts beginRaid writes it, settles it at the end) */
 export type RaidCheckpoint = {
   id: string;
@@ -381,9 +375,9 @@ export type SaveV1 = {
   base: BaseLayout;
   // the banana ledger, net worth, factory lines, market, wagers (core/wallet.ts; Progression v0.2). core/save.ts always
   // fills it
-  econ?: import("./core/wallet").EconSave;
+  econ?: EconSave;
   // jobs, notes read, unlocks and the quest payout ledger (core/quests.ts; G1.5 row 40). core/save.ts always fills it
-  quests?: import("./core/quests").QuestSave;
+  quests?: QuestSave;
 };
 /** the vault's saved layout (Duckov BuildingManager save: building id, grid cell, rotation, tokens). x, z = the
  *  footprint's min-corner cell, r = quarter turns; tokens = facilities packed up into storage (placing one is free) */

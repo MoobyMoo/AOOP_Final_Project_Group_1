@@ -20,9 +20,8 @@ import { CUT } from "../render/cutout";
 import { U } from "../render/shading";
 import { exits } from "../world/props-live";
 import { roadLayer, crownLayer } from "./maplayers";
-import { cutout, blueprint, type Closed, type MapShape } from "./mapshape";
+import { cutout, blueprint, type Closed, type MapFrame, type MapShape } from "./mapshape";
 
-export type MapFrame = { minX: number; maxX: number; minZ: number; maxZ: number };
 export type MapImage = MapFrame & {
   id: "surface" | "under";
   w: number;

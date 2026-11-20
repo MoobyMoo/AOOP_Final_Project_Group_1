@@ -11,7 +11,9 @@
 //    money, items and shop-stock unlocks; a finished task queues a notice.
 // Ours: rewards pay together at the turn-in, in one atomic transaction with a ledger record (payQuest). Event credit
 // is de-duplicated per raid (extracts by settlement id; knockouts by enemy id inside the raid that saw them).
-import type { SaveV1, SettlementKey } from "../contracts";
+import type { SaveV1 } from "../contracts";
+import type { QuestPayout, QuestSave } from "./save-types";
+export type { QuestPayout };
 import { countItems } from "../loot/stacks";
 import { ARRIVALS, MOVERS, type ArrivalRule, type Mover } from "./arrivals";
 
@@ -29,39 +31,6 @@ export {
 export const questOf = (id: string) => QUESTS.find((q) => q.id === id);
 
 // ---------------------------------------------------------------- saved state
-/** one paid job (the ledger, like Sol's raid settlements): what left, what arrived, and when */
-export type QuestPayout = {
-  quest: string;
-  at: "home" | "raid";
-  raid?: string;
-  participation?: SettlementKey;
-  consumed: string[];
-  granted: string[];
-  money: number;
-  unlocks: string[];
-};
-export type QuestSave = {
-  v: 1;
-  /** the arrival intro has played */
-  intro: boolean;
-  active: string[];
-  done: string[];
-  tracked: string | null;
-  /** task counters: "<quest>/<task index>" -> count (Duckov saves per-task status) */
-  progress: Record<string, number>;
-  /** notes read (ever) */
-  notes: string[];
-  /** unlocks paid by jobs (and granted by migration): dest:, stock:, fac:, secret:, flag: */
-  unlocks: string[];
-  /** one-shot dialogue and bark flags */
-  seen: string[];
-  /** settlement ids already credited to extract tasks (the last 40) */
-  counted: string[];
-  ledger: QuestPayout[];
-  /** Uncle Barney's intro chain (the tutorial): "new" = not started (it starts when a new player arrives), "on" =
-   *  running, "done" = finished, "skipped" = skipped in the settings or by a save that already had progress */
-  tutorial: "new" | "on" | "done" | "skipped";
-};
 export const freshQuests = (): QuestSave => ({
   v: 1,
   intro: false,
