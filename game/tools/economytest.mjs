@@ -32,8 +32,16 @@ const count = (list, type) =>
     0
   );
 /** stand in front of a station and press E (the vault opens the nearest station within reach) */
-const useAt = async (x, z) => { await G(([a, c]) => window.__g.home.pos.set(a, 0, c), [x, z]); await p.waitForTimeout(250); await p.keyboard.press("e"); await p.waitForTimeout(400); };
-const closePanel = async () => { await p.keyboard.press("Escape"); await p.waitForTimeout(300); };
+const useAt = async (x, z) => {
+  // E closes an open panel instead of using the station: wait for the last one to go (a loaded machine is slow to)
+  await until(() => !document.querySelector(".panel, .ov3"), null, 5000);
+  await G(([a, c]) => window.__g.home.pos.set(a, 0, c), [x, z]); await p.waitForTimeout(250); await p.keyboard.press("e"); await p.waitForTimeout(400);
+};
+// UI v6: Esc with nothing open opens the pause menu, so only press it when a panel is up
+const closePanel = async () => {
+  if (await G(() => !!document.querySelector(".panel, .ov3"))) await p.keyboard.press("Escape");
+  await p.waitForTimeout(300);
+};
 
 // ---- setup: Associate (net worth 1,990, reviewed), the Fence's window and Sal's desk, raw bananas and a lockbox
 await p.goto(`${BASE}/game.html?dev&fresh`);
@@ -131,7 +139,8 @@ async function rollAt(name, { game, pick, stake, u, frames = [], reducedMotion =
   log(g && shows === g.landed, `${name}: the counter shows exactly the rolled result`, `rolled ${g?.landed}, the ${game === "coin" ? "coin shows" : "ball sits on"} ${shows}`);
   log(g && g.game === game && g.pick === pick && after.money === before.money + g.sold - g.stake + g.payout && g.payout === (g.won ? 2 * g.stake : 0), `${name}: the ledger is untouched (sold + stake + payout balance)`, JSON.stringify(g));
   await shot(`${name}-result`, 150);
-  await p.keyboard.press("e");
+  // the result leaves by itself after 1.5-2.2 s; on a slow machine it may be gone, and E would close the slip instead
+  if (await G(() => !!document.querySelector(".ov3"))) await p.keyboard.press("e");
   log(await until(() => !document.querySelector(".ov3") && !document.querySelector(".panel.result.rolling") && window.__econ.roll()?.phase === "idle" && window.__econ.roll()?.camW === 0, null, 4000), `${name}: back to the slip`);
   log(await p.locator(".slip .stamp.dice").count() === 1 && await p.locator(".don3 .droll").count() === 0, `${name}: the slip is stamped "Rolled the dice"; no second roll`);
   await shot(`${name}-slip`, 300);

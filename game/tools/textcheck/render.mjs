@@ -2,7 +2,7 @@ import { chromium } from "playwright-core";
 import { rolldown } from "rolldown";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { loadModule } from "../ux-bundle.mjs";
+import { ignoreCss, loadModule } from "../ux-bundle.mjs";
 import { checkStoryReplay } from "./story.mjs";
 import { checkTypewriter } from "./interaction.mjs";
 
@@ -12,7 +12,7 @@ export async function renderCheck(manifest) {
   if (!dist || !base) throw new Error("--render requires DIST, BASE and tools/routed.mjs");
   const output = process.env.UX_OUT ?? "/tmp/bv-astra-ux-checks";
   await mkdir(resolve(dist, "__ux"), { recursive: true });
-  const build = await rolldown({ input: "tools/ux-runtime.ts", platform: "browser" });
+  const build = await rolldown({ input: "tools/ux-runtime.ts", platform: "browser", plugins: [ignoreCss] });
   await build.write({ file: resolve(dist, "__ux/text.mjs"), format: "esm" });
   await build.close();
   const { guidanceFixtures } = await loadModule("src/game/story/guidance-fixtures.ts", "guidance-fixtures");

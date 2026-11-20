@@ -13,7 +13,7 @@ export async function checkStoryReplay(page) {
         save.quests.tutorial = "skipped";
         const before = JSON.stringify(save);
         const panel = document.querySelector(".panel.npc");
-        panel.innerHTML = window.__ux.questLogHtml(save, { part: "jobs" });
+        panel.innerHTML = window.__ux.jobLogHtml(save, { ctx: { scene: "home", pack: [], sellable: 1 } });
         window.__ux.mountDialogue(panel, true);
         window.__storySave = save;
         const lines = phase === "done" ? [...quest.offer, ...(quest.almost ?? []), ...quest.done] : quest.offer;

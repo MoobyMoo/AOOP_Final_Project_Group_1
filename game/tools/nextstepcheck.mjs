@@ -2,7 +2,7 @@ import { chromium } from "playwright-core";
 import { rolldown } from "rolldown";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { loadModule } from "./ux-bundle.mjs";
+import { ignoreCss, loadModule } from "./ux-bundle.mjs";
 
 const base = process.env.BASE;
 const dist = process.env.DIST;
@@ -11,7 +11,7 @@ const output = process.env.UX_OUT ?? "/tmp/bv-astra-ux-checks";
 const { guidanceFixtures } = await loadModule("src/game/story/guidance-fixtures.ts", "guidance-fixtures");
 const { reachable } = await loadModule("src/game/story/guidance.test.ts", "guidance-test");
 await mkdir(resolve(dist, "__ux"), { recursive: true });
-const bundle = await rolldown({ input: "tools/ux-runtime.ts", platform: "browser" });
+const bundle = await rolldown({ input: "tools/ux-runtime.ts", platform: "browser", plugins: [ignoreCss] });
 await bundle.write({ file: resolve(dist, "__ux/guidance.mjs"), format: "esm" });
 await bundle.close();
 const fixtures = guidanceFixtures().filter((fixture) => fixture.family !== "fetch");

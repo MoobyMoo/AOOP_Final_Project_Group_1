@@ -1,7 +1,8 @@
 export { guide } from "../src/game/story/guidance";
 export { paginate } from "../src/game/story/typewriter";
 export { mountDialogue } from "../src/game/story/typewriter";
-export { linesHtml, questLogHtml } from "../src/game/story/dialogue";
+export { linesHtml } from "../src/game/story/dialogue";
+export { jobLogHtml } from "../src/game/story/joblog";
 export { QUESTS } from "../src/game/core/quests";
 export { REVEAL } from "../src/game/story/typewriter";
 import type { SaveV1 } from "../src/game/contracts";
