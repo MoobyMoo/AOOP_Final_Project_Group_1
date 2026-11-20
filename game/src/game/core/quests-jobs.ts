@@ -1,4 +1,5 @@
-// The first jobs: Sal's and the Radio Operator's, the Keeper's lanterns (rows of core/quest-data.ts QUESTS, in its order; the text contract is in its header). Split from
+// The first jobs: Sal's and the Radio Operator's, the Keeper's lanterns (rows of core/quest-data.ts QUESTS, in its
+// order; the text contract is in its header). Split from
 // quest-data.ts (code-health D).
 import type { QuestDef } from "./quest-types";
 

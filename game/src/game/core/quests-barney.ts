@@ -1,4 +1,5 @@
-// Uncle Barney's intro chain, the tutorial: one concept per step, each paying itself (rows of core/quest-data.ts QUESTS, in its order; the text contract is in its header). Split from
+// Uncle Barney's intro chain, the tutorial: one concept per step, each paying itself (rows of core/quest-data.ts
+// QUESTS, in its order; the text contract is in its header). Split from
 // quest-data.ts (code-health D).
 import type { QuestDef } from "./quest-types";
 

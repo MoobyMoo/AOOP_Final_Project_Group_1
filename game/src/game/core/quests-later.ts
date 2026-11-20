@@ -1,4 +1,5 @@
-// The jobs that earn more of the game: a gun blueprint, the Keepers' fruit, the story bible's demo quests (rows of core/quest-data.ts QUESTS, in its order; the text contract is in its header). Split from
+// The jobs that earn more of the game: a gun blueprint, the Keepers' fruit, the story bible's demo quests (rows of
+// core/quest-data.ts QUESTS, in its order; the text contract is in its header). Split from
 // quest-data.ts (code-health D).
 import type { QuestDef } from "./quest-types";
 
