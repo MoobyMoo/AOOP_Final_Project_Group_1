@@ -39,7 +39,14 @@ const DRIVER = () => {
     i.ads = D.ads; i.move = { x: 0, z: 0 };
     if (D.reload) { i.reload = true; D.reload = false; }
     if (D.press > 0) { i.fire = i.firePressed = true; D.press--; }
-    else if (D.fire) { const ok = !D.deliberate || (G.fireCd <= 0 && gun.currentScatter() <= gun.restScatter() * gun.HS.move + 0.3); i.fire = ok; i.firePressed = ok && D.deliberate; }
+    // a semi, bolt or burst gun fires once per pull (combat/trigger.ts): "fire" on one is a finger pulling every
+    // step, a fast clicker, so it fires at the gun's interval; an auto gun's trigger is simply held
+    else if (D.fire) {
+      const ok = !D.deliberate || (G.fireCd <= 0 && gun.currentScatter() <= gun.restScatter() * gun.HS.move + 0.3);
+      const pulls = window.__arsenal.defs()[gun.GUN.id].fire !== "auto";
+      i.fire = ok;
+      i.firePressed = ok && (D.deliberate || pulls);
+    }
     else { i.fire = i.firePressed = false; }
     return i;
   };

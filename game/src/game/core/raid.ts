@@ -125,6 +125,7 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   G.maxHp = PLAYER.hp + 25 * G.save.upgrades.heart; G.hp = G.maxHp; G.stamina = PLAYER.stamina.max; G.staminaDelay = 0; G.sprinting = false; G.painT = 0; G.useItem = null; G.iframes = 0;
   // both guns load from their caliber's loose rounds; the gun in hand gets its model, mag size and attachments
   G.reserve = { ...G.save.ammo }; loadForRaid(); mountActiveGun();
+  G.pullAt = -Infinity; // no trigger pull carries over from the last raid's clock (combat/trigger.ts)
   G.fireCd = 0; G.fireT = 1; G.reloadT = -1; G.meleeT = -1; G.rollT = -1; G.rollCd = 0; G.skidT = 0; G.zipping = null;
   G.pouchSlots = 2; G.pack = []; G.equipping = null; G.equipmentEvents = []; refreshEquipment();
   // heals bought at home come along (up to 3)

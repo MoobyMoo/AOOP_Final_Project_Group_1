@@ -17,9 +17,10 @@
 //    bullpup; 10-round median), not belt-fed guns. Duckov's real light machine guns are two rifle-class guns on rifle
 //    ammo (75 and 135 rounds, 5.7-5.8 s reloads). Hostile Takeover is built from those, and the gunfeel report shows it
 //    against both bands.
-//  - Fire modes: "semi" repeats while the trigger is held at the gun's interval (the Kingpin has always done this; its
-//    feel is kept), "auto" the same at full rate, "burst" fires `burst` rounds then pauses `burstGap`, "bolt" is semi
-//    with the cycle shown as a bolt throw. Duckov's TriggerMode 0/1/2 is auto/semi/bolt-or-pump.
+//  - Fire modes (combat/trigger.ts): "auto" fires while the trigger is held, at the gun's interval; "semi" fires one
+//    round per pull (playtester 2026-11-20: "pistols should be semi auto not full auto fire"; until then every gun
+//    repeated while held), capped by the interval; "burst" fires `burst` rounds per pull then pauses `burstGap`; "bolt"
+//    is semi with the cycle shown as a bolt throw. Duckov's TriggerMode 0/1/2 is auto/semi/bolt-or-pump.
 import type { AttSlot, Rarity } from "../contracts";
 import { AMMO_STACKS } from "../loot/stack-data";
 

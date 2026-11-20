@@ -24,6 +24,7 @@ import { updateAimHead, aimHead } from "../combat/headshot";
 import { startReload, cancelReload, updateReload, emptyTrigger } from "../combat/reload";
 import { ARM, GUN, GUN_DEF, H } from "../combat/gunstats";
 import { switchTo, cycleGun, drawing } from "../combat/arsenal";
+import { PULL_BUFFER, triggerStep, type TriggerGun } from "../combat/trigger";
 import { startDash, dustColor } from "./dash";
 import { resolveStickAim } from "./stickaim";
 import { swimSpeed, swimY, canBeAt, type SwimEvents } from "./swim";
@@ -48,6 +49,8 @@ tuneObject("player", PLAYER, {
 const UP = new THREE.Vector3(0, 1, 0);
 const tmp = new THREE.Vector3();
 let stepT = 0, dryLatch = false;
+/** the gun in hand as the trigger sees it, refilled each step (no allocation per step) */
+const TRIG: TriggerGun = { fire: "semi", interval: 1 };
 
 /** enemy nearest the aim ray (advisor 14), used by keyboard lock and the bullet magnet */
 /** the ground under a point for footsteps: a painted road (boardwalk planks, dirt tracks) wins over its zone's ground */
@@ -240,29 +243,40 @@ export function updatePlayer(dt: number) {
     }
   }
 
-  // ---- fire. Every gun repeats while the trigger is held, at its interval (the Kingpin has always done this); a burst
-  // gun fires `burst` rounds per pull at its interval, then rests burstGap. Empty: a dry click (one per 200 ms) and a
-  // fresh pull starts the reload; autoReload guns (the single-shot) reload by themselves after the shot
-  const trigger = i.fire || i.firePressed; // a tap shorter than one sim step still fires
-  if (!trigger) dryLatch = false;
-  const idle = G.meleeT < 0 && G.fireCd <= 1e-6 && G.reloadT < 0 && !G.useItem && !G.equipping;
-  const ready = idle && GUN.armed && !drawing() && !swimming; // guns stay put away in deep water
-  if (ready && (trigger || G.burstLeft > 0)) {
-    G.sprinting = false;
-    if (G.mag > 0) {
-      if (ARM.fire === "burst" && G.burstLeft <= 0) G.burstLeft = ARM.burst ?? 3;
-      G.mag--; G.fireT = 0; shoot(); hud.ammo(); if (G.log.firstShot < 0) G.log.firstShot = G.raidT;
-      // the fire timer keeps its remainder (at most one sim step of it, so an idle gun banks nothing): on a 1/60 s step a
-      // reset-to-interval timer rounded every gap up a step (an 18 /s SMG fired 15 /s, a 10 /s rifle 8.6 /s; Track D)
-      const carry = Math.max(G.fireCd, -dt);
-      if (ARM.fire === "burst") { G.burstLeft--; G.fireCd = carry + (G.burstLeft > 0 ? GUN.interval : GUN.interval + (ARM.burstGap ?? 0.2)); }
-      else G.fireCd = carry + GUN.interval;
-      if (G.mag === 0) { G.burstLeft = 0; if (GUN_DEF.autoReload) startReload(GUN_DEF); }
-    } else if (trigger) {
+  // ---- fire (combat/trigger.ts): an auto gun fires while the trigger is held; a semi or bolt gun fires once per pull
+  // and a burst gun one burst per pull (playtester 2026-11-20: "pistols should be semi auto not full auto fire"), with
+  // a short press buffer so a fast clicker's early click still fires. Empty: a dry click (one per 200 ms) and a fresh
+  // pull starts the reload; autoReload guns (the single-shot) reload by themselves after the shot
+  if (!(i.fire || i.firePressed)) dryLatch = false;
+  const ready = G.meleeT < 0 && G.reloadT < 0 && !G.useItem && !G.equipping && GUN.armed && !drawing()
+    && !swimming; // guns stay put away in deep water
+  TRIG.fire = ARM.fire;
+  TRIG.interval = GUN.interval;
+  TRIG.burst = ARM.burst;
+  TRIG.burstGap = ARM.burstGap;
+  // the bot gets no press buffer: it aims and taps in the same step, on its own clock at the gun's interval
+  // (core/bot.ts nextShot), and drops a tap the gun can't take. A buffered bot tap fired later at a stale aim (seed 3's
+  // boss raid: hits 101 -> 88, bonked); with no buffer every bot run replays exactly as before the semi rule
+  const pull = triggerStep(TRIG, G, i.fire, i.firePressed, G.mag > 0, ready, dt, G.raidT, G.bot ? 0 : PULL_BUFFER);
+  if (pull !== "none") G.sprinting = false;
+  if (pull === "shot") {
+    G.mag--;
+    G.fireT = 0;
+    shoot();
+    hud.ammo();
+    if (G.log.firstShot < 0) G.log.firstShot = G.raidT;
+    if (G.mag === 0) {
       G.burstLeft = 0;
-      const click = i.firePressed || !dryLatch; dryLatch = true;
-      if (!emptyTrigger(GUN_DEF, click, i.firePressed) && G.ammo <= 0 && i.firePressed) hud.toast(`Out of ${GUN_CAL()}: switch guns (1 / 2) or bonk them with the briefcase (V)`);
-    } else G.burstLeft = 0;
+      if (GUN_DEF.autoReload) startReload(GUN_DEF);
+    }
+  } else if (pull !== "none") {
+    const fresh = pull === "dryPull";
+    const click = fresh || !dryLatch;
+    dryLatch = true;
+    const reloading = emptyTrigger(GUN_DEF, click, fresh);
+    if (!reloading && G.ammo <= 0 && fresh) {
+      hud.toast(`Out of ${GUN_CAL()}: switch guns (1 / 2) or bonk them with the briefcase (V)`);
+    }
   }
 }
 const GUN_CAL = () => { const c = activeCaliber(); return c ? CALIBERS[c].name.toLowerCase() : "rounds"; };

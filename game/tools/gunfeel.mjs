@@ -43,6 +43,15 @@ const record = (p) => p.evaluate(() => {
   }; requestAnimationFrame(f);
 });
 const stop = (p) => p.evaluate(() => { window.__recOn = false; return window.__rec; });
+/** a fast clicker on the left button until `done` holds in the page: the Kingpin is semi (one round per pull,
+ *  combat/trigger.ts), and a click every ~50 ms keeps a pull inside the 0.12 s buffer, so it fires at its interval */
+async function clickUntil(p, done, timeout) {
+  const t0 = Date.now();
+  while (!(await p.evaluate(done))) {
+    if (Date.now() - t0 > timeout) throw new Error(`clickUntil: not done after ${timeout} ms`);
+    await p.mouse.down(); await p.waitForTimeout(20); await p.mouse.up(); await p.waitForTimeout(30);
+  }
+}
 async function crop(p, name, x, y, w = 260, h = 260) { const f = `${OUT}/${name}.png`; await p.screenshot({ path: f, clip: { x: Math.max(0, Math.min(W - w, x - w / 2)), y: Math.max(0, Math.min(H - h, y - h / 2)), width: w, height: h } }); return f; }
 
 if (want("burst")) { // scatter grows over a 6-shot burst, then recovers
@@ -51,9 +60,7 @@ if (want("burst")) { // scatter grows over a 6-shot burst, then recovers
   await p.mouse.move(ax, ay); await p.waitForTimeout(800);
   await crop(p, "burst_0_rest", ax, ay);
   await record(p); await p.waitForTimeout(300);
-  await p.mouse.down();
-  await p.waitForFunction(() => window.__gun.HS.shots >= 6, null, { timeout: 15000 });
-  await p.mouse.up(); await crop(p, "burst_1_after6", ax, ay);
+  await clickUntil(p, () => window.__gun.HS.shots >= 6, 15000); await crop(p, "burst_1_after6", ax, ay);
   await p.waitForTimeout(500); await crop(p, "burst_2_recovering", ax, ay);
   await p.waitForTimeout(2500); await crop(p, "burst_3_recovered", ax, ay);
   const rec = await stop(p);
@@ -336,13 +343,22 @@ if (want("arsenal")) {
     if (aimed) { await p.mouse.down({ button: "right" }); await p.waitForTimeout(d.h.adsTime * 1000 + 500); await aimAt(); }
     const s0 = await p.evaluate(() => ({ shots: window.__g.G.log.shots, hits: window.__g.G.log.hits, t: window.__g.G.raidT }));
     const deliberate = d.cls === "sniper"; // a sniper waits for the aimed cone to settle between shots (it grows 30 deg a shot)
-    if (!deliberate) await p.mouse.down();
+    // an auto gun's trigger is held; a semi, bolt or burst gun is clicked every loop (one round or burst per pull,
+    // combat/trigger.ts; the loop's ~50 ms keeps a pull inside the 0.12 s buffer, so it fires at its interval)
+    const held = !deliberate && d.fire === "auto", clicked = !deliberate && !held;
+    if (held) await p.mouse.down();
     const t0 = Date.now(); let first = null, killed = null;
     while (Date.now() - t0 < 20000) {
       const st = await p.evaluate(() => { const G = window.__g.G, e = G.enemies.find((q) => q.id === window.__dummy); return { t: G.raidT, shots: G.log.shots, down: !e || e.down, mag: G.mag, rl: G.reloadT }; });
       if (first === null && st.shots > s0.shots) first = st.t;
       if (st.down) { killed = st.t; break; }
-      if (st.mag === 0 && st.rl < 0) { await p.mouse.up(); await p.keyboard.press("r"); await p.waitForTimeout(150); if (!deliberate) await p.mouse.down(); }
+      if (st.mag === 0 && st.rl < 0) {
+        await p.mouse.up();
+        await p.keyboard.press("r");
+        await p.waitForTimeout(150);
+        if (held) await p.mouse.down();
+      }
+      if (clicked && st.rl < 0 && st.mag > 0) { await p.mouse.down(); await p.waitForTimeout(20); await p.mouse.up(); }
       if (deliberate && st.rl < 0 && await p.evaluate(() => window.__g.G.fireCd <= 0 && window.__gun.currentScatter() <= window.__gun.restScatter() * window.__gun.HS.move + 0.3)) { await p.mouse.down(); await p.waitForTimeout(30); await p.mouse.up(); }
       await aimAt(); // track the target as the camera's aim lead moves the view, as a player does
       await p.waitForTimeout(16);
@@ -425,7 +441,14 @@ if (want("bench")) {
       if (G.reloadT >= 0) T.reloadSteps++;
       if (G.mag === 0 && G.reloadT < 0) { i.reload = true; i.fire = i.firePressed = false; return i; }
       if (B.mode === "deliberate") { const ok = G.fireCd <= 0 && G.reloadT < 0 && gun.currentScatter() <= gun.restScatter() * gun.HS.move + 0.3; i.fire = ok; i.firePressed = ok; }
-      else { i.fire = true; i.firePressed = !T.pressed; T.pressed = true; }
+      // hold: an auto gun's trigger held down; a semi, bolt or burst gun (one round or burst per pull,
+      // combat/trigger.ts) pulled every step, a fast clicker, so it fires at its interval
+      else {
+        const pulls = window.__arsenal.defs()[gun.GUN.id].fire !== "auto";
+        i.fire = true;
+        i.firePressed = !T.pressed || pulls;
+        T.pressed = true;
+      }
       return i;
     };
   });
