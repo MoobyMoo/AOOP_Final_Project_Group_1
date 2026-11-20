@@ -31,17 +31,25 @@ const LABEL = () => {
     const s = window.__g.swim?.();
     const parts = [`t ${window.__g.G.raidT.toFixed(2)}`];
     if (b) parts.push(`${b.state} ${b.attack} p${b.phase} timer ${b.timer.toFixed(2)}${b.locked ? " locked" : ""}`);
-    if (s && s.state !== "dry") parts.push(`sea ${s.state}${s.drowning ? " drowning" : ""} stam ${s.stamina.toFixed(0)}`);
+    if (s && s.state !== "dry")
+      parts.push(`sea ${s.state}${s.drowning ? " drowning" : ""} stam ${s.stamina.toFixed(0)}`);
     div.textContent = parts.join(" | ");
     // for the frame review (tools/wiredreview.py): the label and where he and the hero are on screen, by wall clock
     const { G } = window.__g;
     const at = (p) => {
-      const v = p.clone().setY(p.y + 1.6).project(G.stage.camera);
+      const v = p
+        .clone()
+        .setY(p.y + 1.6)
+        .project(G.stage.camera);
       return [Math.round((v.x * 0.5 + 0.5) * innerWidth), Math.round((0.5 - v.y * 0.5) * innerHeight)];
     };
     const boss = window.__g.bossBrain?.()?.[0];
-    (window.__labels ??= []).push({ t: Date.now() / 1000, text: div.textContent, boss: boss ? at(boss.p) : null,
-      hero: at(G.pp) });
+    (window.__labels ??= []).push({
+      t: Date.now() / 1000,
+      text: div.textContent,
+      boss: boss ? at(boss.p) : null,
+      hero: at(G.pp),
+    });
     requestAnimationFrame(tick);
   };
   tick();
@@ -146,7 +154,7 @@ const force = (page, move, d) =>
     ([move, d]) => {
       const { G, tp, walkable, los } = window.__g;
       const [e, f] = window.__g.bossBrain();
-      for (const x of G.enemies) if (x !== e && !x.down) (x.hp = 0), (x.down = true);
+      for (const x of G.enemies) if (x !== e && !x.down) ((x.hp = 0), (x.down = true));
       const h = f.brain.home;
       // a charge needs its whole run (15 u) on open ground, or it thunks into something instead of skidding
       const run = move.startsWith("charge") ? 17 : d;
@@ -229,7 +237,7 @@ await scene("stuns", BOSS_URL, async (ctx) => {
   await page.evaluate(() => {
     const { G, tp } = window.__g;
     const [e, fight] = window.__g.bossBrain();
-    for (const x of G.enemies) if (x !== e) (x.hp = 0), (x.down = true);
+    for (const x of G.enemies) if (x !== e) ((x.hp = 0), (x.down = true));
     e.p.set(1, e.p.y, 48.5);
     tp(-6.4, 47.2);
     window.__hold = true;
@@ -284,12 +292,12 @@ await scene("p2", BOSS_URL, async (ctx) => {
       const [e, f] = window.__g.bossBrain();
       const prop = window.__g.boss().props.find((p) => p.kind === kind);
       if (!prop) return false;
-      for (const x of G.enemies) if (x !== e && !x.down) (x.hp = 0), (x.down = true);
+      for (const x of G.enemies) if (x !== e && !x.down) ((x.hp = 0), (x.down = true));
       const h = f.brain.home;
       let dx = prop.x - h.x;
       let dz = prop.z - h.z;
       let n = Math.hypot(dx, dz) || 1;
-      (dx /= n), (dz /= n);
+      ((dx /= n), (dz /= n));
       e.p.set(prop.x - dx * 7, e.p.y, prop.z - dz * 7);
       tp(prop.x + dx * 2.6, prop.z + dz * 2.6);
       window.__hold = true;
@@ -399,7 +407,7 @@ await scene("swim", "fresh=1&raid=1&peace=1&dev=1&seed=4242", async ({ page, rec
     const a = await S();
     await hold(k, 0.5);
     const c = await S();
-    if (c.z - a.z > bestDz) (bestDz = c.z - a.z), (sea = k);
+    if (c.z - a.z > bestDz) ((bestDz = c.z - a.z), (sea = k));
   }
   // every stroke starts from this spot in deep water, short of the rip (9 u past the waterline)
   const home = async () => {

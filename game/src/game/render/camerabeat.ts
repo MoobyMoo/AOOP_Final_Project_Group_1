@@ -4,11 +4,22 @@
 // (CODE_STANDARDS 6: no freezing the whole sim for one player's effect). core/raid.ts multiplies the raid camera's FOV
 // by beatFov() each frame and passes its follow goal through beatAim().
 const BEAT = { inTime: 0.15, outShare: 0.45 };
-const beat = { t: -1, length: 0, depth: 0, k: 0, w: 0, aim: null as null | (() => { x: number; y: number; z: number }) };
+const beat = {
+  t: -1,
+  length: 0,
+  depth: 0,
+  k: 0,
+  w: 0,
+  aim: null as null | (() => { x: number; y: number; z: number }),
+};
 
 /** punch in by `depth` (0.18 = an 18% narrower FOV) for `seconds`, easing back over the last part. `aim` (read each
  *  frame) is where the camera looks while the beat holds */
-export function cameraBeat(depth: number, seconds: number, aim: (() => { x: number; y: number; z: number }) | null = null) {
+export function cameraBeat(
+  depth: number,
+  seconds: number,
+  aim: (() => { x: number; y: number; z: number }) | null = null,
+) {
   beat.t = 0;
   beat.length = Math.max(BEAT.inTime * 2, seconds);
   beat.depth = depth;

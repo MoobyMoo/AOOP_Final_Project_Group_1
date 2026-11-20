@@ -162,14 +162,14 @@ export function coverHeading(
   let heading: [number, number] | null = null;
   for (const reach of [E.reach, BOT_BOSS.guarded.lookAhead]) {
     for (let i = 0; i < E.headings; i++) {
-      const angle = i * Math.PI * 2 / E.headings;
+      const angle = (i * Math.PI * 2) / E.headings;
       const dx = Math.cos(angle);
       const dz = Math.sin(angle);
       probe.x = me.x + dx * reach;
       probe.z = me.z + dz * reach;
       if (!clear(probe)) continue;
       const gain = distance(probe, boss) - current;
-      const covered = [boss, ...hired].filter(enemy => !los(probe.x, probe.z, enemy.x, enemy.z)).length;
+      const covered = [boss, ...hired].filter((enemy) => !los(probe.x, probe.z, enemy.x, enemy.z)).length;
       const score = covered * E.reach * 2 + gain;
       if (score <= best) continue;
       best = score;

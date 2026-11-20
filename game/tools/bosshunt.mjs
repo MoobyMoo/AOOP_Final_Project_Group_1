@@ -36,11 +36,49 @@ const CATCH = 8;
 const WINDOW_MOVE = 0.6;
 /** each run: the spots the hero runs through (world x, z), the extra thing it does, how long it waits at the end */
 const RUNS = {
-  west: { via: [[-24, 74], [-84, 98]], wait: 45 },
-  east: { via: [[30, 40], [70, 62]], wait: 45 },
-  grotto: { via: [[-60, 88], [-92.6, 91.4]], portal: true, after: [[150, 52]], wait: 60 },
-  sea: { via: [[-12, 104], [-5, 110]], swim: [[0, 120], [22, 121]], after: [[20, 106]], wait: 45 },
-  p2: { hp: 0.55, via: [[-24, 74], [-84, 98]], wait: 45 },
+  west: {
+    via: [
+      [-24, 74],
+      [-84, 98],
+    ],
+    wait: 45,
+  },
+  east: {
+    via: [
+      [30, 40],
+      [70, 62],
+    ],
+    wait: 45,
+  },
+  grotto: {
+    via: [
+      [-60, 88],
+      [-92.6, 91.4],
+    ],
+    portal: true,
+    after: [[150, 52]],
+    wait: 60,
+  },
+  sea: {
+    via: [
+      [-12, 104],
+      [-5, 110],
+    ],
+    swim: [
+      [0, 120],
+      [22, 121],
+    ],
+    after: [[20, 106]],
+    wait: 45,
+  },
+  p2: {
+    hp: 0.55,
+    via: [
+      [-24, 74],
+      [-84, 98],
+    ],
+    wait: 45,
+  },
   yard: { via: [], wait: 0, stay: true },
 };
 const LINGER = Number(arg("linger", 0));
@@ -110,8 +148,10 @@ async function runOne(name, run) {
         fightT: +b.fightT.toFixed(2),
         phase: b.phase,
         hired: b.hired.filter((h) => !h.down).length,
-        hiredGap: +Math.min(999, ...b.hired.filter((h) => !h.down).map((h) => Math.hypot(h.x - G.pp.x, h.z - G.pp.z)))
-          .toFixed(1),
+        hiredGap: +Math.min(
+          999,
+          ...b.hired.filter((h) => !h.down).map((h) => Math.hypot(h.x - G.pp.x, h.z - G.pp.z)),
+        ).toFixed(1),
       });
     }, 100);
   }, run.hp ?? 0);
@@ -229,7 +269,12 @@ async function shot(page, frames) {
 
 /** the verdict: never home, never stalled while hunting and far off, caught up at the end */
 function judge(name, all, arrived, errors, run) {
-  const trace = all.slice(Math.max(0, all.findIndex((p) => p.hunting))); // from the moment he has seen you
+  const trace = all.slice(
+    Math.max(
+      0,
+      all.findIndex((p) => p.hunting),
+    ),
+  ); // from the moment he has seen you
   const went = trace.filter((p) => p.state === "return" || p.state === "patrol").length;
   const hunting = trace.every((p) => p.hunting);
   let stall = 0;

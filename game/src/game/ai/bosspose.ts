@@ -11,8 +11,18 @@ import { walkieIn, dropLedger } from "./bossprops";
 
 const anims = new Map<Enemy, BossAnim>();
 const ledgerDropped = new Set<Enemy>();
-const state: RigState = { time: 0, speed: 0, moveYaw: 0, faceYaw: 0, action: "idle", actionT: 0, armed: "none", flash: 0,
-  clip: null, blend: 0 };
+const state: RigState = {
+  time: 0,
+  speed: 0,
+  moveYaw: 0,
+  faceYaw: 0,
+  action: "idle",
+  actionT: 0,
+  armed: "none",
+  flash: 0,
+  clip: null,
+  blend: 0,
+};
 const chest = new THREE.Vector3();
 
 export function poseBoss(e: Enemy, brain: BossBrain) {

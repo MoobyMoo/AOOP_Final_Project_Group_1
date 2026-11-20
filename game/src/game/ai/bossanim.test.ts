@@ -44,7 +44,10 @@ export function bossAnimChecks(check: Check) {
       const frames = runState(brain, anim, total);
       const windClip = attack === "swipe" ? "swipe_windup" : "toss_windup";
       check(frames[0].clip === windClip && frames[0].u === 0, `${attack} p${phase}: the wind-up clip opens the tell`);
-      check(frames.every((f) => f.clip !== null), `${attack} p${phase}: a clip on every frame of the wind-up`);
+      check(
+        frames.every((f) => f.clip !== null),
+        `${attack} p${phase}: a clip on every frame of the wind-up`,
+      );
       const shown = frames.filter((f) => f.clip === windClip).length * DT;
       check(shown >= total - STRIKE_LEAD[attack] - DT * 1.5, `${attack} p${phase}: the wind-up pose holds to the lead`);
       check(CLIP_INFO[windClip].dur / (total - STRIKE_LEAD[attack]) <= 2, `${attack} p${phase}: under 2x speed`);
@@ -65,7 +68,10 @@ export function bossAnimChecks(check: Check) {
     const frames = runState(brain, anim, windupTime("slam", 1));
     brain.state = "recover";
     frames.push(...runState(brain, anim, BOSS.slam.recover));
-    check(frames.every((f) => f.clip !== "slam" || f.u >= 0.6), "the pound's follow-through skips the hand flip");
+    check(
+      frames.every((f) => f.clip !== "slam" || f.u >= 0.6),
+      "the pound's follow-through skips the hand flip",
+    );
     check(frames.some((f) => f.clip === "windup") && frames.some((f) => f.clip === "slam"), "the pound plays");
   }
   // the charge: down on all fours through aim and lock, the run, then the skid when it meets nothing
@@ -73,9 +79,15 @@ export function bossAnimChecks(check: Check) {
     const brain: Brain = { state: "windup", timer: 0, attack: "charge", phase: 1, stunKind: null };
     const anim = newBossAnim();
     const aim = runState(brain, anim, windupTime("charge", 1));
-    check(aim.every((f) => f.clip === "charge_crouch"), "the charge's aim and lock are the crouch");
+    check(
+      aim.every((f) => f.clip === "charge_crouch"),
+      "the charge's aim and lock are the crouch",
+    );
     const looping = aim.filter((f, i) => i * DT > CLIP_INFO.charge_crouch.dur);
-    check(looping.every((f) => f.u >= BOSS_BEATS.crouchLoop - 1e-6), "past the drop he paws in the loop");
+    check(
+      looping.every((f) => f.u >= BOSS_BEATS.crouchLoop - 1e-6),
+      "past the drop he paws in the loop",
+    );
     brain.state = "active";
     check(runState(brain, anim, 1.1)[0].clip === "charge", "the run");
     brain.state = "recover";
@@ -99,7 +111,10 @@ export function bossAnimChecks(check: Check) {
     check(near(CLIP_INFO.stagger.dur, BOSS.staggerTime, 1e-6), "the stagger clip is as long as the stagger");
     const brain: Brain = { state: "stunned", timer: 0, attack: "swipe", phase: 1, stunKind: "stagger" };
     const frames = runState(brain, newBossAnim(), BOSS.staggerTime);
-    check(frames.every((f) => f.clip === "stagger"), "the stagger plays its whole window");
+    check(
+      frames.every((f) => f.clip === "stagger"),
+      "the stagger plays its whole window",
+    );
     check(near(frames.at(-1)!.u, 1, 0.02), "and ends as he recovers");
   }
   // the phase changes: the roar; phase 2 then radios, inside the roar and with the walkie out mid-call
@@ -114,8 +129,10 @@ export function bossAnimChecks(check: Check) {
       // no idle after the drum burst: he paws in the crouch loop from the roar's release to the end of the window,
       // then the charge picks the loop up where it is (no drop from standing again)
       const after = frames.filter((f, i) => i * DT >= BOSS_ANIM.roar.rageRelease + CLIP_INFO.charge_crouch.dur);
-      check(after.length > 0 && after.every((f) => f.clip === "charge_crouch" && f.u >= BOSS_BEATS.crouchLoop - 1e-6),
-        "phase 3: he paws in the crouch loop to the end of the roar");
+      check(
+        after.length > 0 && after.every((f) => f.clip === "charge_crouch" && f.u >= BOSS_BEATS.crouchLoop - 1e-6),
+        "phase 3: he paws in the crouch loop to the end of the roar",
+      );
       const last = frames.at(-1)!;
       brain.state = "chase";
       const chase = runState(brain, anim, 0, DT);
@@ -123,8 +140,14 @@ export function bossAnimChecks(check: Check) {
       brain.attack = "charge";
       const aim = runState(brain, anim, windupTime("charge", 3));
       const joined = [last, ...chase, ...aim];
-      check(joined.every((f) => f.clip === "charge_crouch"), "phase 3: from the roar to the charge, still crouched");
-      check(aim.every((f) => f.u >= BOSS_BEATS.crouchLoop - 1e-6), "phase 3: the charge's aim never stands him up");
+      check(
+        joined.every((f) => f.clip === "charge_crouch"),
+        "phase 3: from the roar to the charge, still crouched",
+      );
+      check(
+        aim.every((f) => f.u >= BOSS_BEATS.crouchLoop - 1e-6),
+        "phase 3: the charge's aim never stands him up",
+      );
       smooth(joined, check, "roar p3 into the charge");
     }
     const radio = frames.filter((f) => f.clip === "radio");
@@ -143,8 +166,15 @@ export function bossAnimChecks(check: Check) {
   {
     const brain = createBossBrain({ x: 0, z: 0 });
     const anim = newBossAnim();
-    const v = { hp: BOSS.hp, position: { x: 0, z: 0 }, target: { x: 0, z: 2 }, visible: true, onScreen: true,
-      alive: true, inYard: true };
+    const v = {
+      hp: BOSS.hp,
+      position: { x: 0, z: 0 },
+      target: { x: 0, z: 2 },
+      visible: true,
+      onScreen: true,
+      alive: true,
+      inYard: true,
+    };
     let started = -1;
     let hitAt = -1;
     const clips: BossClip[] = [];

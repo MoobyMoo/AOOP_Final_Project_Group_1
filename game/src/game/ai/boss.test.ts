@@ -231,7 +231,10 @@ check(
   check(!walked.some((e) => e.type === "windup" && e.attack === "charge"), "no charge into a blocked lane");
   check(st(b) === "chase", "he keeps walking instead");
   const open = view({ target: { x: 0, z: 9 }, inYard: false, laneClear: () => true });
-  check(run(b, open, 0.05).some((e) => e.type === "windup" && e.attack === "charge"), "an open lane: he charges");
+  check(
+    run(b, open, 0.05).some((e) => e.type === "windup" && e.attack === "charge"),
+    "an open lane: he charges",
+  );
   const two = createBossBrain({ x: 0, z: 0 });
   two.state = "chase";
   two.introduced = true;
@@ -250,7 +253,10 @@ check(
   yard.introduced = true;
   yard.move = "charge";
   const inYard = view({ target: { x: 0, z: 9 }, laneClear: () => false });
-  check(run(yard, inYard, 0.05).some((e) => e.type === "windup" && e.attack === "charge"), "in his yard he still charges");
+  check(
+    run(yard, inYard, 0.05).some((e) => e.type === "windup" && e.attack === "charge"),
+    "in his yard he still charges",
+  );
 }
 // ---- supervising out of his yard he follows superviseGap u behind his Hired Guns (Fable's hunt review: holding
 // 10 u off read as "he stopped"): the range is the gap past their distance from you (capped), on his side of you
@@ -379,10 +385,7 @@ check(
   st(downed) === "return" && !run(downed, view({ alive: false }), 1).some((e) => e.type === "attack"),
   "you're down: attacks cancelled, he goes home",
 );
-check(
-  downed.supervise === 0 && downed.rage === 0 && !downed.hunting,
-  "and the hunt and the guard end with it",
-);
+check(downed.supervise === 0 && downed.rage === 0 && !downed.hunting, "and the hunt and the guard end with it");
 check(!escortMayAttack(downed, 0, 1) && !escortMayAttack(downed, 1, 1), "escorts stand down when you're down");
 // away from his yard: no crates (they're the yard's), no drum smash; his other attacks all still come
 const roam = createBossBrain({ x: 0, z: 0 });
@@ -436,8 +439,13 @@ for (const [key, lines] of Object.entries(BOSS_BARKS)) {
   check(lines.length <= 2, `bark ${key}: two lines at most`);
   for (const line of lines) check(words(line) <= 4, `bark ${key} is four words or fewer: ${line}`);
 }
-for (const line of [...HIRED_LINES.arrive, HIRED_LINES.firstSight, HIRED_LINES.insolvent, HIRED_LINES.offClock,
-  HIRED_LINES.contractUp])
+for (const line of [
+  ...HIRED_LINES.arrive,
+  HIRED_LINES.firstSight,
+  HIRED_LINES.insolvent,
+  HIRED_LINES.offClock,
+  HIRED_LINES.contractUp,
+])
   check(words(line) <= 4, `the Hired Guns keep it short: ${line}`);
 check(BOSS_VOICE.gap >= 6 && BOSS_VOICE.gap <= 8, "he speaks at most once every 6-8 s");
 check(BOSS_VOICE.override.join() === "radio,overtime,ko", "only the phase changes and the KO cut in");

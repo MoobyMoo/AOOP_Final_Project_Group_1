@@ -22,9 +22,12 @@ const STAND_IN = { size: 1, color: "#8a6a3a" };
 function kitObject(name: string): THREE.Object3D {
   if (!buildReady()) {
     const size = STAND_IN.size;
-    const box = new THREE.Mesh(new THREE.BoxGeometry(size, size, size), new THREE.MeshStandardMaterial({
-      color: STAND_IN.color,
-    }));
+    const box = new THREE.Mesh(
+      new THREE.BoxGeometry(size, size, size),
+      new THREE.MeshStandardMaterial({
+        color: STAND_IN.color,
+      }),
+    );
     box.userData.parts = {};
     return box;
   }
@@ -78,8 +81,13 @@ export function crackCrate(pivot: THREE.Object3D) {
   return cracked;
 }
 
-type Plank = { obj: THREE.Object3D; from: THREE.Vector3; to: THREE.Vector3; spin: THREE.Quaternion;
-  rest: THREE.Quaternion };
+type Plank = {
+  obj: THREE.Object3D;
+  from: THREE.Vector3;
+  to: THREE.Vector3;
+  spin: THREE.Quaternion;
+  rest: THREE.Quaternion;
+};
 type Fling = { planks: Plank[]; t: number; time: number; hop: number };
 const flung: Fling[] = [];
 /** a crate breaks: its planks fly out of it and settle into crate_debris's heap round (x, z), yaw turned */

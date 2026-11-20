@@ -49,7 +49,7 @@
   },
   "src/game/actors/rig.ts": {
     "@stylistic/max-len": {
-      "count": 119
+      "count": 115
     },
     "@stylistic/max-statements-per-line": {
       "count": 101
@@ -77,8 +77,27 @@
       "count": 7
     }
   },
+  "src/game/ai/boss.test.ts": {
+    "@stylistic/max-len": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "src/game/ai/bossdata.ts": {
+    "@stylistic/max-len": {
+      "count": 1
+    }
+  },
   "src/game/ai/bossfight.ts": {
+    "@stylistic/max-len": {
+      "count": 1
+    },
     "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    },
+    "max-lines": {
       "count": 1
     }
   },
@@ -92,7 +111,7 @@
   },
   "src/game/ai/enemies.ts": {
     "@stylistic/max-len": {
-      "count": 80
+      "count": 78
     },
     "@stylistic/max-statements-per-line": {
       "count": 125
@@ -138,10 +157,10 @@
   },
   "src/game/ai/raid-events.ts": {
     "@stylistic/max-len": {
-      "count": 33
+      "count": 24
     },
     "@stylistic/max-statements-per-line": {
-      "count": 32
+      "count": 21
     }
   },
   "src/game/combat/acoustics.ts": {
@@ -686,7 +705,7 @@
       "count": 55
     },
     "@stylistic/max-statements-per-line": {
-      "count": 50
+      "count": 49
     },
     "@typescript-eslint/no-unused-vars": {
       "count": 1
@@ -724,10 +743,10 @@
   },
   "src/game/loot/sim.ts": {
     "@stylistic/max-len": {
-      "count": 18
+      "count": 17
     },
     "@stylistic/max-statements-per-line": {
-      "count": 3
+      "count": 4
     }
   },
   "src/game/loot/sockets.ts": {
@@ -872,7 +891,7 @@
   },
   "src/game/story/raid.ts": {
     "@stylistic/max-len": {
-      "count": 59
+      "count": 58
     },
     "@stylistic/max-statements-per-line": {
       "count": 64
@@ -947,10 +966,7 @@
       "count": 54
     },
     "@stylistic/max-statements-per-line": {
-      "count": 64
-    },
-    "max-lines": {
-      "count": 1
+      "count": 63
     }
   },
   "src/game/ui/hudbar.ts": {
@@ -1113,10 +1129,10 @@
   },
   "src/game/world/dress.ts": {
     "@stylistic/max-len": {
-      "count": 97
+      "count": 94
     },
     "@stylistic/max-statements-per-line": {
-      "count": 67
+      "count": 66
     }
   },
   "src/game/world/extraction.ts": {
@@ -1457,6 +1473,16 @@
       "count": 1
     }
   },
+  "tools/bossfight.mjs": {
+    "@stylistic/max-len": {
+      "count": 2
+    }
+  },
+  "tools/bosshunt.mjs": {
+    "@stylistic/max-len": {
+      "count": 3
+    }
+  },
   "tools/bossrun.mjs": {
     "@stylistic/max-len": {
       "count": 11
@@ -1500,10 +1526,8 @@
     },
     "max-lines": {
       "count": 1
-    }
-  },
-  "tools/check/ratchet.mjs": {
-    "@stylistic/max-len": {
+    },
+    "no-unused-vars": {
       "count": 1
     }
   },
@@ -1711,6 +1735,9 @@
     }
   },
   "tools/levelgates.mjs": {
+    "@stylistic/max-len": {
+      "count": 2
+    },
     "max-lines": {
       "count": 1
     }
@@ -1938,6 +1965,14 @@
     },
     "@stylistic/max-statements-per-line": {
       "count": 20
+    }
+  },
+  "tools/wiredshots.mjs": {
+    "max-lines": {
+      "count": 1
+    },
+    "no-unused-vars": {
+      "count": 1
     }
   },
   "vite.config.ts": {

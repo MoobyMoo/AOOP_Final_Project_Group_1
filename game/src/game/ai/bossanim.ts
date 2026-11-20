@@ -190,4 +190,3 @@ function roarClip(out: BossClip, anim: BossAnim, phase: number, el: number) {
   if (phase === 3) return crouchClip(out, anim, el - release, false, BOSS_ANIM.blend.settle);
   return set(out, null, 0, BOSS_ANIM.blend.settle);
 }
-

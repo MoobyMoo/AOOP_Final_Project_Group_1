@@ -136,7 +136,11 @@ function logText() {
   const seen = { bark: "", toast: "", banner: "" };
   setInterval(() => {
     const t = +(window.__g.G.raidT - window.__bossFixture.start).toFixed(1);
-    for (const [kind, sel] of [["bark", ".h3-bark.on"], ["toast", ".h3-toast.on"], ["banner", ".h3-banner.on"]]) {
+    for (const [kind, sel] of [
+      ["bark", ".h3-bark.on"],
+      ["toast", ".h3-toast.on"],
+      ["banner", ".h3-banner.on"],
+    ]) {
       const text = document.querySelector(sel)?.textContent?.trim() ?? "";
       if (text && text !== seen[kind]) window.__text.push([t, kind, text]);
       seen[kind] = text;
