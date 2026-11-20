@@ -11,7 +11,7 @@ import { prefs } from "../core/prefs";
 import { bindsTo } from "../core/bindings";
 import { clearCapsules } from "../render/cutout";
 import { heroSilhouette } from "../core/seethrough";
-import { restoreSky } from "../world/buildings";
+import { restoreSky } from "../world/buildings-live";
 import { SUN, BOUNCE } from "../render/stage";
 import * as THREE from "three";
 import { G, V } from "../core/state";

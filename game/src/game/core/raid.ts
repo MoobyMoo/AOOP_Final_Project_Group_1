@@ -14,7 +14,7 @@ import { walkable } from "../world/grid-core";
 import { START } from "../world/layout";
 import { DEMO } from "../world/map/grove";
 import { resetProps, updateProps } from "../world/props-live";
-import { resetHouses, updateHouses } from "../world/buildings";
+import { resetHouses, updateHouses } from "../world/buildings-live";
 import { updateLightPool } from "../world/lights";
 import { buildWorld } from "../world/world";
 import { mulberry32 } from "../loot/tables";

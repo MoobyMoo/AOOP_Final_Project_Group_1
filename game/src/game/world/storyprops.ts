@@ -14,7 +14,7 @@ import { groundHeight } from "./terrain-height";
 import { placedParts } from "./dress";
 import { addPieces } from "./dress-pieces";
 import { kitMaterial } from "./kitutil";
-import { houses } from "./buildings";
+import { houses } from "./buildings-live";
 import * as K from "./kit_build";
 import type { MatId } from "../contracts";
 

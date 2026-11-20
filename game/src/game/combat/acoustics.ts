@@ -4,7 +4,7 @@
 // layer through a low-pass instead of only getting quieter (core/audio.ts gunShot). Read-only over world data.
 import * as THREE from "three";
 import { G } from "../core/state";
-import { houses, insideHouse } from "../world/buildings";
+import { houses, insideHouse } from "../world/buildings-live";
 import { zoneAt } from "../world/grid";
 import type { Acoustic } from "../core/audio";
 import { localPlayer } from "../core/players";

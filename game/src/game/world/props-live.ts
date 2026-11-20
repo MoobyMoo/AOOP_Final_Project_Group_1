@@ -8,7 +8,7 @@ import { groundHeight } from "./terrain-height";
 import { setGate, gate } from "./grid";
 import { contactShade } from "./dress";
 import { dynamicDecals } from "./decals";
-import { breakDoorVisual } from "./buildings";
+import { breakDoorVisual } from "./buildings-live";
 import * as K from "./kit_build";
 import { burst } from "../../fx";
 import { type ExitDef, type ExitId } from "./extraction";

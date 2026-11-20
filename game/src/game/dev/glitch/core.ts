@@ -3,7 +3,7 @@
 import { POI } from "../../world/map/grove";
 import { PIERS } from "../../world/map/outline";
 import { groundHeight, meshHeight } from "../../world/terrain-height";
-import { houses } from "../../world/buildings";
+import { houses } from "../../world/buildings-live";
 import type { Collider } from "../../contracts";
 import { toWorld } from "../../world/map/types";
 import { type PieceOwner, pieceRec } from "../../world/dress-pieces";

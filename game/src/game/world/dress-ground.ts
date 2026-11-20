@@ -9,7 +9,7 @@ import { UNDER_X } from "./map/outline";
 import { collidersFor } from "./map/colliders";
 import { toWorld } from "./map/types";
 import { blob, strip, flushDecals, setDecalSurface, type RGB } from "./decals";
-import { houses } from "./buildings";
+import { houses } from "./buildings-live";
 import { reach } from "./dress-pieces";
 
 // ---------------------------------------------------------------- grounding (G1 council fix round 1, F2 item 1)

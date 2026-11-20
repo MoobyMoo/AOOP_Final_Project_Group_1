@@ -1,0 +1,143 @@
+// Drawing the loot screen (code-health D, split from ui/lootview.ts): each side redraws only when what it shows
+// changed (sigs), the item card follows the focus, and the pad's arrows step between cells.
+import { G } from "../core/state";
+import { sfx } from "../core/audio";
+import { carriedWeight } from "../actors/carry";
+import { glyphs } from "../core/bindings";
+import { refreshCaps } from "./glyphs";
+import { toRef } from "./scale";
+import { nearestInDirection, type Dir } from "./spatialnav";
+import { L, entries, home, key, parse, popped, same, type Src } from "./loot-state";
+import { hotbarHtml, hotbarKey, leftHtml, refreshPlan, themHtml } from "./loot-html";
+import { cardHtml, cardKey } from "./loot-card";
+import { localPlayer } from "../core/players";
+
+/** The loot screen's view state: when it last closed, what each side was last drawn with (it redraws only on a
+change), the tag, the tooltip, the pad hint's device, and the drag in progress (the pressed cell and its ghost). */
+export const lv = {
+  closedAt: -1e9,
+  sigLeft: "",
+  sigThem: "",
+  sigHot: "",
+  tagKey: "",
+  tipEl: null as HTMLDivElement | null,
+  /** the pad hint row's device, so it redraws only when the glyph family changes */
+  capsAt: -1,
+  // ---------------------------------------------------------------- input: pointer drag, double-click, keys, tooltips
+  press: null as { src: Src; x: number; y: number; el: HTMLElement; ctrl: boolean } | null,
+  ghost: null as HTMLDivElement | null,
+};
+// ---------------------------------------------------------------- render (only on change)
+function sigs() {
+  const me = localPlayer();
+  const g = home() ? G.save.gear : me.gear,
+    q = me.equipping;
+  const mark = (L.sel ? key(L.sel) : "") + "/" + (L.moving ? key(L.moving) : "");
+  const left = [
+    home() ? G.save.money : me.pack.join(","),
+    Object.values(g ?? {}).join(","),
+    JSON.stringify(G.save.guns),
+    q ? q.slot : "",
+    me.slot,
+    me.packSlots,
+    home() ? 0 : carriedWeight(me).toFixed(1),
+    mark,
+  ].join("|");
+  const them = L.target
+    ? entries()
+        .map((e) => e.item + (e.revealed ? "+" : "?"))
+        .join(",") +
+      "|" +
+      mark
+    : "";
+  return { left, them };
+}
+export function render() {
+  refreshPlan();
+  const root = L.root;
+  if (!root) return;
+  const s = sigs(),
+    focus = (document.activeElement as HTMLElement | null)?.dataset?.src;
+  if (s.left !== lv.sigLeft) {
+    lv.sigLeft = s.left;
+    root.querySelector<HTMLElement>(".lv-me")!.innerHTML = leftHtml();
+    root.querySelector<HTMLElement>(".lv-money")!.textContent = `🍌 ${G.save.money.toLocaleString("en")}`;
+  }
+  const them = root.querySelector<HTMLElement>(".lv-them")!;
+  if (L.target && s.them !== lv.sigThem) {
+    lv.sigThem = s.them;
+    them.innerHTML = themHtml();
+    popped.clear();
+  }
+  them.style.display = L.target ? "" : "none";
+  const hot = home() ? "" : hotbarKey();
+  if (hot !== lv.sigHot) {
+    lv.sigHot = hot;
+    root.querySelector<HTMLElement>(".lv-hotwrap")!.innerHTML = home() ? "" : hotbarHtml();
+  }
+  renderCard();
+  if (glyphs.version !== lv.capsAt) {
+    lv.capsAt = glyphs.version;
+    refreshCaps(root);
+  }
+  if (focus) root.querySelector<HTMLElement>(`[data-src="${focus}"]`)?.focus({ preventScroll: true });
+}
+export function renderCard() {
+  const root = L.root;
+  if (!root) return;
+  const k = cardKey() + "|" + glyphs.version;
+  if (k === lv.tagKey) return;
+  lv.tagKey = k;
+  const wrap = root.querySelector<HTMLElement>(".lv-tagwrap")!;
+  wrap.innerHTML = cardHtml();
+  placeCard(wrap);
+}
+/** the card sits beside the cell it describes: right of your panel, or left of the container's; clamped on screen */
+function placeCard(wrap: HTMLElement) {
+  const src = L.sel ?? L.hover,
+    card = wrap.firstElementChild as HTMLElement | null;
+  if (!src || !card || !L.root) return;
+  const at = src.z === "att" ? `gun:${src.s[0]}` : key(src);
+  const cell = L.root.querySelector<HTMLElement>(`.lv-me [data-src="${at}"], .lv-them [data-src="${at}"]`);
+  const panel = cell?.closest<HTMLElement>(".lv-me, .lv-box");
+  if (!cell || !panel) return;
+  const c = cell.getBoundingClientRect(),
+    p = panel.getBoundingClientRect(),
+    mine = panel.classList.contains("lv-me");
+  const w = card.offsetWidth,
+    h = card.offsetHeight,
+    refH = toRef(innerHeight),
+    gap = 12;
+  const x = mine ? toRef(p.right) + gap : toRef(p.left) - gap - w;
+  const y = Math.max(96, Math.min(toRef(c.top), refH - h - 24));
+  wrap.style.transform = `translate(${x.toFixed(0)}px,${y.toFixed(0)}px)`;
+}
+// ---------------------------------------------------------------- focus: the pad, the arrow keys
+/** pin the card to a focused cell (the pad and keys show the card of what they're on) */
+export function pin(el: HTMLElement) {
+  const src = parse(el.dataset.src);
+  if (!src || same(src, L.sel)) return;
+  L.sel = src;
+  render();
+}
+const focusables = () =>
+  [...(L.root?.querySelectorAll<HTMLElement>(L.moving ? "[data-src],[data-drop]" : "[data-src]") ?? [])].filter(
+    (el) => !el.closest(".lv-hotwrap"),
+  );
+export function step(dir: Dir) {
+  const root = L.root;
+  if (!root) return;
+  const cur =
+    document.activeElement instanceof HTMLElement && root.contains(document.activeElement)
+      ? document.activeElement
+      : null;
+  const next = cur ? nearestInDirection(cur, dir, focusables()) : focusables()[0];
+  if (!next) return;
+  next.focus({ preventScroll: true });
+  if (next.dataset.src) pin(next);
+  sfx("ui", 0.4);
+}
+export const focused = (): Src | null => {
+  const el = document.activeElement as HTMLElement | null;
+  return el && L.root?.contains(el) ? parse(el.dataset.src ?? el.dataset.drop) : null;
+};

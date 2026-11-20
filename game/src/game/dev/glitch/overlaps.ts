@@ -3,7 +3,7 @@
 import { type Own, type W, wcol, colDist, add, label, r2, houseAt } from "./core";
 import { isEdge, isNature } from "./kinds";
 import { collidersFor } from "../../world/map/colliders";
-import { houses } from "../../world/buildings";
+import { houses } from "../../world/buildings-live";
 import { roadDist } from "../../world/grid";
 import { gates } from "../../world/grid-core";
 import { groundHeight } from "../../world/terrain-height";
