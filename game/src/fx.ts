@@ -9,8 +9,8 @@ const tweens: Tw[] = [];
 let scene: THREE.Scene, camera: THREE.Camera;
 export function initFx(s: THREE.Scene, c: THREE.Camera) { scene = s; camera = c; }
 
-export const backOut = (k: number) => { const s = 2.2; return 1 + (s + 1) * Math.pow(k - 1, 3) + s * Math.pow(k - 1, 2); };
-export const easeOut = (k: number) => 1 - Math.pow(1 - k, 3);
+const backOut = (k: number) => { const s = 2.2; return 1 + (s + 1) * Math.pow(k - 1, 3) + s * Math.pow(k - 1, 2); };
+const easeOut = (k: number) => 1 - Math.pow(1 - k, 3);
 export const easeInOut = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
 
 export function tween(d: number, f: (k: number) => void, done?: () => void, delay = 0) { tweens.push({ t: 0, d, delay, f, done }); }
@@ -54,18 +54,6 @@ export function popIn(o: THREE.Object3D, delay = 0, d = 0.42, to = 1) {
 export function squash(o: THREE.Object3D, amt = 0.25, d = 0.3, base = 1) {
   tween(d, (k) => { const w = Math.sin(k * Math.PI) * amt * (1 - k * 0.6); o.scale.set(base * (1 + w), base * (1 - w), base * (1 + w)); },
     () => o.scale.setScalar(base));
-}
-/** fly an object along a quadratic arc from a point to a (possibly moving) target */
-export function arc(o: THREE.Object3D, from: THREE.Vector3, to: () => THREE.Vector3, d = 0.2, lift = 1.2, done?: () => void) {
-  const a = from.clone();
-  if (!o.parent) scene.add(o);
-  tween(d, (k) => {
-    const b = to();
-    const mid = a.clone().lerp(b, 0.5); mid.y = Math.max(a.y, b.y) + lift;
-    const e = easeInOut(k);
-    const p = a.clone().multiplyScalar((1 - e) * (1 - e)).addScaledVector(mid, 2 * (1 - e) * e).addScaledVector(b, e * e);
-    o.position.copy(p);
-  }, () => { o.position.copy(to()); done?.(); });
 }
 
 type P = { o: THREE.Mesh; v: THREE.Vector3; life: number; max: number; s: number };

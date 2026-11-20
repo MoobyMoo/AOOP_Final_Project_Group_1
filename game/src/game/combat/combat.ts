@@ -36,7 +36,7 @@ const tmp = new THREE.Vector3(), to = new THREE.Vector3(), hitAt = new THREE.Vec
 // A bullet belongs to a team: player rounds hit enemies; enemy rounds (AI shooters, fireGun) hit the player through
 // bulletHooks.hitPlayer (actors/player.ts wires it to hurtPlayer, so the roll contract still protects).
 const TRAIL_T = 0.04;
-export type Team = "player" | "enemy";
+type Team = "player" | "enemy";
 type Bullet = { p: THREE.Vector3; d: THREE.Vector3; left: number; flown: number; alive: boolean; dieT: number; damage: number; crit: boolean; head: Enemy | null; speed: number; team: Team; owner: Enemy | null; /** a near miss already whizzed past the hero */ flyby?: boolean };
 const MAX_BULLETS = 128; // an SMG at 18 /s and a 5-pellet shotgun both fit with room for enemy fire
 const pool: Bullet[] = Array.from({ length: MAX_BULLETS }, () => ({ p: new THREE.Vector3(), d: new THREE.Vector3(), left: 0, flown: 0, alive: false, dieT: -1, damage: 0, crit: false, head: null, speed: 48, team: "player" as Team, owner: null }));
@@ -72,7 +72,7 @@ function ensureBulletMesh() {
 }
 const fxk = () => G.fx as KingpinFx;
 /** crit damage multiplier for the gun in hand with the worn gear (weapons.ts CRITS) */
-export function critMultiplier() { return GUN.critMult * (1 + gearStats(G.gear).critDmg - GEAR_CRIT_BASE); }
+function critMultiplier() { return GUN.critMult * (1 + gearStats(G.gear).critDmg - GEAR_CRIT_BASE); }
 const yaws: number[] = [];
 export function shoot() {
   G.log.shots++;
@@ -158,7 +158,7 @@ function nearMiss(b: Bullet, travel: number) {
 /** a round that runs out of range lands on the ground: the impact by what it lands in (sand, water, mud, planks, stone,
  *  grass or dirt), quieter with distance like the wall hits */
 const GROUND_SFX = { sand: "impactSand", water: "impactWater", mud: "impactMud", plank: "impactWood", stone: "impactStone", cave: "impactStone", grass: "impactDirt", dirt: "impactDirt" } as const;
-export function groundImpact(p: { x: number; z: number }) {
+function groundImpact(p: { x: number; z: number }) {
   const v = Math.max(0, 1 - flat(p as THREE.Vector3, G.pp) / 28); if (v < 0.05) return;
   sfx(GROUND_SFX[groundAt(p.x, p.z)], Math.max(0.15, v));
 }
@@ -242,7 +242,7 @@ function koVoiceRoll(): boolean {
   if (since < KO_VOICE.gap || (since < KO_VOICE.quiet && Math.random() >= KO_VOICE.chance)) return false;
   koVoiceAt = t; return true;
 }
-export function knockOut(e: Enemy, by: string) {
+function knockOut(e: Enemy, by: string) {
   if (G.bot) recordBotCombat("kill", by === "briefcase" ? "melee" : by === "pistol" ? "pistol" : "environment", G.raidT, e.id);
   e.down = true; e.state = "down"; e.downT = 0; e.vel.set(0, 0, 0);
   G.log.kills[e.fauna ?? e.kind] = (G.log.kills[e.fauna ?? e.kind] ?? 0) + 1; if (by === "pistol" || by === "briefcase") G.log.killsBy[by]++;

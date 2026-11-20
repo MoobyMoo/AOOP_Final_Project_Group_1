@@ -212,7 +212,7 @@ const ready = async ({ page, until }) => {
 };
 
 await scene("p1-tells", BOSS_URL, async (ctx) => {
-  const { page, until, rec, shot } = ctx;
+  const { page, until, rec } = ctx;
   await page.waitForFunction(() => window.__g?.G.scene === "raid", null, { timeout: 120000 });
   await bossSetup(page);
   await rec(true);

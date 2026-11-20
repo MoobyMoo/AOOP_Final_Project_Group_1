@@ -8,7 +8,7 @@ import { tierQuality } from "./tiers";
 
 const GUN_ICON: Record<GunClass, string> = { pistol: "🔫", smg: "🔫", rifle: "🔫", shotgun: "🔫", sniper: "🔭", lmg: "🔫" };
 /** guns as items (combat/guns.ts): kind "gun", tier, value, kg. "kingpin" is the bound Kingpin's instance type */
-export const GUN_ITEMS: Record<string, ItemDef> = Object.fromEntries([
+const GUN_ITEMS: Record<string, ItemDef> = Object.fromEntries([
   ...Object.values(GUNS).map((g) => [
     g.id,
     {
@@ -266,7 +266,7 @@ export function itemDef(inst: string): ItemDef {
     ...(definition.kind === "ammo" ? { stack: count } : {})
   };
 }
-export const EQUIPMENT_CHANCE: Record<CrateTier, number> = { wood: 0.02, green: 0.10, gold: 0.28 };
+const EQUIPMENT_CHANCE: Record<CrateTier, number> = { wood: 0.02, green: 0.10, gold: 0.28 };
 
 export const PRICES = {
   upgrades: { mag: [160], pack: [260], heart: [340] },

@@ -40,7 +40,7 @@ const check = (ok, what) => {
 /** arm a gun with a full mag and plenty of rounds; let the draw and any reload finish */
 async function arm(id) {
   await p.evaluate((id) => {
-    const ui = window.__ui, G = window.__g.G, d = window.__arsenal.defs()[id];
+    const ui = window.__ui, d = window.__arsenal.defs()[id];
     if (id === "kingpin45") window.__arsenal.switchTo(0);
     else {
       ui.gun2(id);

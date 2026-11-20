@@ -54,17 +54,17 @@ export const HS = {
   shots: 0,
 };
 let kickX = 0, kickY = 0, kickT = 1e9, kickDur = 0.06, mouseX = NaN, mouseY = NaN;
-export const shotsPerSecond = () => 1 / Math.max(0.01, GUN.interval);
+const shotsPerSecond = () => 1 / Math.max(0.01, GUN.interval);
 export const restScatter = () => lerp(GUN.rest, GUN.restAds, HS.ads);
-export const maxScatter = () => lerp(GUN.max, GUN.maxAds, HS.ads);
-export const growScatter = () => lerp(GUN.grow, GUN.growAds, HS.ads);
+const maxScatter = () => lerp(GUN.max, GUN.maxAds, HS.ads);
+const growScatter = () => lerp(GUN.grow, GUN.growAds, HS.ads);
 /** degrees per second back toward rest (Duckov: lerp(rec, recADS, ads) x ScatterGrow x ShootSpeed) */
-export const recoverScatter = () => lerp(H.recover, GUN.recoverAds, HS.ads) * growScatter() * shotsPerSecond();
+const recoverScatter = () => lerp(H.recover, GUN.recoverAds, HS.ads) * growScatter() * shotsPerSecond();
 /** the cone a round leaves in right now, degrees (Duckov CurrentScatter = scatterBeforeControl x character multiplier) */
 export const currentScatter = () => HS.scatter * HS.move;
 export function resetHandling() { refreshGun(); HS.scatter = GUN.rest; HS.ads = 0; HS.move = 1; HS.rx = HS.ry = 0; HS.shots = 0; kickT = 1e9; mouseX = mouseY = NaN; }
 /** Duckov IsInAdsInput: the button, and no sprint or other action running */
-export const adsInput = (i: Intent) => i.ads && !G.sprinting && G.rollT < 0 && G.meleeT < 0 && G.reloadT < 0 && !G.useItem && !G.equipping;
+const adsInput = (i: Intent) => i.ads && !G.sprinting && G.rollT < 0 && G.meleeT < 0 && G.reloadT < 0 && !G.useItem && !G.equipping;
 const pxScale = () => innerHeight / 1440;
 
 /** per sim step, before the aim point is picked */

@@ -274,7 +274,7 @@ function placeBubble() {
   bubble.style.transform = t; bubble.style.setProperty("--t", t);
   bubble.classList.toggle("moved", Math.hypot(best[0] - (ax - w / 2), best[1] - (ay - h)) > 24); // the tail only points when it sits over the speaker
 }
-export function bark(p: Placed, text: string) {
+function bark(p: Placed, text: string) {
   bubble?.remove(); bubble = document.createElement("div"); bubble.className = "npc3-bark"; bubble.innerHTML = `<b>${esc(NPCS[p.id].name)}</b>${esc(text)}`;
   document.getElementById("ui")?.appendChild(bubble); bubbleFor = p; bubbleT = 4; placeBubble();
   speak(NPCS[p.id].voice, text);
@@ -299,7 +299,7 @@ let chat = 0;
 export type Extras = Partial<Record<NpcId, () => string>>;
 let extras: Extras = {};
 export const setExtras = (e: Extras) => { extras = e; };
-export function npcPanel(id: NpcId, lines?: string[], you?: string) {
+function npcPanel(id: NpcId, lines?: string[], you?: string) {
   const s = qs(G.save);
   // Follow the Crate: the crate's home and its label read, Dial's hand-in lines point you at the armchair
   if (!lines && id === "radio" && panelReady()) lines = questOf("dial_crate")!.almost;
@@ -334,7 +334,7 @@ export function showHeadline() {
 export function afterSale(total: number) {
   if (total % 10 === 3) barkById("fence", "fence-three");
 }
-export function barkById(id: NpcId, bid: string) {
+function barkById(id: NpcId, bid: string) {
   const s = qs(G.save), b = BARKS[id].find((l) => l.id === bid), p = placed.find((q) => q.id === id);
   if (!b || !p || s.seen.includes(`bark:${bid}`)) return;
   s.seen.push(`bark:${bid}`); save(G.save); bark(p, b.text);

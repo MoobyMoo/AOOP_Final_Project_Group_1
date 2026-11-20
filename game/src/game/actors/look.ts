@@ -11,14 +11,14 @@ export const DEFAULT_LOOK: MonkeyLook = {
   suit: "#4d4848", pants: "#3a3838", tie: { style: "tie", color: "#f46a10" },
   tail: { curl: 0.7 }, feet: { style: "round", color: "#c4612a" },
 };
-export const EARS: EarStyle[] = ["round", "pointy", "floppy"], EYES: EyeStyle[] = ["round", "sleepy", "sparkle", "beady"];
-export const BROWS: BrowStyle[] = ["bold", "thin", "bushy", "none"], MOUTHS: MouthStyle[] = ["smile", "grin", "smirk", "toothy", "whistle"];
-export const TIES: TieStyle[] = ["tie", "bowtie", "none"], FEET: FeetStyle[] = ["round", "shoes"];
+const EARS: EarStyle[] = ["round", "pointy", "floppy"], EYES: EyeStyle[] = ["round", "sleepy", "sparkle", "beady"];
+const BROWS: BrowStyle[] = ["bold", "thin", "bushy", "none"], MOUTHS: MouthStyle[] = ["smile", "grin", "smirk", "toothy", "whistle"];
+const TIES: TieStyle[] = ["tie", "bowtie", "none"], FEET: FeetStyle[] = ["round", "shoes"];
 
 // ---------------------------------------------------------------- creator options beyond contracts.ts (for the lead to fold into MonkeyLook)
 /** suit front, a swappable mesh: two-button jacket, double-breasted jacket, vest over shirt sleeves, open jacket */
-export type JacketStyle = "two" | "double" | "vest" | "open";
-export const JACKETS: JacketStyle[] = ["two", "double", "vest", "open"];
+type JacketStyle = "two" | "double" | "vest" | "open";
+const JACKETS: JacketStyle[] = ["two", "double", "vest", "open"];
 /** Extra creator fields the rig understands. They ride on the look as the optional `x` property (MonkeyLookX), so the
  *  contract type is untouched; every field is optional and defaults to the brand look.
  *   build         -1 slim .. 0 standard .. 1 chubby (shape key "build" on the torso, sleeves, legs, suit front, tie)
@@ -31,7 +31,7 @@ export type LookExt = {
   colors?: { innerEar?: string; eyes?: string; shirt?: string; brows?: string; buttons?: string; square?: string };
   gear?: { head?: GearTint; face?: GearTint; back?: GearTint; body?: GearTint; ears?: GearTint };
 };
-export type GearTint = { main?: string; accent?: string };
+type GearTint = { main?: string; accent?: string };
 export type MonkeyLookX = MonkeyLook & { x?: LookExt };
 export const lookExt = (l: MonkeyLook): LookExt => (l as MonkeyLookX).x ?? {};
 

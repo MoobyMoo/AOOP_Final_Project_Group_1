@@ -37,7 +37,7 @@ import { CLIP_INFO } from "./clipinfo";
 export type RigActionX = RigAction | "use" | "cheer";
 export { CLIP_INFO };
 /** metres one cycle of each gait covers with planted feet (from tools/blender/monkey_anim.py GAIT_LEN / build_gorilla.py) */
-export const GAIT_LEN = { walk: 0.8, run: 2.2, runBack: 1.636, strafe: 1.0, gorillaWalk: 1.7 };
+const GAIT_LEN = { walk: 0.8, run: 2.2, runBack: 1.636, strafe: 1.0, gorillaWalk: 1.7 };
 
 const FPS = 30, ST = 7, MORPHS = ["blink", "eyeWide", "browTilt", "build"];
 type Clip = { frames: number; data: Float32Array };
@@ -58,7 +58,6 @@ export function preloadCharacters(base = `${import.meta.env.BASE_URL}models/`): 
   ]).then(() => undefined);
   return loading;
 }
-export const charactersReady = () => !!MODELS.monkey && !!MODELS.gorilla;
 
 function f32(a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, size: number): Float32Array {
   const out = new Float32Array(a.count * size);
@@ -145,7 +144,7 @@ function merge(model: Model, names: string[]): THREE.BufferGeometry {
 // torso's "build" shape key (build_morph), then merged into the one character mesh like any other part. So it bends,
 // breathes and fattens exactly as the suit under it does, and costs no draw call. A rigid piece on the chest bone
 // could not do that: the aim twist alone turns the chest up to 75 degrees against the hips.
-export const BODY_SOCKET_Y = 0.78;
+const BODY_SOCKET_Y = 0.78;
 const EARS_SOCKET = new THREE.Vector3(0, 0.385, -0.035);   // in head-bone space: the point between the two ears
 function armorPart(model: Model, id: string): string | null {
   const key = "armor_" + id;
@@ -347,7 +346,7 @@ const M_FULL: Record<string, string> = { roll: "roll", defeat: "defeat", cheer: 
  *  with the butt in the pocket of the right shoulder (shoulder + fwd x butt, down x drop), the gun level along the aim,
  *  and the left hand on the gun's support point (under the fore-end; clamped to the arm's reach). The chest blades
  *  `blade` rad so the left shoulder comes forward, as a shooter stands. Mid-reload the left hand goes to the well. */
-export const LONG_HOLD = { butt: 0.02, drop: 0.06, inward: 0.05, blade: 0.42, elbowOut: 0.6, elbowDown: 1 };
+const LONG_HOLD = { butt: 0.02, drop: 0.06, inward: 0.05, blade: 0.42, elbowOut: 0.6, elbowDown: 1 };
 export const RIG_TUNE = { headUp: 0.24, aimRate: Math.PI * 2, headSteady: 14, kickBack: 0.1, kickPitch: 0.3, kickOut: 0.035, kickRecover: 9, kickChest: 0.05 }; // headSteady: head low-pass rate /s (0 = off)
 tuneObject("rig", RIG_TUNE, {
   headUp: { min: 0, max: 0.8, step: 0.01, label: "chin up (rad)" }, aimRate: { min: 0.5, max: 30, step: 0.1, label: "aim turn rate (rad/s)" },

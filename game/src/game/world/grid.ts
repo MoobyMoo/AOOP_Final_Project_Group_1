@@ -12,7 +12,6 @@ import { BOUNDS, SHAPES, ZONES, PLACED, WALLS, DOOR, PORTALS, CRATES, SPAWNS, PO
 import { collidersFor, RAM } from "./map/colliders";
 import { inPoly, segDist, toWorld, type EdgeKind, type Zone } from "./map/types";
 
-export { segDist };
 export const GW = BOUNDS.maxX - BOUNDS.minX, GH = BOUNDS.maxZ - BOUNDS.minZ;
 const VOID = 0, OPEN = 1, WATER = 2, PAD = 0.45;
 const cells = new Uint8Array(GW * GH), zoneOf = new Int8Array(GW * GH).fill(-1), labelOf = new Int8Array(GW * GH).fill(-1), placeOf = new Int8Array(GW * GH).fill(-1);
@@ -563,6 +562,5 @@ export function lintReport(o: { exact?: boolean } = {}): LintReport {
 const SHORTCUTS = new Set(["palisade", "bow-hatch"]);
 /** placed kinds too small to count as "something on the road" */
 const SOFT = new Set(["bush", "fern", "bigleaf", "flowers", "reeds", "lily", "beachgrass", "litter", "rocks", "pebbles", "shells", "banana", "tree", "palm", "palmlean", "mangrove", "rockl", "boulders", "boardwalk_a", "boardwalk_b"]);
-export const lint = () => lintReport().errors;
 /** raw data for debug overlays and the blockout dump */
 export const debugGrid = () => ({ cells, navStatic, navDyn, gateOf, cols, zoneOf, minX: BOUNDS.minX, minZ: BOUNDS.minZ });

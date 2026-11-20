@@ -20,7 +20,7 @@ export const levelOf = (x: number): Level => (x > UNDER_X ? "under" : "surface")
 export const SURFACE: MapFrame = { minX: -150, maxX: 134, minZ: -40, maxZ: 152 };
 /** the grotto sub-level: its own image, never drawn beside the surface (the level toggle picks one) */
 export const UNDER: MapFrame = { minX: 132, maxX: 206, minZ: -40, maxZ: 78 };
-export const frameOf = (l: Level) => (l === "surface" ? SURFACE : UNDER);
+const frameOf = (l: Level) => (l === "surface" ? SURFACE : UNDER);
 
 // ---------------------------------------------------------------- the demo border and the locked routes (world/map/grove.ts)
 export type RouteLock = { id: string; x: number; z: number; label: string; note: string };

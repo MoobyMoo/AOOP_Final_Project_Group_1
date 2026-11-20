@@ -11,7 +11,7 @@ export const REGIONS = ["fur", "face", "suit", "pants", "tie", "feet", "shirt", 
   "cloth", "chain", "mask", "hat", "band", "lens", "leather", "leather2", "banana", "green", "blue", "pink",
   "yellow", "khaki", "wood", "wood2", "glass", "skin2", "vest", "vest2", "nail", "ear", "square", "navy", "leaf"] as const;
 export type Region = (typeof REGIONS)[number];
-export const NREG = 48;
+const NREG = 48;
 const BASE: Record<Region, string> = {
   fur: "#e07a32", face: "#f6c896", suit: "#4d4848", pants: "#3a3838", tie: "#f46a10", feet: "#c4612a",
   shirt: "#f6f2ea", dark: "#3a2420", white: "#ffffff", pupil: "#1c1416", gold: "#e8b84a", mouth: "#5a1f24",

@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { standIn } from "./landmarks";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { KitPiece, MatId, Placed } from "../contracts";
-import { bake, M, mergePieces, kitMaterial } from "./kitutil";
+import { M, mergePieces, kitMaterial } from "./kitutil";
 import { edgeDist, inside, isUnder } from "./grid";
 import { groundHeight, terrainHeight, meshHeight, meshHeightMax, grassColor, turfAt, POOL_Y, GROUND_LOOK } from "./terrain";
 /** the ground's desaturation applied to a tuft colour (linear, luminance kept), so tufts match the turf they grow from */
@@ -25,25 +25,6 @@ import { blob, strip, flushDecals, setDecalSurface, type RGB } from "./decals";
 import { houses } from "./buildings";
 
 export type Builder = (rng: () => number, s: number) => KitPiece[];
-export type KitSource = { palm: Builder; tree: Builder; bush: Builder; fern: Builder; bigLeaf: Builder; banana: Builder; rock: Builder; log: Builder; stump: Builder; caveRock: Builder; mushroom: Builder; caster: Builder };
-
-/** convert an L1 kit Group (meshes with coloured materials) into mergeable pieces */
-export function groupToPieces(g: THREE.Object3D, o: { tall?: boolean; blocks?: boolean; footprint?: number } = {}): KitPiece[] {
-  g.updateMatrixWorld(true);
-  const by = new Map<MatId, THREE.BufferGeometry[]>();
-  g.traverse((c) => {
-    const m = c as THREE.Mesh; if (!m.isMesh || m.name === "ink") return;
-    const mm = (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.MeshStandardMaterial;
-    if (mm.transparent || (mm as unknown as THREE.MeshBasicMaterial).isMeshBasicMaterial && !mm.vertexColors) return;
-    const id: MatId = mm.side === THREE.DoubleSide ? "foliage" : "matte";
-    const col = mm.vertexColors ? null : "#" + mm.color.getHexString();
-    let geo = m.geometry;
-    if (mm.vertexColors && geo.attributes.color) { const gg = (geo.index ? geo.toNonIndexed() : geo.clone()); for (const k of Object.keys(gg.attributes)) if (!["position", "normal", "color"].includes(k)) gg.deleteAttribute(k); gg.applyMatrix4(m.matrixWorld); (by.get(id) ?? by.set(id, []).get(id)!).push(gg); return; }
-    geo = bake(geo, col ?? "#ffffff", m.matrixWorld, !!mm.flatShading);
-    (by.get(id) ?? by.set(id, []).get(id)!).push(geo);
-  });
-  return [...by].map(([mat, geos]) => ({ geo: geos.length === 1 ? geos[0] : mergeGeometries(geos, false)!, mat, footprint: o.footprint ?? 0.4, blocksMove: !!o.blocks, blocksShot: !!o.blocks, tall: !!o.tall }));
-}
 
 // ---------------------------------------------------------------- chunk store
 const CH = 16;
@@ -57,7 +38,7 @@ export type PieceOwner = {
 };
 export const pieceRec = { on: typeof location !== "undefined" && /[?&]glitch\b/.test(location.search), owner: null as PieceOwner | null, list: [] as { o: PieceOwner; geo: THREE.BufferGeometry; m: THREE.Matrix4; mat: MatId; tall: boolean }[] };
 /** add one piece to its chunk at a world transform (y defaults to just under the ground, so bases embed) */
-export function addPiece(p: KitPiece, x: number, z: number, yaw: number, s = 1, y?: number, tilt?: THREE.Quaternion) {
+function addPiece(p: KitPiece, x: number, z: number, yaw: number, s = 1, y?: number, tilt?: THREE.Quaternion) {
   if (tilt) tmpM.compose(tv.set(x, y ?? groundHeight(x, z) - 0.04, z), tq.setFromAxisAngle(UP, yaw).premultiply(tilt), ts.setScalar(s));
   else tmpM.copy(M(x, y ?? groundHeight(x, z) - 0.04, z, 0, yaw, 0, s));
   const geo = p.geo.clone().applyMatrix4(tmpM);
@@ -167,7 +148,7 @@ const SOFT: Record<string, [number, number]> = {
   driftwood: [0.75, 0.3], mushroom: [0.3, 0.3], audit: [0.3, 0.2], bomber_debris_a: [1.0, 0.8], bomber_debris_b: [0.9, 0.8], bomber_debris_c: [0.9, 0.8],
 };
 /** multipliers at full strength: trampled soil, soot, an oily stain */
-export const SOIL: RGB = [0.34, 0.44, 0.38], SOOT: RGB = [0.05, 0.07, 0.08], STAIN: RGB = [0.16, 0.2, 0.19];
+const SOIL: RGB = [0.34, 0.44, 0.38], SOOT: RGB = [0.05, 0.07, 0.08], STAIN: RGB = [0.16, 0.2, 0.19];
 /** how far a contact shade reaches past a footprint of half size r: it is darkest on the contact line itself, where
  *  the PCF shadow leaves a lit collar, and fades out over about half a metre */
 // contact shade reach past the footprint: ~1.15-1.35x (G1 council r2: the 2x halos read as dark rings even on the sunlit side)

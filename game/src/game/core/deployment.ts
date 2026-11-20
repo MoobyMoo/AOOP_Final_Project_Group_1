@@ -36,7 +36,7 @@ export type DestinationDef = {
 /** netWorth = a rich-list title index (core/networth.ts TITLES): the destination opens once your net worth reaches it */
 export type Prereq = { unlock: string; reason: string } | { item: string; reason: string } | { netWorth: number; reason: string };
 export const prereqMet = (p: Prereq, save: SaveV1) => "unlock" in p ? unlocked(save, p.unlock) : "netWorth" in p ? title(save) >= p.netWorth : homeItems(save).some((inst) => itemType(inst) === p.item);
-export const SAFE_RADIUS = 12;
+const SAFE_RADIUS = 12;
 const facePlantation = (x: number, z: number) => Math.atan2(4 - x, 21 - z); // yaw toward the Old Plantation's yard
 /** where each destination drops you: the level ledger's explicit points (world/map/level.ts ENTRIES) */
 export const ENTRY_POINTS: EntryPoint[] = ENTRIES.map((e) => ({

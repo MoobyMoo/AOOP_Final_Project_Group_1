@@ -19,9 +19,9 @@ import { countItems, takeUnits, insertStack } from "../loot/stacks";
 import { startInteractions, updateInteractions, setOnExtract } from "../world/interact";
 import { createRig } from "../actors/rig";
 import { createKingpin, createGunFx } from "../combat/kingpin";
-import { KINGPIN, KINGPIN_HANDLING, PLAYER } from "../combat/weapons";
+import { PLAYER } from "../combat/weapons";
 import { HS, resetHandling } from "../combat/handling";
-import { GUN, refreshGun } from "../combat/gunstats";
+import { GUN } from "../combat/gunstats";
 import { loadForRaid, mountActiveGun } from "../combat/arsenal";
 import { updateLaser } from "../combat/laser";
 import { tuneObject } from "./tune";
@@ -44,7 +44,6 @@ import { bossWarmKit } from "../ai/bossfight";
 import { updateCampfires } from "../render/campfire";
 import { buildMinimap, updateMinimap, resetTrail, recordTrail } from "../ui/mapview";
 import { botTelemetry } from "./bot";
-import { visualGear } from "../loot/equipment";
 import { inventoryFill } from "../loot/inventory-metrics";
 import { refreshEquipment, restoreBoundKit } from "../loot/equipment-actions";
 import { pickEntry, type SpawnPick } from "./deployment";
@@ -63,13 +62,13 @@ import { setRaidMap, type MapId } from '../ai/encounters';
 
 const QS = new URLSearchParams(location.search);
 /** ?seed= is the world seed: map scatter, crate sockets and patrol set all derive from it (the bot has ?botseed=) */
-export const WORLD_SEED = Number.isFinite(Number(QS.get("seed"))) && QS.has("seed") ? Number(QS.get("seed")) >>> 0 : 4242;
+const WORLD_SEED = Number.isFinite(Number(QS.get("seed"))) && QS.has("seed") ? Number(QS.get("seed")) >>> 0 : 4242;
 export const raidScene = new THREE.Scene();
 /** the raid camera (?tune "camera"): angles in degrees, distance in u, FOV landscape / portrait. Follow: the focus
  *  eases toward hero + lead at `follow` /s (`followFiring` while the trigger was pulled in the last 0.2 s, Duckov's
  *  1.5-vs-12 slow-down when shooting), lead = `lead` x the hero-to-aim distance (capped at leadMax u) scaled by the
  *  gun's ADS lead factor (Duckov GameCamera: aimOffsetDistanceFactor and maxAimOffset both x ADSAimDistanceFactor). */
-export const CAMERA = tuneObject("camera", {
+const CAMERA = tuneObject("camera", {
   pitch: Number(QS.get("pitch") ?? 55), yaw: Number(QS.get("yaw") ?? -30), dist: Number(QS.get("dist") ?? 40), fov: 24, fovPortrait: 34,
   lead: 0.22, leadMax: 10, follow: 12, followFiring: 1.5, heightFollow: 2.2, // follow rates = Duckov (research/duckov-re/BALANCE_RANGES.md top 10)
 }, {
@@ -132,8 +131,7 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   // heals bought at home come along (up to 3)
   const outbound = structuredClone(G.save);
   for (const h of ["firstaid", "smoothie", "bandage"]) {
-    let index = -1;
-    while (countItems(G.pack) < 3 && (index = outbound.reserved.findIndex((inst) => itemType(inst) === h)) >= 0)
+    while (countItems(G.pack) < 3 && outbound.reserved.some((inst) => itemType(inst) === h))
       insertStack(G.pack, takeUnits(outbound.reserved, h, 1)[0]);
   }
   G.save = beginRaid(outbound, randomId(), G.pack, G.gear);
@@ -205,7 +203,7 @@ let bonkT = 0;
  *  the pouch comes home), so quitting can never be a free extract */
 export function quitRaid() { if (G.scene === "raid") finish("bonked", 0, "quit"); }
 /** last frame's camera lead and focus (capture tools measure the ADS push from these) */
-export const camLead = new THREE.Vector3(), camFocus = new THREE.Vector3();
+const camLead = new THREE.Vector3(), camFocus = new THREE.Vector3();
 /** Moo 2026-11-15: guns were way too big; Duckov-like proportions put a pistol at ~1/4 of the character's height */
 const GUN_SCALE = 0.65;
 /** the long-gun hold handed to the rig (actors/rig.ts LONG_HOLD), filled from the gun view each frame */

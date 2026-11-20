@@ -4,7 +4,6 @@
   "0a8bc2fe50cf g15/council.mjs g15/trackc.mjs",
   "0ad05f60c1f9 hudcheck.mjs screens6.mjs",
   "0bbdf7430c47 g15/council.mjs g15/trackc.mjs",
-  "0c2af61739af economytest.mjs questtest.mjs",
   "13e992503818 game/dev/glitch.ts game/dev/glitch.ts",
   "1485321e298b botrun.mjs botrun.mjs",
   "1485321e298b botrun.mjs botrun.mjs",
@@ -13,6 +12,7 @@
   "162ae045edae game/dev/levelhooks.ts game/dev/levelhooks.ts",
   "1c0d7366bed6 swimshots.mjs wiredshots.mjs",
   "21edc8173ba6 perf/journey.mjs perf/scenes.mjs",
+  "22a992e70ef5 economytest.mjs factorycheck.mjs",
   "247615bf89e9 factions-bot.mjs factions-input.mjs",
   "259ce46f49aa game/world/map/level.ts game/world/map/level.ts",
   "2729755909dc questtest.mjs teasershots.mjs",
@@ -23,6 +23,7 @@
   "3314d84a0fa4 bossshots.mjs wiredshots.mjs",
   "36a372cf3879 arsenalshots.mjs gunfeel.mjs",
   "3726ca5e75ed botrun.mjs botrun.mjs",
+  "3a6c9a577d48 game/dev/glitch.ts game/world/map/seal.ts",
   "3eac727ffaf0 hudcheck.mjs screens6.mjs",
   "3f0c785b2f9c bossshots.mjs swimshots.mjs",
   "3f0c785b2f9c bossshots.mjs wiredshots.mjs",
@@ -72,7 +73,7 @@
   "bebbb5da3acd bossshots.mjs swimshots.mjs",
   "c01f7d86ed6e blender/build/check_pieces.mjs blender/factions/check_glb.mjs",
   "c0fcf2c483b3 game/dev/glitch.ts game/world/grid.ts",
-  "c0fcf2c483b3 game/dev/glitch.ts game/world/map/seal.ts",
+  "c581d55bb6ae economytest.mjs questtest.mjs",
   "c8882ac5d77d game/world/build_review.ts game/world/house_review.ts",
   "c9fe3c264542 blender/factions/check_glb.mjs blender/factory/check_glb.mjs",
   "c9fe3c264542 blender/factions/check_glb.mjs blender/plants/check_glb.mjs",
@@ -94,6 +95,5 @@
   "f16d98a35638 g15/council.mjs g15/trackc.mjs",
   "fa43febafe0f blender/factions/check_glb.mjs blender/guns/check_guns.mjs",
   "fcda9eac9346 economytest.mjs tutorialtest.mjs",
-  "fe6fbfc6a056 game/combat/gunmodels.ts game/combat/kingpin.ts",
-  "fff5bdd7c97f economytest.mjs factorycheck.mjs"
+  "fe6fbfc6a056 game/combat/gunmodels.ts game/combat/kingpin.ts"
 ]

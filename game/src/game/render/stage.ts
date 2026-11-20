@@ -7,7 +7,7 @@ import * as THREE from "three";
 import {
   EffectComposer, RenderPass, EffectPass, BloomEffect, SMAAEffect, VignetteEffect, ToneMappingEffect, ToneMappingMode,
 } from "postprocessing";
-import { U, inkU } from "./shading";
+import { U } from "./shading";
 import { gpu, PERF_ON } from "../core/perf";
 import { preCull, postCull } from "./cull";
 import { gfx, onGfx } from "./graphics";
@@ -236,7 +236,6 @@ export class Stage {
     this.renderer.setPixelRatio(this.pixelRatio());
     this.renderer.setSize(innerWidth, innerHeight, false);
     this.composer.setSize(innerWidth, innerHeight);
-    inkU.uRes.value.set(innerWidth, innerHeight);
     this.camera.aspect = innerWidth / innerHeight;
     this.camera.fov = 0;
     this.setFov(this.fovLand, this.fovPortrait, this.fovScale);

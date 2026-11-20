@@ -19,7 +19,7 @@ export type FacilityId = "bench" | "shelf" | "trophy" | "med" | "stash" | "gener
   | "ripen" | "bottler" | "scrappress" | "coupon"; // factory lines (home/factory.ts; Progression v0.2)
 /** the stations people bring with them when they move in: fixed alcoves */
 export type AlcoveId = "fence" | "sal" | "radio";
-export type StarterId = "pod" | "board" | "locker" | "blueprints" | "armchair";
+type StarterId = "pod" | "board" | "locker" | "blueprints" | "armchair";
 /** what E does at a facility (home/bunker.ts open()) */
 export type StationId = "sell" | "bench" | "sal" | "trophies" | "med" | "stash" | "shelf" | "generator" | "press"
   | "deploy" | "locker" | "blueprints" | "radio" | "talk" | "line" | "barney" | "look" | "market" | "mirror";

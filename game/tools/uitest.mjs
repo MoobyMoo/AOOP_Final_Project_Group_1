@@ -101,7 +101,6 @@ async function run(w, h) {
   // ---- Ctrl-drag splits an ammo stack
   await task("ctrl-drag splits a stack of rounds", async () => {
     await G(() => {
-      const g = window.__G;
       window.__ui.clearPack();
       window.__ui.crate("ammo", ["ammo45", "bandage~3"]);
     }); // the tin rolls every caliber now: make sure a .45 stack is in it

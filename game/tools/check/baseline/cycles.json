@@ -2909,7 +2909,7 @@
         ]
       },
       {
-        "name": "src/game/loot/equipment.ts",
+        "name": "src/game/combat/guns.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -4651,102 +4651,6 @@
       },
       {
         "name": "src/game/combat/surface.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "src/game/combat/weapons.ts",
-    "to": "src/game/combat/guns.ts",
-    "unresolvedTo": "./guns",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular"
-    },
-    "cycle": [
-      {
-        "name": "src/game/combat/guns.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "src/game/contracts.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "src/game/core/settlement.ts",
-        "dependencyTypes": [
-          "local",
-          "type-import"
-        ]
-      },
-      {
-        "name": "src/game/home/factory.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "src/game/loot/tables.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "src/game/world/layout.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "src/game/world/map/grove.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "src/game/world/map/build.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "src/game/world/map/types.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "src/game/ai/factions.ts",
-        "dependencyTypes": [
-          "local",
-          "type-import"
-        ]
-      },
-      {
-        "name": "src/game/combat/weapons.ts",
         "dependencyTypes": [
           "local",
           "import"

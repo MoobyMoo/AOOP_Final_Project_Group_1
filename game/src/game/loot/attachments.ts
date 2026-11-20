@@ -17,12 +17,7 @@ export type GunStat =
   | "mag" | "reload"                 // magazine capacity (rounds); reload time (s)
   | "critMult"                       // crit damage multiplier
   | "moveSpeed";                     // walk and run speed multiplier while the gun is out, base 1
-export const STAT_DUCKOV: Record<GunStat, string> = {
-  scatterHip: "ScatterFactor", scatterAds: "ScatterFactorADS", recoverAds: "ScatterRecoverADS", recoilV: "RecoilScaleV", recoilH: "RecoilScaleH",
-  adsTime: "ADSTime", adsDist: "ADSAimDistanceFactor", range: "BulletDistance", bulletSpeed: "BulletSpeed", noise: "SoundRange",
-  mag: "Capacity", reload: "ReloadTime", critMult: "CritDamageFactor", moveSpeed: "MoveSpeedMultiplier",
-};
-export type ModType = "add" | "percent" | "multiply";
+type ModType = "add" | "percent" | "multiply";
 export type Modifier = { stat: GunStat; type: ModType; value: number };
 /** duckov = the live Duckov item whose modifiers this one carries (POLISH_FINDINGS "Attachments", the catalog) */
 export type AttachmentDef = { id: string; slot: AttSlot; name: string; rarity: Rarity; value: number; weight: number; icon: string; mods: Modifier[]; blurb: string; duckov: string };
@@ -164,7 +159,7 @@ export function statLines(id: string, magBase = 8): StatLine[] {
 /** inside a pool, attachments weigh by tier (Duckov rolls a quality first; its live parts are 29 / 40 / 18 at
  *  quality 2 / 3 / 4, and the better qualities roll less often). Ours: q2 fine 3, q3 uncommon 1.2, q4 rare 0.4 (the
  *  same weights as before the re-tier, which moved each part to its Duckov quality's key) */
-export const ATT_RARITY_WEIGHT: Record<Rarity, number> = { junk: 8, common: 6, fine: 3, uncommon: 1.2, rare: 0.4, epic: 0.15, legendary: 0.05 };
+const ATT_RARITY_WEIGHT: Record<Rarity, number> = { junk: 8, common: 6, fine: 3, uncommon: 1.2, rare: 0.4, epic: 0.15, legendary: 0.05 };
 /** the pool scale that makes attachments `share` of the rolls in a pool whose other weights sum to `others` */
 export function attachmentShare(share: number, others: number): number {
   const total = Object.values(ATTACHMENTS).reduce((sum, a) => sum + ATT_RARITY_WEIGHT[a.rarity], 0);

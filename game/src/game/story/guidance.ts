@@ -32,7 +32,7 @@ import {
 } from "./guidance-data";
 import { buildBlocker, buildCue, freeRide, shortName, wayOut, type BuildAsk, type Routes } from "./guidance-build";
 
-export { GIVER, type Cue, type Guidance, type GuideCtx } from "./guidance-data";
+export { GIVER, type Guidance, type GuideCtx } from "./guidance-data";
 
 const firstOpen = (save: SaveV1, q: QuestDef, items: readonly string[]) =>
   q.tasks.findIndex((_, i) => !taskProgress(save, q, i, items).ok);

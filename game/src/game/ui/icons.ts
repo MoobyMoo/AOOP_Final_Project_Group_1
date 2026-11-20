@@ -4,7 +4,7 @@
 // Built from the Blender models in tools/items/; the ids are the short loot ids (ui/itemicon.ts maps the table ids
 // to them), the wearable ids in actors/wearables.ts, and the typed containers (kit_build.ts container(type)).
 // tools/items/compose.py fails if this list and the rendered set drift apart.
-export const ICON_IDS: string[] = [
+const ICON_IDS: string[] = [
   // loot
   "bunch", "coconut", "rope", "plank", "golden", "honey", "gear", "spring", "boomerang", "mango", "compass", "idol",
   "smoothie", "bandage", "firstaid", "ammo", "key", "extmag", "radio_key",

@@ -32,14 +32,14 @@ export function classify(gpu: string, benchMs: number | null): Detected {
   return { tier, gpu, benchMs: ms, why: `name says ${byName}, fill test ${test} says ${byBench}` };
 }
 
-export function gpuName(r: THREE.WebGLRenderer) {
+function gpuName(r: THREE.WebGLRenderer) {
   const gl = r.getContext();
   const d = gl.getExtension("WEBGL_debug_renderer_info");
   return String(d ? gl.getParameter(d.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
 }
 
 /** a fragment-heavy full-screen pass into a 720p target, 12 times, timed to a readback; null if it can't run */
-export function benchGpu(r: THREE.WebGLRenderer): number | null {
+function benchGpu(r: THREE.WebGLRenderer): number | null {
   const rt = new THREE.WebGLRenderTarget(BENCH_W, BENCH_H, { depthBuffer: false });
   const mat = new THREE.ShaderMaterial({
     uniforms: { t: { value: 0 } },
@@ -78,7 +78,7 @@ export function benchGpu(r: THREE.WebGLRenderer): number | null {
   }
 }
 
-export function detect(r: THREE.WebGLRenderer): Detected {
+function detect(r: THREE.WebGLRenderer): Detected {
   return classify(gpuName(r), benchGpu(r));
 }
 

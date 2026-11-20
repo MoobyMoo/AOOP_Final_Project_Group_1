@@ -20,7 +20,7 @@ import { credit, debit, econ, type GambleResult } from "./wallet";
 import { unlocked } from "./quests";
 
 // ---------------------------------------------------------------- Sal's wagers
-export type WagerFacts = { extracted: boolean; value: number; feats: readonly string[]; kept: readonly string[] };
+type WagerFacts = { extracted: boolean; value: number; feats: readonly string[]; kept: readonly string[] };
 /** unlock = a job key the wager needs first (Partner's Line opens with Sal's "A Hedge Is Not a Betrayal") */
 export type WagerDef = { id: string; text: string; short: string; odds: number; judge: (f: WagerFacts) => boolean; unlock?: string };
 export const WAGERS: readonly WagerDef[] = [
@@ -64,7 +64,7 @@ export function judgeWager(save: SaveV1, record: Settlement, feats: readonly str
 
 // ---------------------------------------------------------------- Double or Nothing
 export type Game = "coin" | "wheel";
-export const COIN_EDGE = 0.02, WHEEL_POCKETS = 37; // one green pocket: the Fence's
+const COIN_EDGE = 0.02, WHEEL_POCKETS = 37; // one green pocket: the Fence's
 /** the chance shown on screen and used by the roll */
 export const winChance = (game: Game) => game === "coin" ? (1 - COIN_EDGE) / 2 : 18 / WHEEL_POCKETS;
 export const oddsLabel = (game: Game) => `${(winChance(game) * 100).toFixed(game === "coin" ? 0 : 1)}% to win`;

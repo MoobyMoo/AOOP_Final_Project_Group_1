@@ -1,7 +1,7 @@
 import { itemType } from "../loot/instances";
 
 export type ExitId = "hatch" | "raft" | "tunnel" | "boat";
-export type ExitRequirement = { kind: "item"; item: string; consume: boolean } | { kind: "boss"; flag: string } | { kind: "timed"; from: number; until: number };
+type ExitRequirement = { kind: "item"; item: string; consume: boolean } | { kind: "boss"; flag: string } | { kind: "timed"; from: number; until: number };
 export type ExitDef = { id: ExitId; dwellSeconds: number; requirements: ExitRequirement[]; interruptOnDamage: boolean };
 export const EXIT_DEFS: Record<ExitId, ExitDef> = {
   hatch: { id: "hatch", dwellSeconds: 5, requirements: [], interruptOnDamage: false },

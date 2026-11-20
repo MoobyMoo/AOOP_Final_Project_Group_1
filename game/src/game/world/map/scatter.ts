@@ -50,7 +50,10 @@ export function makeScatter(seed: number, houses: Footprint[]): Placed[] {
     const cs = collidersFor(p.k, p.o) ?? [], s = p.s ?? 1, cy = Math.cos(p.yaw ?? 0), sy = Math.sin(p.yaw ?? 0);
     stamp(p.x, p.z, 0.7, 2);
     for (const c of cs) {
-      if (c.t === "circle") stamp(p.x + (c.x * cy + c.z * sy) * s, p.z + (-c.x * sy + c.z * cy) * s, c.r * s + 0.2, 2), stamp(p.x + (c.x * cy + c.z * sy) * s, p.z + (-c.x * sy + c.z * cy) * s, c.r * s + 1.5, 1);
+      if (c.t === "circle") {
+        stamp(p.x + (c.x * cy + c.z * sy) * s, p.z + (-c.x * sy + c.z * cy) * s, c.r * s + 0.2, 2);
+        stamp(p.x + (c.x * cy + c.z * sy) * s, p.z + (-c.x * sy + c.z * cy) * s, c.r * s + 1.5, 1);
+      }
       else { // boxes and segments: stamp along the long axis
         const b = c.t === "box" ? { x: c.x, z: c.z, hx: c.w / 2, hz: c.d / 2, yaw: c.yaw ?? 0 } : { x: (c.ax + c.bx) / 2, z: (c.az + c.bz) / 2, hx: c.thick / 2, hz: Math.hypot(c.bx - c.ax, c.bz - c.az) / 2, yaw: Math.atan2(c.bx - c.ax, c.bz - c.az) };
         const long = Math.max(b.hx, b.hz), short = Math.min(b.hx, b.hz), ax = b.hz >= b.hx ? Math.sin(b.yaw) : Math.cos(b.yaw), az = b.hz >= b.hx ? Math.cos(b.yaw) : -Math.sin(b.yaw);

@@ -11,7 +11,7 @@ export function healingValue(inst: string): number {
 /** what a pinned station plan still needs counts for this much over an item's value when the pacing bot picks what to
  *  carry: a player chasing a plan picks up the wrench-marked planks over a slightly pricier find
  *  (research/look/vault/PROGRESSION.md; the heal reserve above uses 1000 the same way) */
-export const PLAN_BONUS = 500;
+const PLAN_BONUS = 500;
 /** the plan bonus for an item: while the pack holds fewer of its type than the plan still needs (an item already in
  *  the pack keeps it while the count is within the need) */
 export function planBonus(inst: string, pack: readonly string[], needs: Readonly<Record<string, number>>): number {

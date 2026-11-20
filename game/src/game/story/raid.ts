@@ -75,7 +75,6 @@ let stock: Record<string, number> = {};
 
 /** where this raid was deployed to (main.ts, from the departure request) */
 export const setRaidDestination = (id: string) => { dest = id; };
-export const raidDestination = () => dest;
 export const storyPanelOpen = () => !!panel;
 
 // ---------------------------------------------------------------- what turns up where
@@ -250,7 +249,7 @@ function notify(list: QuestNotice[]) {
   trackT = 0;
 }
 /** a note was clicked in the loot or Tab screen (lootHooks.read) */
-export function readNote(inst: string) {
+function readNote(inst: string) {
   const type = READS_AS[itemType(inst)] ?? itemType(inst), first = !qs(G.save).notes.includes(type);
   const list = questEvent(G.save, { t: "note", note: type });
   // a note that gives away a hiding place marks it on your map (and the cache is there from the next raid)

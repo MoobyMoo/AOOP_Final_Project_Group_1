@@ -24,7 +24,7 @@ import { kitMaterial } from "../world/kitutil";
 import { AREA } from "./facilities";
 
 const MATS = new Map<string, THREE.Material>();
-export function vaultMat(id: string): THREE.Material {
+function vaultMat(id: string): THREE.Material {
   let m = MATS.get(id);
   if (m) return m;
   if (id === "emissive") m = kitMaterial("emissive");
@@ -95,18 +95,18 @@ export function vaultModelSplit(name: string, keep: (x: number) => boolean, keep
 }
 
 // ---------------------------------------------------------------- the room shell
-export const X0 = AREA.minX - 0.5, X1 = AREA.maxX + 0.5, Z0 = AREA.minZ - 0.5, Z1 = AREA.maxZ + 0.5;
+const X0 = AREA.minX - 0.5, X1 = AREA.maxX + 0.5, Z0 = AREA.minZ - 0.5, Z1 = AREA.maxZ + 0.5;
 /** the back (north) wall from x = X0 east, and the side (east) wall from z = Z0 south: W wall 2 m, P pilaster 1 m,
  *  D the round door's 4 m bay. Each adds up to the room: 33 m and 25 m. */
 const NORTH = "WWPWWPWWWPWWPDPWWW", EAST = "PWWWPWWPWWPWWWP";
 const LEN = { W: 2, P: 1, D: 4 }, PIECE = { W: "vault_wall", P: "vault_pilaster", D: "vault_door_round" };
 /** sconces hang on pilasters: [x or z along the wall, lamp bank] */
 export const SCONCES_N: [number, number][] = [[-12, 1], [-7, 0], [5, 0], [10, 1]], SCONCES_E: [number, number][] = [[-5, 1], [0, 0], [5, 1]];
-export const SCONCE_Y = 2.5;
-export type Placed = { name: string; x: number; z: number; q: number; sx: number };
+const SCONCE_Y = 2.5;
+type Placed = { name: string; x: number; z: number; q: number; sx: number };
 /** every static piece of the shell: [asset, x, z, quarter turns about y, scale along its length].
  *  tools/blender/build/vault_review.py vault_layout() is the same list (the review mock). */
-export function shellLayout(): Placed[] {
+function shellLayout(): Placed[] {
   const out: Placed[] = [], put = (name: string, x: number, z: number, q = 0, sx = 1) => out.push({ name, x, z, q, sx });
   // floor: a green marble band round the room (one cell wide), a cream checker inside it. The field is 31 x 23
   // cells, so the 2 x 2 modules leave one strip of halves along the east and south sides.

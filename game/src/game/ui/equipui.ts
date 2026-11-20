@@ -36,7 +36,7 @@ export function condition(inst: string | null | undefined): number | null {
   return (parseInst(inst)?.dur ?? 100) / 100;
 }
 /** armor and carry totals for the summary row */
-export function gearSummary(gear: Gear) {
+function gearSummary(gear: Gear) {
   const s = gearStats(gear), limit = PLAYER.maxWeight + 4 * G.save.upgrades.pack + s.maxWeight;
   return { head: s.headArmor, body: s.bodyArmor, limit, hearing: s.hearing };
 }

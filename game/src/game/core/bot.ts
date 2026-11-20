@@ -107,6 +107,7 @@ type SupplyStock = { rounds: number; healing: number; money: number; freeSlots: 
 type SupplyPrices = { ammo8: number; smoothie: number };
 type SupplyAction = 'buyAmmo' | 'buySmoothie';
 
+/** @public tools/botrun.mjs calls it from a bundle of this module */
 export function preparedResupply(stock: SupplyStock, prices: SupplyPrices): SupplyAction[] {
   const plan: ('buyAmmo' | 'buySmoothie')[] = [];
   let money = stock.money;

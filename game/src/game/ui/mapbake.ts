@@ -17,7 +17,7 @@
 import * as THREE from "three";
 import { G } from "../core/state";
 import { CUT } from "../render/cutout";
-import { U, inkU } from "../render/shading";
+import { U } from "../render/shading";
 import { exits } from "../world/props";
 import { roadLayer, crownLayer } from "./maplayers";
 import { cutout, blueprint, type Closed, type MapShape } from "./mapshape";
@@ -92,7 +92,7 @@ function capture(scene: THREE.Scene, f: MapFrame, w: number, h: number): HTMLCan
   // Soft light: every light at zero but the hemisphere (white sky, warm grey ground). Lights, fog and shadow maps keep
   // their configuration (only intensities, colours and the fog range change), so the capture compiles the same
   // shader variants the game draws with: the bake warms the game's programs instead of compiling a second set.
-  const saved = { bg: scene.background, rim: U.uRimColor.value.clone(), cut: CUT.uCutOn.value, res: inkU.uRes.value.clone(), autoClear: r.autoClear };
+  const saved = { bg: scene.background, rim: U.uRimColor.value.clone(), cut: CUT.uCutOn.value, autoClear: r.autoClear };
   const lights: { l: THREE.Light; i: number; c: THREE.Color; g?: THREE.Color }[] = [];
   let flat: THREE.HemisphereLight | null = null;
   scene.traverse((o) => {
@@ -116,7 +116,7 @@ function capture(scene: THREE.Scene, f: MapFrame, w: number, h: number): HTMLCan
   const layers = [...roadLayer(f), ...crownLayer()];
   for (const o of layers) scene.add(o);
   scene.background = new THREE.Color("#2d6a78");
-  U.uRimColor.value.set(0, 0, 0); CUT.uCutOn.value = 0; inkU.uRes.value.set(w, h); r.autoClear = true;
+  U.uRimColor.value.set(0, 0, 0); CUT.uCutOn.value = 0; r.autoClear = true;
   const prevTarget = r.getRenderTarget(), prevClear = r.getClearAlpha(), cc = new THREE.Color(); r.getClearColor(cc);
   r.setClearColor("#2d6a78", 1);
   r.setRenderTarget(rt); r.clear(); r.render(scene, cam);
@@ -130,7 +130,7 @@ function capture(scene: THREE.Scene, f: MapFrame, w: number, h: number): HTMLCan
   amb?.removeFromParent(); for (const q of lights) { q.l.intensity = q.i; q.l.color.copy(q.c); if (q.g) (q.l as THREE.HemisphereLight).groundColor.copy(q.g); }
   for (const [m, mat] of swapped) m.material = mat; for (const o of hidden) o.visible = true; wm.dispose();
   if (fog && fogR) { fog.near = fogR[0]; fog.far = fogR[1]; }
-  scene.background = saved.bg; U.uRimColor.value.copy(saved.rim); CUT.uCutOn.value = saved.cut; inkU.uRes.value.copy(saved.res);
+  scene.background = saved.bg; U.uRimColor.value.copy(saved.rim); CUT.uCutOn.value = saved.cut;
   // the map pass into an 8-bit target, read back once
   const out = new THREE.WebGLRenderTarget(w, h, { type: THREE.UnsignedByteType });
   const post = new THREE.ShaderMaterial({ vertexShader: POST_VS, fragmentShader: POST_FS, depthTest: false, depthWrite: false,

@@ -33,7 +33,7 @@ const ARENA = {
   tumble: { x: 7, z: 4 },
 } as const;
 
-export type BreakableKind = "sandbag" | "drum" | "crate";
+type BreakableKind = "sandbag" | "drum" | "crate";
 export type Breakable = {
   kind: BreakableKind;
   obj: THREE.Object3D;
@@ -43,7 +43,7 @@ export type Breakable = {
   r: number;
   puddle?: { x: number; z: number; r: number };
 };
-export type Flying = { obj: THREE.Object3D; shadow: THREE.Mesh; from: THREE.Vector3; to: BossPoint; t: number };
+type Flying = { obj: THREE.Object3D; shadow: THREE.Mesh; from: THREE.Vector3; to: BossPoint; t: number };
 export type Arena = { breakables: Breakable[]; flying: Flying[]; held: THREE.Object3D | null };
 
 const shadowTex = makeShadowTexture();

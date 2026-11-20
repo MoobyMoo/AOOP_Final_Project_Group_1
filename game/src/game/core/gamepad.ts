@@ -6,7 +6,7 @@
 // zone is a slow walk rather than a jump. Triggers count as pressed past 0.35 and released under 0.2 (hysteresis, so
 // a half-pulled trigger doesn't chatter).
 export type Stick = { x: number; y: number; m: number };
-export const PAD_BUTTONS = 17;
+const PAD_BUTTONS = 17;
 const OUTER = 0.95;
 const TRIGGER_ON = 0.35, TRIGGER_OFF = 0.2, BUTTON_ON = 0.5;
 /** a stick tilt that counts as "the player picked up the pad" (well past any dead zone, so drift never switches) */

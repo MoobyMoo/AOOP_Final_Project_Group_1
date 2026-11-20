@@ -4,7 +4,7 @@
 //   skilled  - reads telegraphs, walks or dashes out of the area, baits charges into props, punishes stuns, clears the
 //              escorts and Hired Guns, heals in safe windows, aims for heads with human tracking lag and wobble
 //   facetank - stands its ground, sprays centre mass, never dodges, heals under 35%
-window.__makeBossCtl = (kind, opts) => {
+window.__makeBossCtl = (kind) => {
   const g = window.__g,
     G = g.G,
     B = g.bossConst,

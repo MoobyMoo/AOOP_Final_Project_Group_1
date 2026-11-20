@@ -1,6 +1,5 @@
 // Map v3 data types (G1-22). A map is placed kit instances + zones + roads + a boundary + gameplay sockets.
 // Zones and roads never decide walkability: open ground is the default and placed things block you.
-import type { Placed } from "../../contracts";
 
 export type Ground = "grass" | "sand" | "dirt" | "stone" | "cave" | "plank" | "mud";
 export type Pt = [number, number];
@@ -25,7 +24,6 @@ export type Portal = { id: string; a: { x: number; z: number }; b: { x: number; 
 export type CrateSocket = { x: number; z: number; tier: "wood" | "green" | "gold"; fixed?: "key" | "vault" | "sleeper" | "secret" | "radio"; y?: number; in?: string };
 export type SpawnKind = "wild" | "bandit" | "brute" | "sleeper";
 export type Spawn = { kind: SpawnKind; x: number; z: number; group?: string; tag?: "lemon" | 'plantation-foreman' | 'foreman-escort-0' | 'foreman-escort-1'; /** an item this one carries and drops when bonked (a key) */ carry?: string; faction?: import('../../ai/factions').Faction; gun?: string };
-export type { Placed };
 /** a point, possibly with extra fields after x and z */
 export type PtLike = readonly [number, number, ...unknown[]];
 
@@ -33,7 +31,6 @@ export function segDist(x: number, z: number, ax: number, az: number, bx: number
   const abx = bx - ax, abz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * abx + (z - az) * abz) / (abx * abx + abz * abz || 1)));
   return Math.hypot(x - ax - abx * t, z - az - abz * t);
 }
-export function polyDist(pts: readonly PtLike[], x: number, z: number) { let d = 1e9; for (let i = 0; i < pts.length - 1; i++) d = Math.min(d, segDist(x, z, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1])); return d; }
 export function inPoly(pts: readonly PtLike[], x: number, z: number) {
   let c = false;
   for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const xi = pts[i][0], zi = pts[i][1], xj = pts[j][0], zj = pts[j][1]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c; }

@@ -48,7 +48,7 @@ export function showTray(o: THREE.Object3D, batches: number) {
 }
 /** where the gambling props sit on the Fence's counter, in his model's space (the marble top is at y 1.07): the wheel
  *  at the right end between the bell and the lamp, the coin flat under the scales' right pan */
-export const FENCE_PROPS = { wheel: [1.42, 1.07, 0.22], coin: [-0.98, 1.095, 0.3] } as const;
+const FENCE_PROPS = { wheel: [1.42, 1.07, 0.22], coin: [-0.98, 1.095, 0.3] } as const;
 /** the Fence's gambling props on his counter: the roulette wheel and his big coin, parented to his window. Throws if
  *  the vault kit is not loaded (home/basebuild.ts catches it with the rest of the facility). */
 export function fenceProps(): THREE.Group {

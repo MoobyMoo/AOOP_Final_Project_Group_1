@@ -12,7 +12,6 @@ import { doorPrompt, useDoor } from "./buildings";
 import { sfx } from "../core/audio";
 import { hud } from "../ui/hud";
 import { nearestCrate, addSupplyCrate } from "../loot/raidloot";
-import { rollCrate } from "../loot/tables";
 import * as K from "./kit_build";
 import { mergePieces } from "./kitutil";
 
@@ -29,7 +28,7 @@ export function startInteractions() {
   drop?.smoke?.removeFromParent(); drop?.gondola?.removeFromParent();
   const at = SUPPLY_DROPS[Math.floor(G.rng() * SUPPLY_DROPS.length)]; drop = { t: 90 + G.rng() * 60, at, done: false };
 }
-export function fadeTo(f: () => void) {
+function fadeTo(f: () => void) {
   let d = document.querySelector(".fade") as HTMLDivElement; if (!d) { d = document.createElement("div"); d.className = "fade"; document.body.appendChild(d); }
   fading = true; d.classList.add("on"); setTimeout(() => { f(); setTimeout(() => { d.classList.remove("on"); fading = false; }, 120); }, 380);
 }

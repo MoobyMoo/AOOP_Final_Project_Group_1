@@ -13,7 +13,7 @@ import { fbm } from "./noise";
 import { patch } from "../render/shading";
 import { groundDetail, DETAIL_MEAN } from "./groundtex";
 
-export const GROUND_C: Record<Ground | "jungle" | "wet" | "rock", THREE.Color> = {
+const GROUND_C: Record<Ground | "jungle" | "wet" | "rock", THREE.Color> = {
   grass: new THREE.Color("#86a64e"), sand: new THREE.Color("#dcc08a"), dirt: new THREE.Color("#ceb47f"), stone: new THREE.Color("#c4ab84"),
   cave: new THREE.Color("#6f6458"), plank: new THREE.Color("#b08f62"), mud: new THREE.Color("#7c7f58"), jungle: new THREE.Color("#5e7d3e"), wet: new THREE.Color("#b89c6a"), rock: new THREE.Color("#9d8f7a"),
 };
@@ -188,7 +188,7 @@ export const SEA_Y = -0.32;
 /** how far past the waterline the shelf runs (u) */
 export const SHELF = 4.6;
 /** the shelf's floor: 0.54 u of water, wading */
-export const SHELF_Y = -0.86;
+const SHELF_Y = -0.86;
 /** the floor past the drop */
 export const DEEP_Y = -2.1;
 /** how steeply the shelf falls from the waterline (u down per u out) and how wide the drop is (u) */
@@ -369,13 +369,13 @@ function coastDist(x: number, z: number, d: number) {
 }
 /** 0..1 across an edge: 0.5 on it, linear over 2r so the shader's threshold moves evenly */
 const ramp = (sd: number, r = 1.2) => Math.max(0, Math.min(1, 0.5 + sd / (2 * r)));
-export type GroundMask = { /** turf: > 0.5 is grass */ g: number; /** u inland from the outline along a coast (9 = no coast near) */ shore: number; /** how much surface mottling the bare ground takes */ fine: number;
+type GroundMask = { /** turf: > 0.5 is grass */ g: number; /** u inland from the outline along a coast (9 = no coast near) */ shore: number; /** how much surface mottling the bare ground takes */ fine: number;
   /** detail layer weights (groundtex.ts): sand, stone (dirt is the rest) */ ls?: number; lst?: number };
 const gm: GroundMask = { g: 1, shore: 9, fine: 1, ls: 0, lst: 0 };
 const SANDY: Partial<Record<Ground, number>> = { sand: 1 }, STONY: Partial<Record<Ground, number>> = { stone: 1, plank: 0.6, cave: 0.6 };
 const FINE: Record<Ground, number> = { grass: 1, sand: 1, dirt: 1, stone: 0.55, cave: 0.5, plank: 0.3, mud: 0.6 };
 /** the authored ground at a point: the bare colour, the turf colour and the masks */
-export function sampleGround(x: number, z: number, bare: THREE.Color, grass: THREE.Color, o: GroundMask = gm): GroundMask {
+function sampleGround(x: number, z: number, bare: THREE.Color, grass: THREE.Color, o: GroundMask = gm): GroundMask {
   const n = fbm(x * 0.06, z * 0.06), m = fbm(x * 0.45 + 9, z * 0.45), wob = (fbm(x * 0.21 + 40, z * 0.21) - 0.5) * 2.4;
   const d = landDist(x, z, info), kind = info.kind;
   o.shore = 9; o.fine = 1; o.g = 0; o.ls = 0; o.lst = 0;
@@ -424,10 +424,8 @@ export function sampleGround(x: number, z: number, bare: THREE.Color, grass: THR
   o.shore = coastDist(x, z, d); o.g = g; o.fine = fine; o.ls = ls; o.lst = lst; return o;
 }
 const cB = new THREE.Color(), cG = new THREE.Color();
-/** the blended ground colour at a point (map screen, anything that wants one colour) */
-export function groundColor(x: number, z: number, out = new THREE.Color()) { const o = sampleGround(x, z, cB, cG); return out.copy(cB).lerp(cG, sstep(o.g, 0.42, 0.58)); }
 /** 0..1 mask of the grass islands inside dirt and stone yards (off the roads) */
-export function grassPatch(x: number, z: number) { return sstep(fbm(x * 0.085 + 31, z * 0.085 + 17), 0.5, 0.74) * sstep(roadDist(x, z), 0.2, 2.4); }
+function grassPatch(x: number, z: number) { return sstep(fbm(x * 0.085 + 31, z * 0.085 + 17), 0.5, 0.74) * sstep(roadDist(x, z), 0.2, 2.4); }
 // ---- the 1 u turf field: what the grass planting and isGrass() read (bilinear, same grid as the height field)
 let turf: Float32Array | null = null;
 function ensureTurf() {
@@ -440,8 +438,6 @@ export function turfAt(x: number, z: number) {
   const f = ensureTurf(), fx = Math.max(0, Math.min(FW - 1.001, x - FX0)), fz = Math.max(0, Math.min(FH - 1.001, z - FZ0)), c = Math.floor(fx), r = Math.floor(fz), u = fx - c, v = fz - r, i = r * FW + c;
   return (f[i] * (1 - u) + f[i + 1] * u) * (1 - v) + (f[i + FW] * (1 - u) + f[i + FW + 1] * u) * v;
 }
-/** is the ground under a point grass (tufts grow there)? */
-export function isGrass(x: number, z: number) { return x < UNDER_X && turfAt(x, z) > 0.5; }
 /** the turf colour at a point, whatever the mask says (grass tufts that spill onto the dirt keep it) */
 export function grassColor(x: number, z: number, out = new THREE.Color()) {
   const n = fbm(x * 0.06, z * 0.06), m = fbm(x * 0.45 + 9, z * 0.45);

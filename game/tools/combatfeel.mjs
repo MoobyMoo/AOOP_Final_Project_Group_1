@@ -113,7 +113,7 @@ if (want("rang")) {
   const owner = await p.evaluate(() => window.__g.G.enemies.length);
   for (const [k, at] of Object.entries(spots)) {
     if (!at) continue;
-    await p.evaluate(([x, z]) => { const g = window.__g, G = g.G; let tx = x, tz = z + 3; if (!g.walkable(tx, tz)) tz = z - 3; g.tp(tx, tz); }, at);
+    await p.evaluate(([x, z]) => { const g = window.__g; let tx = x, tz = z + 3; if (!g.walkable(tx, tz)) tz = z - 3; g.tp(tx, tz); }, at);
     await settle(p);
     await p.evaluate(([x, z]) => { const G = window.__g.G; const owner = G.enemies[0] ?? { p: G.pp.clone().set(999, 0, 999), carry: [], down: true, rang: null }; window.__combat.throwDemo(owner, x - 4, z, 1, 0, 9); }, at);
     await p.waitForTimeout(300);

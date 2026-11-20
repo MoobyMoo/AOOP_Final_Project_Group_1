@@ -18,8 +18,6 @@ import { bodyName, bodySearch } from './bodies';
 import { CONTAINERS, rollContainer, demoContainerType, type ContainerType } from './containers';
 import { createSearch, advanceSearch, take, type SearchSession } from './search';
 import { lootPriority, planBonus } from './bot-priority';
-export { bodyContents, bodySearch } from './bodies';
-export { advanceSearch, take, takeAll } from './search';
 import { equipDef, gearStats, isEquip } from "./equipment";
 import { collectEquipment, equipFromPack } from "./equipment-actions";
 import { PLACED, START, UNDER_X } from "../world/layout";
@@ -33,7 +31,6 @@ import { mergePieces } from "../world/kitutil";
 import { sfx } from "../core/audio";
 import { floatText, popIn } from "../../fx";
 import { hud } from "../ui/hud";
-import { KINGPIN } from "../combat/weapons";
 import { CALIBERS, isCaliber, type Caliber } from "../combat/guns";
 import { equipFound, freeGunSlot } from "../combat/arsenal";
 import { TIERS, tierAtLeast } from "./tiers";
@@ -48,7 +45,7 @@ import { storyExtras, storyForced } from "../story/raid";
 
 export const containerType = (crate: Crate) => crate.type;
 /** tier colours (loot/tiers.ts): the float text, item icons' rims, ground beams */
-export const RAR_COLOR: Record<string, string> = Object.fromEntries(Object.values(TIERS).map(t => [t.key, t.color]));
+const RAR_COLOR: Record<string, string> = Object.fromEntries(Object.values(TIERS).map(t => [t.key, t.color]));
 /** a generic crate's opening delay by tier (the old whole-crate search times, now just the lid) */
 const OPEN: Record<string, number> = { wood: 0.5, green: 0.9, gold: 1.4 };
 /** type colours for the readability mark (kit_build container(): slate-blue weapon, straw food, olive ammo, teal parts, coral medical) */
@@ -142,7 +139,7 @@ export const currentSearch = () => searching;
 /** the nearest thing to search within reach (bodies a little closer: you crouch over them) */
 export function nearestCrate(r = 1.9) { let best: Crate | null = null, bd = r; for (const c of G.crates) { if (c.opened) continue; const d = flat(c, G.pp) - (c.kind === "body" ? 0.3 : 0); if (d < bd) { bd = d; best = c; } } return best; }
 /** what the looting screen calls a container (the lead's names, by type) */
-export const CONTAINER_NAME: Record<ContainerType, string> = { weapon: "Weapon crate", food: "Food box", ammo: "Ammo tin", parts: "Material crate", medical: "Medical box", lunchbox: "Lunchbox", toolbox: "Toolbox", medcabinet: "Medicine cabinet", safe: "Safe", trash: "Junk heap", sack: "Supply sack", jacket: "Hanging jacket" };
+const CONTAINER_NAME: Record<ContainerType, string> = { weapon: "Weapon crate", food: "Food box", ammo: "Ammo tin", parts: "Material crate", medical: "Medical box", lunchbox: "Lunchbox", toolbox: "Toolbox", medcabinet: "Medicine cabinet", safe: "Safe", trash: "Junk heap", sack: "Supply sack", jacket: "Hanging jacket" };
 /** the screen's view of a lootable: the live items list and its session (they stay in step: the screen splices both) */
 function lootTargetOf(c: Crate, s: SearchSession): LootTarget {
   if (c.kind === "body") c.items = s.slots.filter((q) => !q.taken).map((q) => q.item);
@@ -153,7 +150,8 @@ function lootTargetOf(c: Crate, s: SearchSession): LootTarget {
     near: () => G.alive && G.rollT < 0 && flat(c, G.pp) < 2.2,
     onClose: () => { if (searching === c) searching = null; if (emptied(c)) c.opened = true; } };
 }
-/** start (or resume) searching a lootable: opens the looting screen on it (the bot: the world runs the search). Returns its session */
+/** start (or resume) searching a lootable: opens the looting screen on it (the bot: the world runs the search). Returns its session.
+ *  @public tools/bot-loot-cycle.test.mjs imports it in the page */
 export function beginSearch(c: Crate) {
   const s = sessionOf(c);
   if (!c.started) {
@@ -172,7 +170,7 @@ export function beginSearch(c: Crate) {
   if (!G.bot) openLoot(lootTargetOf(c, s)); else sfx("crateTick");
   return s;
 }
-export function endSearch() { if (searching && lootOpen() && lootTarget()) closeLoot(); searching = null; hud.search(null, 0); }
+function endSearch() { if (searching && lootOpen() && lootTarget()) closeLoot(); searching = null; hud.search(null, 0); }
 
 /** the supply balloon's gondola is a container too (gold-tier contents, searched in the looting screen like any other) */
 export function addSupplyCrate(x: number, z: number, obj: THREE.Object3D) {
@@ -191,9 +189,8 @@ export function dropLoot(e: Enemy) {
 
 // ---------------------------------------------------------------- per sim step
 let selected: Pickup | null = null;
-export const selectedPickup = () => selected;
 /** pickups within r of the player, nearest first (for the lead's nearby-items list) */
-export const nearbyPickups = (r = 3) => G.pickups.filter((p) => p.landed && flat(p.p, G.pp) < r).sort((a, b) => flat(a.p, G.pp) - flat(b.p, G.pp));
+const nearbyPickups = (r = 3) => G.pickups.filter((p) => p.landed && flat(p.p, G.pp) < r).sort((a, b) => flat(a.p, G.pp) - flat(b.p, G.pp));
 export function updateLoot(dt: number) {
   // pickups: the toss, then rest
   for (const p of G.pickups) { p.t += dt; if (p.land !== undefined) p.land += dt; if (p.v) stepThrow(p, dt); }
@@ -270,8 +267,6 @@ function squashOpen(c: Crate) {
     if (lid) lid.rotation.x = CRATE_LID_OPEN * (e + Math.sin(e * Math.PI) * 0.12); o.scale.set(1 + pop * 0.08, 1 - pop * 0.1, 1 + pop * 0.08);
     if (k < 1) requestAnimationFrame(f); else { o.scale.set(1, 1, 1); if (lid) lid.rotation.x = CRATE_LID_OPEN; } }; f();
 }
-/** kept for callers that mark a moment (no rarity beams in the world, POLISH_FINDINGS 13) */
-export function beam(_at: THREE.Vector3, _color: string) { /* retired: a find is told by its model, the sound and the screen */ }
 
 // ---------------------------------------------------------------- ground items
 function makePickup(item: string, x: number, y: number, z: number, n?: number): Pickup {
@@ -301,7 +296,7 @@ export function placeItem(item: string, x: number, z: number, n?: number, y = gr
  *  piece), so nothing floats */
 const LOOSE_ON = new Set(["crate_wood", "crate_wood_b", "crate_green", "barrel_wood", "barrel_rust", "barrel_teal", "log_bench", "log_bench_b", "sack_pile"]);
 const LOOSE_POOL: Record<string, number> = { banana: 4, coconut: 3, bandage: 3, scrap_tin: 3, vine_rope: 2, spring: 2, ammo45: 2, plank: 1, honey_pot: 1, smoothie: 1, banana_notes: 1 };
-export const LOOSE_PER_RAID = 12;
+const LOOSE_PER_RAID = 12;
 /** the height of a piece's top above its origin (its model's bounds; the world chunks keep no CPU copy to ray-cast) */
 const tops = new Map<string, number>();
 const topOf = (k: string) => { let t = tops.get(k); if (t === undefined) { const box = new THREE.Box3(); for (const q of K.asset(k).pieces) { q.geo.computeBoundingBox(); box.union(q.geo.boundingBox!); } t = box.max.y; tops.set(k, t); } return t; };
@@ -337,7 +332,7 @@ function priority(item: string) {
   return base + planBonus(item, G.pack, botPlanNeeds);
 }
 const cheapestLoot = () => G.pack.reduce((cheapest, item) => priority(item) < priority(cheapest) ? item : cheapest);
-export function fits(item: string) {
+function fits(item: string) {
   const d = itemDef(item);
   if (equipDef(item)?.bound) return false;
   if (d.kind === "ammo") return true;
@@ -424,7 +419,7 @@ function collect(p: Pickup): boolean {
 
 // the looting screen's hook (loot/lootables.ts)
 import { bindLootApi } from "./lootables";
-export function transferItem(item: string, count?: number): { moved: string | null; rest: string | null } {
+function transferItem(item: string, count?: number): { moved: string | null; rest: string | null } {
   if (giveItem(item, count)) return { moved: item, rest: null };
   if ((G.scene === "raid" && !G.alive) || equipDef(item)?.bound || quantity(item) <= 1)
     return { moved: null, rest: item };

@@ -13,7 +13,7 @@ import { G, type Enemy } from "../core/state";
 import { burst as puff } from "../../fx";
 
 /** the symbol's height on a 1080-line screen (the judges' 28-36 px) */
-export const SYMBOL_PX = 32;
+const SYMBOL_PX = 32;
 const SPRITE_PX = SYMBOL_PX / 0.875; // the burst fills 0.875 of its canvas
 /** where the symbol's centre sits from the health bar's anchor (head + 0.35 u), in px at 1080p: right of the bar's end
  *  (the bar spans -32..32 px with its brass caps) and up, so the two never share pixels */
@@ -210,7 +210,7 @@ export function dust(at: THREE.Vector3, n = 4, backX = 0, backZ = 0) {
 }
 const tellAt = new THREE.Vector3();
 /** a ring on the water round a surfacing croc (at the croc, never ahead of it) */
-export function ripple(at: THREE.Vector3, y: number, size = 1.2) {
+function ripple(at: THREE.Vector3, y: number, size = 1.2) {
   const f = takeRing("#e8fbff", FX.ripple.alpha);
   f.obj.position.set(at.x, y + 0.03, at.z);
   play(f, "ripple", FX.ripple.life, size);

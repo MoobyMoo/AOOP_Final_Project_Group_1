@@ -16,7 +16,7 @@ import { prefs } from "../core/prefs";
 import { tuneObject } from "../core/tune";
 import type { Intent } from "../core/input";
 
-export const STICK = tuneObject("stickAim", {
+const STICK = tuneObject("stickAim", {
   reachMin: 0.12, reachMax: 0.34, reachAds: 0.44, turn: 18, hold: 0.4, assistDeg: 9, assistPull: 0.6, assistRange: 22,
 }, {
   reachMin: { min: 0.02, max: 0.4, step: 0.01, label: "reach at small tilt (x screen height)" },

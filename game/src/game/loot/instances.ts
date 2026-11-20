@@ -15,7 +15,7 @@ export function randomId(): string {
 export function own(inst: string): string {
   return instanceId(inst) ? inst : `${inst}@${randomId()}`;
 }
-export function withIdentity(body: string, original: string): string {
+function withIdentity(body: string, original: string): string {
   const identity = instanceId(original);
   return identity ? `${body}@${identity}` : body;
 }

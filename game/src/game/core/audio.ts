@@ -14,7 +14,7 @@ let sfxBus: GainNode | null = null, uiBus: GainNode | null = null;
  *  does not quiet the action. */
 let shotLp: BiquadFilterNode | null = null, shotGain: GainNode | null = null;
 /** shot tone (?tune "suppressor"): open = no suppressor; suppressed = the cutoff (Hz) and the level it plays at */
-export const SHOT_TONE = { suppressed: 0, cutoff: 1300, level: 0.42, q: 0.5 };
+const SHOT_TONE = { suppressed: 0, cutoff: 1300, level: 0.42, q: 0.5 };
 tuneObject("suppressor", SHOT_TONE, { cutoff: { min: 300, max: 8000, step: 50, label: "suppressed shot lowpass (Hz)" }, level: { min: 0.05, max: 1, step: 0.01, label: "suppressed shot level" }, q: { min: 0.1, max: 4, step: 0.05, label: "lowpass Q" } },
   { onChange: () => applyShotTone(), note: "suppressor sound (core/audio.ts; on while a suppressor is fitted)" });
 /** a suppressor is fitted (combat/gunstats.ts calls this when the attachments change) */
@@ -25,7 +25,6 @@ function applyShotTone() {
   shotGain.gain.setTargetAtTime(on ? SHOT_TONE.level : 1, t, 0.01);
 }
 /** the gain the shot's crack plays at right now (capture tools measure the suppressor with this) */
-export const shotLevel = () => (SHOT_TONE.suppressed > 0 ? SHOT_TONE.level : 1);
 /** capture handle (tools/gunfeel.mjs): an analyser tapped off the sfx bus (it only listens) */
 (globalThis as unknown as { __audio: object }).__audio = {
   tap(shotOnly = false) { const src = shotOnly ? shotGain : sfxBus; if (!ctx || !src) return null; const a = ctx.createAnalyser(); a.fftSize = 2048; src.connect(a); return a; },
@@ -104,8 +103,8 @@ export function murmur(voice: Voice) {
 // ---- guns: one sampled layer set per class (combat/guns.ts GunDef.sound) ----
 /** the layer sets: "pistol" is the Kingpin's original takes, the rest are per-class ElevenLabs takes; "zapper" is the
  *  novelty ray gun (no shell, no mechanism) */
-export type GunSet = "pistol" | "smg" | "rifle" | "shotgun" | "sniper" | "lmg" | "zapper";
-export type GunLayer = "tailInLight" | "tailInMid" | "tailInHeavy" | "distLight" | "distHeavy" | "shotCore" | "shotMech" | "shotTail" | "smgCore" | "smgMech" | "smgTail" | "rifleCore" | "rifleMech" | "rifleTail"
+type GunSet = "pistol" | "smg" | "rifle" | "shotgun" | "sniper" | "lmg" | "zapper";
+type GunLayer = "tailInLight" | "tailInMid" | "tailInHeavy" | "distLight" | "distHeavy" | "shotCore" | "shotMech" | "shotTail" | "smgCore" | "smgMech" | "smgTail" | "rifleCore" | "rifleMech" | "rifleTail"
   | "shotgunCore" | "shotgunTail" | "sniperCore" | "sniperTail" | "lmgCore" | "lmgBelt" | "lmgTail" | "zapperCore"
   | "pumpRack" | "boltCycle" | "breakClunk" | "smgMagOut" | "smgMagIn" | "rifleMagOut" | "rifleMagIn" | "shellInsert" | "lmgBoxOut" | "lmgBoxIn"
   | "dryHeavy" | "dryLight" | "dry" | "reloadOut" | "reloadIn" | "slide" | "reloadRound";

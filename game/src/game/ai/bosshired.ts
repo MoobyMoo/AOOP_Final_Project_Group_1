@@ -16,7 +16,7 @@ import { consumeInstance } from "../core/raid-journal";
 const LEAVE = { speed: 3.6, reach: 1.5, offScreenAfter: 9, giveUpAfter: 14 } as const;
 /** called in away from his yard: they walk in `behind` u behind him (on the far side from you), `apart` u apart */
 const AWAY = { behind: 7, apart: 3 } as const;
-export const HIRED_TAG = "foreman-hired";
+const HIRED_TAG = "foreman-hired";
 
 export type Crew = {
   hired: Enemy[];

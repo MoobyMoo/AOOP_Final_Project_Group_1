@@ -203,7 +203,7 @@ export function packSelected(uid = selected?.uid) {
   render(); return true;
 }
 /** pay the selected facility's next level (bananas and materials at once) */
-export function levelSelected(uid = selected?.uid) {
+function levelSelected(uid = selected?.uid) {
   const it = G.save.base.items.find((i) => i.uid === uid);
   if (!it || !host) return false;
   if (!levelUp(G.save, it.def)) {

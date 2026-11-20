@@ -2,7 +2,6 @@
 // where materials turn up, and what each tutorial action points at. Data only.
 import type { NpcId } from "../core/quests";
 
-export type Cue = "tracker" | "npc-mark" | "world-pin" | "landmark";
 export type Guidance = {
   /** what this cue is for; two cues with the same purpose are one instruction (a tracker line and its pin) */
   purpose: string;

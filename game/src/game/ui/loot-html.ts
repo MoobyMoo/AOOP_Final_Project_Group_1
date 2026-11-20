@@ -53,7 +53,7 @@ function durHtml(inst: string) {
   return `<span class="dur ${band}"><i style="width:${Math.max(4, c * 100).toFixed(0)}%"></i></span>`;
 }
 /** one item cell (or an empty one, a drop target) */
-export function cellHtml(inst: string | undefined, k: string, o: { pouch?: boolean; count?: number } = {}) {
+function cellHtml(inst: string | undefined, k: string, o: { pouch?: boolean; count?: number } = {}) {
   const cls = ["c6", o.pouch ? "pouch" : "", isSel(k) ? "sel" : "", L.moving && key(L.moving) === k ? "lift" : ""]
     .filter(Boolean).join(" ");
   const lock = o.pouch ? `<span class="lock">${LOCK_SVG}</span>` : "";

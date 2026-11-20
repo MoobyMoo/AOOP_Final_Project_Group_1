@@ -52,7 +52,7 @@ export type GunDef = {
   trait: string; blurb: string; bound?: boolean;
 };
 
-export const BULLET_SCALE = 0.7;
+const BULLET_SCALE = 0.7;
 const DEG = Math.PI / 180;
 /** Duckov's class medians (BALANCE_RANGES per-class tables) as handling. walk/sprint/adsMove/moveRate are ours (Duckov's
  *  player has no movement term; POLISH_FINDINGS 16) and the same for every gun. */
@@ -221,7 +221,7 @@ export const GUNS: Record<string, GunDef> = {
 export const GUN_IDS = Object.keys(GUNS);
 /** item types that name a gun row under another id: the bound Kingpin's instance has been "kingpin@uuid" since
  *  boundWeapons (core/settlement.ts), and its row/model/icon id is kingpin45 */
-export const GUN_ALIAS: Record<string, string> = { kingpin: "kingpin45" };
+const GUN_ALIAS: Record<string, string> = { kingpin: "kingpin45" };
 /** the gun row id for an item type or instance string ("kingpin@uuid" -> "kingpin45"), or null if it isn't a gun */
 export function gunId(inst: string | null | undefined): string | null {
   if (!inst) return null;

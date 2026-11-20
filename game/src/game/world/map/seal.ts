@@ -33,7 +33,7 @@ function dist(q: C, x: number, z: number) {
   return lx <= 0 && lz <= 0 ? Math.max(lx, lz) : Math.hypot(Math.max(lx, 0), Math.max(lz, 0));
 }
 /** the stretches of a line a monkey could stand on: [from, to] points */
-export function openStretches(list: Placed[], line: Pt[], outline: readonly PtLike[], rad = 0.45, step = 0.2) {
+function openStretches(list: Placed[], line: Pt[], outline: readonly PtLike[], rad = 0.45, step = 0.2) {
   const xs = line.map((p) => p[0]), zs = line.map((p) => p[1]);
   const bb = [Math.min(...xs) - 6, Math.max(...xs) + 6, Math.min(...zs) - 6, Math.max(...zs) + 6];
   const cols = worldCols(list.filter((p) => p.x > bb[0] && p.x < bb[1] && p.z > bb[2] && p.z < bb[3]));

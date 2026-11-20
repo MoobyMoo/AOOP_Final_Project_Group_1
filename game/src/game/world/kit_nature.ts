@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { KitPiece, MatId } from "../contracts";
-import type { Builder, KitSource } from "./dress";
+import type { Builder } from "./dress";
 import { kitMaterial } from "./kitutil";
 import { U } from "../render/shading";
 import { withCutout } from "../render/cutout";
@@ -92,20 +92,6 @@ export function naturePiece(type: string, rng: () => number, s = 1, o: { variant
 }
 const B = (type: string, k = 1): Builder => (rng, s) => naturePiece(type, rng, s * k);
 
-/** how the old placeholder sizes map onto the authored pieces (authored tree: 6.5 u tall, crown radius 3) */
-const SCALE = { tree: 0.84, caveRock: 1.05 };
-/** drop-in replacement for PLACEHOLDER_KIT (same builders, same size ranges as dress.ts passes) */
-export const NATURE_KIT: KitSource = {
-  palm: B("palm"),
-  // big sizes are the far canopy fill behind the jungle wall: lighter crowns there (774 vs ~2,100 triangles)
-  tree: (rng, s) => naturePiece(s >= 1.4 ? "treefar" : "tree", rng, s * SCALE.tree),
-  bush: B("bush", 1.1), fern: B("fern"), bigLeaf: B("bigleaf"), banana: B("banana"),
-  // rock(size): < 0.8 small (step over), < 1.0 medium (blocks movement, shots pass), else large (blocks both)
-  rock: (rng, s) => (s < 0.8 ? naturePiece("rocks", rng, s / 0.5) : s < 1.0 ? naturePiece("rockm", rng, s / 0.85) : naturePiece("rockl", rng, s / 1.1)).map((p) => ({ ...p, footprint: 0.85 * s })),
-  log: B("log"), stump: B("stump"),
-  caveRock: (rng, s) => naturePiece("caverock", rng, s * SCALE.caveRock).map((p) => ({ ...p, footprint: 0.8 * s, tall: s >= 1.4 })),
-  mushroom: B("mushroom"), caster: B("caster"),
-};
 /** every piece type as a builder (rng, size) => KitPiece[], for the lead's hand placement (addPieces in dress.ts) */
 export const NATURE = {
   palm: B("palm"), leaningPalm: B("palmlean"), tree: B("tree"), treeFar: B("treefar"), giantTree: B("giant"), mangrove: B("mangrove"), caster: B("caster"),

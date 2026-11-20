@@ -12,7 +12,7 @@
 // Guns at home are unloaded: their rounds go back to the caliber's loose reserve (save.ammo), so the settlement
 // ledger only ever counts loose rounds per caliber plus what is loaded in the two slots.
 import { G } from "../core/state";
-import { GUNS, gunId, gunOf, type Caliber } from "./guns";
+import { GUNS, gunId, type Caliber } from "./guns";
 import { cancelReload } from "./reload";
 import { refreshGun, gunDefOf } from "./gunstats";
 import { resetHandling } from "./handling";
@@ -42,7 +42,7 @@ export function mountActiveGun() {
   refreshGun();
 }
 /** can the player switch now (Duckov CanEditInventory: only idle or reloading) */
-export const canSwitch = () => G.alive && G.meleeT < 0 && G.rollT < 0 && !G.useItem && !G.equipping;
+const canSwitch = () => G.alive && G.meleeT < 0 && G.rollT < 0 && !G.useItem && !G.equipping;
 /** draw the gun in slot k. Returns false if it is already in hand, empty, or switching is blocked */
 export function switchTo(k: 0 | 1): boolean {
   if (k === G.slot || !G.save.guns[k] || !canSwitch()) return false;
@@ -58,7 +58,7 @@ export function cycleGun(dir: 1 | -1): boolean { void dir; return switchTo(G.slo
 export const drawing = () => G.drawT < DRAW_TIME;
 
 /** a fresh, empty gun slot for an instance */
-export const slotFor = (inst: string): GunSlot => ({ inst, atts: { ...EMPTY_GUN } });
+const slotFor = (inst: string): GunSlot => ({ inst, atts: { ...EMPTY_GUN } });
 /** the first empty gun slot (Duckov TryPlug emptyOnly: primary, then secondary), or -1 */
 export const freeGunSlot = (): -1 | 0 | 1 => (!G.save.guns[0] ? 0 : !G.save.guns[1] ? 1 : -1);
 /** a found gun goes into the first empty slot, empty of rounds (ours: guns spawn unloaded, so no round appears
@@ -72,7 +72,7 @@ export function equipFound(inst: string): -1 | 0 | 1 {
   return k;
 }
 /** unload slot k into the loose reserve of its caliber; returns the rounds moved */
-export function unloadSlot(k: 0 | 1): number {
+function unloadSlot(k: 0 | 1): number {
   const def = gunDefOf(G.save.guns[k]?.inst), n = G.loaded[k];
   if (!def || n <= 0) { G.loaded[k] = 0; return 0; }
   G.reserve[def.caliber] += n; G.loaded[k] = 0; return n;
@@ -118,5 +118,4 @@ export function heldRounds(): Record<Caliber, number> {
   for (const k of [0, 1] as const) { const def = gunDefOf(G.save.guns[k]?.inst); if (def) out[def.caliber] += G.loaded[k]; }
   return out;
 }
-export const gunName = (inst: string | null | undefined) => gunOf(inst)?.name ?? "";
 (globalThis as unknown as { __arsenal: object }).__arsenal = { defs: () => GUNS, switchTo, cycleGun, equipFound, takeGun, placeGun, swapSlots, heldRounds, state: () => ({ slot: G.slot, loaded: [...G.loaded], reserve: { ...G.reserve }, guns: G.save?.guns?.map((g) => g && { inst: g.inst, atts: { ...g.atts } }), drawT: G.drawT }) };

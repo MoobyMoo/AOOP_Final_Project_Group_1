@@ -15,7 +15,7 @@ import { groundHeight, meshHeight, meshHeightMax, terrainHeight, seaAt, SEA_Y } 
 import { waterDepth, SWIM_DEPTH } from "../world/terrain";
 import { houses } from "../world/buildings";
 import { debugGrid, walkable, path, gates, edgeDist, roadDist, flood } from "../world/grid";
-import { PLACED, CRATES, SPAWNS, START, POI, PORTALS, ZIPLINES, SUPPLY_DROPS, UNDER_X, PIERS, PIER_Y, inDemo, portalOpen, CONTAINER_SOCKETS, ENCOUNTERS } from "../world/map/grove";
+import { CRATES, SPAWNS, START, POI, PORTALS, ZIPLINES, SUPPLY_DROPS, UNDER_X, PIERS, PIER_Y, inDemo, portalOpen, CONTAINER_SOCKETS, ENCOUNTERS } from "../world/map/grove";
 import { FAUNA_SPAWNS, STORY_SOCKETS, BOSS_ENCOUNTER } from "../world/map/grove";
 import { collidersFor, NATURE_VARIANTS } from "../world/map/colliders";
 import { toWorld } from "../world/map/types";

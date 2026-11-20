@@ -18,7 +18,7 @@ import { SWIM, SWIM_RANGES } from "./swim-data";
 
 tuneObject("swim", SWIM, SWIM_RANGES, { note: "the sea: wading, swimming, drowning, the rip (actors/swim-data.ts)" });
 
-export type WaterState = "dry" | "wade" | "swim";
+type WaterState = "dry" | "wade" | "swim";
 /** someone who can be in the water: the fields the sea reads and changes (the hero's G has them all) */
 export type Swimmer = {
   pp: { x: number; y: number; z: number };

@@ -13,7 +13,7 @@ const tiles = new Map<string, Acc>();
 // Measured on the camp frame: a sun shadow multiplies lit dirt by about (0.13, 0.22, 0.21) in linear light. The red
 // channel of sunlit ground sits above 1 before tone mapping, so a neutral multiplier only turns it orange; red has to
 // drop furthest for a shade that reads as shade.
-export const SHADE: RGB = [0.16, 0.25, 0.28];
+const SHADE: RGB = [0.16, 0.25, 0.28];
 export type RGB = [number, number, number];
 let heightAt: (x: number, z: number) => number = () => 0;
 /** the surface decals lie on: the terrain, or a building floor where one covers it */

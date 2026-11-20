@@ -9,6 +9,6 @@
 // smashes the molasses drums and his combos chain. There is no leash: once he has seen you he hunts you across the
 // map until one of you is down or you extract (ai/bosshunt.ts). He's slower than your sprint.
 export { BOSS } from "./bossdata";
-export type { BossAttack, BossMove, BossPhase, BossPoint } from "./bossdata";
+export type { BossAttack } from "./bossdata";
 export * from "./bossrules";
 export { stepBoss } from "./bossbrain";

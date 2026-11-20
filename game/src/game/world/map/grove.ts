@@ -112,18 +112,6 @@ function ridge(pts: Pt[], s = 2.0, into: Placed[] = P) {
     }
   }
 }
-/** a thicket: trees trunk to trunk with solid undergrowth (a soft funnel: shots stop, you walk around) */
-function thicket(pts: Pt[], w = 3) {
-  for (let i = 0; i < pts.length - 1; i++) {
-    const [ax, az] = pts[i], [bx, bz] = pts[i + 1], len = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(len / 1.5));
-    for (let k = 0; k < n; k++) {
-      const t = (k + 0.5) / n, nx = -(bz - az) / len, nz = (bx - ax) / len, off = rr(-w / 2, w / 2), f = rnd();
-      const x = ax + (bx - ax) * t + nx * off, z = az + (bz - az) * t + nz * off;
-      if (f < 0.34) put(rnd() < 0.5 ? "tree" : "palm", x, z, rr(0, 6.28), rr(0.85, 1.15));
-      else put(f < 0.7 ? "bush" : f < 0.85 ? "bigleaf" : "banana", x, z, rr(0, 6.28), rr(1.0, 1.4), { solid: 0.8 });
-    }
-  }
-}
 /** a stick fence from a to b */
 const fence = (ax: number, az: number, bx: number, bz: number) => wall("fence", ax, az, bx, bz);
 /** rows of banana plants (the plantation fields) */
@@ -139,7 +127,6 @@ function boardwalk(pts: Pt[]) {
 }
 
 // ---------------------------------------------------------------- the outline
-export const SEA_Z = 112;    // south of this is the sea
 export const RIVER_Z = -114; // north of this is the river
 export const UNDER_X = 120;  // the grotto sub-level lives east of this
 export const BOUNDS = { minX: -112, maxX: 204, minZ: -124, maxZ: 124 };
@@ -569,7 +556,7 @@ export function inDemo(x: number, z: number) {
   return x < -46 ? z > 12.5 : x <= 50 ? z > (x > 44 ? -8 : -3) : z > 14.6;
 }
 /** the cave-in across the Smuggler Tunnel: its centre and the way along the tunnel toward the north exit */
-export const TUNNEL_LOCK = { x: 182.6, z: 34.8, dx: 0.67, dz: 0.74 };
+const TUNNEL_LOCK = { x: 182.6, z: 34.8, dx: 0.67, dz: 0.74 };
 /** a "route closed" record for the map (the lead's M map draws these; see ROUTE_LOCKS below) */
 export type RouteLock = { id: string; kind: "barricade" | "rockslide" | "bridge" | "cave-in"; label: string; note: string; x: number; z: number; under?: boolean;
   /** a point on the demo side and one just past it: the lint checks the first is reachable and the second is not */
@@ -652,8 +639,6 @@ if (DEMO) {
   // ---- the cove boat: the smugglers' rowboat pulled up at the waterline, a lantern on a post, oars and a crate
   group(-88.6, 104.2, 0.62, [["lantern_post", 2.4, 1.6, 2.2], ["crate_wood_b", -2.6, 0.8, 0.4], ["barrel_wood", -3.2, -0.6], ["rocks", 2.6, -1.4, 0.4, 1.1], ["signpost_a", -2.0, 2.6, 0.9]]);
 }
-/** the patrol set in use: in the demo the north's enemies stay parked in the data */
-export const activeSpawns = (set: number): Spawn[] => SPAWNS[set % SPAWNS.length].filter((s) => inDemo(s.x, s.z));
 
 /** worn footpaths (ground decals, dress.ts): where feet go every day. Drawn darker and patchy on the dirt */
 // ================================================================ the level pass
@@ -705,7 +690,7 @@ export const DEMO_BORDER: Pt[] = [
   [-30, -3], [-16, -1], [-4.6, -2.4], [-1.6, -3.4], [1.4, -3.0], [4.4, -2.2], [18, -1], [32, -3], [44, -6],
   [47.4, -7.4], [50, -8], [50, -0.6], [53, -0.6], [53, 4.4], [50, 4.4], [50, 14], [86, 14], [94, 15.4], [103.5, 14.4],
 ];
-export const BORDER_PLUGS: Placed[] = DEMO ? (() => { let ps = 902011; return plugGaps(P, [DEMO_BORDER,
+const BORDER_PLUGS: Placed[] = DEMO ? (() => { let ps = 902011; return plugGaps(P, [DEMO_BORDER,
   ...LEVEL_SEALS], OVER, () => (ps = (ps * 16807) % 2147483647) / 2147483647); })() : [];
 P.push(...BORDER_PLUGS);
 export const PLACED: Placed[] = P;

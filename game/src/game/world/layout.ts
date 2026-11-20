@@ -3,8 +3,8 @@
 // CLEARINGS is now derived from the zones (name, centre and rough radius): zones are labels and ground paint, they
 // no longer decide where you can walk.
 import { ZONES, AREA_LABELS } from "./map/grove";
-export type { Ground, Wall, Portal, CrateSocket, SpawnKind, Spawn, Zone, Road } from "./map/types";
-export { PLACED, ZONES, ROADS, SHAPES, WALLS, DOOR, PORTALS, ZIPLINES, POI, LANDMARKS, CRATES, SPAWNS, GROUP_RINGS, SUPPLY_DROPS, BOUNDS, SEA_Z, RIVER_Z, UNDER_X, START } from "./map/grove";
+export type { CrateSocket } from "./map/types";
+export { PLACED, PORTALS, ZIPLINES, CRATES, SPAWNS, GROUP_RINGS, SUPPLY_DROPS, UNDER_X, START } from "./map/grove";
 import type { Ground } from "./map/types";
 export { BOSS_ENCOUNTER } from './map/grove';
 

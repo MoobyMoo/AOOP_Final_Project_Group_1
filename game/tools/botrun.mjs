@@ -514,7 +514,7 @@ async function selfTest() {
         const view = preparedView();
         view.player.stamina = stamina;
         view.enemies = [foreman(view, 4, { hp: 480, state: 'chase', guarded: true, supervising: true })];
-        view.los = (x, z) => x >= -2;
+        view.los = (x) => x >= -2;
         const input = bot.tick(view, 0.3);
         assert.ok(input.move[0] < 0);
         assert.equal(!!input.sprint, stamina === 100);

@@ -10,7 +10,7 @@ import type { Pt } from "./map/types";
 /** the centreline, sampled every SAMPLE_STEP u with a small wobble so the banks meander */
 const SAMPLE_STEP = 1;
 const WOBBLE = { u: 0.6, seed: 11 };
-export const CREEK_LINE: Pt[] = spline(CREEK.pts, SAMPLE_STEP, WOBBLE.u, WOBBLE.seed);
+const CREEK_LINE: Pt[] = spline(CREEK.pts, SAMPLE_STEP, WOBBLE.u, WOBBLE.seed);
 const HALF = CREEK.w / 2;
 const REACH = HALF + CREEK.bank;
 /** how many samples either side the level is smoothed over, and the natural-ground probe offsets across the bed */

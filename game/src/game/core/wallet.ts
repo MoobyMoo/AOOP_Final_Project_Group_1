@@ -30,8 +30,8 @@ export type EconEntry = { seq: number; k: EconKind; n: number; earned: number; a
  *  raids it already ran for (a raid runs a line once) */
 export type LineState = { tier: number; staff: number; tray: string[]; cash: number; rounds: number; runs: string[]; paused?: boolean };
 /** Sal's wager: placed at his desk (nothing paid yet), riding once the pod launches (stake paid, bound to the raid) */
-export type Wager = { id: string; stake: number; state: "placed" | "riding"; raid?: string };
-export type WagerResult = { id: string; stake: number; won: boolean; paid: number; raid: string };
+type Wager = { id: string; stake: number; state: "placed" | "riding"; raid?: string };
+type WagerResult = { id: string; stake: number; won: boolean; paid: number; raid: string };
 export type GambleResult = { raid: string; game: "coin" | "wheel"; pick: string; landed: string; stake: number; won: boolean; payout: number; sold: number };
 export type EconSave = {
   v: 1;
@@ -48,7 +48,7 @@ export type EconSave = {
   opened: number;              // lockboxes opened
   betNet: number; betHigh: number; // betting's running net and its high-water mark (what betting added to net worth)
 };
-export const LEDGER_KEEP = 400;
+const LEDGER_KEEP = 400;
 export const freshEcon = (): EconSave => ({ v: 1, lifetime: 0, reviewed: 0, seq: 1, ledger: [], totals: {}, market: { serial: -1, movers: {} }, lines: {}, wager: null, lastWager: null, rolled: [], lastGamble: null, opened: 0, betNet: 0, betHigh: 0 });
 /** the save's economy state, created on first use (core/save.ts always fills it) */
 export function econ(save: SaveV1): EconSave { return (save.econ ??= freshEcon()); }

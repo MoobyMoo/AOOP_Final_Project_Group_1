@@ -414,7 +414,7 @@ function humFactories() {
   for (const kind of Object.values(HUM)) factoryHum(kind, level[kind] ?? 0);
 }
 /** the camera's close shot: a focus, a distance and a pitch (degrees), blended in by w 0..1 (home/econ-ui.ts) */
-export const camShot = { w: 0, focus: new THREE.Vector3(), dist: 3, pitch: 45, yaw: null as number | null }; // yaw (radians) null = keep the vault's
+const camShot = { w: 0, focus: new THREE.Vector3(), dist: 3, pitch: 45, yaw: null as number | null }; // yaw (radians) null = keep the vault's
 export function renderBunker(dt: number) {
   G.rig.root.position.copy(pp); G.rig.root.position.y += lift; G.rig.root.rotation.y = face;
   G.rig.root.scale.set(1 / Math.sqrt(squish), squish, 1 / Math.sqrt(squish));

@@ -136,7 +136,7 @@ export class Monkey3D {
   }
 }
 let blobT: THREE.Texture | null = null;
-export function blobTex() {
+function blobTex() {
   if (blobT) return blobT;
   const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d")!;
   const g = x.createRadialGradient(32, 32, 2, 32, 32, 32); g.addColorStop(0, "rgba(20,14,10,0.9)"); g.addColorStop(1, "rgba(20,14,10,0)");

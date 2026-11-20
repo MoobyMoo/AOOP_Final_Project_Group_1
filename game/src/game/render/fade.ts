@@ -9,7 +9,7 @@ import * as THREE from "three";
 import { IGN } from "./cutout";
 
 /** seconds for a roof or wall to go from solid to gone (and back) */
-export const FADE_T = 0.033;
+const FADE_T = 0.033;
 /** move a fade uniform toward 0 or 1 at a constant rate; it lands exactly on the end value */
 export function stepFade(fade: { value: number }, to: number, dt: number) {
   const d = to - fade.value; if (d === 0) return;

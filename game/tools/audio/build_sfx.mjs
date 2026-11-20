@@ -25,15 +25,6 @@ function levels(f) {
   const num = (re, d = -99) => { const m = re.exec(r); return m && Number.isFinite(Number(m[1])) ? +Number(m[1]).toFixed(1) : d; };
   return { max: num(/Peak level dB: (-?[\d.]+|-inf)/), mean: num(/RMS level dB: (-?[\d.]+|-inf)/), flat: num(/Flat factor: ([\d.]+)/, 0) };
 }
-/** [start, end] of each sound in a file, split on gaps of quiet */
-function sounds(f, noise = -42, gap = 0.08) {
-  const D = dur(f), r = ff(["-i", f, "-af", `silencedetect=noise=${noise}dB:d=${gap}`, "-f", "null", "-"]).stderr;
-  const starts = [...r.matchAll(/silence_start: ([\d.]+)/g)].map((m) => Number(m[1])), ends = [...r.matchAll(/silence_end: ([\d.]+)/g)].map((m) => Number(m[1]));
-  const out = []; let t = starts[0] === 0 || (starts.length && starts[0] < 0.01) ? null : 0;
-  for (let i = 0; i < starts.length; i++) { if (t !== null && starts[i] > t) out.push([t, starts[i]]); t = ends[i] ?? null; }
-  if (t !== null && D - t > 0.03) out.push([t, D]);
-  return out;
-}
 if (!existsSync(RAW) || !readdirSync(RAW).some((f) => f.endsWith(".mp3"))) { console.error(`no raw takes in ${RAW}; leaving ${OUT} as it is`); process.exit(1); }
 /** steps in a take: { a, b } seconds, `sharp` = dB rise into the onset, `lvl` = its peak frame relative to the take's */
 /** grain starts in a murmur take: a frame within 16 dB of the take's peak, at least 0.2 s after the last grain */

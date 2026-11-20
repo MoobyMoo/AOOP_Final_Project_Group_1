@@ -17,7 +17,7 @@ export const VISITOR_SOCKETS = { boat: { x: 26, z: 100.2 }, robot: { x: 18.6, z:
 /** alien = the saucer is in the jungle; zapper = its pod holds the Zapper (the alien region), else the voucher and salvage */
 export const visitors = { pirateAt: null as number | null, pirates: 3, alien: false, zapper: false, ship: false, warned: false, landed: false, robotQuiet: 0, robotCount: 0 };
 /** what the saucer's pod holds when it's only a teaser (the voucher note is slipped in by story/raid.ts until read) */
-export const TEASER_POD = ['machine_parts', 'scrap_tin'];
+const TEASER_POD = ['machine_parts', 'scrap_tin'];
 let serial = 0, robot: THREE.Group | null = null, ship: THREE.Group | null = null, smoke: THREE.Points | null = null, smokeBase = new THREE.Vector3();
 const props: THREE.Object3D[] = [];
 function disposeProp(object: THREE.Object3D) {

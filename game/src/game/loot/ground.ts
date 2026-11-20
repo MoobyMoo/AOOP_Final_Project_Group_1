@@ -42,7 +42,7 @@ const GUNS = new Set(GUN_GLBS), GUN_SCALE = 0.65;
 const LIE = new Set(["suit", "extmag", "monocle", "satchel", "firstaid", "att_mag_ext"]);
 const MIN_SIDE = 0.42, MAX_SIDE = 0.78, MAX_SCALE = 3.2, MIN_SCALE = 1.25;
 /** POLISH_FINDINGS 1 / 13 numbers */
-export const THROW = { hMin: 1.5, hMax: 3, up: 2.5, spread: Math.PI / 8, gravity: 9.81, physicsOff: 3, recover: 6 };
+const THROW = { hMin: 1.5, hMax: 3, up: 2.5, spread: Math.PI / 8, gravity: 9.81, physicsOff: 3, recover: 6 };
 export const PICK_REACH = 1.35;
 
 type Tmpl = { meshes: { geo: THREE.BufferGeometry; mat: THREE.Material }[]; hull: THREE.BufferGeometry; foot: number; h: number };
@@ -138,7 +138,7 @@ function gunOnGround(scene: THREE.Object3D) {
 }
 
 /** which model an item shows: an item GLB, a wearable mesh, or the fallback crate-pack */
-export function modelKey(item: string) {
+function modelKey(item: string) {
   const id = baseId(item) ?? item, glb = ALIAS[id] ?? id;
   if (RAW.has(glb)) return "glb:" + glb; // the kit guns land here (GUN_GLBS, palette-baked, on their side)
   const gid = gunId(item); if (gid && groundHooks.gunModel) return "gun:" + gid; // a gun whose GLB is missing: its in-hand model

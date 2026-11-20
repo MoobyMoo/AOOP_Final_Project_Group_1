@@ -20,8 +20,8 @@ const STORY = /^(note_|road_map|cove_flare|printing_plate|keeper_carving|plantat
 /** what the market trades: loot you sell, parts and heals with a value (not gear, guns, attachments, keys or boxes) */
 export const MARKET_POOL: readonly string[] = Object.values(ITEMS).filter(d => ["sell", "part", "heal"].includes(d.kind) && d.value > 0 && !STORY.test(d.id)).map(d => d.id).sort();
 /** [factor, weight]: Duckov's demand table, softened (mean about 1.04) */
-export const MARKET_FACTORS: readonly (readonly [number, number])[] = [[0.7, 25], [0.85, 25], [1.2, 25], [1.35, 15], [1.6, 8], [2, 2]];
-export const MOVERS_PER_RAID = 6;
+const MARKET_FACTORS: readonly (readonly [number, number])[] = [[0.7, 25], [0.85, 25], [1.2, 25], [1.35, 15], [1.6, 8], [2, 2]];
+const MOVERS_PER_RAID = 6;
 const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 /** the movers for one market serial (deterministic per save and raid count) */
 export function marketRoll(seed: string, serial: number): Record<string, number> {
@@ -42,7 +42,7 @@ export function refreshMarket(save: SaveV1) {
   e.market = { serial: save.raids, movers: marketRoll(save.createdAt, save.raids) };
 }
 // ---------------------------------------------------------------- the price API
-export const marketFactor = (save: SaveV1, type: string) => save.econ?.market.movers[type] ?? 1;
+const marketFactor = (save: SaveV1, type: string) => save.econ?.market.movers[type] ?? 1;
 /** what the Fence pays today for one item: base value x today's factor for market goods, the base value otherwise */
 export function marketPrice(save: SaveV1, inst: string): number {
   const d = itemDef(inst), f = marketFactor(save, itemType(inst));

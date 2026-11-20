@@ -32,7 +32,6 @@ export type FeetStyle = "round" | "shoes";
  *  Default Businessman: suit + bowler + shades + satchel, all BOUND (never lost, never sold). */
 export type Gear = { head: string | null; face: string | null; body: string | null; back: string | null; ears: string | null };
 export type WearSlot = keyof Gear;
-export type EquipSlot = WearSlot;
 export type Wearable = { id: string; slot: WearSlot; name: string; rarity: Rarity; hidesEars?: boolean; hidesBrows?: boolean; hidesTie?: boolean };
 /** equipment stats (our numbers; Duckov mechanisms in research/duckov-re: CODE_FINDINGS 2.2 armor, FINDINGS E2 ranges).
  *  headArmor is used for enemy critical hits, bodyArmor for the rest: damage x 2 / (max(0, A - pen) + 2).
@@ -157,7 +156,7 @@ export type BuildingDef = {
  *  The keys are code names; loot/tiers.ts has our display names and colours. The four pre-tier names keep the
  *  quality they always mapped to (common 1, uncommon 3, rare 4, epic 5), so no item changes worth by the extension. */
 export type Rarity = "junk" | "common" | "fine" | "uncommon" | "rare" | "epic" | "legendary";
-export type ItemKind = "sell" | "heal" | "key" | "ammo" | "attachment" | "part" | "wear" | "gun" | "note" | "lockbox"; // note = a readable lore note (loot/storyitems.ts); lockbox = a sealed box the Fence opens (loot/lockbox.ts)
+type ItemKind = "sell" | "heal" | "key" | "ammo" | "attachment" | "part" | "wear" | "gun" | "note" | "lockbox"; // note = a readable lore note (loot/storyitems.ts); lockbox = a sealed box the Fence opens (loot/lockbox.ts)
 export type ItemDef = {
   id: string;
   name: string;

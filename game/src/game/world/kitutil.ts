@@ -28,8 +28,6 @@ export function piece(geos: THREE.BufferGeometry[], mat: MatId, o: Partial<Omit<
   const geo = mergeGeometries(geos, false)!; geo.computeBoundingSphere();
   return { geo, mat, footprint: o.footprint ?? geo.boundingSphere!.radius * 0.6, blocksMove: o.blocksMove ?? false, blocksShot: o.blocksShot ?? false, tall: o.tall ?? false };
 }
-/** move/rotate a whole piece (returns a new piece) */
-export function place(p: KitPiece, m: THREE.Matrix4): KitPiece { return { ...p, geo: p.geo.clone().applyMatrix4(m) }; }
 
 let MATS: Record<MatId, THREE.Material> | null = null;
 /** one shared material per MatId (vertex colours; rim + canopy cookie from shading.ts) */

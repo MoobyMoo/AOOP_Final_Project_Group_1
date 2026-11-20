@@ -21,8 +21,8 @@ export const REVEAL = tuneObject("dialogue", { cps: 30 }, {
   cps: { min: 0, max: 60, step: 1, label: "dialogue reveal (graphemes/s, 0 = instant)" },
 }, { note: "the dialogue card's typewriter (story/typewriter.ts)" });
 /** a dialogue page's budget (STORY_BIBLE.md:443 dialogue lines <= 20 words; the audit's 120-grapheme reveal budget) */
-export const PAGE_WORDS = 20;
-export const PAGE_CHARS = 120;
+const PAGE_WORDS = 20;
+const PAGE_CHARS = 120;
 /** ms after a click completes a page during which another click does not advance (repeat and double-tap guard) */
 const ADVANCE_LOCK = 120;
 
@@ -30,7 +30,7 @@ const segmenter = typeof Intl !== "undefined" && "Segmenter" in Intl
   ? new Intl.Segmenter(undefined, { granularity: "grapheme" })
   : null;
 /** user-perceived characters (Unicode graphemes, not UTF-16 code units: an emoji is one) */
-export function graphemes(s: string): string[] {
+function graphemes(s: string): string[] {
   if (!segmenter) return Array.from(s);
   return Array.from(segmenter.segment(s), (g) => g.segment);
 }

@@ -30,7 +30,7 @@ const packFull = () => G.pack.length >= G.packSlots;
 /** room in the pack for n more items */
 const packRoom = (n: number) => G.pack.length + n <= G.packSlots;
 
-export function changed() {
+function changed() {
   if (G.useItem && !G.pack.includes(G.useItem.id)) {
     const units = new Set(unitKeys([G.useItem.id]));
     G.useItem.id = G.pack.find((inst) => unitKeys([inst]).some((unit) => units.has(unit))) ?? G.useItem.id;
@@ -211,7 +211,7 @@ export function useHeal(id: string): boolean {
 }
 
 // ---------------------------------------------------------------- gear
-export function wearFromPack(i: number): boolean {
+function wearFromPack(i: number): boolean {
   const inst = G.pack[i];
   if (!inst || !isEquip(inst)) return false;
   if (G.equipping) {
@@ -260,7 +260,7 @@ function fitTarget(id: string, on?: 0 | 1): 0 | 1 | -1 {
   const other = G.slot === 0 ? 1 : 0;
   return has(G.slot) ? G.slot : has(other) ? other : -1;
 }
-export function fitFrom(src: Src, on?: 0 | 1): boolean {
+function fitFrom(src: Src, on?: 0 | 1): boolean {
   if (!home() && !G.alive) return false;
   const id = itemAt(src), a = attachmentDef(id);
   if (!id || !a) {
@@ -365,7 +365,7 @@ function gunOut(k: 0 | 1, where: "pack" | "them"): boolean {
   return true;
 }
 /** a gun into slot `on` (default: the first empty one). An occupied slot swaps: its gun goes where this one came from */
-export function gunFrom(src: Src, on?: 0 | 1): boolean {
+function gunFrom(src: Src, on?: 0 | 1): boolean {
   if (!home() && !G.alive) return false;
   const inst = itemAt(src);
   if (!inst || !isGun(inst)) {
@@ -451,7 +451,7 @@ function kingpinBack(k: 0 | 1): boolean {
 }
 
 // ---------------------------------------------------------------- the pack
-export function dropFromPack(i: number) {
+function dropFromPack(i: number) {
   const inst = G.pack[i];
   if (!inst || home() || !G.alive) return;
   if (G.equipping?.inst === inst) {

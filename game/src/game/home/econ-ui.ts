@@ -186,7 +186,7 @@ export function fenceCell(inst: string) {
     `</span></div>`
   );
 }
-export function oddsTableHtml(type: string) {
+function oddsTableHtml(type: string) {
   const box = lockboxOf(type); if (!box) return "";
   return `<span class="odds3">${oddsRows(box).map((r) => `<span style="--c:${r.color}"><i></i>${r.name} <b class="num">${r.pct}%</b></span>`).join("")}</span>`;
 }
@@ -237,7 +237,7 @@ export function slipExtrasHtml(raidId: string): string {
 // ---------------------------------------------------------------- Double or Nothing (on the payout slip)
 type Don = { raid: string; game: Game; pick: string; frac: number; busy: boolean };
 let don: Don | null = null;
-export function donHtml(raidId: string): string {
+function donHtml(raidId: string): string {
   const offer = haulOffer(G.save, raidId);
   if (!offer || !offer.items.length || offer.sold <= 0) return "";
   if (!don || don.raid !== raidId) don = { raid: raidId, game: "coin", pick: "heads", frac: 0.5, busy: false };

@@ -7,7 +7,7 @@
 // round: a smaller magazine hands its extra rounds back to the reserve.
 import { G } from "../core/state";
 import { GUNS, gunOf, type GunDef as ArmDef, type Handling } from "./guns";
-import { applyMods, attachmentDef, gunMods, ATT_SLOTS, EMPTY_GUN, type GunStat } from "../loot/attachments";
+import { applyMods, attachmentDef, gunMods, EMPTY_GUN, type GunStat } from "../loot/attachments";
 import { onTune, tuneObject } from "../core/tune";
 import { setShotSuppressed } from "../core/audio";
 import type { AttSlot, GunAtts, GunSlot } from "../contracts";
@@ -15,7 +15,7 @@ import { cancelReload } from "./reload";
 
 /** sights: how much a sight's zoom also narrows the FOV at full ADS (ours; Duckov's camera only pushes the lead, its
  *  FOV is 23.5 -> 22.8 for every gun). FOV scale = adsFov / (1 + fovPerZoom x the sight's added lead factor). */
-export const SIGHT = tuneObject("sight", { fovPerZoom: 0.3 }, { fovPerZoom: { min: 0, max: 1.5, step: 0.01, label: "FOV narrowing per +1 aim zoom" } },
+const SIGHT = tuneObject("sight", { fovPerZoom: 0.3 }, { fovPerZoom: { min: 0, max: 1.5, step: 0.01, label: "FOV narrowing per +1 aim zoom" } },
   { note: "scope zoom: the FOV part (combat/gunstats.ts); the lead part is the sight's ADSAimDistanceFactor" });
 
 /** the gun row in hand (the Kingpin when the slot is empty, so readers always see a valid gun; ARMED says if one is) */
@@ -36,13 +36,13 @@ export const GUN = {
 export const GUN_DEF = { mag: ARM.mag, reload: ARM.reload, reloadMode: ARM.reloadMode, perRound: ARM.perRound, autoReload: ARM.autoReload, sound: ARM.sound };
 
 /** the gun slot in hand (null: empty slot) */
-export const activeSlot = (): GunSlot | null => G.save?.guns?.[G.slot] ?? null;
+const activeSlot = (): GunSlot | null => G.save?.guns?.[G.slot] ?? null;
 /** what is fitted on the gun in hand */
-export const fitted = (): GunAtts => activeSlot()?.atts ?? EMPTY_GUN;
+const fitted = (): GunAtts => activeSlot()?.atts ?? EMPTY_GUN;
 /** the gun row an instance or id names */
 export const gunDefOf = (inst: string | null | undefined): ArmDef | undefined => gunOf(inst);
 /** the unmodified value of each stat for a gun (the item tag words adds against it) */
-export function baseStat(stat: GunStat, def: ArmDef = ARM): number {
+function baseStat(stat: GunStat, def: ArmDef = ARM): number {
   const h = def.h;
   return { scatterHip: 1, scatterAds: 1, recoverAds: 1, recoilV: 1, recoilH: 1, adsTime: h.adsTime, adsDist: h.adsDist, range: def.range, bulletSpeed: def.bulletSpeed, noise: def.noise, mag: def.mag, reload: def.reload, critMult: def.critMult, moveSpeed: def.move }[stat];
 }
@@ -101,6 +101,5 @@ export function unfit(slot: AttSlot, on: 0 | 1 = G.slot): string | null {
   if (G.scene === "raid" && G.reloadT >= 0 && on === G.slot) cancelReload();
   gs.atts[slot] = null; refreshGun(); return id;
 }
-export { ATT_SLOTS };
 // capture and test handle (tools/gunfeel.mjs)
 (globalThis as unknown as { __gunStats: object }).__gunStats = { GUN, fitted, fit, unfit, refreshGun, statsFor, arm: () => ARM };

@@ -13,7 +13,7 @@ import { G, flat, type Enemy } from "../core/state";
 import { bossGuarded, bossInYard, bossTelegraphing, inAttackArea, type BossBrain, type BossEvent } from "./boss";
 import { BOSS, BOSS_BARKS, BOSS_HINTS, BOSS_TELLS, BOSS_VOICE } from "./bossdata";
 import type { BossAttack, BossBark, BossPoint } from "./bossdata";
-import { walkable, los } from "../world/grid";
+import { los } from "../world/grid";
 import { sfx } from "../core/audio";
 import { floatText, burst } from "../../fx";
 import { hurtPlayer } from "../actors/player";

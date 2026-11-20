@@ -30,7 +30,7 @@ export type Settlement = {
   rounds: { before: Rounds; after: Rounds; spent: Rounds; abandoned: Rounds };
 };
 /** the items held in gun slots: each unbound gun and every fitted attachment (the bound Kingpin is in boundWeapons) */
-export function slotItems(save: SaveV1, guns: GunSlots | undefined): string[] {
+function slotItems(save: SaveV1, guns: GunSlots | undefined): string[] {
   const bound = new Set(Object.values(save.boundWeapons ?? {}));
   return (guns ?? [null, null]).flatMap(gs => gs ? [...(bound.has(gs.inst) ? [] : [gs.inst]), ...Object.values(gs.atts).filter((a): a is string => !!a)] : []);
 }
@@ -115,7 +115,7 @@ export function beginRaid(save: SaveV1, id: string, pack: string[], gear: Gear):
 }
 const validRounds = (r: unknown): r is Rounds => !!r && typeof r === "object" && CALIBER_IDS.every(c => (r as Rounds)[c] === undefined || Number.isSafeInteger((r as Rounds)[c]) && (r as Rounds)[c] >= 0);
 /** rounds inside ammo item stacks, per caliber (each ammo item type is its caliber) */
-export function itemRounds(items: string[]): Rounds {
+function itemRounds(items: string[]): Rounds {
   const out = noRounds();
   for (const inst of items) { const def = itemDef(inst), type = itemType(inst); if (def.kind === "ammo" && isCaliber(type)) out[type] += def.stack ?? 8; }
   return out;

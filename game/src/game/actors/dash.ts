@@ -18,7 +18,7 @@ import { zoneAt } from "../world/grid";
 import { tuneObject } from "../core/tune";
 
 /** dash look constants (?tune "dash"; read live every frame) */
-export const DASH_FX = { ghosts: 3, every: 0.1, life: 0.22, alpha: 0.55, lineEvery: 0.05, lineLen: 1.1, lineLenRand: 0.9, lineSpread: 1.1, pushDust: 4, stopDust: 2 };
+const DASH_FX = { ghosts: 3, every: 0.1, life: 0.22, alpha: 0.55, lineEvery: 0.05, lineLen: 1.1, lineLenRand: 0.9, lineSpread: 1.1, pushDust: 4, stopDust: 2 };
 tuneObject("dash", DASH_FX, {
   ghosts: { min: 0, max: 8, step: 1, label: "afterimages (max live)" }, every: { min: 0.02, max: 0.34, step: 0.01, label: "one afterimage every (s)" },
   life: { min: 0.05, max: 1, step: 0.01, label: "afterimage fade (s)" }, alpha: { min: 0, max: 1, step: 0.01, label: "afterimage opacity" },

@@ -23,7 +23,7 @@ import type { MatId } from "../contracts";
  *  (y is the sea's level), the hoarding in the shallows nearer in; yaw turns their faces to the camera, which looks
  *  north-east. The arrival's first shot opens on them (story/intro.ts); in a raid the hoarding reads from the beach and
  *  the wheel stays below the frame */
-export const STORY_PROPS = {
+const STORY_PROPS = {
   plate: { dz: 0.97 },
   paperweight: { house: "farmhouse", x: -2.96, z: -0.66, up: 0.08 + 0.78 + 0.004, yaw: -0.5 },
   ferris: { x: 90, z: 126, y: -0.32, yaw: -0.45 },

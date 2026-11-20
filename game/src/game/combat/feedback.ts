@@ -45,7 +45,7 @@ let mark: HTMLDivElement | null = null, markKind: HitKind = "hit", built = false
 const proj = new THREE.Vector3();
 const DUR: Record<HitKind, number> = { hit: 0.18, crit: 0.24, kill: 0.36, critKill: 0.46 };
 /** the hit-confirm sound per marker (names the lead fills with samples) */
-export const SOUND = { hit: "hit", crit: "hitCrit", kill: "kill", critKill: "killCrit" } as const;
+const SOUND = { hit: "hit", crit: "hitCrit", kill: "kill", critKill: "killCrit" } as const;
 const SCALE: Record<HitKind, number> = { hit: 1, crit: 1.25, kill: 1.35, critKill: 1.6 };
 
 function build() {

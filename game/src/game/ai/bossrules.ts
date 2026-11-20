@@ -17,7 +17,7 @@ export type BossEvent =
   | { type: "lastWords" }
   | { type: "down" };
 type DealtKind = "front" | "back" | "head" | "stun" | "melee";
-export type BossStats = {
+type BossStats = {
   attacks: Record<BossAttack, number>;
   stuns: { charge: number; stagger: number };
   phaseAt: number[];
@@ -155,7 +155,7 @@ export const bossGuarded = (brain: BossBrain) => brain.state !== "stunned" && (b
 /** the Hired Guns and escorts hold fire while he telegraphs (fairness: one threat to read at a time) */
 export const bossTelegraphing = (brain: BossBrain) => brain.state === "windup" || brain.state === "active";
 /** Duckov's armour rule 2/(A - pen + 2) (BALANCE_RANGES) */
-export const plateFactor = (armor: number, pen = 0) => 2 / (Math.max(0, armor - pen) + 2);
+const plateFactor = (armor: number, pen = 0) => 2 / (Math.max(0, armor - pen) + 2);
 
 type Hittable = { tag?: string; state?: string; face?: number; hp?: number };
 type ShotDir = { x: number; z: number };
@@ -220,7 +220,7 @@ export function bossPockets(rng: () => number): string[] {
   if (rng() < BOSS_POCKETS.partChance) out.push(BOSS_POCKETS.part);
   return out;
 }
-export function stun(brain: BossBrain, kind: "charge" | "stagger") {
+function stun(brain: BossBrain, kind: "charge" | "stagger") {
   brain.state = "stunned";
   brain.stunKind = kind;
   brain.timer = kind === "charge" ? BOSS.chargeStun : BOSS.staggerTime;

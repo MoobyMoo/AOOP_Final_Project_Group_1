@@ -5,7 +5,7 @@
 import { itemType } from "./instances";
 import { itemDef } from "./raidloot";
 
-export const SHORT: Readonly<Record<string, string>> = {
+const SHORT: Readonly<Record<string, string>> = {
   banana: "Bananas", golden_banana: "Gold Nana", sunset_mango: "Mango", brass_compass: "Compass", banana_idol: "Idol",
   smoothie: "Smoothie", bandage: "Bandage", firstaid: "First Aid", boomerang: "Boomerang", honey_pot: "Honey",
   ammo45: ".45 Ammo", ammo_rifle: "Rifle Ammo", ammo_shell: "Shells", ammo_sniper: "Sniper", ammo_plasma: "Plasma",

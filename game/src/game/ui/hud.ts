@@ -120,7 +120,7 @@ function cancelAction() {
  *  the centre (1440-tall reference, scaled to the window), the shown scatter chasing the live cone at `chase` deg/s.
  *  ADS fades in a brass ring at the same radius and a second, inner ring at the resting cone, so you see the bloom
  *  above rest shrink back. The whole cross sits on the kicked aim point, so recoil moves it. */
-export const CROSS = tuneObject("crosshair", { base: 20, perDeg: 5, chase: 500 }, {
+const CROSS = tuneObject("crosshair", { base: 20, perDeg: 5, chase: 500 }, {
   base: { min: 0, max: 80, step: 0.5, label: "gap at zero scatter (px @1440)" }, perDeg: { min: 0, max: 20, step: 0.1, label: "px per degree of scatter (@1440)" },
   chase: { min: 5, max: 2000, step: 5, label: "shown scatter chase (deg/s)" },
 }, { note: "crosshair (ui/hud.ts)" });

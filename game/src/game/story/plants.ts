@@ -29,7 +29,7 @@ const kit = (name: string): THREE.Group | null => { try { return vaultModel(name
 
 // ---------------------------------------------------------------- the panel and the filing behind it
 /** where it is: the back wall (z = -12.5) behind the armchair (cells x -16..-15) */
-export const PANEL_AT = { x: -15.5, z: -12.5 };
+const PANEL_AT = { x: -15.5, z: -12.5 };
 /** the leaf's swing when the filing is open (radians about its hinge, on its left edge) */
 const PANEL_OPEN = -1.62; // stops short of the armchair and the floor line (Fable, plants pass)
 /** where the twelve crates stand inside: three across, on the recess's four shelves (vault_story.py SHELF) */
@@ -72,7 +72,7 @@ export function panelReady() {
 }
 
 // ---------------------------------------------------------------- the other stand-ins and their hover labels
-export const LOOKS: { id: string; label: string }[] = [
+const LOOKS: { id: string; label: string }[] = [
   { id: "hooks", label: "Sal says he lost his tag at cards. Yesterday he said a fish took it." },
   { id: "paper", label: "This week's mainland paper. On an island with no post. Sal says he found it in a tree." },
   { id: "rack", label: "Barney's empties. He says it's a hobby." },

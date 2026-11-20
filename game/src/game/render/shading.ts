@@ -5,9 +5,8 @@
 import * as THREE from "three";
 
 /** "toon" (default): the Shorts' cartoon look, flat bands + brown ink on everything. "soft": the round-3 council version */
-export const STYLE = new URLSearchParams(location.search).get("style") ?? "bright"; // bright (Moo's pick 2026-11-15) | toon | soft
+const STYLE = new URLSearchParams(location.search).get("style") ?? "bright"; // bright (Moo's pick 2026-11-15) | toon | soft
 export const TOON = STYLE === "toon";
-export const INK = "#2a1a12";
 const toonGrad = (() => { const d = new Uint8Array([120, 120, 200, 255, 255]); const t = new THREE.DataTexture(d, 5, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
 type AnyMat = THREE.MeshStandardMaterial | THREE.MeshToonMaterial;
 /** a lit surface material in the active style (toon or standard), same parameters either way */
@@ -23,7 +22,7 @@ const QS = new URLSearchParams(location.search);
  *  clipping. Off underground (x > UNDER_X) and in the vault. ?cloud= overrides the strength (0 = off). */
 export const CLOUD = Number(QS.get("cloud") ?? 0.33);
 /** where the cloud mask starts on the fbm (lower = more of the ground under cloud): ?cloudlo= */
-export const CLOUD_LO = Number(QS.get("cloudlo") ?? 0.46);
+const CLOUD_LO = Number(QS.get("cloudlo") ?? 0.46);
 export const U = {
   uTime: { value: 0 },
   uCloud: { value: CLOUD }, uCloudLo: { value: CLOUD_LO },
@@ -91,5 +90,3 @@ export function mat(color: string, o: { flat?: boolean; rough?: number; rim?: nu
   return m;
 }
 
-// ---------- ink: a screen-space constant-width outline shell behind every solid mesh (the Shorts' brown line) ----------
-export const inkU = { uInkPx: { value: 2.2 }, uRes: { value: new THREE.Vector2(1280, 720) } };

@@ -116,7 +116,7 @@ function occludes(h: House, cam: THREE.Vector3, pt: THREE.Vector3) {
   return true;
 }
 /** how dark the daylight is right now (0 = outside, 1 = deep inside a room) */
-export let darkK = 0;
+let darkK = 0;
 let base: { sun: number; hemi: number; bounce: number; sky: THREE.Color; ground: THREE.Color } | null = null;
 /** 0 on the surface, 1 in the grotto (eased): the cave's own light blend (G1.5 council fix round, track C) */
 let underK = 0;

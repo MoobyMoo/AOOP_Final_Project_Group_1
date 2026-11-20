@@ -195,7 +195,7 @@ function selftest() {
   for (const t of ["wood", "green", "gold"] as const) run(`crate(${t})`, () => K.crate(t, { open: true }));
   for (const [n, f] of Object.entries({ barrel: K.barrel, sack: K.sack, bananaStash: K.bananaStash, ammoBox: K.ammoBox, satchel: K.satchel, tent: K.tent, tarp: K.tarp, bedroll: K.bedroll, campfire: K.campfire, lantern: K.lantern, fence: K.fence, gate: K.gate, watchtower: K.watchtower, well: K.well, logBench: K.logBench, signpost: K.signpost,
     rubblePile: K.rubblePile, ruinFloor: K.ruinFloor, ruinSteps: K.ruinSteps, pillar: K.pillar, brokenWall: K.brokenWall, arch: K.arch, door: K.door, vault: K.vault, plinth: K.plinth, fusebox: K.fusebox, statue: K.statue,
-    ferry: K.ferry, bomber: K.bomber, vat: K.vat, tractor: K.tractor, audit: K.audit, falls: K.falls, bottle: K.bottle, lemon: K.lemon, boardwalk: K.boardwalk, bridge: K.bridge, raft: K.raft, hatch: K.hatch, supplyDrop: K.supplyDrop, bunkerRoom: K.bunkerRoom })) run(n, f as () => K.Built);
+    ferry: K.ferry, bomber: K.bomber, vat: K.vat, tractor: K.tractor, audit: K.audit, falls: K.falls, bottle: K.bottle, lemon: K.lemonStand, boardwalk: K.boardwalk, bridge: K.bridge, raft: K.raft, hatch: K.hatch, supplyDrop: K.supplyDrop, bunkerRoom: K.bunkerRoom })) run(n, f as () => K.Built);
   for (const t of K.CONTAINER_TYPES) run(`container(${t})`, () => K.container(t, { open: true }));
   run("boomerang", K.boomerang);
   for (const k of ["palisade", "stone", "hull", "rock", "fence"] as const) { run(`wallSection(${k})`, () => K.wallSection(k, { length: 6 })); if (k !== "fence") run(`wallSection(${k}, breakable)`, () => K.wallSection(k, { length: 6, breakable: true })); }

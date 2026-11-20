@@ -56,7 +56,7 @@ const TRIG: TriggerGun = { fire: "semi", interval: 1 };
 /** the ground under a point for footsteps: a painted road (boardwalk planks, dirt tracks) wins over its zone's ground */
 const roadHit: NonNullable<Parameters<typeof roadDist>[2]> = { road: null };
 function groundUnder(x: number, z: number) { return roadDist(x, z, roadHit) <= 0 && roadHit.road ? roadHit.road.ground : zoneAt(x, z)?.ground; }
-export function nearestToRay(maxD: number, maxAng: number, from = G.pp, yaw = G.aimYaw): Enemy | null {
+function nearestToRay(maxD: number, maxAng: number, from = G.pp, yaw = G.aimYaw): Enemy | null {
   let best: Enemy | null = null, bs = 1e9;
   for (const e of G.enemies) {
     if (e.down || !e.active) continue;
@@ -66,7 +66,7 @@ export function nearestToRay(maxD: number, maxAng: number, from = G.pp, yaw = G.
   }
   return best;
 }
-export function useStamina(n: number) { G.stamina = Math.max(0, G.stamina - n); G.staminaDelay = PLAYER.stamina.delay; }
+function useStamina(n: number) { G.stamina = Math.max(0, G.stamina - n); G.staminaDelay = PLAYER.stamina.delay; }
 /** kg carried: the pack, worn gear, both guns with their parts, and every round (0.02 kg each, loaded or loose) */
 export function carriedWeight() {
   let w = G.pack.reduce((a, id) => a + (itemDef(id).weight ?? 1), 0) + SLOTS.reduce((total, slot) => total + (equipDef(G.gear[slot])?.weight ?? 0), 0);
@@ -74,7 +74,7 @@ export function carriedWeight() {
   const rounds = Object.values(G.reserve).reduce((a, b) => a + b, 0) + G.loaded[0] + G.loaded[1];
   return w + rounds * 0.02;
 }
-export function weightState() { const r = G.weight / (PLAYER.maxWeight + 4 * G.save.upgrades.pack + gearStats(G.gear).maxWeight), w = PLAYER.weight; return r > 1 ? "over" : r > w.heavy ? "heavy" : r <= w.light ? "light" : "normal"; }
+function weightState() { const r = G.weight / (PLAYER.maxWeight + 4 * G.save.upgrades.pack + gearStats(G.gear).maxWeight), w = PLAYER.weight; return r > 1 ? "over" : r > w.heavy ? "heavy" : r <= w.light ? "light" : "normal"; }
 
 export function updatePlayer(dt: number) {
   const i = G.intent, st = G.stage, S = PLAYER.stamina;

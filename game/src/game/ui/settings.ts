@@ -17,7 +17,6 @@ import { gfxSectionHtml, wireGfxSection } from "./settings_gfx";
 import { cancelListening, controlsListening, mountControls, unmountControls } from "./controls-panel";
 import "./pause.css";
 
-export { prefs };
 type Tab = "controls" | "graphics" | "audio" | "interface";
 const TABS: [Tab, string][] = [
   ["controls", "Controls"], ["graphics", "Graphics"], ["audio", "Audio"], ["interface", "Interface"],
@@ -87,7 +86,7 @@ function panelHtml() {
     `<div class="tabbody" data-body="${tab}">${tabHtml(tab)}</div></section>`;
 }
 
-export function openSettings() {
+function openSettings() {
   if (el) return;
   const raid = G.scene === "raid";
   quitArmed = false;
@@ -158,7 +157,7 @@ function act(a: string, b: HTMLButtonElement) {
     hooks.quit();
   }
 }
-export function closeSettings() {
+function closeSettings() {
   if (!el) return;
   unmountControls();
   el.remove();

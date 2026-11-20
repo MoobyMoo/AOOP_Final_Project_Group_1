@@ -36,7 +36,7 @@ let raidMap: MapId = DEMO_MAP;
 /** core/raid.ts sets this as a raid starts, from the destination's map */
 export const setRaidMap = (id: MapId | undefined) => { raidMap = id && id in REGION_ROSTERS ? id : DEMO_MAP; };
 export const raidMapId = () => raidMap;
-export const raidRoster = () => REGION_ROSTERS[raidMap];
+const raidRoster = () => REGION_ROSTERS[raidMap];
 /** a raid's visitors under a region's roster. The roll is the same either way (its own seeded stream), so switching a
  *  faction off never shifts another raid's rolls; the roster only masks what the region doesn't have. */
 export function regionVisitors(rng: () => number, roster: RegionRoster = raidRoster()) {

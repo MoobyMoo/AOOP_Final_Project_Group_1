@@ -9,7 +9,7 @@ import { rayShot } from "../world/grid";
 import { GUN } from "./gunstats";
 import { tuneObject } from "../core/tune";
 
-export const LASER = tuneObject("laser", { width: 0.035, opacity: 0.55, dot: 0.55, core: 0.07 }, {
+const LASER = tuneObject("laser", { width: 0.035, opacity: 0.55, dot: 0.55, core: 0.07 }, {
   width: { min: 0.005, max: 0.2, step: 0.005, label: "beam width (u)" }, opacity: { min: 0, max: 1, step: 0.01, label: "beam opacity" },
   dot: { min: 0, max: 2, step: 0.01, label: "dot glow size (u)" }, core: { min: 0, max: 0.3, step: 0.005, label: "dot core radius (u)" },
 }, { note: "laser attachment beam + dot (combat/laser.ts)" });

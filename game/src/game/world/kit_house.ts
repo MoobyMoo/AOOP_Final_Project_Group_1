@@ -48,11 +48,11 @@ import { kitMaterial } from "./kitutil";
 
 export const HOUSE_IDS = ["guard_hut", "cellblock", "farmhouse", "barn", "boathouse", "radio_shack"] as const;
 export type HouseId = (typeof HOUSE_IDS)[number];
-export const HOUSE_GROUPS = ["house", "prefab"] as const;
+const HOUSE_GROUPS = ["house", "prefab"] as const;
 export type Built = { pieces: KitPiece[]; parts: Record<string, THREE.Object3D> };
-export type HouseDoor = BuildingDef["doors"][number] & { w: number; hinge: [number, number]; kind: string };
+type HouseDoor = BuildingDef["doors"][number] & { w: number; hinge: [number, number]; kind: string };
 /** a cracked wall section: parts[intact] is visible, parts[debris] and parts[remains] are hidden until it breaks */
-export type Breakable = { id: string; intact: string; debris: string; remains: string };
+type Breakable = { id: string; intact: string; debris: string; remains: string };
 export type HouseDef = BuildingDef & {
   id: string; name: string; doors: HouseDoor[]; breakables: Breakable[]; tris: number;
   /** footprint of the walls and floors in building space (centre + size); props outside the walls may stick out ~1 u */

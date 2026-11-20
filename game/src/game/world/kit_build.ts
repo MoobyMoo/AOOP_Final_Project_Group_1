@@ -73,7 +73,7 @@ export type Built = { pieces: KitPiece[]; parts: Record<string, THREE.Object3D> 
 type Meta = { footprint: number; blocksMove: boolean; blocksShot: boolean; tall: boolean; glow: number; tris: number };
 type Src = { name: string; meta: Meta; statics: { geo: THREE.BufferGeometry; mat: MatId }[]; nodes: THREE.Object3D[] };
 
-export const BUILD_GROUPS = ["loot", "camp", "walls", "ruins", "landmarks", "traversal", "bunker", "containers", "projectiles", "vault", "factions", "story", "boss"] as const;
+const BUILD_GROUPS = ["loot", "camp", "walls", "ruins", "landmarks", "traversal", "bunker", "containers", "projectiles", "vault", "factions", "story", "boss"] as const;
 const LIB = new Map<string, Src>();
 let loading: Promise<void> | null = null;
 
@@ -176,7 +176,7 @@ function combine(list: { b: Built; prefix?: string }[], name = "set"): Built {
   return { pieces, parts };
 }
 /** static pieces as one Object3D (for things gameplay must hide or swap: breakable walls, bunker fixtures) */
-export function piecesToObject(pieces: KitPiece[], name: string): THREE.Group {
+function piecesToObject(pieces: KitPiece[], name: string): THREE.Group {
   const g = new THREE.Group(); g.name = name;
   const by = new Map<MatId, THREE.BufferGeometry[]>();
   for (const p of pieces) (by.get(p.mat) ?? by.set(p.mat, []).get(p.mat)!).push(p.geo);
@@ -209,7 +209,7 @@ export const CONTAINER_TYPES: readonly ContainerType[] = ["weapon", "food", "amm
  *  existing model at a smaller scale (a lunchbox is a small food basket, a toolbox a small parts bin, a safe the gold
  *  strongbox, a junk heap a rusty drum, a supply sack the sack). container() uses the real node the moment it exists */
 const CONTAINER_STANDIN: Partial<Record<ContainerType, [string, number]>> = { lunchbox: ["cont_food", 0.55], toolbox: ["cont_parts", 0.6], medcabinet: ["cont_medical", 0.8], safe: ["crate_gold", 0.85], trash: ["barrel_rust", 0.9], sack: ["sack", 1.15] };
-export const containerStandIn = (type: ContainerType) => (LIB.has(`cont_${type}`) ? null : CONTAINER_STANDIN[type] ?? null);
+const containerStandIn = (type: ContainerType) => (LIB.has(`cont_${type}`) ? null : CONTAINER_STANDIN[type] ?? null);
 export function container(type: ContainerType, o: { open?: boolean } = {}): Built {
   const sub = containerStandIn(type);
   const b = sub ? asset(sub[0], new THREE.Matrix4().makeScale(sub[1], sub[1], sub[1])) : asset(`cont_${type}`);
@@ -311,9 +311,8 @@ export const audit = () => asset("audit");
 export function falls(): Built { const b = asset("falls"); (b.parts.water as THREE.Mesh).material = waterMaterial(); b.parts.water.castShadow = false; return b; }
 export const bottle = () => asset("bottle");
 export const lemonStand = () => asset("lemon_stand");
-export const lemon = lemonStand;
 let WATER: THREE.Material | null = null;
-export function waterMaterial() { return (WATER ??= new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false })); }
+function waterMaterial() { return (WATER ??= new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false })); }
 
 // ---------------------------------------------------------------- traversal + exits
 /** One-way zipline. a = ground point under the lookout tower, b = ground point of the landing; h = deck height (layout
@@ -348,9 +347,9 @@ export function zipline(a: THREE.Vector3, b: THREE.Vector3, o: { h?: number; end
 /** long ropes and cables the kit built (world space): the path and the marks along it (anchors, marker floats). The glitch
  *  check measures the longest unmarked stretch on screen (dev/glitch.ts lines()) */
 export const ROPES: { id: string; pts: THREE.Vector3[]; marks: THREE.Vector3[] }[] = [];
-export const ZIP_HANG = 2.3;
+const ZIP_HANG = 2.3;
 /** how far the zipline's cable sags at mid-span */
-export const ZIP_SAG = 1.0;
+const ZIP_SAG = 1.0;
 /** a point on the cable from anchor a to b at t 0..1 (a sine sag: a shallow catenary) */
 export const zipCable = (a: THREE.Vector3, b: THREE.Vector3, t: number) => a.clone().lerp(b, t).setY(a.y + (b.y - a.y) * t - Math.sin(t * Math.PI) * ZIP_SAG);
 /** boardwalk section on stilts, 4 u along local x, 2.8 wide: 0 plain, 1 broken plank, 2 end ramp (2.6 u) */
@@ -370,8 +369,6 @@ export function portal(kind: "camp-well" | "cove-cave" | "hollow-roots" | "back"
 }
 
 // ---------------------------------------------------------------- the bunker
-/** where each station stands in the room (game x, z), matching home/bunker.ts */
-export const BUNKER_SPOTS = { sell: { x: -4.5, z: -2.6 }, bench: { x: 0.5, z: -3.4 }, orders: { x: 4.6, z: -2.8 }, mirror: { x: -6.2, z: 1.6 }, trophies: { x: 6.4, z: 1.4 }, ladder: { x: 0, z: 3.4 }, sal: { x: 6.2, z: -1.6 } };
 const BUNKER_STATIC = ["bunker_room", "bunker_counter", "bunker_workbench", "bunker_pinboard", "bunker_mirror", "bunker_ladder", "bunker_cot", "bunker_desk", "bunker_shelf", "bunker_lights"];
 /** The whole room, authored in room space (x -8..8, z -5..5, floor y 0; back wall at z -5, front and west cut away).
  *  parts: mag | pack | heart | neon = the upgrade fixtures (Groups, hidden: set .visible when bought), bulbs (emissive

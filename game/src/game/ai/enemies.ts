@@ -17,13 +17,13 @@ import { spawnFauna } from "./fauna";
 const QS_NOFAUNA = typeof location !== "undefined" && /[?&]nofauna\b/.test(location.search);
 import type { Spawn } from "../world/map/types";
 import { path as findPath, pathLength, los, collide, walkable, ramAt, gates, straightWalk, zoneAt } from "../world/grid";
-import { groundHeight, standHeight } from "../world/terrain";
+import { standHeight } from "../world/terrain";
 import { sfx } from "../core/audio";
 import { floatText, burst } from "../../fx";
 import { hurtPlayer } from "../actors/player";
 import { damage, hitWall } from "../combat/combat";
 import { hud } from "../ui/hud";
-import { enemyGear, gearStats, visualGear } from "../loot/equipment";
+import { enemyGear, gearStats } from "../loot/equipment";
 import { openDoorForEnemy } from "../world/buildings";
 import {
   BOSS,
@@ -52,7 +52,6 @@ import { AI_PRESETS, type Faction } from './factions';
 import { threatCue, impactRing, updateTells, clearTells } from './telegraph';
 
 const bossBrains = new Map<Enemy, BossBrain>();
-export { bossDamage, enemyHearingRange } from './boss';
 export function bossMarkers() { return [...bossBrains].map(([enemy, brain]) => bossMarker(brain, enemy.p)); }
 const FIGHTING: readonly string[] = ['notice', 'chase', 'windup', 'active', 'recover', 'stunned', 'roar'];
 /** boss fight state for the music (core/music.ts): 'fight' while an awake boss is alerted or on the attack, 'down'

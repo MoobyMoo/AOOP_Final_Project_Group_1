@@ -100,7 +100,7 @@ function botGun() {
   const o = G.slot === 0 ? 1 : 0, od = gunOf(G.save?.guns?.[o]?.inst);
   return { slot: G.slot, interval: GUN.interval, range: GUN.range, drawing: drawing(), other: od ? { slot: o as 0 | 1, rounds: G.loaded[o] + G.reserve[od.caliber] } : null };
 }
-export function view(): BotObservation {
+function view(): BotObservation {
   return {
     t: G.time,
     scene: G.scene === "map" ? "raid" : G.scene,

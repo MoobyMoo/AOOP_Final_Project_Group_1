@@ -20,7 +20,7 @@ const open = (save: SaveV1, def: FacilityDef) => {
 };
 
 /** the blueprint to put first (null when there is nothing left to work toward) */
-export function recommendedBuild(save: SaveV1): string | null {
+function recommendedBuild(save: SaveV1): string | null {
   const q = tutorialStep(save) ?? trackedQuest(save);
   if (q) {
     const items = homeItems(save);

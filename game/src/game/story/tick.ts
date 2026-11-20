@@ -10,7 +10,7 @@ import { ledgerWatchers, type EconEntry } from "../core/wallet";
 const dubious = (e: EconEntry) =>
   e.k === "gambleStake" || e.k === "wagerPay" || (e.k === "run" && /^coupon\b/.test(e.note ?? "")) || (e.k === "sale" && e.n > 100);
 let last = 0;
-export function tick() {
+function tick() {
   const now = performance.now(); if (now - last < 120) return; last = now;
   sfx("pencilTick");
   const t0 = now, flash = () => {

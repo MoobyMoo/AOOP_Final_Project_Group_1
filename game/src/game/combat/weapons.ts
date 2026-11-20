@@ -3,7 +3,6 @@
 // 10 stamina, 0.5 s cooldown; protection = active action), 2.5 (pain buff 0.5 s, -30% move, 5 stamina), 6.1 (weight
 // states at 25/75/100%), 6.3 (stamina 100, sprint 7/s, recover 20/s after 1.5 s, sprint start >= 20%), Drug.cs /
 // CA_UseItem.cs (heal value + use time, multi-use kits). Survival is owner-approved in core/survival-data.ts.
-import { EQUIP } from "../loot/equipment";
 import { FOODS } from "../core/survival-data";
 import { GUNS, type ReloadMode } from "./guns";
 
@@ -58,7 +57,6 @@ export const KINGPIN = Object.assign(GUNS.kingpin45, {
  *  ADS: adsTime to full aim, adsWalk = walk multiplier while aiming, adsDist = camera lead factor (Duckov
  *  ADSAimDistanceFactor), adsFov = FOV scale at full aim. Every other gun's handling is its class median in guns.ts. */
 export const KINGPIN_HANDLING = GUNS.kingpin45.h;
-export type { ReloadMode } from "./guns";
 import type { GunSound } from "../core/audio";
 /** a gun as the reload loop sees it */
 export type GunDef = { mag: number; reload: number; reloadMode: ReloadMode; perRound: number; autoReload: boolean; /** the class's reload and dry sounds */ sound: GunSound };

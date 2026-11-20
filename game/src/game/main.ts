@@ -39,7 +39,6 @@ import { openCreator, renderCreator } from "./ui/creator";
 import { buildMapShots, toggleMap, mapOpen, toggleMinimap } from "./ui/mapview";
 import { menuPageOpen } from "./ui/menubar";
 import { dropItem, placeItem } from "./loot/raidloot";
-import { visualGear } from "./loot/equipment";
 import { payoutSlip } from "./ui/payout";
 import { padMenus } from "./ui/menunav";
 import { createRig, preloadCharacters, RIG_TUNE } from "./actors/rig";

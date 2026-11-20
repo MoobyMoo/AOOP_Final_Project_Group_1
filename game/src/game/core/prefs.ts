@@ -4,9 +4,9 @@
 const LS = "bv_settings";
 
 /** keyboard and mouse slots per action: [key, alternate]; null = not set. Only actions changed from the defaults */
-export type KeyBinds = Record<string, [string | null, string | null]>;
+type KeyBinds = Record<string, [string | null, string | null]>;
 /** controller button per action ("b0".."b16", standard mapping); null = not set. Only changed actions */
-export type PadBinds = Record<string, string | null>;
+type PadBinds = Record<string, string | null>;
 export type PadPrefs = { deadL: number; deadR: number; aimSens: number; assist: boolean };
 
 export const PAD_DEFAULTS: PadPrefs = { deadL: 0.15, deadR: 0.15, aimSens: 1, assist: true };

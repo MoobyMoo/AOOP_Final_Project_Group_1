@@ -20,7 +20,7 @@ export const glyphs = { device: "kbm" as "kbm" | "pad", pad: "xbox" as "xbox" | 
 
 export const actionDef = (id: string) => DEF.get(id);
 export const binding = (id: string): Bound => live.get(id) ?? { key: null, alt: null, pad: null };
-export const overlap = (a: Ctx, b: Ctx) => a === "any" || b === "any" || a === b;
+const overlap = (a: Ctx, b: Ctx) => a === "any" || b === "any" || a === b;
 
 function rebuild() {
   byInput.clear();

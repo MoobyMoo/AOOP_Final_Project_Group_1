@@ -43,7 +43,7 @@ export const CONTAINERS: Record<ContainerType, ContainerDef> = {
   sack: { label: 'Supply sack', count: [1, 3], openSeconds: 0.2, pool: { paper: 0.8, banana: 3, coconut: 3, plank: 2, vine_rope: 3, honey_pot: 2, sunset_mango: 0.5 }, placements: ['camps', 'cart loads', 'the cove'], presenceChance: 0.75 },
   jacket: { label: 'Hanging jacket', count: [1, 2], openSeconds: 0.2, pool: { paper: 1, ink: 0.4, lockbox_fine: 0.4, banana_notes: 3, ammo45: 2, bandage: 2, banana: 1.5, vine_rope: 1, brass_compass: 0.5 }, placements: ['washing lines', 'bunks', 'benches'], presenceChance: 0.7, searchFactor: 0.8 },
 };
-export const QUALITY_SEARCH_SECONDS = TIER_REVEAL;
+const QUALITY_SEARCH_SECONDS = TIER_REVEAL;
 export function searchSeconds(quality: number): number {
   return QUALITY_SEARCH_SECONDS[Number.isFinite(quality) ? Math.max(0, Math.min(6, Math.trunc(quality))) : 0];
 }
@@ -105,4 +105,3 @@ export function demoContainerType(socket: { x: number; z: number; in?: string; t
   if (socket.z > 40) return 'ammo';
   return 'parts';
 }
-export const DEMO_CONTAINER_BUDGET: Partial<Record<ContainerType, number>> = { food: 8, ammo: 6, parts: 8, medical: 4, weapon: 2 };

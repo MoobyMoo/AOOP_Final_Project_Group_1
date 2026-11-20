@@ -1,16 +1,15 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
-    "src/game/main.ts",
     "src/game/**/*_review.ts",
     "src/**/*.test.ts",
     "src/game/loot/sim.ts",
     "src/game/story/textmanifest.ts",
     "src/game/story/guidance-fixtures.ts",
-    "tools/**/*.{mjs,js,ts}",
-    "vite.config.ts"
+    "tools/**/*.{mjs,js,ts}"
   ],
   "project": ["src/**/*.ts", "tools/**/*.{mjs,js,ts}"],
-  "ignoreBinaries": ["ffmpeg", "ffprobe", "magick", "montage", "rsvg-convert", "rolldown"],
-  "ignoreDependencies": ["rolldown", "dependency-cruiser", "jscpd", "prettier"]
+  "ignoreBinaries": ["ffmpeg", "ffprobe", "magick", "montage", "rsvg-convert"],
+  "ignoreDependencies": ["rolldown", "dependency-cruiser", "jscpd"],
+  "ignoreUnresolved": ["^/__ux/", "^/src/game/"]
 }

@@ -159,7 +159,7 @@ if (want("tut")) {
   vis.tut = { crate, frames: [] };
   // the tutorial's own stand-by spot (its first walkable one), then every spot round the crate that puts the crate or
   // the palm between the camera and the hero (up-screen of the crate): the worst case is the one v15b caught
-  const behind = spots.filter(([x, z]) => z < crate.z - 0.3);
+  const behind = spots.filter(([, z]) => z < crate.z - 0.3);
   for (const [i, at] of [spots[0], ...behind.slice(0, 6)].entries()) {
     await ev(p, ([x, z]) => window.__g.tp(x, z), at); await p.mouse.move(800, 300); await p.waitForTimeout(900);
     const v = await visible(p, ["hero"]); vis.tut.frames.push({ at, ...v }); console.log("tut", i, JSON.stringify(v));

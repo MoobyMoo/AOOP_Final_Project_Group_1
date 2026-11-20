@@ -19,14 +19,14 @@
 import * as THREE from "three";
 
 /** Duckov serialized values: StartFadeHeight = playerY + 0.25, HeightFadeRange = 2 */
-export const START_ABOVE_FEET = 0.25, HEIGHT_FADE = 2.0;
+const START_ABOVE_FEET = 0.25, HEIGHT_FADE = 2.0;
 /** the clearing's rim as fractions of the screen height: fully cut inside the first, untouched outside the second
  *  (footage NloRvSN2O0I 18:24: stumps to 215 px from the duck, whole trees from 262 px, half-cut ones between, at 1080p) */
-export const CLEAR_IN = 0.23;
-export const CLEAR_OUT = 0.27;
+const CLEAR_IN = 0.23;
+const CLEAR_OUT = 0.27;
 /** how far behind the target (u, on the ground plan) a plant is still cleared: the area's depth at our camera. 0 would
  *  spare everything behind the hero */
-export const CLEAR_BEHIND = 6;
+const CLEAR_BEHIND = 6;
 export const CUT = {
   uHeroPx: { value: new THREE.Vector2(-9999, -9999) }, uHeroDepth: { value: 0.5 },
   uAimPx: { value: new THREE.Vector2(-9999, -9999) }, uAimDepth: { value: 0.5 },
@@ -200,7 +200,7 @@ export function updateCutout(cam: THREE.Camera, hero: THREE.Vector3, renderer: T
 /** one actor capsule in world space: a segment a-b, a radius (u), a strength 0..1 and the lowest world y it may cut */
 export type Capsule = { a: THREE.Vector3; b: THREE.Vector3; r: number; s: number; floor: number };
 /** screen margin round each capsule at 1080p (the judges' 12-20 px) */
-export const CAP_MARGIN_PX = 16;
+const CAP_MARGIN_PX = 16;
 const ca = new THREE.Vector3(), cb = new THREE.Vector3(), m0 = new THREE.Vector3(), m1 = new THREE.Vector3(), fwd = new THREE.Vector3(), right = new THREE.Vector3(), cv = new THREE.Vector3();
 const NOCAP = typeof location !== "undefined" && /[?&]nocap\b/.test(location.search); // A/B: the see-through without actor capsules
 /** call once per frame (after the camera moved) with up to CAPS capsules; the rest of the slots are cleared */

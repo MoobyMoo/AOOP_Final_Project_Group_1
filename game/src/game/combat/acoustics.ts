@@ -10,7 +10,7 @@ import type { Acoustic } from "../core/audio";
 
 const v = new THREE.Vector3();
 /** indoors: a building's interior rooms, the Warden's Vault, or an underground zone (the grotto, the tunnel) */
-export function indoors(x: number, z: number) {
+function indoors(x: number, z: number) {
   const zn = zoneAt(x, z); if (zn?.under || zn?.id === "vault") return true;
   v.set(x, 0, z); for (const h of houses) if (insideHouse(h, v, 0.1)) return true;
   return false;

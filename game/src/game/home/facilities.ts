@@ -28,7 +28,7 @@ import {
   type StationId,
 } from "./catalog";
 
-export { ALCOVES, AREA, CATALOG, DOOR, RECIPES, SPAWN, STARTERS, STASH_PER_SHELF } from "./catalog";
+export { ALCOVES, AREA, CATALOG, RECIPES, SPAWN, STARTERS, STASH_PER_SHELF } from "./catalog";
 export type { AlcoveId, FacilityDef, FacilityId, Mats, StationId } from "./catalog";
 
 export const defOf = (id: string) => CATALOG.find((d) => d.id === id);
@@ -48,7 +48,7 @@ export function centreOf(def: { w: number; d: number }, x: number, z: number, r:
   return { x: x - 0.5 + f.w / 2, z: z - 0.5 + f.d / 2 };
 }
 /** rotation r turns the model's +z front by r x 90 degrees (three.js rotation.y = r * PI / 2) */
-export const frontOf = (r: number) => [[0, 1], [1, 0], [0, -1], [-1, 0]][r & 3] as [number, number];
+const frontOf = (r: number) => [[0, 1], [1, 0], [0, -1], [-1, 0]][r & 3] as [number, number];
 export function cellsOf(def: { w: number; d: number }, x: number, z: number, r: number) {
   const f = rotFoot(def.w, def.d, r), out: [number, number][] = [];
   for (let i = 0; i < f.w; i++) for (let j = 0; j < f.d; j++) out.push([x + i, z + j]);
@@ -66,7 +66,7 @@ export function frontRow(def: { w: number; d: number }, x: number, z: number, r:
   }
   return out;
 }
-export const inArea = (x: number, z: number) => x >= AREA.minX && x <= AREA.maxX && z >= AREA.minZ && z <= AREA.maxZ;
+const inArea = (x: number, z: number) => x >= AREA.minX && x <= AREA.maxX && z >= AREA.minZ && z <= AREA.maxZ;
 const key = (x: number, z: number) => `${x},${z}`;
 
 export type Item = BaseLayout["items"][number];
@@ -86,7 +86,7 @@ function things(base: BaseLayout, skip?: number): Thing[] {
 }
 const RESERVED = "reserved:";
 /** cell -> the name of what stands there, for placement (an alcove counts whether or not anyone has moved in yet) */
-export function occupancy(base: BaseLayout, skip?: number) {
+function occupancy(base: BaseLayout, skip?: number) {
   const occ = new Map<string, string>();
   for (const t of things(base, skip)) {
     const name = t.alcove ? RESERVED + t.name : t.name;
@@ -125,7 +125,7 @@ function reachable(occ: Map<string, string>) {
   return seen;
 }
 
-export type CellCheck = { x: number; z: number; ok: boolean };
+type CellCheck = { x: number; z: number; ok: boolean };
 export type PlaceCheck = { ok: boolean; reason: string; cells: CellCheck[]; front: CellCheck[] };
 /** why a cell can't take a footprint, or "" */
 function cellReason(cx: number, cz: number, hit: string | undefined) {
