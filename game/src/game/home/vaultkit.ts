@@ -66,23 +66,31 @@ const dress = (mesh: THREE.Mesh, id: string) => {
 };
 /** a vault asset as one Object3D: its static geometry merged per material, its part nodes under the same root (so
  *  getObjectByName finds them). Throws if the kit is not loaded or the asset is unknown. */
-export function vaultModel(name: string): THREE.Group {
-  const b = asset(name),
-    g = new THREE.Group();
+function assembleVaultGroup(
+  name: string,
+  by: Map<string, THREE.BufferGeometry[]>,
+  partsRoot: THREE.Object3D,
+): THREE.Group {
+  const g = new THREE.Group();
   g.name = name;
-  const by = new Map<string, THREE.BufferGeometry[]>();
-  for (const p of b.pieces) (by.get(p.mat) ?? by.set(p.mat, []).get(p.mat)!).push(p.geo);
   for (const [id, geos] of by) {
     const m = new THREE.Mesh(geos.length === 1 ? geos[0] : mergeGeometries(geos, false)!);
     m.name = `${name}__${id}`;
     dress(m, id);
     g.add(m);
   }
-  b.parts.root.traverse((o) => {
+  partsRoot.traverse((o) => {
     const m = o as THREE.Mesh;
     if (m.isMesh) dress(m, (o.userData.mat as string) ?? "matte");
   });
-  g.add(b.parts.root);
+  g.add(partsRoot);
+  return g;
+}
+export function vaultModel(name: string): THREE.Group {
+  const b = asset(name),
+    by = new Map<string, THREE.BufferGeometry[]>();
+  for (const p of b.pieces) (by.get(p.mat) ?? by.set(p.mat, []).get(p.mat)!).push(p.geo);
+  const g = assembleVaultGroup(name, by, b.parts.root);
   g.userData.parts = b.parts;
   return g;
 }
@@ -111,26 +119,13 @@ function keepTriangles(geo: THREE.BufferGeometry, keep: (x: number) => boolean):
  *  mirror is a build (research/look/vault/PROGRESSION.md) */
 export function vaultModelSplit(name: string, keep: (x: number) => boolean, keepPart: (node: string) => boolean) {
   const b = asset(name),
-    g = new THREE.Group(),
     by = new Map<string, THREE.BufferGeometry[]>();
-  g.name = name;
   for (const p of b.pieces) {
     const part = keepTriangles(p.geo, keep);
     if (part) (by.get(p.mat) ?? by.set(p.mat, []).get(p.mat)!).push(part);
   }
-  for (const [id, geos] of by) {
-    const m = new THREE.Mesh(geos.length === 1 ? geos[0] : mergeGeometries(geos, false)!);
-    m.name = `${name}__${id}`;
-    dress(m, id);
-    g.add(m);
-  }
   for (const c of [...b.parts.root.children]) if (!keepPart(c.name)) c.removeFromParent();
-  b.parts.root.traverse((o) => {
-    const m = o as THREE.Mesh;
-    if (m.isMesh) dress(m, (o.userData.mat as string) ?? "matte");
-  });
-  g.add(b.parts.root);
-  return g;
+  return assembleVaultGroup(name, by, b.parts.root);
 }
 
 // ---------------------------------------------------------------- the room shell

@@ -297,10 +297,9 @@ export function groundHeight(x: number, z: number) {
   const h = terrainHeight(x, z);
   return deckAt(x, z, h) ?? h;
 }
-/** the terrain surface itself (the mesh, decals, anything that lies on the ground under a deck) */
-export function terrainHeight(x: number, z: number) {
-  const f = ensureField(),
-    fx = Math.max(0, Math.min(FW - 1.001, x - FX0)),
+/** bilinear sample on the 1 u height/turf grid */
+export function sampleField(f: Float32Array, x: number, z: number) {
+  const fx = Math.max(0, Math.min(FW - 1.001, x - FX0)),
     fz = Math.max(0, Math.min(FH - 1.001, z - FZ0)),
     c = Math.floor(fx),
     r = Math.floor(fz),
@@ -308,6 +307,10 @@ export function terrainHeight(x: number, z: number) {
     v = fz - r,
     i = r * FW + c;
   return (f[i] * (1 - u) + f[i + 1] * u) * (1 - v) + (f[i + FW] * (1 - u) + f[i + FW + 1] * u) * v;
+}
+/** the terrain surface itself (the mesh, decals, anything that lies on the ground under a deck) */
+export function terrainHeight(x: number, z: number) {
+  return sampleField(ensureField(), x, z);
 }
 /** the terrain surface as drawn: the tiles below are 0.8 u PlaneGeometry triangles on one lattice from (-128, -144),
  *  each cell split along its b-d diagonal (u + v = 1). terrainHeight() is the smooth 1 u field; on curved ground the

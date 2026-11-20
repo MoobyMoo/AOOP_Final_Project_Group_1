@@ -1,7 +1,7 @@
 // Blocking the nav grid (code-health D, split from world/grid.ts): a placed piece's collider written into the cells,
 // and cells blocked or freed at run time (doors, broken walls).
 import type { Collider } from "../contracts";
-import { toWorld } from "./map/types";
+import { toWorldCollider } from "./map/types";
 import { Blocker, MOVE, RAMF, SHOT, blockers, ci, cols, navDyn } from "./grid-core";
 
 export function addCollider(
@@ -11,48 +11,10 @@ export function addCollider(
   ram = false,
   whenOpen = false,
 ) {
-  const k = tf.s ?? 1,
-    flags = (c.move ? MOVE : 0) | (c.shot && !c.low ? SHOT : 0) | (ram ? RAMF : 0);
+  const flags = (c.move ? MOVE : 0) | (c.shot && !c.low ? SHOT : 0) | (ram ? RAMF : 0);
   if (!flags) return;
-  if (c.t === "circle") {
-    const [x, z] = toWorld(tf, c.x, c.z);
-    cols.push({ circle: true, x, z, r: c.r * k, hx: 0, hz: 0, c: 1, s: 0, flags, gate: gateI, whenOpen });
-    return;
-  }
-  let lx: number, lz: number, hx: number, hz: number, yaw: number;
-  if (c.t === "box") {
-    lx = c.x;
-    lz = c.z;
-    hx = c.w / 2;
-    hz = c.d / 2;
-    yaw = c.yaw ?? 0;
-  } else {
-    lx = (c.ax + c.bx) / 2;
-    lz = (c.az + c.bz) / 2;
-    hx = c.thick / 2;
-    hz = Math.hypot(c.bx - c.ax, c.bz - c.az) / 2;
-    yaw = Math.atan2(c.bx - c.ax, c.bz - c.az);
-  }
-  const [x, z] = toWorld(tf, lx, lz),
-    wy = (tf.yaw ?? 0) + yaw;
   // shots step 0.2 u: keep anything that stops them at least 0.3 thick so no bullet steps over it
-  if (flags & SHOT) {
-    hx = Math.max(hx, 0.15 / k);
-    hz = Math.max(hz, 0.15 / k);
-  }
-  cols.push({
-    circle: false,
-    x,
-    z,
-    r: Math.hypot(hx, hz) * k,
-    hx: hx * k,
-    hz: hz * k,
-    c: Math.cos(wy),
-    s: Math.sin(wy),
-    flags,
-    gate: gateI,
-    whenOpen,
-  });
+  cols.push({ ...toWorldCollider(c, tf, flags & SHOT ? 0.15 : 0), flags, gate: gateI, whenOpen });
 }
 /** register a per-raid solid prop (a crate). Static scenery never goes through here */
 export function block(x: number, z: number, r: number, shots = true, ram = false, id?: string) {

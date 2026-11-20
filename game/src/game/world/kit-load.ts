@@ -28,7 +28,7 @@ const BUILD_GROUPS = [
 export const LIB = new Map<string, Src>();
 let loading: Promise<void> | null = null;
 /** position + normal + colour only, non-indexed (what mergePieces expects), colours as float RGB */
-function normalise(
+export function normalise(
   geo: THREE.BufferGeometry,
   mat: MatId,
   glow: number,

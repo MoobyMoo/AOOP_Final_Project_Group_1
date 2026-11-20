@@ -68,17 +68,23 @@ export function setupCrates() {
     hero.selectedPickup = null;
   }
   hullResolution(G.stage.renderer.domElement.clientWidth || 1920, G.stage.renderer.domElement.clientHeight || 1080);
-  // generic crates: the fixed rewards (the watchtower key crate in the demo) and, with the north open, its tiered
-  // sockets
-  for (const s of selectSockets(G.rng)) {
-    const b = crateKit(s.tier, { variant: lootRun.nid }),
-      obj = mergePieces(b.pieces);
+  const placeContainerObj = (
+    b: ReturnType<typeof crateKit>,
+    s: { x: number; z: number; y?: number; in?: string; yaw?: number },
+  ) => {
+    const obj = mergePieces(b.pieces);
     obj.add(b.parts.root);
     obj.userData.lid = b.parts.lid;
     const host = s.in ? PLACED.find((p) => p.id === s.in) : undefined;
     obj.position.set(s.x, groundHeight(s.x, s.z) + (s.y ?? 0), s.z);
-    obj.rotation.y = host ? (host.yaw ?? 0) + Math.floor(simRandom() * 2) * Math.PI : simRandom() * 6.28;
+    obj.rotation.y = s.yaw ?? (host ? (host.yaw ?? 0) + Math.floor(simRandom() * 2) * Math.PI : simRandom() * 6.28);
     G.stage.scene.add(obj);
+    return obj;
+  };
+  // generic crates: the fixed rewards (the watchtower key crate in the demo) and, with the north open, its tiered
+  // sockets
+  for (const s of selectSockets(G.rng)) {
+    const obj = placeContainerObj(crateKit(s.tier, { variant: lootRun.nid }), s);
     block(s.x, s.z, 0.6, true);
     const type = !s.fixed ? demoContainerType(s) : undefined;
     G.crates.push({
@@ -99,14 +105,8 @@ export function setupCrates() {
   }
   // typed containers (G1.5-27): their own models, lids and readability marks
   for (const s of selectContainers(G.rng, storyForced())) {
-    const b = containerKit(s.type),
-      obj = mergePieces(b.pieces);
-    obj.add(b.parts.root);
-    obj.userData.lid = b.parts.lid;
-    const host = s.in ? PLACED.find((p) => p.id === s.in) : undefined;
-    obj.position.set(s.x, groundHeight(s.x, s.z) + (s.y ?? 0), s.z);
-    obj.rotation.y = s.yaw ?? (host ? (host.yaw ?? 0) + Math.floor(simRandom() * 2) * Math.PI : simRandom() * 6.28);
-    G.stage.scene.add(obj);
+    const b = containerKit(s.type);
+    const obj = placeContainerObj(b, s);
     const box = new THREE.Box3().setFromObject(obj),
       r = Math.max(0.45, Math.min(0.75, Math.max(box.max.x - box.min.x, box.max.z - box.min.z) * 0.42));
     if (!s.wall) block(s.x, s.z, r, true); // a wall cabinet hangs above the floor: nothing to walk into

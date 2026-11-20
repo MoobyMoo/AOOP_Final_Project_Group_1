@@ -5,7 +5,7 @@ import { CLEARINGS } from "../world/layout";
 import { levelOf, areaLabels, marks, demoEdge, underClosed, routeLocks, type Level } from "./mapdata";
 import { ME_FACE, ME_NOTCH } from "./mapicons";
 import { localPlayer } from "../core/players";
-import { areaKey, bigMap, dangerSvg, deg, face, imgs, pins, trail, trailPoints, urlOf } from "./map-common";
+import { areaKey, bigMap, dangerSvg, deg, face, imgs, pins, syncMarkEl, trail, trailPoints, urlOf } from "./map-common";
 
 export const ZMAX = 8;
 const FLOOR: Record<Level, string> = { surface: "Surface", under: "Grotto · B1" };
@@ -270,19 +270,10 @@ export function update() {
       keep = new Set(["me"]);
     bigMap.markList = list;
     for (const k of list) {
-      let e = bigMap.markEls.get(k.id);
       keep.add(k.id);
-      const sig = k.kind + (k.kind === "pin" ? `${k.icon}${k.color}` : "");
-      if (!e || e.dataset.sig !== sig) {
-        e?.remove();
-        e = document.createElement("em");
-        e.className = "mk " + k.kind;
-        e.dataset.kind = k.kind;
-        e.dataset.sig = sig;
-        e.innerHTML = face(k) + `<span>${k.label}</span>`;
-        over.insertBefore(e, bigMap.markEls.get("me")!);
-        bigMap.markEls.set(k.id, e);
-      }
+      const e = syncMarkEl(bigMap.markEls, k, face(k) + `<span>${k.label}</span>`, (el) =>
+        over.insertBefore(el, bigMap.markEls.get("me")!),
+      );
       e.dataset.x = String(k.x);
       e.dataset.z = String(k.z);
     }

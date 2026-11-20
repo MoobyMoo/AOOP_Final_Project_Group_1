@@ -15,6 +15,7 @@ import {
   miniMap,
   pins,
   planePx,
+  syncMarkEl,
   trail,
   trailPoints,
   urlOf,
@@ -99,19 +100,8 @@ export function updateMinimap() {
     );
     const keep = new Set<string>();
     for (const k of miniMap.miniMarks) {
-      let e = miniEls.get(k.id);
       keep.add(k.id);
-      const sig = k.kind + (k.kind === "pin" ? `${k.icon}${k.color}` : "");
-      if (!e || e.dataset.sig !== sig) {
-        e?.remove();
-        e = document.createElement("em");
-        e.className = "mk " + k.kind;
-        e.dataset.kind = k.kind;
-        e.dataset.sig = sig;
-        e.innerHTML = face(k);
-        miniMap.miniIcons.appendChild(e);
-        miniEls.set(k.id, e);
-      }
+      syncMarkEl(miniEls, k, face(k), (e) => miniMap.miniIcons!.appendChild(e));
     }
     for (const [id, e] of miniEls)
       if (!keep.has(id)) {

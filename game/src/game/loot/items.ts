@@ -266,6 +266,24 @@ export function itemDef(inst: string): ItemDef {
     ...(definition.kind === "ammo" ? { stack: count } : {}),
   };
 }
+/** loot-table ids -> short icon / GLB asset names shared by ui/itemicon.ts and loot/ground.ts */
+export const ITEM_ASSET_ALIAS: Record<string, string> = {
+  banana: "bunch",
+  vine_rope: "rope",
+  golden_banana: "golden",
+  honey_pot: "honey",
+  old_gear: "gear",
+  sunset_mango: "mango",
+  brass_compass: "compass",
+  banana_idol: "idol",
+  vine_key: "key",
+  ammo45: "ammo",
+  factory_parts: "machine_parts",
+  note_bottle_80: "bottle_note",
+  note_bottle_81: "bottle_note",
+  note_bottle_82: "bottle_note",
+  note_alien_voucher: "voucher",
+};
 /** a sell item counts as a useful find from this value up (a Sunset Mango's worth) */
 const USEFUL_SELL_VALUE = 39;
 export function isUseful(id: string, ctx: Pick<RaidLootCtx, "orderNeeds">): boolean {

@@ -136,7 +136,7 @@ export const LOCAL_PROFILE = "local" as ProfileId;
 export type TargetRef = { kind: "player"; id: PlayerId } | { kind: "enemy"; id: number };
 
 /** the run counters a raid's results and the bot logs read (one set per player) */
-const freshLog = () => ({
+export const freshLog = () => ({
   crates: 0,
   kills: {} as Record<string, number>,
   killsBy: { pistol: 0, briefcase: 0 },

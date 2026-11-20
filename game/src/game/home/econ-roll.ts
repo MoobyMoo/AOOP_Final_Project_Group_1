@@ -24,6 +24,13 @@ export function closeKeys(close: () => void) {
   addEventListener("keydown", key, true);
   return () => removeEventListener("keydown", key, true);
 }
+function showRollOutcome(out: HTMLElement, fence: HTMLElement, won: boolean, label: string) {
+  out.hidden = false;
+  out.className = `out ${won ? "won" : "lost"}`;
+  out.innerHTML = `${label}${label.endsWith("!") ? "" : "."} ${won ? "You win!" : "The Fence wins."}`;
+  fence.classList.remove("sweat");
+  fence.classList.add(won ? "sulk" : "grin");
+}
 // ---------------------------------------------------------------- the roll at the Fence's counter (3D)
 /** The slip steps aside, the camera eases down to the counter, the real coin flips or the real wheel spins (home/
  *  fence-roll.ts, the outcome already decided), a caption plate carries the call, the odds and the sweating Fence, then
@@ -89,11 +96,7 @@ export function playRoll3d(
     requestAnimationFrame(tick);
   };
   const reveal = () => {
-    out.hidden = false;
-    out.className = `out ${won ? "won" : "lost"}`;
-    out.innerHTML = `${label}${label.endsWith("!") ? "" : "."} ${won ? "You win!" : "The Fence wins."}`;
-    fence.classList.remove("sweat");
-    fence.classList.add(won ? "sulk" : "grin");
+    showRollOutcome(out, fence, won, label);
     rolling!.phase = "result";
     outcome();
     // the Fence reacts: winces when you win, hops and throws his head back when he does (reduced motion: a held look)
@@ -238,11 +241,7 @@ export function playRoll(
   const out = el.querySelector<HTMLElement>(".out")!,
     fence = el.querySelector<HTMLElement>(".fence3")!;
   const finish = () => {
-    out.hidden = false;
-    out.className = `out ${won ? "won" : "lost"}`;
-    out.innerHTML = `${label}${label.endsWith("!") ? "" : "."} ${won ? "You win!" : "The Fence wins."}`;
-    fence.classList.remove("sweat");
-    fence.classList.add(won ? "sulk" : "grin");
+    showRollOutcome(out, fence, won, label);
     const close = () => {
       el.remove();
       offKeys();

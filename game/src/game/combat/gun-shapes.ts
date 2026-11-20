@@ -39,7 +39,7 @@ export type Style = {
   scale: number;
 };
 /** paint a geometry one colour (vertex colours), non-indexed, no uv, so the parts merge */
-function paint(g: THREE.BufferGeometry, hex: string): THREE.BufferGeometry {
+export function paint(g: THREE.BufferGeometry, hex: string): THREE.BufferGeometry {
   const gg = g.index ? g.toNonIndexed() : g;
   if (gg !== g) g.dispose();
   gg.deleteAttribute("uv");

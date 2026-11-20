@@ -12,7 +12,7 @@ import { edgeDist } from "./grid-outline";
 import { fbm } from "./noise";
 import { patch } from "../render/shading";
 import { groundShader } from "./terrain-shader";
-import { FH, FW, FX0, FZ0, POOL_Y, SHELF, coastDist, ensureSea, terrainHeight } from "./terrain-height";
+import { FH, FW, FX0, FZ0, POOL_Y, SHELF, coastDist, ensureSea, sampleField, terrainHeight } from "./terrain-height";
 import { POOLS, WARP, WET, bbox, inBB, info, landDist, rinfo, sstep, warpOf, zoneSd } from "./terrain-zones";
 
 const GROUND_C: Record<Ground | "jungle" | "wet" | "rock", THREE.Color> = {
@@ -182,15 +182,7 @@ function ensureTurf() {
 }
 /** the turf mask at a point: > 0.5 is grass, 0.5 is the edge, one unit of mask is 2.4 u of ground */
 export function turfAt(x: number, z: number) {
-  const f = ensureTurf(),
-    fx = Math.max(0, Math.min(FW - 1.001, x - FX0)),
-    fz = Math.max(0, Math.min(FH - 1.001, z - FZ0)),
-    c = Math.floor(fx),
-    r = Math.floor(fz),
-    u = fx - c,
-    v = fz - r,
-    i = r * FW + c;
-  return (f[i] * (1 - u) + f[i + 1] * u) * (1 - v) + (f[i + FW] * (1 - u) + f[i + FW + 1] * u) * v;
+  return sampleField(ensureTurf(), x, z);
 }
 /** the turf colour at a point, whatever the mask says (grass tufts that spill onto the dirt keep it) */
 export function grassColor(x: number, z: number, out = new THREE.Color()) {

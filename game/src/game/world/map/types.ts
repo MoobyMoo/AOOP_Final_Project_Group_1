@@ -103,3 +103,55 @@ export function toWorld(p: { x: number; z: number; yaw?: number; s?: number }, l
     k = p.s ?? 1;
   return [p.x + (lx * c + lz * s) * k, p.z + (-lx * s + lz * c) * k];
 }
+export type WorldCollider = {
+  circle: boolean;
+  x: number;
+  z: number;
+  r: number;
+  hx: number;
+  hz: number;
+  c: number;
+  s: number;
+};
+/** transform a piece-local Collider into world space (optional minHalf clamps box/seg thickness for shot checks) */
+export function toWorldCollider(
+  c: import("../../contracts").Collider,
+  tf: { x: number; z: number; yaw?: number; s?: number },
+  minHalf = 0,
+): WorldCollider {
+  const k = tf.s ?? 1;
+  if (c.t === "circle") {
+    const [x, z] = toWorld(tf, c.x, c.z);
+    return { circle: true, x, z, r: c.r * k, hx: 0, hz: 0, c: 1, s: 0 };
+  }
+  let lx: number, lz: number, hx: number, hz: number, yaw: number;
+  if (c.t === "box") {
+    lx = c.x;
+    lz = c.z;
+    hx = c.w / 2;
+    hz = c.d / 2;
+    yaw = c.yaw ?? 0;
+  } else {
+    lx = (c.ax + c.bx) / 2;
+    lz = (c.az + c.bz) / 2;
+    hx = c.thick / 2;
+    hz = Math.hypot(c.bx - c.ax, c.bz - c.az) / 2;
+    yaw = Math.atan2(c.bx - c.ax, c.bz - c.az);
+  }
+  if (minHalf > 0) {
+    hx = Math.max(hx, minHalf / k);
+    hz = Math.max(hz, minHalf / k);
+  }
+  const [x, z] = toWorld(tf, lx, lz),
+    wy = (tf.yaw ?? 0) + yaw;
+  return { circle: false, x, z, r: Math.hypot(hx, hz) * k, hx: hx * k, hz: hz * k, c: Math.cos(wy), s: Math.sin(wy) };
+}
+/** signed distance from a point to a world-space collider's surface (<= 0 means inside) */
+export function colliderDist(q: WorldCollider, x: number, z: number) {
+  const dx = x - q.x,
+    dz = z - q.z;
+  if (q.circle) return Math.hypot(dx, dz) - q.r;
+  const lx = Math.abs(dx * q.c - dz * q.s) - q.hx,
+    lz = Math.abs(dx * q.s + dz * q.c) - q.hz;
+  return lx <= 0 && lz <= 0 ? Math.max(lx, lz) : Math.hypot(Math.max(lx, 0), Math.max(lz, 0));
+}

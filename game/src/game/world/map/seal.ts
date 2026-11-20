@@ -6,58 +6,17 @@
 // from (colliders.ts), so the lint's exact check (grid.ts exactReach) and this agree.
 import type { Placed } from "../../contracts";
 import { collidersFor, pinVariant } from "./colliders";
-import { toWorld, polySigned, type Pt, type PtLike } from "./types";
+import { toWorldCollider, colliderDist as dist, polySigned, type Pt, type PtLike, type WorldCollider } from "./types";
 
-type C = { circle: boolean; x: number; z: number; r: number; hx: number; hz: number; c: number; s: number };
-function worldCols(list: Placed[]): C[] {
-  const out: C[] = [];
+function worldCols(list: Placed[]): WorldCollider[] {
+  const out: WorldCollider[] = [];
   for (const p of list) {
     if (p.k.startsWith("building:")) continue;
     for (const c of collidersFor(p.k, p.o) ?? []) {
-      if (!c.move) continue;
-      const k = p.s ?? 1;
-      if (c.t === "circle") {
-        const [x, z] = toWorld(p, c.x, c.z);
-        out.push({ circle: true, x, z, r: c.r * k, hx: 0, hz: 0, c: 1, s: 0 });
-        continue;
-      }
-      let lx: number, lz: number, hx: number, hz: number, yaw: number;
-      if (c.t === "box") {
-        lx = c.x;
-        lz = c.z;
-        hx = c.w / 2;
-        hz = c.d / 2;
-        yaw = c.yaw ?? 0;
-      } else {
-        lx = (c.ax + c.bx) / 2;
-        lz = (c.az + c.bz) / 2;
-        hx = c.thick / 2;
-        hz = Math.hypot(c.bx - c.ax, c.bz - c.az) / 2;
-        yaw = Math.atan2(c.bx - c.ax, c.bz - c.az);
-      }
-      const [x, z] = toWorld(p, lx, lz),
-        wy = (p.yaw ?? 0) + yaw;
-      out.push({
-        circle: false,
-        x,
-        z,
-        r: Math.hypot(hx, hz) * k,
-        hx: hx * k,
-        hz: hz * k,
-        c: Math.cos(wy),
-        s: Math.sin(wy),
-      });
+      if (c.move) out.push(toWorldCollider(c, p));
     }
   }
   return out;
-}
-function dist(q: C, x: number, z: number) {
-  const dx = x - q.x,
-    dz = z - q.z;
-  if (q.circle) return Math.hypot(dx, dz) - q.r;
-  const lx = Math.abs(dx * q.c - dz * q.s) - q.hx,
-    lz = Math.abs(dx * q.s + dz * q.c) - q.hz;
-  return lx <= 0 && lz <= 0 ? Math.max(lx, lz) : Math.hypot(Math.max(lx, 0), Math.max(lz, 0));
 }
 /** the stretches of a line a monkey could stand on: [from, to] points */
 function openStretches(list: Placed[], line: Pt[], outline: readonly PtLike[], rad = 0.45, step = 0.2) {

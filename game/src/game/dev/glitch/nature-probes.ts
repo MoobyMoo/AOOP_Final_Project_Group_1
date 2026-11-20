@@ -1,5 +1,6 @@
 // Console probes for the nature kit (window.__glitch, research/look/glitch/REGISTER.md): measure, slice and fit
 // nature pieces against their colliders.
+import type * as THREE from "three";
 import { natureTypes, naturePiece } from "../../world/kit_nature";
 import { r2 } from "./core";
 
@@ -53,6 +54,41 @@ export function measureNature(types: string[]) {
   }
   return res;
 }
+/** horizontal cut through a list of geometry pieces at height h: returns 2D [x0, z0, x1, z1] segments */
+export function slicePiecesAtHeight(
+  ps: { geo: THREE.BufferGeometry; mat?: string }[],
+  h: number,
+  skipMat?: string,
+): number[][] {
+  const segs: number[][] = [];
+  for (const p of ps) {
+    if (skipMat && p.mat === skipMat) continue;
+    const a = p.geo.attributes.position,
+      idx = p.geo.index,
+      n = idx ? idx.count : a.count;
+    for (let k = 0; k + 2 < n; k += 3) {
+      const V = [0, 1, 2].map((j) => {
+        const q = idx ? idx.getX(k + j) : k + j;
+        return [a.getX(q), a.getY(q), a.getZ(q)];
+      });
+      const pts: number[][] = [];
+      for (const [u, w] of [
+        [0, 1],
+        [1, 2],
+        [2, 0],
+      ]) {
+        const A = V[u],
+          B = V[w];
+        if ((A[1] - h) * (B[1] - h) < 0) {
+          const f = (h - A[1]) / (B[1] - A[1]);
+          pts.push([A[0] + (B[0] - A[0]) * f, A[2] + (B[2] - A[2]) * f]);
+        }
+      }
+      if (pts.length === 2) segs.push([...pts[0], ...pts[1]]);
+    }
+  }
+  return segs;
+}
 /** outline of a nature piece cut at height h (scale 1, hard parts): the farthest hit along 72 rays from the origin */
 export function sliceNature(types: string[], hs = [0.15, 0.6]) {
   const res: Record<string, unknown[]> = {};
@@ -63,33 +99,7 @@ export function sliceNature(types: string[], hs = [0.15, 0.6]) {
       const ps = naturePiece(t.type, () => 0.5, 1, { variant: i, plain: true }),
         row: Record<string, unknown> = { v: i };
       for (const h of hs) {
-        const segs: number[][] = [];
-        for (const p of ps) {
-          if (p.mat === "foliage") continue;
-          const a = p.geo.attributes.position,
-            idx = p.geo.index,
-            n = idx ? idx.count : a.count;
-          for (let k = 0; k + 2 < n; k += 3) {
-            const V = [0, 1, 2].map((j) => {
-              const q = idx ? idx.getX(k + j) : k + j;
-              return [a.getX(q), a.getY(q), a.getZ(q)];
-            });
-            const pts: number[][] = [];
-            for (const [u, w] of [
-              [0, 1],
-              [1, 2],
-              [2, 0],
-            ]) {
-              const A = V[u],
-                B = V[w];
-              if ((A[1] - h) * (B[1] - h) < 0) {
-                const f = (h - A[1]) / (B[1] - A[1]);
-                pts.push([A[0] + (B[0] - A[0]) * f, A[2] + (B[2] - A[2]) * f]);
-              }
-            }
-            if (pts.length === 2) segs.push([...pts[0], ...pts[1]]);
-          }
-        }
+        const segs = slicePiecesAtHeight(ps, h, "foliage");
         const rs: number[] = [];
         for (let d = 0; d < 72; d++) {
           const a = (d / 72) * Math.PI * 2,
@@ -129,33 +139,7 @@ export function fitNature(type: string, h = 0.15) {
   const out2: { v: number; circles: number[][] }[] = [];
   for (let i = 0; i < t.variants; i++) {
     const ps = naturePiece(type, () => 0.5, 1, { variant: i, plain: true }),
-      segs: number[][] = [];
-    for (const p of ps) {
-      if (p.mat === "foliage") continue;
-      const a = p.geo.attributes.position,
-        idx = p.geo.index,
-        n = idx ? idx.count : a.count;
-      for (let k = 0; k + 2 < n; k += 3) {
-        const V = [0, 1, 2].map((j) => {
-          const q = idx ? idx.getX(k + j) : k + j;
-          return [a.getX(q), a.getY(q), a.getZ(q)];
-        });
-        const pts: number[][] = [];
-        for (const [u, w] of [
-          [0, 1],
-          [1, 2],
-          [2, 0],
-        ]) {
-          const A = V[u],
-            B = V[w];
-          if ((A[1] - h) * (B[1] - h) < 0) {
-            const f = (h - A[1]) / (B[1] - A[1]);
-            pts.push([A[0] + (B[0] - A[0]) * f, A[2] + (B[2] - A[2]) * f]);
-          }
-        }
-        if (pts.length === 2) segs.push([...pts[0], ...pts[1]]);
-      }
-    }
+      segs = slicePiecesAtHeight(ps, h, "foliage");
     // union-find on shared endpoints
     const par = segs.map((_, k) => k),
       find = (k: number): number => (par[k] === k ? k : (par[k] = find(par[k])));

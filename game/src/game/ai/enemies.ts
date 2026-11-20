@@ -154,6 +154,14 @@ function waterlineOr(e: Enemy, ground: number) {
 }
 /** one AI step for every enemy. Each picks its own target (core/players.ts targetFor: the nearest player) and wakes
  *  within 32 u of it, so with more players every hero has enemies waking around them */
+function moveStep(e: Enemy, dt: number, damp: boolean) {
+  const nx = e.p.x + e.vel.x * dt,
+    nz = e.p.z + e.vel.z * dt;
+  if (walkable(nx, nz)) {
+    e.p.x = nx;
+    e.p.z = nz;
+  } else if (damp) e.vel.multiplyScalar(0.3);
+}
 export function updateEnemies(dt: number) {
   for (const [ally, alert] of sharedAlerts) {
     alert.delay -= dt;
@@ -201,12 +209,7 @@ export function updateEnemies(dt: number) {
     if (e.still) {
       // a bench target: stands, flashes, takes hits; a "knock" target also slides back from them
       if (e.still === "knock") {
-        const nx = e.p.x + e.vel.x * dt,
-          nz = e.p.z + e.vel.z * dt;
-        if (walkable(nx, nz)) {
-          e.p.x = nx;
-          e.p.z = nz;
-        }
+        moveStep(e, dt, false);
         e.vel.multiplyScalar(Math.exp(-dt * 8));
         e.p.y = standHeight(e.p.x, e.p.z);
         e.rig.root.position.copy(e.p);
@@ -216,12 +219,7 @@ export function updateEnemies(dt: number) {
     }
     if (e.fauna) {
       // a boar or a croc: ai/fauna.ts runs its states and sets its velocity; this moves and poses it
-      const nx = e.p.x + e.vel.x * dt,
-        nz = e.p.z + e.vel.z * dt;
-      if (walkable(nx, nz)) {
-        e.p.x = nx;
-        e.p.z = nz;
-      } else e.vel.multiplyScalar(0.3);
+      moveStep(e, dt, true);
       collide(e.p, e.rig.bounds.radius * 0.8);
       e.p.y = waterlineOr(e, standHeight(e.p.x, e.p.z));
       poseRig(e, dt);
@@ -251,12 +249,7 @@ export function updateEnemies(dt: number) {
           break;
       }
     if (e.kind !== "sleeper" || e.state !== "charge") {
-      const nx = e.p.x + e.vel.x * dt,
-        nz = e.p.z + e.vel.z * dt;
-      if (walkable(nx, nz)) {
-        e.p.x = nx;
-        e.p.z = nz;
-      } else e.vel.multiplyScalar(0.3);
+      moveStep(e, dt, true);
       collide(e.p, e.rig.bounds.radius * 0.8);
     }
     e.vel.multiplyScalar(

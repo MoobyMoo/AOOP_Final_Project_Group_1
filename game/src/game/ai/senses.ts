@@ -10,6 +10,7 @@ import { floatText, burst } from "../../fx";
 import { hud } from "../ui/hudport";
 import { BOSS, type BossBrain } from "./boss";
 import { AI_PRESETS } from "./factions";
+import { cueCanvas } from "./telegraph";
 
 /** the boss brains by enemy (ai/boss.ts); set at raid start by ai/enemies.ts */
 export const bossBrains = new Map<Enemy, BossBrain>();
@@ -21,17 +22,6 @@ export const sharedAlerts = new Map<Enemy, { delay: number; at: THREE.Vector3 }>
 // "!" on a yellow bubble = noticed you. A red spiky burst with claw marks = the hit is coming (wind-up).
 const CUE_CENTER = new THREE.Vector2(-0.42, 0.18),
   CUE_Y = 0.35;
-const cueCanvas = (draw: (x: CanvasRenderingContext2D) => void) => {
-  const c = document.createElement("canvas");
-  c.width = c.height = 128;
-  const x = c.getContext("2d")!;
-  x.lineJoin = "round";
-  x.lineCap = "round";
-  draw(x);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-};
 const markTex = cueCanvas((x) => {
   x.fillStyle = "#ffd84a";
   x.strokeStyle = "#2a1a12";

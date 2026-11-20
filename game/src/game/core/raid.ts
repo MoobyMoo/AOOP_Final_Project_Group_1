@@ -4,7 +4,7 @@ import * as THREE from "three";
 import type { ExitId } from "../world/extraction";
 import { resetHeroSwim } from "../actors/swimhero";
 import { resetStickAim } from "../actors/stickaim";
-import { G, type Player, type PlayerLog } from "./state";
+import { G, freshLog, type Player, type PlayerLog } from "./state";
 import { groundHeight, standHeight } from "../world/terrain-height";
 import { resetRaidColliders } from "../world/grid";
 import { walkable } from "../world/grid-core";
@@ -182,22 +182,7 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   me.discovered = new Set();
   me.area = "";
   me.lockTarget = null;
-  me.log = {
-    crates: 0,
-    kills: {},
-    killsBy: { pistol: 0, briefcase: 0 },
-    shots: 0,
-    hits: 0,
-    hurt: 0,
-    rolls: 0,
-    swaps: 0,
-    missed: 0,
-    firstShot: -1,
-    firstCrate: -1,
-    firstRoll: -1,
-    breaks: [],
-    value: 0,
-  };
+  me.log = freshLog();
   G.factionLog = { shots: { wild: 0, hired: 0, pirate: 0 }, alerts: 0, landings: 0, damage: {}, deathCause: null };
   me.lootCtx = {
     raid: G.save.raids,

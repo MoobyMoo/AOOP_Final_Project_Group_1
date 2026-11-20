@@ -4,24 +4,10 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { patch, surf, TOON } from "../render/shading";
+import { paint as tint } from "./gun-shapes";
 
 export const BRASS = "#f0b548";
 // -------------------------------------------------------------------------------------------- geometry helpers (brass)
-/** paint a geometry one colour (vertex colours), non-indexed, no uv, so every part merges into one buffer */
-function tint(g: THREE.BufferGeometry, hex: string): THREE.BufferGeometry {
-  const gg = g.index ? g.toNonIndexed() : g;
-  gg.deleteAttribute("uv");
-  const c = new THREE.Color(hex),
-    n = gg.attributes.position.count,
-    arr = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) {
-    arr[i * 3] = c.r;
-    arr[i * 3 + 1] = c.g;
-    arr[i * 3 + 2] = c.b;
-  }
-  gg.setAttribute("color", new THREE.BufferAttribute(arr, 3));
-  return gg;
-}
 /** cylinder along z */
 export function rod(
   hex: string,
