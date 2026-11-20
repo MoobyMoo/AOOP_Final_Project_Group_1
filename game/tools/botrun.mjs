@@ -3,8 +3,9 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
 import { systemsPortAllowed } from './systems-port.mjs';
 import { buildEntry, captureBuild } from './botbuild.mjs';
-import { campaignClock, openCampaign } from './botclock.mjs';
+import { campaignBatch, campaignClock, frameDeadlineError, openCampaign } from './botclock.mjs';
 import { installCampaignMonitor } from './botmonitor.mjs';
+import { campaignFile, hitFrameDeadline, hitRaidCeiling, incompleteCampaign, matrix, preparedRate, preparedSeeds } from './botmatrix.mjs';
 import { runInNewContext } from 'node:vm';
 
 const outputDir = process.env.BOT_OUT ?? "/tmp/bv-systems-bot";
@@ -42,21 +43,28 @@ function settlementLedger(record) {
   return { raidId: record.id, reason: record.reason, before, after, consumed, abandoned, missing, unexpected, duplicates, rounds: record.rounds };
 }
 
-function preparedClearGate(attempts, engagements) {
-  const clears = engagements.filter(row => row.bossState?.down && row.bossState.escortsDown === 2).length;
-  return {
-    name: 'Prepared campaign clears ≥70%',
-    pass: attempts > 0 && clears / attempts >= 0.7,
-    measured: `${clears}/${attempts} scheduled prepared raids cleared the boss and both escorts`,
-  };
-}
-
 async function selfTest() {
+  assert.deepEqual(await campaignBatch(async () => ({ samples: [] })), { samples: [] });
+  const stalled = { failure: 'Error: Game failure: stall', current: { t: 900.1 }, monitor: { softlocks: [{}] } };
+  assert.ok(hitRaidCeiling(stalled));
+  assert.ok(!hitRaidCeiling({ ...stalled, failure: 'Error: browser disconnected' }));
+  assert.ok(!hitRaidCeiling({ ...stalled, current: { t: 899 } }));
+  const frozen = { failure: `Error: ${frameDeadlineError}`, current: { scene: 'raid' } };
+  assert.ok(incompleteCampaign(frozen));
+  assert.ok(!incompleteCampaign({ ...frozen, current: null }));
   const clear = { bossState: { down: true, escortsDown: 2 } };
   const partial = { bossState: { down: true, escortsDown: 1 } };
-  assert.equal(preparedClearGate(6, [clear, clear, clear, partial]).pass, false, 'two missed engagements are losses');
-  assert.equal(preparedClearGate(6, [clear, clear, clear, clear, partial, partial]).pass, false);
-  assert.equal(preparedClearGate(6, Array(5).fill(clear)).pass, true);
+  const sameCampaign = engagements => preparedRate(preparedSeeds.map(seed => ({ seed, attempts: 6, engagements })));
+  assert.equal(sameCampaign([clear, clear, clear, partial]).rate, 0.5, 'missed engagements count as losses');
+  assert.equal(sameCampaign([clear, clear, clear, clear, partial, partial]).rate, 2 / 3);
+  assert.equal(sameCampaign(Array(5).fill(clear)).rate, 5 / 6);
+  const pooled = preparedRate(preparedSeeds.map((seed, index) => ({
+    seed, attempts: 6, engagements: Array(index < 4 ? 2 : index === 4 ? 6 : index === 5 ? 4 : 5).fill(clear),
+  })));
+  assert.equal(pooled.attempts, 96);
+  assert.equal(pooled.clears, 68);
+  assert.ok(pooled.withoutOne[0] < 0.7 && pooled.withoutOne[1] > 0.7,
+    'a passing pool can still be sensitive to which seed was sampled');
   {
     const enemy = { id: 1, hp: 150, down: false, p: { distanceTo: () => 10 } };
     const game = { scene: 'raid', save: { raids: 0, upgrades: {} }, pp: { x: 0, z: 0 }, extract: { t: 0 }, enemies: [enemy], log: { shots: 0, crates: 0 }, raidT: 0 };
@@ -485,6 +493,72 @@ async function selfTest() {
       view.enemies = [{ id: 9, x: 100, z: 0, hp: 450, kind: 'brute', state: 'patrol', boss: true }];
       assert.ok(bot.tick(view, 0.3).move[0] > 0);
     }],
+    ['phase two targets the contracted gun even while it is patrolling', () => {
+      const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
+      const view = preparedView();
+      view.enemies = [
+        foreman(view, 7, { hp: 480, state: 'chase', guarded: true, supervising: true }),
+        { id: 10, x: 0, z: 12, hp: 75, kind: 'bandit', state: 'patrol', armed: true, elite: true, hiredGun: true },
+      ];
+      const input = bot.tick(view, 0.3);
+      assert.ok(input.fire);
+      assert.deepEqual(input.aim, [0, 12]);
+      assert.notEqual(input.sprint, true);
+      view.enemies[1].offDuty = true;
+      view.enemies[1].state = 'return';
+      assert.notEqual(bot.tick(view, 0.3).fire, true);
+    }],
+    ['phase two breaks off toward cover with stamina left for a roll', () => {
+      for (const stamina of [100, 10]) {
+        const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
+        const view = preparedView();
+        view.player.stamina = stamina;
+        view.enemies = [foreman(view, 4, { hp: 480, state: 'chase', guarded: true, supervising: true })];
+        view.los = (x, z) => x >= -2;
+        const input = bot.tick(view, 0.3);
+        assert.ok(input.move[0] < 0);
+        assert.equal(!!input.sprint, stamina === 100);
+        assert.notEqual(input.fire, true);
+      }
+    }],
+    ['a committed prepared bot resumes the phase-two approach after breaking contact', () => {
+      const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
+      const view = preparedView();
+      view.crates = [];
+      view.player.stamina = 100;
+      const boss = foreman(view, 7, { hp: 500, state: 'recover' });
+      view.enemies = [boss];
+      assert.ok(bot.tick(view, 0.3).fire);
+      Object.assign(boss, { hp: 480, guarded: true, supervising: true });
+      const opening = bot.tick(view, 0.3);
+      assert.ok(opening.sprint && opening.move[0] < 0);
+      for (let step = 0; step < 15; step++) bot.tick(view, 0.3);
+      boss.x = 24;
+      view.player.healing = 40;
+      const reacquire = bot.tick(view, 0.3);
+      assert.ok(reacquire.move[0] > 0);
+      assert.notEqual(reacquire.sprint, true);
+      assert.notEqual(reacquire.fire, true);
+    }],
+    ['a blocked boss approach backs off before retrying navigation', () => {
+      const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
+      const view = preparedView();
+      view.crates = [];
+      view.enemies = [foreman(view, 12, { hp: 480, state: 'chase', guarded: true })];
+      view.los = () => false;
+      view.walkable = x => x < 1;
+      view.path = () => [];
+      for (let step = 0; step < 5; step++) bot.tick(view, 0.3);
+      const approaches = bot.events.filter(event => event.type === 'route-goal' && event.goal === 'boss:9');
+      assert.equal(approaches.length, 1);
+    }],
+    ['a blocked orbit finds a clear heading instead of pushing into the other wall', () => {
+      const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
+      const view = preparedView();
+      view.enemies = [foreman(view, 4, { hp: 480, state: 'chase', guarded: true })];
+      view.walkable = (x, z) => Math.abs(z) >= Math.abs(x);
+      assert.ok(Math.abs(bot.tick(view, 0.3).move[1]) > 0.5);
+    }],
     ['prepared routes shoot the ranged escort before the closer boss', () => {
       const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
       const view = observation(); view.bossRoute = 'prepared'; view.player.ammo = 120; view.player.healing = 80;
@@ -874,7 +948,7 @@ async function selfTest() {
 
 if (process.argv.includes("--self-test")) await selfTest();
 
-async function runCampaign(browser, { raids, ts, greed, seed, lag = 0.25, bossRoute = process.env.BOT_ROUTE }) {
+async function runCampaign(browser, { raids, ts, greed, seed, lag = 0.25, bossRoute }) {
   const context = await browser.newContext({ viewport: { width: 640, height: 360 } });
   const page = await context.newPage();
   const errors = [];
@@ -892,14 +966,16 @@ async function runCampaign(browser, { raids, ts, greed, seed, lag = 0.25, bossRo
     await page.evaluate(installCampaignMonitor);
     while (Date.now() - started < campaignWallMs) {
       // One frame and one monitor sample per 100 ms of browser time. The game still steps at 1/60.
-      for (let frame = 0; frame < 20; frame++) await page.clock.fastForward(campaignClock.frameMs);
-      const state = await page.evaluate(() => ({
-        raids: window.__raids ?? [], events: window.__bot?.events ?? [], monitor: window.__botMonitor,
-        settlements: window.__g?.G.save.settlements ?? [],
-        current: window.__g ? { scene: window.__g.G.scene, t: window.__g.G.raidT, raid: window.__g.G.save.raids, x: window.__g.G.pp.x, z: window.__g.G.pp.z, hp: window.__g.G.hp, ammo: window.__g.G.ammo + window.__g.G.mag, crates: window.__g.G.log.crates,
-          intent: window.__g.G.intent, enemies: window.__g.G.enemies.filter(enemy => !enemy.down && enemy.p.distanceTo(window.__g.G.pp) < 15).map(enemy => ({ id: enemy.id, hp: enemy.hp, state: enemy.state, x: enemy.p.x, z: enemy.p.z })),
-          pack: [...window.__g.G.pack], searches: window.__g.G.crates.filter(crate => crate.started && !crate.opened).map(crate => ({ id: crate.id, x: crate.x, z: crate.z, elapsed: crate.session?.elapsed, duration: crate.session?.duration, slots: crate.session?.slots })) } : null,
-      }));
+      const state = await campaignBatch(async () => {
+        for (let frame = 0; frame < 20; frame++) await page.clock.fastForward(campaignClock.frameMs);
+        return page.evaluate(() => ({
+          raids: window.__raids ?? [], events: window.__bot?.events ?? [], monitor: window.__botMonitor,
+          settlements: window.__g?.G.save.settlements ?? [],
+          current: window.__g ? { scene: window.__g.G.scene, t: window.__g.G.raidT, raid: window.__g.G.save.raids, x: window.__g.G.pp.x, z: window.__g.G.pp.z, hp: window.__g.G.hp, ammo: window.__g.G.ammo + window.__g.G.mag, crates: window.__g.G.log.crates,
+            intent: window.__g.G.intent, enemies: window.__g.G.enemies.filter(enemy => !enemy.down && enemy.p.distanceTo(window.__g.G.pp) < 15).map(enemy => ({ id: enemy.id, hp: enemy.hp, state: enemy.state, x: enemy.p.x, z: enemy.p.z })),
+            pack: [...window.__g.G.pack], searches: window.__g.G.crates.filter(crate => crate.started && !crate.opened).map(crate => ({ id: crate.id, x: crate.x, z: crate.z, elapsed: crate.session?.elapsed, duration: crate.session?.duration, slots: crate.session?.slots })) } : null,
+        }));
+      });
       Object.assign(report, state, { elapsedSeconds: (Date.now() - started) / 1000 });
       if (state.settlements.length !== report.itemLedger.length) {
         assert.deepEqual(await captureBuild(buildDir, base), build, 'build and runtime sources unchanged during campaign');
@@ -912,7 +988,9 @@ async function runCampaign(browser, { raids, ts, greed, seed, lag = 0.25, bossRo
         console.log(JSON.stringify({ greed, seed, complete: logged, ...state.current }));
         await writeFile(destination, JSON.stringify(report, null, 2) + "\n");
       }
-      if (errors.length || state.monitor?.softlocks.length) throw new Error(`Game failure: ${JSON.stringify(errors.length ? errors : state.monitor.softlocks)}`);
+      const softlocks = state.monitor?.softlocks ?? [];
+      const hardTimeout = state.current?.t > 900;
+      if (errors.length || hardTimeout || (softlocks.length && !process.argv.includes('--matrix'))) throw new Error(`Game failure: ${JSON.stringify(errors.length ? errors : state.monitor.softlocks)}`);
       if (state.raids.length >= raids && state.current?.scene === "raid" && state.current.raid >= raids) { report.complete = true; break; }
     }
     if (!report.complete) throw new Error(`Campaign exceeded the ${campaignWallMs / 60_000}-minute wall-clock deadline`);
@@ -927,7 +1005,8 @@ async function runCampaign(browser, { raids, ts, greed, seed, lag = 0.25, bossRo
     }
   } catch (error) {
     report.failure = String(error);
-    throw error;
+    if (!(process.argv.includes('--matrix') && incompleteCampaign(report))) throw error;
+    console.error(`Seed ${seed} stopped at raid ${report.current.raid + 1}. Remaining scheduled raids will count as missing.`);
   } finally {
     await writeFile(destination, JSON.stringify(report, null, 2) + "\n");
     await context.close();
@@ -946,16 +1025,21 @@ async function writeReport() {
   await policyBundle.close();
   const { BOT_POLICY: botPolicy } = await import(`data:text/javascript;base64,${Buffer.from(policyOutput.output[0].code).toString('base64')}`);
   const bossPolicy = botPolicy.boss;
-  const files = ["g0.3-s1.json", "g0.5-s2.json", "g0.8-s3.json", "g0.8-s4.json"];
-  const campaigns = await Promise.all(files.map(async file => JSON.parse(await readFile(`${outputDir}/${file}`, "utf8"))));
-  assert.deepEqual(campaigns.map(campaign => [campaign.config.greed, campaign.config.seed, campaign.raids.length, campaign.config.bossRoute]), [[0.3, 1, 4, undefined], [0.5, 2, 4, undefined], [0.8, 3, 6, 'prepared'], [0.8, 4, 4, 'unprepared']], 'the matrix contains 4 low, 4 medium, 6 prepared-route and 4 unprepared-route raids');
+  const files = matrix.map(campaignFile);
+  const campaigns = await Promise.all(files.map(async file => JSON.parse(await readFile(`${outputDir}/${file}`, 'utf8'))));
+  const identity = ({ greed, seed, raids, bossRoute }) => [greed, seed, raids, bossRoute];
+  assert.deepEqual(campaigns.map(campaign => identity(campaign.config)), matrix.map(identity));
   for (const campaign of campaigns) {
     assert.deepEqual(campaign.config.clock, campaigns[0].config.clock, 'all campaigns use the same clock');
     assert.equal(campaign.config.ts, 4);
     assert.equal(campaign.config.lag, 0.25);
-    assert.equal(campaign.complete, true, "all campaigns must finish before reporting");
-    assert.equal(campaign.failure, undefined);
-    assert.equal(campaign.monitor.softlocks.length, 0);
+    if (incompleteCampaign(campaign)) {
+      assert.ok(campaign.raids.length < campaign.config.raids, 'a hard abort leaves scheduled raids unfinished');
+    } else {
+      assert.equal(campaign.complete, true, 'all campaigns must finish or record a timeout');
+      assert.equal(campaign.failure, undefined);
+      assert.equal(campaign.raids.length, campaign.config.raids);
+    }
     assert.equal(campaign.errors.length, 0);
     assert.equal(campaign.itemLedger.length, campaign.raids.length);
     for (const settlement of campaign.settlements) settlementLedger(settlement);
@@ -976,7 +1060,7 @@ async function writeReport() {
       if (raid.how !== "bonked") assert.equal(outcomes[0].exit, raid.how);
     }
   }
-  const rows = campaigns.flatMap(campaign => campaign.raids.map(raid => {
+  const allRows = campaigns.flatMap(campaign => campaign.raids.map(raid => {
     const events = campaign.events.filter(event => event.raid === raid.raid);
     const kills = Object.values(raid.log.kills).reduce((sum, count) => sum + count, 0);
     return { greed: campaign.config.greed, botSeed: campaign.config.seed, lag: campaign.config.lag, bossRoute: campaign.config.bossRoute, ...raid, bossEngaged: events.some(event => event.type === 'boss-engaged'), bossState: campaign.monitor.bosses[raid.raid],
@@ -987,7 +1071,18 @@ async function writeReport() {
       upgradesBought: events.filter(event => event.type === "upgrade-bought").map(event => `${event.upgrade} ${event.level} (${event.cost})`),
     };
   }));
-  assert.equal(rows.length, 18, 'the gate report requires the complete 18-raid matrix');
+  const rows = allRows.filter(row => row.botSeed <= 4);
+  const pool = preparedRate(preparedSeeds.map(seed => ({
+    seed,
+    attempts: matrix.find(config => config.seed === seed).raids,
+    engagements: allRows.filter(row => row.botSeed === seed && row.bossEngaged
+      && row.bossDetours.some(event => event.prepared)),
+  })));
+  const softlocks = campaigns.flatMap(campaign => campaign.monitor.softlocks);
+  const timedOut = campaigns.filter(incompleteCampaign);
+  const frameTimeouts = timedOut.filter(hitFrameDeadline).length;
+  const scheduled = matrix.reduce((sum, config) => sum + config.raids, 0);
+  assert.equal(rows.length, 18, 'the legacy pacing cohorts require 18 raids');
   assert.ok(new Set(rows.map(row => row.botSeed)).size >= 3);
   const totalKills = rows.reduce((sum, row) => sum + row.kills, 0);
   const meleeKills = rows.reduce((sum, row) => sum + row.log.killsBy.briefcase, 0);
@@ -1002,7 +1097,6 @@ async function writeReport() {
   const preparedDetours = normalDetours.filter(event => event.prepared && event.ammo >= bossPolicy.ammo && event.healing >= bossPolicy.healing && event.hp >= event.maxHp * bossPolicy.healthFraction && event.opened >= bossPolicy.containers && new Set(event.areas).size >= bossPolicy.areas);
   const preparedRoutes = rows.filter(row => row.bossRoute === 'prepared' && row.bossEngaged && row.bossDetours.some(event => event.prepared));
   const unpreparedRoutes = rows.filter(row => row.bossRoute === 'unprepared' && row.bossEngaged && row.bossDetours.some(event => !event.prepared));
-  const preparedAttempts = rows.filter(row => row.bossRoute === 'prepared').length;
   const unpreparedBonks = unpreparedRoutes.filter(row => row.how === 'bonked');
   const percentage = (numerator, denominator) => (100 * numerator / denominator).toFixed(1) + "%";
   const range = values => `${Math.min(...values).toFixed(2)}–${Math.max(...values).toFixed(2)}`;
@@ -1014,20 +1108,40 @@ async function writeReport() {
     { name: 'Low-greed avoids the boss', pass: low.length > 0 && lowEngaged === 0, measured: `${lowEngaged}/${low.length} engaged` },
     { name: 'Prepared boss-route campaign coverage', pass: preparedRoutes.length >= 4, measured: `${preparedRoutes.length}/6 raids toured, prepared and engaged the live boss` },
     { name: 'Unprepared boss-route campaign coverage', pass: unpreparedRoutes.length >= 4, measured: `${unpreparedRoutes.length}/4 raids toured and knowingly engaged unprepared` },
-    preparedClearGate(preparedAttempts, preparedRoutes),
+    {
+      name: 'Prepared campaign clears ≥70%',
+      pass: pool.rate >= 0.7,
+      measured: `${pool.clears}/${pool.attempts} (${percentage(pool.clears, pool.attempts)}), `
+        + `95% campaign interval ${pool.interval.map(value => percentage(value, 1)).join('–')}`,
+    },
     { name: 'Unprepared campaign bonks ≥40%', pass: unpreparedRoutes.length >= 4 && unpreparedBonks.length / unpreparedRoutes.length >= 0.4, measured: `${unpreparedBonks.length}/${unpreparedRoutes.length} bonked` },
     { name: 'Normal boss detours require supplies and area tour', pass: preparedDetours.length === normalDetours.length, measured: `${preparedDetours.length}/${normalDetours.length} non-stress detours met all preparation and tour thresholds` },
-    { name: 'Settlement identity and round conservation', pass: true, measured: `${rows.length}/${rows.length} audited settlements; zero missing, unexpected or duplicate items and balanced ammunition` },
-    { name: "Zero softlocks", pass: true, measured: `0/${rows.length}; longest raid ${Math.max(...rows.map(row => row.t)).toFixed(2)} s <900 s` },
+    {
+      name: 'Settlement identity and round conservation',
+      pass: allRows.length === scheduled,
+      measured: `${allRows.length}/${scheduled} scheduled raids audited with balanced ledgers`,
+    },
+    {
+      name: 'Zero softlocks',
+      pass: softlocks.length === 0 && frameTimeouts === 0,
+      measured: `${softlocks.length} stationary softlocks across ${scheduled} scheduled raids, `
+        + `${timedOut.length - frameTimeouts} raid ceilings, ${frameTimeouts} unresponsive clocks`,
+    },
   ];
   const build = campaigns[0].build;
   assert.ok(build?.sha256 && build?.sourceHashes, 'campaign must capture build identity at execution time');
   for (const campaign of campaigns) assert.deepEqual(campaign.build, build, 'all campaigns use the same build');
   assert.deepEqual(await captureBuild(buildDir, process.env.BASE ?? 'http://127.0.0.1:5352'), build, 'report matches the served build and current runtime sources');
   const { entry, sha256: buildSha256 } = build;
-  const summary = { generated: new Date().toISOString(), build, inputs: files, gates, rows };
+  const summary = { generated: new Date().toISOString(), build, inputs: files, gates, pool,
+    timedOut: timedOut.map(campaign => ({
+      seed: campaign.config.seed,
+      raid: campaign.current.raid,
+      raidT: campaign.current.t,
+      reason: hitFrameDeadline(campaign) ? 'unresponsive game clock' : '900 s raid ceiling',
+    })), rows: allRows };
   await writeFile(`${outputDir}/G1_PACING.json`, JSON.stringify(summary, null, 2) + "\n");
-  const perGreed = campaigns.map(campaign => {
+  const perGreed = campaigns.slice(0, 4).map(campaign => {
     const subset = rows.filter(row => row.greed === campaign.config.greed && row.botSeed === campaign.config.seed);
     return `| ${campaign.config.greed} | ${campaign.config.seed} | ${subset.length} | ${(subset.reduce((sum, row) => sum + row.humanSeconds / 60, 0) / subset.length).toFixed(2)} | ${subset.filter(row => row.how === "bonked").length} | ${subset.filter(row => row.ammo === 0).length} |`;
   });
@@ -1042,9 +1156,17 @@ Local run date: ${new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Taipe
 | --- | --- | --- |
 ${gates.map(gate => `| ${gate.name} | ${gate.pass ? "PASS" : "FAIL"} | ${gate.measured} |`).join("\n")}
 
-The length gate applies to every completed raid, including bonk-outs. Human seconds = (raid seconds − observed search seconds) ×1.33 + observed search seconds + items taken ×0.75 + loot sessions opened ×1.5. Shared search sessions already implement Duckov's quality schedule (1, 1, 1, 1, 1.5, 2, 1 seconds); their elapsed time is not counted twice. Take time (0.75 seconds/item) and open/close time (1.5 seconds/session) are explicit assumptions, not measured human behavior. The useful-find gate follows the shipped \`isUseful\` / \`LootContext.usefulFound\` definition: a useful item was generated, not necessarily collected or brought home. This is not evidence of a delivery guarantee. These small samples do not establish population rates. Post-processing was off as requested; FPS, asset quality, council scores and human feel were not evaluated.
+The length gate includes bonk-outs in the original 18-raid pacing cohort. Human seconds = (raid seconds − observed search seconds) ×1.33 + observed search seconds + items taken ×0.75 + loot sessions opened ×1.5. Shared search sessions already implement Duckov's quality schedule (1, 1, 1, 1, 1.5, 2, 1 seconds); their elapsed time is not counted twice. Take time (0.75 seconds/item) and open/close time (1.5 seconds/session) are explicit assumptions, not measured human behavior. The useful-find gate follows the shipped \`isUseful\` / \`LootContext.usefulFound\` definition: a useful item was generated, not necessarily collected or brought home. This is not evidence of a delivery guarantee. The prepared clear rate uses all ${pool.attempts} prepared attempts over ${preparedSeeds.length} fresh-save seeds. Its approximate 95% Student t interval treats campaigns as independent because consecutive raids share a save. Campaigns added for this estimate also undergo the ledger and softlock checks. Post-processing was off as requested; FPS, asset quality, council scores and human feel were not evaluated.
 
 Campaign boss-engaging high-greed bonks: ${bossBonks}/${bossHigh.length}; all high-greed bonks: ${bonks}/${high.length}. Prepared-route coverage requires an observed prepared detour followed by real engagement. Unprepared stress-route coverage requires an observed unprepared detour followed by real engagement. A route request alone is not coverage. Stress bots deliberately commit to briefcase range without preparation after their area tour; ordinary bots retain preparation checks and their original boss tactics. All identity and ammunition ledger assertions run unchanged for every cohort.
+
+## Prepared clears by seed
+
+Dropping any single seed gives a pooled rate of ${pool.withoutOne.map(value => percentage(value, 1)).join('–')}.
+
+| Seed | Clears | Scheduled raids |
+| --- | ---: | ---: |
+${pool.counts.map(({ seed, clears, attempts }) => `| ${seed} | ${clears} | ${attempts} |`).join("\n")}
 
 ## Per-raid measurements
 
@@ -1072,7 +1194,7 @@ See research/economy/G1_5_SYSTEMS.md for API details, the economy comparison and
 
 Build with npx vite build --outDir /tmp/bv-systems-dist and serve it on a free port 5352–5359 or the wave-1 server at 127.0.0.1:5362. Set BASE to that server, BOT_DIST=/tmp/bv-systems-dist and BOT_OUT=<evidence-directory>, then run node tools/botrun.mjs --matrix and --report. Use --camp-regression with a separate output directory for the two six-raid regressions. Campaigns use isolated browser contexts, fresh saves, Chromium at /usr/bin/chromium, ts=4, post=0, dpr=1 and fixdpr=1. The runner rejects ports 5318 and 5340.
 
-The runner samples every 100 ms of ${campaigns[0].config.clock ? "fixed browser time" : "wall time"}. It aborts on no movement beyond 0.5 u for 20 simulated raid seconds outside extraction, or a raid above 900 s. It checks authoritative shot, kill and outcome events against game logs, rejects inferred outcomes and requires another deployment after each final result. Diagnostic runs are excluded from this aggregate. Bot seeds differ from actual world seeds; both are retained in raw evidence.
+The runner samples every 100 ms of ${campaigns[0].config.clock ? "fixed browser time" : "wall time"}. It records a stationary softlock after 20 simulated raid seconds without progress and aborts above 900 s. The matrix records stationary softlocks and keeps the remaining seeds scheduled. If a raid hits the ceiling or the game clock stops responding, unfinished raids count as missing settlements and losses in the prepared-clear denominator. It checks authoritative shot, kill and outcome events against game logs, rejects inferred outcomes and requires another deployment after each final result. Diagnostic runs are excluded from this aggregate. Bot seeds differ from actual world seeds; both are retained in raw evidence.
 
 Raw evidence: ${files.map(file => `\`${file}\``).join(", ")}; aggregate G1_PACING.json. Build entry: ${entry}; SHA-256: ${buildSha256}. The JSON records source hashes.
 `;
@@ -1094,16 +1216,15 @@ if (!process.argv.includes("--self-test") && !process.argv.includes("--report") 
       assert.deepEqual(campaigns[0].build, campaigns[1].build, 'both camp regressions use one build');
       await writeFile(`${outputDir}/CAMP_REGRESSION.json`, JSON.stringify({ build: campaigns[0].build, completed: campaigns.reduce((sum, campaign) => sum + campaign.raids.length, 0), errors: campaigns.flatMap(campaign => campaign.errors), softlocks: campaigns.flatMap(campaign => campaign.monitor.softlocks), itemLedgers: campaigns.flatMap(campaign => campaign.itemLedger), rows: campaigns.flatMap(campaign => campaign.raids.map(raid => ({ botSeed: campaign.config.seed, ...raid }))) }, null, 2));
     } else if (process.argv.includes("--matrix")) {
-      const matrix = [
-        { greed: 0.3, seed: 1, raids: 4 },
-        { greed: 0.5, seed: 2, raids: 4 },
-        { greed: 0.8, seed: 3, raids: 6, bossRoute: 'prepared' },
-        { greed: 0.8, seed: 4, raids: 4, bossRoute: 'unprepared' },
-      ];
-      for (const config of matrix) await runCampaign(browser, { ts: 4, ...config });
+      const shard = process.argv.find(arg => arg.startsWith('--seeds='));
+      const seeds = shard ? shard.slice('--seeds='.length).split(',').map(Number) : matrix.map(config => config.seed);
+      assert.ok(new Set(seeds).size === seeds.length
+        && seeds.every(seed => matrix.some(config => config.seed === seed)), 'valid, distinct matrix seeds');
+      const configs = seeds.map(seed => matrix.find(config => config.seed === seed));
+      for (const config of configs) await runCampaign(browser, { ts: 4, ...config });
     } else {
       const [raids = "4", ts = "4", greed = "0.5", seed = "1", lag = "0.25"] = process.argv.slice(2);
-      await runCampaign(browser, { raids: +raids, ts: +ts, greed: +greed, seed: +seed, lag: +lag });
+      await runCampaign(browser, { raids: +raids, ts: +ts, greed: +greed, seed: +seed, lag: +lag, bossRoute: process.env.BOT_ROUTE });
     }
   } finally { await browser.close(); }
 }

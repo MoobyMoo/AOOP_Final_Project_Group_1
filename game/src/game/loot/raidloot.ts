@@ -137,6 +137,7 @@ export function sessionOf(c: Crate): SearchSession | null {
 const emptied = (c: Crate) => !!c.session && c.session.slots.every((s) => s.taken);
 
 let searching: Crate | null = null;
+const searchSwaps = new Set<string>();
 export const currentSearch = () => searching;
 /** the nearest thing to search within reach (bodies a little closer: you crouch over them) */
 export function nearestCrate(r = 1.9) { let best: Crate | null = null, bd = r; for (const c of G.crates) { if (c.opened) continue; const d = flat(c, G.pp) - (c.kind === "body" ? 0.3 : 0); if (d < bd) { bd = d; best = c; } } return best; }
@@ -167,6 +168,7 @@ export function beginSearch(c: Crate) {
   }
   if (!s || !s.slots.length) { c.opened = true; floatText(c.kind === "body" ? "pockets empty" : "empty... 🕸️", V(c.x, c.z, 1.6), "#8a7d6a", 22); return s; }
   searching = c;
+  searchSwaps.clear();
   if (!G.bot) openLoot(lootTargetOf(c, s)); else sfx("crateTick");
   return s;
 }
@@ -229,7 +231,13 @@ export function updateLoot(dt: number) {
         const item = slot.item, d = itemDef(item);
         if (!fits(item)) { // a full pack: swap the cheapest loose item into the container if this one is worth more
           if (equipDef(item)?.bound || G.pack.length < G.packSlots) continue;
-          const cheapest = cheapestLoot(); if (!(priority(cheapest) < priority(item))) continue;
+          const cheapest = cheapestLoot();
+          if (!(priority(cheapest) < priority(item))) continue;
+          // A plan bonus can disappear after an oversized stack enters the pack. Skip a swap
+          // already made with the same inventory so displaced loot cannot trade places forever.
+          const swap = JSON.stringify([item, G.pack]);
+          if (searchSwaps.has(swap)) continue;
+          searchSwaps.add(swap);
           G.pack.splice(G.pack.indexOf(cheapest), 1); s.slots.push({ item: cheapest, revealAt: 0, revealed: true, taken: false }); c.items?.push(cheapest); G.log.swaps++;
         }
         take(s, i); const k = c.items?.indexOf(item) ?? -1; if (k >= 0) c.items!.splice(k, 1);

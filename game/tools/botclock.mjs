@@ -8,3 +8,19 @@ export async function openCampaign(page, url) {
   await page.goto(url);
   await page.waitForFunction(() => !!window.__g, null, { polling: 100, timeout: 120_000 });
 }
+
+export const frameDeadlineError = 'Game clock stopped responding for 60 seconds';
+
+export async function campaignBatch(run) {
+  let timer;
+  try {
+    return await Promise.race([
+      run(),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(frameDeadlineError)), 60_000);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}

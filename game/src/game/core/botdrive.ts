@@ -3,11 +3,10 @@
 import { countItems } from "../loot/stacks";
 import { G, type Enemy } from "./state";
 import type { Intent } from "./input";
-import type { BotInput } from "../contracts";
 import { gunOf } from "../combat/guns";
 import { GUNS } from '../combat/guns';
 import { drawing } from "../combat/arsenal";
-import type { BotObservation } from "./bot";
+import type { BotObservation, TestBotInput } from "./bot";
 import { botTelemetry, BOT_POLICY, botResupply } from "./bot";
 import { path, walkable, collide, los, gates, areaAt, state as gridState } from "../world/grid";
 import { DEMO } from '../world/map/grove';
@@ -28,7 +27,8 @@ import { betterEquipment, equipFromLocker, equipFromPack, repair, sellEquip } fr
 import { build, canBuild, defOf, findSpot, has, togglePin, type FacilityId } from "../home/facilities";
 import { save } from "./save";
 import { isBoss, brainOf, bossGuarded } from '../ai/boss';
-import { bossThreats } from '../ai/bossfight';
+import { isHired } from '../ai/bosshired';
+import { bossThreats, hiredLeaving } from '../ai/bossfight';
 import { FAUNA } from '../ai/fauna';
 import { headCenter } from '../combat/headshot';
 import * as THREE from 'three';
@@ -51,6 +51,8 @@ function botEnemy(e: Enemy) {
     boss,
     escort: e.group === "plantation-boss" && !boss,
     armed: !!gun,
+    hiredGun: isHired(e),
+    offDuty: hiredLeaving(e),
     elite: e.armed?.faction === "hired",
     gunRange: gun ? GUNS[gun].range : undefined,
     windup: WINDUP_STATES.includes(e.state),
@@ -62,10 +64,10 @@ function botEnemy(e: Enemy) {
 function bossExtras(e: Enemy) {
   headCenter(e, headTmp);
   const brain = brainOf(e);
-  return { headY: headTmp.y, guarded: !!brain && bossGuarded(brain) };
+  return { headY: headTmp.y, guarded: !!brain && bossGuarded(brain), supervising: !!brain && brain.supervise > 0 };
 }
 
-type Bot = { tick(v: BotObservation, dt: number): BotInput; events: object[] };
+type Bot = { tick(v: BotObservation, dt: number): TestBotInput; events: object[] };
 /** the bot builds like a sensible player (research/look/vault/PROGRESSION.md): it pins the next of these, so "Sell
  *  everything" keeps that plan's materials, and builds it once it has the bananas and the materials */
 const BOT_BUILDS: readonly FacilityId[] = ["bench", "shelf"];
@@ -219,7 +221,7 @@ export function botTick(dt: number): Intent {
   setBotHealingReserve(routeProfile === 'unprepared' ? 0 : healingReserve);
   const v = view();
   const preparing = G.scene === "bunker" && !deploying && prepareBotSupplies();
-  const b: BotInput = bot && !preparing ? bot.tick(v, dt) : { move: [0, 0] };
+  const b: ReturnType<Bot["tick"]> = bot && !preparing ? bot.tick(v, dt) : { move: [0, 0] };
   if (G.scene === "raid" && !G.useItem && !G.equipping && !G.extract.id && !b.fire && !b.roll && !b.melee) {
     const food = foodForDeficit(G.pack, G.save.survival, true);
     if (food) {
@@ -286,7 +288,7 @@ export function botTick(dt: number): Intent {
   }
   return {
     move: { x: mx / Math.max(1, l), z: mz / Math.max(1, l) }, aimNdc, aimStick: null,
-    fire: !!b.fire, firePressed: !!b.fire, ads: false, sprint: false, melee: !!b.melee, roll: !!b.roll,
+    fire: !!b.fire, firePressed: !!b.fire, ads: false, sprint: !!b.sprint, melee: !!b.melee, roll: !!b.roll,
     interact: !!b.interact, interactHeld: !!b.interact, map: false, inv: false, mini: false,
     reload: !!b.reload && !b.melee && !b.roll && !b.heal, heal: !!b.heal, swap1: b.swap === 1, swap2: b.swap === 2,
     esc: false, wheel: 0, quick: -1, cancel: false,
