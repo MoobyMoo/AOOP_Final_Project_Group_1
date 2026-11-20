@@ -7,7 +7,7 @@ import { G, V } from "../core/state";
 import { save } from "../core/save";
 import { itemDef } from "../loot/items";
 import { STARTERS, SPAWN, ALCOVES, centreOf, defOf, walkBlocked, openAlcoves, powered, rotFoot } from "./facilities";
-import { buildVault, facilityModel, LAMPS } from "./basebuild";
+import { buildVault, facilityModel, LAMPS } from "./vault-models";
 import { makePod, makeBoard } from "./dispatch";
 import { grantArrivals } from "../core/quests";
 import { syncNpcs } from "../story/vault";

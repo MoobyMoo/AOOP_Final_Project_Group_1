@@ -26,18 +26,9 @@ import { U, CLOUD } from "../render/shading";
 import { PLAYER } from "../combat/weapons";
 import { lootOpen, lootSwallowsInteract } from "../ui/lootview";
 import { AREA, STARTERS, SPAWN, cellsOf, centreOf, defOf, powered } from "./facilities";
-import {
-  animateFacilities,
-  closeBuild,
-  buildOpen,
-  stepBuild,
-  placeBuildCamera,
-  choose,
-  confirmAt,
-  startMove,
-  packSelected,
-  buildState,
-} from "./basebuild";
+import { closeBuild, buildOpen, stepBuild, placeBuildCamera, confirmAt, buildState } from "./basebuild";
+import { choose, startMove, packSelected } from "./build-hud";
+import { animateFacilities } from "./vault-models";
 import { POD_DOOR_OPEN, POD_GAUGE_REST } from "./dispatch";
 import { type DeployRequest } from "../core/deployment";
 import { arrivalPending, markArrived, unlocked } from "../core/quests";
