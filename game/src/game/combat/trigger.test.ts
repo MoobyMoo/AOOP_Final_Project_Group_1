@@ -110,17 +110,25 @@ for (const g of byClass("burst")) {
     `empty ${smg.id} held: a fresh pull, then held dry clicks`);
 }
 
-// ---- the bot presses every step it fires (core/botdrive.ts firePressed = fire): a semi gun then fires at its
-// interval, as it always has, so bot runs and seeded replays are unchanged
+// ---- the bot (no buffer, actors/player.ts): it taps on its own clock at the gun's interval (core/bot.ts nextShot).
+// A tap the gun can take fires at once; a tap a step early is dropped, as before the semi rule, so bot runs replay
 {
   const st: TriggerState = { fireCd: 0, burstLeft: 0, pullAt: -Infinity };
-  let shots = 0;
-  for (let n = 0; n < 120; n++) {
+  const tap = (n: number) => triggerStep(kingpin, st, true, true, true, true, STEP, (n + 1) * STEP, 0);
+  st.fireCd -= STEP;
+  ok(tap(0) === "shot", "a bot tap on a ready gun fires");
+  let n = 1, early = "none";
+  for (; ; n++) {
     st.fireCd -= STEP;
-    if (triggerStep(kingpin, st, true, true, true, true, STEP, (n + 1) * STEP) === "shot") shots++;
+    if (st.fireCd - STEP <= 1e-6) { // the next step the gun is ready: this one is a step early
+      early = tap(n);
+      break;
+    }
+    triggerStep(kingpin, st, false, false, true, true, STEP, (n + 1) * STEP, 0);
   }
-  const expect = Math.ceil(2 / kingpin.interval);
-  ok(Math.abs(shots - expect) <= 1, `a bot mashing the Kingpin fires at its interval (${shots} ~ ${expect})`);
+  st.fireCd -= STEP;
+  const after = triggerStep(kingpin, st, false, false, true, true, STEP, (n + 2) * STEP, 0);
+  ok(early === "none" && after === "none", `a bot tap a step early is dropped (${early}, then ${after})`);
 }
 
 // ---- no stale press: a press recorded in an earlier raid (larger clock) never fires in the next one

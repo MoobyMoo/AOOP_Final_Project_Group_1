@@ -24,7 +24,7 @@ import { updateAimHead, aimHead } from "../combat/headshot";
 import { startReload, cancelReload, updateReload, emptyTrigger } from "../combat/reload";
 import { ARM, GUN, GUN_DEF, H } from "../combat/gunstats";
 import { switchTo, cycleGun, drawing } from "../combat/arsenal";
-import { triggerStep, type TriggerGun } from "../combat/trigger";
+import { PULL_BUFFER, triggerStep, type TriggerGun } from "../combat/trigger";
 import { startDash, dustColor } from "./dash";
 import { resolveStickAim } from "./stickaim";
 import { swimSpeed, swimY, canBeAt, type SwimEvents } from "./swim";
@@ -254,7 +254,10 @@ export function updatePlayer(dt: number) {
   TRIG.interval = GUN.interval;
   TRIG.burst = ARM.burst;
   TRIG.burstGap = ARM.burstGap;
-  const pull = triggerStep(TRIG, G, i.fire, i.firePressed, G.mag > 0, ready, dt, G.raidT);
+  // the bot gets no press buffer: it aims and taps in the same step, on its own clock at the gun's interval (core/bot.ts
+  // nextShot), and drops a tap the gun can't take. A buffered bot tap fired later at a stale aim (seed 3's boss raid:
+  // hits 101 -> 88, bonked); with no buffer every bot run replays exactly as before the semi rule
+  const pull = triggerStep(TRIG, G, i.fire, i.firePressed, G.mag > 0, ready, dt, G.raidT, G.bot ? 0 : PULL_BUFFER);
   if (pull !== "none") G.sprinting = false;
   if (pull === "shot") {
     G.mag--;

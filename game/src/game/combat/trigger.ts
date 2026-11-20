@@ -18,18 +18,18 @@ export type TriggerResult = "shot" | "dryPull" | "dryHeld" | "none";
 
 /** One sim step. `ready` is everything outside the trigger that lets the gun fire (not reloading, drawing, healing,
  *  swinging or swimming); the fire timer is checked here. `held` is the button down, `pressed` a fresh press this step,
- *  `loaded` a round in the mag, `now` the sim clock. The rule (playtester, 2026-11-20: "pistols should be semi auto
+ *  `loaded` a round in the mag, `now` the sim clock, `buffer` how long a pull waits for the gun (PULL_BUFFER). The rule (playtester, 2026-11-20: "pistols should be semi auto
  *  not full auto fire"; Duckov's TriggerMode): an auto gun fires while the trigger is held, at its interval. A semi or
  *  bolt gun fires one round per pull, and a burst gun one burst of `burst` rounds at its interval then rests burstGap;
- *  holding never repeats them. A pull made up to PULL_BUFFER before the gun is ready fires when it becomes ready. */
+ *  holding never repeats them. A pull made up to `buffer` before the gun is ready fires when it becomes ready. */
 export function triggerStep(
   gun: TriggerGun, st: TriggerState, held: boolean, pressed: boolean, loaded: boolean, ready: boolean, dt: number,
-  now: number,
+  now: number, buffer = PULL_BUFFER,
 ): TriggerResult {
   if (pressed) st.pullAt = now; // recorded against the clock, so a step that never reaches the trigger leaves no stale pull
   const auto = gun.fire === "auto";
   const age = now - st.pullAt; // negative: a pull from an earlier raid's clock, never spent
-  const trigger = auto ? held || pressed : age >= 0 && age <= PULL_BUFFER; // a tap shorter than one sim step fires too
+  const trigger = auto ? held || pressed : age >= 0 && age <= buffer; // a tap shorter than one sim step fires too
   if (!ready || st.fireCd > 1e-6) return "none";
   if (!trigger && st.burstLeft <= 0) return "none";
   if (!loaded) {
