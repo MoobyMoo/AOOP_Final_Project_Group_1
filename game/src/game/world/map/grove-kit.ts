@@ -9,7 +9,7 @@ export const P: Placed[] = [];
 /** where replaced authoring goes (the level pass's ridges): drawn for its rng rolls, never placed */
 export const RETIRED: Placed[] = [];
 export const WALLS_: Wall[] = [];
-export let sd = 20261115;
+let sd = 20261115;
 export const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647,
   rr = (a: number, b: number) => a + rnd() * (b - a);
 export const H = Math.PI / 2;
@@ -69,7 +69,7 @@ export type Gap = {
 export type Bend = { sides: string; amp: number; seed: number };
 /** runs shorter than minRun stay straight; longer than longRun take two bends; break points jitter by +-jitter/2 of
  *  the run; each bend pushes out minPush plus up to pushRange of amp */
-export const BEND = { minRun: 6, longRun: 14, jitter: 0.18, minPush: 0.55, pushRange: 0.45 };
+const BEND = { minRun: 6, longRun: 14, jitter: 0.18, minPush: 0.55, pushRange: 0.45 };
 /** a walled compound: wall runs on all four sides with authored gaps (gates, breakable sections) */
 export function enclosure(
   kind: Wall["kind"],
@@ -186,7 +186,7 @@ export function boardwalk(pts: Pt[]) {
   }
 }
 // ================================================================ gameplay sockets
-export const placedById = (id: string) => {
+const placedById = (id: string) => {
   const p = P.find((q) => q.id === id);
   if (!p) throw new Error(`grove: no placed piece "${id}"`);
   return p;

@@ -126,12 +126,12 @@ for (const file of copiesOf(/\bammo45 \+= \d|\brounds \+= \d/, code, null))
     "the .45 bundle",
     `${file} adds a literal bundle of rounds; use AMMO_BUNDLE.rounds (combat/calibers.ts)`,
   );
-const press = read("src/game/home/catalog.ts").match(/\{ id: "rounds8".*$/m)[0];
+const press = read("src/game/home/vault-layout.ts").match(/\{ id: "rounds8".*$/m)[0];
 const pressN = Number(press.match(/\bn: (\d+)/)[1]);
 check(
   press.includes(`name: "${pressN} rounds of .45"`),
   "the .45 bundle",
-  "home/catalog.ts rounds8: name and n disagree",
+  "home/vault-layout.ts rounds8: name and n disagree",
 );
 
 // ---- 6. player HP, the heart upgrade, start ammo: combat/weapons.ts PLAYER, HEART_HP, KINGPIN.startAmmo

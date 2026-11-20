@@ -22,9 +22,9 @@ import { targetablePlayers } from "../core/players";
 import { holdWorld } from "../core/session";
 import { cosmeticRandom } from "../core/rngs";
 
-export const tmp = new THREE.Vector3(),
-  to = new THREE.Vector3(),
-  hitAt = new THREE.Vector3();
+export const tmp = new THREE.Vector3();
+export const to = new THREE.Vector3();
+const hitAt = new THREE.Vector3();
 // ---- projectile bullets (Moo 2026-11-15: "we should be able to see the bullets like Duckov"): each round is a visible
 // glowing streak that travels at BULLET_SPEED and hits on arrival; swept against walls and enemies every sim step.
 // G1.5 row 03: the streak is what a 0.04 s trail behind the round would cover (Duckov's ordinary trail retention, its

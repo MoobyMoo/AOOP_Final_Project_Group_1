@@ -27,7 +27,7 @@ import type { GunClass, GunDef } from "./gun-types";
 import { SHORT_GUNS } from "./guns-short";
 import { LONG_GUNS } from "./guns-long";
 
-export type { FireMode, GunClass, GunDef, Handling, ReloadMode } from "./gun-types";
+export type { FireMode, GunClass, GunDef, ReloadMode } from "./gun-types";
 
 export const GUNS: Record<string, GunDef> = { ...SHORT_GUNS, ...LONG_GUNS };
 

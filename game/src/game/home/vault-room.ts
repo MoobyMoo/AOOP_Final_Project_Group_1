@@ -116,9 +116,9 @@ export function sync() {
 }
 /** the vault's key and fill (G1.5 council track C: "a modest directional-to-fill contrast"; was 2.2 and 1.2-1.35, which
  *  lit the room evenly so stations sat flat on the tiles). ?vsun= and ?vfill= override */
-export const VQ = new URLSearchParams(location.search),
-  VAULT_SUN = Number(VQ.get("vsun") ?? 2.8),
-  VAULT_FILL = Number(VQ.get("vfill") ?? 1.0);
+const VQ = new URLSearchParams(location.search);
+export const VAULT_SUN = Number(VQ.get("vsun") ?? 2.8);
+export const VAULT_FILL = Number(VQ.get("vfill") ?? 1.0);
 const box = new THREE.Box3();
 function contactShades() {
   room.shades?.removeFromParent();

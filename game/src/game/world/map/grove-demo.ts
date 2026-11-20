@@ -40,7 +40,7 @@ export function inDemo(x: number, z: number) {
   return x < -46 ? z > 12.5 : x <= 50 ? z > (x > 44 ? -8 : -3) : z > 14.6;
 }
 /** the cave-in across the Smuggler Tunnel: its centre and the way along the tunnel toward the north exit */
-export const TUNNEL_LOCK = { x: 182.6, z: 34.8, dx: 0.67, dz: 0.74 };
+const TUNNEL_LOCK = { x: 182.6, z: 34.8, dx: 0.67, dz: 0.74 };
 /** a "route closed" record for the map (the lead's M map draws these; see ROUTE_LOCKS below) */
 export type RouteLock = {
   id: string;

@@ -1,30 +1,10 @@
 {
-  "src/game/actors/rig.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
   "src/game/actors/rig_review.ts": {
     "prefer-const": {
       "count": 1
     }
   },
   "src/game/ai/boss.test.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "src/game/ai/bossfight.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "src/game/ai/fauna.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "src/game/combat/combat.ts": {
     "max-lines": {
       "count": 1
     }
@@ -37,23 +17,8 @@
       "count": 1
     }
   },
-  "src/game/combat/guns.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "src/game/combat/kingpin.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
   "src/game/combat/trigger.test.ts": {
     "no-useless-assignment": {
-      "count": 1
-    }
-  },
-  "src/game/core/bot.ts": {
-    "max-lines": {
       "count": 1
     }
   },
@@ -64,11 +29,6 @@
   },
   "src/game/core/prefs.ts": {
     "no-useless-assignment": {
-      "count": 1
-    }
-  },
-  "src/game/core/quest-data.ts": {
-    "max-lines": {
       "count": 1
     }
   },
@@ -97,52 +57,13 @@
       "count": 1
     }
   },
-  "src/game/home/basebuild.ts": {
-    "max-lines": {
-      "count": 1
-    },
-    "no-useless-assignment": {
-      "count": 1
-    },
-    "prefer-const": {
-      "count": 1
-    }
-  },
-  "src/game/home/bunker.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "src/game/home/catalog.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "src/game/home/econ-ui.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "src/game/home/facilities.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
   "src/game/loot/economy.test.ts": {
     "max-lines": {
       "count": 1
     }
   },
   "src/game/loot/ground.ts": {
-    "max-lines": {
-      "count": 1
-    },
     "no-useless-assignment": {
-      "count": 1
-    }
-  },
-  "src/game/loot/raidloot.ts": {
-    "max-lines": {
       "count": 1
     }
   },
@@ -154,47 +75,9 @@
       "count": 1
     }
   },
-  "src/game/main.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
   "src/game/render/campfire.ts": {
     "prefer-const": {
       "count": 3
-    }
-  },
-  "src/game/story/npcs.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "src/game/story/raid.ts": {
-    "max-lines": {
-      "count": 1
-    },
-    "no-empty": {
-      "count": 2
-    }
-  },
-  "src/game/story/vault.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "src/game/ui/hud.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "src/game/ui/loot-actions.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "src/game/ui/lootview.ts": {
-    "max-lines": {
-      "count": 1
     }
   },
   "src/game/ui/mapbake.ts": {
@@ -202,69 +85,8 @@
       "count": 2
     }
   },
-  "src/game/world/build_review.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "src/game/world/buildings.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "src/game/world/dress.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "src/game/world/grid.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "src/game/world/house_review.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "src/game/world/interact.ts": {
-    "prefer-const": {
-      "count": 1
-    }
-  },
-  "src/game/world/kit_build.ts": {
-    "max-lines": {
-      "count": 1
-    },
-    "prefer-const": {
-      "count": 1
-    }
-  },
   "src/game/world/kitutil.ts": {
     "prefer-const": {
-      "count": 1
-    }
-  },
-  "src/game/world/map/grove.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "src/game/world/map/roads.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "src/game/world/props.ts": {
-    "max-lines": {
-      "count": 1
-    },
-    "prefer-const": {
-      "count": 2
-    }
-  },
-  "src/game/world/terrain.ts": {
-    "max-lines": {
       "count": 1
     }
   },

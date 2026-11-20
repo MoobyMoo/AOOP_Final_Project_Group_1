@@ -61,9 +61,6 @@ export function newGunInHand() {
     },
   };
 }
-export type GunInHand = ReturnType<typeof newGunInHand>;
-/** the live stats of a gun in hand (combat/gunstats.ts statsFor plus the row's damage, pellets, interval, pen) */
-export type GunStats = GunInHand["stats"];
 
 /** live handling state (read by the HUD, the camera and the capture tools; combat/handling.ts writes it) */
 export function newHandling() {
@@ -88,7 +85,6 @@ export function newHandling() {
     mouseY: NaN,
   };
 }
-export type HandlingState = ReturnType<typeof newHandling>;
 
 /** the reload in progress (combat/reload.ts) */
 export function newReloadLoop() {

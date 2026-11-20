@@ -10,9 +10,9 @@ import { mat, patch } from "../render/shading";
 import { type FaunaId } from "../world/map/wildlife";
 
 // ---------------------------------------------------------------- models: Fable's GLB if present, else stand-ins
-export let GLB: THREE.Group | null = null,
-  CLIPS: THREE.AnimationClip[] = [],
-  tried = false;
+export let GLB: THREE.Group | null = null;
+let CLIPS: THREE.AnimationClip[] = [];
+let tried = false;
 /** load public/models/fauna.glb if it exists (Fable is building it in parallel); stand-ins otherwise */
 export async function preloadFauna(url = `${import.meta.env.BASE_URL}models/fauna.glb`) {
   if (tried) return;

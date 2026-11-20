@@ -27,7 +27,7 @@ import { HATCH } from "./grove-data";
 
 export { BORDER_BANDS, COVE_BOAT, DEMO, ROUTE_LOCKS, SEAL_PROBES, inDemo } from "./grove-demo";
 export { DEMO_BORDER } from "./grove-level";
-export type { RouteLock } from "./grove-demo";
+
 export type { ContainerSocket } from "./grove-sockets";
 export { PATHS } from "./grove-paths";
 export {

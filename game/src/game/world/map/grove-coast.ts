@@ -6,7 +6,7 @@ import { RETIRED, WALLS_, rnd, rr, H, put, group, breakable, ridge } from "./gro
 import { HATCH } from "./grove-data";
 
 /** [x, z, how many rocks, their scale] for each rocky point */
-export const POINT_ROCKS: [number, number, number, number][] = [
+const POINT_ROCKS: [number, number, number, number][] = [
   [-105.8, 122.8, 5, 0.9],
   [-112.6, 110.6, 3, 0.7],
   [-67.6, 120.8, 4, 0.8],

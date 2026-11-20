@@ -9,7 +9,7 @@ import type { ContainerType } from "../loot/containers";
 import type { LootTiming } from "../loot/search";
 
 export type Point = { x: number; z: number };
-export type Weapon = "pistol" | "melee" | "unknown";
+type Weapon = "pistol" | "melee" | "unknown";
 /** the range of the gun in hand (the Kingpin's when the view does not say) */
 export const gunRange = (v: { player: { gun?: { range: number } } }) => v.player.gun?.range ?? KINGPIN.range;
 export type BotObservation = Omit<BotView, "exits" | "enemies" | "crates"> & {

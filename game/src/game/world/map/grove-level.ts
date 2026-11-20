@@ -17,9 +17,9 @@ import { P } from "./grove-kit";
 import { DEMO, WEST_SEAL } from "./grove-demo";
 
 /** the foreman's yard: the boss worker's arena, its props stay exactly where they are */
-export const BOSS_YARD = (x: number, z: number) => x > -16 && x < 18 && z > 39 && z < 60;
+const BOSS_YARD = (x: number, z: number) => x > -16 && x < 18 && z > 39 && z < 60;
 /** lines whose gaps a monkey must not squeeze through (seal.ts plugs them with the demo border) */
-export const LEVEL_SEALS: Pt[][] = [
+const LEVEL_SEALS: Pt[][] = [
   ...OUTCROPS.filter((o) => o.seal).map((o) => o.pts),
   ...TREE_LINES.filter((t) => t.seal).map((t) => t.pts),
 ];

@@ -61,9 +61,9 @@ type Asset = {
 /** one attachment model: its meshes (palette parts use the gun's material at mount time), the flash point of a muzzle
  *  device (extras.muzzle) and the beam origin of a laser (extras.emit), both in the model's frame */
 export type AttModel = { obj: THREE.Object3D; tip: THREE.Vector3 | null; emit: THREE.Vector3 | null };
-export let ASSET: Asset | null = null,
-  loading: Promise<void> | null = null,
-  bodyMat: THREE.Material | null = null;
+export let ASSET: Asset | null = null;
+let loading: Promise<void> | null = null;
+let bodyMat: THREE.Material | null = null;
 function table(clip: THREE.AnimationClip, rest: Float32Array): Clip {
   const n = Math.round(clip.duration * 100) + 1,
     data = new Float32Array(NP * n * S7),

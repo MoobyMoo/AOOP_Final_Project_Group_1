@@ -9,12 +9,12 @@ import { NATURE } from "./kit_nature";
 import { COLC, drawColliders, monkey, outline, patch, review, scene, stage } from "./house-review-draw";
 
 export const QS = new URLSearchParams(location.search);
-export const ROOF = QS.get("roof") !== "0",
-  SMART = QS.get("fade") === "smart",
-  OPEN = QS.has("open"),
-  COL = QS.has("col"),
-  LIGHTS = QS.get("lights") !== "0",
-  BROKEN = QS.has("broken");
+export const ROOF = QS.get("roof") !== "0";
+export const SMART = QS.get("fade") === "smart";
+export const OPEN = QS.has("open");
+export const COL = QS.has("col");
+const LIGHTS = QS.get("lights") !== "0";
+const BROKEN = QS.has("broken");
 export const pieces: KitPiece[] = [];
 const M = (x = 0, z = 0, yaw = 0, y = 0) =>
   new THREE.Matrix4().compose(

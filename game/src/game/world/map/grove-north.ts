@@ -7,7 +7,7 @@ import { rnd, rr, H, put, group, breakable, ridge, fence } from "./grove-kit";
 
 // The landing: a pier on piles over the river. Sections are 4 u; the deck rides PIER_Y above the water line, a ramp
 // brings it down to the sand. The west arm broke off years ago: one section hangs on, its piles march on into the bay.
-export const DOCK = { y: PIER_Y - 0.1 };
+const DOCK = { y: PIER_Y - 0.1 };
 
 export function placeNorth() {
   // (two runs here, 73.7-76.4 and 83.6-86, doubled the compound's own north wall in the same place: coplanar stone,

@@ -82,7 +82,7 @@ export type ContainerSocket = {
    *  up): no floor blocker; yaw turns its front (+z) into the room */
   wall?: boolean;
 };
-export const cs = (
+const cs = (
   id: string,
   type: ContainerSocket["type"],
   p: { x: number; z: number },

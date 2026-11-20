@@ -93,7 +93,7 @@ export const BOSS_ARENA = {
   z: BOSS_ENCOUNTER.z,
   radius: BOSS_ENCOUNTER.radius,
 };
-export const base: Spawn[] = [
+const base: Spawn[] = [
   ...BOSS_ENCOUNTER.spawns,
   { kind: "bandit", x: -60, z: 31, group: "camp" },
   { kind: "bandit", x: -66, z: 21, group: "camp" },

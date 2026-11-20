@@ -63,8 +63,8 @@ export type House = {
   nearParts: THREE.Object3D[];
 };
 export const houses: House[] = [];
-export const lp = new THREE.Vector3(),
-  lc = new THREE.Vector3();
+export const lp = new THREE.Vector3();
+const lc = new THREE.Vector3();
 export function toLocal(h: House, v: THREE.Vector3, out: THREE.Vector3) {
   const dx = v.x - h.p.x,
     dz = v.z - h.p.z,
@@ -106,7 +106,7 @@ function occludes(h: House, cam: THREE.Vector3, pt: THREE.Vector3) {
 }
 /** Indoors and underground: how far the dark-room fade has gone, the light it started from, and the underground
  *  fade. */
-export const dark = {
+const dark = {
   /** how dark the daylight is right now (0 = outside, 1 = deep inside a room) */
   darkK: 0,
   base: null as { sun: number; hemi: number; bounce: number; sky: THREE.Color; ground: THREE.Color } | null,

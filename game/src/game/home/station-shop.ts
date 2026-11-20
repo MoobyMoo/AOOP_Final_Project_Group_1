@@ -35,7 +35,7 @@ export const PRICES = {
 };
 /** Sal's shop rows (under his jobs once he's moved in). Stock grows with his and the Radio Operator's jobs
  *  (SYSTEMS_PORT E01: quest-unlocked stock): first-aid kits, then hard hats */
-export const STOCK = [
+const STOCK = [
   {
     key: "stock:firstaid",
     item: "firstaid",

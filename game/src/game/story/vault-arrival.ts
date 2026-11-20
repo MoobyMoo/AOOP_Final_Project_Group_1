@@ -13,12 +13,12 @@ import { bark } from "./vault-barks";
 
 /** walking pace down the vault (u/s, quicker for a far alcove so no walk runs past WALK_MAX seconds: an arrival is a
  *  short beat), the seconds after the station lands, the camera's ease in and out (s) */
-export const WALK_SPEED = 2.6,
-  WALK_MAX = 3.5,
-  HOLD = 2.4,
-  CAM_IN = 0.6,
-  CAM_OUT = 0.6,
-  BARK_AFTER = 0.35;
+export const WALK_SPEED = 2.6;
+const WALK_MAX = 3.5;
+const HOLD = 2.4;
+const CAM_IN = 0.6;
+const CAM_OUT = 0.6;
+const BARK_AFTER = 0.35;
 /** the camera over the walk: distance and pitch (degrees) */
 const ARRIVE_CAM = { dist: 15, pitch: 46 };
 export const arrivalPlaying = () => !!vs.arrival;
