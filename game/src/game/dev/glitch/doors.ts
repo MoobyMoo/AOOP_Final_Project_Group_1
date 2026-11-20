@@ -3,7 +3,7 @@ import { debugGrid } from "../../world/grid";
 import { gates } from "../../world/grid-core";
 import { type W, colIndex, colDist, add, r2, FLOOR_TOP } from "./core";
 import * as THREE from "three";
-import { houses } from "../../world/buildings";
+import { houses } from "../../world/buildings-live";
 
 // ---------------------------------------------------------------- 5. doors
 export function doors() {

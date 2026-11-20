@@ -12,7 +12,7 @@
 //            under the sea's level along the coast with no water drawn over it: the sea bed showing)
 // tools/glitchcheck.mjs drives it in the built preview and writes the report. Everything here is read-only.
 import * as THREE from "three";
-import { groundHeight } from "../world/terrain";
+import { groundHeight } from "../world/terrain-height";
 import { debugGrid } from "../world/grid";
 import { NATURE_VARIANTS } from "../world/map/colliders";
 import { natureTypes } from "../world/kit_nature";

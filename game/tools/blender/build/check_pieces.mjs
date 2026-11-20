@@ -82,7 +82,8 @@ const PIECES = {
   },
   boss: {
     molasses_drum: { max: 1000, size: { x: [0.8, 1.0], y: [0.95, 1.15], z: [0.8, 1.0] }, nodes: { lid: "matte" } },
-    molasses_drum_burst: { max: 1000, size: { x: [1.6, 3.0], y: [0.15, 0.4], z: [1.6, 3.0] }, nodes: {} }, // flat: he stands in it, no collider
+    // flat: he stands in it, no collider
+    molasses_drum_burst: { max: 1000, size: { x: [1.6, 3.0], y: [0.15, 0.4], z: [1.6, 3.0] }, nodes: {} },
     crate_thrown: { max: 800, size: { x: [1.1, 1.4], y: [0.8, 1.0], z: [0.9, 1.1] }, nodes: { center: "point" } },
     crate_thrown_cracked: {
       max: 1000,

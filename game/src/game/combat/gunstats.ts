@@ -1,12 +1,13 @@
 // The live stats of the gun in hand with its attachments fitted (G1.5 row 36; two gun slots: combat/arsenal.ts). Base
-// numbers are the gun's row in combat/guns.ts (the Kingpin's are also live under ?tune "kingpin" / "gun"); GUN is those
-// numbers after the fitted attachments' modifiers (loot/attachments.ts applyMods: adds, then percents, then multiplies,
-// Duckov's order). Everything that shoots, aims or listens reads GUN: handling.ts (scatter, recoil, ADS), raid.ts
-// (camera lead and FOV), combat.ts (damage, pellets, noise, range, crit), reload.ts (mag and reload via GUN_DEF).
+// numbers are the gun's row in combat/guns.ts (the Kingpin's are also live under ?tune "kingpin" / "gun"); each
+// player's hand.stats (combat/gun-in-hand.ts) is those numbers after the fitted attachments' modifiers
+// (loot/attachments.ts applyMods: adds, then percents, then multiplies, Duckov's order). Everything that shoots, aims
+// or listens reads the player's own: handling.ts (scatter, recoil, ADS), raid.ts (camera lead and FOV), combat.ts
+// (damage, pellets, noise, range, crit), reload.ts (mag and reload via hand.def).
 // Fitting and removing are instant in the loot screen (Duckov's slot drag), never during a reload, and keep every
 // round: a smaller magazine hands its extra rounds back to the reserve.
 import { G } from "../core/state";
-import { GUNS, gunOf, type GunDef as ArmDef, type Handling } from "./guns";
+import { GUNS, gunOf, type GunDef as ArmDef } from "./guns";
 import { applyMods, attachmentDef, gunMods, EMPTY_GUN, type GunStat } from "../loot/attachments";
 import { onTune, tuneObject } from "../core/tune";
 import { setShotSuppressed } from "../core/audio";
@@ -23,50 +24,6 @@ const SIGHT = tuneObject(
   { note: "scope zoom: the FOV part (combat/gunstats.ts); the lead part is the sight's ADSAimDistanceFactor" },
 );
 
-/** the gun row in hand (the Kingpin when the slot is empty, so readers always see a valid gun; ARMED says if one is) */
-export let ARM: ArmDef = GUNS.kingpin45;
-/** the gun in hand's base handling (live: reassigned by refreshGun) */
-export let H: Handling = GUNS.kingpin45.h;
-/** the live, modified stats. Scatter and recoil are already multiplied through (rest/max/grow, scaleV/scaleH). */
-export const GUN = {
-  id: "kingpin45",
-  armed: true,
-  rest: H.rest,
-  max: H.max,
-  grow: H.grow,
-  restAds: H.restAds,
-  maxAds: H.maxAds,
-  growAds: H.growAds,
-  recoverAds: H.recoverAds,
-  scaleV: H.scaleV,
-  scaleH: H.scaleH,
-  adsTime: H.adsTime,
-  adsDist: H.adsDist,
-  adsFov: H.adsFov,
-  range: ARM.range,
-  bulletSpeed: ARM.bulletSpeed,
-  noise: ARM.noise,
-  mag: ARM.mag,
-  reload: ARM.reload,
-  critMult: ARM.critMult,
-  moveSpeed: 1,
-  damage: ARM.damage,
-  pellets: ARM.pellets,
-  interval: ARM.interval,
-  pen: ARM.pen,
-  /** Duckov ItemAgent_Gun.Silenced: sound range below 0.95 x the gun's own; the shot then plays muffled */
-  suppressed: false,
-};
-/** the reload loop's view of the gun (reload.ts startReload) */
-export const GUN_DEF = {
-  mag: ARM.mag,
-  reload: ARM.reload,
-  reloadMode: ARM.reloadMode,
-  perRound: ARM.perRound,
-  autoReload: ARM.autoReload,
-  sound: ARM.sound,
-};
-
 /** the gun slot in hand (null: empty slot) */
 const activeSlot = (hero: Player): GunSlot | null => G.save?.guns?.[hero.slot] ?? null;
 /** what is fitted on the gun in hand */
@@ -74,7 +31,7 @@ export const fitted = (hero: Player): GunAtts => activeSlot(hero)?.atts ?? EMPTY
 /** the gun row an instance or id names */
 export const gunDefOf = (inst: string | null | undefined): ArmDef | undefined => gunOf(inst);
 /** the unmodified value of each stat for a gun (the item tag words adds against it) */
-function baseStat(stat: GunStat, def: ArmDef = ARM): number {
+function baseStat(stat: GunStat, def: ArmDef): number {
   const h = def.h;
   return {
     scatterHip: 1,
@@ -126,12 +83,15 @@ export function statsFor(def: ArmDef, atts: GunAtts) {
     suppressed: !!def.suppressed || noise < 0.95 * def.noise,
   };
 }
-/** recompute GUN from the gun in hand and its attachments; pushes the visible and audible side too */
+/** recompute the player's gun in hand (hero.hand: combat/gun-in-hand.ts) from the slot it holds and the fitted
+ *  attachments; pushes the visible and audible side too */
 export function refreshGun(hero: Player) {
   const slot = activeSlot(hero),
     def = gunDefOf(slot?.inst) ?? GUNS.kingpin45;
-  ARM = def;
-  H = def.h;
+  const hand = hero.hand,
+    GUN = hand.stats;
+  hand.arm = def;
+  hand.h = def.h;
   Object.assign(GUN, statsFor(def, slot?.atts ?? EMPTY_GUN), {
     id: def.id,
     armed: !!slot,
@@ -140,7 +100,7 @@ export function refreshGun(hero: Player) {
     interval: def.interval,
     pen: def.pen,
   });
-  Object.assign(GUN_DEF, {
+  Object.assign(hand.def, {
     mag: GUN.mag,
     reload: GUN.reload,
     reloadMode: def.reloadMode,
@@ -192,10 +152,9 @@ export function unfit(hero: Player, slot: AttSlot, on: 0 | 1 = hero.slot): strin
 }
 // capture and test handle (tools/gunfeel.mjs)
 // the tools' handle; dev/legacy-g.ts adds fitted, fit, unfit and refreshGun bound to the local player
+// (the local player's GUN and arm() are added there too: dev/legacy-g.ts)
 (globalThis as unknown as { __gunStats: object }).__gunStats = {
-  GUN,
   statsFor,
-  arm: () => ARM,
 };
 
 /** A tune change to the gun, the Kingpin or the sights rebuilds the gun in hand. Called once by main.ts at boot, in its

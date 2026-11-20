@@ -21,7 +21,7 @@ const SPRITE_PX = SYMBOL_PX / 0.875; // the burst fills 0.875 of its canvas
 const OFF_X = 54,
   OFF_Y = 18;
 
-const cueCanvas = (draw: (x: CanvasRenderingContext2D) => void) => {
+export const cueCanvas = (draw: (x: CanvasRenderingContext2D) => void) => {
   const c = document.createElement("canvas");
   c.width = c.height = 128;
   const x = c.getContext("2d")!;

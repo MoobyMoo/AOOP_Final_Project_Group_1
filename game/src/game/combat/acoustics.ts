@@ -4,7 +4,7 @@
 // layer through a low-pass instead of only getting quieter (core/audio.ts gunShot). Read-only over world data.
 import * as THREE from "three";
 import { G } from "../core/state";
-import { houses, insideHouse } from "../world/buildings";
+import { INDOOR_ACOUSTIC_PAD, inAnyHouse } from "../world/buildings-live";
 import { zoneAt } from "../world/grid";
 import type { Acoustic } from "../core/audio";
 import { localPlayer } from "../core/players";
@@ -15,8 +15,7 @@ function indoors(x: number, z: number) {
   const zn = zoneAt(x, z);
   if (zn?.under || zn?.id === "vault") return true;
   v.set(x, 0, z);
-  for (const h of houses) if (insideHouse(h, v, 0.1)) return true;
-  return false;
+  return inAnyHouse(v, INDOOR_ACOUSTIC_PAD);
 }
 /** distance, screen pan (-0.85..0.85) and indoor flag of a sound at p; own = the player's own gun (it keeps the
  *  suppressor) */

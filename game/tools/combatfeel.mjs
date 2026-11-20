@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- standalone Playwright combat feel harness */
 // Combat-feel captures (G1.5 rows 02, 03, 14, 19, 20): scripted scenarios in slow motion (?ts=), each saved as a frame
 // sequence cropped around the action, plus an optional real-time video.
 //   node tools/combatfeel.mjs <outdir> [scenario,...]      BASE=http://127.0.0.1:5345 (never 5318: Moo plays there)

@@ -19,7 +19,7 @@ import { buildProps } from "./props";
 import { initLightPool } from "./lights";
 import { buildBackdrop } from "./backdrop";
 import { preloadNature, grassTuft, enableFoliageWind } from "./kit_nature";
-import { preloadBuild } from "./kit_build";
+import { preloadBuild } from "./kit-load";
 import { mulberry32 } from "../loot/tables";
 
 export const preloadWorldKits = () => Promise.all([preloadNature(), preloadBuild(), preloadHouse()]);

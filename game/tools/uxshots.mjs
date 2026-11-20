@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- standalone Playwright UX review capture script */
 // Before and after captures for the next-step and text pass (research/ux/NEXT_STEP_AND_TEXT_AUDIT.md, gaps G1-G14).
 // Each scene loads a save fixture through ?dev, closes what the fixture opens, and captures the screen a player would
 // see, plus the visible guidance text (the tracker, the tutorial card, the open panel) into DIR/text.json. The same

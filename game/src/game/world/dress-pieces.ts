@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import type { KitPiece, MatId, Placed } from "../contracts";
 import { M } from "./kitutil";
-import { groundHeight } from "./terrain";
+import { groundHeight } from "./terrain-height";
 import { OBJ_SCALE } from "../render/cutout";
 
 // ---------------------------------------------------------------- chunk store

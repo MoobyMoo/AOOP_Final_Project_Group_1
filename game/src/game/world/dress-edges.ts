@@ -1,7 +1,7 @@
 // The forest and cliff edges along the walkable outline (dressEdges). Split from world/dress.ts (code-health C).
 import type { KitPiece } from "../contracts";
 import { edgeDist, inside } from "./grid-outline";
-import { groundHeight, terrainHeight } from "./terrain";
+import { groundHeight, terrainHeight } from "./terrain-height";
 import { BOUNDS } from "./map/outline";
 import type { EdgeKind } from "./map/types";
 import { naturePiece } from "./kit_nature";

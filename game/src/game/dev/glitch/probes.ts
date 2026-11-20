@@ -10,6 +10,7 @@ import { debugGrid } from "../../world/grid";
 import { walkable } from "../../world/grid-core";
 import * as THREE from "three";
 import { houseModule } from "../../world/kit_house";
+import { slicePiecesAtHeight } from "./nature-probes";
 /** flat (up-facing) faces of one build asset grouped by height: where its floors, puddles and plates sit in piece
  *  space */
 export function flatFaces(name: string) {
@@ -203,31 +204,16 @@ export function assetCut(name: string, h = 0.5, house = false) {
   for (const p of b.pieces) {
     p.geo.computeBoundingBox();
     box.union(p.geo.boundingBox!);
-    const a = p.geo.attributes.position,
-      idx = p.geo.index,
-      n = idx ? idx.count : a.count;
-    for (let k = 0; k + 2 < n; k += 3) {
-      const V = [0, 1, 2].map((j) => {
-        const q = idx ? idx.getX(k + j) : k + j;
-        return [a.getX(q), a.getY(q), a.getZ(q)];
-      });
-      for (const [u, w] of [
-        [0, 1],
-        [1, 2],
-        [2, 0],
-      ]) {
-        const A = V[u],
-          B = V[w];
-        if ((A[1] - h) * (B[1] - h) < 0) {
-          const f = (h - A[1]) / (B[1] - A[1]),
-            x = A[0] + (B[0] - A[0]) * f,
-            z = A[2] + (B[2] - A[2]) * f,
-            key = Math.round(x * 2) / 2,
-            e = bins.get(key) ?? bins.set(key, [1e9, -1e9]).get(key)!;
-          e[0] = Math.min(e[0], z);
-          e[1] = Math.max(e[1], z);
-        }
-      }
+  }
+  for (const [x0, z0, x1, z1] of slicePiecesAtHeight(b.pieces, h)) {
+    for (const [x, z] of [
+      [x0, z0],
+      [x1, z1],
+    ]) {
+      const key = Math.round(x * 2) / 2,
+        e = bins.get(key) ?? bins.set(key, [1e9, -1e9]).get(key)!;
+      e[0] = Math.min(e[0], z);
+      e[1] = Math.max(e[1], z);
     }
   }
   return {

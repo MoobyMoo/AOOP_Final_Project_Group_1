@@ -2,14 +2,13 @@
 // round a body in the way, getting unstuck, patrolling, and whether a point is on this machine's screen. Out of
 // ai/enemies.ts (code-health C); the kinds (ai/enemy-kinds.ts) and the boss's body use these.
 import * as THREE from "three";
-import { G, V, flat, type Enemy } from "../core/state";
+import { G, V, flat, type Enemy, simRandom } from "../core/state";
 import { portalOpen } from "../world/map/grove";
 import { path as findPath, pathLength, straightWalk } from "../world/grid-path";
 import { walkable, gates } from "../world/grid-core";
 import { openDoorForEnemy } from "../world/buildings";
 import { bodyLane } from "./bosstells";
 import { landNear, newUnstick, portalFor, wedged, type Unstick } from "./bosshunt";
-import { simRandom } from "../core/state";
 
 // scratch vectors for the per-frame AI (PERF_PLAN follow-ups 5 and 10: no allocation per enemy per frame)
 export const scr = { screen: new THREE.Vector3(), want: new THREE.Vector3(), tp: new THREE.Vector3() };

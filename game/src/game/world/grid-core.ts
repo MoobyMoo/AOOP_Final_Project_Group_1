@@ -3,6 +3,8 @@
 // point is in. world/grid.ts builds it (initGrid) and adds colliders; grid-path.ts plans on it. Split from
 // world/grid.ts (code-health C).
 import { BOUNDS } from "./map/outline";
+import { colliderDist as colDist } from "./map/types";
+export { colDist };
 
 export const GW = BOUNDS.maxX - BOUNDS.minX,
   GH = BOUNDS.maxZ - BOUNDS.minZ;
@@ -70,15 +72,6 @@ export type Gate = {
   open: boolean;
 };
 export const gates: Gate[] = [];
-/** distance from a point to a collider's surface (0 or less = inside) */
-export function colDist(q: WCol, x: number, z: number) {
-  const dx = x - q.x,
-    dz = z - q.z;
-  if (q.circle) return Math.hypot(dx, dz) - q.r;
-  const lx = Math.abs(dx * q.c - dz * q.s) - q.hx,
-    lz = Math.abs(dx * q.s + dz * q.c) - q.hz;
-  return lx <= 0 && lz <= 0 ? Math.max(lx, lz) : Math.hypot(Math.max(lx, 0), Math.max(lz, 0));
-}
 // an open door leaf is solid only while open
 export const active = (q: WCol) => q.gate < 0 || (q.whenOpen ? gates[q.gate].open : !gates[q.gate].open);
 export type Blocker = { x: number; z: number; r: number; shots: boolean; ram?: boolean; id?: string };

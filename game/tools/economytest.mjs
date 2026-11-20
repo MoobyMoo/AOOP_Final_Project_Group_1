@@ -1,18 +1,19 @@
+/* eslint-disable max-lines -- standalone Playwright economy end-to-end test */
 // The Progression v0.2 economy, end to end with real mouse and keys (LORE.md "bananas are power"). Setup (a save with
 // a finished look, Associate net worth, the Fence's window and Sal's desk built, a few bananas, coconuts and a sealed
 // lockbox in the stash) goes through ?dev; every step under test is real input on the built game:
 //   build      B, click the Banana Ripening Room card, aim the ghost with the mouse, click: it's built and paid once
 //   wager      walk up to Sal's desk, E, click "🍌 50" on "Extract with 300+": placed; the stake leaves on launch
-//   raid       E at the pod, pick Exile Beach, Launch; extract at the hatch with a 300+ haul (setup puts it in the pack)
+//   raid       E at the pod, pick Exile Beach, Launch; extract at the hatch with a 300+ haul (setup puts it in pack)
 //   slip       the payout slip shows Sal's verdict (won), the ripening room's run, and Double or Nothing
-//   double     forced roll that wins: click Coin, Heads, Half, "Sell and roll": the slip steps aside, the camera eases to
-//              the Fence's counter, his real coin flips and lands heads, money balances, back to the slip with "Rolled the dice"
+//   double     forced roll that wins: click Coin, Heads, Half, "Sell and roll": the slip steps aside, the camera eases
+//              to the Fence's counter, his coin flips heads, money balances, back to the slip with "Rolled the dice"
 //   promotion  closing the slip plays the Performance Review (Manager) and the title chip updates
 //   collect    E at the ripening room: the tray holds a Premium Bunch; "Collect the tray" moves it into the stash
-//   lockbox    E at the Fence: the lockbox row prints its odds; Open: the fee is paid, the box shakes, the prize is owned
-//   wheel      two more raids: red/black on the Fence's wheel, a forced win and a forced loss; the ball sits on the rolled colour
+//   lockbox    E at the Fence: the lockbox row prints its odds; Open pays the fee, shakes the box, grants the prize
+//   wheel      two more raids: red/black on the Fence's wheel (forced win + loss); ball lands on the rolled colour
 //   reduced    reduced motion on, a forced coin that lands on its edge: no easing or spin, the result pose at once
-// node tools/economytest.mjs [--shots DIR] [--headed]   BASE=http://127.0.0.1:5358 (never 5318 or 5340). Exit 1 on failure.
+// node tools/economytest.mjs [--shots DIR] [--headed]   BASE=http://127.0.0.1:5358 (never 5318/5340). Exit 1 on fail.
 import { chromium } from "playwright-core";
 const BASE = process.env.BASE ?? "http://127.0.0.1:5358";
 if (["5318", "5340"].includes(new URL(BASE).port)) throw new Error("that port belongs to another server");

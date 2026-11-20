@@ -2,7 +2,7 @@
 // dummy for the tutorial, an armed faction member (spawnFaction: the Hired Guns, the Rum Runners) and the ids they all
 // share. Out of ai/enemies.ts (code-health C).
 import * as THREE from "three";
-import { G, V, type Enemy } from "../core/state";
+import { G, V, type Enemy, simRandom } from "../core/state";
 import { ENEMY } from "../combat/weapons";
 import { createRig } from "../actors/rig";
 import { SPAWNS } from "../world/layout";
@@ -10,7 +10,7 @@ import { inDemo, DEMO } from "../world/map/grove";
 import { demoSpawns } from "./encounters";
 import { spawnFauna } from "./fauna";
 import type { Spawn } from "../world/map/types";
-import { standHeight } from "../world/terrain";
+import { standHeight } from "../world/terrain-height";
 import { enemyGear } from "../loot/equipment";
 import { BOSS, bossPockets, createBossBrain, isBoss, registerBoss } from "./boss";
 import { initBossFight, resetBossFight } from "./bossfight";
@@ -20,7 +20,6 @@ import { armEnemy } from "./gunners";
 import type { Faction } from "../contracts";
 import { clearTells } from "./telegraph";
 import { bossBrains, sharedAlerts } from "./senses";
-import { simRandom } from "../core/state";
 
 const QS_NOFAUNA = typeof location !== "undefined" && /[?&]nofauna\b/.test(location.search);
 let nextId = 1;
@@ -130,53 +129,22 @@ export function spawnEnemies(set: number) {
 }
 /** a target that never wakes (wakeAt far away keeps it inactive and still; bullets still hit it): tools/gunfeel.mjs
  *  measures each gun's time-to-kill against one. Dev only (devhooks.ts) */
-export function spawnDummy(x: number, z: number, hp = 48): Enemy {
-  const rig = createRig("monkey", { kind: "bandit", seed: 7 });
-  const e: Enemy = {
-    id: nextId++,
-    kind: "bandit",
-    rig,
-    p: V(x, z, standHeight(x, z)),
-    vel: new THREE.Vector3(),
-    face: Math.PI,
-    hp,
-    max: hp,
-    state: "patrol",
-    t: 0,
-    actionT: 0,
-    home: V(x, z),
-    path: [],
-    repath: 0,
-    flash: 0,
-    stolen: [],
-    carry: [],
-    zs: 3,
-    quiet: 0,
-    lastSeen: null,
-    lostT: 0,
-    rang: null,
-    active: false,
-    down: false,
-    downT: 0,
-    wakeAt: 1e9,
-  };
-  rig.root.position.copy(e.p);
-  G.stage.scene.add(rig.root);
-  G.enemies.push(e);
-  return e;
-}
-/** dev and captures only (ui/devhooks.ts): one plain enemy of a kind at a point, awake now (tools/bossshots.mjs puts a
- *  brute next to the hero to film its slam tell) */
-export function spawnOne(kind: Enemy["kind"], x: number, z: number): Enemy {
-  const rig = createRig(kind === "brute" || kind === "sleeper" ? "gorilla" : "monkey", { kind, seed: 77 });
-  const hp = ENEMY[kind].hp;
+function pushEnemy(
+  kind: Enemy["kind"],
+  rig: Enemy["rig"],
+  x: number,
+  z: number,
+  hp: number,
+  face: number,
+  wakeAt: number,
+): Enemy {
   const e: Enemy = {
     id: nextId++,
     kind,
     rig,
     p: V(x, z, standHeight(x, z)),
     vel: new THREE.Vector3(),
-    face: 0,
+    face,
     hp,
     max: hp,
     state: "patrol",
@@ -196,12 +164,21 @@ export function spawnOne(kind: Enemy["kind"], x: number, z: number): Enemy {
     active: false,
     down: false,
     downT: 0,
-    wakeAt: G.raidT,
+    wakeAt,
   };
   rig.root.position.copy(e.p);
   G.stage.scene.add(rig.root);
   G.enemies.push(e);
   return e;
+}
+export function spawnDummy(x: number, z: number, hp = 48): Enemy {
+  return pushEnemy("bandit", createRig("monkey", { kind: "bandit", seed: 7 }), x, z, hp, Math.PI, 1e9);
+}
+/** dev and captures only (ui/devhooks.ts): one plain enemy of a kind at a point, awake now (tools/bossshots.mjs puts a
+ *  brute next to the hero to film its slam tell) */
+export function spawnOne(kind: Enemy["kind"], x: number, z: number): Enemy {
+  const rig = createRig(kind === "brute" || kind === "sleeper" ? "gorilla" : "monkey", { kind, seed: 77 });
+  return pushEnemy(kind, rig, x, z, ENEMY[kind].hp, 0, G.raidT);
 }
 export function spawnFaction(x: number, z: number, faction: Faction, gun: string, group: string, melee = false) {
   const enemy = spawnDummy(x, z);

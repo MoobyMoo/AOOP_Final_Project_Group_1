@@ -11,7 +11,7 @@
 //   persist  reload the page: the same layout and tokens
 //   deploy   walk to the pod, E, click Exile Beach, Launch: free, lands on a beach candidate
 //   extract  stand in the hatch ring (teleport there, then real waiting) and come home
-//   deploy 2 a return alone keeps the Old Plantation Road locked (it opens with Sal's road map job: tools/questtest.mjs);
+//   deploy 2 a return alone keeps the Old Plantation Road locked (it opens with Sal's road map job: questtest.mjs);
 //            with the job's unlock granted through ?dev, double-click Launch: the 20 banana fare is paid once
 // node tools/basetest.mjs [--shots DIR]   BASE=http://127.0.0.1:5357 (never 5318 or 5340). Exit code 1 on any failure.
 import { chromium } from "playwright-core";

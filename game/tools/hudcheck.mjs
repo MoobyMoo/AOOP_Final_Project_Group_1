@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- standalone Playwright HUD layout check script */
 // The UI v6 raid HUD on the real game (phase 1 proof): captures, contrast, layout and cost.
 //   1 contrast  every visible text element in the HUD, Barney's tip and the pause screen, composited over the world
 //               pixels behind it (the 90th-percentile brightest under its box, from a capture with the HUD hidden), on

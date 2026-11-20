@@ -9,7 +9,7 @@
 // from depth, the sun's map stays the play space's). Built once at load.
 import * as THREE from "three";
 import { overDist } from "./grid-outline";
-import { terrainHeight, SEA_Y } from "./terrain";
+import { terrainHeight, SEA_Y } from "./terrain-height";
 import { fbm } from "./noise";
 import { patch } from "../render/shading";
 import { UNDER_X } from "./map/outline";

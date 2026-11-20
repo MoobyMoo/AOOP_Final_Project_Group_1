@@ -3,7 +3,7 @@
 // against a tree). Also what a kind sees, the boomerangs in flight, and the six-attacker cap. ai/enemies.ts runs them;
 // armed enemies are ai/gunners.ts, the Foreman ai/boss*.ts. Out of ai/enemies.ts (code-health C).
 import * as THREE from "three";
-import { G, V, flat, type Enemy } from "../core/state";
+import { G, V, flat, type Enemy, simRandom } from "../core/state";
 import { ENEMY, aimRang } from "../combat/weapons";
 import { makeRangVisual } from "../combat/rangfx";
 import { los } from "../world/grid";
@@ -11,12 +11,12 @@ import { gates } from "../world/grid-core";
 import { sfx } from "../core/audio";
 import { floatText, burst } from "../../fx";
 import { hurtPlayer } from "../actors/player-hit";
-import { damage, hitWall } from "../combat/combat";
+import { hitWall } from "../combat/combat";
+import { damage } from "../combat/bullets";
 import { impactRing } from "./telegraph";
 import { alertEnemy } from "./senses";
 import { targetablePlayers } from "../core/players";
 import type { Player } from "../core/state";
-import { simRandom } from "../core/state";
 import { goTo, patrol, scr } from "./enemy-nav";
 import { attackVisible, engaged, sees, toPlayer } from "./enemy-sight";
 // ---------------------------------------------------------------- wild monkey

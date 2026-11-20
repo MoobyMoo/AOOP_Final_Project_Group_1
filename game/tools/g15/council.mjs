@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- standalone G1.5 visual review capture script */
 // G1.5 council packet captures (research/look/G1_5_council): 1920x1080 PNG at the default camera on the built game.
 //   node tools/g15/council.mjs <outdir> [part,...]     BASE=http://127.0.0.1:5358 (never 5318 or 5340)
 // parts: areas combat ui vault creator

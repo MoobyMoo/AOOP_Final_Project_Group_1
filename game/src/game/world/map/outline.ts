@@ -6,6 +6,8 @@ import { organic } from "./organic";
 // ---------------------------------------------------------------- the outline
 export const RIVER_Z = -114;
 // north of this is the river
+export const SEA_Z = 112;
+// south of this is the sea waterline (Exile Beach)
 export const UNDER_X = 120;
 // the grotto sub-level lives east of this
 export const BOUNDS = { minX: -112, maxX: 204, minZ: -124, maxZ: 124 };

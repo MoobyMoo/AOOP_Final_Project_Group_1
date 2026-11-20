@@ -1,4 +1,4 @@
-import type { Gear, GunSlots, RaidCheckpoint, SaveV1, Settlement } from "../contracts";
+import type { Gear, GunSlots, RaidCheckpoint, SaveV1, Settlement, SettlementKey } from "../contracts";
 import { BOUND_KIT, SLOTS, equipDef } from "../loot/equipment";
 import { instanceId, own, itemType } from "../loot/instances";
 import { itemDef } from "../loot/items";
@@ -14,6 +14,7 @@ import { judgeWager, rideWager } from "./gamble";
 import { runLines, trayItems } from "../home/factory";
 import { refreshMarket } from "../loot/market";
 import { mergeStacks, insertStack, unitKeys, unitIds, fromUnits, takeUnits, quantity } from "../loot/stacks";
+import { activeParticipation, isSettlementKey, sameParticipation, settlementKeyOf } from "./participation";
 
 /** ammo = every round held per caliber (loose reserve + loaded in both guns); rounds / spentRounds = the per-caliber
  *  ledger (Duckov caliber matching: a .45 found never becomes a rifle round) */
@@ -110,6 +111,7 @@ export function validateOwnership(save: SaveV1) {
   if (
     active &&
     (!active.id ||
+      (active.participation !== undefined && !isSettlementKey(active.participation)) ||
       ![active.x, active.z, active.elapsed].every(Number.isFinite) ||
       active.elapsed < 0 ||
       !validRounds(active.ammo))
@@ -123,13 +125,21 @@ export function validateOwnership(save: SaveV1) {
       }
     }
 }
-export function beginRaid(save: SaveV1, id: string, pack: string[], gear: Gear): SaveV1 {
+export function beginRaid(
+  save: SaveV1,
+  id: string,
+  pack: string[],
+  gear: Gear,
+  participation?: Partial<SettlementKey>,
+): SaveV1 {
   if (save.activeRaid) throw new Error("A raid already owns the loadout");
-  if (save.settlements?.some((record) => record.id === id)) return save;
+  const key = settlementKeyOf(id, participation?.profileId, participation);
+  if (save.settlements?.some((record) => sameParticipation(record.participation, key, record.id, id))) return save;
   const next = identifySave(save);
   delete next.deployReceipt;
   next.activeRaid = {
     id,
+    participation: key,
     pack: [...pack],
     gear: { ...gear },
     guns: structuredClone(next.guns),
@@ -215,7 +225,10 @@ export function checkpointRaid(
 }
 export function settleRaid(save: SaveV1, reason: string, pouchSlots: number, bonusRate = 0): SaveV1 {
   const active = save.activeRaid;
-  if (!active || save.settlements?.some((record) => record.id === active.id)) return save;
+  if (!active) return save;
+  const key = activeParticipation(active);
+  if (save.settlements?.some((record) => sameParticipation(record.participation, key, record.id, active.id)))
+    return save;
   validateOwnership(save);
   const next = structuredClone(save),
     bonked = ["bonked", "quit", "reload"].includes(reason);
@@ -286,6 +299,7 @@ export function settleRaid(save: SaveV1, reason: string, pouchSlots: number, bon
     if (balance[c] !== 0) throw new Error(`Settlement ammunition ledger does not balance: ${c}`);
   const record: Settlement = {
     id: active.id,
+    participation: { ...key },
     reason,
     kept,
     lost,
@@ -386,7 +400,7 @@ export function payQuest(
   const record: QuestPayout = {
     quest: id,
     at: raid ? "raid" : "home",
-    ...(next.activeRaid ? { raid: next.activeRaid.id } : {}),
+    ...(next.activeRaid ? { raid: next.activeRaid.id, participation: activeParticipation(next.activeRaid) } : {}),
     consumed,
     granted,
     money,

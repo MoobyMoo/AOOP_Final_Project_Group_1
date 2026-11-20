@@ -4,7 +4,7 @@
 // stalls (no headway for STALL s while hunting and far off), and reaches the hero within CATCH u. The hero is kept
 // topped up so the run measures the chase, not a fight; every other enemy is removed.
 //   node tools/bosshunt.mjs [--base http://127.0.0.1:5354] [--out /tmp/bv-hunt] [--runs west,east,grotto,sea]
-//                           [--ts 2] [--video] [--frames] [--linger s]   (--video: tools/screencast.mjs, the system ffmpeg)
+//                           [--ts 2] [--video] [--frames] [--linger s] (--video: screencast.mjs + system ffmpeg)
 // Runs: west, east, grotto and sea by default; also p2, yard and rim (below).
 // p2 starts him at 55% HP: the hero leaves as the phase-2 roar starts, so the radio call goes out in the yard and his
 // supervising walk away from it (BOSS.hunt.superviseGap behind his Hired Guns) is what's judged. While the hero

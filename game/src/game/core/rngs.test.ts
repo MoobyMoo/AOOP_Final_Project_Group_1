@@ -1,7 +1,6 @@
 // The randomness boundary (npm run test:rng): cosmetic draws never move the seeded stream the simulation uses.
-import { G } from "./state";
+import { G, simRandom } from "./state";
 import { cosmeticRandom } from "./rngs";
-import { simRandom } from "./state";
 import { mulberry32 } from "../loot/tables";
 
 function check(ok: boolean, what: string) {

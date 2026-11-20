@@ -8,7 +8,7 @@ import { natureTypes, naturePiece } from "../../world/kit_nature";
 import { houseAssetNames, HOUSE_IDS, building, houseModule } from "../../world/kit_house";
 import { isEdge, isNature } from "./kinds";
 import { G } from "../../core/state";
-import { meshHeightMax, seaAt } from "../../world/terrain";
+import { meshHeightMax, seaAt } from "../../world/terrain-height";
 import { localPlayer } from "../../core/players";
 
 /** every GLB-backed asset on its own: duplicated or coplanar overlapping faces inside the model */

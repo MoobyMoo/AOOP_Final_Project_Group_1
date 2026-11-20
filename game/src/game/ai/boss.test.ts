@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- flat unit test suite */
 // Foreman Knucklebark's brain (ai/boss.ts): npm run test:boss. Pure, no world: telegraphs come before hits, every
 // attack has a recovery, the pattern is learnable, phases fire once each, stuns and the stagger meter work, once he
 // has seen you he hunts you for the raid (and keeps his crates in his yard), escorts never overlap a telegraph, and
@@ -25,7 +26,8 @@ import { BOSS_BARKS, BOSS_HINTS, BOSS_VOICE, HIRED_LINES } from "./bossdata";
 import { portalFor, superviseRange, superviseSpot } from "./bosshunt";
 import { PORTALS } from "../world/map/grove";
 import { CRATE_RULES, inFiringSlot, openRound, placeCrate } from "./bossyard";
-import { debugGrid, resetRaidColliders, unblock } from "../world/grid";
+import { debugGrid, resetRaidColliders } from "../world/grid";
+import { unblock } from "../world/grid-block";
 import { blockers } from "../world/grid-core";
 import { beatAim, beatFov, cameraBeat, resetCameraBeat } from "../render/camerabeat";
 import * as botBoss from "../core/botboss";

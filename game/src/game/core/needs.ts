@@ -10,7 +10,8 @@ import { itemType } from "../loot/instances";
 import { countItems, takeUnits } from "../loot/stacks";
 import { qs, questOf } from "./quests";
 import { econ } from "./wallet";
-import { defOf, has, pinnedPlan } from "../home/facilities";
+import { has, pinnedPlan } from "../home/facilities";
+import { defOf } from "../home/facilities-place";
 import { LINES } from "../home/lines";
 
 export type NeedSource = "quest" | "plan" | "line";

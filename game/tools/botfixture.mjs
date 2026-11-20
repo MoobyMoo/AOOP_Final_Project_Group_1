@@ -16,7 +16,8 @@ export async function installFixtureLedger(page) {
             return `
           import { beginRaid } from '${process.cwd()}/src/game/core/settlement.ts';
           import { own, itemType } from '${process.cwd()}/src/game/loot/instances.ts';
-          import { gunOf, noRounds } from '${process.cwd()}/src/game/combat/guns.ts';
+          import { gunOf } from '${process.cwd()}/src/game/combat/guns.ts';
+          import { noRounds } from '${process.cwd()}/src/game/combat/calibers.ts';
           export { itemType };
           export function begin(game) {
             game.pack = game.pack.map(own);

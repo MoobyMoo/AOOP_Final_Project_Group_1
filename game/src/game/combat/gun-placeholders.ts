@@ -5,7 +5,8 @@ import type { AttSlot } from "../contracts";
 import * as THREE from "three";
 import { tierColor } from "../loot/tiers";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { gunMat, SOCKET_OF } from "./kingpin";
+import { SOCKET_OF } from "./kingpin-asset";
+import { gunMat } from "./kingpin-mat";
 import {
   pistol,
   type Sock,

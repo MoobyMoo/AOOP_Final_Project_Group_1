@@ -2,10 +2,10 @@
 // colliders in world space and every placed thing (owner) with its world triangles. Read-only.
 import { POI } from "../../world/map/grove";
 import { PIERS } from "../../world/map/outline";
-import { groundHeight, meshHeight } from "../../world/terrain";
-import { houses } from "../../world/buildings";
+import { groundHeight, meshHeight } from "../../world/terrain-height";
+import { houses } from "../../world/buildings-live";
 import type { Collider } from "../../contracts";
-import { toWorld } from "../../world/map/types";
+import { colliderDist, toWorldCollider } from "../../world/map/types";
 import { type PieceOwner, pieceRec } from "../../world/dress-pieces";
 import * as THREE from "three";
 import { collidersFor } from "../../world/map/colliders";
@@ -148,47 +148,9 @@ export type W = {
   tag?: string;
 };
 export function wcol(c: Collider, tf: { x: number; z: number; yaw?: number; s?: number }, tag?: string): W {
-  const k = tf.s ?? 1;
-  if (c.t === "circle") {
-    const [x, z] = toWorld(tf, c.x, c.z);
-    return { circle: true, x, z, r: c.r * k, hx: 0, hz: 0, c: 1, s: 0, tag };
-  }
-  let lx: number, lz: number, hx: number, hz: number, yaw: number;
-  if (c.t === "box") {
-    lx = c.x;
-    lz = c.z;
-    hx = c.w / 2;
-    hz = c.d / 2;
-    yaw = c.yaw ?? 0;
-  } else {
-    lx = (c.ax + c.bx) / 2;
-    lz = (c.az + c.bz) / 2;
-    hx = c.thick / 2;
-    hz = Math.hypot(c.bx - c.ax, c.bz - c.az) / 2;
-    yaw = Math.atan2(c.bx - c.ax, c.bz - c.az);
-  }
-  const [x, z] = toWorld(tf, lx, lz),
-    wy = (tf.yaw ?? 0) + yaw;
-  return {
-    circle: false,
-    x,
-    z,
-    r: Math.hypot(hx, hz) * k,
-    hx: hx * k,
-    hz: hz * k,
-    c: Math.cos(wy),
-    s: Math.sin(wy),
-    tag,
-  };
+  return { ...toWorldCollider(c, tf), tag };
 }
-export function colDist(q: W, x: number, z: number) {
-  const dx = x - q.x,
-    dz = z - q.z;
-  if (q.circle) return Math.hypot(dx, dz) - q.r;
-  const lx = Math.abs(dx * q.c - dz * q.s) - q.hx,
-    lz = Math.abs(dx * q.s + dz * q.c) - q.hz;
-  return lx <= 0 && lz <= 0 ? Math.max(lx, lz) : Math.hypot(Math.max(lx, 0), Math.max(lz, 0));
-}
+export { colliderDist as colDist };
 /** points round a collider's outline every `step` u, pushed `off` u outward */
 export function perimeter(q: W, step: number, off: number): [number, number][] {
   const pts: [number, number][] = [];
@@ -237,7 +199,7 @@ export function colIndex(list: W[]) {
       let d = 9;
       for (const q of this.near(x, z)) {
         if (skip?.(q)) continue;
-        d = Math.min(d, colDist(q, x, z));
+        d = Math.min(d, colliderDist(q, x, z));
       }
       return d;
     },

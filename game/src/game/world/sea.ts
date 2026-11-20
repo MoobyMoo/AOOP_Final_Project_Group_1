@@ -5,7 +5,8 @@
 // the drop (Moo: the shallows give a clear cue where deep water starts). Built once at load (world.ts).
 import * as THREE from "three";
 import { patch } from "../render/shading";
-import { seaMask, SEA_GRID, SEA_Y, DEEP_Y, SWIM_DEPTH, terrainHeight } from "./terrain";
+import { seaMask, SWIM_DEPTH } from "./terrain";
+import { SEA_GRID, SEA_Y, DEEP_Y, terrainHeight } from "./terrain-height";
 
 /** the water's look: shallow and deep colours, and the depth band (u either side of SWIM_DEPTH) they blend over */
 const SEA_LOOK = {

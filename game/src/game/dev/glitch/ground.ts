@@ -2,7 +2,7 @@
 // ground or a floor.
 import { isNature, isEdge } from "./kinds";
 import { type Own, NO_GROUND, surf, add, r2, houseAt, label, FLOOR_TOP, meshH } from "./core";
-import { houses } from "../../world/buildings";
+import { houses } from "../../world/buildings-live";
 
 const BURY_OK = { test: (k: string) => isNature(k) || /:edge$|^edge$/.test(k) };
 export function grounding(list: Own[]) {

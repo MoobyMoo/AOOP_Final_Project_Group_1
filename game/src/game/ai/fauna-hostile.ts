@@ -1,13 +1,12 @@
 // The hostile animals: the boar (crouches, charges, gores) and the croc (lurks in the water, snaps), their numbers
 // (FAUNA) and their models. ai/fauna.ts spawns them and steps them. Split from ai/fauna.ts (code-health C).
 import * as THREE from "three";
-import { flat, type Enemy } from "../core/state";
+import { flat, type Enemy, simRandom } from "../core/state";
 import { walkable } from "../world/grid-core";
 import { hurtPlayer } from "../actors/player-hit";
 import { sfx } from "../core/audio";
 import { burst } from "../../fx";
 import type { Player } from "../core/state";
-import { simRandom } from "../core/state";
 
 /** the numbers (ours; tuned for a 2 u monkey walking 4.6 u/s) */
 export const FAUNA = {

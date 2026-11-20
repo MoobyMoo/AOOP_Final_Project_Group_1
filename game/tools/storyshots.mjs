@@ -1,10 +1,11 @@
+/* eslint-disable max-lines -- standalone Playwright story dialogue & job log test */
 // Story captures and checks (G1.5 row 40) with real mouse and keys; save setup through ?dev:
 //   intro    a brand-new save: the creator's "Let's get to business", then the arrival plays (four frames), Esc skips
 //            the rest, the vault follows; a reload does not play it again
 //   vault    a mid-game vault (the Fence's window, Sal's desk, the radio desk): each NPC's dialogue (E), a bark, the
 //            job log (Tab), the Fence's counter, Sal's shop with job-unlocked stock
 //   raid     the Grove Keeper's camp in the mangrove: their dialogue and trades (E), take their job, hand over two
-//            honey pots (the payout from the live pack); a lore note read in the Tab screen; the job log beside the pack
+//            honey pots (the payout from the live pack); a lore note read in the Tab screen; job log beside the pack
 // node tools/storyshots.mjs --shots DIR [--headed]   BASE=http://127.0.0.1:5358 (never 5318 or 5340). Exit 1 on failure.
 import { chromium } from "playwright-core";
 import { dialogueText } from "./dialogue-test.mjs";

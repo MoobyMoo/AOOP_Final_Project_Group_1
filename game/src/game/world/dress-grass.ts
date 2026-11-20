@@ -1,7 +1,8 @@
 // The grass tufts over the open ground (buildGrass). Split from world/dress.ts (code-health C).
 import * as THREE from "three";
 import { edgeDist } from "./grid-outline";
-import { groundHeight, grassColor, turfAt } from "./terrain";
+import { grassColor, turfAt } from "./terrain";
+import { groundHeight } from "./terrain-height";
 import { GROUND_LOOK } from "./terrain-shader";
 import { BOUNDS, UNDER_X } from "./map/outline";
 import { patch } from "../render/shading";

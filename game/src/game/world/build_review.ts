@@ -2,21 +2,13 @@
 // Same Stage as the game (pitch 55, yaw -30, FOV 24, dist 40; sun elevation 50). Extra params: group=<glb group>,
 // names=a,b,c, page=N (lineup), dist=N, fx/fz = focus, open=1 (lids/doors/gates open), broken=1 (walls broken).
 import * as THREE from "three";
-import { Stage } from "../render/stage";
 import { mat, U } from "../render/shading";
 import { mergePieces } from "./kitutil";
 import type { KitPiece } from "../contracts";
 import { createRig, preloadCharacters } from "../actors/rig";
 import { DEFAULT_LOOK } from "../actors/look";
 import * as K from "./kit_build";
-
-const QS = new URLSearchParams(location.search);
-const view = QS.get("view") ?? "lineup";
-const stage = new Stage(
-  document.getElementById("game") as HTMLCanvasElement,
-  view === "bunker" ? "#2a2420" : "#d9cfa8",
-);
-const scene = stage.scene;
+import { QS, ground, reviewPage, scene, selftest, stage, view } from "./build-review-page";
 if (QS.has("nofog")) scene.fog = null;
 stage.sunDir.setFromSphericalCoords(
   1,
@@ -44,13 +36,6 @@ function put(b: K.Built, x = 0, z = 0, yaw = 0, y = 0) {
   scene.add(b.parts.root);
   return b;
 }
-function ground(color: string, size = 160) {
-  const g = new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat(color, { rough: 0.95, rim: 0 }));
-  g.rotation.x = -Math.PI / 2;
-  g.receiveShadow = true;
-  scene.add(g);
-  return g;
-}
 function monkey(x: number, z: number, yaw = 0.6) {
   try {
     const rig = createRig("monkey", DEFAULT_LOOK);
@@ -72,7 +57,6 @@ function monkey(x: number, z: number, yaw = 0.6) {
 const right = new THREE.Vector3(Math.cos(stage.cam.yaw), 0, -Math.sin(stage.cam.yaw)),
   away = new THREE.Vector3(-Math.sin(stage.cam.yaw), 0, -Math.cos(stage.cam.yaw));
 const focus = new THREE.Vector3(Number(QS.get("fx") ?? 0), 0.6, Number(QS.get("fz") ?? 0));
-let label = "";
 
 function lineup() {
   ground("#d8c08c");
@@ -97,7 +81,7 @@ function lineup() {
     if (OPEN) openUp(b);
   });
   monkey(right.x * (-(cols - 1) / 2 - 0.8) * cell, right.z * (-(cols - 1) / 2 - 0.8) * cell);
-  label = `lineup ${grp ?? "all"} · page ${page} · ${slice.length}/${names.length} assets`;
+  reviewPage.label = `lineup ${grp ?? "all"} · page ${page} · ${slice.length}/${names.length} assets`;
 }
 function openUp(b: K.Built) {
   if (b.parts.lid) b.parts.lid.rotation.x = -1.9;
@@ -131,7 +115,7 @@ function wall(kind: K.WallKind, ax: number, az: number, bx: number, bz: number, 
 
 function camp() {
   ground("#b89c70");
-  label = "Peel Gang camp";
+  reviewPage.label = "Peel Gang camp";
   put(K.campfire(), 0, 0);
   put(K.logBench(0), -2.3, 0.7, 1.25);
   put(K.logBench(1), 1.3, 2.3, 0.15);
@@ -179,7 +163,7 @@ const putc = (b: K.Built, r: number, a: number, yaw = 0, y = 0) => {
 };
 function ruin() {
   ground("#c2ad82");
-  label = "Penal Colony ruins · vine door · vault · shrine";
+  reviewPage.label = "Penal Colony ruins · vine door · vault · shrine";
   if (!QS.has("dist")) stage.cam.dist = 52;
   const f = cam(-3, -2.5);
   for (let i = 0; i < 3; i++)
@@ -218,7 +202,7 @@ function ruin() {
 }
 function landmarks() {
   ground("#c9b384");
-  label = "landmarks";
+  reviewPage.label = "landmarks";
   const which = QS.get("which") ?? "all";
   if (which === "all") {
     if (!QS.has("dist")) stage.cam.dist = 86;
@@ -258,7 +242,7 @@ function landmarks() {
 }
 function traversal() {
   ground("#c2b184");
-  label = "traversal + exits";
+  reviewPage.label = "traversal + exits";
   if (!QS.has("dist")) stage.cam.dist = 62;
   scene.fog = null;
   for (let i = 0; i < 3; i++) put(K.boardwalk(i === 1 ? 1 : 0), -14 + i * 4, -8);
@@ -279,7 +263,7 @@ function traversal() {
   monkey(-8, 17, 1.0);
 }
 function bunker() {
-  label = "the bunker" + (QS.has("fx") ? " (all four upgrades bought)" : "");
+  reviewPage.label = "the bunker" + (QS.has("fx") ? " (all four upgrades bought)" : "");
   scene.fog = null;
   stage.hemi.intensity = 1.4;
   stage.sun.intensity = 2.5;
@@ -333,91 +317,8 @@ function containers() {
     p1 = cam(0.4, 0.2);
   monkey(p0.x, p0.z, 2.6);
   monkey(p1.x, p1.z, 0.4);
-  label = "typed containers (closed / open) · thrown boomerang";
+  reviewPage.label = "typed containers (closed / open) · thrown boomerang";
   if (!QS.has("dist")) stage.cam.dist = 40;
-}
-/** call every builder once and report what came back (window.selftest; used by the scripted check) */
-function selftest() {
-  ground("#c9b384");
-  const out: Record<string, { pieces: number; tris: number; parts: string[]; bad: number }> = {};
-  const run = (name: string, f: () => K.Built) => {
-    const b = f();
-    let tris = 0,
-      bad = 0;
-    for (const p of b.pieces) {
-      const a = p.geo.attributes;
-      tris += a.position.count / 3;
-      if (!a.normal || !a.color || a.color.itemSize !== 3 || p.geo.index) bad++;
-      for (let i = 0; i < a.position.array.length; i++)
-        if (!Number.isFinite(a.position.array[i])) {
-          bad++;
-          break;
-        }
-    }
-    out[name] = { pieces: b.pieces.length, tris, parts: Object.keys(b.parts).filter((k) => k !== "root"), bad };
-  };
-  for (const t of ["wood", "green", "gold"] as const) run(`crate(${t})`, () => K.crate(t, { open: true }));
-  for (const [n, f] of Object.entries({
-    barrel: K.barrel,
-    sack: K.sack,
-    bananaStash: K.bananaStash,
-    ammoBox: K.ammoBox,
-    satchel: K.satchel,
-    tent: K.tent,
-    tarp: K.tarp,
-    bedroll: K.bedroll,
-    campfire: K.campfire,
-    lantern: K.lantern,
-    fence: K.fence,
-    gate: K.gate,
-    watchtower: K.watchtower,
-    well: K.well,
-    logBench: K.logBench,
-    signpost: K.signpost,
-    rubblePile: K.rubblePile,
-    ruinFloor: K.ruinFloor,
-    ruinSteps: K.ruinSteps,
-    pillar: K.pillar,
-    brokenWall: K.brokenWall,
-    arch: K.arch,
-    door: K.door,
-    vault: K.vault,
-    plinth: K.plinth,
-    fusebox: K.fusebox,
-    statue: K.statue,
-    ferry: K.ferry,
-    bomber: K.bomber,
-    vat: K.vat,
-    tractor: K.tractor,
-    audit: K.audit,
-    falls: K.falls,
-    bottle: K.bottle,
-    lemon: K.lemonStand,
-    boardwalk: K.boardwalk,
-    bridge: K.bridge,
-    raft: K.raft,
-    hatch: K.hatch,
-    supplyDrop: K.supplyDrop,
-    bunkerRoom: K.bunkerRoom,
-  }))
-    run(n, f as () => K.Built);
-  for (const t of K.CONTAINER_TYPES) run(`container(${t})`, () => K.container(t, { open: true }));
-  run("boomerang", K.boomerang);
-  for (const k of ["palisade", "stone", "hull", "rock", "fence"] as const) {
-    run(`wallSection(${k})`, () => K.wallSection(k, { length: 6 }));
-    if (k !== "fence") run(`wallSection(${k}, breakable)`, () => K.wallSection(k, { length: 6, breakable: true }));
-  }
-  for (const k of ["camp-well", "cove-cave", "hollow-roots", "back"]) run(`portal(${k})`, () => K.portal(k));
-  run("zipline", () => K.zipline(new THREE.Vector3(9, 0, 6), new THREE.Vector3(15, 0, 61)));
-  (window as unknown as { selftest: unknown }).selftest = {
-    builders: Object.keys(out).length,
-    assets: K.buildAssetNames().length,
-    bad: Object.entries(out)
-      .filter(([, v]) => v.bad || (!v.pieces && !v.parts.length))
-      .map(([k]) => k),
-    out,
-  };
-  label = `selftest: ${Object.keys(out).length} builders`;
 }
 function one() {
   ground(QS.get("ground") ?? "#c9b384");
@@ -432,7 +333,7 @@ function one() {
   if (OPEN) openUp(b);
   if (BROKEN) breakUp(b);
   if (!QS.has("nomonkey")) monkey(Number(QS.get("mx") ?? 2.2), Number(QS.get("mz") ?? 1.2), 0.5);
-  label = name;
+  reviewPage.label = name;
   if (!QS.has("dist")) stage.cam.dist = 16;
 }
 
@@ -457,7 +358,7 @@ async function main() {
     if (m.isMesh && m.geometry)
       tris += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3;
   });
-  document.getElementById("tag")!.innerHTML = `<b>${view}</b> ${label} · ${Math.round(tris)} tris`;
+  document.getElementById("tag")!.innerHTML = `<b>${view}</b> ${reviewPage.label} · ${Math.round(tris)} tris`;
   document.getElementById("nav")!.innerHTML = [
     "lineup",
     "camp",

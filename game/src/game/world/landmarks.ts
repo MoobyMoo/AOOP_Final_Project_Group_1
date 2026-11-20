@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import type { KitPiece } from "../contracts";
 import { bake, piece, M } from "./kitutil";
-import type { Built } from "./kit_build";
+import type { Built } from "./kit-load";
 
 type Geo = THREE.BufferGeometry;
 type Paint = string | ((x: number, y: number, z: number, out: THREE.Color) => void);

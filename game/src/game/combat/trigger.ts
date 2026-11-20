@@ -60,3 +60,27 @@ export function triggerStep(
   } else st.fireCd = carry + gun.interval;
   return "shot";
 }
+
+/** everything outside the trigger clock that lets a hero fire */
+export type FireGate = {
+  meleeT: number;
+  reloadT: number;
+  usingItem: boolean;
+  equipping: boolean;
+  armed: boolean;
+  drawing: boolean;
+  swimming: boolean;
+};
+export const canFire = (s: FireGate): boolean =>
+  s.meleeT < 0 && s.reloadT < 0 && !s.usingItem && !s.equipping && s.armed && !s.drawing && !s.swimming;
+
+/** shared reload gate used by both player input and the bot (AUDIT §6 item 14) */
+export type ReloadGate = {
+  reloading: boolean;
+  usingItem?: boolean;
+  swimming?: boolean;
+  rolling?: boolean;
+  reserve: number;
+};
+export const canReload = (s: ReloadGate): boolean =>
+  !s.reloading && !s.usingItem && !s.swimming && !s.rolling && s.reserve > 0;

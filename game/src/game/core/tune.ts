@@ -22,7 +22,7 @@ const LS = "bv_tune";
 const groups = new Map<string, TuneGroup>();
 const listeners = new Set<(group: string, key: string, v: number) => void>();
 const store = (): Storage | null => (typeof localStorage === "undefined" ? null : localStorage);
-let saved: Record<string, Record<string, number>> = (() => {
+const saved: Record<string, Record<string, number>> = (() => {
   try {
     return JSON.parse(store()?.getItem(LS) ?? "{}") ?? {};
   } catch {

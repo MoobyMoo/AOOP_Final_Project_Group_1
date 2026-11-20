@@ -13,7 +13,7 @@
 //                fence_coin (origin at its centre, 0.24 across and 0.05 thick, heads up)
 import * as THREE from "three";
 import { mat } from "../render/shading";
-import { defOf } from "./facilities";
+import { defOf } from "./facilities-place";
 import { vaultModel } from "./vaultkit";
 
 type Spin = { o: THREE.Object3D; axis: "x" | "z"; speed: number; power: boolean };

@@ -75,7 +75,7 @@ const copyRows = confirmed
   })
   .join("\n");
 const source = readFileSync(`${output}/build/game.html`, "utf8");
-const asset = source.match(/src="(\/assets\/game-[^\"]+\.js)"/)?.[1];
+const asset = source.match(/src="(\/assets\/game-[^"]+\.js)"/)?.[1];
 const buildHash = asset
   ? createHash("sha256")
       .update(readFileSync(`${output}/build${asset}`))

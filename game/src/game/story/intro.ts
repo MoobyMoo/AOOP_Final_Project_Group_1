@@ -9,7 +9,7 @@ import { save } from "../core/save";
 import { sfx } from "../core/audio";
 import { qs } from "../core/quests";
 import { raidScene } from "../core/raid";
-import { standHeight } from "../world/terrain";
+import { standHeight } from "../world/terrain-height";
 import { burst, initFx, updateFx } from "../../fx";
 import { esc } from "./dialogue";
 import { localPlayer } from "../core/players";

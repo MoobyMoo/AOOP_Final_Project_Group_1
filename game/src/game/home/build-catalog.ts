@@ -9,8 +9,9 @@
 import type { SaveV1 } from "../contracts";
 import { G } from "../core/state";
 import { homeItems, taskProgress, trackedQuest, tutorialStep } from "../core/quests";
-import { CATALOG, builtCount, canBuild, defOf, tokens, type FacilityDef } from "./facilities";
-import { matsHtml } from "./econ-ui";
+import { CATALOG, builtCount, canBuild, tokens, type FacilityDef } from "./facilities";
+import { defOf } from "./facilities-place";
+import { matsHtml } from "./econ-line";
 
 /** a gate reason that is only bananas or materials: the blueprint is yours to work toward */
 const shortOnly = (reason: string) => reason.startsWith("Needs 🍌") || reason === "Needs materials";

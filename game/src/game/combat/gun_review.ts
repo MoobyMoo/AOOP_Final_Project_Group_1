@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- standalone dev gun review page */
 // Review page for the guns (gun.html). ?gun=<id> picks the gun (combat/guns.ts GUNS; default kingpin45): its GLB when
 // it has landed in public/models/guns/, else its placeholder (combat/gunmodels.ts). Views in the real stage lighting:
 //   ?view=turntable (default)  the gun big, turning (or fixed with &rot=deg)
@@ -13,7 +14,7 @@
 import * as THREE from "three";
 import { Stage } from "../render/stage";
 import { U, mat } from "../render/shading";
-import { createGunFx } from "./kingpin";
+import { createGunFx } from "./gunfx";
 import { createGunView, gunModelSource, preloadGunModels } from "./gunmodels";
 import { GUNS, GUN_IDS, CLASS_LABEL, isGunId } from "./guns";
 import { tierOf } from "../loot/tiers";
@@ -131,8 +132,8 @@ const SUN_SPOT = (() => {
     }
     return v;
   };
-  let best = new THREE.Vector3(),
-    bv = -1;
+  const best = new THREE.Vector3();
+  let bv = -1;
   for (let x = -60; x <= 60; x += 2)
     for (let z = -60; z <= 60; z += 2) {
       let lo = 1;

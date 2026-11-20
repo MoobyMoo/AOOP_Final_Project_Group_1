@@ -1,11 +1,6 @@
 import type { Gear, WearSlot } from "../contracts";
-import { packCapacity } from "./equipment";
-import { G, flat } from "../core/state";
-import { save } from "../core/save";
-import { credit, debit } from "../core/wallet";
-import { armorMult } from "../combat/weapons";
-import { attachmentDef } from "./attachments";
 import {
+  packCapacity,
   BOUND_KIT,
   EQUIP_MOVE,
   EQUIP_TIME,
@@ -18,6 +13,11 @@ import {
   saleValue,
   wear,
 } from "./equipment";
+import { G, flat } from "../core/state";
+import { save } from "../core/save";
+import { credit, debit } from "../core/wallet";
+import { armorMult } from "../combat/weapons";
+import { attachmentDef } from "./attachments";
 import type { Player } from "../core/state";
 
 export { EQUIP_MOVE };
@@ -220,14 +220,16 @@ export function repairAll(hero: Player, factor = 1): number {
   save(G.save);
   return cost;
 }
+const NO_HEARD: { id: number; x: number; z: number }[] = [];
 export function heardEnemies(hero: Player): { id: number; x: number; z: number }[] {
-  if (G.scene !== "raid") return [];
+  if (G.scene !== "raid") return NO_HEARD;
   const range = gearStats(hero.gear).hearing;
-  return range > 0
-    ? G.enemies
-        .filter((enemy) => !enemy.down && enemy.vel.lengthSq() > 0.25 && flat(enemy.p, hero.pp) <= range)
-        .map((enemy) => ({ id: enemy.id, x: enemy.p.x, z: enemy.p.z }))
-    : [];
+  if (range <= 0) return NO_HEARD;
+  const out: { id: number; x: number; z: number }[] = [];
+  for (const enemy of G.enemies)
+    if (!enemy.down && enemy.vel.lengthSq() > 0.25 && flat(enemy.p, hero.pp) <= range)
+      out.push({ id: enemy.id, x: enemy.p.x, z: enemy.p.z });
+  return out;
 }
 export function loseWornEquipment(hero: Player): string[] {
   interruptEquip(hero);

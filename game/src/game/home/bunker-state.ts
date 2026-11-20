@@ -51,3 +51,7 @@ export const objects = new Map<number, THREE.Object3D>(),
 export const alcoveObjs = new Map<string, THREE.Object3D>();
 export const pp = new THREE.Vector3(),
   vel = new THREE.Vector3();
+
+/** the camera's close shot: a focus, a distance and a pitch (degrees), blended in by w 0..1 (home/econ-ui.ts) */
+// yaw (radians) null = keep the vault's
+export const camShot = { w: 0, focus: new THREE.Vector3(), dist: 3, pitch: 45, yaw: null as number | null };

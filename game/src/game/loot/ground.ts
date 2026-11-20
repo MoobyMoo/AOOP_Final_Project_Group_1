@@ -15,34 +15,20 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { G } from "../core/state";
-import { groundHeight, meshHeightMax } from "../world/terrain";
+import { groundHeight, meshHeightMax } from "../world/terrain-height";
 import { walkable } from "../world/grid-core";
 import { baseId, hasWearable } from "../actors/wearables";
 import { MODEL_LIKE } from "./attachments";
 import { gunId } from "../combat/guns";
-import { itemDef } from "./items";
+import { ITEM_ASSET_ALIAS, itemDef } from "./items";
 import { tierOf } from "./tiers";
 import { GLBS, GUN_GLBS, RAW, groundHooks, template } from "./ground-models";
 
-/** loot ids -> item GLB names (the icon set's short names; ui/itemicon.ts uses the same) */
+/** loot ids -> item GLB names (extends the icon set's short names) */
 const ALIAS: Record<string, string> = {
-  banana: "bunch",
-  vine_rope: "rope",
-  golden_banana: "golden",
-  honey_pot: "honey",
-  old_gear: "gear",
-  sunset_mango: "mango",
-  brass_compass: "compass",
-  banana_idol: "idol",
-  vine_key: "key",
-  ammo45: "ammo",
-  factory_parts: "machine_parts",
+  ...ITEM_ASSET_ALIAS,
   plantation_seal: "radio_key",
-  oar: "plank",
-  note_bottle_80: "bottle_note",
-  note_bottle_81: "bottle_note",
-  note_bottle_82: "bottle_note",
-  note_alien_voucher: "voucher", // the story bible's plants (tools/items/models_story.py)
+  oar: "plank", // the story bible's plants (tools/items/models_story.py)
   ...MODEL_LIKE,
 };
 /** POLISH_FINDINGS 1 / 13 numbers */
@@ -132,7 +118,7 @@ export function preloadGroundItems(base = `${import.meta.env.BASE_URL}models/ite
 const PX = new Map<unknown, { d: Uint8ClampedArray; w: number; h: number } | null>();
 function pixels(img: unknown) {
   if (PX.has(img)) return PX.get(img)!;
-  let out: { d: Uint8ClampedArray; w: number; h: number } | null = null;
+  let out: { d: Uint8ClampedArray; w: number; h: number } | null;
   try {
     const im = img as { width: number; height: number },
       c = document.createElement("canvas");

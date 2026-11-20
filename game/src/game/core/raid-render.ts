@@ -1,0 +1,200 @@
+// Per-frame raid rendering, hero/gun pose, and camera follow (split from core/raid.ts, code-health D).
+import * as THREE from "three";
+import type { SwimStroke } from "../contracts";
+import { beatAim, beatAiming, beatFov } from "../render/camerabeat";
+import { G } from "./state";
+import { isUnder } from "../world/grid-path";
+import { updateProps } from "../world/props-live";
+import { updateHouses } from "../world/buildings-live";
+import { updateLightPool } from "../world/lights";
+import { updateLaser } from "../combat/laser";
+import { tuneObject } from "./tune";
+import { renderLoot } from "../loot/raidloot";
+import { renderBullets } from "../combat/bullets";
+import { updateFeedback } from "../combat/feedback";
+import { updateRangFx } from "../combat/rangfx";
+import { updateDashFx } from "../actors/dash";
+import { hud } from "../ui/hud";
+import { updateFx } from "../../fx";
+import { U } from "../render/shading";
+import { updateCutout, updateCapsules } from "../render/cutout";
+import { seeThroughCapsules, updateHeroSilhouette } from "./seethrough";
+import { updateCampfires } from "../render/campfire";
+import { updateMinimap } from "../ui/minimap";
+import { localPlayer } from "./players";
+
+const QS = new URLSearchParams(location.search);
+/** the raid camera (?tune "camera"): angles in degrees, distance in u, FOV landscape / portrait. Follow: the focus
+ *  eases toward hero + lead at `follow` /s (`followFiring` while the trigger was pulled in the last 0.2 s, Duckov's
+ *  1.5-vs-12 slow-down when shooting), lead = `lead` x the hero-to-aim distance (capped at leadMax u) scaled by the
+ *  gun's ADS lead factor (Duckov GameCamera: aimOffsetDistanceFactor and maxAimOffset both x ADSAimDistanceFactor). */
+const CAMERA = tuneObject(
+  "camera",
+  {
+    pitch: Number(QS.get("pitch") ?? 55),
+    yaw: Number(QS.get("yaw") ?? -30),
+    dist: Number(QS.get("dist") ?? 40),
+    fov: 24,
+    fovPortrait: 34,
+    lead: 0.22,
+    leadMax: 10,
+    follow: 12,
+    followFiring: 1.5,
+    heightFollow: 2.2, // follow rates = Duckov (research/duckov-re/BALANCE_RANGES.md top 10)
+  },
+  {
+    pitch: { min: 20, max: 89, step: 0.5, label: "pitch (deg)" },
+    yaw: { min: -180, max: 180, step: 1, label: "yaw (deg)" },
+    dist: { min: 10, max: 90, step: 0.5, label: "distance (height)" },
+    fov: { min: 10, max: 60, step: 0.5, label: "FOV" },
+    fovPortrait: { min: 10, max: 80, step: 0.5, label: "FOV portrait" },
+    lead: { min: 0, max: 0.7, step: 0.01, label: "aim lead factor" },
+    leadMax: { min: 0, max: 30, step: 0.5, label: "aim lead cap (u)" },
+    follow: { min: 0.5, max: 30, step: 0.5, label: "follow /s" },
+    followFiring: { min: 0.5, max: 30, step: 0.5, label: "follow while firing /s" },
+    heightFollow: { min: 0.2, max: 20, step: 0.1, label: "ground height follow /s" },
+  },
+  { note: "raid camera (core/raid.ts)" },
+);
+
+/** last frame's camera lead and focus (capture tools measure the ADS push from these) */
+const camLead = new THREE.Vector3(),
+  camFocus = new THREE.Vector3();
+/** Moo 2026-11-15: guns were way too big; Duckov-like proportions put a pistol at ~1/4 of the character's height */
+const GUN_SCALE = 0.65;
+/** the long-gun hold handed to the rig (actors/rig.ts LONG_HOLD), filled from the gun view each frame */
+const HOLD = { support: new THREE.Vector3(), reach: 0, bore: 0.3, scale: GUN_SCALE };
+const leadV = new THREE.Vector3(); // renderRaid scratch: no allocation per frame
+const goalV = new THREE.Vector3();
+const focus = new THREE.Vector3(),
+  chest = new THREE.Vector3(),
+  sockQ = new THREE.Quaternion(),
+  yawQ = new THREE.Quaternion(),
+  UPV = new THREE.Vector3(0, 1, 0);
+
+export function resetRaidCamera(p: THREE.Vector3) {
+  focus.copy(p);
+}
+
+/** the hero's swim loop: flailing once out of breath, else by pace (a paddle moves at 2.3 u/s, a sprint-paddle 3.6) */
+const STROKE_MOVING = 0.6;
+function strokeFor(speed: number): SwimStroke {
+  const me = localPlayer();
+  if (me.swim.drowning) return "drown";
+  if (speed < STROKE_MOVING) return "idle";
+  return me.sprinting ? "sprint" : "swim";
+}
+
+/** per render frame (not per sim step): pose, camera, FX */
+export function renderRaid(dt: number) {
+  const me = localPlayer();
+  const action =
+    !me.alive && me.hp <= 0
+      ? "defeat"
+      : me.rollT >= 0
+        ? "roll"
+        : me.meleeT >= 0
+          ? "melee"
+          : me.reloadT >= 0
+            ? "reload"
+            : me.hurtT >= 0
+              ? "hurt"
+              : me.fireT < 1
+                ? "fire"
+                : me.vel.lengthSq() > 0.3
+                  ? "run"
+                  : "idle";
+  const at =
+    action === "defeat"
+      ? Math.min(1, me.bonkT / 0.9)
+      : action === "roll"
+        ? me.rollT
+        : action === "melee"
+          ? me.meleeT
+          : action === "reload"
+            ? me.reloadT
+            : action === "hurt"
+              ? me.hurtT
+              : action === "fire"
+                ? me.fireT
+                : 0;
+  me.rig.root.rotation.y = me.moveYaw;
+  // SMG, rifle, shotgun, sniper, LMG: shouldered, two hands
+  const long = me.gun.hold === "two" && !!me.gun.support && me.hand.stats.armed;
+  // in gun space, read through the gun's last world pose (the support can ride a pump's fore-end)
+  if (long) {
+    me.gun.root.updateMatrixWorld(true);
+    me.gun.root.worldToLocal(me.gun.support!.getWorldPosition(HOLD.support));
+    HOLD.reach = me.gun.stockReach ?? 0;
+    HOLD.bore = me.gun.root.worldToLocal(me.gun.muzzle.getWorldPosition(chest)).y;
+  }
+  const swimming = me.swim.state === "swim" && me.alive; // deep water: the gun is put away and the rig paddles
+  const armed = swimming ? "none" : me.meleeT >= 0 ? "briefcase" : long ? "long" : "pistol";
+  const faceYaw = action === "roll" || swimming ? me.moveYaw : me.aimYaw;
+  const flash = me.iframes > 0.25 ? 1 : 0;
+  const hold = long && !swimming ? HOLD : null;
+  const speed = me.vel.length();
+  me.rig.pose({
+    time: G.time,
+    speed,
+    moveYaw: me.moveYaw,
+    faceYaw,
+    action,
+    actionT: at,
+    armed,
+    flash,
+    hold,
+    swim: swimming ? 1 : 0,
+    stroke: swimming ? strokeFor(speed) : undefined,
+  });
+  // level the gun in the hand and point it along the aim (the socket's own rotation follows the arm pose)
+  me.rig.root.updateMatrixWorld(true);
+  me.rig.sockets.handR.getWorldQuaternion(sockQ);
+  me.gun.root.quaternion.copy(sockQ.invert()).multiply(yawQ.setFromAxisAngle(UPV, me.aimYaw));
+  me.gun.root.visible = me.meleeT < 0 && me.alive && me.hand.stats.armed && !swimming;
+  me.gun.root.scale.setScalar(GUN_SCALE);
+  me.gun.pose({ fireT: Math.min(1, me.fireT), reloadT: me.reloadT });
+  updateDashFx(me, dt); // after the pose: the afterimages copy it
+  updateLaser(); // the laser attachment's beam and dot follow the posed gun
+  me.fx.update(dt);
+  renderBullets();
+  updateRangFx(dt);
+  updateFeedback(dt);
+  updateFx(dt);
+  hud.update(dt);
+  updateMinimap();
+  updateHouses(dt, isUnder(me.pp.x));
+  updateProps(dt);
+  renderLoot(me, dt);
+  updateLightPool(dt, me.pp);
+  U.uTime.value = G.time;
+  U.uPlayer.value.copy(me.pp);
+  // camera: damped follow + a lead toward the aim point (CODE_FINDINGS 8.1: aim lookahead, kept modest, rule 19). ADS
+  // pushes it: lead factor and cap x the gun's ADS lead factor, FOV x its ADS scale, both by the aim amount
+  // (POLISH_FINDINGS 16, Duckov GameCamera.LateUpdate / UpdateFov)
+  // the lead factor and the FOV scale are the gun's with its sight fitted (the player's hand.stats, combat/gunstats.ts)
+  const C = CAMERA,
+    push = 1 + (me.hand.stats.adsDist - 1) * me.handling.ads;
+  G.stage.cam.pitch = THREE.MathUtils.degToRad(C.pitch);
+  G.stage.cam.yaw = THREE.MathUtils.degToRad(C.yaw);
+  G.stage.cam.dist = C.dist;
+  const adsFov = 1 + (me.hand.stats.adsFov - 1) * me.handling.ads;
+  G.stage.setFov(C.fov, C.fovPortrait, adsFov * beatFov(dt)); // beatFov: a camera-only punch-in (the boss KO)
+  const lead = leadV.copy(me.aimPoint).sub(me.pp).setY(0);
+  const L = Math.min(lead.length(), C.leadMax * push);
+  lead.setLength(L * C.lead * push);
+  {
+    const y = focus.y;
+    const follow = me.fireCd > -0.2 && !beatAiming() ? C.followFiring : C.follow;
+    focus.lerp(beatAim(goalV.copy(me.pp).add(lead)), Math.min(1, dt * follow)); // beatAim: the KO frames the foreman
+    focus.y = y + (me.pp.y - y) * Math.min(1, dt * C.heightFollow);
+  } // ground bumps reach the camera slowly: no step-by-step bob (Moo: dizzy)
+  camLead.copy(lead);
+  camFocus.copy(focus);
+  G.stage.place(focus, dt, G.time);
+  updateCutout(G.stage.camera, chest.copy(me.pp).setY(me.pp.y + 1.1), G.stage.renderer, me.aimPoint, me.pp.y);
+  updateCapsules(G.stage.camera, G.stage.renderer, seeThroughCapsules(dt)); // the hero and his attackers stay visible
+  updateHeroSilhouette();
+  updateCampfires(G.time, G.stage.scene, G.stage.renderer);
+}
+(globalThis as unknown as { __cam: object }).__cam = { lead: camLead, focus: camFocus, CAMERA };

@@ -6,6 +6,7 @@ import type { Pt, Wall } from "./types";
 import { toWorld } from "./types";
 import { pinVariant } from "./colliders";
 import { CREEK } from "./level";
+import { SEA_Z } from "./outline";
 
 /** [kind, dx, dz, yaw?, scale?, opts?] round a site's centre */
 type Item = [string, number, number, number?, number?, Record<string, unknown>?];
@@ -154,7 +155,7 @@ const SITES: Site[] = [
   {
     id: "skiff-point",
     x: -46.6,
-    z: 111.4,
+    z: SEA_Z - 0.6,
     note: "Skiff Point: the skiff's broken planks on the rocks",
     items: [
       ["dock_broken", 1.6, 2.8, 2.6, 0.9, { y: 0.1 }],

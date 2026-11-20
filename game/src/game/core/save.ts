@@ -8,14 +8,16 @@ import { EMPTY_GUN, isAttachment, sanitizeGun } from "../loot/attachments";
 import { GUNS, gunOf } from "../combat/guns";
 import { CALIBER_IDS, noRounds, type Rounds } from "../combat/calibers";
 import { emptyBase, legacyArrivals, legacyBase, sanitizeBase } from "../home/facilities";
-import { itemType } from "../loot/instances";
+import { itemType, own } from "../loot/instances";
 import { claimDelivery, identifySave, isLockerItem, settleRaid, validateOwnership } from "./settlement";
 import { freshQuests, grantArrivals, markArrived, qs, sanitizeQuests } from "./quests";
-import { own } from "../loot/instances";
 import { credit, freshEcon, sanitizeEcon } from "./wallet";
 import { refreshMarket } from "../loot/market";
 import { freshSurvival, sanitizeSurvival } from "./survival";
 import { LOCAL_PROFILE, type ProfileId } from "./state";
+import { migrateActiveRaid, migrateQuestLedgerKeys, migrateSettlements } from "./participation";
+
+export const SAVE_VERSION = 2 as const;
 
 export function retainKeys(save: SaveV1, kept: readonly string[]) {
   for (const id of kept)
@@ -46,7 +48,7 @@ const choice = <Value extends string>(value: unknown, fallback: Value, choices: 
 function fresh(): SaveV1 {
   const out: SaveV1 = {
     survival: freshSurvival(),
-    v: 1,
+    v: SAVE_VERSION,
     createdAt: new Date().toISOString(),
     raids: 0,
     money: 0,
@@ -204,11 +206,11 @@ function satchel(value: unknown): SaveV1["satchel"] {
     ? { items, x: raw.x, z: raw.z }
     : null;
 }
-export function migrate(value: unknown): SaveV1 {
+export function migrate(value: unknown, profile: ProfileId = LOCAL_PROFILE): SaveV1 {
   const defaults = fresh();
   try {
     const raw = object(value);
-    if (raw.v !== undefined && raw.v !== 0 && raw.v !== 1) return defaults;
+    if (raw.v !== undefined && raw.v !== 0 && raw.v !== 1 && raw.v !== SAVE_VERSION) return defaults;
     const upgrades = object(raw.upgrades),
       stats = object(raw.stats),
       order = object(raw.order);
@@ -251,11 +253,9 @@ export function migrate(value: unknown): SaveV1 {
     const out: SaveV1 = {
       survival: sanitizeSurvival(raw.survival),
       ...(raw.activeRaid && typeof raw.activeRaid === "object"
-        ? { activeRaid: structuredClone(raw.activeRaid) as SaveV1["activeRaid"] }
+        ? { activeRaid: migrateActiveRaid(raw.activeRaid, profile) }
         : {}),
-      ...(Array.isArray(raw.settlements)
-        ? { settlements: structuredClone(raw.settlements) as SaveV1["settlements"] }
-        : {}),
+      ...(Array.isArray(raw.settlements) ? { settlements: migrateSettlements(raw.settlements, profile) } : {}),
       ...(Array.isArray(raw.delivery) ? { delivery: loot(raw.delivery) } : {}),
       ...(typeof object(raw.deployReceipt).id === "string" && integer(object(raw.deployReceipt).paid, -1) >= 0
         ? {
@@ -265,7 +265,7 @@ export function migrate(value: unknown): SaveV1 {
             },
           }
         : {}),
-      v: 1,
+      v: SAVE_VERSION,
       createdAt:
         typeof raw.createdAt === "string" && Number.isFinite(Date.parse(raw.createdAt))
           ? raw.createdAt
@@ -328,6 +328,7 @@ export function migrate(value: unknown): SaveV1 {
           }
         : {}),
     };
+    if (out.quests) migrateQuestLedgerKeys(out.quests.ledger, profile);
     vaultProgress(out, raw);
     refreshMarket(out);
     return out;
@@ -364,7 +365,7 @@ export function load(profile: ProfileId = LOCAL_PROFILE): SaveV1 {
   let next: SaveV1, raw: string | null;
   try {
     raw = globalThis.localStorage.getItem(profileKey(profile));
-    next = identifySave(migrate(raw === null ? null : JSON.parse(raw)));
+    next = identifySave(migrate(raw === null ? null : JSON.parse(raw), profile));
     validateOwnership(next);
   } catch {
     return identifySave(fresh());
@@ -378,7 +379,9 @@ export function load(profile: ProfileId = LOCAL_PROFILE): SaveV1 {
       return commitSave(refunded, profile);
     }
     if (JSON.stringify(next) !== raw) return commitSave(next, profile);
-  } catch {}
+  } catch {
+    // storage may be unavailable or full; return the migrated save in memory
+  }
   return next;
 }
 
@@ -403,7 +406,9 @@ export function reset(): SaveV1 {
   const value = identifySave(fresh());
   try {
     globalThis.localStorage.removeItem(profileKey());
-  } catch {}
+  } catch {
+    // ignore storage errors when clearing
+  }
   save(value);
   return value;
 }

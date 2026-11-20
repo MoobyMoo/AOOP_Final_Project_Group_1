@@ -9,7 +9,7 @@ import { clearance } from "../world/grid-collide";
 import { path, pathLength } from "../world/grid-path";
 import { walkable, gates } from "../world/grid-core";
 import { forestDist, forestRaster, shorePolygon } from "../world/forest";
-import { groundHeight, waterDepth } from "../world/terrain";
+import { groundHeight, waterDepth } from "../world/terrain-height";
 import { objects } from "../world/dress-pieces";
 import { rollEncounters } from "../ai/encounters";
 import { mulberry32 } from "../loot/tables";
@@ -103,31 +103,28 @@ function forest() {
   const r = forestRaster();
   return { w: r.w, h: r.h, cell: r.cell, x0: r.x0, z0: r.z0, open: Array.from(r.open) };
 }
+/** evaluate a predicate over cell centres in a grid box */
+function fillMask(x0: number, z0: number, w: number, h: number, cell: number, pred: (x: number, z: number) => boolean) {
+  const mask = new Array<number>(w * h).fill(0);
+  for (let r = 0; r < h; r++) {
+    for (let c = 0; c < w; c++) {
+      const x = x0 + (c + 0.5) * cell;
+      const z = z0 + (r + 0.5) * cell;
+      if (pred(x, z)) mask[r * w + c] = 1;
+    }
+  }
+  return mask;
+}
 /** where a hero of radius rad can stand, on a cell grid over a box: 1 = walkable with that clearance */
 function walkMask(x0: number, z0: number, x1: number, z1: number, cell: number, rad: number) {
   const w = Math.round((x1 - x0) / cell);
   const h = Math.round((z1 - z0) / cell);
-  const mask = new Array<number>(w * h).fill(0);
-  for (let r = 0; r < h; r++) {
-    for (let c = 0; c < w; c++) {
-      const x = x0 + (c + 0.5) * cell;
-      const z = z0 + (r + 0.5) * cell;
-      if (walkable(x, z) && clearance(x, z, false) >= rad) mask[r * w + c] = 1;
-    }
-  }
+  const mask = fillMask(x0, z0, w, h, cell, (x, z) => walkable(x, z) && clearance(x, z, false) >= rad);
   return { w, h, cell, x0, z0, mask };
 }
 /** the island inside the outline over a box (1 = land or shallows inside the outline) */
 function islandMask(x0: number, z0: number, w: number, h: number, cell: number) {
-  const mask = new Array<number>(w * h).fill(0);
-  for (let r = 0; r < h; r++) {
-    for (let c = 0; c < w; c++) {
-      const x = x0 + (c + 0.5) * cell;
-      const z = z0 + (r + 0.5) * cell;
-      if (inOutline(x, z) && waterDepth(x, z) < 0.66) mask[r * w + c] = 1;
-    }
-  }
-  return mask;
+  return fillMask(x0, z0, w, h, cell, (x, z) => inOutline(x, z) && waterDepth(x, z) < 0.66);
 }
 /** a grid path that keeps out of some circles ([x, z, r]); its length, or -1 when there is none */
 function pathAvoid(ax: number, az: number, bx: number, bz: number, avoid: [number, number, number][] = []) {

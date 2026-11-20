@@ -9,8 +9,8 @@ import {
   repairCost,
   saleValue,
   wear,
+  packCapacity,
 } from "./equipment";
-import { packCapacity } from "./equipment";
 
 let checks = 0;
 function assert(ok: boolean, message: string): asserts ok {

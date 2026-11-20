@@ -14,86 +14,11 @@
 // rather than go negative. Ours keeps `money` as that wallet and adds the entry log for the property tests.
 import type { SaveV1 } from "../contracts";
 import { titleIndex } from "./networth";
+import type { EconEntry, EconKind, EconSave, GambleResult, LineState } from "./save-types";
+export type { EconEntry, GambleResult, LineState };
 
-export type EconKind =
-  | "sale"
-  | "gearSale"
-  | "bonus"
-  | "quest"
-  | "factory" // income: counts toward net worth
-  | "refund"
-  | "fare"
-  | "build"
-  | "upgrade"
-  | "repair"
-  | "shop"
-  | "trade"
-  | "lineUpgrade"
-  | "lockboxFee"
-  | "wagerStake"
-  | "wagerPay"
-  | "gambleStake"
-  | "gamblePay" // wins count their profit only
-  | "run"
-  | "collect"
-  | "lockbox"; // item movements (n = 0)
 const EARNS: ReadonlySet<EconKind> = new Set(["sale", "gearSale", "bonus", "quest", "factory"]);
 const BETS: ReadonlySet<EconKind> = new Set(["wagerStake", "wagerPay", "gambleStake", "gamblePay"]);
-/** one ledger line. n = signed bananas into the wallet; earned = what it added to net worth; in/out = instances that
- *  left / arrived (owned identities) */
-export type EconEntry = {
-  seq: number;
-  k: EconKind;
-  n: number;
-  earned: number;
-  at: number;
-  raid?: string;
-  in?: string[];
-  out?: string[];
-  note?: string;
-};
-/** a production line's saved state, keyed by the facility id (one of each line): tier 1..3, staffing multiplier
- *  (recruits later; 1 = unstaffed), the output tray (owned instances, cash and rounds waiting to be collected), and the
- *  raids it already ran for (a raid runs a line once) */
-export type LineState = {
-  tier: number;
-  staff: number;
-  tray: string[];
-  cash: number;
-  rounds: number;
-  runs: string[];
-  paused?: boolean;
-};
-/** Sal's wager: placed at his desk (nothing paid yet), riding once the pod launches (stake paid, bound to the raid) */
-type Wager = { id: string; stake: number; state: "placed" | "riding"; raid?: string };
-type WagerResult = { id: string; stake: number; won: boolean; paid: number; raid: string };
-export type GambleResult = {
-  raid: string;
-  game: "coin" | "wheel";
-  pick: string;
-  landed: string;
-  stake: number;
-  won: boolean;
-  payout: number;
-  sold: number;
-};
-export type EconSave = {
-  v: 1;
-  lifetime: number; // bananas earned, ever (net worth)
-  reviewed: number; // the highest title whose Performance Review has played
-  seq: number; // next ledger sequence number
-  ledger: EconEntry[]; // the most recent LEDGER_KEEP entries
-  totals: Partial<Record<EconKind, number>>; // every entry ever, summed per kind (signed bananas)
-  market: { serial: number; movers: Record<string, number> }; // loot/market.ts
-  lines: Record<string, LineState>; // home/factory.ts
-  wager: Wager | null;
-  lastWager: WagerResult | null; // core/gamble.ts
-  rolled: string[]; // settlement ids already rolled at Double or Nothing (once per raid)
-  lastGamble: GambleResult | null;
-  opened: number; // lockboxes opened
-  betNet: number;
-  betHigh: number; // betting's running net and its high-water mark (what betting added to net worth)
-};
 const LEDGER_KEEP = 400;
 export const freshEcon = (): EconSave => ({
   v: 1,

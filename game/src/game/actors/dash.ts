@@ -13,7 +13,7 @@
 // The pose itself (procedural forward lean until a "dash" clip exists) lives in actors/rig.ts.
 import * as THREE from "three";
 import { G } from "../core/state";
-import type { KingpinFx } from "../combat/kingpin";
+import type { KingpinFx } from "../combat/gunfx-state";
 import { PLAYER } from "../combat/weapons";
 import { zoneAt } from "../world/grid";
 import { tuneObject } from "../core/tune";
@@ -55,18 +55,15 @@ type Ghost = { mesh: THREE.SkinnedMesh; skel: THREE.Skeleton; mat: THREE.MeshBas
 const ghosts: Ghost[] = [];
 const dir = new THREE.Vector3(),
   at = new THREE.Vector3();
-let dashT = -1,
-  nextGhost = 0,
-  nextLine = 0,
-  src: THREE.SkinnedMesh | null = null;
 
 function body(hero: Player): THREE.SkinnedMesh | null {
-  if (src && src.parent) return src;
-  src = null;
+  const dfx = hero.dashFx;
+  if (dfx.src && dfx.src.parent) return dfx.src;
+  dfx.src = null;
   hero.rig.root.traverse((o) => {
-    if (!src && (o as THREE.SkinnedMesh).isSkinnedMesh && o.userData.rigBody) src = o as THREE.SkinnedMesh;
+    if (!dfx.src && (o as THREE.SkinnedMesh).isSkinnedMesh && o.userData.rigBody) dfx.src = o as THREE.SkinnedMesh;
   });
-  return src;
+  return dfx.src;
 }
 function ghostFor(s: THREE.SkinnedMesh): Ghost | null {
   let g = ghosts.find((q) => !q.live);
@@ -132,29 +129,31 @@ export function dustColor(x: number, z: number) {
 
 /** the dash started this frame (actors/player.ts) */
 export function startDash(hero: Player, d: THREE.Vector3) {
+  const dfx = hero.dashFx;
   dir.copy(d).setY(0).normalize();
-  dashT = 0;
-  nextGhost = DASH_FX.every * 0.5;
-  nextLine = 0;
+  dfx.t = 0;
+  dfx.nextGhost = DASH_FX.every * 0.5;
+  dfx.nextLine = 0;
   const c = dustColor(hero.pp.x, hero.pp.z);
   if (c && DASH_FX.pushDust > 0) fx(hero).dust(hero.pp, -dir.x * 2.2, -dir.z * 2.2, DASH_FX.pushDust, c, 1.15);
 }
 /** per render frame, after the rig is posed (core/raid.ts renderRaid) */
 export function updateDashFx(hero: Player, dt: number) {
-  if (dashT >= 0) {
-    dashT += dt;
-    if (hero.rollT < 0 || dashT > PLAYER.roll.time + 0.02) {
+  const dfx = hero.dashFx;
+  if (dfx.t >= 0) {
+    dfx.t += dt;
+    if (hero.rollT < 0 || dfx.t > PLAYER.roll.time + 0.02) {
       // over (or cancelled): the stop puff
-      dashT = -1;
+      dfx.t = -1;
       const c = dustColor(hero.pp.x, hero.pp.z);
       if (c && DASH_FX.stopDust > 0) fx(hero).dust(hero.pp, dir.x * 1.2, dir.z * 1.2, DASH_FX.stopDust, c, 0.9);
     } else {
-      while (dashT >= nextGhost && nextGhost < PLAYER.roll.time) {
+      while (dfx.t >= dfx.nextGhost && dfx.nextGhost < PLAYER.roll.time) {
         snapshot(hero);
-        nextGhost += Math.max(0.01, DASH_FX.every);
+        dfx.nextGhost += Math.max(0.01, DASH_FX.every);
       }
-      while (dashT >= nextLine) {
-        nextLine += Math.max(0.005, DASH_FX.lineEvery);
+      while (dfx.t >= dfx.nextLine) {
+        dfx.nextLine += Math.max(0.005, DASH_FX.lineEvery);
         const len = DASH_FX.lineLen + cosmeticRandom() * DASH_FX.lineLenRand,
           side = (cosmeticRandom() - 0.5) * DASH_FX.lineSpread,
           h = 0.35 + cosmeticRandom() * 1.3;
@@ -188,8 +187,8 @@ export function updateDashFx(hero: Player, dt: number) {
   }
 }
 /** raid start/end: hide everything */
-export function clearDashFx() {
-  dashT = -1;
+export function clearDashFx(hero: Player) {
+  hero.dashFx.t = -1;
   for (const g of ghosts) {
     g.live = false;
     g.mesh.visible = false;

@@ -10,8 +10,7 @@
 // at today's market price; you stake up to that sum (never items, never the stash) on a coin or red/black on his
 // little wheel. Once per raid, a slight house edge (the coin lands on its edge 2% of the time; the wheel has one green
 // pocket in 37), so over many raids it is a banana sink, which npm run sim ("Gambling") confirms.
-import type { SaveV1 } from "../contracts";
-import type { Settlement } from "../contracts";
+import type { SaveV1, Settlement } from "../contracts";
 import { gunOf } from "../combat/guns";
 import { itemDef } from "../loot/items";
 import { unitKeys, extractUnits } from "../loot/stacks";

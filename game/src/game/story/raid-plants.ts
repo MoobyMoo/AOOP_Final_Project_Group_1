@@ -9,7 +9,7 @@ import { itemType, own } from "../loot/instances";
 import { placeItem } from "../loot/crates";
 import { isBoss } from "../ai/boss";
 import { HIRED_LINES } from "../ai/bossdata";
-import { asset as kitAsset } from "../world/kit_build";
+import { asset as kitAsset } from "../world/kit-load";
 import { kitMaterial } from "../world/kitutil";
 import { labelMat, setLabel } from "./labels";
 import { floatText } from "../../fx";

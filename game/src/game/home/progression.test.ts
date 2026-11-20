@@ -27,8 +27,6 @@ import {
   STARTERS,
   build,
   canLevel,
-  checkPlace,
-  defOf,
   levelOf,
   levelUp,
   packUp,
@@ -40,6 +38,7 @@ import {
   togglePin,
   walkBlocked,
 } from "./facilities";
+import { checkPlace, defOf } from "./facilities-place";
 import { feedable } from "./factory";
 import { LINES } from "./lines";
 import { FIRST_ROUTE, ROUTE_UNTIL } from "./route";

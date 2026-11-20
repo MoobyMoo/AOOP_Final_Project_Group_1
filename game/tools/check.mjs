@@ -126,6 +126,7 @@ if (process.argv.includes("--update-baselines")) {
         "node",
         ["--import", "./tools/routed.mjs", `tools/${suite}.mjs`, ...(suiteArgs[suite] ?? [])],
       ]);
+      suites.push(["text-render", "node", ["--import", "./tools/routed.mjs", "tools/textcheck.mjs", "--render"]]);
       suites.push(...BROWSER_SCRIPTS.map((name) => [name, "npm", ["run", "-s", name]]));
       await lane(suites, 1);
     })();

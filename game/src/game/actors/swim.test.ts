@@ -2,7 +2,6 @@
 // its sprint doubling, drowning and the bonk at 0 HP, the rip current's push toward land, the hard stop, the ship's
 // keep-out, the bot kept on land, and two swimmers side by side keeping separate states (no global hero).
 import {
-  createSwimState,
   createSwimEvents,
   updateSwim,
   canBeAt,
@@ -13,12 +12,16 @@ import {
   shoreOf,
   type Swimmer,
 } from "./swim";
+import { createSwimState } from "./swim-state";
 import { SWIM } from "./swim-data";
 import { RUM_SHIP_ANCHOR, SHIP_KEEP } from "../ai/ship-anchor";
 import { edgeDist } from "../world/grid-outline";
 import { walkable } from "../world/grid-core";
-import { SEA_Y } from "../world/terrain";
+import { SEA_Y } from "../world/terrain-height";
+import { SEA_Z } from "../world/map/outline";
 
+const SHELF_Z = SEA_Z + 1.5;
+const DEEP_Z = SEA_Z + 6.5;
 let checks = 0;
 function check(value: unknown, message: string): asserts value {
   checks++;
@@ -43,25 +46,25 @@ function run(b: Swimmer, s: ReturnType<typeof createSwimState>, t: number, sprin
   return { damage, hint, drowned };
 }
 
-// the hatch bay: the beach at (2, 101), the waterline near z 111, deep water past z 117
+// the hatch bay: the beach at (2, 101), the waterline near SEA_Z, deep water past SEA_Z + 5
 const beach = waterAt(2, 101);
 check(beach.state === "dry" && walkable(2, 101), "the beach is dry land");
-const shelf = waterAt(2, 113.5);
+const shelf = waterAt(2, SHELF_Z);
 check(shelf.state === "wade", `the shelf is wading water (depth ${shelf.depth.toFixed(2)})`);
-const deep = waterAt(2, 118.5);
+const deep = waterAt(2, DEEP_Z);
 check(deep.state === "swim", `past the drop is deep water (depth ${deep.depth.toFixed(2)})`);
-check(canBeAt(2, 113.5, false) && canBeAt(2, 118.5, false), "a swimmer can wade and swim off the beach");
-check(!canBeAt(2, 118.5, true), "the bot never leaves the land");
+check(canBeAt(2, SHELF_Z, false) && canBeAt(2, DEEP_Z, false), "a swimmer can wade and swim off the beach");
+check(!canBeAt(2, DEEP_Z, true), "the bot never leaves the land");
 check(swimSpeed({ ...createSwimState(), state: "wade" }, false) === SWIM.wadeMul, "wading is 0.7x");
 check(swimY({ ...createSwimState(), state: "swim" }, -2) === SEA_Y - SWIM.float, "a swimmer floats over deep water");
 
 // the drain: 3.5/s paddling, doubled sprint-paddling (Duckov's underwater doubling)
 {
-  const a = swimmer(2, 118.5);
+  const a = swimmer(2, DEEP_Z);
   const sa = createSwimState();
   run(a, sa, 2);
   check(near(100 - a.stamina, SWIM.drain * 2, 0.2), `paddling drains ${SWIM.drain}/s (lost ${100 - a.stamina})`);
-  const b = swimmer(2, 118.5);
+  const b = swimmer(2, DEEP_Z);
   const sb = createSwimState();
   run(b, sb, 2, true);
   check(near(100 - b.stamina, SWIM.sprintDrain * 2, 0.2), `sprint-paddling drains ${SWIM.sprintDrain}/s`);
@@ -69,7 +72,7 @@ check(swimY({ ...createSwimState(), state: "swim" }, -2) === SEA_Y - SWIM.float,
 }
 // drowning: out of breath in deep water, HP drains at SWIM.drown, and at 0 the swimmer is lost to the sea
 {
-  const a = swimmer(2, 118.5);
+  const a = swimmer(2, DEEP_Z);
   const s = createSwimState();
   a.stamina = 0.01;
   const r = run(a, s, 1);
@@ -80,7 +83,7 @@ check(swimY({ ...createSwimState(), state: "swim" }, -2) === SEA_Y - SWIM.float,
 }
 // recovery: on the shelf the drowning stops
 {
-  const a = swimmer(2, 113.5);
+  const a = swimmer(2, SHELF_Z);
   const s = createSwimState();
   a.stamina = 0;
   s.drowning = true;

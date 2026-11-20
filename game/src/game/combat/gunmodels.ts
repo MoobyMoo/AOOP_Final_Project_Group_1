@@ -25,7 +25,9 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { GunView, GunAtts, AttSlot } from "../contracts";
 import { GUNS, GLB_GUN_IDS } from "./guns";
-import { createKingpin, preloadKingpin, attachmentAsset, gunMaterial, gunMat, SOCKET_OF } from "./kingpin";
+import { createKingpin } from "./kingpin";
+import { preloadKingpin, attachmentAsset, gunMaterial, SOCKET_OF } from "./kingpin-asset";
+import { gunMat } from "./kingpin-mat";
 import {
   handguardPoint,
   type Built,

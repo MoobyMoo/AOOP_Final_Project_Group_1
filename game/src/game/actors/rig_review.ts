@@ -28,7 +28,8 @@ import { setRegion } from "./charmat";
 import { preloadCharacters, createRig, rigStats, CLIP_INFO, type RigActionX } from "./rig";
 import { LOOK_PRESETS, decodeLook } from "./look";
 import { WEARABLES, DEFAULT_GEAR, WEAR_ZONES, baseId } from "./wearables";
-import { createKingpin, preloadKingpin } from "../combat/kingpin";
+import { createKingpin } from "../combat/kingpin";
+import { preloadKingpin } from "../combat/kingpin-asset";
 import { Monkey3D } from "./monkey3d";
 import type { Rig, Gear, RigState, EnemyStyle, MonkeyLook } from "../contracts";
 
@@ -140,7 +141,7 @@ const look =
   (QS.get("look") && decodeLook(QS.get("look")!)) || LOOK_PRESETS[num("preset", 0)]?.look || LOOK_PRESETS[0].look;
 const armed = (QS.get("armed") ??
   (kind === "player" ? (action === "melee" ? "briefcase" : "pistol") : "none")) as RigState["armed"];
-let focus = new THREE.Vector3(0, 1.0, 0);
+const focus = new THREE.Vector3(0, 1.0, 0);
 if (view === "lineup") {
   const gears: Gear[] = [
     { ...DEFAULT_GEAR },

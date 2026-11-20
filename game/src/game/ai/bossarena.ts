@@ -5,10 +5,10 @@
 import * as THREE from "three";
 import { G, V, flat, type Enemy } from "../core/state";
 import { BOSS, type BossPoint } from "./bossdata";
-import { block, unblock } from "../world/grid";
+import { block, unblock } from "../world/grid-block";
 import { type Blocker } from "../world/grid-core";
 import { CRATE_RULES, placeCrate } from "./bossyard";
-import { standHeight } from "../world/terrain";
+import { standHeight } from "../world/terrain-height";
 import { BOSS_PROPS } from "../world/map/grove";
 import { sfx } from "../core/audio";
 import { floatText, burst } from "../../fx";

@@ -18,11 +18,10 @@ import * as THREE from "three";
 import { G } from "../core/state";
 import { CUT } from "../render/cutout";
 import { U } from "../render/shading";
-import { exits } from "../world/props";
+import { exits } from "../world/props-live";
 import { roadLayer, crownLayer } from "./maplayers";
-import { cutout, blueprint, type Closed, type MapShape } from "./mapshape";
+import { cutout, blueprint, type Closed, type MapFrame, type MapShape } from "./mapshape";
 
-export type MapFrame = { minX: number; maxX: number; minZ: number; maxZ: number };
 export type MapImage = MapFrame & {
   id: "surface" | "under";
   w: number;
@@ -275,8 +274,7 @@ export function bakeMap(
   const w = Math.round(W >= H ? longSide : (longSide * W) / H),
     h = Math.round(W >= H ? (longSide * H) / W : longSide);
   const img = { ...f, id, w, h, canvas: null as unknown as HTMLCanvasElement, url: "", ppu: w / W } as MapImage;
-  let t1 = t0,
-    t2 = t0;
+  let t1: number, t2: number;
   if (id === "under") {
     const b = blueprint(f, w, h, opts.lit ?? (() => true));
     img.canvas = b.canvas;

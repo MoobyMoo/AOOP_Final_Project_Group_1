@@ -4,9 +4,9 @@
 // call and the ledger that falls out of his plates on the KO. Every object here is per-raid (core/raid.ts clears it).
 import * as THREE from "three";
 import { G } from "../core/state";
-import { asset, buildReady } from "../world/kit_build";
+import { asset, buildReady } from "../world/kit-load";
 import { mergePieces } from "../world/kitutil";
-import { standHeight } from "../world/terrain";
+import { standHeight } from "../world/terrain-height";
 import { cosmeticRandom } from "../core/rngs";
 
 /** the crate's middle above its foot (crate_thrown's `center` point; the cracked crate shares it) */

@@ -29,19 +29,18 @@ export const arsenalHooks = {
   createView: null as null | ((id: string) => GunView),
   changed: null as null | (() => void),
 };
-let viewId = "";
 /** put the model of the gun in hand on the right hand (or hide it for an empty slot) */
 export function mountActiveGun(hero: Player) {
   const gs = G.save?.guns?.[hero.slot],
     id = gunId(gs?.inst) ?? "";
   if (hero.rig && arsenalHooks.createView) {
-    if (id && id !== viewId) {
+    if (id && id !== hero.gunViewId) {
       const old = hero.gun;
       const view = arsenalHooks.createView(id);
       if (old?.root.parent) old.root.parent.remove(old.root);
       hero.rig.sockets.handR.add(view.root);
       hero.gun = view;
-      viewId = id;
+      hero.gunViewId = id;
     }
     if (hero.gun) hero.gun.root.visible = !!id && G.scene === "raid";
   }
@@ -79,17 +78,9 @@ export const freeGunSlot = (): -1 | 0 | 1 => (!G.save.guns[0] ? 0 : !G.save.guns
  *  without a source in the ledger). Returns the slot, or -1 when both are full (the caller packs it) */
 export function equipFound(hero: Player, inst: string): -1 | 0 | 1 {
   const free = freeGunSlot();
-  if (free < 0) return -1;
-  const k = free as 0 | 1;
-  G.save.guns[k] = slotFor(inst);
-  hero.loaded[k] = 0;
-  if (!G.save.guns[hero.slot] || k === hero.slot) {
-    hero.slot = k;
-    hero.drawT = 0;
-  } // Duckov: an empty hand draws what lands in a slot
-  mountActiveGun(hero);
-  arsenalHooks.changed?.();
-  return k;
+  if (free === -1) return -1;
+  placeGun(hero, free, inst);
+  return free;
 }
 /** unload slot k into the loose reserve of its caliber; returns the rounds moved */
 function unloadSlot(hero: Player, k: 0 | 1): number {

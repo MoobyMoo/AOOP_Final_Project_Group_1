@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- standalone Playwright asset wiring capture script */
 // Captures for the feel review of the wave-1 wiring (Fable's boss and swim clips, the boss kit, the ship, the demo
 // landmarks): short videos of each boss phase's tells and a swim, stills of the ship, the landmarks and the yard's
 // props. Each video is recorded with the game at TS x speed (default 0.25: four times the frames per game second, for

@@ -9,11 +9,10 @@
 //   coral ticks, the gold diamond and a coral ring. Lifetimes 0.18 / 0.24 / 0.36 / 0.46 s on the game clock.
 // DOM nodes are pooled (24 numbers, one marker); nothing is created per hit after the first build.
 import * as THREE from "three";
-import { G } from "../core/state";
+import { G, simRandom } from "../core/state";
 import { sfx } from "../core/audio";
 import { claimLabel, newLabelBox, placeLabel, releaseLabel, type LabelBox } from "../ui/labelstack";
 import { localPlayer } from "../core/players";
-import { simRandom } from "../core/state";
 
 export type HitKind = "hit" | "crit" | "kill" | "critKill";
 const LIFE = 0.9,

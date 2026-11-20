@@ -7,8 +7,10 @@ import type { SaveV1 } from "../contracts";
 import { arrived, unlocked, type NpcId } from "../core/quests";
 import { lifetime, title as rank } from "../core/wallet";
 import { TITLES, titleName } from "../core/networth";
-import { builtCount, canBuild, canLevel, defOf, findSpot, has, matsRows, nextLevel } from "../home/facilities";
-import type { FacilityId, Mats } from "../home/catalog";
+import { builtCount, canBuild, canLevel, has, matsRows, nextLevel } from "../home/facilities";
+import { defOf, findSpot } from "../home/facilities-place";
+import type { Mats } from "../home/catalog";
+import type { FacilityId } from "../home/vault-layout";
 import { itemDef } from "../loot/items";
 import {
   FREE_DEST,

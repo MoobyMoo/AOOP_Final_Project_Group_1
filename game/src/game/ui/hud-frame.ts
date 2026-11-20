@@ -1,0 +1,290 @@
+// The HUD each frame (code-health D, split from ui/hud.ts): the pieces that follow the character, the crosshair and
+// the action ring, the toast, banner and prompt timers, enemy health bars and threat arrows, the clock, the waypoint
+// and the noise rings. Writes are skipped when nothing changed.
+import { updateSurvivalHud } from "./survival-hud";
+import * as THREE from "three";
+import { G, flat } from "../core/state";
+import { itemDef } from "../loot/items";
+import { CLEARINGS } from "../world/layout";
+import { placeAt } from "../world/grid";
+import { drainEquipmentEvents, heardEnemies } from "../loot/equipment-actions";
+import { DRAW_TIME } from "../combat/arsenal";
+import { waypoint } from "./mapview";
+import { toRef } from "./scale";
+import { bossHud } from "./hudboss";
+import { currentScatter, restScatter } from "../combat/handling";
+import { tuneObject } from "../core/tune";
+import { prefs } from "../core/prefs";
+import { glyphs } from "../core/bindings";
+import { refreshCaps } from "./glyphs";
+import { shortName } from "../loot/shortnames";
+import { drawReload } from "./hudbar";
+import { updateLoot } from "./lootview";
+import { localPlayer } from "../core/players";
+import { hs, root, toScreen } from "./hud-state";
+import { combatLive, hudToast, notify, screenUp, show } from "./hud-notes";
+import { hudAmmo, hudHealth, hudLoad, hudPack } from "./hud-vitals";
+
+/** the enemy health-bar anchor scratch */
+const ehpAt = new THREE.Vector3();
+/** how long held radio waits for a lull before it is dropped from the screen (ms; the radio log keeps it) */
+const RADIO_HOLD = 30000;
+/** the timed action in progress, for the ring and the bar: a reload, a heal, putting gear on, the 0.15 s draw */
+function currentAction(): { k: number; label: string; cancel: boolean; ringOnly?: boolean } | null {
+  const me = localPlayer();
+  // a reload reads on the ammo tag (hudbar drawReload); here only the ring at the cursor
+  if (me.reloadT >= 0) return { k: me.reloadT, label: "", cancel: true, ringOnly: true };
+  if (me.useItem) return { k: me.useItem.t / me.useItem.time, label: shortName(me.useItem.id), cancel: true };
+  if (me.equipping) return { k: me.equipping.t / me.equipping.time, label: shortName(me.equipping.inst), cancel: true };
+  if (me.drawT < DRAW_TIME) return { k: me.drawT / DRAW_TIME, label: "", cancel: false, ringOnly: true };
+  return null;
+}
+/** the crosshair reads the gun (POLISH_FINDINGS 16, Duckov AimMarker): each tick sits base + perDeg x scatter px from
+ *  the centre (1440-tall reference, scaled to the window), the shown scatter chasing the live cone at `chase` deg/s.
+ *  ADS fades in a brass ring at the same radius and a second, inner ring at the resting cone, so you see the bloom
+ *  above rest shrink back. The whole cross sits on the kicked aim point, so recoil moves it. */
+const CROSS = tuneObject(
+  "crosshair",
+  { base: 20, perDeg: 5, chase: 500 },
+  {
+    base: { min: 0, max: 80, step: 0.5, label: "gap at zero scatter (px @1440)" },
+    perDeg: { min: 0, max: 20, step: 0.1, label: "px per degree of scatter (@1440)" },
+    chase: { min: 5, max: 2000, step: 5, label: "shown scatter chase (deg/s)" },
+  },
+  { note: "crosshair (ui/hud.ts)" },
+);
+export const noiseRings: { m: THREE.Mesh; t: number }[] = [];
+const heroAt = new THREE.Vector3();
+const set = (el: HTMLElement | undefined, html: string) => {
+  if (el && el.innerHTML !== html) el.innerHTML = html;
+};
+const pad2 = (n: number) => String(n).padStart(2, "0");
+/** the clock's word for the hour (Duckov shows the time of day under its clock) */
+const timeOfDay = (h: number) => (h >= 5 && h < 10 ? "Morning" : h < 17 ? "Day" : h < 20 ? "Evening" : "Night");
+const WP_ICON =
+  `<svg viewBox="0 0 40 40" aria-hidden="true">` +
+  `<circle cx="20" cy="20" r="17" fill="none" stroke="#b6f2a8" ` +
+  `stroke-width="3"/><path d="M20 28V13M13.5 19.5L20 13l6.5 6.5" fill="none" stroke="#b6f2a8" stroke-width="3.2" ` +
+  `stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+export function hudUpdate(dt: number) {
+  const you = localPlayer();
+  if (!hs.E.cross) return;
+  updateSurvivalHud(hs.E.survival, G.save.survival, prefs.survivalNumbers !== false);
+  updateLoot(dt);
+  // follow-character pieces: projected each frame, written in reference px
+  const me = toScreen(heroAt.copy(you.pp).setY(you.pp.y + 1.2)),
+    mx = toRef(me.x),
+    my = toRef(me.y);
+  if (glyphs.version !== hs.shownGlyphs) {
+    // a rebind or a device switch: redraw every keycap once
+    hs.shownGlyphs = glyphs.version;
+    refreshCaps(root());
+    hs.lastPrompt = "";
+  }
+  {
+    // stamina ring beside the character, hidden when full (Duckov: stamina under FollowCharacterHUD, offset left)
+    const k = you.stamina / 100,
+      v = k >= 0.999 ? "full" : `${k.toFixed(2)}|${you.stamina < 20}`;
+    if (v !== hs.lastStam) {
+      hs.lastStam = v;
+      hs.E.stam.style.opacity = v === "full" ? "0" : "1";
+      hs.E.stam.style.setProperty("--k", k.toFixed(3));
+      hs.E.stam.classList.toggle("low", you.stamina < 20);
+    }
+    if (v !== "full") hs.E.stam.style.transform = `translate(${(mx - 54).toFixed(1)}px,${(my - 18).toFixed(1)}px)`;
+  }
+  if (hs.promptT > 0) hs.E.prompt.style.transform = `translate(${(mx + 46).toFixed(1)}px,${(my - 4).toFixed(1)}px)`;
+  hudAmmo();
+  hudLoad();
+  if (hs.bar && you.reloadT >= 0) drawReload(hs.bar, you.reloadT);
+  {
+    const dr = you.drawT < DRAW_TIME ? (you.drawT / DRAW_TIME).toFixed(2) : "";
+    if (hs.bar && dr !== hs.lastRl) {
+      hs.lastRl = dr;
+      const c = hs.bar.weapons.querySelector(`[data-k="${you.slot}"]`) as HTMLElement | null;
+      c?.querySelector<HTMLElement>(".draw")?.style.setProperty("--dr", dr || "1");
+    }
+  }
+  if ((hs.wpT -= dt) <= 0) {
+    hs.wpT = 0.25;
+    const w = waypoint(),
+      k = w ? `${w.svg}|${w.label}|${Math.round(w.d)}` : "";
+    if (k !== hs.lastWp) {
+      hs.lastWp = k;
+      hs.E.wp.style.display = w ? "" : "none";
+      if (w) {
+        (hs.E.wp.querySelector(".ic") as HTMLElement).innerHTML = w.kind === "exit" ? WP_ICON : w.svg;
+        hs.E.wp.classList.toggle("pin", w.kind === "pin");
+        set(hs.E.wp.querySelector("small") as HTMLElement, w.label);
+        set(hs.E.wp.querySelector("b") as HTMLElement, `${String(Math.round(w.d)).padStart(2, "0")} m`);
+      }
+    }
+  }
+  hs.toastT -= dt;
+  hs.bannerT -= dt;
+  hs.promptT -= dt;
+  bossHud.update(dt);
+  if (hs.held && performance.now() - hs.held.t0 > RADIO_HOLD)
+    hs.held = null; // still in the Notes tab's radio log
+  else if (hs.held && !combatLive() && !screenUp()) {
+    const h = hs.held;
+    hs.held = null;
+    notify(h);
+  }
+  const bannerUp = hs.E.banner.classList.contains("on") && hs.bannerT > 0;
+  if (hs.cur && hs.queue.length && performance.now() - hs.cur.t0 > 1400)
+    show(hs.queue.shift()!); // the next one waits its turn
+  else if (hs.toastT <= 0 && hs.cur) {
+    hs.cur = null;
+    hs.E.toast.classList.remove("on");
+    if (hs.queue.length && !bannerUp) show(hs.queue.shift()!);
+  } else if (!hs.cur && hs.queue.length && !bannerUp) show(hs.queue.shift()!); // after a banner, the queue resumes
+  if (hs.bannerT <= 0 && hs.E.banner.classList.contains("on")) hs.E.banner.classList.remove("on");
+  else if (hs.E.banner.classList.contains("on") && !hs.bannerForced && combatLive()) {
+    hs.E.banner.classList.remove("on");
+    hs.bannerT = 0;
+  } // a fight started: the big banner steps aside
+  if (hs.promptT <= 0 && hs.E.prompt.classList.contains("on")) hs.E.prompt.classList.remove("on");
+  const a = toScreen(you.aimPoint);
+  hs.E.cross.style.transform = `translate(${a.x.toFixed(1)}px,${a.y.toFixed(1)}px)`;
+  {
+    // the action ring and bar (POLISH_FINDINGS 12: progress = current / total, alpha approaching shown or hidden at 8
+    // per second; frames/reload: the ring at the cursor and the bar over the hotbar together, X cancels)
+    const act = currentAction(),
+      want = act ? 1 : 0;
+    hs.actA = want > hs.actA ? Math.min(want, hs.actA + 8 * dt) : Math.max(want, hs.actA - 8 * dt);
+    if (act) {
+      hs.actK = act.k;
+      if (act.label !== hs.actLabel) {
+        hs.actLabel = act.label;
+        (hs.E.act.querySelector(".l") as HTMLElement).textContent = act.label;
+      }
+      hs.E.act.classList.toggle("nocancel", !act.cancel);
+      hs.E.act.classList.toggle("ringonly", !!act.ringOnly);
+    }
+    const on = hs.actA > 0.001,
+      k = Math.max(0, Math.min(1, hs.actK));
+    if (on) {
+      hs.E.rl.style.display = "block";
+      hs.E.rl.style.opacity = hs.actA.toFixed(3);
+      hs.E.rl.style.transform = `translate(${a.x.toFixed(1)}px,${a.y.toFixed(1)}px)`;
+      for (const c of hs.E.rl.querySelectorAll<SVGCircleElement>(".fg"))
+        c.style.strokeDashoffset = String(100 * (1 - k));
+      hs.E.act.style.display = "block";
+      hs.E.act.style.opacity = hs.actA.toFixed(3);
+      (hs.E.act.querySelector(".bar i") as HTMLElement).style.width = `${(k * 100).toFixed(1)}%`;
+    } else if (hs.E.rl.style.display !== "none") {
+      hs.E.rl.style.display = "none";
+      hs.E.act.style.display = "none";
+    }
+    hs.E.cross.classList.toggle("act", on && hs.actA > 0.2); // the ticks step out so the ring sits inside them
+  }
+  {
+    // scatter gap, ADS ring (CROSS above)
+    const step = CROSS.chase * dt,
+      cs = currentScatter(you),
+      rs = restScatter(you) * you.handling.move;
+    hs.shownScatter =
+      Math.abs(cs - hs.shownScatter) <= step ? cs : hs.shownScatter + Math.sign(cs - hs.shownScatter) * step;
+    hs.shownRest = Math.abs(rs - hs.shownRest) <= step ? rs : hs.shownRest + Math.sign(rs - hs.shownRest) * step;
+    const k = innerHeight / 1440,
+      gap = (CROSS.base + CROSS.perDeg * hs.shownScatter) * k,
+      rest = (CROSS.base + CROSS.perDeg * hs.shownRest) * k;
+    const key = `${gap.toFixed(1)}|${rest.toFixed(1)}|${you.handling.ads.toFixed(2)}`;
+    if (key !== hs.lastCross) {
+      hs.lastCross = key;
+      const st = hs.E.cross.style;
+      st.setProperty("--spread", gap.toFixed(1) + "px");
+      st.setProperty("--rest", rest.toFixed(1) + "px");
+      st.setProperty("--ads", you.handling.ads.toFixed(2));
+      hs.E.cross.classList.toggle("ads", you.handling.ads > 0.5);
+    }
+  }
+  const lock = !you.intent.aimNdc;
+  if (hs.E.cross.classList.contains("lock") !== lock) hs.E.cross.classList.toggle("lock", lock);
+  for (let i = noiseRings.length - 1; i >= 0; i--) {
+    const n = noiseRings[i];
+    n.t += dt / 0.6;
+    const r = (n.m.userData as { r: number }).r;
+    n.m.scale.setScalar(r * (0.3 + 0.7 * Math.min(1, n.t)));
+    (n.m.material as THREE.MeshBasicMaterial).opacity = 0.5 * (1 - n.t);
+    if (n.t >= 1) {
+      n.m.removeFromParent();
+      (n.m.material as THREE.Material).dispose();
+      n.m.geometry.dispose();
+      noiseRings.splice(i, 1);
+    }
+  }
+  for (const ev of drainEquipmentEvents(you)) {
+    if (ev.type === "broken") hudToast(ev.message ?? "Armor broken!");
+    else if (ev.type === "interrupted") hudToast("Interrupted!");
+    else if (ev.type === "equipped" && ev.inst) hudToast(`Wearing the ${itemDef(ev.inst).name}`);
+    if (ev.type !== "hit") {
+      hudHealth();
+      hudPack();
+    }
+  }
+  {
+    // headphones: footsteps you can hear show as small rings where the enemy is (Duckov SoundVisable)
+    let f = "";
+    for (const e of heardEnemies(you)) {
+      const s = toScreen(ehpAt.set(e.x, 0.2, e.z));
+      if (s.on) f += `<i style="left:${Math.round(s.x)}px;top:${Math.round(s.y)}px"></i>`;
+    }
+    if (f !== hs.lastHeard) {
+      hs.E.heard.innerHTML = f;
+      hs.lastHeard = f;
+    }
+  }
+  {
+    // enemy health over anyone fighting you or hit in the last 4 s
+    let b = "";
+    for (const e of G.enemies) {
+      const recent = e.hitAt !== undefined && G.raidT - e.hitAt < 4,
+        engaged = !["patrol", "sleep", "return"].includes(e.state) && flat(e.p, you.pp) < 24;
+      if (e.down || !e.active || !(recent || engaged)) continue;
+      // a body with a moving top (the foreman's raised fists, measured in ai/bosspose.ts) carries the bar on it
+      const top = e.top ? e.top(ehpAt) : ehpAt.copy(e.p).setY(e.rig.bounds.height);
+      const s = toScreen(top.setY(top.y + 0.35));
+      if (!s.on) continue;
+      b += `<i style="left:${Math.round(s.x)}px;top:${Math.round(s.y)}px"><b style="width:${Math.max(0, Math.round((e.hp / e.max) * 100))}%"></b></i>`;
+    }
+    if (b !== hs.lastEhp) {
+      hs.E.ehp.innerHTML = b;
+      hs.lastEhp = b;
+    }
+  }
+  let h = "";
+  for (const e of G.enemies) {
+    if (e.down || !e.active || ["patrol", "sleep", "return"].includes(e.state) || flat(e.p, you.pp) > 24) continue;
+    if (bossHud.marks(e)) continue; // his own edge badge shows him (ui/hudboss.ts)
+    const s = toScreen(e.p.clone().setY(1));
+    if (s.on) continue;
+    const cx = innerWidth / 2,
+      cy = innerHeight / 2,
+      ang = Math.atan2(s.y - cy, s.x - cx),
+      rx = innerWidth / 2 - 40,
+      ry = innerHeight / 2 - 40;
+    const k = Math.min(rx / Math.abs(Math.cos(ang) || 1e-3), ry / Math.abs(Math.sin(ang) || 1e-3));
+    h += `<div class="arrow ${e.state === "windup" || e.state === "aim" ? "hot" : ""}" style="left:${Math.round(cx + Math.cos(ang) * k)}px;top:${Math.round(cy + Math.sin(ang) * k)}px;transform:translate(-50%,-50%) rotate(${ang.toFixed(2)}rad)"></div>`;
+  }
+  if (h !== hs.lastArrows) {
+    hs.E.arrows.innerHTML = h;
+    hs.lastArrows = h;
+  }
+  // clock: the island's time of day (raid time runs it forward from 10:00), its word, the area and the raid time
+  const m = Math.floor(G.raidT / 60),
+    s = Math.floor(G.raidT % 60),
+    day = 10 * 60 + Math.floor(G.raidT * 2),
+    hh = Math.floor(day / 60) % 24,
+    mm = day % 60;
+  const area = CLEARINGS.find((c) => c.id === (you.area || placeAt(you.pp.x, you.pp.z)))?.name ?? "Exile Beach",
+    key = `${hh}:${mm}|${area}|${m}:${s}`;
+  if (key !== hs.lastClock) {
+    hs.lastClock = key;
+    hs.E.clock.querySelector(".digits b")!.textContent = `${pad2(hh)}:${pad2(mm)}`;
+    hs.E.clock.querySelector(".tod span")!.textContent = timeOfDay(hh);
+    hs.E.clock.querySelector(".tod b")!.textContent = area;
+    hs.E.clock.querySelector(".timer b")!.textContent = `${pad2(m)}:${pad2(s)}`;
+  }
+}

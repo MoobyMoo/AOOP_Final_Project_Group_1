@@ -46,6 +46,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { KitPiece, MatId, Collider, BuildingDef } from "../contracts";
 import { kitMaterial } from "./kitutil";
+import { normalise } from "./kit-load";
 
 export const HOUSE_IDS = ["guard_hut", "cellblock", "farmhouse", "barn", "boathouse", "radio_shack"] as const;
 export type HouseId = (typeof HOUSE_IDS)[number];
@@ -86,25 +87,6 @@ type Src = {
 const LIB = new Map<string, Src>();
 let loading: Promise<void> | null = null;
 const EMPTY: RawDef = { colliders: [], interiors: [], doors: [], lights: [], breakables: [], size: null };
-
-/** position + normal + colour only, colours as float RGB (emissive is scaled by the asset's glow) */
-function normalise(geo: THREE.BufferGeometry, mat: MatId, glow: number, m?: THREE.Matrix4, keepIndex = false) {
-  const g = geo.index && !keepIndex ? geo.toNonIndexed() : geo.clone();
-  for (const k of Object.keys(g.attributes))
-    if (k !== "position" && k !== "normal" && k !== "color") g.deleteAttribute(k);
-  const c = g.attributes.color as THREE.BufferAttribute | undefined,
-    n = g.attributes.position.count,
-    col = new Float32Array(n * 3),
-    k = mat === "emissive" ? glow : 1;
-  for (let i = 0; i < n; i++) {
-    col[i * 3] = (c ? c.getX(i) : 1) * k;
-    col[i * 3 + 1] = (c ? c.getY(i) : 1) * k;
-    col[i * 3 + 2] = (c ? c.getZ(i) : 1) * k;
-  }
-  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
-  if (m) g.applyMatrix4(m);
-  return g;
-}
 const shadows = (m: THREE.Mesh, mat: MatId) => {
   m.castShadow = mat !== "emissive";
   m.receiveShadow = mat !== "emissive";

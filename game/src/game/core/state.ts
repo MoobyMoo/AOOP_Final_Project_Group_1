@@ -1,10 +1,11 @@
 // Shared raid state. Modules import G instead of passing a dozen references around.
 import * as THREE from "three";
 import type { Stage } from "../render/stage";
-import type { Faction, Rig, GunView, GunFx, Gear } from "../contracts";
+import type { Faction, Rig, GunView, GunFx, Gear, SaveV1 } from "../contracts";
 import type { Input, Intent } from "./input";
-import type { SaveV1 } from "../contracts";
 import { gunOf } from "../combat/guns";
+import { newGunInHand, newHandling, newReloadLoop } from "../combat/gun-in-hand";
+import { createSwimState } from "../actors/swim-state";
 import { noRounds, type Caliber } from "../combat/calibers";
 import { PACK_CAPACITY } from "../loot/equipment-data";
 
@@ -135,7 +136,7 @@ export const LOCAL_PROFILE = "local" as ProfileId;
 export type TargetRef = { kind: "player"; id: PlayerId } | { kind: "enemy"; id: number };
 
 /** the run counters a raid's results and the bot logs read (one set per player) */
-const freshLog = () => ({
+export const freshLog = () => ({
   crates: 0,
   kills: {} as Record<string, number>,
   killsBy: { pistol: 0, briefcase: 0 },
@@ -247,6 +248,34 @@ export function createPlayer(id: PlayerId, profileId: ProfileId, local: boolean)
     area: "",
     log: freshLog(),
     lootCtx: { raid: 0, cratesOpened: 0, usefulFound: 0, emptyStreak: 0, ammoFound: 0, orderNeeds: [] as string[] },
+    // ---- per-player state that used to be module singletons (code-health D, co-op prep; ARCHITECTURE.md "The
+    // players"): each system keeps its part here and acts on the player it is handed
+    /** the gun in hand, its handling and the reload in progress (combat/gun-in-hand.ts) */
+    hand: newGunInHand(),
+    handling: newHandling(),
+    reloadLoop: newReloadLoop(),
+    /** which gun model is mounted on the rig's hand (combat/arsenal.ts mountActiveGun) */
+    gunViewId: "",
+    /** in the water (actors/swim.ts) */
+    swim: createSwimState(),
+    /** the footstep clock and the dry-trigger latch (actors/player.ts) */
+    stepT: 0,
+    dryLatch: false,
+    /** the dash's afterimages and speed lines (actors/dash.ts): time into the dash (-1: none), the next of each, and
+     *  the rig mesh they copy */
+    dashFx: { t: -1, nextGhost: 0, nextLine: 0, src: null as THREE.SkinnedMesh | null },
+    /** seconds of the bonk-out beat before the raid ends (core/raid.ts) */
+    bonkT: 0,
+    /** its HP last step (world/interact.ts: a hit cancels a held interaction), and the portal or extraction fade it is
+     *  in (held meanwhile) */
+    interact: { lastHp: 100, fading: false },
+    /** the crate it is searching, and the pickup E would take this step (loot/loot-search.ts) */
+    searching: null as Crate | null,
+    selectedPickup: null as Pickup | null,
+    /** the pacing bot's healing reserve and what its pinned plan still needs this raid (core/needs.ts; set at
+     *  deploy) */
+    botHealingReserve: 0,
+    botPlanNeeds: {} as Readonly<Record<string, number>>,
   };
 }
 export type Player = ReturnType<typeof createPlayer>;

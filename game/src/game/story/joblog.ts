@@ -29,8 +29,11 @@ import "./joblog6.css";
 /** the picked job and note, kept while the log is open across redraws */
 let pickJob: string | null = null,
   pickNote: string | null = null;
-/** the pages redraw themselves after a pick (story/raid.ts: refreshPage; story/vault.ts: openQuestLog) */
-export const joblogHooks = { refresh: () => {} };
+/** redraw listeners registered by each page host (story/raid.ts: refreshPage; story/vault.ts: openQuestLog) */
+const refreshers: (() => void)[] = [];
+export function addJobLogRefresh(fn: () => void) {
+  if (!refreshers.includes(fn)) refreshers.push(fn);
+}
 type LogOpts = { items?: readonly string[]; pack?: readonly string[]; ctx: GuideCtx };
 
 const BUNCH = `<span class="bunch" aria-hidden="true">🍌</span>`;
@@ -190,7 +193,7 @@ export function initJobLog() {
     const v = b.dataset.pick!;
     if (v.startsWith("q:")) pickJob = v.slice(2);
     else pickNote = v;
-    joblogHooks.refresh();
+    for (const fn of refreshers) fn();
     document.querySelector<HTMLElement>(`.jlog6 [data-pick="${CSS.escape(v)}"]`)?.focus({ preventScroll: true });
   });
 }

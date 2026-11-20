@@ -83,3 +83,25 @@ export const miniMap = {
   /** the minimap's screen rect, cached (refreshed on resize and when it is rebuilt or was hidden) */
   miniRect: null as DOMRect | null,
 };
+
+/** create or refresh one marker <em> element when its visual signature changes */
+export function syncMarkEl(
+  els: Map<string, HTMLElement>,
+  k: Mark,
+  html: string,
+  mount: (el: HTMLElement) => void,
+): HTMLElement {
+  let e = els.get(k.id);
+  const sig = k.kind + (k.kind === "pin" ? `${k.icon}${k.color}` : "");
+  if (!e || e.dataset.sig !== sig) {
+    e?.remove();
+    e = document.createElement("em");
+    e.className = "mk " + k.kind;
+    e.dataset.kind = k.kind;
+    e.dataset.sig = sig;
+    e.innerHTML = html;
+    mount(e);
+    els.set(k.id, e);
+  }
+  return e;
+}

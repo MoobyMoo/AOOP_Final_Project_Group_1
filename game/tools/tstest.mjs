@@ -15,7 +15,7 @@ if (!entry) throw new Error("usage: node tools/tstest.mjs <entry.ts> [--single-f
 
 const dir = mkdtempSync(join(tmpdir(), "bv-tstest-"));
 const file = join(dir, basename(entry).replace(/\.ts$/, ".mjs"));
-let status = 1;
+process.exitCode = 1;
 try {
   const bundle = await rolldown({ input: entry, platform: "node" });
   await bundle.write({
@@ -24,8 +24,7 @@ try {
     banner: args.includes("--location") ? 'globalThis.location ??= { search: "" };' : undefined,
   });
   await bundle.close();
-  status = spawnSync(process.execPath, [file], { stdio: "inherit" }).status ?? 1;
+  process.exitCode = spawnSync(process.execPath, [file], { stdio: "inherit" }).status ?? 1;
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
-process.exitCode = status;

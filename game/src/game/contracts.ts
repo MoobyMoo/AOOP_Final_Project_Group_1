@@ -3,6 +3,8 @@
 // Gameplay owns all clocks: rigs and guns keep no timers of their own and must not allocate per frame.
 import type * as THREE from "three";
 import type { Rounds } from "./combat/calibers";
+import type { EconSave, QuestSave, SettlementKey } from "./core/save-types";
+export type { SettlementKey };
 
 // ---------------------------------------------------------------- actors/ (Fable A: rig v2)
 /** Everything the character creator sets (the body). DEFAULT_LOOK (actors/look.ts) = the brand Businessman (BRAND.md).
@@ -304,6 +306,7 @@ export type GunSlots = [GunSlot | null, GunSlot | null];
 /** a raid in progress, as saved (core/settlement.ts beginRaid writes it, settles it at the end) */
 export type RaidCheckpoint = {
   id: string;
+  participation?: SettlementKey;
   pack: string[];
   gear: Gear;
   guns?: GunSlots;
@@ -324,6 +327,7 @@ export type RaidCheckpoint = {
 /** a settled raid: what was kept, lost, used and left behind (core/settlement.ts) */
 export type Settlement = {
   id: string;
+  participation?: SettlementKey;
   reason: string;
   kept: string[];
   lost: string[];
@@ -338,6 +342,7 @@ export type Settlement = {
 };
 
 // ---------------------------------------------------------------- core/save.ts (Codex Sol)
+// v2 adds per-participant settlement keys (SettlementKey); v0/v1 saves migrate in place with nothing lost.
 export type SaveV1 = {
   survival: import("./core/survival").SurvivalState;
   activeRaid?: RaidCheckpoint;
@@ -345,7 +350,7 @@ export type SaveV1 = {
   delivery?: string[];
   deployReceipt?: { id: string; paid: number };
   boundWeapons?: { kingpin: string; briefcase: string };
-  v: 1;
+  v: 2;
   createdAt: string;
   raids: number;
   money: number;
@@ -370,9 +375,9 @@ export type SaveV1 = {
   base: BaseLayout;
   // the banana ledger, net worth, factory lines, market, wagers (core/wallet.ts; Progression v0.2). core/save.ts always
   // fills it
-  econ?: import("./core/wallet").EconSave;
+  econ?: EconSave;
   // jobs, notes read, unlocks and the quest payout ledger (core/quests.ts; G1.5 row 40). core/save.ts always fills it
-  quests?: import("./core/quests").QuestSave;
+  quests?: QuestSave;
 };
 /** the vault's saved layout (Duckov BuildingManager save: building id, grid cell, rotation, tokens). x, z = the
  *  footprint's min-corner cell, r = quarter turns; tokens = facilities packed up into storage (placing one is free) */

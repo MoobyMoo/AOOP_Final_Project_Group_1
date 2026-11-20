@@ -1,14 +1,13 @@
-// The hero in the sea: steps the hero's own SwimState (actors/hero-water.ts) and turns the step's events into sounds,
-// rings, bubbles, the blue edge and the raid log. The HUD lines are the controller's (actors/player.ts reads the
-// returned events), so this module stays out of the HUD's import graph. A co-op player would get a state of its own
-// and only its own screen would show these.
+// The hero in the sea: steps the player's own SwimState (hero.swim, actors/swim-state.ts) and turns the step's events
+// into sounds, rings, bubbles, the blue edge and the raid log. The HUD lines are the controller's (actors/player.ts
+// reads the returned events), so this module stays out of the HUD's import graph. Each player has its own state; only
+// the local player's screen shows the tint.
 import * as THREE from "three";
 import { G } from "../core/state";
 import { sfx } from "../core/audio";
 import { floatText } from "../../fx";
-import { SEA_Y } from "../world/terrain";
+import { SEA_Y } from "../world/terrain-height";
 import { createSwimEvents, resetSwim, updateSwim, drownTint, type SwimEvents } from "./swim";
-import { heroSwim } from "./hero-water";
 import { ring, bubbles, setTint, updateSwimFx } from "./swimfx";
 import type { Player } from "../core/state";
 import { cosmeticRandom } from "../core/rngs";
@@ -17,13 +16,13 @@ const ev = createSwimEvents();
 const glubAt = new THREE.Vector3();
 
 /** start of a raid */
-export function resetHeroSwim() {
-  resetSwim(heroSwim);
+export function resetHeroSwim(hero: Player) {
+  resetSwim(hero.swim);
   setTint(0);
 }
 /** once per sim step after the hero moved; returns the step's events (shared, valid until the next step) */
 export function stepHeroSwim(hero: Player, dt: number, sprinting: boolean, moving: boolean): SwimEvents {
-  updateSwim(hero, heroSwim, dt, sprinting, moving, ev);
+  updateSwim(hero, hero.swim, dt, sprinting, moving, ev);
   if (ev.entered) enterDeep(hero);
   if (ev.left) sfx("impactWater", 0.6);
   if (ev.damage > 0) recordDrown(hero, ev.damage);
@@ -31,7 +30,7 @@ export function stepHeroSwim(hero: Player, dt: number, sprinting: boolean, movin
   if (ev.gasp) sfx("hurt", 0.8);
   if (ev.drowned) G.factionLog.deathCause = "sea";
   if (ev.wake > 0) ring(G.stage.scene, hero.pp.x, hero.pp.z, ev.wake, ev.wake > 0.6 ? 0.4 : 0.55);
-  setTint(drownTint(hero, heroSwim));
+  setTint(drownTint(hero, hero.swim));
   updateSwimFx(dt);
   return ev;
 }

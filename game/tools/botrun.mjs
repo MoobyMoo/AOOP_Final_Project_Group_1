@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- standalone campaign bot runner and policy self-test CLI */
 import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { chromium } from "playwright-core";

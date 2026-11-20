@@ -9,7 +9,6 @@
 import * as THREE from "three";
 import { G, flat, type Enemy } from "../core/state";
 import { HEAD } from "./weapons";
-import { GUN } from "./gunstats";
 import type { Player } from "../core/state";
 
 const ray = new THREE.Ray(),
@@ -47,7 +46,7 @@ export function updateAimHead(hero: Player, cursor: { x: number; y: number } | n
     .normalize();
   let best = Infinity;
   for (const e of G.enemies) {
-    if (e.down || !e.active || flat(e.p, hero.pp) > GUN.range + 2) continue;
+    if (e.down || !e.active || flat(e.p, hero.pp) > hero.hand.stats.range + 2) continue;
     const r = headCenter(e, b);
     const t =
       ray.distanceSqToPoint(b) <= r * r ? (ray.closestPointToPoint(b, hit), hit.distanceTo(ray.origin)) : Infinity;

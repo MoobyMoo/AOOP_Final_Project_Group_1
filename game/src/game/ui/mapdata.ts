@@ -3,10 +3,11 @@
 // No regular enemies and no loot (Duckov's map never shows them: research/duckov-map FINDINGS 3).
 import { ROUTE_LOCKS, BOSS_ARENA, DEMO, DEMO_BORDER, inDemo as worldInDemo, portalOpen } from "../world/map/grove";
 import { CLEARINGS, PORTALS, ZIPLINES, UNDER_X } from "../world/layout";
-import { exits, exitStatus } from "../world/props";
+import { exitStatus } from "../world/props";
+import { exits } from "../world/props-live";
 import { type Pt } from "../world/map/types";
 import { bossMarkers } from "../ai/enemies";
-import type { MapFrame } from "./mapbake";
+import type { MapFrame } from "./mapshape";
 /** Duckov's markers default to white (MAP_FINDINGS "Map UI"); ours is the cream of the ink */
 export const PIN_DEFAULT = "#f3ead6";
 

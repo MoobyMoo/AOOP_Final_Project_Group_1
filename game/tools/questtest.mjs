@@ -271,6 +271,29 @@ await p.waitForSelector(".panel.dest.confirm");
   log(sp?.entry.group === "plantation-road", "landed at a plantation-road entry", sp?.entry.id);
 }
 await p.waitForTimeout(1500);
+
+// ---- raid Jobs page: clicking a different job row redraws the detail pane (code-health D5)
+{
+  await G(() => {
+    const q = window.__G.save.quests;
+    if (!q.active.includes("radio_static")) q.active.push("radio_static");
+  });
+  await p.keyboard.press("Tab");
+  await p.waitForSelector('.mb3 button[data-tab="jobs"]');
+  await p.click('.mb3 button[data-tab="jobs"]');
+  await p.waitForSelector('.mb3-page .jlog6 [data-pick="q:sal_roadmap"]');
+  const firstTitle = await p.locator(".mb3-page .jlog6 .jd .ttl b").innerText();
+  await p.click('.mb3-page .jlog6 [data-pick="q:sal_roadmap"]');
+  await p.waitForTimeout(200);
+  const nextTitle = await p.locator(".mb3-page .jlog6 .jd .ttl b").innerText();
+  const picked = await p.locator(".mb3-page .jlog6 .jrow.on").getAttribute("data-pick");
+  await p.keyboard.press("Escape");
+  log(
+    picked === "q:sal_roadmap" && nextTitle === "Scout the Plantation Road" && nextTitle !== firstTitle,
+    "clicking another job row in the raid Jobs page redraws the detail pane",
+    `${firstTitle} -> ${nextTitle} (${picked})`,
+  );
+}
 await shot("q10-plantation-road");
 
 if (errs.length) {

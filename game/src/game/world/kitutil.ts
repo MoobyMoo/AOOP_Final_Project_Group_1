@@ -7,6 +7,8 @@ import { patch } from "../render/shading";
 import { withSeeThrough } from "../render/cutout";
 import type { KitPiece, MatId } from "../contracts";
 
+export type Builder = (rng: () => number, s: number) => KitPiece[];
+
 const tmpC = new THREE.Color();
 /** bake one colour (or a per-vertex function) into a non-indexed copy of geo, transformed by m */
 export function bake(
@@ -15,7 +17,7 @@ export function bake(
   m?: THREE.Matrix4,
   flat = false,
 ): THREE.BufferGeometry {
-  let g = geo.index ? geo.toNonIndexed() : geo.clone();
+  const g = geo.index ? geo.toNonIndexed() : geo.clone();
   for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal") g.deleteAttribute(k);
   if (m) g.applyMatrix4(m);
   if (flat || !g.attributes.normal) g.computeVertexNormals();

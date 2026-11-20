@@ -10,7 +10,7 @@ import { condition } from "./equipui";
 import { iconHtml } from "./itemicon";
 import { itemCopy } from "./itemcopy";
 import { attachmentDef, isAttachment, SLOT_LABEL } from "../loot/attachments";
-import { GUN, statsFor } from "../combat/gunstats";
+import { statsFor } from "../combat/gunstats";
 import { gunOf } from "../combat/guns";
 import { CALIBERS } from "../combat/calibers";
 import { tierOf } from "../loot/tiers";
@@ -173,7 +173,7 @@ function noteCard(src: Src, inst: string) {
 }
 
 // ---------------------------------------------------------------- guns and their attachment slots
-const zoom = (d = GUN.adsDist) => `×${d.toFixed(2).replace(/0$/, "")}`;
+const zoom = (d: number) => `×${d.toFixed(2).replace(/0$/, "")}`;
 /** loaded / reserve for gun slot k (the reserve of its caliber) */
 function roundsOf(k: 0 | 1) {
   const me = localPlayer();

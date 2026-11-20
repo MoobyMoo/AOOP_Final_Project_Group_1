@@ -1,5 +1,6 @@
 // Glitch check 9, the coast (organic coast pass, 2026-11-16): walkable sea and dry holes along the shore.
-import { SEA_Y, groundHeight, waterDepth, SWIM_DEPTH, seaAt, terrainHeight } from "../../world/terrain";
+import { SWIM_DEPTH } from "../../world/terrain";
+import { SEA_Y, groundHeight, waterDepth, seaAt, terrainHeight } from "../../world/terrain-height";
 import { edgeDist } from "../../world/grid-outline";
 import { walkable } from "../../world/grid-core";
 import { r2, add } from "./core";

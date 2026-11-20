@@ -40,6 +40,36 @@ check(
 );
 check(b.pp.x === 0 && b.loaded[0] === 0 && a.pp !== b.pp && a.loaded !== b.loaded, "and so do A's place and rounds");
 
+// the gun in hand, its handling and reload, the swim, the bonk-out, the footsteps, the dash, the fades and the search
+// are each player's own (code-health D: they were module singletons, so a second player would have shared them)
+a.hand.stats.range = 99;
+a.hand.def.mag = 30;
+a.handling.scatter = 42;
+a.handling.kickT = 0;
+a.reloadLoop.elapsed = 1;
+a.swim.state = "swim";
+a.bonkT = 1;
+a.stepT = 3;
+a.dryLatch = true;
+a.dashFx.t = 0.2;
+a.interact.fading = true;
+a.gunViewId = "kingpin45";
+a.botHealingReserve = 50;
+check(
+  b.hand.stats.range !== 99 && b.hand.def.mag !== 30 && b.handling.scatter !== 42 && b.handling.kickT === 1e9,
+  "A's gun in hand and its handling stay A's",
+);
+check(b.reloadLoop.elapsed === 0 && b.swim.state === "dry" && b.bonkT === 0, "and so do A's reload, swim and bonk-out");
+check(
+  b.stepT === 0 && !b.dryLatch && b.dashFx.t === -1 && !b.interact.fading && b.gunViewId === "",
+  "and A's footsteps, dry trigger, dash, fade and gun model",
+);
+check(b.searching === null && b.selectedPickup === null && b.botHealingReserve === 0, "and what A searches or picks");
+check(
+  a.hand !== b.hand && a.hand.stats !== b.hand.stats && a.handling !== b.handling && a.swim !== b.swim,
+  "the players share no state object",
+);
+
 // the AI's target query: the nearer player; with A far, B
 a.pp.set(0, 0, 0);
 b.pp.set(40, 0, 0);

@@ -12,7 +12,7 @@ import { regionDefault } from "../actors/charmat";
 import { save } from "../core/save";
 import { sfx } from "../core/audio";
 import { U } from "../render/shading";
-import { buildRoom } from "../home/bunker";
+import { buildRoom } from "../home/vault-room";
 import { localPlayer } from "../core/players";
 
 const FUR = [
