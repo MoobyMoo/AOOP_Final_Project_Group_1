@@ -6,7 +6,7 @@
 //   npm run check:gates              the 12-gate bot matrix (tools/check/gates.mjs, about an hour)
 // Logs go to a fresh /tmp/bv-check-* folder, printed at the end.
 import { spawn } from "node:child_process";
-import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync } from "node:fs";
+import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -136,4 +136,5 @@ console.log(
     (failed.length ? `; FAILED: ${failed.map((result) => result.name).join(", ")}` : "") +
     ` in ${minutes} min. Logs: ${RUN}/logs`,
 );
+rmSync(DIST, { recursive: true, force: true }); // the 50 MB build; the logs stay
 process.exitCode = failed.length ? 1 : 0;

@@ -3,7 +3,7 @@
 //   npm run check:gates          BOT_WALL_MS raises the per-campaign wall-clock allowance (default 90 min here)
 // Leave src/ alone while it runs: the runner checks the sources didn't change mid-campaign.
 import { spawn } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -64,5 +64,6 @@ if (code === 0) {
     process.kill(-server.pid);
   }
 }
+rmSync(DIST, { recursive: true, force: true }); // the 50 MB build; the bot report and raw runs stay
 console.log(`\ncheck:gates ${code === 0 ? "PASS" : "FAIL"}. Report and raw runs: ${join(RUN, "bot")}`);
 process.exitCode = code;
