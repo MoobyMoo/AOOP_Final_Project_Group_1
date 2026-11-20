@@ -281,7 +281,7 @@ export function stepGunner(hero: Player, enemy: Enemy, dt: number, navigation: N
       } else navigation.go(enemy, point.x, point.z, preset.speed, dt);
     } else if (brain.loaded <= 0) {
       enemy.state = "reload";
-      enemy.t = gun.reload * (brain.faction === "wild" ? 1.35 : 1);
+      enemy.t = gun.reload * preset.reloadScale;
       brain.cover = coverPoint(enemy, point, brain.faction === "wild");
       floatText(
         brain.faction === "wild" ? "WHICH END?!" : "Reloading!",
@@ -309,7 +309,7 @@ export function stepGunner(hero: Player, enemy: Enemy, dt: number, navigation: N
   }
   brain.view.pose({
     fireT: brain.fireT,
-    reloadT: enemy.state === "reload" ? 1 - enemy.t / (gun.reload * (brain.faction === "wild" ? 1.35 : 1)) : -1,
+    reloadT: enemy.state === "reload" ? 1 - enemy.t / (gun.reload * preset.reloadScale) : -1,
   });
 }
 

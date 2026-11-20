@@ -72,11 +72,19 @@ export function toLocal(h: House, v: THREE.Vector3, out: THREE.Vector3) {
     s = Math.sin(h.p.yaw ?? 0);
   return out.set(dx * c - dz * s, v.y - h.y, dx * s + dz * c);
 }
+/** interior pad for roof/wall fade (generous, starts fading at the doorway) and acoustics (tighter, inside the room) */
+const INDOOR_FADE_PAD = 0.2;
+export const INDOOR_ACOUSTIC_PAD = 0.1;
 /** is a world point inside one of a building's interior volumes */
-export function insideHouse(h: House, v: THREE.Vector3, pad = 0.1) {
+function insideHouse(h: House, v: THREE.Vector3, pad = INDOOR_ACOUSTIC_PAD) {
   toLocal(h, v, lp);
   for (const i of h.def.interiors)
     if (Math.abs(lp.x - i.x) < i.w / 2 + pad && Math.abs(lp.z - i.z) < i.d / 2 + pad) return true;
+  return false;
+}
+/** is a world point inside any placed building's interior volumes */
+export function inAnyHouse(v: THREE.Vector3, pad = INDOOR_ACOUSTIC_PAD): boolean {
+  for (const h of houses) if (insideHouse(h, v, pad)) return true;
   return false;
 }
 /** does the segment camera -> point pass through the building's box (slab test in its local space) */
@@ -185,7 +193,7 @@ export function updateHouses(dt: number, under = false) {
     let inn = false,
       occ = false;
     if (d < 44) {
-      inn = insideHouse(h, me.pp, 0.2);
+      inn = insideHouse(h, me.pp, INDOOR_FADE_PAD);
       // the sight line to the hero or to the aim point crosses the building: its roof is in the way
       occ = !inn && (occludes(h, st.camera.position, chest) || occludes(h, st.camera.position, aimAt));
       inside ||= inn;

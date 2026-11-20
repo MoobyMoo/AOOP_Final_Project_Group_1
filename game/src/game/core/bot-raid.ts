@@ -2,6 +2,7 @@
 // from core/bot.ts).
 import type { BotInput } from "../contracts";
 import { HEALS, PLAYER } from "../combat/weapons";
+import { canReload } from "../combat/trigger";
 import { BOSS } from "../ai/boss";
 import { BOT_POLICY } from "./bot-policy";
 import { BotObservation, BotState, dead, distance, gunRange } from "./bot-state";
@@ -49,10 +50,12 @@ function healOrReload(b: BotState, v: BotObservation, input: BotInput): boolean 
         : BOT_POLICY.boss.healthFraction
       : 0.5;
   if (
-    !v.player.reloading &&
-    v.player.ammo > 0 &&
-    !v.player.usingItem &&
-    !v.player.rolling &&
+    canReload({
+      reloading: Boolean(v.player.reloading),
+      usingItem: Boolean(v.player.usingItem),
+      rolling: Boolean(v.player.rolling),
+      reserve: v.player.ammo,
+    }) &&
     (v.player.mag === 0 ||
       (v.player.mag <= 2 && !v.enemies.some((enemy) => !dead(enemy) && distance(v.player, enemy) <= gunRange(v))))
   )
@@ -89,7 +92,13 @@ function healOrReload(b: BotState, v: BotObservation, input: BotInput): boolean 
 }
 /** after walking: reload a dry gun, or draw the other one when this one is out of rounds */
 function afterWalk(v: BotObservation, input: BotInput) {
-  if (!input.fire && !input.melee && !input.interact && v.player.mag === 0 && v.player.ammo > 0 && !v.player.reloading)
+  if (
+    !input.fire &&
+    !input.melee &&
+    !input.interact &&
+    v.player.mag === 0 &&
+    canReload({ reloading: Boolean(v.player.reloading), reserve: v.player.ammo })
+  )
     input.reload = true;
   // two gun slots: the gun in hand is dry (no loaded rounds, none of its caliber left) and the other has some: draw
   // it

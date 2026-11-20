@@ -43,6 +43,7 @@ export type AIPreset = {
   burst: number;
   pause: number;
   speed: number;
+  reloadScale: number;
 };
 export const AI_PRESETS: Record<Faction, AIPreset> = {
   wild: {
@@ -58,6 +59,7 @@ export const AI_PRESETS: Record<Faction, AIPreset> = {
     burst: 3,
     pause: 1.4,
     speed: 2.8,
+    reloadScale: 1.35,
   },
   hired: {
     hp: 150,
@@ -72,6 +74,7 @@ export const AI_PRESETS: Record<Faction, AIPreset> = {
     burst: 3,
     pause: 0.9,
     speed: 3.2,
+    reloadScale: 1,
   },
   pirate: {
     hp: 80,
@@ -86,6 +89,7 @@ export const AI_PRESETS: Record<Faction, AIPreset> = {
     burst: 1,
     pause: 1.2,
     speed: 3,
+    reloadScale: 1,
   },
 };
 export const WILD_GUNS = ["pocket_change", "kingpin45", "peel_sprayer"] as const;

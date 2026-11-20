@@ -14,7 +14,17 @@ export const PLAYER = {
   sprint: 6.6,
   radius: 0.45,
   iframesHurt: 0.35,
-  stamina: { max: 100, sprintDrain: 7, recover: 20, delay: 1.5, sprintStart: 20, roll: 10, melee: 8, pain: 5 },
+  stamina: {
+    max: 100,
+    sprintDrain: 7,
+    recover: 20,
+    delay: 1.5,
+    sprintStart: 20,
+    roll: 10,
+    melee: 8,
+    meleeMin: 4,
+    pain: 5,
+  },
   pain: { time: 0.5, slow: 0.3 },
   /** ROLL CONTRACT: 0.34 s, protects from every enemy damage source (melee swipe, slam ring, charge, boomerang,
    *  thrown junk) for the whole roll, starting the frame it's pressed. Travel 3.2 u, then a 0.2 s skid at 60% speed

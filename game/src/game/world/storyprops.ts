@@ -9,6 +9,7 @@
 import * as THREE from "three";
 import { patch } from "../render/shading";
 import { POI, PLACED } from "./map/grove";
+import { SEA_Z } from "./map/outline";
 import { toWorld } from "./map/types";
 import { groundHeight } from "./terrain-height";
 import { placedParts } from "./dress";
@@ -27,8 +28,8 @@ import type { MatId } from "../contracts";
 const STORY_PROPS = {
   plate: { dz: 0.97 },
   paperweight: { house: "farmhouse", x: -2.96, z: -0.66, up: 0.08 + 0.78 + 0.004, yaw: -0.5 },
-  ferris: { x: 90, z: 126, y: -0.32, yaw: -0.45 },
-  billboard: { x: 80, z: 112.4, y: -0.2, yaw: -0.3 },
+  ferris: { x: 90, z: SEA_Z + 14, y: -0.32, yaw: -0.45 },
+  billboard: { x: 80, z: SEA_Z + 0.4, y: -0.2, yaw: -0.3 },
 };
 let BRASS: THREE.Material | null = null;
 /** polished brass: the vault kit's "gloss", under the island's light */

@@ -11,13 +11,16 @@ import { rolldown } from "rolldown";
 const entry = `
   export { CALIBERS, CALIBER_IDS, AMMO_BUNDLE } from "./src/game/combat/calibers";
   export { AMMO_STACKS } from "./src/game/loot/stack-data";
-  export { GUN_IDS, GLB_GUN_IDS, KIT_GUN_IDS } from "./src/game/combat/guns";
+  export { GUNS, GUN_IDS, GLB_GUN_IDS, KIT_GUN_IDS } from "./src/game/combat/guns";
   export { PLAYER, HEART_HP, HEALS, MED_HEALS } from "./src/game/combat/weapons";
   export { BOSS } from "./src/game/ai/bossdata";
+  export { AI_PRESETS } from "./src/game/ai/factions";
+  export { CLIP_INFO } from "./src/game/actors/clipinfo";
   export { POI, START, STORY_READS } from "./src/game/world/map/grove";
+  export { SEA_Z } from "./src/game/world/map/outline";
   export { BOSS_ENCOUNTER } from "./src/game/world/map/boss-encounter";
   export { EXIT_DEFS } from "./src/game/world/extraction";
-  export { TIERS } from "./src/game/loot/tiers";
+  export { TIERS, TIER_REVEAL } from "./src/game/loot/tiers";
 `;
 const bundle = await rolldown({
   input: "rules-entry",
@@ -201,6 +204,75 @@ const healSet = (text) =>
 const game = code.filter((file) => file.startsWith("src/"));
 for (const file of game.filter((file) => file !== "src/game/combat/weapons.ts" && healSet(read(file))))
   check(false, "heal items", `${file} types out the heal list; use MED_HEALS (combat/weapons.ts)`);
+
+// ---- 11. Kingpin reload 1.2 s and wild reload x1.35: combat/guns.ts, actors/clipinfo.ts, ai/factions.ts
+check(
+  D.CLIP_INFO.reload.dur === D.GUNS.kingpin45.reload,
+  "reload clip",
+  `actors/clipinfo.ts reload.dur (${D.CLIP_INFO.reload.dur}) must match GUNS.kingpin45.reload (${D.GUNS.kingpin45.reload})`,
+);
+check(
+  D.AI_PRESETS.wild.reloadScale === 1.35 && !read("src/game/ai/gunners.ts").includes("1.35"),
+  "wild reload",
+  "ai/gunners.ts must read preset.reloadScale from AI_PRESETS (ai/factions.ts), not a literal 1.35",
+);
+
+// ---- 12. search reveal times: loot/tiers.ts TIER_REVEAL, reused by loot/containers.ts
+check(
+  D.TIER_REVEAL.length > 0 && read("src/game/loot/containers.ts").includes("QUALITY_SEARCH_SECONDS = TIER_REVEAL"),
+  "search reveal",
+  "loot/containers.ts QUALITY_SEARCH_SECONDS must alias TIER_REVEAL (loot/tiers.ts)",
+);
+
+// ---- 13. indoors: world/buildings-live.ts INDOOR_FADE_PAD, INDOOR_ACOUSTIC_PAD, inAnyHouse
+const acoustics = read("src/game/combat/acoustics.ts");
+check(
+  acoustics.includes("inAnyHouse(") && !acoustics.includes("insideHouse(h, v, 0.1)"),
+  "indoors",
+  "combat/acoustics.ts must call inAnyHouse(..., INDOOR_ACOUSTIC_PAD) from world/buildings-live.ts",
+);
+
+// ---- 14. canFire / canReload: combat/trigger.ts shared by actors/player.ts and the bot
+check(
+  read("src/game/actors/player.ts").includes("canFire(") &&
+    read("src/game/core/bot-combat.ts").includes("canReload(") &&
+    read("src/game/core/bot-raid.ts").includes("canReload("),
+  "fire and reload gates",
+  "actors/player.ts and core/bot-{combat,raid}.ts must use canFire/canReload from combat/trigger.ts",
+);
+
+// ---- 15. caliber and gun display names: combat/calibers.ts, loot/shortnames.ts, home/station-shop.ts
+const shortnames = read("src/game/loot/shortnames.ts");
+for (const id of D.CALIBER_IDS)
+  check(
+    shortnames.includes(`${id}:`),
+    "display names",
+    `loot/shortnames.ts must carry a short label for caliber ${id} (CALIBERS)`,
+  );
+check(
+  read("src/game/home/station-shop.ts").includes(`rounds of ${D.CALIBERS.ammo45.short}`),
+  "display names",
+  `home/station-shop.ts ammo row must name ${D.CALIBERS.ammo45.short} (CALIBERS.ammo45.short)`,
+);
+
+// ---- 16. melee stamina gate: combat/weapons.ts PLAYER.stamina.meleeMin
+check(
+  D.PLAYER.stamina.meleeMin > 0 &&
+    read("src/game/actors/player.ts").includes("PLAYER.stamina.meleeMin") &&
+    !/\bstamina < 4\b/.test(read("src/game/actors/player.ts")),
+  "melee stamina gate",
+  "actors/player.ts must read PLAYER.stamina.meleeMin (combat/weapons.ts), not literal 4",
+);
+
+// ---- 17. the waterline: world/map/outline.ts SEA_Z
+check(
+  D.SEA_Z === 112 &&
+    read("src/game/world/storyprops.ts").includes("SEA_Z") &&
+    read("src/game/world/map/sites.ts").includes("SEA_Z") &&
+    read("src/game/actors/swim.test.ts").includes("SEA_Z"),
+  "waterline",
+  "storyprops.ts, sites.ts and swim.test.ts must place coastal coordinates from SEA_Z (world/map/outline.ts)",
+);
 
 for (const failure of failures) console.log(`FAIL ${failure}`);
 console.log(`rules: ${checks} checks, ${failures.length} failures`);

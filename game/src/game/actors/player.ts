@@ -27,7 +27,7 @@ import { floatText, burst } from "../../fx";
 import { updateAimHead, aimHead } from "../combat/headshot";
 import { startReload, cancelReload, updateReload, emptyTrigger } from "../combat/reload";
 import { switchTo, cycleGun, drawing } from "../combat/arsenal";
-import { PULL_BUFFER, triggerStep, type TriggerGun } from "../combat/trigger";
+import { PULL_BUFFER, canFire, triggerStep, type TriggerGun } from "../combat/trigger";
 import { startDash, dustColor } from "./dash";
 import { resolveStickAim } from "./stickaim";
 import { swimSpeed, swimY, canBeAt, type SwimEvents } from "./swim";
@@ -323,7 +323,7 @@ export function updatePlayer(hero: Player, dt: number) {
     if (before < hitAt && hero.meleeT >= hitAt) swingBriefcase(hero);
     if (hero.meleeT >= 1) hero.meleeT = -1;
   } else if (i.melee && hero.meleeCd <= 0 && !hero.useItem && !hero.equipping && !swimming) {
-    if (hero.stamina < 4) {
+    if (hero.stamina < PLAYER.stamina.meleeMin) {
       hud.toast("Too tired to swing!");
       sfx("nope");
     } else {
@@ -346,14 +346,15 @@ export function updatePlayer(hero: Player, dt: number) {
   // pull starts the reload; autoReload guns (the single-shot) reload by themselves after the shot
   if (!(i.fire || i.firePressed)) hero.dryLatch = false;
   // guns stay put away in deep water
-  const ready =
-    hero.meleeT < 0 &&
-    hero.reloadT < 0 &&
-    !hero.useItem &&
-    !hero.equipping &&
-    hero.hand.stats.armed &&
-    !drawing(hero) &&
-    !swimming;
+  const ready = canFire({
+    meleeT: hero.meleeT,
+    reloadT: hero.reloadT,
+    usingItem: Boolean(hero.useItem),
+    equipping: Boolean(hero.equipping),
+    armed: hero.hand.stats.armed,
+    drawing: drawing(hero),
+    swimming,
+  });
   TRIG.fire = hero.hand.arm.fire;
   TRIG.interval = hero.hand.stats.interval;
   TRIG.burst = hero.hand.arm.burst;

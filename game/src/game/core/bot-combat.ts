@@ -2,6 +2,7 @@
 // target, and the briefcase or the gun (code-health D, split from core/bot.ts).
 import type { BotInput } from "../contracts";
 import { BRIEFCASE, ENEMY, KINGPIN, PLAYER } from "../combat/weapons";
+import { canReload } from "../combat/trigger";
 import { BOSS } from "../ai/boss";
 import * as botBoss from "./botboss";
 import { AI_PRESETS } from "../ai/factions";
@@ -333,7 +334,8 @@ function shootStep(
         break;
       }
   }
-  if (v.player.mag === 0 && v.player.ammo > 0 && !v.player.reloading) input.reload = true;
+  if (v.player.mag === 0 && canReload({ reloading: Boolean(v.player.reloading), reserve: v.player.ammo }))
+    input.reload = true;
   const sleeperVulnerable = enemy.kind !== "sleeper" || !enemy.awake || enemy.state === "stunned";
   const quiet =
     (b.greed < BOT_POLICY.boss.minGreed &&
