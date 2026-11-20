@@ -13,7 +13,7 @@
 import * as THREE from "three";
 import { Stage } from "../render/stage";
 import { U, mat } from "../render/shading";
-import { createGunFx } from "./kingpin";
+import { createGunFx } from "./gunfx";
 import { createGunView, gunModelSource, preloadGunModels } from "./gunmodels";
 import { GUNS, GUN_IDS, CLASS_LABEL, isGunId } from "./guns";
 import { tierOf } from "../loot/tiers";

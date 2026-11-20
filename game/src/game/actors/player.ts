@@ -34,7 +34,7 @@ import { swimSpeed, swimY, canBeAt, type SwimEvents } from "./swim";
 import { heroSwim } from "./hero-water";
 import { stepHeroSwim, wadeStep } from "./swimhero";
 import { SWIM_TEXT } from "./swim-data";
-import type { KingpinFx } from "../combat/kingpin";
+import type { KingpinFx } from "../combat/gunfx-state";
 import type { Player } from "../core/state";
 
 tuneObject(

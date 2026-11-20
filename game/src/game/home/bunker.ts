@@ -21,15 +21,15 @@ import { blob, dynamicDecals, setDecalSurface } from "../world/decals";
 import { attachmentDef } from "../loot/attachments";
 import { refreshGun } from "../combat/gunstats";
 import { AMMO_BUNDLE } from "../combat/calibers";
-import { itemType } from "../loot/instances";
+import { itemType, own, randomId } from "../loot/instances";
 import { countItems, extractUnits, unitKeys } from "../loot/stacks";
 import * as THREE from "three";
 import { G, V } from "../core/state";
-import { own, randomId } from "../loot/instances";
 import { sfx, factoryHum, stopFactoryHums } from "../core/audio";
 import { type HumKind } from "../core/audio-mix";
 import { createRig } from "../actors/rig";
-import { createKingpin, createGunFx } from "../combat/kingpin";
+import { createKingpin } from "../combat/kingpin";
+import { createGunFx } from "../combat/gunfx";
 import { commitSave, save } from "../core/save";
 import { floatText, burst, initFx, updateFx, popIn, squash, tween, easeInOut } from "../../fx";
 import { U, CLOUD } from "../render/shading";
@@ -117,8 +117,7 @@ import {
   arrivalPlaying,
   stationWaiting,
 } from "../story/vault";
-import { dialogueHtml } from "../story/dialogue";
-import { trackerHtml } from "../story/dialogue";
+import { dialogueHtml, trackerHtml } from "../story/dialogue";
 import { mountDialogue } from "../story/typewriter";
 import type { GuideCtx } from "../story/guidance";
 import { credit, debit } from "../core/wallet";

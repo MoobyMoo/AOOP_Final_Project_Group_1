@@ -13,7 +13,7 @@
 // The pose itself (procedural forward lean until a "dash" clip exists) lives in actors/rig.ts.
 import * as THREE from "three";
 import { G } from "../core/state";
-import type { KingpinFx } from "../combat/kingpin";
+import type { KingpinFx } from "../combat/gunfx-state";
 import { PLAYER } from "../combat/weapons";
 import { zoneAt } from "../world/grid";
 import { tuneObject } from "../core/tune";

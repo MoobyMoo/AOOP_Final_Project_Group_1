@@ -1,9 +1,9 @@
 // Shots, melee, damage, knockouts, breakable walls, noise. Feedback channels are separate (CODE_FINDINGS rule 8):
 // enemy flash 90 ms, sound, camera kick on the shot and on kills/hurt only, knockback, hit-stop only on melee kills.
 import * as THREE from "three";
-import { G, V, flat, angDiff, type Enemy } from "../core/state";
+import { G, V, flat, angDiff, type Enemy, simRandom } from "../core/state";
 import { BRIEFCASE, ENEMY, FEEL, GEAR_CRIT_BASE } from "./weapons";
-import { rayShot, wallAt, breakWall, isWall, gate, los } from "../world/grid";
+import { rayShot, wallAt, breakWall, isWall, gate, los, zoneAt } from "../world/grid";
 import { sfx, sfxAt, gunShot, shellOn } from "../core/audio";
 import { acousticAt } from "./acoustics";
 import { burst, floatText } from "../../fx";
@@ -14,7 +14,7 @@ import { dropLoot } from "../loot/raidloot";
 import { breakWallVisual } from "../world/props";
 import { recordBotCombat } from "../core/bot";
 import { gearStats } from "../loot/equipment";
-import type { KingpinFx } from "./kingpin";
+import type { KingpinFx } from "./gunfx-state";
 import { onShot, scatterDev } from "./handling";
 import { ARM, GUN } from "./gunstats";
 import type { GunDef } from "./guns";
@@ -23,13 +23,11 @@ import { damageNumber, hitMarker, clearFeedback } from "./feedback";
 import { surfaceAt, groundAt } from "./surface";
 import { throwDemo } from "./rangfx";
 import { bossDamage } from "./boss_hooks"; // -> ../ai/boss once Sol's row-26 commit is merged
-import { zoneAt } from "../world/grid";
 import { factionHostile, protectFactionHit } from "../ai/factions";
 import type { Player } from "../core/state";
 import { targetablePlayers } from "../core/players";
 import { holdWorld } from "../core/session";
 import { cosmeticRandom } from "../core/rngs";
-import { simRandom } from "../core/state";
 
 const tmp = new THREE.Vector3(),
   to = new THREE.Vector3(),
