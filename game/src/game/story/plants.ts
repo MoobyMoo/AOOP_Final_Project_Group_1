@@ -2,11 +2,13 @@
 // vault kit's (Fable; tools/blender/build/vault_story.py -> public/models/build/vault.glb, listed in
 // research/story/PLANT_MODELS.md), dressed here; the text on them is drawn onto their `*_label` quads:
 //   the wall panel    wall_panel_newer: a panel a shade newer than the rest, behind Barney's armchair, from the first
-//   minute. It does nothing until "Follow the Crate"; then E swings panel_leaf open on twenty years of dated crates
-//   (twelve filing_crate, each with its week on filing_label) the coat hooks    wall_coat_hooks, by the Banana Express:
-//   a hook and a stamped tag for every exile (Sal's is a luggage label) Sal's newspaper   prop_newspaper, on his desk
-//   once he moves in (it lands with the desk) the bottle rack   fac_bottle_rack, in Barney's corner after "Bottle Post"
-//   If the kit did not load, each falls back to a plain stand-in so the story still plays.
+//                     minute. It does nothing until "Follow the Crate"; then E swings panel_leaf open on twenty years
+//                     of dated crates (twelve filing_crate, each with its week on filing_label)
+//   the coat hooks    wall_coat_hooks, by the Banana Express: a hook and a stamped tag for every exile (Sal's is a
+//                     luggage label)
+//   Sal's newspaper   prop_newspaper, on his desk once he moves in (it lands with the desk)
+//   the bottle rack   fac_bottle_rack, in Barney's corner after "Bottle Post"
+// If the kit did not load, each falls back to a plain stand-in so the story still plays.
 import * as THREE from "three";
 import { G } from "../core/state";
 import { save } from "../core/save";

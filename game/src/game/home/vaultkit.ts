@@ -5,8 +5,9 @@
 // PIECES  vault_pod, vault_board (home/dispatch.ts); fac_<id> for every facility in facilities.ts (fac_blueprint is the
 //         "blueprints" starter); the shell: vault_floor (2 x 2 m), vault_floor_half, vault_floor_cell,
 //         vault_floor_border, vault_floor_corner, vault_kerb, vault_kerb_post, vault_wall (2 m), vault_pilaster (1 m),
-//         vault_wall_corner, vault_trim (1 m), vault_wall_cap (1 m), vault_door_round (4 m), vault_sconce. SPACE   +y
-//         up, front +z. Facilities, pod and board: origin on the floor at the footprint centre. Shell pieces that run
+//         vault_wall_corner, vault_trim (1 m), vault_wall_cap (1 m), vault_door_round (4 m), vault_sconce.
+// SPACE   +y up, front +z. Facilities, pod and board: origin on the floor at the footprint centre. Shell pieces that
+//         run
 //         along a wall: origin on the floor on the edge of the build grid, the room at +z, the piece itself at -z.
 // NODES   every moving or switchable part keeps its name: pod_door, pod_needle, pod_lamp, pod_glass, board_face,
 //         press_wheel, gen_wheel, gen_lamp, fx_mag, fx_pack, fx_heart, neon, bell, mirror_glass, bp_sheet, sconce_bulb,

@@ -4,13 +4,15 @@
 //
 // Every node and material name the game code is told to look for must resolve after three.js has loaded the files:
 //   public/models/wearables.glb        tricorn, pirate_bandana, pirate_coat, cutlass (+ the gorilla's pirate_bandana_g,
-//   eyepatch_g, and the eyepatch that was already there): one node each at the identity, region + AO in the UV channel,
-//   the gorilla fit in the node's extras public/models/build/factions.glb   prop_longboat, cont_treasure, npc_robot_r1,
-//   prop_saucer, cont_alien_pod, prop_rum_ship: the parts and points below, the named materials, and every hinge
-//   opening the right way under the standard lid rotation (rotation.x = CRATE_LID_OPEN). The story plants'
-//   prop_tape_strip and prop_voucher ride in the same file public/models/guns/zapper.glb      the coil on `zap_glow`,
-//   the cell `mag` (check_guns.mjs holds the rest) Triangle counts are held to
-//   tools/blender/build/manifest/factions.json and the budgets. Exits non-zero on a failure.
+//                                      eyepatch_g, and the eyepatch that was already there): one node each at the
+//                                      identity, region + AO in the UV channel, the gorilla fit in the node's extras
+//   public/models/build/factions.glb   prop_longboat, cont_treasure, npc_robot_r1, prop_saucer, cont_alien_pod,
+//                                      prop_rum_ship: the parts and points below, the named materials, and every hinge
+//                                      opening the right way under the standard lid rotation (rotation.x =
+//                                      CRATE_LID_OPEN). The story plants' prop_tape_strip and prop_voucher ride in the
+//                                      same file
+//   public/models/guns/zapper.glb      the coil on `zap_glow`, the cell `mag` (check_guns.mjs holds the rest)
+// Triangle counts are held to tools/blender/build/manifest/factions.json and the budgets. Exits non-zero on a failure.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import * as THREE from "three";

@@ -1,17 +1,17 @@
 // Items on the ground as their own models (G1.5 row 04+). Moo: "they shouldn't be like pngs, they should drop like
 // real assets". Sources and choices:
-//  - POLISH_FINDINGS 1: Duckov's pickup shows the item's own graphic. A drop throws it along the aim, +-22.5 deg, at
-//    1.5-3 horizontal and 2.5 vertical, rotation frozen; the physics comes off after 3 s (6 s when it is still
+//  - POLISH_FINDINGS 1: Duckov's pickup shows the item's own graphic. A drop throws it along the aim, +-22.5 deg,
+//    at 1.5-3 horizontal and 2.5 vertical, rotation frozen; the physics comes off after 3 s (6 s when it is still
 //    falling). Procedural loot skips the throw: it is placed at rest with a random yaw. Pickup is manual (E), one
 //    selected item.
 //  - POLISH_FINDINGS 13: our own dark 1.5-2 px silhouette for readability, a warm rim (1, 0.85, 0.25) on the selected
 //    one, a small contact shade, the item itself lit like the world. No rarity beams: the silhouette itself takes the
-//    item's tier colour from Standard (q2) up (loot/tiers.ts; Duckov tints the icon glow by display quality), so a good
-//    find reads on the ground without a light column. Models: the 40 Blender item GLBs (public/models/items, the icon
-//    set's meshes), the wearable meshes (actors/wearables.ts) for gear that has no item GLB, the gun GLB for a gun.
-//    Small items are shown larger than life (longest side at least 0.42 u) so a 14 cm ammo box still reads from the
-//    gameplay camera. Every model is pooled: one merged item mesh, one outline hull and one shade per pickup (3 draw
-//    calls), reused when picked up.
+//    item's tier colour from Standard (q2) up (loot/tiers.ts; Duckov tints the icon glow by display quality), so a
+//    good find reads on the ground without a light column.
+// Models: the 40 Blender item GLBs (public/models/items, the icon set's meshes), the wearable meshes
+// (actors/wearables.ts) for gear that has no item GLB, the gun GLB for a gun. Small items are shown larger than life
+// (longest side at least 0.42 u) so a 14 cm ammo box still reads from the gameplay camera. Every model is pooled: one
+// merged item mesh, one outline hull and one shade per pickup (3 draw calls), reused when picked up.
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";

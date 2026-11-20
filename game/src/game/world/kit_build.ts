@@ -8,54 +8,69 @@
 //   scene.add(parts.root); parts.root.position.set(x, groundHeight(x, z), z);   // parts.root holds every moving node
 //
 // SPACE  +y up, front faces +z (yaw 0), origin on the ground at the footprint centre. 1 u = 1 m; the monkey is ~2 u
-// tall.
-//        Walls run along local z with the wall thickness on x (same as the placeholder in props.ts).
+//        tall. Walls run along local z with the wall thickness on x (same as the placeholder in props.ts).
 //
 // PARTS  Every part is an Object3D whose origin is its pivot, parented to parts.root (so its local transform is in
-// asset
-//        space). Meshes use kitMaterial(mat); never mutate that shared material. Empty nodes are attach points.
+//        asset space). Meshes use kitMaterial(mat); never mutate that shared material. Empty nodes are attach points.
 //        Rotations below are three.js axes on the part itself (x = hinge running east-west, y = vertical hinge).
-//        crate(tier)          lid      hinge on the back top edge, axis x. Closed rotation.x = 0, open = CRATE_LID_OPEN
-//        (-1.9) glint    (gold only) point above the treasure for a sparkle container(type)      lid      typed loot
-//        containers (weapon | food | ammo | parts | medical): hinge on the back top edge, axis x, same as crate():
-//        closed 0, open = CRATE_LID_OPEN. The contents only show once the lid is up.  mark: point above the lid for the
-//        interaction marker / label boomerang()          body     the thrown banana boomerang (lit). It lies flat,
-//        origin on its centroid: spin rotation.y core     the strip down the middle of both faces, on the shared
-//        emissive material: give it your own unlit yellow-white material (intensity 3-6) to light it campfire()
-//        flame    emissive flame, origin in the log pile: scale / flicker it.  light: point for a PointLight
-//        lantern(post?)       light    point inside the glass for a PointLight gate()               leaf     hinge on
-//        the -x post, axis y. Closed 0, open = rotation.y -1.5 watchtower()         flag     red rag, pivot on its pole
-//        (wobble rotation.y);  crate: point on the deck for the key crate (y = 3.07);  lookout: point where a bandit
-//        stands well()               bucket   hangs from the windlass (bob position.y);  dark: the black bottom of the
-//        shaft (fade target);  drop: point at the bottom wallSection(kind, { breakable: true }) intact   the whole
-//        breakable wall, one Object3D (hide it on break) debris   hidden Group of chunk_<i>_<module> meshes, each with
-//        its origin on the chunk centroid, posed exactly where it sat in the wall. On break: show, give each chunk a
-//        velocity along (chunk.position - hit) with some up, gravity and spin, then fade or leave on the ground remains
-//        hidden Group: the stumps / low rubble left standing (show on break, and at load for walls already opened in an
-//        earlier raid) The warm X is in the emissive material, so the mark reads the same in sun and in shade. door()
-//        leaf     the vine door leaf (with its vines and glowing keyhole): hinge on the -x jamb, axis y. Closed 0, open
-//        = DOOR_OPEN (-1.6).  keyhole: point in front of the keyhole vault()              crate    point on the
-//        strongbox plinth;  light0 / light1: wall torches fusebox()            lever    pivot on its axle, axis x: up =
-//        0, pulled = rotation.x 1.1;  spark: point at the crossed wires statue()             glint    point at the
-//        statue's shades ferry()              smoke    point on top of the funnel. (The stern is open: build the
-//        breakable boards with wallSection("hull", { length: 5, breakable: true }) on WALLS hull-boards.) bomber()
-//        prop_l / prop_r   propellers, origin on the hub, spin axis x;  loot: point beside the fuselage vat()
-//        puddle   the amber spill (a flat mesh at y 0.03, its own node so gameplay can scale or fade it); pour: point
-//        where the molasses leaves the tank falls()              water    the falling sheet, already on waterMaterial()
-//        (scroll / wobble it);  foam: point at the splash;  nook: point inside the hidden nook bottle()
-//        note     point for the "read the note" prompt zipline(a, b)        handle   trolley + grip: move it from
-//        parts.a to parts.b (cable anchors, world space). The rider's root runs from parts.from to parts.to (ZIP_HANG
-//        below the cable).  tower_start / end_land: points on the two platforms raft()               flag     pivot on
-//        the mast, axis y: yaw it into the wind / wobble.  board: point to stand on hatch()              lid      hinge
-//        at the back of the collar, axis x: closed 0, open = rotation.x -1.9 scope    periscope head, axis y (turn it
-//        to watch the player);  enter: point over the shaft supplyDrop()         smoke    point: red smoke emitter;
-//        crate: the gold crate (its lid is parts.lid, as in crate()) portal(kind)         dark     the black opening
-//        (fade target);  enter: point in front of it. "camp-well" is well(). bunkerRoom()         mag | pack | heart |
-//        neon   the four upgrade fixtures: hidden Groups, set .visible when bought bulbs    the string lights (one
-//        emissive node: flicker by scale or visibility) bell     the fence's counter bell (ding: scale pulse);  glass:
-//        the mirror pane (swap in a reflective material if wanted);  slot0..8: trophy positions on the shelf counter /
-//        read / stand / climb / sal / spawn: points for prompts and actors workbench_light / desk_light / ladder_light
-//        / string_light0..7: points for PointLights
+//   crate(tier)          lid      hinge on the back top edge, axis x. Closed rotation.x = 0, open = CRATE_LID_OPEN
+//                                 (-1.9)
+//                        glint    (gold only) point above the treasure for a sparkle
+//   container(type)      lid      typed loot containers (weapon | food | ammo | parts | medical): hinge on the back top
+//                                 edge, axis x, same as crate(): closed 0, open = CRATE_LID_OPEN. The contents only
+//                                 show once the lid is up.  mark: point above the lid for the interaction marker /
+//                                 label
+//   boomerang()          body     the thrown banana boomerang (lit). It lies flat, origin on its centroid: spin
+//                                 rotation.y
+//                        core     the strip down the middle of both faces, on the shared emissive material: give it
+//                                 your own unlit yellow-white material (intensity 3-6) to light it
+//   campfire()           flame    emissive flame, origin in the log pile: scale / flicker it.  light: point for a
+//                                 PointLight
+//   lantern(post?)       light    point inside the glass for a PointLight
+//   gate()               leaf     hinge on the -x post, axis y. Closed 0, open = rotation.y -1.5
+//   watchtower()         flag     red rag, pivot on its pole (wobble rotation.y);  crate: point on the deck for the key
+//                                 crate (y = 3.07);  lookout: point where a bandit stands
+//   well()               bucket   hangs from the windlass (bob position.y);  dark: the black bottom of the shaft (fade
+//                                 target);  drop: point at the bottom
+//   wallSection(kind, { breakable: true })
+//                        intact   the whole breakable wall, one Object3D (hide it on break)
+//                        debris   hidden Group of chunk_<i>_<module> meshes, each with its origin on the chunk
+//                                 centroid, posed exactly where it sat in the wall. On break: show, give each chunk a
+//                                 velocity along (chunk.position - hit) with some up, gravity and spin, then fade or
+//                                 leave on the ground
+//                        remains  hidden Group: the stumps / low rubble left standing (show on break, and at load for
+//                                 walls already opened in an earlier raid)
+//                        The warm X is in the emissive material, so the mark reads the same in sun and in shade.
+//   door()               leaf     the vine door leaf (with its vines and glowing keyhole): hinge on the -x jamb, axis
+//                                 y. Closed 0, open = DOOR_OPEN (-1.6).  keyhole: point in front of the keyhole
+//   vault()              crate    point on the strongbox plinth;  light0 / light1: wall torches
+//   fusebox()            lever    pivot on its axle, axis x: up = 0, pulled = rotation.x 1.1;  spark: point at the
+//                                 crossed wires
+//   statue()             glint    point at the statue's shades
+//   ferry()              smoke    point on top of the funnel. (The stern is open: build the breakable boards with
+//                                 wallSection("hull", { length: 5, breakable: true }) on WALLS hull-boards.)
+//   bomber()             prop_l / prop_r   propellers, origin on the hub, spin axis x;  loot: point beside the fuselage
+//   vat()                puddle   the amber spill (a flat mesh at y 0.03, its own node so gameplay can scale or fade
+//                                 it); pour: point where the molasses leaves the tank
+//   falls()              water    the falling sheet, already on waterMaterial() (scroll / wobble it);  foam: point at
+//                                 the
+//                                 splash;  nook: point inside the hidden nook
+//   bottle()             note     point for the "read the note" prompt
+//   zipline(a, b)        handle   trolley + grip: move it from parts.a to parts.b (cable anchors, world space). The
+//                                 rider's root runs from parts.from to parts.to (ZIP_HANG below the cable).
+//                                 tower_start / end_land: points on the two platforms
+//   raft()               flag     pivot on the mast, axis y: yaw it into the wind / wobble.  board: point to stand on
+//   hatch()              lid      hinge at the back of the collar, axis x: closed 0, open = rotation.x -1.9
+//                        scope    periscope head, axis y (turn it to watch the player);  enter: point over the shaft
+//   supplyDrop()         smoke    point: red smoke emitter;  crate: the gold crate (its lid is parts.lid, as in
+//                                 crate())
+//   portal(kind)         dark     the black opening (fade target);  enter: point in front of it. "camp-well" is well().
+//   bunkerRoom()         mag | pack | heart | neon   the four upgrade fixtures: hidden Groups, set .visible when bought
+//                        bulbs    the string lights (one emissive node: flicker by scale or visibility)
+//                        bell     the fence's counter bell (ding: scale pulse);  glass: the mirror pane (swap in a
+//                                 reflective material if wanted);  slot0..8: trophy positions on the shelf
+//                        counter / read / stand / climb / sal / spawn: points for prompts and actors
+//                        workbench_light / desk_light / ladder_light / string_light0..7: points for PointLights
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { KitPiece, MatId, CrateTier } from "../contracts";

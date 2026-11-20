@@ -11,9 +11,10 @@
 //  - STRUCTURES (walls, towers, crates, cliffs, landmarks) are never cut: Duckov leaves them whole and draws the
 //    hidden hero as a stippled silhouette (render/silhouette.ts). Their aObj reach is stored negative.
 //  - ATTACKER CAPSULES (ours, G1.5 council fix round, track C; no Duckov counterpart found in the footage): every kit
-//    material dithers away where it covers a projected capsule round an enemy that is attacking, nearer the camera than
-//    the actor there. Margin 16 px at 1080p, fading in and out over 0.12 s. The hero's own two capsules are no longer
-//    cut out of the world (they read as a hero-shaped hole, 05_behind_wall); enemy bodies still dither over them.
+//    material dithers away where it covers a projected capsule round an enemy that is attacking, nearer the camera
+//    than the actor there. Margin 16 px at 1080p, fading in and out over 0.12 s. The hero's own two capsules are no
+//    longer cut out of the world (they read as a hero-shaped hole, 05_behind_wall); enemy bodies still dither over
+//    them.
 //  - HOW: an opaque ORDERED 4x4 dither with Duckov's matrix (16 coverage levels): surviving pixels stay fully opaque
 //    and normally shaded. No translucency; the shadow pass and collision are untouched (a cut tree keeps its shadow).
 import * as THREE from "three";

@@ -1,12 +1,13 @@
 // npm run sim, part two: the Progression v0.2 economy (LORE.md "bananas are power"). Run from loot/sim.ts with the
 // demo raid results it already rolled. Gates (each prints a line and throws on FAIL):
 //   Net worth   a good first hour (10 raids, the jobs, the first factory line) reaches Manager and not Senior Manager;
-//   a poor one (low hauls, 3 bonk-outs, 3 jobs) reaches Associate and not Manager Factory     zero raiding makes zero;
-//   a finite stash runs dry and then makes zero; a raid's value-add is capped (tier 3, unstaffed: <= 35% of a median
-//   hatch raid; the staffing ceiling: <= 45%) Market      today's prices average near base; holding for the best of the
-//   next three raids gains little Gambling    Double or Nothing returns < 1 per banana staked (a sink) but only
-//   slightly; betting can't farm net worth Lockboxes   the printed odds are what the roll does; the average prize is
-//   worth 1.15-1.6x the fee
+//               a poor one (low hauls, 3 bonk-outs, 3 jobs) reaches Associate and not Manager
+//   Factory     zero raiding makes zero; a finite stash runs dry and then makes zero; a raid's value-add is capped
+//               (tier 3, unstaffed: <= 35% of a median hatch raid; the staffing ceiling: <= 45%)
+//   Market      today's prices average near base; holding for the best of the next three raids gains little
+//   Gambling    Double or Nothing returns < 1 per banana staked (a sink) but only slightly; betting can't farm net
+//               worth
+//   Lockboxes   the printed odds are what the roll does; the average prize is worth 1.15-1.6x the fee
 import type { SaveV1 } from "../contracts";
 import { migrate } from "../core/save";
 import { TITLES, titleIndex, titleName } from "../core/networth";

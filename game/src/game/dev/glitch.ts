@@ -1,14 +1,16 @@
 // Glitch hunt (G1.5-12; Moo: "no glitching for assets and stuff"). Loaded only with ?glitch=1 (main.ts), after the
 // raid world is built with dress.ts's piece recorder on. run() tests the built world in code and returns findings:
 //   ground   props whose bottom floats (> 0.06 u) or is buried (> 0.25 u) against the rendered ground or a floor
-//   overlap  static meshes inside each other's solid volume, scatter inside buildings, on roads, in doorways zfight
-//   coplanar overlapping faces: inside each GLB, between placed pieces, floors and decals vs the terrain mesh collider
-//   invisible walls (collider perimeter with no mesh near it) and walk-into meshes (mesh far outside colliders) door
-//   open leaves through walls or props, gaps round closed leaves socket   crates, spawns and marks inside colliders or
-//   out of reach; enemy patrol rings in walls; stranded nav pockets coast    walkable sea (open cells you can stand on
-//   under more than ankle-deep sea or river) and dry holes (ground under the sea's level along the coast with no water
-//   drawn over it: the sea bed showing) tools/glitchcheck.mjs drives it in the built preview and writes the report.
-//   Everything here is read-only.
+//   overlap  static meshes inside each other's solid volume, scatter inside buildings, on roads, in doorways
+//   zfight   coplanar overlapping faces: inside each GLB, between placed pieces, floors and decals vs the terrain mesh
+//   collider invisible walls (collider perimeter with no mesh near it) and walk-into meshes (mesh far outside
+//   colliders)
+//   door     open leaves through walls or props, gaps round closed leaves
+//   socket   crates, spawns and marks inside colliders or out of reach; enemy patrol rings in walls; stranded nav
+//            pockets
+//   coast    walkable sea (open cells you can stand on under more than ankle-deep sea or river) and dry holes (ground
+//            under the sea's level along the coast with no water drawn over it: the sea bed showing)
+// tools/glitchcheck.mjs drives it in the built preview and writes the report. Everything here is read-only.
 import * as THREE from "three";
 import { pieceRec, type PieceOwner } from "../world/dress";
 import { groundHeight, meshHeight, meshHeightMax, terrainHeight, seaAt, SEA_Y } from "../world/terrain";

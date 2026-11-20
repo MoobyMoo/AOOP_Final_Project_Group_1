@@ -2,14 +2,17 @@
 //   node tools/g15/council.mjs <outdir> [part,...]     BASE=http://127.0.0.1:5358 (never 5318 or 5340)
 // parts: areas combat ui vault creator
 //   areas   every demo area: the hero teleported to a walkable spot, enemies frozen where they stand (wakeAt), fauna
-//   live combat  an armed wild monkey firing (tracer), the Hired Guns pair moving on you, the pirate landing, a boar
-//   charge, the boss fight with escorts, a headshot crit (marker + number), reload ring and bar, dash ghosts, a long
-//   gun ui      raid HUD (two guns, quick slots, tracker), Tab, loot mid-search, settings, ?tune, M map
-//   surface/pins/underground, the minimap vault   empty, built up, build mode, the Banana Express board creator the
-//   character creator on a brand-new save, and turned by a drag Setup (teleports, freezing, hand-outs) goes through the
-//   ?dev hooks; keys and the mouse are real. Slow motion (?ts=) only where a fast event (a tracer, a crit number, a
-//   dash) would otherwise fall between two screenshots. Writes <outdir>/<name>.png and <outdir>/log[_parts].json
-//   (states and positions behind each frame).
+//           live
+//   combat  an armed wild monkey firing (tracer), the Hired Guns pair moving on you, the pirate landing, a boar charge,
+//           the boss fight with escorts, a headshot crit (marker + number), reload ring and bar, dash ghosts, a long
+//           gun
+//   ui      raid HUD (two guns, quick slots, tracker), Tab, loot mid-search, settings, ?tune, M map
+//           surface/pins/underground, the minimap
+//   vault   empty, built up, build mode, the Banana Express board
+//   creator the character creator on a brand-new save, and turned by a drag
+// Setup (teleports, freezing, hand-outs) goes through the ?dev hooks; keys and the mouse are real. Slow motion (?ts=)
+// only where a fast event (a tracer, a crit number, a dash) would otherwise fall between two screenshots.
+// Writes <outdir>/<name>.png and <outdir>/log[_parts].json (states and positions behind each frame).
 import { chromium } from "playwright-core";
 import fs from "node:fs";
 const [OUT = "/tmp/bv-g15/shots", onlyArg = ""] = process.argv.slice(2);

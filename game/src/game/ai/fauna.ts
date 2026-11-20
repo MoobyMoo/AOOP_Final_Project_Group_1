@@ -7,12 +7,12 @@
 //    searchable body (loot/bodies.ts, the shared loot screen) all work unchanged: boars graze in the plantation fields
 //    and on the jungle edge, neutral until you come close or hit one, then charge after a telegraph (the "!" cue, a
 //    pawing windup); crocs lurk in the mangrove water and ambush you at the water's edge, bite once and sink back.
-//    Their calm states are named like the monkeys' ("patrol", "return") so the HUD's health bars, threat arrows and the
-//    combat music only react once an animal is actually coming for you (windup, charge, bite). Enemies and animals
-//    ignore each other (the simple option the brief offers): the monkeys' perception only ever looks at you. Animals
-//    hear through makeNoise (combat.ts calls faunaHear) and see you by distance. Models: Fable's rigged fauna_<id>
-//    nodes in public/models/fauna.glb when the file is there (cloned with their skeletons, clips matched by name), else
-//    clean code-built stand-ins (a few lit shapes per animal).
+// Their calm states are named like the monkeys' ("patrol", "return") so the HUD's health bars, threat arrows and the
+// combat music only react once an animal is actually coming for you (windup, charge, bite).
+// Enemies and animals ignore each other (the simple option the brief offers): the monkeys' perception only ever looks
+// at you. Animals hear through makeNoise (combat.ts calls faunaHear) and see you by distance.
+// Models: Fable's rigged fauna_<id> nodes in public/models/fauna.glb when the file is there (cloned with their
+// skeletons, clips matched by name), else clean code-built stand-ins (a few lit shapes per animal).
 import * as THREE from "three";
 import { own } from "../loot/instances"; // settlement: every item is an owned instance
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
