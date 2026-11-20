@@ -31,7 +31,7 @@ import { supplyDropIn, supplyDropArea } from "../world/interact";
 import { npcRig, RADIO_TOASTS } from "./npcs";
 import { keeperCampModel, cellarModel, KEEPER_DECK_R } from "./props";
 import { esc, logRadio, noteTagHtml, trackerHtml } from "./dialogue";
-import { jobLogHtml, notesLogHtml } from "./joblog";
+import { addJobLogRefresh, jobLogHtml, notesLogHtml } from "./joblog";
 import { guide } from "./guidance";
 import { markOf } from "./marks";
 import { questArea } from "./quest-areas";
@@ -327,6 +327,9 @@ export function initStoryRaid() {
   // the menu bar's Jobs and Notes pages in a raid (ui/menubar.ts)
   menuPages.jobs = () => jobLogHtml(G.save, { items: me.pack, pack: me.pack, ctx: raidCtx() });
   menuPages.notes = () => notesLogHtml(G.save);
+  addJobLogRefresh(() => {
+    if (G.scene === "raid") refreshPage();
+  });
   // E or Esc closes the Keeper's panel (capture: the settings plate must not open on the same Esc)
   addEventListener(
     "keydown",

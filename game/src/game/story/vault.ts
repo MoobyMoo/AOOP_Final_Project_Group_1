@@ -25,7 +25,7 @@ const npcFace = (id: NpcId) => {
   return img ? `<img src="${img}" alt="">` : "";
 };
 import { dialogueHtml, esc } from "./dialogue";
-import { jobLogHtml, joblogHooks, notesLogHtml } from "./joblog";
+import { addJobLogRefresh, jobLogHtml, notesLogHtml } from "./joblog";
 import { menuOpened, menuHooks, openPage } from "../ui/menubar";
 import { registerPadClose } from "../ui/menunav";
 import type { Station } from "../home/bunker-state";
@@ -403,10 +403,10 @@ export function initVaultStory() {
   // the tutorial ended or was skipped: Barney goes back to his armchair
   addEventListener("bv:tutorial", () => vs.api?.refresh());
   addEventListener("bv:tutorial-end", () => vs.api?.refresh());
-  joblogHooks.refresh = () => {
+  addJobLogRefresh(() => {
     const el = document.querySelector<HTMLElement>(".panel.qlog");
     if (G.scene === "bunker" && el) openQuestLog((el.dataset.part as "jobs" | "notes") ?? "jobs");
-  };
+  });
   menuHooks.page = (t) => {
     if (G.scene === "raid") openPage(t);
     else openQuestLog(t);
