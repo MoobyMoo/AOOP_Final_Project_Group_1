@@ -13,20 +13,9 @@ import { countItems } from "./loot/stacks";
 import { unlockAudio, sfx, stepOn, gunShot, factoryHum, gunReload, sfxAt } from "./core/audio";
 import { musicTick, setMusic, sting, musicState } from "./core/music";
 import { interpSnap, interpApply, interpRestore } from "./core/interp";
-import {
-  startRaid,
-  stepRaid,
-  renderRaid,
-  buildRaidWorld,
-  raidScene,
-  quitRaid,
-  lastSpawn,
-  type RaidResult,
-} from "./core/raid";
+import { startRaid, stepRaid, renderRaid, buildRaidWorld, raidScene, quitRaid, type RaidResult } from "./core/raid";
 import { settleDeploy, cancelDeploy, type DeployRequest } from "./core/deployment";
 import { hideCurtain } from "./home/dispatch";
-import { exitStatus } from "./world/props";
-import { exits } from "./world/props-live";
 import { initSettings, pauseNav, settingsOpen } from "./ui/settings";
 import { perf } from "./core/perf";
 import { cullStats, checkFrozen } from "./render/cull";
@@ -37,22 +26,10 @@ import { bindHud } from "./ui/hudport";
 import { canPauseWorld } from "./core/session";
 import { readCommands, setCommandSource, localPlayer } from "./core/players";
 import { installToolHandles, legacyG } from "./dev/legacy-g";
-import { los, areaAt, placeAt, setGate } from "./world/grid";
-import { clearance, collide } from "./world/grid-collide";
-import { lintReport } from "./world/grid-lint";
-import { exactReach, areaStats } from "./world/grid-reach";
-import { path, pathLength } from "./world/grid-path";
-import { walkable, gates } from "./world/grid-core";
-import { worldStats, countVisible, scattered } from "./world/world";
-import { blockoutSvg } from "./world/map/dump";
 import { preloadNature } from "./world/kit_nature";
-import { preloadHouse, houseFootprints } from "./world/buildings";
-import { houses } from "./world/buildings-live";
+import { preloadHouse } from "./world/buildings";
 import { preloadGroundItems } from "./loot/ground";
-import { faunaStats, faunaList } from "./ai/fauna";
 import { preloadFauna } from "./ai/fauna-model";
-import { groundHeight } from "./world/terrain-height";
-import { CONTAINER_SOCKETS } from "./world/map/grove";
 import { enterBunker, stepBunker, leaveBunker, homeApi, initBunkerKeys } from "./home/bunker";
 import { renderBunker } from "./home/vault-walk";
 import { bunkerScene } from "./home/bunker-state";
@@ -61,8 +38,6 @@ import { buildMapShots, toggleMap, mapOpen, initMapView } from "./ui/mapview";
 import { toggleMinimap } from "./ui/minimap";
 import { menuPageOpen } from "./ui/menubar";
 import { initRaidLoot } from "./loot/raidloot";
-import { dropItem } from "./loot/loot-search";
-import { placeItem } from "./loot/crates";
 import { payoutSlip } from "./ui/payout";
 import { padMenus } from "./ui/menunav";
 import { createRig, preloadCharacters, RIG_TUNE } from "./actors/rig";
@@ -70,23 +45,13 @@ import { createKingpin } from "./combat/kingpin";
 import { createGunFx } from "./combat/gunfx";
 import { createGunView, gunPickupModel, preloadGunModels } from "./combat/gunmodels";
 import { groundHooks } from "./loot/ground-models";
-import { levelHooks } from "./dev/levelhooks";
 import { GUNS } from "./combat/guns";
 import { EMPTY_GUN } from "./loot/attachments";
 import { own } from "./loot/instances";
 import { arsenalHooks } from "./combat/arsenal";
 import { botTick, setBot } from "./core/botdrive";
-import { bossFights } from "./ai/bossfight";
-import { bossDebug } from "./ai/bossfight-show";
-import { BOSS, inAttackArea } from "./ai/boss";
-import { headCenter } from "./combat/headshot";
-import type { Enemy } from "./core/state";
-import { puddleList } from "./world/hazards";
 import { createBot } from "./core/bot";
 import { hud } from "./ui/hud";
-import { canBeAt, shipDist } from "./actors/swim";
-import { heroSwim } from "./actors/hero-water";
-import { tintNow } from "./actors/swimfx";
 import { setRaidDestination, storyRaidEnd, storyPanelOpen, initStoryRaid } from "./story/raid";
 import { playIntro, introRunning } from "./story/intro";
 import { qs, skipTutorial } from "./core/quests";
@@ -104,6 +69,7 @@ import { initJobLog } from "./story/joblog";
 import { initPlayer } from "./actors/player";
 import { initVaultStory } from "./story/vault";
 import { initBaseBuild } from "./home/basebuild";
+import { installGameHandle } from "./dev/game-handle"; // last, so every module main.ts imports itself keeps its load slot
 
 const QS = new URLSearchParams(location.search);
 
@@ -425,80 +391,7 @@ function neutral() {
   i.move = { x: 0, z: 0 };
   i.fire = i.firePressed = i.melee = i.roll = i.interact = i.reload = i.heal = false;
 }
-(window as unknown as { __g: unknown }).__g = {
-  G: legacyG(),
-  path,
-  walkable,
-  los,
-  collide,
-  home: homeApi,
-  info: () => ({ calls: G.stage.renderer.info.render.calls, tris: G.stage.renderer.info.render.triangles }),
-  // map v3 checks: lint report, world build stats, objects in the current frame (G1-21), teleport, gates
-  level: levelHooks,
-  lint: lintReport,
-  exactReach,
-  clearance,
-  sockets: CONTAINER_SOCKETS,
-  fauna: faunaStats,
-  faunaList,
-  areas: () => areaStats(houseFootprints()),
-  areaAt,
-  placeAt,
-  feet: () => houseFootprints(),
-  loot: { dropItem, placeItem },
-  world: () => worldStats,
-  density: () =>
-    countVisible(G.stage.camera, [
-      ...G.crates,
-      ...G.enemies.filter((e) => !e.down).map((e) => ({ x: e.p.x, z: e.p.z })),
-    ]),
-  tp: (x: number, z: number) => {
-    localPlayer().pp.set(x, groundHeight(x, z), z);
-    localPlayer().vel.set(0, 0, 0);
-  },
-  gates,
-  setGate,
-  pathLength,
-  houses,
-  svg: () => blockoutSvg(scattered),
-  exits: () => exits.map((e) => ({ id: e.id, x: e.x, z: e.z, ...exitStatus(e) })),
-  spawn: () => lastSpawn,
-  // the sea (tools/swimtest.mjs): where the hero is in the water and what it is doing to him
-  canBe: (x: number, z: number) => canBeAt(x, z, G.bot),
-  swim: () => ({
-    ship: shipDist(localPlayer().pp.x, localPlayer().pp.z),
-    state: heroSwim.state,
-    depth: heroSwim.depth,
-    out: heroSwim.out,
-    drowning: heroSwim.drowning,
-    hinted: heroSwim.hinted,
-    lost: heroSwim.lost,
-    stamina: localPlayer().stamina,
-    hp: localPlayer().hp,
-    alive: localPlayer().alive,
-    gun: localPlayer().gun.root.visible,
-    mag: localPlayer().mag,
-    sprinting: localPlayer().sprinting,
-    x: localPlayer().pp.x,
-    z: localPlayer().pp.z,
-    y: localPlayer().pp.y,
-    tint: tintNow(),
-  }),
-  // the boss fight (tools/bossfight.mjs fixtures and captures): what is on screen, the puddles, a scripted controller
-  boss: bossDebug,
-  bossBrain: () => [...bossFights()][0] ?? null,
-  head: devHead,
-  bossConst: BOSS,
-  bossArea: inAttackArea,
-  puddles: puddleList,
-  setBot,
-};
-/** where a head is (dev hook for the boss fixtures: they aim there) */
-function devHead(e: Enemy) {
-  const v = new THREE.Vector3();
-  headCenter(e, v);
-  return { x: v.x, y: v.y, z: v.z };
-}
+installGameHandle();
 
 /** the arrival plays once per save: after the creator on a new save (story/intro.ts); ?intro replays it for captures */
 /** a new player: the arrival, then Uncle Barney's tutorial starts in the vault (story/tutorial.ts). ?notutorial skips
