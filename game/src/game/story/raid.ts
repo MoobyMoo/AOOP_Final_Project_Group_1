@@ -44,6 +44,7 @@ import { guide, questGuide, type GuideCtx } from "./guidance";
 import { markOf, poseMark } from "./marks";
 import { questArea } from "./quest-areas";
 import { mountDialogue } from "./typewriter";
+import { mountScrollCues } from "../ui/scrollcue";
 import { menuPages, refreshPage } from "../ui/menubar";
 import { toggleMap } from "../ui/mapview";
 import { registerPadClose } from "../ui/menunav";
@@ -301,6 +302,7 @@ function openKeeper(lines?: string[]) {
   document.getElementById("ui")!.appendChild(panel);
   panel.querySelectorAll<HTMLButtonElement>("button[data-a]").forEach((b) => (b.onclick = () => keeperAct(b.dataset.a!)));
   mountDialogue(panel);
+  mountScrollCues(panel);
   if (!lines) sfx("ui");
 }
 function closePanel(sound = true) { if (!panel) return; panel.remove(); panel = null; if (sound) sfx("ui"); }

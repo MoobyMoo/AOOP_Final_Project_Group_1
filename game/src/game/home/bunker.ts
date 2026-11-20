@@ -14,6 +14,7 @@ import { prefs } from "../core/prefs";
 import { bindsTo } from "../core/bindings";
 import { clearCapsules } from "../render/cutout";
 import { heroSilhouette } from "../core/seethrough";
+import { mountScrollCues } from "../ui/scrollcue";
 import { restoreSky } from "../world/buildings";
 import { SUN, BOUNCE } from "../render/stage";
 import { blob, dynamicDecals, setDecalSurface } from "../world/decals";
@@ -263,6 +264,7 @@ function showPanel(html: string, cls = "") {
   panel.querySelectorAll<HTMLButtonElement>("button[data-a]").forEach((b) => b.onclick = () => act(b.dataset.a!));
   panel.querySelectorAll<HTMLButtonElement>("button[data-close]").forEach((b) => b.onclick = () => { closePanel(); sfx("ui"); });
   mountDialogue(panel); // the giver's lines, a page at a time (story/typewriter.ts)
+  mountScrollCues(panel); // a side panel taller than the screen says it scrolls (ui/scrollcue.ts)
 }
 function closePanel() { const part = panel?.classList.contains("qlog") ? (panel.dataset.part as "jobs" | "notes" | undefined) ?? "jobs" : null; panel?.remove(); panel = null; closeLoot(); if (part) menuClosed(part); }
 function openBuildMode() {

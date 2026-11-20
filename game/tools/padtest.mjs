@@ -249,6 +249,17 @@ const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: `${SHOTS
   log(!/Take the job/.test(below) && await G(p, () => document.activeElement?.dataset?.a === "q:accept:sal_payroll"),
     "the d-pad moves off it and back", below.slice(0, 30));
   await shot(p, "pad-talk");
+  // the lead's phase-2 review: Sal's panel ran off its bottom. Down past the last button scrolls the rest into view
+  const side = () => G(p, () => {
+    const s = document.querySelector(".panel.npc .talk-side");
+    return { end: s.scrollTop + s.clientHeight >= s.scrollHeight - 2, cue: s.classList.contains("cue") };
+  });
+  for (let k = 0; k < 30 && !(await side()).end; k++) await tap(p, 13);
+  const end = await side();
+  log(end.end && !end.cue, "the d-pad reaches the end of Sal's panel, and the scroll cue goes", JSON.stringify(end));
+  for (let k = 0; k < 30 && !(await G(p, () => document.activeElement?.dataset?.a === "q:accept:sal_payroll")); k++) {
+    await tap(p, 12);
+  }
   await tap(p, 0);
   log(await until(p, () => window.__G.save.quests.active.includes("sal_payroll"), null, 1500), "A takes the job");
   await tap(p, 1);

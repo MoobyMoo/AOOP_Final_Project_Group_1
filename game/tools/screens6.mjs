@@ -240,6 +240,21 @@ const AUDIT = async (world) => {
   }
   return out;
 };
+/** the lead's phase-2 review: Sal's side panel was cut off mid-line with no cue. Either it all fits, or the cue shows
+ *  at the top and goes once scrolled to the end */
+const SIDE_CUE = async () => {
+  const s = document.querySelector(".talk-side");
+  const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const shown = () => s.classList.contains("cue") && Number(getComputedStyle(s, "::after").opacity) > 0.5;
+  const fits = s.scrollHeight <= s.clientHeight + 1;
+  const top = shown();
+  s.scrollTop = s.scrollHeight;
+  await frame();
+  const end = shown();
+  s.scrollTop = 0;
+  await frame();
+  return { fits, top, end, over: s.scrollHeight - s.clientHeight };
+};
 async function worldShot(p) {
   await G(p, () => { const s = document.createElement("style"); s.id = "bv-noui";
     s.textContent = "#ui,.lv,.mb3,.mb3-page,.floater,.dmgnum,.hitmark,.mm3,.tip3{visibility:hidden!important}"; document.head.appendChild(s); });
@@ -277,6 +292,11 @@ for (const [w, h, tag] of SIZES) {
       log(!lay.missing.length && !lay.off.length && !lay.hits.length, `${tag} ${name}: on screen, nothing overlapping`,
         JSON.stringify(lay));
       if (SHOTS) await p.screenshot({ path: `${SHOTS}/${tag}-${name}.jpg`, type: "jpeg", quality: 86 });
+      if (name === "talk") {
+        const cue = await G(p, SIDE_CUE);
+        log(cue.fits || (cue.top && !cue.end), `${tag} talk: Sal's panel fits, or shows it scrolls until its end`,
+          JSON.stringify(cue));
+      }
       log(!errs.length, `${tag} ${name}: no console errors`, errs.join(" | "));
     } catch (e) {
       log(false, `${tag} ${name}: scene ran`, String(e).split("\n")[0]);

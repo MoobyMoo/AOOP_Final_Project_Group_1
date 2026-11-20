@@ -17,6 +17,8 @@ import { nearestInDirection, type Dir } from "./spatialnav";
 const closers: { sel: string; close: () => void }[] = [];
 export function registerPadClose(sel: string, close: () => void) { closers.push({ sel, close }); }
 
+/** how much of a panel one d-pad press past its last button scrolls: most of a page, keeping a line for context */
+const PAGE = 0.7;
 const FOCUSABLE = "button:not([disabled]), summary, [tabindex='0'], input, select";
 /** the screen the pad drives right now, and how to close it */
 function screen(): { root: HTMLElement; close: () => void } | null {
@@ -36,10 +38,25 @@ function step(root: HTMLElement, dir: Dir) {
   const cur = document.activeElement instanceof HTMLElement && root.contains(document.activeElement)
     ? document.activeElement : null;
   const next = cur ? nearestInDirection(cur, dir, list) : list[0];
-  if (!next) return;
+  if (!next) {
+    // past the last button: a panel with words below it (Sal's book, ui/scrollcue.ts) scrolls the rest into view
+    if (cur && (dir === "up" || dir === "down")) pageScroll(cur, root, dir === "down" ? 1 : -1);
+    return;
+  }
   next.focus({ preventScroll: true });
   next.scrollIntoView({ block: "nearest" });
   sfx("ui", 0.4);
+}
+/** scroll the scrolling box that holds el by most of a page, if it has more that way */
+function pageScroll(el: HTMLElement, root: HTMLElement, sign: 1 | -1) {
+  for (let e: HTMLElement | null = el; e && root.contains(e); e = e.parentElement) {
+    if (e.scrollHeight <= e.clientHeight + 1 || !/auto|scroll/.test(getComputedStyle(e).overflowY)) continue;
+    const room = sign > 0 ? e.scrollHeight - e.clientHeight - e.scrollTop : e.scrollTop;
+    if (room < 1) return;
+    e.scrollBy({ top: sign * e.clientHeight * PAGE });
+    sfx("ui", 0.4);
+    return;
+  }
 }
 /** true when a menu screen took the pad this step */
 export function padMenus(n: PadNav): boolean {
