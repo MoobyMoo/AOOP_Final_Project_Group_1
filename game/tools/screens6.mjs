@@ -256,12 +256,16 @@ const SIDE_CUE = async () => {
   return { fits, top, end, over: s.scrollHeight - s.clientHeight };
 };
 async function worldShot(p) {
+  const card = await G(p, () => !!document.querySelector(".lv-tagwrap .lv-card"));
   await G(p, () => { const s = document.createElement("style"); s.id = "bv-noui";
     s.textContent = "#ui,.lv,.mb3,.mb3-page,.floater,.dmgnum,.hitmark,.mm3,.tip3{visibility:hidden!important}"; document.head.appendChild(s); });
   await p.waitForTimeout(80);
   const png = await p.screenshot({ type: "png" });
   await G(p, () => document.getElementById("bv-noui")?.remove());
   await p.waitForTimeout(80);
+  // hiding the UI under the cursor drops a hovered item's card until the browser hit-tests again: wait for it, or the
+  // layout check that follows misses the card (seen at 1080 loot under load)
+  if (card) await until(p, () => !!document.querySelector(".lv-tagwrap .lv-card"), null, 3000);
   return "data:image/png;base64," + png.toString("base64");
 }
 
