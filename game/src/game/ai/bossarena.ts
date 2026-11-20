@@ -5,7 +5,8 @@
 import * as THREE from "three";
 import { G, V, flat, type Enemy } from "../core/state";
 import { BOSS, type BossPoint } from "./bossdata";
-import { block, unblock, type Blocker } from "../world/grid";
+import { block, unblock } from "../world/grid";
+import { type Blocker } from "../world/grid-core";
 import { CRATE_RULES, placeCrate } from "./bossyard";
 import { standHeight } from "../world/terrain";
 import { BOSS_PROPS } from "../world/map/grove";

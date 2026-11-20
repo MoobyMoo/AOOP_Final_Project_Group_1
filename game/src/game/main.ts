@@ -36,21 +36,12 @@ import { bindHud } from "./ui/hudport";
 import { canPauseWorld } from "./core/session";
 import { readCommands, setCommandSource } from "./core/players";
 import { installToolHandles, legacyG } from "./dev/legacy-g";
-import {
-  path,
-  walkable,
-  los,
-  lintReport,
-  exactReach,
-  clearance,
-  areaStats,
-  areaAt,
-  placeAt,
-  gates,
-  setGate,
-  pathLength,
-  collide,
-} from "./world/grid";
+import { los, areaAt, placeAt, setGate } from "./world/grid";
+import { clearance, collide } from "./world/grid-collide";
+import { lintReport } from "./world/grid-lint";
+import { exactReach, areaStats } from "./world/grid-reach";
+import { path, pathLength } from "./world/grid-path";
+import { walkable, gates } from "./world/grid-core";
 import { worldStats, countVisible, scattered } from "./world/world";
 import { blockoutSvg } from "./world/map/dump";
 import { preloadNature } from "./world/kit_nature";
@@ -60,9 +51,11 @@ import { preloadFauna, faunaStats, faunaList } from "./ai/fauna";
 import { groundHeight } from "./world/terrain";
 import { houses, houseFootprints } from "./world/buildings";
 import { CONTAINER_SOCKETS } from "./world/map/grove";
-import { enterBunker, stepBunker, renderBunker, leaveBunker, bunkerScene, homeApi } from "./home/bunker";
+import { enterBunker, stepBunker, renderBunker, leaveBunker, homeApi } from "./home/bunker";
+import { bunkerScene } from "./home/bunker-state";
 import { openCreator, renderCreator } from "./ui/creator";
-import { buildMapShots, toggleMap, mapOpen, toggleMinimap } from "./ui/mapview";
+import { buildMapShots, toggleMap, mapOpen } from "./ui/mapview";
+import { toggleMinimap } from "./ui/minimap";
 import { menuPageOpen } from "./ui/menubar";
 import { dropItem, placeItem } from "./loot/raidloot";
 import { payoutSlip } from "./ui/payout";

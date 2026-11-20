@@ -36,7 +36,8 @@ import { payQuest } from "../core/settlement";
 import { STORY_SOCKETS, inDemo } from "../world/map/grove";
 import { CLEARINGS } from "../world/layout";
 import { itemType, own } from "../loot/instances";
-import { itemDef, mulberry32 } from "../loot/tables";
+import { mulberry32 } from "../loot/tables";
+import { itemDef } from "../loot/items";
 import { placeItem, giveItem, sortPack } from "../loot/raidloot";
 import { createSearch } from "../loot/search";
 import { block, zoneAt } from "../world/grid";
@@ -64,7 +65,7 @@ import { tutorialRaidStart, tutorialRaidStep, tutorialRaidEnd } from "./tutorial
 import { spawned, wanted } from "./raid-items";
 import { BOTTLE_NOTES } from "../loot/storyitems";
 import { BOSS_ENCOUNTER } from "../world/map/boss-encounter";
-import { walkable } from "../world/grid";
+import { walkable } from "../world/grid-core";
 import { NOTES, CACHE_LABEL, READS_AS } from "../loot/storyitems";
 import { extraMarks } from "../ui/mapdata";
 import { crate as crateKit } from "../world/kit_build";

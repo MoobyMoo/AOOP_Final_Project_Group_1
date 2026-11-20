@@ -11,7 +11,8 @@
 // too: a mover is a bonus or a dip, never the only buyer. npm run sim ("Market") checks the mean stays near 1 and that
 // waiting for a spike can't beat selling now by much.
 import type { SaveV1 } from "../contracts";
-import { ITEMS, itemDef, mulberry32 } from "./tables";
+import { mulberry32 } from "./tables";
+import { ITEMS, itemDef } from "./items";
 import { quantity } from "./stacks";
 import { itemType } from "./instances";
 import { econ } from "../core/wallet";

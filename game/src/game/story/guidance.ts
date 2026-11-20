@@ -35,7 +35,7 @@ import {
 import { ARRIVALS } from "../core/arrivals";
 import { destOf, destinationState, prereqMet } from "../core/deployment";
 import { matsRows, pinnedPlan } from "../home/facilities";
-import { itemDef } from "../loot/tables";
+import { itemDef } from "../loot/items";
 import { itemType } from "../loot/instances";
 import { READS_AS } from "../loot/storyitems";
 import {

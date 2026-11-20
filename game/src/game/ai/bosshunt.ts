@@ -5,7 +5,7 @@
 // off screen. Moo, 2026-11-20: "bosses should chase u down completely not stop!"
 import { PORTALS } from "../world/map/grove";
 import { UNDER_X } from "../world/map/outline";
-import { walkable } from "../world/grid";
+import { walkable } from "../world/grid-core";
 import type { BossPoint } from "./bossdata";
 
 type Mouth = { from: BossPoint; to: BossPoint };

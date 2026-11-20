@@ -7,7 +7,8 @@ import { PLACED, CRATES, SPAWNS, PORTALS, POI, ZIPLINES, SUPPLY_DROPS, START, WA
 import { BOUNDS, UNDER_X } from "./outline";
 import type { Biome } from "./types";
 import { collidersFor, pinVariant } from "./colliders";
-import { edgeDist, zoneAt, roadDist } from "../grid";
+import { zoneAt, roadDist } from "../grid";
+import { edgeDist } from "../grid-outline";
 import { fbm } from "../noise";
 import { mulberry32 } from "../../loot/tables";
 

@@ -11,7 +11,7 @@
 //   3. one pass over the baked pixels, bilinear in those two fields. The void behind is the blurred game (map.css).
 // The underground is a floor plan (blueprint() below): slate-cyan walls over dark teal rooms, unpowered rooms dark.
 // All of it runs once per level at load (mapbake.ts); nothing per frame.
-import { edgeDist, overDist } from "../world/grid";
+import { edgeDist, overDist } from "../world/grid-outline";
 import { SHELF } from "../world/terrain";
 import { LAND, UNDER_X } from "../world/map/outline";
 import { type Pt, type EdgeKind } from "../world/map/types";

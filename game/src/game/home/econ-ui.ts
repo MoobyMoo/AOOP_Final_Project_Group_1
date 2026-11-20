@@ -15,7 +15,7 @@ import { save } from "../core/save";
 import { sfx } from "../core/audio";
 import { sting } from "../core/music";
 import { iconHtml } from "../ui/itemicon";
-import { itemDef } from "../loot/tables";
+import { itemDef } from "../loot/items";
 import { itemType } from "../loot/instances";
 import { TIERS, TIER_KEYS, tierQuality } from "../loot/tiers";
 import { TITLES, titleName } from "../core/networth";

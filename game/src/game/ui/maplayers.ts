@@ -6,7 +6,7 @@
 //   - canopy crowns: each broadleaf tree's foliage as a round faceted clump (dress.ts crowns), so woods read as forest
 //     mass with soft depth shading instead of scattered leaf cards.
 import * as THREE from "three";
-import { crowns } from "../world/dress";
+import { crowns } from "../world/dress-pieces";
 import { groundHeight } from "../world/terrain";
 import { ROADS } from "../world/map/road-paint";
 import { UNDER_X } from "../world/map/outline";

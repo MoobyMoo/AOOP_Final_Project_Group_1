@@ -13,7 +13,7 @@
 import type { SaveV1 } from "../contracts";
 import type { Settlement } from "../contracts";
 import { gunOf } from "../combat/guns";
-import { itemDef } from "../loot/tables";
+import { itemDef } from "../loot/items";
 import { unitKeys, extractUnits } from "../loot/stacks";
 import { marketPrice } from "../loot/market";
 import { credit, debit, econ, type GambleResult } from "./wallet";

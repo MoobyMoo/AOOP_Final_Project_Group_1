@@ -17,7 +17,8 @@ import { claimDelivery } from "../core/settlement";
 import { MARKET_POOL, marketRoll } from "./market";
 import { landed, winChance } from "../core/gamble";
 import { LOCKBOXES, prizeEV, rollPrize } from "./lockbox";
-import { itemDef, mulberry32 } from "./tables";
+import { mulberry32 } from "./tables";
+import { itemDef } from "./items";
 import { itemType, own } from "./instances";
 import { tierQuality } from "./tiers";
 

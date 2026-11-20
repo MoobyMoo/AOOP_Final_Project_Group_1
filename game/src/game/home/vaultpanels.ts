@@ -3,7 +3,7 @@
 // (the ui3 plate classes; vault.css for layout), data from home/facilities.ts and core/needs.ts. home/bunker.ts shows
 // them and handles their buttons (data-a).
 import type { SaveV1 } from "../contracts";
-import { itemDef } from "../loot/tables";
+import { itemDef } from "../loot/items";
 import { quantity } from "../loot/stacks";
 import {
   canLevel,

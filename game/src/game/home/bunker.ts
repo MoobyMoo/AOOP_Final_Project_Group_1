@@ -26,7 +26,8 @@ import { countItems, extractUnits, unitKeys } from "../loot/stacks";
 import * as THREE from "three";
 import { G, V } from "../core/state";
 import { own, randomId } from "../loot/instances";
-import { sfx, factoryHum, stopFactoryHums, type HumKind } from "../core/audio";
+import { sfx, factoryHum, stopFactoryHums } from "../core/audio";
+import { type HumKind } from "../core/audio-mix";
 import { createRig } from "../actors/rig";
 import { createKingpin, createGunFx } from "../combat/kingpin";
 import { commitSave, save } from "../core/save";
@@ -34,7 +35,8 @@ import { floatText, burst, initFx, updateFx, popIn, squash, tween, easeInOut } f
 import { U, CLOUD } from "../render/shading";
 import { PLAYER } from "../combat/weapons";
 import { iconHtml } from "../ui/itemicon";
-import { itemDef, PRICES as LOOT_PRICES } from "../loot/tables";
+import { PRICES as LOOT_PRICES } from "../loot/tables";
+import { itemDef } from "../loot/items";
 import { equipDef } from "../loot/equipment";
 import { sellEquip, repairAll } from "../loot/equipment-actions";
 import { repairBill } from "../ui/equipui";
@@ -62,7 +64,6 @@ import {
   recipesAt,
   repairFactor,
   togglePin,
-  type StationId,
   type FacilityId,
 } from "./facilities";
 import { keptLineHtml, levelRowHtml, marketPanelHtml, shelfPanelHtml } from "./vaultpanels";
@@ -90,11 +91,9 @@ import {
   showCurtain,
   POD_DOOR_OPEN,
   POD_GAUGE_REST,
-  type Pod,
-  type Board,
 } from "./dispatch";
 import { deploy, destOf, type DeployRequest } from "../core/deployment";
-import { arrived, arrivalPending, grantArrivals, markArrived, unlocked, wantedItems, type NpcId } from "../core/quests";
+import { arrived, arrivalPending, grantArrivals, markArrived, unlocked, wantedItems } from "../core/quests";
 import { menuClosed } from "../ui/menubar";
 import {
   initVault,
@@ -150,8 +149,7 @@ import { isLockerItem } from "../core/settlement";
 import { syncPlants, panelReady, playPanel, panelPlaying } from "../story/plants";
 import { gfx } from "../render/graphics";
 import { localPlayer } from "../core/players";
-
-export const bunkerScene = new THREE.Scene();
+import { Station, alcoveObjs, bunkerScene, objects, pp, room, stations, trophies, vel } from "./bunker-state";
 bunkerScene.background = new THREE.Color("#1d1a17");
 // prices from Sol's economy sim (loot/tables.ts PRICES; gate: a median first raid buys one upgrade, all three take 4
 // raids)
@@ -163,27 +161,7 @@ export const PRICES = {
   bandage: LOOT_PRICES.bandage,
   smoothie: LOOT_PRICES.smoothie,
 };
-/** a place you can press E at: a starter fixture or a built facility. rect = its footprint in world space */
-export type Station = {
-  id: StationId;
-  x: number;
-  z: number;
-  label: string;
-  rect: { x0: number; x1: number; z0: number; z1: number };
-  uid?: number;
-  npc?: NpcId;
-};
-export const stations: Station[] = [];
 
-// ---------------------------------------------------------------- the room and what stands in it
-let built = false,
-  pod: Pod | null = null,
-  board: Board | null = null;
-const objects = new Map<number, THREE.Object3D>(),
-  trophies = new THREE.Group();
-/** the stations of who has moved in, by alcove id (PROGRESSION.md section 2) */
-const alcoveObjs = new Map<string, THREE.Object3D>();
-let blocked = new Set<string>();
 const rectOf = (def: { w: number; d: number }, x: number, z: number, r: number) => {
   const c = centreOf(def, x, z, r),
     f = rotFoot(def.w, def.d, r);
@@ -195,18 +173,18 @@ function placeObj(o: THREE.Object3D, def: { w: number; d: number }, x: number, z
   o.rotation.y = (r * Math.PI) / 2;
 }
 export function buildRoom() {
-  if (built) return;
-  built = true;
+  if (room.built) return;
+  room.built = true;
   buildVault(bunkerScene);
   bunkerScene.add(trophies);
   for (const s of STARTERS) {
     let o: THREE.Object3D;
     if (s.id === "pod") {
-      pod = makePod();
-      o = pod.root;
+      room.pod = makePod();
+      o = room.pod.root;
     } else if (s.id === "board") {
-      board = makeBoard();
-      o = board.root;
+      room.board = makeBoard();
+      o = room.board.root;
     } else o = facilityModel(s.id);
     placeObj(o, s, s.x, s.z, s.r);
     o.userData.starter = true;
@@ -271,20 +249,16 @@ function sync() {
     const c = centreOf(d, it.x, it.z, it.r);
     stations.push({ id: d.station, x: c.x, z: c.z, label: d.label!, rect: rectOf(d, it.x, it.z, it.r), uid: it.uid });
   }
-  blocked = walkBlocked(G.save);
+  room.blocked = walkBlocked(G.save);
   refreshFixtures();
-  board?.refresh(G.save);
+  room.board?.refresh(G.save);
   // the cast (story/vault.ts): at their facilities, or free-standing with a talk station
   syncNpcs(bunkerScene, facObj, stations);
   // the story bible's vault plants (story/plants.ts): the panel, hooks, paper, rack
   syncPlants(bunkerScene, facObj, stations);
   contactShades();
 }
-// Contact shade under every station and starter (G1.5 council fix round, track C: the judges found the bench, the
-// generator and the desk feet weakly seated on the pale tiles, v03b/v03c). One soft decal per footprint, the same
-// tint-blend decals as the raid's (world/decals.ts): about 20% darker at the contact line, fading out 0.25 u past the
-// footprint. One mesh, rebuilt when the layout changes.
-let shades: THREE.Mesh | null = null;
+
 /** the vault's key and fill (G1.5 council track C: "a modest directional-to-fill contrast"; was 2.2 and 1.2-1.35, which
  *  lit the room evenly so stations sat flat on the tiles). ?vsun= and ?vfill= override */
 const VQ = new URLSearchParams(location.search),
@@ -292,12 +266,12 @@ const VQ = new URLSearchParams(location.search),
   VAULT_FILL = Number(VQ.get("vfill") ?? 1.0);
 const box = new THREE.Box3();
 function contactShades() {
-  shades?.removeFromParent();
-  shades?.geometry.dispose();
+  room.shades?.removeFromParent();
+  room.shades?.geometry.dispose();
   const list: THREE.Object3D[] = [...objects.values(), ...[...alcoveObjs.values()].filter((o) => o.parent)];
   for (const o of bunkerScene.children) if (o.userData.starter) list.push(o);
   setDecalSurface(() => 0);
-  shades = dynamicDecals(() => {
+  room.shades = dynamicDecals(() => {
     for (const o of list) {
       if (!o.visible) continue;
       box.setFromObject(o);
@@ -317,9 +291,9 @@ function contactShades() {
       });
     }
   });
-  if (shades) {
-    shades.name = "contactShades";
-    bunkerScene.add(shades);
+  if (room.shades) {
+    room.shades.name = "contactShades";
+    bunkerScene.add(room.shades);
   }
 }
 /** a station's scene object: an alcove's (someone moved in) or a built facility's */
@@ -395,30 +369,20 @@ function iconTex(icon: string) {
   return t;
 }
 
-// ---------------------------------------------------------------- the home visit
-let panel: HTMLDivElement | null = null,
-  onDeploy: (req: DeployRequest) => void = () => {},
-  onMirror: () => void = () => {};
-const pp = new THREE.Vector3(),
-  vel = new THREE.Vector3();
-let face = 0,
-  launching = false,
-  lift = 0,
-  squish = 1;
 export function enterBunker(deploy: (req: DeployRequest) => void, mirror: () => void, summary?: string) {
   const me = localPlayer();
   recoverSurvival(G.save.survival);
   me.useItem = null;
   save(G.save);
-  onDeploy = deploy;
-  onMirror = mirror;
-  launching = false;
-  lift = 0;
-  squish = 1;
+  room.onDeploy = deploy;
+  room.onMirror = mirror;
+  room.launching = false;
+  room.lift = 0;
+  room.squish = 1;
   buildRoom();
   initVault({ show: showPanel, close: closePanel, refresh: () => sync(), money });
   setExtras({ sal: () => wagerRowsHtml() + salShopHtml() });
-  trackT = 0;
+  room.trackT = 0;
   initEconUi({
     reopen: (id, uid) => {
       const st = stations.find((q) => q.id === id && (uid === undefined || q.uid === uid));
@@ -460,11 +424,11 @@ export function enterBunker(deploy: (req: DeployRequest) => void, mirror: () => 
   me.rig.root.scale.setScalar(1);
   pp.set(SPAWN.x, 0, SPAWN.z);
   vel.set(0, 0, 0);
-  face = 0;
+  room.face = 0;
   me.rig.root.position.copy(pp);
-  if (pod) {
-    pod.door.rotation.y = POD_DOOR_OPEN;
-    pod.gauge.rotation.z = POD_GAUGE_REST;
+  if (room.pod) {
+    room.pod.door.rotation.y = POD_DOOR_OPEN;
+    room.pod.gauge.rotation.z = POD_GAUGE_REST;
   }
   sync();
   drawHud();
@@ -479,8 +443,8 @@ export function leaveBunker() {
   closePanel();
   clearBarks();
   tutorialLeaveVault();
-  squish = 1;
-  lift = 0;
+  room.squish = 1;
+  room.lift = 0;
   me.rig?.root.scale.setScalar(1); // the raid shares the rig: undo the pod's stretch
   // back to the raid's own light (stage.ts SUN and BOUNCE): this used to restore 6 and 1.6, the pre-G1-council fill, so
   // every raid entered from the vault ran brighter-flatter than a raid opened straight from the URL
@@ -515,32 +479,34 @@ const BRK = `<i class="brk tl"></i><i class="brk tr"></i><i class="brk bl"></i><
 // UI v3: every station is the same pinstripe plate as the raid screens (brass brackets, tie stripe under the title)
 function showPanel(html: string, cls = "") {
   closePanel();
-  panel = document.createElement("div");
-  panel.className = "panel " + cls;
+  room.panel = document.createElement("div");
+  room.panel.className = "panel " + cls;
   // UI v6 screens (dialogue, job log, payout slip) bring their own layer and need no frame or "Esc to close" line;
   // the station plates keep the ui3 frame until phase 3
   const v6 = /\bv6\b/.test(cls);
   const body = v6 ? html : BRK + html.replace("</header>", `</header><div class="tie"></div>`);
-  panel.innerHTML = body + (v6 ? "" : `<div class="foot"><kbd>E</kbd> or <kbd>Esc</kbd> to close</div>`);
-  document.getElementById("ui")!.appendChild(panel);
-  panel.style.pointerEvents = "auto";
-  panel.querySelectorAll<HTMLButtonElement>("button[data-a]").forEach((b) => (b.onclick = () => act(b.dataset.a!)));
-  panel.querySelectorAll<HTMLButtonElement>("button[data-close]").forEach(
+  room.panel.innerHTML = body + (v6 ? "" : `<div class="foot"><kbd>E</kbd> or <kbd>Esc</kbd> to close</div>`);
+  document.getElementById("ui")!.appendChild(room.panel);
+  room.panel.style.pointerEvents = "auto";
+  room.panel
+    .querySelectorAll<HTMLButtonElement>("button[data-a]")
+    .forEach((b) => (b.onclick = () => act(b.dataset.a!)));
+  room.panel.querySelectorAll<HTMLButtonElement>("button[data-close]").forEach(
     (b) =>
       (b.onclick = () => {
         closePanel();
         sfx("ui");
       }),
   );
-  mountDialogue(panel); // the giver's lines, a page at a time (story/typewriter.ts)
-  mountScrollCues(panel); // a side panel taller than the screen says it scrolls (ui/scrollcue.ts)
+  mountDialogue(room.panel); // the giver's lines, a page at a time (story/typewriter.ts)
+  mountScrollCues(room.panel); // a side panel taller than the screen says it scrolls (ui/scrollcue.ts)
 }
 function closePanel() {
-  const part = panel?.classList.contains("qlog")
-    ? ((panel.dataset.part as "jobs" | "notes" | undefined) ?? "jobs")
+  const part = room.panel?.classList.contains("qlog")
+    ? ((room.panel.dataset.part as "jobs" | "notes" | undefined) ?? "jobs")
     : null;
-  panel?.remove();
-  panel = null;
+  room.panel?.remove();
+  room.panel = null;
   closeLoot();
   if (part) menuClosed(part);
 }
@@ -561,11 +527,10 @@ function openBuildMode() {
   });
   document.querySelector(".home-tip")?.remove();
 }
-/** the job tracker line under the money chip (story/dialogue.ts trackerHtml), refreshed a few times a second */
-let trackT = 0;
+
 function trackerTick(dt: number) {
-  if ((trackT -= dt) > 0) return;
-  trackT = 0.25;
+  if ((room.trackT -= dt) > 0) return;
+  room.trackT = 0.25;
   const ui = document.getElementById("ui");
   if (!ui) return;
   // the tracker stacks under the supplies in the vault's right column, so the two can never overlap (UI v6 phase 2:
@@ -583,18 +548,18 @@ function trackerTick(dt: number) {
 }
 /** Tab, or the pad's View (stepBunker): the job log opens, or closes if it is open. False when it can't now */
 function toggleJobLog() {
-  if (G.scene !== "bunker" || G.bot || launching || buildOpen() || lootOpen()) return false;
+  if (G.scene !== "bunker" || G.bot || room.launching || buildOpen() || lootOpen()) return false;
   if (arrivalPlaying()) return false; // the job log waits for a move-in scene
-  if (panel?.classList.contains("qlog")) {
+  if (room.panel?.classList.contains("qlog")) {
     closePanel();
     sfx("ui");
-  } else if (!panel) {
+  } else if (!room.panel) {
     openQuestLog();
     sfx("ui");
   }
   return true;
 }
-let near: Station | null = null;
+
 const rectDist = (r: Station["rect"], p: { x: number; z: number }) =>
   Math.hypot(Math.max(r.x0 - p.x, 0, p.x - r.x1), Math.max(r.z0 - p.z, 0, p.z - r.z1));
 /** keep the player out of occupied cells and inside the vault floor (radius 0.35) */
@@ -615,7 +580,7 @@ function collide() {
   for (let pass = 0; pass < 2; pass++)
     for (let cx = Math.round(pp.x) - 1; cx <= Math.round(pp.x) + 1; cx++)
       for (let cz = Math.round(pp.z) - 1; cz <= Math.round(pp.z) + 1; cz++) {
-        if (!blocked.has(`${cx},${cz}`)) continue;
+        if (!room.blocked.has(`${cx},${cz}`)) continue;
         const qx = THREE.MathUtils.clamp(pp.x, cx - 0.5, cx + 0.5),
           qz = THREE.MathUtils.clamp(pp.z, cz - 0.5, cz + 0.5),
           dx = pp.x - qx,
@@ -676,7 +641,7 @@ function landStation(id: string) {
   sfx("thunk");
   G.stage.trauma = 0.18;
 }
-let dashCd = 0;
+
 export function stepBunker(dt: number) {
   const me = localPlayer();
   updateSurvivalHud(
@@ -688,7 +653,7 @@ export function stepBunker(dt: number) {
   const i = me.intent;
   G.time += dt;
   U.uTime.value = G.time;
-  if (launching) return;
+  if (room.launching) return;
   if (buildOpen()) {
     stepBuild(dt);
     tutorialHome(dt, 0, { sprint: false, roll: false }, tutTargets(), true);
@@ -697,7 +662,7 @@ export function stepBunker(dt: number) {
   if (lootOpen() || lootSwallowsInteract()) return; // the locker (ui/lootview.ts) owns Esc and E while open
   if (document.querySelector("#ui > .ov3")) return; // a roll or a lockbox reveal owns the keys (home/econ-ui.ts)
   if (i.jobs) toggleJobLog();
-  if (panel) {
+  if (room.panel) {
     stepNpcs(dt, pp, true);
     tutorialHome(dt, 0, { sprint: false, roll: false }, tutTargets(), true);
     if (i.esc || (i.interact && !G.input.nav.confirm)) {
@@ -726,29 +691,29 @@ export function stepBunker(dt: number) {
   const moving = mv.lengthSq() > 0.01,
     was = pp.clone();
   vel.lerp(mv.multiplyScalar(PLAYER.speed * (i.sprint && moving ? 1.55 : 1)), Math.min(1, dt * 12));
-  dashCd -= dt;
-  if (i.roll && dashCd <= 0) {
-    dashCd = 0.6;
-    const d = moving ? mv.clone().normalize() : new THREE.Vector3(Math.sin(face), 0, Math.cos(face));
+  room.dashCd -= dt;
+  if (i.roll && room.dashCd <= 0) {
+    room.dashCd = 0.6;
+    const d = moving ? mv.clone().normalize() : new THREE.Vector3(Math.sin(room.face), 0, Math.cos(room.face));
     vel.addScaledVector(d, PLAYER.speed * 1.8);
     sfx("dash");
   }
   pp.addScaledVector(vel, dt);
   collide();
   tutorialHome(dt, Math.hypot(pp.x - was.x, pp.z - was.z), { sprint: i.sprint, roll: i.roll }, tutTargets(), false);
-  if (vel.lengthSq() > 0.1) face = Math.atan2(vel.x, vel.z);
-  near = stations.reduce<Station | null>(
+  if (vel.lengthSq() > 0.1) room.face = Math.atan2(vel.x, vel.z);
+  room.near = stations.reduce<Station | null>(
     (b, s) => (rectDist(s.rect, pp) < 1.15 && (!b || rectDist(s.rect, pp) < rectDist(b.rect, pp)) ? s : b),
     null,
   );
   const hp = document.getElementById("hp");
   if (hp) {
-    hp.innerHTML = near ? promptHtml(near) : "";
-    hp.classList.toggle("on", !!near);
+    hp.innerHTML = room.near ? promptHtml(room.near) : "";
+    hp.classList.toggle("on", !!room.near);
   }
-  if (near && i.interact) {
+  if (room.near && i.interact) {
     sfx("ui");
-    open(near);
+    open(room.near);
   }
 }
 /** the E prompt by a station (a "look" plant is a hover label only) */
@@ -785,15 +750,15 @@ const camShot = { w: 0, focus: new THREE.Vector3(), dist: 3, pitch: 45, yaw: nul
 export function renderBunker(dt: number) {
   const me = localPlayer();
   me.rig.root.position.copy(pp);
-  me.rig.root.position.y += lift;
-  me.rig.root.rotation.y = face;
-  me.rig.root.scale.set(1 / Math.sqrt(squish), squish, 1 / Math.sqrt(squish));
+  me.rig.root.position.y += room.lift;
+  me.rig.root.rotation.y = room.face;
+  me.rig.root.scale.set(1 / Math.sqrt(room.squish), room.squish, 1 / Math.sqrt(room.squish));
   me.rig.pose({
     time: G.time,
-    speed: launching ? 0 : vel.length(),
-    moveYaw: face,
-    faceYaw: face,
-    action: !launching && vel.lengthSq() > 0.1 ? "run" : "idle",
+    speed: room.launching ? 0 : vel.length(),
+    moveYaw: room.face,
+    faceYaw: room.face,
+    action: !room.launching && vel.lengthSq() > 0.1 ? "run" : "idle",
     actionT: 0,
     armed: "none",
     flash: 0,
@@ -806,7 +771,7 @@ export function renderBunker(dt: number) {
     placeBuildCamera(dt);
     return;
   }
-  const f = (launching ? new THREE.Vector3(0, 0, -9.5) : pp.clone()).setY(0.5).add(V(0, -1.2)),
+  const f = (room.launching ? new THREE.Vector3(0, 0, -9.5) : pp.clone()).setY(0.5).add(V(0, -1.2)),
     d = G.stage.cam.dist,
     pitch = G.stage.cam.pitch,
     yaw0 = G.stage.cam.yaw;
@@ -1065,7 +1030,7 @@ const atFac = (id: string, up = 2.4) => {
  *  and the curtain. onDeploy (main.ts) builds the raid behind the curtain. */
 function launch(id: string, instant = false) {
   const me = localPlayer();
-  if (launching) return;
+  if (room.launching) return;
   if (me.useItem) {
     sfx("nope");
     return;
@@ -1092,14 +1057,14 @@ function launch(id: string, instant = false) {
     floatText(r.reason, V(0, -9, 2.6), "#ffb648", 22);
     return;
   }
-  launching = true;
-  panel?.querySelectorAll("button").forEach((b) => (b.disabled = true));
+  room.launching = true;
+  room.panel?.querySelectorAll("button").forEach((b) => (b.disabled = true));
   closePanel();
   money();
-  board?.refresh(G.save);
+  room.board?.refresh(G.save);
   if (r.req.paid) floatText(`Fare −🍌 ${r.req.paid}`, V(0, -9, 3), "#fff3c4", 24);
   if (instant) {
-    onDeploy(r.req);
+    room.onDeploy(r.req);
     return;
   }
   setTimeout(() => podSequence(r.req), 500);
@@ -1107,14 +1072,14 @@ function launch(id: string, instant = false) {
 function podSequence(req: DeployRequest) {
   const from = pp.clone(),
     into = new THREE.Vector3(0, 0, -11),
-    p = pod!;
+    p = room.pod!;
   sfx("step");
   tween(
     0.45,
     (k) => {
       pp.lerpVectors(from, into, easeInOut(k));
-      lift = Math.sin(k * Math.PI) * 0.25 + k * 0.4;
-      face = 0;
+      room.lift = Math.sin(k * Math.PI) * 0.25 + k * 0.4;
+      room.face = 0;
     },
     () => {
       sfx("door");
@@ -1125,7 +1090,7 @@ function podSequence(req: DeployRequest) {
       tween(
         0.35,
         (k) => {
-          squish = 1 - 0.28 * Math.sin(k * Math.PI * 0.5);
+          room.squish = 1 - 0.28 * Math.sin(k * Math.PI * 0.5);
           p.gauge.rotation.z = 0.7 - k * 2.2;
         },
         () => {
@@ -1137,12 +1102,12 @@ function podSequence(req: DeployRequest) {
           tween(
             0.4,
             (k) => {
-              squish = 0.72 + k * 0.8;
-              lift = 0.4 + k * k * 11;
+              room.squish = 0.72 + k * 0.8;
+              room.lift = 0.4 + k * k * 11;
             },
             () => {
               showCurtain(req.name, destOf(req.destinationId)?.region ?? "");
-              setTimeout(() => onDeploy(req), 120);
+              setTimeout(() => room.onDeploy(req), 120);
             },
           );
         },
@@ -1165,7 +1130,7 @@ function act(a: string) {
   if (a.startsWith("launch:")) return launch(a.slice(7));
   if (a === "look") {
     closePanel();
-    onMirror();
+    room.onMirror();
     return;
   }
   if (a.startsWith("craft:")) {
@@ -1209,7 +1174,7 @@ function act(a: string) {
     togglePin(sv, a.slice(4));
     save(sv);
     sfx("ui");
-    if (near) open(near);
+    if (room.near) open(room.near);
     return;
   }
   if (a === "sellAll") {
@@ -1372,7 +1337,7 @@ function stepSupplies(dt: number): void {
     sfx("heal");
     money();
   }
-  if (panel?.classList.contains("supplies")) showPanel(suppliesHtml(G.save, false), "supplies");
+  if (room.panel?.classList.contains("supplies")) showPanel(suppliesHtml(G.save, false), "supplies");
 }
 /** a cell's screen position in CSS px (tests drive the build UI with the real mouse) */
 function cellToScreen(x: number, z: number) {
@@ -1386,7 +1351,7 @@ export const homeApi = {
     const s = stations.find((q) => q.id === id);
     if (s) open(s);
   },
-  panelOpen: () => !!panel || lootOpen() || buildOpen() || launching || arrivalPlaying(),
+  panelOpen: () => !!room.panel || lootOpen() || buildOpen() || room.launching || arrivalPlaying(),
   pos: pp,
   /** someone is moving in right now (story/vault.ts playArrival): tests wait for it */
   arriving: () => arrivalPlaying(),
@@ -1395,7 +1360,7 @@ export const homeApi = {
     money();
   },
   stations: () => stations.map(({ id, x, z, uid }) => ({ id, x, z, uid })),
-  launching: () => launching,
+  launching: () => room.launching,
   /** a built facility's scene object (dev checks: tools/factorycheck.mjs reads its named nodes) */
   model: (uid: number) => objects.get(uid) ?? null,
   /** a station's scene object by id: an alcove's once its owner has moved in (the Fence's counter), or a build's */
@@ -1429,9 +1394,9 @@ export function initBunkerKeys() {
     if (toggleJobLog()) e.preventDefault();
   });
   addEventListener("keydown", (e) => {
-    if (!bindsTo(e.code, "build") || e.repeat || G.scene !== "bunker" || G.bot || launching) return;
+    if (!bindsTo(e.code, "build") || e.repeat || G.scene !== "bunker" || G.bot || room.launching) return;
     if (arrivalPlaying()) return; // someone is moving in: build mode waits for the scene (it would freeze it)
     if (buildOpen()) closeBuild();
-    else if (!panel && !lootOpen()) openBuildMode();
+    else if (!room.panel && !lootOpen()) openBuildMode();
   });
 }

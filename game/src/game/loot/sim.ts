@@ -1,20 +1,14 @@
 import type { BuildingDef } from "../contracts";
 import { BOSS_ENCOUNTER } from "../world/layout";
 import manifest from "../../../public/models/build/manifest.json";
-import { initGrid, path, pathLength, walkable } from "../world/grid";
+import { initGrid } from "../world/grid";
+import { path, pathLength } from "../world/grid-path";
+import { walkable } from "../world/grid-core";
 import { POI } from "../world/map/grove";
 import { BOSS } from "../ai/bossdata";
 import { PLAYER } from "../combat/weapons";
-import {
-  CRATE_TABLES,
-  PRICES,
-  isUseful,
-  itemDef,
-  mulberry32,
-  rollCrate,
-  rollEnemyDrop,
-  type LootContext,
-} from "./tables";
+import { CRATE_TABLES, PRICES, mulberry32, rollCrate, rollEnemyDrop, type LootContext } from "./tables";
+import { isUseful, itemDef } from "./items";
 import { demoRaidLoot, DEMO_ROUTES, upgradePacing } from "./demo-economy";
 import { CATALOG, defOf } from "../home/facilities";
 import { FIRST_ROUTE } from "../home/route";

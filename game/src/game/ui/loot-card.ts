@@ -3,7 +3,7 @@
 // with the pad or keys) adds its actions as buttons, each with its pad glyph while a pad is in use. A gun's card holds
 // its attachment slots (Duckov shows a gun's slots in its details); a lore note's card is the paper itself.
 import { G } from "../core/state";
-import { itemDef } from "../loot/tables";
+import { itemDef } from "../loot/items";
 import { equipDef, gearStats } from "../loot/equipment";
 import { HEALS } from "../combat/weapons";
 import { condition } from "./equipui";

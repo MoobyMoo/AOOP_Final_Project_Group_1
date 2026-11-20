@@ -5,8 +5,9 @@ import * as K from "../../world/kit_build";
 import { trisOf } from "./coplanar";
 import { G } from "../../core/state";
 import { CUT } from "../../render/cutout";
-import { pieceRec } from "../../world/dress";
-import { debugGrid, walkable } from "../../world/grid";
+import { pieceRec } from "../../world/dress-pieces";
+import { debugGrid } from "../../world/grid";
+import { walkable } from "../../world/grid-core";
 import * as THREE from "three";
 import { houseModule } from "../../world/kit_house";
 /** flat (up-facing) faces of one build asset grouped by height: where its floors, puddles and plates sit in piece

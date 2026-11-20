@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { flat, type Enemy } from "../core/state";
 import { bossChargeBlocked, inAttackArea, windupTime, type BossBrain } from "./boss";
 import { BOSS, BOSS_TELLS, type BossPoint } from "./bossdata";
-import { walkable } from "../world/grid";
+import { walkable } from "../world/grid-core";
 import { sfx } from "../core/audio";
 import { burst } from "../../fx";
 import { hurtPlayer } from "../actors/player-hit";

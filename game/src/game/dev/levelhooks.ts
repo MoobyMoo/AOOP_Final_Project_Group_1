@@ -3,10 +3,14 @@
 // camera sight lines. Read-only except gate states, which the caller restores.
 import * as THREE from "three";
 import { G } from "../core/state";
-import { path, pathLength, walkable, clearance, gates, setGate, los, inOutline, navPassable } from "../world/grid";
+import { setGate, los, navPassable } from "../world/grid";
+import { inOutline } from "../world/grid-outline";
+import { clearance } from "../world/grid-collide";
+import { path, pathLength } from "../world/grid-path";
+import { walkable, gates } from "../world/grid-core";
 import { forestDist, forestRaster, shorePolygon } from "../world/forest";
 import { groundHeight, waterDepth } from "../world/terrain";
-import { objects } from "../world/dress";
+import { objects } from "../world/dress-pieces";
 import { rollEncounters } from "../ai/encounters";
 import { mulberry32 } from "../loot/tables";
 import { NODES, EDGES, ROAD_CLASS, LOCKED_ENDS, SHORTCUT_EDGES } from "../world/map/roads";

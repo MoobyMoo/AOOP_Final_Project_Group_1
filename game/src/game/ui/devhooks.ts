@@ -51,7 +51,7 @@ export function body(items = ["peel_jacket#64", "guard_helmet", "ammo45", "banan
 }
 export { openLoot, closeLoot, lootDebug };
 export { triggerPirates, revealAlien, visitors } from "../ai/raid-events";
-export { spawnFaction, spawnOne } from "../ai/enemies";
+export { spawnFaction, spawnOne } from "../ai/enemy-spawn";
 export { spawnBeast } from "../ai/fauna";
 export { gunModelSource } from "../combat/gunmodels";
 export { hud } from "./hud";
@@ -105,7 +105,7 @@ export function lay(items: string[], spacing = 1.1) {
 import { giveItem } from "../loot/raidloot";
 import { withCount } from "../loot/instances";
 import { takeGun } from "../combat/arsenal";
-import { spawnDummy } from "../ai/enemies";
+import { spawnDummy } from "../ai/enemy-spawn";
 import { localPlayer } from "../core/players";
 /** put a fresh gun in gun 2 (the gun already there goes to the pack with its parts, so nothing vanishes) */
 export function gun2(id: string) {
@@ -137,6 +137,6 @@ export function give(id: string) {
 export { floatText } from "../../fx";
 export { damageNumber } from "../combat/feedback";
 // ---- item cell labels (tools/screens6.mjs): every item's short label fits a cell band and a quick-slot band
-export { ITEMS } from "../loot/tables";
+export { ITEMS } from "../loot/items";
 export { shortName } from "../loot/shortnames";
 export { HEALS } from "../combat/weapons";

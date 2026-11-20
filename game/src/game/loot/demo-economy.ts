@@ -2,7 +2,8 @@ import { bossPockets } from "../ai/boss";
 import { bodyContents, seedEnemyInventory } from "./bodies";
 import { rollContainer, type ContainerType } from "./containers";
 import { enemyGear } from "./equipment";
-import { itemDef, mulberry32, PRICES, type LootContext } from "./tables";
+import { mulberry32, PRICES, type LootContext } from "./tables";
+import { itemDef } from "./items";
 
 /** G1.5 population pass: a route now passes the small containers too (junk heaps, sacks, pockets, lunchboxes,
  *  toolboxes), so each route opens more, smaller containers: hatch 10, cove 13, boss/grotto 15 (with a safe) */

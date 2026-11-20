@@ -9,7 +9,10 @@ import { drawing } from "../combat/arsenal";
 import type { BotObservation, TestBotInput } from "./bot";
 import { botTelemetry } from "./bot";
 import { BOT_POLICY, botResupply } from "./bot-policy";
-import { path, walkable, collide, los, gates, areaAt, state as gridState } from "../world/grid";
+import { los, areaAt, state as gridState } from "../world/grid";
+import { collide } from "../world/grid-collide";
+import { path } from "../world/grid-path";
+import { walkable, gates } from "../world/grid-core";
 import { DEMO } from "../world/map/grove";
 import { PLAYER, HEALS, MED_HEALS } from "../combat/weapons";
 import { foodForDeficit, preparationFood } from "./consumables";
@@ -18,7 +21,8 @@ import { healingValue } from "../loot/bot-priority";
 import { GUN } from "../combat/gunstats";
 import { exits, exitStatus, portalMarks } from "../world/props";
 import { itemType } from "../loot/instances";
-import { homeApi, stations, PRICES } from "../home/bunker";
+import { homeApi, PRICES } from "../home/bunker";
+import { stations } from "../home/bunker-state";
 import {
   containerType,
   packValue,
@@ -35,7 +39,7 @@ import { save } from "./save";
 import { isBoss, brainOf, bossGuarded } from "../ai/boss";
 import { isHired } from "../ai/bosshired";
 import { bossThreats, hiredLeaving } from "../ai/bossfight";
-import { FAUNA } from "../ai/fauna";
+import { FAUNA } from "../ai/fauna-hostile";
 import { headCenter } from "../combat/headshot";
 import * as THREE from "three";
 import { localPlayer } from "./players";

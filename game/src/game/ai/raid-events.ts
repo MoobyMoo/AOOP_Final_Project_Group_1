@@ -1,11 +1,11 @@
 import * as THREE from "three";
 import { G, V, flat, type Crate } from "../core/state";
 import { regionVisitors } from "./encounters";
-import { spawnFaction } from "./enemies";
+import { spawnFaction } from "./enemy-spawn";
 import { own } from "../loot/instances";
 import { createSearch } from "../loot/search";
 import { groundHeight, standHeight, SEA_Y } from "../world/terrain";
-import { walkable } from "../world/grid";
+import { walkable } from "../world/grid-core";
 import { mulberry32 } from "../loot/tables";
 import { floatText } from "../../fx";
 import { asset } from "../world/kit_build";

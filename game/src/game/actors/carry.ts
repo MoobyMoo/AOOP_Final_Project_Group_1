@@ -3,7 +3,7 @@
 // and the loot screen show the load.
 import { G, type Player } from "../core/state";
 import { PLAYER } from "../combat/weapons";
-import { itemDef } from "../loot/tables";
+import { itemDef } from "../loot/items";
 import { SLOTS, equipDef, gearStats } from "../loot/equipment";
 
 /** kg carried: the pack, worn gear, both guns with their parts, and every round (0.02 kg each, loaded or loose) */

@@ -13,7 +13,8 @@ import * as THREE from "three";
 import { shoreOf } from "../actors/swim";
 import { heroSwim } from "../actors/hero-water";
 import { G, V, flat, type Crate, type Pickup, type Enemy } from "../core/state";
-import { itemDef, rollCrate, isUseful, type LootContext } from "./tables";
+import { rollCrate, type LootContext } from "./tables";
+import { itemDef, isUseful } from "./items";
 import { bodyName, bodySearch } from "./bodies";
 import { CONTAINERS, rollContainer, demoContainerType, type ContainerType } from "./containers";
 import { createSearch, advanceSearch, take, type SearchSession } from "./search";
@@ -24,7 +25,8 @@ import { PLACED, START, UNDER_X } from "../world/layout";
 import { inDemo } from "../world/map/grove";
 import { selectSockets, selectContainers } from "./sockets";
 import { groundHeight } from "../world/terrain";
-import { block, walkable, los } from "../world/grid";
+import { block, los } from "../world/grid";
+import { walkable } from "../world/grid-core";
 import {
   crate as crateKit,
   container as containerKit,

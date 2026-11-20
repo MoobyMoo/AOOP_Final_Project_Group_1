@@ -1,7 +1,7 @@
 import type { Gear, GunSlots, RaidCheckpoint, SaveV1, Settlement } from "../contracts";
 import { BOUND_KIT, SLOTS, equipDef } from "../loot/equipment";
 import { instanceId, own, itemType } from "../loot/instances";
-import { itemDef } from "../loot/tables";
+import { itemDef } from "../loot/items";
 import { tierAtLeast } from "../loot/tiers";
 import { ATT_SLOTS, attachmentDef, isAttachment } from "../loot/attachments";
 import { gunOf } from "../combat/guns";

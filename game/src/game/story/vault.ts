@@ -39,7 +39,7 @@ import { dialogueHtml, esc } from "./dialogue";
 import { jobLogHtml, joblogHooks, notesLogHtml } from "./joblog";
 import { menuOpened, menuHooks, openPage } from "../ui/menubar";
 import { registerPadClose } from "../ui/menunav";
-import type { Station } from "../home/bunker";
+import type { Station } from "../home/bunker-state";
 import { ARRIVAL_ROW_Z, DOOR } from "../home/catalog";
 import { arrivalOf } from "../core/arrivals";
 

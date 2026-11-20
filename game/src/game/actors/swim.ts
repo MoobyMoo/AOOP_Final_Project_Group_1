@@ -9,7 +9,9 @@
 //            so nobody can reach the ship or swim off the map. A one-time hint says so.
 // Everything here works on a Swimmer and its own SwimState, never on a global hero (CODE_STANDARDS 6): the hero is one
 // swimmer (actors/player.ts); a co-op player would be another. Enemies, animals and the bot never leave the land.
-import { edgeDist, walkable, waterCell } from "../world/grid";
+import { waterCell } from "../world/grid";
+import { edgeDist } from "../world/grid-outline";
+import { walkable } from "../world/grid-core";
 import { waterDepth, SEA_Y, SWIM_DEPTH } from "../world/terrain";
 import { RUM_SHIP_ANCHOR, SHIP_KEEP } from "../ai/ship-anchor";
 import { tuneObject } from "../core/tune";

@@ -7,7 +7,7 @@ import { ENEMY_CRIT } from "../loot/equipment";
 import { protectPlayerHit } from "../loot/equipment-actions";
 import { sfx } from "../core/audio";
 import { hud } from "../ui/hudport";
-import { itemDef } from "../loot/tables";
+import { itemDef } from "../loot/items";
 import { floatText } from "../../fx";
 import type { Player } from "../core/state";
 import { holdWorld } from "../core/session";

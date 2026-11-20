@@ -8,7 +8,7 @@
 // colliders. Instanced per 64 u block so whole blocks frustum-cull; no shadow casting (the map pass shades them
 // from depth, the sun's map stays the play space's). Built once at load.
 import * as THREE from "three";
-import { overDist } from "./grid";
+import { overDist } from "./grid-outline";
 import { terrainHeight, SEA_Y } from "./terrain";
 import { fbm } from "./noise";
 import { patch } from "../render/shading";

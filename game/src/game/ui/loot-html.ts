@@ -3,7 +3,7 @@
 // at the bottom. 90 px cells, five columns, no gaps, the rounded square inset 4; each cell prints its short name in a
 // dark band (loot/shortnames.ts) and its rarity as a thin bar along the top (Duckov uses a shadow; ours keep the bar).
 import { G } from "../core/state";
-import { itemDef } from "../loot/tables";
+import { itemDef } from "../loot/items";
 import { equipDef, isEquip } from "../loot/equipment";
 import { gunOf } from "../combat/guns";
 import { quantity } from "../loot/stacks";

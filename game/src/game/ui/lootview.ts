@@ -15,7 +15,7 @@
 // loot-card.ts (the item card), spatialnav.ts (focus by direction). Styles: loot6.css.
 import { menuOpened, menuClosed, menuStep, registerMenu } from "./menubar";
 import { G } from "../core/state";
-import { itemDef } from "../loot/tables";
+import { itemDef } from "../loot/items";
 import { advanceSearch } from "../loot/search";
 import { tierAtLeast } from "../loot/tiers";
 import { itemType } from "../loot/instances";

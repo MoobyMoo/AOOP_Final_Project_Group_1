@@ -17,7 +17,7 @@ import { mat } from "../render/shading";
 import { burst } from "../../fx";
 import { qs, questEvent, questOf, taskProgress, unlocked } from "../core/quests";
 import { payQuest } from "../core/settlement";
-import type { Station } from "../home/bunker";
+import type { Station } from "../home/bunker-state";
 import { vaultModel } from "../home/vaultkit";
 import { labelMat, setLabel, typed, MONO } from "./labels";
 

@@ -20,7 +20,7 @@ import "./v6.css";
 import "./hud6.css";
 import * as THREE from "three";
 import { G, flat, type Crate, type Enemy } from "../core/state";
-import { itemDef } from "../loot/tables";
+import { itemDef } from "../loot/items";
 import { CLEARINGS } from "../world/layout";
 import { placeAt } from "../world/grid";
 import { drainEquipmentEvents, heardEnemies } from "../loot/equipment-actions";

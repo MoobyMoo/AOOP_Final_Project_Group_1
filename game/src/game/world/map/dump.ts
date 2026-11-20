@@ -5,7 +5,8 @@ import { PLACED, CRATES, SPAWNS, PORTALS, POI, SUPPLY_DROPS, START } from "./gro
 import { ROADS } from "./road-paint";
 import { ZONES } from "./zones";
 import { BOUNDS } from "./outline";
-import { debugGrid, GW, GH } from "../grid";
+import { debugGrid } from "../grid";
+import { GW, GH } from "../grid-core";
 
 export function blockoutSvg(scatter: Placed[] = []): string {
   const g = debugGrid(),

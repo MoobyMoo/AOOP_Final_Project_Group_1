@@ -18,11 +18,11 @@ import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometr
 import { G } from "../core/state";
 import { patch } from "../render/shading";
 import { groundHeight, meshHeightMax } from "../world/terrain";
-import { walkable } from "../world/grid";
+import { walkable } from "../world/grid-core";
 import { baseId, buildWearable, hasWearable, WEARABLES } from "../actors/wearables";
 import { MODEL_LIKE } from "./attachments";
 import { KIT_GUN_IDS, gunId } from "../combat/guns";
-import { itemDef } from "./tables";
+import { itemDef } from "./items";
 import { tierOf } from "./tiers";
 /** guns on the ground (combat/gunmodels.ts gunPickupModel, set by main.ts so node tests never load three's GLB code) */
 export const groundHooks = { gunModel: null as null | ((id: string) => THREE.Object3D) };

@@ -1,7 +1,8 @@
 import type { BotInput, BotView, SaveV1 } from "../contracts";
 import type { ExitId } from "../world/extraction";
 import { BRIEFCASE, ENEMY, HEALS, KINGPIN, PLAYER } from "../combat/weapons";
-import { PRICES, itemDef, mulberry32 } from "../loot/tables";
+import { PRICES, mulberry32 } from "../loot/tables";
+import { itemDef } from "../loot/items";
 import { BOSS } from "../ai/boss";
 import * as botBoss from "./botboss";
 import { AI_PRESETS } from "../ai/factions";

@@ -1,6 +1,6 @@
 import type { EnemyStyle, Gear } from "../contracts";
 import { createSearch, type SearchSession } from "./search";
-import { isUseful } from "./tables";
+import { isUseful } from "./items";
 import { own } from "./instances";
 import { insertStack, quantity, stackLimit } from "./stacks";
 import { gunOf } from "../combat/guns";
