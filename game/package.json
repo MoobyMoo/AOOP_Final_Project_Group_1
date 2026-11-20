@@ -4,6 +4,9 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "check": "node tools/check.mjs",
+    "check:gates": "node tools/check/gates.mjs",
+    "check:baseline": "node tools/check.mjs --update-baselines",
     "test:survival": "node tools/tstest.mjs src/game/core/survival.test.ts --location",
     "test:input": "node tools/tstest.mjs src/game/core/input.test.ts",
     "textcheck": "node tools/textcheck.mjs --static --strict",

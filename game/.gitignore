@@ -21,3 +21,15 @@ research/audio/raw/
 # Duckov footage frames pulled for the see-through study (study only; research/look/seethrough/FINDINGS.md lists them)
 research/duckov-footage/frames/see-through/
 research/refs/duckov-seethrough/
+
+# Evidence stays out of git (STATUS.md decision, 2026-11-20). Videos, traces and big capture sets go to the ignored
+# evidence folder ~/Workspace/General/work/<task>-<date>/ (WORKFLOW.md); commit stills, sheets and notes only.
+# npm run check fails on any new file over 2 MB (tools/check/sizes.mjs). Videos already tracked stay until moved.
+*.webm
+*.mp4
+*.mov
+*.mkv
+*.avi
+*.y4m
+*.har
+**/trace*.zip

@@ -1,0 +1,11 @@
+# Generated, research and asset folders are never formatted
+research/
+spikes/
+concept/
+mockups/
+public/
+playlogs/
+approvals/
+package-lock.json
+tools/check/baseline/
+eslint-suppressions.json
