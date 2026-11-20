@@ -1,6 +1,6 @@
 export { guide } from "../src/game/story/guidance";
 export { paginate } from "../src/game/story/typewriter";
-export { mountDialogue } from "../src/game/story/typewriter";
+export { mountDialogue, initTypewriter } from "../src/game/story/typewriter";
 export { linesHtml } from "../src/game/story/dialogue";
 export { jobLogHtml } from "../src/game/story/joblog";
 export { QUESTS } from "../src/game/core/quests";

@@ -36,6 +36,7 @@ export async function renderCheck(manifest) {
     await page.waitForSelector(".npc3-lines");
     await page.evaluate(async () => {
       window.__ux = await import("/__ux/text.mjs");
+      window.__ux.initTypewriter();
       window.__textExposure = [];
       const record = (kind) => {
         const card = document.querySelector(".npc3-lines");
