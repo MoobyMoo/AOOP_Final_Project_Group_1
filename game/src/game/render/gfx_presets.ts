@@ -101,18 +101,40 @@ export const PRESET_NAMES: Record<PresetChoice, string> = {
 /** GPU names (WEBGL_debug_renderer_info) that pick Low: Intel UHD/HD/Iris, AMD integrated (Radeon Graphics, Vega,
  *  680M/780M), the Steam Deck (VanGogh, "AMD Custom GPU 0405/0932"), mobile GPUs and software renderers. Families from
  *  the Steam Hardware Survey, October 2026 (PERF_PLAN.md S2) */
-export const LOW_GPU = new RegExp([
-  "swiftshader", "llvmpipe", "softpipe", "microsoft basic",
-  "intel.*(hd graphics|uhd|iris)", "intel\\(r\\) graphics",
-  "radeon\\(tm\\) graphics", "radeon graphics", "vega \\d", "radeon \\d{3}m",
-  "vangogh", "custom gpu 0(405|932)", "steam deck",
-  "adreno", "mali", "powervr", "apple (m1|gpu)",
-].join("|"), "i");
+export const LOW_GPU = new RegExp(
+  [
+    "swiftshader",
+    "llvmpipe",
+    "softpipe",
+    "microsoft basic",
+    "intel.*(hd graphics|uhd|iris)",
+    "intel\\(r\\) graphics",
+    "radeon\\(tm\\) graphics",
+    "radeon graphics",
+    "vega \\d",
+    "radeon \\d{3}m",
+    "vangogh",
+    "custom gpu 0(405|932)",
+    "steam deck",
+    "adreno",
+    "mali",
+    "powervr",
+    "apple (m1|gpu)",
+  ].join("|"),
+  "i",
+);
 /** GPU names that pick Medium: the GTX 9/10/16 series, MX, RX 400-500, RX 6400/6500, RTX 2050/3050, Arc A3 */
-export const MID_GPU = new RegExp([
-  "gtx (9\\d\\d|10\\d0|16\\d0)", "geforce mx", "rx (4\\d0|5\\d0|5500|6400|6500)",
-  "rtx (2050|3050)", "quadro", "arc a3",
-].join("|"), "i");
+export const MID_GPU = new RegExp(
+  [
+    "gtx (9\\d\\d|10\\d0|16\\d0)",
+    "geforce mx",
+    "rx (4\\d0|5\\d0|5500|6400|6500)",
+    "rtx (2050|3050)",
+    "quadro",
+    "arc a3",
+  ].join("|"),
+  "i",
+);
 /** fill-test cut-offs in ms (render/gfxdetect.ts benchGpu): measured 2.4-3.2 ms on the RX 9070 XT and 270-400 ms on
  *  SwiftShader; a GTX 1650 should land near 8-16x the 9070 XT and a Deck or GTX 1050 near 15-30x (PERF_PLAN.md S3, S4).
  *  Estimates: the GPU's name decides for every family the patterns above know */

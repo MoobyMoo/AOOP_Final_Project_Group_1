@@ -1,8 +1,18 @@
 // Self-test for the sea (actors/swim.ts): npm run test:swim. Pure logic on Swimmer objects, no browser: the drain and
 // its sprint doubling, drowning and the bonk at 0 HP, the rip current's push toward land, the hard stop, the ship's
 // keep-out, the bot kept on land, and two swimmers side by side keeping separate states (no global hero).
-import { createSwimState, createSwimEvents, updateSwim, canBeAt, waterAt, shipDist, swimSpeed, swimY, shoreOf,
-  type Swimmer } from "./swim";
+import {
+  createSwimState,
+  createSwimEvents,
+  updateSwim,
+  canBeAt,
+  waterAt,
+  shipDist,
+  swimSpeed,
+  swimY,
+  shoreOf,
+  type Swimmer,
+} from "./swim";
 import { SWIM } from "./swim-data";
 import { RUM_SHIP_ANCHOR, SHIP_KEEP } from "../ai/ship-anchor";
 import { walkable, edgeDist } from "../world/grid";

@@ -1,12 +1,19 @@
 import type { CrateTier, EnemyStyle, ItemDef, RaidLootCtx } from "../contracts";
 import type { CrateSocket } from "../world/layout";
 import { EQUIP, enemyGear, parseInst, saleValue } from "./equipment";
-import { rollContainer, type ContainerType } from './containers';
+import { rollContainer, type ContainerType } from "./containers";
 import { ATTACHMENT_ITEMS } from "./attachments";
 import { CALIBERS, GUNS, type GunClass } from "../combat/guns";
 import { tierQuality } from "./tiers";
 
-const GUN_ICON: Record<GunClass, string> = { pistol: "🔫", smg: "🔫", rifle: "🔫", shotgun: "🔫", sniper: "🔭", lmg: "🔫" };
+const GUN_ICON: Record<GunClass, string> = {
+  pistol: "🔫",
+  smg: "🔫",
+  rifle: "🔫",
+  shotgun: "🔫",
+  sniper: "🔭",
+  lmg: "🔫",
+};
 /** guns as items (combat/guns.ts): kind "gun", tier, value, kg. "kingpin" is the bound Kingpin's instance type */
 const GUN_ITEMS: Record<string, ItemDef> = Object.fromEntries([
   ...Object.values(GUNS).map((g) => [
@@ -19,8 +26,8 @@ const GUN_ITEMS: Record<string, ItemDef> = Object.fromEntries([
       value: g.value,
       maxStack: 1,
       kind: "gun" as const,
-      weight: g.weight
-    }
+      weight: g.weight,
+    },
   ]),
   [
     "kingpin",
@@ -32,9 +39,9 @@ const GUN_ITEMS: Record<string, ItemDef> = Object.fromEntries([
       value: 0,
       maxStack: 1,
       kind: "gun" as const,
-      weight: GUNS.kingpin45.weight
-    }
-  ]
+      weight: GUNS.kingpin45.weight,
+    },
+  ],
 ]);
 import { STORY_ITEMS } from "./storyitems";
 import { LOCKBOX_ITEMS } from "./lockbox-items";
@@ -58,7 +65,7 @@ const BASE_ITEMS: Record<string, Omit<ItemDef, "maxStack">> = {
     rarity: "epic",
     value: 96,
     kind: "sell",
-    weight: 0.6
+    weight: 0.6,
   },
   honey_pot: {
     id: "honey_pot",
@@ -67,7 +74,7 @@ const BASE_ITEMS: Record<string, Omit<ItemDef, "maxStack">> = {
     rarity: "uncommon",
     value: 27,
     kind: "sell",
-    weight: 1.4
+    weight: 1.4,
   },
   old_gear: { id: "old_gear", name: "Old Gear", icon: "⚙️", rarity: "uncommon", value: 23, kind: "sell", weight: 1.8 },
   sunset_mango: {
@@ -77,7 +84,7 @@ const BASE_ITEMS: Record<string, Omit<ItemDef, "maxStack">> = {
     rarity: "rare",
     value: 39,
     kind: "sell",
-    weight: 0.6
+    weight: 0.6,
   },
   brass_compass: {
     id: "brass_compass",
@@ -86,7 +93,7 @@ const BASE_ITEMS: Record<string, Omit<ItemDef, "maxStack">> = {
     rarity: "rare",
     value: 53,
     kind: "sell",
-    weight: 0.4
+    weight: 0.4,
   },
   banana_idol: {
     id: "banana_idol",
@@ -95,7 +102,7 @@ const BASE_ITEMS: Record<string, Omit<ItemDef, "maxStack">> = {
     rarity: "epic",
     value: 145,
     kind: "sell",
-    weight: 3.0
+    weight: 3.0,
   },
   smoothie: {
     id: "smoothie",
@@ -104,7 +111,7 @@ const BASE_ITEMS: Record<string, Omit<ItemDef, "maxStack">> = {
     rarity: "uncommon",
     value: 18,
     kind: "heal",
-    weight: 0.5
+    weight: 0.5,
   },
   bandage: {
     id: "bandage",
@@ -113,7 +120,7 @@ const BASE_ITEMS: Record<string, Omit<ItemDef, "maxStack">> = {
     rarity: "common",
     value: 6,
     kind: "heal",
-    weight: 0.2
+    weight: 0.2,
   },
   firstaid: {
     id: "firstaid",
@@ -122,7 +129,7 @@ const BASE_ITEMS: Record<string, Omit<ItemDef, "maxStack">> = {
     rarity: "rare",
     value: 30,
     kind: "heal",
-    weight: 0.9
+    weight: 0.9,
   },
   boomerang: {
     id: "boomerang",
@@ -131,7 +138,7 @@ const BASE_ITEMS: Record<string, Omit<ItemDef, "maxStack">> = {
     rarity: "uncommon",
     value: 20,
     kind: "sell",
-    weight: 0.7
+    weight: 0.7,
   },
   // ammunition, one type per caliber (combat/guns.ts CALIBERS; Duckov matches caliber strings on reload)
   ...Object.fromEntries(
@@ -145,9 +152,9 @@ const BASE_ITEMS: Record<string, Omit<ItemDef, "maxStack">> = {
         value: 0,
         kind: "ammo" as const,
         weight: 0,
-        stack: c.stack
-      }
-    ])
+        stack: c.stack,
+      },
+    ]),
   ),
   vine_key: { id: "vine_key", name: "Vine Key", icon: "🗝️", rarity: "rare", value: 0, kind: "key", weight: 0.1 },
   radio_key: {
@@ -157,7 +164,7 @@ const BASE_ITEMS: Record<string, Omit<ItemDef, "maxStack">> = {
     rarity: "rare",
     value: 0,
     kind: "key",
-    weight: 0.1
+    weight: 0.1,
   },
   spring: { id: "spring", name: "Spring", icon: "🌀", rarity: "common", value: 11, kind: "part", weight: 0.5 },
   factory_parts: {
@@ -167,7 +174,7 @@ const BASE_ITEMS: Record<string, Omit<ItemDef, "maxStack">> = {
     rarity: "rare",
     value: 85,
     kind: "part",
-    weight: 0.8
+    weight: 0.8,
   },
   cutlass: {
     id: "cutlass",
@@ -176,7 +183,7 @@ const BASE_ITEMS: Record<string, Omit<ItemDef, "maxStack">> = {
     rarity: "uncommon",
     value: 38,
     kind: "sell",
-    weight: 1.1
+    weight: 1.1,
   },
   plantation_seal: {
     id: "plantation_seal",
@@ -185,7 +192,7 @@ const BASE_ITEMS: Record<string, Omit<ItemDef, "maxStack">> = {
     rarity: "rare",
     value: 0,
     kind: "key",
-    weight: 0.2
+    weight: 0.2,
   },
   // G1.5 population pass: animal drops and the small containers' junk and cash
   meat: { id: "meat", name: "Boar Meat", icon: "🍖", rarity: "common", value: 14, kind: "sell", weight: 1.0 },
@@ -198,7 +205,7 @@ const BASE_ITEMS: Record<string, Omit<ItemDef, "maxStack">> = {
     rarity: "uncommon",
     value: 25,
     kind: "sell",
-    weight: 0.1
+    weight: 0.1,
   },
   plank: { id: "plank", name: "Plank", icon: "🪵", rarity: "common", value: 8, kind: "part", weight: 2.0 },
   // Progression v0.2 (the vault is a factory): the coupon press's inputs turn up in office and camp containers; the
@@ -212,7 +219,7 @@ const BASE_ITEMS: Record<string, Omit<ItemDef, "maxStack">> = {
     rarity: "fine",
     value: 26,
     kind: "sell",
-    weight: 1.0
+    weight: 1.0,
   },
   machine_parts: {
     id: "machine_parts",
@@ -221,7 +228,7 @@ const BASE_ITEMS: Record<string, Omit<ItemDef, "maxStack">> = {
     rarity: "uncommon",
     value: 40,
     kind: "part",
-    weight: 0.8
+    weight: 0.8,
   },
   // sealed lockboxes (loot/lockbox.ts): raid-only finds, never sold; the Fence opens them for a fee
   ...LOCKBOX_ITEMS,
@@ -239,17 +246,17 @@ const BASE_ITEMS: Record<string, Omit<ItemDef, "maxStack">> = {
         rarity: def.rarity,
         value: def.value,
         weight: def.weight,
-        kind: "wear" as const
-      }
-    ])
-  )
+        kind: "wear" as const,
+      },
+    ]),
+  ),
 };
 import { ITEM_STACK_LIMITS } from "./stack-data";
 export const ITEMS: Record<string, ItemDef> = Object.fromEntries(
   Object.entries(BASE_ITEMS).map(([id, definition]) => [
     id,
-    { ...definition, maxStack: CALIBERS[id as keyof typeof CALIBERS]?.maxStack ?? ITEM_STACK_LIMITS[id] ?? 1 }
-  ])
+    { ...definition, maxStack: CALIBERS[id as keyof typeof CALIBERS]?.maxStack ?? ITEM_STACK_LIMITS[id] ?? 1 },
+  ]),
 );
 import { itemType, stackCount } from "./instances";
 export function itemDef(inst: string): ItemDef {
@@ -263,10 +270,10 @@ export function itemDef(inst: string): ItemDef {
     ...definition,
     value: definition.value * count,
     weight: (definition.kind === "ammo" ? 0.02 : (definition.weight ?? 0)) * count,
-    ...(definition.kind === "ammo" ? { stack: count } : {})
+    ...(definition.kind === "ammo" ? { stack: count } : {}),
   };
 }
-const EQUIPMENT_CHANCE: Record<CrateTier, number> = { wood: 0.02, green: 0.10, gold: 0.28 };
+const EQUIPMENT_CHANCE: Record<CrateTier, number> = { wood: 0.02, green: 0.1, gold: 0.28 };
 
 export const PRICES = {
   upgrades: { mag: [160], pack: [260], heart: [340] },
@@ -278,31 +285,69 @@ export const PRICES = {
 type CrateTable = { empty: number; extra: number; items: Record<string, number> };
 export const CRATE_TABLES: Record<CrateTier, CrateTable> = {
   wood: {
-    empty: 0.12, extra: 0.25,
-    items: { banana: 0.20, coconut: 0.17, vine_rope: 0.14, plank: 0.11, spring: 0.08, old_gear: 0.05, honey_pot: 0.03, smoothie: 0.02, bandage: 0.05, ammo45: 0.15 },
+    empty: 0.12,
+    extra: 0.25,
+    items: {
+      banana: 0.2,
+      coconut: 0.17,
+      vine_rope: 0.14,
+      plank: 0.11,
+      spring: 0.08,
+      old_gear: 0.05,
+      honey_pot: 0.03,
+      smoothie: 0.02,
+      bandage: 0.05,
+      ammo45: 0.15,
+    },
   },
   green: {
-    empty: 0.04, extra: 0.55,
-    items: { banana: 0.04, coconut: 0.07, vine_rope: 0.10, spring: 0.08, old_gear: 0.14, honey_pot: 0.15, sunset_mango: 0.12, brass_compass: 0.07, smoothie: 0.04, bandage: 0.04, firstaid: 0.01, ammo45: 0.12, golden_banana: 0.02 },
+    empty: 0.04,
+    extra: 0.55,
+    items: {
+      banana: 0.04,
+      coconut: 0.07,
+      vine_rope: 0.1,
+      spring: 0.08,
+      old_gear: 0.14,
+      honey_pot: 0.15,
+      sunset_mango: 0.12,
+      brass_compass: 0.07,
+      smoothie: 0.04,
+      bandage: 0.04,
+      firstaid: 0.01,
+      ammo45: 0.12,
+      golden_banana: 0.02,
+    },
   },
   gold: {
-    empty: 0, extra: 1,
-    items: { old_gear: 0.05, honey_pot: 0.08, sunset_mango: 0.22, brass_compass: 0.29, golden_banana: 0.20, banana_idol: 0.04, smoothie: 0.04, firstaid: 0.03, ammo45: 0.05 },
+    empty: 0,
+    extra: 1,
+    items: {
+      old_gear: 0.05,
+      honey_pot: 0.08,
+      sunset_mango: 0.22,
+      brass_compass: 0.29,
+      golden_banana: 0.2,
+      banana_idol: 0.04,
+      smoothie: 0.04,
+      firstaid: 0.03,
+      ammo45: 0.05,
+    },
   },
 };
-const SLEEPER_POOL = { sunset_mango: 0.10, brass_compass: 0.17, golden_banana: 0.42, banana_idol: 0.28, smoothie: 0.03 };
+const SLEEPER_POOL = { sunset_mango: 0.1, brass_compass: 0.17, golden_banana: 0.42, banana_idol: 0.28, smoothie: 0.03 };
 
 export function mulberry32(seed: number): () => number {
   let state = seed >>> 0;
   return () => {
     state = (state + 0x6d2b79f5) >>> 0;
-    let value = Math.imul(state ^ state >>> 15, state | 1);
-    value ^= value + Math.imul(value ^ value >>> 7, value | 61);
-    return ((value ^ value >>> 14) >>> 0) / 4294967296;
+    let value = Math.imul(state ^ (state >>> 15), state | 1);
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
   };
 }
 
-export function isUseful(id: string, ctx: Pick<RaidLootCtx, 'orderNeeds'>): boolean {
+export function isUseful(id: string, ctx: Pick<RaidLootCtx, "orderNeeds">): boolean {
   const item = itemDef(id);
   return Boolean(item && (item.kind !== "sell" || item.value >= 39 || ctx.orderNeeds.includes(itemType(id))));
 }
@@ -318,7 +363,13 @@ function draw(pool: Record<string, number>, ctx: RaidLootCtx, rng: () => number)
   return entries[entries.length - 1][0];
 }
 
-function randomContents(tier: CrateTier, ctx: RaidLootCtx, rng: () => number, epic = false, equipment = true): string[] {
+function randomContents(
+  tier: CrateTier,
+  ctx: RaidLootCtx,
+  rng: () => number,
+  epic = false,
+  equipment = true,
+): string[] {
   const table = CRATE_TABLES[tier];
   if (rng() < table.empty && ctx.emptyStreak === 0) return [];
   const pool = epic ? SLEEPER_POOL : table.items;
@@ -327,7 +378,11 @@ function randomContents(tier: CrateTier, ctx: RaidLootCtx, rng: () => number, ep
   if (equipment && rng() < EQUIPMENT_CHANCE[tier]) {
     // by tier quality (loot/tiers.ts): wood crates hold up to q2, green up to q3, gold anything; better tiers rarer
     const cap = tier === "wood" ? 2 : tier === "green" ? 3 : 6;
-    const equipment = Object.fromEntries(Object.values(EQUIP).filter(def => !def.bound && tierQuality(def.rarity) <= cap).map(def => [def.id, [6, 6, 4.5, 3, 1, 0.2, 0.1][tierQuality(def.rarity)]]));
+    const equipment = Object.fromEntries(
+      Object.values(EQUIP)
+        .filter((def) => !def.bound && tierQuality(def.rarity) <= cap)
+        .map((def) => [def.id, [6, 6, 4.5, 3, 1, 0.2, 0.1][tierQuality(def.rarity)]]),
+    );
     const id = draw(equipment, ctx, rng);
     found[0] = EQUIP[id].dur ? `${id}#${65 + Math.floor(rng() * 36)}` : id;
   }
@@ -335,7 +390,7 @@ function randomContents(tier: CrateTier, ctx: RaidLootCtx, rng: () => number, ep
 }
 
 function record(found: string[], ctx: LootContext): string[] {
-  return found.map(id => {
+  return found.map((id) => {
     if (id === "ammo45") {
       ctx.ammoFound += ITEMS.ammo45.stack!;
     }
@@ -355,7 +410,7 @@ export function rollCrate(tier: CrateTier, ctx: LootContext, rng: () => number):
     found.unshift("att_mag_ext");
     ctx.ownsExtendedMag = true;
   }
-  if (ctx.usefulFound === 0 && !found.some(id => isUseful(id, ctx))) found.push("smoothie");
+  if (ctx.usefulFound === 0 && !found.some((id) => isUseful(id, ctx))) found.push("smoothie");
   if (ctx.ammoFound < Math.floor((ctx.cratesOpened + 1) / 3) * 8 && !found.includes("ammo45")) found.push("ammo45");
   const result = record(found, ctx);
   ctx.cratesOpened++;
@@ -368,10 +423,12 @@ export function rollEnemyDrop(kind: EnemyStyle["kind"], ctx: LootContext, rng: (
   switch (kind) {
     case "wild":
       found = rng() < 0.35 ? ["banana"] : [];
-      if (rng() < 0.30) found.push("ammo45");
+      if (rng() < 0.3) found.push("ammo45");
       break;
     case "bandit":
-      found = ctx.carried ? ctx.carried.filter(id => itemDef(id).kind === "sell") : [draw({ banana: 0.25, coconut: 0.20, vine_rope: 0.30, old_gear: 0.25 }, ctx, rng)];
+      found = ctx.carried
+        ? ctx.carried.filter((id) => itemDef(id).kind === "sell")
+        : [draw({ banana: 0.25, coconut: 0.2, vine_rope: 0.3, old_gear: 0.25 }, ctx, rng)];
       if (rng() < 0.35) found.push("ammo45");
       break;
     case "brute":

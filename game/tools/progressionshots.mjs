@@ -34,9 +34,10 @@ const until = async (fn, arg, ms = 8000) => {
   }
   return false;
 };
-const ui = (on) => G((v) => {
-  document.getElementById("ui").style.opacity = v ? "" : "0";
-}, on);
+const ui = (on) =>
+  G((v) => {
+    document.getElementById("ui").style.opacity = v ? "" : "0";
+  }, on);
 const shot = async (name, wait = 350, hideUi = false) => {
   if (!SHOTS) return;
   if (hideUi) await ui(false);
@@ -45,15 +46,18 @@ const shot = async (name, wait = 350, hideUi = false) => {
   if (hideUi) await ui(true);
 };
 /** the vault camera's close shot: [focus x, y, z, distance, pitch deg] (home/bunker.ts camShot) */
-const camAt = (f) => G(([x, y, z, d, pitch]) => {
-  const c = window.__g.home.cam;
-  Object.assign(c, { w: 1, dist: d, pitch, yaw: null });
-  c.focus.set(x, y, z);
-}, f);
-const camOff = () => G(() => {
-  window.__g.home.cam.w = 0;
-});
-const OVERVIEW = [1, 0, -5, 47, 56], CORNER = [-9, 0.6, -9.5, 15, 42];
+const camAt = (f) =>
+  G(([x, y, z, d, pitch]) => {
+    const c = window.__g.home.cam;
+    Object.assign(c, { w: 1, dist: d, pitch, yaw: null });
+    c.focus.set(x, y, z);
+  }, f);
+const camOff = () =>
+  G(() => {
+    window.__g.home.cam.w = 0;
+  });
+const OVERVIEW = [1, 0, -5, 47, 56],
+  CORNER = [-9, 0.6, -9.5, 15, 42];
 const press = async (key, ms = 250) => {
   await p.keyboard.press(key);
   await pause(ms);
@@ -80,13 +84,21 @@ const standAt = async (id, dz = 1.6) => {
   await G(([x, z]) => window.__g.home.pos.set(x, 0, z), [s.x, s.z + dz]);
   await pause(300);
 };
-const count = (prefix) => G((pre) => window.__G.save.reserved.reduce((total, inst) =>
-  total + (inst.startsWith(pre) ? Number(inst.match(/~(\d+)/)?.[1] ?? 1) : 0), 0), prefix);
+const count = (prefix) =>
+  G(
+    (pre) =>
+      window.__G.save.reserved.reduce(
+        (total, inst) => total + (inst.startsWith(pre) ? Number(inst.match(/~(\d+)/)?.[1] ?? 1) : 0),
+        0,
+      ),
+    prefix,
+  );
 
 // ---------------------------------------------------------------- the start state
 async function startState() {
   await vault({ money: 0 });
-  const st = await stations(), has = (id) => st.includes(id);
+  const st = await stations(),
+    has = (id) => st.includes(id);
   const corner = has("deploy") && has("blueprints") && has("locker") && has("barney");
   log(corner, "the arrival corner: pod, board, blueprint desk, lockers, Barney", st.join());
   const nobody = !has("sell") && !has("sal") && !has("radio") && !has("bench") && !has("mirror");
@@ -146,7 +158,8 @@ async function arrivals() {
 // ---------------------------------------------------------------- placing a station in build mode
 async function placing() {
   await G(() => {
-    const s = window.__G.save, id = () => crypto.randomUUID();
+    const s = window.__G.save,
+      id = () => crypto.randomUUID();
     s.money = 200;
     s.reserved.push(...["plank", "plank", "plank", "vine_rope"].map((t) => `${t}@${id()}`));
     window.__g.home.refresh();
@@ -163,7 +176,8 @@ async function placing() {
   await p.mouse.down();
   await p.mouse.up();
   await pause(300);
-  const m1 = await G(() => window.__G.save.money), left = await count("plank");
+  const m1 = await G(() => window.__G.save.money),
+    left = await count("plank");
   log(m1 === m0 - 15 && left === 1, "placing it paid 15 and 2 planks", `money ${m0} -> ${m1}, planks left ${left}`);
   await shot("p10-built", 500);
   // pin the shelves (2 planks, 1 vine rope): you hold 1 plank and the rope
@@ -194,15 +208,20 @@ async function keepBack() {
 
 // ---------------------------------------------------------------- in a raid: the route and the wrench
 /** a walkable spot beside a point (the raid's grid) */
-const besides = (x, z) => G(([cx, cz]) => {
-  for (let r = 0.6; r <= 1.8; r += 0.2) {
-    for (let a = 0; a < 6.28; a += 0.39) {
-      const px = cx + Math.sin(a) * r, pz = cz + Math.cos(a) * r;
-      if (window.__g.walkable(px, pz)) return [px, pz];
-    }
-  }
-  return null;
-}, [x, z]);
+const besides = (x, z) =>
+  G(
+    ([cx, cz]) => {
+      for (let r = 0.6; r <= 1.8; r += 0.2) {
+        for (let a = 0; a < 6.28; a += 0.39) {
+          const px = cx + Math.sin(a) * r,
+            pz = cz + Math.cos(a) * r;
+          if (window.__g.walkable(px, pz)) return [px, pz];
+        }
+      }
+      return null;
+    },
+    [x, z],
+  );
 async function raid() {
   await G(() => localStorage.setItem("bv_g1", JSON.stringify(window.__G.save)));
   await p.goto(`${BASE}/game.html?dev&raid&peace`);
@@ -232,21 +251,68 @@ async function raid() {
 
 // ---------------------------------------------------------------- the vault at the demo's end
 const END_ITEMS = [
-  ["bench", -6, -6], ["med", -11, -7], ["shelf", -15, -6], ["stash", -15, -3], ["stash", -15, 0], ["generator", 6, -6],
-  ["press", 9, -6], ["trophy", 13, -8], ["market", 4, -7], ["mirror", -9, -9], ["desk", -3, 2], ["plant", -5, 2],
-  ["plant", 2, 2], ["ripen", 6, 0],
+  ["bench", -6, -6],
+  ["med", -11, -7],
+  ["shelf", -15, -6],
+  ["stash", -15, -3],
+  ["stash", -15, 0],
+  ["generator", 6, -6],
+  ["press", 9, -6],
+  ["trophy", 13, -8],
+  ["market", 4, -7],
+  ["mirror", -9, -9],
+  ["desk", -3, 2],
+  ["plant", -5, 2],
+  ["plant", 2, 2],
+  ["ripen", 6, 0],
 ];
 const END_DONE = [
-  "barney_legs", "barney_pod", "barney_crate", "barney_note", "barney_fight", "barney_home", "barney_window",
-  "barney_sell", "barney_bench", "sal_roadmap", "sal_office", "sal_supplies", "radio_static", "sal_payroll",
-  "radio_gang", "radio_flare", "fence_quiet", "barney_bottles", "dial_crate",
+  "barney_legs",
+  "barney_pod",
+  "barney_crate",
+  "barney_note",
+  "barney_fight",
+  "barney_home",
+  "barney_window",
+  "barney_sell",
+  "barney_bench",
+  "sal_roadmap",
+  "sal_office",
+  "sal_supplies",
+  "radio_static",
+  "sal_payroll",
+  "radio_gang",
+  "radio_flare",
+  "fence_quiet",
+  "barney_bottles",
+  "dial_crate",
 ];
 const END_UNLOCKS = [
-  "npc:fence", "npc:sal", "npc:radio", "fac:market", "fac:trophy", "fac:press", "fac:ripen", "fac:scrappress",
-  "prop:bottlerack", "stash:trust", "flag:salMovedIn",
+  "npc:fence",
+  "npc:sal",
+  "npc:radio",
+  "fac:market",
+  "fac:trophy",
+  "fac:press",
+  "fac:ripen",
+  "fac:scrappress",
+  "prop:bottlerack",
+  "stash:trust",
+  "flag:salMovedIn",
 ];
 const END_STATIONS = [
-  "sell", "sal", "radio", "bench", "shelf", "stash", "med", "generator", "press", "trophies", "market", "mirror",
+  "sell",
+  "sal",
+  "radio",
+  "bench",
+  "shelf",
+  "stash",
+  "med",
+  "generator",
+  "press",
+  "trophies",
+  "market",
+  "mirror",
 ];
 async function demoEnd() {
   const items = END_ITEMS.map(([def, x, z], i) => ({ uid: i + 1, def, x, z, r: 0 }));
@@ -260,8 +326,11 @@ async function demoEnd() {
   const n = await G(() => window.__G.save.base.items.length);
   log(n === END_ITEMS.length, "every demo-end build stands where it was laid out", `${n} of ${END_ITEMS.length}`);
   const st = await stations();
-  log(END_STATIONS.every((id) => st.includes(id)), "everyone has moved in and every station works");
-  log(await p.locator(".mkt3").count() === 1, "the market board's movers are on the HUD once it's built");
+  log(
+    END_STATIONS.every((id) => st.includes(id)),
+    "everyone has moved in and every station works",
+  );
+  log((await p.locator(".mkt3").count()) === 1, "the market board's movers are on the HUD once it's built");
   await camAt(OVERVIEW);
   await shot("p14-vault-demo-end", 1200, true);
   await camAt(CORNER);

@@ -19,7 +19,21 @@ import { needsOf } from "../core/needs";
 import { consumableFacts } from "./survival-hud";
 import { shortName } from "../loot/shortnames";
 import { cap, padButton } from "./glyphs";
-import { L, attOf, entries, esc, gear, gk, home, isKingpin, itemAt, key, lootHooks, stackOf, type Src } from "./loot-state";
+import {
+  L,
+  attOf,
+  entries,
+  esc,
+  gear,
+  gk,
+  home,
+  isKingpin,
+  itemAt,
+  key,
+  lootHooks,
+  stackOf,
+  type Src,
+} from "./loot-state";
 import type { AttSlot } from "../contracts";
 
 const row = (label: string, value: string, o: { cls?: string; tip?: string } = {}) =>
@@ -50,7 +64,9 @@ export function cardHtml(): string {
 const pinned = (src: Src) => !!L.sel && key(L.sel) === key(src);
 
 function itemCard(src: Src, inst: string) {
-  const d = itemDef(inst), cp = itemCopy(inst), e = equipDef(inst);
+  const d = itemDef(inst),
+    cp = itemCopy(inst),
+    e = equipDef(inst);
   const rows: string[] = [row("Rarity", esc(cp.rarity), { cls: "rar" })];
   for (const [l, v] of cp.rows) rows.push(row(l, esc(v)));
   rows.push(consumableFacts(itemType(inst), G.save.survival, G.hp, G.maxHp, gearStats(G.gear).heal));
@@ -67,7 +83,8 @@ function itemCard(src: Src, inst: string) {
   }
   const worn = e && src.z !== "slot" ? gear()[e.slot] : null;
   if (worn && worn !== inst) rows.push(row("Wearing", esc(shortName(worn)), { cls: "" }));
-  if (src.z === "pack" && src.i < G.pouchSlots) rows.push(row("Pouch", "Kept if bonked", { cls: "", tip: "Cheek pouch" }));
+  if (src.z === "pack" && src.i < G.pouchSlots)
+    rows.push(row("Pouch", "Kept if bonked", { cls: "", tip: "Cheek pouch" }));
   if (G.lootCtx?.orderNeeds?.includes(itemType(inst))) rows.push(row("Order", "Sal wants it", { cls: "" }));
   if (d.kind !== "ammo" && d.kind !== "key" && d.kind !== "lockbox") {
     rows.push(row("Worth", worth(d.value, e?.bound), { tip: "What the Fence pays at home" }));
@@ -75,12 +92,17 @@ function itemCard(src: Src, inst: string) {
   const stats = cp.lines?.length
     ? `<ul class="does stats">${cp.lines.map((l) => `<li class="${l.good ? "up" : "down"}">${esc(l.text)}</li>`).join("")}</ul>`
     : "";
-  return shell(d.rarity, `${head(d.name, d.weight ?? 0, cp.blurb, cp.tag)}${stats}<ul class="facts">${rows.join("")}</ul>`,
-    pinned(src) ? actsFor(src, inst) : "");
+  return shell(
+    d.rarity,
+    `${head(d.name, d.weight ?? 0, cp.blurb, cp.tag)}${stats}<ul class="facts">${rows.join("")}</ul>`,
+    pinned(src) ? actsFor(src, inst) : "",
+  );
 }
 function head(name: string, kg: number, blurb: string, tag: string) {
-  return `<h3>${esc(name)}</h3><p class="kg num">${kg.toFixed(1)} kg</p>` +
-    `${blurb ? `<p class="blurb">${esc(blurb)}</p>` : ""}<span class="tag">${esc(tag)}</span>`;
+  return (
+    `<h3>${esc(name)}</h3><p class="kg num">${kg.toFixed(1)} kg</p>` +
+    `${blurb ? `<p class="blurb">${esc(blurb)}</p>` : ""}<span class="tag">${esc(tag)}</span>`
+  );
 }
 const shell = (rarity: string, body: string, acts = "") =>
   `<div class="lv-card" style="--rar:var(--rar-${rarity})">${body}${acts ? `<div class="acts">${acts}</div>` : ""}</div>`;
@@ -89,20 +111,29 @@ function lockboxRows(inst: string) {
   const box = lockboxOf(itemType(inst));
   if (!box) return [];
   const odds = oddsRows(box).map((r) =>
-    row(`${r.name} prize`, `${r.pct}%`).replace("<span>", `<span><i class="oddsdot" style="background:${r.color}"></i>`));
+    row(`${r.name} prize`, `${r.pct}%`).replace(
+      "<span>",
+      `<span><i class="oddsdot" style="background:${r.color}"></i>`,
+    ),
+  );
   return [row("Opening fee", `🍌 ${box.fee}`, { tip: "The Fence opens it at home" }), ...odds];
 }
 /** a row per plan or job that needs this item, with what you own (stash and pack) */
 function needRows(inst: string): string[] {
   const n = needsOf(G.save, inst, G.pack);
-  return n.needs.filter((q) => q.source !== "line").map((q) => {
-    const have = Math.min(n.owned.total, q.need);
-    return row(q.source === "plan" ? "🔧 Plan" : "! Job", `${esc(q.label)} ${have}/${q.need}`, { cls: "" });
-  });
+  return n.needs
+    .filter((q) => q.source !== "line")
+    .map((q) => {
+      const have = Math.min(n.owned.total, q.need);
+      return row(q.source === "plan" ? "🔧 Plan" : "! Job", `${esc(q.label)} ${have}/${q.need}`, { cls: "" });
+    });
 }
 /** the buttons on a pinned card (and their pad glyphs) */
 function actsFor(src: Src, inst: string) {
-  const e = equipDef(inst), att = isAttachment(inst), heal = !!HEALS[itemType(inst)], t = L.target;
+  const e = equipDef(inst),
+    att = isAttachment(inst),
+    heal = !!HEALS[itemType(inst)],
+    t = L.target;
   const out: string[] = [];
   if (src.z === "them") {
     if (home()) out.push(act("primary", att ? "Fit" : gunOf(inst) ? "Equip" : "Wear"));
@@ -122,7 +153,8 @@ function actsFor(src: Src, inst: string) {
   return out.join("");
 }
 function caseCard() {
-  const body = `<h3>Briefcase</h3><p class="kg num">2.0 kg</p><p class="blurb">${esc(itemCopy("briefcase").blurb)}</p>` +
+  const body =
+    `<h3>Briefcase</h3><p class="kg num">2.0 kg</p><p class="blurb">${esc(itemCopy("briefcase").blurb)}</p>` +
     `<span class="tag">Melee</span><ul class="facts">${row("Swing", cap("melee"), { cls: "" })}` +
     `${row("Rarity", "Yours for good", { cls: "rar" })}</ul>`;
   return shell("common", body);
@@ -130,8 +162,10 @@ function caseCard() {
 function noteCard(src: Src, inst: string) {
   if (src === L.sel && (src.z !== "them" || entries()[src.i]?.revealed)) lootHooks.read(inst);
   const acts = src.z === "pack" ? act("drop", "Drop") : src.z === "them" && !home() ? act("primary", "Take") : "";
-  return `<div class="lv-card note" style="--rar:var(--rar-${itemDef(inst).rarity})">` +
-    `${lootHooks.note!(itemType(inst))}${pinned(src) && acts ? `<div class="acts">${acts}${MOVE}</div>` : ""}</div>`;
+  return (
+    `<div class="lv-card note" style="--rar:var(--rar-${itemDef(inst).rarity})">` +
+    `${lootHooks.note!(itemType(inst))}${pinned(src) && acts ? `<div class="acts">${acts}${MOVE}</div>` : ""}</div>`
+  );
 }
 
 // ---------------------------------------------------------------- guns and their attachment slots
@@ -146,8 +180,11 @@ function roundsOf(k: 0 | 1) {
 function gunCard(src: Src, at: Src) {
   const inst = itemAt(at);
   if (!inst) return "";
-  const def = gunOf(inst)!, t = tierOf(def.tier), cp = itemCopy(inst);
-  const k = at.z === "gun" ? gk(at.s) : -1, gs = k >= 0 ? G.save.guns[k as 0 | 1] : null;
+  const def = gunOf(inst)!,
+    t = tierOf(def.tier),
+    cp = itemCopy(inst);
+  const k = at.z === "gun" ? gk(at.s) : -1,
+    gs = k >= 0 ? G.save.guns[k as 0 | 1] : null;
   const st = statsFor(def, gs?.atts ?? { sight: null, muzzle: null, mag: null, laser: null, grip: null, stock: null });
   const r = k >= 0 ? roundsOf(k as 0 | 1) : null;
   const rate = 1 / def.interval;
@@ -179,20 +216,26 @@ function gunActs(src: Src, inst: string, k: number) {
 }
 /** gun k's attachment slots (G1.5 row 36): drop a part here, double-click or drag it off to remove it */
 function partsHtml(k: 0 | 1, src: Src) {
-  const gs = G.save.guns[k]!, def = gunOf(gs.inst)!;
+  const gs = G.save.guns[k]!,
+    def = gunOf(gs.inst)!;
   const cell = (slot: AttSlot) => {
-    const sk = `att:${k}.${slot}`, id = gs.atts[slot], a = attachmentDef(id);
+    const sk = `att:${k}.${slot}`,
+      id = gs.atts[slot],
+      a = attachmentDef(id);
     const sel = L.sel && key(L.sel) === sk ? " sel" : "";
     const lift = L.moving && key(L.moving) === sk ? " lift" : "";
     const art = id ? `<i class="rar"></i>${iconHtml(id, 40)}` : "";
-    return `<div class="pc"><button class="c6 part${id ? "" : " none"}${sel}${lift}"${a ? ` style="--rar:var(--rar-` +
-      `${a.rarity})"` : ""} data-src="${sk}" aria-label="${esc(a ? a.name : SLOT_LABEL[slot])}">${art}</button>` +
-      `<span class="lab">${SLOT_LABEL[slot]}</span></div>`;
+    return (
+      `<div class="pc"><button class="c6 part${id ? "" : " none"}${sel}${lift}"${
+        a ? ` style="--rar:var(--rar-` + `${a.rarity})"` : ""
+      } data-src="${sk}" aria-label="${esc(a ? a.name : SLOT_LABEL[slot])}">${art}</button>` +
+      `<span class="lab">${SLOT_LABEL[slot]}</span></div>`
+    );
   };
   let detail = "";
   if (src.z === "att") {
     const id = itemAt(src);
-    const lines = id ? itemCopy(id).lines ?? [] : [];
+    const lines = id ? (itemCopy(id).lines ?? []) : [];
     detail = id
       ? `<p class="part-name">${esc(attachmentDef(id)?.name ?? "")}</p><ul class="does stats">` +
         `${lines.map((l) => `<li class="${l.good ? "up" : "down"}">${esc(l.text)}</li>`).join("")}</ul>` +
@@ -203,9 +246,22 @@ function partsHtml(k: 0 | 1, src: Src) {
 }
 /** what the card shows depends on these; it redraws only when they change */
 export function cardKey() {
-  const src = L.sel ?? L.hover, inst = itemAt(src), en = src?.z === "them" ? entries()[src.i] : undefined;
+  const src = L.sel ?? L.hover,
+    inst = itemAt(src),
+    en = src?.z === "them" ? entries()[src.i] : undefined;
   const k = src ? key(src) + (src === L.sel ? "!" : "") : "";
   const worn = src?.z === "slot" || src?.z === "pack" ? Object.values(gear() ?? {}).join() : "";
-  return [k, inst ?? "", L.target?.name ?? "", G.mag, G.ammo, en ? stackOf(en) : "", worn, JSON.stringify(G.save.guns),
-    G.loaded.join(), L.moving ? key(L.moving) : "", isKingpin(inst) ? 1 : 0].join("|");
+  return [
+    k,
+    inst ?? "",
+    L.target?.name ?? "",
+    G.mag,
+    G.ammo,
+    en ? stackOf(en) : "",
+    worn,
+    JSON.stringify(G.save.guns),
+    G.loaded.join(),
+    L.moving ? key(L.moving) : "",
+    isKingpin(inst) ? 1 : 0,
+  ].join("|");
 }

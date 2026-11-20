@@ -9,18 +9,47 @@ import { buttonIndex } from "../core/gamepad";
  *  tells us */
 const layout = new Map<string, string>();
 type LayoutNav = Navigator & { keyboard?: { getLayoutMap?: () => Promise<Map<string, string>> } };
-(typeof navigator === "undefined" ? undefined : (navigator as LayoutNav))?.keyboard?.getLayoutMap?.().then((m) => {
-  m.forEach((v, k) => layout.set(k, v.toUpperCase()));
-  glyphs.version++;
-}).catch(() => {});
+(typeof navigator === "undefined" ? undefined : (navigator as LayoutNav))?.keyboard
+  ?.getLayoutMap?.()
+  .then((m) => {
+    m.forEach((v, k) => layout.set(k, v.toUpperCase()));
+    glyphs.version++;
+  })
+  .catch(() => {});
 
 const NAMES: Record<string, string> = {
-  Space: "Space", ShiftLeft: "Shift", ShiftRight: "R Shift", ControlLeft: "Ctrl", ControlRight: "R Ctrl",
-  AltLeft: "Alt", AltRight: "Alt Gr", Tab: "Tab", Escape: "Esc", Enter: "Enter", Backspace: "Backspace",
+  Space: "Space",
+  ShiftLeft: "Shift",
+  ShiftRight: "R Shift",
+  ControlLeft: "Ctrl",
+  ControlRight: "R Ctrl",
+  AltLeft: "Alt",
+  AltRight: "Alt Gr",
+  Tab: "Tab",
+  Escape: "Esc",
+  Enter: "Enter",
+  Backspace: "Backspace",
   CapsLock: "Caps",
-  ArrowUp: "Up", ArrowDown: "Down", ArrowLeft: "Left", ArrowRight: "Right", Backquote: "`", Minus: "-", Equal: "=",
-  Comma: ",", Period: ".", Slash: "/", Semicolon: ";", Quote: "'", BracketLeft: "[", BracketRight: "]", Backslash: "\\",
-  Mouse0: "Left click", Mouse1: "Middle click", Mouse2: "Right click", Mouse3: "Mouse 4", Mouse4: "Mouse 5",
+  ArrowUp: "Up",
+  ArrowDown: "Down",
+  ArrowLeft: "Left",
+  ArrowRight: "Right",
+  Backquote: "`",
+  Minus: "-",
+  Equal: "=",
+  Comma: ",",
+  Period: ".",
+  Slash: "/",
+  Semicolon: ";",
+  Quote: "'",
+  BracketLeft: "[",
+  BracketRight: "]",
+  Backslash: "\\",
+  Mouse0: "Left click",
+  Mouse1: "Middle click",
+  Mouse2: "Right click",
+  Mouse3: "Mouse 4",
+  Mouse4: "Mouse 5",
 };
 /** a key code as words ("KeyW" -> "W", "Mouse2" -> "Right click") */
 export function keyName(code: string | null) {
@@ -33,10 +62,13 @@ export function keyName(code: string | null) {
 }
 const mouseSvg = (b: number) =>
   `<svg viewBox="0 0 12 16" aria-hidden="true"><rect x="1" y="1" width="10" height="14" rx="5" fill="none" ` +
-  `stroke="currentColor" stroke-width="1.6"/>${b === 0
-    ? `<path d="M6 1.2a4.8 4.8 0 0 0-4.8 4.8V7H6z" fill="currentColor"/>`
-    : b === 2 ? `<path d="M6 1.2a4.8 4.8 0 0 1 4.8 4.8V7H6z" fill="currentColor"/>`
-      : `<rect x="5" y="3" width="2" height="4" rx="1" fill="currentColor"/>`}` +
+  `stroke="currentColor" stroke-width="1.6"/>${
+    b === 0
+      ? `<path d="M6 1.2a4.8 4.8 0 0 0-4.8 4.8V7H6z" fill="currentColor"/>`
+      : b === 2
+        ? `<path d="M6 1.2a4.8 4.8 0 0 1 4.8 4.8V7H6z" fill="currentColor"/>`
+        : `<rect x="5" y="3" width="2" height="4" rx="1" fill="currentColor"/>`
+  }` +
   `<path d="M6 1v6" stroke="currentColor" stroke-width="1.2"/></svg>`;
 
 /** a keyboard key or mouse button's cap contents */
@@ -46,7 +78,12 @@ export function keyInner(code: string) {
 }
 
 // ---- controller glyphs (standard mapping). Face buttons are round with their colour; the rest are pills
-const FACE_X = [["A", "#6fd36a"], ["B", "#ff6b6b"], ["X", "#5aa8ff"], ["Y", "#ffd84a"]];
+const FACE_X = [
+  ["A", "#6fd36a"],
+  ["B", "#ff6b6b"],
+  ["X", "#5aa8ff"],
+  ["Y", "#ffd84a"],
+];
 const PS_SHAPE = [
   `<path d="M4 4l8 8M12 4l-8 8" stroke="#8fb8ff" stroke-width="2.2" stroke-linecap="round"/>`,
   `<circle cx="8" cy="8" r="4.6" fill="none" stroke="#ff7f8a" stroke-width="2.1"/>`,
@@ -60,8 +97,9 @@ const PILL: Record<"xbox" | "ps", string[]> = {
 /** the dpad: a cross with the pressed arm filled */
 const dpad = (arm: number) => {
   const arms = ["M6 1h4v5H6z", "M6 10h4v5H6z", "M1 6h5v4H1z", "M10 6h5v4h-5z"];
-  return `<svg viewBox="0 0 16 16" aria-hidden="true">${arms.map((d, i) =>
-    `<path d="${d}" fill="${i === arm ? "currentColor" : "rgba(22,24,26,.28)"}"/>`).join("")}</svg>`;
+  return `<svg viewBox="0 0 16 16" aria-hidden="true">${arms
+    .map((d, i) => `<path d="${d}" fill="${i === arm ? "currentColor" : "rgba(22,24,26,.28)"}"/>`)
+    .join("")}</svg>`;
 };
 const STICK_NAME: Record<string, Record<"xbox" | "ps", string>> = {
   LS: { xbox: "Left stick", ps: "Left stick" },
@@ -129,8 +167,21 @@ export function refreshCaps(root: ParentNode) {
 }
 /** the old literal key labels in prompts and guidance ("E · Search", key: "B") to their actions */
 const LEGACY: Record<string, string> = {
-  E: "use", F: "use", R: "reload", Q: "heal", V: "melee", M: "map", N: "mini", B: "build", Tab: "pack", TAB: "pack",
-  Space: "dash", X: "cancel", "1": "gun1", "2": "gun2", J: "jobs",
+  E: "use",
+  F: "use",
+  R: "reload",
+  Q: "heal",
+  V: "melee",
+  M: "map",
+  N: "mini",
+  B: "build",
+  Tab: "pack",
+  TAB: "pack",
+  Space: "dash",
+  X: "cancel",
+  "1": "gun1",
+  "2": "gun2",
+  J: "jobs",
 };
 /** a cap for an old literal key label: the action it stands for when there is one, else the label as printed */
 export function legacyCap(label: string, ctx: "raid" | "vault" = "raid") {

@@ -13,7 +13,8 @@ const BASE = process.env.BASE ?? "http://127.0.0.1:5356";
 if (["5318", "5340"].includes(new URL(BASE).port)) throw new Error("that port belongs to another server");
 const STEP = 1 / 60;
 const b = await chromium.launch({
-  executablePath: "/usr/bin/chromium", args: ["--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist"],
+  executablePath: "/usr/bin/chromium",
+  args: ["--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist"],
 });
 const p = await (await b.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
 const errs = [];
@@ -24,7 +25,9 @@ await p.waitForTimeout(1500);
 await p.mouse.move(900, 250);
 // every round's sim time, from the shot counter, sampled each sim step through the input read
 await p.evaluate(() => {
-  const G = window.__g.G, inp = G.input, read = inp.read.bind(inp);
+  const G = window.__g.G,
+    inp = G.input,
+    read = inp.read.bind(inp);
   window.__shots = [];
   let seen = G.log.shots;
   inp.read = (dt) => {
@@ -40,7 +43,8 @@ const check = (ok, what) => {
 /** arm a gun with a full mag and plenty of rounds; let the draw and any reload finish */
 async function arm(id) {
   await p.evaluate((id) => {
-    const ui = window.__ui, d = window.__arsenal.defs()[id];
+    const ui = window.__ui,
+      d = window.__arsenal.defs()[id];
     if (id === "kingpin45") window.__arsenal.switchTo(0);
     else {
       ui.gun2(id);
@@ -64,7 +68,10 @@ async function arm(id) {
 /** run an action, return the shot times and the sim time it spanned */
 async function shots(action) {
   await p.waitForTimeout(400); // the previous round's interval is long over
-  const t0 = await p.evaluate(() => { window.__shots = []; return window.__g.G.raidT; });
+  const t0 = await p.evaluate(() => {
+    window.__shots = [];
+    return window.__g.G.raidT;
+  });
   await action();
   await p.waitForTimeout(150);
   const [list, t1] = await p.evaluate(() => [window.__shots.slice(), window.__g.G.raidT]);
@@ -106,11 +113,15 @@ const kp = await arm("kingpin45");
     }
   });
   // the fire timer carries its remainder (combat/trigger.ts), so one gap may be a step short; the mean holds the rate
-  const span = list[list.length - 1] - list[0], gap = minGap(list), rate = (list.length - 1) / span;
+  const span = list[list.length - 1] - list[0],
+    gap = minGap(list),
+    rate = (list.length - 1) / span;
   check(list.length >= 5, `mash: ${list.length} rounds over ${span.toFixed(2)} s`);
   check(gap >= kp.interval - STEP - 1e-6, `mash: shortest gap ${gap.toFixed(3)} s, the interval is ${kp.interval} s`);
-  check(rate <= 1.02 / kp.interval && rate >= 0.8 / kp.interval,
-    `mash: ${rate.toFixed(2)} rounds/s, capped at and near the ${(1 / kp.interval).toFixed(2)} /s interval`);
+  check(
+    rate <= 1.02 / kp.interval && rate >= 0.8 / kp.interval,
+    `mash: ${rate.toFixed(2)} rounds/s, capped at and near the ${(1 / kp.interval).toFixed(2)} /s interval`,
+  );
 }
 {
   const smg = await arm("insider_trader");
@@ -119,9 +130,12 @@ const kp = await arm("kingpin45");
     await p.waitForTimeout(1000);
     await p.mouse.up();
   });
-  const span = list[list.length - 1] - list[0], rate = (list.length - 1) / span;
-  check(smg.fire === "auto" && Math.abs(rate * smg.interval - 1) < 0.1,
-    `auto: the ${smg.name} held fired ${list.length} at ${rate.toFixed(1)} /s, rated ${(1 / smg.interval).toFixed(1)}`);
+  const span = list[list.length - 1] - list[0],
+    rate = (list.length - 1) / span;
+  check(
+    smg.fire === "auto" && Math.abs(rate * smg.interval - 1) < 0.1,
+    `auto: the ${smg.name} held fired ${list.length} at ${rate.toFixed(1)} /s, rated ${(1 / smg.interval).toFixed(1)}`,
+  );
 }
 {
   const br = await arm("board_meeting");
@@ -130,12 +144,14 @@ const kp = await arm("kingpin45");
     await p.waitForTimeout(1500);
     await p.mouse.up();
   });
-  check(br.fire === "burst" && list.length === br.burst,
-    `burst: held 1.5 s fired ${list.length}, want one burst of ${br.burst}`);
+  check(
+    br.fire === "burst" && list.length === br.burst,
+    `burst: held 1.5 s fired ${list.length}, want one burst of ${br.burst}`,
+  );
 }
 {
   await arm("kingpin45");
-  for (let k = 0; k < 20 && await p.evaluate(() => window.__g.G.mag > 0); k++) {
+  for (let k = 0; k < 20 && (await p.evaluate(() => window.__g.G.mag > 0)); k++) {
     await click();
     await p.waitForTimeout(250);
   }

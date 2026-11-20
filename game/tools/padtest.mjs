@@ -12,21 +12,38 @@
 import { chromium } from "playwright-core";
 const BASE = process.env.BASE ?? "http://bv.localhost";
 const SHOTS = process.argv.includes("--shots") ? process.argv[process.argv.indexOf("--shots") + 1] : null;
-const b = await chromium.launch({ executablePath: "/usr/bin/chromium", args: ["--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist"] });
-let failed = 0, passed = 0;
-const log = (ok, what, extra = "") => { if (ok) passed++; else failed++; console.log(`${ok ? "PASS" : "FAIL"}  ${what}${extra ? "  " + extra : ""}`); };
+const b = await chromium.launch({
+  executablePath: "/usr/bin/chromium",
+  args: ["--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist"],
+});
+let failed = 0,
+  passed = 0;
+const log = (ok, what, extra = "") => {
+  if (ok) passed++;
+  else failed++;
+  console.log(`${ok ? "PASS" : "FAIL"}  ${what}${extra ? "  " + extra : ""}`);
+};
 
 const SHIM = () => {
   const button = () => ({ pressed: false, touched: false, value: 0 });
-  window.__pad = { id: "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)", index: 0, connected: true,
-    mapping: "standard", axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, button), timestamp: 0 };
+  window.__pad = {
+    id: "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)",
+    index: 0,
+    connected: true,
+    mapping: "standard",
+    axes: [0, 0, 0, 0],
+    buttons: Array.from({ length: 17 }, button),
+    timestamp: 0,
+  };
   navigator.getGamepads = () => [window.__pad, null, null, null];
 };
 async function page(query, w = 1280, h = 800) {
   const p = await b.newPage({ viewport: { width: w, height: h } });
   const errs = [];
   p.on("pageerror", (e) => errs.push(String(e)));
-  p.on("console", (m) => { if (m.type() === "error") errs.push(m.text()); });
+  p.on("console", (m) => {
+    if (m.type() === "error") errs.push(m.text());
+  });
   await p.addInitScript(SHIM);
   await p.goto(`${BASE}/game.html?${query}`);
   await p.waitForFunction(() => window.__ui && window.__G?.scene === "raid", null, { timeout: 90000 });
@@ -34,75 +51,179 @@ async function page(query, w = 1280, h = 800) {
   return { p, errs };
 }
 const G = (p, fn, arg) => p.evaluate(fn, arg);
-const until = async (p, fn, arg, ms = 4000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await G(p, fn, arg)) return true; await p.waitForTimeout(40); } return false; };
-const axes = (p, a) => G(p, (v) => { window.__pad.axes = v; window.__pad.timestamp++; }, a);
-const btn = (p, i, v) => G(p, ([i, v]) => { const q = window.__pad.buttons[i]; q.value = v; q.pressed = v > 0.5; window.__pad.timestamp++; }, [i, v]);
-const tap = async (p, i, ms = 150) => { await btn(p, i, 1); await p.waitForTimeout(ms); await btn(p, i, 0); await p.waitForTimeout(60); };
+const until = async (p, fn, arg, ms = 4000) => {
+  const t = Date.now();
+  while (Date.now() - t < ms) {
+    if (await G(p, fn, arg)) return true;
+    await p.waitForTimeout(40);
+  }
+  return false;
+};
+const axes = (p, a) =>
+  G(
+    p,
+    (v) => {
+      window.__pad.axes = v;
+      window.__pad.timestamp++;
+    },
+    a,
+  );
+const btn = (p, i, v) =>
+  G(
+    p,
+    ([i, v]) => {
+      const q = window.__pad.buttons[i];
+      q.value = v;
+      q.pressed = v > 0.5;
+      window.__pad.timestamp++;
+    },
+    [i, v],
+  );
+const tap = async (p, i, ms = 150) => {
+  await btn(p, i, 1);
+  await p.waitForTimeout(ms);
+  await btn(p, i, 0);
+  await p.waitForTimeout(60);
+};
 const capText = (p, sel) => G(p, (s) => document.querySelector(s)?.textContent ?? null, sel);
 const pos = (p) => G(p, () => ({ x: window.__G.pp.x, z: window.__G.pp.z }));
 /** screen-space vector from the hero to the aim point, in px */
-const aimVec = (p) => G(p, () => {
-  const g = window.__G, cam = g.stage.camera, W = innerWidth, H = innerHeight;
-  const s = (v) => { const q = v.clone().project(cam); return [(q.x * 0.5 + 0.5) * W, (-q.y * 0.5 + 0.5) * H]; };
-  const h = s(g.pp.clone().setY(g.pp.y + 1)), a = s(g.aimPoint);
-  return { x: a[0] - h[0], y: a[1] - h[1] };
-});
+const aimVec = (p) =>
+  G(p, () => {
+    const g = window.__G,
+      cam = g.stage.camera,
+      W = innerWidth,
+      H = innerHeight;
+    const s = (v) => {
+      const q = v.clone().project(cam);
+      return [(q.x * 0.5 + 0.5) * W, (-q.y * 0.5 + 0.5) * H];
+    };
+    const h = s(g.pp.clone().setY(g.pp.y + 1)),
+      a = s(g.aimPoint);
+    return { x: a[0] - h[0], y: a[1] - h[1] };
+  });
 /** the stick that walks toward a world point (camera-relative, botdrive's rotation) */
-const stickToward = (p, x, z) => G(p, ([x, z]) => {
-  const g = window.__G, yaw = g.stage.cam.yaw, c = Math.cos(yaw), s = Math.sin(yaw);
-  const dx = x - g.pp.x, dz = z - g.pp.z, l = Math.hypot(dx, dz) || 1;
-  return { sx: (dx * c - dz * s) / l, sz: (dx * s + dz * c) / l, d: l };
-}, [x, z]);
+const stickToward = (p, x, z) =>
+  G(
+    p,
+    ([x, z]) => {
+      const g = window.__G,
+        yaw = g.stage.cam.yaw,
+        c = Math.cos(yaw),
+        s = Math.sin(yaw);
+      const dx = x - g.pp.x,
+        dz = z - g.pp.z,
+        l = Math.hypot(dx, dz) || 1;
+      return { sx: (dx * c - dz * s) / l, sz: (dx * s + dz * c) / l, d: l };
+    },
+    [x, z],
+  );
 /** the right stick that points at a world point on screen */
-const stickAt = (p, x, y, z) => G(p, ([x, y, z]) => {
-  const g = window.__G, cam = g.stage.camera, W = innerWidth, H = innerHeight;
-  const s = (v) => { const q = v.clone().project(cam); return [(q.x * 0.5 + 0.5) * W, (-q.y * 0.5 + 0.5) * H]; };
-  const h = s(g.pp.clone().setY(g.pp.y + 1)), t = s(g.pp.clone().set(x, y, z)), dx = t[0] - h[0], dy = t[1] - h[1], l = Math.hypot(dx, dy) || 1;
-  return { x: dx / l, y: dy / l, ang: Math.atan2(dy, dx) };
-}, [x, y, z]);
-const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: `${SHOTS}/${name}.png` }); };
+const stickAt = (p, x, y, z) =>
+  G(
+    p,
+    ([x, y, z]) => {
+      const g = window.__G,
+        cam = g.stage.camera,
+        W = innerWidth,
+        H = innerHeight;
+      const s = (v) => {
+        const q = v.clone().project(cam);
+        return [(q.x * 0.5 + 0.5) * W, (-q.y * 0.5 + 0.5) * H];
+      };
+      const h = s(g.pp.clone().setY(g.pp.y + 1)),
+        t = s(g.pp.clone().set(x, y, z)),
+        dx = t[0] - h[0],
+        dy = t[1] - h[1],
+        l = Math.hypot(dx, dy) || 1;
+      return { x: dx / l, y: dy / l, ang: Math.atan2(dy, dx) };
+    },
+    [x, y, z],
+  );
+const shot = async (p, name) => {
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/${name}.png` });
+};
 
 // ================================================================ focused checks (a quiet beach)
 {
   const { p, errs } = await page("raid&dev&fresh&notutorial&peace&nofauna");
-  log(await capText(p, '.h3-weapons [data-cap="melee"]') === "V", "keyboard keycaps until the pad is used", await capText(p, '.h3-weapons [data-cap="melee"]'));
+  log(
+    (await capText(p, '.h3-weapons [data-cap="melee"]')) === "V",
+    "keyboard keycaps until the pad is used",
+    await capText(p, '.h3-weapons [data-cap="melee"]'),
+  );
   // walking speed in sim time (a hitch on a busy machine drops wall-clock steps, not sim steps)
   const walk = async (tilt) => {
     const a = await G(p, () => ({ x: window.__G.pp.x, z: window.__G.pp.z, t: window.__G.raidT }));
-    await axes(p, [tilt, 0, 0, 0]); await p.waitForTimeout(400);
+    await axes(p, [tilt, 0, 0, 0]);
+    await p.waitForTimeout(400);
     const b0 = await G(p, () => ({ x: window.__G.pp.x, z: window.__G.pp.z, t: window.__G.raidT }));
     await p.waitForTimeout(700);
     const b1 = await G(p, () => ({ x: window.__G.pp.x, z: window.__G.pp.z, t: window.__G.raidT }));
-    await axes(p, [0, 0, 0, 0]); await p.waitForTimeout(300);
-    return { moved: Math.hypot(b1.x - a.x, b1.z - a.z), speed: Math.hypot(b1.x - b0.x, b1.z - b0.z) / Math.max(1e-3, b1.t - b0.t) };
+    await axes(p, [0, 0, 0, 0]);
+    await p.waitForTimeout(300);
+    return {
+      moved: Math.hypot(b1.x - a.x, b1.z - a.z),
+      speed: Math.hypot(b1.x - b0.x, b1.z - b0.z) / Math.max(1e-3, b1.t - b0.t),
+    };
   };
   const full = await walk(1);
   log(full.moved > 0.5 && full.speed > 1.5, "the left stick walks", `${full.speed.toFixed(2)} u/s`);
-  log(await capText(p, '.h3-weapons [data-cap="melee"]') === "RB", "glyphs switch to Xbox on the last device used", await capText(p, '.h3-weapons [data-cap="melee"]'));
-  log(await G(p, () => document.querySelector('.h3-ammo [data-cap="reload"]')?.classList.contains("face")), "Reload shows the X face button on the ammo pill");
+  log(
+    (await capText(p, '.h3-weapons [data-cap="melee"]')) === "RB",
+    "glyphs switch to Xbox on the last device used",
+    await capText(p, '.h3-weapons [data-cap="melee"]'),
+  );
+  log(
+    await G(p, () => document.querySelector('.h3-ammo [data-cap="reload"]')?.classList.contains("face")),
+    "Reload shows the X face button on the ammo pill",
+  );
   // a small tilt walks slowly (analog)
   const small = await walk(0.35);
-  log(small.speed > 0.1 && small.speed < full.speed * 0.6, "a small tilt walks slower", `${small.speed.toFixed(2)} u/s`);
+  log(
+    small.speed > 0.1 && small.speed < full.speed * 0.6,
+    "a small tilt walks slower",
+    `${small.speed.toFixed(2)} u/s`,
+  );
   // drift inside the dead zone: nothing moves
-  const a0 = await G(p, () => ({ ...window.__G.intent.aimNdc })), d0 = await pos(p);
-  await axes(p, [0.08, -0.06, -0.07, 0.09]); await p.waitForTimeout(1000);
-  const a1 = await G(p, () => ({ ...window.__G.intent.aimNdc })), d1 = await pos(p);
-  log(Math.hypot(d1.x - d0.x, d1.z - d0.z) < 0.02 && Math.hypot(a1.x - a0.x, a1.y - a0.y) < 0.005, "stick drift inside the dead zone moves nothing",
-    JSON.stringify({ move: Math.hypot(d1.x - d0.x, d1.z - d0.z).toFixed(3), aim: Math.hypot(a1.x - a0.x, a1.y - a0.y).toFixed(4) }));
+  const a0 = await G(p, () => ({ ...window.__G.intent.aimNdc })),
+    d0 = await pos(p);
+  await axes(p, [0.08, -0.06, -0.07, 0.09]);
+  await p.waitForTimeout(1000);
+  const a1 = await G(p, () => ({ ...window.__G.intent.aimNdc })),
+    d1 = await pos(p);
+  log(
+    Math.hypot(d1.x - d0.x, d1.z - d0.z) < 0.02 && Math.hypot(a1.x - a0.x, a1.y - a0.y) < 0.005,
+    "stick drift inside the dead zone moves nothing",
+    JSON.stringify({
+      move: Math.hypot(d1.x - d0.x, d1.z - d0.z).toFixed(3),
+      aim: Math.hypot(a1.x - a0.x, a1.y - a0.y).toFixed(4),
+    }),
+  );
   // the right stick aims
-  await axes(p, [0, 0, 0, -1]); await p.waitForTimeout(500);
+  await axes(p, [0, 0, 0, -1]);
+  await p.waitForTimeout(500);
   const up = await aimVec(p);
-  await axes(p, [0, 0, -1, 0]); await p.waitForTimeout(500);
+  await axes(p, [0, 0, -1, 0]);
+  await p.waitForTimeout(500);
   const left = await aimVec(p);
-  log(up.y < -60 && Math.abs(up.x) < Math.abs(up.y) * 0.35 && left.x < -60 && Math.abs(left.y) < Math.abs(left.x) * 0.35, "the right stick aims up, then left",
-    JSON.stringify({ up, left }));
+  log(
+    up.y < -60 && Math.abs(up.x) < Math.abs(up.y) * 0.35 && left.x < -60 && Math.abs(left.y) < Math.abs(left.x) * 0.35,
+    "the right stick aims up, then left",
+    JSON.stringify({ up, left }),
+  );
   // steady at rest: hold the stick still and sample the aim for jitter
   // (measured against the hero on screen: the camera's follow may still be settling, which moves both together)
   const jitter = await G(p, async () => {
-    const g = window.__G, out = [];
+    const g = window.__G,
+      out = [];
     for (let i = 0; i < 20; i++) {
-      const h = g.pp.clone().setY(g.pp.y + 1).project(g.stage.camera), a = g.intent.aimNdc;
-      out.push({ x: (a.x - h.x) * innerWidth / 2, y: (a.y - h.y) * innerHeight / 2 });
+      const h = g.pp
+          .clone()
+          .setY(g.pp.y + 1)
+          .project(g.stage.camera),
+        a = g.intent.aimNdc;
+      out.push({ x: ((a.x - h.x) * innerWidth) / 2, y: ((a.y - h.y) * innerHeight) / 2 });
       await new Promise((r) => setTimeout(r, 16));
     }
     return out;
@@ -113,19 +234,27 @@ const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: `${SHOTS
   await shot(p, "pad-aim-left");
   // fire, reload, dash
   const mag0 = await G(p, () => window.__G.mag);
-  await btn(p, 7, 1); await p.waitForTimeout(450); await btn(p, 7, 0);
+  await btn(p, 7, 1);
+  await p.waitForTimeout(450);
+  await btn(p, 7, 0);
   const mag1 = await G(p, () => window.__G.mag);
   log(mag1 < mag0, "the right trigger fires", `${mag0} -> ${mag1}`);
   await tap(p, 2);
   log(await until(p, () => window.__G.reloadT >= 0, null, 1000), "X reloads");
   await until(p, () => window.__G.reloadT < 0, null, 5000);
   const st0 = await G(p, () => window.__G.stamina);
-  await axes(p, [0, 1, 0, 0]); await tap(p, 1, 60);
+  await axes(p, [0, 1, 0, 0]);
+  await tap(p, 1, 60);
   const dashed = await until(p, () => window.__G.rollT >= 0 || window.__G.stamina < 95, null, 800);
   await axes(p, [0, 0, 0, 0]);
   log(dashed, "B dashes", `stamina ${st0.toFixed(0)}`);
   // a quick slot (dpad left = slot 3)
-  await G(p, () => { window.__ui.give("bandage"); window.__G.hp = 50; window.__ui.hud.health(); window.__ui.hud.pack(); });
+  await G(p, () => {
+    window.__ui.give("bandage");
+    window.__G.hp = 50;
+    window.__ui.hud.health();
+    window.__ui.hud.pack();
+  });
   await p.waitForTimeout(200);
   await tap(p, 14);
   log(await until(p, () => window.__G.hp > 50, null, 4000), "the dpad's quick slot uses the bandage");
@@ -133,19 +262,32 @@ const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: `${SHOTS
   await p.waitForTimeout(400);
   await tap(p, 9);
   log(await until(p, () => !!document.querySelector(".pause6"), null, 1000), "Start opens the pause screen");
-  log(await G(p, () => document.querySelector('.pause6 [data-ctab="pad"]')?.classList.contains("on")), "Controls opens on the Controller tab after pad play");
+  log(
+    await G(p, () => document.querySelector('.pause6 [data-ctab="pad"]')?.classList.contains("on")),
+    "Controls opens on the Controller tab after pad play",
+  );
   await shot(p, "pad-pause");
   const f0 = await G(p, () => document.activeElement?.textContent);
-  await tap(p, 13); await p.waitForTimeout(80); await tap(p, 13);
+  await tap(p, 13);
+  await p.waitForTimeout(80);
+  await tap(p, 13);
   const f1 = await G(p, () => document.activeElement?.textContent);
   log(f0 !== f1, "the dpad moves the focus", `${f0} -> ${f1}`);
   await tap(p, 5);
-  log(await until(p, () => document.querySelector(".pause6 .stabs .on")?.textContent === "Graphics", null, 800), "RB switches to the next tab");
+  log(
+    await until(p, () => document.querySelector(".pause6 .stabs .on")?.textContent === "Graphics", null, 800),
+    "RB switches to the next tab",
+  );
   await tap(p, 1);
   log(await until(p, () => !document.querySelector(".pause6"), null, 800), "B closes it");
   // the loot screen: B closes, Y takes what's searched
   await G(p, () => window.__ui.crate("medical", ["bandage"]));
-  await until(p, () => window.__ui.lootDebug().them.length > 0 && !window.__ui.lootDebug().them.includes("?"), null, 9000);
+  await until(
+    p,
+    () => window.__ui.lootDebug().them.length > 0 && !window.__ui.lootDebug().them.includes("?"),
+    null,
+    9000,
+  );
   const pack0 = await G(p, () => window.__G.pack.length);
   await tap(p, 3);
   log(await until(p, (n) => window.__G.pack.length > n, pack0, 2000), "Y takes everything searched");
@@ -161,52 +303,92 @@ const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: `${SHOTS
   const dbg = () => G(p, () => window.__ui.lootDebug());
   const card = () => G(p, () => document.querySelector(".lv-card h3")?.textContent ?? null);
   await G(p, () => {
-    const u = window.__ui, g = window.__G;
+    const u = window.__ui,
+      g = window.__G;
     u.clearPack();
     for (const id of ["leaf_vest", "brass_compass", "bandage", "banana"]) g.pack.push(u.own(id));
     u.hud.pack();
   });
   await tap(p, 8); // View: the pack (the binding "Open pack")
   log(await until(p, () => !!document.querySelector(".lv"), null, 1500), "View opens the Tab screen");
-  log((await dbg()).sel === "pack:0" && (await card()) === "Banana-Leaf Vest", "the pad starts on the first item with its card",
-    JSON.stringify({ sel: (await dbg()).sel, card: await card() }));
+  log(
+    (await dbg()).sel === "pack:0" && (await card()) === "Banana-Leaf Vest",
+    "the pad starts on the first item with its card",
+    JSON.stringify({ sel: (await dbg()).sel, card: await card() }),
+  );
   await tap(p, 15);
-  log((await dbg()).sel === "pack:1" && (await card()) === "Brass Compass", "the d-pad moves the focus and the card follows",
-    String(await card()));
+  log(
+    (await dbg()).sel === "pack:1" && (await card()) === "Brass Compass",
+    "the d-pad moves the focus and the card follows",
+    String(await card()),
+  );
   await tap(p, 2); // X: pick it up
   log((await dbg()).moving === "pack:1", "X picks the item up to move it");
-  await tap(p, 14); await tap(p, 0); // left, A: put it down there
-  log(await until(p, () => window.__ui.itemType(window.__G.pack[0] ?? "") === "brass_compass", null, 1000),
-    "A puts it down: the compass moved to the first slot");
+  await tap(p, 14);
+  await tap(p, 0); // left, A: put it down there
+  log(
+    await until(p, () => window.__ui.itemType(window.__G.pack[0] ?? "") === "brass_compass", null, 1000),
+    "A puts it down: the compass moved to the first slot",
+  );
   const n0 = await G(p, () => window.__G.pack.length);
   await tap(p, 7); // RT on the focused compass: drop
-  log(await until(p, (n) => window.__G.pack.length === n - 1 && !window.__G.pack.some((i) => i.startsWith("brass_compass")), n0, 1000),
-    "RT drops the focused item");
+  log(
+    await until(
+      p,
+      (n) => window.__G.pack.length === n - 1 && !window.__G.pack.some((i) => i.startsWith("brass_compass")),
+      n0,
+      1000,
+    ),
+    "RT drops the focused item",
+  );
   await tap(p, 0); // A on the vest (now first): wear it
   log(await until(p, () => (window.__G.gear.body ?? "").startsWith("leaf_vest"), null, 4000), "A wears the vest");
-  await tap(p, 12); await tap(p, 12); // up, up: from the pack into the equipment row, Gun 1
+  await tap(p, 12);
+  await tap(p, 12); // up, up: from the pack into the equipment row, Gun 1
   log((await dbg()).sel === "gun:0", "the d-pad climbs into the equipment row", String((await dbg()).sel));
   await tap(p, 0);
-  log(await until(p, async () => (window.__ui.lootDebug().focus ?? "").startsWith("att:0."), null, 800), "A on a gun steps into its parts on the card",
-    String((await dbg()).focus));
+  log(
+    await until(p, async () => (window.__ui.lootDebug().focus ?? "").startsWith("att:0."), null, 800),
+    "A on a gun steps into its parts on the card",
+    String((await dbg()).focus),
+  );
   await tap(p, 1);
-  log((await dbg()).focus === "gun:0" && !!(await G(p, () => document.querySelector(".lv"))), "B steps back out to the gun, the screen stays");
+  log(
+    (await dbg()).focus === "gun:0" && !!(await G(p, () => document.querySelector(".lv"))),
+    "B steps back out to the gun, the screen stays",
+  );
   await shot(p, "pad-tab");
   await tap(p, 5); // RB: Jobs
-  log(await until(p, () => !!document.querySelector(".mb3-page .jlog6") && !document.querySelector(".lv"), null, 1000), "RB switches to the Jobs tab");
+  log(
+    await until(p, () => !!document.querySelector(".mb3-page .jlog6") && !document.querySelector(".lv"), null, 1000),
+    "RB switches to the Jobs tab",
+  );
   await tap(p, 5);
   log(await until(p, () => !!document.querySelector(".mv3"), null, 1500), "RB again: the Map");
-  log(await G(p, () => !document.querySelector(".mb3-page")), "the d-pad up of the menus never opened or closed the map itself");
-  await tap(p, 4); await tap(p, 4);
+  log(
+    await G(p, () => !document.querySelector(".mb3-page")),
+    "the d-pad up of the menus never opened or closed the map itself",
+  );
+  await tap(p, 4);
+  await tap(p, 4);
   log(await until(p, () => !!document.querySelector(".lv"), null, 1500), "LB, LB: back to the Pack");
   await tap(p, 1);
   log(await until(p, () => !document.querySelector(".lv, .mb3-page, .mv3"), null, 1000), "B closes the menu");
   // the loot screen: walk the focus into the container and take one item with A
   await G(p, () => window.__ui.crate("medical", ["bandage", "brass_compass"]));
-  await until(p, () => window.__ui.lootDebug().them.length > 0 && !window.__ui.lootDebug().them.includes("?"), null, 12000);
+  await until(
+    p,
+    () => window.__ui.lootDebug().them.length > 0 && !window.__ui.lootDebug().them.includes("?"),
+    null,
+    12000,
+  );
   for (let k = 0; k < 8 && !((await dbg()).focus ?? "").startsWith("them:"); k++) await tap(p, 15);
   const took = await G(p, () => window.__ui.lootDebug().them.length);
-  log(((await dbg()).focus ?? "").startsWith("them:"), "the d-pad crosses into the container", String((await dbg()).focus));
+  log(
+    ((await dbg()).focus ?? "").startsWith("them:"),
+    "the d-pad crosses into the container",
+    String((await dbg()).focus),
+  );
   await tap(p, 0);
   log(await until(p, (n) => window.__ui.lootDebug().them.length === n - 1, took, 1500), "A takes the focused item");
   await tap(p, 1);
@@ -222,14 +404,40 @@ const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: `${SHOTS
   await p.goto(`${BASE}/blank`);
   await G(p, () => {
     localStorage.clear();
-    localStorage.setItem("bv_g1", JSON.stringify({ lookDone: true, money: 400, salMovedIn: true,
-      base: { v: 1, next: 5, tokens: {}, items: [{ uid: 1, def: "fence", x: -13, z: -12, r: 0 },
-        { uid: 3, def: "sal", x: 10, z: -12, r: 0 }, { uid: 4, def: "radio", x: -9, z: -6, r: 1 }] },
-      quests: { intro: true, tutorial: "skipped", done: ["barney_welcome", "sal_roadmap", "sal_office", "sal_supplies", "radio_static"],
-        active: [], tracked: null, unlocks: ["flag:salMovedIn"], notes: ["note_guard_log"], seen: ["line:sal-counts", "arrive:fence", "arrive:sal", "arrive:radio"], progress: {} } }));
+    localStorage.setItem(
+      "bv_g1",
+      JSON.stringify({
+        lookDone: true,
+        money: 400,
+        salMovedIn: true,
+        base: {
+          v: 1,
+          next: 5,
+          tokens: {},
+          items: [
+            { uid: 1, def: "fence", x: -13, z: -12, r: 0 },
+            { uid: 3, def: "sal", x: 10, z: -12, r: 0 },
+            { uid: 4, def: "radio", x: -9, z: -6, r: 1 },
+          ],
+        },
+        quests: {
+          intro: true,
+          tutorial: "skipped",
+          done: ["barney_welcome", "sal_roadmap", "sal_office", "sal_supplies", "radio_static"],
+          active: [],
+          tracked: null,
+          unlocks: ["flag:salMovedIn"],
+          notes: ["note_guard_log"],
+          seen: ["line:sal-counts", "arrive:fence", "arrive:sal", "arrive:radio"],
+          progress: {},
+        },
+      }),
+    );
   });
   p.on("pageerror", (e) => errs.push(String(e)));
-  p.on("console", (m) => { if (m.type() === "error") errs.push(m.text()); });
+  p.on("console", (m) => {
+    if (m.type() === "error") errs.push(m.text());
+  });
   await p.goto(`${BASE}/game.html?dev`);
   await p.waitForFunction(() => window.__G?.scene === "bunker" && window.__g?.home, null, { timeout: 120000 });
   await p.waitForTimeout(1500);
@@ -237,23 +445,36 @@ const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: `${SHOTS
   await G(p, ([x, z]) => window.__g.home.pos.set(x, 0, z + 1.6), [sal.x, sal.z]); // setup: stand at his desk
   await p.waitForTimeout(400);
   await tap(p, 0);
-  log(await until(p, () => !!document.querySelector(".panel.npc .talk-sub"), null, 2000), "A talks to Sal: the subtitle and his card");
+  log(
+    await until(p, () => !!document.querySelector(".panel.npc .talk-sub"), null, 2000),
+    "A talks to Sal: the subtitle and his card",
+  );
   await tap(p, 3); // Y: skip to the last page
-  log(await until(p, () => document.querySelector(".panel.npc .npc3-lines")?.dataset.state === "end", null, 1500), "Y skips his lines to the end");
+  log(
+    await until(p, () => document.querySelector(".panel.npc .npc3-lines")?.dataset.state === "end", null, 1500),
+    "Y skips his lines to the end",
+  );
   await tap(p, 0); // A with nothing focused: the card's one thing to do
-  log(await G(p, () => document.activeElement?.dataset?.a === "q:accept:sal_payroll"), "A lands on Take the job",
-    await G(p, () => document.activeElement?.textContent ?? ""));
+  log(
+    await G(p, () => document.activeElement?.dataset?.a === "q:accept:sal_payroll"),
+    "A lands on Take the job",
+    await G(p, () => document.activeElement?.textContent ?? ""),
+  );
   await tap(p, 13);
   const below = await G(p, () => document.activeElement?.textContent ?? "");
   await tap(p, 12);
-  log(!/Take the job/.test(below) && await G(p, () => document.activeElement?.dataset?.a === "q:accept:sal_payroll"),
-    "the d-pad moves off it and back", below.slice(0, 30));
+  log(
+    !/Take the job/.test(below) && (await G(p, () => document.activeElement?.dataset?.a === "q:accept:sal_payroll")),
+    "the d-pad moves off it and back",
+    below.slice(0, 30),
+  );
   await shot(p, "pad-talk");
   // the lead's phase-2 review: Sal's panel ran off its bottom. Down past the last button scrolls the rest into view
-  const side = () => G(p, () => {
-    const s = document.querySelector(".panel.npc .talk-side");
-    return { end: s.scrollTop + s.clientHeight >= s.scrollHeight - 2, cue: s.classList.contains("cue") };
-  });
+  const side = () =>
+    G(p, () => {
+      const s = document.querySelector(".panel.npc .talk-side");
+      return { end: s.scrollTop + s.clientHeight >= s.scrollHeight - 2, cue: s.classList.contains("cue") };
+    });
   for (let k = 0; k < 30 && !(await side()).end; k++) await tap(p, 13);
   const end = await side();
   log(end.end && !end.cue, "the d-pad reaches the end of Sal's panel, and the scroll cue goes", JSON.stringify(end));
@@ -266,8 +487,18 @@ const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: `${SHOTS
   log(await until(p, () => !document.querySelector("#ui > .panel"), null, 1000), "B closes the dialogue");
   await p.waitForTimeout(300);
   await tap(p, 8); // View: the job log in the vault
-  log(await until(p, () => /Foreman's Payroll/.test(document.querySelector(".panel.qlog")?.textContent ?? ""), null, 1500), "View opens the vault's job log",
-    await G(p, () => JSON.stringify({ panel: document.querySelector("#ui > .panel")?.className ?? null, scene: window.__G.scene })));
+  log(
+    await until(
+      p,
+      () => /Foreman's Payroll/.test(document.querySelector(".panel.qlog")?.textContent ?? ""),
+      null,
+      1500,
+    ),
+    "View opens the vault's job log",
+    await G(p, () =>
+      JSON.stringify({ panel: document.querySelector("#ui > .panel")?.className ?? null, scene: window.__G.scene }),
+    ),
+  );
   await tap(p, 5);
   log(await until(p, () => document.querySelector(".panel.qlog")?.dataset.part === "notes", null, 1000), "RB: Notes");
   await tap(p, 13);
@@ -276,8 +507,12 @@ const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: `${SHOTS
   log(await until(p, () => !document.querySelector("#ui > .panel"), null, 1000), "B closes the log");
   await G(p, () => window.__ui.slip(false));
   await until(p, () => !!document.querySelector(".panel.result .slip6"), null, 2000);
-  await tap(p, 0); await tap(p, 0);
-  log(await until(p, () => !document.querySelector(".panel.result"), null, 1500), "A, A: Continue closes the payout slip");
+  await tap(p, 0);
+  await tap(p, 0);
+  log(
+    await until(p, () => !document.querySelector(".panel.result"), null, 1500),
+    "A, A: Continue closes the payout slip",
+  );
   log(!errs.length, "no console errors (vault screens with the pad)", errs.join(" | "));
   await p.close();
 }
@@ -286,58 +521,115 @@ const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: `${SHOTS
 {
   const { p, errs } = await page("raid&dev&fresh&notutorial&nofauna", 1280, 800);
   // setup only: a still bandit-sized dummy 7 u ahead and a bit off to the side of where the stick will point
-  const at = await G(p, () => { const g = window.__G, f = g.aimYaw; return { x: g.pp.x + Math.sin(f) * 7 + Math.cos(f) * 0.9, z: g.pp.z + Math.cos(f) * 7 - Math.sin(f) * 0.9 }; });
+  const at = await G(p, () => {
+    const g = window.__G,
+      f = g.aimYaw;
+    return { x: g.pp.x + Math.sin(f) * 7 + Math.cos(f) * 0.9, z: g.pp.z + Math.cos(f) * 7 - Math.sin(f) * 0.9 };
+  });
   const id = await G(p, ([x, z]) => window.__ui.dummy(x, z, 30, true), [at.x, at.z]);
   await p.waitForTimeout(300);
-  const e = () => G(p, (id) => { const q = window.__G.enemies.find((k) => k.id === id); return q ? { x: q.p.x, y: q.p.y, z: q.p.z, down: q.down, hp: q.hp } : null; }, id);
+  const e = () =>
+    G(
+      p,
+      (id) => {
+        const q = window.__G.enemies.find((k) => k.id === id);
+        return q ? { x: q.p.x, y: q.p.y, z: q.p.z, down: q.down, hp: q.hp } : null;
+      },
+      id,
+    );
   const t = await e();
   // aim assist: point the stick 6 deg off him; the aim settles nearer him than the stick
-  const aim = await stickAt(p, t.x, t.y + 1, t.z), off = aim.ang + 6 * Math.PI / 180;
-  await axes(p, [0, 0, Math.cos(off), Math.sin(off)]); await p.waitForTimeout(600);
-  const v = await aimVec(p), got = Math.atan2(v.y, v.x);
-  const dAim = Math.abs(Math.atan2(Math.sin(got - aim.ang), Math.cos(got - aim.ang))) * 180 / Math.PI;
-  log(dAim < 4.6, "the aim assist pulls a stick 6 deg off a target toward him", `${dAim.toFixed(1)} deg off after assist`);
+  const aim = await stickAt(p, t.x, t.y + 1, t.z),
+    off = aim.ang + (6 * Math.PI) / 180;
+  await axes(p, [0, 0, Math.cos(off), Math.sin(off)]);
+  await p.waitForTimeout(600);
+  const v = await aimVec(p),
+    got = Math.atan2(v.y, v.x);
+  const dAim = (Math.abs(Math.atan2(Math.sin(got - aim.ang), Math.cos(got - aim.ang))) * 180) / Math.PI;
+  log(
+    dAim < 4.6,
+    "the aim assist pulls a stick 6 deg off a target toward him",
+    `${dAim.toFixed(1)} deg off after assist`,
+  );
   // knock him out: trigger held, re-aiming as he is hit, reloading with X when empty
   for (let i = 0; i < 60 && !(await e())?.down; i++) {
-    const q = await e(); if (!q) break;
+    const q = await e();
+    if (!q) break;
     const s = await stickAt(p, q.x, q.y + 1, q.z);
     await axes(p, [0, 0, s.x, s.y]);
     if (await G(p, () => window.__G.mag === 0 && window.__G.reloadT < 0)) await tap(p, 2);
-    await btn(p, 7, 1); await p.waitForTimeout(160); await btn(p, 7, 0); await p.waitForTimeout(60);
+    await btn(p, 7, 1);
+    await p.waitForTimeout(160);
+    await btn(p, 7, 0);
+    await p.waitForTimeout(60);
   }
   log((await e())?.down === true, "stick aim and the trigger knock out the dummy");
-  await btn(p, 7, 0); await axes(p, [0, 0, 0, 0]);
+  await btn(p, 7, 0);
+  await axes(p, [0, 0, 0, 0]);
   await shot(p, "pad-raid-fight");
   // walk to the nearest unopened crate with the stick and loot it
   // the route is the game's own path (world/grid.ts); the stick follows it the way a player's thumb would
   const crate = await G(p, () => {
-    const g = window.__G; let best = null, bd = 1e9;
-    for (const c of g.crates) { if (c.opened || c.kind === "body") continue; const d = Math.hypot(c.x - g.pp.x, c.z - g.pp.z); if (d < bd) { bd = d; best = { x: c.x, z: c.z, d }; } }
+    const g = window.__G;
+    let best = null,
+      bd = 1e9;
+    for (const c of g.crates) {
+      if (c.opened || c.kind === "body") continue;
+      const d = Math.hypot(c.x - g.pp.x, c.z - g.pp.z);
+      if (d < bd) {
+        bd = d;
+        best = { x: c.x, z: c.z, d };
+      }
+    }
     return best && { ...best, route: window.__g.path(g.pp.x, g.pp.z, best.x, best.z) };
   });
-  let reached = false, wp = 0;
+  let reached = false,
+    wp = 0;
   for (let i = 0; i < 400 && crate; i++) {
     const s = await stickToward(p, crate.x, crate.z);
-    if (s.d < 1.5) { reached = true; break; }
-    while (wp < crate.route.length - 1) { const w = await stickToward(p, crate.route[wp].x, crate.route[wp].z); if (w.d > 0.7) break; wp++; }
-    const target = crate.route[wp] ?? crate, m = await stickToward(p, target.x, target.z);
-    await axes(p, [m.sx, m.sz, 0, 0]); await p.waitForTimeout(50);
+    if (s.d < 1.5) {
+      reached = true;
+      break;
+    }
+    while (wp < crate.route.length - 1) {
+      const w = await stickToward(p, crate.route[wp].x, crate.route[wp].z);
+      if (w.d > 0.7) break;
+      wp++;
+    }
+    const target = crate.route[wp] ?? crate,
+      m = await stickToward(p, target.x, target.z);
+    await axes(p, [m.sx, m.sz, 0, 0]);
+    await p.waitForTimeout(50);
   }
-  await axes(p, [0, 0, 0, 0]); await p.waitForTimeout(200);
+  await axes(p, [0, 0, 0, 0]);
+  await p.waitForTimeout(200);
   log(reached, "the left stick walks to the nearest crate", crate ? `${crate.d.toFixed(1)} u away` : "no crate");
   if (reached) {
-    for (let k = 0; k < 3 && !(await G(p, () => !!document.querySelector(".lv"))); k++) { await tap(p, 0); await p.waitForTimeout(400); }
+    for (let k = 0; k < 3 && !(await G(p, () => !!document.querySelector(".lv"))); k++) {
+      await tap(p, 0);
+      await p.waitForTimeout(400);
+    }
     log(await until(p, () => !!document.querySelector(".lv"), null, 3000), "A opens the crate");
     await until(p, () => !window.__ui.lootDebug().them.includes("?"), null, 12000);
-    await tap(p, 3); await p.waitForTimeout(300); await tap(p, 1);
+    await tap(p, 3);
+    await p.waitForTimeout(300);
+    await tap(p, 1);
     log(await until(p, () => !document.querySelector(".lv"), null, 1500), "Y takes, B closes");
   }
   // leave: Start, down to Give up the raid, A twice
   await tap(p, 9);
   await until(p, () => !!document.querySelector(".pause6"), null, 1000);
-  for (let k = 0; k < 4 && !(await G(p, () => document.activeElement?.dataset?.a === "quit")); k++) { await tap(p, 13); await p.waitForTimeout(60); }
-  await tap(p, 0); await p.waitForTimeout(150); await tap(p, 0);
-  log(await until(p, () => window.__G.scene === "bunker", null, 20000), "Give up the raid with A, A: home to the vault");
+  for (let k = 0; k < 4 && !(await G(p, () => document.activeElement?.dataset?.a === "quit")); k++) {
+    await tap(p, 13);
+    await p.waitForTimeout(60);
+  }
+  await tap(p, 0);
+  await p.waitForTimeout(150);
+  await tap(p, 0);
+  log(
+    await until(p, () => window.__G.scene === "bunker", null, 20000),
+    "Give up the raid with A, A: home to the vault",
+  );
   log(!errs.length, "no console errors (pad-only raid)", errs.join(" | "));
   await p.close();
 }

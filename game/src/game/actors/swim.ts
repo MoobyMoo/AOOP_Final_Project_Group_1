@@ -59,15 +59,34 @@ export type SwimEvents = {
 };
 
 export function createSwimState(): SwimState {
-  return { state: "dry", depth: 0, out: 0, drowning: false, drownT: 0, hinted: false, lost: false, gaspT: 0, glubT: 0,
-    wakeT: 0 };
+  return {
+    state: "dry",
+    depth: 0,
+    out: 0,
+    drowning: false,
+    drownT: 0,
+    hinted: false,
+    lost: false,
+    gaspT: 0,
+    glubT: 0,
+    wakeT: 0,
+  };
 }
 export function resetSwim(s: SwimState) {
   Object.assign(s, createSwimState());
 }
 export function createSwimEvents(): SwimEvents {
-  return { entered: false, left: false, breathless: false, hint: false, damage: 0, drowned: false, glub: false,
-    gasp: false, wake: 0 };
+  return {
+    entered: false,
+    left: false,
+    breathless: false,
+    hint: false,
+    damage: 0,
+    drowned: false,
+    glub: false,
+    gasp: false,
+    wake: 0,
+  };
 }
 function clearEvents(e: SwimEvents) {
   e.entered = false;

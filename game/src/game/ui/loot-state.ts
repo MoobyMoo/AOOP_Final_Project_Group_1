@@ -23,8 +23,13 @@ export type LootTarget = {
   actions?: { label: string; run: () => void }[];
 };
 /** gun:k = gun slot k (0 = key 1); att = "k.slot" (an attachment slot on gun k) */
-export type Src = { z: "pack"; i: number } | { z: "slot"; s: WearSlot } | { z: "fixed"; s: "case" }
-  | { z: "gun"; s: "0" | "1" } | { z: "them"; i: number } | { z: "att"; s: string };
+export type Src =
+  | { z: "pack"; i: number }
+  | { z: "slot"; s: WearSlot }
+  | { z: "fixed"; s: "case" }
+  | { z: "gun"; s: "0" | "1" }
+  | { z: "them"; i: number }
+  | { z: "att"; s: string };
 export type Entry = { item: string; revealed: boolean; idx: number; slot?: SearchSlot };
 
 /** hooks other modules fill. changed: after any move (hud.ts refreshes the HUD). note: a lore note's paper for the
@@ -53,7 +58,8 @@ export const popped = new Set<SearchSlot>();
 
 export const home = () => G.scene === "bunker";
 export const gear = () => (home() ? G.save.gear : G.gear);
-export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+export const esc = (s: string) =>
+  s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 export const gk = (s: string): 0 | 1 => (s === "1" ? 1 : 0);
 export const attOf = (s: string): [0 | 1, AttSlot] => {
   const [k, slot] = s.split(".");
@@ -67,7 +73,8 @@ export function entries(): Entry[] {
   if (!t) return [];
   if (home() && t.kind === "locker") t.items = G.save.locker;
   if (t.search) {
-    return t.search.slots.map((slot, idx) => ({ item: slot.item, revealed: slot.revealed, idx, slot, taken: slot.taken }))
+    return t.search.slots
+      .map((slot, idx) => ({ item: slot.item, revealed: slot.revealed, idx, slot, taken: slot.taken }))
       .filter((e) => !e.taken);
   }
   return t.items.map((item, idx) => ({ item, revealed: true, idx }));
@@ -87,13 +94,16 @@ export function itemAt(src: Src | null): string | null {
   const e = entries()[src.i];
   return e && e.revealed ? e.item : null;
 }
-export const same = (a: Src | null, b: Src | null) => !!a && !!b && a.z === b.z
-  && ("i" in a ? a.i === (b as { i: number }).i : (a as { s: string }).s === (b as { s: string }).s);
+export const same = (a: Src | null, b: Src | null) =>
+  !!a &&
+  !!b &&
+  a.z === b.z &&
+  ("i" in a ? a.i === (b as { i: number }).i : (a as { s: string }).s === (b as { s: string }).s);
 export const key = (s: Src) => s.z + ":" + ("i" in s ? s.i : s.s);
 export const parse = (k: string | undefined): Src | null => {
   if (!k) return null;
   const [z, v] = k.split(":");
-  return z === "pack" || z === "them" ? { z, i: +v } as Src : { z, s: v } as Src;
+  return z === "pack" || z === "them" ? ({ z, i: +v } as Src) : ({ z, s: v } as Src);
 };
 /** a short line over the hotbar: what went wrong (bad) or what just happened */
 export function say(t: string, bad = false) {

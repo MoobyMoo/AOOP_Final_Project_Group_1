@@ -6,10 +6,36 @@ import { ZONES, AREA_LABELS } from "./map/grove";
 export type { CrateSocket } from "./map/types";
 export { PLACED, PORTALS, ZIPLINES, CRATES, SPAWNS, GROUP_RINGS, SUPPLY_DROPS, UNDER_X, START } from "./map/grove";
 import type { Ground } from "./map/types";
-export { BOSS_ENCOUNTER } from './map/grove';
+export { BOSS_ENCOUNTER } from "./map/grove";
 
-export type Clearing = { id: string; name: string; x: number; z: number; rx: number; rz: number; ground: Ground; under?: boolean };
-export const CLEARINGS: Clearing[] = [...ZONES, ...AREA_LABELS.map((a) => ({ ...a, ground: "dirt" as Ground, under: false, label: undefined }))].map((z) => {
-  const xs = z.pts.map((p) => p[0]), zs = z.pts.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
-  return { id: z.id, name: z.name, x: z.label?.[0] ?? (x0 + x1) / 2, z: z.label?.[1] ?? (z0 + z1) / 2, rx: (x1 - x0) / 2, rz: (z1 - z0) / 2, ground: z.ground, under: z.under };
+export type Clearing = {
+  id: string;
+  name: string;
+  x: number;
+  z: number;
+  rx: number;
+  rz: number;
+  ground: Ground;
+  under?: boolean;
+};
+export const CLEARINGS: Clearing[] = [
+  ...ZONES,
+  ...AREA_LABELS.map((a) => ({ ...a, ground: "dirt" as Ground, under: false, label: undefined })),
+].map((z) => {
+  const xs = z.pts.map((p) => p[0]),
+    zs = z.pts.map((p) => p[1]),
+    x0 = Math.min(...xs),
+    x1 = Math.max(...xs),
+    z0 = Math.min(...zs),
+    z1 = Math.max(...zs);
+  return {
+    id: z.id,
+    name: z.name,
+    x: z.label?.[0] ?? (x0 + x1) / 2,
+    z: z.label?.[1] ?? (z0 + z1) / 2,
+    rx: (x1 - x0) / 2,
+    rz: (z1 - z0) / 2,
+    ground: z.ground,
+    under: z.under,
+  };
 });

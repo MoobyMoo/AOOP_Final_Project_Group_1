@@ -34,33 +34,58 @@ const SHELF_PLAY = SHELF + 0.8;
 /** the surroundings' look. Duckov's surroundings sit around 35-45 % of the land's brightness (frames/m-map) */
 const DIM = {
   /** how much light goes, how much colour drains, how far it cools toward the void */
-  light: 0.52, drain: 0.45, cool: 0.35,
+  light: 0.52,
+  drain: 0.45,
+  cool: 0.35,
   /** the band (u past the play space, after the noise) the dim ramps over */
-  from: 0.6, to: 10,
+  from: 0.6,
+  to: 10,
   /** the dim edge's noise: a slow swing (it grows over the first `slowIn` u) and two finer ripples */
-  slow: [3.2, 15, 33], slowIn: 3, mid: [1.1, 5.5, 31], fine: [0.5, 1.8, 32],
+  slow: [3.2, 15, 33],
+  slowIn: 3,
+  mid: [1.1, 5.5, 31],
+  fine: [0.5, 1.8, 32],
 };
 /** the vignette: fully there to `near` u past the play space, gone by `far`, its radius swung by a slow (+-9 u over
  *  60 u), a medium (+-4 u) and a fine ragged noise; the rim sinks toward the void over `sink` of alpha */
 const VIG = {
-  near: 12, far: 36,
-  slow: [9, 34, 41], slowShift: 3.1, mid: [4, 13, 42], fine: [1.4, 3.6, 43],
-  sinkFrom: 0.15, sinkTo: 0.9, sink: 0.7, cut: 0.003,
+  near: 12,
+  far: 36,
+  slow: [9, 34, 41],
+  slowShift: 3.1,
+  mid: [4, 13, 42],
+  fine: [1.4, 3.6, 43],
+  sinkFrom: 0.15,
+  sinkTo: 0.9,
+  sink: 0.7,
+  cut: 0.003,
 };
 /** what the dimmed surroundings sink toward (map.css --void) */
 const NAVY = [5, 24, 38] as const;
 
 function hash(i: number, j: number, s: number) {
   let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ Math.imul(s, 1442695041);
-  h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 /** smooth value noise in -1..1 */
 function vnoise(x: number, z: number, s: number) {
-  const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j, u = fx * fx * (3 - 2 * fx), v = fz * fz * (3 - 2 * fz);
-  const a = hash(i, j, s), b = hash(i + 1, j, s), c = hash(i, j + 1, s), d = hash(i + 1, j + 1, s);
+  const i = Math.floor(x),
+    j = Math.floor(z),
+    fx = x - i,
+    fz = z - j,
+    u = fx * fx * (3 - 2 * fx),
+    v = fz * fz * (3 - 2 * fz);
+  const a = hash(i, j, s),
+    b = hash(i + 1, j, s),
+    c = hash(i, j + 1, s),
+    d = hash(i + 1, j + 1, s);
   return (a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v) * 2 - 1;
 }
-const sstep = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+const sstep = (a: number, b: number, v: number) => {
+  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
 type Grid = { x0: number; z0: number; nx: number; nz: number; step: number };
 
 /** +1 inside / -1 outside a polygon for every grid node, by scanline (one crossing list per row, not one test per
@@ -74,7 +99,7 @@ function signs(poly: readonly (readonly [number, number, ...unknown[]])[], F: Gr
     for (let a = 0, b = poly.length - 1; a < poly.length; b = a++) {
       const za = poly[a][1];
       const zb = poly[b][1];
-      if ((za > z) !== (zb > z)) xs.push(poly[a][0] + ((z - za) * (poly[b][0] - poly[a][0])) / (zb - za));
+      if (za > z !== zb > z) xs.push(poly[a][0] + ((z - za) * (poly[b][0] - poly[a][0])) / (zb - za));
     }
     xs.sort((p, q) => p - q);
     for (let q = 0; q + 1 < xs.length; q += 2) {
@@ -144,8 +169,11 @@ function bil(g: Float32Array, G: Grid, x: number, z: number) {
 /** a grid over a frame at `step` u, padded by `pad` cells */
 function frameGrid(f: MapFrame, step: number, pad: number): Grid {
   return {
-    x0: f.minX - step, z0: f.minZ - step,
-    nx: Math.ceil((f.maxX - f.minX) / step) + pad, nz: Math.ceil((f.maxZ - f.minZ) / step) + pad, step,
+    x0: f.minX - step,
+    z0: f.minZ - step,
+    nx: Math.ceil((f.maxX - f.minX) / step) + pad,
+    nz: Math.ceil((f.maxZ - f.minZ) / step) + pad,
+    step,
   };
 }
 /** the wading shelf off every coast is play space too (you can stand in it: actors/swim.ts): it keeps its full
@@ -271,15 +299,39 @@ export function cutout(cv: HTMLCanvasElement, f: MapFrame, closed?: Closed): Map
 /** the piece's shape from its field: the outline in image px (cells inside with a neighbour outside), for fitting the
  *  view to the piece, and its box for clamping the pan */
 function shapeOf(at: (x: number, z: number) => number, f: MapFrame, ppu: number): MapShape {
-  const pts: number[] = []; let l = 1e9, t = 1e9, rr = -1e9, bb = -1e9;
-  const cs = 1.0, mw = Math.ceil((f.maxX - f.minX) / cs), mh = Math.ceil((f.maxZ - f.minZ) / cs), inn = new Uint8Array(mw * mh);
-  for (let j = 0; j < mh; j++) for (let i = 0; i < mw; i++) inn[j * mw + i] = at(f.minX + (i + 0.5) * cs, f.minZ + (j + 0.5) * cs) > 0 ? 1 : 0;
-  for (let j = 0; j < mh; j++) for (let i = 0; i < mw; i++) {
-    if (!inn[j * mw + i]) continue;
-    if (i > 0 && i < mw - 1 && j > 0 && j < mh - 1 && inn[j * mw + i - 1] && inn[j * mw + i + 1] && inn[(j - 1) * mw + i] && inn[(j + 1) * mw + i]) continue;
-    const px = (i + 0.5) * cs * ppu, py = (j + 0.5) * cs * ppu; pts.push(px, py);
-    l = Math.min(l, px); rr = Math.max(rr, px); t = Math.min(t, py); bb = Math.max(bb, py);
-  }
+  const pts: number[] = [];
+  let l = 1e9,
+    t = 1e9,
+    rr = -1e9,
+    bb = -1e9;
+  const cs = 1.0,
+    mw = Math.ceil((f.maxX - f.minX) / cs),
+    mh = Math.ceil((f.maxZ - f.minZ) / cs),
+    inn = new Uint8Array(mw * mh);
+  for (let j = 0; j < mh; j++)
+    for (let i = 0; i < mw; i++) inn[j * mw + i] = at(f.minX + (i + 0.5) * cs, f.minZ + (j + 0.5) * cs) > 0 ? 1 : 0;
+  for (let j = 0; j < mh; j++)
+    for (let i = 0; i < mw; i++) {
+      if (!inn[j * mw + i]) continue;
+      if (
+        i > 0 &&
+        i < mw - 1 &&
+        j > 0 &&
+        j < mh - 1 &&
+        inn[j * mw + i - 1] &&
+        inn[j * mw + i + 1] &&
+        inn[(j - 1) * mw + i] &&
+        inn[(j + 1) * mw + i]
+      )
+        continue;
+      const px = (i + 0.5) * cs * ppu,
+        py = (j + 0.5) * cs * ppu;
+      pts.push(px, py);
+      l = Math.min(l, px);
+      rr = Math.max(rr, px);
+      t = Math.min(t, py);
+      bb = Math.max(bb, py);
+    }
   return { at, outline: new Float32Array(pts), box: { l, t, r: rr, b: bb } };
 }
 
@@ -290,38 +342,93 @@ function shapeOf(at: (x: number, z: number) => number, f: MapFrame, ppu: number)
 // corridor a room, lit a shade brighter toward its middle with a faint floor rule, a thick black wall mass round it
 // and a crisp slate-cyan line on its inner face; rooms the demo has shut (the `lit` test) unpowered: near-black, a
 // dim dashed line. Nothing is captured, so it is crisp at every zoom and costs a few ms.
-const BP = { room: [13, 46, 59], roomHi: [26, 66, 80], rule: [20, 56, 70], mass: [2, 9, 14], wall: [108, 127, 133], wallHi: [150, 176, 182], dark: [6, 15, 22], darkWall: [40, 56, 62] } as const;
-export function blueprint(f: MapFrame, w: number, h: number, lit: (x: number, z: number) => boolean): { canvas: HTMLCanvasElement; shape: MapShape } {
-  const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
-  const x = cv.getContext("2d", { willReadFrequently: true })!, img = x.createImageData(w, h), D = img.data, ppu = w / (f.maxX - f.minX);
+const BP = {
+  room: [13, 46, 59],
+  roomHi: [26, 66, 80],
+  rule: [20, 56, 70],
+  mass: [2, 9, 14],
+  wall: [108, 127, 133],
+  wallHi: [150, 176, 182],
+  dark: [6, 15, 22],
+  darkWall: [40, 56, 62],
+} as const;
+export function blueprint(
+  f: MapFrame,
+  w: number,
+  h: number,
+  lit: (x: number, z: number) => boolean,
+): { canvas: HTMLCanvasElement; shape: MapShape } {
+  const cv = document.createElement("canvas");
+  cv.width = w;
+  cv.height = h;
+  const x = cv.getContext("2d", { willReadFrequently: true })!,
+    img = x.createImageData(w, h),
+    D = img.data,
+    ppu = w / (f.maxX - f.minX);
   // the field on a 0.25 u grid (bilinear per pixel), and whether each node is powered
-  const S = 0.25, nx = Math.ceil((f.maxX - f.minX) / S) + 2, nz = Math.ceil((f.maxZ - f.minZ) / S) + 2;
-  const fd = new Float32Array(nx * nz), on = new Uint8Array(nx * nz);
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const wx = f.minX + (i - 0.5) * S, wz = f.minZ + (j - 0.5) * S, k = j * nx + i; fd[k] = edgeDist(wx, wz); on[k] = lit(wx, wz) ? 1 : 0; }
+  const S = 0.25,
+    nx = Math.ceil((f.maxX - f.minX) / S) + 2,
+    nz = Math.ceil((f.maxZ - f.minZ) / S) + 2;
+  const fd = new Float32Array(nx * nz),
+    on = new Uint8Array(nx * nz);
+  for (let j = 0; j < nz; j++)
+    for (let i = 0; i < nx; i++) {
+      const wx = f.minX + (i - 0.5) * S,
+        wz = f.minZ + (j - 0.5) * S,
+        k = j * nx + i;
+      fd[k] = edgeDist(wx, wz);
+      on[k] = lit(wx, wz) ? 1 : 0;
+    }
   const MASS = 2.2; // the black wall mass round every room, in u
-  const set = (p: number, c: readonly number[]) => { D[p] = c[0]; D[p + 1] = c[1]; D[p + 2] = c[2]; };
-  const mix = (p: number, c: readonly number[], a: number) => { D[p] += (c[0] - D[p]) * a; D[p + 1] += (c[1] - D[p + 1]) * a; D[p + 2] += (c[2] - D[p + 2]) * a; };
+  const set = (p: number, c: readonly number[]) => {
+    D[p] = c[0];
+    D[p + 1] = c[1];
+    D[p + 2] = c[2];
+  };
+  const mix = (p: number, c: readonly number[], a: number) => {
+    D[p] += (c[0] - D[p]) * a;
+    D[p + 1] += (c[1] - D[p + 1]) * a;
+    D[p + 2] += (c[2] - D[p + 2]) * a;
+  };
   for (let row = 0; row < h; row++) {
-    const wz = f.minZ + (row + 0.5) / ppu, gz = (wz - f.minZ) / S + 0.5, j = Math.min(nz - 2, Math.max(0, gz | 0)), v = gz - j;
+    const wz = f.minZ + (row + 0.5) / ppu,
+      gz = (wz - f.minZ) / S + 0.5,
+      j = Math.min(nz - 2, Math.max(0, gz | 0)),
+      v = gz - j;
     for (let col = 0; col < w; col++) {
-      const wx = f.minX + (col + 0.5) / ppu, p = (row * w + col) * 4;
-      const gx = (wx - f.minX) / S + 0.5, i = Math.min(nx - 2, Math.max(0, gx | 0)), u = gx - i, k = j * nx + i;
+      const wx = f.minX + (col + 0.5) / ppu,
+        p = (row * w + col) * 4;
+      const gx = (wx - f.minX) / S + 0.5,
+        i = Math.min(nx - 2, Math.max(0, gx | 0)),
+        u = gx - i,
+        k = j * nx + i;
       const d = fd[k] * (1 - u) * (1 - v) + fd[k + 1] * u * (1 - v) + fd[k + nx] * (1 - u) * v + fd[k + nx + 1] * u * v;
-      if (d < -MASS - 0.6) { D[p + 3] = 0; continue; }
-      const pw = on[k] + on[k + 1] + on[k + nx] + on[k + nx + 1] >= 2, dp = d * ppu;
-      set(p, BP.mass); D[p + 3] = Math.round(sstep(-MASS - 0.6, -MASS + 0.2, d) * 255); // the wall mass, feathered out
-      if (d > 0) { // the floor: lit rooms brighter toward the middle, a faint 2 u floor rule
+      if (d < -MASS - 0.6) {
+        D[p + 3] = 0;
+        continue;
+      }
+      const pw = on[k] + on[k + 1] + on[k + nx] + on[k + nx + 1] >= 2,
+        dp = d * ppu;
+      set(p, BP.mass);
+      D[p + 3] = Math.round(sstep(-MASS - 0.6, -MASS + 0.2, d) * 255); // the wall mass, feathered out
+      if (d > 0) {
+        // the floor: lit rooms brighter toward the middle, a faint 2 u floor rule
         const a = Math.min(1, dp / 1.2);
         if (pw) {
-          set(p, BP.room); mix(p, BP.roomHi, Math.min(1, d / 7) * 0.8);
-          const mx = Math.abs(wx / 2 - Math.round(wx / 2)) * 2 * ppu, mz = Math.abs(wz / 2 - Math.round(wz / 2)) * 2 * ppu;
+          set(p, BP.room);
+          mix(p, BP.roomHi, Math.min(1, d / 7) * 0.8);
+          const mx = Math.abs(wx / 2 - Math.round(wx / 2)) * 2 * ppu,
+            mz = Math.abs(wz / 2 - Math.round(wz / 2)) * 2 * ppu;
           if (Math.min(mx, mz) < 0.6) mix(p, BP.rule, 0.7);
         } else set(p, BP.dark);
         if (a < 1) mix(p, BP.mass, 1 - a);
       }
       // the inner wall line: crisp, a touch brighter on its room side; unpowered rooms get a dim dashed one
       const lw = Math.max(0, 1 - Math.abs(dp - 1.2) / 1.3);
-      if (lw > 0) { if (pw) mix(p, dp > 1.2 ? BP.wallHi : BP.wall, lw); else if ((Math.floor((wx + wz) * 1.4) & 1) === 0) mix(p, BP.darkWall, lw); }
+      if (lw > 0) {
+        if (pw) mix(p, dp > 1.2 ? BP.wallHi : BP.wall, lw);
+        else if ((Math.floor((wx + wz) * 1.4) & 1) === 0) mix(p, BP.darkWall, lw);
+      }
     }
   }
   x.putImageData(img, 0, 0);

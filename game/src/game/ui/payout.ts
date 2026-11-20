@@ -11,10 +11,17 @@ import { padButton } from "./glyphs";
 import "./payout6.css";
 
 export type PayoutInfo = {
-  raid: number; how: "bonked" | "raft" | "tunnel" | string;
+  raid: number;
+  how: "bonked" | "raft" | "tunnel" | string;
   /** what bonked you, when it was not a fight */
   cause?: "sea";
-  raidT: number; kills: number; crates: number; kept: string[]; lost: number; value: number; bonus: number;
+  raidT: number;
+  kills: number;
+  crates: number;
+  kept: string[];
+  lost: number;
+  value: number;
+  bonus: number;
   delivery?: number;
   /** extra slip sections (main.ts): the wager result, the factory's run, Double or Nothing (home/econ-ui.ts) */
   extra?: string;
@@ -26,16 +33,23 @@ export type PayoutInfo = {
 };
 /** the slip's title by how the raid ended ("sea": drowned, actors/swim.ts) */
 const ENDINGS: Record<string, string> = {
-  sea: "Swept out to sea", bonked: "A temporary liquidity event", raft: "Rafted home", tunnel: "Home by the tunnel", boat: "Rowed home",
+  sea: "Swept out to sea",
+  bonked: "A temporary liquidity event",
+  raft: "Rafted home",
+  tunnel: "Home by the tunnel",
+  boat: "Rowed home",
   hatch: "Home safe",
 };
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-const TIME = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8" fill="none" stroke="currentColor" ` +
+const TIME =
+  `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8" fill="none" stroke="currentColor" ` +
   `stroke-width="2.4"/><path d="M12 9v4l3 2M9 2.5h6" fill="none" stroke="currentColor" stroke-width="2.4" ` +
   `stroke-linecap="round"/></svg>`;
-const BONK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2l2.4 5.6 6-.9-3.8 4.8 ` +
+const BONK =
+  `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2l2.4 5.6 6-.9-3.8 4.8 ` +
   `3.8 4.8-6-.9L12 21l-2.4-5.6-6 .9 3.8-4.8L3.6 6.7l6 .9z"/></svg>`;
-const CRATE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 7l9-4 9 4v10l-9 4-9-4zm2 ` +
+const CRATE =
+  `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 7l9-4 9 4v10l-9 4-9-4zm2 ` +
   `1.6v7.1l6 2.7v-7.1zm14 0l-6 2.7v7.1l6-2.7zM12 5.2L6.4 7.6 12 10l5.6-2.4z"/></svg>`;
 
 export function payoutSlip(p: PayoutInfo) {
@@ -43,7 +57,8 @@ export function payoutSlip(p: PayoutInfo) {
   const homeBy = ["raft", "tunnel", "boat"].includes(p.how) ? p.how : "hatch";
   const title = ENDINGS[bad ? (p.cause === "sea" ? "sea" : "bonked") : homeBy];
   const mmss = `${Math.floor(p.raidT / 60)}:${String(Math.floor(p.raidT % 60)).padStart(2, "0")}`;
-  const stats = `<div class="nums"><span>${TIME}<b class="num">${mmss}</b></span><span>${BONK}<b class="num">${p.kills}</b>` +
+  const stats =
+    `<div class="nums"><span>${TIME}<b class="num">${mmss}</b></span><span>${BONK}<b class="num">${p.kills}</b>` +
     `<small>bonked</small></span><span>${CRATE}<b class="num">${p.crates}</b><small>crates</small></span></div>`;
   const haul = p.kept.length
     ? `<div class="v6-strip">Haul<small class="num">${p.kept.length}</small></div><div class="rows">${rowsHtml(p.kept)}</div>`
@@ -53,12 +68,17 @@ export function payoutSlip(p: PayoutInfo) {
     p.bonus ? `Raft bonus 🍌 ${p.bonus}, paid now` : "",
     p.lost ? `${p.lost} item${p.lost > 1 ? "s" : ""} in your satchel where you fell` : "",
     p.delivery ? `${p.delivery} item${p.delivery > 1 ? "s" : ""} in delivery: free stash space` : "",
-  ].filter(Boolean).map((t) => `<p class="${t.includes("satchel") ? "bad" : ""}">${esc(t)}</p>`).join("");
+  ]
+    .filter(Boolean)
+    .map((t) => `<p class="${t.includes("satchel") ? "bad" : ""}">${esc(t)}</p>`)
+    .join("");
   const next = p.closing ? `<p class="next">${esc(p.closing)}</p>` : "";
-  return `<div class="scrim"></div><div class="ui-ref"><div class="v6-panel slip slip6 ${bad ? "bad" : "ok"}">` +
+  return (
+    `<div class="scrim"></div><div class="ui-ref"><div class="v6-panel slip slip6 ${bad ? "bad" : "ok"}">` +
     `<h2 class="how">${esc(title)}</h2>${stats}${haul}${total}${notes ? `<div class="notes">${notes}</div>` : ""}` +
     `${p.extra ? `<div class="extra">${p.extra}</div>` : ""}${p.jobs ? `<div class="jobs">${p.jobs}</div>` : ""}${next}` +
-    `<div class="btnrow"><button class="v6-btn pri" data-close>${padButton(0)}Continue</button></div></div></div>`;
+    `<div class="btnrow"><button class="v6-btn pri" data-close>${padButton(0)}Continue</button></div></div></div>`
+  );
 }
 /** identical items grouped ("Coconut ×2"), the most valuable first */
 function rowsHtml(kept: string[]) {
@@ -71,11 +91,16 @@ function rowsHtml(kept: string[]) {
       group.value += itemDef(inst).value;
     } else groups.set(key, { inst, n: quantity(inst), value: itemDef(inst).value });
   }
-  return [...groups.values()].sort((a, b) => b.value - a.value).map(({ inst, n, value }) => {
-    const d = itemDef(inst);
-    const worth = d.kind === "key" ? "Keyring" : d.kind === "lockbox" ? "Sealed" : `🍌 ${value}`;
-    return `<div class="row" style="--rar:var(--rar-${d.rarity})"><i class="r"></i>${iconHtml(inst, 32)}` +
-      `<span class="nm">${esc(shortName(inst))}${n > 1 ? ` <small class="num">×${n}</small>` : ""}</span>` +
-      `<span class="v num">${worth}</span></div>`;
-  }).join("");
+  return [...groups.values()]
+    .sort((a, b) => b.value - a.value)
+    .map(({ inst, n, value }) => {
+      const d = itemDef(inst);
+      const worth = d.kind === "key" ? "Keyring" : d.kind === "lockbox" ? "Sealed" : `🍌 ${value}`;
+      return (
+        `<div class="row" style="--rar:var(--rar-${d.rarity})"><i class="r"></i>${iconHtml(inst, 32)}` +
+        `<span class="nm">${esc(shortName(inst))}${n > 1 ? ` <small class="num">×${n}</small>` : ""}</span>` +
+        `<span class="v num">${worth}</span></div>`
+      );
+    })
+    .join("");
 }

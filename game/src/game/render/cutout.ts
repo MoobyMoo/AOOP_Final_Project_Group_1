@@ -19,7 +19,8 @@
 import * as THREE from "three";
 
 /** Duckov serialized values: StartFadeHeight = playerY + 0.25, HeightFadeRange = 2 */
-const START_ABOVE_FEET = 0.25, HEIGHT_FADE = 2.0;
+const START_ABOVE_FEET = 0.25,
+  HEIGHT_FADE = 2.0;
 /** the clearing's rim as fractions of the screen height: fully cut inside the first, untouched outside the second
  *  (footage NloRvSN2O0I 18:24: stumps to 215 px from the duck, whole trees from 262 px, half-cut ones between, at 1080p) */
 const CLEAR_IN = 0.23;
@@ -28,14 +29,21 @@ const CLEAR_OUT = 0.27;
  *  spare everything behind the hero */
 const CLEAR_BEHIND = 6;
 export const CUT = {
-  uHeroPx: { value: new THREE.Vector2(-9999, -9999) }, uHeroDepth: { value: 0.5 },
-  uAimPx: { value: new THREE.Vector2(-9999, -9999) }, uAimDepth: { value: 0.5 },
-  uFeetY: { value: 0 }, uCutOn: { value: 1 }, uClearPx: { value: new THREE.Vector2(1, 2) }, // rim radii, drawing-buffer px
-  uHeroW: { value: new THREE.Vector3(0, -999, 0) }, uAimW: { value: new THREE.Vector3(0, -999, 0) }, // targets in world space
+  uHeroPx: { value: new THREE.Vector2(-9999, -9999) },
+  uHeroDepth: { value: 0.5 },
+  uAimPx: { value: new THREE.Vector2(-9999, -9999) },
+  uAimDepth: { value: 0.5 },
+  uFeetY: { value: 0 },
+  uCutOn: { value: 1 },
+  uClearPx: { value: new THREE.Vector2(1, 2) }, // rim radii, drawing-buffer px
+  uHeroW: { value: new THREE.Vector3(0, -999, 0) },
+  uAimW: { value: new THREE.Vector3(0, -999, 0) }, // targets in world space
   // screen capsules (drawing-buffer px): P = (ax, ay, bx, by); R = (radius, margin, view depth at a, view depth at b);
   // X = (strength 0..1, lowest world y that may be cut, -, -). Strength 0 = slot unused
-  uCapP: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, uCapR: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },
-  uCapX: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, uCamFwd: { value: new THREE.Vector3(0, -1, 0) },
+  uCapP: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },
+  uCapR: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },
+  uCapX: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },
+  uCamFwd: { value: new THREE.Vector3(0, -1, 0) },
 };
 export const CAPS = 6;
 /** aObj is stored as Int16: x and z at 1/50 u, top and reach at 1/500 u (dress.ts writes it with these scales) */
@@ -109,15 +117,23 @@ type Hooked = THREE.Material["onBeforeCompile"] & { caps?: boolean };
 /** the actor-capsule see-through alone (every kit material: render/kitutil.ts) */
 export function withSeeThrough<T extends THREE.Material>(m: T): T {
   if ((m.onBeforeCompile as Hooked).caps) return m;
-  const prev = m.onBeforeCompile.bind(m), key = m.customProgramCacheKey?.bind(m);
+  const prev = m.onBeforeCompile.bind(m),
+    key = m.customProgramCacheKey?.bind(m);
   const f: Hooked = (sh, r) => {
-    prev(sh, r); Object.assign(sh.uniforms, CUT);
+    prev(sh, r);
+    Object.assign(sh.uniforms, CUT);
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", "#include <common>" + VW_DECL)
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\n  vCutW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\n${CAPGLSL}`).replace("void main() {", `void main() {${CAPS_MAIN}`);
+      .replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\n  vCutW = (modelMatrix * vec4(transformed, 1.0)).xyz;",
+      );
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", `#include <common>\n${CAPGLSL}`)
+      .replace("void main() {", `void main() {${CAPS_MAIN}`);
   };
-  f.caps = true; m.onBeforeCompile = f;
+  f.caps = true;
+  m.onBeforeCompile = f;
   m.customProgramCacheKey = () => (key ? key() : "") + "cap2";
   return m;
 }
@@ -152,74 +168,141 @@ const ACTOR_MARK = "hcap";
 /** an enemy's skinned body and gear: dithered where it covers the hero (see above). Safe to call again */
 export function seeThroughActor(root: THREE.Object3D) {
   root.traverse((o) => {
-    const mesh = o as THREE.SkinnedMesh; if (!mesh.isSkinnedMesh) return;
+    const mesh = o as THREE.SkinnedMesh;
+    if (!mesh.isSkinnedMesh) return;
     for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
-      if (m.userData[ACTOR_MARK]) continue; m.userData[ACTOR_MARK] = true;
-      const prev = m.onBeforeCompile.bind(m), key = m.customProgramCacheKey?.bind(m);
+      if (m.userData[ACTOR_MARK]) continue;
+      m.userData[ACTOR_MARK] = true;
+      const prev = m.onBeforeCompile.bind(m),
+        key = m.customProgramCacheKey?.bind(m);
       m.onBeforeCompile = (sh, r) => {
-        prev(sh, r); Object.assign(sh.uniforms, CUT);
-        sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vCutW;")
-          .replace("#include <skinning_vertex>", "#include <skinning_vertex>\n  vCutW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
-        sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\n${HCAPGLSL}`)
-          .replace("void main() {", "void main() {\n  if (uCutOn > 0.5) { float hc = cut_hcaps(gl_FragCoord.xy, vCutW); if (hc < 1.0 && hc < cut_hordered(gl_FragCoord.xy)) discard; }");
+        prev(sh, r);
+        Object.assign(sh.uniforms, CUT);
+        sh.vertexShader = sh.vertexShader
+          .replace("#include <common>", "#include <common>\nvarying vec3 vCutW;")
+          .replace(
+            "#include <skinning_vertex>",
+            "#include <skinning_vertex>\n  vCutW = (modelMatrix * vec4(transformed, 1.0)).xyz;",
+          );
+        sh.fragmentShader = sh.fragmentShader
+          .replace("#include <common>", `#include <common>\n${HCAPGLSL}`)
+          .replace(
+            "void main() {",
+            "void main() {\n  if (uCutOn > 0.5) { float hc = cut_hcaps(gl_FragCoord.xy, vCutW); if (hc < 1.0 && hc < cut_hordered(gl_FragCoord.xy)) discard; }",
+          );
       };
-      m.customProgramCacheKey = () => (key ? key() : "") + "hcap1"; m.needsUpdate = true;
+      m.customProgramCacheKey = () => (key ? key() : "") + "hcap1";
+      m.needsUpdate = true;
     }
   });
 }
 /** wrap an already-patched material's onBeforeCompile with the cutout (and the actor capsules, unless it has them) */
 export function withCutout<T extends THREE.Material>(m: T): T {
-  const prev = m.onBeforeCompile.bind(m), key = m.customProgramCacheKey?.bind(m);
+  const prev = m.onBeforeCompile.bind(m),
+    key = m.customProgramCacheKey?.bind(m);
   const f: Hooked = (sh, r) => {
-    prev(sh, r); Object.assign(sh.uniforms, CUT);
+    prev(sh, r);
+    Object.assign(sh.uniforms, CUT);
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", "#include <common>\nattribute vec4 aObj;\nvarying vec4 vObj;" + VW_DECL)
-      .replace("#include <begin_vertex>", `#include <begin_vertex>\n  vObj = aObj / vec4(${OBJ_SCALE.map((v) => v.toFixed(1)).join(", ")});\n  vCutW = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>\n  vObj = aObj / vec4(${OBJ_SCALE.map((v) => v.toFixed(1)).join(", ")});\n  vCutW = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
+      );
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", `#include <common>\nuniform vec2 uHeroPx; uniform vec2 uAimPx; uniform vec2 uClearPx; uniform float uFeetY; uniform vec3 uHeroW; uniform vec3 uAimW;\nvarying vec4 vObj;\n${IGN}\n${CAPGLSL}\n${CUTGLSL}`)
-      .replace("void main() {", `void main() {
-  if (uCutOn > 0.5 && cut_clear(gl_FragCoord.xy, vCutW.y) < cut_ordered(gl_FragCoord.xy)) discard;${CAPS_MAIN}`);
+      .replace(
+        "#include <common>",
+        `#include <common>\nuniform vec2 uHeroPx; uniform vec2 uAimPx; uniform vec2 uClearPx; uniform float uFeetY; uniform vec3 uHeroW; uniform vec3 uAimW;\nvarying vec4 vObj;\n${IGN}\n${CAPGLSL}\n${CUTGLSL}`,
+      )
+      .replace(
+        "void main() {",
+        `void main() {
+  if (uCutOn > 0.5 && cut_clear(gl_FragCoord.xy, vCutW.y) < cut_ordered(gl_FragCoord.xy)) discard;${CAPS_MAIN}`,
+      );
   };
-  f.caps = true; m.onBeforeCompile = f;
+  f.caps = true;
+  m.onBeforeCompile = f;
   m.customProgramCacheKey = () => (key ? key() : "") + "cut8";
   return m;
 }
-const v = new THREE.Vector3(), size = new THREE.Vector2();
+const v = new THREE.Vector3(),
+  size = new THREE.Vector2();
 /** call once per frame with the hero's chest position, the aim point and the hero's feet height */
-export function updateCutout(cam: THREE.Camera, hero: THREE.Vector3, renderer: THREE.WebGLRenderer, aim?: THREE.Vector3, feetY = hero.y - 1.1) {
+export function updateCutout(
+  cam: THREE.Camera,
+  hero: THREE.Vector3,
+  renderer: THREE.WebGLRenderer,
+  aim?: THREE.Vector3,
+  feetY = hero.y - 1.1,
+) {
   renderer.getDrawingBufferSize(size);
   CUT.uClearPx.value.set(CLEAR_IN * size.y, CLEAR_OUT * size.y);
   CUT.uHeroW.value.copy(hero);
-  if (aim) CUT.uAimW.value.copy(aim).setY(aim.y + 1.0); else CUT.uAimW.value.set(0, -999, 0);
+  if (aim) CUT.uAimW.value.copy(aim).setY(aim.y + 1.0);
+  else CUT.uAimW.value.set(0, -999, 0);
   v.copy(hero).project(cam);
-  CUT.uHeroPx.value.set((v.x * 0.5 + 0.5) * size.x, (v.y * 0.5 + 0.5) * size.y); CUT.uHeroDepth.value = v.z * 0.5 + 0.5;
-  if (aim) { v.copy(aim).setY(aim.y + 1.0).project(cam); CUT.uAimPx.value.set((v.x * 0.5 + 0.5) * size.x, (v.y * 0.5 + 0.5) * size.y); CUT.uAimDepth.value = v.z * 0.5 + 0.5; }
-  else CUT.uAimPx.value.set(-9999, -9999);
+  CUT.uHeroPx.value.set((v.x * 0.5 + 0.5) * size.x, (v.y * 0.5 + 0.5) * size.y);
+  CUT.uHeroDepth.value = v.z * 0.5 + 0.5;
+  if (aim) {
+    v.copy(aim)
+      .setY(aim.y + 1.0)
+      .project(cam);
+    CUT.uAimPx.value.set((v.x * 0.5 + 0.5) * size.x, (v.y * 0.5 + 0.5) * size.y);
+    CUT.uAimDepth.value = v.z * 0.5 + 0.5;
+  } else CUT.uAimPx.value.set(-9999, -9999);
   CUT.uFeetY.value = feetY;
 }
 /** one actor capsule in world space: a segment a-b, a radius (u), a strength 0..1 and the lowest world y it may cut */
 export type Capsule = { a: THREE.Vector3; b: THREE.Vector3; r: number; s: number; floor: number };
 /** screen margin round each capsule at 1080p (the judges' 12-20 px) */
 const CAP_MARGIN_PX = 16;
-const ca = new THREE.Vector3(), cb = new THREE.Vector3(), m0 = new THREE.Vector3(), m1 = new THREE.Vector3(), fwd = new THREE.Vector3(), right = new THREE.Vector3(), cv = new THREE.Vector3();
+const ca = new THREE.Vector3(),
+  cb = new THREE.Vector3(),
+  m0 = new THREE.Vector3(),
+  m1 = new THREE.Vector3(),
+  fwd = new THREE.Vector3(),
+  right = new THREE.Vector3(),
+  cv = new THREE.Vector3();
 const NOCAP = typeof location !== "undefined" && /[?&]nocap\b/.test(location.search); // A/B: the see-through without actor capsules
 /** call once per frame (after the camera moved) with up to CAPS capsules; the rest of the slots are cleared */
 export function updateCapsules(cam: THREE.PerspectiveCamera, renderer: THREE.WebGLRenderer, caps: Capsule[]) {
-  if (NOCAP) { clearCapsules(); return; }
-  renderer.getDrawingBufferSize(size); cam.updateMatrixWorld();
-  cam.getWorldDirection(fwd); CUT.uCamFwd.value.copy(fwd); right.setFromMatrixColumn(cam.matrixWorld, 0);
-  const px = (p: THREE.Vector3, out: THREE.Vector3) => { cv.copy(p).project(cam); return out.set((cv.x * 0.5 + 0.5) * size.x, (cv.y * 0.5 + 0.5) * size.y, 0); };
-  const margin = CAP_MARGIN_PX * size.y / 1080;
+  if (NOCAP) {
+    clearCapsules();
+    return;
+  }
+  renderer.getDrawingBufferSize(size);
+  cam.updateMatrixWorld();
+  cam.getWorldDirection(fwd);
+  CUT.uCamFwd.value.copy(fwd);
+  right.setFromMatrixColumn(cam.matrixWorld, 0);
+  const px = (p: THREE.Vector3, out: THREE.Vector3) => {
+    cv.copy(p).project(cam);
+    return out.set((cv.x * 0.5 + 0.5) * size.x, (cv.y * 0.5 + 0.5) * size.y, 0);
+  };
+  const margin = (CAP_MARGIN_PX * size.y) / 1080;
   for (let i = 0; i < CAPS; i++) {
-    const c = caps[i], X = CUT.uCapX.value[i];
-    if (!c || c.s <= 0) { X.set(0, 0, 0, 0); continue; }
-    px(c.a, ca); px(c.b, cb);
+    const c = caps[i],
+      X = CUT.uCapX.value[i];
+    if (!c || c.s <= 0) {
+      X.set(0, 0, 0, 0);
+      continue;
+    }
+    px(c.a, ca);
+    px(c.b, cb);
     // the radius in px: the capsule's middle and a point c.r to the camera's right of it
-    px(m1.copy(c.a).add(c.b).multiplyScalar(0.5), m0); px(m1.copy(c.a).add(c.b).multiplyScalar(0.5).addScaledVector(right, c.r), m1);
+    px(m1.copy(c.a).add(c.b).multiplyScalar(0.5), m0);
+    px(m1.copy(c.a).add(c.b).multiplyScalar(0.5).addScaledVector(right, c.r), m1);
     CUT.uCapP.value[i].set(ca.x, ca.y, cb.x, cb.y);
-    CUT.uCapR.value[i].set(Math.hypot(m1.x - m0.x, m1.y - m0.y), margin, fwd.dot(cv.copy(c.a).sub(cam.position)), fwd.dot(cv.copy(c.b).sub(cam.position)));
+    CUT.uCapR.value[i].set(
+      Math.hypot(m1.x - m0.x, m1.y - m0.y),
+      margin,
+      fwd.dot(cv.copy(c.a).sub(cam.position)),
+      fwd.dot(cv.copy(c.b).sub(cam.position)),
+    );
     X.set(c.s, c.floor, 0, 0);
   }
 }
 /** no capsules (the vault, map bakes): every slot off */
-export function clearCapsules() { for (const X of CUT.uCapX.value) X.set(0, 0, 0, 0); }
+export function clearCapsules() {
+  for (const X of CUT.uCapX.value) X.set(0, 0, 0, 0);
+}

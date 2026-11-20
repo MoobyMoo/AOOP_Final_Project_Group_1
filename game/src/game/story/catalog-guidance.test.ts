@@ -43,8 +43,12 @@ export function runCatalogGuidanceChecks() {
         const required = variant.startsWith("station:") ? defOf(variant.slice(8)) : undefined;
         const prerequisite = required?.name.replace(/^(The|A) /u, "") ?? "";
         const buildsPrerequisite = !!prerequisite && cue.action === `Build the ${prerequisite}`;
-        check(cue.target !== "station:desk" || buildsPrerequisite, id, "build-gate",
-          `Build action before ${allowed.reason}: ${cue.action}`);
+        check(
+          cue.target !== "station:desk" || buildsPrerequisite,
+          id,
+          "build-gate",
+          `Build action before ${allowed.reason}: ${cue.action}`,
+        );
       }
     }
     definition.levels?.forEach((level, index) => {

@@ -3,9 +3,31 @@ import { createHash } from "node:crypto";
 import { META } from "./rules.mjs";
 
 const TEXT_FIELDS = new Set([
-  "text", "title", "label", "name", "desc", "description", "hint", "reason", "line", "reply", "you", "offer",
-  "done", "almost", "does", "where", "action", "noun", "deliver", "blurb", "caption", "subtitle", "placeholder",
-  "content", "aria-label",
+  "text",
+  "title",
+  "label",
+  "name",
+  "desc",
+  "description",
+  "hint",
+  "reason",
+  "line",
+  "reply",
+  "you",
+  "offer",
+  "done",
+  "almost",
+  "does",
+  "where",
+  "action",
+  "noun",
+  "deliver",
+  "blurb",
+  "caption",
+  "subtitle",
+  "placeholder",
+  "content",
+  "aria-label",
 ]);
 const SINKS = /(?:toast|banner|bark|say|speak|dialogueHtml|trackerHtml|setAttribute)$/u;
 const DOM_FIELDS = /(?:innerHTML|textContent|innerText|title|ariaLabel)$/u;
@@ -33,9 +55,12 @@ function folded(node, source) {
   if (node.type === "CallExpression" && node.callee.type === "MemberExpression") {
     const method = node.callee.property.name;
     const receiver = node.callee.object;
-    if (method === "join" && receiver.type === "ArrayExpression"
-      && receiver.elements.every((element) => element?.type === "Literal")
-      && (!node.arguments.length || typeof node.arguments[0]?.value === "string")) {
+    if (
+      method === "join" &&
+      receiver.type === "ArrayExpression" &&
+      receiver.elements.every((element) => element?.type === "Literal") &&
+      (!node.arguments.length || typeof node.arguments[0]?.value === "string")
+    ) {
       const separator = node.arguments[0]?.value ?? ",";
       return { text: receiver.elements.map((element) => String(element.value)).join(separator), substitutions: {} };
     }
@@ -52,7 +77,10 @@ function folded(node, source) {
 
 function markupText(text) {
   const labels = [...text.matchAll(/(?:title|aria-label|placeholder)=["']([^"']*)["']/gu)].map((match) => match[1]);
-  const body = text.replace(/<[^>]*>/gu, " ").replace(/&nbsp;/gu, " ").replace(/&amp;/gu, "&");
+  const body = text
+    .replace(/<[^>]*>/gu, " ")
+    .replace(/&nbsp;/gu, " ")
+    .replace(/&amp;/gu, "&");
   return [...labels, body].join(" ").replace(/\s+/gu, " ").trim();
 }
 
@@ -70,9 +98,16 @@ export function scanSource(path, text) {
     occurrences.set(hash, ordinal + 1);
     const line = text.slice(0, node.start).split("\n").length;
     result.push({
-      id: `${path}:${hash}:${ordinal}`, source: `${path}:${line}`, text: markupText(value.text),
-      kind, audience: "player-candidate", delivery, trigger: "source sink", speaker: "unreviewed",
-      optional: null, substitutions: value.substitutions,
+      id: `${path}:${hash}:${ordinal}`,
+      source: `${path}:${line}`,
+      text: markupText(value.text),
+      kind,
+      audience: "player-candidate",
+      delivery,
+      trigger: "source sink",
+      speaker: "unreviewed",
+      optional: null,
+      substitutions: value.substitutions,
     });
     function recordBranches(child) {
       if (child.type === "ConditionalExpression") {
@@ -104,8 +139,13 @@ export function scanSource(path, text) {
     if (node.type === "CallExpression" && SINKS.test(text.slice(node.callee.start, node.callee.end))) {
       const sink = text.slice(node.callee.start, node.callee.end);
       const radio = /toast$/u.test(sink) && node.arguments[1]?.value === "radio";
-      const kind = radio ? "radio" : /toast|banner/u.test(sink) ? "toast"
-        : /bark|speak/u.test(sink) ? "bark" : "required";
+      const kind = radio
+        ? "radio"
+        : /toast|banner/u.test(sink)
+          ? "toast"
+          : /bark|speak/u.test(sink)
+            ? "bark"
+            : "required";
       const argument = /(?:setAttribute|speak)$/u.test(sink) ? node.arguments[1] : node.arguments[0];
       if (argument) record(argument, kind, "unknown");
     }

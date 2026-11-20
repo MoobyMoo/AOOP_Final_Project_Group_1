@@ -53,7 +53,10 @@ export function fixtureFor(quest: QuestDef, boundary: number, scene: GuideCtx["s
   state.active = [quest.id];
   state.tracked = quest.id;
   const fixture: GuideFixture = {
-    id: `${quest.id}/${boundary}/${scene}`, save, context: { scene, pack: [], sellable: 1 }, family: "quest-boundary",
+    id: `${quest.id}/${boundary}/${scene}`,
+    save,
+    context: { scene, pack: [], sellable: 1 },
+    family: "quest-boundary",
   };
   for (let index = 0; index < boundary; index++) completeTask(fixture, quest, index);
   grantArrivals(save);
@@ -89,7 +92,7 @@ function taskVariants(quest: QuestDef, task: TaskDef, index: number): GuideFixtu
     none.family = "fetch";
     out.push(none);
     // the live pack exists only on the island (GuideCtx: empty at home)
-    const storages = scene === "raid" ? ["pack", "stash", "delivery"] as const : ["stash", "delivery"] as const;
+    const storages = scene === "raid" ? (["pack", "stash", "delivery"] as const) : (["stash", "delivery"] as const);
     for (const storage of storages) {
       for (const amount of amounts) {
         const fixture = fixtureFor(quest, index, scene);

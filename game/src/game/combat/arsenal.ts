@@ -30,12 +30,16 @@ export const arsenalHooks = {
 let viewId = "";
 /** put the model of the gun in hand on the right hand (or hide it for an empty slot) */
 export function mountActiveGun() {
-  const gs = G.save?.guns?.[G.slot], id = gunId(gs?.inst) ?? "";
+  const gs = G.save?.guns?.[G.slot],
+    id = gunId(gs?.inst) ?? "";
   if (G.rig && arsenalHooks.createView) {
     if (id && id !== viewId) {
-      const old = G.gun; const view = arsenalHooks.createView(id);
+      const old = G.gun;
+      const view = arsenalHooks.createView(id);
       if (old?.root.parent) old.root.parent.remove(old.root);
-      G.rig.sockets.handR.add(view.root); G.gun = view; viewId = id;
+      G.rig.sockets.handR.add(view.root);
+      G.gun = view;
+      viewId = id;
     }
     if (G.gun) G.gun.root.visible = !!id && G.scene === "raid";
   }
@@ -47,13 +51,21 @@ const canSwitch = () => G.alive && G.meleeT < 0 && G.rollT < 0 && !G.useItem && 
 export function switchTo(k: 0 | 1): boolean {
   if (k === G.slot || !G.save.guns[k] || !canSwitch()) return false;
   cancelReload(); // Duckov: the reload clock lives on the old hand agent; its progress is lost
-  G.slot = k; G.drawT = 0; G.burstLeft = 0; G.fireCd = Math.max(G.fireCd, 0);
-  mountActiveGun(); resetHandling(); sfx("slide");
+  G.slot = k;
+  G.drawT = 0;
+  G.burstLeft = 0;
+  G.fireCd = Math.max(G.fireCd, 0);
+  mountActiveGun();
+  resetHandling();
+  sfx("slide");
   arsenalHooks.changed?.();
   return true;
 }
 /** the wheel: the other gun slot, if it holds a gun */
-export function cycleGun(dir: 1 | -1): boolean { void dir; return switchTo(G.slot === 0 ? 1 : 0); }
+export function cycleGun(dir: 1 | -1): boolean {
+  void dir;
+  return switchTo(G.slot === 0 ? 1 : 0);
+}
 /** is the gun in hand still being drawn */
 export const drawing = () => G.drawT < DRAW_TIME;
 
@@ -64,58 +76,109 @@ export const freeGunSlot = (): -1 | 0 | 1 => (!G.save.guns[0] ? 0 : !G.save.guns
 /** a found gun goes into the first empty slot, empty of rounds (ours: guns spawn unloaded, so no round appears
  *  without a source in the ledger). Returns the slot, or -1 when both are full (the caller packs it) */
 export function equipFound(inst: string): -1 | 0 | 1 {
-  const free = freeGunSlot(); if (free < 0) return -1;
+  const free = freeGunSlot();
+  if (free < 0) return -1;
   const k = free as 0 | 1;
-  G.save.guns[k] = slotFor(inst); G.loaded[k] = 0;
-  if (!G.save.guns[G.slot] || k === G.slot) { G.slot = k; G.drawT = 0; } // Duckov: an empty hand draws what lands in a slot
-  mountActiveGun(); arsenalHooks.changed?.();
+  G.save.guns[k] = slotFor(inst);
+  G.loaded[k] = 0;
+  if (!G.save.guns[G.slot] || k === G.slot) {
+    G.slot = k;
+    G.drawT = 0;
+  } // Duckov: an empty hand draws what lands in a slot
+  mountActiveGun();
+  arsenalHooks.changed?.();
   return k;
 }
 /** unload slot k into the loose reserve of its caliber; returns the rounds moved */
 function unloadSlot(k: 0 | 1): number {
-  const def = gunDefOf(G.save.guns[k]?.inst), n = G.loaded[k];
-  if (!def || n <= 0) { G.loaded[k] = 0; return 0; }
-  G.reserve[def.caliber] += n; G.loaded[k] = 0; return n;
+  const def = gunDefOf(G.save.guns[k]?.inst),
+    n = G.loaded[k];
+  if (!def || n <= 0) {
+    G.loaded[k] = 0;
+    return 0;
+  }
+  G.reserve[def.caliber] += n;
+  G.loaded[k] = 0;
+  return n;
 }
 /** take the gun out of slot k (the caller puts the gun and the returned attachments somewhere). Its rounds go to the
  *  reserve, its attachments come off with it (ours: a gun outside a slot carries no parts; Duckov keeps them on) */
 export function takeGun(k: 0 | 1): { inst: string; atts: string[] } | null {
-  const gs = G.save.guns[k]; if (!gs) return null;
+  const gs = G.save.guns[k];
+  if (!gs) return null;
   if (k === G.slot) cancelReload();
   unloadSlot(k);
   const atts = Object.values(gs.atts).filter((a): a is string => !!a);
   G.save.guns[k] = null;
-  if (k === G.slot && G.save.guns[k === 0 ? 1 : 0]) { G.slot = k === 0 ? 1 : 0; G.drawT = 0; }
-  mountActiveGun(); arsenalHooks.changed?.();
+  if (k === G.slot && G.save.guns[k === 0 ? 1 : 0]) {
+    G.slot = k === 0 ? 1 : 0;
+    G.drawT = 0;
+  }
+  mountActiveGun();
+  arsenalHooks.changed?.();
   return { inst: gs.inst, atts };
 }
 /** put a gun instance into slot k (must be empty) */
 export function placeGun(k: 0 | 1, inst: string) {
   if (G.save.guns[k]) throw new Error("gun slot occupied");
-  G.save.guns[k] = slotFor(inst); G.loaded[k] = 0;
-  if (!G.save.guns[G.slot] || k === G.slot) { G.slot = k; G.drawT = 0; }
-  mountActiveGun(); arsenalHooks.changed?.();
+  G.save.guns[k] = slotFor(inst);
+  G.loaded[k] = 0;
+  if (!G.save.guns[G.slot] || k === G.slot) {
+    G.slot = k;
+    G.drawT = 0;
+  }
+  mountActiveGun();
+  arsenalHooks.changed?.();
 }
 /** swap the two slots' contents (the Tab screen's drag from one gun slot to the other) */
 export function swapSlots() {
   cancelReload();
-  const g = G.save.guns; [g[0], g[1]] = [g[1], g[0]]; [G.loaded[0], G.loaded[1]] = [G.loaded[1], G.loaded[0]];
+  const g = G.save.guns;
+  [g[0], g[1]] = [g[1], g[0]];
+  [G.loaded[0], G.loaded[1]] = [G.loaded[1], G.loaded[0]];
   G.slot = G.slot === 0 ? 1 : 0; // the gun in hand stays in hand
-  mountActiveGun(); arsenalHooks.changed?.();
+  mountActiveGun();
+  arsenalHooks.changed?.();
 }
 /** raid start: load each gun from its caliber's reserve (the home stash is loose rounds) */
 export function loadForRaid() {
   for (const k of [0, 1] as const) {
-    G.loaded[k] = 0; const def = gunDefOf(G.save.guns[k]?.inst); if (!def) continue;
-    G.slot = k; refreshGun(); // the slot's real capacity with its attachments
-    const n = Math.min(G.magSize, G.reserve[def.caliber]); G.loaded[k] = n; G.reserve[def.caliber] -= n;
+    G.loaded[k] = 0;
+    const def = gunDefOf(G.save.guns[k]?.inst);
+    if (!def) continue;
+    G.slot = k;
+    refreshGun(); // the slot's real capacity with its attachments
+    const n = Math.min(G.magSize, G.reserve[def.caliber]);
+    G.loaded[k] = n;
+    G.reserve[def.caliber] -= n;
   }
-  G.slot = G.save.guns[0] ? 0 : G.save.guns[1] ? 1 : 0; G.drawT = 9; G.burstLeft = 0;
+  G.slot = G.save.guns[0] ? 0 : G.save.guns[1] ? 1 : 0;
+  G.drawT = 9;
+  G.burstLeft = 0;
 }
 /** every round the player holds, per caliber: loose reserve plus loaded (the settlement checkpoint) */
 export function heldRounds(): Record<Caliber, number> {
   const out = { ...G.reserve };
-  for (const k of [0, 1] as const) { const def = gunDefOf(G.save.guns[k]?.inst); if (def) out[def.caliber] += G.loaded[k]; }
+  for (const k of [0, 1] as const) {
+    const def = gunDefOf(G.save.guns[k]?.inst);
+    if (def) out[def.caliber] += G.loaded[k];
+  }
   return out;
 }
-(globalThis as unknown as { __arsenal: object }).__arsenal = { defs: () => GUNS, switchTo, cycleGun, equipFound, takeGun, placeGun, swapSlots, heldRounds, state: () => ({ slot: G.slot, loaded: [...G.loaded], reserve: { ...G.reserve }, guns: G.save?.guns?.map((g) => g && { inst: g.inst, atts: { ...g.atts } }), drawT: G.drawT }) };
+(globalThis as unknown as { __arsenal: object }).__arsenal = {
+  defs: () => GUNS,
+  switchTo,
+  cycleGun,
+  equipFound,
+  takeGun,
+  placeGun,
+  swapSlots,
+  heldRounds,
+  state: () => ({
+    slot: G.slot,
+    loaded: [...G.loaded],
+    reserve: { ...G.reserve },
+    guns: G.save?.guns?.map((g) => g && { inst: g.inst, atts: { ...g.atts } }),
+    drawT: G.drawT,
+  }),
+};

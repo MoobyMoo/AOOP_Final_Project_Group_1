@@ -1,7 +1,14 @@
 import { migrate } from "./save";
 import {
-  freshSurvival, sanitizeSurvival, tickSurvival, recoverSurvival, restoreSurvival,
-  survivalEffects, restorePreview, survivalWarning, survivalDamage
+  freshSurvival,
+  sanitizeSurvival,
+  tickSurvival,
+  recoverSurvival,
+  restoreSurvival,
+  survivalEffects,
+  restorePreview,
+  survivalWarning,
+  survivalDamage,
 } from "./survival";
 import { own } from "../loot/instances";
 import { countItems } from "../loot/stacks";

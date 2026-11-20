@@ -4,34 +4,39 @@ import { countItems } from "../loot/stacks";
 import { G, type Enemy } from "./state";
 import type { Intent } from "./input";
 import { gunOf } from "../combat/guns";
-import { GUNS } from '../combat/guns';
+import { GUNS } from "../combat/guns";
 import { drawing } from "../combat/arsenal";
 import type { BotObservation, TestBotInput } from "./bot";
 import { botTelemetry, BOT_POLICY, botResupply } from "./bot";
 import { path, walkable, collide, los, gates, areaAt, state as gridState } from "../world/grid";
-import { DEMO } from '../world/map/grove';
-import { PLAYER, HEALS } from '../combat/weapons';
+import { DEMO } from "../world/map/grove";
+import { PLAYER, HEALS } from "../combat/weapons";
 import { foodForDeficit, preparationFood } from "./consumables";
 import { cancelReload } from "../combat/reload";
-import { healingValue } from '../loot/bot-priority';
-import { GUN } from '../combat/gunstats';
+import { healingValue } from "../loot/bot-priority";
+import { GUN } from "../combat/gunstats";
 import { exits, exitStatus, portalMarks } from "../world/props";
 import { itemType } from "../loot/instances";
 import { homeApi, stations, PRICES } from "../home/bunker";
 import {
-  containerType, packValue, currentSearch, worth, setBotHealingReserve, setBotPlanNeeds,
+  containerType,
+  packValue,
+  currentSearch,
+  worth,
+  setBotHealingReserve,
+  setBotPlanNeeds,
 } from "../loot/raidloot";
 import { shortfall } from "./needs";
 import { SLOTS, equipDef } from "../loot/equipment";
 import { betterEquipment, equipFromLocker, equipFromPack, repair, sellEquip } from "../loot/equipment-actions";
 import { build, canBuild, defOf, findSpot, has, togglePin, type FacilityId } from "../home/facilities";
 import { save } from "./save";
-import { isBoss, brainOf, bossGuarded } from '../ai/boss';
-import { isHired } from '../ai/bosshired';
-import { bossThreats, hiredLeaving } from '../ai/bossfight';
-import { FAUNA } from '../ai/fauna';
-import { headCenter } from '../combat/headshot';
-import * as THREE from 'three';
+import { isBoss, brainOf, bossGuarded } from "../ai/boss";
+import { isHired } from "../ai/bosshired";
+import { bossThreats, hiredLeaving } from "../ai/bossfight";
+import { FAUNA } from "../ai/fauna";
+import { headCenter } from "../combat/headshot";
+import * as THREE from "three";
 const headTmp = new THREE.Vector3();
 const aimTmp = new THREE.Vector3();
 const BEAST_THREAT = ["windup", "charge", "bite"];
@@ -76,9 +81,11 @@ function botPlan() {
   if (next && G.save.base.pin !== next) togglePin(G.save, next);
 }
 function botBuild() {
-  const id = G.save.base.pin, def = id ? defOf(id) : undefined;
+  const id = G.save.base.pin,
+    def = id ? defOf(id) : undefined;
   if (!def || !canBuild(G.save, def.id).ok) return;
-  const spot = findSpot(G.save.base, def), money = G.save.money;
+  const spot = findSpot(G.save.base, def),
+    money = G.save.money;
   if (!spot || !build(G.save, def.id, spot.x, spot.z, 0).ok) return;
   save(G.save);
   homeApi.refresh();
@@ -92,13 +99,22 @@ function botWalkable(x: number, z: number): boolean {
   collide(probe, PLAYER.radius);
   return Math.hypot(probe.x - x, probe.z - z) < 1e-5;
 }
-export function setBot(b: Bot) { bot = b; }
+export function setBot(b: Bot) {
+  bot = b;
+}
 let deploying = false;
-const routeProfile = new URLSearchParams(location.search).get('botroute');
+const routeProfile = new URLSearchParams(location.search).get("botroute");
 /** the gun in hand and the other slot, for the bot (core/bot.ts fires at the gun's own interval and range) */
 function botGun() {
-  const o = G.slot === 0 ? 1 : 0, od = gunOf(G.save?.guns?.[o]?.inst);
-  return { slot: G.slot, interval: GUN.interval, range: GUN.range, drawing: drawing(), other: od ? { slot: o as 0 | 1, rounds: G.loaded[o] + G.reserve[od.caliber] } : null };
+  const o = G.slot === 0 ? 1 : 0,
+    od = gunOf(G.save?.guns?.[o]?.inst);
+  return {
+    slot: G.slot,
+    interval: GUN.interval,
+    range: GUN.range,
+    drawing: drawing(),
+    other: od ? { slot: o as 0 | 1, rounds: G.loaded[o] + G.reserve[od.caliber] } : null,
+  };
 }
 function view(): BotObservation {
   return {
@@ -110,9 +126,9 @@ function view(): BotObservation {
       searchSeconds: G.crates.reduce((sum, crate) => sum + (crate.session?.elapsed ?? 0), 0),
       itemsTaken: G.crates.reduce(
         (sum, crate) => sum + (crate.session?.slots.filter((slot) => slot.taken).length ?? 0),
-        0
+        0,
       ),
-      opens: G.crates.filter((crate) => crate.started).length
+      opens: G.crates.filter((crate) => crate.started).length,
     },
     raidId: botTelemetry.raidId,
     outcome: botTelemetry.outcome,
@@ -140,12 +156,14 @@ function view(): BotObservation {
       packValue: packValue(),
       healing: G.pack.reduce((sum, item) => sum + healingValue(item), 0),
       smoothies: ["smoothie", "bandage", "firstaid"].reduce((sum, type) => sum + countItems(G.pack, type), 0),
-      shotNoise: GUN.noise
+      shotNoise: GUN.noise,
     },
     enemies: G.enemies.filter(botSees).map(botEnemy),
-    boars: routeProfile ? G.enemies
-      .filter(e => e.fauna === 'boar' && e.active && !e.down && los(G.pp.x, G.pp.z, e.p.x, e.p.z))
-      .map(e => ({ x: e.p.x, z: e.p.z, notice: FAUNA.boar.noticeShot })) : undefined,
+    boars: routeProfile
+      ? G.enemies
+          .filter((e) => e.fauna === "boar" && e.active && !e.down && los(G.pp.x, G.pp.z, e.p.x, e.p.z))
+          .map((e) => ({ x: e.p.x, z: e.p.z, notice: FAUNA.boar.noticeShot }))
+      : undefined,
     bossThreats: bossThreats(),
     crates: G.crates
       .filter((crate) => crate.kind !== "body")
@@ -158,7 +176,7 @@ function view(): BotObservation {
           tier: c.tier,
           opened: c.opened,
           type: containerType(c),
-          area: area === "wreck" ? "beach" : ["palms", "westbend"].includes(area) ? "checkpoint" : area
+          area: area === "wreck" ? "beach" : ["palms", "westbend"].includes(area) ? "checkpoint" : area,
         };
       }),
     bodies: G.crates
@@ -177,7 +195,8 @@ function view(): BotObservation {
       nz: gate.nz,
       open: gate.open,
       breakable: gate.hp !== undefined,
-      usable: !gate.locked || G.pack.some((inst) => itemType(inst) === gate.locked) || G.save.keys.includes(gate.locked)
+      usable:
+        !gate.locked || G.pack.some((inst) => itemType(inst) === gate.locked) || G.save.keys.includes(gate.locked),
     })),
     stations: stations.flatMap((s) => {
       const id = s.id === "trophies" ? "orders" : s.id === "deploy" ? "ladder" : s.id === "locker" ? "mirror" : s.id;
@@ -194,7 +213,7 @@ function view(): BotObservation {
     money: G.save.money,
     raids: G.save.raids,
     doorOpen: gridState.doorOpen,
-    hasKey: G.pack.some((inst) => itemType(inst) === "vine_key")
+    hasKey: G.pack.some((inst) => itemType(inst) === "vine_key"),
   };
 }
 function prepareBotSupplies(): boolean {
@@ -217,8 +236,8 @@ function prepareBotSupplies(): boolean {
   return true;
 }
 export function botTick(dt: number): Intent {
-  const healingReserve = routeProfile === 'prepared' ? BOT_POLICY.boss.healing : BOT_POLICY.supplies.ordinaryHealing;
-  setBotHealingReserve(routeProfile === 'unprepared' ? 0 : healingReserve);
+  const healingReserve = routeProfile === "prepared" ? BOT_POLICY.boss.healing : BOT_POLICY.supplies.ordinaryHealing;
+  setBotHealingReserve(routeProfile === "unprepared" ? 0 : healingReserve);
   const v = view();
   const preparing = G.scene === "bunker" && !deploying && prepareBotSupplies();
   const b: ReturnType<Bot["tick"]> = bot && !preparing ? bot.tick(v, dt) : { move: [0, 0] };
@@ -231,20 +250,46 @@ export function botTick(dt: number): Intent {
       bot?.events.push({ type: "food-used", raid: G.save.raids, item: itemType(food) });
     }
   }
-  if (G.scene === "raid" && !G.equipping && !G.extract.id && !currentSearch() && !v.player.reloading && !b.reload && !b.heal && !b.melee && !b.roll) {
-    const index = G.pack.findIndex(inst => { const def = equipDef(inst); return def && betterEquipment(inst, G.gear[def.slot]); });
-    if (index >= 0 && equipFromPack(index)) bot?.events.push({ type: "equipment-start", t: G.time, inst: G.pack[index] });
+  if (
+    G.scene === "raid" &&
+    !G.equipping &&
+    !G.extract.id &&
+    !currentSearch() &&
+    !v.player.reloading &&
+    !b.reload &&
+    !b.heal &&
+    !b.melee &&
+    !b.roll
+  ) {
+    const index = G.pack.findIndex((inst) => {
+      const def = equipDef(inst);
+      return def && betterEquipment(inst, G.gear[def.slot]);
+    });
+    if (index >= 0 && equipFromPack(index))
+      bot?.events.push({ type: "equipment-start", t: G.time, inst: G.pack[index] });
   }
   if (G.scene !== "bunker") deploying = false;
   if (G.scene === "bunker" && !deploying && !preparing) {
     if (b.ui === "leave") b.interact = true;
     else if (b.buy) {
-      const before = G.save.upgrades[b.buy], money = G.save.money;
+      const before = G.save.upgrades[b.buy],
+        money = G.save.money;
       homeApi.act("up:" + b.buy);
-      if (G.save.upgrades[b.buy] > before) bot?.events.push({ type: "upgrade-bought", t: G.time, raid: G.save.raids - 1, upgrade: b.buy, level: G.save.upgrades[b.buy], cost: money - G.save.money });
-    }
-    else if (b.ui === "start") {
-      for (const slot of SLOTS) { const before = G.save.money; if (repair(slot)) bot?.events.push({ type: "equipment-repaired", t: G.time, slot, cost: before - G.save.money }); }
+      if (G.save.upgrades[b.buy] > before)
+        bot?.events.push({
+          type: "upgrade-bought",
+          t: G.time,
+          raid: G.save.raids - 1,
+          upgrade: b.buy,
+          level: G.save.upgrades[b.buy],
+          cost: money - G.save.money,
+        });
+    } else if (b.ui === "start") {
+      for (const slot of SLOTS) {
+        const before = G.save.money;
+        if (repair(slot))
+          bot?.events.push({ type: "equipment-repaired", t: G.time, slot, cost: before - G.save.money });
+      }
       const stock = {
         rounds: G.save.ammo.ammo45,
         healing: G.save.reserved.reduce((sum, inst) => sum + healingValue(inst), 0),
@@ -254,24 +299,37 @@ export function botTick(dt: number): Intent {
       for (const action of botResupply(stock, PRICES, routeProfile)) {
         const before = G.save.money;
         homeApi.act(action);
-        if (G.save.money < before) bot?.events.push({
-          type: 'supplies-bought', t: G.time, raid: G.save.raids, action, cost: before - G.save.money,
-        });
+        if (G.save.money < before)
+          bot?.events.push({
+            type: "supplies-bought",
+            t: G.time,
+            raid: G.save.raids,
+            action,
+            cost: before - G.save.money,
+          });
       }
       botPlan(); // pinned before the first raid too, so the plan's materials are worth carrying from the start
       setBotPlanNeeds(shortfall(G.save, ["plan"]));
-      deploying = true; homeApi.act("deploy");
-    }
-    else if (b.interact && !homeApi.panelOpen()) {
+      deploying = true;
+      homeApi.act("deploy");
+    } else if (b.interact && !homeApi.panelOpen()) {
       for (const slot of SLOTS) {
-        let best = G.save.gear[slot], index = -1;
-        G.save.locker.forEach((inst, candidate) => { if (equipDef(inst)?.slot === slot && betterEquipment(inst, best)) { best = inst; index = candidate; } });
+        let best = G.save.gear[slot],
+          index = -1;
+        G.save.locker.forEach((inst, candidate) => {
+          if (equipDef(inst)?.slot === slot && betterEquipment(inst, best)) {
+            best = inst;
+            index = candidate;
+          }
+        });
         if (index >= 0) equipFromLocker(index);
       }
-      for (let index = G.save.locker.length - 1; index >= 0; index--) if (!equipDef(G.save.locker[index])?.bound) {
-        const inst = G.save.locker[index], value = sellEquip(index);
-        bot?.events.push({ type: "equipment-sold", t: G.time, inst, value });
-      }
+      for (let index = G.save.locker.length - 1; index >= 0; index--)
+        if (!equipDef(G.save.locker[index])?.bound) {
+          const inst = G.save.locker[index],
+            value = sellEquip(index);
+          bot?.events.push({ type: "equipment-sold", t: G.time, inst, value });
+        }
       botPlan();
       homeApi.act("sellAll");
       botBuild();
@@ -279,18 +337,40 @@ export function botTick(dt: number): Intent {
     }
   }
   // world-space move → camera-relative stick
-  const yaw = G.stage.cam.yaw, c = Math.cos(yaw), s = Math.sin(yaw), [wx, wz] = b.move;
-  const mx = wx * c - wz * s, mz = wx * s + wz * c, l = Math.hypot(mx, mz) || 1;
+  const yaw = G.stage.cam.yaw,
+    c = Math.cos(yaw),
+    s = Math.sin(yaw),
+    [wx, wz] = b.move;
+  const mx = wx * c - wz * s,
+    mz = wx * s + wz * c,
+    l = Math.hypot(mx, mz) || 1;
   let aimNdc: { x: number; y: number } | null = null;
   if (b.aim) {
     const p = aimTmp.set(b.aim[0], b.aimY ?? G.pp.y + 1, b.aim[1]).project(G.stage.camera);
     aimNdc = { x: p.x, y: p.y };
   }
   return {
-    move: { x: mx / Math.max(1, l), z: mz / Math.max(1, l) }, aimNdc, aimStick: null,
-    fire: !!b.fire, firePressed: !!b.fire, ads: false, sprint: !!b.sprint, melee: !!b.melee, roll: !!b.roll,
-    interact: !!b.interact, interactHeld: !!b.interact, map: false, inv: false, mini: false,
-    reload: !!b.reload && !b.melee && !b.roll && !b.heal, heal: !!b.heal, swap1: b.swap === 1, swap2: b.swap === 2,
-    esc: false, wheel: 0, quick: -1, cancel: false,
+    move: { x: mx / Math.max(1, l), z: mz / Math.max(1, l) },
+    aimNdc,
+    aimStick: null,
+    fire: !!b.fire,
+    firePressed: !!b.fire,
+    ads: false,
+    sprint: !!b.sprint,
+    melee: !!b.melee,
+    roll: !!b.roll,
+    interact: !!b.interact,
+    interactHeld: !!b.interact,
+    map: false,
+    inv: false,
+    mini: false,
+    reload: !!b.reload && !b.melee && !b.roll && !b.heal,
+    heal: !!b.heal,
+    swap1: b.swap === 1,
+    swap2: b.swap === 2,
+    esc: false,
+    wheel: 0,
+    quick: -1,
+    cancel: false,
   };
 }

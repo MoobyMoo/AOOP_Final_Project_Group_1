@@ -17,18 +17,24 @@ import { murmur, type Voice } from "../core/audio";
 import { tuneObject } from "../core/tune";
 
 /** the reveal speed in graphemes per second (the audit's 30 to start, 15-60 to tune; 0 = instant) */
-export const REVEAL = tuneObject("dialogue", { cps: 30 }, {
-  cps: { min: 0, max: 60, step: 1, label: "dialogue reveal (graphemes/s, 0 = instant)" },
-}, { note: "the dialogue card's typewriter (story/typewriter.ts)" });
+export const REVEAL = tuneObject(
+  "dialogue",
+  { cps: 30 },
+  {
+    cps: { min: 0, max: 60, step: 1, label: "dialogue reveal (graphemes/s, 0 = instant)" },
+  },
+  { note: "the dialogue card's typewriter (story/typewriter.ts)" },
+);
 /** a dialogue page's budget (STORY_BIBLE.md:443 dialogue lines <= 20 words; the audit's 120-grapheme reveal budget) */
 const PAGE_WORDS = 20;
 const PAGE_CHARS = 120;
 /** ms after a click completes a page during which another click does not advance (repeat and double-tap guard) */
 const ADVANCE_LOCK = 120;
 
-const segmenter = typeof Intl !== "undefined" && "Segmenter" in Intl
-  ? new Intl.Segmenter(undefined, { granularity: "grapheme" })
-  : null;
+const segmenter =
+  typeof Intl !== "undefined" && "Segmenter" in Intl
+    ? new Intl.Segmenter(undefined, { granularity: "grapheme" })
+    : null;
 /** user-perceived characters (Unicode graphemes, not UTF-16 code units: an emoji is one) */
 function graphemes(s: string): string[] {
   if (!segmenter) return Array.from(s);
@@ -89,7 +95,8 @@ function setState(r: Reveal, state: "typing" | "done" | "end") {
   r.el.dataset.state = state;
   r.el.dataset.page = String(r.page + 1);
   const more = r.el.querySelector<HTMLElement>(".npc3-more");
-  if (more) more.textContent = state === "end" ? `${r.pages.length}/${r.pages.length}` : `${r.page + 1}/${r.pages.length} ▸`;
+  if (more)
+    more.textContent = state === "end" ? `${r.pages.length}/${r.pages.length}` : `${r.page + 1}/${r.pages.length} ▸`;
 }
 /** draw the page with `shown` graphemes visible; the rest keeps its space (no reflow while it types) */
 function paint(r: Reveal) {
@@ -101,7 +108,9 @@ function paint(r: Reveal) {
   tail.textContent = r.chars.slice(r.shown).join("");
 }
 function showPage(r: Reveal, i: number, complete: boolean) {
-  r.pages.forEach((p, k) => { p.hidden = k !== i; });
+  r.pages.forEach((p, k) => {
+    p.hidden = k !== i;
+  });
   r.page = i;
   r.chars = graphemes(r.pages[i].dataset.text ?? "");
   r.shown = complete ? r.chars.length : 0;
@@ -156,7 +165,14 @@ export function mountDialogue(root: ParentNode, fresh = false) {
     const old = live.get(el);
     if (old) cancelAnimationFrame(old.raf);
     const r: Reveal = {
-      el, pages, page: 0, chars: [], shown: 0, t0: 0, lockUntil: 0, raf: 0,
+      el,
+      pages,
+      page: 0,
+      chars: [],
+      shown: 0,
+      t0: 0,
+      lockUntil: 0,
+      raf: 0,
       voice: (el.dataset.voice || null) as Voice | null,
     };
     live.set(el, r);
@@ -197,10 +213,14 @@ if (typeof document !== "undefined") {
     press(r);
   });
   // a story disclosure in the job log starts its card when opened (story so far, Replay)
-  document.addEventListener("toggle", (e) => {
-    const d = e.target as HTMLDetailsElement | null;
-    if (d?.classList?.contains("q3-story") && d.open) mountDialogue(d, true);
-  }, true);
+  document.addEventListener(
+    "toggle",
+    (e) => {
+      const d = e.target as HTMLDetailsElement | null;
+      if (d?.classList?.contains("q3-story") && d.open) mountDialogue(d, true);
+    },
+    true,
+  );
 }
 
 /** murmur a line said all at once (a bark over a head): one grain per spoken letter at the reveal pace, capped, so

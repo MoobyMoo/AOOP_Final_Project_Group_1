@@ -1,14 +1,18 @@
-import type { EnemyStyle, Gear } from '../contracts';
-import { createSearch, type SearchSession } from './search';
-import { isUseful } from './tables';
-import { own } from './instances';
+import type { EnemyStyle, Gear } from "../contracts";
+import { createSearch, type SearchSession } from "./search";
+import { isUseful } from "./tables";
+import { own } from "./instances";
 import { insertStack, quantity, stackLimit } from "./stacks";
-import { CALIBERS, gunOf } from '../combat/guns';
+import { CALIBERS, gunOf } from "../combat/guns";
 
-export type LootEnemy = { kind: EnemyStyle['kind']; down: boolean; gear?: Gear; carry: string[]; stolen: string[] };
+export type LootEnemy = { kind: EnemyStyle["kind"]; down: boolean; gear?: Gear; carry: string[]; stolen: string[] };
 const bodies = new WeakMap<LootEnemy, SearchSession>();
 const seeded = new WeakSet<LootEnemy>();
-export function seedEnemyInventory(enemy: LootEnemy, rng: () => number, options: { weapon?: string; ammo?: { item: string; stacks: number }; pockets?: readonly string[] } = {}) {
+export function seedEnemyInventory(
+  enemy: LootEnemy,
+  rng: () => number,
+  options: { weapon?: string; ammo?: { item: string; stacks: number }; pockets?: readonly string[] } = {},
+) {
   if (seeded.has(enemy)) return;
   seeded.add(enemy);
   const weapon = options.weapon ?? (enemy.kind === "wild" ? "boomerang" : undefined);
@@ -27,7 +31,7 @@ export function seedEnemyInventory(enemy: LootEnemy, rng: () => number, options:
   if (
     !options.pockets &&
     ![...Object.values(enemy.gear ?? {}), ...enemy.carry, ...enemy.stolen].some(
-      (item) => item && isUseful(item, { orderNeeds: [] })
+      (item) => item && isUseful(item, { orderNeeds: [] }),
     )
   )
     enemy.carry.push("bandage");
@@ -57,20 +61,29 @@ export function bodySearch(enemy: LootEnemy): SearchSession | null {
   return session;
 }
 export function bodyContents(enemy: LootEnemy): readonly string[] {
-  return bodySearch(enemy)?.slots.filter(slot => !slot.taken).map(slot => slot.item) ?? [];
+  return (
+    bodySearch(enemy)
+      ?.slots.filter((slot) => !slot.taken)
+      .map((slot) => slot.item) ?? []
+  );
 }
 
 /** what a knocked-out body is called on the looting screen: by who it was, not by the rig it wears. Armed enemies wear
  *  the bandit rig whatever their faction (ai/enemies.ts spawnFaction), so the faction decides first: an armed wild
  *  monkey was searched as a "Peel Gang bandit" (G1.5 council packet) */
 export type BodyOf = { kind: string; tag?: string; fauna?: string; armed?: { faction: string } | null };
-const FACTION_BODY: Record<string, string> = { wild: 'Armed wild monkey', hired: 'Hired Gun', pirate: 'Rum Runner' };
-const KIND_BODY: Record<string, string> = { wild: 'Wild monkey', bandit: 'Peel Gang bandit', brute: 'Plantation brute', sleeper: 'The Sleeper' };
-const FAUNA_BODY: Record<string, string> = { boar: 'Boar', croc: 'Crocodile' };
+const FACTION_BODY: Record<string, string> = { wild: "Armed wild monkey", hired: "Hired Gun", pirate: "Rum Runner" };
+const KIND_BODY: Record<string, string> = {
+  wild: "Wild monkey",
+  bandit: "Peel Gang bandit",
+  brute: "Plantation brute",
+  sleeper: "The Sleeper",
+};
+const FAUNA_BODY: Record<string, string> = { boar: "Boar", croc: "Crocodile" };
 export function bodyName(enemy: BodyOf | null | undefined): string {
-  if (!enemy) return 'Knocked-out monkey';
-  if (enemy.tag === 'plantation-foreman') return 'Foreman Knucklebark';
-  if (enemy.fauna) return FAUNA_BODY[enemy.fauna] ?? 'Animal';
-  if (enemy.armed) return FACTION_BODY[enemy.armed.faction] ?? KIND_BODY[enemy.kind] ?? 'Knocked-out monkey';
-  return KIND_BODY[enemy.kind] ?? 'Knocked-out monkey';
+  if (!enemy) return "Knocked-out monkey";
+  if (enemy.tag === "plantation-foreman") return "Foreman Knucklebark";
+  if (enemy.fauna) return FAUNA_BODY[enemy.fauna] ?? "Animal";
+  if (enemy.armed) return FACTION_BODY[enemy.armed.faction] ?? KIND_BODY[enemy.kind] ?? "Knocked-out monkey";
+  return KIND_BODY[enemy.kind] ?? "Knocked-out monkey";
 }

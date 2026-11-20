@@ -87,8 +87,11 @@ export class DynRes {
 /** the pixel-ratio range for a display and the graphics settings: `max` is the display's ratio capped by the preset
  *  times the render scale (a ?dpr override pins both ends), `min` is the floor dynamic resolution may reach. High never
  *  goes under 1, which is what it always did; Medium and Low go down to resFloor of max */
-export function pixelRatioRange(display: number, g: { dprCap: number; renderScale: number; resFloor: number },
-  override: number | null) {
+export function pixelRatioRange(
+  display: number,
+  g: { dprCap: number; renderScale: number; resFloor: number },
+  override: number | null,
+) {
   if (override !== null) {
     const pinned = Math.min(display, override);
     return { min: pinned, max: pinned };

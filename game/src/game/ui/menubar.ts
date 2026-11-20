@@ -19,22 +19,41 @@ export const menuPages: Partial<Record<"jobs" | "notes", () => string>> = {};
 /** where the Jobs and Notes tabs go (story/vault.ts: the raid's pages, or the vault's job log) */
 export const menuHooks = { page: null as null | ((t: "jobs" | "notes") => void) };
 
-const I = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" fill="currentColor" d="${d}"/></svg>`;
+const I = (d: string) =>
+  `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" fill="currentColor" d="${d}"/></svg>`;
 const TABS: Record<MenuTab, { name: string; icon: string }> = {
   // a shopping-bag satchel (the mockup's Pack glyph)
-  pack: { name: "Pack", icon: I("M8 7V6a4 4 0 0 1 8 0v1h2.2a1 1 0 0 1 1 .9l1.2 12a1 1 0 0 1-1 1.1H4.6a1 1 0 0 1-1-1.1l1.2-12a1 1 0 0 1 1-.9zm2 0h4V6a2 2 0 0 0-4 0zM8 9.5a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm8 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2z") },
+  pack: {
+    name: "Pack",
+    icon: I(
+      "M8 7V6a4 4 0 0 1 8 0v1h2.2a1 1 0 0 1 1 .9l1.2 12a1 1 0 0 1-1 1.1H4.6a1 1 0 0 1-1-1.1l1.2-12a1 1 0 0 1 1-.9zm2 0h4V6a2 2 0 0 0-4 0zM8 9.5a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm8 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2z",
+    ),
+  },
   // a bookmark
-  jobs: { name: "Jobs", icon: I("M6.5 2.5h11A1.5 1.5 0 0 1 19 4v17.2a.8.8 0 0 1-1.3.6L12 17.3l-5.7 4.5a.8.8 0 0 1-1.3-.6V4a1.5 1.5 0 0 1 1.5-1.5z") },
+  jobs: {
+    name: "Jobs",
+    icon: I(
+      "M6.5 2.5h11A1.5 1.5 0 0 1 19 4v17.2a.8.8 0 0 1-1.3.6L12 17.3l-5.7 4.5a.8.8 0 0 1-1.3-.6V4a1.5 1.5 0 0 1 1.5-1.5z",
+    ),
+  },
   // a folded map
   map: { name: "Map", icon: I("M2.5 5.2 8.6 3l6.8 2.3 6.1-2.2v15.7l-6.1 2.2-6.8-2.3-6.1 2.2zm7.2.2v12.4l4.6 1.6V7z") },
   // a page with lines
-  notes: { name: "Notes", icon: I("M6 2.6h9.4L20 7.2v12.4a1.8 1.8 0 0 1-1.8 1.8H6a1.8 1.8 0 0 1-1.8-1.8V4.4A1.8 1.8 0 0 1 6 2.6zm8.6 1.8v3.6h3.6zM7.4 11h9.2v1.6H7.4zm0 3.4h9.2V16H7.4zm0 3.4h6v1.6h-6z") },
+  notes: {
+    name: "Notes",
+    icon: I(
+      "M6 2.6h9.4L20 7.2v12.4a1.8 1.8 0 0 1-1.8 1.8H6a1.8 1.8 0 0 1-1.8-1.8V4.4A1.8 1.8 0 0 1 6 2.6zm8.6 1.8v3.6h3.6zM7.4 11h9.2v1.6H7.4zm0 3.4h9.2V16H7.4zm0 3.4h6v1.6h-6z",
+    ),
+  },
 };
 
-let bar: HTMLDivElement | null = null, active: MenuTab | null = null;
+let bar: HTMLDivElement | null = null,
+  active: MenuTab | null = null;
 const tabsHere = (): MenuTab[] => (G.scene === "raid" ? ["pack", "jobs", "map", "notes"] : ["jobs", "notes"]);
 
-export function registerMenu(tab: MenuTab, s: Screen) { screens[tab] = s; }
+export function registerMenu(tab: MenuTab, s: Screen) {
+  screens[tab] = s;
+}
 /** a menu screen opened: close the others, show the bar with it lit */
 export function menuOpened(tab: MenuTab) {
   active = tab;
@@ -53,7 +72,8 @@ export const menuBarOpen = () => !!bar;
 /** LB / RB: the tab before or after the open one */
 export function menuStep(dir: 1 | -1) {
   if (!active) return;
-  const tabs = tabsHere(), i = tabs.indexOf(active);
+  const tabs = tabsHere(),
+    i = tabs.indexOf(active);
   go(tabs[(i + dir + tabs.length) % tabs.length]);
 }
 function draw() {
@@ -67,9 +87,11 @@ function draw() {
       if (b) go(b.dataset.tab as MenuTab);
     });
   }
-  const btn = (t: MenuTab) => `<button role="tab" data-tab="${t}" class="${t === active ? "on" : ""}" ` +
+  const btn = (t: MenuTab) =>
+    `<button role="tab" data-tab="${t}" class="${t === active ? "on" : ""}" ` +
     `aria-selected="${t === active}" aria-label="${TABS[t].name}" title="${TABS[t].name}">${TABS[t].icon}</button>`;
-  bar.innerHTML = `<div class="ui-ref"><div class="mb3-row" role="tablist" aria-label="Menu">${padButton(4)}` +
+  bar.innerHTML =
+    `<div class="ui-ref"><div class="mb3-row" role="tablist" aria-label="Menu">${padButton(4)}` +
     `${tabsHere().map(btn).join("")}${padButton(5)}</div></div>`;
 }
 /** switch to a tab from the bar */
@@ -102,7 +124,9 @@ export function openPage(tab: "jobs" | "notes") {
   page.dataset.tab = tab;
   menuOpened(tab);
 }
-export function refreshPage() { if (page) openPage(page.dataset.tab as "jobs" | "notes"); }
+export function refreshPage() {
+  if (page) openPage(page.dataset.tab as "jobs" | "notes");
+}
 export function closePage() {
   if (!page) return;
   const t = page.dataset.tab as MenuTab;

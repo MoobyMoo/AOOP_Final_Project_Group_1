@@ -5,7 +5,7 @@ export const AMMO_STACKS: Readonly<Record<string, { pickup: number; limit: numbe
   ammo_rifle: { pickup: 15, limit: 40 },
   ammo_shell: { pickup: 6, limit: 20 },
   ammo_sniper: { pickup: 5, limit: 20 },
-  ammo_plasma: { pickup: 6, limit: 20 }
+  ammo_plasma: { pickup: 6, limit: 20 },
 };
 
 // Material IDs and limits are shared with vault progression; see STACKING_PORT.md's full table.
@@ -28,5 +28,5 @@ export const ITEM_STACK_LIMITS: Readonly<Record<string, number>> = {
   paper: 5,
   ink: 5,
   premium_bunch: 5,
-  machine_parts: 5
+  machine_parts: 5,
 };

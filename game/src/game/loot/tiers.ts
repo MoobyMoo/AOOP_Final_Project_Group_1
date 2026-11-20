@@ -33,8 +33,12 @@ export const TIER_REVEAL = [1, 1, 1, 1, 1.5, 2, 1] as const;
 /** Duckov's map bonus: a draw from U[(1 - 1/Q) W, W] over the cumulative weights in tier order cuts the low end instead of
  *  multiplying rare weights (RandomContainer.cs:34). Q = 1 is no bonus. Returns the index picked. */
 export function truncatedPick(weights: readonly number[], q: number, u: number): number {
-  const total = weights.reduce((a, b) => a + b, 0), low = q > 1 ? (1 - 1 / q) * total : 0;
+  const total = weights.reduce((a, b) => a + b, 0),
+    low = q > 1 ? (1 - 1 / q) * total : 0;
   let r = low + u * (total - low);
-  for (let i = 0; i < weights.length; i++) { r -= weights[i]; if (r < 0) return i; }
+  for (let i = 0; i < weights.length; i++) {
+    r -= weights[i];
+    if (r < 0) return i;
+  }
   return weights.length - 1;
 }

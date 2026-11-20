@@ -8,7 +8,9 @@
 export type Stick = { x: number; y: number; m: number };
 const PAD_BUTTONS = 17;
 const OUTER = 0.95;
-const TRIGGER_ON = 0.35, TRIGGER_OFF = 0.2, BUTTON_ON = 0.5;
+const TRIGGER_ON = 0.35,
+  TRIGGER_OFF = 0.2,
+  BUTTON_ON = 0.5;
 /** a stick tilt that counts as "the player picked up the pad" (well past any dead zone, so drift never switches) */
 const ACTIVE_TILT = 0.4;
 
@@ -57,7 +59,8 @@ export class PadReader {
     }
     this.kind = padKind(pad.id);
     for (let i = 0; i < PAD_BUTTONS; i++) {
-      const b = pad.buttons[i], v = b ? b.value || (b.pressed ? 1 : 0) : 0;
+      const b = pad.buttons[i],
+        v = b ? b.value || (b.pressed ? 1 : 0) : 0;
       const trigger = i === 6 || i === 7;
       const on = trigger ? (this.prev[i] ? v > TRIGGER_OFF : v > TRIGGER_ON) : v > BUTTON_ON || !!b?.pressed;
       this.down[i] = on ? 1 : 0;

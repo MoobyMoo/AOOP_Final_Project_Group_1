@@ -30,7 +30,15 @@ import { toRef } from "./scale";
 import { nearestInDirection, type Dir } from "./spatialnav";
 import { L, entries, home, itemAt, key, parse, popped, same, type LootTarget, type Src } from "./loot-state";
 import {
-  canDrop, drop, parseDst, primary, secondary, sortMine, takeAllSearched, takeFrom, useHeal,
+  canDrop,
+  drop,
+  parseDst,
+  primary,
+  secondary,
+  sortMine,
+  takeAllSearched,
+  takeFrom,
+  useHeal,
 } from "./loot-actions";
 import { hotbarHtml, hotbarKey, leftHtml, refreshPlan, themHtml } from "./loot-html";
 import { cardHtml, cardKey } from "./loot-card";
@@ -40,7 +48,12 @@ export type { LootTarget } from "./loot-state";
 export { lootHooks } from "./loot-state";
 export { useHeal };
 
-let closedAt = -1e9, sigLeft = "", sigThem = "", sigHot = "", tagKey = "", tipEl: HTMLDivElement | null = null;
+let closedAt = -1e9,
+  sigLeft = "",
+  sigThem = "",
+  sigHot = "",
+  tagKey = "",
+  tipEl: HTMLDivElement | null = null;
 /** the pad hint row's device, so it redraws only when the glyph family changes */
 let capsAt = -1;
 
@@ -51,18 +64,34 @@ export const lootSwallowsInteract = () => (!!L.root && !!L.target) || performanc
 
 // ---------------------------------------------------------------- render (only on change)
 function sigs() {
-  const g = home() ? G.save.gear : G.gear, q = G.equipping;
+  const g = home() ? G.save.gear : G.gear,
+    q = G.equipping;
   const mark = (L.sel ? key(L.sel) : "") + "/" + (L.moving ? key(L.moving) : "");
-  const left = [home() ? G.save.money : G.pack.join(","), Object.values(g ?? {}).join(","), JSON.stringify(G.save.guns),
-    q ? q.slot : "", G.slot, G.packSlots, home() ? 0 : carriedWeight().toFixed(1), mark].join("|");
-  const them = L.target ? entries().map((e) => e.item + (e.revealed ? "+" : "?")).join(",") + "|" + mark : "";
+  const left = [
+    home() ? G.save.money : G.pack.join(","),
+    Object.values(g ?? {}).join(","),
+    JSON.stringify(G.save.guns),
+    q ? q.slot : "",
+    G.slot,
+    G.packSlots,
+    home() ? 0 : carriedWeight().toFixed(1),
+    mark,
+  ].join("|");
+  const them = L.target
+    ? entries()
+        .map((e) => e.item + (e.revealed ? "+" : "?"))
+        .join(",") +
+      "|" +
+      mark
+    : "";
   return { left, them };
 }
 function render() {
   refreshPlan();
   const root = L.root;
   if (!root) return;
-  const s = sigs(), focus = (document.activeElement as HTMLElement | null)?.dataset?.src;
+  const s = sigs(),
+    focus = (document.activeElement as HTMLElement | null)?.dataset?.src;
   if (s.left !== sigLeft) {
     sigLeft = s.left;
     root.querySelector<HTMLElement>(".lv-me")!.innerHTML = leftHtml();
@@ -100,14 +129,20 @@ function renderCard() {
 }
 /** the card sits beside the cell it describes: right of your panel, or left of the container's; clamped on screen */
 function placeCard(wrap: HTMLElement) {
-  const src = L.sel ?? L.hover, card = wrap.firstElementChild as HTMLElement | null;
+  const src = L.sel ?? L.hover,
+    card = wrap.firstElementChild as HTMLElement | null;
   if (!src || !card || !L.root) return;
   const at = src.z === "att" ? `gun:${src.s[0]}` : key(src);
   const cell = L.root.querySelector<HTMLElement>(`.lv-me [data-src="${at}"], .lv-them [data-src="${at}"]`);
   const panel = cell?.closest<HTMLElement>(".lv-me, .lv-box");
   if (!cell || !panel) return;
-  const c = cell.getBoundingClientRect(), p = panel.getBoundingClientRect(), mine = panel.classList.contains("lv-me");
-  const w = card.offsetWidth, h = card.offsetHeight, refH = toRef(innerHeight), gap = 12;
+  const c = cell.getBoundingClientRect(),
+    p = panel.getBoundingClientRect(),
+    mine = panel.classList.contains("lv-me");
+  const w = card.offsetWidth,
+    h = card.offsetHeight,
+    refH = toRef(innerHeight),
+    gap = 12;
   const x = mine ? toRef(p.right) + gap : toRef(p.left) - gap - w;
   const y = Math.max(96, Math.min(toRef(c.top), refH - h - 24));
   wrap.style.transform = `translate(${x.toFixed(0)}px,${y.toFixed(0)}px)`;
@@ -126,7 +161,8 @@ export function openLoot(t: LootTarget | null) {
     const root = document.createElement("div");
     root.className = "lv v6 opening";
     root.setAttribute("role", "dialog");
-    root.innerHTML = `<div class="scrim"></div><div class="ui-ref"><div class="lv-money num"></div>` +
+    root.innerHTML =
+      `<div class="scrim"></div><div class="ui-ref"><div class="lv-money num"></div>` +
       `<section class="v6-panel lv-panel lv-me" aria-label="You"></section>` +
       `<section class="lv-them" aria-label="Container"></section><div class="lv-tagwrap"></div>` +
       `<p class="lv-msg" aria-live="polite"></p><div class="lv-hotwrap"></div></div>`;
@@ -142,8 +178,9 @@ export function openLoot(t: LootTarget | null) {
   if (fresh) sfx("ui");
   // the pad starts on the first item (and shows its card); the mouse and the arrow keys start with nothing pinned
   if (glyphs.device !== "pad") return;
-  const first = L.root.querySelector<HTMLElement>(t ? ".lv-them [data-src]" : ".lv-me .lv-grid [data-src]")
-    ?? L.root.querySelector<HTMLElement>(".lv-me [data-src]");
+  const first =
+    L.root.querySelector<HTMLElement>(t ? ".lv-them [data-src]" : ".lv-me .lv-grid [data-src]") ??
+    L.root.querySelector<HTMLElement>(".lv-me [data-src]");
   first?.focus({ preventScroll: true });
   if (first) pin(first);
 }
@@ -164,7 +201,13 @@ export function closeLoot() {
   menuClosed("pack");
 }
 // the menu bar's Pack tab (ui/menubar.ts): in a raid the Tab screen and the loot screen are its first page
-registerMenu("pack", { open: () => { if (!L.root) openLoot(null); }, close: closeLoot, isOpen: () => !!L.root });
+registerMenu("pack", {
+  open: () => {
+    if (!L.root) openLoot(null);
+  },
+  close: closeLoot,
+  isOpen: () => !!L.root,
+});
 /** Tab: toggle the screen without a target (or close whatever is open) */
 export function toggleInventory(open = !L.root) {
   if (open && !L.root) openLoot(null);
@@ -197,7 +240,8 @@ export function updateLoot(dt: number) {
   }
 }
 function ringProgress(root: HTMLElement, s: NonNullable<LootTarget["search"]>) {
-  const slots = s.slots, i = slots.findIndex((q) => !q.revealed && !q.taken);
+  const slots = s.slots,
+    i = slots.findIndex((q) => !q.revealed && !q.taken);
   if (i < 0) return;
   const prev = i > 0 ? slots[i - 1].revealAt : 0;
   const k = Math.min(1, Math.max(0, (s.elapsed - prev) / Math.max(1e-3, slots[i].revealAt - prev)));
@@ -212,13 +256,17 @@ function pin(el: HTMLElement) {
   L.sel = src;
   render();
 }
-const focusables = () => [...(L.root?.querySelectorAll<HTMLElement>(L.moving ? "[data-src],[data-drop]" : "[data-src]") ?? [])]
-  .filter((el) => !el.closest(".lv-hotwrap"));
+const focusables = () =>
+  [...(L.root?.querySelectorAll<HTMLElement>(L.moving ? "[data-src],[data-drop]" : "[data-src]") ?? [])].filter(
+    (el) => !el.closest(".lv-hotwrap"),
+  );
 function step(dir: Dir) {
   const root = L.root;
   if (!root) return;
-  const cur = document.activeElement instanceof HTMLElement && root.contains(document.activeElement)
-    ? document.activeElement : null;
+  const cur =
+    document.activeElement instanceof HTMLElement && root.contains(document.activeElement)
+      ? document.activeElement
+      : null;
   const next = cur ? nearestInDirection(cur, dir, focusables()) : focusables()[0];
   if (!next) return;
   next.focus({ preventScroll: true });
@@ -237,7 +285,8 @@ function moveToggle() {
     L.moving = at;
     sfx("ui");
   } else {
-    const el = document.activeElement as HTMLElement | null, k = el?.dataset.src ?? el?.dataset.drop ?? "";
+    const el = document.activeElement as HTMLElement | null,
+      k = el?.dataset.src ?? el?.dataset.drop ?? "";
     const from = L.moving;
     L.moving = null;
     if (k && canDrop(from, k)) drop(from, parseDst(k)!, false);
@@ -306,8 +355,9 @@ function ghostEnd() {
   L.root?.querySelectorAll(".drop-ok,.dragging").forEach((n) => n.classList.remove("drop-ok", "dragging"));
 }
 function dropKeyAt(x: number, y: number): string | null {
-  const el = document.elementFromPoint(x, y) as HTMLElement | null, hit = el?.closest("[data-src],[data-drop]") as HTMLElement | null;
-  return hit ? hit.dataset.src ?? hit.dataset.drop ?? null : null;
+  const el = document.elementFromPoint(x, y) as HTMLElement | null,
+    hit = el?.closest("[data-src],[data-drop]") as HTMLElement | null;
+  return hit ? (hit.dataset.src ?? hit.dataset.drop ?? null) : null;
 }
 function wire(r: HTMLDivElement) {
   r.addEventListener("pointerdown", (e) => {
@@ -330,7 +380,8 @@ function wire(r: HTMLDivElement) {
   });
   r.addEventListener("click", onClick);
   r.addEventListener("mouseover", (e) => {
-    const t = e.target as HTMLElement, cell = t.closest<HTMLElement>("[data-src]");
+    const t = e.target as HTMLElement,
+      cell = t.closest<HTMLElement>("[data-src]");
     const nh = cell && !cell.closest(".lv-card") ? parse(cell.dataset.src) : null;
     if (nh && !same(nh, L.hover)) {
       L.hover = nh;
@@ -347,7 +398,8 @@ function wire(r: HTMLDivElement) {
 function onClick(e: MouseEvent) {
   const b = (e.target as HTMLElement).closest<HTMLElement>("[data-act]");
   if (!b) return;
-  const a = b.dataset.act!, src = L.sel ?? L.hover;
+  const a = b.dataset.act!,
+    src = L.sel ?? L.hover;
   if (a === "sort") return sortMine();
   if (a === "takeall") return takeAllSearched();
   if (a[0] === "x") return void L.target?.actions?.[+a.slice(1)]?.run();
@@ -401,7 +453,9 @@ function showTip(el: HTMLElement | null) {
   }
   tipEl.textContent = el.dataset.tip!;
   tipEl.classList.add("on");
-  const r = el.getBoundingClientRect(), tw = tipEl.offsetWidth, th = tipEl.offsetHeight;
+  const r = el.getBoundingClientRect(),
+    tw = tipEl.offsetWidth,
+    th = tipEl.offsetHeight;
   const x = Math.max(8, Math.min(innerWidth - tw - 8, r.left + r.width / 2 - tw / 2));
   tipEl.style.left = x + "px";
   tipEl.style.top = (r.top - th - 8 < 8 ? r.bottom + 8 : r.top - th - 8) + "px";

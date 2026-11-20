@@ -22,7 +22,21 @@ import { itemType } from "../loot/instances";
 import { checkpointInventory, consumeInstance } from "../core/raid-journal";
 import { usefulConsumable } from "../core/consumables";
 import {
-  L, attOf, entries, gear, gk, home, isKingpin, itemAt, lootHooks, parse, same, say, stackOf, type Entry, type Src,
+  L,
+  attOf,
+  entries,
+  gear,
+  gk,
+  home,
+  isKingpin,
+  itemAt,
+  lootHooks,
+  parse,
+  same,
+  say,
+  stackOf,
+  type Entry,
+  type Src,
 } from "./loot-state";
 
 const isGun = (inst: string | null | undefined) => !!gunOf(inst);
@@ -129,7 +143,9 @@ function wearFromLocker(e: Entry, i: number) {
 }
 /** rounds go straight into their caliber's reserve (Duckov caliber matching) */
 function takeRounds(e: Entry, half?: boolean) {
-  const n = stackOf(e), k = half && n > 1 ? Math.floor(n / 2) : n, cal = itemType(e.item);
+  const n = stackOf(e),
+    k = half && n > 1 ? Math.floor(n / 2) : n,
+    cal = itemType(e.item);
   if (isCaliber(cal)) G.reserve[cal] += k;
   const [used, remaining] = splitStack(e.item, k);
   replaceEntry(e, remaining);
@@ -157,8 +173,11 @@ function takeStack(e: Entry, opts: { half?: boolean; quiet?: boolean }) {
 export function takeAllSearched() {
   let n = 0;
   for (let guard = 0; guard < 64; guard++) {
-    const list = entries(), i = list.findIndex((e) => e.revealed
-      && (itemDef(e.item).kind === "ammo" || canInsert(G.pack, splitStack(e.item, 1)[0], G.packSlots)));
+    const list = entries(),
+      i = list.findIndex(
+        (e) =>
+          e.revealed && (itemDef(e.item).kind === "ammo" || canInsert(G.pack, splitStack(e.item, 1)[0], G.packSlots)),
+      );
     if (i < 0) break;
     if (!takeFrom(i, { quiet: true })) break;
     n++;
@@ -234,8 +253,13 @@ function takeOff(slot: WearSlotKey): boolean {
     return false;
   }
   if (!unequip(slot)) {
-    const why = home() ? "Can't take that off" : G.equipping ? "Already changing gear" : packFull()
-      ? "No room in your pack" : "Can't take that off now";
+    const why = home()
+      ? "Can't take that off"
+      : G.equipping
+        ? "Already changing gear"
+        : packFull()
+          ? "No room in your pack"
+          : "Can't take that off now";
     say(why, true);
     return false;
   }
@@ -262,12 +286,14 @@ function fitTarget(id: string, on?: 0 | 1): 0 | 1 | -1 {
 }
 function fitFrom(src: Src, on?: 0 | 1): boolean {
   if (!home() && !G.alive) return false;
-  const id = itemAt(src), a = attachmentDef(id);
+  const id = itemAt(src),
+    a = attachmentDef(id);
   if (!id || !a) {
     say("That isn't a gun part", true);
     return false;
   }
-  const k0 = fitTarget(id, on), k = k0 as 0 | 1;
+  const k0 = fitTarget(id, on),
+    k = k0 as 0 | 1;
   if (k0 < 0) {
     say(`No ${SLOT_LABEL[a.slot].toLowerCase()} slot on ${on !== undefined ? "that gun" : "either gun"}`, true);
     return false;
@@ -290,7 +316,8 @@ function fitFrom(src: Src, on?: 0 | 1): boolean {
     G.pack.splice(src.i, 1);
     const r = fit(id, k);
     if (r.ok && r.old) G.pack.splice(src.i, 0, r.old); // swap in place
-  } else if (src.z === "att") { // from one gun to the other
+  } else if (src.z === "att") {
+    // from one gun to the other
     const [from, slot] = attOf(src.s);
     if (from === k) return false;
     unfit(slot, from);
@@ -305,7 +332,8 @@ function fitFrom(src: Src, on?: 0 | 1): boolean {
 }
 function unfitTo(s: string, where: "pack" | "them"): boolean {
   if (!home() && !G.alive) return false;
-  const [k, slot] = attOf(s), id = G.save.guns[k]?.atts[slot];
+  const [k, slot] = attOf(s),
+    id = G.save.guns[k]?.atts[slot];
   if (!id) return false;
   if (home()) {
     unfit(slot, k);
@@ -373,7 +401,9 @@ function gunFrom(src: Src, on?: 0 | 1): boolean {
     return false;
   }
   if (src.z === "gun") return swapGuns(src, on);
-  const free = freeGunSlot(), k0 = on ?? free, k = k0 as 0 | 1;
+  const free = freeGunSlot(),
+    k0 = on ?? free,
+    k = k0 as 0 | 1;
   if (k0 < 0) {
     say("Both gun slots full", true);
     return false;
@@ -566,12 +596,18 @@ export function canDrop(src: Src, k: string): boolean {
   const dst = parseDst(k);
   if (!dst || same(src, dst as Src)) return false;
   if (dst.z === "att") {
-    const a = attachmentDef(itemAt(src)), [g, slot] = attOf(dst.s);
-    return !!a && a.slot === slot && !!gunOf(G.save.guns[g]?.inst)?.slots.includes(slot)
-      && !(src.z === "att" && attOf(src.s)[0] === g);
+    const a = attachmentDef(itemAt(src)),
+      [g, slot] = attOf(dst.s);
+    return (
+      !!a &&
+      a.slot === slot &&
+      !!gunOf(G.save.guns[g]?.inst)?.slots.includes(slot) &&
+      !(src.z === "att" && attOf(src.s)[0] === g)
+    );
   }
   if (dst.z === "gun") {
-    const inst = itemAt(src), g = gk(dst.s);
+    const inst = itemAt(src),
+      g = gk(dst.s);
     if (attachmentDef(inst)) return src.z !== "att" && fitTarget(inst!, g) >= 0;
     return isGun(inst) && (src.z === "pack" || src.z === "them" || src.z === "gun");
   }

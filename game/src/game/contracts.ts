@@ -10,14 +10,17 @@ import type * as THREE from "three";
  *  found in raids and knocked off by hits. */
 export type MonkeyLook = {
   v: 2;
-  fur: string; face: string;  // hex colours
-  headSize: number;           // -0.25..0.25 offset on the default head scale
-  ears: { style: EarStyle; size: number };            // size 0.75..1.35
-  eyes: { style: EyeStyle; spacing: number };         // spacing 0.85..1.15 (always modelled: visible when no face gear)
-  brows: { style: BrowStyle; tilt: number };          // tilt -1 (worried)..1 (scheming)
+  fur: string;
+  face: string; // hex colours
+  headSize: number; // -0.25..0.25 offset on the default head scale
+  ears: { style: EarStyle; size: number }; // size 0.75..1.35
+  eyes: { style: EyeStyle; spacing: number }; // spacing 0.85..1.15 (always modelled: visible when no face gear)
+  brows: { style: BrowStyle; tilt: number }; // tilt -1 (worried)..1 (scheming)
   mouth: MouthStyle;
-  suit: string; pants: string; tie: { style: TieStyle; color: string };
-  tail: { curl: number };     // 0 (loose)..1 (tight curl)
+  suit: string;
+  pants: string;
+  tie: { style: TieStyle; color: string };
+  tail: { curl: number }; // 0 (loose)..1 (tight curl)
   feet: { style: FeetStyle; color: string };
 };
 export type EarStyle = "round" | "pointy" | "floppy";
@@ -30,38 +33,77 @@ export type FeetStyle = "round" | "shoes";
  *  you wear; it is loot, not creator cosmetics. Each slot holds an item INSTANCE string: "id" (full condition) or
  *  "id#d" with d = durability 0..100 (integer). parseInst/fmtInst live in loot/equipment.ts.
  *  Default Businessman: suit + bowler + shades + satchel, all BOUND (never lost, never sold). */
-export type Gear = { head: string | null; face: string | null; body: string | null; back: string | null; ears: string | null };
+export type Gear = {
+  head: string | null;
+  face: string | null;
+  body: string | null;
+  back: string | null;
+  ears: string | null;
+};
 export type WearSlot = keyof Gear;
-export type Wearable = { id: string; slot: WearSlot; name: string; rarity: Rarity; hidesEars?: boolean; hidesBrows?: boolean; hidesTie?: boolean };
+export type Wearable = {
+  id: string;
+  slot: WearSlot;
+  name: string;
+  rarity: Rarity;
+  hidesEars?: boolean;
+  hidesBrows?: boolean;
+  hidesTie?: boolean;
+};
 /** equipment stats (our numbers; Duckov mechanisms in research/duckov-re: CODE_FINDINGS 2.2 armor, FINDINGS E2 ranges).
  *  headArmor is used for enemy critical hits, bodyArmor for the rest: damage x 2 / (max(0, A - pen) + 2).
  *  An armor piece loses durability on every hit it mitigates; at 0 it gives no armor (still worn) until repaired. */
 export type EquipDef = Wearable & {
-  value: number; weight: number;          // sale value at full condition (scales with durability), kg
-  headArmor?: number; bodyArmor?: number; // 0..4 (head) / 0..4 (body)
-  dur?: number;                            // has durability when set (max 100)
-  packSlots?: number; maxWeight?: number;  // back/body pockets: extra pack slots, extra carry kg
-  perk?: { crit?: number; critDmg?: number; aim?: number; notice?: number; search?: number; heal?: number; hearing?: number; speed?: number };
+  value: number;
+  weight: number; // sale value at full condition (scales with durability), kg
+  headArmor?: number;
+  bodyArmor?: number; // 0..4 (head) / 0..4 (body)
+  dur?: number; // has durability when set (max 100)
+  packSlots?: number;
+  maxWeight?: number; // back/body pockets: extra pack slots, extra carry kg
+  perk?: {
+    crit?: number;
+    critDmg?: number;
+    aim?: number;
+    notice?: number;
+    search?: number;
+    heal?: number;
+    hearing?: number;
+    speed?: number;
+  };
   // crit +chance 0..1, critDmg +mult, aim = magnet deg, notice = enemy notice-range factor (<1 = stealthier), search = crate
   // open-time factor (<1 faster), heal = heal amount factor, hearing = show enemy footsteps within N u, speed = move factor
-  bound?: boolean;                         // starter piece: never dropped on a bonk-out, never sold; goes home when replaced
+  bound?: boolean; // starter piece: never dropped on a bonk-out, never sold; goes home when replaced
 };
 /** non-player looks: wild monkeys, bandits (bandana, mask, striped shirt, sack), gorillas */
 export type EnemyStyle = { kind: "wild" | "bandit" | "brute" | "sleeper"; seed: number };
 
 export type RigAction =
-  | "idle" | "run" | "fire" | "reload" | "melee" | "roll" | "hurt" | "throw" | "defeat"    // monkey
-  | "sleep" | "walk" | "windup" | "slam" | "charge" | "stunned";                           // gorilla (+ idle, hurt, defeat)
+  | "idle"
+  | "run"
+  | "fire"
+  | "reload"
+  | "melee"
+  | "roll"
+  | "hurt"
+  | "throw"
+  | "defeat" // monkey
+  | "sleep"
+  | "walk"
+  | "windup"
+  | "slam"
+  | "charge"
+  | "stunned"; // gorilla (+ idle, hurt, defeat)
 export type SwimStroke = "idle" | "swim" | "sprint" | "drown";
 export type RigState = {
-  time: number;          // gameplay clock (s), for loops (breath, tail, run cycle phase)
-  speed: number;         // u/s along moveYaw; drives the run cycle; strafing/backpedal must look right
-  moveYaw: number;       // legs/hips heading
-  faceYaw: number;       // upper body + head + arms aim heading (twist up to ~75 deg from moveYaw, beyond that the hips turn)
+  time: number; // gameplay clock (s), for loops (breath, tail, run cycle phase)
+  speed: number; // u/s along moveYaw; drives the run cycle; strafing/backpedal must look right
+  moveYaw: number; // legs/hips heading
+  faceYaw: number; // upper body + head + arms aim heading (twist up to ~75 deg from moveYaw, beyond that the hips turn)
   action: RigAction;
-  actionT: number;       // 0..1 progress through timed actions (fire, reload, melee, roll, hurt, throw, windup, slam, defeat)
+  actionT: number; // 0..1 progress through timed actions (fire, reload, melee, roll, hurt, throw, windup, slam, defeat)
   armed: "none" | "pistol" | "long" | "briefcase"; // "long": the two-handed long-gun hold (SMG, rifle, shotgun, sniper, LMG)
-  flash: number;         // 0..1 hurt/hit flash, per instance (never mutate shared materials)
+  flash: number; // 0..1 hurt/hit flash, per instance (never mutate shared materials)
   /** the long-gun hold (armed "long"): the off hand's point on the gun (gun space), how far the stock reaches behind
    *  the grip and the bore's height above it (gun units), and the gun's scale in the hand */
   hold?: { support: THREE.Vector3; reach: number; bore: number; scale: number } | null;
@@ -75,14 +117,22 @@ export type RigState = {
   blend?: number;
 };
 export interface Rig {
-  root: THREE.Group;     // gameplay sets root.position and root.rotation.y = moveYaw; pose() never moves root.position
-  sockets: { handR: THREE.Object3D; handL: THREE.Object3D; back: THREE.Object3D; head: THREE.Object3D; face?: THREE.Object3D; body?: THREE.Object3D; ears?: THREE.Object3D }; // monkeys also expose face/body/ears (G1-23); body armor is skinned, the body socket is for rigid extras
+  root: THREE.Group; // gameplay sets root.position and root.rotation.y = moveYaw; pose() never moves root.position
+  sockets: {
+    handR: THREE.Object3D;
+    handL: THREE.Object3D;
+    back: THREE.Object3D;
+    head: THREE.Object3D;
+    face?: THREE.Object3D;
+    body?: THREE.Object3D;
+    ears?: THREE.Object3D;
+  }; // monkeys also expose face/body/ears (G1-23); body armor is skinned, the body socket is for rigid extras
   bounds: { radius: number; height: number };
   pose(s: RigState): void;
-  setLook?(look: MonkeyLook): void;   // monkeys: rebuild the changed parts live (creator)
-  fume?(k: number): void;             // the Plantation boss enraged (phase 3): 0..1 blends a redder, angrier face
-  dressBoss?(): void;                 // gorillas: the Plantation boss look (bigger, armor plates, head left bare: headshots count)
-  setGear?(gear: Gear): void;         // monkeys: swap wearables on the head/face/back sockets
+  setLook?(look: MonkeyLook): void; // monkeys: rebuild the changed parts live (creator)
+  fume?(k: number): void; // the Plantation boss enraged (phase 3): 0..1 blends a redder, angrier face
+  dressBoss?(): void; // gorillas: the Plantation boss look (bigger, armor plates, head left bare: headshots count)
+  setGear?(gear: Gear): void; // monkeys: swap wearables on the head/face/back sockets
   knockOff?(slot: WearSlot): THREE.Object3D | null; // detach a wearable (world space) for the hit gag; gameplay animates it and re-attaches via setGear
   dispose(): void;
 }
@@ -93,8 +143,9 @@ export interface Rig {
 
 // ---------------------------------------------------------------- combat/ (Fable B: the Kingpin .45)
 export interface GunView {
-  root: THREE.Group;       // grip at origin, barrel along +z; long enough (>= 0.9 u incl. slide) to read at camera dist 40
-  muzzle: THREE.Object3D; eject: THREE.Object3D;
+  root: THREE.Group; // grip at origin, barrel along +z; long enough (>= 0.9 u incl. slide) to read at camera dist 40
+  muzzle: THREE.Object3D;
+  eject: THREE.Object3D;
   setVariant(v: { extMag: boolean }): void;
   /** fitted attachments (G1.5 row 36): shows each on its named socket (socket_sight / socket_muzzle / socket_mag /
    *  socket_rail) when the models are loaded; a slot with no model, or a gun with no sockets, shows nothing */
@@ -110,7 +161,8 @@ export interface GunView {
   /** how far the stock reaches behind the grip (gun units, positive = toward -z), for "two"; 0 = no stock */
   stockReach?: number;
 }
-export interface GunFx {   // pooled; no per-shot allocation
+export interface GunFx {
+  // pooled; no per-shot allocation
   fire(muzzle: THREE.Object3D, eject: THREE.Object3D, to: THREE.Vector3, hit: "enemy" | "wall" | "none"): void; // flash + light + shell + tracer + impact puff
   update(dt: number): void;
   /** a bullet landed (projectile bullets call this on arrival instead of fire() drawing an instant tracer) */
@@ -121,27 +173,71 @@ export interface GunFx {   // pooled; no per-shot allocation
 // ---------------------------------------------------------------- world/kit (Fable C)
 export type MatId = "matte" | "foliage" | "emissive";
 /** geometry, not meshes: the world merges pieces per 16 u chunk (draw-call budget <= 700 per frame) */
-export type KitPiece = { geo: THREE.BufferGeometry /* position, normal, color (vertex colours) */; mat: MatId; footprint: number; blocksMove: boolean; blocksShot: boolean; tall: boolean;
+export type KitPiece = {
+  geo: THREE.BufferGeometry /* position, normal, color (vertex colours) */;
+  mat: MatId;
+  footprint: number;
+  blocksMove: boolean;
+  blocksShot: boolean;
+  tall: boolean;
   /** a tall plant: the see-through clears it round the hero and the aim point (render/cutout.ts). Other tall pieces stay whole */
-  veg?: boolean };
+  veg?: boolean;
+};
 // ---------------------------------------------------------------- map v3 (G1-22, lead-owned)
 /** collision shapes in a piece's local space (+y up, front +z, origin on the ground). move = blocks walking;
  *  shot = blocks bullets and LOS; low = waist-high cover (blocks walking, not shots or sight over it). */
 export type Collider =
-  | { t: "box"; x: number; z: number; w: number; d: number; yaw?: number; move: boolean; shot: boolean; low?: boolean; id?: string }
+  | {
+      t: "box";
+      x: number;
+      z: number;
+      w: number;
+      d: number;
+      yaw?: number;
+      move: boolean;
+      shot: boolean;
+      low?: boolean;
+      id?: string;
+    }
   | { t: "circle"; x: number; z: number; r: number; move: boolean; shot: boolean; low?: boolean; id?: string }
-  | { t: "seg"; ax: number; az: number; bx: number; bz: number; thick: number; move: boolean; shot: boolean; low?: boolean; id?: string };
+  | {
+      t: "seg";
+      ax: number;
+      az: number;
+      bx: number;
+      bz: number;
+      thick: number;
+      move: boolean;
+      shot: boolean;
+      low?: boolean;
+      id?: string;
+    };
 /** one placed kit instance in a map file. k = builder id ("palm", "building:cellblock", "wall:stone"...), o = builder options */
-export type Placed = { k: string; x: number; z: number; yaw?: number; s?: number; o?: Record<string, unknown>; id?: string };
+export type Placed = {
+  k: string;
+  x: number;
+  z: number;
+  yaw?: number;
+  s?: number;
+  o?: Record<string, unknown>;
+  id?: string;
+};
 /** an enterable building (Duckov OcclusionFade + DarkRoomFade + Door, our implementation). All transforms in the
  *  building's local space; parts live under parts.root. */
 export type BuildingDef = {
-  pieces: KitPiece[];                         // static merged geometry: floors, lower walls, interior props
-  parts: Record<string, THREE.Object3D>;      // must include root, roof (fades), upper (upper walls/front walls that fade)
-  colliders: Collider[];                      // walls, interior furniture, door leaves (door colliders carry the door id)
-  interiors: { x: number; z: number; w: number; d: number; h: number }[];   // inside volumes: roof fade + dark tint
-  doors: { id: string; leaf: string /* parts key */; axis: "y"; open: number; breakable?: boolean; locked?: string /* key item id */ }[];
-  lights: string[];                           // parts keys of point-light anchors inside
+  pieces: KitPiece[]; // static merged geometry: floors, lower walls, interior props
+  parts: Record<string, THREE.Object3D>; // must include root, roof (fades), upper (upper walls/front walls that fade)
+  colliders: Collider[]; // walls, interior furniture, door leaves (door colliders carry the door id)
+  interiors: { x: number; z: number; w: number; d: number; h: number }[]; // inside volumes: roof fade + dark tint
+  doors: {
+    id: string;
+    leaf: string /* parts key */;
+    axis: "y";
+    open: number;
+    breakable?: boolean;
+    locked?: string; /* key item id */
+  }[];
+  lights: string[]; // parts keys of point-light anchors inside
   breakables?: { id: string; intact: string; debris: string; remains: string }[]; // breakable wall parts (collider carries the id)
 };
 // world/kit_house.ts (Fable W2) exports preloadHouse(), building(id, opts?): BuildingDef, houseModule(name, opts?) for
@@ -169,7 +265,14 @@ export type ItemDef = {
   weight?: number;
 };
 export type CrateTier = "wood" | "green" | "gold";
-export type RaidLootCtx = { raid: number; cratesOpened: number; usefulFound: number; emptyStreak: number; ammoFound: number; orderNeeds: string[] };
+export type RaidLootCtx = {
+  raid: number;
+  cratesOpened: number;
+  usefulFound: number;
+  emptyStreak: number;
+  ammoFound: number;
+  orderNeeds: string[];
+};
 // loot/tables.ts exports: ITEMS, CRATE_TABLES, rollCrate(tier, ctx, rng): string[] (may be [] = honest empty), rollEnemyDrop(kind, ctx, rng): string[]
 // Seeded: never Math.random. Explicit probabilities, independent of list order.
 
@@ -191,16 +294,25 @@ export type SaveV1 = {
   delivery?: string[];
   deployReceipt?: { id: string; paid: number };
   boundWeapons?: { kingpin: string; briefcase: string };
-  v: 1; createdAt: string; raids: number; money: number;
+  v: 1;
+  createdAt: string;
+  raids: number;
+  money: number;
   /** loose rounds at home, per caliber (combat/guns.ts CALIBERS). Guns are unloaded at home: their rounds live here */
   ammo: import("./combat/guns").Rounds;
-  look: MonkeyLook; lookDone: boolean; gear: Gear; locker: string[]; // gear = worn instances; locker = equipment and gun attachments kept at home (instances / ids)
+  look: MonkeyLook;
+  lookDone: boolean;
+  gear: Gear;
+  locker: string[]; // gear = worn instances; locker = equipment and gun attachments kept at home (instances / ids)
   satchel: { items: string[]; x: number; z: number } | null; // pack dropped on a bonk-out: recoverable once next raid (Duckov corpse rule)
   upgrades: { mag: number; pack: number; heart: number };
-  keys: string[]; trophies: string[]; reserved: string[];   // keys auto-kept, trophies shown in the bunker, order items reserved
+  keys: string[];
+  trophies: string[];
+  reserved: string[]; // keys auto-kept, trophies shown in the bunker, order items reserved
   order: { id: string; progress: Record<string, number>; done: boolean } | null;
-  fixtures: string[]; salMovedIn: boolean;
-  guns: GunSlots;                                            // gun 1 / gun 2 with their attachments (the bound Kingpin starts in gun 1)
+  fixtures: string[];
+  salMovedIn: boolean;
+  guns: GunSlots; // gun 1 / gun 2 with their attachments (the bound Kingpin starts in gun 1)
   stats: { bonkOuts: number; extracts: number; best: number };
   base: BaseLayout; // the vault's built facilities (home/facilities.ts; G1.5 row 17). Old saves migrate to the old room's stations
   econ?: import("./core/wallet").EconSave; // the banana ledger, net worth, factory lines, market, wagers (core/wallet.ts; Progression v0.2). core/save.ts always fills it
@@ -222,9 +334,30 @@ export type BaseLayout = {
 
 // ---------------------------------------------------------------- core/bot.ts (Codex Sol)
 export type BotView = {
-  t: number; scene: "creator" | "bunker" | "raid" | "summary";
-  player: { x: number; z: number; hearts: number; maxHearts: number; ammo: number; mag: number; reloading: boolean; rolling: boolean; packFree: number; packValue: number };
-  enemies: { id: number; kind: EnemyStyle["kind"]; x: number; z: number; state: string; hp: number; windup: boolean; awake: boolean }[];
+  t: number;
+  scene: "creator" | "bunker" | "raid" | "summary";
+  player: {
+    x: number;
+    z: number;
+    hearts: number;
+    maxHearts: number;
+    ammo: number;
+    mag: number;
+    reloading: boolean;
+    rolling: boolean;
+    packFree: number;
+    packValue: number;
+  };
+  enemies: {
+    id: number;
+    kind: EnemyStyle["kind"];
+    x: number;
+    z: number;
+    state: string;
+    hp: number;
+    windup: boolean;
+    awake: boolean;
+  }[];
   crates: { id: number; x: number; z: number; tier: CrateTier; opened: boolean }[];
   pickups: { id: number; x: number; z: number; item: string }[];
   exits: { id: "hatch" | "raft" | "tunnel" | "boat"; x: number; z: number; open?: boolean }[]; // tunnel opens once the grotto rubble is broken
@@ -232,7 +365,11 @@ export type BotView = {
   walkable(x: number, z: number): boolean;
   path(fx: number, fz: number, tx: number, tz: number): { x: number; z: number }[];
   los(ax: number, az: number, bx: number, bz: number): boolean;
-  raidT: number; money: number; raids: number; doorOpen: boolean; hasKey: boolean;
+  raidT: number;
+  money: number;
+  raids: number;
+  doorOpen: boolean;
+  hasKey: boolean;
 };
 export type BotInput = {
   move: [number, number];

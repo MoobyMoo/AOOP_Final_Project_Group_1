@@ -30,7 +30,8 @@ export function routeLocks(l: Level): RouteLock[] {
   const out: RouteLock[] = [];
   for (const k of ROUTE_LOCKS) {
     if (levelOf(k.x) === l) out.push({ id: k.id, x: k.x, z: k.z, label: k.label, note: k.note });
-    else if (levelOf(k.beyond[0]) === l) out.push({ id: k.id + "-far", x: k.beyond[0], z: k.beyond[1], label: k.label, note: k.note });
+    else if (levelOf(k.beyond[0]) === l)
+      out.push({ id: k.id + "-far", x: k.beyond[0], z: k.beyond[1], label: k.label, note: k.note });
   }
   return out;
 }
@@ -38,11 +39,15 @@ export function routeLocks(l: Level): RouteLock[] {
  *  the island so the closed side covers the shore and the tree wall too. Empty with ?north (the whole island is open) */
 export function demoEdge(): Pt[] {
   if (!DEMO || DEMO_BORDER.length < 2) return [];
-  const a = DEMO_BORDER[0], b = DEMO_BORDER[DEMO_BORDER.length - 1];
+  const a = DEMO_BORDER[0],
+    b = DEMO_BORDER[DEMO_BORDER.length - 1];
   return [[-140, a[1]], ...DEMO_BORDER, [140, b[1]]];
 }
 /** the closed north as a polygon (the border, closed off over the top of the frame); null when nothing is closed */
-export function closedPoly(): Pt[] | null { const e = demoEdge(); return e.length ? [...e, [e[e.length - 1][0], -400], [e[0][0], -400]] : null; }
+export function closedPoly(): Pt[] | null {
+  const e = demoEdge();
+  return e.length ? [...e, [e[e.length - 1][0], -400], [e[0][0], -400]] : null;
+}
 /** inside the demo slice: the world's own test (the grotto is in; past the tunnel cave-in is out) */
 export const inDemo = (x: number, z: number) => worldInDemo(x, z);
 /** the grotto is open in the demo (its cove cave leads down; only the Smuggler Tunnel past the cave-in is closed) */
@@ -51,37 +56,112 @@ export const underClosed = DEMO && !worldInDemo(168, 26);
 // ---------------------------------------------------------------- markers
 /** job = the tracked task's area (story/raid.ts, the audit's G7): an "!" and a dashed search circle */
 export type MarkKind = "exit" | "boat" | "link" | "zip" | "lock" | "pin" | "boss" | "danger" | "down" | "job";
-export type Mark = { id: string; kind: MarkKind; x: number; z: number; label: string; r?: number; icon?: number; color?: string };
+export type Mark = {
+  id: string;
+  kind: MarkKind;
+  x: number;
+  z: number;
+  label: string;
+  r?: number;
+  icon?: number;
+  color?: string;
+};
 /** a map marker the player placed (M map, right-click): where, which of the twelve-ish icons, which colour */
 export type Pin = { x: number; z: number; i?: number; c?: string };
-const EXIT_NAMES: Record<string, string> = { hatch: "Hatch home", raft: "Raft", tunnel: "Smuggler Tunnel", boat: "Cove boat" };
+const EXIT_NAMES: Record<string, string> = {
+  hatch: "Hatch home",
+  raft: "Raft",
+  tunnel: "Smuggler Tunnel",
+  boat: "Cove boat",
+};
 /** labels for the areas on a level (the closed north and the closed grotto are not labelled; the shrine is a secret) */
 export function areaLabels(l: Level) {
-  return CLEARINGS.filter((c) => levelOf(c.x) === l && c.id !== "shrine" && c.name !== "???" && inDemo(c.x, c.z)).map((c) => ({ id: c.id, name: c.name, x: c.x, z: c.z }));
+  return CLEARINGS.filter((c) => levelOf(c.x) === l && c.id !== "shrine" && c.name !== "???" && inDemo(c.x, c.z)).map(
+    (c) => ({ id: c.id, name: c.name, x: c.x, z: c.z }),
+  );
 }
 /** markers other systems add (story/raid.ts: the secret caches a note revealed). Each returns its marks, any level */
 export const extraMarks: (() => Mark[])[] = [];
 /** every marker on a level right now. Cheap: called when the map opens and a few times a second for the boss */
 export function marks(l: Level, pins: Pin[]): Mark[] {
-  const f = frameOf(l), on = (x: number, z: number) => levelOf(x) === l && x >= f.minX && x <= f.maxX && z >= f.minZ && z <= f.maxZ;
+  const f = frameOf(l),
+    on = (x: number, z: number) => levelOf(x) === l && x >= f.minX && x <= f.maxX && z >= f.minZ && z <= f.maxZ;
   const out: Mark[] = [];
-  for (const e of exits) if (e.open && on(e.x, e.z) && inDemo(e.x, e.z)) { const state = exitStatus(e); out.push({ id: "exit-" + e.id, kind: e.id === "boat" ? "boat" : "exit", x: e.x, z: e.z, label: (EXIT_NAMES[e.id] ?? "Extract") + (state.open ? "" : ` · ${state.reason}`) }); }
-  for (const p of PORTALS) for (const [q, other] of [[p.a, p.b], [p.b, p.a]] as const) {
-    if (!portalOpen(p.id) || !on(q.x, q.z) || !inDemo(q.x, q.z) || !inDemo(other.x, other.z) || (p.oneWay && q === p.b)) continue;
-    out.push({ id: "link-" + p.id + (q === p.a ? "a" : "b"), kind: "link", x: q.x, z: q.z, label: levelOf(other.x) === "under" ? "Way down" : "Way up" });
-  }
-  for (const z of ZIPLINES) if (on(z.from.x, z.from.z) && inDemo(z.from.x, z.from.z)) out.push({ id: "zip-" + z.id, kind: "zip", x: z.from.x, z: z.from.z, label: "Zipline" });
-  for (const k of routeLocks(l)) if (on(k.x, k.z)) out.push({ id: "lock-" + k.id, kind: "lock", x: k.x, z: k.z, label: k.label });
+  for (const e of exits)
+    if (e.open && on(e.x, e.z) && inDemo(e.x, e.z)) {
+      const state = exitStatus(e);
+      out.push({
+        id: "exit-" + e.id,
+        kind: e.id === "boat" ? "boat" : "exit",
+        x: e.x,
+        z: e.z,
+        label: (EXIT_NAMES[e.id] ?? "Extract") + (state.open ? "" : ` · ${state.reason}`),
+      });
+    }
+  for (const p of PORTALS)
+    for (const [q, other] of [
+      [p.a, p.b],
+      [p.b, p.a],
+    ] as const) {
+      if (
+        !portalOpen(p.id) ||
+        !on(q.x, q.z) ||
+        !inDemo(q.x, q.z) ||
+        !inDemo(other.x, other.z) ||
+        (p.oneWay && q === p.b)
+      )
+        continue;
+      out.push({
+        id: "link-" + p.id + (q === p.a ? "a" : "b"),
+        kind: "link",
+        x: q.x,
+        z: q.z,
+        label: levelOf(other.x) === "under" ? "Way down" : "Way up",
+      });
+    }
+  for (const z of ZIPLINES)
+    if (on(z.from.x, z.from.z) && inDemo(z.from.x, z.from.z))
+      out.push({ id: "zip-" + z.id, kind: "zip", x: z.from.x, z: z.from.z, label: "Zipline" });
+  for (const k of routeLocks(l))
+    if (on(k.x, k.z)) out.push({ id: "lock-" + k.id, kind: "lock", x: k.x, z: k.z, label: k.label });
   // the boss: the foreman's loading yard (BOSS_ARENA) as the danger area until he is spotted, then the moving "?"
   const live = bossMarkers();
   for (const b of live) {
-    const area = b.kind === "danger-area", x = area ? BOSS_ARENA.x : b.x, z = area ? BOSS_ARENA.z : b.z;
+    const area = b.kind === "danger-area",
+      x = area ? BOSS_ARENA.x : b.x,
+      z = area ? BOSS_ARENA.z : b.z;
     if (!on(x, z)) continue;
     const kind: MarkKind = b.kind === "defeated" ? "down" : b.kind === "boss" ? "boss" : "danger";
-    out.push({ id: "boss-" + b.id, kind, x, z, label: area ? BOSS_ARENA.label : b.label, r: area ? BOSS_ARENA.radius : undefined });
+    out.push({
+      id: "boss-" + b.id,
+      kind,
+      x,
+      z,
+      label: area ? BOSS_ARENA.label : b.label,
+      r: area ? BOSS_ARENA.radius : undefined,
+    });
   }
-  if (!live.length && on(BOSS_ARENA.x, BOSS_ARENA.z)) out.push({ id: "boss-" + BOSS_ARENA.id, kind: "danger", x: BOSS_ARENA.x, z: BOSS_ARENA.z, label: BOSS_ARENA.label, r: BOSS_ARENA.radius });
+  if (!live.length && on(BOSS_ARENA.x, BOSS_ARENA.z))
+    out.push({
+      id: "boss-" + BOSS_ARENA.id,
+      kind: "danger",
+      x: BOSS_ARENA.x,
+      z: BOSS_ARENA.z,
+      label: BOSS_ARENA.label,
+      r: BOSS_ARENA.radius,
+    });
   for (const f of extraMarks) for (const m of f()) if (on(m.x, m.z)) out.push(m);
-  pins.forEach((p, i) => { if (on(p.x, p.z)) out.push({ id: "pin-" + i, kind: "pin", x: p.x, z: p.z, label: "Your marker", icon: p.i ?? 0, color: p.c ?? PIN_DEFAULT }); });
+  pins.forEach((p, i) => {
+    if (on(p.x, p.z))
+      out.push({
+        id: "pin-" + i,
+        kind: "pin",
+        x: p.x,
+        z: p.z,
+        label: "Your marker",
+        icon: p.i ?? 0,
+        color: p.c ?? PIN_DEFAULT,
+      });
+  });
   return out;
 }

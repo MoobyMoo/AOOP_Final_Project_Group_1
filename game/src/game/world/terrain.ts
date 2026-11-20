@@ -14,10 +14,28 @@ import { patch } from "../render/shading";
 import { groundDetail, DETAIL_MEAN } from "./groundtex";
 
 const GROUND_C: Record<Ground | "jungle" | "wet" | "rock", THREE.Color> = {
-  grass: new THREE.Color("#86a64e"), sand: new THREE.Color("#dcc08a"), dirt: new THREE.Color("#ceb47f"), stone: new THREE.Color("#c4ab84"),
-  cave: new THREE.Color("#6f6458"), plank: new THREE.Color("#b08f62"), mud: new THREE.Color("#7c7f58"), jungle: new THREE.Color("#5e7d3e"), wet: new THREE.Color("#b89c6a"), rock: new THREE.Color("#9d8f7a"),
+  grass: new THREE.Color("#86a64e"),
+  sand: new THREE.Color("#dcc08a"),
+  dirt: new THREE.Color("#ceb47f"),
+  stone: new THREE.Color("#c4ab84"),
+  cave: new THREE.Color("#6f6458"),
+  plank: new THREE.Color("#b08f62"),
+  mud: new THREE.Color("#7c7f58"),
+  jungle: new THREE.Color("#5e7d3e"),
+  wet: new THREE.Color("#b89c6a"),
+  rock: new THREE.Color("#9d8f7a"),
 };
-const G2 = { yard: new THREE.Color("#63803f"), loam: new THREE.Color("#6f6748"), grassDry: new THREE.Color("#9aa85c"), grassMoist: new THREE.Color("#6f8a48"), worn: new THREE.Color("#a99262"), dirtD: new THREE.Color("#bba06c"), caveL: new THREE.Color("#7d7062"), rockD: new THREE.Color("#7f7466"), deep: new THREE.Color("#5f8f86") };
+const G2 = {
+  yard: new THREE.Color("#63803f"),
+  loam: new THREE.Color("#6f6748"),
+  grassDry: new THREE.Color("#9aa85c"),
+  grassMoist: new THREE.Color("#6f8a48"),
+  worn: new THREE.Color("#a99262"),
+  dirtD: new THREE.Color("#bba06c"),
+  caveL: new THREE.Color("#7d7062"),
+  rockD: new THREE.Color("#7f7466"),
+  deep: new THREE.Color("#5f8f86"),
+};
 const sstep = THREE.MathUtils.smoothstep;
 const FLAT = ZONES.filter((z) => z.flat).map((z) => ({ z, bb: bbox(z.pts, 4) }));
 // Organic zone edges (2026-11-16, Moo: "the separation between areas too in the map, more organic instead of straight
@@ -31,15 +49,20 @@ type ZoneDef = (typeof ZONES)[number];
  *  research/duckov-footage m-map) */
 const WARP = {
   /** the most an edge wanders (u), and the share of the zone's smaller side it may wander */
-  max: 7, share: 0.2,
+  max: 7,
+  share: 0.2,
   /** the slow push: noise frequency (1/u) and gain (fbm runs about 0..1, so this swings about +-amp) */
-  freq: 0.031, gain: 2.6,
+  freq: 0.031,
+  gain: 2.6,
   /** the fine ripple on top: frequency and its share of amp */
-  rippleFreq: 0.12, ripple: 0.3,
+  rippleFreq: 0.12,
+  ripple: 0.3,
   /** the swamp's water line wanders less than paint: containers and spawns sit near it */
   waterMax: 3.5,
   /** bounding-box pads (u): the swamp's dip, and paint (plus this many times the warp) */
-  wetPad: 9, paintPad: 6, paintPadPerWarp: 1.4,
+  wetPad: 9,
+  paintPad: 6,
+  paintPadPerWarp: 1.4,
 };
 function warpOf(z: ZoneDef) {
   const xs = z.pts.map((p) => p[0]);
@@ -57,20 +80,38 @@ function zoneSd(z: ZoneDef, amp: number, x: number, y: number) {
   return polySigned(z.pts, wx, wy) + amp * WARP.ripple * ripple;
 }
 const WET = ZONES.filter((z) => z.water !== undefined).map((z) => ({
-  z, bb: bbox(z.pts, WARP.wetPad), amp: Math.min(WARP.waterMax, warpOf(z)),
+  z,
+  bb: bbox(z.pts, WARP.wetPad),
+  amp: Math.min(WARP.waterMax, warpOf(z)),
 }));
 // later = on top: first-listed zones win
-const PAINT = [...ZONES].reverse().filter((z) => z.ground !== "grass" && !z.under).map((z) => ({
-  z, amp: warpOf(z), bb: bbox(z.pts, WARP.paintPad + warpOf(z) * WARP.paintPadPerWarp),
-}));
-const HOUSES = PLACED.filter((p) => p.k.startsWith("building:")), POOLS = PLACED.filter((p) => p.k === "pool");
-function bbox(pts: [number, number][], pad: number) { const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]); return [Math.min(...xs) - pad, Math.max(...xs) + pad, Math.min(...zs) - pad, Math.max(...zs) + pad]; }
+const PAINT = [...ZONES]
+  .reverse()
+  .filter((z) => z.ground !== "grass" && !z.under)
+  .map((z) => ({
+    z,
+    amp: warpOf(z),
+    bb: bbox(z.pts, WARP.paintPad + warpOf(z) * WARP.paintPadPerWarp),
+  }));
+const HOUSES = PLACED.filter((p) => p.k.startsWith("building:")),
+  POOLS = PLACED.filter((p) => p.k === "pool");
+function bbox(pts: [number, number][], pad: number) {
+  const xs = pts.map((p) => p[0]),
+    zs = pts.map((p) => p[1]);
+  return [Math.min(...xs) - pad, Math.max(...xs) + pad, Math.min(...zs) - pad, Math.max(...zs) + pad];
+}
 const inBB = (bb: number[], x: number, z: number) => x >= bb[0] && x <= bb[1] && z >= bb[2] && z <= bb[3];
 
-const info = { kind: "jungle" as EdgeKind | "cave" }, rinfo = { road: null as (typeof ROADS)[number] | null };
+const info = { kind: "jungle" as EdgeKind | "cave" },
+  rinfo = { road: null as (typeof ROADS)[number] | null };
 // Pier decks are part of the walkable outline but they are not land: the river bed runs under them. Near a pier the
 // terrain measures its distance to the land outline instead, so the shore, the bed and the water line pass under the deck.
-const PIER_BB = [Math.min(...PIERS.map((q) => q.x0)) - 14, Math.max(...PIERS.map((q) => q.x1)) + 14, Math.min(...PIERS.map((q) => q.z0)) - 14, Math.max(...PIERS.map((q) => q.z1)) + 14];
+const PIER_BB = [
+  Math.min(...PIERS.map((q) => q.x0)) - 14,
+  Math.max(...PIERS.map((q) => q.x1)) + 14,
+  Math.min(...PIERS.map((q) => q.z0)) - 14,
+  Math.max(...PIERS.map((q) => q.z1)) + 14,
+];
 /** the grotto's own ground (x > UNDER_X) only spans its sub-level (its tiles stop at z 80, its shapes before 92);
  *  south of that the surface sea runs on east */
 const GROTTO_MAX_Z = 92;
@@ -79,31 +120,45 @@ function landDist(x: number, z: number, out: { kind: EdgeKind | "cave" }) {
   const surfaceEast = x > UNDER_X && !grottoAt(x, z);
   const d = surfaceEast ? overDist(x, z, out) : edgeDist(x, z, out);
   if (x < PIER_BB[0] || x > PIER_BB[1] || z < PIER_BB[2] || z > PIER_BB[3]) return d;
-  let q = 1e9, k: EdgeKind = "river";
-  for (let i = 0, j = LAND.length - 1; i < LAND.length; j = i++) { const e = segDist(x, z, LAND[j][0], LAND[j][1], LAND[i][0], LAND[i][1]); if (e < q) { q = e; k = LAND[j][2]; } }
-  out.kind = k; return inPoly(LAND, x, z) ? q : -q;
+  let q = 1e9,
+    k: EdgeKind = "river";
+  for (let i = 0, j = LAND.length - 1; i < LAND.length; j = i++) {
+    const e = segDist(x, z, LAND[j][0], LAND[j][1], LAND[i][0], LAND[i][1]);
+    if (e < q) {
+      q = e;
+      k = LAND[j][2];
+    }
+  }
+  out.kind = k;
+  return inPoly(LAND, x, z) ? q : -q;
 }
 /** walk height of a pier deck at a point, or null off the decks. The main pier ramps down to the sand at its root */
 function deckAt(x: number, z: number, ground: number): number | null {
   for (const p of PIERS) {
     const root = p.id === "dock" ? 2.5 : 0;
     if (x < p.x0 - 0.45 || x > p.x1 + 0.45 || z < p.z0 - 0.3 || z > p.z1 + root) continue;
-    const along = root ? 1 - sstep(z, p.z1, p.z1 + root) : 1, side = 1 - sstep(Math.max(p.x0 - x, x - p.x1), 0, 0.45);
+    const along = root ? 1 - sstep(z, p.z1, p.z1 + root) : 1,
+      side = 1 - sstep(Math.max(p.x0 - x, x - p.x1), 0, 0.45);
     return ground + (PIER_Y - ground) * along * side;
   }
   return null;
 }
 /** the authored height at a point (slow: the 1 u field below caches it). carve: cut Banana Creek's bed into it */
 function rawHeight(x: number, z: number, carve = true) {
-  const d = landDist(x, z, info), kind = info.kind;
+  const d = landDist(x, z, info),
+    kind = info.kind;
   if (grottoAt(x, z)) {
     if (d > 0) return (fbm(x * 0.3, z * 0.3) - 0.5) * 0.16;
     return sstep(-d, 0, 2.6) * 3.4 + (fbm(x * 0.2, z * 0.2) - 0.5) * 0.8;
   }
   let flat = 0;
   for (const f of FLAT) if (inBB(f.bb, x, z)) flat = Math.max(flat, sstep(polySigned(f.z.pts, x, z), -3.5, 0.5));
-  for (const h of HOUSES) { const q = Math.hypot(x - h.x, z - h.z); if (q < 11) flat = Math.max(flat, 1 - sstep(q, 6.5, 11)); }
-  const rd = roadDist(x, z, rinfo), road = rinfo.road;
+  for (const h of HOUSES) {
+    const q = Math.hypot(x - h.x, z - h.z);
+    if (q < 11) flat = Math.max(flat, 1 - sstep(q, 6.5, 11));
+  }
+  const rd = roadDist(x, z, rinfo),
+    road = rinfo.road;
   let h = (fbm(x * 0.045 + 7, z * 0.045) - 0.5) * 1.5 * (1 - flat) * (0.3 + 0.7 * sstep(rd, 0, 3.5));
   for (const w of WET) {
     if (!inBB(w.bb, x, z)) continue;
@@ -113,7 +168,11 @@ function rawHeight(x: number, z: number, carve = true) {
     // beside it showed a puddle of swamp water, glitch zfight at 64.5, 87.5)
     if (sw < -1.5) h = Math.max(h, w.z.water! + 0.04 * sstep(-sw, 1.5, 2.5));
   }
-  for (const p of POOLS) { const r = Number(p.o?.r ?? 6), q = Math.hypot(x - p.x, z - p.z); if (q < r + 2) h -= 0.7 * (1 - sstep(q, r * 0.5, r + 1)); }
+  for (const p of POOLS) {
+    const r = Number(p.o?.r ?? 6),
+      q = Math.hypot(x - p.x, z - p.z);
+    if (q < r + 2) h -= 0.7 * (1 - sstep(q, r * 0.5, r + 1));
+  }
   if (road?.raise !== undefined) h = THREE.MathUtils.lerp(h, road.raise, 1 - sstep(rd, -0.2, 1.3));
   // a mound's top is level (its height replaces the ground's rolls there), its ring eases back down to them
   for (const m of MOUNDS) {
@@ -206,7 +265,10 @@ const WATER_LEVELS = (x: number, z: number, coastal = false) => {
   return out;
 };
 /** is there open water over the ground here (sea, river, swamp shallows, the waterfall pool)? bullet impacts and splashes */
-export function waterAt(x: number, z: number) { const h = terrainHeight(x, z); return WATER_LEVELS(x, z).some((w) => w > h + 0.02); }
+export function waterAt(x: number, z: number) {
+  const h = terrainHeight(x, z);
+  return WATER_LEVELS(x, z).some((w) => w > h + 0.02);
+}
 function clearOfWater(x: number, z: number, h: number, coastal: boolean) {
   for (const w of WATER_LEVELS(x, z, coastal)) {
     if (Math.abs(h - w) < 0.025) h = h >= w ? w + 0.025 : w - 0.025;
@@ -246,10 +308,14 @@ function ensureField() {
 // keeps its plane. world/sea.ts draws it.
 /** the sea's grid: 2 u cells from x FX0 and z -40 (the river keeps its own plane north of that) */
 export const SEA_GRID = {
-  cell: 2, x0: FX0, z0: -40,
-  nx: Math.floor(FW / 2), nz: Math.floor((FZ0 + FH - 1 - -40) / 2),
+  cell: 2,
+  x0: FX0,
+  z0: -40,
+  nx: Math.floor(FW / 2),
+  nz: Math.floor((FZ0 + FH - 1 - -40) / 2),
   /** past the drawn tiles (east of x 128, south of the grotto's tiles at z 80) there is no ground: open water */
-  openX: 128, openZ: 80,
+  openX: 128,
+  openZ: 80,
 };
 /** where the river's water starts (its plane reaches south into the landing bay to z -98) */
 const RIVER_WATER_Z = -98;
@@ -267,7 +333,12 @@ function lowCell(f: Float32Array, i: number, j: number) {
   const z = S.z0 + j * S.cell;
   if (x >= S.openX && z >= S.openZ) return true;
   let m = 1e9;
-  for (const [dx, dz] of [[0, 0], [S.cell, 0], [0, S.cell], [S.cell, S.cell]]) {
+  for (const [dx, dz] of [
+    [0, 0],
+    [S.cell, 0],
+    [0, S.cell],
+    [S.cell, S.cell],
+  ]) {
     m = Math.min(m, nodeHeight(f, x + dx, z + dz));
   }
   return m < SEA_Y + 0.02;
@@ -289,7 +360,12 @@ function ensureSea() {
     const k = q.pop()!;
     const i = k % S.nx;
     const j = (k - i) / S.nx;
-    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    for (const [di, dj] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
       const a = i + di;
       const b = j + dj;
       if (a < 0 || b < 0 || a >= S.nx || b >= S.nz) continue;
@@ -330,14 +406,28 @@ const PADS = PLACED.filter((p) => p.k === "hatch").map((p) => ({ x: p.x, z: p.z,
 /** where an actor's feet are: groundHeight, or on top of a pad, eased over its 0.25 u rim */
 export function standHeight(x: number, z: number) {
   const g = groundHeight(x, z);
-  for (const p of PADS) { const d = Math.hypot(x - p.x, z - p.z); if (d < p.r + 0.25) return Math.max(g, terrainHeight(p.x, p.z) - 0.04 + p.top * (1 - sstep(d, p.r - 0.05, p.r + 0.25))); }
+  for (const p of PADS) {
+    const d = Math.hypot(x - p.x, z - p.z);
+    if (d < p.r + 0.25)
+      return Math.max(g, terrainHeight(p.x, p.z) - 0.04 + p.top * (1 - sstep(d, p.r - 0.05, p.r + 0.25)));
+  }
   return g;
 }
 /** where things stand and walk: the terrain, or a pier deck over it */
-export function groundHeight(x: number, z: number) { const h = terrainHeight(x, z); return deckAt(x, z, h) ?? h; }
+export function groundHeight(x: number, z: number) {
+  const h = terrainHeight(x, z);
+  return deckAt(x, z, h) ?? h;
+}
 /** the terrain surface itself (the mesh, decals, anything that lies on the ground under a deck) */
 export function terrainHeight(x: number, z: number) {
-  const f = ensureField(), fx = Math.max(0, Math.min(FW - 1.001, x - FX0)), fz = Math.max(0, Math.min(FH - 1.001, z - FZ0)), c = Math.floor(fx), r = Math.floor(fz), u = fx - c, v = fz - r, i = r * FW + c;
+  const f = ensureField(),
+    fx = Math.max(0, Math.min(FW - 1.001, x - FX0)),
+    fz = Math.max(0, Math.min(FH - 1.001, z - FZ0)),
+    c = Math.floor(fx),
+    r = Math.floor(fz),
+    u = fx - c,
+    v = fz - r,
+    i = r * FW + c;
   return (f[i] * (1 - u) + f[i + 1] * u) * (1 - v) + (f[i + FW] * (1 - u) + f[i + FW + 1] * u) * v;
 }
 /** the terrain surface as drawn: the tiles below are 0.8 u PlaneGeometry triangles on one lattice from (-128, -144),
@@ -345,8 +435,18 @@ export function terrainHeight(x: number, z: number) {
  *  differ by a few cm, which is the whole of a decal's lift. Anything that has to lie a set distance above the ground
  *  as seen (decals, puddles, floor plates) measures from this (G1.5-12: Moo's flickering molasses puddle) */
 export function meshHeight(x: number, z: number) {
-  const fx = (x + 128) / 0.8, fz = (z + 144) / 0.8, c = Math.floor(fx), r = Math.floor(fz), u = fx - c, v = fz - r;
-  const x0 = -128 + c * 0.8, z0 = -144 + r * 0.8, ha = terrainHeight(x0, z0), hb = terrainHeight(x0, z0 + 0.8), hc = terrainHeight(x0 + 0.8, z0 + 0.8), hd = terrainHeight(x0 + 0.8, z0);
+  const fx = (x + 128) / 0.8,
+    fz = (z + 144) / 0.8,
+    c = Math.floor(fx),
+    r = Math.floor(fz),
+    u = fx - c,
+    v = fz - r;
+  const x0 = -128 + c * 0.8,
+    z0 = -144 + r * 0.8,
+    ha = terrainHeight(x0, z0),
+    hb = terrainHeight(x0, z0 + 0.8),
+    hc = terrainHeight(x0 + 0.8, z0 + 0.8),
+    hd = terrainHeight(x0 + 0.8, z0);
   return u + v <= 1 ? ha + (hd - ha) * u + (hb - ha) * v : hc + (hb - hc) * (1 - u) + (hd - hc) * (1 - v);
 }
 /** the highest drawn terrain within r of a point (a flat sheet laid over it at this height never dips under it) */
@@ -364,50 +464,97 @@ const tmp = new THREE.Color();
 function coastDist(x: number, z: number, d: number) {
   if (Math.abs(d) > 9) return d > 0 ? 9 : -9; // signed even when far: +9 next to -9 under water made the shader's foam/wet/wrack contours draw staircase seams across the bay (G1 council r2)
   let q = 9;
-  for (let i = 0, j = LAND.length - 1; i < LAND.length; j = i++) { const k = LAND[j][2]; if (k !== "coast" && k !== "river") continue; q = Math.min(q, segDist(x, z, LAND[j][0], LAND[j][1], LAND[i][0], LAND[i][1])); }
+  for (let i = 0, j = LAND.length - 1; i < LAND.length; j = i++) {
+    const k = LAND[j][2];
+    if (k !== "coast" && k !== "river") continue;
+    q = Math.min(q, segDist(x, z, LAND[j][0], LAND[j][1], LAND[i][0], LAND[i][1]));
+  }
   return d > 0 ? Math.min(q, 9) : -Math.min(q, 9);
 }
 /** 0..1 across an edge: 0.5 on it, linear over 2r so the shader's threshold moves evenly */
 const ramp = (sd: number, r = 1.2) => Math.max(0, Math.min(1, 0.5 + sd / (2 * r)));
-type GroundMask = { /** turf: > 0.5 is grass */ g: number; /** u inland from the outline along a coast (9 = no coast near) */ shore: number; /** how much surface mottling the bare ground takes */ fine: number;
-  /** detail layer weights (groundtex.ts): sand, stone (dirt is the rest) */ ls?: number; lst?: number };
+type GroundMask = {
+  /** turf: > 0.5 is grass */ g: number;
+  /** u inland from the outline along a coast (9 = no coast near) */ shore: number;
+  /** how much surface mottling the bare ground takes */ fine: number;
+  /** detail layer weights (groundtex.ts): sand, stone (dirt is the rest) */ ls?: number;
+  lst?: number;
+};
 const gm: GroundMask = { g: 1, shore: 9, fine: 1, ls: 0, lst: 0 };
-const SANDY: Partial<Record<Ground, number>> = { sand: 1 }, STONY: Partial<Record<Ground, number>> = { stone: 1, plank: 0.6, cave: 0.6 };
+const SANDY: Partial<Record<Ground, number>> = { sand: 1 },
+  STONY: Partial<Record<Ground, number>> = { stone: 1, plank: 0.6, cave: 0.6 };
 const FINE: Record<Ground, number> = { grass: 1, sand: 1, dirt: 1, stone: 0.55, cave: 0.5, plank: 0.3, mud: 0.6 };
 /** the authored ground at a point: the bare colour, the turf colour and the masks */
 function sampleGround(x: number, z: number, bare: THREE.Color, grass: THREE.Color, o: GroundMask = gm): GroundMask {
-  const n = fbm(x * 0.06, z * 0.06), m = fbm(x * 0.45 + 9, z * 0.45), wob = (fbm(x * 0.21 + 40, z * 0.21) - 0.5) * 2.4;
-  const d = landDist(x, z, info), kind = info.kind;
-  o.shore = 9; o.fine = 1; o.g = 0; o.ls = 0; o.lst = 0;
-  if (x > UNDER_X) { o.lst = 0.6;
+  const n = fbm(x * 0.06, z * 0.06),
+    m = fbm(x * 0.45 + 9, z * 0.45),
+    wob = (fbm(x * 0.21 + 40, z * 0.21) - 0.5) * 2.4;
+  const d = landDist(x, z, info),
+    kind = info.kind;
+  o.shore = 9;
+  o.fine = 1;
+  o.g = 0;
+  o.ls = 0;
+  o.lst = 0;
+  if (x > UNDER_X) {
+    o.lst = 0.6;
     bare.copy(GROUND_C.cave).lerp(G2.caveL, m * 0.6);
-    if (d < 0) bare.lerp(G2.rockD, sstep(-d, 0, 1.5) * 0.7).multiplyScalar(1 - sstep(-d, 1.5, 4) * 0.45); else bare.lerp(G2.caveL, (1 - sstep(roadDist(x, z), -0.6, 0.8)) * 0.5);
-    grass.copy(bare); o.fine = FINE.cave; return o;
+    if (d < 0) bare.lerp(G2.rockD, sstep(-d, 0, 1.5) * 0.7).multiplyScalar(1 - sstep(-d, 1.5, 4) * 0.45);
+    else bare.lerp(G2.caveL, (1 - sstep(roadDist(x, z), -0.6, 0.8)) * 0.5);
+    grass.copy(bare);
+    o.fine = FINE.cave;
+    return o;
   }
-  grass.copy(G2.grassMoist).lerp(G2.grassDry, sstep(n, 0.35, 0.7)).lerp(G2.worn, sstep(m, 0.62, 0.82) * 0.3);
+  grass
+    .copy(G2.grassMoist)
+    .lerp(G2.grassDry, sstep(n, 0.35, 0.7))
+    .lerp(G2.worn, sstep(m, 0.62, 0.82) * 0.3);
   bare.copy(GROUND_C.dirt).lerp(G2.dirtD, m);
-  let g = 1, fine = 1, ls = 0, lst = 0;
+  let g = 1,
+    fine = 1,
+    ls = 0,
+    lst = 0;
   for (const p of PAINT) {
     if (!inBB(p.bb, x, z)) continue;
     const sd = zoneSd(p.z, p.amp, x, z) + wob;
     if (sd < -5.5) continue;
     // a soft colour band about 5 u wide across the edge, so ground colours fade into each other
-    const gr = p.z.ground, kc = sstep(sd, -4.2, 0.6);
-    tmp.copy(GROUND_C[gr]); if (gr === "dirt") tmp.lerp(G2.dirtD, m); else if (gr === "stone") tmp.lerp(G2.worn, m * 0.35); else if (gr === "sand") tmp.lerp(G2.dirtD, sstep(m, 0.6, 0.9) * 0.25); else if (gr === "mud") tmp.lerp(G2.deep, sstep(m, 0.3, 0.8) * 0.4);
-    bare.lerp(tmp, kc); fine += (FINE[gr] - fine) * kc; ls += ((SANDY[gr] ?? 0) - ls) * kc; lst += ((STONY[gr] ?? 0) - lst) * kc;
+    const gr = p.z.ground,
+      kc = sstep(sd, -4.2, 0.6);
+    tmp.copy(GROUND_C[gr]);
+    if (gr === "dirt") tmp.lerp(G2.dirtD, m);
+    else if (gr === "stone") tmp.lerp(G2.worn, m * 0.35);
+    else if (gr === "sand") tmp.lerp(G2.dirtD, sstep(m, 0.6, 0.9) * 0.25);
+    else if (gr === "mud") tmp.lerp(G2.deep, sstep(m, 0.3, 0.8) * 0.4);
+    bare.lerp(tmp, kc);
+    fine += (FINE[gr] - fine) * kc;
+    ls += ((SANDY[gr] ?? 0) - ls) * kc;
+    lst += ((STONY[gr] ?? 0) - lst) * kc;
     // the turf edge breaks up near the seam: patches and tufts of grass out on the bare ground, bare patches in turf
     const band = 1 - sstep(Math.abs(sd), 0.8, 5);
     let k = ramp(sd + band * (fbm(x * 0.33 + 7, z * 0.33 + 17) - 0.5) * 4.4);
     // worn yards keep islands of turf (Duckov frames: dirt and turf interleave round buildings); it grows darker and
     // moister there than the open meadow, so it parts from pale sandstone and lit dirt (Sol's "quieter grass-root colour")
-    if (gr === "dirt" || gr === "stone") { k *= 1 - grassPatch(x, z); grass.lerp(G2.yard, kc * 0.75); }
+    if (gr === "dirt" || gr === "stone") {
+      k *= 1 - grassPatch(x, z);
+      grass.lerp(G2.yard, kc * 0.75);
+    }
     g = Math.min(g, 1 - k);
   }
-  const rd = roadDist(x, z, rinfo), road = rinfo.road;
+  const rd = roadDist(x, z, rinfo),
+    road = rinfo.road;
   if (road && rd < 2.4) {
-    const sd = -(rd + wob * 0.2), gr = road.ground, kc = sstep(sd, -1.5, 0.1) * (gr === "sand" ? 0.6 : 1);
-    tmp.copy(GROUND_C[gr]); if (gr === "dirt") tmp.lerp(G2.dirtD, m); if (gr === "plank") tmp.multiplyScalar(0.8);
-    bare.lerp(tmp, kc); fine += (FINE[gr] - fine) * kc; ls += ((SANDY[gr] ?? 0) - ls) * kc; lst += ((STONY[gr] ?? 0) - lst) * kc; g = Math.min(g, 1 - ramp(sd, 0.9));
+    const sd = -(rd + wob * 0.2),
+      gr = road.ground,
+      kc = sstep(sd, -1.5, 0.1) * (gr === "sand" ? 0.6 : 1);
+    tmp.copy(GROUND_C[gr]);
+    if (gr === "dirt") tmp.lerp(G2.dirtD, m);
+    if (gr === "plank") tmp.multiplyScalar(0.8);
+    bare.lerp(tmp, kc);
+    fine += (FINE[gr] - fine) * kc;
+    ls += ((SANDY[gr] ?? 0) - ls) * kc;
+    lst += ((STONY[gr] ?? 0) - lst) * kc;
+    g = Math.min(g, 1 - ramp(sd, 0.9));
   }
   if (d < 4) {
     if (kind === "coast" || kind === "river") {
@@ -417,36 +564,66 @@ function sampleGround(x: number, z: number, bare: THREE.Color, grass: THREE.Colo
       // the drop-off goes dark: the floor's own cue where wading turns into swimming
       if (kind === "coast") bare.multiplyScalar(1 - sstep(-d, SHELF - 0.2, SHELF + 1.2) * 0.5);
       g = Math.min(g, ramp(d - 2.0 + wob * 0.3));
+    } else if (kind === "cliff") {
+      lst += (1 - lst) * sstep(-d, -1.6, 1.0);
+      bare.lerp(GROUND_C.rock, sstep(-d, -1.6, 1.0)).lerp(G2.rockD, sstep(m, 0.4, 0.8) * sstep(-d, 0, 2) * 0.6);
+      g = Math.min(g, ramp(d + 0.3 + wob * 0.25));
+      fine += (0.6 - fine) * sstep(-d, -1.6, 1.0);
+    } else {
+      const k = sstep(-d, -1.5, 3);
+      grass.lerp(GROUND_C.jungle, k);
+      bare.lerp(G2.loam, k);
     }
-    else if (kind === "cliff") { lst += (1 - lst) * sstep(-d, -1.6, 1.0); bare.lerp(GROUND_C.rock, sstep(-d, -1.6, 1.0)).lerp(G2.rockD, sstep(m, 0.4, 0.8) * sstep(-d, 0, 2) * 0.6); g = Math.min(g, ramp(d + 0.3 + wob * 0.25)); fine += (0.6 - fine) * sstep(-d, -1.6, 1.0); }
-    else { const k = sstep(-d, -1.5, 3); grass.lerp(GROUND_C.jungle, k); bare.lerp(G2.loam, k); }
   }
-  o.shore = coastDist(x, z, d); o.g = g; o.fine = fine; o.ls = ls; o.lst = lst; return o;
+  o.shore = coastDist(x, z, d);
+  o.g = g;
+  o.fine = fine;
+  o.ls = ls;
+  o.lst = lst;
+  return o;
 }
-const cB = new THREE.Color(), cG = new THREE.Color();
+const cB = new THREE.Color(),
+  cG = new THREE.Color();
 /** 0..1 mask of the grass islands inside dirt and stone yards (off the roads) */
-function grassPatch(x: number, z: number) { return sstep(fbm(x * 0.085 + 31, z * 0.085 + 17), 0.5, 0.74) * sstep(roadDist(x, z), 0.2, 2.4); }
+function grassPatch(x: number, z: number) {
+  return sstep(fbm(x * 0.085 + 31, z * 0.085 + 17), 0.5, 0.74) * sstep(roadDist(x, z), 0.2, 2.4);
+}
 // ---- the 1 u turf field: what the grass planting and isGrass() read (bilinear, same grid as the height field)
 let turf: Float32Array | null = null;
 function ensureTurf() {
-  if (turf) return turf; turf = new Float32Array(FW * FH); const o: GroundMask = { g: 0, shore: 9, fine: 1 };
-  for (let r = 0; r < FH; r++) for (let c = 0; c < FW; c++) turf[r * FW + c] = sampleGround(FX0 + c, FZ0 + r, cB, cG, o).g;
+  if (turf) return turf;
+  turf = new Float32Array(FW * FH);
+  const o: GroundMask = { g: 0, shore: 9, fine: 1 };
+  for (let r = 0; r < FH; r++)
+    for (let c = 0; c < FW; c++) turf[r * FW + c] = sampleGround(FX0 + c, FZ0 + r, cB, cG, o).g;
   return turf;
 }
 /** the turf mask at a point: > 0.5 is grass, 0.5 is the edge, one unit of mask is 2.4 u of ground */
 export function turfAt(x: number, z: number) {
-  const f = ensureTurf(), fx = Math.max(0, Math.min(FW - 1.001, x - FX0)), fz = Math.max(0, Math.min(FH - 1.001, z - FZ0)), c = Math.floor(fx), r = Math.floor(fz), u = fx - c, v = fz - r, i = r * FW + c;
+  const f = ensureTurf(),
+    fx = Math.max(0, Math.min(FW - 1.001, x - FX0)),
+    fz = Math.max(0, Math.min(FH - 1.001, z - FZ0)),
+    c = Math.floor(fx),
+    r = Math.floor(fz),
+    u = fx - c,
+    v = fz - r,
+    i = r * FW + c;
   return (f[i] * (1 - u) + f[i + 1] * u) * (1 - v) + (f[i + FW] * (1 - u) + f[i + FW + 1] * u) * v;
 }
 /** the turf colour at a point, whatever the mask says (grass tufts that spill onto the dirt keep it) */
 export function grassColor(x: number, z: number, out = new THREE.Color()) {
-  const n = fbm(x * 0.06, z * 0.06), m = fbm(x * 0.45 + 9, z * 0.45);
-  out.copy(G2.grassMoist).lerp(G2.grassDry, sstep(n, 0.35, 0.7)).lerp(G2.worn, sstep(m, 0.62, 0.82) * 0.3);
+  const n = fbm(x * 0.06, z * 0.06),
+    m = fbm(x * 0.45 + 9, z * 0.45);
+  out
+    .copy(G2.grassMoist)
+    .lerp(G2.grassDry, sstep(n, 0.35, 0.7))
+    .lerp(G2.worn, sstep(m, 0.62, 0.82) * 0.3);
   // the yard tint follows the same warped, soft zone edge as the paint (a straight tuft-colour seam showed the old
   // shape)
   const yk = yardTint(x, z);
   if (yk > 0) out.lerp(G2.yard, 0.75 * yk);
-  const d = edgeDist(x, z, info); if (d < 1.5 && info.kind === "jungle") out.lerp(GROUND_C.jungle, sstep(-d, -1.5, 3));
+  const d = edgeDist(x, z, info);
+  if (d < 1.5 && info.kind === "jungle") out.lerp(GROUND_C.jungle, sstep(-d, -1.5, 3));
   return out;
 }
 
@@ -469,11 +646,19 @@ const GQ = new URLSearchParams(location.search);
 // (Palm Edge 115, the yard 136; master 104-107, 127-133) while sand holds the beach (sval lifts it against the lower
 // sun); and the turf leans a touch greener (less red and blue) so deeper grass stays a sunlit green, not olive.
 export const GROUND_LOOK = {
-  sat: { value: Number(GQ.get("gsat") ?? 0.9) }, tsat: { value: Number(GQ.get("tsat") ?? 0.92) }, swirl: { value: Number(GQ.get("swirl") ?? 0.65) },
+  sat: { value: Number(GQ.get("gsat") ?? 0.9) },
+  tsat: { value: Number(GQ.get("tsat") ?? 0.92) },
+  swirl: { value: Number(GQ.get("swirl") ?? 0.65) },
   /** linear value of bare ground, sand and turf (1 = the authored colours): ?gval= ?sval= ?tval= */
-  val: { value: Number(GQ.get("gval") ?? 0.82) }, sval: { value: Number(GQ.get("sval") ?? 1.08) }, tval: { value: Number(GQ.get("tval") ?? 0.8) },
+  val: { value: Number(GQ.get("gval") ?? 0.82) },
+  sval: { value: Number(GQ.get("sval") ?? 1.08) },
+  tval: { value: Number(GQ.get("tval") ?? 0.8) },
   /** a per-channel tint on the turf (and the tufts): ?ttint=r,g,b */
-  ttint: { value: new THREE.Vector3(...((GQ.get("ttint") ?? "0.88,1,0.88").split(",").map(Number) as [number, number, number])) },
+  ttint: {
+    value: new THREE.Vector3(
+      ...((GQ.get("ttint") ?? "0.88,1,0.88").split(",").map(Number) as [number, number, number]),
+    ),
+  },
 };
 // The ground shader: runs after shading.ts's patch (it uses its world position, clock and noise).
 const GROUND_GLSL = /* glsl */ `
@@ -536,32 +721,97 @@ function groundShader<T extends THREE.Material>(mat: T): T {
   const base = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
     base.call(mat, sh, r);
-    Object.assign(sh.uniforms, { uDetail: { value: groundDetail() }, uDetailMean: { value: DETAIL_MEAN }, uGroundSat: GROUND_LOOK.sat, uTurfSat: GROUND_LOOK.tsat, uSandSwirl: GROUND_LOOK.swirl, uGroundVal: GROUND_LOOK.val, uSandVal: GROUND_LOOK.sval, uTurfVal: GROUND_LOOK.tval, uTurfTint: GROUND_LOOK.ttint });
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec3 aGrass;\nattribute vec3 aMask;\nattribute vec2 aLayer;\nvarying vec3 vGrass;\nvarying vec3 vMask;\nvarying vec2 vLayer;").replace("#include <color_vertex>", "#include <color_vertex>\n  vGrass = aGrass; vMask = aMask; vLayer = aLayer;");
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vGrass;\nvarying vec3 vMask;\nvarying vec2 vLayer;\nuniform sampler2D uDetail;\nuniform vec4 uDetailMean;\nuniform float uGroundSat;\nuniform float uTurfSat;\nuniform float uSandSwirl;\nuniform float uGroundVal;\nuniform float uSandVal;\nuniform float uTurfVal;\nuniform vec3 uTurfTint;\nfloat gndMot = 0.0;").replace("#include <color_fragment>", GROUND_GLSL)
+    Object.assign(sh.uniforms, {
+      uDetail: { value: groundDetail() },
+      uDetailMean: { value: DETAIL_MEAN },
+      uGroundSat: GROUND_LOOK.sat,
+      uTurfSat: GROUND_LOOK.tsat,
+      uSandSwirl: GROUND_LOOK.swirl,
+      uGroundVal: GROUND_LOOK.val,
+      uSandVal: GROUND_LOOK.sval,
+      uTurfVal: GROUND_LOOK.tval,
+      uTurfTint: GROUND_LOOK.ttint,
+    });
+    sh.vertexShader = sh.vertexShader
+      .replace(
+        "#include <common>",
+        "#include <common>\nattribute vec3 aGrass;\nattribute vec3 aMask;\nattribute vec2 aLayer;\nvarying vec3 vGrass;\nvarying vec3 vMask;\nvarying vec2 vLayer;",
+      )
+      .replace(
+        "#include <color_vertex>",
+        "#include <color_vertex>\n  vGrass = aGrass; vMask = aMask; vLayer = aLayer;",
+      );
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        "#include <common>",
+        "#include <common>\nvarying vec3 vGrass;\nvarying vec3 vMask;\nvarying vec2 vLayer;\nuniform sampler2D uDetail;\nuniform vec4 uDetailMean;\nuniform float uGroundSat;\nuniform float uTurfSat;\nuniform float uSandSwirl;\nuniform float uGroundVal;\nuniform float uSandVal;\nuniform float uTurfVal;\nuniform vec3 uTurfTint;\nfloat gndMot = 0.0;",
+      )
+      .replace("#include <color_fragment>", GROUND_GLSL)
       // after the lighting (shading.ts leaves one opaque_fragment include behind its own block): the mottling swings wider
       // the brighter the pixel, so it lands near 8 percent of displayed value in sun and in shade alike. In sun only the
       // dark half grows: the light half would push lit dirt back into clipping
-      .replace("#include <opaque_fragment>", "  { float gndLum = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)); float gndB = smoothstep(0.35, 1.3, gndLum); outgoingLight *= 1.0 + min(gndMot, 0.0) * mix(0.75, 2.9, gndB) + max(gndMot, 0.0) * mix(0.75, 0.15, gndB); }\n#include <opaque_fragment>");
+      .replace(
+        "#include <opaque_fragment>",
+        "  { float gndLum = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)); float gndB = smoothstep(0.35, 1.3, gndLum); outgoingLight *= 1.0 + min(gndMot, 0.0) * mix(0.75, 2.9, gndB) + max(gndMot, 0.0) * mix(0.75, 0.15, gndB); }\n#include <opaque_fragment>",
+      );
   };
   mat.customProgramCacheKey = () => "ground6";
   return mat;
 }
 
-const TILE = 32, STEP = 0.8;
+const TILE = 32,
+  STEP = 0.8;
 function tile(x0: number, z0: number, mat: THREE.Material) {
-  const n = Math.round(TILE / STEP), g = new THREE.PlaneGeometry(TILE, TILE, n, n); g.rotateX(-Math.PI / 2); g.translate(x0 + TILE / 2, 0, z0 + TILE / 2);
-  const pos = g.attributes.position as THREE.BufferAttribute, col = new Float32Array(pos.count * 3), gra = new Float32Array(pos.count * 3), msk = new Float32Array(pos.count * 3), lay = new Float32Array(pos.count * 2), c = new THREE.Color(), cg = new THREE.Color(), o: GroundMask = { g: 0, shore: 9, fine: 1, ls: 0, lst: 0 };
+  const n = Math.round(TILE / STEP),
+    g = new THREE.PlaneGeometry(TILE, TILE, n, n);
+  g.rotateX(-Math.PI / 2);
+  g.translate(x0 + TILE / 2, 0, z0 + TILE / 2);
+  const pos = g.attributes.position as THREE.BufferAttribute,
+    col = new Float32Array(pos.count * 3),
+    gra = new Float32Array(pos.count * 3),
+    msk = new Float32Array(pos.count * 3),
+    lay = new Float32Array(pos.count * 2),
+    c = new THREE.Color(),
+    cg = new THREE.Color(),
+    o: GroundMask = { g: 0, shore: 9, fine: 1, ls: 0, lst: 0 };
   for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), z = pos.getZ(i); pos.setY(i, terrainHeight(x, z)); sampleGround(x, z, c, cg, o);
-    col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; gra[i * 3] = cg.r; gra[i * 3 + 1] = cg.g; gra[i * 3 + 2] = cg.b; msk[i * 3] = o.g; msk[i * 3 + 1] = o.shore; msk[i * 3 + 2] = o.fine; lay[i * 2] = o.ls ?? 0; lay[i * 2 + 1] = o.lst ?? 0;
+    const x = pos.getX(i),
+      z = pos.getZ(i);
+    pos.setY(i, terrainHeight(x, z));
+    sampleGround(x, z, c, cg, o);
+    col[i * 3] = c.r;
+    col[i * 3 + 1] = c.g;
+    col[i * 3 + 2] = c.b;
+    gra[i * 3] = cg.r;
+    gra[i * 3 + 1] = cg.g;
+    gra[i * 3 + 2] = cg.b;
+    msk[i * 3] = o.g;
+    msk[i * 3 + 1] = o.shore;
+    msk[i * 3 + 2] = o.fine;
+    lay[i * 2] = o.ls ?? 0;
+    lay[i * 2 + 1] = o.lst ?? 0;
   }
-  g.setAttribute("color", new THREE.BufferAttribute(col, 3)); g.setAttribute("aGrass", new THREE.BufferAttribute(gra, 3)); g.setAttribute("aMask", new THREE.BufferAttribute(msk, 3)); g.setAttribute("aLayer", new THREE.BufferAttribute(lay, 2));
+  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  g.setAttribute("aGrass", new THREE.BufferAttribute(gra, 3));
+  g.setAttribute("aMask", new THREE.BufferAttribute(msk, 3));
+  g.setAttribute("aLayer", new THREE.BufferAttribute(lay, 2));
   // normals from the height field itself, so tile seams are invisible
-  const nor = g.attributes.normal as THREE.BufferAttribute, e = 0.6;
-  for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i), nx = terrainHeight(x - e, z) - terrainHeight(x + e, z), nz = terrainHeight(x, z - e) - terrainHeight(x, z + e), l = Math.hypot(nx, 2 * e, nz); nor.setXYZ(i, nx / l, (2 * e) / l, nz / l); }
-  g.computeBoundingSphere(); g.computeBoundingBox();
-  const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.name = "terrain"; return m;
+  const nor = g.attributes.normal as THREE.BufferAttribute,
+    e = 0.6;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i),
+      z = pos.getZ(i),
+      nx = terrainHeight(x - e, z) - terrainHeight(x + e, z),
+      nz = terrainHeight(x, z - e) - terrainHeight(x, z + e),
+      l = Math.hypot(nx, 2 * e, nz);
+    nor.setXYZ(i, nx / l, (2 * e) / l, nz / l);
+  }
+  g.computeBoundingSphere();
+  g.computeBoundingBox();
+  const m = new THREE.Mesh(g, mat);
+  m.receiveShadow = true;
+  m.name = "terrain";
+  return m;
 }
 export function buildTerrain(scene: THREE.Scene) {
   const mat = groundShader(patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), { rim: 0 }));
@@ -575,17 +825,43 @@ export function buildTerrain(scene: THREE.Scene) {
   scene.add(...tiles);
   // still water faces the low sun: a glossy plane throws one blinding highlight at the camera, so inland water is matte
   const water = (w: number, d: number, x: number, y: number, z: number, color: string, opacity = 0.9, rough = 0.4) => {
-    const g = new THREE.PlaneGeometry(w, d); g.rotateX(-Math.PI / 2);
-    const m = new THREE.Mesh(g, patch(new THREE.MeshStandardMaterial({ color, roughness: rough, transparent: true, opacity }), { rim: 0, water: true }));
-    m.position.set(x, y, z); m.receiveShadow = true; m.name = "water"; scene.add(m); return m;
+    const g = new THREE.PlaneGeometry(w, d);
+    g.rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(
+      g,
+      patch(new THREE.MeshStandardMaterial({ color, roughness: rough, transparent: true, opacity }), {
+        rim: 0,
+        water: true,
+      }),
+    );
+    m.position.set(x, y, z);
+    m.receiveShadow = true;
+    m.name = "water";
+    scene.add(m);
+    return m;
   };
   // the river reaches south into the landing bay (z -98). The sea is world/sea.ts (built after the terrain)
   water(420, 106, 0, -0.32, RIVER_Z - 37, "#2f8296", 0.8);
-  for (const w of WET) { const b = w.bb; water(b[1] - b[0], b[3] - b[2], (b[0] + b[1]) / 2, w.z.water!, (b[2] + b[3]) / 2, "#4c8f84", 0.78, 0.95); }
-  for (const p of POOLS) { // the waterfall pool: a disc that sits in the dip the terrain cut for it
-    const r = Number(p.o?.r ?? 6) + 1.2, g = new THREE.CircleGeometry(r, 40); g.rotateX(-Math.PI / 2);
-    const m = new THREE.Mesh(g, patch(new THREE.MeshStandardMaterial({ color: "#3a9bb0", roughness: 0.95, transparent: true, opacity: 0.86 }), { rim: 0, water: true }));
-    m.position.set(p.x, POOL_Y, p.z); m.receiveShadow = true; m.name = "water"; scene.add(m);
+  for (const w of WET) {
+    const b = w.bb;
+    water(b[1] - b[0], b[3] - b[2], (b[0] + b[1]) / 2, w.z.water!, (b[2] + b[3]) / 2, "#4c8f84", 0.78, 0.95);
+  }
+  for (const p of POOLS) {
+    // the waterfall pool: a disc that sits in the dip the terrain cut for it
+    const r = Number(p.o?.r ?? 6) + 1.2,
+      g = new THREE.CircleGeometry(r, 40);
+    g.rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(
+      g,
+      patch(new THREE.MeshStandardMaterial({ color: "#3a9bb0", roughness: 0.95, transparent: true, opacity: 0.86 }), {
+        rim: 0,
+        water: true,
+      }),
+    );
+    m.position.set(p.x, POOL_Y, p.z);
+    m.receiveShadow = true;
+    m.name = "water";
+    scene.add(m);
   }
   return { tiles };
 }

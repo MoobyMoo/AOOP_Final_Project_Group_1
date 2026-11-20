@@ -34,8 +34,18 @@ export const equipDef = (inst: string | null | undefined): EquipDef | undefined 
 };
 export function gearStats(gear: Gear) {
   const stats = {
-    headArmor: 0, bodyArmor: 0, packSlots: 0, maxWeight: 0, crit: 0, critDmg: 1.5, aim: 0,
-    notice: 1, search: 1, heal: 1, hearing: 0, speed: 1,
+    headArmor: 0,
+    bodyArmor: 0,
+    packSlots: 0,
+    maxWeight: 0,
+    crit: 0,
+    critDmg: 1.5,
+    aim: 0,
+    notice: 1,
+    search: 1,
+    heal: 1,
+    hearing: 0,
+    speed: 1,
   };
   for (const slot of SLOTS) {
     const parsed = gear[slot] ? parseInst(gear[slot]!) : null;
@@ -65,27 +75,26 @@ export function wear(inst: string, hit: number): string {
 export function repairCost(inst: string): number {
   const parsed = parseInst(inst);
   if (!parsed || !EQUIP[parsed.id].dur || parsed.dur === 100) return 0;
-  return Math.ceil((100 - parsed.dur) / 100 * Math.max(10, EQUIP[parsed.id].value * 0.4));
+  return Math.ceil(((100 - parsed.dur) / 100) * Math.max(10, EQUIP[parsed.id].value * 0.4));
 }
 export function saleValue(inst: string): number {
   const parsed = parseInst(inst);
-  return parsed && !EQUIP[parsed.id].bound ? Math.floor(EQUIP[parsed.id].value * parsed.dur / 100) : 0;
+  return parsed && !EQUIP[parsed.id].bound ? Math.floor((EQUIP[parsed.id].value * parsed.dur) / 100) : 0;
 }
-export const visualGear = (gear: Gear): Gear => Object.fromEntries(SLOTS.map(slot => [
-  slot, gear[slot] ? parseInst(gear[slot]!)?.id ?? null : null,
-])) as Gear;
+export const visualGear = (gear: Gear): Gear =>
+  Object.fromEntries(SLOTS.map((slot) => [slot, gear[slot] ? (parseInst(gear[slot]!)?.id ?? null) : null])) as Gear;
 function loadoutRoll(seed: number, salt: number) {
   let value = (seed ^ Math.imul(salt, 0x9e3779b9)) >>> 0;
-  value = Math.imul(value ^ value >>> 16, 0x21f0aaad);
-  value = Math.imul(value ^ value >>> 15, 0x735a2d97);
-  return ((value ^ value >>> 15) >>> 0) / 4294967296;
+  value = Math.imul(value ^ (value >>> 16), 0x21f0aaad);
+  value = Math.imul(value ^ (value >>> 15), 0x735a2d97);
+  return ((value ^ (value >>> 15)) >>> 0) / 4294967296;
 }
 export function enemyGear(seed: number, kind: EnemyStyle["kind"]): Gear {
   const gear: Gear = { head: null, face: null, body: null, back: null, ears: null };
   if (kind === "brute") gear.head = "coconut_helmet";
   if (kind === "bandit") {
     const helmet = loadoutRoll(seed, 1);
-    gear.head = helmet < 0.12 ? "pot_helmet" : helmet < 0.20 ? "hardhat" : null;
+    gear.head = helmet < 0.12 ? "pot_helmet" : helmet < 0.2 ? "hardhat" : null;
     if (loadoutRoll(seed, 2) < 0.2) gear.face = "banditmask";
     if (loadoutRoll(seed, 3) < 0.16) gear.body = "peel_jacket";
     if (loadoutRoll(seed, 4) < 0.3) gear.back = "sack";

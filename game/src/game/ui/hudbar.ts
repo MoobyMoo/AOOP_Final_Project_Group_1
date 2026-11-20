@@ -15,19 +15,28 @@ import { shortName } from "../loot/shortnames";
 import { cap } from "./glyphs";
 import { QUICK_ACTIONS } from "../core/bindings-data";
 
-const HEART = `<svg class="heart" viewBox="0 0 24 24" aria-hidden="true">` +
+const HEART =
+  `<svg class="heart" viewBox="0 0 24 24" aria-hidden="true">` +
   `<path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5` +
   `c2.2 0 3.6 1.2 5.3 3.1 1.7-1.9 3.1-3.1 5.3-3.1 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z" fill="#fc8c8b"/></svg>`;
-const CASE = `<svg viewBox="0 0 48 48" aria-hidden="true">` +
+const CASE =
+  `<svg viewBox="0 0 48 48" aria-hidden="true">` +
   `<rect x="6" y="15" width="36" height="25" rx="5" fill="#9a5a2e"/>` +
   `<rect x="6" y="15" width="36" height="9" rx="4" fill="#b8703c"/>` +
   `<path d="M18 15v-4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v4" fill="none" stroke="#5e3418" stroke-width="3"/>` +
   `<rect x="21" y="21" width="6" height="6" rx="1.5" fill="#f2c14e"/></svg>`;
 /** section 9: the slot row's right edge sits 42.75 px right of centre; guns 96, melee 60, gaps 15 */
-const ROW_RIGHT = 42.75, GUN = 96, MELEE = 60, GAP = 15;
+const ROW_RIGHT = 42.75,
+  GUN = 96,
+  MELEE = 60,
+  GAP = 15;
 
 export type BarEls = {
-  hp: HTMLElement; load: HTMLElement; weapons: HTMLElement; quick: HTMLElement; ammo: HTMLElement;
+  hp: HTMLElement;
+  load: HTMLElement;
+  weapons: HTMLElement;
+  quick: HTMLElement;
+  ammo: HTMLElement;
 };
 const shown = { hp: "", load: "", weapons: "", quick: "", ammo: "", left: "", reload: "" };
 /** quick slots 3-8: each heal type you pick up takes the first free slot and keeps it for the raid (Duckov binds items
@@ -42,24 +51,34 @@ const sentence = (s: string) => s.charAt(0) + s.slice(1).toLowerCase();
 export function buildBar(add: (cls: string, html: string) => HTMLElement): BarEls {
   for (const k of Object.keys(shown) as (keyof typeof shown)[]) shown[k] = "";
   quick = [null, null, null, null, null, null];
-  const hp = add("h3-hp", `${HEART}<div class="hpb"><i class="lag"></i><span class="t"></span>` +
-    `<div class="fill"><span class="t"></span></div></div>`);
+  const hp = add(
+    "h3-hp",
+    `${HEART}<div class="hpb"><i class="lag"></i><span class="t"></span>` +
+      `<div class="fill"><span class="t"></span></div></div>`,
+  );
   const load = add("h3-load", `<span>Heavy load</span><span class="v num"></span>`);
-  const gunSlot = (i: number) => `<div class="h3-slot gun" data-k="${i}"><div class="art"></div>` +
+  const gunSlot = (i: number) =>
+    `<div class="h3-slot gun" data-k="${i}"><div class="art"></div>` +
     `<div class="fx"><i class="draw"></i></div>${cap(`gun${i + 1}`, "under")}</div>`;
-  const weapons = add("h3-weapons", `${gunSlot(0)}${gunSlot(1)}` +
-    `<div class="h3-slot case" title="Briefcase">${CASE}${cap("melee", "under")}</div>`);
+  const weapons = add(
+    "h3-weapons",
+    `${gunSlot(0)}${gunSlot(1)}` + `<div class="h3-slot case" title="Briefcase">${CASE}${cap("melee", "under")}</div>`,
+  );
   const quickEl = add("h3-quick", QUICK_ACTIONS.map((id) => `<div class="h3-q">${cap(id, "under")}</div>`).join(""));
   // the tag over the pill is also the one reload indicator (lead's phase 1 review): it fills as the reload runs and
   // shows Cancel's glyph, so the centre action card stays out of reloads
-  const ammo = add("h3-ammo none", `<span class="c"><i class="k"></i><span class="t"></span>${cap("cancel", "x")}</span>` +
-    `<span class="pill"><b class="m num"></b><i>/</i><b class="r num"></b>${cap("reload")}</span>`);
+  const ammo = add(
+    "h3-ammo none",
+    `<span class="c"><i class="k"></i><span class="t"></span>${cap("cancel", "x")}</span>` +
+      `<span class="pill"><b class="m num"></b><i>/</i><b class="r num"></b>${cap("reload")}</span>`,
+  );
   return { hp, load, weapons, quick: quickEl, ammo };
 }
 
 /** the health pill: the coral fill clips a dark copy of the numbers, so they read on coral and on the dark track */
 export function drawHealth(el: BarEls, hp: number, max: number) {
-  const v = Math.max(0, Math.ceil(hp)), k = Math.max(0, Math.min(1, hp / max));
+  const v = Math.max(0, Math.ceil(hp)),
+    k = Math.max(0, Math.min(1, hp / max));
   const key = `${v}|${max}`;
   if (key === shown.hp) return false;
   shown.hp = key;
@@ -76,7 +95,9 @@ export function drawHealth(el: BarEls, hp: number, max: number) {
 
 /** the weight chip shows only when the load slows you (Duckov's weight states, DESIGN 12) */
 export function drawLoad(el: BarEls) {
-  const w = carriedWeight(), lim = carryLimit(), r = w / lim;
+  const w = carriedWeight(),
+    lim = carryLimit(),
+    r = w / lim;
   const band = r > 1 ? "over" : r > 0.75 ? "heavy" : r <= 0.25 ? "light" : "normal";
   const key = `${w.toFixed(1)}|${lim}|${band}`;
   if (key === shown.load) return;
@@ -92,7 +113,9 @@ export function drawWeapons(el: BarEls) {
   if (key === shown.weapons) return false;
   shown.weapons = key;
   for (const i of [0, 1] as const) {
-    const slot = el.weapons.querySelector<HTMLElement>(`[data-k="${i}"]`)!, gs = G.save.guns[i], def = gunOf(gs?.inst);
+    const slot = el.weapons.querySelector<HTMLElement>(`[data-k="${i}"]`)!,
+      gs = G.save.guns[i],
+      def = gunOf(gs?.inst);
     slot.classList.toggle("on", !!def && i === G.slot);
     slot.classList.toggle("none", !def);
     slot.title = def?.name ?? "";
@@ -114,8 +137,15 @@ export function drawWeapons(el: BarEls) {
  *  what's wrong in two or three words */
 export function drawAmmo(el: BarEls) {
   const def = gunOf(G.save.guns[G.slot]?.inst);
-  const st = !def ? "none" : G.reloadT >= 0 ? "reloading"
-    : G.mag === 0 && G.ammo === 0 ? "out" : G.mag === 0 ? "empty" : "";
+  const st = !def
+    ? "none"
+    : G.reloadT >= 0
+      ? "reloading"
+      : G.mag === 0 && G.ammo === 0
+        ? "out"
+        : G.mag === 0
+          ? "empty"
+          : "";
   const cal = def ? sentence(CALIBERS[def.caliber].name) : "";
   const tag = st === "reloading" ? "Reloading" : st === "out" ? `No ${cal.toLowerCase()}` : cal;
   const key = `${G.mag}|${G.ammo}|${st}|${tag}`;
@@ -153,13 +183,17 @@ export function drawQuick(el: BarEls) {
   if (key === shown.quick) return;
   shown.quick = key;
   el.quick.querySelectorAll<HTMLElement>(".h3-q").forEach((slot, i) => {
-    const id = quick[i], n = id ? countItems(G.pack, id) : 0;
+    const id = quick[i],
+      n = id ? countItems(G.pack, id) : 0;
     slot.classList.toggle("none", !!id && !n);
     slot.classList.toggle("using", !!id && id === using);
     slot.title = id ? itemDef(id).name : "";
     const kc = slot.querySelector(".under")!;
     slot.replaceChildren(kc);
-    if (id) slot.insertAdjacentHTML("afterbegin", `${iconHtml(id, 54)}<span class="n num">${n}</span>` +
-      `<span class="band">${shortName(id)}</span>`);
+    if (id)
+      slot.insertAdjacentHTML(
+        "afterbegin",
+        `${iconHtml(id, 54)}<span class="n num">${n}</span>` + `<span class="band">${shortName(id)}</span>`,
+      );
   });
 }

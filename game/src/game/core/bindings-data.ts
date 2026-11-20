@@ -24,7 +24,13 @@ export type ActionDef = {
 };
 
 const a = (
-  id: string, label: string, group: Group, ctx: Ctx, key: string | null, alt: string | null, pad: string | null,
+  id: string,
+  label: string,
+  group: Group,
+  ctx: Ctx,
+  key: string | null,
+  alt: string | null,
+  pad: string | null,
   extra: Partial<ActionDef> = {},
 ): ActionDef => ({ id, label, group, ctx, key, alt, pad, ...extra });
 

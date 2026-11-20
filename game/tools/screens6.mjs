@@ -12,13 +12,18 @@ const BASE = process.env.BASE ?? "http://bv.localhost";
 const arg = (k) => (process.argv.includes(k) ? process.argv[process.argv.indexOf(k) + 1] : null);
 const SHOTS = arg("--shots");
 const ONLY = arg("--only")?.split(",") ?? null;
-const SIZES = [[1920, 1080, "1080"], [1280, 720, "720"], [1280, 800, "deck"]]
-  .filter(([, , t]) => !arg("--sizes") || arg("--sizes").split(",").includes(t));
+const SIZES = [
+  [1920, 1080, "1080"],
+  [1280, 720, "720"],
+  [1280, 800, "deck"],
+].filter(([, , t]) => !arg("--sizes") || arg("--sizes").split(",").includes(t));
 const MIN = 4.5;
 const b = await chromium.launch({
-  executablePath: "/usr/bin/chromium", args: ["--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist"],
+  executablePath: "/usr/bin/chromium",
+  args: ["--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist"],
 });
-let failed = 0, passed = 0;
+let failed = 0,
+  passed = 0;
 const log = (ok, what, extra = "") => {
   if (ok) passed++;
   else failed++;
@@ -37,38 +42,83 @@ const until = async (p, fn, a, ms = 8000) => {
 /** a save patched in before the game boots (storyshots' boot) */
 async function boot(p, patch, query) {
   await p.goto(`${BASE}/blank`);
-  await G(p, ([patch]) => {
-    const quests = { intro: true, tutorial: "skipped", done: [], active: [], tracked: null, unlocks: [], notes: [],
-      seen: [], progress: {}, ...(patch.quests ?? {}) };
-    localStorage.clear();
-    localStorage.setItem("bv_g1", JSON.stringify({ ...patch, quests }));
-  }, [patch]);
+  await G(
+    p,
+    ([patch]) => {
+      const quests = {
+        intro: true,
+        tutorial: "skipped",
+        done: [],
+        active: [],
+        tracked: null,
+        unlocks: [],
+        notes: [],
+        seen: [],
+        progress: {},
+        ...(patch.quests ?? {}),
+      };
+      localStorage.clear();
+      localStorage.setItem("bv_g1", JSON.stringify({ ...patch, quests }));
+    },
+    [patch],
+  );
   p.errs.length = 0; // the /blank page is a 404 by design: errors count from the game page on
   await p.goto(`${BASE}/game.html?dev&nofauna&peace${query}`);
   const raid = query.includes("raid");
-  await p.waitForFunction((raid) => window.__G?.scene === (raid ? "raid" : "bunker") && (raid || window.__g?.home),
-    raid, { timeout: 120000 });
+  await p.waitForFunction(
+    (raid) => window.__G?.scene === (raid ? "raid" : "bunker") && (raid || window.__g?.home),
+    raid,
+    { timeout: 120000 },
+  );
   await G(p, () => document.fonts.ready);
   await p.waitForTimeout(raid ? 3500 : 1500);
 }
 const MID = {
-  lookDone: true, money: 1240, salMovedIn: true, reserved: ["banana", "coconut"],
-  base: { v: 1, next: 5, tokens: {}, items: [{ uid: 1, def: "fence", x: -13, z: -12, r: 0 },
-    { uid: 2, def: "bench", x: 6, z: -12, r: 0 }, { uid: 3, def: "sal", x: 10, z: -12, r: 0 },
-    { uid: 4, def: "radio", x: -9, z: -6, r: 1 }] },
+  lookDone: true,
+  money: 1240,
+  salMovedIn: true,
+  reserved: ["banana", "coconut"],
+  base: {
+    v: 1,
+    next: 5,
+    tokens: {},
+    items: [
+      { uid: 1, def: "fence", x: -13, z: -12, r: 0 },
+      { uid: 2, def: "bench", x: 6, z: -12, r: 0 },
+      { uid: 3, def: "sal", x: 10, z: -12, r: 0 },
+      { uid: 4, def: "radio", x: -9, z: -6, r: 1 },
+    ],
+  },
 };
-const ON_JOBS = { intro: true, done: ["barney_welcome", "sal_roadmap", "sal_office", "sal_supplies", "radio_static"],
-  active: ["sal_payroll", "radio_picnic"], tracked: "sal_payroll", unlocks: ["dest:plantation", "flag:salMovedIn",
-    "fac:radio"], notes: ["note_guard_log"], seen: ["line:sal-counts"] };
+const ON_JOBS = {
+  intro: true,
+  done: ["barney_welcome", "sal_roadmap", "sal_office", "sal_supplies", "radio_static"],
+  active: ["sal_payroll", "radio_picnic"],
+  tracked: "sal_payroll",
+  unlocks: ["dest:plantation", "flag:salMovedIn", "fac:radio"],
+  notes: ["note_guard_log"],
+  seen: ["line:sal-counts"],
+};
 
 /** the raid's pack: gear on, a mixed pack, a heal on the hotbar */
 async function fillPack(p) {
   await G(p, () => {
-    const u = window.__ui, g = window.__G;
+    const u = window.__ui,
+      g = window.__G;
     u.clearPack();
     u.gun2("contraband_carbine");
-    for (const id of ["banana~8", "brass_compass", "plank~2", "honey_pot", "smoothie", "premium_bunch", "bandage~2",
-      "sunset_mango", "firstaid"]) g.pack.push(u.own(id));
+    for (const id of [
+      "banana~8",
+      "brass_compass",
+      "plank~2",
+      "honey_pot",
+      "smoothie",
+      "premium_bunch",
+      "bandage~2",
+      "sunset_mango",
+      "firstaid",
+    ])
+      g.pack.push(u.own(id));
     u.hud.pack();
   });
 }
@@ -87,8 +137,11 @@ const SCENES = {
     await G(p, () => window.__ui.crate("weapon", ["vine_rope", "plank~3", "ammo45"]));
     await until(p, () => window.__ui.lootDebug().them.filter((t) => t !== "?").length >= 3, null, 12000);
     await p.waitForTimeout(200);
-    const name = await G(p, () => document.querySelector(".lv-them [data-src] [aria-label], .lv-them button[aria-label]")
-      ?.getAttribute("aria-label"));
+    const name = await G(p, () =>
+      document
+        .querySelector(".lv-them [data-src] [aria-label], .lv-them button[aria-label]")
+        ?.getAttribute("aria-label"),
+    );
     if (name) await hoverCell(p, ".lv-them", name);
   },
   async jobs(p) {
@@ -129,29 +182,43 @@ async function hoverCell(p, panel, name) {
 }
 /** the screen's root and what counts as its words */
 const ROOTS = {
-  pack: ".lv, .mb3", loot: ".lv, .mb3", jobs: ".mb3-page, .mb3, .lv", vaultjobs: "#ui > .panel, .mb3",
-  talk: "#ui > .panel", slip: "#ui > .panel",
+  pack: ".lv, .mb3",
+  loot: ".lv, .mb3",
+  jobs: ".mb3-page, .mb3, .lv",
+  vaultjobs: "#ui > .panel, .mb3",
+  talk: "#ui > .panel",
+  slip: "#ui > .panel",
 };
 const WORDS = (sel) => {
-  const seen = new Set(), out = [];
+  const seen = new Set(),
+    out = [];
   for (const root of document.querySelectorAll(sel)) {
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let n = w.nextNode(); n; n = w.nextNode()) {
       const el = n.parentElement;
       if (!el || seen.has(n) || !n.textContent.trim()) continue;
       seen.add(n);
-      const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
-      if (!r.width || cs.visibility === "hidden" || el.closest("[hidden],details:not([open]) > :not(summary)")) continue;
-      let e = el, gone = false;
+      const r = el.getBoundingClientRect(),
+        cs = getComputedStyle(el);
+      if (!r.width || cs.visibility === "hidden" || el.closest("[hidden],details:not([open]) > :not(summary)"))
+        continue;
+      let e = el,
+        gone = false;
       while (e && e !== document.body) {
         const c = getComputedStyle(e);
-        if (c.display === "none" || Number(c.opacity) < 0.05) { gone = true; break; }
+        if (c.display === "none" || Number(c.opacity) < 0.05) {
+          gone = true;
+          break;
+        }
         e = e.parentElement;
       }
       if (!gone) out.push(n.textContent.trim());
     }
   }
-  const words = out.join(" ").split(/\s+/).filter((t) => /[A-Za-z]/.test(t));
+  const words = out
+    .join(" ")
+    .split(/\s+/)
+    .filter((t) => /[A-Za-z]/.test(t));
   return { n: words.length, text: out.join(" | ") };
 };
 
@@ -167,18 +234,24 @@ const PARTS = {
 const LAYOUT = (sels) => {
   const rs = sels.map((s) => [s, document.querySelector(s)?.getBoundingClientRect()]).filter(([, r]) => r && r.width);
   const missing = sels.filter((s) => !rs.some(([k]) => k === s));
-  const off = rs.filter(([, r]) => r.left < -0.5 || r.top < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5)
+  const off = rs
+    .filter(([, r]) => r.left < -0.5 || r.top < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5)
     .map(([k]) => k);
   const hits = [];
-  for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) {
-    const [a, ra] = rs[i], [c, rc] = rs[j];
-    if (ra.left < rc.right - 1 && rc.left < ra.right - 1 && ra.top < rc.bottom - 1 && rc.top < ra.bottom - 1) hits.push(`${a}/${c}`);
-  }
+  for (let i = 0; i < rs.length; i++)
+    for (let j = i + 1; j < rs.length; j++) {
+      const [a, ra] = rs[i],
+        [c, rc] = rs[j];
+      if (ra.left < rc.right - 1 && rc.left < ra.right - 1 && ra.top < rc.bottom - 1 && rc.top < ra.bottom - 1)
+        hits.push(`${a}/${c}`);
+    }
   return { missing, off, hits };
 };
 /** every item's short label in a real cell band and a real quick-slot band: the ones that would overflow */
 const BANDS = () => {
-  const u = window.__ui, host = document.querySelector(".lv .ui-ref"), out = [];
+  const u = window.__ui,
+    host = document.querySelector(".lv .ui-ref"),
+    out = [];
   const box = document.createElement("div");
   box.style.cssText = "position:absolute;left:0;top:0;visibility:hidden";
   box.innerHTML = `<div class="c6"><span class="band"></span></div><div class="h3 v6"><div class="h3-q"><span class="band"></span></div></div>`;
@@ -187,7 +260,12 @@ const BANDS = () => {
   for (const id of Object.keys(u.ITEMS)) {
     const t = u.shortName(id);
     // only heals and food bind to the quick slots (ui/hudbar.ts bindQuick)
-    for (const [name, el] of id in u.HEALS ? [["cell", cell], ["quick", quick]] : [["cell", cell]]) {
+    for (const [name, el] of id in u.HEALS
+      ? [
+          ["cell", cell],
+          ["quick", quick],
+        ]
+      : [["cell", cell]]) {
       el.textContent = t;
       if (el.scrollWidth > el.clientWidth + 0.5) out.push(`${name}:${t}`);
     }
@@ -196,37 +274,80 @@ const BANDS = () => {
   return out;
 };
 const AUDIT = async (world) => {
-  const img = new Image(); img.src = world; await img.decode();
-  const c = document.createElement("canvas"); c.width = innerWidth; c.height = innerHeight;
-  const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(img, 0, 0, innerWidth, innerHeight);
+  const img = new Image();
+  img.src = world;
+  await img.decode();
+  const c = document.createElement("canvas");
+  c.width = innerWidth;
+  c.height = innerHeight;
+  const x = c.getContext("2d", { willReadFrequently: true });
+  x.drawImage(img, 0, 0, innerWidth, innerHeight);
   const px = x.getImageData(0, 0, c.width, c.height).data;
-  const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+  const lin = (v) => {
+    v /= 255;
+    return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  };
   const lum = (r, g, b) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-  const ratio = (a, b) => { const p = lum(...a), q = lum(...b); return (Math.max(p, q) + 0.05) / (Math.min(p, q) + 0.05); };
-  const parse = (s) => { const m = s.match(/rgba?\(([^)]+)\)/); if (!m) return null; const v = m[1].split(/[\s,/]+/).filter(Boolean).map(Number); return [v[0], v[1], v[2], v[3] ?? 1]; };
+  const ratio = (a, b) => {
+    const p = lum(...a),
+      q = lum(...b);
+    return (Math.max(p, q) + 0.05) / (Math.min(p, q) + 0.05);
+  };
+  const parse = (s) => {
+    const m = s.match(/rgba?\(([^)]+)\)/);
+    if (!m) return null;
+    const v = m[1]
+      .split(/[\s,/]+/)
+      .filter(Boolean)
+      .map(Number);
+    return [v[0], v[1], v[2], v[3] ?? 1];
+  };
   const over = (top, under) => under.map((u, i) => top[i] * top[3] + u * (1 - top[3]));
   const p90 = (r) => {
     const ls = [];
     for (let y = Math.max(0, Math.floor(r.top)); y < Math.min(c.height, Math.ceil(r.bottom)); y += 2)
       for (let xx = Math.max(0, Math.floor(r.left)); xx < Math.min(c.width, Math.ceil(r.right)); xx += 2) {
-        const i = (y * c.width + xx) * 4; ls.push([lum(px[i], px[i + 1], px[i + 2]), i]);
+        const i = (y * c.width + xx) * 4;
+        ls.push([lum(px[i], px[i + 1], px[i + 2]), i]);
       }
     if (!ls.length) return [240, 220, 180];
-    ls.sort((a, b) => a[0] - b[0]); const i = ls[Math.floor((ls.length - 1) * 0.9)][1];
+    ls.sort((a, b) => a[0] - b[0]);
+    const i = ls[Math.floor((ls.length - 1) * 0.9)][1];
     return [px[i], px[i + 1], px[i + 2]];
   };
   const out = [];
   for (const el of document.querySelectorAll(".lv *, .mb3 *, .mb3-page *, #ui > .panel *")) {
     if (el.closest("svg,[aria-hidden=true],[hidden],.padonly,.q3-paper,.paper")) continue;
-    const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()); if (!own) continue;
-    const r = el.getBoundingClientRect(); if (!r.width || !r.height || r.right < 0 || r.bottom < 0 || r.left > innerWidth || r.top > innerHeight) continue;
-    let e = el, hidden = false;
-    while (e && e !== document.body) { const cs = getComputedStyle(e); if (cs.visibility === "hidden" || cs.display === "none" || Number(cs.opacity) < 0.05) { hidden = true; break; } e = e.parentElement; }
+    const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+    if (!own) continue;
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height || r.right < 0 || r.bottom < 0 || r.left > innerWidth || r.top > innerHeight) continue;
+    let e = el,
+      hidden = false;
+    while (e && e !== document.body) {
+      const cs = getComputedStyle(e);
+      if (cs.visibility === "hidden" || cs.display === "none" || Number(cs.opacity) < 0.05) {
+        hidden = true;
+        break;
+      }
+      e = e.parentElement;
+    }
     if (hidden) continue;
     const scroller = el.closest(".jscroll, .talk-side, .lv-grid, .rows, .slip6");
-    if (scroller) { const sr = scroller.getBoundingClientRect(); if (r.top > sr.bottom || r.bottom < sr.top) continue; }
-    const layers = []; e = el;
-    while (e && e !== document.body) { const bg = parse(getComputedStyle(e).backgroundColor); if (bg && bg[3] > 0) { layers.push(bg); if (bg[3] >= 0.999) break; } e = e.parentElement; }
+    if (scroller) {
+      const sr = scroller.getBoundingClientRect();
+      if (r.top > sr.bottom || r.bottom < sr.top) continue;
+    }
+    const layers = [];
+    e = el;
+    while (e && e !== document.body) {
+      const bg = parse(getComputedStyle(e).backgroundColor);
+      if (bg && bg[3] > 0) {
+        layers.push(bg);
+        if (bg[3] >= 0.999) break;
+      }
+      e = e.parentElement;
+    }
     // the cell squares and the scrim paint behind via pseudo-elements and siblings: count them as layers
     const cellSq = el.closest(".c6") ? parse(getComputedStyle(el.closest(".c6"), "::before").backgroundColor) : null;
     const opaque = layers.length && layers[layers.length - 1][3] >= 0.999;
@@ -236,7 +357,14 @@ const AUDIT = async (world) => {
     if (cellSq && cellSq[3] > 0 && !opaque) base = over(cellSq, base);
     for (let i = layers.length - 1; i >= 0; i--) base = over(layers[i], base);
     const fg = over(parse(getComputedStyle(el).color), base);
-    out.push({ text: [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent.trim()).join(" ").slice(0, 32), cr: +ratio(fg, base).toFixed(2) });
+    out.push({
+      text: [...el.childNodes]
+        .filter((n) => n.nodeType === 3)
+        .map((n) => n.textContent.trim())
+        .join(" ")
+        .slice(0, 32),
+      cr: +ratio(fg, base).toFixed(2),
+    });
   }
   return out;
 };
@@ -257,8 +385,12 @@ const SIDE_CUE = async () => {
 };
 async function worldShot(p) {
   const card = await G(p, () => !!document.querySelector(".lv-tagwrap .lv-card"));
-  await G(p, () => { const s = document.createElement("style"); s.id = "bv-noui";
-    s.textContent = "#ui,.lv,.mb3,.mb3-page,.floater,.dmgnum,.hitmark,.mm3,.tip3{visibility:hidden!important}"; document.head.appendChild(s); });
+  await G(p, () => {
+    const s = document.createElement("style");
+    s.id = "bv-noui";
+    s.textContent = "#ui,.lv,.mb3,.mb3-page,.floater,.dmgnum,.hitmark,.mm3,.tip3{visibility:hidden!important}";
+    document.head.appendChild(s);
+  });
   await p.waitForTimeout(80);
   const png = await p.screenshot({ type: "png" });
   await G(p, () => document.getElementById("bv-noui")?.remove());
@@ -276,7 +408,9 @@ for (const [w, h, tag] of SIZES) {
     const errs = [];
     p.errs = errs;
     p.on("pageerror", (e) => errs.push(String(e)));
-    p.on("console", (m) => { if (m.type() === "error") errs.push(m.text()); });
+    p.on("console", (m) => {
+      if (m.type() === "error") errs.push(m.text());
+    });
     try {
       await setup(p);
       if (tag === "1080") {
@@ -284,22 +418,35 @@ for (const [w, h, tag] of SIZES) {
         console.log(`WORDS ${name}: ${wc.n}`);
         if (process.argv.includes("--text")) console.log("      " + wc.text);
         const res = await G(p, AUDIT, await worldShot(p));
-        const bad = res.filter((r) => r.cr < MIN), min = Math.min(...res.map((r) => r.cr));
-        log(res.length > 3 && !bad.length, `contrast ${name}: ${res.length} labels, lowest ${min.toFixed(1)}:1`,
-          bad.slice(0, 6).map((r) => `"${r.text}" ${r.cr}`).join(", "));
+        const bad = res.filter((r) => r.cr < MIN),
+          min = Math.min(...res.map((r) => r.cr));
+        log(
+          res.length > 3 && !bad.length,
+          `contrast ${name}: ${res.length} labels, lowest ${min.toFixed(1)}:1`,
+          bad
+            .slice(0, 6)
+            .map((r) => `"${r.text}" ${r.cr}`)
+            .join(", "),
+        );
         if (name === "pack") {
           const over = await G(p, BANDS);
           log(!over.length, "every item's short label fits a cell band and a quick-slot band", over.join(", "));
         }
       }
       const lay = await G(p, LAYOUT, PARTS[name]);
-      log(!lay.missing.length && !lay.off.length && !lay.hits.length, `${tag} ${name}: on screen, nothing overlapping`,
-        JSON.stringify(lay));
+      log(
+        !lay.missing.length && !lay.off.length && !lay.hits.length,
+        `${tag} ${name}: on screen, nothing overlapping`,
+        JSON.stringify(lay),
+      );
       if (SHOTS) await p.screenshot({ path: `${SHOTS}/${tag}-${name}.jpg`, type: "jpeg", quality: 86 });
       if (name === "talk") {
         const cue = await G(p, SIDE_CUE);
-        log(cue.fits || (cue.top && !cue.end), `${tag} talk: Sal's panel fits, or shows it scrolls until its end`,
-          JSON.stringify(cue));
+        log(
+          cue.fits || (cue.top && !cue.end),
+          `${tag} talk: Sal's panel fits, or shows it scrolls until its end`,
+          JSON.stringify(cue),
+        );
       }
       log(!errs.length, `${tag} ${name}: no console errors`, errs.join(" | "));
     } catch (e) {

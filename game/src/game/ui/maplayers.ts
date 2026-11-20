@@ -13,16 +13,22 @@ import type { MapFrame } from "./mapbake";
 
 /** the ribbons: one width for every road, a soft darker verge under a warm dirt core, lifted clear of the ground */
 const ROAD = {
-  width: 3.0, verge: 1.3,
-  core: new THREE.Color("#c39a64"), vergeColor: new THREE.Color("#6f5434"),
-  coreLift: 0.09, vergeLift: 0.07, vergeOpacity: 0.42,
+  width: 3.0,
+  verge: 1.3,
+  core: new THREE.Color("#c39a64"),
+  vergeColor: new THREE.Color("#6f5434"),
+  coreLift: 0.09,
+  vergeLift: 0.07,
+  vergeOpacity: 0.42,
   /** the round caps' segments */
   capSegments: 16,
 };
 /** the crowns: olive greens (the backdrop's palette), brightness jitter, and the squash floor for a flat crown */
 const CROWN = {
   greens: ["#5b7b3a", "#68873f", "#527236", "#729044", "#4b6a33"],
-  minHeight: 0.6, value: 0.9, valueRange: 0.2,
+  minHeight: 0.6,
+  value: 0.9,
+  valueRange: 0.2,
 };
 type XZ = [number, number];
 
@@ -50,8 +56,8 @@ function ribbon(pts: XZ[], w: number, lift: number) {
     const nx = -(b[1] - a[1]) / l;
     const nz = (b[0] - a[0]) / l;
     for (const sd of [-1, 1]) {
-      const px = x + nx * sd * w / 2;
-      const pz = z + nz * sd * w / 2;
+      const px = x + (nx * sd * w) / 2;
+      const pz = z + (nz * sd * w) / 2;
       pos.push(px, groundHeight(px, pz) + lift, pz);
     }
     if (!i) return;
@@ -65,8 +71,14 @@ function ribbon(pts: XZ[], w: number, lift: number) {
 }
 function roadMaterial(color: THREE.Color, opacity: number) {
   return new THREE.MeshBasicMaterial({
-    color, transparent: opacity < 1, opacity, depthWrite: opacity >= 1, side: THREE.DoubleSide,
-    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
+    color,
+    transparent: opacity < 1,
+    opacity,
+    depthWrite: opacity >= 1,
+    side: THREE.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -2,
   });
 }
 /** off the surface frame (or underground) */

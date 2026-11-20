@@ -1,113 +1,426 @@
 /* The pause screen (ui/settings.ts) and Settings > Controls (ui/controls-panel.ts) in UI v6 variant A (mockup scene
    "Pause: Controls"): the world blurred and dimmed, the menu on the left at x60, the settings panel from x340 to the
    right edge minus 60, header strips, pill tabs in the accent, key rows with keycap buttons. Reference px. */
-.pause6{position:fixed;inset:0;z-index:30;pointer-events:auto;cursor:default;font-family:var(--v6-font);color:#fff}
-.pause6 .scrim{position:absolute;inset:0;background:rgba(6,12,20,.62);backdrop-filter:blur(6px);
-  -webkit-backdrop-filter:blur(6px)}
-.pause6 .ui-ref>*{pointer-events:auto}
-.pause6 button{font-family:var(--v6-font);cursor:pointer;border:0}
-.pause6 button:focus-visible,.pause6 input:focus-visible,.pause6 summary:focus-visible{outline:2px solid var(--v6-acc);
-  outline-offset:2px}
+.pause6 {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: auto;
+  cursor: default;
+  font-family: var(--v6-font);
+  color: #fff;
+}
+.pause6 .scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(6, 12, 20, 0.62);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.pause6 .ui-ref > * {
+  pointer-events: auto;
+}
+.pause6 button {
+  font-family: var(--v6-font);
+  cursor: pointer;
+  border: 0;
+}
+.pause6 button:focus-visible,
+.pause6 input:focus-visible,
+.pause6 summary:focus-visible {
+  outline: 2px solid var(--v6-acc);
+  outline-offset: 2px;
+}
 
 /* ------------------------------------------------ the menu */
-.pause6 .pmenu{position:absolute;left:60px;top:90px;width:250px;display:flex;flex-direction:column;gap:6px}
-.pause6 .pmenu h5{margin:0 0 12px 6px;font:800 42px/1 var(--v6-font);color:var(--v6-text)}
-.pause6 .pmenu button{height:52px;padding:0 18px;border-radius:12px;background:var(--v6-panel);color:#fff;
-  font:800 22px/52px var(--v6-font);
-  text-align:left;white-space:nowrap}
-.pause6 .pmenu button:hover{background:rgba(36,62,88,.9)}
-.pause6 .pmenu button.on{background:var(--v6-acc);color:#1b1a14;cursor:default}
-.pause6 .pmenu button.armed{background:#ff9d9b;color:#1b1a14}
-.pause6 .quitnote{margin:4px 6px 0;padding:8px 10px;border-radius:9px;background:var(--v6-cap);
-  font:700 15px/1.3 var(--v6-font)}
+.pause6 .pmenu {
+  position: absolute;
+  left: 60px;
+  top: 90px;
+  width: 250px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pause6 .pmenu h5 {
+  margin: 0 0 12px 6px;
+  font: 800 42px/1 var(--v6-font);
+  color: var(--v6-text);
+}
+.pause6 .pmenu button {
+  height: 52px;
+  padding: 0 18px;
+  border-radius: 12px;
+  background: var(--v6-panel);
+  color: #fff;
+  font: 800 22px/52px var(--v6-font);
+  text-align: left;
+  white-space: nowrap;
+}
+.pause6 .pmenu button:hover {
+  background: rgba(36, 62, 88, 0.9);
+}
+.pause6 .pmenu button.on {
+  background: var(--v6-acc);
+  color: #1b1a14;
+  cursor: default;
+}
+.pause6 .pmenu button.armed {
+  background: #ff9d9b;
+  color: #1b1a14;
+}
+.pause6 .quitnote {
+  margin: 4px 6px 0;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: var(--v6-cap);
+  font: 700 15px/1.3 var(--v6-font);
+}
 
 /* ------------------------------------------------ the settings panel and its tabs */
-.pause6 .setp{position:absolute;left:340px;right:60px;top:90px;max-height:calc(100% - 140px);display:flex;
-  flex-direction:column}
-.pause6 .stabs,.pause6 .ctabs{display:flex;gap:6px;margin:10px 4px 12px}
-.pause6 .stabs button,.pause6 .ctabs button{height:36px;padding:0 18px;border-radius:18px;background:none;
-  color:var(--v6-mute);font:800 17px/36px var(--v6-font)}
-.pause6 .stabs button:hover,.pause6 .ctabs button:hover{background:rgba(255,255,255,.08)}
-.pause6 .stabs button.on,.pause6 .ctabs button.on{background:var(--v6-acc);color:#1b1a14}
-.pause6 .ctabs{margin:0 4px 10px}
-.pause6 .ctabs button{height:30px;padding:0 14px;font-size:15px;line-height:30px}
-.pause6 .ctabs button:not(.on){box-shadow:inset 0 0 0 1.5px rgba(201,211,214,.35)}
-.pause6 .tabbody{overflow-y:auto;min-height:0;padding:0 4px 4px;scrollbar-width:thin;
-  scrollbar-color:rgba(181,194,198,.35) transparent}
+.pause6 .setp {
+  position: absolute;
+  left: 340px;
+  right: 60px;
+  top: 90px;
+  max-height: calc(100% - 140px);
+  display: flex;
+  flex-direction: column;
+}
+.pause6 .stabs,
+.pause6 .ctabs {
+  display: flex;
+  gap: 6px;
+  margin: 10px 4px 12px;
+}
+.pause6 .stabs button,
+.pause6 .ctabs button {
+  height: 36px;
+  padding: 0 18px;
+  border-radius: 18px;
+  background: none;
+  color: var(--v6-mute);
+  font: 800 17px/36px var(--v6-font);
+}
+.pause6 .stabs button:hover,
+.pause6 .ctabs button:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.pause6 .stabs button.on,
+.pause6 .ctabs button.on {
+  background: var(--v6-acc);
+  color: #1b1a14;
+}
+.pause6 .ctabs {
+  margin: 0 4px 10px;
+}
+.pause6 .ctabs button {
+  height: 30px;
+  padding: 0 14px;
+  font-size: 15px;
+  line-height: 30px;
+}
+.pause6 .ctabs button:not(.on) {
+  box-shadow: inset 0 0 0 1.5px rgba(201, 211, 214, 0.35);
+}
+.pause6 .tabbody {
+  overflow-y: auto;
+  min-height: 0;
+  padding: 0 4px 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(181, 194, 198, 0.35) transparent;
+}
 
 /* ------------------------------------------------ Controls: three columns of groups */
-.pause6 .cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.pause6 .grp h6{display:flex;justify-content:space-between;margin:0;padding:0 10px;height:32px;border-radius:7px;
-  background:var(--v6-strip);
-  color:var(--v6-strip-t);font:800 18px/32px var(--v6-font);letter-spacing:.02em}
-.pause6 .grp h6 small{font:800 13px/32px var(--v6-font);color:#9fb0b5;letter-spacing:0}
-.pause6 .grp+.grp{margin-top:14px}
-.pause6 .krow{display:grid;grid-template-columns:1fr 76px 76px;align-items:center;min-height:42px;padding:0 4px 0 10px;
-  border-bottom:1px solid rgba(255,255,255,.08)}
-.pause6 .krow.one{grid-template-columns:1fr 92px}
-.pause6 .krow>b{font:700 16px/1.2 var(--v6-font)}
-.pause6 .kb{position:relative;justify-self:center;display:inline-grid;place-items:center;min-width:56px;height:30px;
-  padding:0 8px;border-radius:6px;
-  background:var(--v6-key);color:var(--v6-ink);font:800 14px/1 var(--v6-font);box-shadow:0 2px 0 rgba(0,0,0,.45)}
-.pause6 .kb svg{width:13px;height:17px;display:block}
-.pause6 .kb.dpad svg{width:20px;height:20px}
-.pause6 .kb:hover{background:#fff}
-.pause6 .kb.none{background:none;box-shadow:inset 0 0 0 1.5px rgba(201,211,214,.45);color:var(--v6-mute2);
-  font-weight:700;font-size:13px}
-.pause6 .kb.none:hover{background:rgba(255,255,255,.08)}
-.pause6 .kb.face{min-width:30px;width:30px;padding:0;border-radius:15px;background:#1b1e22;
-  box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55)}
-.pause6 .kb.face b{font:900 15px/1 var(--v6-font)}
-.pause6 .kb.face svg{width:16px;height:16px}
-.pause6 .kb.stick{min-width:30px;width:30px;padding:0;border-radius:15px;box-shadow:inset 0 0 0 3px #9aa3a6}
-.pause6 .kb.listen{min-width:76px;background:#1b1a14;color:var(--v6-acc-text);box-shadow:0 0 0 2px var(--v6-acc);
-  font-size:12px;white-space:nowrap;
-  animation:v6-blink 1s steps(2) infinite}
-.pause6 .krow.one .kb.listen{min-width:92px}
-@keyframes v6-blink{50%{box-shadow:0 0 0 2px rgba(255,216,74,.25)}}
-.pause6 .kb.lock{cursor:default;background:rgba(234,234,231,.55)}
-.pause6 .kb.chg::after{content:"";position:absolute;right:-3px;top:-3px;width:8px;height:8px;border-radius:4px;
-  background:var(--v6-acc);
-  box-shadow:0 0 0 1.5px var(--v6-strip)}
-.pause6 .conf{grid-column:1/-1;display:flex;align-items:center;gap:10px;margin:2px 0 8px;padding:8px 10px;
-  border-radius:8px;
-  background:rgba(255,146,48,.16);box-shadow:inset 3px 0 0 var(--v6-warn);font:700 15px/1.3 var(--v6-font)}
-.pause6 .conf span{flex:1}
-.pause6 .conf button{height:30px;padding:0 12px;border-radius:7px;font:800 14px/1 var(--v6-font)}
-.pause6 .conf .pri{background:var(--v6-acc-pale);color:#1b1a14}
-.pause6 .conf .sec{background:rgba(255,255,255,.14);color:#fff}
-.pause6 .sfoot{display:flex;align-items:center;gap:16px;margin-top:14px;height:52px;padding:0 10px;border-radius:9px;
-  background:rgba(0,0,0,.3)}
-.pause6 .sfoot .msg{flex:1;font:700 15px/1.3 var(--v6-font);color:var(--v6-mute)}
-.pause6 .sfoot button,.pause6 .grp .ghost{height:38px;padding:0 18px;border-radius:9px;background:var(--v6-acc-pale);
-  color:#1b1a14;
-  font:800 16px/1 var(--v6-font);box-shadow:0 0 10px rgba(255,241,184,.4);white-space:nowrap}
-.pause6 .grp .ghost{margin:12px 0 0 10px;height:34px;font-size:15px}
+.pause6 .cols {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.pause6 .grp h6 {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  padding: 0 10px;
+  height: 32px;
+  border-radius: 7px;
+  background: var(--v6-strip);
+  color: var(--v6-strip-t);
+  font: 800 18px/32px var(--v6-font);
+  letter-spacing: 0.02em;
+}
+.pause6 .grp h6 small {
+  font: 800 13px/32px var(--v6-font);
+  color: #9fb0b5;
+  letter-spacing: 0;
+}
+.pause6 .grp + .grp {
+  margin-top: 14px;
+}
+.pause6 .krow {
+  display: grid;
+  grid-template-columns: 1fr 76px 76px;
+  align-items: center;
+  min-height: 42px;
+  padding: 0 4px 0 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.pause6 .krow.one {
+  grid-template-columns: 1fr 92px;
+}
+.pause6 .krow > b {
+  font: 700 16px/1.2 var(--v6-font);
+}
+.pause6 .kb {
+  position: relative;
+  justify-self: center;
+  display: inline-grid;
+  place-items: center;
+  min-width: 56px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--v6-key);
+  color: var(--v6-ink);
+  font: 800 14px/1 var(--v6-font);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+}
+.pause6 .kb svg {
+  width: 13px;
+  height: 17px;
+  display: block;
+}
+.pause6 .kb.dpad svg {
+  width: 20px;
+  height: 20px;
+}
+.pause6 .kb:hover {
+  background: #fff;
+}
+.pause6 .kb.none {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px rgba(201, 211, 214, 0.45);
+  color: var(--v6-mute2);
+  font-weight: 700;
+  font-size: 13px;
+}
+.pause6 .kb.none:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.pause6 .kb.face {
+  min-width: 30px;
+  width: 30px;
+  padding: 0;
+  border-radius: 15px;
+  background: #1b1e22;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.55);
+}
+.pause6 .kb.face b {
+  font: 900 15px/1 var(--v6-font);
+}
+.pause6 .kb.face svg {
+  width: 16px;
+  height: 16px;
+}
+.pause6 .kb.stick {
+  min-width: 30px;
+  width: 30px;
+  padding: 0;
+  border-radius: 15px;
+  box-shadow: inset 0 0 0 3px #9aa3a6;
+}
+.pause6 .kb.listen {
+  min-width: 76px;
+  background: #1b1a14;
+  color: var(--v6-acc-text);
+  box-shadow: 0 0 0 2px var(--v6-acc);
+  font-size: 12px;
+  white-space: nowrap;
+  animation: v6-blink 1s steps(2) infinite;
+}
+.pause6 .krow.one .kb.listen {
+  min-width: 92px;
+}
+@keyframes v6-blink {
+  50% {
+    box-shadow: 0 0 0 2px rgba(255, 216, 74, 0.25);
+  }
+}
+.pause6 .kb.lock {
+  cursor: default;
+  background: rgba(234, 234, 231, 0.55);
+}
+.pause6 .kb.chg::after {
+  content: "";
+  position: absolute;
+  right: -3px;
+  top: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--v6-acc);
+  box-shadow: 0 0 0 1.5px var(--v6-strip);
+}
+.pause6 .conf {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 2px 0 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(255, 146, 48, 0.16);
+  box-shadow: inset 3px 0 0 var(--v6-warn);
+  font: 700 15px/1.3 var(--v6-font);
+}
+.pause6 .conf span {
+  flex: 1;
+}
+.pause6 .conf button {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 7px;
+  font: 800 14px/1 var(--v6-font);
+}
+.pause6 .conf .pri {
+  background: var(--v6-acc-pale);
+  color: #1b1a14;
+}
+.pause6 .conf .sec {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+.pause6 .sfoot {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 14px;
+  height: 52px;
+  padding: 0 10px;
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.3);
+}
+.pause6 .sfoot .msg {
+  flex: 1;
+  font: 700 15px/1.3 var(--v6-font);
+  color: var(--v6-mute);
+}
+.pause6 .sfoot button,
+.pause6 .grp .ghost {
+  height: 38px;
+  padding: 0 18px;
+  border-radius: 9px;
+  background: var(--v6-acc-pale);
+  color: #1b1a14;
+  font: 800 16px/1 var(--v6-font);
+  box-shadow: 0 0 10px rgba(255, 241, 184, 0.4);
+  white-space: nowrap;
+}
+.pause6 .grp .ghost {
+  margin: 12px 0 0 10px;
+  height: 34px;
+  font-size: 15px;
+}
 
 /* ------------------------------------------------ rows for Graphics, Audio, Interface and the sticks */
-.pause6 .rows{max-width:900px}
-.pause6 .srow{display:grid;grid-template-columns:minmax(150px,240px) 1fr auto;align-items:center;gap:4px 16px;
-  min-height:48px;padding:6px 10px;
-  border-bottom:1px solid rgba(255,255,255,.08)}
-.pause6 .srow b{font:800 17px/1.2 var(--v6-font)}
-.pause6 .srow small{grid-column:2;font:700 14px/1.3 var(--v6-font);color:var(--v6-mute2)}
-.pause6 .srow>span{font:800 16px/1 var(--v6-font);color:var(--v6-acc-text);text-align:right;min-width:48px}
-.pause6 .srow .tgl{grid-column:3;grid-row:1;justify-self:end;min-width:72px;height:34px;padding:0 14px;
-  border-radius:17px;
-  background:rgba(255,255,255,.14);color:#fff;font:800 15px/34px var(--v6-font)}
-.pause6 .srow .tgl[aria-pressed="true"]{background:var(--v6-acc);color:#1b1a14}
-.pause6 .srow .tgl.pick{background:rgba(255,255,255,.14);color:var(--v6-acc-text)}
-.pause6 input[type=range]{width:100%;accent-color:var(--v6-acc);cursor:pointer}
-.pause6 .grp.sticks .srow{grid-template-columns:1fr 120px 52px;padding:4px 4px 4px 10px;min-height:42px}
-.pause6 .grp.sticks .srow b{font:700 16px/1.2 var(--v6-font)}
-.pause6 .grp.sticks .srow .tgl{grid-column:2/4}
-.pause6 .srow.presets .seg{grid-column:2;grid-row:1;display:flex;gap:6px;flex-wrap:wrap}
-.pause6 .srow.presets .seg .tgl{min-width:0;padding:0 16px}
-.pause6 .srow.presets small{grid-column:2}
-.pause6 .srow.presets>.tgl{grid-row:1 / span 2;align-self:center}
-.pause6 details.gfxmore summary{cursor:pointer;padding:12px 10px;font:800 16px/1.1 var(--v6-font);color:var(--v6-mute);
-  border-bottom:1px solid rgba(255,255,255,.08)}
-.pause6 details.gfxmore .srow b{font-size:16px}
-@media (prefers-reduced-motion:reduce){.pause6 .kb.listen{animation:none}}
+.pause6 .rows {
+  max-width: 900px;
+}
+.pause6 .srow {
+  display: grid;
+  grid-template-columns: minmax(150px, 240px) 1fr auto;
+  align-items: center;
+  gap: 4px 16px;
+  min-height: 48px;
+  padding: 6px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.pause6 .srow b {
+  font: 800 17px/1.2 var(--v6-font);
+}
+.pause6 .srow small {
+  grid-column: 2;
+  font: 700 14px/1.3 var(--v6-font);
+  color: var(--v6-mute2);
+}
+.pause6 .srow > span {
+  font: 800 16px/1 var(--v6-font);
+  color: var(--v6-acc-text);
+  text-align: right;
+  min-width: 48px;
+}
+.pause6 .srow .tgl {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  min-width: 72px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 17px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font: 800 15px/34px var(--v6-font);
+}
+.pause6 .srow .tgl[aria-pressed="true"] {
+  background: var(--v6-acc);
+  color: #1b1a14;
+}
+.pause6 .srow .tgl.pick {
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--v6-acc-text);
+}
+.pause6 input[type="range"] {
+  width: 100%;
+  accent-color: var(--v6-acc);
+  cursor: pointer;
+}
+.pause6 .grp.sticks .srow {
+  grid-template-columns: 1fr 120px 52px;
+  padding: 4px 4px 4px 10px;
+  min-height: 42px;
+}
+.pause6 .grp.sticks .srow b {
+  font: 700 16px/1.2 var(--v6-font);
+}
+.pause6 .grp.sticks .srow .tgl {
+  grid-column: 2/4;
+}
+.pause6 .srow.presets .seg {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.pause6 .srow.presets .seg .tgl {
+  min-width: 0;
+  padding: 0 16px;
+}
+.pause6 .srow.presets small {
+  grid-column: 2;
+}
+.pause6 .srow.presets > .tgl {
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+.pause6 details.gfxmore summary {
+  cursor: pointer;
+  padding: 12px 10px;
+  font: 800 16px/1.1 var(--v6-font);
+  color: var(--v6-mute);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.pause6 details.gfxmore .srow b {
+  font-size: 16px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pause6 .kb.listen {
+    animation: none;
+  }
+}
 /* paused: the raid HUD steps away under the scrim (mockup "Pause: Controls" shows only the blurred world) */
-body:has(.pause6) #ui > .ui-ref.h3,body:has(.pause6) #ui > .h3-screen,body:has(.pause6) .mm3{visibility:hidden}
+body:has(.pause6) #ui > .ui-ref.h3,
+body:has(.pause6) #ui > .h3-screen,
+body:has(.pause6) .mm3 {
+  visibility: hidden;
+}

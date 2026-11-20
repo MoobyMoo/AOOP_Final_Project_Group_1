@@ -5,7 +5,14 @@
 // ?dpr, ?post and ?fixdpr still override them for captures and tests.
 import * as THREE from "three";
 import {
-  EffectComposer, RenderPass, EffectPass, BloomEffect, SMAAEffect, VignetteEffect, ToneMappingEffect, ToneMappingMode,
+  EffectComposer,
+  RenderPass,
+  EffectPass,
+  BloomEffect,
+  SMAAEffect,
+  VignetteEffect,
+  ToneMappingEffect,
+  ToneMappingMode,
 } from "postprocessing";
 import { U } from "./shading";
 import { gpu, PERF_ON } from "../core/perf";
@@ -87,13 +94,18 @@ function warmKit() {
   const geo = new THREE.SphereGeometry(1, 6, 4);
   kitGroup.add(new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false })));
   kitGroup.add(new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, sizeAttenuation: false })));
-  kitGroup.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
-    map: tex,
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    toneMapped: false,
-  })));
+  kitGroup.add(
+    new THREE.Mesh(
+      geo,
+      new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false,
+      }),
+    ),
+  );
   for (const transparent of [false, true]) {
     kitGroup.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: "#ffffff", transparent })));
     const bullets = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: "#ffffff", transparent }), 1);
@@ -150,7 +162,7 @@ export class Stage {
   constructor(canvas: HTMLCanvasElement, haze = "#d9cfa8") {
     const power = "high-performance" as const;
     const opts = { canvas, antialias: false, powerPreference: power, stencil: false, depth: true };
-    const r = this.renderer = new THREE.WebGLRenderer(opts);
+    const r = (this.renderer = new THREE.WebGLRenderer(opts));
     r.setPixelRatio(this.pixelRatio());
     r.info.autoReset = false;
     r.shadowMap.enabled = true;
@@ -192,7 +204,7 @@ export class Stage {
     // the box's up axis lies along the sun's ground direction, where its footprint stretches by 1/sin(elevation): sized
     // so the ground it covers (and its texel size there) stay what they were at 50 deg. At 48 u across a 42 deg sun it
     // took in 14% more ground, and +5 to +24 shadow-pass draw calls (track C fps check)
-    const tb = BOX_HALF * Math.sin(deg(elevation)) / Math.sin(deg(50));
+    const tb = (BOX_HALF * Math.sin(deg(elevation))) / Math.sin(deg(50));
     Object.assign(sh.camera, { left: -BOX_HALF, right: BOX_HALF, top: tb, bottom: -tb, near: 1, far: 100 });
     this.boxFull.y = tb;
   }

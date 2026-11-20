@@ -19,7 +19,17 @@ import type { SearchSession, SearchSlot } from "./search";
 import { checkpointInventory } from "../core/raid-journal";
 
 export type Lootable = Crate;
-export type LootState = { label: string; kind: "crate" | "container" | "body"; type?: string; elapsed: number; duration: number; revealed: number; total: number; taken: number; done: boolean };
+export type LootState = {
+  label: string;
+  kind: "crate" | "container" | "body";
+  type?: string;
+  elapsed: number;
+  duration: number;
+  revealed: number;
+  total: number;
+  taken: number;
+  done: boolean;
+};
 // late-bound so this file has no import cycle with raidloot.ts (which calls lootHook.ui)
 let api: {
   session: (t: Lootable) => SearchSession | null;
@@ -33,23 +43,49 @@ let api: {
   transfer: (item: string) => { moved: string | null; rest: string | null };
   nearby: (r: number) => { item: string; x: number; z: number; id: number }[];
 } | null = null;
-export const bindLootApi = (a: NonNullable<typeof api>) => { api = a; };
+export const bindLootApi = (a: NonNullable<typeof api>) => {
+  api = a;
+};
 
 export const lootHook = {
-  open(t: Lootable) { return api?.begin(t) ?? null; },
-  close() { api?.end(); },
-  current() { return api?.current() ?? null; },
-  nearest() { return api?.nearest() ?? null; },
-  contents(t: Lootable): readonly SearchSlot[] { return api?.session(t)?.slots ?? []; },
+  open(t: Lootable) {
+    return api?.begin(t) ?? null;
+  },
+  close() {
+    api?.end();
+  },
+  current() {
+    return api?.current() ?? null;
+  },
+  nearest() {
+    return api?.nearest() ?? null;
+  },
+  contents(t: Lootable): readonly SearchSlot[] {
+    return api?.session(t)?.slots ?? [];
+  },
   state(t: Lootable): LootState {
-    const s = t.session ?? null, slots = s?.slots ?? [];
-    return { label: t.label ?? "crate", kind: t.kind ?? "crate", type: t.type, elapsed: s?.elapsed ?? 0, duration: s?.duration ?? 0, revealed: slots.filter((q) => q.revealed).length, total: slots.length, taken: slots.filter((q) => q.taken).length, done: !!s && slots.every((q) => q.taken) };
+    const s = t.session ?? null,
+      slots = s?.slots ?? [];
+    return {
+      label: t.label ?? "crate",
+      kind: t.kind ?? "crate",
+      type: t.type,
+      elapsed: s?.elapsed ?? 0,
+      duration: s?.duration ?? 0,
+      revealed: slots.filter((q) => q.revealed).length,
+      total: slots.length,
+      taken: slots.filter((q) => q.taken).length,
+      done: !!s && slots.every((q) => q.taken),
+    };
   },
   take(t: Lootable, index: number): string | null {
     if (G.scene === "raid" && !G.alive) return null;
-    const s = api?.session(t); if (!s || !api) return null;
-    const slot = s.slots[index]; if (!slot?.revealed || slot.taken || !api.fits(slot.item)) return null;
-    const item = api.take(s, index); if (!item) return null;
+    const s = api?.session(t);
+    if (!s || !api) return null;
+    const slot = s.slots[index];
+    if (!slot?.revealed || slot.taken || !api.fits(slot.item)) return null;
+    const item = api.take(s, index);
+    if (!item) return null;
     const result = api.transfer(item);
     if (result.rest) {
       slot.item = result.rest;
@@ -62,7 +98,18 @@ export const lootHook = {
     checkpointInventory();
     return result.moved;
   },
-  takeAll(t: Lootable): string[] { const out: string[] = []; const s = api?.session(t); if (!s) return out; s.slots.forEach((_, i) => { const it = lootHook.take(t, i); if (it) out.push(it); }); return out; },
-  nearbyItems(r = 3) { return api?.nearby(r) ?? []; },
+  takeAll(t: Lootable): string[] {
+    const out: string[] = [];
+    const s = api?.session(t);
+    if (!s) return out;
+    s.slots.forEach((_, i) => {
+      const it = lootHook.take(t, i);
+      if (it) out.push(it);
+    });
+    return out;
+  },
+  nearbyItems(r = 3) {
+    return api?.nearby(r) ?? [];
+  },
 };
 void G;

@@ -18,7 +18,16 @@ export const TITLES: readonly TitleDef[] = [
   { name: "CEO", at: 100000, blurb: "Answers to the board. The board is him." },
   { name: "Chairman of the Board", at: 250000, blurb: "Owns the island's rich list. And the pen." },
 ];
-export const TITLE = { intern: 0, associate: 1, manager: 2, seniorManager: 3, director: 4, vp: 5, ceo: 6, chairman: 7 } as const;
+export const TITLE = {
+  intern: 0,
+  associate: 1,
+  manager: 2,
+  seniorManager: 3,
+  director: 4,
+  vp: 5,
+  ceo: 6,
+  chairman: 7,
+} as const;
 export function titleIndex(lifetime: number): number {
   let i = 0;
   while (i + 1 < TITLES.length && lifetime >= TITLES[i + 1].at) i++;
@@ -26,4 +35,5 @@ export function titleIndex(lifetime: number): number {
 }
 export const titleName = (i: number) => TITLES[Math.max(0, Math.min(TITLES.length - 1, i))].name;
 /** the gate's player-facing reason: "Needs the title Associate (net worth 🍌 600)" */
-export const titleReason = (i: number) => `Needs the title ${titleName(i)} (net worth 🍌 ${TITLES[i].at.toLocaleString("en-US")})`;
+export const titleReason = (i: number) =>
+  `Needs the title ${titleName(i)} (net worth 🍌 ${TITLES[i].at.toLocaleString("en-US")})`;

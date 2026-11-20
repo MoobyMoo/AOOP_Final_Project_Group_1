@@ -34,12 +34,27 @@ const LABEL = () => {
     const speed = Math.hypot(G.vel.x, G.vel.z);
     // how far the aim is off the way he moves: on land the body faces the aim, in deep water the way he swims
     const off = Math.round(Math.atan2(Math.sin(G.aimYaw - G.moveYaw), Math.cos(G.aimYaw - G.moveYaw)) * 57.3);
-    div.textContent = `t ${G.raidT.toFixed(2)} | ${s.state} depth ${s.depth.toFixed(2)} y ${G.pp.y.toFixed(2)}`
-      + ` | ${speed.toFixed(1)} u/s${G.sprinting ? " sprint" : ""} | aim off ${off}`;
-    const v = G.pp.clone().setY(G.pp.y + 0.8).project(G.stage.camera);
+    div.textContent =
+      `t ${G.raidT.toFixed(2)} | ${s.state} depth ${s.depth.toFixed(2)} y ${G.pp.y.toFixed(2)}` +
+      ` | ${speed.toFixed(1)} u/s${G.sprinting ? " sprint" : ""} | aim off ${off}`;
+    const v = G.pp
+      .clone()
+      .setY(G.pp.y + 0.8)
+      .project(G.stage.camera);
     const hero = [Math.round((v.x * 0.5 + 0.5) * innerWidth), Math.round((0.5 - v.y * 0.5) * innerHeight)];
-    (window.__labels ??= []).push({ t: Date.now() / 1000, text: div.textContent, hero, raidT: G.raidT,
-      state: s.state, depth: s.depth, y: G.pp.y, x: G.pp.x, z: G.pp.z, speed, off });
+    (window.__labels ??= []).push({
+      t: Date.now() / 1000,
+      text: div.textContent,
+      hero,
+      raidT: G.raidT,
+      state: s.state,
+      depth: s.depth,
+      y: G.pp.y,
+      x: G.pp.x,
+      z: G.pp.z,
+      speed,
+      off,
+    });
     requestAnimationFrame(tick);
   };
   tick();
@@ -139,7 +154,7 @@ async function findShore({ S, tp, wait, hold }) {
     const a = await S();
     await hold(keys[i], 0.5);
     const c = await S();
-    if (c.z - a.z > best) (best = c.z - a.z), (sea = i);
+    if (c.z - a.z > best) ((best = c.z - a.z), (sea = i));
   }
   const back = { KeyW: "KeyS", KeyS: "KeyW", KeyA: "KeyD", KeyD: "KeyA" };
   return { dry, deep, sea: keys[sea], land: back[keys[sea]] };

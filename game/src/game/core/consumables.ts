@@ -15,7 +15,12 @@ export function usefulConsumable(type: string, state: SurvivalState, hp: number,
   return preview.energy + preview.water + preview.healed > 0;
 }
 export function completeUse(
-  inventory: string[], inst: string, state: SurvivalState, hp: number, maxHp: number, modifier: number
+  inventory: string[],
+  inst: string,
+  state: SurvivalState,
+  hp: number,
+  maxHp: number,
+  modifier: number,
 ) {
   const index = inventory.indexOf(inst);
   const type = itemType(inst);
@@ -36,7 +41,6 @@ export function foodForDeficit(items: readonly string[], state: SurvivalState, i
   const threshold = inRaid ? SURVIVAL.botUseBelow : SURVIVAL.botPrepareBelow;
   return items.find((inst) => {
     const restored = restorePreview(state, itemType(inst));
-    return (state.energy < threshold && restored.energy >= 15) ||
-      (state.water < threshold && restored.water >= 15);
+    return (state.energy < threshold && restored.energy >= 15) || (state.water < threshold && restored.water >= 15);
   });
 }

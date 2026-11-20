@@ -14,7 +14,16 @@ import { countItems } from "./loot/stacks";
 import { unlockAudio, sfx, stepOn, gunShot, factoryHum, gunReload, sfxAt } from "./core/audio";
 import { musicTick, setMusic, sting, musicState } from "./core/music";
 import { interpSnap, interpApply, interpRestore } from "./core/interp";
-import { startRaid, stepRaid, renderRaid, buildRaidWorld, raidScene, quitRaid, lastSpawn, type RaidResult } from "./core/raid";
+import {
+  startRaid,
+  stepRaid,
+  renderRaid,
+  buildRaidWorld,
+  raidScene,
+  quitRaid,
+  lastSpawn,
+  type RaidResult,
+} from "./core/raid";
 import { settleDeploy, cancelDeploy, type DeployRequest } from "./core/deployment";
 import { hideCurtain } from "./home/dispatch";
 import { exits, exitStatus } from "./world/props";
@@ -24,7 +33,21 @@ import { cullStats, checkFrozen } from "./render/cull";
 import { gfx, gfxState } from "./render/graphics";
 import { autoDetect } from "./render/gfxdetect";
 import { lootOpen } from "./ui/lootview";
-import { path, walkable, los, lintReport, exactReach, clearance, areaStats, areaAt, placeAt, gates, setGate, pathLength, collide } from "./world/grid";
+import {
+  path,
+  walkable,
+  los,
+  lintReport,
+  exactReach,
+  clearance,
+  areaStats,
+  areaAt,
+  placeAt,
+  gates,
+  setGate,
+  pathLength,
+  collide,
+} from "./world/grid";
 import { worldStats, countVisible, scattered } from "./world/world";
 import { blockoutSvg } from "./world/map/dump";
 import { preloadNature } from "./world/kit_nature";
@@ -76,58 +99,125 @@ G.stage = new Stage(document.getElementById("game") as HTMLCanvasElement);
 autoDetect(G.stage.renderer);
 G.input = new Input(G.stage.renderer.domElement);
 if (QS.has("fresh")) localStorage.removeItem("bv_g1");
-G.save = load(); G.bot = QS.has("bot"); G.intent = G.input.read(0);
+G.save = load();
+G.bot = QS.has("bot");
+G.intent = G.input.read(0);
 // test only (tools/botrun.mjs sanity runs): a fresh bot save starts with this gun in gun 1 and 90 rounds of its caliber,
 // the Kingpin in gun 2, so the bot fires, reloads and switches a new gun from its first raid. Home-side, before any raid
-{ const id = QS.get("botgun"), def = id ? GUNS[id] : undefined;
-  if (G.bot && QS.has("fresh") && def && !def.bound) { G.save.guns = [{ inst: own(id!), atts: { ...EMPTY_GUN } }, G.save.guns[0]]; G.save.ammo[def.caliber] += 90; G.save = commitSave(G.save); } }
-if (G.bot) { const bot = createBot({ greed: Number(QS.get("greed") ?? 0.5), reactionLag: Number(QS.get("lag") ?? 0.25), seed: Number(QS.get("botseed") ?? QS.get("seed") ?? 1) }); setBot(bot); (window as unknown as { __bot: unknown }).__bot = bot; }
-if (QS.has("dev")) Object.assign(window as unknown as object, { __G: G, __RIG_TUNE: RIG_TUNE, __music: musicState, __sfx: { sfx, stepOn, gunShot, factoryHum, gunReload, sfxAt, sting } }); // captures and debugging only
-addEventListener("pointerdown", unlockAudio); addEventListener("keydown", unlockAudio);
+{
+  const id = QS.get("botgun"),
+    def = id ? GUNS[id] : undefined;
+  if (G.bot && QS.has("fresh") && def && !def.bound) {
+    G.save.guns = [{ inst: own(id!), atts: { ...EMPTY_GUN } }, G.save.guns[0]];
+    G.save.ammo[def.caliber] += 90;
+    G.save = commitSave(G.save);
+  }
+}
+if (G.bot) {
+  const bot = createBot({
+    greed: Number(QS.get("greed") ?? 0.5),
+    reactionLag: Number(QS.get("lag") ?? 0.25),
+    seed: Number(QS.get("botseed") ?? QS.get("seed") ?? 1),
+  });
+  setBot(bot);
+  (window as unknown as { __bot: unknown }).__bot = bot;
+}
+if (QS.has("dev"))
+  Object.assign(window as unknown as object, {
+    __G: G,
+    __RIG_TUNE: RIG_TUNE,
+    __music: musicState,
+    __sfx: { sfx, stepOn, gunShot, factoryHum, gunReload, sfxAt, sting },
+  }); // captures and debugging only
+addEventListener("pointerdown", unlockAudio);
+addEventListener("keydown", unlockAudio);
 // Esc settings (ui/settings.ts): the loot screen, the map and the bunker panels own Esc while open and close first;
 // quitting a raid from it is a bonk-out (core/raid.ts quitRaid)
-initSettings({ blocked: () => lootOpen() || mapOpen() || menuPageOpen() || homeApi.panelOpen() || storyPanelOpen() || introRunning(), quit: () => quitRaid() });
+initSettings({
+  blocked: () => lootOpen() || mapOpen() || menuPageOpen() || homeApi.panelOpen() || storyPanelOpen() || introRunning(),
+  quit: () => quitRaid(),
+});
 
 // world + rig up front (the map snapshot needs the raid scene built); the gun model is a GLB, loaded before anything asks for it
 await preloadGunModels(); // the Kingpin's GLB, every gun's GLB that has landed, placeholders for the rest
-arsenalHooks.createView = createGunView; arsenalHooks.changed = () => hud.ammo(); groundHooks.gunModel = gunPickupModel;
+arsenalHooks.createView = createGunView;
+arsenalHooks.changed = () => hud.ammo();
+groundHooks.gunModel = gunPickupModel;
 await preloadBuild().catch((e) => console.warn("build kit missing, bunker uses the blockout", e)); // structures kit (bunker room, raid structures)
 await preloadCharacters(); // character GLBs (rig v2): createRig() is synchronous once this resolves
 await Promise.all([preloadNature(), preloadHouse(), preloadGroundItems(), preloadFauna()]); // nature + building kits (the structures kit is loaded above): the raid world builds from them
-buildRaidWorld(); G.stage.setScene(raidScene); buildMapShots(raidScene);
+buildRaidWorld();
+G.stage.setScene(raidScene);
+buildMapShots(raidScene);
 if (QS.has("dev")) (window as unknown as { __ui: unknown }).__ui = await import("./ui/devhooks"); // UI captures and tools/uitest.mjs
 if (QS.has("tune")) (await import("./ui/tunepanel")).openTunePanel();
-if (QS.has("dev")) (window as unknown as { __story: unknown }).__story = { portrait: (await import("./story/portrait")).portrait, quests: await import("./core/quests") }; // story captures and tests // live tuning panel (core/tune.ts)
+if (QS.has("dev"))
+  (window as unknown as { __story: unknown }).__story = {
+    portrait: (await import("./story/portrait")).portrait,
+    quests: await import("./core/quests"),
+  }; // story captures and tests // live tuning panel (core/tune.ts)
 if (QS.has("glitch")) (window as unknown as { __glitch: unknown }).__glitch = await import("./dev/glitch"); // the glitch hunt (tools/glitchcheck.mjs)
-G.rig = createRig("monkey", G.save.look); G.gun = createKingpin(); G.fx = createGunFx(raidScene); G.rig.sockets.handR.add(G.gun.root); G.rig.setGear?.(G.save.gear);
+G.rig = createRig("monkey", G.save.look);
+G.gun = createKingpin();
+G.fx = createGunFx(raidScene);
+G.rig.sockets.handR.add(G.gun.root);
+G.rig.setGear?.(G.save.gear);
 
-function goHome(summary?: string) { setMusic("bunker"); enterBunker(goRaid, goMirror, summary); }
-function goMirror() { leaveBunker(); openCreator(() => goHome(), bunkerScene); }
+function goHome(summary?: string) {
+  setMusic("bunker");
+  enterBunker(goRaid, goMirror, summary);
+}
+function goMirror() {
+  leaveBunker();
+  openCreator(() => goHome(), bunkerScene);
+}
 /** the pod fired (home/bunker.ts): the curtain is up; build the raid behind it at the destination's entry group.
  *  If the raid fails to start, the fare is refunded and you're back in the vault (SYSTEMS_PORT R01: roll back). */
 function goRaid(req: DeployRequest) {
   const outbound = structuredClone(G.save);
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    try { leaveBunker(); setRaidDestination(req.destinationId); startRaid(onRaidEnd, { entryGroup: req.entryGroup, title: req.name, map: req.map }); setMusic("raid"); settleDeploy(); }
-    catch (e) {
-      console.error("deploy failed", e); G.save = outbound;
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
       try {
-        cancelDeploy(structuredClone(outbound), next => { delete next.deployReceipt; G.save = commitSave(next); });
-        goHome(`<header><h2>The pod jammed</h2></header><p>The fare and loadout are back. Try again.</p>`);
-      } catch (error) { console.error("refund save failed", error); goHome(`<header><h2>Save unavailable</h2></header><p>Your fare refund is pending. Reload when storage is available.</p>`); }
-    }
-    hideCurtain();
-  }));
+        leaveBunker();
+        setRaidDestination(req.destinationId);
+        startRaid(onRaidEnd, { entryGroup: req.entryGroup, title: req.name, map: req.map });
+        setMusic("raid");
+        settleDeploy();
+      } catch (e) {
+        console.error("deploy failed", e);
+        G.save = outbound;
+        try {
+          cancelDeploy(structuredClone(outbound), (next) => {
+            delete next.deployReceipt;
+            G.save = commitSave(next);
+          });
+          goHome(`<header><h2>The pod jammed</h2></header><p>The fare and loadout are back. Try again.</p>`);
+        } catch (error) {
+          console.error("refund save failed", error);
+          goHome(
+            `<header><h2>Save unavailable</h2></header><p>Your fare refund is pending. Reload when storage is available.</p>`,
+          );
+        }
+      }
+      hideCurtain();
+    }),
+  );
 }
 function onRaidEnd(r: RaidResult) {
-  const sv = G.save, record = sv.settlements?.find(entry => entry.id === r.raidId);
+  const sv = G.save,
+    record = sv.settlements?.find((entry) => entry.id === r.raidId);
   if (!record || shownSettlements.has(record.id)) return;
-  shownSettlements.add(record.id); sting(r.how === "bonked" ? "stingBonk" : "stingExtract");
+  shownSettlements.add(record.id);
+  sting(r.how === "bonked" ? "stingBonk" : "stingExtract");
   const jobs = storyRaidEnd(record); // an extraction a job wanted (story/raid.ts; credited once per settlement id)
-  const kept = record.kept, value = record.value, bonus = record.bonus;
+  const kept = record.kept,
+    value = record.value,
+    bonus = record.bonus;
   // the payout slip (ui/payout.ts): B's appraisal receipt in A's palette
   const kills = Object.values(r.log.kills).reduce((x, y) => x + y, 0);
-  const jobLines = jobs.map((n) => `<p class="q3-sum">◆ <b>${n.title}</b> · ${n.text}${n.ready ? ": ready to hand in" : ""}</p>`).join("");
+  const jobLines = jobs
+    .map((n) => `<p class="q3-sum">◆ <b>${n.title}</b> · ${n.text}${n.ready ? ": ready to hand in" : ""}</p>`)
+    .join("");
   const closing = receiptLine(G.save, sellable(G.save).length);
   const html = payoutSlip({
     raid: sv.raids,
@@ -143,16 +233,30 @@ function onRaidEnd(r: RaidResult) {
     delivery: countItems(sv.delivery ?? []),
     extra: slipExtrasHtml(record.id),
     jobs: jobLines,
-    closing
+    closing,
   });
   // the raid log for the tools (the bot matrix, tools/swimtest.mjs): the result, its cause and how it settled
   const raids = ((window as unknown as { __raids?: object[] }).__raids ??= []);
   const settlement = { id: record.id, reason: record.reason, kept: record.kept.length, lost: record.lost.length };
   raids.push({
-    raid: sv.raids - 1, seed: G.seed, how: r.how, cause: r.cause, settlement, t: r.raidT, value, bonus,
-    kept: r.kept.length, lost: r.lost.length, log: structuredClone(r.log), factions: structuredClone(G.factionLog),
-    ammo: G.ammo + G.mag, hp: G.hp, maxHp: G.maxHp,
-    usefulFound: G.lootCtx.usefulFound, upgrades: { ...sv.upgrades }, inventory: r.inventory
+    raid: sv.raids - 1,
+    seed: G.seed,
+    how: r.how,
+    cause: r.cause,
+    settlement,
+    t: r.raidT,
+    value,
+    bonus,
+    kept: r.kept.length,
+    lost: r.lost.length,
+    log: structuredClone(r.log),
+    factions: structuredClone(G.factionLog),
+    ammo: G.ammo + G.mag,
+    hp: G.hp,
+    maxHp: G.maxHp,
+    usefulFound: G.lootCtx.usefulFound,
+    upgrades: { ...sv.upgrades },
+    inventory: r.inventory,
   });
   G.alive = true;
   goHome(html);
@@ -160,11 +264,14 @@ function onRaidEnd(r: RaidResult) {
 const shownSettlements = new Set<string>();
 
 const NOLERP = QS.has("nolerp"); // A/B switch for core/interp.ts
-const STEP = 1 / 60, TS = Number(QS.get("ts") ?? 1);
-let acc = 0; const clock = new THREE.Clock();
+const STEP = 1 / 60,
+  TS = Number(QS.get("ts") ?? 1);
+let acc = 0;
+const clock = new THREE.Clock();
 let pullInStop = false; // a fire press made during a hit-stop, delivered the step after it
 let lastFrame = 0; // the previous frame's start, for core/perf.ts
-const PROF = QS.has("prof"), prof: { t: number; sim: number; prep: number; draw: number; steps: number }[] = [];
+const PROF = QS.has("prof"),
+  prof: { t: number; sim: number; prep: number; draw: number; steps: number }[] = [];
 (window as unknown as { __prof: unknown }).__prof = prof;
 // tools/perfgate.mjs reads the cull stats, the frozen-matrix check and the graphics state
 if (perf.on) {
@@ -174,17 +281,29 @@ if (perf.on) {
 function frame() {
   const real = Math.min(clock.getDelta(), 0.1) * TS;
   const p0 = performance.now();
-  acc += real; let n = 0;
+  acc += real;
+  let n = 0;
   while (acc >= STEP && n++ < 8 * TS) {
     G.intent = G.bot ? botTick(STEP) : G.input.read(STEP);
     if (!G.bot) pauseNav(G.input.nav); // Start opens the pause screen; the pad moves its focus (ui/settings.ts)
-    if (settingsOpen()) { acc -= STEP; continue; } // paused under the settings plate: input is read and dropped
+    if (settingsOpen()) {
+      acc -= STEP;
+      continue;
+    } // paused under the settings plate: input is read and dropped
     // a menu screen has the pad: its buttons are the menu's now (the d-pad is the quick slots, the map and Cancel in
     // play), so the game hears none of them this step; View and Start still close and pause (ui/menunav.ts)
     if (!G.bot && padMenus(G.input.nav) && glyphs.device === "pad") muteForMenu(G.intent);
     if (G.intent.map && G.scene === "raid") toggleMap();
     if (G.intent.inv && G.scene === "raid") hud.inventory();
-    if (hud.invOpen() && G.scene === "raid") Object.assign(G.intent, { fire: false, firePressed: false, ads: false, melee: false, reload: false, roll: false }); // the loot screen takes the mouse and R (sort)
+    if (hud.invOpen() && G.scene === "raid")
+      Object.assign(G.intent, {
+        fire: false,
+        firePressed: false,
+        ads: false,
+        melee: false,
+        reload: false,
+        roll: false,
+      }); // the loot screen takes the mouse and R (sort)
     if (hud.swallowInteract() && G.scene === "raid") Object.assign(G.intent, { interact: false, interactHeld: false }); // E closes an open container; don't reopen it
     if (G.intent.mini && G.scene === "raid") toggleMinimap();
     hud.actions(G.intent); // quick slots 3-8 and Cancel (ui/hud.ts)
@@ -202,14 +321,16 @@ function frame() {
         if (mapOpen() || menuPageOpen() || storyPanelOpen()) neutral();
         stepRaid(STEP);
       }
-    }
-    else if (G.scene === "bunker") stepBunker(STEP);
+    } else if (G.scene === "bunker") stepBunker(STEP);
     acc -= STEP;
   }
   if (acc > STEP * 8) acc = 0;
   const p1 = performance.now();
-  const lerped = G.scene === "raid" && !NOLERP; if (lerped) interpApply(acc / STEP); // draw between the last two sim steps (core/interp.ts)
-  if (G.scene === "raid") renderRaid(real); else if (G.scene === "bunker") renderBunker(real); else if (G.scene === "creator") renderCreator(real);
+  const lerped = G.scene === "raid" && !NOLERP;
+  if (lerped) interpApply(acc / STEP); // draw between the last two sim steps (core/interp.ts)
+  if (G.scene === "raid") renderRaid(real);
+  else if (G.scene === "bunker") renderBunker(real);
+  else if (G.scene === "creator") renderCreator(real);
   const p2 = performance.now();
   G.stage.render(real, p2 - p0);
   const p3s = performance.now();
@@ -217,28 +338,103 @@ function frame() {
   if (lerped) interpRestore();
   if (perf.on) perf.frame(p0 - lastFrame, p1 - p0, p2 - p1, p3s - p2, n);
   lastFrame = p0;
-  if (PROF) { const p3 = performance.now(); if (p3 - p0 > 20 || real > 0.033) prof.push({ t: Math.round(G.raidT * 10) / 10, sim: +(p1 - p0).toFixed(1), prep: +(p2 - p1).toFixed(1), draw: +(p3 - p2).toFixed(1), steps: n }); }
+  if (PROF) {
+    const p3 = performance.now();
+    if (p3 - p0 > 20 || real > 0.033)
+      prof.push({
+        t: Math.round(G.raidT * 10) / 10,
+        sim: +(p1 - p0).toFixed(1),
+        prep: +(p2 - p1).toFixed(1),
+        draw: +(p3 - p2).toFixed(1),
+        steps: n,
+      });
+  }
   requestAnimationFrame(frame);
 }
 function muteForMenu(i: Intent) {
   Object.assign(i, {
-    map: false, mini: false, quick: -1, cancel: false, wheel: 0, reload: false, melee: false, heal: false, interact: false,
-    interactHeld: false, roll: false, fire: false, firePressed: false, ads: false, swap1: false, swap2: false,
+    map: false,
+    mini: false,
+    quick: -1,
+    cancel: false,
+    wheel: 0,
+    reload: false,
+    melee: false,
+    heal: false,
+    interact: false,
+    interactHeld: false,
+    roll: false,
+    fire: false,
+    firePressed: false,
+    ads: false,
+    swap1: false,
+    swap2: false,
   });
 }
-function neutral() { const i = G.intent; i.move = { x: 0, z: 0 }; i.fire = i.firePressed = i.melee = i.roll = i.interact = i.reload = i.heal = false; }
-(window as unknown as { __g: unknown }).__g = { G, path, walkable, los, collide, home: homeApi, info: () => ({ calls: G.stage.renderer.info.render.calls, tris: G.stage.renderer.info.render.triangles }),
+function neutral() {
+  const i = G.intent;
+  i.move = { x: 0, z: 0 };
+  i.fire = i.firePressed = i.melee = i.roll = i.interact = i.reload = i.heal = false;
+}
+(window as unknown as { __g: unknown }).__g = {
+  G,
+  path,
+  walkable,
+  los,
+  collide,
+  home: homeApi,
+  info: () => ({ calls: G.stage.renderer.info.render.calls, tris: G.stage.renderer.info.render.triangles }),
   // map v3 checks: lint report, world build stats, objects in the current frame (G1-21), teleport, gates
   level: levelHooks,
-  lint: lintReport, exactReach, clearance, sockets: CONTAINER_SOCKETS, fauna: faunaStats, faunaList, areas: () => areaStats(houseFootprints()), areaAt, placeAt, feet: () => houseFootprints(), loot: { dropItem, placeItem }, world: () => worldStats, density: () => countVisible(G.stage.camera, [...G.crates, ...G.enemies.filter((e) => !e.down).map((e) => ({ x: e.p.x, z: e.p.z }))]),
-  tp: (x: number, z: number) => { G.pp.set(x, groundHeight(x, z), z); G.vel.set(0, 0, 0); }, gates, setGate, pathLength, houses, svg: () => blockoutSvg(scattered),
-  exits: () => exits.map((e) => ({ id: e.id, x: e.x, z: e.z, ...exitStatus(e) })), spawn: () => lastSpawn,
+  lint: lintReport,
+  exactReach,
+  clearance,
+  sockets: CONTAINER_SOCKETS,
+  fauna: faunaStats,
+  faunaList,
+  areas: () => areaStats(houseFootprints()),
+  areaAt,
+  placeAt,
+  feet: () => houseFootprints(),
+  loot: { dropItem, placeItem },
+  world: () => worldStats,
+  density: () =>
+    countVisible(G.stage.camera, [
+      ...G.crates,
+      ...G.enemies.filter((e) => !e.down).map((e) => ({ x: e.p.x, z: e.p.z })),
+    ]),
+  tp: (x: number, z: number) => {
+    G.pp.set(x, groundHeight(x, z), z);
+    G.vel.set(0, 0, 0);
+  },
+  gates,
+  setGate,
+  pathLength,
+  houses,
+  svg: () => blockoutSvg(scattered),
+  exits: () => exits.map((e) => ({ id: e.id, x: e.x, z: e.z, ...exitStatus(e) })),
+  spawn: () => lastSpawn,
   // the sea (tools/swimtest.mjs): where the hero is in the water and what it is doing to him
   canBe: (x: number, z: number) => canBeAt(x, z, G.bot),
-  swim: () => ({ ship: shipDist(G.pp.x, G.pp.z), state: heroSwim.state, depth: heroSwim.depth, out: heroSwim.out,
-    drowning: heroSwim.drowning, hinted: heroSwim.hinted, lost: heroSwim.lost, stamina: G.stamina, hp: G.hp,
-    alive: G.alive, gun: G.gun.root.visible, mag: G.mag, sprinting: G.sprinting, x: G.pp.x, z: G.pp.z, y: G.pp.y,
-    tint: tintNow() }),
+  swim: () => ({
+    ship: shipDist(G.pp.x, G.pp.z),
+    state: heroSwim.state,
+    depth: heroSwim.depth,
+    out: heroSwim.out,
+    drowning: heroSwim.drowning,
+    hinted: heroSwim.hinted,
+    lost: heroSwim.lost,
+    stamina: G.stamina,
+    hp: G.hp,
+    alive: G.alive,
+    gun: G.gun.root.visible,
+    mag: G.mag,
+    sprinting: G.sprinting,
+    x: G.pp.x,
+    z: G.pp.z,
+    y: G.pp.y,
+    tint: tintNow(),
+  }),
   // the boss fight (tools/bossfight.mjs fixtures and captures): what is on screen, the puddles, a scripted controller
   boss: bossDebug,
   bossBrain: () => [...bossFights()][0] ?? null,
@@ -264,9 +460,13 @@ const home = () => {
 /** ?notutorial skips Barney's chain on any save that hasn't finished it (Sal moves in, as when you skip it in the
  *  settings) */
 if (QS.has("notutorial") && skipTutorial(G.save)) G.save = commitSave(G.save);
-const arrive = () => (!qs(G.save).intro && !G.bot) || QS.has("intro") ? playIntro(home) : home();
-if (QS.has("raid")) { G.save.lookDone = true; setRaidDestination("beach"); startRaid(onRaidEnd); setMusic("raid"); }
-else if (!G.save.lookDone) openCreator(() => arrive(), bunkerScene);
+const arrive = () => ((!qs(G.save).intro && !G.bot) || QS.has("intro") ? playIntro(home) : home());
+if (QS.has("raid")) {
+  G.save.lookDone = true;
+  setRaidDestination("beach");
+  startRaid(onRaidEnd);
+  setMusic("raid");
+} else if (!G.save.lookDone) openCreator(() => arrive(), bunkerScene);
 else if (QS.has("intro")) arrive();
 else goHome();
 requestAnimationFrame(frame);

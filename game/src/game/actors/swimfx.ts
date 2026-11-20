@@ -10,8 +10,12 @@ let group: THREE.Group | null = null;
 const RING = new THREE.RingGeometry(0.82, 1, 28).rotateX(-Math.PI / 2);
 const BUBBLE = new THREE.IcosahedronGeometry(0.09, 1);
 const RING_MAT = new THREE.MeshBasicMaterial({ color: "#e9fbff", transparent: true, opacity: 0.6, depthWrite: false });
-const BUBBLE_MAT = new THREE.MeshBasicMaterial({ color: "#f2fdff", transparent: true, opacity: 0.85,
-  depthWrite: false });
+const BUBBLE_MAT = new THREE.MeshBasicMaterial({
+  color: "#f2fdff",
+  transparent: true,
+  opacity: 0.85,
+  depthWrite: false,
+});
 
 function take(scene: THREE.Scene, bubble: boolean): Particle {
   if (!group) {
@@ -77,9 +81,10 @@ export function updateSwimFx(dt: number) {
 }
 
 // ---------------------------------------------------------------- the blue edge (drowning)
-const TINT_CSS = "position:fixed;inset:0;pointer-events:none;z-index:9;opacity:0;transition:opacity .35s;"
-  + "background:radial-gradient(ellipse 75% 70% at 50% 50%,rgba(20,90,160,0) 45%,"
-  + "rgba(18,86,168,.55) 80%,rgba(10,52,120,.85) 100%)";
+const TINT_CSS =
+  "position:fixed;inset:0;pointer-events:none;z-index:9;opacity:0;transition:opacity .35s;" +
+  "background:radial-gradient(ellipse 75% 70% at 50% 50%,rgba(20,90,160,0) 45%," +
+  "rgba(18,86,168,.55) 80%,rgba(10,52,120,.85) 100%)";
 let tintEl: HTMLDivElement | null = null;
 let tintV = -1;
 /** the screen edge's blue, 0..1 (only the local player's screen has one) */

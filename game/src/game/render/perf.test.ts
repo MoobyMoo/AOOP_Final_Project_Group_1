@@ -62,7 +62,12 @@ function storePersists() {
   ok(seen.join() === "4096,2048", "listeners get the current settings, then every change");
   url.adopt({ tier: "low", gpu: "x", benchMs: 1, why: "" });
   ok(createGfxStore(disk, "").state.detected?.tier === "low", "what auto-detect found is remembered");
-  const broken = { getItem: () => "{not json", setItem: () => { throw new Error("full"); } };
+  const broken = {
+    getItem: () => "{not json",
+    setItem: () => {
+      throw new Error("full");
+    },
+  };
   const safe = createGfxStore(broken, "");
   safe.setPreset("medium");
   ok(safe.state.preset === "medium", "corrupt or full storage falls back to this session");
@@ -112,7 +117,11 @@ function shadowFit() {
   cam.position.copy(focus).add(new THREE.Vector3().setFromSphericalCoords(40, Math.PI / 2 - 0.96, -0.52));
   cam.lookAt(focus);
   cam.updateProjectionMatrix();
-  const sun = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(48), THREE.MathUtils.degToRad(160));
+  const sun = new THREE.Vector3().setFromSphericalCoords(
+    1,
+    THREE.MathUtils.degToRad(48),
+    THREE.MathUtils.degToRad(160),
+  );
   const full = { x: 24, y: 21 };
   const out = { x: 0, y: 0 };
   ok(fitShadowBox(cam, focus, sun, full, out), "the default camera's corners hit the receiver planes");
@@ -121,9 +130,17 @@ function shadowFit() {
   // every ground point under the screen lies inside the box, in light space
   const lx = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), sun).normalize();
   const ly = new THREE.Vector3().crossVectors(sun, lx);
-  for (const [nx, ny] of [[0, 0], [0.9, 0.9], [-0.9, -0.9], [0.9, -0.9]]) {
+  for (const [nx, ny] of [
+    [0, 0],
+    [0.9, 0.9],
+    [-0.9, -0.9],
+    [0.9, -0.9],
+  ]) {
     const d = new THREE.Vector3(nx, ny, 0.5).unproject(cam).sub(cam.position);
-    const p = cam.position.clone().addScaledVector(d, (focus.y - cam.position.y) / d.y).sub(focus);
+    const p = cam.position
+      .clone()
+      .addScaledVector(d, (focus.y - cam.position.y) / d.y)
+      .sub(focus);
     ok(Math.abs(p.dot(lx)) <= out.x && Math.abs(p.dot(ly)) <= out.y, `screen point ${nx},${ny} is inside the box`);
   }
 }

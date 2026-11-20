@@ -37,7 +37,12 @@ function texture() {
 export function markOf(id: NpcId) {
   let m = marks.get(id);
   if (!m) {
-    const material = new THREE.SpriteMaterial({ map: texture(), depthTest: false, toneMapped: false, transparent: true });
+    const material = new THREE.SpriteMaterial({
+      map: texture(),
+      depthTest: false,
+      toneMapped: false,
+      transparent: true,
+    });
     m = new THREE.Sprite(material);
     m.scale.setScalar(LOOK.primary.scale);
     m.renderOrder = 20;

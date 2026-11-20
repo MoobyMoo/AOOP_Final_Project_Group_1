@@ -1,78 +1,72 @@
 {
- "group": "factions",
- "assets": {
-  "cont_alien_pod": {
-   "pass": true,
-   "tris": 1160,
-   "errors": [],
-   "warnings": [],
-   "ground_z": -0.0
-  },
-  "cont_treasure": {
-   "pass": true,
-   "tris": 1794,
-   "errors": [],
-   "warnings": [
-    "hidden back-to-back faces: cont_treasure__matte (6 pairs) - delete to save tris"
-   ],
-   "ground_z": 0.0
-  },
-  "npc_robot_r1": {
-   "pass": true,
-   "tris": 2864,
-   "errors": [],
-   "warnings": [
-    "npc_robot_r1__matte: duplicate verts=6 loose verts=0",
-    "hidden back-to-back faces: npc_robot_r1__matte (6 pairs) - delete to save tris",
-    "1 parts fully enclosed, not touching (eyes/internals?): ['npc_robot_r1__matte']"
-   ],
-   "ground_z": 0.0
-  },
-  "prop_longboat": {
-   "pass": true,
-   "tris": 1718,
-   "errors": [],
-   "warnings": [
-    "prop_longboat__matte: duplicate verts=2 loose verts=0",
-    "asset lowest point z=-0.4785 (not resting on ground plane z=0)"
-   ],
-   "ground_z": -0.4785
-  },
-  "prop_saucer": {
-   "pass": true,
-   "tris": 1386,
-   "errors": [],
-   "warnings": [
-    "asset lowest point z=-1.001 (not resting on ground plane z=0)"
-   ],
-   "ground_z": -1.001
-  },
-  "prop_tape_strip": {
-   "pass": true,
-   "tris": 94,
-   "errors": [],
-   "warnings": [
-    "asset lowest point z=-0.3554 (not resting on ground plane z=0)"
-   ],
-   "ground_z": -0.3554
-  },
-  "prop_voucher": {
-   "pass": true,
-   "tris": 34,
-   "errors": [],
-   "warnings": [],
-   "ground_z": 0.0
-  },
-  "prop_rum_ship": {
-   "pass": true,
-   "tris": 2824,
-   "errors": [],
-   "warnings": [
-    "prop_rum_ship__matte: duplicate verts=2 loose verts=0",
-    "hidden back-to-back faces: prop_rum_ship__matte (8 pairs) - delete to save tris",
-    "asset lowest point z=-0.9 (not resting on ground plane z=0)"
-   ],
-   "ground_z": -0.9
+  "group": "factions",
+  "assets": {
+    "cont_alien_pod": {
+      "pass": true,
+      "tris": 1160,
+      "errors": [],
+      "warnings": [],
+      "ground_z": -0.0
+    },
+    "cont_treasure": {
+      "pass": true,
+      "tris": 1794,
+      "errors": [],
+      "warnings": ["hidden back-to-back faces: cont_treasure__matte (6 pairs) - delete to save tris"],
+      "ground_z": 0.0
+    },
+    "npc_robot_r1": {
+      "pass": true,
+      "tris": 2864,
+      "errors": [],
+      "warnings": [
+        "npc_robot_r1__matte: duplicate verts=6 loose verts=0",
+        "hidden back-to-back faces: npc_robot_r1__matte (6 pairs) - delete to save tris",
+        "1 parts fully enclosed, not touching (eyes/internals?): ['npc_robot_r1__matte']"
+      ],
+      "ground_z": 0.0
+    },
+    "prop_longboat": {
+      "pass": true,
+      "tris": 1718,
+      "errors": [],
+      "warnings": [
+        "prop_longboat__matte: duplicate verts=2 loose verts=0",
+        "asset lowest point z=-0.4785 (not resting on ground plane z=0)"
+      ],
+      "ground_z": -0.4785
+    },
+    "prop_saucer": {
+      "pass": true,
+      "tris": 1386,
+      "errors": [],
+      "warnings": ["asset lowest point z=-1.001 (not resting on ground plane z=0)"],
+      "ground_z": -1.001
+    },
+    "prop_tape_strip": {
+      "pass": true,
+      "tris": 94,
+      "errors": [],
+      "warnings": ["asset lowest point z=-0.3554 (not resting on ground plane z=0)"],
+      "ground_z": -0.3554
+    },
+    "prop_voucher": {
+      "pass": true,
+      "tris": 34,
+      "errors": [],
+      "warnings": [],
+      "ground_z": 0.0
+    },
+    "prop_rum_ship": {
+      "pass": true,
+      "tris": 2824,
+      "errors": [],
+      "warnings": [
+        "prop_rum_ship__matte: duplicate verts=2 loose verts=0",
+        "hidden back-to-back faces: prop_rum_ship__matte (8 pairs) - delete to save tris",
+        "asset lowest point z=-0.9 (not resting on ground plane z=0)"
+      ],
+      "ground_z": -0.9
+    }
   }
- }
 }

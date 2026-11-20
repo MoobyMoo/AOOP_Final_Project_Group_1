@@ -6,7 +6,8 @@ const VIEW = { width: 1920, height: 1080 };
 const launch = chromium.launch.bind(chromium);
 chromium.launch = async (opts) => {
   const b = await launch(opts);
-  const newPage = b.newPage.bind(b), newContext = b.newContext.bind(b);
+  const newPage = b.newPage.bind(b),
+    newContext = b.newContext.bind(b);
   b.newPage = (o = {}) => newPage({ ...o, viewport: VIEW, deviceScaleFactor: 1 });
   b.newContext = (o = {}) => newContext({ ...o, viewport: VIEW, deviceScaleFactor: 1 });
   return b;

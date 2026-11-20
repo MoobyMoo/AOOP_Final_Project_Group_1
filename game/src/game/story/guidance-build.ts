@@ -11,7 +11,16 @@ import { builtCount, canBuild, canLevel, defOf, findSpot, has, matsRows, nextLev
 import type { FacilityId, Mats } from "../home/catalog";
 import { itemDef } from "../loot/tables";
 import {
-  FREE_DEST, FREE_RIDE, LOOT_HOME, MAX_DEPTH, SOURCES, countOf, plural, type Cued, type GuideCtx, type Guidance,
+  FREE_DEST,
+  FREE_RIDE,
+  LOOT_HOME,
+  MAX_DEPTH,
+  SOURCES,
+  countOf,
+  plural,
+  type Cued,
+  type GuideCtx,
+  type Guidance,
 } from "./guidance-data";
 
 /** a build ("bench") or the next level of one */
@@ -30,7 +39,13 @@ export const shortName = (facility: string) => (defOf(facility)?.name ?? facilit
 
 /** the free ride out to Exile Beach: always open, so a short wallet or a closed gate always has a way forward */
 export const freeRide = (purpose: string, title: string, where?: string): Guidance => ({
-  purpose, title, action: FREE_RIDE, key: "E", target: "station:pod", dest: FREE_DEST, where,
+  purpose,
+  title,
+  action: FREE_RIDE,
+  key: "E",
+  target: "station:pod",
+  dest: FREE_DEST,
+  where,
 });
 /** the generic way forward when only a raid helps: out to the free beach, or home with what you found */
 export function wayOut(ctx: GuideCtx, purpose: string, title: string, where?: string): Cued {
@@ -107,7 +122,12 @@ function billBlocker(ask: BuildAsk, id: string, mats: Mats, cost: number, purpos
     }
     const action = ask.named ? `Find ${n} ${name} for the ${shortName(id)}` : `Find ${n} ${name}`;
     return {
-      purpose: `${purpose}:short`, title, action, count, carried: carried || undefined, where: SOURCES[missing.id],
+      purpose: `${purpose}:short`,
+      title,
+      action,
+      count,
+      carried: carried || undefined,
+      where: SOURCES[missing.id],
       target: `item:${missing.id}`,
     };
   }

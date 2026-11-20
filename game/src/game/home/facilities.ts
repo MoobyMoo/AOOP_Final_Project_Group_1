@@ -23,8 +23,23 @@ import { arrived, unlocked } from "../core/quests";
 import { titleReason } from "../core/networth";
 import { debit, note, title } from "../core/wallet";
 import {
-  ALCOVES, AREA, CATALOG, REPAIR_FACTOR, RECIPES, SPAWN, STARTERS, STASH_BASE, STASH_PER_SHELF, STASH_PER_WALL,
-  TRUST_SHELF, type AlcoveId, type FacilityDef, type FacilityId, type LevelDef, type Mats, type Recipe,
+  ALCOVES,
+  AREA,
+  CATALOG,
+  REPAIR_FACTOR,
+  RECIPES,
+  SPAWN,
+  STARTERS,
+  STASH_BASE,
+  STASH_PER_SHELF,
+  STASH_PER_WALL,
+  TRUST_SHELF,
+  type AlcoveId,
+  type FacilityDef,
+  type FacilityId,
+  type LevelDef,
+  type Mats,
+  type Recipe,
   type StationId,
 } from "./catalog";
 
@@ -48,15 +63,24 @@ export function centreOf(def: { w: number; d: number }, x: number, z: number, r:
   return { x: x - 0.5 + f.w / 2, z: z - 0.5 + f.d / 2 };
 }
 /** rotation r turns the model's +z front by r x 90 degrees (three.js rotation.y = r * PI / 2) */
-const frontOf = (r: number) => [[0, 1], [1, 0], [0, -1], [-1, 0]][r & 3] as [number, number];
+const frontOf = (r: number) =>
+  [
+    [0, 1],
+    [1, 0],
+    [0, -1],
+    [-1, 0],
+  ][r & 3] as [number, number];
 export function cellsOf(def: { w: number; d: number }, x: number, z: number, r: number) {
-  const f = rotFoot(def.w, def.d, r), out: [number, number][] = [];
+  const f = rotFoot(def.w, def.d, r),
+    out: [number, number][] = [];
   for (let i = 0; i < f.w; i++) for (let j = 0; j < f.d; j++) out.push([x + i, z + j]);
   return out;
 }
 /** the row of cells just in front of the footprint (where you stand to use it) */
 export function frontRow(def: { w: number; d: number }, x: number, z: number, r: number) {
-  const f = rotFoot(def.w, def.d, r), [fx, fz] = frontOf(r), out: [number, number][] = [];
+  const f = rotFoot(def.w, def.d, r),
+    [fx, fz] = frontOf(r),
+    out: [number, number][] = [];
   if (fz) {
     const row = fz > 0 ? z + f.d : z - 1;
     for (let i = 0; i < f.w; i++) out.push([x + i, row]);
@@ -76,12 +100,20 @@ type Thing = { name: string; def: Foot; x: number; z: number; r: number; station
 function things(base: BaseLayout, skip?: number): Thing[] {
   const starters = STARTERS.map((s) => ({ name: s.name, def: s, x: s.x, z: s.z, r: s.r, station: s.station }));
   const alcoves = ALCOVES.map((a) => ({
-    name: a.name, def: a, x: a.x, z: a.z, r: a.r, station: a.station, alcove: a.id,
+    name: a.name,
+    def: a,
+    x: a.x,
+    z: a.z,
+    r: a.r,
+    station: a.station,
+    alcove: a.id,
   }));
-  const built = base.items.filter((i) => i.uid !== skip).flatMap((i) => {
-    const d = defOf(i.def);
-    return d ? [{ name: d.name, def: d, x: i.x, z: i.z, r: i.r, station: d.station }] : [];
-  });
+  const built = base.items
+    .filter((i) => i.uid !== skip)
+    .flatMap((i) => {
+      const d = defOf(i.def);
+      return d ? [{ name: d.name, def: d, x: i.x, z: i.z, r: i.r, station: d.station }] : [];
+    });
   return [...starters, ...alcoves, ...built];
 }
 const RESERVED = "reserved:";
@@ -96,7 +128,8 @@ function occupancy(base: BaseLayout, skip?: number) {
 }
 /** the cells you can't walk through: starters, built facilities and the alcoves of people who've moved in */
 export function walkBlocked(save: SaveV1) {
-  const open = new Set(openAlcoves(save).map((a) => a.id)), out = new Set<string>();
+  const open = new Set(openAlcoves(save).map((a) => a.id)),
+    out = new Set<string>();
   for (const t of things(save.base)) {
     if (t.alcove && !open.has(t.alcove)) continue;
     for (const [cx, cz] of cellsOf(t.def, t.x, t.z, t.r)) out.add(key(cx, cz));
@@ -110,13 +143,21 @@ export function reservedCells(save: SaveV1) {
 }
 /** flood fill over free cells from the spawn */
 function reachable(occ: Map<string, string>) {
-  const seen = new Set<string>(), q: [number, number][] = [[Math.round(SPAWN.x), Math.round(SPAWN.z)]];
+  const seen = new Set<string>(),
+    q: [number, number][] = [[Math.round(SPAWN.x), Math.round(SPAWN.z)]];
   if (occ.has(key(q[0][0], q[0][1]))) return seen;
   seen.add(key(q[0][0], q[0][1]));
   while (q.length) {
     const [x, z] = q.pop()!;
-    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nx = x + dx, nz = z + dz, k = key(nx, nz);
+    for (const [dx, dz] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
+      const nx = x + dx,
+        nz = z + dz,
+        k = key(nx, nz);
       if (!inArea(nx, nz) || occ.has(k) || seen.has(k)) continue;
       seen.add(k);
       q.push([nx, nz]);
@@ -135,9 +176,17 @@ function cellReason(cx: number, cz: number, hit: string | undefined) {
 }
 /** our walkway rule: with this placed, the spawn must still reach its own front row and every station's (alcoves of
  *  people who haven't moved in yet included) */
-function walkwayReason(base: BaseLayout, def: FacilityDef, at: [number, number, number], occ: Map<string, string>,
-  cells: CellCheck[], front: CellCheck[], skip?: number) {
-  const [x, z, r] = at, after = new Map(occ);
+function walkwayReason(
+  base: BaseLayout,
+  def: FacilityDef,
+  at: [number, number, number],
+  occ: Map<string, string>,
+  cells: CellCheck[],
+  front: CellCheck[],
+  skip?: number,
+) {
+  const [x, z, r] = at,
+    after = new Map(occ);
   for (const c of cells) after.set(key(c.x, c.z), def.name);
   const seen = reachable(after);
   if (!def.decor) {
@@ -155,8 +204,17 @@ function walkwayReason(base: BaseLayout, def: FacilityDef, at: [number, number, 
 }
 /** Can `def` stand with its min-corner cell at (x, z) and rotation r? (skip = the uid being moved). Reasons are
  *  player-facing. */
-export function checkPlace(base: BaseLayout, def: FacilityDef, x: number, z: number, r: number, skip?: number): PlaceCheck {
-  const occ = occupancy(base, skip), cells: CellCheck[] = [], front: CellCheck[] = [];
+export function checkPlace(
+  base: BaseLayout,
+  def: FacilityDef,
+  x: number,
+  z: number,
+  r: number,
+  skip?: number,
+): PlaceCheck {
+  const occ = occupancy(base, skip),
+    cells: CellCheck[] = [],
+    front: CellCheck[] = [];
   let reason = "";
   for (const [cx, cz] of cellsOf(def, x, z, r)) {
     const why = cellReason(cx, cz, occ.get(key(cx, cz)));
@@ -219,7 +277,8 @@ function gateReason(save: SaveV1, def: FacilityDef) {
 export function canBuild(save: SaveV1, id: string): CanBuild {
   const def = defOf(id);
   if (!def) return { ok: false, reason: "Unknown facility", free: false, cost: 0 };
-  const free = tokens(save, id) > 0, cost = free ? 0 : def.cost;
+  const free = tokens(save, id) > 0,
+    cost = free ? 0 : def.cost;
   const no = (reason: string) => ({ ok: false, reason, free, cost });
   const full = def.maxCount > 1 ? `All ${def.maxCount} built` : "Already built";
   if (builtCount(save.base, id) >= def.maxCount) return no(full);
@@ -231,8 +290,7 @@ export function canBuild(save: SaveV1, id: string): CanBuild {
   return { ok: true, reason: "", free, cost };
 }
 export type BuildResult =
-  | { ok: true; item: Item; paid: number; usedToken: boolean; used: string[] }
-  | { ok: false; reason: string };
+  { ok: true; item: Item; paid: number; usedToken: boolean; used: string[] } | { ok: false; reason: string };
 /** pay a fresh build's bill: bananas, then the materials (each movement ledgered); false if the bananas fail */
 function payBuild(save: SaveV1, def: FacilityDef): string[] | null {
   if (def.cost && !debit(save, "build", def.cost, { note: def.id })) return null;
@@ -243,7 +301,8 @@ function payBuild(save: SaveV1, def: FacilityDef): string[] | null {
 /** validate, pay (a token first, otherwise bananas and materials together), then place. Pays exactly once per placed
  *  facility; nothing changes unless all of it can */
 export function build(save: SaveV1, id: string, x: number, z: number, r: number): BuildResult {
-  const def = defOf(id), can = canBuild(save, id);
+  const def = defOf(id),
+    can = canBuild(save, id);
   if (!def || !can.ok) return { ok: false, reason: can.reason };
   const at = checkPlace(save.base, def, x, z, r & 3);
   if (!at.ok) return { ok: false, reason: at.reason };
@@ -289,7 +348,8 @@ export function levelUp(save: SaveV1, id: string): boolean {
 // ---------------------------------------------------------------- moving and packing up
 /** relocate (free, like Duckov's move) */
 export function move(save: SaveV1, uid: number, x: number, z: number, r: number): { ok: boolean; reason: string } {
-  const item = save.base.items.find((i) => i.uid === uid), def = item && defOf(item.def);
+  const item = save.base.items.find((i) => i.uid === uid),
+    def = item && defOf(item.def);
   if (!item || !def) return { ok: false, reason: "Nothing to move" };
   const at = checkPlace(save.base, def, x, z, r & 3, uid);
   if (!at.ok) return at;
@@ -314,7 +374,8 @@ export type Plan = { key: string; name: string; mats: Mats };
 export function pinnedPlan(save: SaveV1): Plan | null {
   const k = save.base.pin;
   if (!k) return null;
-  const lv = k.startsWith("lv:"), def = defOf(lv ? k.slice(3) : k);
+  const lv = k.startsWith("lv:"),
+    def = defOf(lv ? k.slice(3) : k);
   if (!def) return null;
   if (!lv) return builtCount(save.base, def.id) < def.maxCount ? { key: k, name: def.name, mats: def.mats } : null;
   const n = nextLevel(save, def.id);
@@ -335,11 +396,13 @@ export function stashCapacity(save: SaveV1) {
 export const stashUsed = (save: SaveV1) => save.reserved.length + save.locker.length;
 export const powered = (save: SaveV1) => has(save, "generator");
 /** the workbench's repair price factor by level */
-export const repairFactor = (save: SaveV1) => has(save, "bench") ? REPAIR_FACTOR[levelOf(save, "bench") - 1] ?? 1 : 1;
+export const repairFactor = (save: SaveV1) =>
+  has(save, "bench") ? (REPAIR_FACTOR[levelOf(save, "bench") - 1] ?? 1) : 1;
 
 /** the recipes a station shows at its level (a levelled-up recipe replaces the one it improves) */
 export function recipesAt(save: SaveV1, at: FacilityId) {
-  const lv = levelOf(save, at), list = RECIPES.filter((r) => r.at === at && (r.lv ?? 1) <= lv);
+  const lv = levelOf(save, at),
+    list = RECIPES.filter((r) => r.at === at && (r.lv ?? 1) <= lv);
   return list.filter((r) => !list.some((q) => q.replaces === r.id));
 }
 export function canCraft(save: SaveV1, r: Recipe): { ok: boolean; reason: string } {
@@ -380,11 +443,12 @@ export function legacyBase(): BaseLayout {
   return b;
 }
 const record = (v: unknown): Record<string, unknown> =>
-  v !== null && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : {};
+  v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
 /** the people an old layout had built a station for (the Fence's window, Sal's desk, the radio desk): they become
  *  arrivals already seen (PROGRESSION.md section 6) */
 export function legacyArrivals(value: unknown): AlcoveId[] {
-  const raw = record(value), ids = new Set<string>();
+  const raw = record(value),
+    ids = new Set<string>();
   for (const it of Array.isArray(raw.items) ? raw.items : []) {
     const d = record(it).def;
     if (typeof d === "string") ids.add(d);
@@ -397,7 +461,8 @@ const int = (v: unknown, lo: number, hi: number): number | null =>
 /** paid levels, kept within each facility's range */
 function sanitizeLevels(value: unknown, out: BaseLayout) {
   for (const [id, n] of Object.entries(record(value))) {
-    const d = defOf(id), c = d ? int(n, 2, 1 + (d.levels?.length ?? 0)) : null;
+    const d = defOf(id),
+      c = d ? int(n, 2, 1 + (d.levels?.length ?? 0)) : null;
     if (c) out.levels![id] = c;
   }
 }
@@ -406,7 +471,8 @@ const validPin = (v: unknown) => typeof v === "string" && !!defOf(v.startsWith("
  *  now: legacyArrivals); anything that no longer fits (overlap, an alcove, out of bounds, over its cap) goes back into
  *  storage as a token, so a bad layout can never lose a paid-for facility. */
 export function sanitizeBase(value: unknown): BaseLayout {
-  const raw = record(value), out = emptyBase();
+  const raw = record(value),
+    out = emptyBase();
   for (const [id, n] of Object.entries(record(raw.tokens))) {
     const c = int(n, 1, 99);
     if (defOf(id) && c) out.tokens[id] = c;
@@ -416,9 +482,12 @@ export function sanitizeBase(value: unknown): BaseLayout {
   const uids = new Set<number>();
   let next = int(raw.next, 1, 1e9) ?? 1;
   for (const it of Array.isArray(raw.items) ? raw.items : []) {
-    const o = record(it), def = typeof o.def === "string" ? defOf(o.def) : undefined;
+    const o = record(it),
+      def = typeof o.def === "string" ? defOf(o.def) : undefined;
     if (!def) continue;
-    const x = int(o.x, AREA.minX, AREA.maxX), z = int(o.z, AREA.minZ, AREA.maxZ), r = int(o.r, 0, 3);
+    const x = int(o.x, AREA.minX, AREA.maxX),
+      z = int(o.z, AREA.minZ, AREA.maxZ),
+      r = int(o.r, 0, 3);
     let uid = int(o.uid, 1, 1e9);
     if (uid === null || uids.has(uid)) uid = null;
     const placed = x !== null && z !== null && r !== null;

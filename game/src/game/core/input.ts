@@ -10,13 +10,26 @@ import { PadReader, buttonIndex, type Stick } from "./gamepad";
 import { prefs } from "./prefs";
 
 export type Intent = {
-  move: { x: number; z: number };          // camera-relative stick, |v| <= 1
+  move: { x: number; z: number }; // camera-relative stick, |v| <= 1
   aimNdc: { x: number; y: number } | null; // mouse (or the stick's aim point) in NDC, null in keyboard mode
   /** the right stick after its dead zone (screen axes, y down), when the controller is the device in use */
   aimStick: Stick | null;
-  fire: boolean; firePressed: boolean; ads: boolean; sprint: boolean; melee: boolean; roll: boolean;
-  interact: boolean; interactHeld: boolean; map: boolean; inv: boolean; mini: boolean;
-  reload: boolean; heal: boolean; swap1: boolean; swap2: boolean; esc: boolean;
+  fire: boolean;
+  firePressed: boolean;
+  ads: boolean;
+  sprint: boolean;
+  melee: boolean;
+  roll: boolean;
+  interact: boolean;
+  interactHeld: boolean;
+  map: boolean;
+  inv: boolean;
+  mini: boolean;
+  reload: boolean;
+  heal: boolean;
+  swap1: boolean;
+  swap2: boolean;
+  esc: boolean;
   /** mouse wheel steps (or Switch gun presses) this frame: +1 = next gun (combat/arsenal.ts cycleGun) */
   wheel: number;
   /** a quick slot pressed this step (0-5 = slots 3-8), else -1 */
@@ -28,19 +41,28 @@ export type Intent = {
 };
 /** menu navigation from the controller, edges with key-repeat (the pause screen; focus everywhere is phase 3) */
 export type PadNav = {
-  up: boolean; down: boolean; left: boolean; right: boolean; confirm: boolean; back: boolean; menu: boolean;
+  up: boolean;
+  down: boolean;
+  left: boolean;
+  right: boolean;
+  confirm: boolean;
+  back: boolean;
+  menu: boolean;
   /** the bumpers: the previous and next tab */
-  prevTab: boolean; nextTab: boolean;
+  prevTab: boolean;
+  nextTab: boolean;
   /** Y: a screen's second action (the loot screen's Take all, the pack's Sort) */
   alt: boolean;
   /** X: pick an item up to move it (the loot screen) */
   move: boolean;
   /** LT and RT: an item's second action and Drop (the loot screen) */
-  second: boolean; drop: boolean;
+  second: boolean;
+  drop: boolean;
 };
 
 const QUICK = ["q3", "q4", "q5", "q6", "q7", "q8"];
-const NAV_DELAY = 0.35, NAV_REPEAT = 0.12;
+const NAV_DELAY = 0.35,
+  NAV_REPEAT = 0.12;
 /** pixels of mouse travel in one move that count as "the player picked up the mouse" */
 const MOUSE_WAKE = 6;
 
@@ -52,8 +74,19 @@ export class Input {
   kbMode = false;
   pad = new PadReader();
   nav: PadNav = {
-    up: false, down: false, left: false, right: false, confirm: false, back: false, menu: false,
-    prevTab: false, nextTab: false, alt: false, move: false, second: false, drop: false,
+    up: false,
+    down: false,
+    left: false,
+    right: false,
+    confirm: false,
+    back: false,
+    menu: false,
+    prevTab: false,
+    nextTab: false,
+    alt: false,
+    move: false,
+    second: false,
+    drop: false,
   };
   /** while set (Settings > Controls is listening), the next key, mouse button or pad button goes here, not the game.
    *  Return false to let the event through (a click on another key button picks that key instead). Esc is never
@@ -85,20 +118,28 @@ export class Input {
       }
     });
     el.addEventListener("mousedown", (e) => this.button(e, true));
-    addEventListener("mousedown", (e) => {
-      if (this.capture && e.target !== el) this.button(e, true);
-    }, true);
+    addEventListener(
+      "mousedown",
+      (e) => {
+        if (this.capture && e.target !== el) this.button(e, true);
+      },
+      true,
+    );
     addEventListener("mouseup", (e) => this.button(e, false));
     el.addEventListener("contextmenu", (e) => e.preventDefault());
     // the wheel cycles guns (Duckov's ScrollWheelBehaviour "Weapon" option): one step per notch, a trackpad's stream
     // of small deltas adds up to a step, and steps are at least 0.12 s apart so a fling doesn't spin through both guns
-    el.addEventListener("wheel", (e) => {
-      this.wheelAcc += e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
-    }, { passive: true });
+    el.addEventListener(
+      "wheel",
+      (e) => {
+        this.wheelAcc += e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+      },
+      { passive: true },
+    );
   }
   private key(e: KeyboardEvent, isDown: boolean) {
     const t = e.target as HTMLElement | null;
-    if (t && (t.tagName === "INPUT" && (t as HTMLInputElement).type === "text" || t.tagName === "TEXTAREA")) return;
+    if (t && ((t.tagName === "INPUT" && (t as HTMLInputElement).type === "text") || t.tagName === "TEXTAREA")) return;
     if (isDown && this.capture && e.code !== "Escape") {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -182,12 +223,25 @@ export class Input {
       move: { x, z },
       aimNdc: this.usingMouse ? { x: this.mouse.x, y: this.mouse.y } : null,
       aimStick: usingPad ? this.stick : null,
-      fire: this.held("fire"), firePressed: this.hit("fire"),
-      ads: this.held("aim"), sprint: this.held("sprint") || this.sprintLatch,
-      melee: this.hit("melee"), roll: this.hit("dash"), interact: this.hit("use"), interactHeld: this.held("use"),
-      reload: this.hit("reload"), heal: this.hit("heal"), map: this.hit("map"), inv: this.hit("pack"),
-      mini: this.hit("mini"), swap1: this.hit("gun1"), swap2: this.hit("gun2"), esc: this.hit("menu"),
-      wheel: this.hit("swap") ? 1 : 0, quick, cancel: this.hit("cancel"),
+      fire: this.held("fire"),
+      firePressed: this.hit("fire"),
+      ads: this.held("aim"),
+      sprint: this.held("sprint") || this.sprintLatch,
+      melee: this.hit("melee"),
+      roll: this.hit("dash"),
+      interact: this.hit("use"),
+      interactHeld: this.held("use"),
+      reload: this.hit("reload"),
+      heal: this.hit("heal"),
+      map: this.hit("map"),
+      inv: this.hit("pack"),
+      mini: this.hit("mini"),
+      swap1: this.hit("gun1"),
+      swap2: this.hit("gun2"),
+      esc: this.hit("menu"),
+      wheel: this.hit("swap") ? 1 : 0,
+      quick,
+      cancel: this.hit("cancel"),
       jobs: this.pad.hit(buttonIndex(binding("jobs").pad)),
     };
     if (usingPad) {
@@ -215,9 +269,19 @@ export class Input {
   }
   /** the dpad or the left stick as one-step menu moves with repeat; A confirms, B backs out, Start is the menu */
   private readNav(dt: number) {
-    const p = this.pad, n = this.nav, ls = p.left;
-    const dir = p.held(12) || ls.y < -0.6 ? "up" : p.held(13) || ls.y > 0.6 ? "down"
-      : p.held(14) || ls.x < -0.6 ? "left" : p.held(15) || ls.x > 0.6 ? "right" : "";
+    const p = this.pad,
+      n = this.nav,
+      ls = p.left;
+    const dir =
+      p.held(12) || ls.y < -0.6
+        ? "up"
+        : p.held(13) || ls.y > 0.6
+          ? "down"
+          : p.held(14) || ls.x < -0.6
+            ? "left"
+            : p.held(15) || ls.x > 0.6
+              ? "right"
+              : "";
     n.up = n.down = n.left = n.right = false;
     if (dir && dir !== this.navDir) {
       this.navT = NAV_DELAY;
@@ -244,9 +308,28 @@ export class Input {
     this.pressed.clear();
     this.mouse.clicked = this.mouse.rclicked = false;
     return {
-      move: { x: 0, z: 0 }, aimNdc: null, aimStick: null, fire: false, firePressed: false, ads: false, sprint: false,
-      melee: false, roll: false, interact: false, interactHeld: false, map: false, inv: false, mini: false,
-      reload: false, heal: false, swap1: false, swap2: false, esc: false, wheel: 0, quick: -1, cancel: false,
+      move: { x: 0, z: 0 },
+      aimNdc: null,
+      aimStick: null,
+      fire: false,
+      firePressed: false,
+      ads: false,
+      sprint: false,
+      melee: false,
+      roll: false,
+      interact: false,
+      interactHeld: false,
+      map: false,
+      inv: false,
+      mini: false,
+      reload: false,
+      heal: false,
+      swap1: false,
+      swap2: false,
+      esc: false,
+      wheel: 0,
+      quick: -1,
+      cancel: false,
     };
   }
 }

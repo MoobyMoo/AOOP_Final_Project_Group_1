@@ -1,14 +1,19 @@
-import { rolldown } from 'rolldown';
+import { rolldown } from "rolldown";
 
 let source;
 export async function installFixtureLedger(page) {
   if (!source) {
-    const bundle = await rolldown({ input: 'isolated-fixture', plugins: [{
-      name: 'isolated-fixture',
-      resolveId(id) { if (id === 'isolated-fixture') return id; },
-      load(id) {
-        if (id !== 'isolated-fixture') return;
-        return `
+    const bundle = await rolldown({
+      input: "isolated-fixture",
+      plugins: [
+        {
+          name: "isolated-fixture",
+          resolveId(id) {
+            if (id === "isolated-fixture") return id;
+          },
+          load(id) {
+            if (id !== "isolated-fixture") return;
+            return `
           import { beginRaid } from '${process.cwd()}/src/game/core/settlement.ts';
           import { own, itemType } from '${process.cwd()}/src/game/loot/instances.ts';
           import { gunOf, noRounds } from '${process.cwd()}/src/game/combat/guns.ts';
@@ -30,10 +35,15 @@ export async function installFixtureLedger(page) {
             game.save = beginRaid(save, 'fixture-' + crypto.randomUUID(), game.pack, game.gear);
           }
         `;
-      },
-    }] });
-    try { source = (await bundle.generate({ format: 'iife', name: 'FixtureLedger' })).output[0].code; }
-    finally { await bundle.close(); }
+          },
+        },
+      ],
+    });
+    try {
+      source = (await bundle.generate({ format: "iife", name: "FixtureLedger" })).output[0].code;
+    } finally {
+      await bundle.close();
+    }
   }
   await page.addScriptTag({ content: source });
 }

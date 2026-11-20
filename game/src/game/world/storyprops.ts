@@ -31,26 +31,52 @@ const STORY_PROPS = {
 };
 let BRASS: THREE.Material | null = null;
 /** polished brass: the vault kit's "gloss", under the island's light */
-const brass = () => (BRASS ??= patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.12 }), { rim: 0.4 }));
+const brass = () =>
+  (BRASS ??= patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.12 }), {
+    rim: 0.4,
+  }));
 /** a small prop as its own object: its part nodes, and one mesh per static piece */
 function model(name: string): THREE.Group {
-  const b = K.asset(name), g = b.parts.root as THREE.Group;
-  for (const p of b.pieces) { const m = new THREE.Mesh(p.geo, (p.mat as string) === "gloss" ? brass() : kitMaterial(p.mat as MatId)); m.castShadow = m.receiveShadow = true; g.add(m); }
+  const b = K.asset(name),
+    g = b.parts.root as THREE.Group;
+  for (const p of b.pieces) {
+    const m = new THREE.Mesh(p.geo, (p.mat as string) === "gloss" ? brass() : kitMaterial(p.mat as MatId));
+    m.castShadow = m.receiveShadow = true;
+    g.add(m);
+  }
   return g;
 }
 export function buildStoryProps(scene: THREE.Scene) {
   try {
-    const hatch = placedParts.get("hatch")?.root, plate = model("story_brass_plate");
-    plate.position.set(POI.hatch.x, hatch?.position.y ?? groundHeight(POI.hatch.x, POI.hatch.z) - 0.04, POI.hatch.z + STORY_PROPS.plate.dz); scene.add(plate);
-    const q = STORY_PROPS.paperweight, house = PLACED.find((p) => p.id === q.house);
+    const hatch = placedParts.get("hatch")?.root,
+      plate = model("story_brass_plate");
+    plate.position.set(
+      POI.hatch.x,
+      hatch?.position.y ?? groundHeight(POI.hatch.x, POI.hatch.z) - 0.04,
+      POI.hatch.z + STORY_PROPS.plate.dz,
+    );
+    scene.add(plate);
+    const q = STORY_PROPS.paperweight,
+      house = PLACED.find((p) => p.id === q.house);
     if (house) {
-      const [x, z] = toWorld(house, q.x, q.z), y = houses.find((h) => h.id === q.house)?.y ?? groundHeight(house.x, house.z) - 0.05, pw = model("story_paperweight");
-      pw.position.set(x, y + q.up, z); pw.rotation.y = (house.yaw ?? 0) + q.yaw; scene.add(pw);
+      const [x, z] = toWorld(house, q.x, q.z),
+        y = houses.find((h) => h.id === q.house)?.y ?? groundHeight(house.x, house.z) - 0.05,
+        pw = model("story_paperweight");
+      pw.position.set(x, y + q.up, z);
+      pw.rotation.y = (house.yaw ?? 0) + q.yaw;
+      scene.add(pw);
     }
     // the landmark is scenery like any other: into the chunk store, so it takes the world's light, haze and see-through
-    const f = STORY_PROPS.ferris, bb = STORY_PROPS.billboard;
+    const f = STORY_PROPS.ferris,
+      bb = STORY_PROPS.billboard;
     addPieces(K.asset("landmark_ferris").pieces, f.x, f.z, f.yaw, 1, f.y);
-    const board = K.asset("landmark_billboard"); addPieces(board.pieces, bb.x, bb.z, bb.yaw, 1, bb.y);
-    board.parts.root.position.set(bb.x, bb.y, bb.z); board.parts.root.rotation.y = bb.yaw; if (board.parts.billboard_label) board.parts.billboard_label.visible = false; scene.add(board.parts.root);
-  } catch (e) { console.warn("story props: story kit missing", e); }
+    const board = K.asset("landmark_billboard");
+    addPieces(board.pieces, bb.x, bb.z, bb.yaw, 1, bb.y);
+    board.parts.root.position.set(bb.x, bb.y, bb.z);
+    board.parts.root.rotation.y = bb.yaw;
+    if (board.parts.billboard_label) board.parts.billboard_label.visible = false;
+    scene.add(board.parts.root);
+  } catch (e) {
+    console.warn("story props: story kit missing", e);
+  }
 }

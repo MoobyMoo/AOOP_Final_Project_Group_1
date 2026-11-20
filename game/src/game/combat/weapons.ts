@@ -7,7 +7,11 @@ import { FOODS } from "../core/survival-data";
 import { GUNS, type ReloadMode } from "./guns";
 
 export const PLAYER = {
-  hp: 100, speed: 4.6, sprint: 6.6, radius: 0.45, iframesHurt: 0.35,
+  hp: 100,
+  speed: 4.6,
+  sprint: 6.6,
+  radius: 0.45,
+  iframesHurt: 0.35,
   stamina: { max: 100, sprintDrain: 7, recover: 20, delay: 1.5, sprintStart: 20, roll: 10, melee: 8, pain: 5 },
   pain: { time: 0.5, slow: 0.3 },
   /** ROLL CONTRACT: 0.34 s, protects from every enemy damage source (melee swipe, slam ring, charge, boomerang,
@@ -18,7 +22,8 @@ export const PLAYER = {
   /** weight states (ratio = carried / maxWeight): light <= 0.25 +15%, normal, heavy > 0.75 -40% + louder steps,
    *  overweight > 1 -70% (a crawl, never a freeze: rule 17). Pack slots still cap the count. */
   // maxWeight 45 = Duckov; Kingpin interval 0.2 = slowest Duckov pistol (heavy .45); noise 20 = Duckov pistol band (BALANCE_RANGES top 10, lead 11-15)
-  maxWeight: 45, weight: { light: 0.25, heavy: 0.75, lightBonus: 0.15, heavySlow: 0.4, overSlow: 0.7 },
+  maxWeight: 45,
+  weight: { light: 0.25, heavy: 0.75, lightBonus: 0.15, heavySlow: 0.4, overSlow: 0.7 },
 };
 /** CANCEL RULE (G1.5 row 20, POLISH_FINDINGS 12 on Duckov's CA_Reload priorities): a dash cancels a reload, and so do
  *  the briefcase swing (a weapon swap) and using a heal; you can walk and run while reloading, and ordinary hits never
@@ -59,7 +64,14 @@ export const KINGPIN = Object.assign(GUNS.kingpin45, {
 export const KINGPIN_HANDLING = GUNS.kingpin45.h;
 import type { GunSound } from "../core/audio";
 /** a gun as the reload loop sees it */
-export type GunDef = { mag: number; reload: number; reloadMode: ReloadMode; perRound: number; autoReload: boolean; /** the class's reload and dry sounds */ sound: GunSound };
+export type GunDef = {
+  mag: number;
+  reload: number;
+  reloadMode: ReloadMode;
+  perRound: number;
+  autoReload: boolean;
+  /** the class's reload and dry sounds */ sound: GunSound;
+};
 /** the head target: a sphere this big (world units at rig scale 1) around the middle of the head (Duckov: 0.42) */
 export const HEAD = { radius: 0.42 };
 /** gear crit-damage bonus on top of the gun's multiplier (gearStats starts critDmg at 1.5) */
@@ -75,14 +87,15 @@ export const ENEMY = {
 };
 export function aimRang(targetX: number, targetZ: number, out: number) {
   const distance = Math.hypot(targetX, targetZ);
-  let lower = 0, upper = Math.min(distance, out);
+  let lower = 0,
+    upper = Math.min(distance, out);
   for (let iteration = 0; iteration < 12; iteration++) {
     const travel = (lower + upper) / 2;
-    if (Math.hypot(travel, Math.sin(travel / out * Math.PI) * 1.6) < distance) lower = travel;
+    if (Math.hypot(travel, Math.sin((travel / out) * Math.PI) * 1.6) < distance) lower = travel;
     else upper = travel;
   }
   const travel = (lower + upper) / 2;
-  const angle = Math.atan2(targetZ, targetX) - Math.atan2(Math.sin(travel / out * Math.PI) * 1.6, travel);
+  const angle = Math.atan2(targetZ, targetX) - Math.atan2(Math.sin((travel / out) * Math.PI) * 1.6, travel);
   return { x: Math.cos(angle), z: Math.sin(angle), travel };
 }
 /** healing items: heal value + use time (Drug.cs / CA_UseItem.cs mechanism); uses > 1 = a multi-use kit */
@@ -90,11 +103,20 @@ export const HEALS: Record<string, { heal: number; time: number; uses?: number; 
   bandage: { heal: 15, time: 1.0, slow: 0.5 },
   smoothie: { heal: 40, time: 2.4, slow: 0.6 },
   firstaid: { heal: 25, time: 1.6, uses: 3, slow: 0.5 },
-  ...Object.fromEntries(Object.entries(FOODS)
-    .filter(([id]) => id !== "smoothie")
-    .map(([id, food]) => [id, { ...food, heal: 0 }])),
+  ...Object.fromEntries(
+    Object.entries(FOODS)
+      .filter(([id]) => id !== "smoothie")
+      .map(([id, food]) => [id, { ...food, heal: 0 }]),
+  ),
 };
 /** armor from wearables (helmets), Duckov formula: damage x 2 / (max(0, armor - pen) + 2) */
 export const armorMult = (armor: number, pen = 0) => (armor > 0 ? 2 / (Math.max(0, armor - pen) + 2) : 1);
 /** feedback channels kept separate (rule 8): flash, sound, camera kick, knockback; hit-stop only on melee kills + the stun */
-export const FEEL = { flash: 0.09, shotKick: 0.09, killKick: 0.25, hurtTrauma: 0.5, hitStopKill: 0.05, hitStopStun: 0.08 };
+export const FEEL = {
+  flash: 0.09,
+  shotKick: 0.09,
+  killKick: 0.25,
+  hurtTrauma: 0.5,
+  hitStopKill: 0.05,
+  hitStopStun: 0.08,
+};

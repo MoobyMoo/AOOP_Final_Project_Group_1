@@ -308,7 +308,9 @@ async function gate12Landmarks() {
       const at = objects.filter((o) => o[2] === l.piece).map((o) => C.dist([o[0], o[1]], [l.x, l.z]));
       const d = at.length ? Math.min(...at) : Infinity;
       if (d <= PLACED_U) ok++;
-      rows.push(`${l.id}: ${l.piece} ${Number.isFinite(d) ? `stands ${d.toFixed(2)} u from its ledger point` : "is not placed"}`);
+      rows.push(
+        `${l.id}: ${l.piece} ${Number.isFinite(d) ? `stands ${d.toFixed(2)} u from its ledger point` : "is not placed"}`,
+      );
     }
     for (const a of l.approaches) {
       n++;
@@ -511,14 +513,14 @@ function heatMap(F, seen, od, leaks) {
     .map(
       ([x, z]) =>
         `<circle cx="${((x - F.x0) / F.cell).toFixed(1)}" cy="${((z - F.z0) / F.cell).toFixed(1)}" r="6" ` +
-          `fill="none" stroke="#ff0" stroke-width="2"/>`,
+        `fill="none" stroke="#ff0" stroke-width="2"/>`,
     );
   spawnSync("magick", [ppm, `${C.out}/leak_heatmap_base.png`]);
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${F.w} ` +
-      `${F.h}" width="${F.w * 2}" height="${F.h * 2}">` +
+    `${F.h}" width="${F.w * 2}" height="${F.h * 2}">` +
     `<image href="leak_heatmap_base.png" width="${F.w}" height="${F.h}" ` +
-      `style="image-rendering:pixelated"/>${marks.join("")}</svg>`;
+    `style="image-rendering:pixelated"/>${marks.join("")}</svg>`;
   writeFileSync(`${C.out}/leak_heatmap.svg`, svg);
 }
 async function gateLeak() {
@@ -671,7 +673,7 @@ async function gateCorridors() {
   const rows = Object.entries(by).map(
     ([k, ws]) =>
       `${k}: p10 ${C.pct(ws, 0.1).toFixed(1)}, median ${C.median(ws).toFixed(1)}, p90 ` +
-        `${C.pct(ws, 0.9).toFixed(1)} u (n ${ws.length})`,
+      `${C.pct(ws, 0.9).toFixed(1)} u (n ${ws.length})`,
   );
   C.gate(
     "N2",
@@ -860,7 +862,7 @@ async function gateRealInput() {
     rows.push(
       `${what} (${x}, ${z}) pushing ${keys.join("+")}: reached ${closest.toFixed(2)} u from the edge, deepest ` +
         `${deepest.toFixed(2)}, ended at (${px.toFixed(1)}, ${pz.toFixed(1)}): ` +
-          `${held ? "held at the edge" : deepest <= -0.8 ? "ENTERED the forest" : "never reached the edge"}`,
+        `${held ? "held at the edge" : deepest <= -0.8 ? "ENTERED the forest" : "never reached the edge"}`,
     );
   }
   C.gate(

@@ -14,7 +14,15 @@ import { sfx } from "../core/audio";
 import { claimLabel, newLabelBox, placeLabel, releaseLabel, type LabelBox } from "../ui/labelstack";
 
 export type HitKind = "hit" | "crit" | "kill" | "critKill";
-const LIFE = 0.9, POP = 0.15, FADE = 0.45, SPEED = 6, GRAV = -10, POP0 = 1.87, CRIT_SIZE = 1.2, BASE_PX = 21, N = 24;
+const LIFE = 0.9,
+  POP = 0.15,
+  FADE = 0.45,
+  SPEED = 6,
+  GRAV = -10,
+  POP0 = 1.87,
+  CRIT_SIZE = 1.2,
+  BASE_PX = 21,
+  N = 24;
 
 const CSS = `
 .dmgnum{position:fixed;left:0;top:0;pointer-events:none;z-index:6;font:800 ${BASE_PX}px/1 var(--body,"Nunito"),system-ui,sans-serif;color:#fff8ec;
@@ -35,13 +43,25 @@ const CSS = `
 .hitmark.critKill i{background:#ff6b57;height:11px;width:4px}.hitmark.critKill b{display:block}.hitmark.critKill u{display:block}
 `;
 type Num = {
-  el: HTMLDivElement; t: number; p: THREE.Vector3; v: THREE.Vector3; size: number; live: boolean; box: LabelBox;
+  el: HTMLDivElement;
+  t: number;
+  p: THREE.Vector3;
+  v: THREE.Vector3;
+  size: number;
+  live: boolean;
+  box: LabelBox;
   digits: number;
 };
 /** the drawn size of a number at rest (ui/v6.css: Lilita One 26 px, crits 30 px, a 6 px ink stroke), for stacking */
-const NUM_PX = 26, CRIT_PX = 30, GLYPH_W = 0.62, STROKE = 8;
+const NUM_PX = 26,
+  CRIT_PX = 30,
+  GLYPH_W = 0.62,
+  STROKE = 8;
 const nums: Num[] = [];
-let mark: HTMLDivElement | null = null, markKind: HitKind = "hit", built = false, ring = 0;
+let mark: HTMLDivElement | null = null,
+  markKind: HitKind = "hit",
+  built = false,
+  ring = 0;
 const proj = new THREE.Vector3();
 const DUR: Record<HitKind, number> = { hit: 0.18, crit: 0.24, kill: 0.36, critKill: 0.46 };
 /** the hit-confirm sound per marker (names the lead fills with samples) */
@@ -49,36 +69,70 @@ const SOUND = { hit: "hit", crit: "hitCrit", kill: "kill", critKill: "killCrit" 
 const SCALE: Record<HitKind, number> = { hit: 1, crit: 1.25, kill: 1.35, critKill: 1.6 };
 
 function build() {
-  if (built) return; built = true;
-  const st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st);
+  if (built) return;
+  built = true;
+  const st = document.createElement("style");
+  st.textContent = CSS;
+  document.head.appendChild(st);
   for (let i = 0; i < N; i++) {
-    const el = document.createElement("div"); el.className = "dmgnum"; el.appendChild(document.createElement("b")); document.body.appendChild(el);
+    const el = document.createElement("div");
+    el.className = "dmgnum";
+    el.appendChild(document.createElement("b"));
+    document.body.appendChild(el);
     nums.push({
-      el, t: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), size: 1, live: false, box: newLabelBox(), digits: 1,
+      el,
+      t: 0,
+      p: new THREE.Vector3(),
+      v: new THREE.Vector3(),
+      size: 1,
+      live: false,
+      box: newLabelBox(),
+      digits: 1,
     });
   }
-  mark = document.createElement("div"); mark.className = "hitmark"; mark.innerHTML = "<i></i><i></i><i></i><i></i><b></b><u></u>"; document.body.appendChild(mark);
+  mark = document.createElement("div");
+  mark.className = "hitmark";
+  mark.innerHTML = "<i></i><i></i><i></i><i></i><b></b><u></u>";
+  document.body.appendChild(mark);
 }
 
 /** a damage number at a hit point (world); crit numbers are 1.2x and gold on a starburst */
 export function damageNumber(n: number, at: THREE.Vector3, crit: boolean) {
   build();
-  let k = nums.find((q) => !q.live); if (!k) { k = nums[ring]; ring = (ring + 1) % N; } // full: reuse the oldest-ish
-  k.live = true; k.t = 0; k.size = crit ? CRIT_SIZE : 1; k.p.copy(at); k.p.y += 2;
-  const ax = (G.rng() - 0.5) * 2 * 10 * Math.PI / 180, az = (G.rng() - 0.5) * 2 * 10 * Math.PI / 180; // +-10 deg in X and Z
+  let k = nums.find((q) => !q.live);
+  if (!k) {
+    k = nums[ring];
+    ring = (ring + 1) % N;
+  } // full: reuse the oldest-ish
+  k.live = true;
+  k.t = 0;
+  k.size = crit ? CRIT_SIZE : 1;
+  k.p.copy(at);
+  k.p.y += 2;
+  const ax = ((G.rng() - 0.5) * 2 * 10 * Math.PI) / 180,
+    az = ((G.rng() - 0.5) * 2 * 10 * Math.PI) / 180; // +-10 deg in X and Z
   k.v.set(Math.sin(az) * SPEED, Math.cos(ax) * Math.cos(az) * SPEED, Math.sin(ax) * SPEED);
-  k.el.className = crit ? "dmgnum crit" : "dmgnum"; (k.el.firstChild as HTMLElement).textContent = String(n); k.el.style.display = "block";
+  k.el.className = crit ? "dmgnum crit" : "dmgnum";
+  (k.el.firstChild as HTMLElement).textContent = String(n);
+  k.el.style.display = "block";
   k.digits = String(n).length;
   proj.copy(k.p).project(G.stage.camera);
   const px = crit ? CRIT_PX : NUM_PX;
-  claimLabel(k.box, (proj.x * 0.5 + 0.5) * innerWidth, (-proj.y * 0.5 + 0.5) * innerHeight,
-    k.digits * px * GLYPH_W + STROKE, px + STROKE);
+  claimLabel(
+    k.box,
+    (proj.x * 0.5 + 0.5) * innerWidth,
+    (-proj.y * 0.5 + 0.5) * innerHeight,
+    k.digits * px * GLYPH_W + STROKE,
+    px + STROKE,
+  );
   place(k, 0);
 }
 function place(k: Num, dt: number) {
   proj.copy(k.p).project(G.stage.camera);
-  const x = (proj.x * 0.5 + 0.5) * innerWidth, y = placeLabel(k.box, x, (-proj.y * 0.5 + 0.5) * innerHeight, dt);
-  const pop = k.t < POP ? POP0 + (1 - POP0) * (k.t / POP) : 1, a = k.t <= LIFE - FADE ? 1 : Math.max(0, (LIFE - k.t) / FADE);
+  const x = (proj.x * 0.5 + 0.5) * innerWidth,
+    y = placeLabel(k.box, x, (-proj.y * 0.5 + 0.5) * innerHeight, dt);
+  const pop = k.t < POP ? POP0 + (1 - POP0) * (k.t / POP) : 1,
+    a = k.t <= LIFE - FADE ? 1 : Math.max(0, (LIFE - k.t) / FADE);
   k.el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) translate(-50%,-50%) scale(${(pop * k.size).toFixed(3)})`;
   k.el.style.opacity = a.toFixed(3);
 }
@@ -90,18 +144,30 @@ export function hitMarker(kind: HitKind, at = G.aimPoint, armoured = false) {
   sfx(armoured && (kind === "hit" || kind === "crit") ? "hitArmour" : SOUND[kind]);
   const isKill = kind === "kill" || kind === "critKill";
   if (!isKill && markT < DUR[markKind] && (markKind === "kill" || markKind === "critKill")) return;
-  markKind = kind; markT = 0; markAt = at; mark!.className = "hitmark " + kind;
+  markKind = kind;
+  markT = 0;
+  markAt = at;
+  mark!.className = "hitmark " + kind;
   placeMark();
 }
-let markAt = G.aimPoint, markT = 9;
+let markAt = G.aimPoint,
+  markT = 9;
 /** the marker on the game clock (so ?ts= slow motion slows it too): a 20 ms crossfade in, hold, then fade and grow */
 function placeMark() {
   if (!mark) return;
-  const d = DUR[markKind], k = markT / d, s = SCALE[markKind];
-  if (k >= 1) { if (mark.style.opacity !== "0") mark.style.opacity = "0"; return; }
+  const d = DUR[markKind],
+    k = markT / d,
+    s = SCALE[markKind];
+  if (k >= 1) {
+    if (mark.style.opacity !== "0") mark.style.opacity = "0";
+    return;
+  }
   proj.copy(markAt).project(G.stage.camera);
-  const x = (proj.x * 0.5 + 0.5) * innerWidth, y = (-proj.y * 0.5 + 0.5) * innerHeight, inK = Math.min(1, markT / 0.02);
-  const a = k < 0.55 ? inK : 1 - (k - 0.55) / 0.45, sc = markT < 0.02 ? s * (1.5 - 0.5 * inK) : s * (1 + 0.12 * Math.max(0, (k - 0.1) / 0.9));
+  const x = (proj.x * 0.5 + 0.5) * innerWidth,
+    y = (-proj.y * 0.5 + 0.5) * innerHeight,
+    inK = Math.min(1, markT / 0.02);
+  const a = k < 0.55 ? inK : 1 - (k - 0.55) / 0.45,
+    sc = markT < 0.02 ? s * (1.5 - 0.5 * inK) : s * (1 + 0.12 * Math.max(0, (k - 0.1) / 0.9));
   mark.style.opacity = a.toFixed(3);
   mark.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) scale(${sc.toFixed(3)})`;
 }
@@ -111,10 +177,21 @@ export function updateFeedback(dt: number) {
   if (!built) return;
   for (const k of nums) {
     if (!k.live) continue;
-    k.t += dt; if (k.t >= LIFE) { k.live = false; k.el.style.display = "none"; releaseLabel(k.box); continue; }
-    k.v.y += GRAV * dt; k.p.addScaledVector(k.v, dt); place(k, dt);
+    k.t += dt;
+    if (k.t >= LIFE) {
+      k.live = false;
+      k.el.style.display = "none";
+      releaseLabel(k.box);
+      continue;
+    }
+    k.v.y += GRAV * dt;
+    k.p.addScaledVector(k.v, dt);
+    place(k, dt);
   }
-  if (markT < 2) { markT += dt; placeMark(); }
+  if (markT < 2) {
+    markT += dt;
+    placeMark();
+  }
 }
 /** raid end / scene change: hide everything */
 export function clearFeedback() {

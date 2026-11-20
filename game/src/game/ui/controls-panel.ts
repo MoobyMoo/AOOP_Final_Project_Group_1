@@ -8,7 +8,16 @@ import { G } from "../core/state";
 import { sfx } from "../core/audio";
 import { ACTIONS, type ActionDef, type Group } from "../core/bindings-data";
 import {
-  actionDef, binding, conflictFor, glyphs, isDefault, resetBinds, setBind, swapBind, type Conflict, type Slot,
+  actionDef,
+  binding,
+  conflictFor,
+  glyphs,
+  isDefault,
+  resetBinds,
+  setBind,
+  swapBind,
+  type Conflict,
+  type Slot,
 } from "../core/bindings";
 import { PAD_DEFAULTS, prefs, savePrefs } from "../core/prefs";
 import { keyInner, keyName, padCap, padName } from "./glyphs";
@@ -46,7 +55,8 @@ function capInner(code: string | null): [string, string] {
   return ["", keyInner(code)];
 }
 function capBtn(d: ActionDef, slot: Slot) {
-  const code = binding(d.id)[slot], what = `${d.label}, ${slot === "alt" ? "alternate" : "key"}`;
+  const code = binding(d.id)[slot],
+    what = `${d.label}, ${slot === "alt" ? "alternate" : "key"}`;
   const listen = st.act === d.id && st.slot === slot && !st.conflict;
   const chg = isDefault(d.id, slot) ? "" : " chg";
   if (d.lock) {
@@ -55,20 +65,26 @@ function capBtn(d: ActionDef, slot: Slot) {
   }
   if (listen) {
     const ask = st.tab === "pad" ? "Press a button" : "Press a key";
-    return `<button type="button" class="kb listen" data-rebind="${d.id}" data-slot="${slot}" ` +
-      `aria-label="${what}: ${ask}">${ask}</button>`;
+    return (
+      `<button type="button" class="kb listen" data-rebind="${d.id}" data-slot="${slot}" ` +
+      `aria-label="${what}: ${ask}">${ask}</button>`
+    );
   }
   const [cls, inner] = capInner(code);
   const label = code ? codeName(code) : "not set";
-  return `<button type="button" class="kb ${cls}${chg}" data-rebind="${d.id}" data-slot="${slot}" ` +
+  return (
+    `<button type="button" class="kb ${cls}${chg}" data-rebind="${d.id}" data-slot="${slot}" ` +
     `aria-label="${what}: ${label}">` +
-    `${inner}</button>`;
+    `${inner}</button>`
+  );
 }
 function row(d: ActionDef) {
   const c = st.conflict && st.act === d.id ? st.conflict : null;
-  const conf = c ? `<div class="conf" role="alert"><span>${codeName(c.code)} is already ${actionDef(c.id)!.label}.` +
-    `</span><button type="button" class="pri" data-swap>Swap keys</button>` +
-    `<button type="button" class="sec" data-cancel>Cancel</button></div>` : "";
+  const conf = c
+    ? `<div class="conf" role="alert"><span>${codeName(c.code)} is already ${actionDef(c.id)!.label}.` +
+      `</span><button type="button" class="pri" data-swap>Swap keys</button>` +
+      `<button type="button" class="sec" data-cancel>Cancel</button></div>`
+    : "";
   const alt = noAlt(d) ? "<span></span>" : capBtn(d, "alt");
   const slots = st.tab === "pad" ? capBtn(d, "pad") : `${capBtn(d, "key")}${alt}`;
   return `<div class="krow${st.tab === "pad" ? " one" : ""}"><b>${d.label}</b>${slots}${conf}</div>`;
@@ -80,29 +96,40 @@ function group(name: Group) {
 }
 function slider(k: "deadL" | "deadR" | "aimSens", label: string, min: number, max: number, step: number) {
   const v = Math.round(prefs.stick[k] * 100);
-  return `<label class="srow"><b>${label}</b>` +
+  return (
+    `<label class="srow"><b>${label}</b>` +
     `<input type="range" min="${min}" max="${max}" step="${step}" value="${v}" ` +
-    `data-stick="${k}" aria-label="${label}"><span class="num" data-sv="${k}">${v}%</span></label>`;
+    `data-stick="${k}" aria-label="${label}"><span class="num" data-sv="${k}">${v}%</span></label>`
+  );
 }
 function stickBlock() {
   const on = prefs.stick.assist;
-  return `<div class="grp sticks"><h6>Sticks<small>Saved</small></h6>${slider("deadL", "Move dead zone", 0, 40, 1)}` +
+  return (
+    `<div class="grp sticks"><h6>Sticks<small>Saved</small></h6>${slider("deadL", "Move dead zone", 0, 40, 1)}` +
     `${slider("deadR", "Aim dead zone", 0, 40, 1)}${slider("aimSens", "Aim sensitivity", 50, 200, 5)}` +
     `<div class="srow"><b>Aim assist</b><button type="button" class="tgl" data-assist aria-pressed="${on}">` +
     `${on ? "On" : "Off"}</button></div>` +
-    `<button type="button" class="ghost" data-stick-reset>Reset sticks</button></div>`;
+    `<button type="button" class="ghost" data-stick-reset>Reset sticks</button></div>`
+  );
 }
 function html() {
-  const tabs = (["keys", "pad"] as Tab[]).map((t) => `<button type="button" role="tab" data-ctab="${t}" ` +
-    `aria-selected="${st.tab === t}" ` +
-    `class="${st.tab === t ? "on" : ""}">${t === "keys" ? "Keyboard" : "Controller"}</button>`).join("");
+  const tabs = (["keys", "pad"] as Tab[])
+    .map(
+      (t) =>
+        `<button type="button" role="tab" data-ctab="${t}" ` +
+        `aria-selected="${st.tab === t}" ` +
+        `class="${st.tab === t ? "on" : ""}">${t === "keys" ? "Keyboard" : "Controller"}</button>`,
+    )
+    .join("");
   const column = (c: Group[], i: number) =>
     `<div>${c.map(group).join("")}${st.tab === "pad" && i === 2 ? stickBlock() : ""}</div>`;
   const cols = COLUMNS.map(column).join("");
   const reset = st.tab === "pad" ? "Reset buttons" : "Reset to defaults";
-  return `<div class="ctabs" role="tablist" aria-label="Device">${tabs}</div><div class="cols">${cols}</div>` +
+  return (
+    `<div class="ctabs" role="tablist" aria-label="Device">${tabs}</div><div class="cols">${cols}</div>` +
     `<div class="sfoot"><span class="msg" role="status" aria-live="polite">${st.msg || HINT[st.tab]}</span>` +
-    `<button type="button" data-reset>${reset}</button></div>`;
+    `<button type="button" data-reset>${reset}</button></div>`
+  );
 }
 
 function render(focus?: string) {
@@ -138,7 +165,9 @@ function capture(code: string, target: EventTarget | null) {
   return true;
 }
 function take(code: string) {
-  const id = st.act!, slot = st.slot!, d = actionDef(id)!;
+  const id = st.act!,
+    slot = st.slot!,
+    d = actionDef(id)!;
   stopListening();
   if (binding(id)[slot] === code) {
     st.msg = "No change.";
@@ -163,7 +192,8 @@ function take(code: string) {
 /** Esc (or Start) while listening: nothing changes */
 export function cancelListening() {
   if (!st.act) return false;
-  const id = st.act, slot = st.slot;
+  const id = st.act,
+    slot = st.slot;
   stopListening();
   st.conflict = null;
   st.msg = "No change.";
@@ -171,7 +201,10 @@ export function cancelListening() {
   return true;
 }
 function swap() {
-  const c = st.conflict!, id = st.act!, slot = st.slot!, d = actionDef(id)!;
+  const c = st.conflict!,
+    id = st.act!,
+    slot = st.slot!,
+    d = actionDef(id)!;
   const mine = binding(id)[slot];
   swapBind(id, slot, c.code, c);
   st.msg = `${d.label} is now ${codeName(c.code)}. ${actionDef(c.id)!.label} moved to ${codeName(mine)}.`;
@@ -187,7 +220,10 @@ function wireSticks() {
       prefs.stick[k] = Number(r.value) / 100;
       host!.querySelector(`[data-sv="${k}"]`)!.textContent = `${r.value}%`;
     };
-    r.onchange = () => { savePrefs(); sfx("ui"); };
+    r.onchange = () => {
+      savePrefs();
+      sfx("ui");
+    };
   });
   host!.querySelector<HTMLButtonElement>("[data-assist]")?.addEventListener("click", () => {
     prefs.stick.assist = !prefs.stick.assist;
@@ -205,18 +241,22 @@ function wireSticks() {
 }
 function wire() {
   const h = host!;
-  h.querySelectorAll<HTMLButtonElement>("[data-ctab]").forEach((b) => b.addEventListener("click", () => {
-    stopListening();
-    st.conflict = null;
-    st.msg = "";
-    st.tab = b.dataset.ctab as Tab;
-    render(`[data-ctab="${st.tab}"]`);
-    sfx("ui");
-  }));
-  h.querySelectorAll<HTMLButtonElement>("[data-rebind]").forEach((b) => b.addEventListener("click", () => {
-    if (b.classList.contains("listen")) return;
-    listen(b.dataset.rebind!, b.dataset.slot as Slot);
-  }));
+  h.querySelectorAll<HTMLButtonElement>("[data-ctab]").forEach((b) =>
+    b.addEventListener("click", () => {
+      stopListening();
+      st.conflict = null;
+      st.msg = "";
+      st.tab = b.dataset.ctab as Tab;
+      render(`[data-ctab="${st.tab}"]`);
+      sfx("ui");
+    }),
+  );
+  h.querySelectorAll<HTMLButtonElement>("[data-rebind]").forEach((b) =>
+    b.addEventListener("click", () => {
+      if (b.classList.contains("listen")) return;
+      listen(b.dataset.rebind!, b.dataset.slot as Slot);
+    }),
+  );
   h.querySelector("[data-swap]")?.addEventListener("click", swap);
   h.querySelector("[data-cancel]")?.addEventListener("click", cancelListening);
   h.querySelector("[data-reset]")?.addEventListener("click", () => {

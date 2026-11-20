@@ -13,10 +13,22 @@ mkdirSync(out, { recursive: true });
 
 /** gameplay camera views (the minimap is in the corner of each): name -> where the hero stands */
 const VIEWS = {
-  beach_coast: [-4, 104], beach_east: [30, 106], beach_spit: [-16, 112], cove: [-86, 100], cove_wide: [-92, 104],
-  headland: [-102, 110], north_border_west: [-88, 18], north_border_camp: [-62, 16], north_border_ridge: [-24, 4],
-  west_edge: [-92, 40], west_inlet: [-90, 60], ship_cove: [-88, 106.5], ship_beach: [-72, 113.5],
-  border_palm_yard: [-12, 58], border_camp_edge: [-43, 30], border_beach_grass: [-20, 88],
+  beach_coast: [-4, 104],
+  beach_east: [30, 106],
+  beach_spit: [-16, 112],
+  cove: [-86, 100],
+  cove_wide: [-92, 104],
+  headland: [-102, 110],
+  north_border_west: [-88, 18],
+  north_border_camp: [-62, 16],
+  north_border_ridge: [-24, 4],
+  west_edge: [-92, 40],
+  west_inlet: [-90, 60],
+  ship_cove: [-88, 106.5],
+  ship_beach: [-72, 113.5],
+  border_palm_yard: [-12, 58],
+  border_camp_edge: [-43, 30],
+  border_beach_grass: [-20, 88],
   border_plantation_west: [-20, 18],
 };
 const GPU = ["--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist"];

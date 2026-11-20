@@ -1,6 +1,6 @@
-import { HEALS } from '../combat/weapons';
-import { itemType } from './instances';
-import { itemDef } from './tables';
+import { HEALS } from "../combat/weapons";
+import { itemType } from "./instances";
+import { itemDef } from "./tables";
 
 import { countItems, quantity } from "./stacks";
 export function healingValue(inst: string): number {
@@ -15,13 +15,15 @@ const PLAN_BONUS = 500;
 /** the plan bonus for an item: while the pack holds fewer of its type than the plan still needs (an item already in
  *  the pack keeps it while the count is within the need) */
 export function planBonus(inst: string, pack: readonly string[], needs: Readonly<Record<string, number>>): number {
-  const type = itemType(inst), need = needs[type];
+  const type = itemType(inst),
+    need = needs[type];
   if (!need) return 0;
   const held = countItems(pack, type);
   return held < need || (pack.includes(inst) && held <= need) ? PLAN_BONUS : 0;
 }
 export function lootPriority(inst: string, pack: readonly string[], healingReserve: number): number {
   const healing = pack.reduce((total, item) => total + healingValue(item), 0);
-  const protectedHeal = healingValue(inst) > 0 && healing - (pack.includes(inst) ? healingValue(inst) : 0) < healingReserve;
+  const protectedHeal =
+    healingValue(inst) > 0 && healing - (pack.includes(inst) ? healingValue(inst) : 0) < healingReserve;
   return itemDef(inst).value + (protectedHeal ? 1000 : 0);
 }

@@ -17,7 +17,9 @@ const CSS = `.lil-gui.bv-tune,.lil-gui.bv-tune .lil-gui{--background-color:#2625
 const bandNumber = (value: number) => Number(value.toPrecision(4)).toString();
 
 export function openTunePanel() {
-  const style = document.createElement("style"); style.textContent = CSS; document.head.appendChild(style);
+  const style = document.createElement("style");
+  style.textContent = CSS;
+  document.head.appendChild(style);
   const gui = new GUI({ title: "Bananaville tuning (?tune)" });
   gui.domElement.classList.add("bv-tune");
   gui.domElement.addEventListener("keydown", (e) => e.stopPropagation()); // typing a number must not walk the hero
@@ -26,11 +28,29 @@ export function openTunePanel() {
     export() {
       const json = exportTune();
       navigator.clipboard?.writeText(json).catch(() => {});
-      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([json], { type: "application/json" })); a.download = "bananaville-tune.json"; a.click();
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+      a.download = "bananaville-tune.json";
+      a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     },
-    import() { const json = prompt("Paste tuning JSON (from Export)"); if (!json) return; try { const n = importTune(json); refresh(); alert(`Applied ${n} values`); } catch (e) { alert("That is not tuning JSON: " + e); } },
-    resetAll() { if (confirm("Reset every tuned value to its default?")) { resetAll(); refresh(); } },
+    import() {
+      const json = prompt("Paste tuning JSON (from Export)");
+      if (!json) return;
+      try {
+        const n = importTune(json);
+        refresh();
+        alert(`Applied ${n} values`);
+      } catch (e) {
+        alert("That is not tuning JSON: " + e);
+      }
+    },
+    resetAll() {
+      if (confirm("Reset every tuned value to its default?")) {
+        resetAll();
+        refresh();
+      }
+    },
   };
   gui.add(top, "export").name("Export JSON (copy + download)");
   gui.add(top, "import").name("Import JSON");
@@ -40,24 +60,39 @@ export function openTunePanel() {
     if (g.note) f.domElement.title = g.note;
     for (const [key, k] of g.keys) {
       // lil-gui needs the owning object and the last path part
-      let o = g.obj as Record<string, unknown>; for (const p of k.path.slice(0, -1)) o = o[p] as Record<string, unknown>;
+      let o = g.obj as Record<string, unknown>;
+      for (const p of k.path.slice(0, -1)) o = o[p] as Record<string, unknown>;
       const last = k.path[k.path.length - 1];
-      const c = f.add(o as Record<string, number>, last, k.range.min, k.range.max, k.range.step ?? (k.range.max - k.range.min) / 100);
+      const c = f.add(
+        o as Record<string, number>,
+        last,
+        k.range.min,
+        k.range.max,
+        k.range.step ?? (k.range.max - k.range.min) / 100,
+      );
       c.name(k.range.label ? `${key} · ${k.range.label}` : key);
       c.onChange((v: number) => setTune(g.name, key, v));
       c.domElement.title = `${g.name}.${key} default ${k.def}`;
       c.domElement.dataset.tuneKey = `${g.name}.${key}`;
       if (k.band) {
         const band = k.band;
-        const hint = document.createElement('small');
-        hint.className = 'bv-tune-band';
+        const hint = document.createElement("small");
+        hint.className = "bv-tune-band";
         hint.textContent = `Duckov band · med ${bandNumber(band.median)} · p10–p90 ${bandNumber(band.p10)}–${bandNumber(band.p90)}`;
         hint.title = `${band.source}; n=${band.count}; ${band.unit}; observed ${bandNumber(band.observedMin)}–${bandNumber(band.observedMax)}. Slider adds a 10% margin; defaults stay unchanged.`;
-        c.domElement.classList.add('has-duckov-band');
+        c.domElement.classList.add("has-duckov-band");
         c.domElement.appendChild(hint);
       }
     }
-    f.add({ reset: () => { resetGroup(g.name); refresh(); } }, "reset").name(`Reset ${g.name}`);
+    f.add(
+      {
+        reset: () => {
+          resetGroup(g.name);
+          refresh();
+        },
+      },
+      "reset",
+    ).name(`Reset ${g.name}`);
     f.close();
   }
   const refresh = () => gui.controllersRecursive().forEach((c) => c.updateDisplay());

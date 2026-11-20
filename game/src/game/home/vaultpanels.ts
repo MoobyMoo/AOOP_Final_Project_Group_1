@@ -6,7 +6,13 @@ import type { SaveV1 } from "../contracts";
 import { itemDef } from "../loot/tables";
 import { quantity } from "../loot/stacks";
 import {
-  canLevel, levelOf, pinnedPlan, stashCapacity, stashUsed, STASH_PER_SHELF, type FacilityId,
+  canLevel,
+  levelOf,
+  pinnedPlan,
+  stashCapacity,
+  stashUsed,
+  STASH_PER_SHELF,
+  type FacilityId,
 } from "./facilities";
 import { keptBack, marketBoardHtml, matsHtml } from "./econ-ui";
 
@@ -15,9 +21,12 @@ const head = (title: string, sub = "") => `<header><h2>${title}</h2>${sub ? `<sm
 /** a station's next paid level: what it does and its bill (bananas and materials, have/need), paid at once, no timer.
  *  Pin it to badge its missing materials in raids */
 export function levelRowHtml(sv: SaveV1, id: FacilityId) {
-  const can = canLevel(sv, id), next = can.next;
+  const can = canLevel(sv, id),
+    next = can.next;
   if (!next) return "";
-  const key = `lv:${id}`, pinned = sv.base.pin === key, why = can.ok ? "" : `. ${can.reason}`;
+  const key = `lv:${id}`,
+    pinned = sv.base.pin === key,
+    why = can.ok ? "" : `. ${can.reason}`;
   const pinText = pinned ? "Pinned 🔧" : "Pin";
   const pin = `<button class="act ghost" data-a="pin:${key}" aria-pressed="${pinned}">${pinText}</button>`;
   const pay = `<button class="act" data-a="facup:${id}" ${can.ok ? "" : "disabled"}>🍌 ${next.cost}</button>`;
@@ -44,7 +53,8 @@ export function marketPanelHtml() {
 }
 /** E at the supply shelves: what they hold and their next level */
 export function shelfPanelHtml(sv: SaveV1) {
-  const lv = levelOf(sv, "shelf"), slots = STASH_PER_SHELF * lv;
+  const lv = levelOf(sv, "shelf"),
+    slots = STASH_PER_SHELF * lv;
   const what = `<small>${slots} stash slots on the shelves</small><em class="act num">+${slots}</em>`;
   const now = `<div class="row"><b>Level ${lv}</b>${what}</div>`;
   const quote = `<p class="quote">"Planks, rope, optimism."</p>`;
