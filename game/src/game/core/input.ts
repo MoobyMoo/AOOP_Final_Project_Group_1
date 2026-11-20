@@ -176,6 +176,12 @@ export class Input {
     this.pressed.add(code);
     this.down.add(code);
   }
+  /** A screen on top of the game (home/econ-ui.ts's result overlays) acted on this key itself, so the game must not
+   *  read the same press on its next step: one press does one thing. Its own keydown listener can't stop this one,
+   *  which is on the same target and runs first. The key stays held until it is released. */
+  consume(code: string) {
+    this.pressed.delete(code);
+  }
   /** the mouse aims unless keyboard mode is on (T) or the controller is in use */
   get usingMouse() {
     return !this.kbMode && glyphs.device === "kbm";

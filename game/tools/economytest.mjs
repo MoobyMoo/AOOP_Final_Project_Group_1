@@ -287,7 +287,19 @@ async function rollAt(name, { game, pick, stake, u, frames = [], reducedMotion =
   );
   await shot(`${name}-result`, 150);
   // the result leaves by itself after 1.5-2.2 s; on a slow machine it may be gone, and E would close the slip instead
-  if (await G(() => !!document.querySelector(".ov3"))) await p.keyboard.press("e");
+  if (await G(() => !!document.querySelector(".ov3"))) {
+    await p.keyboard.press("e");
+    // one press does one thing: give the game a few frames, in which it must not read the same E as "close the slip"
+    // (reduced motion removes the result at once, so without the wait the slip check below ran before that frame)
+    await G(
+      () =>
+        new Promise((done) => {
+          let frames = 0;
+          const tick = () => (++frames >= 6 ? done() : requestAnimationFrame(tick));
+          requestAnimationFrame(tick);
+        }),
+    );
+  }
   log(
     await until(
       () =>
