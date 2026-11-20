@@ -64,7 +64,7 @@ import { padMenus } from "./ui/menunav";
 import { createRig, preloadCharacters, RIG_TUNE } from "./actors/rig";
 import { createKingpin, createGunFx } from "./combat/kingpin";
 import { createGunView, gunPickupModel, preloadGunModels } from "./combat/gunmodels";
-import { groundHooks } from "./loot/ground";
+import { groundHooks } from "./loot/ground-models";
 import { levelHooks } from "./dev/levelhooks";
 import { GUNS } from "./combat/guns";
 import { EMPTY_GUN } from "./loot/attachments";
