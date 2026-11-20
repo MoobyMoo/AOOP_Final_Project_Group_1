@@ -33,3 +33,9 @@ research/refs/duckov-seethrough/
 *.y4m
 *.har
 **/trace*.zip
+# Duckov reference frames captured 2026-11-20: local research only (large, third-party footage; WORKFLOW.md Evidence)
+/research/duckov-footage/frames/character-creator/
+/research/duckov-footage/frames/in-raid-hud/
+/research/duckov-footage/frames/inventory-loot/
+/research/duckov-footage/frames/m-map/
+/research/duckov-footage/frames/reload/
