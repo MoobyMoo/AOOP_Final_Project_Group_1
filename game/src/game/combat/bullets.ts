@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import { G, flat, type Enemy } from "../core/state";
 import { BRIEFCASE, FEEL } from "./weapons";
-import { rayShot, wallAt } from "../world/grid";
+import { rayShot, wallAt } from "../world/grid-query";
 import { sfx, sfxAt } from "../core/audio";
 import { acousticAt } from "./acoustics";
 import { burst, floatText } from "../../fx";

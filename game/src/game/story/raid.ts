@@ -16,24 +16,11 @@ import { lootHooks } from "../ui/lootview";
 import { commitSave } from "../core/save";
 import { sfx } from "../core/audio";
 import { noteFeat } from "../core/raid-journal";
-import {
-  jobsOf,
-  qs,
-  questEvent,
-  questOf,
-  questStatus,
-  radioIn,
-  track,
-  trackedQuest,
-  unlocked,
-  wantedItems,
-  type QuestNotice,
-} from "../core/quests";
+import { questEvent, questStatus, radioIn, track, trackedQuest, unlocked, wantedItems } from "../core/quests";
 import { STORY_SOCKETS, inDemo } from "../world/map/grove";
 import { CLEARINGS } from "../world/layout";
-import { itemType, own } from "../loot/instances";
+import { own } from "../loot/instances";
 import { mulberry32 } from "../loot/tables";
-import { itemDef } from "../loot/items";
 import { placeItem } from "../loot/crates";
 import { createSearch } from "../loot/search";
 import { block, zoneAt } from "../world/grid";
@@ -44,15 +31,15 @@ import { npcRig, RADIO_TOASTS } from "./npcs";
 import { keeperCampModel, cellarModel, KEEPER_DECK_R } from "./props";
 import { esc, logRadio, noteTagHtml, trackerHtml } from "./dialogue";
 import { jobLogHtml, notesLogHtml } from "./joblog";
-import { guide, questGuide } from "./guidance";
-import { markOf, poseMark } from "./marks";
+import { guide } from "./guidance";
+import { markOf } from "./marks";
 import { questArea } from "./quest-areas";
 import { menuPages, refreshPage } from "../ui/menubar";
 import { toggleMap } from "../ui/mapview";
 import { registerPadClose } from "../ui/menunav";
 import { tutorialRaidStart, tutorialRaidStep, tutorialRaidEnd } from "./tutorial";
 import { spawned, wanted } from "./raid-items";
-import { BOTTLE_NOTES, NOTES, CACHE_LABEL, READS_AS } from "../loot/storyitems";
+import { BOTTLE_NOTES, CACHE_LABEL, READS_AS } from "../loot/storyitems";
 import { extraMarks } from "../ui/mapdata";
 import { crate as crateKit } from "../world/kit_build";
 import { mergePieces } from "../world/kitutil";
@@ -60,6 +47,7 @@ import { localPlayer } from "../core/players";
 import { storyRun } from "./raid-state";
 import { TRADES, closePanel, openKeeper, raidCtx } from "./keeper";
 import { clearSpot, readOrHeld, stepPlants } from "./raid-plants";
+import { keeperMark, notify, readNote } from "./raid-notes";
 const koSeen = new Set<number>();
 
 /** where this raid was deployed to (main.ts, from the departure request) */
@@ -263,22 +251,6 @@ export function storyStep(dt: number) {
   tutorialRaidStep(dt);
   stepPlants();
 }
-
-function keeperMark(dt: number) {
-  const me = localPlayer();
-  if ((storyRun.markT -= dt) <= 0) {
-    storyRun.markT = 0.5;
-    storyRun.keeperWork = jobsOf(G.save, "keeper", me.pack).some((j) => j.st === "available" || j.st === "ready");
-    storyRun.keeperPrimary = guide(G.save, raidCtx()).npc === "keeper";
-  }
-  poseMark(
-    markOf("keeper"),
-    storyRun.keeper!.rig.sockets.head,
-    storyRun.keeperWork || storyRun.keeperPrimary,
-    storyRun.keeperPrimary,
-    G.time,
-  );
-}
 /** Dial's tip for the tracked job a few seconds in, or a short bit of chatter: flavour and task recap, so it waits
  *  for a lull and for any open screen (ui/hud.ts "radio"), and it is kept in the Notes tab's radio log */
 function radioTip() {
@@ -287,49 +259,6 @@ function radioTip() {
   logRadio(line);
   hud.toast(`📻 <b>Dial:</b> ${esc(line)}`, "radio");
   sfx("notice");
-}
-function notify(list: QuestNotice[]) {
-  if (!list.length) return;
-  storyRun.dirty = true;
-  for (const n of list) {
-    if (n.ready) {
-      // the banner says what finishing it takes from here: extract and hand it in, or hand it over at the camp
-      const q = questOf(n.quest)!;
-      hud.banner(`Job ready: ${n.title}`, esc(questGuide(G.save, q, raidCtx()).action));
-      sfx("rare");
-    } else
-      hud.toast(
-        `◆ <b>${esc(n.title)}</b> · ${esc(n.text)}${n.need > 1 ? ` <b class="num">${n.have}/${n.need}</b>` : " ✔"}`,
-      );
-  }
-  storyRun.trackT = 0;
-}
-/** a note was clicked in the loot or Tab screen (lootHooks.read) */
-function readNote(inst: string) {
-  const type = READS_AS[itemType(inst)] ?? itemType(inst),
-    first = !qs(G.save).notes.includes(type);
-  const list = questEvent(G.save, { t: "note", note: type });
-  // a note that gives away a hiding place marks it on your map (and the cache is there from the next raid)
-  const reveals = NOTES.find((n) => n.id === type)?.reveals;
-  if (reveals && !unlocked(G.save, `cache:${reveals}`)) {
-    qs(G.save).unlocks.push(`cache:${reveals}`);
-    storyRun.dirty = true;
-    if (G.scene === "raid")
-      hud.toast(`📍 Marked on your map: <b>${esc(CACHE_LABEL[reveals])}</b>. It'll be there next raid.`);
-  }
-  if (first) {
-    storyRun.dirty = true;
-    sfx("ui");
-    if (!list.length && G.scene === "raid")
-      hud.toast(`📜 Note read: <b>${esc(itemDef(type).name)}</b>. Kept in your job log.`, "note");
-  }
-  notify(list);
-  if (G.scene !== "raid" && storyRun.dirty) {
-    storyRun.dirty = false;
-    try {
-      G.save = commitSave(G.save);
-    } catch {}
-  }
 }
 
 // ---------------------------------------------------------------- the tracker line (HUD, under the minimap)
@@ -434,7 +363,9 @@ export function storyRaidEnd(record: { id: string; reason: string }) {
   if (list.length)
     try {
       G.save = commitSave(G.save);
-    } catch {}
+    } catch {
+      // the write failed (storage full or blocked): the progress stays in memory, and the next save writes it
+    }
   tutorialRaidEnd(list);
   return list;
 }

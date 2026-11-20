@@ -3,7 +3,7 @@
 // workbench, the supply shelves) aren't up. Both sit on the critical path of the first raid, so the workbench's
 // 2 planks never wait on a lucky roll. The level-design pass keeps these two sockets (world/map/grove.ts
 // CONTAINER_SOCKETS).
-import type { FacilityId } from "./catalog";
+import type { FacilityId } from "./vault-layout";
 
 export type RouteStop = {
   /** a CONTAINER_SOCKETS id: always present and always holding `item` while the route is on */

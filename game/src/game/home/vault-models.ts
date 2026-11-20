@@ -2,7 +2,8 @@
 // lamps), each facility's model, the locker-or-mirror split and the facilities' idle animation.
 import * as THREE from "three";
 import { mat } from "../render/shading";
-import { AREA, STARTERS, defOf } from "./facilities";
+import { AREA, STARTERS } from "./facilities";
+import { defOf } from "./facilities-place";
 import { buildShell, sconce, vaultModel, vaultModelSplit, SCONCES_N, SCONCES_E } from "./vaultkit";
 import { radioDeskModel, armchairModel, shelvesModel, marketBoardModel } from "../story/props";
 import { lineModel, fenceProps } from "./factory-models";

@@ -10,50 +10,10 @@
 //    1.9, office paper 0.6, ink 0.1, empty bottle 0.5, honey pot 0.7; npm run sim prints them).
 import type { NpcId } from "../core/quests";
 import { TITLE } from "../core/networth";
+import { FacilityId, StationId } from "./vault-layout";
 
 /** the build lot: Duckov's recovered BuildingArea half-ranges 17 x 13 (POLISH_FINDINGS 11), 33 x 25 cells of 1 m */
 export const AREA = { minX: -16, maxX: 16, minZ: -12, maxZ: 12 } as const;
-
-export type FacilityId =
-  | "bench"
-  | "shelf"
-  | "trophy"
-  | "med"
-  | "stash"
-  | "generator"
-  | "press"
-  | "market"
-  | "mirror"
-  | "desk"
-  | "plant"
-  | "ripen"
-  | "bottler"
-  | "scrappress"
-  | "coupon"; // factory lines (home/factory.ts; Progression v0.2)
-/** the stations people bring with them when they move in: fixed alcoves */
-export type AlcoveId = "fence" | "sal" | "radio";
-type StarterId = "pod" | "board" | "locker" | "blueprints" | "armchair";
-/** what E does at a facility (home/bunker.ts open()) */
-export type StationId =
-  | "sell"
-  | "bench"
-  | "sal"
-  | "trophies"
-  | "med"
-  | "stash"
-  | "shelf"
-  | "generator"
-  | "press"
-  | "deploy"
-  | "locker"
-  | "blueprints"
-  | "radio"
-  | "talk"
-  | "line"
-  | "barney"
-  | "look"
-  | "market"
-  | "mirror";
 /** a material bill: item type -> count, taken from the stash */
 export type Mats = Record<string, number>;
 /** one paid level above the first: bananas, materials and what it does. No timers (PROGRESSION.md "Pain avoided") */
@@ -327,110 +287,6 @@ export const CATALOG: FacilityDef[] = [
     duckov: DUCKOV_DECOR,
   },
 ];
-
-/** fixtures the vault starts with (Duckov's authored base objects): fixed, never saved, never moved. The start state is
- *  the arrival corner only (PROGRESSION.md section 1) */
-export type Starter = {
-  id: StarterId;
-  name: string;
-  x: number;
-  z: number;
-  w: number;
-  d: number;
-  r: number;
-  station: StationId;
-  label: string;
-};
-export const STARTERS: Starter[] = [
-  {
-    id: "pod",
-    name: "Banana Express",
-    x: -1,
-    z: -12,
-    w: 3,
-    d: 3,
-    r: 0,
-    station: "deploy",
-    label: "Banana Express: pick a destination",
-  },
-  {
-    id: "board",
-    name: "Departures board",
-    x: 2,
-    z: -11,
-    w: 2,
-    d: 1,
-    r: 0,
-    station: "deploy",
-    label: "Departures board: pick a destination",
-  },
-  {
-    id: "blueprints",
-    name: "Blueprint desk",
-    x: -4,
-    z: -11,
-    w: 2,
-    d: 1,
-    r: 0,
-    station: "blueprints",
-    label: "Blueprint desk: build",
-  },
-  { id: "locker", name: "Lockers", x: -8, z: -12, w: 2, d: 1, r: 0, station: "locker", label: "Lockers: your gear" },
-  // Uncle Barney's corner (G1.5 row 51): he was living down here before you arrived
-  {
-    id: "armchair",
-    name: "Barney's armchair",
-    x: -16,
-    z: -12,
-    w: 2,
-    d: 2,
-    r: 0,
-    station: "barney",
-    label: "Uncle Barney",
-  },
-];
-
-/** the alcoves the cast move into (PROGRESSION.md section 5): fixed spots on the back wall, reserved from the start.
- *  The Fence by Barney (both old exiles), Sal and Dial side by side east of the round door (cousins) */
-export type Alcove = {
-  id: AlcoveId;
-  npc: NpcId;
-  name: string;
-  x: number;
-  z: number;
-  w: number;
-  d: number;
-  r: number;
-  station: StationId;
-  label: string;
-};
-export const ALCOVES: Alcove[] = [
-  {
-    id: "fence",
-    npc: "fence",
-    name: "the Fence's window",
-    x: -13,
-    z: -12,
-    w: 4,
-    d: 2,
-    r: 0,
-    station: "sell",
-    label: "The Fence: sell your haul",
-  },
-  { id: "sal", npc: "sal", name: "Sal's desk", x: 10, z: -12, w: 3, d: 2, r: 0, station: "sal", label: "Sal's desk" },
-  {
-    id: "radio",
-    npc: "radio",
-    name: "Dial's radio desk",
-    x: 14,
-    z: -12,
-    w: 2,
-    d: 1,
-    r: 0,
-    station: "radio",
-    label: "Dial, the Radio Operator",
-  },
-];
 /** where they walk in from: the round vault door at the foot of the hatch stairs (vaultkit.ts NORTH "D", x 5.5..9.5),
  *  and the open row they walk along in front of the arrival corner */
 export const DOOR = { x: 7.5, z: -11.6 };
@@ -446,54 +302,3 @@ export const STASH_PER_SHELF = 30;
 export const TRUST_SHELF = 6;
 /** the workbench's repair price factor by level */
 export const REPAIR_FACTOR = [1, 0.75, 0.5] as const;
-
-/** home crafting (SYSTEMS_PORT H03: immediate craft, inputs from the stash). out "ammo" adds n rounds. lv = the station
- *  level at which this recipe takes over; replaces = the recipe it improves */
-export type Recipe = {
-  id: string;
-  at: FacilityId;
-  name: string;
-  inputs: Record<string, number>;
-  out: string;
-  n: number;
-  power?: boolean;
-  unlock?: { key: string; reason: string };
-  lv?: number;
-  replaces?: string;
-};
-export const RECIPES: Recipe[] = [
-  { id: "bandage", at: "med", name: "2 Banana-Leaf Bandages", inputs: { vine_rope: 1 }, out: "bandage", n: 2 },
-  {
-    id: "bandage3",
-    at: "med",
-    name: "3 Banana-Leaf Bandages",
-    inputs: { vine_rope: 1 },
-    out: "bandage",
-    n: 3,
-    lv: 2,
-    replaces: "bandage",
-  },
-  { id: "smoothie", at: "med", name: "Banana Smoothie", inputs: { banana: 2 }, out: "smoothie", n: 1 },
-  {
-    id: "firstaid",
-    at: "med",
-    name: "Jungle First-Aid Kit",
-    inputs: { vine_rope: 1, honey_pot: 1 },
-    out: "firstaid",
-    n: 1,
-    unlock: { key: "recipe:firstaid", reason: 'Recipe from Dial\'s job "Static on the Line"' },
-  },
-  { id: "rounds8", at: "press", name: "8 rounds of .45", inputs: { spring: 1 }, out: "ammo", n: 8, power: true },
-  {
-    id: "rounds12",
-    at: "press",
-    name: "12 rounds of .45",
-    inputs: { spring: 1 },
-    out: "ammo",
-    n: 12,
-    power: true,
-    lv: 2,
-    replaces: "rounds8",
-  },
-  { id: "rounds16", at: "press", name: "16 rounds of .45", inputs: { old_gear: 1 }, out: "ammo", n: 16, power: true },
-];

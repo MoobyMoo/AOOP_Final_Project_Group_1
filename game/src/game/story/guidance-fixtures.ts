@@ -7,7 +7,8 @@ import { own } from "../loot/instances";
 import { type GuideCtx } from "./guidance";
 import { CATALOG, type FacilityDef, type Mats } from "../home/catalog";
 import { identifySave } from "../core/settlement";
-import { AREA, checkPlace, defOf } from "../home/facilities";
+import { AREA } from "../home/facilities";
+import { checkPlace, defOf } from "../home/facilities-place";
 
 /** claim: for a G8 fixture, the catalog's own reason (canBuild / canLevel) that proves the state it says it sets up */
 export type GuideFixture = { id: string; save: SaveV1; context: GuideCtx; family: string; claim?: RegExp };

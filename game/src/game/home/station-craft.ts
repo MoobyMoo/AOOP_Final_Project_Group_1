@@ -11,7 +11,6 @@ import {
   RECIPES,
   canCraft,
   craft,
-  defOf,
   powered,
   stashCapacity,
   stashUsed,
@@ -21,6 +20,7 @@ import {
   togglePin,
   type FacilityId,
 } from "./facilities";
+import { defOf } from "./facilities-place";
 import { levelRowHtml } from "./vaultpanels";
 import { head } from "./plate";
 import { wantedItems } from "../core/quests";

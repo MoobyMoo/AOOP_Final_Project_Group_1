@@ -1,18 +1,8 @@
 import { DEFAULT_LOOK } from "../actors/look";
 import { KINGPIN } from "../combat/weapons";
 import { load, migrate, reset, save, retainKeys } from "./save";
-import {
-  CATALOG,
-  STARTERS,
-  build,
-  canBuild,
-  checkPlace,
-  craft,
-  defOf,
-  move,
-  packUp,
-  stashCapacity,
-} from "../home/facilities";
+import { CATALOG, STARTERS, build, canBuild, craft, move, packUp, stashCapacity } from "../home/facilities";
+import { checkPlace, defOf } from "../home/facilities-place";
 import { canDeploy, cancelDeploy, deploy, pickEntry, settleDeploy, ENTRY_POINTS } from "./deployment";
 import { startTutorial, skipTutorial, tutorialStep, questStatus as qst, advanceTutorial, tutorialRaid } from "./quests";
 import { countItems, quantity, unitKeys } from "../loot/stacks";

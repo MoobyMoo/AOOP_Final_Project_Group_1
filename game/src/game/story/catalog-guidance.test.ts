@@ -1,5 +1,6 @@
 import { CATALOG } from "../home/catalog";
-import { canBuild, canLevel, defOf } from "../home/facilities";
+import { canBuild, canLevel } from "../home/facilities";
+import { defOf } from "../home/facilities-place";
 import { qs } from "../core/quests";
 import { eligibleFor, place, stock } from "./guidance-fixtures";
 import { guide } from "./guidance";

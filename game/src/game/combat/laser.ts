@@ -5,7 +5,7 @@
 // range, whichever comes first; the dot glows where it stops. Two draw calls, no allocation per frame.
 import * as THREE from "three";
 import { G } from "../core/state";
-import { rayShot } from "../world/grid";
+import { rayShot } from "../world/grid-query";
 import { GUN } from "./gunstats";
 import { tuneObject } from "../core/tune";
 import { localPlayer } from "../core/players";

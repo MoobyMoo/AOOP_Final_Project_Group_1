@@ -6,17 +6,8 @@ import { G } from "../core/state";
 import { sfx } from "../core/audio";
 import { save } from "../core/save";
 import { burst, floatText, squash } from "../../fx";
-import {
-  canBuild,
-  centreOf,
-  defOf,
-  packUp,
-  canLevel,
-  levelOf,
-  levelUp,
-  togglePin,
-  type FacilityDef,
-} from "./facilities";
+import { canBuild, centreOf, packUp, canLevel, levelOf, levelUp, togglePin, type FacilityDef } from "./facilities";
+import { defOf } from "./facilities-place";
 import { matsHtml } from "./econ-line";
 import { catalogHtml } from "./build-catalog";
 import { facilityModel } from "./vault-models";

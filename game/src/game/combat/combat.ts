@@ -3,7 +3,8 @@
 import * as THREE from "three";
 import { G, V, flat, angDiff, type Enemy, simRandom } from "../core/state";
 import { BRIEFCASE, ENEMY, FEEL, GEAR_CRIT_BASE } from "./weapons";
-import { rayShot, wallAt, breakWall, isWall, gate, los, zoneAt } from "../world/grid";
+import { breakWall, isWall, gate, los, zoneAt } from "../world/grid";
+import { rayShot, wallAt } from "../world/grid-query";
 import { sfx, gunShot, shellOn } from "../core/audio";
 import { acousticAt } from "./acoustics";
 import { burst, floatText } from "../../fx";

@@ -3,7 +3,8 @@
 // a running line's next batch as a reservation.
 import type { Caliber } from "../combat/calibers";
 import { TITLE } from "../core/networth";
-import type { FacilityId, Mats } from "./catalog";
+import type { Mats } from "./catalog";
+import type { FacilityId } from "./vault-layout";
 
 export type LineId = Extract<FacilityId, "ripen" | "bottler" | "scrappress" | "coupon">;
 export type LineDef = {

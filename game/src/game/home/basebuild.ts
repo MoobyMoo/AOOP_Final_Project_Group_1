@@ -7,18 +7,8 @@ import { G } from "../core/state";
 import { sfx } from "../core/audio";
 import { save } from "../core/save";
 import { burst, floatText, popIn, squash } from "../../fx";
-import {
-  AREA,
-  anchorAt,
-  build,
-  cellsOf,
-  centreOf,
-  checkPlace,
-  defOf,
-  frontRow,
-  move,
-  reservedCells,
-} from "./facilities";
+import { AREA, anchorAt, build, centreOf, move, reservedCells } from "./facilities";
+import { cellsOf, checkPlace, defOf, frontRow } from "./facilities-place";
 import "./vault.css";
 import { localPlayer } from "../core/players";
 import { Host, bm } from "./build-state";
