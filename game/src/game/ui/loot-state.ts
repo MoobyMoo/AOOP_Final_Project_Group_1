@@ -5,6 +5,7 @@ import { sfx } from "../core/audio";
 import { quantity } from "../loot/stacks";
 import type { SearchSession, SearchSlot } from "../loot/search";
 import type { AttSlot, WearSlot } from "../contracts";
+import { localPlayer } from "../core/players";
 
 export type LootTarget = {
   /** the title over the right panel: "Ammo tin", "Peel Gang bandit" */
@@ -57,7 +58,10 @@ export const L = {
 export const popped = new Set<SearchSlot>();
 
 export const home = () => G.scene === "bunker";
-export const gear = () => (home() ? G.save.gear : G.gear);
+export const gear = () => {
+  const me = localPlayer();
+  return home() ? G.save.gear : me.gear;
+};
 export const esc = (s: string) =>
   s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 export const gk = (s: string): 0 | 1 => (s === "1" ? 1 : 0);
@@ -82,8 +86,9 @@ export function entries(): Entry[] {
 export const stackOf = (e: Entry) => quantity(e.item);
 /** the item in a cell, or null (an unsearched target cell reads as empty) */
 export function itemAt(src: Src | null): string | null {
+  const me = localPlayer();
   if (!src) return null;
-  if (src.z === "pack") return (home() ? undefined : G.pack[src.i]) ?? null;
+  if (src.z === "pack") return (home() ? undefined : me.pack[src.i]) ?? null;
   if (src.z === "slot") return gear()[src.s] ?? null;
   if (src.z === "fixed") return "briefcase";
   if (src.z === "gun") return G.save.guns[gk(src.s)]?.inst ?? null;

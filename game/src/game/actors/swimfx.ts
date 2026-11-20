@@ -3,6 +3,7 @@
 // bubble is a mesh that is shown, scaled and hidden again, so nothing is allocated per frame once the pool is warm.
 import * as THREE from "three";
 import { SEA_Y } from "../world/terrain";
+import { cosmeticRandom } from "../core/rngs";
 
 type Particle = { m: THREE.Mesh; t: number; life: number; r0: number; r1: number; vy: number; bubble: boolean };
 const pool: Particle[] = [];
@@ -51,10 +52,10 @@ export function bubbles(scene: THREE.Scene, x: number, z: number, n: number) {
   for (let i = 0; i < n; i++) {
     const p = take(scene, true);
     p.t = 0;
-    p.life = 0.7 + Math.random() * 0.5;
-    p.vy = 0.8 + Math.random() * 0.8;
-    p.r0 = 0.6 + Math.random() * 1.2;
-    p.m.position.set(x + (Math.random() - 0.5) * 0.7, SEA_Y + 0.1, z + (Math.random() - 0.5) * 0.7);
+    p.life = 0.7 + cosmeticRandom() * 0.5;
+    p.vy = 0.8 + cosmeticRandom() * 0.8;
+    p.r0 = 0.6 + cosmeticRandom() * 1.2;
+    p.m.position.set(x + (cosmeticRandom() - 0.5) * 0.7, SEA_Y + 0.1, z + (cosmeticRandom() - 0.5) * 0.7);
   }
 }
 

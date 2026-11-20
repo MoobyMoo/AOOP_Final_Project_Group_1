@@ -8,13 +8,6 @@ import { gunOf } from "../combat/guns";
 import { noRounds, type Caliber } from "../combat/calibers";
 import { PACK_CAPACITY } from "../loot/equipment-data";
 
-/** the caliber of the gun in the active slot (null: empty slot or melee) */
-export function activeCaliber(): Caliber | null {
-  const inst = G.save?.guns?.[G.slot]?.inst;
-  if (!inst) return null;
-  return gunOf(inst)?.caliber ?? null;
-}
-
 /** a gun- or cutlass-carrying enemy's fighting state (ai/gunners.ts runs it) */
 type ArmedEnemy = {
   faction: Faction;
@@ -26,7 +19,8 @@ type ArmedEnemy = {
   burst: number;
   fireT: number;
   yaw: number;
-  targetId: number;
+  /** what it shoots at: a player or an enemy of a hostile faction */
+  target: TargetRef;
   cover: { x: number; z: number } | null;
   relayAt: number;
   memoryAt: number;
@@ -131,10 +125,145 @@ export type Pickup = {
   land?: number;
 };
 
+/** a player in this session (not a connection, an enemy id or a platform account) */
+export type PlayerId = number & { readonly __player: unique symbol };
+/** a persistent profile (the save a player plays and settles into); the browser's one save is "local" */
+export type ProfileId = string & { readonly __profile: unique symbol };
+/** the browser's one profile (its save is localStorage "bv_g1", core/save.ts profileKey) */
+export const LOCAL_PROFILE = "local" as ProfileId;
+/** what a hit or an attack is aimed at: a player or an enemy, never an untagged number */
+export type TargetRef = { kind: "player"; id: PlayerId } | { kind: "enemy"; id: number };
+
+/** the run counters a raid's results and the bot logs read (one set per player) */
+const freshLog = () => ({
+  crates: 0,
+  kills: {} as Record<string, number>,
+  killsBy: { pistol: 0, briefcase: 0 },
+  shots: 0,
+  hits: 0,
+  hurt: 0,
+  rolls: 0,
+  swaps: 0,
+  missed: 0,
+  firstShot: -1,
+  firstCrate: -1,
+  firstRoll: -1,
+  breaks: [] as string[],
+  value: 0,
+});
+
+/** a new player with the starting values the hero always had (core/raid.ts and home/bunker.ts set up a raid or the
+ *  vault on top of these) */
+export function createPlayer(id: PlayerId, profileId: ProfileId, local: boolean) {
+  return {
+    id,
+    profileId,
+    /** this machine shows and controls it */
+    local,
+    /** its commands come from the test bot (main.ts sets it with the command source; the bot keeps to the land) */
+    bot: false,
+    /** this step's command (core/input.ts or the bot fills it; main.ts reads it once per step) */
+    intent: null as unknown as Intent,
+    rig: null as unknown as Rig,
+    gun: null as unknown as GunView,
+    fx: null as unknown as GunFx,
+    /** where the hero stands: the rig root's own position vector once a raid starts (core/raid.ts) */
+    pp: new THREE.Vector3(),
+    vel: new THREE.Vector3(),
+    moveYaw: 0,
+    aimYaw: 0,
+    aimPoint: new THREE.Vector3(),
+    hp: 100,
+    maxHp: 100,
+    stamina: 100,
+    staminaDelay: 0,
+    sprinting: false,
+    painT: 0,
+    armor: 0,
+    weight: 0,
+    iframes: 0,
+    alive: true,
+    useItem: null as null | { id: string; t: number; time: number },
+    ads: false,
+    /** WEAPON SLOTS (combat/arsenal.ts; POLISH_FINDINGS 17). slot = the gun in hand (0 = key 1, 1 = key 2); each gun
+     *  keeps its own loaded rounds (loaded[slot], Duckov stores them on the gun item); reserve = loose rounds by
+     *  caliber. drawT = seconds since the last draw (Duckov holdStadyTime 0.15 s: no firing before it); burst =
+     *  rounds left in a burst */
+    slot: 0 as 0 | 1,
+    loaded: [0, 0] as [number, number],
+    reserve: noRounds(),
+    drawT: 9,
+    burstLeft: 0,
+    /** loaded rounds in the gun in hand (the reload loop and the HUD read and write this) */
+    get mag(): number {
+      return this.loaded[this.slot];
+    },
+    set mag(v: number) {
+      this.loaded[this.slot] = v;
+    },
+    /** reserve rounds that fit the gun in hand (Duckov shows and reloads only the matching type) */
+    get ammo(): number {
+      const c = activeCaliber(this);
+      return c ? this.reserve[c] : 0;
+    },
+    set ammo(v: number) {
+      const c = activeCaliber(this);
+      if (c) this.reserve[c] = v;
+    },
+    magSize: 8,
+    fireCd: 0,
+    fireT: 1,
+    reloadT: -1,
+    reloadPaused: false,
+    /** the sim time (raidT) of the last unspent trigger pull (combat/trigger.ts; -Infinity: none) */
+    pullAt: -Infinity,
+    reloadTime: 1.2, // seconds the current reload takes (combat/reload.ts); reloadT is its 0..1 progress, -1 = none
+    meleeT: -1,
+    meleeHit: false,
+    meleeCd: 0,
+    rollT: -1,
+    rollDir: new THREE.Vector3(),
+    rollCd: 0,
+    skidT: 0,
+    rollBuffer: 0,
+    hurtT: -1,
+    pack: [] as string[],
+    packSlots: PACK_CAPACITY.baseSlots as number,
+    pouchSlots: 2,
+    gear: null as unknown as Gear,
+    equipping: null as null | { inst: string; slot: keyof Gear; source: "pack" | "worn"; t: number; time: number },
+    equipmentEvents: [] as {
+      type: "equipped" | "interrupted" | "hit" | "broken";
+      slot?: keyof Gear;
+      inst?: string;
+      message?: string;
+      crit?: boolean;
+      damage?: number;
+    }[],
+    lockTarget: null as Enemy | null,
+    extract: { id: "", t: 0 },
+    zipping: null as null | { t: number; len: number },
+    discovered: new Set<string>(),
+    area: "",
+    log: freshLog(),
+    lootCtx: { raid: 0, cratesOpened: 0, usefulFound: 0, emptyStreak: 0, ammoFound: 0, orderNeeds: [] as string[] },
+  };
+}
+export type Player = ReturnType<typeof createPlayer>;
+export type PlayerLog = Player["log"];
+
+/** the caliber of the gun in this player's active slot (null: empty slot or melee). The guns are the profile's: the
+ *  local player's profile is G.save */
+export function activeCaliber(p: Player): Caliber | null {
+  const inst = G.save?.guns?.[p.slot]?.inst;
+  if (!inst) return null;
+  return gunOf(inst)?.caliber ?? null;
+}
+
 export const G = {
   stage: null as unknown as Stage,
+  /** this machine's keyboard, mouse and pad (the local player's command source reads it) */
   input: null as unknown as Input,
-  intent: null as unknown as Intent,
   save: null as unknown as SaveV1,
   scene: "creator" as "creator" | "bunker" | "raid" | "summary" | "map",
   time: 0,
@@ -142,108 +271,13 @@ export const G = {
   hitStop: 0,
   seed: 1,
   rng: Math.random as () => number,
-  // player
-  rig: null as unknown as Rig,
-  gun: null as unknown as GunView,
-  fx: null as unknown as GunFx,
-  pp: new THREE.Vector3(),
-  vel: new THREE.Vector3(),
-  moveYaw: 0,
-  aimYaw: 0,
-  aimPoint: new THREE.Vector3(),
-  hp: 100,
-  maxHp: 100,
-  stamina: 100,
-  staminaDelay: 0,
-  sprinting: false,
-  painT: 0,
-  armor: 0,
-  weight: 0,
-  iframes: 0,
-  alive: true,
-  useItem: null as null | { id: string; t: number; time: number },
-  ads: false,
-  /** WEAPON SLOTS (combat/arsenal.ts; POLISH_FINDINGS 17). slot = the gun in hand (0 = key 1, 1 = key 2); each gun
-   *  keeps its own loaded rounds (loaded[slot], Duckov stores them on the gun item); reserve = loose rounds by caliber.
-   *  drawT = seconds since the last draw (Duckov holdStadyTime 0.15 s: no firing before it); burst = rounds left in a
-   *  burst */
-  slot: 0 as 0 | 1,
-  loaded: [0, 0] as [number, number],
-  reserve: noRounds(),
-  drawT: 9,
-  burstLeft: 0,
-  /** loaded rounds in the gun in hand (the reload loop and the HUD read and write this) */
-  get mag(): number {
-    return this.loaded[this.slot];
-  },
-  set mag(v: number) {
-    this.loaded[this.slot] = v;
-  },
-  /** reserve rounds that fit the gun in hand (Duckov shows and reloads only the matching type) */
-  get ammo(): number {
-    const c = activeCaliber();
-    return c ? this.reserve[c] : 0;
-  },
-  set ammo(v: number) {
-    const c = activeCaliber();
-    if (c) this.reserve[c] = v;
-  },
-  magSize: 8,
-  fireCd: 0,
-  fireT: 1,
-  reloadT: -1,
-  reloadPaused: false,
-  /** the sim time (raidT) of the last unspent trigger pull (combat/trigger.ts; -Infinity: none) */
-  pullAt: -Infinity,
-  reloadTime: 1.2, // seconds the current reload takes (combat/reload.ts); reloadT is its 0..1 progress, -1 = none
-  meleeT: -1,
-  meleeHit: false,
-  meleeCd: 0,
-  rollT: -1,
-  rollDir: new THREE.Vector3(),
-  rollCd: 0,
-  skidT: 0,
-  rollBuffer: 0,
-  hurtT: -1,
-  pack: [] as string[],
-  packSlots: PACK_CAPACITY.baseSlots as number,
-  pouchSlots: 2,
-  gear: null as unknown as Gear,
-  equipping: null as null | { inst: string; slot: keyof Gear; source: "pack" | "worn"; t: number; time: number },
-  equipmentEvents: [] as {
-    type: "equipped" | "interrupted" | "hit" | "broken";
-    slot?: keyof Gear;
-    inst?: string;
-    message?: string;
-    crit?: boolean;
-    damage?: number;
-  }[],
-  lockTarget: null as Enemy | null,
+  /** the players in this session (core/players.ts): the demo has one, the local hero. Each hero's own state is on
+   *  its Player; G keeps the shared world */
+  players: [createPlayer(1 as PlayerId, LOCAL_PROFILE, true)],
   enemies: [] as Enemy[],
   crates: [] as Crate[],
   pickups: [] as Pickup[],
   rangs: [] as Rang[],
-  extract: { id: "", t: 0 },
-  zipping: null as null | { t: number; len: number },
-  discovered: new Set<string>(),
-  area: "",
-  log: {
-    crates: 0,
-    kills: {} as Record<string, number>,
-    killsBy: { pistol: 0, briefcase: 0 },
-    shots: 0,
-    hits: 0,
-    hurt: 0,
-    rolls: 0,
-    swaps: 0,
-    missed: 0,
-    firstShot: -1,
-    firstCrate: -1,
-    firstRoll: -1,
-    breaks: [] as string[],
-    value: 0,
-  },
-  lootCtx: { raid: 0, cratesOpened: 0, usefulFound: 0, emptyStreak: 0, ammoFound: 0, orderNeeds: [] as string[] },
   bot: false,
   /** this raid's rolled encounters (ai/encounters.ts): what spawned where, for the logs */
   encounters: [] as { id: string; count: number }[],
@@ -258,6 +292,8 @@ export const G = {
     deathCause: null as string | null,
   },
 };
+/** a draw that changes the game: the raid's seeded stream (core/rngs.ts explains the two kinds of randomness) */
+export const simRandom = (): number => G.rng();
 export const V = (x: number, z: number, y = 0) => new THREE.Vector3(x, y, z);
 export const flat = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 export const angDiff = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));

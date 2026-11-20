@@ -1,6 +1,6 @@
 import { HEALS } from "../combat/weapons";
 import { itemType } from "./instances";
-import { itemDef } from "./tables";
+import { itemDef } from "./items";
 
 import { countItems, quantity } from "./stacks";
 export function healingValue(inst: string): number {

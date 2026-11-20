@@ -3,6 +3,7 @@ import { commitSave } from "./save";
 import { checkpointRaid } from "./settlement";
 import { unitKeys } from "../loot/stacks";
 import { heldRounds } from "../combat/arsenal";
+import { localPlayer } from "./players";
 
 let signature = "";
 /** extra item holders the world lists don't cover (the ?dev test containers in ui/devhooks.ts): their items count as
@@ -25,6 +26,7 @@ export function noteFeat(feat: string) {
   if (active && !(active.feats ??= []).includes(feat)) active.feats.push(feat);
 }
 export function checkpointInventory(force = false) {
+  const me = localPlayer();
   if (!G.save.activeRaid) return;
   const world = G.pickups.map((pickup) => pickup.item);
   let satchel = G.save.satchel;
@@ -43,14 +45,14 @@ export function checkpointInventory(force = false) {
       ...Object.values(enemy.gear ?? {}).filter((inst): inst is string => !!inst),
     );
   const snapshot = {
-    pack: G.pack,
-    gear: G.gear,
+    pack: me.pack,
+    gear: me.gear,
     guns: G.save.guns,
     world,
     consumed: G.save.activeRaid.consumed,
-    ammo: heldRounds(),
-    x: G.pp.x,
-    z: G.pp.z,
+    ammo: heldRounds(me),
+    x: me.pp.x,
+    z: me.pp.z,
     elapsed: G.raidT,
   };
   const nextSignature = JSON.stringify([

@@ -1,6 +1,6 @@
 import type { RaidLootCtx, Rarity } from "../contracts";
 import { tierQuality, truncatedPick, TIER_REVEAL } from "./tiers";
-import { isUseful, itemDef } from "./tables";
+import { isUseful, itemDef } from "./items";
 import { attachmentPool, attachmentShare } from "./attachments";
 
 export type ContainerType =

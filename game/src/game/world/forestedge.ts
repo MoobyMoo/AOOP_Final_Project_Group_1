@@ -4,7 +4,7 @@
 // inside it, low on the camera's side (the camera sits south-south-west) so it never hides the hero, taller behind.
 // Visual only: the forest itself is the blocker (world/forest.ts). Its own rng: the edge dressing keeps its rolls.
 import { forestRaster, forestDist, inSlice } from "./forest";
-import { inside } from "./grid";
+import { inside } from "./grid-outline";
 import { placeEdgePiece } from "./dress";
 import { mulberry32 } from "../loot/tables";
 

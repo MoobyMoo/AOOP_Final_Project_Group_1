@@ -3,6 +3,7 @@
 // landings squash, nothing moves linearly.
 import * as THREE from "three";
 import { claimLabel, newLabelBox, placeLabel, releaseLabel, type LabelBox } from "./game/ui/labelstack";
+import { cosmeticRandom } from "./game/core/rngs";
 
 type Tw = { t: number; d: number; delay: number; f: (k: number) => void; done?: () => void };
 const tweens: Tw[] = [];
@@ -118,12 +119,16 @@ export function burst(at: THREE.Vector3, n: number, color: string, power = 1, si
     const q = spare.pop() ?? { o: new THREE.Mesh(partGeo, mat), v: new THREE.Vector3(), life: 0, max: 0, s: 0 };
     const m = q.o;
     m.material = mat;
-    const s = (0.06 + Math.random() * 0.07) * size;
+    const s = (0.06 + cosmeticRandom() * 0.07) * size;
     m.scale.setScalar(s);
     m.position.copy(at);
     scene.add(m);
-    const life = 0.5 + Math.random() * 0.4;
-    q.v.set((Math.random() - 0.5) * 6 * power, (2 + Math.random() * 4) * power, (Math.random() - 0.5) * 6 * power);
+    const life = 0.5 + cosmeticRandom() * 0.4;
+    q.v.set(
+      (cosmeticRandom() - 0.5) * 6 * power,
+      (2 + cosmeticRandom() * 4) * power,
+      (cosmeticRandom() - 0.5) * 6 * power,
+    );
     q.life = life;
     q.max = life;
     q.s = s;
@@ -152,7 +157,7 @@ export function floatText(text: string, at: THREE.Vector3, color = "#2a1a12", si
   const word = document.createElement("i");
   word.textContent = text;
   // a comic tilt each way (mockup "Fight": -7 to +6 deg); cosmetic randomness stays on Math.random (CODE_STANDARDS 6)
-  word.style.setProperty("--tilt", `${(Math.random() * 12 - 6).toFixed(1)}deg`);
+  word.style.setProperty("--tilt", `${(cosmeticRandom() * 12 - 6).toFixed(1)}deg`);
   el.appendChild(word);
   el.style.color = inkable(color);
   el.style.fontSize = size + "px";

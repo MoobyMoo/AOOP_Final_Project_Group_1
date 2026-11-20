@@ -6,7 +6,7 @@ import { groundHeight, meshHeight } from "../../world/terrain";
 import { houses } from "../../world/buildings";
 import type { Collider } from "../../contracts";
 import { toWorld } from "../../world/map/types";
-import { type PieceOwner, pieceRec } from "../../world/dress";
+import { type PieceOwner, pieceRec } from "../../world/dress-pieces";
 import * as THREE from "three";
 import { collidersFor } from "../../world/map/colliders";
 

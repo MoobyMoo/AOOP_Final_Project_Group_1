@@ -145,7 +145,30 @@ export function importTune(json: string): number {
     }
   return n;
 }
-export const tuneGroups = () => [...groups.values()];
+/** the ?tune panel's group order. Groups register when their module loads, so registration order follows the import
+ *  graph; this list pins it (master d047cbb's order, code-health C). A group not listed goes after these, in the order
+ *  it registered */
+const PANEL_ORDER = [
+  "rig",
+  "suppressor",
+  "audio",
+  "sight",
+  "gun",
+  "kingpin",
+  "swim",
+  "dialogue",
+  "crosshair",
+  "dash",
+  "stickAim",
+  "player",
+  "laser",
+  "camera",
+];
+const panelRank = (name: string) => {
+  const at = PANEL_ORDER.indexOf(name);
+  return at < 0 ? PANEL_ORDER.length : at;
+};
+export const tuneGroups = () => [...groups.values()].sort((a, b) => panelRank(a.name) - panelRank(b.name));
 export function onTune(f: (group: string, key: string, v: number) => void) {
   listeners.add(f);
   return () => listeners.delete(f);

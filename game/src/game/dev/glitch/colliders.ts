@@ -5,13 +5,17 @@ import * as THREE from "three";
 import { groundHeight } from "../../world/terrain";
 import { G } from "../../core/state";
 import { forestRaster, inSlice } from "../../world/forest";
-import { walkable, debugGrid, edgeDist } from "../../world/grid";
+import { debugGrid } from "../../world/grid";
+import { edgeDist } from "../../world/grid-outline";
+import { walkable } from "../../world/grid-core";
 import { UNDER_X } from "../../world/map/outline";
 import { isEdge, isNature } from "./kinds";
+import { localPlayer } from "../../core/players";
 
 // ---------------------------------------------------------------- 4. colliders against meshes
 const OCC = 0.25;
 function occupancy(list: Own[], scene: THREE.Scene) {
+  const me = localPlayer();
   const X0 = -130,
     Z0 = -146,
     NX = Math.ceil((226 - X0) / OCC),
@@ -44,7 +48,7 @@ function occupancy(list: Own[], scene: THREE.Scene) {
   for (const w of list) for (const a of [w.hard, w.leaf]) for (let i = 0; i + 8 < a.length; i += 9) tri(a, i);
   // scene objects outside the chunks: door leaves, gates, the zipline, set-piece parts, crates (not the actors)
   const skip = new Set<THREE.Object3D>(
-    [G.rig?.root, ...G.enemies.map((e) => e.rig.root)].filter(Boolean) as THREE.Object3D[],
+    [me.rig?.root, ...G.enemies.map((e) => e.rig.root)].filter(Boolean) as THREE.Object3D[],
   );
   const v = new THREE.Vector3(),
     arr: number[] = [];

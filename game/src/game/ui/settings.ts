@@ -16,6 +16,7 @@ import type { PadNav } from "../core/input";
 import { gfxSectionHtml, wireGfxSection } from "./settings_gfx";
 import { cancelListening, controlsListening, mountControls, unmountControls } from "./controls-panel";
 import "./pause.css";
+import { localPlayer } from "../core/players";
 
 type Tab = "controls" | "graphics" | "audio" | "interface";
 const TABS: [Tab, string][] = [
@@ -38,8 +39,12 @@ let hooks: { blocked: () => boolean; quit: () => void } = { blocked: () => false
 export const settingsOpen = () => !!el;
 
 /** may the pause screen open right now */
-const canOpen = () =>
-  (G.scene === "raid" || G.scene === "bunker") && !hooks.blocked() && !(G.scene === "raid" && !G.alive) && !G.bot;
+const canOpen = () => {
+  const me = localPlayer();
+  return (
+    (G.scene === "raid" || G.scene === "bunker") && !hooks.blocked() && !(G.scene === "raid" && !me.alive) && !G.bot
+  );
+};
 
 /** main.ts wires this once: `blocked` = something else owns Esc right now; `quit` = leave the raid */
 export function initSettings(h: typeof hooks) {

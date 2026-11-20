@@ -18,7 +18,12 @@ function apply() {
   r.setProperty("--rh", (innerHeight / s).toFixed(1) + "px");
   document.documentElement.classList.toggle("ui-short", innerHeight / s < 1040);
 }
-apply();
-addEventListener("resize", apply);
 /** screen px -> reference px inside a .ui-ref layer */
 export const toRef = (v: number) => v / s;
+
+/** Size the UI to the window now and on every resize. Called once by main.ts at boot, in its fixed order (it used to
+ *  run when this module loaded) */
+export function initScale() {
+  apply();
+  addEventListener("resize", apply);
+}

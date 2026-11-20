@@ -1,19 +1,22 @@
 import * as THREE from "three";
 import { G, V, flat, type Crate } from "../core/state";
 import { regionVisitors } from "./encounters";
-import { spawnFaction } from "./enemies";
+import { spawnFaction } from "./enemy-spawn";
 import { own } from "../loot/instances";
 import { createSearch } from "../loot/search";
-import { standHeight, SEA_Y } from "../world/terrain";
-import { walkable } from "../world/grid";
+import { groundHeight, standHeight, SEA_Y } from "../world/terrain";
+import { walkable } from "../world/grid-core";
 import { mulberry32 } from "../loot/tables";
 import { floatText } from "../../fx";
-import { raidEventBark } from "../story/raid";
 import { asset } from "../world/kit_build";
 import { kitMaterial } from "../world/kitutil";
 import { RUM_SHIP_ANCHOR } from "./ship-anchor";
+import { targetFor, targetablePlayers } from "../core/players";
+import { sfx } from "../core/audio";
+import { hud } from "../ui/hudport";
+import { logRadio } from "../story/dialogue";
 
-export const VISITOR_SOCKETS = { boat: { x: 26, z: 100.2 }, robot: { x: 18.6, z: 23.4 }, alien: { x: -29, z: 24 } };
+const VISITOR_SOCKETS = { boat: { x: 26, z: 100.2 }, robot: { x: 18.6, z: 23.4 }, alien: { x: -29, z: 24 } };
 /** alien = the saucer is in the jungle; zapper = its pod holds the Zapper (the alien region), else the voucher and
  *  salvage */
 export const visitors = {
@@ -250,7 +253,7 @@ export function triggerPirates(delay = 12) {
   visitors.warned = false;
 }
 export function updateVisitors(dt: number) {
-  if (!G.alive) return;
+  if (!targetablePlayers().some((p) => p.alive)) return; // the raid's clock waits while nobody is up
   if (ship) rideSwell(ship);
   if (smoke) {
     const positions = smoke.geometry.attributes.position as THREE.BufferAttribute;
@@ -305,7 +308,16 @@ export function updateVisitors(dt: number) {
     }
   }
   const panel = G.crates.find((crate) => crate.socket === "robot-panel");
-  if (robot && panel && !panel.started && flat(G.pp, panel) < 5 && G.vel.length() < 0.2 && G.fireT >= 1) {
+  const hero = panel ? targetFor(panel) : null; // whoever stands at the panel
+  if (
+    robot &&
+    panel &&
+    hero &&
+    !panel.started &&
+    flat(hero.pp, panel) < 5 &&
+    hero.vel.length() < 0.2 &&
+    hero.fireT >= 1
+  ) {
     visitors.robotQuiet += dt;
     if (visitors.robotQuiet > 6) {
       visitors.robotQuiet = 0;
@@ -324,4 +336,30 @@ export function updateVisitors(dt: number) {
           Math.max(0, 1 - (G.time - (robot!.userData.twitchAt ?? -100)) / 0.6) * 3;
     });
   }
+}
+
+/** Dial on the radio as the Rum Runners come (a toast and the radio log), and their parrot as they land */
+function raidEventBark(event: "pirate-warning" | "pirate-landing") {
+  // a hazard: it shows at once, even mid-fight (the audit's G12: safety wins), and stays in the radio log
+  const message =
+    event === "pirate-warning"
+      ? "Rum Runners' longboat, ashore at Exile Beach in twelve seconds."
+      : "Rum Runners ashore at Exile Beach. Their chest is still in the boat.";
+  logRadio(message);
+  hud.toast(`📻 <b>Dial:</b> ${message}`);
+  sfx("notice");
+  // the Rum Runners' parrot, Interest, as they land (the story bible's raid bark)
+  if (event === "pirate-landing")
+    setTimeout(() => {
+      if (G.scene !== "raid") return;
+      const b = VISITOR_SOCKETS.boat;
+      floatText(
+        "Awk! Decorative! One unit! Awk!",
+        new THREE.Vector3(b.x, groundHeight(b.x, b.z) + 3.2, b.z),
+        "#9be04a",
+        22,
+      );
+      sfx("squawk");
+    }, 2200);
+  window.dispatchEvent(new CustomEvent("bananaville:raid-event", { detail: { type: event, raidT: G.raidT } }));
 }

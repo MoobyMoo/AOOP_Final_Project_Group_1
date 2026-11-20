@@ -15,7 +15,7 @@ import { save } from "../core/save";
 import { sfx } from "../core/audio";
 import { sting } from "../core/music";
 import { iconHtml } from "../ui/itemicon";
-import { itemDef } from "../loot/tables";
+import { itemDef } from "../loot/items";
 import { itemType } from "../loot/instances";
 import { TIERS, TIER_KEYS, tierQuality } from "../loot/tiers";
 import { TITLES, titleName } from "../core/networth";
@@ -479,6 +479,21 @@ function rollNow() {
     });
 }
 
+/** E, Esc, Enter or Space closes a result overlay (a roll, a lockbox). The press is spent here: Input.consume keeps
+ *  the game from reading the same E as "close the slip" on its next step, so one press does one thing. Returns the
+ *  remover */
+function closeKeys(close: () => void) {
+  const key = (e: KeyboardEvent) => {
+    if (!["e", "escape", "enter", " "].includes(e.key.toLowerCase())) return;
+    e.stopPropagation();
+    e.preventDefault();
+    G.input.consume(e.code);
+    close();
+  };
+  addEventListener("keydown", key, true);
+  return () => removeEventListener("keydown", key, true);
+}
+
 // ---------------------------------------------------------------- the roll at the Fence's counter (3D)
 /** The slip steps aside, the camera eases down to the counter, the real coin flips or the real wheel spins (home/
  *  fence-roll.ts, the outcome already decided), a caption plate carries the call, the odds and the sweating Fence, then
@@ -567,7 +582,7 @@ function playRoll3d(
     const leave = () => {
       if (left) return;
       left = true;
-      removeEventListener("keydown", key, true);
+      offKeys();
       rolling!.phase = "out";
       const finish = () => {
         restCoin(rig);
@@ -589,15 +604,8 @@ function playRoll3d(
           finish,
         );
     };
-    const key = (e: KeyboardEvent) => {
-      if (["e", "escape", "enter", " "].includes(e.key.toLowerCase())) {
-        e.stopPropagation();
-        e.preventDefault();
-        leave();
-      }
-    };
     el.addEventListener("click", leave);
-    addEventListener("keydown", key, true);
+    const offKeys = closeKeys(leave);
     setTimeout(leave, rm ? 1500 : 2200);
   };
   if (rm) {
@@ -701,18 +709,11 @@ function playRoll(game: Game, pick: string, side: string, pocket: number | undef
     fence.classList.add(won ? "sulk" : "grin");
     const close = () => {
       el.remove();
-      removeEventListener("keydown", key, true);
+      offKeys();
       done();
     };
-    const key = (e: KeyboardEvent) => {
-      if (["e", "escape", "enter", " "].includes(e.key.toLowerCase())) {
-        e.stopPropagation();
-        e.preventDefault();
-        close();
-      }
-    };
     el.addEventListener("click", close);
-    addEventListener("keydown", key, true);
+    const offKeys = closeKeys(close);
     setTimeout(close, reduced() ? 1600 : 2600);
   };
   if (reduced()) {
@@ -784,18 +785,11 @@ function openBox(inst: string) {
     }
     const close = () => {
       el.remove();
-      removeEventListener("keydown", key, true);
+      offKeys();
       host?.reopen("sell");
     };
-    const key = (e: KeyboardEvent) => {
-      if (["e", "escape", "enter", " "].includes(e.key.toLowerCase())) {
-        e.stopPropagation();
-        e.preventDefault();
-        close();
-      }
-    };
     el.addEventListener("click", close);
-    addEventListener("keydown", key, true);
+    const offKeys = closeKeys(close);
   };
   setTimeout(reveal, reduced() ? 250 : 1300);
 }
@@ -831,12 +825,6 @@ export function maybeReview(): boolean {
 }
 
 // ---------------------------------------------------------------- actions (one delegated listener)
-addEventListener("click", (ev) => {
-  const b = (ev.target as HTMLElement | null)?.closest<HTMLElement>("[data-econ]");
-  if (!b || (b as HTMLButtonElement).disabled || G.scene !== "bunker") return;
-  ev.stopPropagation();
-  act(b.dataset.econ!);
-});
 function act(a: string) {
   const sv = G.save,
     [k, verb, arg] = a.split(":");
@@ -982,3 +970,14 @@ if (typeof location !== "undefined" && new URLSearchParams(location.search).has(
         : null;
     },
   };
+
+/** Clicks on any [data-econ] button in the vault go to act(). Called once by main.ts at boot, in its fixed order (it
+ *  used to run when this module loaded) */
+export function initEconClicks() {
+  addEventListener("click", (ev) => {
+    const b = (ev.target as HTMLElement | null)?.closest<HTMLElement>("[data-econ]");
+    if (!b || (b as HTMLButtonElement).disabled || G.scene !== "bunker") return;
+    ev.stopPropagation();
+    act(b.dataset.econ!);
+  });
+}

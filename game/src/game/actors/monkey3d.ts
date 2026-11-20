@@ -4,6 +4,7 @@
 // Procedural animation: walk cycle, idle breath, tail sway, head look, hurt flash.
 import * as THREE from "three";
 import { mat } from "../render/shading";
+import { cosmeticRandom } from "../core/rngs";
 
 export type MonkeyStyle = {
   fur: string;
@@ -71,7 +72,7 @@ export class Monkey3D {
   legR = new THREE.Group();
   tail: THREE.Mesh;
   meshes: THREE.Mesh[] = [];
-  private ph = Math.random() * 6;
+  private ph = cosmeticRandom() * 6;
   private flashT = 0;
   outline = new THREE.Group();
   constructor(public st: MonkeyStyle) {

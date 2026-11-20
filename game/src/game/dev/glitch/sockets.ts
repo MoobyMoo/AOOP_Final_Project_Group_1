@@ -1,6 +1,9 @@
 // Glitch check 6, sockets: crates, spawns and marks inside colliders or out of reach, enemy patrol rings in
 // walls, and stranded nav pockets.
-import { debugGrid, gates, flood, walkable, path } from "../../world/grid";
+import { debugGrid } from "../../world/grid";
+import { flood } from "../../world/grid-reach";
+import { path } from "../../world/grid-path";
+import { gates, walkable } from "../../world/grid-core";
 import { type W, colIndex, add, r2, surf, colDist } from "./core";
 import {
   START,

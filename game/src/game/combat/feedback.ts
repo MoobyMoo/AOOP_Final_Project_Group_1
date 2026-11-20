@@ -12,6 +12,8 @@ import * as THREE from "three";
 import { G } from "../core/state";
 import { sfx } from "../core/audio";
 import { claimLabel, newLabelBox, placeLabel, releaseLabel, type LabelBox } from "../ui/labelstack";
+import { localPlayer } from "../core/players";
+import { simRandom } from "../core/state";
 
 export type HitKind = "hit" | "crit" | "kill" | "critKill";
 const LIFE = 0.9,
@@ -109,8 +111,8 @@ export function damageNumber(n: number, at: THREE.Vector3, crit: boolean) {
   k.size = crit ? CRIT_SIZE : 1;
   k.p.copy(at);
   k.p.y += 2;
-  const ax = ((G.rng() - 0.5) * 2 * 10 * Math.PI) / 180,
-    az = ((G.rng() - 0.5) * 2 * 10 * Math.PI) / 180; // +-10 deg in X and Z
+  const ax = ((simRandom() - 0.5) * 2 * 10 * Math.PI) / 180,
+    az = ((simRandom() - 0.5) * 2 * 10 * Math.PI) / 180; // +-10 deg in X and Z
   k.v.set(Math.sin(az) * SPEED, Math.cos(ax) * Math.cos(az) * SPEED, Math.sin(ax) * SPEED);
   k.el.className = crit ? "dmgnum crit" : "dmgnum";
   (k.el.firstChild as HTMLElement).textContent = String(n);
@@ -139,7 +141,9 @@ function place(k: Num, dt: number) {
 
 /** hit marker + its sound. Kill markers have priority: an ordinary hit/crit can't interrupt one that is still
  *  playing */
-export function hitMarker(kind: HitKind, at = G.aimPoint, armoured = false) {
+export function hitMarker(kind: HitKind, at?: THREE.Vector3, armoured = false) {
+  const me = localPlayer();
+  at ??= me.aimPoint;
   build();
   // armour took part of a non-lethal hit: a metallic protected-hit confirm instead of the flesh hit, so the two never
   // blur
@@ -152,7 +156,7 @@ export function hitMarker(kind: HitKind, at = G.aimPoint, armoured = false) {
   mark!.className = "hitmark " + kind;
   placeMark();
 }
-let markAt = G.aimPoint,
+let markAt = localPlayer().aimPoint,
   markT = 9;
 /** the marker on the game clock (so ?ts= slow motion slows it too): a 20 ms crossfade in, hold, then fade and grow */
 function placeMark() {

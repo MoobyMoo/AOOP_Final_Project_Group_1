@@ -1,9 +1,4 @@
 {
-  "src/game/actors/player.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
   "src/game/actors/rig.ts": {
     "max-lines": {
       "count": 1
@@ -21,14 +16,6 @@
   },
   "src/game/ai/bossfight.ts": {
     "max-lines": {
-      "count": 1
-    }
-  },
-  "src/game/ai/enemies.ts": {
-    "max-lines": {
-      "count": 1
-    },
-    "no-useless-assignment": {
       "count": 1
     }
   },
@@ -62,11 +49,6 @@
   },
   "src/game/combat/trigger.test.ts": {
     "no-useless-assignment": {
-      "count": 1
-    }
-  },
-  "src/game/core/audio.ts": {
-    "max-lines": {
       "count": 1
     }
   },
@@ -172,11 +154,6 @@
       "count": 1
     }
   },
-  "src/game/loot/tables.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
   "src/game/main.ts": {
     "max-lines": {
       "count": 1
@@ -223,11 +200,6 @@
   "src/game/ui/mapbake.ts": {
     "no-useless-assignment": {
       "count": 2
-    }
-  },
-  "src/game/ui/mapview.ts": {
-    "max-lines": {
-      "count": 1
     }
   },
   "src/game/world/build_review.ts": {

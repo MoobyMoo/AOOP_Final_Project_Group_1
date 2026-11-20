@@ -5,16 +5,18 @@
 import * as THREE from "three";
 import { G, V, flat, type Enemy } from "../core/state";
 import { BOSS, type BossPoint } from "./bossdata";
-import { block, unblock, type Blocker } from "../world/grid";
+import { block, unblock } from "../world/grid";
+import { type Blocker } from "../world/grid-core";
 import { CRATE_RULES, placeCrate } from "./bossyard";
 import { standHeight } from "../world/terrain";
 import { BOSS_PROPS } from "../world/map/grove";
 import { sfx } from "../core/audio";
 import { floatText, burst } from "../../fx";
-import { hurtPlayer } from "../actors/player";
+import { hurtPlayer } from "../actors/player-hit";
 import { addPuddle } from "../world/hazards";
 import { impactRing } from "./telegraph";
 import { prop, remains, crateProp, crateRestY, crackCrate, shatterCrate } from "./bossprops";
+import type { Player } from "../core/state";
 
 /** what a breakable leaves behind when it goes (colour, text); the thrown-crate rules are ai/bossyard.ts */
 const ARENA = {
@@ -203,7 +205,7 @@ export function throwCrate(arena: Arena, e: Enemy, target: BossPoint) {
   sfx("throw");
 }
 /** crates in flight; returns true when one landed on you */
-export function updateFlying(arena: Arena, dt: number): boolean {
+export function updateFlying(hero: Player, arena: Arena, dt: number): boolean {
   let hit = false;
   for (let i = arena.flying.length - 1; i >= 0; i--) {
     const c = arena.flying[i];
@@ -225,29 +227,29 @@ export function updateFlying(arena: Arena, dt: number): boolean {
     if (k < 1) continue;
     arena.flying.splice(i, 1);
     dropShadow(c.shadow);
-    if (crateLands(arena, c)) hit = true;
+    if (crateLands(hero, arena, c)) hit = true;
   }
   return hit;
 }
-function crateLands(arena: Arena, c: Flying): boolean {
+function crateLands(hero: Player, arena: Arena, c: Flying): boolean {
   const at = scratch.set(c.to.x, standHeight(c.to.x, c.to.z), c.to.z);
   burst(V(at.x, at.z, at.y + 0.5), 18, ARENA.bits.crate.color, 1.4, 1.5);
   impactRing(at, BOSS.toss.radius, ARENA.bits.crate.color);
   sfx("thunk");
   G.stage.trauma = Math.min(1, G.stage.trauma + 0.25);
-  const inRing = flat(at, G.pp) <= BOSS.toss.radius;
-  const hit = inRing && hurtPlayer(at, "foreman crate", BOSS.toss.damage, undefined, BOSS.blunt) > 0;
-  if (keepCrate(arena, c, at)) return hit;
+  const inRing = flat(at, hero.pp) <= BOSS.toss.radius;
+  const hit = inRing && hurtPlayer(hero, at, "foreman crate", BOSS.toss.damage, undefined, BOSS.blunt) > 0;
+  if (keepCrate(hero, arena, c, at)) return hit;
   c.obj.removeFromParent();
   shatterCrate(at.x, at.z, c.obj.rotation.y);
   burst(V(at.x, at.z, at.y + 0.6), 12, ARENA.bits.crate.color, 1.2);
   return hit;
 }
 /** it stays where it landed (new cover, new bait for his charge) when the yard rules allow (ai/bossyard.ts) */
-function keepCrate(arena: Arena, c: Flying, at: THREE.Vector3): boolean {
+function keepCrate(hero: Player, arena: Arena, c: Flying, at: THREE.Vector3): boolean {
   let standing = 0;
   for (const b of arena.breakables) if (b.kind === "crate") standing++;
-  const blocker = placeCrate(at, standing, G.pp);
+  const blocker = placeCrate(at, standing, hero.pp);
   if (!blocker) return false;
   c.obj.position.set(at.x, crateRestY(at.y), at.z);
   c.obj.rotation.set(0, c.obj.rotation.y, 0);

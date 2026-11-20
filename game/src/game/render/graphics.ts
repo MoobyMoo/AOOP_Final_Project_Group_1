@@ -101,7 +101,8 @@ export const setPreset = store.setPreset;
 export const setGfx = store.setGfx;
 export const adoptDetected = store.adopt;
 
-// the UI's glass panels read this class for their solid fallback
-if (typeof document !== "undefined") {
+/** The UI's glass panels read the reduced-transparency class for their solid fallback. Called once by main.ts at boot,
+ *  in its fixed order (it used to run when this module loaded) */
+export function initGraphicsClass() {
   onGfx((g) => document.documentElement.classList.toggle("reduced-transparency", g.reducedTransparency));
 }

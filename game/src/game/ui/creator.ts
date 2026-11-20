@@ -2,6 +2,7 @@
 // swappable parts + a few placement sliders + colour swatches, presets (the Businessman first), Randomize, a
 // copy/paste share code (a bad paste changes nothing), gear from your wardrobe. First launch and the bunker mirror.
 import * as THREE from "three";
+import { cosmeticRandom } from "../core/rngs";
 import { G } from "../core/state";
 import type { MonkeyLook, Gear, WearSlot } from "../contracts";
 import { DEFAULT_LOOK, LOOK_PRESETS, randomLook, encodeLook, decodeLook, lookExt } from "../actors/look";
@@ -12,6 +13,7 @@ import { save } from "../core/save";
 import { sfx } from "../core/audio";
 import { U } from "../render/shading";
 import { buildRoom } from "../home/bunker";
+import { localPlayer } from "../core/players";
 
 const FUR = [
   "#e07a32",
@@ -67,6 +69,7 @@ let look: MonkeyLook, gear: Gear;
 const P = new URLSearchParams(location.search);
 
 export function openCreator(done: () => void, scene: THREE.Scene) {
+  const me = localPlayer();
   onDone = done;
   look = structuredClone(G.save.look);
   gear = { ...G.save.gear };
@@ -74,9 +77,9 @@ export function openCreator(done: () => void, scene: THREE.Scene) {
   G.scene = "creator";
   G.stage.setScene(scene, false);
   scene.fog = null;
-  if (!G.rig.root.parent || G.rig.root.parent !== scene) scene.add(G.rig.root);
-  G.gun.root.visible = false; // no gun in the mirror
-  G.rig.root.position.set(1.0, 0, 1.2);
+  if (!me.rig.root.parent || me.rig.root.parent !== scene) scene.add(me.rig.root);
+  me.gun.root.visible = false; // no gun in the mirror
+  me.rig.root.position.set(1.0, 0, 1.2);
   el = document.createElement("div");
   el.className = "creator";
   document.getElementById("ui")!.innerHTML = "";
@@ -125,8 +128,9 @@ export function openCreator(done: () => void, scene: THREE.Scene) {
   if (P.has("bot")) setTimeout(finish, 300);
 }
 function apply() {
-  G.rig.setLook?.(look);
-  G.rig.setGear?.(gear); /* raw instances: the rig strips "#dur" and dulls broken pieces */
+  const me = localPlayer();
+  me.rig.setLook?.(look);
+  me.rig.setGear?.(gear); /* raw instances: the rig strips "#dur" and dulls broken pieces */
 }
 const sw = (cols: string[], cur: string, key: string) =>
   `<div class="sw">${cols.map((c) => `<i data-k="${key}" data-v="${c}" style="background:${c}" class="${c === cur ? "on" : ""}"></i>`).join("")}<label><input type="color" data-k="${key}" value="${cur}"></label></div>`;
@@ -195,7 +199,7 @@ function render() {
   el.querySelectorAll<HTMLElement>("[data-rand]").forEach(
     (b) =>
       (b.onclick = () => {
-        look = randomLook(Math.random);
+        look = randomLook(cosmeticRandom);
         apply();
         sfx("pop");
         render();
@@ -272,6 +276,7 @@ function finish() {
 }
 const VIEW_ICON = `<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M4 3.5v5h5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 export function renderCreator(dt: number) {
+  const me = localPlayer();
   G.time += dt;
   U.uTime.value = G.time; // no auto-spin (Moo 2026-11-15): the monkey turns only when dragged
   if (drag === null && Math.abs(vel) > 0.05) {
@@ -279,7 +284,7 @@ export function renderCreator(dt: number) {
     vel *= Math.exp(-5 * dt);
   } else if (drag === null) vel = 0; // a flick coasts to a stop
   spin += (goal - spin) * (1 - Math.exp(-16 * dt)); // ease onto the dragged angle
-  const r = G.rig;
+  const r = me.rig;
   r.root.rotation.y = G.stage.cam.yaw + spin;
   r.pose({
     time: G.time,

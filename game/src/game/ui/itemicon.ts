@@ -1,6 +1,6 @@
 // Item icon markup: the rendered 3D icon (public/icons/<id>.png, Fable D; ids in ui/icons.ts) when it exists,
 // else the emoji fallback.
-import { itemDef } from "../loot/raidloot";
+import { itemDef } from "../loot/items";
 import { hasIcon, iconUrl } from "./icons";
 import { LOOKS_LIKE } from "../loot/attachments";
 /** loot-table ids → rendered icon file names (the icon set used short names) */

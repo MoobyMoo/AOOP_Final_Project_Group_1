@@ -96,9 +96,10 @@ export function stepBoss(brain: BossBrain, view: BossView, dt: number): BossEven
 }
 /** phase thresholds wait until he can roar; his last words come once */
 function notePhase(brain: BossBrain, view: BossView, events: BossEvent[]) {
-  const want = phaseFor(view.hp);
+  const max = view.maxHp ?? BOSS.hp,
+    want = phaseFor(view.hp, max);
   if (want > brain.phase && !brain.pendingPhase) brain.pendingPhase = want;
-  if (brain.lastWords || view.hp > BOSS.hp * BOSS.lastWordsAt) return;
+  if (brain.lastWords || view.hp > max * BOSS.lastWordsAt) return;
   brain.lastWords = true;
   events.push({ type: "lastWords" });
 }

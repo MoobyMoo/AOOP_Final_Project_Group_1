@@ -9,6 +9,7 @@ import { houseAssetNames, HOUSE_IDS, building, houseModule } from "../../world/k
 import { isEdge, isNature } from "./kinds";
 import { G } from "../../core/state";
 import { meshHeightMax, seaAt } from "../../world/terrain";
+import { localPlayer } from "../../core/players";
 
 /** every GLB-backed asset on its own: duplicated or coplanar overlapping faces inside the model */
 export function assetFaces() {
@@ -81,6 +82,7 @@ export function assetFaces() {
 /** two surfaces closer than this in depth fight or stripe under the low sun's shadow map (the lead's 0.03 u rule) */
 const NEAR = 0.03;
 export function zfight(list: Own[], scene: THREE.Scene) {
+  const me = localPlayer();
   // a) between different placed things (hard faces of the play space)
   const tris: Tri[] = [];
   for (const w of list) {
@@ -198,7 +200,7 @@ export function zfight(list: Own[], scene: THREE.Scene) {
   }
   // b2) flat sheets among the scene's own nodes (the vat's spill, set-piece plates): clearance and no shadow casting
   const skipRoots = new Set<THREE.Object3D>(
-    [G.rig?.root, ...G.enemies.map((e) => e.rig.root)].filter(Boolean) as THREE.Object3D[],
+    [me.rig?.root, ...G.enemies.map((e) => e.rig.root)].filter(Boolean) as THREE.Object3D[],
   );
   const bx = new THREE.Box3(),
     vv = new THREE.Vector3();

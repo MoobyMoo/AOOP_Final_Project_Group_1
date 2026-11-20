@@ -3,14 +3,14 @@
 // at the bottom. 90 px cells, five columns, no gaps, the rounded square inset 4; each cell prints its short name in a
 // dark band (loot/shortnames.ts) and its rarity as a thin bar along the top (Duckov uses a shadow; ours keep the bar).
 import { G } from "../core/state";
-import { itemDef } from "../loot/raidloot";
+import { itemDef } from "../loot/items";
 import { equipDef, isEquip } from "../loot/equipment";
 import { gunOf } from "../combat/guns";
 import { quantity } from "../loot/stacks";
 import { itemType } from "../loot/instances";
 import { shortName } from "../loot/shortnames";
 import { shortfall } from "../core/needs";
-import { carriedWeight } from "../actors/player";
+import { carriedWeight } from "../actors/carry";
 import { carryLimit, condition } from "./equipui";
 import { iconHtml } from "./itemicon";
 import { cap, padButton } from "./glyphs";
@@ -19,6 +19,7 @@ import { QUICK_ACTIONS } from "../core/bindings-data";
 import { countItems } from "../loot/stacks";
 import { L, entries, esc, gear, home, isKingpin, key, popped, stackOf } from "./loot-state";
 import type { WearSlot } from "../contracts";
+import { localPlayer } from "../core/players";
 
 /** Duckov's slot order (POLISH_FINDINGS 9): gun, gun, melee, head, body / face, ears, back. No charm slots yet */
 const EQ: { src: string; label: string }[] = [
@@ -46,12 +47,13 @@ let planPin: string | undefined,
   planPack = -1,
   planStash = -1;
 export function refreshPlan() {
+  const me = localPlayer();
   const pin = G.save.base.pin;
-  if (pin === planPin && G.pack.length === planPack && G.save.reserved.length === planStash) return;
+  if (pin === planPin && me.pack.length === planPack && G.save.reserved.length === planStash) return;
   planPin = pin;
-  planPack = G.pack.length;
+  planPack = me.pack.length;
   planStash = G.save.reserved.length;
-  planShort = shortfall(G.save, ["plan"], G.pack);
+  planShort = shortfall(G.save, ["plan"], me.pack);
 }
 
 const isSel = (k: string) => (L.sel && key(L.sel) === k) || (L.moving && key(L.moving) === k);
@@ -80,6 +82,7 @@ function cellHtml(inst: string | undefined, k: string, o: { pouch?: boolean; cou
 }
 /** an equipment cell with its slot name under it */
 function eqHtml(src: string, label: string) {
+  const me = localPlayer();
   const [z, s] = src.split(":");
   let inst: string | null = null,
     art = "",
@@ -92,12 +95,12 @@ function eqHtml(src: string, label: string) {
     if (def && gs) {
       const fitted = def.slots.map((q) => `<i class="${gs.atts[q] ? "f" : ""}"></i>`).join("");
       extra = `<span class="dots" aria-hidden="true">${fitted}</span>`;
-      if (!home() && G.slot === Number(s)) extra += `<span class="held" aria-hidden="true"></span>`;
+      if (!home() && me.slot === Number(s)) extra += `<span class="held" aria-hidden="true"></span>`;
     }
   } else inst = gear()[s as WearSlot] ?? null;
   const d = inst ? itemDef(inst) : null;
   const name = z === "fixed" ? "Briefcase" : inst ? shortName(inst) : "";
-  const busy = z === "slot" && G.equipping?.slot === s ? " busy" : "";
+  const busy = z === "slot" && me.equipping?.slot === s ? " busy" : "";
   const kept = (z === "gun" && isKingpin(inst)) || (inst && equipDef(inst)?.bound) ? " kept" : "";
   const cls = `c6 eq${inst || z === "fixed" ? "" : " none"}${isSel(src) ? " sel" : ""}${busy}${kept}`;
   const rar = d ? ` style="--rar:var(--rar-${d.rarity})"` : "";
@@ -111,7 +114,8 @@ function eqHtml(src: string, label: string) {
   );
 }
 function weightHtml() {
-  const w = carriedWeight(),
+  const me = localPlayer();
+  const w = carriedWeight(me),
     lim = carryLimit(),
     r = w / lim;
   const band = r > 1 ? "over" : r > 0.75 ? "heavy" : r <= 0.25 ? "light" : "normal";
@@ -122,13 +126,14 @@ function weightHtml() {
 }
 /** the left panel: Equipment, then the Backpack (the locker at home shows only the equipment) */
 export function leftHtml() {
+  const me = localPlayer();
   const eq = `<div class="v6-strip">Equipment</div><div class="lv-eq">${EQ.map((e) => eqHtml(e.src, e.label)).join("")}</div>`;
   if (home()) return eq;
   let cells = "";
-  for (let i = 0; i < G.packSlots; i++) cells += cellHtml(G.pack[i], "pack:" + i, { pouch: i < G.pouchSlots });
+  for (let i = 0; i < me.packSlots; i++) cells += cellHtml(me.pack[i], "pack:" + i, { pouch: i < me.pouchSlots });
   const sort = `<button class="lv-pill" data-act="sort">${padButton(3)}Sort</button>`;
   return (
-    `${eq}<div class="v6-strip lv-sect">Backpack <span class="num">(${G.pack.length}/${G.packSlots})</span>${sort}</div>` +
+    `${eq}<div class="v6-strip lv-sect">Backpack <span class="num">(${me.pack.length}/${me.packSlots})</span>${sort}</div>` +
     `<div class="lv-grid" data-drop="packGrid">${cells}</div>${weightHtml()}`
   );
 }
@@ -175,9 +180,10 @@ function unknownHtml(scan: boolean) {
 }
 /** the hotbar: quick slots 3-8 as the HUD binds them (display only: they bind themselves, ui/hudbar.ts) */
 export function hotbarHtml() {
+  const me = localPlayer();
   const cells = QUICK_ACTIONS.map((id, k) => {
     const item = quickItem(k),
-      n = item ? countItems(G.pack, item) : 0;
+      n = item ? countItems(me.pack, item) : 0;
     const body = item
       ? `${iconHtml(item, 50)}<span class="ct num">${n}</span><span class="band">` + `${esc(shortName(item))}</span>`
       : "";
@@ -185,8 +191,10 @@ export function hotbarHtml() {
   }).join("");
   return `<div class="lv-hot v6-panel">${cells}</div>`;
 }
-export const hotbarKey = () =>
-  QUICK_ACTIONS.map((_, k) => {
+export const hotbarKey = () => {
+  const me = localPlayer();
+  return QUICK_ACTIONS.map((_, k) => {
     const item = quickItem(k);
-    return item ? `${item}:${countItems(G.pack, item)}` : "";
+    return item ? `${item}:${countItems(me.pack, item)}` : "";
   }).join(",");
+};

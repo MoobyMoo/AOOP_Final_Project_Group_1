@@ -7,94 +7,22 @@ import * as THREE from "three";
 import { standIn } from "./landmarks";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { KitPiece, MatId, Placed } from "../contracts";
-import { M, mergePieces, kitMaterial } from "./kitutil";
-import { edgeDist, inside, isUnder } from "./grid";
-import { groundHeight, terrainHeight, meshHeight, meshHeightMax, grassColor, turfAt, POOL_Y } from "./terrain";
-import { GROUND_LOOK } from "./terrain-shader";
-/** the ground's desaturation applied to a tuft colour (linear, luminance kept), so tufts match the turf they grow
- *  from */
-const desat = (c: THREE.Color, k: number) => {
-  const l = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
-  c.setRGB(l + (c.r - l) * k, l + (c.g - l) * k, l + (c.b - l) * k);
-};
+import { mergePieces, kitMaterial } from "./kitutil";
+import { isUnder } from "./grid-path";
+import { groundHeight, terrainHeight, meshHeight, meshHeightMax, POOL_Y } from "./terrain";
 import { PATHS } from "./map/grove";
 import { ROADS } from "./map/road-paint";
-import { BOUNDS, UNDER_X } from "./map/outline";
-import type { EdgeKind } from "./map/types";
-import { withCutout, OBJ_SCALE } from "../render/cutout";
-import { patch } from "../render/shading";
-import { fbm } from "./noise";
+import { UNDER_X } from "./map/outline";
+import { withCutout } from "../render/cutout";
 import { naturePiece, natureTypes, waterfall } from "./kit_nature";
 import * as K from "./kit_build";
 import { collidersFor } from "./map/colliders";
 import { toWorld } from "./map/types";
 import { blob, strip, flushDecals, setDecalSurface, type RGB } from "./decals";
 import { houses } from "./buildings";
+import { PieceOwner, UP, addPieces, chunks, crownOf, objCode, objects, pieceRec, reach, tagWith } from "./dress-pieces";
 
 export type Builder = (rng: () => number, s: number) => KitPiece[];
-
-// ---------------------------------------------------------------- chunk store
-const CH = 16;
-const chunks = new Map<string, Map<string, THREE.BufferGeometry[]>>();
-const tmpM = new THREE.Matrix4();
-/** glitch hunt (?glitch=1 only): every piece that goes into the chunks, with the thing it belongs to, so
- *  src/game/dev/glitch.ts can test bounds against the ground, the floors and each other (G1.5-12). Off in play. */
-export type PieceOwner = {
-  src: "placed" | "scatter" | "edge" | "forest" | "house" | "prop";
-  k: string;
-  x: number;
-  z: number;
-  yaw: number;
-  s: number;
-  id?: string;
-  p?: Placed;
-};
-export const pieceRec = {
-  on: typeof location !== "undefined" && /[?&]glitch\b/.test(location.search),
-  owner: null as PieceOwner | null,
-  list: [] as { o: PieceOwner; geo: THREE.BufferGeometry; m: THREE.Matrix4; mat: MatId; tall: boolean }[],
-};
-/** add one piece to its chunk at a world transform (y defaults to just under the ground, so bases embed) */
-function addPiece(p: KitPiece, x: number, z: number, yaw: number, s = 1, y?: number, tilt?: THREE.Quaternion) {
-  if (tilt)
-    tmpM.compose(
-      tv.set(x, y ?? groundHeight(x, z) - 0.04, z),
-      tq.setFromAxisAngle(UP, yaw).premultiply(tilt),
-      ts.setScalar(s),
-    );
-  else tmpM.copy(M(x, y ?? groundHeight(x, z) - 0.04, z, 0, yaw, 0, s));
-  const geo = p.geo.clone().applyMatrix4(tmpM);
-  if (p.tall) tagObject(geo, !!p.veg);
-  if (pieceRec.on && pieceRec.owner)
-    pieceRec.list.push({ o: pieceRec.owner, geo: p.geo, m: tmpM.clone(), mat: p.mat, tall: p.tall });
-  const key = `${Math.floor(x / CH)},${Math.floor(z / CH)}`,
-    sub = `${p.mat}|${p.tall ? 1 : 0}`;
-  const c = chunks.get(key) ?? chunks.set(key, new Map()).get(key)!;
-  (c.get(sub) ?? c.set(sub, []).get(sub)!).push(geo);
-}
-/** a tall piece's base, top and reach on every vertex (aObj, Int16). The see-through clears plants round the hero and
- *  the aim point; every other tall piece stores its reach negative and is never cut (render/cutout.ts) */
-function tagObject(geo: THREE.BufferGeometry, veg: boolean) {
-  // the piece's own footprint (a wall run is several modules: each is tagged at its own centre)
-  geo.computeBoundingBox();
-  tagWith(geo, objCode(geo.boundingBox!, veg));
-}
-/** aObj for a world box: its base centre, top and reach (render/cutout.ts OBJ_SCALE). Only plants are cleared, so a
- *  structure's reach is stored negative */
-function objCode(b: THREE.Box3, veg: boolean) {
-  const x = (b.min.x + b.max.x) / 2;
-  const z = (b.min.z + b.max.z) / 2;
-  const reach = Math.max(b.max.x - x, b.max.z - z);
-  const cl = (v: number) => Math.max(-32767, Math.min(32767, Math.round(v)));
-  const top = cl(b.max.y * OBJ_SCALE[2]);
-  return [cl(x * OBJ_SCALE[0]), cl(z * OBJ_SCALE[1]), top, cl(Math.max(0.1, reach) * OBJ_SCALE[3]) * (veg ? 1 : -1)];
-}
-function tagWith(geo: THREE.BufferGeometry, q: number[]) {
-  const n = geo.attributes.position.count;
-  const a = new Int16Array(n * 4);
-  for (let i = 0; i < n; i++) a.set(q, i * 4);
-  geo.setAttribute("aObj", new THREE.BufferAttribute(a, 4));
-}
 /** a tall asset's moving parts (Gull Point's lamp, the beacon's fire and flag, the SOS mast's shirt) see-through with
  *  its body: each part mesh takes the cutout material and the body's own aObj, so a lamp never hangs in the air over
  *  a tower the cut has dithered away (wave-1 wiring: the code stand-ins had no moving parts) */
@@ -119,21 +47,6 @@ function cutPartsWithBody(root: THREE.Object3D, pieces: KitPiece[]) {
     mesh.material = tallMaterial(id);
   });
 }
-export function addPieces(
-  ps: KitPiece[],
-  x: number,
-  z: number,
-  yaw: number,
-  s = 1,
-  y?: number,
-  tilt?: THREE.Quaternion,
-) {
-  for (const p of ps) addPiece(p, x, z, yaw, s, y, tilt);
-}
-const tv = new THREE.Vector3(),
-  tq = new THREE.Quaternion(),
-  ts = new THREE.Vector3(),
-  UP = new THREE.Vector3(0, 1, 0);
 /** small loose props settle onto the slope they stand on (up to 15 deg): flat-bottomed on a slope they lifted one side
  *  clear of the ground by up to 0.4 u (G1.5-12). Walls, fences, buildings and set pieces stay upright */
 const LOOSE =
@@ -231,11 +144,6 @@ const SOFT: Record<string, [number, number]> = {
 const SOIL: RGB = [0.34, 0.44, 0.38],
   SOOT: RGB = [0.05, 0.07, 0.08],
   STAIN: RGB = [0.16, 0.2, 0.19];
-/** how far a contact shade reaches past a footprint of half size r: it is darkest on the contact line itself, where
- *  the PCF shadow leaves a lit collar, and fades out over about half a metre */
-// contact shade reach past the footprint: ~1.15-1.35x (G1 council r2: the 2x halos read as dark rings even on the
-// sunlit side)
-const reach = (r: number) => Math.min(0.45, 0.12 + r * 0.12);
 // lean each shade toward where the sun's shadow falls (stage.ts sun azimuth 160 deg: light from -z, shadows toward +z)
 const SH_X = -Math.sin((160 * Math.PI) / 180),
   SH_Z = -Math.cos((160 * Math.PI) / 180);
@@ -435,35 +343,6 @@ function offset(pts: readonly (readonly [number, number])[], d: number): [number
     return [q[0] - ((b[1] - a[1]) / l) * d, q[1] + ((b[0] - a[0]) / l) * d];
   });
 }
-
-// ---------------------------------------------------------------- placed pieces
-/** tree crowns (map v6): where each broadleaf tree's foliage sits, so the M map's capture can draw it as a round
- *  canopy clump (ui/maplayers.ts). Palms (wide, flat fronds) and low bushes are left as they are */
-export const crowns: { x: number; y: number; z: number; r: number; h: number }[] = [];
-/** a crown is foliage topping out above `minTop` u and at least `minAspect` as tall as wide (a palm's fan is flatter);
- *  the clump is drawn at `fill` of the foliage's half-width */
-const CROWN = { minTop: 2.4, minAspect: 0.42, fill: 0.92 };
-const cbox = new THREE.Box3();
-function crownOf(ps: KitPiece[], x: number, z: number, yaw: number, y0: number) {
-  cbox.makeEmpty();
-  for (const p of ps) {
-    if (p.mat !== "foliage") continue;
-    p.geo.computeBoundingBox();
-    cbox.union(p.geo.boundingBox!);
-  }
-  if (cbox.isEmpty()) return;
-  const hw = Math.max(cbox.max.x - cbox.min.x, cbox.max.z - cbox.min.z) / 2;
-  const hh = (cbox.max.y - cbox.min.y) / 2;
-  if (cbox.max.y < CROWN.minTop || hh < hw * CROWN.minAspect) return;
-  const cx = (cbox.min.x + cbox.max.x) / 2;
-  const cz = (cbox.min.z + cbox.max.z) / 2;
-  const c = Math.cos(yaw);
-  const sn = Math.sin(yaw);
-  const y = y0 + (cbox.min.y + cbox.max.y) / 2;
-  crowns.push({ x: x + cx * c + cz * sn, y, z: z - cx * sn + cz * c, r: hw * CROWN.fill, h: hh });
-}
-/** every object that stands in the world, for the density count (G1-21) and the map screen */
-export const objects: { x: number; z: number; k: string; big: boolean }[] = [];
 /** kinds too small to count as a "readable object" in a gameplay frame */
 const SMALL = new Set([
   "flowers",
@@ -691,9 +570,6 @@ export function buildPlaced(
   }
   pieceRec.owner = null;
 }
-
-// ------------------------------------------- the world edge (rule-dressed: visual only, it stands outside the outline)
-const N = (type: string, rng: () => number, s: number) => naturePiece(type, rng, s);
 /** dense foliage on the berm, rock under the cliffs, cave rock round the grotto. Camera side (the camera sits
  *  south-south-west) stays low next to the play space, so the edge never hides the hero */
 /** one visual-only piece past a walkable edge (the island's or a forest mass's): drawn, counted as an object (G1-21),
@@ -713,173 +589,6 @@ export function placeEdgePiece(
   if (pieceRec.on) pieceRec.owner = { src, k: `${src}:${type}`, x, z, yaw, s: 1 };
   addPieces(ps, x, z, yaw);
   objects.push({ x, z, k, big: true });
-}
-export function dressEdges(rng: () => number) {
-  const rr = (a: number, b: number) => a + rng() * (b - a),
-    info = { kind: "jungle" as EdgeKind | "cave" };
-  let n = 0;
-  /** edge pieces are in the frame too: they count as objects (G1-21) */
-  const add = (ps: KitPiece[], x: number, z: number, yaw: number, k: string) => {
-    crownOf(ps, x, z, yaw, groundHeight(x, z) - 0.04);
-    if (pieceRec.on) pieceRec.owner = { src: "edge", k: info.kind + ":" + k, x, z, yaw, s: 1 };
-    addPieces(ps, x, z, yaw);
-    objects.push({ x, z, k, big: true });
-    n++;
-  };
-  const STEP = 1.9;
-  for (let gz = BOUNDS.minZ - 14; gz < BOUNDS.maxZ + 14; gz += STEP)
-    for (let gx = BOUNDS.minX - 14; gx < BOUNDS.maxX + 6; gx += STEP) {
-      const x = gx + rng() * STEP,
-        z = gz + rng() * STEP,
-        d = edgeDist(x, z, info),
-        band = -d,
-        f = rng(),
-        yaw = rng() * 6.28;
-      if (band < 0.3 || band > 16) continue;
-      const kind = info.kind;
-      if (kind === "cave") {
-        if (band < 2.6) {
-          if (f < 0.7) {
-            add(N("caverock", rng, rr(0.9, 1.5) * (1 + band * 0.35)), x, z, yaw, "edge");
-          } else if (f < 0.85) {
-            add(N("stalagmite", rng, rr(0.9, 1.6)), x, z, yaw, "edge");
-          }
-        } else if (band < 7 && f < 0.16) {
-          add(N("caverock", rng, rr(1.8, 2.8)), x, z, yaw, "edge");
-        }
-        continue;
-      }
-      if (kind === "coast") {
-        if (band < 5 && f < 0.035) {
-          add(N(f < 0.02 ? "rockm" : "rockl", rng, rr(0.8, 1.3)), x, z, yaw, "edge");
-        }
-        continue;
-      }
-      if (kind === "river") {
-        if (band < 2.2 && f < 0.3 && terrainHeight(x, z) > -0.5) {
-          add(N(f < 0.2 ? "reeds" : "rockm", rng, rr(0.9, 1.4)), x, z, yaw, "edge");
-        }
-        continue;
-      }
-      const front = inside(x + 2.1, z - 3.6) || inside(x + 3.9, z - 6.7);
-      if (kind === "cliff") {
-        if (band < 4.2) {
-          if (f < 0.62) {
-            add(
-              N(f < 0.2 ? "boulders" : "rockl", rng, (front ? rr(1.0, 1.5) : rr(1.6, 2.7)) * (f < 0.2 ? 0.8 : 1)),
-              x,
-              z,
-              yaw,
-              "edge",
-            );
-          } else if (f < 0.8 && !front) {
-            add(N(f < 0.7 ? "bush" : "fern", rng, rr(1, 1.5)), x, z, yaw, "edge");
-          }
-        } else if (f < (front ? 0.1 : 0.2)) {
-          add(N(f < 0.06 ? "rockl" : "treefar", rng, f < 0.06 ? rr(1.6, 2.6) : rr(1.3, 1.8)), x, z, yaw, "edge");
-        }
-        continue;
-      }
-      // jungle
-      if (front && band < 4.2) {
-        if (f < 0.55) {
-          add(N(f < 0.22 ? "fern" : f < 0.4 ? "bush" : "bigleaf", rng, rr(0.8, 1.2)), x, z, yaw, "edge");
-        }
-        continue;
-      }
-      if (band < 1.8) {
-        if (f < 0.7) {
-          add(
-            N(f < 0.25 ? "bush" : f < 0.42 ? "fern" : f < 0.56 ? "bigleaf" : "banana", rng, rr(0.9, 1.4)),
-            x,
-            z,
-            yaw,
-            "edge",
-          );
-        }
-      } else if (band < 6) {
-        if (f < 0.55) {
-          add(
-            N(f < 0.22 ? "palm" : f < 0.44 ? "tree" : "bush", rng, f < 0.44 ? rr(0.95, 1.25) : rr(1.3, 1.8)),
-            x,
-            z,
-            yaw,
-            "edge",
-          );
-        }
-      } else if (f < 0.13) {
-        add(N("treefar", rng, rr(1.3, 1.9)), x, z, yaw, "edge");
-      }
-    }
-  pieceRec.owner = null;
-  return n;
-}
-
-// ------------------------------ grass: instanced tufts per chunk, root colour = ground colour, wind + push (L1 shader)
-/** noGrass(x, z): true where a floor or a deck covers the ground (building footprints) */
-export function buildGrass(
-  scene: THREE.Scene,
-  rng: () => number,
-  tuft: THREE.BufferGeometry,
-  noGrass: (x: number, z: number) => boolean = () => false,
-) {
-  const per = new Map<string, number[][]>();
-  const W = BOUNDS.maxX - BOUNDS.minX,
-    H = BOUNDS.maxZ - BOUNDS.minZ,
-    samples = Math.round(W * H * 3.4);
-  // Turf runs at full density right up to its edge and a fringe of smaller tufts spills 0.3 to 0.6 u onto the bare
-  // ground (Duckov ref_291: a crisp grass edge with tufts over the dirt). One unit of turf mask is 2.4 u of ground.
-  const SPILL = 0.24;
-  for (let i = 0; i < samples; i++) {
-    const x = BOUNDS.minX + rng() * W,
-      z = BOUNDS.minZ + rng() * H;
-    if (x > UNDER_X - 8) continue;
-    const d = edgeDist(x, z);
-    if (d < 0.4) continue;
-    const t = turfAt(x, z);
-    if (t < 0.5 - SPILL) continue;
-    const rim = t < 0.72,
-      dens = fbm(x * 0.1 + 3, z * 0.1),
-      patchy = fbm(x * 0.037 + 17, z * 0.037 - 5);
-    // density varies by patches as well as by clump (G1.5 council, g05)
-    if (!rim && dens < 0.44 + (0.5 - patchy) * 0.16) continue;
-    // the fringe thins out as it leaves the turf
-    if (rim && rng() > (t < 0.5 ? 0.3 + ((t - 0.5 + SPILL) / SPILL) * 0.5 : 0.92)) continue;
-    const edgeK = THREE.MathUtils.smoothstep(d, 0.4, 2.2);
-    if (rng() > edgeK) continue; // thin out toward the world edge
-    if (noGrass(x, z) || groundHeight(x, z) < -0.06) continue; // not on floors, not under water
-    // +-20 percent per tuft (a hash: the rng sequence stays as it was)
-    const jit = 0.8 + 0.4 * (Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1);
-    const size =
-      (t < 0.5 ? 0.5 + ((t - 0.5 + SPILL) / SPILL) * 0.35 : rim ? 0.85 + dens * 0.5 : 0.7 + dens * 0.9) * jit;
-    const key = `${Math.floor(x / CH)},${Math.floor(z / CH)}`;
-    (per.get(key) ?? per.set(key, []).get(key)!).push([x, z, size * (0.6 + edgeK * 0.4)]);
-  }
-  const mat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), { rim: 0.25, grass: true });
-  const m = new THREE.Matrix4(),
-    c = new THREE.Color();
-  let total = 0;
-  for (const [, spots] of per) {
-    const im = new THREE.InstancedMesh(tuft, mat, spots.length);
-    im.name = "grass";
-    spots.forEach(([x, z, s], i) => {
-      m.makeScale(s, s * (0.6 + rng() * 0.8), s).setPosition(x, groundHeight(x, z), z);
-      im.setMatrixAt(i, m);
-      grassColor(x, z, c);
-      c.multiplyScalar(1.04);
-      desat(c, GROUND_LOOK.tsat.value);
-      c.multiplyScalar(GROUND_LOOK.tval.value);
-      c.r *= GROUND_LOOK.ttint.value.x;
-      c.g *= GROUND_LOOK.ttint.value.y;
-      c.b *= GROUND_LOOK.ttint.value.z;
-      im.setColorAt(i, c);
-    });
-    im.computeBoundingSphere();
-    im.receiveShadow = true;
-    scene.add(im);
-    total += spots.length;
-  }
-  return total;
 }
 void isUnder;
 void mergePieces;

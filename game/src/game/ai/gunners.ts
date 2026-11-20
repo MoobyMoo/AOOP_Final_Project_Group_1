@@ -3,19 +3,24 @@ import { G, V, flat, type Enemy } from "../core/state";
 import { AI_PRESETS, enemyRounds, factionHostile, factionGear, shotYaws, spendEnemyRound } from "./factions";
 import { GUNS } from "../combat/guns";
 import { createGunView } from "../combat/gunmodels";
-import { fireGun, damage, makeNoise } from "../combat/combat";
+import { fireGun, damage } from "../combat/combat";
+import { makeNoise } from "../combat/noise";
 import { seedEnemyInventory } from "../loot/bodies";
 import { consumeInstance } from "../core/raid-journal";
-import { los, walkable } from "../world/grid";
+import { los } from "../world/grid";
+import { walkable } from "../world/grid-core";
 import { standHeight } from "../world/terrain";
 import { gunShot, sfx } from "../core/audio";
 import { acousticAt } from "../combat/acoustics";
 import { floatText } from "../../fx";
-import { hurtPlayer } from "../actors/player";
+import { hurtPlayer } from "../actors/player-hit";
 import { sessionOf } from "../loot/raidloot";
 import { advanceSearch, take } from "../loot/search";
 import type { Faction } from "../contracts";
 import { buildWearable } from "../actors/wearables";
+import type { Player, TargetRef } from "../core/state";
+import { playerRef, sameTarget, targetFor, targetablePlayers } from "../core/players";
+import { simRandom } from "../core/state";
 
 type Navigation = {
   go: (enemy: Enemy, x: number, z: number, speed: number, dt: number) => void;
@@ -55,7 +60,8 @@ export function armEnemy(enemy: Enemy, faction: Faction, gun: string, melee = fa
     burst: 0,
     fireT: 1,
     yaw: enemy.face,
-    targetId: 0,
+    // a fresh gunner counts the nearest player as its current target (the old "player is id 0" start)
+    target: playerRef(targetFor(enemy.p)),
     cover: null,
     relayAt: -1,
     memoryAt: G.raidT,
@@ -78,16 +84,20 @@ export function armEnemy(enemy: Enemy, faction: Faction, gun: string, melee = fa
   }
 }
 
+/** a target a gunner can see: every player up and on the ground, then every enemy of a hostile faction; the nearest */
 function visibleTarget(enemy: Enemy) {
   const brain = enemy.armed!,
     preset = AI_PRESETS[brain.faction];
-  const candidates = [
-    ...(G.alive && !G.zipping ? [{ id: 0, p: G.pp }] : []),
+  type Seen = { ref: TargetRef; p: THREE.Vector3; player: Player | null };
+  const candidates: Seen[] = [
+    ...targetablePlayers()
+      .filter((p) => p.alive && !p.zipping)
+      .map((p) => ({ ref: playerRef(p), p: p.pp, player: p })),
     ...G.enemies
       .filter(
         (other) => other !== enemy && !other.down && factionHostile(brain.faction, other.armed?.faction ?? "wild"),
       )
-      .map((other) => ({ id: other.id, p: other.p })),
+      .map((other) => ({ ref: { kind: "enemy" as const, id: other.id }, p: other.p, player: null })),
   ].filter((target) => {
     const distance = flat(enemy.p, target.p);
     const yaw = Math.atan2(target.p.x - enemy.p.x, target.p.z - enemy.p.z),
@@ -142,7 +152,7 @@ function squadMayShoot(enemy: Enemy) {
   return ready.length < 2 || ready[Math.floor(G.raidT / 2) % ready.length] === enemy;
 }
 
-export function stepGunner(enemy: Enemy, dt: number, navigation: Navigation) {
+export function stepGunner(hero: Player, enemy: Enemy, dt: number, navigation: Navigation) {
   const brain = enemy.armed!,
     gun = GUNS[brain.gun],
     preset = AI_PRESETS[brain.faction];
@@ -154,14 +164,14 @@ export function stepGunner(enemy: Enemy, dt: number, navigation: Navigation) {
   brain.glint.visible = enemy.state === "gunwind" && navigation.onScreen(enemy.p);
   brain.glint.scale.setScalar(1.1 + Math.sin(G.time * 22) * 0.3);
   const target = visibleTarget(enemy),
-    targetWas = brain.targetId;
+    targetWas = brain.target;
   if (target) {
     enemy.lastSeen = target.p.clone();
-    brain.targetId = target.id;
+    brain.target = target.ref;
     enemy.lostT = 0;
     brain.memoryAt = G.raidT;
   } else enemy.lostT += dt;
-  if (targetWas !== brain.targetId && ["burst", "gunwind"].includes(enemy.state)) {
+  if (!sameTarget(targetWas, brain.target) && ["burst", "gunwind"].includes(enemy.state)) {
     enemy.state = "chase";
     enemy.t = preset.reaction;
   }
@@ -193,7 +203,7 @@ export function stepGunner(enemy: Enemy, dt: number, navigation: Navigation) {
   if (enemy.state === "patrol") {
     if (target) navigation.alert(enemy, true);
     else if (brain.faction !== "hired") navigation.patrol(enemy, dt, 1.4);
-    if (!target && brain.faction === "pirate") pirateLoot(enemy, dt, navigation);
+    if (!target && brain.faction === "pirate") pirateLoot(hero, enemy, dt, navigation);
   } else if (enemy.state === "return") {
     navigation.go(enemy, enemy.home.x, enemy.home.z, preset.speed, dt);
     if (flat(enemy.p, enemy.home) < 1) {
@@ -229,17 +239,17 @@ export function stepGunner(enemy: Enemy, dt: number, navigation: Navigation) {
       brain.fireT = 0;
       const from = enemy.p.clone().add(V(Math.sin(brain.yaw) * 0.65, Math.cos(brain.yaw) * 0.65, 1.1));
       const damage = gun.damage * preset.damage * gunnerHooks.damageScale(enemy);
-      const yaws = shotYaws(gun, preset, brain.yaw, target.id === 0 && G.sprinting, G.rng);
+      const yaws = shotYaws(gun, preset, brain.yaw, !!target.player?.sprinting, G.rng);
       fireGun({ team: "enemy", owner: enemy, from }, { ...gun, damage }, { yaws });
       // placed, filtered with distance, its interior tail indoors (combat/acoustics.ts)
       gunShot(gun.sound, 1, acousticAt(enemy.p));
       G.factionLog.shots[brain.faction]++;
-      makeNoise(enemy.p, gun.noise, "shot", enemy);
+      makeNoise(hero, enemy.p, gun.noise, "shot", enemy);
       enemy.t = Math.max(gun.interval, gun.fire === "auto" || gun.fire === "burst" ? 0.12 : 0.35);
       if (brain.burst <= 0 || brain.loaded <= 0) {
         enemy.state = "reposition";
         enemy.t = preset.pause;
-        brain.cover = brain.faction === "wild" && G.rng() < 0.8 ? null : coverPoint(enemy, point!);
+        brain.cover = brain.faction === "wild" && simRandom() < 0.8 ? null : coverPoint(enemy, point!);
       }
     }
   } else if (enemy.state === "reposition") {
@@ -249,10 +259,10 @@ export function stepGunner(enemy: Enemy, dt: number, navigation: Navigation) {
     enemy.vel.set(0, 0, 0);
     if (enemy.t <= 0) {
       if (target && distance < 2 && point && los(enemy.p.x, enemy.p.z, point.x, point.z)) {
-        if (target.id === 0) hurtPlayer(enemy.p, "pirate cutlass", 14);
+        if (target.player) hurtPlayer(target.player, enemy.p, "pirate cutlass", 14);
         else {
-          const victim = G.enemies.find((other) => other.id === target.id);
-          if (victim) damage(victim, 14, "slam", point.clone().sub(enemy.p).normalize());
+          const victim = G.enemies.find((other) => other.id === target.ref.id);
+          if (victim) damage(hero, victim, 14, "slam", point.clone().sub(enemy.p).normalize());
         }
       }
       enemy.state = "reposition";
@@ -303,7 +313,7 @@ export function stepGunner(enemy: Enemy, dt: number, navigation: Navigation) {
   });
 }
 
-function pirateLoot(enemy: Enemy, dt: number, navigation: Navigation) {
+function pirateLoot(hero: Player, enemy: Enemy, dt: number, navigation: Navigation) {
   const crate = G.crates
     .filter((crate) => !crate.opened && crate.socket !== "rum-runner-chest" && flat(crate, enemy.home) < 14)
     .sort((left, right) => flat(left, enemy.p) - flat(right, enemy.p))[0];
@@ -312,7 +322,7 @@ function pirateLoot(enemy: Enemy, dt: number, navigation: Navigation) {
     navigation.go(enemy, crate.x, crate.z, 2, dt);
     return;
   }
-  const session = sessionOf(crate);
+  const session = sessionOf(hero, crate);
   if (!session) return;
   advanceSearch(session, dt);
   for (let index = 0; index < session.slots.length && enemy.carry.length < 7; index++) {

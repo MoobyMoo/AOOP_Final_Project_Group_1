@@ -3,7 +3,7 @@
 // with the pad or keys) adds its actions as buttons, each with its pad glyph while a pad is in use. A gun's card holds
 // its attachment slots (Duckov shows a gun's slots in its details); a lore note's card is the paper itself.
 import { G } from "../core/state";
-import { itemDef } from "../loot/raidloot";
+import { itemDef } from "../loot/items";
 import { equipDef, gearStats } from "../loot/equipment";
 import { HEALS } from "../combat/weapons";
 import { condition } from "./equipui";
@@ -36,6 +36,7 @@ import {
   type Src,
 } from "./loot-state";
 import type { AttSlot } from "../contracts";
+import { localPlayer } from "../core/players";
 
 const row = (label: string, value: string, o: { cls?: string; tip?: string } = {}) =>
   `<li><span${o.tip ? ` data-tip="${esc(o.tip)}"` : ""}>${esc(label)}</span>` +
@@ -65,12 +66,13 @@ export function cardHtml(): string {
 const pinned = (src: Src) => !!L.sel && key(L.sel) === key(src);
 
 function itemCard(src: Src, inst: string) {
+  const me = localPlayer();
   const d = itemDef(inst),
     cp = itemCopy(inst),
     e = equipDef(inst);
   const rows: string[] = [row("Rarity", esc(cp.rarity), { cls: "rar" })];
   for (const [l, v] of cp.rows) rows.push(row(l, esc(v)));
-  rows.push(consumableFacts(itemType(inst), G.save.survival, G.hp, G.maxHp, gearStats(G.gear).heal));
+  rows.push(consumableFacts(itemType(inst), G.save.survival, me.hp, me.maxHp, gearStats(me.gear).heal));
   if (d.kind === "lockbox") rows.push(...lockboxRows(inst));
   if (d.kind === "ammo" && src.z === "them") {
     const en = entries()[src.i];
@@ -84,9 +86,9 @@ function itemCard(src: Src, inst: string) {
   }
   const worn = e && src.z !== "slot" ? gear()[e.slot] : null;
   if (worn && worn !== inst) rows.push(row("Wearing", esc(shortName(worn)), { cls: "" }));
-  if (src.z === "pack" && src.i < G.pouchSlots)
+  if (src.z === "pack" && src.i < me.pouchSlots)
     rows.push(row("Pouch", "Kept if bonked", { cls: "", tip: "Cheek pouch" }));
-  if (G.lootCtx?.orderNeeds?.includes(itemType(inst))) rows.push(row("Order", "Sal wants it", { cls: "" }));
+  if (me.lootCtx?.orderNeeds?.includes(itemType(inst))) rows.push(row("Order", "Sal wants it", { cls: "" }));
   if (d.kind !== "ammo" && d.kind !== "key" && d.kind !== "lockbox") {
     rows.push(row("Worth", worth(d.value, e?.bound), { tip: "What the Fence pays at home" }));
   }
@@ -121,7 +123,8 @@ function lockboxRows(inst: string) {
 }
 /** a row per plan or job that needs this item, with what you own (stash and pack) */
 function needRows(inst: string): string[] {
-  const n = needsOf(G.save, inst, G.pack);
+  const me = localPlayer();
+  const n = needsOf(G.save, inst, me.pack);
   return n.needs
     .filter((q) => q.source !== "line")
     .map((q) => {
@@ -173,12 +176,14 @@ function noteCard(src: Src, inst: string) {
 const zoom = (d = GUN.adsDist) => `×${d.toFixed(2).replace(/0$/, "")}`;
 /** loaded / reserve for gun slot k (the reserve of its caliber) */
 function roundsOf(k: 0 | 1) {
+  const me = localPlayer();
   const def = gunOf(G.save.guns[k]?.inst);
   if (!def) return null;
-  return { loaded: G.loaded[k], reserve: (home() ? G.save.ammo : G.reserve)[def.caliber] };
+  return { loaded: me.loaded[k], reserve: (home() ? G.save.ammo : me.reserve)[def.caliber] };
 }
 /** a gun's card: its numbers (with fitted parts), and, when it sits in a gun slot, that slot's attachment row */
 function gunCard(src: Src, at: Src) {
+  const me = localPlayer();
   const inst = itemAt(at);
   if (!inst) return "";
   const def = gunOf(inst)!,
@@ -190,7 +195,7 @@ function gunCard(src: Src, at: Src) {
   const r = k >= 0 ? roundsOf(k as 0 | 1) : null;
   const rate = 1 / def.interval;
   const rateTxt = rate >= 2 ? `${Math.round(rate)}/s` : `${def.interval.toFixed(2)} s`;
-  const mag = home() ? st.mag : G.slot === k ? G.magSize : st.mag;
+  const mag = home() ? st.mag : me.slot === k ? me.magSize : st.mag;
   const rows = [
     row("Rarity", esc(t.name), { cls: "rar" }),
     row("Damage", `${def.damage}${def.pellets > 1 ? ` ×${def.pellets}` : ""}`),
@@ -247,6 +252,7 @@ function partsHtml(k: 0 | 1, src: Src) {
 }
 /** what the card shows depends on these; it redraws only when they change */
 export function cardKey() {
+  const me = localPlayer();
   const src = L.sel ?? L.hover,
     inst = itemAt(src),
     en = src?.z === "them" ? entries()[src.i] : undefined;
@@ -256,12 +262,12 @@ export function cardKey() {
     k,
     inst ?? "",
     L.target?.name ?? "",
-    G.mag,
-    G.ammo,
+    me.mag,
+    me.ammo,
     en ? stackOf(en) : "",
     worn,
     JSON.stringify(G.save.guns),
-    G.loaded.join(),
+    me.loaded.join(),
     L.moving ? key(L.moving) : "",
     isKingpin(inst) ? 1 : 0,
   ].join("|");

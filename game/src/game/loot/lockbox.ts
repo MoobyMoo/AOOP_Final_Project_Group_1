@@ -7,7 +7,7 @@
 // Duckov mechanism, adapted (POLISH_FINDINGS 17 "drop weights", LootBoxLoader tag mode): roll a quality from the
 // weights, then pick an entry of exactly that quality, falling one quality lower until something matches.
 import type { SaveV1 } from "../contracts";
-import { ITEMS, itemDef } from "./tables";
+import { ITEMS, itemDef } from "./items";
 import { tierQuality, TIERS, TIER_KEYS } from "./tiers";
 import { itemType, own, instanceId } from "./instances";
 import { LOCKBOXES, lockboxOf, type LockboxDef } from "./lockbox-items";

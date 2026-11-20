@@ -15,17 +15,19 @@ const devTargets: LootTarget[] = [];
 externalHolders.push(() => devTargets.flatMap((t) => t.items));
 /** empty the pack the sanctioned way: each item is consumed in the raid ledger, not silently deleted */
 export function clearPack() {
-  for (const inst of G.pack) consumeInstance(inst);
-  G.pack.length = 0;
+  const me = localPlayer();
+  for (const inst of me.pack) consumeInstance(inst);
+  me.pack.length = 0;
 }
 
 /** a typed container rolled from its real pool, searched at the real per-item timings */
 export function crate(type: ContainerType = "medical", extra: string[] = []) {
+  const me = localPlayer();
   const items = [...rollContainer(type, G.rng), ...extra].map(own);
   const t: LootTarget = {
     name: CONTAINERS[type].label,
     items,
-    search: createSearch(items, { openSeconds: CONTAINERS[type].openSeconds, searchFactor: gearStats(G.gear).search }),
+    search: createSearch(items, { openSeconds: CONTAINERS[type].openSeconds, searchFactor: gearStats(me.gear).search }),
     kind: "container",
   };
   devTargets.push(t);
@@ -34,12 +36,13 @@ export function crate(type: ContainerType = "medical", extra: string[] = []) {
 }
 /** a knocked-out bandit: worn gear plus carried loot, searched like a crate (row 18) */
 export function body(items = ["peel_jacket#64", "guard_helmet", "ammo45", "banana", "brass_compass"]) {
+  const me = localPlayer();
   items = items.map(own);
   const t: LootTarget = {
     name: "Peel Gang bandit",
     sub: "Knocked out",
     items: [...items],
-    search: createSearch(items, { searchFactor: gearStats(G.gear).search }),
+    search: createSearch(items, { searchFactor: gearStats(me.gear).search }),
     kind: "body",
   };
   devTargets.push(t);
@@ -48,7 +51,7 @@ export function body(items = ["peel_jacket#64", "guard_helmet", "ammo45", "banan
 }
 export { openLoot, closeLoot, lootDebug };
 export { triggerPirates, revealAlien, visitors } from "../ai/raid-events";
-export { spawnFaction, spawnOne } from "../ai/enemies";
+export { spawnFaction, spawnOne } from "../ai/enemy-spawn";
 export { spawnBeast } from "../ai/fauna";
 export { gunModelSource } from "../combat/gunmodels";
 export { hud } from "./hud";
@@ -83,16 +86,17 @@ export function slip(bonked = false) {
     }),
   );
 }
-import { placeItem } from "../loot/raidloot";
+import { placeItem } from "../loot/crates";
 /** lay items on the ground in a row in front of the player (captures of ground models) */
 export function lay(items: string[], spacing = 1.1) {
-  const fx = Math.sin(G.aimYaw),
-    fz = Math.cos(G.aimYaw),
+  const me = localPlayer();
+  const fx = Math.sin(me.aimYaw),
+    fz = Math.cos(me.aimYaw),
     sx = fz,
     sz = -fx;
   items.map(own).forEach((id, i) => {
     const o = (i - (items.length - 1) / 2) * spacing;
-    placeItem(id, G.pp.x + fx * 2.5 + sx * o, G.pp.z + fz * 2.5 + sz * o);
+    placeItem(id, me.pp.x + fx * 2.5 + sx * o, me.pp.z + fz * 2.5 + sz * o);
   });
 }
 
@@ -101,16 +105,19 @@ export function lay(items: string[], spacing = 1.1) {
 import { giveItem } from "../loot/raidloot";
 import { withCount } from "../loot/instances";
 import { takeGun } from "../combat/arsenal";
-import { spawnDummy } from "../ai/enemies";
+import { spawnDummy } from "../ai/enemy-spawn";
+import { localPlayer } from "../core/players";
 /** put a fresh gun in gun 2 (the gun already there goes to the pack with its parts, so nothing vanishes) */
 export function gun2(id: string) {
-  const out = takeGun(1);
-  if (out) G.pack.push(out.inst, ...out.atts);
-  return giveItem(own(id));
+  const me = localPlayer();
+  const out = takeGun(me, 1);
+  if (out) me.pack.push(out.inst, ...out.atts);
+  return giveItem(me, own(id));
 }
 /** n rounds of a caliber, picked up as one stack */
 export function rounds(cal: string, n: number) {
-  return giveItem(withCount(own(cal), n), n);
+  const me = localPlayer();
+  return giveItem(me, withCount(own(cal), n), n);
 }
 /** a still target with this much HP at x, z */
 export function dummy(x: number, z: number, hp = 48, still: boolean | "knock" = false) {
@@ -123,12 +130,13 @@ export function dummy(x: number, z: number, hp = 48, still: boolean | "knock" = 
 }
 /** any item, picked up the real way */
 export function give(id: string) {
-  return giveItem(own(id));
+  const me = localPlayer();
+  return giveItem(me, own(id));
 }
 // ---- floating labels (tools/hudcheck.mjs): a floater and a damage number at the same point must not overlap
 export { floatText } from "../../fx";
 export { damageNumber } from "../combat/feedback";
 // ---- item cell labels (tools/screens6.mjs): every item's short label fits a cell band and a quick-slot band
-export { ITEMS } from "../loot/tables";
+export { ITEMS } from "../loot/items";
 export { shortName } from "../loot/shortnames";
 export { HEALS } from "../combat/weapons";

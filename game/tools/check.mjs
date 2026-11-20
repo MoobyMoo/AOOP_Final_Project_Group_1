@@ -23,7 +23,16 @@ const selfTests = Object.keys(scripts)
   .filter((name) => !BROWSER_SCRIPTS.includes(name));
 
 // the browser suites named in CODE_STANDARDS.md safety net item 2, served from the build through tools/routed.mjs
-const BROWSER_SUITES = ["uitest", "basetest", "questtest", "storyshots", "tutorialtest", "plantcheck", "glitchcheck"];
+const BROWSER_SUITES = [
+  "uitest",
+  "basetest",
+  "questtest",
+  "storyshots",
+  "tutorialtest",
+  "plantcheck",
+  "glitchcheck",
+  "economytest",
+];
 const suiteArgs = { glitchcheck: ["--out", join(RUN, "glitch"), "--no-crops"] };
 
 const STATIC = [

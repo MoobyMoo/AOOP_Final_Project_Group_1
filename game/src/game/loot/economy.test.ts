@@ -15,7 +15,8 @@ import {
 } from "../core/settlement";
 import { unitKeys, countItems, mergeStacks } from "./stacks";
 import { itemType, own } from "./instances";
-import { mulberry32, itemDef } from "./tables";
+import { mulberry32 } from "./tables";
+import { itemDef } from "./items";
 import { LINES, MAX_BATCHES, collectLine, lineRate, lineState, runLines, upgradeLine, feedable } from "../home/factory";
 import { STAKES, WAGERS, haulOffer, payoutFor, placeWager, rollDouble, winChance, landed } from "../core/gamble";
 import { LOCKBOXES, canOpen, openLockbox, PRIZES } from "./lockbox";

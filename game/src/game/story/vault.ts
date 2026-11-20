@@ -39,7 +39,7 @@ import { dialogueHtml, esc } from "./dialogue";
 import { jobLogHtml, joblogHooks, notesLogHtml } from "./joblog";
 import { menuOpened, menuHooks, openPage } from "../ui/menubar";
 import { registerPadClose } from "../ui/menunav";
-import type { Station } from "../home/bunker";
+import type { Station } from "../home/bunker-state";
 import { ARRIVAL_ROW_Z, DOOR } from "../home/catalog";
 import { arrivalOf } from "../core/arrivals";
 
@@ -54,8 +54,6 @@ let api: VaultApi | null = null;
 export const initVault = (a: VaultApi) => {
   api = a;
 };
-// the pad's B closes any vault panel (ui/menunav.ts); the Keeper's raid panel registers its own
-registerPadClose("#ui > .panel:not(.raid)", () => api?.close());
 
 /** where each NPC stands once they've moved in: behind their station (a local offset in its alcove) */
 const AT: Record<Mover, { fac: string; local: [number, number] }> = {
@@ -117,9 +115,6 @@ export function syncNpcs(scene: THREE.Scene, facObj: (id: string) => THREE.Objec
       rect: { x0: at.x - 0.4, x1: at.x + 0.4, z0: at.z - 0.4, z1: at.z + 0.4 },
     });
 }
-// the tutorial ended or was skipped: Barney goes back to his armchair
-addEventListener("bv:tutorial", () => api?.refresh());
-addEventListener("bv:tutorial-end", () => api?.refresh());
 /** scripted reactions by NPC (home/econ-ui.ts sets and clears them): up = head pitched up 0..1, act and its clock t
  *  (s) */
 export const npcReact: Partial<Record<NpcId, { up: number; act: "none" | "wince" | "cheer"; t: number }>> = {};
@@ -562,14 +557,6 @@ export function openQuestLog(part: "jobs" | "notes" = "jobs") {
   if (el) el.dataset.part = part;
   menuOpened(part);
 }
-joblogHooks.refresh = () => {
-  const el = document.querySelector<HTMLElement>(".panel.qlog");
-  if (G.scene === "bunker" && el) openQuestLog((el.dataset.part as "jobs" | "notes") ?? "jobs");
-};
-menuHooks.page = (t) => {
-  if (G.scene === "raid") openPage(t);
-  else openQuestLog(t);
-};
 /** a dialogue or quest-log button. Returns true when handled. */
 export function questAct(a: string): boolean {
   const [k, verb, id] = a.split(":");
@@ -643,4 +630,23 @@ export function questAct(a: string): boolean {
     return true;
   }
   return true;
+}
+
+/** The pad's B on vault panels, Barney after the tutorial, and the job log's redraw and the menu bar's pages. Called
+ *  once by main.ts at boot, in its fixed order (it used to run when this module loaded). The job log redraw only acts
+ *  in the vault: story/raid.ts set a raid one too, but this one, loading later, replaced it (AUDIT.md "Bugs found") */
+export function initVaultStory() {
+  // the pad's B closes any vault panel (ui/menunav.ts); the Keeper's raid panel registers its own
+  registerPadClose("#ui > .panel:not(.raid)", () => api?.close());
+  // the tutorial ended or was skipped: Barney goes back to his armchair
+  addEventListener("bv:tutorial", () => api?.refresh());
+  addEventListener("bv:tutorial-end", () => api?.refresh());
+  joblogHooks.refresh = () => {
+    const el = document.querySelector<HTMLElement>(".panel.qlog");
+    if (G.scene === "bunker" && el) openQuestLog((el.dataset.part as "jobs" | "notes") ?? "jobs");
+  };
+  menuHooks.page = (t) => {
+    if (G.scene === "raid") openPage(t);
+    else openQuestLog(t);
+  };
 }

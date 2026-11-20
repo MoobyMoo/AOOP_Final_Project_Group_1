@@ -10,10 +10,12 @@ import { groundHeight } from "./terrain";
 import { CLEARINGS, SUPPLY_DROPS, ZIPLINES } from "./layout";
 import { doorPrompt, useDoor } from "./buildings";
 import { sfx } from "../core/audio";
-import { hud } from "../ui/hud";
+import { hud } from "../ui/hudport";
 import { nearestCrate, addSupplyCrate } from "../loot/raidloot";
 import * as K from "./kit_build";
 import { mergePieces } from "./kitutil";
+import type { Player } from "../core/state";
+import { simRandom } from "../core/state";
 
 let lastPp = new THREE.Vector3(),
   lastHp = 100,
@@ -34,16 +36,16 @@ let drop: {
 export const supplyDropIn = () => (drop && !drop.done ? drop.t - G.raidT : null);
 export const supplyDropArea = () => drop?.at.area ?? "";
 
-export function startInteractions() {
-  lastPp.copy(G.pp);
-  lastHp = G.hp;
-  G.extract = { id: "", t: 0 };
+export function startInteractions(hero: Player) {
+  lastPp.copy(hero.pp);
+  lastHp = hero.hp;
+  hero.extract = { id: "", t: 0 };
   fading = false;
   for (const e of exits) e.armed = false;
   drop?.smoke?.removeFromParent();
   drop?.gondola?.removeFromParent();
-  const at = SUPPLY_DROPS[Math.floor(G.rng() * SUPPLY_DROPS.length)];
-  drop = { t: 90 + G.rng() * 60, at, done: false };
+  const at = SUPPLY_DROPS[Math.floor(simRandom() * SUPPLY_DROPS.length)];
+  drop = { t: 90 + simRandom() * 60, at, done: false };
 }
 function fadeTo(f: () => void) {
   let d = document.querySelector(".fade") as HTMLDivElement;
@@ -62,14 +64,14 @@ function fadeTo(f: () => void) {
     }, 120);
   }, 380);
 }
-export function updateInteractions(dt: number) {
-  if (!G.alive || fading) return;
+export function updateInteractions(hero: Player, dt: number) {
+  if (!hero.alive || fading) return;
   // ---- area discovery
-  const a = areaAt(G.pp.x, G.pp.z);
-  if (a !== G.area) {
-    G.area = a;
-    if (a && !G.discovered.has(a)) {
-      G.discovered.add(a);
+  const a = areaAt(hero.pp.x, hero.pp.z);
+  if (a !== hero.area) {
+    hero.area = a;
+    if (a && !hero.discovered.has(a)) {
+      hero.discovered.add(a);
       const c = CLEARINGS.find((q) => q.id === a)!;
       if (!G.enemies.some((e) => !e.down && e.active && !["patrol", "sleep", "return"].includes(e.state)))
         hud.banner(c.name, c.under ? "underground" : "");
@@ -77,13 +79,13 @@ export function updateInteractions(dt: number) {
     }
   } // no sign over a fight (G1 council)
   // ---- extraction
-  const hit = G.hp < lastHp;
-  lastHp = G.hp;
+  const hit = hero.hp < lastHp;
+  lastHp = hero.hp;
   let inEx: (typeof exits)[number] | null = null;
   // an exit arms once you've been more than 8 u away from it (no accidental extraction at the spawn)
   for (const e of exits) {
     const state = exitStatus(e),
-      distance = flat(G.pp, e);
+      distance = flat(hero.pp, e);
     if (!state.open) {
       e.fill.scale.setScalar(0.01);
       if (e.open && distance < 4) hud.prompt(`${e.id === "boat" ? "Cove boat" : "Exit"} · ${state.reason}`);
@@ -93,19 +95,19 @@ export function updateInteractions(dt: number) {
     if (distance < 1.9 && e.armed) inEx = e;
     e.ring.rotation.z += dt * 0.6;
   }
-  if (inEx && !G.zipping) {
-    if (G.extract.id !== inEx.id) G.extract = { id: inEx.id, t: 0 };
+  if (inEx && !hero.zipping) {
+    if (hero.extract.id !== inEx.id) hero.extract = { id: inEx.id, t: 0 };
     const definition = EXIT_DEFS[inEx.id],
       duration = definition.dwellSeconds,
-      before = G.extract.t;
-    G.extract.t = advanceExit(definition, before, dt, {
+      before = hero.extract.t;
+    hero.extract.t = advanceExit(definition, before, dt, {
       inside: true,
-      alive: G.alive,
+      alive: hero.alive,
       open: exitStatus(inEx).open,
       damaged: hit,
     });
-    if (Math.floor(before) !== Math.floor(G.extract.t)) sfx("tick");
-    inEx.fill.scale.setScalar(Math.max(0.01, G.extract.t / duration));
+    if (Math.floor(before) !== Math.floor(hero.extract.t)) sfx("tick");
+    inEx.fill.scale.setScalar(Math.max(0.01, hero.extract.t / duration));
     const label =
       inEx.id === "raft"
         ? "🛶 Raft home, +30% bonus"
@@ -114,57 +116,57 @@ export function updateInteractions(dt: number) {
           : inEx.id === "boat"
             ? "🚣 Row the cove boat home"
             : "🏠 Hatch home";
-    hud.extract(label, Math.max(0.02, G.extract.t / duration), Math.max(0, duration - G.extract.t));
-    if (G.extract.t >= duration) {
+    hud.extract(label, Math.max(0.02, hero.extract.t / duration), Math.max(0, duration - hero.extract.t));
+    if (hero.extract.t >= duration) {
       sfx("extract");
       hud.extract("", 0);
       const b = inEx.bonus,
         id = inEx.id;
-      G.alive = false;
+      hero.alive = false;
       fadeTo(() => onExtract(id, b));
     }
   } else {
-    if (G.extract.id) {
+    if (hero.extract.id) {
       for (const e of exits) e.fill.scale.setScalar(0.01);
       hud.extract("", 0);
     }
-    G.extract = { id: "", t: 0 };
+    hero.extract = { id: "", t: 0 };
   }
   // ---- E/F, nearest thing wins: crates first, then portals and the zipline, doors, things to read
-  const crate = nearestCrate();
-  const pm = portalMarks.find((p) => flat(G.pp, p) < 1.9);
+  const crate = nearestCrate(hero);
+  const pm = portalMarks.find((p) => flat(hero.pp, p) < 1.9);
   if (crate) {
     /* loot/raidloot.ts handles the search */
   } else if (pm) {
     hud.prompt(`E · ${pm.label}`);
-    if (G.intent.interact) {
-      if (pm.id.startsWith("zip-")) startZip();
+    if (hero.intent.interact) {
+      if (pm.id.startsWith("zip-")) startZip(hero);
       else {
         sfx("door");
         fadeTo(() => {
-          G.pp.set(pm.to.x, groundHeight(pm.to.x, pm.to.z), pm.to.z);
-          G.vel.set(0, 0, 0);
+          hero.pp.set(pm.to.x, groundHeight(pm.to.x, pm.to.z), pm.to.z);
+          hero.vel.set(0, 0, 0);
         });
       }
     }
   } else {
-    const door = doorNear(G.pp.x, G.pp.z),
-      rd = reads.find((r) => flat(G.pp, r) < 2.1);
+    const door = doorNear(hero.pp.x, hero.pp.z),
+      rd = reads.find((r) => flat(hero.pp, r) < 2.1);
     if (door) {
       hud.prompt(doorPrompt(door.id));
-      if (G.intent.interact) {
+      if (hero.intent.interact) {
         const msg = useDoor(door.id);
         if (msg) hud.toast(msg);
       }
     } else if (rd) {
       hud.prompt(`E · ${rd.label}`);
-      if (G.intent.interact) {
+      if (hero.intent.interact) {
         hud.toast(rd.text());
         sfx("ui");
       }
     }
   }
-  if (G.zipping) updateZip(dt);
+  if (hero.zipping) updateZip(hero, dt);
   // ---- the supply drop: a bandit balloon's gondola comes down with a gold crate's worth of loot
   if (drop && !drop.done && G.raidT > drop.t) {
     drop.done = true;
@@ -185,7 +187,8 @@ export function updateInteractions(dt: number) {
     addSupplyCrate(p.x - 1.6, p.z - 0.6, obj); // its loot stays inside: searched and taken in the looting screen
     const n = 60,
       pos = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) pos.set([p.x + (G.rng() - 0.5), gy + G.rng() * 8, p.z + (G.rng() - 0.5)], i * 3);
+    for (let i = 0; i < n; i++)
+      pos.set([p.x + (simRandom() - 0.5), gy + simRandom() * 8, p.z + (simRandom() - 0.5)], i * 3);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
     drop.smoke = new THREE.Points(
@@ -210,27 +213,27 @@ const zipEnds = () => ({
   a: V(zl.from.x, zl.from.z, groundHeight(zl.from.x, zl.from.z) + zl.from.h),
   b: V(zl.to.x, zl.to.z, groundHeight(zl.to.x, zl.to.z) + zl.to.h),
 });
-function startZip() {
+function startZip(hero: Player) {
   const { a, b } = zipEnds();
-  G.zipping = { t: 0, len: a.distanceTo(b) };
+  hero.zipping = { t: 0, len: a.distanceTo(b) };
   sfx("whirr");
   hud.toast("Wheee! (enemies can't touch you on the line)");
 }
-function updateZip(dt: number) {
-  const z = G.zipping!;
+function updateZip(hero: Player, dt: number) {
+  const z = hero.zipping!;
   z.t += (dt * 16) / z.len;
   const k = Math.min(1, z.t);
   const { a, b } = zipEnds(),
     zp = zipAnchors();
-  G.pp.copy(a).lerp(b, k);
-  G.pp.y -= Math.sin(k * Math.PI) * 1.2;
-  G.moveYaw = Math.atan2(b.x - a.x, b.z - a.z);
-  G.vel.set(0, 0, 0);
+  hero.pp.copy(a).lerp(b, k);
+  hero.pp.y -= Math.sin(k * Math.PI) * 1.2;
+  hero.moveYaw = Math.atan2(b.x - a.x, b.z - a.z);
+  hero.vel.set(0, 0, 0);
   if (zp.handle) zp.handle.position.copy(K.zipCable(zp.a, zp.b, k)); // the trolley rides the sagging cable
-  if (G.rng() < 0.3) sfx("whirr", 0.3);
+  if (simRandom() < 0.3) sfx("whirr", 0.3);
   if (k >= 1) {
-    G.zipping = null;
-    G.pp.set(b.x, groundHeight(b.x, b.z + 1.6), b.z + 1.6);
+    hero.zipping = null;
+    hero.pp.set(b.x, groundHeight(b.x, b.z + 1.6), b.z + 1.6);
     sfx("step");
     if (zp.handle) zp.handle.position.copy(zp.a);
   }

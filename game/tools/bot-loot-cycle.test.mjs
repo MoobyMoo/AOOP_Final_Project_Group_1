@@ -13,6 +13,7 @@ try {
     page.evaluate(async () => {
       const { beginSearch, currentSearch, setBotPlanNeeds, updateLoot } = await import("/src/game/loot/raidloot.ts");
       const { G } = window.__g;
+      const hero = G.players[0]; // the one (local) player: raid loot acts on the player it is handed
       const packItem = "plank~2@pack";
       const crateItem = "old_gear~2@crate";
       G.pack = [packItem];
@@ -27,8 +28,8 @@ try {
         duration: 1,
         slots: [{ item: crateItem, revealAt: 1, revealed: false, taken: false }],
       };
-      beginSearch(crate);
-      updateLoot(1);
+      beginSearch(hero, crate);
+      updateLoot(hero, 1);
       return {
         opened: crate.opened,
         searching: !!currentSearch(),

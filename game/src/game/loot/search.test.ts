@@ -1,7 +1,8 @@
 import { CONTAINERS, rollContainer, searchSeconds, demoContainerType } from "./containers";
 import { createSearch, advanceSearch, take, takeAll, estimateHumanRaid } from "./search";
 import { bodyContents, bodySearch, seedEnemyInventory } from "./bodies";
-import { mulberry32, ITEMS, isUseful, type LootContext } from "./tables";
+import { mulberry32, type LootContext } from "./tables";
+import { ITEMS, isUseful } from "./items";
 import { demoRaidLoot } from "./demo-economy";
 import { instanceBody, itemType, instanceId } from "./instances";
 import { healingValue, lootPriority } from "./bot-priority";

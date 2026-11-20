@@ -21,6 +21,35 @@ const maintainability = {
   },
 };
 
+// CODE_STANDARDS 6, co-op prep (src/game/core/players.ts): no new single-player assumptions. The hero's state lives on
+// a Player; the simulation is handed its player, the AI picks one with targetFor(), and only view and input code
+// asks for localPlayer(). Randomness is named: simRandom() or cosmeticRandom() (core/rngs.ts).
+const HERO_FIELDS =
+  "pp|vel|hp|maxHp|stamina|alive|rig|gun|fx|aimYaw|aimPoint|moveYaw|pack|gear|slot|loaded|reserve|mag|ammo|intent|" +
+  "useItem|equipping|rollT|meleeT|reloadT|sprinting|zipping|extract|discovered|area|log|lootCtx|iframes|painT";
+const heroRules = [
+  {
+    selector: `MemberExpression[object.name='G'][property.name=/^(${HERO_FIELDS})$/]`,
+    message:
+      "The hero's state is on its Player (core/players.ts): use the player you were handed, or localPlayer() in view and input code.",
+  },
+  {
+    selector:
+      "MemberExpression[object.type='MemberExpression'][object.object.name='G'][object.property.name='players'][computed=true]",
+    message:
+      "Don't pick a player by index: use the player you were handed, targetFor() in the AI, or localPlayer() in view and input code.",
+  },
+  {
+    selector: "MemberExpression[object.name='Math'][property.name='random']",
+    message:
+      "Name the kind of randomness: simRandom() changes the game, cosmeticRandom() only the look (core/rngs.ts).",
+  },
+];
+const noLocalPlayerInSim = {
+  selector: "CallExpression[callee.name='localPlayer']",
+  message: "The simulation acts on the player it is given, and the AI picks one with targetFor() (core/players.ts).",
+};
+
 const unusedVars = {
   args: "after-used",
   argsIgnorePattern: "^_",
@@ -37,7 +66,24 @@ export default defineConfig([
     languageOptions: { globals: globals.browser },
     rules: {
       "@typescript-eslint/no-unused-vars": ["error", unusedVars],
+      "no-restricted-syntax": ["error", ...heroRules],
     },
+  },
+  {
+    // the simulation's folders: no reaching for "the" hero (the view and sound parts of combat are exempt)
+    files: ["src/game/ai/**/*.ts", "src/game/combat/**/*.ts", "src/game/actors/player*.ts"],
+    ignores: [
+      "src/game/combat/feedback.ts",
+      "src/game/combat/laser.ts",
+      "src/game/combat/acoustics.ts",
+      "**/*.test.ts",
+    ],
+    rules: { "no-restricted-syntax": ["error", ...heroRules, noLocalPlayerInSim] },
+  },
+  {
+    // the two homes of the rules above
+    files: ["src/game/core/players.ts", "src/game/core/rngs.ts", "src/game/core/state.ts", "src/game/dev/legacy-g.ts"],
+    rules: { "no-restricted-syntax": "off" },
   },
   {
     files: ["tools/**/*.{js,mjs}", "*.config.{js,mjs,ts}"],

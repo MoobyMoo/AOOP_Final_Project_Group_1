@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { add, r2 } from "./core";
 import * as K from "../../world/kit_build";
 import { G } from "../../core/state";
+import { localPlayer } from "../../core/players";
 
 // ------------------------------------------------------ 7. long lines (G1.5 council: the zipline read as a stray line)
 /** A rope, cable or any long thin piece is checked the way a player sees it: its unmarked stretches (between anchors
@@ -55,8 +56,9 @@ function lineRuns(): { id: string; pts: THREE.Vector3[]; marks: THREE.Vector3[] 
   return out;
 }
 export function lines() {
+  const me = localPlayer();
   const cam = G.stage.camera as THREE.PerspectiveCamera,
-    off = cam.position.clone().sub(G.pp),
+    off = cam.position.clone().sub(me.pp),
     c2 = cam.clone(),
     ndc = new THREE.Vector3();
   for (const r of lineRuns()) {

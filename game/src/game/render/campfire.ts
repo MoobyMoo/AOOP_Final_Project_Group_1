@@ -11,6 +11,7 @@
 // without an id get the fire too.
 // Unlit and outside the shadow pass. Colours are linear; values above 1 are what blooms.
 import * as THREE from "three";
+import { cosmeticRandom } from "../core/rngs";
 
 const EMBERS = 12;
 const col = (r: number, g: number, b: number) => new THREE.Color().setRGB(r, g, b, THREE.LinearSRGBColorSpace);
@@ -95,7 +96,7 @@ function dress(flame: THREE.Object3D, scene: THREE.Scene) {
   }
   for (let i = 0; i < EMBERS; i++) {
     emberPos.push(wp.x, wp.y + y0 * ws.y, wp.z);
-    emberSeed.push(Math.random(), Math.random(), Math.random(), Math.random());
+    emberSeed.push(cosmeticRandom(), cosmeticRandom(), cosmeticRandom(), cosmeticRandom());
     emberSize.push(H * ws.y);
   }
   if (embers) {

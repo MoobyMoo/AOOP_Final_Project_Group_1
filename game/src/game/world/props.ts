@@ -21,7 +21,8 @@ import { UNDER_X } from "./map/outline";
 import { houseModule } from "./kit_house";
 import { groundHeight } from "./terrain";
 import { setGate, gate } from "./grid";
-import { addPieces, placedParts, contactShade, pieceRec } from "./dress";
+import { placedParts, contactShade } from "./dress";
+import { addPieces, pieceRec } from "./dress-pieces";
 import { dynamicDecals } from "./decals";
 import { addLamp } from "./lights";
 import { mergePieces } from "./kitutil";
@@ -30,6 +31,8 @@ import * as K from "./kit_build";
 import { burst } from "../../fx";
 import { EXIT_DEFS, exitCondition, type ExitDef, type ExitId } from "./extraction";
 import { buildStoryProps } from "./storyprops";
+import { localPlayer } from "../core/players";
+import { cosmeticRandom } from "../core/rngs";
 
 type Chunk = {
   o: THREE.Object3D;
@@ -57,8 +60,9 @@ export type Exit = {
 };
 export const exits: Exit[] = [];
 export function exitStatus(exit: Exit) {
+  const me = localPlayer();
   exit.definition = EXIT_DEFS[exit.id];
-  exit.condition = exitCondition(exit.definition, G.pack, G.raidT, G.save.fixtures);
+  exit.condition = exitCondition(exit.definition, me.pack, G.raidT, G.save.fixtures);
   return { open: exit.open && exit.condition.open, reason: exit.open ? exit.condition.reason : "route closed" };
 }
 export const portalMarks: {
@@ -407,6 +411,7 @@ export function resetProps() {
 }
 /** a breakable wall (or a boarded door) just gave way */
 export function breakWallVisual(id: string) {
+  const me = localPlayer();
   const w = walls.get(id);
   if (!w) {
     breakDoorVisual(id);
@@ -418,7 +423,7 @@ export function breakWallVisual(id: string) {
   w.parts.debris.visible = true;
   w.parts.remains.visible = true;
   w.t = 0;
-  const hit = w.parts.root.worldToLocal(G.pp.clone().setY(w.mid.y));
+  const hit = w.parts.root.worldToLocal(me.pp.clone().setY(w.mid.y));
   for (const c of w.chunks) {
     const dir = c.p0.clone().sub(hit);
     dir.y = 0;
@@ -426,9 +431,9 @@ export function breakWallVisual(id: string) {
     dir.multiplyScalar(1 / l);
     c.v
       .copy(dir)
-      .multiplyScalar(2.2 + Math.random() * 3.2)
-      .setY(2.5 + Math.random() * 3.5);
-    c.w.set((Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9);
+      .multiplyScalar(2.2 + cosmeticRandom() * 3.2)
+      .setY(2.5 + cosmeticRandom() * 3.5);
+    c.w.set((cosmeticRandom() - 0.5) * 9, (cosmeticRandom() - 0.5) * 9, (cosmeticRandom() - 0.5) * 9);
     c.rest = false;
   }
   if (id === "grotto-rubble") {
@@ -473,6 +478,7 @@ function shadeCrates() {
 }
 /** per render frame */
 export function updateProps(dt: number) {
+  const me = localPlayer();
   const t = G.time;
   shadeCrates();
   for (const w of walls.values()) {
@@ -508,9 +514,9 @@ export function updateProps(dt: number) {
     f.scale.set(1 + (k - 1) * 0.5, k, 1 + (k - 1) * 0.5);
   }
   for (let i = 0; i < flags.length; i++) flags[i].rotation.y = Math.sin(t * 1.7 + i * 1.3) * 0.25;
-  if (scope) scope.rotation.y = Math.atan2(G.pp.x - POI.hatch.x, G.pp.z - POI.hatch.z);
+  if (scope) scope.rotation.y = Math.atan2(me.pp.x - POI.hatch.x, me.pp.z - POI.hatch.z);
   if (hatchLid) {
-    const want = G.extract.id === "hatch" && G.extract.t > 0.1 ? -1.9 : 0;
+    const want = me.extract.id === "hatch" && me.extract.t > 0.1 ? -1.9 : 0;
     hatchLid.rotation.x += (want - hatchLid.rotation.x) * Math.min(1, dt * 5);
   }
   if (bucket) bucket.position.y += Math.sin(t * 1.3) * 0.0006;

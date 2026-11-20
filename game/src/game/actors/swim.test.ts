@@ -15,7 +15,8 @@ import {
 } from "./swim";
 import { SWIM } from "./swim-data";
 import { RUM_SHIP_ANCHOR, SHIP_KEEP } from "../ai/ship-anchor";
-import { walkable, edgeDist } from "../world/grid";
+import { edgeDist } from "../world/grid-outline";
+import { walkable } from "../world/grid-core";
 import { SEA_Y } from "../world/terrain";
 
 let checks = 0;

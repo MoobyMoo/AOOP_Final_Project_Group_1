@@ -74,9 +74,9 @@ check(
   `ui/icons.ts ICON_IDS lacks ${kit.filter((id) => !iconIds.includes(id))}`,
 );
 check(
-  read("src/game/loot/ground.ts").includes("const GUN_GLBS = KIT_GUN_IDS;"),
+  read("src/game/loot/ground-models.ts").includes("const GUN_GLBS = KIT_GUN_IDS;"),
   "gun roster",
-  "loot/ground.ts GUN_GLBS must be KIT_GUN_IDS",
+  "loot/ground-models.ts GUN_GLBS must be KIT_GUN_IDS",
 );
 const looks = read("src/game/combat/gun-placeholders.ts");
 const lookBlock = looks.slice(looks.indexOf("const KIT_LOOKS"), looks.indexOf("};", looks.indexOf("const KIT_LOOKS")));
@@ -143,9 +143,9 @@ check(
 );
 const state = read("src/game/core/state.ts");
 check(
-  state.includes(`  hp: ${D.PLAYER.hp},\n  maxHp: ${D.PLAYER.hp},`),
+  state.includes(`    hp: ${D.PLAYER.hp},\n    maxHp: ${D.PLAYER.hp},`),
   "player HP",
-  `core/state.ts's starting G.hp and G.maxHp must equal PLAYER.hp (${D.PLAYER.hp})`,
+  `core/state.ts's createPlayer must start hp and maxHp at PLAYER.hp (${D.PLAYER.hp})`,
 );
 for (const file of copiesOf(/\b25 \* [A-Za-z.]*heart\b/, code, "src/game/combat/weapons.ts"))
   check(false, "heart upgrade", `${file} multiplies hearts by a literal; use HEART_HP (combat/weapons.ts)`);

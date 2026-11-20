@@ -2,7 +2,8 @@
 // (ai/bossarena.ts, ai/bosshired.ts) so test:boss checks them without a scene: where a thrown crate may stay, and
 // when each Hired Gun may fire.
 import { BOSS, type BossPoint } from "./bossdata";
-import { block, unblock, walkable, type Blocker } from "../world/grid";
+import { block, unblock } from "../world/grid";
+import { walkable, type Blocker } from "../world/grid-core";
 
 /** a thrown crate stays as new cover (and new bait for his charge) only while fewer than `max` crates stand, at
  *  least keepClear u from the hero, and never boxing the hero in: openMin of the 8 compass points openRing u round

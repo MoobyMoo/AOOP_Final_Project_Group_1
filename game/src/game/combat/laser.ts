@@ -8,6 +8,7 @@ import { G } from "../core/state";
 import { rayShot } from "../world/grid";
 import { GUN } from "./gunstats";
 import { tuneObject } from "../core/tune";
+import { localPlayer } from "../core/players";
 
 const LASER = tuneObject(
   "laser",
@@ -75,22 +76,23 @@ function build(scene: THREE.Scene) {
 }
 /** per render frame, after the gun is posed */
 export function updateLaser() {
-  const emit = G.gun?.laser,
+  const me = localPlayer();
+  const emit = me.gun?.laser,
     scene = G.stage.scene;
   if (!beam || beam.parent !== scene) {
     if (beam) {
       for (const o of [beam, glow!, core!]) scene.add(o);
     } else build(scene);
   }
-  const on = !!emit && G.gun.root.visible && G.alive && G.scene === "raid";
+  const on = !!emit && me.gun.root.visible && me.alive && G.scene === "raid";
   beam!.visible = glow!.visible = core!.visible = on;
   if (!on) return;
   emit!.getWorldPosition(from);
   // toward the aim point itself (the cursor's spot at hip height, player.ts), so the dot sits on the crosshair; walls,
   // enemies and the gun's range cut it short
-  dir.copy(G.aimPoint).sub(from);
+  dir.copy(me.aimPoint).sub(from);
   const flatLen = Math.hypot(dir.x, dir.z);
-  if (flatLen < 0.3) dir.set(Math.sin(G.aimYaw), 0, Math.cos(G.aimYaw)).multiplyScalar(0.3);
+  if (flatLen < 0.3) dir.set(Math.sin(me.aimYaw), 0, Math.cos(me.aimYaw)).multiplyScalar(0.3);
   const k = 1 / Math.max(1e-6, Math.hypot(dir.x, dir.z)),
     fx = dir.x * k,
     fz = dir.z * k;

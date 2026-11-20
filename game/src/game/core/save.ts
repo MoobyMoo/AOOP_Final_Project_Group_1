@@ -2,7 +2,8 @@ import type { MonkeyLook, SaveV1, Gear, GunSlots } from "../contracts";
 import { BOUND_KIT, SLOTS, equipDef, fmtInst, parseInst } from "../loot/equipment";
 import { DEFAULT_LOOK, sanitizeLook, type MonkeyLookX } from "../actors/look";
 import { KINGPIN } from "../combat/weapons";
-import { ITEMS, PRICES, itemDef } from "../loot/tables";
+import { PRICES } from "../loot/tables";
+import { ITEMS, itemDef } from "../loot/items";
 import { EMPTY_GUN, isAttachment, sanitizeGun } from "../loot/attachments";
 import { GUNS, gunOf } from "../combat/guns";
 import { CALIBER_IDS, noRounds, type Rounds } from "../combat/calibers";
@@ -14,13 +15,17 @@ import { own } from "../loot/instances";
 import { credit, freshEcon, sanitizeEcon } from "./wallet";
 import { refreshMarket } from "../loot/market";
 import { freshSurvival, sanitizeSurvival } from "./survival";
+import { LOCAL_PROFILE, type ProfileId } from "./state";
 
 export function retainKeys(save: SaveV1, kept: readonly string[]) {
   for (const id of kept)
     if (itemDef(id).kind === "key" && !save.keys.includes(itemType(id))) save.keys.push(itemType(id));
 }
 
-const KEY = "bv_g1";
+/** where a profile's save is kept (co-op prep: a save per profile). The browser's one profile, "local", keeps the key
+ *  it always had, so existing saves load unchanged */
+export const profileKey = (profile: ProfileId = LOCAL_PROFILE) =>
+  profile === LOCAL_PROFILE ? "bv_g1" : `bv_g1:${profile}`;
 type RecordValue = Record<string, unknown>;
 const object = (value: unknown): RecordValue =>
   value !== null && typeof value === "object" && !Array.isArray(value) ? (value as RecordValue) : {};
@@ -355,33 +360,33 @@ function vaultProgress(out: SaveV1, raw: RecordValue) {
   }
 }
 
-export function load(): SaveV1 {
+export function load(profile: ProfileId = LOCAL_PROFILE): SaveV1 {
   let next: SaveV1, raw: string | null;
   try {
-    raw = globalThis.localStorage.getItem(KEY);
+    raw = globalThis.localStorage.getItem(profileKey(profile));
     next = identifySave(migrate(raw === null ? null : JSON.parse(raw)));
     validateOwnership(next);
   } catch {
     return identifySave(fresh());
   }
   try {
-    if (next.activeRaid) return commitSave(settleRaid(next, "reload", 2));
+    if (next.activeRaid) return commitSave(settleRaid(next, "reload", 2), profile);
     if (next.deployReceipt) {
       const refunded = structuredClone(next);
       credit(refunded, "refund", refunded.deployReceipt!.paid, { note: "fare refund on reload" });
       delete refunded.deployReceipt;
-      return commitSave(refunded);
+      return commitSave(refunded, profile);
     }
-    if (JSON.stringify(next) !== raw) return commitSave(next);
+    if (JSON.stringify(next) !== raw) return commitSave(next, profile);
   } catch {}
   return next;
 }
 
-export function commitSave(value: SaveV1): SaveV1 {
+export function commitSave(value: SaveV1, profile: ProfileId = LOCAL_PROFILE): SaveV1 {
   const next = identifySave(value);
   claimDelivery(next);
   validateOwnership(next);
-  globalThis.localStorage.setItem(KEY, JSON.stringify(next));
+  globalThis.localStorage.setItem(profileKey(profile), JSON.stringify(next));
   return next;
 }
 
@@ -397,7 +402,7 @@ export function save(value: SaveV1): boolean {
 export function reset(): SaveV1 {
   const value = identifySave(fresh());
   try {
-    globalThis.localStorage.removeItem(KEY);
+    globalThis.localStorage.removeItem(profileKey());
   } catch {}
   save(value);
   return value;

@@ -3,18 +3,19 @@
 // caliber tag above the gun in hand. Every write sits behind a key compare, so an unchanged frame touches no DOM.
 // Duckov's slots show only the icon (POLISH_FINDINGS 17); the rounds in hand and in reserve live on the pill.
 import { G } from "../core/state";
-import { itemDef } from "../loot/raidloot";
+import { itemDef } from "../loot/items";
 import { countItems } from "../loot/stacks";
 import { itemType } from "../loot/instances";
 import { HEALS } from "../combat/weapons";
 import { gunOf } from "../combat/guns";
 import { CALIBERS } from "../combat/calibers";
-import { carriedWeight } from "../actors/player";
+import { carriedWeight } from "../actors/carry";
 import { carryLimit } from "./equipui";
 import { iconHtml } from "./itemicon";
 import { shortName } from "../loot/shortnames";
 import { cap } from "./glyphs";
 import { QUICK_ACTIONS } from "../core/bindings-data";
+import { localPlayer } from "../core/players";
 
 const HEART =
   `<svg class="heart" viewBox="0 0 24 24" aria-hidden="true">` +
@@ -96,7 +97,8 @@ export function drawHealth(el: BarEls, hp: number, max: number) {
 
 /** the weight chip shows only when the load slows you (Duckov's weight states, DESIGN 12) */
 export function drawLoad(el: BarEls) {
-  const w = carriedWeight(),
+  const me = localPlayer();
+  const w = carriedWeight(me),
     lim = carryLimit(),
     r = w / lim;
   const band = r > 1 ? "over" : r > 0.75 ? "heavy" : r <= 0.25 ? "light" : "normal";
@@ -110,14 +112,15 @@ export function drawLoad(el: BarEls) {
 
 /** the gun slots: icon (quality glow), the frame on the one in hand; the ammo block moves over it */
 export function drawWeapons(el: BarEls) {
-  const key = G.save.guns.map((gs) => gs?.inst ?? "-").join("|") + "|" + G.slot;
+  const me = localPlayer();
+  const key = G.save.guns.map((gs) => gs?.inst ?? "-").join("|") + "|" + me.slot;
   if (key === shown.weapons) return false;
   shown.weapons = key;
   for (const i of [0, 1] as const) {
     const slot = el.weapons.querySelector<HTMLElement>(`[data-k="${i}"]`)!,
       gs = G.save.guns[i],
       def = gunOf(gs?.inst);
-    slot.classList.toggle("on", !!def && i === G.slot);
+    slot.classList.toggle("on", !!def && i === me.slot);
     slot.classList.toggle("none", !def);
     slot.title = def?.name ?? "";
     if (def) slot.style.setProperty("--rar", `var(--rar-${def.tier})`);
@@ -125,7 +128,7 @@ export function drawWeapons(el: BarEls) {
     slot.querySelector(".art")!.innerHTML = gs && def ? iconHtml(gs.inst, 76) : "";
   }
   // the ammo block centres on the gun in hand (Duckov's BulletTypeHUD moves to the selected card)
-  const centre = G.slot === 0 ? ROW_RIGHT - MELEE - GAP - GUN - GAP - GUN / 2 : ROW_RIGHT - MELEE - GAP - GUN / 2;
+  const centre = me.slot === 0 ? ROW_RIGHT - MELEE - GAP - GUN - GAP - GUN / 2 : ROW_RIGHT - MELEE - GAP - GUN / 2;
   const left = `calc(50% + ${centre}px)`;
   if (left !== shown.left) {
     shown.left = left;
@@ -137,30 +140,32 @@ export function drawWeapons(el: BarEls) {
 /** the pill: rounds in the gun / rounds of its caliber carried, with Reload's key; the tag names the caliber, or says
  *  what's wrong in two or three words */
 export function drawAmmo(el: BarEls) {
-  const def = gunOf(G.save.guns[G.slot]?.inst);
+  const me = localPlayer();
+  const def = gunOf(G.save.guns[me.slot]?.inst);
   const st = !def
     ? "none"
-    : G.reloadT >= 0
+    : me.reloadT >= 0
       ? "reloading"
-      : G.mag === 0 && G.ammo === 0
+      : me.mag === 0 && me.ammo === 0
         ? "out"
-        : G.mag === 0
+        : me.mag === 0
           ? "empty"
           : "";
   const cal = def ? sentence(CALIBERS[def.caliber].name) : "";
   const tag = st === "reloading" ? "Reloading" : st === "out" ? `No ${cal.toLowerCase()}` : cal;
-  const key = `${G.mag}|${G.ammo}|${st}|${tag}`;
+  const key = `${me.mag}|${me.ammo}|${st}|${tag}`;
   if (key === shown.ammo) return;
   shown.ammo = key;
   el.ammo.className = `h3-ammo ${st}`;
   el.ammo.querySelector(".c .t")!.textContent = tag;
-  el.ammo.querySelector(".m")!.textContent = String(G.mag).padStart(2, "0");
-  el.ammo.querySelector(".r")!.textContent = String(G.ammo).padStart(2, "0");
+  el.ammo.querySelector(".m")!.textContent = String(me.mag).padStart(2, "0");
+  el.ammo.querySelector(".r")!.textContent = String(me.ammo).padStart(2, "0");
 }
 
 function bindQuick() {
+  const me = localPlayer();
   for (const id of Object.keys(HEALS)) {
-    if (quick.includes(id) || !G.pack.some((inst) => itemType(inst) === id)) continue;
+    if (quick.includes(id) || !me.pack.some((inst) => itemType(inst) === id)) continue;
     const k = quick.indexOf(null);
     if (k >= 0) quick[k] = id;
   }
@@ -178,14 +183,15 @@ export function drawReload(el: BarEls, k: number) {
 
 /** quick slots 3-8: icon, count, name band; the key stays under each */
 export function drawQuick(el: BarEls) {
+  const me = localPlayer();
   bindQuick();
-  const using = G.useItem ? itemType(G.useItem.id) : "";
-  const key = quick.map((id) => (id ? `${id}:${countItems(G.pack, id)}` : "")).join(",") + "|" + using;
+  const using = me.useItem ? itemType(me.useItem.id) : "";
+  const key = quick.map((id) => (id ? `${id}:${countItems(me.pack, id)}` : "")).join(",") + "|" + using;
   if (key === shown.quick) return;
   shown.quick = key;
   el.quick.querySelectorAll<HTMLElement>(".h3-q").forEach((slot, i) => {
     const id = quick[i],
-      n = id ? countItems(G.pack, id) : 0;
+      n = id ? countItems(me.pack, id) : 0;
     slot.classList.toggle("none", !!id && !n);
     slot.classList.toggle("using", !!id && id === using);
     slot.title = id ? itemDef(id).name : "";

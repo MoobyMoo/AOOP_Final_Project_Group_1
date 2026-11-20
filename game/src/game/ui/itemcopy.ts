@@ -5,7 +5,7 @@ import { HEALS } from "../combat/weapons";
 import { FOODS } from "../core/survival-data";
 import { itemType } from "../loot/instances";
 import { equipDef } from "../loot/equipment";
-import { itemDef } from "../loot/raidloot";
+import { itemDef } from "../loot/items";
 import { gearRows, SLOT_NAME } from "./equipui";
 import { attachmentDef, SLOT_LABEL, statLines, type StatLine } from "../loot/attachments";
 import { TIERS } from "../loot/tiers";

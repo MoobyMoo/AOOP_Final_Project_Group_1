@@ -16,8 +16,8 @@ import type { BossAttack, BossBark, BossPoint } from "./bossdata";
 import { los } from "../world/grid";
 import { sfx } from "../core/audio";
 import { floatText, burst } from "../../fx";
-import { hurtPlayer } from "../actors/player";
-import { hud } from "../ui/hud";
+import { hurtPlayer } from "../actors/player-hit";
+import { hud } from "../ui/hudport";
 import type { BossBar } from "../ui/hudboss";
 import { clearPuddles, puddleWarmKit } from "../world/hazards";
 import { gunnerHooks } from "./gunners";
@@ -31,6 +31,9 @@ import { updateBossProps, resetBossProps } from "./bossprops";
 import { BOSS_ANIM } from "./bossanim";
 import { bossTop } from "./bosspose";
 import { CLIP_INFO } from "../actors/clipinfo";
+import type { Player } from "../core/state";
+import { holdWorld } from "../core/session";
+import { cosmeticRandom } from "../core/rngs";
 
 export type BossNav = CrewNav & { mark: (e: Enemy) => void };
 
@@ -140,8 +143,8 @@ function mayShoot(e: Enemy) {
   return true;
 }
 /** a charge at you from where he stands would reach you (nothing solid between; ai/bosstells.ts laneClear) */
-export function bossLaneClear(e: Enemy): boolean {
-  return laneClear(fights.get(e)?.yard ?? null, e, G.pp);
+export function bossLaneClear(hero: Player, e: Enemy): boolean {
+  return laneClear(fights.get(e)?.yard ?? null, e, hero.pp);
 }
 /** is this a Hired Gun on the foreman's contract walking off the job (enemies.ts skips their gun brain) */
 export function hiredLeaving(e: Enemy): boolean {
@@ -183,17 +186,17 @@ function barkAnchor(e: Enemy) {
 
 // ---------------------------------------------------------------- the frame
 /** the boss's frame: runs after stepBoss (enemies.ts) with the events it raised */
-export function bossFrame(e: Enemy, events: readonly BossEvent[], dt: number, nav: BossNav) {
+export function bossFrame(hero: Player, e: Enemy, events: readonly BossEvent[], dt: number, nav: BossNav) {
   const f = fights.get(e);
   if (!f) return;
   f.barkCd -= dt;
-  for (const ev of events) onEvent(f, e, ev);
-  fightStarts(f, e);
-  platesAndTaunts(f, e, dt);
+  for (const ev of events) onEvent(hero, f, e, ev);
+  fightStarts(hero, f, e);
+  platesAndTaunts(hero, f, e, dt);
   tells(f.tell, f.brain, f.yard, e, dt);
   if (f.brain.state !== "active" || f.brain.attack !== "charge") resetCharge(f.run);
-  else if (charge(f.run, f.brain, f.yard, e, dt)) bark(f, e, "hurt");
-  if (arena.updateFlying(f.yard, dt)) bark(f, e, "hurt");
+  else if (charge(hero, f.run, f.brain, f.yard, e, dt)) bark(f, e, "hurt");
+  if (arena.updateFlying(hero, f.yard, dt)) bark(f, e, "hurt");
   updateBossProps(dt);
   if (f.radioAt > 0 && G.raidT >= f.radioAt) {
     f.radioAt = -1;
@@ -207,29 +210,29 @@ export function bossFrame(e: Enemy, events: readonly BossEvent[], dt: number, na
   starsAndFume(f, e, dt);
   const down = e.down || f.brain.state === "down";
   const state: CrewState = down ? "down" : f.brain.state === "return" ? "home" : "fighting";
-  const roaming = f.brain.hunting && !(bossInYard(f.brain, e.p) && bossInYard(f.brain, G.pp));
+  const roaming = f.brain.hunting && !(bossInYard(f.brain, e.p) && bossInYard(f.brain, hero.pp));
   const lead = roaming ? f.brain.lastKnown : null;
   if (crewStep(f.crew, state, dt, nav, lead, e.p) && f.brain.supervise > BOSS.superviseAfterHired) {
     // both down: a few more crates from his end of the yard, then out he comes
     f.brain.supervise = BOSS.superviseAfterHired;
     bark(f, e, "myself");
   }
-  feedBar(f, e);
+  feedBar(hero, f, e);
 }
-function onEvent(f: Fight, e: Enemy, ev: BossEvent) {
+function onEvent(hero: Player, f: Fight, e: Enemy, ev: BossEvent) {
   if (ev.type === "windup") windupStarts(f, e, ev.attack, ev.combo);
   else if (ev.type === "lock") {
     sfx("notice", 0.8); // head down: the charge is locked
     glint(e);
     f.tell.glinted = true;
-  } else if (ev.type === "attack") land(f, e, ev.attack, ev.yaw, ev.target);
+  } else if (ev.type === "attack") land(hero, f, e, ev.attack, ev.yaw, ev.target);
   else if (ev.type === "stun") stunned(f, e, ev.kind);
   else if (ev.type === "skid") floatText("skrrt", tmp.set(e.p.x, e.p.y + 3, e.p.z), "#5a4a6a", 18);
   else if (ev.type === "phase") phaseShift(f, e, ev.phase);
-  else if (ev.type === "radio") callIn(f.crew, e.p, G.pp, bossInYard(f.brain, e.p));
+  else if (ev.type === "radio") callIn(f.crew, e.p, hero.pp, bossInYard(f.brain, e.p));
   else if (ev.type === "spill") f.spillAt = G.raidT + FEEL.spillDelay;
   else if (ev.type === "lastWords") bark(f, e, "lastWords");
-  else if (ev.type === "down") knockedOut(f, e);
+  else if (ev.type === "down") knockedOut(hero, f, e);
 }
 function windupStarts(f: Fight, e: Enemy, attack: BossAttack, combo: boolean) {
   const [name, gain] = BOSS_TELLS.sfx[attack];
@@ -243,18 +246,18 @@ function windupStarts(f: Fight, e: Enemy, attack: BossAttack, combo: boolean) {
 function stunned(f: Fight, e: Enemy, kind: "charge" | "stagger") {
   const thunk = kind === "charge";
   G.stage.trauma = Math.min(1, G.stage.trauma + (thunk ? 0.6 : 0.35));
-  G.hitStop = 0.08;
+  holdWorld(0.08);
   sfx(thunk ? "thunk" : "bonk");
   const text = thunk ? "THUNK!" : "STAGGERED!";
   floatText(text, tmp.set(e.p.x, e.p.y + e.rig.bounds.height + 1.1, e.p.z), "#ffd84a", thunk ? 26 : 24);
   bark(f, e, thunk ? "stunCharge" : "stagger");
 }
-function fightStarts(f: Fight, e: Enemy) {
+function fightStarts(hero: Player, f: Fight, e: Enemy) {
   const state = f.brain.state;
   if (!f.started && (state === "chase" || state === "windup")) {
     f.started = true;
     f.startedAt = G.raidT;
-    f.shotsAtLastHit = G.log.shots;
+    f.shotsAtLastHit = hero.log.shots;
     bark(f, e, "intro");
   }
   if (f.started && !f.roaming && f.brain.hunting && !bossInYard(f.brain, e.p)) {
@@ -264,12 +267,12 @@ function fightStarts(f: Fight, e: Enemy) {
 }
 /** front body hits glance (a silver "tink", throttled; one hint after a dozen, once his bar is up); a run of misses
  *  earns a taunt, but not while he is guarded: then your shots belong on his Hired Guns (Fable's hunt review) */
-function platesAndTaunts(f: Fight, e: Enemy, dt: number) {
+function platesAndTaunts(hero: Player, f: Fight, e: Enemy, dt: number) {
   f.tinkT -= dt;
   if (f.brain.plated > f.plated) {
     if (f.tinkT <= 0) {
       const y = e.p.y + e.rig.bounds.height * 0.55;
-      const at = tmp.set(e.p.x + (Math.random() - 0.5) * 1.2, y, e.p.z + (Math.random() - 0.5) * 0.6);
+      const at = tmp.set(e.p.x + (cosmeticRandom() - 0.5) * 1.2, y, e.p.z + (cosmeticRandom() - 0.5) * 0.6);
       floatText("tink", at, "#c9d2dc", 16);
       f.tinkT = FEEL.tinkEvery;
     }
@@ -283,16 +286,16 @@ function platesAndTaunts(f: Fight, e: Enemy, dt: number) {
   }
   if (e.hp < f.lastHp || bossGuarded(f.brain)) {
     f.lastHp = e.hp;
-    f.shotsAtLastHit = G.log.shots;
+    f.shotsAtLastHit = hero.log.shots;
   }
-  if (!f.started || f.brain.state === "down" || G.log.shots - f.shotsAtLastHit < FEEL.missTauntAfter) return;
-  f.shotsAtLastHit = G.log.shots;
+  if (!f.started || f.brain.state === "down" || hero.log.shots - f.shotsAtLastHit < FEEL.missTauntAfter) return;
+  f.shotsAtLastHit = hero.log.shots;
   f.taunts++;
   bark(f, e, "miss");
 }
 
 // ---------------------------------------------------------------- landing hits, phases, KO
-function land(f: Fight, e: Enemy, attack: BossAttack, yaw: number, target: BossPoint) {
+function land(hero: Player, f: Fight, e: Enemy, attack: BossAttack, yaw: number, target: BossPoint) {
   if (attack === "charge") {
     sfx("roar", 0.8);
     return;
@@ -307,9 +310,10 @@ function land(f: Fight, e: Enemy, attack: BossAttack, yaw: number, target: BossP
     burst(tmp.set(e.p.x + Math.sin(yaw) * 1.6, e.p.y + 1.2, e.p.z + Math.cos(yaw) * 1.6), 10, "#ffd84a", 1);
   }
   const at = attack === "slam" ? target : e.p;
-  if (!inAttackArea(attack, at, yaw, target, G.pp) || !los(e.p.x, e.p.z, G.pp.x, G.pp.z)) return;
+  if (!inAttackArea(attack, at, yaw, target, hero.pp) || !los(e.p.x, e.p.z, hero.pp.x, hero.pp.z)) return;
   const slam = attack === "slam";
   const dealt = hurtPlayer(
+    hero,
     e.p,
     slam ? "foreman slam" : "foreman swipe",
     slam ? BOSS.slam.damage : BOSS.swipe.damage,
@@ -346,7 +350,7 @@ function spillNow(f: Fight) {
   sfx("slam");
   arena.burstDrums(f.yard);
 }
-function knockedOut(f: Fight, e: Enemy) {
+function knockedOut(hero: Player, f: Fight, e: Enemy) {
   arena.clearCrates(f.yard);
   e.rig.root.scale.set(1, 1, 1);
   e.rig.root.rotation.x = 0;
@@ -354,7 +358,7 @@ function knockedOut(f: Fight, e: Enemy) {
   f.koCardAt = G.raidT + CLIP_INFO.defeat_boss.dur;
   // the KO beat lives in the camera, not the sim clock, and frames his fall (he was off screen under a hero-centred
   // punch-in, Fable's wiring review 2026-11-20)
-  cameraBeat(FEEL.ko.beatDepth, FEEL.ko.beatSeconds, () => koAim(e));
+  cameraBeat(FEEL.ko.beatDepth, FEEL.ko.beatSeconds, () => koAim(hero, e));
   G.stage.trauma = Math.min(1, G.stage.trauma + FEEL.ko.trauma);
   bark(f, e, "ko");
   burst(tmp.set(e.p.x, e.p.y + 2, e.p.z), 40, "#ffd84a", 2.2, 1.8);
@@ -362,9 +366,9 @@ function knockedOut(f: Fight, e: Enemy) {
 }
 /** the KO beat's aim: on the line from the hero to his falling body, FEEL.ko.aimShare of the way to him */
 const koAt = new THREE.Vector3();
-function koAim(e: Enemy) {
+function koAim(hero: Player, e: Enemy) {
   (e.rig.sockets.body ?? e.rig.root).getWorldPosition(koAt);
-  return koAt.lerp(G.pp, 1 - FEEL.ko.aimShare);
+  return koAt.lerp(hero.pp, 1 - FEEL.ko.aimShare);
 }
 /** stars over his head while stunned; in phase 3 he fumes (a redder face, puffs of steam) */
 function starsAndFume(f: Fight, e: Enemy, dt: number) {
@@ -377,7 +381,7 @@ function starsAndFume(f: Fight, e: Enemy, dt: number) {
   const goal = f.brain.phase === 3 && f.brain.state !== "down" ? 1 : 0;
   f.fume += (goal - f.fume) * Math.min(1, dt * 2);
   e.rig.fume?.(f.fume);
-  if (f.fume <= 0.5 || Math.random() >= dt * 3) return;
+  if (f.fume <= 0.5 || cosmeticRandom() >= dt * 3) return;
   burst(tmp.set(e.p.x, e.p.y + e.rig.bounds.height + 0.1, e.p.z), 2, "#f4f0ea", 0.5, 0.9);
 }
 /** his stun stars: one shared geometry and material for the whole session */
@@ -402,9 +406,10 @@ function makeStars(e: Enemy) {
   return group;
 }
 /** the boss bar: shown once the fight is on (and a few seconds after the KO); one object reused every frame */
-function feedBar(f: Fight, e: Enemy) {
+function feedBar(hero: Player, f: Fight, e: Enemy) {
   const b = f.brain;
-  const fighting = f.started && b.state !== "patrol" && (b.state !== "return" || flat(e.p, G.pp) < FEEL.barShowRange);
+  const fighting =
+    f.started && b.state !== "patrol" && (b.state !== "return" || flat(e.p, hero.pp) < FEEL.barShowRange);
   const justDown = f.koAt > 0 && G.raidT - f.koAt < FEEL.barAfterKo;
   if (!fighting && !justDown) {
     hud.boss(null);
@@ -427,11 +432,11 @@ function feedBar(f: Fight, e: Enemy) {
 export type BossThreat = { attack: BossAttack; at: BossPoint; yaw: number; target: BossPoint; left: number };
 /** every danger area right now, as the tells announce them (a wind-up once its area is fixed, the charge while he runs,
  *  each crate in flight) and seconds until it lands. core/botdrive.ts hands these to the bot (bot ticks only) */
-export function bossThreats(): BossThreat[] {
+export function bossThreats(hero: Player): BossThreat[] {
   const out: BossThreat[] = [];
   for (const [e, f] of fights) {
     const b = f.brain;
-    const d = flat(e.p, G.pp);
+    const d = flat(e.p, hero.pp);
     const here = { x: e.p.x, z: e.p.z };
     const runIn = Math.max(0, d - 1.5) / BOSS.charge.speed;
     if (b.state === "windup" && (b.attack !== "charge" || b.locked)) {
