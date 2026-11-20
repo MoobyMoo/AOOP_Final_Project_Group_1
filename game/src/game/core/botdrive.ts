@@ -21,7 +21,7 @@ import { GUN } from "../combat/gunstats";
 import { exits, exitStatus, portalMarks } from "../world/props";
 import { itemType } from "../loot/instances";
 import { homeApi } from "../home/bunker";
-import { PRICES } from "../home/vault-room";
+import { PRICES } from "../home/station-shop";
 import { stations } from "../home/bunker-state";
 import {
   containerType,

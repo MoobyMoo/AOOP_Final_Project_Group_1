@@ -5,10 +5,7 @@
 // models and build mode) for bananas and raid materials: the workbench, shelves and safe-deposit walls, the first-aid
 // kiosk, the generator and ammo press, the trophy wall, the market board, the mirror, the factory lines, decor.
 // Walk up, press E. No modal menus for walking around (advisor 27); stations open the ui3 ledger plates.
-import { suppliesHtml } from "./supplies";
 import { recoverSurvival } from "../core/survival";
-import { completeUse } from "../core/consumables";
-import { FOODS } from "../core/survival-data";
 import { updateSurvivalHud } from "../ui/survival-hud";
 import { prefs } from "../core/prefs";
 import { bindsTo } from "../core/bindings";
@@ -27,10 +24,8 @@ import { save } from "../core/save";
 import { floatText, burst, initFx, updateFx, popIn } from "../../fx";
 import { U, CLOUD } from "../render/shading";
 import { PLAYER } from "../combat/weapons";
-import { iconHtml } from "../ui/itemicon";
-import { itemDef } from "../loot/items";
 import { lootOpen, lootSwallowsInteract } from "../ui/lootview";
-import { AREA, STARTERS, SPAWN, cellsOf, centreOf, defOf, has, powered } from "./facilities";
+import { AREA, STARTERS, SPAWN, cellsOf, centreOf, defOf, powered } from "./facilities";
 import {
   animateFacilities,
   closeBuild,
@@ -44,7 +39,7 @@ import {
   buildState,
 } from "./basebuild";
 import { POD_DOOR_OPEN, POD_GAUGE_REST } from "./dispatch";
-import { deploy, type DeployRequest } from "../core/deployment";
+import { type DeployRequest } from "../core/deployment";
 import { arrivalPending, markArrived, unlocked } from "../core/quests";
 import {
   initVault,
@@ -78,25 +73,11 @@ import { panelReady, panelPlaying } from "../story/plants";
 import { gfx } from "../render/graphics";
 import { localPlayer } from "../core/players";
 import { bindVault } from "./vault-port";
-import { Station, alcoveObjs, bunkerScene, objects, pp, room, stations, vel } from "./bunker-state";
-import {
-  PRICES,
-  STOCK,
-  VAULT_FILL,
-  VAULT_SUN,
-  act,
-  atFac,
-  buildRoom,
-  camShot,
-  closePanel,
-  drawHud,
-  facObj,
-  money,
-  open,
-  openBuildMode,
-  showPanel,
-  sync,
-} from "./vault-room";
+import { Station, alcoveObjs, bunkerScene, objects, pp, room, stations, vel, camShot } from "./bunker-state";
+import { act, open } from "./vault-stations";
+import { closePanel, drawHud, money, openBuildMode, showPanel } from "./vault-panel";
+import { VAULT_FILL, VAULT_SUN, atFac, buildRoom, facObj, sync } from "./vault-room";
+import { salShopHtml, stepSupplies } from "./station-shop";
 bunkerScene.background = new THREE.Color("#1d1a17");
 
 export function enterBunker(deploy: (req: DeployRequest) => void, mirror: () => void, summary?: string) {
@@ -444,50 +425,6 @@ export function renderBunker(dt: number) {
   G.stage.cam.dist = d;
   G.stage.cam.pitch = pitch;
   G.stage.cam.yaw = yaw0;
-}
-function salShopHtml() {
-  const sv = G.save;
-  if (!sv.salMovedIn) return "";
-  // UI v6 phase 2 (less text): each row's small line says only what the item does
-  const food = (t: string) =>
-    [FOODS[t].energy ? `Energy +${FOODS[t].energy}` : "", FOODS[t].water ? `water +${FOODS[t].water}` : ""]
-      .filter(Boolean)
-      .join(", ");
-  return `<h4>Sal's shop</h4><div class="rows">
-    ${["banana", "coconut"]
-      .map(
-        (type) =>
-          `<div class="row"><b>${itemDef(type).name}</b>` +
-          `<small>${food(type)}</small>` +
-          `<button class="act" data-a="food:buy:${type}">🍌 ${FOODS[type].price}</button></div>`,
-      )
-      .join("")}
-    <div class="row"><b>8 rounds of .45</b><small>You have ${sv.ammo.ammo45}</small><button class="act" data-a="buyAmmo">🍌 ${PRICES.ammo8}</button></div>
-    <div class="row"><b>Banana-leaf bandage</b><small>Heals 15, quick</small><button class="act" data-a="buyBandage">🍌 ${PRICES.bandage}</button></div>
-    <div class="row"><b>Banana smoothie</b><small>Heals 40, slow</small><button class="act" data-a="buySmoothie">🍌 ${PRICES.smoothie}</button></div>
-    ${STOCK.map((r) => (unlocked(sv, r.key) ? `<div class="row"><b>${iconHtml(r.item, 26)} ${r.name}</b><small>${r.small}</small><button class="act" data-a="buyStock:${r.item}">🍌 ${r.price}</button></div>` : "")).join("")}</div>
-    ${STOCK.some((r) => !unlocked(sv, r.key)) ? `<div class="dim" style="margin-top:8px">More stock after jobs</div>` : ""}`;
-}
-function stepSupplies(dt: number): void {
-  const me = localPlayer();
-  const use = me.useItem;
-  if (!use) return;
-  if (me.intent.roll || me.intent.esc) {
-    me.useItem = null;
-    return;
-  }
-  use.t += dt;
-  const status = document.querySelector(".supply-use");
-  if (status) status.textContent = `Using ${itemDef(use.id).name}: ${use.t.toFixed(1)}/${use.time}s`;
-  if (use.t < use.time) return;
-  const result = completeUse(G.save.reserved, use.id, G.save.survival, 100, 100, 1);
-  me.useItem = null;
-  if (result) {
-    save(G.save);
-    sfx("heal");
-    money();
-  }
-  if (room.panel?.classList.contains("supplies")) showPanel(suppliesHtml(G.save, false), "supplies");
 }
 /** a cell's screen position in CSS px (tests drive the build UI with the real mouse) */
 function cellToScreen(x: number, z: number) {
