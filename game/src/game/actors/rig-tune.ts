@@ -1,4 +1,5 @@
-// The rig's look tuning (?tune "rig"), shared by the monkey rig and its parts. Split from actors/rig.ts (code-health D).
+// The rig's look tuning (?tune "rig"), shared by the monkey rig and its parts. Split from actors/rig.ts
+// (code-health D).
 import { tuneObject } from "../core/tune";
 
 /** look tuning the game may change: headUp = how far monkeys lift their chin toward the top-down camera (rad);
