@@ -86,7 +86,7 @@ export function slip(bonked = false) {
     }),
   );
 }
-import { placeItem } from "../loot/raidloot";
+import { placeItem } from "../loot/crates";
 /** lay items on the ground in a row in front of the player (captures of ground models) */
 export function lay(items: string[], spacing = 1.1) {
   const me = localPlayer();

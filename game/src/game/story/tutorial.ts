@@ -32,7 +32,8 @@ import {
 import { payQuest } from "../core/settlement";
 import { own } from "../loot/instances";
 import { createSearch } from "../loot/search";
-import { currentSearch, placeItem, sortPack } from "../loot/raidloot";
+import { currentSearch, sortPack } from "../loot/raidloot";
+import { placeItem } from "../loot/crates";
 import { checkpointInventory } from "../core/raid-journal";
 import { crate as crateKit } from "../world/kit_build";
 import { mergePieces } from "../world/kitutil";
