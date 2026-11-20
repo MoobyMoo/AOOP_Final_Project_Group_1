@@ -1371,7 +1371,8 @@ export function createBot(opts: { greed: number; reactionLag: number; seed: numb
       !v.player.reloading
     )
       input.reload = true;
-    // two gun slots: the gun in hand is dry (no loaded rounds, none of its caliber left) and the other has some: draw it
+    // two gun slots: the gun in hand is dry (no loaded rounds, none of its caliber left) and the other has some: draw
+    // it
     const other = v.player.gun?.other;
     if (
       other &&

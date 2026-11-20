@@ -1,7 +1,8 @@
 // Ground detail layers (G1.5 row 09). POLISH_FINDINGS 7: Duckov blends up to four terrain layers, each a 512² tileable
 // diffuse (plus normal) texture repeating every 4 m; decals carry the local marks. Our ground stays a vertex-coloured
-// height field (the colours are the art direction's), and this adds the texture detail it was missing: one 512² tileable
-// map, one layer per channel, made here in code (no painted or bought textures: WORKFLOW "code-built visuals"):
+// height field (the colours are the art direction's), and this adds the texture detail it was missing: one 512²
+// tileable map, one layer per channel, made here in code (no painted or bought textures: WORKFLOW "code-built
+// visuals"):
 //   R sand   wind ripples and grain        G dirt   pebbles, grit and hairline cracks
 //   B turf   short blade strokes           A stone  worn cobble cells with dark joints
 // Each channel is centred on 128 (0.5), so the shader's detail term averages to no change: it adds texture, not light,

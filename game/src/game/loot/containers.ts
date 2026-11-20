@@ -16,9 +16,9 @@ export type ContainerType =
   | "trash"
   | "sack"
   | "jacket";
-/** L01 (SYSTEMS_PORT): presenceChance = the separate per-raid presence roll; count = the attempts range; qualityWeights =
- *  a multiplier on each pool entry by its rarity (Duckov's quality layer, kept simple); searchFactor = scales the per-item
- *  reveal (trash is fast, a safe slow) on top of the open delay */
+/** L01 (SYSTEMS_PORT): presenceChance = the separate per-raid presence roll; count = the attempts range; qualityWeights
+ *  = a multiplier on each pool entry by its rarity (Duckov's quality layer, kept simple); searchFactor = scales the
+ *  per-item reveal (trash is fast, a safe slow) on top of the open delay */
 export type ContainerDef = {
   label: string;
   count: readonly [number, number];
@@ -57,11 +57,11 @@ const GUN_POOL = {
 export const CONTAINERS: Record<ContainerType, ContainerDef> = {
   // G1.5 row 36, Duckov's attachment sources (POLISH_FINDINGS "Attachments", loot): an attachment is about 30% of a
   // weapon crate's rolls (Duckov's better weapon crates 24-41%), 4.6% of a parts crate's (its tech box) and 2% of an
-  // ammo tin's (1.5-2.1%); inside that share, rarity weights (attachments.ts). Enemies never drop them: Duckov's
-  // carry them on their guns, ours carry no guns (G1.5 row 28: an enemy drops only what it uses).
-  // the weapon crate is where guns live (Duckov's weapon crates): Duckov's second-commonest quality table 350/135/35/8/2/1
-  // (q1..q6), so a q1 roll is mostly springs and rounds, a q2 roll mostly fine parts and the two low guns, and a top gun
-  // is a 0.2% roll per attempt
+  // ammo tin's (1.5-2.1%); inside that share, rarity weights (attachments.ts). Enemies never drop them: Duckov's carry
+  // them on their guns, ours carry no guns (G1.5 row 28: an enemy drops only what it uses). the weapon crate is where
+  // guns live (Duckov's weapon crates): Duckov's second-commonest quality table 350/135/35/8/2/1 (q1..q6), so a q1 roll
+  // is mostly springs and rounds, a q2 roll mostly fine parts and the two low guns, and a top gun is a 0.2% roll per
+  // attempt
   weapon: {
     label: "Weapon crate",
     count: [1, 3],
@@ -141,8 +141,9 @@ export const CONTAINERS: Record<ContainerType, ContainerDef> = {
     placements: ["ferry first aid", "guard hut rest spot", "camp treatment tent", "plantation farmhouse bedside"],
     presenceChance: 0.7,
   },
-  // the small, frequent, low-value ones (Duckov's trash cans, toolboxes, lockers, cabinets): G1.5 population pass. A safe is
-  // rare, slow and the only one that leans to valuables; trash is quick and mostly junk; pockets are a little of anything
+  // the small, frequent, low-value ones (Duckov's trash cans, toolboxes, lockers, cabinets): G1.5 population pass. A
+  // safe is rare, slow and the only one that leans to valuables; trash is quick and mostly junk; pockets are a little
+  // of anything
   lunchbox: {
     label: "Lunchbox",
     count: [1, 2],

@@ -79,7 +79,8 @@ function lineup(page: number) {
   ground.position.y = 0.04;
   scene.add(ground);
   const counts = new Map(natureTypes().map((t) => [t.type, t.variants]));
-  // rows run across the screen (camera yaw 0 here); tall pieces need room behind them: at pitch 55 a height h covers 0.7 h of ground
+  // rows run across the screen (camera yaw 0 here); tall pieces need room behind them: at pitch 55 a height h covers
+  // 0.7 h of ground
   let z = 0,
     x = 0,
     rowDepth = 0,

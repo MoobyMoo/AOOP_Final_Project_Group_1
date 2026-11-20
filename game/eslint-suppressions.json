@@ -1,118 +1,30 @@
 {
-  "src/fx.ts": {
-    "@stylistic/max-len": {
-      "count": 5
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 15
-    }
-  },
-  "src/game/actors/charmat.ts": {
-    "@stylistic/max-len": {
-      "count": 7
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 2
-    }
-  },
-  "src/game/actors/dash.ts": {
-    "@stylistic/max-len": {
-      "count": 16
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 17
-    }
-  },
-  "src/game/actors/look.ts": {
-    "@stylistic/max-len": {
-      "count": 37
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 3
-    }
-  },
-  "src/game/actors/monkey3d.ts": {
-    "@stylistic/max-len": {
-      "count": 20
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 33
-    }
-  },
   "src/game/actors/player.ts": {
-    "@stylistic/max-len": {
-      "count": 31
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 41
+    "max-lines": {
+      "count": 1
     }
   },
   "src/game/actors/rig.ts": {
-    "@stylistic/max-len": {
-      "count": 115
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 101
-    },
     "max-lines": {
       "count": 1
     }
   },
   "src/game/actors/rig_review.ts": {
-    "@stylistic/max-len": {
-      "count": 48
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 24
-    },
     "prefer-const": {
       "count": 1
     }
   },
-  "src/game/actors/wearables.ts": {
-    "@stylistic/max-len": {
-      "count": 25
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 7
-    }
-  },
   "src/game/ai/boss.test.ts": {
-    "@stylistic/max-len": {
-      "count": 1
-    },
     "max-lines": {
-      "count": 1
-    }
-  },
-  "src/game/ai/bossdata.ts": {
-    "@stylistic/max-len": {
       "count": 1
     }
   },
   "src/game/ai/bossfight.ts": {
-    "@stylistic/max-len": {
-      "count": 1
-    },
     "max-lines": {
       "count": 1
     }
   },
-  "src/game/ai/encounters.ts": {
-    "@stylistic/max-len": {
-      "count": 15
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 6
-    }
-  },
   "src/game/ai/enemies.ts": {
-    "@stylistic/max-len": {
-      "count": 78
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 125
-    },
     "max-lines": {
       "count": 1
     },
@@ -120,170 +32,37 @@
       "count": 1
     }
   },
-  "src/game/ai/factions.test.ts": {
-    "@stylistic/max-len": {
-      "count": 31
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 3
-    }
-  },
-  "src/game/ai/factions.ts": {
-    "@stylistic/max-len": {
-      "count": 6
-    }
-  },
   "src/game/ai/fauna.ts": {
-    "@stylistic/max-len": {
-      "count": 78
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 86
-    }
-  },
-  "src/game/ai/gunners.ts": {
-    "@stylistic/max-len": {
-      "count": 30
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 28
-    }
-  },
-  "src/game/ai/raid-events.ts": {
-    "@stylistic/max-len": {
-      "count": 24
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 21
-    }
-  },
-  "src/game/combat/acoustics.ts": {
-    "@stylistic/max-len": {
+    "max-lines": {
       "count": 1
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 2
-    }
-  },
-  "src/game/combat/arsenal.ts": {
-    "@stylistic/max-len": {
-      "count": 4
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 24
     }
   },
   "src/game/combat/combat.ts": {
-    "@stylistic/max-len": {
-      "count": 42
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 49
-    }
-  },
-  "src/game/combat/feedback.ts": {
-    "@stylistic/max-len": {
-      "count": 19
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 12
+    "max-lines": {
+      "count": 1
     }
   },
   "src/game/combat/gun_review.ts": {
-    "@stylistic/max-len": {
-      "count": 36
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 51
+    "max-lines": {
+      "count": 1
     },
     "prefer-const": {
       "count": 1
     }
   },
   "src/game/combat/gunmodels.ts": {
-    "@stylistic/max-len": {
-      "count": 55
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 94
-    },
     "max-lines": {
       "count": 1
     }
   },
   "src/game/combat/guns.ts": {
-    "@stylistic/max-len": {
-      "count": 96
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 1
-    }
-  },
-  "src/game/combat/gunstats.ts": {
-    "@stylistic/max-len": {
-      "count": 13
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 7
-    }
-  },
-  "src/game/combat/handling.ts": {
-    "@stylistic/max-len": {
-      "count": 24
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 9
-    }
-  },
-  "src/game/combat/headshot.ts": {
-    "@stylistic/max-len": {
-      "count": 2
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 2
-    }
-  },
-  "src/game/combat/kingpin.ts": {
-    "@stylistic/max-len": {
-      "count": 112
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 104
-    },
     "max-lines": {
       "count": 1
     }
   },
-  "src/game/combat/laser.ts": {
-    "@stylistic/max-len": {
-      "count": 11
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 14
-    }
-  },
-  "src/game/combat/rangfx.ts": {
-    "@stylistic/max-len": {
-      "count": 17
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 31
-    }
-  },
-  "src/game/combat/reload.ts": {
-    "@stylistic/max-len": {
-      "count": 2
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 7
-    }
-  },
-  "src/game/combat/surface.ts": {
-    "@stylistic/max-len": {
-      "count": 16
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 6
+  "src/game/combat/kingpin.ts": {
+    "max-lines": {
+      "count": 1
     }
   },
   "src/game/combat/trigger.test.ts": {
@@ -291,88 +70,19 @@
       "count": 1
     }
   },
-  "src/game/combat/weapons.ts": {
-    "@stylistic/max-len": {
-      "count": 6
-    }
-  },
-  "src/game/contracts.ts": {
-    "@stylistic/max-len": {
-      "count": 46
-    }
-  },
   "src/game/core/audio.ts": {
-    "@stylistic/max-len": {
-      "count": 77
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 48
+    "max-lines": {
+      "count": 1
     }
   },
   "src/game/core/bot.ts": {
-    "@stylistic/max-len": {
-      "count": 75
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 37
-    },
     "max-lines": {
       "count": 1
-    }
-  },
-  "src/game/core/botdrive.ts": {
-    "@stylistic/max-len": {
-      "count": 7
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 5
-    }
-  },
-  "src/game/core/deployment.ts": {
-    "@stylistic/max-len": {
-      "count": 19
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 5
     }
   },
   "src/game/core/duckov_bands.ts": {
-    "@stylistic/max-len": {
-      "count": 1
-    },
     "max-lines": {
       "count": 1
-    }
-  },
-  "src/game/core/gamble.ts": {
-    "@stylistic/max-len": {
-      "count": 14
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 8
-    }
-  },
-  "src/game/core/input.test.ts": {
-    "@stylistic/max-statements-per-line": {
-      "count": 1
-    }
-  },
-  "src/game/core/interp.ts": {
-    "@stylistic/max-statements-per-line": {
-      "count": 5
-    }
-  },
-  "src/game/core/music.ts": {
-    "@stylistic/max-len": {
-      "count": 11
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 21
-    }
-  },
-  "src/game/core/networth.ts": {
-    "@stylistic/max-len": {
-      "count": 2
     }
   },
   "src/game/core/prefs.ts": {
@@ -381,124 +91,48 @@
     }
   },
   "src/game/core/quest-data.ts": {
-    "@stylistic/max-len": {
-      "count": 19
-    },
     "max-lines": {
       "count": 1
     }
   },
   "src/game/core/quests.ts": {
-    "@stylistic/max-len": {
-      "count": 26
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 16
-    },
     "no-useless-assignment": {
       "count": 1
     }
   },
-  "src/game/core/raid-journal.ts": {
-    "@stylistic/max-len": {
-      "count": 6
-    },
-    "@stylistic/max-statements-per-line": {
+  "src/game/core/raid.ts": {
+    "max-lines": {
       "count": 1
     }
   },
-  "src/game/core/raid.ts": {
-    "@stylistic/max-len": {
-      "count": 28
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 35
-    }
-  },
   "src/game/core/save.test.ts": {
-    "@stylistic/max-len": {
-      "count": 91
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 21
+    "max-lines": {
+      "count": 1
     }
   },
   "src/game/core/save.ts": {
-    "@stylistic/max-len": {
-      "count": 32
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 9
-    },
     "no-empty": {
       "count": 2
     }
   },
-  "src/game/core/seethrough.ts": {
-    "@stylistic/max-len": {
-      "count": 10
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 8
-    }
-  },
   "src/game/core/settlement.ts": {
-    "@stylistic/max-len": {
-      "count": 31
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 20
-    }
-  },
-  "src/game/core/state.ts": {
-    "@stylistic/max-len": {
-      "count": 12
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 3
-    }
-  },
-  "src/game/core/tune.test.ts": {
-    "@stylistic/max-len": {
+    "max-lines": {
       "count": 1
     }
   },
   "src/game/core/tune.ts": {
-    "@stylistic/max-len": {
-      "count": 13
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 16
-    },
     "prefer-const": {
       "count": 1
     }
   },
-  "src/game/core/wallet.ts": {
-    "@stylistic/max-len": {
-      "count": 22
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 12
-    }
-  },
   "src/game/dev/glitch.ts": {
-    "@stylistic/max-len": {
-      "count": 213
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 157
-    },
     "max-lines": {
       "count": 1
     }
   },
   "src/game/home/basebuild.ts": {
-    "@stylistic/max-len": {
-      "count": 28
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 60
+    "max-lines": {
+      "count": 1
     },
     "no-useless-assignment": {
       "count": 1
@@ -507,215 +141,45 @@
       "count": 1
     }
   },
-  "src/game/home/build-catalog.ts": {
-    "@stylistic/max-len": {
-      "count": 2
-    }
-  },
   "src/game/home/bunker.ts": {
-    "@stylistic/max-len": {
-      "count": 93
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 108
-    },
     "max-lines": {
       "count": 1
     }
   },
-  "src/game/home/dispatch.ts": {
-    "@stylistic/max-len": {
-      "count": 22
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 28
+  "src/game/home/catalog.ts": {
+    "max-lines": {
+      "count": 1
     }
   },
   "src/game/home/econ-ui.ts": {
-    "@stylistic/max-len": {
-      "count": 75
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 78
-    },
     "max-lines": {
       "count": 1
     }
   },
   "src/game/home/facilities.ts": {
-    "@stylistic/max-len": {
+    "max-lines": {
       "count": 1
-    }
-  },
-  "src/game/home/factory-models.ts": {
-    "@stylistic/max-len": {
-      "count": 8
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 9
-    }
-  },
-  "src/game/home/factory.ts": {
-    "@stylistic/max-len": {
-      "count": 5
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 5
-    }
-  },
-  "src/game/home/fence-roll.ts": {
-    "@stylistic/max-len": {
-      "count": 25
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 14
-    }
-  },
-  "src/game/home/vaultkit.ts": {
-    "@stylistic/max-len": {
-      "count": 18
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 15
-    }
-  },
-  "src/game/loot/attachments.ts": {
-    "@stylistic/max-len": {
-      "count": 32
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 4
-    }
-  },
-  "src/game/loot/bodies.ts": {
-    "@stylistic/max-len": {
-      "count": 3
-    }
-  },
-  "src/game/loot/bot-priority.ts": {
-    "@stylistic/max-len": {
-      "count": 1
-    }
-  },
-  "src/game/loot/containers.ts": {
-    "@stylistic/max-len": {
-      "count": 24
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 1
-    }
-  },
-  "src/game/loot/demo-economy.ts": {
-    "@stylistic/max-len": {
-      "count": 8
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 2
-    }
-  },
-  "src/game/loot/econ-sim.ts": {
-    "@stylistic/max-len": {
-      "count": 29
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 18
     }
   },
   "src/game/loot/economy.test.ts": {
-    "@stylistic/max-len": {
-      "count": 44
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 26
-    }
-  },
-  "src/game/loot/equipment-actions.test.ts": {
-    "@stylistic/max-len": {
-      "count": 16
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 17
-    }
-  },
-  "src/game/loot/equipment-actions.ts": {
-    "@stylistic/max-len": {
-      "count": 7
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 20
-    }
-  },
-  "src/game/loot/equipment.test.ts": {
-    "@stylistic/max-len": {
-      "count": 7
+    "max-lines": {
+      "count": 1
     }
   },
   "src/game/loot/ground.ts": {
-    "@stylistic/max-len": {
-      "count": 47
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 50
+    "max-lines": {
+      "count": 1
     },
     "no-useless-assignment": {
       "count": 1
     }
   },
-  "src/game/loot/lockbox.ts": {
-    "@stylistic/max-len": {
-      "count": 2
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 9
-    }
-  },
-  "src/game/loot/lootables.ts": {
-    "@stylistic/max-len": {
-      "count": 4
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 5
-    }
-  },
-  "src/game/loot/market.ts": {
-    "@stylistic/max-len": {
-      "count": 5
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 3
-    }
-  },
   "src/game/loot/raidloot.ts": {
-    "@stylistic/max-len": {
-      "count": 54
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 49
-    }
-  },
-  "src/game/loot/search.test.ts": {
-    "@stylistic/max-len": {
-      "count": 15
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 3
-    }
-  },
-  "src/game/loot/search.ts": {
-    "@stylistic/max-len": {
-      "count": 3
-    },
-    "@stylistic/max-statements-per-line": {
+    "max-lines": {
       "count": 1
     }
   },
   "src/game/loot/settlement.test.ts": {
-    "@stylistic/max-len": {
-      "count": 106
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 64
-    },
     "max-lines": {
       "count": 1
     },
@@ -723,522 +187,108 @@
       "count": 1
     }
   },
-  "src/game/loot/sim.ts": {
-    "@stylistic/max-len": {
-      "count": 17
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 4
-    }
-  },
-  "src/game/loot/sockets.ts": {
-    "@stylistic/max-len": {
-      "count": 1
-    }
-  },
-  "src/game/loot/storyitems.ts": {
-    "@stylistic/max-len": {
-      "count": 35
-    }
-  },
   "src/game/loot/tables.ts": {
-    "@stylistic/max-len": {
-      "count": 7
-    }
-  },
-  "src/game/loot/tiers.ts": {
-    "@stylistic/max-len": {
-      "count": 4
-    },
-    "@stylistic/max-statements-per-line": {
+    "max-lines": {
       "count": 1
     }
   },
   "src/game/main.ts": {
-    "@stylistic/max-len": {
-      "count": 30
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 23
+    "max-lines": {
+      "count": 1
     }
   },
   "src/game/render/campfire.ts": {
-    "@stylistic/max-len": {
-      "count": 18
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 12
-    },
     "prefer-const": {
       "count": 3
     }
   },
-  "src/game/render/cutout.ts": {
-    "@stylistic/max-len": {
-      "count": 22
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 19
-    }
-  },
-  "src/game/render/fade.ts": {
-    "@stylistic/max-statements-per-line": {
-      "count": 3
-    }
-  },
-  "src/game/render/perf.test.ts": {
-    "@stylistic/max-len": {
-      "count": 1
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 1
-    }
-  },
-  "src/game/render/shading.ts": {
-    "@stylistic/max-len": {
-      "count": 14
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 2
-    }
-  },
-  "src/game/story/dialogue.ts": {
-    "@stylistic/max-len": {
-      "count": 8
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 1
-    }
-  },
-  "src/game/story/intro.ts": {
-    "@stylistic/max-len": {
-      "count": 24
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 25
-    }
-  },
-  "src/game/story/joblog.ts": {
-    "@stylistic/max-len": {
-      "count": 13
-    }
-  },
-  "src/game/story/labels.ts": {
-    "@stylistic/max-len": {
-      "count": 2
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 6
-    }
-  },
-  "src/game/story/marks.ts": {
-    "@stylistic/max-len": {
-      "count": 1
-    }
-  },
   "src/game/story/npcs.ts": {
-    "@stylistic/max-len": {
-      "count": 59
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 30
-    }
-  },
-  "src/game/story/plants.ts": {
-    "@stylistic/max-len": {
-      "count": 24
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 35
-    }
-  },
-  "src/game/story/portrait.ts": {
-    "@stylistic/max-len": {
-      "count": 3
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 15
-    }
-  },
-  "src/game/story/props.ts": {
-    "@stylistic/max-len": {
-      "count": 34
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 34
+    "max-lines": {
+      "count": 1
     }
   },
   "src/game/story/raid.ts": {
-    "@stylistic/max-len": {
-      "count": 58
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 64
+    "max-lines": {
+      "count": 1
     },
     "no-empty": {
       "count": 2
     }
   },
-  "src/game/story/tick.ts": {
-    "@stylistic/max-len": {
-      "count": 3
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 5
-    }
-  },
-  "src/game/story/tutorial.ts": {
-    "@stylistic/max-len": {
-      "count": 19
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 41
-    }
-  },
-  "src/game/story/typewriter.ts": {
-    "@stylistic/max-len": {
-      "count": 2
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 1
-    }
-  },
   "src/game/story/vault.ts": {
-    "@stylistic/max-len": {
-      "count": 27
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 36
-    }
-  },
-  "src/game/ui/controls-panel.ts": {
-    "@stylistic/max-statements-per-line": {
-      "count": 1
-    }
-  },
-  "src/game/ui/creator.ts": {
-    "@stylistic/max-len": {
-      "count": 37
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 31
-    }
-  },
-  "src/game/ui/devhooks.ts": {
-    "@stylistic/max-len": {
-      "count": 7
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 9
-    }
-  },
-  "src/game/ui/equipui.ts": {
-    "@stylistic/max-len": {
-      "count": 2
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 1
-    }
-  },
-  "src/game/ui/hud.ts": {
-    "@stylistic/max-len": {
-      "count": 54
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 63
-    }
-  },
-  "src/game/ui/hudbar.ts": {
-    "@stylistic/max-len": {
-      "count": 1
-    }
-  },
-  "src/game/ui/icons.ts": {
-    "@stylistic/max-len": {
-      "count": 1
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 1
-    }
-  },
-  "src/game/ui/itemcopy.ts": {
-    "@stylistic/max-len": {
-      "count": 3
-    }
-  },
-  "src/game/ui/itemicon.ts": {
-    "@stylistic/max-len": {
-      "count": 3
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 1
-    }
-  },
-  "src/game/ui/loot-actions.ts": {
-    "@stylistic/max-len": {
-      "count": 1
-    },
     "max-lines": {
       "count": 1
     }
   },
-  "src/game/ui/loot-card.ts": {
-    "@stylistic/max-len": {
-      "count": 8
+  "src/game/ui/hud.ts": {
+    "max-lines": {
+      "count": 1
     }
   },
-  "src/game/ui/loot-html.ts": {
-    "@stylistic/max-len": {
-      "count": 5
-    }
-  },
-  "src/game/ui/loot-state.ts": {
-    "@stylistic/max-len": {
+  "src/game/ui/loot-actions.ts": {
+    "max-lines": {
       "count": 1
     }
   },
   "src/game/ui/lootview.ts": {
-    "@stylistic/max-len": {
-      "count": 3
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 1
-    },
     "max-lines": {
       "count": 1
     }
   },
   "src/game/ui/mapbake.ts": {
-    "@stylistic/max-len": {
-      "count": 23
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 25
-    },
     "no-useless-assignment": {
       "count": 2
     }
   },
-  "src/game/ui/mapdata.ts": {
-    "@stylistic/max-len": {
-      "count": 16
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 3
-    }
-  },
-  "src/game/ui/mapicons.ts": {
-    "@stylistic/max-len": {
-      "count": 27
-    }
-  },
-  "src/game/ui/mapshape.ts": {
-    "@stylistic/max-len": {
-      "count": 13
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 13
-    }
-  },
   "src/game/ui/mapview.ts": {
-    "@stylistic/max-len": {
-      "count": 83
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 89
-    }
-  },
-  "src/game/ui/menubar.ts": {
-    "@stylistic/max-len": {
-      "count": 4
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 2
-    }
-  },
-  "src/game/ui/menunav.ts": {
-    "@stylistic/max-len": {
-      "count": 2
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 1
-    }
-  },
-  "src/game/ui/payout.ts": {
-    "@stylistic/max-len": {
-      "count": 6
-    }
-  },
-  "src/game/ui/settings.ts": {
-    "@stylistic/max-statements-per-line": {
-      "count": 3
-    }
-  },
-  "src/game/ui/tunepanel.ts": {
-    "@stylistic/max-len": {
-      "count": 10
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 6
-    }
-  },
-  "src/game/world/build_review.ts": {
-    "@stylistic/max-len": {
-      "count": 41
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 62
-    }
-  },
-  "src/game/world/buildings.ts": {
-    "@stylistic/max-len": {
-      "count": 44
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 42
-    }
-  },
-  "src/game/world/decals.ts": {
-    "@stylistic/max-len": {
-      "count": 18
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 18
-    }
-  },
-  "src/game/world/dress.ts": {
-    "@stylistic/max-len": {
-      "count": 90
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 64
-    }
-  },
-  "src/game/world/extraction.ts": {
-    "@stylistic/max-len": {
-      "count": 9
-    }
-  },
-  "src/game/world/grid.ts": {
-    "@stylistic/max-len": {
-      "count": 120
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 117
-    },
     "max-lines": {
       "count": 1
     }
   },
-  "src/game/world/groundtex.ts": {
-    "@stylistic/max-len": {
-      "count": 14
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 14
+  "src/game/world/build_review.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "src/game/world/buildings.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "src/game/world/dress.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "src/game/world/grid.ts": {
+    "max-lines": {
+      "count": 1
     }
   },
   "src/game/world/house_review.ts": {
-    "@stylistic/max-len": {
-      "count": 49
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 57
+    "max-lines": {
+      "count": 1
     }
   },
   "src/game/world/interact.ts": {
-    "@stylistic/max-len": {
-      "count": 21
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 25
-    },
     "prefer-const": {
       "count": 1
-    }
-  },
-  "src/game/world/kit.ts": {
-    "@stylistic/max-len": {
-      "count": 10
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 10
     }
   },
   "src/game/world/kit_build.ts": {
-    "@stylistic/max-len": {
-      "count": 69
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 32
+    "max-lines": {
+      "count": 1
     },
     "prefer-const": {
       "count": 1
-    }
-  },
-  "src/game/world/kit_house.ts": {
-    "@stylistic/max-len": {
-      "count": 28
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 18
-    }
-  },
-  "src/game/world/kit_nature.ts": {
-    "@stylistic/max-len": {
-      "count": 36
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 21
     }
   },
   "src/game/world/kitutil.ts": {
-    "@stylistic/max-len": {
-      "count": 8
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 4
-    },
     "prefer-const": {
       "count": 1
     }
   },
-  "src/game/world/layout.ts": {
-    "@stylistic/max-len": {
-      "count": 4
-    }
-  },
-  "src/game/world/lights.ts": {
-    "@stylistic/max-len": {
-      "count": 4
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 6
-    }
-  },
-  "src/game/world/map/colliders.ts": {
-    "@stylistic/max-len": {
-      "count": 36
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 2
-    }
-  },
-  "src/game/world/map/dump.ts": {
-    "@stylistic/max-len": {
-      "count": 15
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 4
-    }
-  },
   "src/game/world/map/grove.ts": {
-    "@stylistic/max-len": {
-      "count": 233
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 37
-    },
     "max-lines": {
       "count": 1
     }
@@ -1253,436 +303,111 @@
       "count": 1
     }
   },
-  "src/game/world/map/scatter.ts": {
-    "@stylistic/max-len": {
-      "count": 26
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 15
-    }
-  },
-  "src/game/world/map/seal.ts": {
-    "@stylistic/max-len": {
-      "count": 7
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 5
-    }
-  },
-  "src/game/world/map/types.ts": {
-    "@stylistic/max-len": {
-      "count": 10
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 2
-    }
-  },
-  "src/game/world/nature_review.ts": {
-    "@stylistic/max-len": {
-      "count": 17
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 16
-    }
-  },
-  "src/game/world/noise.ts": {
-    "@stylistic/max-len": {
-      "count": 4
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 1
-    }
-  },
   "src/game/world/props.ts": {
-    "@stylistic/max-len": {
-      "count": 52
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 47
+    "max-lines": {
+      "count": 1
     },
     "prefer-const": {
       "count": 2
     }
   },
-  "src/game/world/storyprops.ts": {
-    "@stylistic/max-len": {
-      "count": 5
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 5
-    }
-  },
   "src/game/world/terrain.ts": {
-    "@stylistic/max-len": {
-      "count": 54
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 36
-    },
     "max-lines": {
       "count": 1
     }
   },
-  "src/game/world/world.ts": {
-    "@stylistic/max-len": {
-      "count": 2
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 6
-    }
-  },
   "tools/arsenalshots.mjs": {
     "@stylistic/max-len": {
-      "count": 14
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 17
-    }
-  },
-  "tools/audio/build_music.mjs": {
-    "@stylistic/max-len": {
-      "count": 8
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 6
-    }
-  },
-  "tools/audio/build_sfx.mjs": {
-    "@stylistic/max-len": {
-      "count": 29
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 14
+      "count": 1
     }
   },
   "tools/basetest.mjs": {
     "@stylistic/max-len": {
-      "count": 18
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 28
+      "count": 1
     }
   },
   "tools/blender/build/check_pieces.mjs": {
     "@stylistic/max-len": {
-      "count": 17
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 8
-    }
-  },
-  "tools/blender/build/check_vault.mjs": {
-    "@stylistic/max-len": {
-      "count": 7
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 5
-    }
-  },
-  "tools/blender/build/coplanar_glb.mjs": {
-    "@stylistic/max-len": {
-      "count": 25
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 25
-    }
-  },
-  "tools/blender/factions/check_glb.mjs": {
-    "@stylistic/max-len": {
-      "count": 30
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 10
-    }
-  },
-  "tools/blender/factory/check_glb.mjs": {
-    "@stylistic/max-len": {
-      "count": 29
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 14
-    }
-  },
-  "tools/blender/fauna/check_glb.mjs": {
-    "@stylistic/max-len": {
-      "count": 29
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 15
-    }
-  },
-  "tools/blender/guns/check_guns.mjs": {
-    "@stylistic/max-len": {
-      "count": 22
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 15
-    }
-  },
-  "tools/blender/kingpin/check_glb.mjs": {
-    "@stylistic/max-len": {
-      "count": 13
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 6
-    }
-  },
-  "tools/blender/plants/check_glb.mjs": {
-    "@stylistic/max-len": {
-      "count": 48
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 37
-    }
-  },
-  "tools/bossfight.mjs": {
-    "@stylistic/max-len": {
-      "count": 2
+      "count": 1
     }
   },
   "tools/bosshunt.mjs": {
     "@stylistic/max-len": {
-      "count": 3
-    }
-  },
-  "tools/bossrun.mjs": {
-    "@stylistic/max-len": {
-      "count": 11
-    },
-    "@stylistic/max-statements-per-line": {
       "count": 1
-    }
-  },
-  "tools/botbuild.mjs": {
-    "@stylistic/max-len": {
-      "count": 2
-    }
-  },
-  "tools/botfixture.mjs": {
-    "@stylistic/max-len": {
-      "count": 2
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 1
-    }
-  },
-  "tools/botmonitor.mjs": {
-    "@stylistic/max-len": {
-      "count": 4
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 4
     }
   },
   "tools/botrun.mjs": {
-    "@stylistic/max-len": {
-      "count": 94
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 111
-    },
     "max-lines": {
       "count": 1
     }
   },
   "tools/combatfeel.mjs": {
-    "@stylistic/max-len": {
-      "count": 31
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 45
-    }
-  },
-  "tools/combatshot.mjs": {
-    "@stylistic/max-len": {
-      "count": 3
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 3
-    }
-  },
-  "tools/controlstest.mjs": {
-    "@stylistic/max-len": {
-      "count": 12
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 12
-    }
-  },
-  "tools/duckov/demo_snapshot.mjs": {
-    "@stylistic/max-len": {
-      "count": 2
-    },
-    "@stylistic/max-statements-per-line": {
+    "max-lines": {
       "count": 1
-    }
-  },
-  "tools/duckov/verify_tune.mjs": {
-    "@stylistic/max-len": {
-      "count": 5
     }
   },
   "tools/economytest.mjs": {
     "@stylistic/max-len": {
-      "count": 41
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 28
-    }
-  },
-  "tools/f1check.mjs": {
-    "@stylistic/max-len": {
-      "count": 19
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 28
-    }
-  },
-  "tools/factions-bot.mjs": {
-    "@stylistic/max-len": {
-      "count": 12
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 1
-    }
-  },
-  "tools/factions-input.mjs": {
-    "@stylistic/max-len": {
-      "count": 20
-    },
-    "@stylistic/max-statements-per-line": {
       "count": 5
-    }
-  },
-  "tools/factions-live.mjs": {
-    "@stylistic/max-len": {
-      "count": 8
     },
-    "@stylistic/max-statements-per-line": {
+    "max-lines": {
       "count": 1
-    }
-  },
-  "tools/factions-report.mjs": {
-    "@stylistic/max-len": {
-      "count": 25
-    }
-  },
-  "tools/factorycheck.mjs": {
-    "@stylistic/max-len": {
-      "count": 23
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 14
-    }
-  },
-  "tools/feelcapture.mjs": {
-    "@stylistic/max-len": {
-      "count": 25
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 49
-    }
-  },
-  "tools/fps.mjs": {
-    "@stylistic/max-len": {
-      "count": 7
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 7
     }
   },
   "tools/g15/audio_clip.mjs": {
     "@stylistic/max-len": {
-      "count": 22
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 18
+      "count": 1
     }
   },
   "tools/g15/council.mjs": {
-    "@stylistic/max-len": {
-      "count": 60
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 113
-    }
-  },
-  "tools/g15/fpsarea.mjs": {
-    "@stylistic/max-len": {
-      "count": 8
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 7
+    "max-lines": {
+      "count": 1
     }
   },
   "tools/g15/jitter.mjs": {
     "@stylistic/max-len": {
-      "count": 9
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 12
-    }
-  },
-  "tools/g15/jitter_vclock.mjs": {
-    "@stylistic/max-len": {
-      "count": 6
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 12
+      "count": 1
     }
   },
   "tools/g15/trackc.mjs": {
-    "@stylistic/max-len": {
-      "count": 63
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 98
+    "max-lines": {
+      "count": 1
     }
   },
   "tools/g15/video.mjs": {
     "@stylistic/max-len": {
-      "count": 29
+      "count": 2
     },
-    "@stylistic/max-statements-per-line": {
-      "count": 40
-    }
-  },
-  "tools/glbinfo.mjs": {
-    "@stylistic/max-len": {
-      "count": 4
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 3
+    "max-lines": {
+      "count": 1
     }
   },
   "tools/glitchcheck.mjs": {
     "@stylistic/max-len": {
-      "count": 19
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 21
+      "count": 1
     }
   },
   "tools/gunfeel.mjs": {
-    "@stylistic/max-len": {
-      "count": 114
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 150
-    },
     "max-lines": {
       "count": 1
     }
   },
   "tools/hudcheck.mjs": {
-    "@stylistic/max-len": {
-      "count": 29
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 37
+    "max-lines": {
+      "count": 1
     }
   },
   "tools/levelgates.mjs": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "tools/padtest.mjs": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "tools/plantcheck.mjs": {
     "@stylistic/max-len": {
       "count": 2
     },
@@ -1690,164 +415,16 @@
       "count": 1
     }
   },
-  "tools/mapdump.mjs": {
-    "@stylistic/max-len": {
-      "count": 3
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 4
-    }
-  },
-  "tools/mapfunc.mjs": {
-    "@stylistic/max-len": {
-      "count": 14
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 22
-    }
-  },
-  "tools/mapshot.mjs": {
-    "@stylistic/max-len": {
-      "count": 9
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 7
-    }
-  },
-  "tools/pacingcheck.mjs": {
-    "@stylistic/max-len": {
-      "count": 13
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 10
-    }
-  },
-  "tools/padtest.mjs": {
-    "@stylistic/max-len": {
-      "count": 43
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 39
-    }
-  },
-  "tools/plantcheck.mjs": {
-    "@stylistic/max-len": {
-      "count": 73
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 48
-    }
-  },
-  "tools/play.mjs": {
-    "@stylistic/max-len": {
-      "count": 11
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 19
-    }
-  },
-  "tools/questtest.mjs": {
-    "@stylistic/max-len": {
-      "count": 20
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 31
-    }
-  },
-  "tools/rigstrip.mjs": {
-    "@stylistic/max-len": {
-      "count": 2
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 4
-    }
-  },
-  "tools/routed.mjs": {
-    "@stylistic/max-len": {
-      "count": 4
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 3
-    }
-  },
   "tools/screens6.mjs": {
-    "@stylistic/max-len": {
-      "count": 11
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 18
-    }
-  },
-  "tools/settlement-input.mjs": {
-    "@stylistic/max-len": {
-      "count": 6
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 8
-    }
-  },
-  "tools/shot.mjs": {
-    "@stylistic/max-len": {
-      "count": 3
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 3
+    "max-lines": {
+      "count": 1
     }
   },
   "tools/storyshots.mjs": {
     "@stylistic/max-len": {
-      "count": 70
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 98
-    }
-  },
-  "tools/swimtest.mjs": {
-    "@stylistic/max-statements-per-line": {
       "count": 1
-    }
-  },
-  "tools/systemsrun.mjs": {
-    "@stylistic/max-len": {
-      "count": 18
     },
-    "@stylistic/max-statements-per-line": {
-      "count": 9
-    }
-  },
-  "tools/teasershots.mjs": {
-    "@stylistic/max-len": {
-      "count": 13
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 15
-    }
-  },
-  "tools/textcheck.test.mjs": {
-    "@stylistic/max-len": {
-      "count": 2
-    }
-  },
-  "tools/textcheck/chrome.mjs": {
-    "@stylistic/max-len": {
-      "count": 1
-    }
-  },
-  "tools/textcheck/interaction.mjs": {
-    "@stylistic/max-statements-per-line": {
-      "count": 1
-    }
-  },
-  "tools/trackbcheck.mjs": {
-    "@stylistic/max-len": {
-      "count": 40
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 44
-    }
-  },
-  "tools/triggertest.mjs": {
-    "@stylistic/max-statements-per-line": {
+    "max-lines": {
       "count": 1
     }
   },
@@ -1858,34 +435,15 @@
   },
   "tools/tutorialtest.mjs": {
     "@stylistic/max-len": {
-      "count": 29
+      "count": 1
     },
-    "@stylistic/max-statements-per-line": {
-      "count": 45
-    }
-  },
-  "tools/uiab.mjs": {
-    "@stylistic/max-len": {
-      "count": 3
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 3
-    }
-  },
-  "tools/uishots.mjs": {
-    "@stylistic/max-len": {
-      "count": 20
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 31
+    "max-lines": {
+      "count": 1
     }
   },
   "tools/uitest.mjs": {
-    "@stylistic/max-len": {
-      "count": 46
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 33
+    "max-lines": {
+      "count": 1
     }
   },
   "tools/ux-report.mjs": {
@@ -1894,29 +452,13 @@
     }
   },
   "tools/uxshots.mjs": {
-    "@stylistic/max-len": {
-      "count": 5
-    },
-    "@stylistic/max-statements-per-line": {
+    "max-lines": {
       "count": 1
-    }
-  },
-  "tools/vaultshots.mjs": {
-    "@stylistic/max-len": {
-      "count": 12
-    },
-    "@stylistic/max-statements-per-line": {
-      "count": 20
     }
   },
   "tools/wiredshots.mjs": {
     "max-lines": {
       "count": 1
-    }
-  },
-  "vite.config.ts": {
-    "@stylistic/max-statements-per-line": {
-      "count": 2
     }
   }
 }

@@ -40,7 +40,8 @@ const S = (ax: number, az: number, bx: number, bz: number, thick: number, shot =
 /** nature kit: type -> [radius, move, shot]. Understory (bush, fern, big leaves...) is walk-through unless o.solid.
  *  Radii are the meshes' own outline cut 0.15 u up (G1.5-12 glitch hunt, src/game/dev/glitch.ts fitNature): the old
  *  rockm 0.8 / rockl 1.2 / boulders 1.8 / caverock 0.85 / stalagmite 0.6 / crystal 0.45 stood 0.3 to 1 u clear of the
- *  rock (an invisible wall all round it), mangrove 1.1 let you walk into its roots. Types in NATURE_V use those instead. */
+ *  rock (an invisible wall all round it), mangrove 1.1 let you walk into its roots. Types in NATURE_V use those
+ *  instead. */
 const NATURE: Record<string, [number, boolean, boolean]> = {
   palm: [0.3, true, true],
   palmlean: [0.3, true, true],
@@ -126,8 +127,8 @@ const NATURE_V: Record<string, VShape[][]> = {
       [0.67, 0.09, 0.21],
     ],
   ],
-  // mangrove: the stilt roots ring the trunk 1.3-1.95 u out with gaps between them. One circle at 1.35 (the old 1.5 left
-  // 1.6-2.4 u of outline with no root near it) plus a small one on each stilt foot that lands further out
+  // mangrove: the stilt roots ring the trunk 1.3-1.95 u out with gaps between them. One circle at 1.35 (the old 1.5
+  // left 1.6-2.4 u of outline with no root near it) plus a small one on each stilt foot that lands further out
   mangrove: [
     [
       [0, 0, 1.35],
@@ -149,7 +150,8 @@ const NATURE_V: Record<string, VShape[][]> = {
       [1.24, 1.5, 0.22],
     ],
   ],
-  palmlean: [[[0.06, -0.04, 1.27, -0.9, 0.5]], [[0.04, 0.05, 0.81, 0.9, 0.5]], [[0.06, -0.05, 1.35, -1.11, 0.52]]], // to where the trunk is at 1.6 u
+  // to where the trunk is at 1.6 u
+  palmlean: [[[0.06, -0.04, 1.27, -0.9, 0.5]], [[0.04, 0.05, 0.81, 0.9, 0.5]], [[0.06, -0.05, 1.35, -1.11, 0.52]]],
 };
 /** how many variants each per-variant type has (the nature GLBs) */
 export const NATURE_VARIANTS = Object.fromEntries(Object.entries(NATURE_V).map(([k, v]) => [k, v.length])) as Record<
@@ -236,8 +238,8 @@ const BUILD: Record<string, Collider[]> = {
   crate_stack: [B(2.4, 1.15, true), C(0.42, true, false, 1.42, -0.42)],
   dummy_seated: [C(0.45)],
   washing_line: [C(0.16, true, false, -2.25, 0), C(0.16, true, false, 2.25, 0)],
-  // lean_to: the roof runs from the ground at the back (z -1.3) up to 1.7 u at the open front (z 1.5): under 2 u all the
-  // way, so the whole slope is solid (a 2 u monkey walked into it), with the two guy stakes at the front corners
+  // lean_to: the roof runs from the ground at the back (z -1.3) up to 1.7 u at the open front (z 1.5): under 2 u all
+  // the way, so the whole slope is solid (a 2 u monkey walked into it), with the two guy stakes at the front corners
   lean_to: [B(3.3, 2.7, false, 0, -0.05), C(0.15, true, false, -2.06, 1.88), C(0.15, true, false, 2.06, 1.88)],
   dock_piles: [C(0.22, true, false, 0, 1.3), C(0.22, true, false, 0.2, -1.3)],
   // loot dressing
@@ -312,8 +314,8 @@ const BUILD: Record<string, Collider[]> = {
     C(0.55, true, false, 0.4, 2.55),
   ],
   bomber: [S(-5.4, 0, 6.6, 0, 1.7, true), S(0.6, -5.6, 0.6, 6.4, 1.5, false), S(6.2, -2.2, 6.2, 2.2, 0.9, false)],
-  // vat: the tank, its west staves and spill (x -3.45..-2.25), the burst staves at the north-west (two), the ladder at the south
-  // and the valve on the east (asset space; the vat is lifted 0.4 u so its base is not buried, grove.ts)
+  // vat: the tank, its west staves and spill (x -3.45..-2.25), the burst staves at the north-west (two), the ladder at
+  // the south and the valve on the east (asset space; the vat is lifted 0.4 u so its base is not buried, grove.ts)
   vat: [
     C(1.95, true, true),
     B(1.2, 2.4, false, -2.85, 0.3),
@@ -333,8 +335,8 @@ const BUILD: Record<string, Collider[]> = {
   supply_gondola: [C(1.2)],
   portal_cave: [C(1.1, true, true, -2.3, -0.4), C(1.1, true, true, 2.3, -0.4), S(-2.6, -1.6, 2.6, -1.6, 0.9)],
   portal_cave_dark: [C(1.1, true, true, -2.3, -0.4), C(1.1, true, true, 2.3, -0.4), S(-2.6, -1.6, 2.6, -1.6, 0.9)],
-  // portal_roots: fitted to the root mass cut 0.12-1.6 u up (glitch.ts localProfile): the west leg (x -2.7..-1.5), the east
-  // leg (x 2..3.2, forward to z 1.16) and the mound behind the mouth (x -1.1..1.6, back to z -2.76)
+  // portal_roots: fitted to the root mass cut 0.12-1.6 u up (glitch.ts localProfile): the west leg (x -2.7..-1.5), the
+  // east leg (x 2..3.2, forward to z 1.16) and the mound behind the mouth (x -1.1..1.6, back to z -2.76)
   portal_roots: [C(0.7, true, true, -2.1, -0.1), C(0.7, true, true, 2.55, 0.4), B(2.7, 1.6, true, 0.25, -1.95)],
 };
 /** build pieces that never block (floors, decals, walk-on decks, small dressing) */
@@ -376,7 +378,8 @@ export function collidersFor(k: string, o: Record<string, unknown> = {}): Collid
       fence = kind === "fence";
     return [{ t: "box", x: 0, z: 0, w: WALL_THICK[kind] ?? 0.5, d: len, move: true, shot: !fence, low: fence }];
   }
-  if (k === "waterfall") return [B(6.0, 5.4, true, -4.3, -0.95), B(6.0, 5.4, true, 4.3, -0.95)]; // the two piers; the 2.6 u gap stays open
+  // the two piers; the 2.6 u gap stays open
+  if (k === "waterfall") return [B(6.0, 5.4, true, -4.3, -0.95), B(6.0, 5.4, true, 4.3, -0.95)];
   if (k === "pool" || k === "ground" || k === "light") return [];
   const vs = NATURE_V[k],
     vi = Number(o.v ?? o.cv);
@@ -388,7 +391,8 @@ export function collidersFor(k: string, o: Record<string, unknown> = {}): Collid
   }
   if (k === "log") return [B(2.6, 0.75)];
   // an open gate's leaf swings to local +z from its -x post (x -1.34..-1.0, z 0..2.28): you walked through it (G1.5-12)
-  if (k === "gate" && o.open) return [...BUILD.gate, S(-1.17, 0.12, -1.17, 2.2, 0.34, false)]; // a log lies along its local x (all four variants are 2.5-2.9 u long, 0.7-0.85 u thick)
+  // a log lies along its local x (all four variants are 2.5-2.9 u long, 0.7-0.85 u thick)
+  if (k === "gate" && o.open) return [...BUILD.gate, S(-1.17, 0.12, -1.17, 2.2, 0.34, false)];
   const n = NATURE[k];
   if (n) return [{ t: "circle", x: 0, z: 0, r: n[0], move: n[1], shot: n[2], low: n[1] && !n[2] }];
   if (OPEN_NATURE.has(k)) return o.solid ? [C(Number(o.solid === true ? 0.75 : o.solid), true, false)] : [];

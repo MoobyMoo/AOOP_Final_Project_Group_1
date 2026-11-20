@@ -48,8 +48,8 @@ export type QuestDef = {
   done: string[];
   /** finished quests this one needs (all of them) */
   requires: string[];
-  /** where you hand it in: at home (the stash), to a raid NPC (from your pack), or "auto": it pays itself the moment its
-   *  tasks are done, wherever you are (Duckov's Reward.AutoClaim; Uncle Barney's tutorial steps) */
+  /** where you hand it in: at home (the stash), to a raid NPC (from your pack), or "auto": it pays itself the moment
+   *  its tasks are done, wherever you are (Duckov's Reward.AutoClaim; Uncle Barney's tutorial steps) */
   turnIn: "home" | "raid" | "auto";
   /** what you hand over, for the turn-in line ("Give Sal the radio parts"); a job with no items reports instead */
   deliver?: string;

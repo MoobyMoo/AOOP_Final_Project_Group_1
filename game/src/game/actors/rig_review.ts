@@ -5,15 +5,14 @@
 //   seed=<enemy seed>  old=1 (the old primitive monkey beside it)  gun=0 (hide the stand-in pistol)  bg=<hex>
 //   gear accepts equipment instances too ("warden_vest#0" = broken).
 // view=gear is the G1-23 equipment matrix:
-//   set=body    every body piece on the default Businessman (front row: satchel; back row: big backpack)
-//   set=hats    every hat x every headset (plus a bare-headed column and a no-headset row)
-//   set=builds  a stocky and a slim Businessman in every vest
-//   set=bandit  Peel Gang bandits in peel_jacket + pot_helmet, beside a plain bandit and one with a headset
-//   set=face    every face piece with the helmets and headsets it has to clear
-//   set=broken  each new piece at durability 0 beside the same piece intact
-//   cam=close|game (game = the real 55 deg / 40 u camera)  turn=<deg> (180 = backs)  row=<i> from=<col> n=<cols> (zoom on a few)
-//   action / speed / t / armed work as in the other views.
-// kind=boss (G1.5 row 26) previews the boss gorilla before rig.ts has a kind for it: the brute's rig wearing the GLB parts
+//   set=body    every body piece on the default Businessman (front row: satchel; back row: big backpack) set=hats
+//   every hat x every headset (plus a bare-headed column and a no-headset row) set=builds  a stocky and a slim
+//   Businessman in every vest set=bandit  Peel Gang bandits in peel_jacket + pot_helmet, beside a plain bandit and one
+//   with a headset set=face    every face piece with the helmets and headsets it has to clear set=broken  each new
+//   piece at durability 0 beside the same piece intact cam=close|game (game = the real 55 deg / 40 u camera)
+//   turn=<deg> (180 = backs)  row=<i> from=<col> n=<cols> (zoom on a few) action / speed / t / armed work as in the
+//   other views. kind=boss (G1.5 row 26) previews the boss gorilla before rig.ts has a kind for it: the brute's rig
+//   wearing the GLB parts
 //   boss_plates + boss_helmet at BOSS_SCALE. view=boss is the encounter line-up at the game camera: the boss, its two
 //   escorts (bandits in guard_helmet / guard_plate) and the player for scale; cam=close for a low camera, turn=<deg>.
 //   view=gear&set=escort shows the escort gear combinations.
@@ -124,7 +123,8 @@ function add(
 
 await preloadCharacters();
 await preloadKingpin();
-/** clips built into the GLBs that rig.ts does not map to an action yet: played here through an existing action's slot */
+/** clips built into the GLBs that rig.ts does not map to an action yet: played here through an existing action's
+ *  slot */
 const PENDING: Record<string, { dur: number; via: RigActionX }> = { dash: { dur: 0.34, via: "roll" } };
 function borrowSlot(rig: Rig, clip: string) {
   const clips = (rig as unknown as { model: { clips: Record<string, unknown> } }).model.clips,

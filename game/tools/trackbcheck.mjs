@@ -103,7 +103,8 @@ for (const [W, H] of SIZES) {
     );
   await p.keyboard.press("b");
   await p.waitForTimeout(250);
-  await G(() => window.__g.home.act("sellAll")); // a sale: the income floater and the money ticking up, together with the bark
+  // a sale: the income floater and the money ticking up, together with the bark
+  await G(() => window.__g.home.act("sellAll"));
   await shot("1-bark-build-income", 500);
   const bark = await G(() => {
     const e = document.querySelector(".npc3-bark");

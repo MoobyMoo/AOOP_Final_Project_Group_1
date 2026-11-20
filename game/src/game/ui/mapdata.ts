@@ -22,7 +22,7 @@ export const SURFACE: MapFrame = { minX: -150, maxX: 134, minZ: -40, maxZ: 152 }
 export const UNDER: MapFrame = { minX: 132, maxX: 206, minZ: -40, maxZ: 78 };
 const frameOf = (l: Level) => (l === "surface" ? SURFACE : UNDER);
 
-// ---------------------------------------------------------------- the demo border and the locked routes (world/map/grove.ts)
+// ---------------------------------------------------------- the demo border and the locked routes (world/map/grove.ts)
 export type RouteLock = { id: string; x: number; z: number; label: string; note: string };
 /** the route locks on a level. A lock whose far side is underground (the cove cave-in) is shown on both levels: at its
  *  mouth on the surface and at the far end of the fallen-in way down, in the grotto */
@@ -36,7 +36,8 @@ export function routeLocks(l: Level): RouteLock[] {
   return out;
 }
 /** the demo border west to east (grove DEMO_BORDER, the line the seal and the locks sit on), run out past both sides of
- *  the island so the closed side covers the shore and the tree wall too. Empty with ?north (the whole island is open) */
+ *  the island so the closed side covers the shore and the tree wall too. Empty with ?north (the whole island is
+ *  open) */
 export function demoEdge(): Pt[] {
   if (!DEMO || DEMO_BORDER.length < 2) return [];
   const a = DEMO_BORDER[0],

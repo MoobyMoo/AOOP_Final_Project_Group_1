@@ -1,8 +1,9 @@
 // The game's asset z-fight test without a browser: an exact port of coplanar() / assetFaces() in
 // src/game/dev/glitch.ts (tools/glitchcheck.mjs, the G1.5 zero-glitch gate), run on a kit GLB's root assets.
-//   node tools/blender/build/coplanar_glb.mjs public/models/build/house.glb [asset]      (with an asset: its 14 largest pairs)
-// Positions are three.js axes, as glitchcheck prints them. Exit code 1 when an asset is "visible" (pairs over 0.02 m2).
-// For positions in Blender axes and for authoring, use coplanar_check.py on the .blend; this one checks the shipped file.
+//   node tools/blender/build/coplanar_glb.mjs public/models/build/house.glb [asset]      (with an asset: its 14 largest
+//   pairs) Positions are three.js axes, as glitchcheck prints them. Exit code 1 when an asset is "visible" (pairs over
+//   0.02 m2). For positions in Blender axes and for authoring, use coplanar_check.py on the .blend; this one checks the
+//   shipped file.
 import { readFileSync } from "node:fs";
 const buf = readFileSync(process.argv[2]),
   jl = buf.readUInt32LE(12),

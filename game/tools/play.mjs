@@ -14,7 +14,8 @@ p.on("pageerror", (e) => errs.push(String(e)));
 p.on("console", (m) => {
   if (m.type() === "error" || m.type() === "warning") errs.push(m.text());
 });
-const BASE = process.env.BASE ?? "http://127.0.0.1:5340"; // the built preview on its own port; never 5318 (Moo plays there)
+// the built preview on its own port; never 5318 (Moo plays there)
+const BASE = process.env.BASE ?? "http://127.0.0.1:5340";
 if (new URL(BASE).port === "5318") throw new Error("port 5318 belongs to the owner's live server");
 await p.goto(`${BASE}/game.html?fresh=1&raid=1`);
 await p.waitForFunction(() => window.__g?.G?.scene === "raid", null, { timeout: 90000 });

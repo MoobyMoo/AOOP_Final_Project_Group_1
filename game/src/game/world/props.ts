@@ -391,7 +391,8 @@ export function resetProps() {
   setGate("vine", vine);
   vineK = vine ? 1 : 0;
   if (vineLeaf) vineLeaf.rotation.y = vine ? K.DOOR_OPEN : 0;
-  const tunnel = !DEMO && G.save.fixtures.includes("open:grotto-rubble"); // the demo's tunnel is caved in whatever the save says
+  // the demo's tunnel is caved in whatever the save says
+  const tunnel = !DEMO && G.save.fixtures.includes("open:grotto-rubble");
   for (const e of exits) {
     e.armed = false;
     e.fill.scale.setScalar(0.01);

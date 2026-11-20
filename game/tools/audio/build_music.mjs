@@ -13,7 +13,8 @@ const SPEC = {
   // home
   bunkerTheme: [-18, 4],
   bunkerBed: [-26, 3],
-  // raid area themes (sparse, under play) and their ambience beds; raidTheme/raidBed are the old single pair, still read as a fallback
+  // raid area themes (sparse, under play) and their ambience beds; raidTheme/raidBed are the old single pair, still
+  // read as a fallback
   beachTheme: [-20, 4],
   plantationTheme: [-20, 4],
   grottoTheme: [-21, 4],

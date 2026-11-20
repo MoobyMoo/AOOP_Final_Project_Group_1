@@ -4,10 +4,11 @@
 //
 // For every gun in tools/blender/guns/manifest.json (or the ids given): public/models/guns/<gunId>.glb loads; the root
 // is <gunId> with one child `body`; every mesh node resolves with the attributes and the palette textures the gun
-// material needs; a node named in extras.glow is on the emissive material extras.glowMat instead; the flash point, the eject point and every socket resolve under `body` as bare, unrotated empties;
-// each socket's `rides` names a node that rests at the identity; the moving part and the magazine named in the root's
-// extras exist; a part that turns has its origin on its pivot; the gun is under its triangle budget; and a sight and a
-// muzzle device from attachments.glb, added to their sockets untouched, land on the gun. Exits non-zero on a failure.
+// material needs; a node named in extras.glow is on the emissive material extras.glowMat instead; the flash point, the
+// eject point and every socket resolve under `body` as bare, unrotated empties; each socket's `rides` names a node that
+// rests at the identity; the moving part and the magazine named in the root's extras exist; a part that turns has its
+// origin on its pivot; the gun is under its triangle budget; and a sight and a muzzle device from attachments.glb,
+// added to their sockets untouched, land on the gun. Exits non-zero on a failure.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import * as THREE from "three";

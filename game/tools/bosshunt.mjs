@@ -119,7 +119,8 @@ async function runOne(name, run) {
     null,
     { timeout: 120000 },
   );
-  await installFixtureLedger(page); // the raid ledger accepts the removed enemies' kit (tools/bosskit.mjs does the same)
+  // the raid ledger accepts the removed enemies' kit (tools/bosskit.mjs does the same)
+  await installFixtureLedger(page);
   await page.evaluate((hp) => {
     const g = window.__g;
     const G = g.G;
@@ -314,7 +315,8 @@ function judge(name, all, arrived, errors, run) {
   const travelled = trace.reduce((sum, p, i) => sum + (step(p, i) < 5 ? step(p, i) : 0), 0); // (not the cave hop)
   const yard = stunRate(trace, true);
   const away = stunRate(trace, false);
-  const p2away = trace.filter((p) => p.supervise && Math.hypot(p.hx - 1, p.hz - 48.5) > 30).length / 10; // (the hero out)
+  // (the hero out)
+  const p2away = trace.filter((p) => p.supervise && Math.hypot(p.hx - 1, p.hz - 48.5) > 30).length / 10;
   const pass = run.stay
     ? !errors.length
     : !went && hunting && worst < STALL && caught && (leftYard || run.inYard) && !errors.length;

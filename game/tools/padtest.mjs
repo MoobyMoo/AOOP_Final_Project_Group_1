@@ -396,7 +396,7 @@ const shot = async (p, name) => {
   await p.close();
 }
 
-// ================================================================ phase 2: the vault's dialogue, job log and payout slip
+// ============================================================== phase 2: the vault's dialogue, job log and payout slip
 {
   const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
   const errs = [];

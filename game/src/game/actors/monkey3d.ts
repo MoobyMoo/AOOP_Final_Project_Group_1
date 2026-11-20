@@ -37,7 +37,8 @@ function part(
   sz = 1,
   o: Parameters<typeof mat>[1] = {},
 ) {
-  const m = new THREE.Mesh(geo, mat(color, { rough: 0.55, rim: RIM, emissive: color, ei: 0.3, ...o })); // self-fill: faces stay warm when the sun is behind them
+  // self-fill: faces stay warm when the sun is behind them
+  const m = new THREE.Mesh(geo, mat(color, { rough: 0.55, rim: RIM, emissive: color, ei: 0.3, ...o }));
   m.position.set(x, y, z);
   m.scale.set(sx, sy, sz);
   m.castShadow = true;

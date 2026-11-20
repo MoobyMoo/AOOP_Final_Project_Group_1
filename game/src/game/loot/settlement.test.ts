@@ -311,7 +311,8 @@ for (let seed = 1; seed <= 150; seed++) {
         } else for (let t = 0; t < 40 && G.reloadT >= 0; t++) updateReload(0.25);
       }
     }
-    if (choice === 12 && GUN.armed && G.mag > 0) G.mag -= 1 + Math.floor(random() * Math.min(G.mag, 3)); // shots fired: these rounds are spent
+    // shots fired: these rounds are spent
+    if (choice === 12 && GUN.armed && G.mag > 0) G.mag -= 1 + Math.floor(random() * Math.min(G.mag, 3));
     if (choice === 13) {
       const index = pack.findIndex((inst) => itemDef(inst).kind === "ammo");
       if (index >= 0) {

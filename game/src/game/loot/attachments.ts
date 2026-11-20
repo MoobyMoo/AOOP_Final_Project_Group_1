@@ -39,10 +39,10 @@ export type AttachmentDef = {
   duckov: string;
 };
 
-/** Every slot type, in display order (Duckov's gun slot keys Scope, Muzzle, Grip, Stock, Tec, Mag; no Special). Each gun
- *  lists the ones it has (combat/guns.ts GunDef.slots, per class from POLISH_FINDINGS "Attachments" A1). The Kingpin
- *  keeps the hand cannon's four: sight, muzzle, magazine, laser (Duckov's Tec). Compatibility is by slot type only
- *  (Duckov also gates muzzles, mags and stocks by gun-type tag; ours: one part fits every gun with that slot). */
+/** Every slot type, in display order (Duckov's gun slot keys Scope, Muzzle, Grip, Stock, Tec, Mag; no Special). Each
+ *  gun lists the ones it has (combat/guns.ts GunDef.slots, per class from POLISH_FINDINGS "Attachments" A1). The
+ *  Kingpin keeps the hand cannon's four: sight, muzzle, magazine, laser (Duckov's Tec). Compatibility is by slot type
+ *  only (Duckov also gates muzzles, mags and stocks by gun-type tag; ours: one part fits every gun with that slot). */
 export const ATT_SLOTS: readonly AttSlot[] = ["sight", "muzzle", "grip", "stock", "laser", "mag"];
 export const SLOT_LABEL: Record<AttSlot, string> = {
   sight: "Sight",

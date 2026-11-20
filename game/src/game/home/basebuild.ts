@@ -54,14 +54,17 @@ type Spinner = { o: THREE.Object3D; axis: "x" | "z"; speed: number; power: boole
  *  slot0..8 (trophy wall) are the shelf points; press_wheel and gen_wheel turn (animateFacilities). */
 export function facilityModel(id: string): THREE.Group {
   if (id === "radio") return radioDeskModel();
-  if (id === "armchair") return armchairModel(); // Uncle Barney's corner (story/props.ts) // the Radio Operator's desk is procedural (story/props.ts), not in the vault kit
+  // Uncle Barney's corner (story/props.ts) // the Radio Operator's desk is procedural (story/props.ts), not in the
+  // vault kit
+  if (id === "armchair") return armchairModel();
   if (id === "shelf") return shelvesModel();
   if (id === "market") return marketBoardModel();
   if (id === "locker" || id === "mirror") {
     const g = lockerOrMirror(id);
     if (g.children.length) return g;
   }
-  if (isLine(id)) return lineModel(id); // factory lines: the vault kit's fac_<id>, with their own moving parts (home/factory-models.ts)
+  // factory lines: the vault kit's fac_<id>, with their own moving parts (home/factory-models.ts)
+  if (isLine(id)) return lineModel(id);
   const g = new THREE.Group();
   g.name = `fac_${id}`;
   try {

@@ -1,8 +1,8 @@
 // TWO GUN SLOTS AND THE BRIEFCASE (Moo 2026-11-15: "Duckov has two weapon slots, we should too"). Duckov's model,
 // recovered in research/duckov-re/POLISH_FINDINGS.md 17 "Weapon slots and classes":
 //  - three weapon slots: gun 1 (key 1), gun 2 (key 2), melee (V). Either gun slot takes any gun class.
-//  - pressing the held slot's key does nothing; the wheel cycles 1 -> 2 (Duckov: Left/Right arrows, or the wheel when its
-//    ScrollWheelBehaviour option is "Weapon"; Moo asked for the wheel). Ours skips melee in the cycle: our V is an
+//  - pressing the held slot's key does nothing; the wheel cycles 1 -> 2 (Duckov: Left/Right arrows, or the wheel when
+//    its ScrollWheelBehaviour option is "Weapon"; Moo asked for the wheel). Ours skips melee in the cycle: our V is an
 //    instant briefcase swing over the gun, not a held weapon (G1 design), so there is nothing to hold.
 //  - a draw takes 0.15 s (ItemAgentHolder holdStadyTime): the new gun cannot fire until then; scatter resets on draw.
 //  - switching is allowed when idle or reloading only (CanEditInventory): melee, dash, healing and equipping block it.

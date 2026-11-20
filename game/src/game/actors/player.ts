@@ -69,7 +69,8 @@ let stepT = 0,
 const TRIG: TriggerGun = { fire: "semi", interval: 1 };
 
 /** enemy nearest the aim ray (advisor 14), used by keyboard lock and the bullet magnet */
-/** the ground under a point for footsteps: a painted road (boardwalk planks, dirt tracks) wins over its zone's ground */
+/** the ground under a point for footsteps: a painted road (boardwalk planks, dirt tracks) wins over its zone's
+ *  ground */
 const roadHit: NonNullable<Parameters<typeof roadDist>[2]> = { road: null };
 function groundUnder(x: number, z: number) {
   return roadDist(x, z, roadHit) <= 0 && roadHit.road ? roadHit.road.ground : zoneAt(x, z)?.ground;
@@ -239,7 +240,8 @@ export function updatePlayer(dt: number) {
   // ---- move: walk/sprint, weight state, pain, skid, item use, shooting/ADS
   const mv = moveVec(i.move),
     moving = mv.lengthSq() > 0.01;
-  const busy = G.fireCd > -0.25 || i.ads || G.useItem || G.equipping || G.meleeT >= 0; // reloading does not stop a sprint (row 20)
+  // reloading does not stop a sprint (row 20)
+  const busy = G.fireCd > -0.25 || i.ads || G.useItem || G.equipping || G.meleeT >= 0;
   const wading = heroSwim.state === "wade";
   const swimming = heroSwim.state === "swim";
   if (G.sprinting) {
@@ -356,7 +358,8 @@ export function updatePlayer(dt: number) {
   // a short press buffer so a fast clicker's early click still fires. Empty: a dry click (one per 200 ms) and a fresh
   // pull starts the reload; autoReload guns (the single-shot) reload by themselves after the shot
   if (!(i.fire || i.firePressed)) dryLatch = false;
-  const ready = G.meleeT < 0 && G.reloadT < 0 && !G.useItem && !G.equipping && GUN.armed && !drawing() && !swimming; // guns stay put away in deep water
+  // guns stay put away in deep water
+  const ready = G.meleeT < 0 && G.reloadT < 0 && !G.useItem && !G.equipping && GUN.armed && !drawing() && !swimming;
   TRIG.fire = ARM.fire;
   TRIG.interval = GUN.interval;
   TRIG.burst = ARM.burst;

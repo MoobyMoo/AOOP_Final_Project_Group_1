@@ -92,7 +92,8 @@ export function fireGun(
   ).__shotLog; // tools/gunfeel.mjs bench only
   for (const yaw of aim.yaws) {
     log?.push({ x: shooter.from.x, z: shooter.from.z, yaw, t: G.raidT, team: shooter.team, crit });
-    const b = pool.find((q) => !q.alive && q.dieT < 0) ?? pool.reduce((x, y) => (y.flown > x.flown ? y : x)); // full: recycle the oldest
+    // full: recycle the oldest
+    const b = pool.find((q) => !q.alive && q.dieT < 0) ?? pool.reduce((x, y) => (y.flown > x.flown ? y : x));
     b.p.copy(shooter.from);
     b.d.set(Math.sin(yaw), 0, Math.cos(yaw));
     b.left = gun.range;
@@ -175,7 +176,8 @@ export function shoot() {
     if (Math.hypot(ax - G.pp.x, az - G.pp.z) > Math.hypot(to.x - G.pp.x, to.z - G.pp.z) + 0.1)
       yaw = Math.atan2(ax - to.x, az - to.z);
   }
-  // scatter (combat/handling.ts): each pellet leaves somewhere inside the live cone, then the cone grows and the cursor kicks
+  // scatter (combat/handling.ts): each pellet leaves somewhere inside the live cone, then the cone grows and the cursor
+  // kicks
   tmp
     .copy(G.pp)
     .setY(G.pp.y + 1)
@@ -189,7 +191,8 @@ export function shoot() {
     critical = !!head || G.rng() < stats.crit;
   fireGun({ team: "player", from: to }, GUN, { yaws, crit: critical, head, critMult: critMultiplier() });
   gunShot(ARM.sound, 1, acousticAt(G.pp, true));
-  if (ARM.sound.set !== "zapper") shellOn(groundAt(G.pp.x, G.pp.z)); // indoor tail inside; brass by the floor (a ray gun drops none)
+  // indoor tail inside; brass by the floor (a ray gun drops none)
+  if (ARM.sound.set !== "zapper") shellOn(groundAt(G.pp.x, G.pp.z));
   G.stage.kick.add(tmp.set(-Math.sin(yaw), 0, -Math.cos(yaw)).multiplyScalar(FEEL.shotKick * ARM.kick));
   makeNoise(G.pp, GUN.noise, "shot"); // a suppressor shrinks this (combat/gunstats.ts)
 }
@@ -320,7 +323,8 @@ const IMPACT_SFX = {
   foliage: "impactFoliage",
   stone: "impactStone",
 } as const;
-/** draw live bullets as streaks pointing along their flight (one draw call); a stopped round's tail runs in for 0.04 s */
+/** draw live bullets as streaks pointing along their flight (one draw call); a stopped round's tail runs in for 0.04
+ *  s */
 export function renderBullets() {
   const m = ensureBulletMesh();
   let n = 0;
@@ -383,7 +387,8 @@ export function swingBriefcase() {
 const wallHp = new Map<string, number>();
 export function hitWall(id: string, n: number, at: THREE.Vector3) {
   const w = gate(id);
-  if (!w || w.hp === undefined || w.open) return; // breakable wall sections and boarded doors are both gates in the grid
+  // breakable wall sections and boarded doors are both gates in the grid
+  if (!w || w.hp === undefined || w.open) return;
   const hp = (wallHp.get(id) ?? w.hp) - n;
   wallHp.set(id, hp);
   const woody = w.mat === "palisade" || w.mat === "hull" || w.mat === "wood";
@@ -440,14 +445,15 @@ export function damage(
   if (by !== "pistol") sfx("bonk");
   if (e.kind !== "brute" && e.kind !== "sleeper")
     e.vel.addScaledVector(dir, by === "briefcase" ? BRIEFCASE.knock : 2.5);
-  if (by !== "pistol") burst(e.p.clone().setY(1.2), by === "briefcase" ? 10 : 5, "#fff3b0", 0.7); // bullets bring their own pop (kingpin impactOn)
+  // bullets bring their own pop (kingpin impactOn)
+  if (by !== "pistol") burst(e.p.clone().setY(1.2), by === "briefcase" ? 10 : 5, "#fff3b0", 0.7);
   if (by === "briefcase") floatText("BONK!", e.p.clone().setY(e.rig.bounds.height + 0.8), "#e8493a", 24);
   if (e.state === "sleep" || e.state === "patrol" || e.state === "return") alertEnemy(e, true);
   if (kill) knockOut(e, by);
 }
-/** the KO voice plays sometimes, not on every kill (Moo: "it shouldn't play after each kill, it plays sometimes"): about one
- *  KO in three, never within 4 s of the last one, and always if it has been quiet for 25 s. Cosmetic, so it rolls
- *  Math.random rather than G.rng and leaves the seeded sim and the bots untouched. */
+/** the KO voice plays sometimes, not on every kill (Moo: "it shouldn't play after each kill, it plays sometimes"):
+ *  about one KO in three, never within 4 s of the last one, and always if it has been quiet for 25 s. Cosmetic, so it
+ *  rolls Math.random rather than G.rng and leaves the seeded sim and the bots untouched. */
 const KO_VOICE = { chance: 0.35, gap: 4, quiet: 25 };
 let koVoiceAt = -1e9;
 function koVoiceRoll(): boolean {
@@ -476,7 +482,8 @@ function knockOut(e: Enemy, by: string) {
       .multiplyScalar(FEEL.killKick * 0.5),
   );
   if (by === "briefcase") G.hitStop = FEEL.hitStopKill;
-  const line = e.id % 4; // the floater and the monkey's voice say the same thing (Moo: "the monkey spurts out cute sounds")
+  // the floater and the monkey's voice say the same thing (Moo: "the monkey spurts out cute sounds")
+  const line = e.id % 4;
   floatText(
     e.kind === "sleeper" ? "THE SLEEPER IS OUT COLD!" : ["OOF!", "WHOOPS!", "NIGHTY NIGHT!", "BONKED!"][line],
     e.p.clone().setY(e.rig.bounds.height + 0.8),

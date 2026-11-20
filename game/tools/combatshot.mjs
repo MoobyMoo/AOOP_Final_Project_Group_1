@@ -1,5 +1,5 @@
-// Combat frames for the council: runs the bot (greed 0.8) on the built preview and saves a frame whenever an enemy is engaged.
-// node tools/combatshot.mjs [outdir] [base]. Never port 5318 (Moo plays there).
+// Combat frames for the council: runs the bot (greed 0.8) on the built preview and saves a frame whenever an enemy is
+// engaged. node tools/combatshot.mjs [outdir] [base]. Never port 5318 (Moo plays there).
 import { chromium } from "playwright-core";
 const [OUT = "/tmp/combat", BASE = "http://127.0.0.1:5340"] = process.argv.slice(2);
 if (new URL(BASE).port === "5318") throw new Error("port 5318 belongs to the owner's live server");

@@ -4,14 +4,13 @@
 //
 // Every node and material name the game code is told to look for must resolve after three.js has loaded the files:
 //   public/models/wearables.glb        tricorn, pirate_bandana, pirate_coat, cutlass (+ the gorilla's pirate_bandana_g,
-//                                      eyepatch_g, and the eyepatch that was already there): one node each at the
-//                                      identity, region + AO in the UV channel, the gorilla fit in the node's extras
-//   public/models/build/factions.glb   prop_longboat, cont_treasure, npc_robot_r1, prop_saucer, cont_alien_pod, prop_rum_ship: the
-//                                      parts and points below, the named materials, and every hinge opening the right
-//                                      way under the standard lid rotation (rotation.x = CRATE_LID_OPEN). The story
-//                                      plants' prop_tape_strip and prop_voucher ride in the same file
-//   public/models/guns/zapper.glb      the coil on `zap_glow`, the cell `mag` (check_guns.mjs holds the rest)
-// Triangle counts are held to tools/blender/build/manifest/factions.json and the budgets. Exits non-zero on a failure.
+//   eyepatch_g, and the eyepatch that was already there): one node each at the identity, region + AO in the UV channel,
+//   the gorilla fit in the node's extras public/models/build/factions.glb   prop_longboat, cont_treasure, npc_robot_r1,
+//   prop_saucer, cont_alien_pod, prop_rum_ship: the parts and points below, the named materials, and every hinge
+//   opening the right way under the standard lid rotation (rotation.x = CRATE_LID_OPEN). The story plants'
+//   prop_tape_strip and prop_voucher ride in the same file public/models/guns/zapper.glb      the coil on `zap_glow`,
+//   the cell `mag` (check_guns.mjs holds the rest) Triangle counts are held to
+//   tools/blender/build/manifest/factions.json and the budgets. Exits non-zero on a failure.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import * as THREE from "three";
@@ -187,7 +186,8 @@ const CRATE_LID_OPEN = -1.9; // src/game/world/kit_build.ts
       o.updateMatrixWorld(true);
       if (!(c1.y > c0.y + 0.05))
         fail(`${name}: "${want.hinge}" does not rise when opened (centre ${r3(c0)} -> ${r3(c1)})`);
-      // R-1 leans back, so its hatch hangs forward of the hinge already: open, it must stand up and out in front of the hinge, like a bonnet
+      // R-1 leans back, so its hatch hangs forward of the hinge already: open, it must stand up and out in front of the
+      // hinge, like a bonnet
       if (name === "npc_robot_r1" && !(c1.z > o.position.z + 0.05 && c1.y > o.position.y + 0.05))
         fail(
           `${name}: the panel does not stand out in front of its hinge (${r3(c0)} -> ${r3(c1)}, hinge ${r3(o.position)})`,
@@ -204,7 +204,8 @@ const CRATE_LID_OPEN = -1.9; // src/game/world/kit_build.ts
       `${bad === before ? "ok  " : "FAIL"} ${name.padEnd(15)} ${String(n).padStart(5)} tris  parts ${Object.keys(want.parts).join(",").padEnd(11)} points ${want.points.join(",").padEnd(34)} materials ${names.join(",")}  box ${JSON.stringify(r3(box.min))} .. ${JSON.stringify(r3(box.max))}`,
     );
   }
-  const STORY = ["prop_tape_strip", "prop_voucher"]; // the story bible's two riders (tools/blender/plants/check_glb.mjs checks them)
+  // the story bible's two riders (tools/blender/plants/check_glb.mjs checks them)
+  const STORY = ["prop_tape_strip", "prop_voucher"];
   const extra = g.scene.children.map((c) => c.name).filter((n) => !KIT[n] && !STORY.includes(n));
   if (extra.length) fail(`factions.glb: unexpected roots ${extra}`);
 }

@@ -311,7 +311,8 @@ export function makeScatter(seed: number, houses: Footprint[]): Placed[] {
     stamp(q.x, q.z, 4, 1);
   }
   for (const l of LANDMARKS) stamp(l.x, l.z, 2.5, 1);
-  for (const p of PLACED) if (p.k === "pool") stamp(p.x, p.z, Number(p.o?.r ?? 6) - 0.5, 2); // the pool keeps only its hand-placed lilies and reeds
+  // the pool keeps only its hand-placed lilies and reeds
+  for (const p of PLACED) if (p.k === "pool") stamp(p.x, p.z, Number(p.o?.r ?? 6) - 0.5, 2);
   for (const w of WALLS)
     if (w.breakable) {
       const [a, b] = w.pts;

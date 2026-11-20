@@ -1,14 +1,14 @@
 // Glitch hunt (G1.5-12; Moo: "no glitching for assets and stuff"). Loaded only with ?glitch=1 (main.ts), after the
 // raid world is built with dress.ts's piece recorder on. run() tests the built world in code and returns findings:
 //   ground   props whose bottom floats (> 0.06 u) or is buried (> 0.25 u) against the rendered ground or a floor
-//   overlap  static meshes inside each other's solid volume, scatter inside buildings, on roads, in doorways
-//   zfight   coplanar overlapping faces: inside each GLB, between placed pieces, floors and decals vs the terrain mesh
-//   collider invisible walls (collider perimeter with no mesh near it) and walk-into meshes (mesh far outside colliders)
-//   door     open leaves through walls or props, gaps round closed leaves
-//   socket   crates, spawns and marks inside colliders or out of reach; enemy patrol rings in walls; stranded nav pockets
-//   coast    walkable sea (open cells you can stand on under more than ankle-deep sea or river) and dry holes (ground
-//            under the sea's level along the coast with no water drawn over it: the sea bed showing)
-// tools/glitchcheck.mjs drives it in the built preview and writes the report. Everything here is read-only.
+//   overlap  static meshes inside each other's solid volume, scatter inside buildings, on roads, in doorways zfight
+//   coplanar overlapping faces: inside each GLB, between placed pieces, floors and decals vs the terrain mesh collider
+//   invisible walls (collider perimeter with no mesh near it) and walk-into meshes (mesh far outside colliders) door
+//   open leaves through walls or props, gaps round closed leaves socket   crates, spawns and marks inside colliders or
+//   out of reach; enemy patrol rings in walls; stranded nav pockets coast    walkable sea (open cells you can stand on
+//   under more than ankle-deep sea or river) and dry holes (ground under the sea's level along the coast with no water
+//   drawn over it: the sea bed showing) tools/glitchcheck.mjs drives it in the built preview and writes the report.
+//   Everything here is read-only.
 import * as THREE from "three";
 import { pieceRec, type PieceOwner } from "../world/dress";
 import { groundHeight, meshHeight, meshHeightMax, terrainHeight, seaAt, SEA_Y } from "../world/terrain";
@@ -281,7 +281,8 @@ function colIndex(list: W[]) {
 
 // ---------------------------------------------------------------- owners: every placed thing with its world triangles
 type Own = { o: PieceOwner; hard: Float32Array; leaf: Float32Array; bb: number[]; base: number; cols: W[]; i: number };
-const NO_GROUND = /^(lily|raft|boardwalk|bridge|dock|waterfall|pool|falls|audit)/; // (the audit notice is nailed to the giant tree)
+// (the audit notice is nailed to the giant tree)
+const NO_GROUND = /^(lily|raft|boardwalk|bridge|dock|waterfall|pool|falls|audit)/;
 function owners(): Own[] {
   const by = new Map<PieceOwner, { hard: number[]; leaf: number[] }>(),
     v = new THREE.Vector3();
@@ -552,8 +553,10 @@ function overlaps(list: Own[]) {
             continue;
           if (FLAT.test(a.o.k) || FLAT.test(b.o.k)) continue;
           if (b.o.src === "house") continue; // houses are tested below with their walls only
-          if (isNature(a.o.k) && isNature(b.o.k)) continue; // rock piles, roots in rocks, ferns at a boulder: how nature grows
-          if (JOINT.test(a.o.k) && JOINT.test(b.o.k)) continue; // wall runs meeting gates, pillars and each other are joints
+          // rock piles, roots in rocks, ferns at a boulder: how nature grows
+          if (isNature(a.o.k) && isNature(b.o.k)) continue;
+          // wall runs meeting gates, pillars and each other are joints
+          if (JOINT.test(a.o.k) && JOINT.test(b.o.k)) continue;
           const vol = solidOf(b);
           if (!vol.length) continue;
           if (a.hard.length && !(isNature(a.o.k) && !(collidersFor(a.o.k, a.o.p?.o) ?? []).length)) {
@@ -911,7 +914,8 @@ function zfight(list: Own[], scene: THREE.Scene) {
       cur = pairs.get(k);
     if (!cur || cur.area < h.area) pairs.set(k, h);
   }
-  /** a point with a face of the same owner above it within its footprint is inside that thing (a crate's inner floor): not seen */
+  /** a point with a face of the same owner above it within its footprint is inside that thing (a crate's inner floor):
+   *  not seen */
   const hiddenIn = (w: Own, x: number, y: number, z: number) => {
     const p = w.hard;
     for (let i = 0; i + 8 < p.length; i += 9) {
@@ -939,8 +943,10 @@ function zfight(list: Own[], scene: THREE.Scene) {
     ];
     const [tx, ty, tz] = cen(h.t),
       [ux, uy, uz] = cen(h.u);
-    if (Math.abs(h.t.n[1]) > 0.97 && (hiddenIn(a, tx, ty, tz) || hiddenIn(b, ux, uy, uz))) continue; // one of them is a floor inside a closed thing
-    if (Math.min(h.t.bb[4], h.u.bb[4]) < meshH(tx, tz) - 0.01) continue; // the shared patch is under the ground (buried piles, stringers)
+    // one of them is a floor inside a closed thing
+    if (Math.abs(h.t.n[1]) > 0.97 && (hiddenIn(a, tx, ty, tz) || hiddenIn(b, ux, uy, uz))) continue;
+    // the shared patch is under the ground (buried piles, stringers)
+    if (Math.min(h.t.bb[4], h.u.bb[4]) < meshH(tx, tz) - 0.01) continue;
     add(
       "zfight",
       h.area > 0.05 ? "visible" : "minor",
@@ -974,7 +980,8 @@ function zfight(list: Own[], scene: THREE.Scene) {
         return (u.d - u.n[0] * x - u.n[2] * z) / u.n[1] > y + 0.02;
       });
     for (const t of own) {
-      if (t.n[1] < 0.995 || t.area < 0.002) continue; // level faces only: a sloped board that runs into the ground meets it along a line, it does not fight it
+      // level faces only: a sloped board that runs into the ground meets it along a line, it does not fight it
+      if (t.n[1] < 0.995 || t.area < 0.002) continue;
       const cx = (t.a[0] + t.b[0] + t.c[0]) / 3,
         cy = (t.a[1] + t.b[1] + t.c[1]) / 3,
         cz = (t.a[2] + t.b[2] + t.c[2]) / 3;
@@ -1068,7 +1075,8 @@ function zfight(list: Own[], scene: THREE.Scene) {
     for (const c of o.children) sheet(c);
   };
   for (const c of scene.children) sheet(c);
-  // c) decals that dip under the terrain mesh (they lie 0.035 u up on the 1 u height field; the mesh is 0.8 u triangles)
+  // c) decals that dip under the terrain mesh (they lie 0.035 u up on the 1 u height field; the mesh is 0.8 u
+  // triangles)
   const cells = new Map<string, { n: number; worst: number; x: number; z: number }>();
   scene.traverse((o) => {
     const m = o as THREE.Mesh;
@@ -1312,7 +1320,8 @@ function colliderMismatch(list: Own[], scene: THREE.Scene) {
       );
   }
   forestEdges(occ);
-  // b) walk-into meshes: hard body (0.2-1.8 u up) more than 0.4 u outside every collider; and solid-looking props with none
+  // b) walk-into meshes: hard body (0.2-1.8 u up) more than 0.4 u outside every collider; and solid-looking props with
+  // none
   const all = colIndex(dg.cols.filter((q) => q.flags! & 1));
   for (const w of list) {
     if (isEdge(w) || NO_GROUND.test(w.o.k) || WALK_UNDER.test(w.o.k)) continue;
@@ -1537,8 +1546,9 @@ function sockets() {
       );
   }
   for (const c of G.crates) {
-    // this raid's crates at their real yaw
-    if (c.kind === "body" || CONTAINER_SOCKETS.some((q) => q.id === c.socket && q.wall)) continue; // bodies lie where they fell; a wall cabinet hangs 0.82 up against its wall on purpose (sockets with a y stand on a platform: the tower, the vault plinth)
+    // this raid's crates at their real yaw bodies lie where they fell; a wall cabinet hangs 0.82 up against its wall on
+    // purpose (sockets with a y stand on a platform: the tower, the vault plinth)
+    if (c.kind === "body" || CONTAINER_SOCKETS.some((q) => q.id === c.socket && q.wall)) continue;
     const b = new THREE.Box3().setFromObject(c.obj);
     let depth = 0;
     const cx = (b.min.x + b.max.x) / 2,
@@ -1716,12 +1726,12 @@ function sockets() {
   for (const g of gates) g.open = false;
 }
 
-// ---------------------------------------------------------------- 7. long lines (G1.5 council: the zipline read as a stray line)
+// ------------------------------------------------------ 7. long lines (G1.5 council: the zipline read as a stray line)
 /** A rope, cable or any long thin piece is checked the way a player sees it: its unmarked stretches (between anchors
- *  and markers) projected through the gameplay camera aimed at each stretch. One thin unbroken line crossing most of the
- *  frame reads as a rendering error whatever made it. Sources: the kit's rope registry (K.ROPES, with its marks) and any
- *  separate scene mesh or THREE.Line more than 6 u long whose every vertex lies near its chord (a degenerate or stretched
- *  rope, a wrong endpoint) */
+ *  and markers) projected through the gameplay camera aimed at each stretch. One thin unbroken line crossing most of
+ *  the frame reads as a rendering error whatever made it. Sources: the kit's rope registry (K.ROPES, with its marks)
+ *  and any separate scene mesh or THREE.Line more than 6 u long whose every vertex lies near its chord (a degenerate or
+ *  stretched rope, a wrong endpoint) */
 const LINE_VISIBLE = 0.45,
   LINE_MINOR = 0.3; // of the frame width
 function lineRuns(): { id: string; pts: THREE.Vector3[]; marks: THREE.Vector3[] }[] {
@@ -1737,7 +1747,8 @@ function lineRuns(): { id: string; pts: THREE.Vector3[]; marks: THREE.Vector3[] 
     )
       return;
     const pos = m.geometry?.attributes?.position;
-    if (!pos?.array || pos.count > 40000 || (m as unknown as THREE.InstancedMesh).isInstancedMesh) return; // (arrays freed after upload; instances are scatter)
+    // (arrays freed after upload; instances are scatter)
+    if (!pos?.array || pos.count > 40000 || (m as unknown as THREE.InstancedMesh).isInstancedMesh) return;
     box.setFromObject(m);
     const size = box.getSize(v);
     if (Math.max(size.x, size.y, size.z) < 6) return;
@@ -1822,7 +1833,8 @@ function lines() {
 
 // ---------------------------------------------------------------- 8. characters inside characters (a scripted fight)
 /** tools/glitchcheck.mjs drives a fight with real keys (the hero walks into the foreman and his escorts); this samples
- *  every frame: the player against every awake enemy (ai/enemies.ts playerGap, the gap separate() keeps) and enemies against each other. Over 0.25 u inside is drawn inside: visible */
+ *  every frame: the player against every awake enemy (ai/enemies.ts playerGap, the gap separate() keeps) and enemies
+ *  against each other. Over 0.25 u inside is drawn inside: visible */
 const fightProbe = {
   on: false,
   worst: new Map<string, { pen: number; x: number; z: number; what: string }>(),
@@ -2294,7 +2306,8 @@ export function fitNature(type: string, h = 0.15) {
   }
   return out2;
 }
-/** flat (up-facing) faces of one build asset grouped by height: where its floors, puddles and plates sit in piece space */
+/** flat (up-facing) faces of one build asset grouped by height: where its floors, puddles and plates sit in piece
+ *  space */
 export function flatFaces(name: string) {
   const b = K.asset(name),
     lv = new Map<number, { area: number; n: number; x0: number; x1: number; z0: number; z1: number; mat: string }>();
@@ -2331,7 +2344,8 @@ export function ownerFlats(k: string, x: number, z: number) {
     )
     .filter((f) => f.some((p) => p[3] < 0.04));
 }
-/** debug: the cutout's occluder test (render/cutout.ts cut_occl) for the tall pieces near a point, with this frame's camera */
+/** debug: the cutout's occluder test (render/cutout.ts cut_occl) for the tall pieces near a point, with this frame's
+ *  camera */
 export function occlTest(x: number, z: number, r = 6) {
   const cam = G.stage.camera.position,
     T = CUT.uHeroW.value,
@@ -2443,7 +2457,8 @@ export function walkInto(k: string, x: number, z: number) {
     s = Math.sin(w.o.yaw),
     k1 = w.o.s,
     bins = new Map<string, number[]>();
-  // the same rule as colliderMismatch: any triangle overlapping the 0.35-1.6 u band counts with its corners and centroid
+  // the same rule as colliderMismatch: any triangle overlapping the 0.35-1.6 u band counts with its corners and
+  // centroid
   const pts: [number, number, number][] = [];
   for (let i = 0; i + 8 < w.hard.length; i += 9) {
     const p = w.hard;

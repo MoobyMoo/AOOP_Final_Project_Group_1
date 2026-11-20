@@ -58,8 +58,8 @@ export function radioDeskModel(): THREE.Group {
   return g;
 }
 /** the Keeper's camp: a round plank deck on stilts by the mangrove water (story/raid.ts seats it above the water line
- *  and the drawn ground), a woven mat, a low trade table, seed-pod lanterns on poles, a basket of carvings. Everything on
- *  the deck stays inside its 1.5 u radius, so the deck's collider (story/raid.ts) covers what you could walk into */
+ *  and the drawn ground), a woven mat, a low trade table, seed-pod lanterns on poles, a basket of carvings. Everything
+ *  on the deck stays inside its 1.5 u radius, so the deck's collider (story/raid.ts) covers what you could walk into */
 export const KEEPER_DECK_R = 1.5;
 export function keeperCampModel(): THREE.Group {
   const g = new THREE.Group();
@@ -145,8 +145,8 @@ export function cellarModel(): THREE.Group {
   return g;
 }
 
-/** Uncle Barney's corner (a vault starter fixture, 2 x 2 cells, front +z): a sagging wingback armchair, a side table with
- *  a lamp, a teacup and a stack of old ledgers */
+/** Uncle Barney's corner (a vault starter fixture, 2 x 2 cells, front +z): a sagging wingback armchair, a side table
+ *  with a lamp, a teacup and a stack of old ledgers */
 export function armchairModel(): THREE.Group {
   const g = new THREE.Group();
   g.name = "fac_armchair";

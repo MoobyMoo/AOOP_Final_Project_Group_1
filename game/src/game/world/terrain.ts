@@ -105,7 +105,8 @@ const inBB = (bb: number[], x: number, z: number) => x >= bb[0] && x <= bb[1] &&
 const info = { kind: "jungle" as EdgeKind | "cave" },
   rinfo = { road: null as (typeof ROADS)[number] | null };
 // Pier decks are part of the walkable outline but they are not land: the river bed runs under them. Near a pier the
-// terrain measures its distance to the land outline instead, so the shore, the bed and the water line pass under the deck.
+// terrain measures its distance to the land outline instead, so the shore, the bed and the water line pass under the
+// deck.
 const PIER_BB = [
   Math.min(...PIERS.map((q) => q.x0)) - 14,
   Math.max(...PIERS.map((q) => q.x1)) + 14,
@@ -236,9 +237,10 @@ function bandRise(x: number, z: number) {
   }
   return rise * (0.7 + 0.6 * fbm(x * 0.11 + 5, z * 0.11));
 }
-// Water planes are flat; where the ground runs nearly level within a couple of cm of one, the two fight over a wide band
-// (G1.5-12: the swamp shallows and the river bank). The ground steps 2.5 cm clear of any water level it would graze, so
-// the shoreline is a clean line. A 5 cm step at the waterline is under the water's edge and changes no walk height.
+// Water planes are flat; where the ground runs nearly level within a couple of cm of one, the two fight over a wide
+// band (G1.5-12: the swamp shallows and the river bank). The ground steps 2.5 cm clear of any water level it would
+// graze, so the shoreline is a clean line. A 5 cm step at the waterline is under the water's edge and changes no walk
+// height.
 /** the sea's level (the sea and the river are one water at -0.32) */
 export const SEA_Y = -0.32;
 // The sea floor (swimming, 2026-11-16, Moo: "get into the ocean and start drowning if we go too far"). Ours, not
@@ -264,7 +266,8 @@ const WATER_LEVELS = (x: number, z: number, coastal = false) => {
   if (creek !== null) out.push(creek);
   return out;
 };
-/** is there open water over the ground here (sea, river, swamp shallows, the waterfall pool)? bullet impacts and splashes */
+/** is there open water over the ground here (sea, river, swamp shallows, the waterfall pool)? bullet impacts and
+ *  splashes */
 export function waterAt(x: number, z: number) {
   const h = terrainHeight(x, z);
   return WATER_LEVELS(x, z).some((w) => w > h + 0.02);
@@ -400,8 +403,9 @@ export function seaAt(x: number, z: number) {
   if (i < 0 || j < 0 || i >= S.nx) return false;
   return ensureSea()[j * S.nx + i] === 1;
 }
-/** low platforms you step up onto (the hatch's 0.33 u plinth, radius 1.15): actors stand on them (standHeight), props and
- *  decals keep using the ground under them. Without this the hero's feet sank into the plinth at every extraction (G1.5-12) */
+/** low platforms you step up onto (the hatch's 0.33 u plinth, radius 1.15): actors stand on them (standHeight), props
+ *  and decals keep using the ground under them. Without this the hero's feet sank into the plinth at every extraction
+ *  (G1.5-12) */
 const PADS = PLACED.filter((p) => p.k === "hatch").map((p) => ({ x: p.x, z: p.z, r: 1.15, top: 0.33 }));
 /** where an actor's feet are: groundHeight, or on top of a pad, eased over its 0.25 u rim */
 export function standHeight(x: number, z: number) {
@@ -431,9 +435,9 @@ export function terrainHeight(x: number, z: number) {
   return (f[i] * (1 - u) + f[i + 1] * u) * (1 - v) + (f[i + FW] * (1 - u) + f[i + FW + 1] * u) * v;
 }
 /** the terrain surface as drawn: the tiles below are 0.8 u PlaneGeometry triangles on one lattice from (-128, -144),
- *  each cell split along its b-d diagonal (u + v = 1). terrainHeight() is the smooth 1 u field; on curved ground the two
- *  differ by a few cm, which is the whole of a decal's lift. Anything that has to lie a set distance above the ground
- *  as seen (decals, puddles, floor plates) measures from this (G1.5-12: Moo's flickering molasses puddle) */
+ *  each cell split along its b-d diagonal (u + v = 1). terrainHeight() is the smooth 1 u field; on curved ground the
+ *  two differ by a few cm, which is the whole of a decal's lift. Anything that has to lie a set distance above the
+ *  ground as seen (decals, puddles, floor plates) measures from this (G1.5-12: Moo's flickering molasses puddle) */
 export function meshHeight(x: number, z: number) {
   const fx = (x + 128) / 0.8,
     fz = (z + 144) / 0.8,
@@ -462,7 +466,9 @@ const tmp = new THREE.Color();
 // airbrushed blend between vertices. A second field carries the distance from the waterline for the shore bands.
 /** signed distance to the nearest sea or river edge of the outline (> 0 on land), 9 when none is near */
 function coastDist(x: number, z: number, d: number) {
-  if (Math.abs(d) > 9) return d > 0 ? 9 : -9; // signed even when far: +9 next to -9 under water made the shader's foam/wet/wrack contours draw staircase seams across the bay (G1 council r2)
+  // signed even when far: +9 next to -9 under water made the shader's foam/wet/wrack contours draw staircase seams
+  // across the bay (G1 council r2)
+  if (Math.abs(d) > 9) return d > 0 ? 9 : -9;
   let q = 9;
   for (let i = 0, j = LAND.length - 1; i < LAND.length; j = i++) {
     const k = LAND[j][2];
@@ -534,7 +540,8 @@ function sampleGround(x: number, z: number, bare: THREE.Color, grass: THREE.Colo
     const band = 1 - sstep(Math.abs(sd), 0.8, 5);
     let k = ramp(sd + band * (fbm(x * 0.33 + 7, z * 0.33 + 17) - 0.5) * 4.4);
     // worn yards keep islands of turf (Duckov frames: dirt and turf interleave round buildings); it grows darker and
-    // moister there than the open meadow, so it parts from pale sandstone and lit dirt (Sol's "quieter grass-root colour")
+    // moister there than the open meadow, so it parts from pale sandstone and lit dirt (Sol's "quieter grass-root
+    // colour")
     if (gr === "dirt" || gr === "stone") {
       k *= 1 - grassPatch(x, z);
       grass.lerp(G2.yard, kc * 0.75);
@@ -641,10 +648,10 @@ function yardTint(x: number, z: number) {
  *  ripple contrast. ?gsat= and ?swirl= override them */
 const GQ = new URLSearchParams(location.search);
 // Ground tune (after track C; tools/g15/trackc.mjs `ground` + tools/g15/popstats.py): track C's 0.85 desaturation on a
-// brighter sun read milky, pale grass and dirt instead of master's warm sunlit ground. Now: saturation eased to 0.9 (bare
-// ground) and 0.92 (turf); bare ground and turf a little deeper in value so the open areas sit back near master's p50
-// (Palm Edge 115, the yard 136; master 104-107, 127-133) while sand holds the beach (sval lifts it against the lower
-// sun); and the turf leans a touch greener (less red and blue) so deeper grass stays a sunlit green, not olive.
+// brighter sun read milky, pale grass and dirt instead of master's warm sunlit ground. Now: saturation eased to 0.9
+// (bare ground) and 0.92 (turf); bare ground and turf a little deeper in value so the open areas sit back near master's
+// p50 (Palm Edge 115, the yard 136; master 104-107, 127-133) while sand holds the beach (sval lifts it against the
+// lower sun); and the turf leans a touch greener (less red and blue) so deeper grass stays a sunlit green, not olive.
 export const GROUND_LOOK = {
   sat: { value: Number(GQ.get("gsat") ?? 0.9) },
   tsat: { value: Number(GQ.get("tsat") ?? 0.92) },
@@ -747,9 +754,9 @@ function groundShader<T extends THREE.Material>(mat: T): T {
         "#include <common>\nvarying vec3 vGrass;\nvarying vec3 vMask;\nvarying vec2 vLayer;\nuniform sampler2D uDetail;\nuniform vec4 uDetailMean;\nuniform float uGroundSat;\nuniform float uTurfSat;\nuniform float uSandSwirl;\nuniform float uGroundVal;\nuniform float uSandVal;\nuniform float uTurfVal;\nuniform vec3 uTurfTint;\nfloat gndMot = 0.0;",
       )
       .replace("#include <color_fragment>", GROUND_GLSL)
-      // after the lighting (shading.ts leaves one opaque_fragment include behind its own block): the mottling swings wider
-      // the brighter the pixel, so it lands near 8 percent of displayed value in sun and in shade alike. In sun only the
-      // dark half grows: the light half would push lit dirt back into clipping
+      // after the lighting (shading.ts leaves one opaque_fragment include behind its own block): the mottling swings
+      // wider the brighter the pixel, so it lands near 8 percent of displayed value in sun and in shade alike. In sun
+      // only the dark half grows: the light half would push lit dirt back into clipping
       .replace(
         "#include <opaque_fragment>",
         "  { float gndLum = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)); float gndB = smoothstep(0.35, 1.3, gndLum); outgoingLight *= 1.0 + min(gndMot, 0.0) * mix(0.75, 2.9, gndB) + max(gndMot, 0.0) * mix(0.75, 0.15, gndB); }\n#include <opaque_fragment>",

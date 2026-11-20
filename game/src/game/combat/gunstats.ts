@@ -1,8 +1,8 @@
 // The live stats of the gun in hand with its attachments fitted (G1.5 row 36; two gun slots: combat/arsenal.ts). Base
-// numbers are the gun's row in combat/guns.ts (the Kingpin's are also live under ?tune "kingpin" / "gun"); GUN is
-// those numbers after the fitted attachments' modifiers (loot/attachments.ts applyMods: adds, then percents, then
-// multiplies, Duckov's order). Everything that shoots, aims or listens reads GUN: handling.ts (scatter, recoil, ADS),
-// raid.ts (camera lead and FOV), combat.ts (damage, pellets, noise, range, crit), reload.ts (mag and reload via GUN_DEF).
+// numbers are the gun's row in combat/guns.ts (the Kingpin's are also live under ?tune "kingpin" / "gun"); GUN is those
+// numbers after the fitted attachments' modifiers (loot/attachments.ts applyMods: adds, then percents, then multiplies,
+// Duckov's order). Everything that shoots, aims or listens reads GUN: handling.ts (scatter, recoil, ADS), raid.ts
+// (camera lead and FOV), combat.ts (damage, pellets, noise, range, crit), reload.ts (mag and reload via GUN_DEF).
 // Fitting and removing are instant in the loot screen (Duckov's slot drag), never during a reload, and keep every
 // round: a smaller magazine hands its extra rounds back to the reserve.
 import { G } from "../core/state";

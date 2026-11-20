@@ -1,16 +1,15 @@
 // G1.5 council packet captures (research/look/G1_5_council): 1920x1080 PNG at the default camera on the built game.
 //   node tools/g15/council.mjs <outdir> [part,...]     BASE=http://127.0.0.1:5358 (never 5318 or 5340)
 // parts: areas combat ui vault creator
-//   areas   every demo area: the hero teleported to a walkable spot, enemies frozen where they stand (wakeAt), fauna live
-//   combat  an armed wild monkey firing (tracer), the Hired Guns pair moving on you, the pirate landing, a boar charge,
-//           the boss fight with escorts, a headshot crit (marker + number), reload ring and bar, dash ghosts, a long gun
-//   ui      raid HUD (two guns, quick slots, tracker), Tab, loot mid-search, settings, ?tune, M map surface/pins/underground,
-//           the minimap
-//   vault   empty, built up, build mode, the Banana Express board
-//   creator the character creator on a brand-new save, and turned by a drag
-// Setup (teleports, freezing, hand-outs) goes through the ?dev hooks; keys and the mouse are real. Slow motion (?ts=)
-// only where a fast event (a tracer, a crit number, a dash) would otherwise fall between two screenshots.
-// Writes <outdir>/<name>.png and <outdir>/log[_parts].json (states and positions behind each frame).
+//   areas   every demo area: the hero teleported to a walkable spot, enemies frozen where they stand (wakeAt), fauna
+//   live combat  an armed wild monkey firing (tracer), the Hired Guns pair moving on you, the pirate landing, a boar
+//   charge, the boss fight with escorts, a headshot crit (marker + number), reload ring and bar, dash ghosts, a long
+//   gun ui      raid HUD (two guns, quick slots, tracker), Tab, loot mid-search, settings, ?tune, M map
+//   surface/pins/underground, the minimap vault   empty, built up, build mode, the Banana Express board creator the
+//   character creator on a brand-new save, and turned by a drag Setup (teleports, freezing, hand-outs) goes through the
+//   ?dev hooks; keys and the mouse are real. Slow motion (?ts=) only where a fast event (a tracer, a crit number, a
+//   dash) would otherwise fall between two screenshots. Writes <outdir>/<name>.png and <outdir>/log[_parts].json
+//   (states and positions behind each frame).
 import { chromium } from "playwright-core";
 import fs from "node:fs";
 const [OUT = "/tmp/bv-g15/shots", onlyArg = ""] = process.argv.slice(2);
@@ -120,7 +119,8 @@ async function settle(p) {
     await p.waitForTimeout(150);
   }
 }
-/** a walkable point `dist` u from (x, z) with a clear line to it, preferring one that puts (x, z) up-screen right of the hero */
+/** a walkable point `dist` u from (x, z) with a clear line to it, preferring one that puts (x, z) up-screen right of
+ *  the hero */
 const standOff = (p, x, z, dist) =>
   ev(
     p,
@@ -134,7 +134,8 @@ const standOff = (p, x, z, dist) =>
           px = x + Math.cos(a) * dist,
           pz = z + Math.sin(a) * dist;
         if (!g.walkable(px, pz) || !g.los(px, pz, x, z)) continue;
-        // where the target would sit on screen relative to the hero (camera offset is constant, so a direction test works)
+        // where the target would sit on screen relative to the hero (camera offset is constant, so a direction test
+        // works)
         const h = G.pp.clone().set(px, 0, pz).project(cam),
           t = G.pp.clone().set(x, 0, z).project(cam);
         const sx = t.x - h.x,

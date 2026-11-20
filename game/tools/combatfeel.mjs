@@ -338,7 +338,8 @@ if (want("surfaces")) {
     await p.mouse.down();
     await p.waitForTimeout(40);
     await p.mouse.up();
-    await p.waitForFunction(() => window.__combat.live() === 0, null, { timeout: 5000 }).catch(() => {}); // the round landed
+    // the round landed
+    await p.waitForFunction(() => window.__combat.live() === 0, null, { timeout: 5000 }).catch(() => {});
     await frames(p, `surf_${s}`, [hx, 1, hz], 4, 60, 480, 300);
   }
   log.surfaces = { errs: p.errs };

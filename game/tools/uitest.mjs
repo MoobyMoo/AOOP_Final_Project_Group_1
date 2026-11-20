@@ -161,7 +161,8 @@ async function run(w, h) {
       window.__ui.clearPack();
       window.__ui.crate("ammo", ["ammo45", "bandage~3"]);
     }); // the tin rolls every caliber now: make sure a .45 stack is in it
-    await until(() => !window.__ui.lootDebug().them.includes("?"), null, 15000); // the tin rolls 6-7 (Sol) plus this stack
+    // the tin rolls 6-7 (Sol) plus this stack
+    await until(() => !window.__ui.lootDebug().them.includes("?"), null, 15000);
     const a0 = await G(() => window.__G.ammo);
     await drag(cell("them", ".45 Rounds"), '.lv-me [data-drop="pack:0"]', true);
     const a1 = await G(() => window.__G.ammo);

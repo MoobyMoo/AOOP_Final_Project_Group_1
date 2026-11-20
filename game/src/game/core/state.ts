@@ -144,9 +144,10 @@ export const G = {
   alive: true,
   useItem: null as null | { id: string; t: number; time: number },
   ads: false,
-  /** WEAPON SLOTS (combat/arsenal.ts; POLISH_FINDINGS 17). slot = the gun in hand (0 = key 1, 1 = key 2); each gun keeps
-   *  its own loaded rounds (loaded[slot], Duckov stores them on the gun item); reserve = loose rounds by caliber.
-   *  drawT = seconds since the last draw (Duckov holdStadyTime 0.15 s: no firing before it); burst = rounds left in a burst */
+  /** WEAPON SLOTS (combat/arsenal.ts; POLISH_FINDINGS 17). slot = the gun in hand (0 = key 1, 1 = key 2); each gun
+   *  keeps its own loaded rounds (loaded[slot], Duckov stores them on the gun item); reserve = loose rounds by caliber.
+   *  drawT = seconds since the last draw (Duckov holdStadyTime 0.15 s: no firing before it); burst = rounds left in a
+   *  burst */
   slot: 0 as 0 | 1,
   loaded: [0, 0] as [number, number],
   reserve: noRounds(),

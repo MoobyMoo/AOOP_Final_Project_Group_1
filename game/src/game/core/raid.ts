@@ -233,7 +233,8 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
     orderNeeds: G.save.order && !G.save.order.done ? Object.keys(G.save.order.progress) : [],
   };
   setFaunaNoise((at, r, kind) => makeNoise(at, r, kind)); // a flushed parrot's squawk is a noise event at your position
-  G.tutorialRaid = tutorialRaid(G.save); // Barney's tutorial raid: a flag the AI can read (story/tutorial.ts thins the spawn)
+  // Barney's tutorial raid: a flag the AI can read (story/tutorial.ts thins the spawn)
+  G.tutorialRaid = tutorialRaid(G.save);
   if (QS.has("peace")) {
     for (const e of G.enemies) e.rig.dispose();
     G.enemies = [];
@@ -408,7 +409,8 @@ export function renderRaid(dt: number) {
                 ? G.fireT
                 : 0;
   G.rig.root.rotation.y = G.moveYaw;
-  const long = G.gun.hold === "two" && !!G.gun.support && GUN.armed; // SMG, rifle, shotgun, sniper, LMG: shouldered, two hands
+  // SMG, rifle, shotgun, sniper, LMG: shouldered, two hands
+  const long = G.gun.hold === "two" && !!G.gun.support && GUN.armed;
   // in gun space, read through the gun's last world pose (the support can ride a pump's fore-end)
   if (long) {
     G.gun.root.updateMatrixWorld(true);

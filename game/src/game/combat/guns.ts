@@ -88,7 +88,8 @@ export type GunDef = {
   h: Handling;
   /** sale value (bananas), kg */ value: number;
   weight: number;
-  /** integrally suppressed: plays and carries like a gun with the Hush Can on, and has no muzzle slot */ suppressed?: boolean;
+  /** integrally suppressed: plays and carries like a gun with the Hush Can on, and has no muzzle slot */
+  suppressed?: boolean;
   /** shot and handling sound (core/audio.ts GUN_KITS): the class's sampled layer set, a gain on top of the set's mix,
    *  how long the tail may ring (s), and per-gun overrides of the set's layers (a pump rack, a break-action clunk) */
   sound: GunSound;
@@ -99,8 +100,8 @@ export type GunDef = {
 
 const BULLET_SCALE = 0.7;
 const DEG = Math.PI / 180;
-/** Duckov's class medians (BALANCE_RANGES per-class tables) as handling. walk/sprint/adsMove/moveRate are ours (Duckov's
- *  player has no movement term; POLISH_FINDINGS 16) and the same for every gun. */
+/** Duckov's class medians (BALANCE_RANGES per-class tables) as handling. walk/sprint/adsMove/moveRate are ours
+ *  (Duckov's player has no movement term; POLISH_FINDINGS 16) and the same for every gun. */
 const BASE: Record<GunClass, Handling> = {
   pistol: {
     rest: 6,
@@ -376,7 +377,7 @@ export const GUNS: Record<string, GunDef> = {
     trait: "Sealed plasma cells. No earthly ammunition fits.",
     blurb: "Makes a noise no accountant has a column for.",
   }),
-  // ---------------------------------------------------------------- pistols (.45). Band: dmg 6.5/12/15, shots/s 6/7/16,
+  // --------------------------------------------------------------- pistols (.45). Band: dmg 6.5/12/15, shots/s 6/7/16,
   // mag 6/13/24, reload 1/1.1/1.9, range 16.2/16.5/19, crit 1.2, ADS 0.3/0.35/0.42 s
   pocket_change: gun({
     id: "pocket_change",
@@ -399,7 +400,8 @@ export const GUNS: Record<string, GunDef> = {
     value: 45,
     weight: 0.52,
     slots: "pistol",
-    // weak end: p90 scatter and kick; trait: weighs nothing and never slows you, aimed or not (AdsWalk p90 0.72, ADS p10 0.3 s)
+    // weak end: p90 scatter and kick; trait: weighs nothing and never slows you, aimed or not (AdsWalk p90 0.72, ADS
+    // p10 0.3 s)
     h: {
       rest: 6.2,
       max: 19.6,
@@ -422,7 +424,8 @@ export const GUNS: Record<string, GunDef> = {
     tier: "uncommon",
     caliber: "ammo45",
     fire: "semi",
-    // KEPT AS SHIPPED (weapons.ts CRITS/RELOAD notes): 8 x 12 dmg, 0.2 s, 1.2 s reload; pen 1 and crit 1.3 are its heavy-.45 trait
+    // KEPT AS SHIPPED (weapons.ts CRITS/RELOAD notes): 8 x 12 dmg, 0.2 s, 1.2 s reload; pen 1 and crit 1.3 are its
+    // heavy-.45 trait
     damage: 12,
     interval: 0.2,
     mag: 8,
@@ -470,7 +473,8 @@ export const GUNS: Record<string, GunDef> = {
     tier: "rare",
     caliber: "ammo45",
     fire: "semi",
-    // strong end: dmg 15 (p90), mag 13 (median), reload 1.0 (p10), range 19 (p90), crit 1.4 (max); trait: the tightest cone
+    // strong end: dmg 15 (p90), mag 13 (median), reload 1.0 (p10), range 19 (p90), crit 1.4 (max); trait: the tightest
+    // cone
     damage: 15,
     interval: 0.15,
     mag: 13,
@@ -499,7 +503,7 @@ export const GUNS: Record<string, GunDef> = {
       "A gold-plated executive pistol. Every shot lands where you meant it, which is the whole point of having money.",
   }),
 
-  // ---------------------------------------------------------------- SMGs (.45, Duckov's SMG/pistol caliber family). Band: dmg 8.5/10.5/12.5,
+  // ------------------------------------------ SMGs (.45, Duckov's SMG/pistol caliber family). Band: dmg 8.5/10.5/12.5,
   // shots/s 12/15/18.65, mag 20/30/31, reload 2.18/2.3/3.15, range 19.3/20.8/22.1, crit 1.1/1.2/1.38, move 0.95
   peel_sprayer: gun({
     id: "peel_sprayer",
@@ -533,7 +537,8 @@ export const GUNS: Record<string, GunDef> = {
     tier: "uncommon",
     caliber: "ammo45",
     fire: "auto",
-    // medians: dmg 10.5 -> 10 (integer), 15 /s, 30 rounds, range 20.8, crit 1.2; trait: quickest hands (ADS 0.35 p10, reload 2.18 p10)
+    // medians: dmg 10.5 -> 10 (integer), 15 /s, 30 rounds, range 20.8, crit 1.2; trait: quickest hands (ADS 0.35 p10,
+    // reload 2.18 p10)
     damage: 10,
     interval: 1 / 15,
     mag: 30,
@@ -558,7 +563,8 @@ export const GUNS: Record<string, GunDef> = {
     caliber: "ammo45",
     fire: "auto",
     suppressed: true,
-    // strong end: dmg 12.5 -> 12, crit 1.38, p10 scatter/recoil; integral can = the Hush Can's numbers (sound -75%, range and bullet speed -10%)
+    // strong end: dmg 12.5 -> 12, crit 1.38, p10 scatter/recoil; integral can = the Hush Can's numbers (sound -75%,
+    // range and bullet speed -10%)
     damage: 12,
     interval: 1 / 14,
     mag: 30,
@@ -586,8 +592,9 @@ export const GUNS: Record<string, GunDef> = {
     blurb: "A long, quiet SMG with the suppressor built into the barrel. Guards two huts over never hear a thing.",
   }),
 
-  // ---------------------------------------------------------------- assault rifles (rifle rounds). Band: dmg 12.9/16/22, shots/s 10/12.5/14.6,
-  // mag 20/30/87, reload 2.32/2.9/5.14, range 23.8/26.5/30.7, crit 1.29/1.45/1.65, move 0.78/0.85/0.852, ADS 0.45/0.6/0.81 s
+  // ---------------------------------------- assault rifles (rifle rounds). Band: dmg 12.9/16/22, shots/s 10/12.5/14.6,
+  // mag 20/30/87, reload 2.32/2.9/5.14, range 23.8/26.5/30.7, crit 1.29/1.45/1.65, move 0.78/0.85/0.852, ADS
+  // 0.45/0.6/0.81 s
   bootleg_rifle: gun({
     id: "bootleg_rifle",
     name: "Bootleg Rifle",
@@ -660,8 +667,8 @@ export const GUNS: Record<string, GunDef> = {
     fire: "burst",
     burst: 3,
     burstGap: 0.22,
-    // strong end: dmg 20, crit 1.65, range 30.7, p10 scatter and recoil, a built-in lean (ADSAimDistanceFactor p90 1.46);
-    // trait: 3-round bursts (Duckov BurstCount 3, stat#110889) at 14.6 /s inside the burst
+    // strong end: dmg 20, crit 1.65, range 30.7, p10 scatter and recoil, a built-in lean (ADSAimDistanceFactor p90
+    // 1.46); trait: 3-round bursts (Duckov BurstCount 3, stat#110889) at 14.6 /s inside the burst
     damage: 20,
     interval: 1 / 14.6,
     mag: 30,
@@ -690,7 +697,7 @@ export const GUNS: Record<string, GunDef> = {
     blurb: "Everyone gets three words in, then it's settled. A precise burst rifle with a long view down the barrel.",
   }),
 
-  // ---------------------------------------------------------------- shotguns (shells, 5 pellets). Band: shot dmg 5/47/60.4, shots/s 2.2/4.8/5.2,
+  // -------------------------------------- shotguns (shells, 5 pellets). Band: shot dmg 5/47/60.4, shots/s 2.2/4.8/5.2,
   // mag 2/8/12.4, reload 0.4/1.5/2 (single-round guns 0.25-0.4 per round), range 14.2/16.5/17.5, crit 1.1, move 1
   pipe_dream: gun({
     id: "pipe_dream",
@@ -729,8 +736,9 @@ export const GUNS: Record<string, GunDef> = {
     tier: "uncommon",
     caliber: "ammo_shell",
     fire: "bolt",
-    // median budget 47 -> 45 (9 a pellet), 8-shell tube loaded one at a time (0.4 s, the single-round median), median cone;
-    // trait: pump action, so it cycles at 2 /s (deviation: the class median 4.8 /s is a semi rate; a pump reads as a pump)
+    // median budget 47 -> 45 (9 a pellet), 8-shell tube loaded one at a time (0.4 s, the single-round median), median
+    // cone; trait: pump action, so it cycles at 2 /s (deviation: the class median 4.8 /s is a semi rate; a pump reads
+    // as a pump)
     damage: 45,
     pellets: 5,
     interval: 0.5,
@@ -757,8 +765,8 @@ export const GUNS: Record<string, GunDef> = {
     tier: "epic",
     caliber: "ammo_shell",
     fire: "semi",
-    // strong end: budget 60 (12 a pellet), 5-shell box (Duckov's semi box shotguns, stat#110900) with a full 1.5 s reload,
-    // 3.6 /s (stat#110954), range 17.5, tighter p10 hip cone; trait: semi-auto follow-ups
+    // strong end: budget 60 (12 a pellet), 5-shell box (Duckov's semi box shotguns, stat#110900) with a full 1.5 s
+    // reload, 3.6 /s (stat#110954), range 17.5, tighter p10 hip cone; trait: semi-auto follow-ups
     damage: 60,
     pellets: 5,
     interval: 1 / 3.6,
@@ -778,8 +786,9 @@ export const GUNS: Record<string, GunDef> = {
     blurb: "Five shells in a box magazine and a trigger that keeps up with you. Nobody passes this audit.",
   }),
 
-  // ---------------------------------------------------------------- snipers (sniper rounds). Band: dmg 19.7/22/28.2, shots/s 0.5/0.8/2.24,
-  // mag 4/5/10.4, reload 0.9/3.2/3.6, range 31.2/34.1/37.1, crit 2.06/2.55/3.64, pen 1, move 0.72, ADS 0.5/0.75/0.8, lead 1.35/1.54/2.1
+  // -------------------------------------------- snipers (sniper rounds). Band: dmg 19.7/22/28.2, shots/s 0.5/0.8/2.24,
+  // mag 4/5/10.4, reload 0.9/3.2/3.6, range 31.2/34.1/37.1, crit 2.06/2.55/3.64, pen 1, move 0.72, ADS 0.5/0.75/0.8,
+  // lead 1.35/1.54/2.1
   bean_counter: gun({
     id: "bean_counter",
     name: "Bean Counter",
@@ -787,7 +796,8 @@ export const GUNS: Record<string, GunDef> = {
     tier: "rare",
     caliber: "ammo_sniper",
     fire: "bolt",
-    // the medians: 22 dmg, 0.8 /s, 5 rounds, 3.2 s, crit 2.55, lead 1.54; trait: the steady one (quickest aim 0.5 s, p10)
+    // the medians: 22 dmg, 0.8 /s, 5 rounds, 3.2 s, crit 2.55, lead 1.54; trait: the steady one (quickest aim 0.5 s,
+    // p10)
     damage: 22,
     interval: 1.25,
     mag: 5,
@@ -812,8 +822,8 @@ export const GUNS: Record<string, GunDef> = {
     tier: "epic",
     caliber: "ammo_sniper",
     fire: "bolt",
-    // strong end: dmg 28, crit 3.3 (stat#110896), range 37.1, speed p90, 10 rounds (p90), lead 2.1 (p90) and a narrower FOV;
-    // trait: the longest look on the island, slowest to raise (0.8 s, p90)
+    // strong end: dmg 28, crit 3.3 (stat#110896), range 37.1, speed p90, 10 rounds (p90), lead 2.1 (p90) and a narrower
+    // FOV; trait: the longest look on the island, slowest to raise (0.8 s, p90)
     damage: 28,
     interval: 1.25,
     mag: 10,
@@ -832,7 +842,7 @@ export const GUNS: Record<string, GunDef> = {
     blurb: "A long bolt rifle with a brass telescope. It settles accounts from the far side of the map.",
   }),
 
-  // ---------------------------------------------------------------- the LMG (rifle rounds). Built from Duckov's belt-fed rifles (stat#110913
+  // ------------------------------------------ the LMG (rifle rounds). Built from Duckov's belt-fed rifles (stat#110913
   // 75 rds, 5.7 s, 18 dmg, 11 /s, move 0.78; stat#110916 135 rds, 5.8 s, 16 dmg, 12.5 /s)
   hostile_takeover: gun({
     id: "hostile_takeover",

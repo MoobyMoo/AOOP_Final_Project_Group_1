@@ -78,7 +78,8 @@ export const NOTES: NoteDef[] = [
     where: "the barn's parts bins",
     text: 'To all staff. Security prototype R-1 was shipped to the plantation barn by mistake. Do not open its panel. Do not feed it bananas. Do not say "audit" near it. If it starts counting, leave the barn. The Warden. P.S. Who ordered forty robots?',
   },
-  // a hint at the later acts' twist (LORE.md "The tech boom and the twist"): intriguing, gives nothing away, gates nothing
+  // a hint at the later acts' twist (LORE.md "The tech boom and the twist"): intriguing, gives nothing away, gates
+  // nothing
   {
     id: "note_courier_slip",
     title: "Mainland Courier Slip",
@@ -223,9 +224,9 @@ export const STORY_ITEMS: Record<string, ItemDef> = {
       },
     ]),
   ),
-  // quest items: kind "key" keeps them safe from the Fence and in the cheek pouch. Tiers (loot/tiers.ts, Duckov quality):
-  // notes are paper worth a banana, Petty (q1); the two quest items Premium (q3: blue, a 1 s reveal, never slowed down);
-  // the carving is a trophy, Boardroom (q5)
+  // quest items: kind "key" keeps them safe from the Fence and in the cheek pouch. Tiers (loot/tiers.ts, Duckov
+  // quality): notes are paper worth a banana, Petty (q1); the two quest items Premium (q3: blue, a 1 s reveal, never
+  // slowed down); the carving is a trophy, Boardroom (q5)
   road_map: {
     id: "road_map",
     name: "Foreman's Road Map",

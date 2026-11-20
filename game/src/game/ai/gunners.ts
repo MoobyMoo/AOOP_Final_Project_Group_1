@@ -255,7 +255,8 @@ export function stepGunner(enemy: Enemy, dt: number, navigation: Navigation) {
       const damage = gun.damage * preset.damage * gunnerHooks.damageScale(enemy);
       const yaws = shotYaws(gun, preset, brain.yaw, target.id === 0 && G.sprinting, G.rng);
       fireGun({ team: "enemy", owner: enemy, from }, { ...gun, damage }, { yaws });
-      gunShot(gun.sound, 1, acousticAt(enemy.p)); // placed, filtered with distance, its interior tail indoors (combat/acoustics.ts)
+      // placed, filtered with distance, its interior tail indoors (combat/acoustics.ts)
+      gunShot(gun.sound, 1, acousticAt(enemy.p));
       G.factionLog.shots[brain.faction]++;
       makeNoise(enemy.p, gun.noise, "shot", enemy);
       enemy.t = Math.max(gun.interval, gun.fire === "auto" || gun.fire === "burst" ? 0.12 : 0.35);

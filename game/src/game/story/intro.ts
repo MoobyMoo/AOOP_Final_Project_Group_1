@@ -165,8 +165,8 @@ export function playIntro(done: () => void) {
     removeEventListener("keydown", onKey, true);
     el.removeEventListener("pointerdown", onClick);
     blk.classList.add("on");
-    // the shots without the hero hid his rig; skipping on one of them (the ferry) left him invisible in the vault and the
-    // first raid (G1.5 council v15b: "the hero lost behind the crate" was this)
+    // the shots without the hero hid his rig; skipping on one of them (the ferry) left him invisible in the vault and
+    // the first raid (G1.5 council v15b: "the hero lost behind the crate" was this)
     setTimeout(() => {
       el.remove();
       restoreFog();

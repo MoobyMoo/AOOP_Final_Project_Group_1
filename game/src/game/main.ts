@@ -1,5 +1,6 @@
 // Bananaville G1 entry. Scene flow: creator (first launch) → bunker → raid → bunker (summary). Fixed-step sim (1/60),
-// render per frame. ?bot=1 lets the pacing bot play; ?ts=N speeds time up; ?fresh=1 starts a new save; ?raid=1 skips home.
+// render per frame. ?bot=1 lets the pacing bot play; ?ts=N speeds time up; ?fresh=1 starts a new save; ?raid=1 skips
+// home.
 import { preloadBuild } from "./world/kit_build";
 import "@fontsource/lilita-one";
 import "@fontsource/nunito/700.css";
@@ -102,8 +103,9 @@ if (QS.has("fresh")) localStorage.removeItem("bv_g1");
 G.save = load();
 G.bot = QS.has("bot");
 G.intent = G.input.read(0);
-// test only (tools/botrun.mjs sanity runs): a fresh bot save starts with this gun in gun 1 and 90 rounds of its caliber,
-// the Kingpin in gun 2, so the bot fires, reloads and switches a new gun from its first raid. Home-side, before any raid
+// test only (tools/botrun.mjs sanity runs): a fresh bot save starts with this gun in gun 1 and 90 rounds of its
+// caliber, the Kingpin in gun 2, so the bot fires, reloads and switches a new gun from its first raid. Home-side,
+// before any raid
 {
   const id = QS.get("botgun"),
     def = id ? GUNS[id] : undefined;
@@ -138,25 +140,30 @@ initSettings({
   quit: () => quitRaid(),
 });
 
-// world + rig up front (the map snapshot needs the raid scene built); the gun model is a GLB, loaded before anything asks for it
+// world + rig up front (the map snapshot needs the raid scene built); the gun model is a GLB, loaded before anything
+// asks for it
 await preloadGunModels(); // the Kingpin's GLB, every gun's GLB that has landed, placeholders for the rest
 arsenalHooks.createView = createGunView;
 arsenalHooks.changed = () => hud.ammo();
 groundHooks.gunModel = gunPickupModel;
-await preloadBuild().catch((e) => console.warn("build kit missing, bunker uses the blockout", e)); // structures kit (bunker room, raid structures)
+// structures kit (bunker room, raid structures)
+await preloadBuild().catch((e) => console.warn("build kit missing, bunker uses the blockout", e));
 await preloadCharacters(); // character GLBs (rig v2): createRig() is synchronous once this resolves
-await Promise.all([preloadNature(), preloadHouse(), preloadGroundItems(), preloadFauna()]); // nature + building kits (the structures kit is loaded above): the raid world builds from them
+// nature + building kits (the structures kit is loaded above): the raid world builds from them
+await Promise.all([preloadNature(), preloadHouse(), preloadGroundItems(), preloadFauna()]);
 buildRaidWorld();
 G.stage.setScene(raidScene);
 buildMapShots(raidScene);
-if (QS.has("dev")) (window as unknown as { __ui: unknown }).__ui = await import("./ui/devhooks"); // UI captures and tools/uitest.mjs
+// UI captures and tools/uitest.mjs
+if (QS.has("dev")) (window as unknown as { __ui: unknown }).__ui = await import("./ui/devhooks");
 if (QS.has("tune")) (await import("./ui/tunepanel")).openTunePanel();
 if (QS.has("dev"))
   (window as unknown as { __story: unknown }).__story = {
     portrait: (await import("./story/portrait")).portrait,
     quests: await import("./core/quests"),
   }; // story captures and tests // live tuning panel (core/tune.ts)
-if (QS.has("glitch")) (window as unknown as { __glitch: unknown }).__glitch = await import("./dev/glitch"); // the glitch hunt (tools/glitchcheck.mjs)
+// the glitch hunt (tools/glitchcheck.mjs)
+if (QS.has("glitch")) (window as unknown as { __glitch: unknown }).__glitch = await import("./dev/glitch");
 G.rig = createRig("monkey", G.save.look);
 G.gun = createKingpin();
 G.fx = createGunFx(raidScene);
@@ -304,7 +311,8 @@ function frame() {
         reload: false,
         roll: false,
       }); // the loot screen takes the mouse and R (sort)
-    if (hud.swallowInteract() && G.scene === "raid") Object.assign(G.intent, { interact: false, interactHeld: false }); // E closes an open container; don't reopen it
+    // E closes an open container; don't reopen it
+    if (hud.swallowInteract() && G.scene === "raid") Object.assign(G.intent, { interact: false, interactHeld: false });
     if (G.intent.mini && G.scene === "raid") toggleMinimap();
     hud.actions(G.intent); // quick slots 3-8 and Cancel (ui/hud.ts)
     if (G.intent.esc && mapOpen()) toggleMap();
@@ -452,7 +460,8 @@ function devHead(e: Enemy) {
 }
 
 /** the arrival plays once per save: after the creator on a new save (story/intro.ts); ?intro replays it for captures */
-/** a new player: the arrival, then Uncle Barney's tutorial starts in the vault (story/tutorial.ts). ?notutorial skips it */
+/** a new player: the arrival, then Uncle Barney's tutorial starts in the vault (story/tutorial.ts). ?notutorial skips
+ *  it */
 const home = () => {
   if (!G.bot && !QS.has("notutorial")) beginTutorial();
   goHome();

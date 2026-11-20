@@ -17,7 +17,8 @@ function indoors(x: number, z: number) {
   for (const h of houses) if (insideHouse(h, v, 0.1)) return true;
   return false;
 }
-/** distance, screen pan (-0.85..0.85) and indoor flag of a sound at p; own = the player's own gun (it keeps the suppressor) */
+/** distance, screen pan (-0.85..0.85) and indoor flag of a sound at p; own = the player's own gun (it keeps the
+ *  suppressor) */
 export function acousticAt(p: { x: number; y?: number; z: number }, own = false): Acoustic {
   const dist = Math.hypot(p.x - G.pp.x, p.z - G.pp.z);
   v.set(p.x, p.y ?? G.pp.y + 1, p.z).project(G.stage.camera);

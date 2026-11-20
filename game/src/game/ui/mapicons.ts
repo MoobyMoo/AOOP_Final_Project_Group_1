@@ -87,8 +87,8 @@ export const TIPS: Record<MarkKind | "me", [string, string]> = {
 
 // ---------------------------------------------------------------- the player's map markers (Duckov: a row of icons and
 // a row of colour swatches, right-click the map to place or remove one; markers show on the map only, never in the
-// world). Twelve glyphs, all ours: Bananaville things (a banana, the briefcase, a crate, a skull in a bowler...).
-// Each is a 24 u body in currentColor: white in the bar, the marker's colour on the map (an ink drop shadow outlines it).
+// world). Twelve glyphs, all ours: Bananaville things (a banana, the briefcase, a crate, a skull in a bowler...). Each
+// is a 24 u body in currentColor: white in the bar, the marker's colour on the map (an ink drop shadow outlines it).
 const P = (d: string) => `<path fill-rule="evenodd" d="${d}" fill="currentColor"/>`;
 export const PIN_GLYPHS: [string, string][] = [
   [

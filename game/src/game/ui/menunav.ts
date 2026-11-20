@@ -1,6 +1,7 @@
 // The controller on every menu screen that is not the pause screen (ui/settings.ts has its own): the Tab and loot
-// screen (ui/lootview.ts lootPad), the raid's Jobs and Notes pages, the map, and any panel on #ui (the vault's dialogue,
-// job log and payout slip, the Keeper's dialogue, the vault's stations). Called once per sim step from main.ts.
+// screen (ui/lootview.ts lootPad), the raid's Jobs and Notes pages, the map, and any panel on #ui (the vault's
+// dialogue, job log and payout slip, the Keeper's dialogue, the vault's stations). Called once per sim step from
+// main.ts.
 //   d-pad / left stick  focus moves by direction (ui/spatialnav.ts)
 //   A                   presses the focused button, opens a disclosure, or advances the dialogue
 //   Y                   skips the dialogue to its last page
@@ -13,7 +14,8 @@ import { closePage, menuBarOpen, menuPageOpen, menuStep } from "./menubar";
 import { mapOpen, toggleMap } from "./mapview";
 import { nearestInDirection, type Dir } from "./spatialnav";
 
-/** how B closes a screen, by the selector of its root (story/vault.ts: the vault's panels; story/raid.ts: the Keeper) */
+/** how B closes a screen, by the selector of its root (story/vault.ts: the vault's panels; story/raid.ts: the
+ *  Keeper) */
 const closers: { sel: string; close: () => void }[] = [];
 export function registerPadClose(sel: string, close: () => void) {
   closers.push({ sel, close });

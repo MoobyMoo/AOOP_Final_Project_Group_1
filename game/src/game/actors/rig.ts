@@ -55,7 +55,8 @@ import { CLIP_INFO } from "./clipinfo";
 /** actions the rigs can play beyond the contract's RigAction (report: contracts.ts lacks these) */
 export type RigActionX = RigAction | "use" | "cheer";
 export { CLIP_INFO };
-/** metres one cycle of each gait covers with planted feet (from tools/blender/monkey_anim.py GAIT_LEN / build_gorilla.py) */
+/** metres one cycle of each gait covers with planted feet (from tools/blender/monkey_anim.py GAIT_LEN /
+ *  build_gorilla.py) */
 const GAIT_LEN = { walk: 0.8, run: 2.2, runBack: 1.636, strafe: 1.0, gorillaWalk: 1.7 };
 
 const FPS = 30,
@@ -626,7 +627,9 @@ abstract class CharRig implements Rig {
     this.prevFlash = s.flash;
   }
   protected flash(v: number) {
-    const e = v > 0 ? Math.min(1, v) * 0.3 : 0; // 0.85 then 0.45 still read near-white on the brute (F1); 0.85 blew out into a flat cream blob through bloom (G1 council bug 4); keep form shading
+    // 0.85 then 0.45 still read near-white on the brute (F1); 0.85 blew out into a flat cream blob through bloom (G1
+    // council bug 4); keep form shading
+    const e = v > 0 ? Math.min(1, v) * 0.3 : 0;
     this.mat.emissiveIntensity = e;
     for (const k in this.gm) {
       this.gm[k].matte.emissiveIntensity = e;
@@ -1100,7 +1103,8 @@ class MonkeyRig extends CharRig {
     this.longK = snap ? (long ? 1 : 0) : this.longK + ((long ? 1 : 0) - this.longK) * (1 - Math.exp(-dt * 14));
     if (this.longK > 0.002 && s.hold)
       this.longHold(s, act === "reload" ? clamp(s.actionT, 0, 1) : -1, this.longK * free);
-    // recoil: fast out, slower recover (Duckov: back 20/s, recover 8/s); moves the gun socket, a little of it reaches the chest
+    // recoil: fast out, slower recover (Duckov: back 20/s, recover 8/s); moves the gun socket, a little of it reaches
+    // the chest
     const hr = this.sockets.handR,
       ft = act === "fire" ? s.actionT * CLIP_INFO.fire.dur : -1,
       T = RIG_TUNE,
@@ -1192,7 +1196,8 @@ class MonkeyRig extends CharRig {
     );
   }
   /** two-bone IK in world space: turns `upper` and `fore` so that `tip` (the hand socket, rigid with the forearm here)
-   *  reaches `target` (clamped to the reach), the elbow bending toward `pole`. Weight w blends from the animated pose. */
+   *  reaches `target` (clamped to the reach), the elbow bending toward `pole`. Weight w blends from the animated
+   *  pose. */
   private ik(
     upper: THREE.Bone,
     fore: THREE.Bone,
@@ -1307,8 +1312,8 @@ class GorillaRig extends CharRig {
     this.neckB = this.bone("neck");
     this.setParts(boss ? ["body", "face", "vest", "sleepmask", "chain"] : ["body", "face"]);
   }
-  /** the Plantation boss (Fable's boss_plates; the boss_helmet stays off so the bare head reads as the crit target, and the
-   *  plates are the 30% body mitigation in ai/boss.ts, not extra armor) */
+  /** the Plantation boss (Fable's boss_plates; the boss_helmet stays off so the bare head reads as the crit target, and
+   *  the plates are the 30% body mitigation in ai/boss.ts, not extra armor) */
   dressBoss() {
     const size = 1.35;
     this.scale = size;
@@ -1383,8 +1388,8 @@ class GorillaRig extends CharRig {
 
 export function createRig(plan: "monkey", look: MonkeyLook): Rig;
 export function createRig(plan: "monkey" | "gorilla", style: EnemyStyle, gear?: Gear): Rig;
-/** gear (monkey enemies only) overrides the loot gear the enemy would wear by default, enemyGear(style.seed, style.kind).
- *  Same as calling rig.setGear(gear) afterwards: null slots keep the kind's own props. */
+/** gear (monkey enemies only) overrides the loot gear the enemy would wear by default, enemyGear(style.seed,
+ *  style.kind). Same as calling rig.setGear(gear) afterwards: null slots keep the kind's own props. */
 export function createRig(plan: "monkey" | "gorilla", style: MonkeyLook | EnemyStyle, gear?: Gear): Rig {
   const gorilla = "kind" in style && (style.kind === "brute" || style.kind === "sleeper"),
     model = gorilla ? MODELS.gorilla : MODELS.monkey;

@@ -4,17 +4,17 @@
 // preloadGunModels() once at boot (it also loads the Kingpin); createGunView(id) and gunPickupModel(id) are synchronous
 // after it. Before the preload, or with no file, a gun shows its placeholder.
 //
-// GLB LAYOUT (Fable's guns kit, tools/blender/guns/manifest.json): `<gunId>` > `body` > nodes; `frame` is the fixed part.
-// Grip at the origin, bore along +z, ejection on +x. Points `muzzle_flash` (the muzzle) and `eject`; empties
+// GLB LAYOUT (Fable's guns kit, tools/blender/guns/manifest.json): `<gunId>` > `body` > nodes; `frame` is the fixed
+// part. Grip at the origin, bore along +z, ejection on +x. Points `muzzle_flash` (the muzzle) and `eject`; empties
 // socket_sight / socket_muzzle / socket_mag / socket_rail (laser) / socket_grip / socket_stock with extras.rides naming
 // the part each moves with. The root's extras say what moves and how: `moving` (slide, bolt, fore_end, hammer,
 // bolt_handle) runs back `travel` u along -z, or turns `swing` deg about +x (the revolver hammer), or for a bolt action
 // lifts `boltLift` deg about +z on its pivot (the node origin) then runs back; `mag` names the magazine node (mag,
 // box_mag, or a loading point: cylinder, shells, tube, which bob on reload and show no mag attachment); `builtinSight`
 // hides while a sight is fitted. No clips: the motion is procedural from {fireT, reloadT}. The Kingpin-era names
-// (`slide`/`bolt`, `mag`, `muzzle`, rides "slide"/"mag") still work. The bipod stays folded.
-// HOLD: every non-pistol is two-handed; `support` (the off hand) sits on socket_grip, else on the pump fore-end (riding
-// it), else under the handguard 60% of the way to the muzzle; `stockReach` = how far the frame reaches behind the grip.
+// (`slide`/`bolt`, `mag`, `muzzle`, rides "slide"/"mag") still work. The bipod stays folded. HOLD: every non-pistol is
+// two-handed; `support` (the off hand) sits on socket_grip, else on the pump fore-end (riding it), else under the
+// handguard 60% of the way to the muzzle; `stockReach` = how far the frame reaches behind the grip.
 //
 // PLACEHOLDERS: chunky per-class silhouettes from a few rounded boxes and cylinders, vertex coloured and merged into
 // three meshes (static body, slide/bolt, magazine): <= 3 draw calls, cached per id. Dark gunmetal and wood like the
@@ -171,7 +171,8 @@ class Kit {
     g.translate(x, y, z);
     this.parts[part].push(paint(g, hex));
   }
-  /** a named socket, only for a slot the gun has (rx: turned about x like the part under it, e.g. a curved mag's foot) */
+  /** a named socket, only for a slot the gun has (rx: turned about x like the part under it, e.g. a curved mag's
+   *  foot) */
   socket(slot: AttSlot, x: number, y: number, z: number, rides: Part = BODY, rx = 0) {
     if (this.def.slots.includes(slot)) this.sockets.push({ slot, p: new THREE.Vector3(x, y, z), rides, rx });
   }
@@ -632,7 +633,8 @@ function prepGlb(id: string, scene: THREE.Object3D): GlbAsset {
     const u = o.userData as GlbExtras & { gunId?: string };
     if (!ex.moving && (u.gunId || u.moving)) ex = u;
   });
-  // sockets move under the part they ride (extras.rides names it: slide, fore_end, mag, cylinder, shells, tube, box_mag)
+  // sockets move under the part they ride (extras.rides names it: slide, fore_end, mag, cylinder, shells, tube,
+  // box_mag)
   scene.updateMatrixWorld(true);
   for (const name of Object.values(SOCKET_OF)) {
     const o = scene.getObjectByName(name);
@@ -693,12 +695,14 @@ async function loadGlb(id: string): Promise<THREE.Object3D | null> {
   let buf: ArrayBuffer;
   try {
     const res = await fetch(url);
-    if (!res.ok || (res.headers.get("content-type") ?? "").includes("text/html")) return null; // 404, or a dev server's SPA fallback page
+    // 404, or a dev server's SPA fallback page
+    if (!res.ok || (res.headers.get("content-type") ?? "").includes("text/html")) return null;
     buf = await res.arrayBuffer();
   } catch {
     return null;
   }
-  if (buf.byteLength < 12 || new DataView(buf).getUint32(0, true) !== 0x46546c67) return null; // not a binary glTF ("glTF")
+  // not a binary glTF ("glTF")
+  if (buf.byteLength < 12 || new DataView(buf).getUint32(0, true) !== 0x46546c67) return null;
   try {
     return (await new GLTFLoader().parseAsync(buf, url.slice(0, url.lastIndexOf("/") + 1))).scene;
   } catch (e) {
@@ -915,7 +919,8 @@ function makeView(id: string, B: Built): GunView {
   const shown: Partial<Record<AttSlot, string | null>> = {};
   const laser = new THREE.Object3D();
   laser.name = "laserEmit";
-  let magPalette: THREE.Material | null = null; // the Kingpin palette, fading with this gun's magazine (a mag attachment)
+  // the Kingpin palette, fading with this gun's magazine (a mag attachment)
+  let magPalette: THREE.Material | null = null;
   const view: GunView = {
     root: B.root,
     muzzle,

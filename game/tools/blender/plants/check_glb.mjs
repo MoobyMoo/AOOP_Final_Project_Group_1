@@ -10,8 +10,8 @@
 //               them. The leaf turned to -1.9 rad swings out into the room and nothing of it goes back into the wall;
 //               four rows of three crates fit the recess behind the shut leaf.
 // story.glb     story_brass_plate (the plate's centre 0.6 up), story_paperweight, landmark_ferris (18 m, point `top`),
-//               landmark_billboard (6 x 3, billboard_label).
-// factions.glb  npc_robot_r1 has the point tape_slot on its chest (within 5 cm of the body) and stays under 3,000 triangles; cont_alien_pod has
+//               landmark_billboard (6 x 3, billboard_label). factions.glb  npc_robot_r1 has the point tape_slot on its
+//               chest (within 5 cm of the body) and stays under 3,000 triangles; cont_alien_pod has
 //               the point voucher_slot inside it; prop_tape_strip (tape_label) hangs down from its origin;
 //               prop_voucher is a 0.15 x 0.10 card.
 // Every `*_label` is one quad with UVs laid out for a canvas: u runs to the reader's right, v up the text, and the quad
@@ -47,7 +47,8 @@ const tris = (o) => {
 };
 const box = (o) => new THREE.Box3().setFromObject(o);
 const r3 = (v) => v.toArray().map((x) => +x.toFixed(3));
-const MATS = new Set(["matte", "gloss", "glass", "emissive", "r1_eye", "pod_glow"]); // the kits' materials (the last two are the factions kit's own glows)
+// the kits' materials (the last two are the factions kit's own glows)
+const MATS = new Set(["matte", "gloss", "glass", "emissive", "r1_eye", "pod_glow"]);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 /** an asset's root, its parts by part name (direct children) and its points */
@@ -171,7 +172,8 @@ const Z = V(0, 0, 1),
         fail(`wall_coat_hooks: tag_${i} has no child tag_${i}_label`);
         continue;
       }
-      label(a, `tag_${i}_label`, Z, tiltUp(lab), 0.14, i < 4 ? 0.066 : 0.05); // a tag hangs a few degrees off plumb: its text stands along the tag
+      // a tag hangs a few degrees off plumb: its text stands along the tag
+      label(a, `tag_${i}_label`, Z, tiltUp(lab), 0.14, i < 4 ? 0.066 : 0.05);
       if (!near(a.part[`hook_${i}`].position.y, 1.75))
         fail(`wall_coat_hooks: hook_${i} is ${a.part[`hook_${i}`].position.y} up, the rail is at 1.75`);
     }
@@ -240,7 +242,8 @@ const Z = V(0, 0, 1),
     ok(a, t, `${s.join(" x ")} m, label quad ${d?.join(" x ")} on its front`);
   }
 }
-/** which way a label's text stands: its local "up" in the world, snapped to the quad (labels hang or lie a few degrees off) */
+/** which way a label's text stands: its local "up" in the world, snapped to the quad (labels hang or lie a few degrees
+ *  off) */
 function tiltUp(q, hint = V(0, 1, 0)) {
   const uv = q.geometry.attributes.uv,
     pos = q.geometry.attributes.position;

@@ -95,7 +95,8 @@ await G(() => {
   s.money = 400;
   s.econ.lifetime = 1990;
   s.econ.reviewed = 1;
-  s.quests.unlocks.push("fac:ripen"); // the ripening room's blueprint comes from the Grove Keeper's "Slow Fruit" job (G1.5 row 51)
+  // the ripening room's blueprint comes from the Grove Keeper's "Slow Fruit" job (G1.5 row 51)
+  s.quests.unlocks.push("fac:ripen");
   // the Fence's window and Sal's desk (an old layout: they become arrivals already seen) and a Market Board (a build:
   // the HUD's movers come with it, research/look/vault/PROGRESSION.md)
   s.base.items = [

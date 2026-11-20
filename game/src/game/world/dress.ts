@@ -19,7 +19,8 @@ import {
   POOL_Y,
   GROUND_LOOK,
 } from "./terrain";
-/** the ground's desaturation applied to a tuft colour (linear, luminance kept), so tufts match the turf they grow from */
+/** the ground's desaturation applied to a tuft colour (linear, luminance kept), so tufts match the turf they grow
+ *  from */
 const desat = (c: THREE.Color, k: number) => {
   const l = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
   c.setRGB(l + (c.r - l) * k, l + (c.g - l) * k, l + (c.b - l) * k);
@@ -166,8 +167,8 @@ function tallMaterial(id: MatId) {
   } // emissive too: a lantern's flame goes with its lantern (it floated on in the hole, G1.5-12)
   return tallMats[id]!;
 }
-/** the world is a few million triangles of non-indexed vertices: store normals as int8 and colours as uint8
- *  (20 bytes a vertex instead of 36) and drop the CPU copy once the GPU has it. Emissive colours go above 1, so they stay float */
+/** the world is a few million triangles of non-indexed vertices: store normals as int8 and colours as uint8 (20 bytes a
+ *  vertex instead of 36) and drop the CPU copy once the GPU has it. Emissive colours go above 1, so they stay float */
 function lean(g: THREE.BufferGeometry, packColor: boolean) {
   g.computeBoundingSphere();
   g.computeBoundingBox();
@@ -238,7 +239,8 @@ const SOIL: RGB = [0.34, 0.44, 0.38],
   STAIN: RGB = [0.16, 0.2, 0.19];
 /** how far a contact shade reaches past a footprint of half size r: it is darkest on the contact line itself, where
  *  the PCF shadow leaves a lit collar, and fades out over about half a metre */
-// contact shade reach past the footprint: ~1.15-1.35x (G1 council r2: the 2x halos read as dark rings even on the sunlit side)
+// contact shade reach past the footprint: ~1.15-1.35x (G1 council r2: the 2x halos read as dark rings even on the
+// sunlit side)
 const reach = (r: number) => Math.min(0.45, 0.12 + r * 0.12);
 // lean each shade toward where the sun's shadow falls (stage.ts sun azimuth 160 deg: light from -z, shadows toward +z)
 const SH_X = -Math.sin((160 * Math.PI) / 180),
@@ -255,9 +257,9 @@ function shade(x: number, z: number, hx: number, hz: number, yaw: number, pow: n
   z += SH_Z * m * 0.45;
   blob(x, z, { rx, rz, yaw, pow, k, core: Math.min(0.9, Math.min(hx / rx, hz / rz) * 1.04) });
 }
-/** restrained contact (G1.5 council fix round, track C): where the grotto's roots meet the floor and under beach litter,
- *  about 20 percent over a 0.22 u band past the footprint, so it never reads as a halo. Only pieces that get no shade
- *  from a collider or the SOFT list (rocks, crystals and mushrooms already have theirs) */
+/** restrained contact (G1.5 council fix round, track C): where the grotto's roots meet the floor and under beach
+ *  litter, about 20 percent over a 0.22 u band past the footprint, so it never reads as a halo. Only pieces that get no
+ *  shade from a collider or the SOFT list (rocks, crystals and mushrooms already have theirs) */
 const ROOTED: Record<string, [number, number]> = { roots: [0.9, 0.9], shells: [0.5, 0.4], pebbles: [0.6, 0.5] };
 function contact(p: Placed) {
   const s = p.s ?? 1,
@@ -349,7 +351,8 @@ function contact(p: Placed) {
   if (p.k === "well" || p.k === "vat" || p.k === "tractor")
     blob(p.x, p.z, { rx: p.k === "well" ? 2.8 : 3.6, k: 0.6, tint: SOIL, core: 0.5, wob: 0.3 });
 }
-/** the grotto's working floor: trodden soil under its clusters, a dark spill under barrels, scuffed grit round crates */
+/** the grotto's working floor: trodden soil under its clusters, a dark spill under barrels, scuffed grit round
+ *  crates */
 function caveFloor(p: Placed, s: number, yaw: number) {
   if (/^barrel_/.test(p.k)) {
     blob(p.x + 0.25, p.z + 0.2, {
@@ -382,8 +385,8 @@ function decalSurface(x: number, z: number) {
   const t = terrainHeight(x, z),
     g = groundHeight(x, z);
   if (g > t + 0.05) return g + 0.07; // on a pier the decal lies on the deck boards
-  // the drawn terrain, at its highest within half a decal span: a decal triangle is up to ~1 u across and the tiles bend
-  // under it, so lying on the 1 u field let humps poke through and the decal fight them (G1.5-12)
+  // the drawn terrain, at its highest within half a decal span: a decal triangle is up to ~1 u across and the tiles
+  // bend under it, so lying on the 1 u field let humps poke through and the decal fight them (G1.5-12)
   return meshHeightMax(x, z);
 }
 /** wall bases and furniture inside and round the buildings, then merge every decal into its tile */
@@ -486,9 +489,10 @@ const NATURE = new Set<string>();
 /** deck height of the boardwalk sections above their origin: they are sunk by this so the deck sits on the causeway */
 const DECK_Y = 0.1;
 /** kinds built elsewhere (interactive props, buildings) or that have no geometry */
-const SKIP = new Set(["pool", "zip_tower", "zip_end", "vine_door", "ground", "light", "cove_boat"]); // cove_boat: props.ts draws it
+// cove_boat: props.ts draws it
+const SKIP = new Set(["pool", "zip_tower", "zip_end", "vine_door", "ground", "light", "cove_boat"]);
 let pieceSeed = 1;
-// ---------------------------------------------------------------- ground clearance (G1.5-12, Moo's flickering molasses puddle)
+// -------------------------------------------------------- ground clearance (G1.5-12, Moo's flickering molasses puddle)
 // Anything flat that lies on the ground (floor plates, bedrolls, ash beds, crash plates, deck boards, the vat's spill)
 // was laid at the piece origin 0.04 u under the 1 u height field, so its face sat within a centimetre of the drawn
 // terrain, on both sides of it: the two fought, and the low sun's shadow map striped it. Rule: such a face clears the
@@ -522,7 +526,8 @@ function lowFlats(key: string | null, pieces: KitPiece[]) {
         ny = uz * wx - ux * wz,
         nz = ux * wy - uy * wx,
         l = Math.hypot(nx, ny, nz);
-      if (l < 0.006 || ny / l < 0.97 || Math.max(v[1], v[4], v[7]) > 0.2) continue; // up-facing, at least 0.003 m2, low (deck planks sit at 0.16)
+      // up-facing, at least 0.003 m2, low (deck planks sit at 0.16)
+      if (l < 0.006 || ny / l < 0.97 || Math.max(v[1], v[4], v[7]) > 0.2) continue;
       // the corners, and a grid over the face no coarser than 0.3 u, so terrain bumping up under a long plank is caught
       const n = Math.max(1, Math.ceil(Math.max(Math.hypot(ux, uz), Math.hypot(wx, wz)) / 0.3));
       for (let a = 0; a <= n; a++)
@@ -582,7 +587,8 @@ function clearFlatParts(root: THREE.Object3D) {
   });
 }
 /** deck sections overlap their neighbours by a plank or two: each one rises in 4 mm steps until none of its flat faces
- *  (planks at 0.16, stringers at 0.1) lies within 8 mm of a flat face of an overlapping neighbour, so boards never fight */
+ *  (planks at 0.16, stringers at 0.1) lies within 8 mm of a flat face of an overlapping neighbour, so boards never
+ *  fight */
 const decks: { x: number; z: number; r: number; ys: number[] }[] = [];
 let deckSide = 0;
 function deckY(x: number, z: number, r: number, y: number, flats: number[]) {
@@ -612,11 +618,13 @@ function buildOne(scene: THREE.Scene, p: Placed, rng: () => number) {
   contact(p);
   if (NATURE.has(p.k)) {
     const y = o.water !== undefined && p.k === "lily" ? Number(o.water) - 0.03 : undefined;
-    // a pinned variant (o.cv, map/colliders.ts) still draws the rng number the free pick would have, so every later piece keeps its look
+    // a pinned variant (o.cv, map/colliders.ts) still draws the rng number the free pick would have, so every later
+    // piece keeps its look
     if (o.v === undefined && o.cv !== undefined) rng();
     const v = o.v ?? o.cv,
       ps = naturePiece(p.k, rng, s, v !== undefined ? { variant: Number(v) } : {});
-    // leaf litter, shells and lily pads are flat cards: they clear the drawn ground like any floor plate (lilies float on their water)
+    // leaf litter, shells and lily pads are flat cards: they clear the drawn ground like any floor plate (lilies float
+    // on their water)
     const y0 = y ?? groundHeight(p.x, p.z) - 0.04;
     crownOf(ps, p.x, p.z, yaw, y0);
     addPieces(ps, p.x, p.z, yaw, 1, y !== undefined ? y : y0 + clearance(lowFlats(null, ps), p.x, p.z, yaw, 1, y0));
@@ -636,7 +644,8 @@ function buildOne(scene: THREE.Scene, p: Placed, rng: () => number) {
   else if (p.k === "gate") b = K.gate(!!o.open);
   else b = K.buildAssetMeta(p.k) ? K.asset(p.k) : (standIn(p.k) ?? K.asset(p.k)); // a code stand-in until its GLB lands
   let y = o.y !== undefined ? Number(o.y) : groundHeight(p.x, p.z) - (o.deck ? DECK_Y : p.k === "bridge" ? 0.72 : 0.04);
-  // o.tilt [x, z] radians: an authored lean (a collapsed span hanging into the water); o.lift: raised off the ground by this much
+  // o.tilt [x, z] radians: an authored lean (a collapsed span hanging into the water); o.lift: raised off the ground by
+  // this much
   const tilt = Array.isArray(o.tilt)
     ? new THREE.Quaternion().setFromEuler(new THREE.Euler(Number(o.tilt[0]), 0, Number(o.tilt[1])))
     : o.y === undefined && !o.deck
@@ -663,7 +672,8 @@ function buildOne(scene: THREE.Scene, p: Placed, rng: () => number) {
     );
   // collinear deck sections also share their side boards where they overlap: every other one sits 6 mm to the side
   const side = o.deck && p.k !== "boardwalk_ramp" ? (deckSide++ % 2 ? 0.006 : -0.006) : 0;
-  addPieces(b.pieces, p.x + Math.sin(yaw) * side, p.z + Math.cos(yaw) * side, yaw, s, y, tilt); // (a section runs along its local x)
+  // (a section runs along its local x)
+  addPieces(b.pieces, p.x + Math.sin(yaw) * side, p.z + Math.cos(yaw) * side, yaw, s, y, tilt);
   if (b.parts.root.children.length) {
     b.parts.root.position.set(p.x, y, p.z);
     b.parts.root.quaternion.setFromAxisAngle(UP, yaw).premultiply(tilt ?? new THREE.Quaternion());
@@ -688,7 +698,7 @@ export function buildPlaced(
   pieceRec.owner = null;
 }
 
-// ---------------------------------------------------------------- the world edge (rule-dressed: visual only, it stands outside the outline)
+// ------------------------------------------- the world edge (rule-dressed: visual only, it stands outside the outline)
 const N = (type: string, rng: () => number, s: number) => naturePiece(type, rng, s);
 /** dense foliage on the berm, rock under the cliffs, cave rock round the grotto. Camera side (the camera sits
  *  south-south-west) stays low next to the play space, so the edge never hides the hero */
@@ -811,7 +821,7 @@ export function dressEdges(rng: () => number) {
   return n;
 }
 
-// ---------------------------------------------------------------- grass: instanced tufts per chunk, root colour = ground colour, wind + push (L1 shader)
+// ------------------------------ grass: instanced tufts per chunk, root colour = ground colour, wind + push (L1 shader)
 /** noGrass(x, z): true where a floor or a deck covers the ground (building footprints) */
 export function buildGrass(
   scene: THREE.Scene,
@@ -837,12 +847,15 @@ export function buildGrass(
     const rim = t < 0.72,
       dens = fbm(x * 0.1 + 3, z * 0.1),
       patchy = fbm(x * 0.037 + 17, z * 0.037 - 5);
-    if (!rim && dens < 0.44 + (0.5 - patchy) * 0.16) continue; // density varies by patches as well as by clump (G1.5 council, g05)
-    if (rim && rng() > (t < 0.5 ? 0.3 + ((t - 0.5 + SPILL) / SPILL) * 0.5 : 0.92)) continue; // the fringe thins out as it leaves the turf
+    // density varies by patches as well as by clump (G1.5 council, g05)
+    if (!rim && dens < 0.44 + (0.5 - patchy) * 0.16) continue;
+    // the fringe thins out as it leaves the turf
+    if (rim && rng() > (t < 0.5 ? 0.3 + ((t - 0.5 + SPILL) / SPILL) * 0.5 : 0.92)) continue;
     const edgeK = THREE.MathUtils.smoothstep(d, 0.4, 2.2);
     if (rng() > edgeK) continue; // thin out toward the world edge
     if (noGrass(x, z) || groundHeight(x, z) < -0.06) continue; // not on floors, not under water
-    const jit = 0.8 + 0.4 * (Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1); // +-20 percent per tuft (a hash: the rng sequence stays as it was)
+    // +-20 percent per tuft (a hash: the rng sequence stays as it was)
+    const jit = 0.8 + 0.4 * (Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1);
     const size =
       (t < 0.5 ? 0.5 + ((t - 0.5 + SPILL) / SPILL) * 0.35 : rim ? 0.85 + dens * 0.5 : 0.7 + dens * 0.9) * jit;
     const key = `${Math.floor(x / CH)},${Math.floor(z / CH)}`;

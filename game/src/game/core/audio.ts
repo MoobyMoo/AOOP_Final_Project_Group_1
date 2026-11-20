@@ -307,7 +307,8 @@ type Kit = {
   /** mag reload: out at 15 %, in at 65 %, close at 85 % */ out?: GunLayer;
   in?: GunLayer;
   close?: GunLayer;
-  /** round reload: each round, plus open at the start and close when it ends (only when a gun sets them) */ round?: GunLayer;
+  /** round reload: each round, plus open at the start and close when it ends (only when a gun sets them) */
+  round?: GunLayer;
   open?: GunLayer;
 };
 const GUN_KITS: Record<GunSet, Kit> = {
@@ -431,7 +432,8 @@ export function gunShot(sound: GunSound, vol = 1, ac: Acoustic = HERE) {
   const w = WEIGHT[sound.set],
     at = placeAt(ac, ac.own && shotLp ? shotLp : sfxBus!);
   const near = (vol * sound.gain) / (1 + (ac.dist / 12) ** 2); // inverse-square-ish: half at 12 u, a tenth at 36 u
-  const farW = vol * sound.gain * sstep(8, 30, ac.dist) * (1 - 0.6 * sstep(40, 80, ac.dist)); // the distant report takes over
+  // the distant report takes over
+  const farW = vol * sound.gain * sstep(8, 30, ac.dist) * (1 - 0.6 * sstep(40, 80, ac.dist));
   if (near > 0.01) {
     voice(kit.core, core, near, jit(kit.core), 0, at.near);
     const mech = ac.dist < 15 && kit.mech && pickBuf(kit.mech);
@@ -491,10 +493,12 @@ export function gunDry(sound: GunSound) {
   if (buf) voice(k, buf, 1, jit(k), 0, sfxBus!);
 }
 // ---- samples ----
-/** per-kind mix: gain, pitch jitter, voice cap, optional hard length cap. The gains level every kind against the gun: each
- *  is set from the kind's measured punch (loudest 100 ms RMS of its peak-normalised takes) plus a role offset in dB
- *  relative to shotCore, which stays at 0.42 (about -7.5 dB): hit-confirms -1..-3, boss cues +1, gun handling -8..-10,
- *  impacts -9, UI -6..-12, footsteps -16/-17, wildlife -1..-3 (crab -18), guns by class: smg -2, rifle/lmg +1, shotgun +2, sniper +3, zapper -1 (their actions, tails and reloads -4..-10). Re-derive them when takes change (research/audio/QUEUE.md, "Mix"). */
+/** per-kind mix: gain, pitch jitter, voice cap, optional hard length cap. The gains level every kind against the gun:
+ *  each is set from the kind's measured punch (loudest 100 ms RMS of its peak-normalised takes) plus a role offset in
+ *  dB relative to shotCore, which stays at 0.42 (about -7.5 dB): hit-confirms -1..-3, boss cues +1, gun handling
+ *  -8..-10, impacts -9, UI -6..-12, footsteps -16/-17, wildlife -1..-3 (crab -18), guns by class: smg -2, rifle/lmg +1,
+ *  shotgun +2, sniper +3, zapper -1 (their actions, tails and reloads -4..-10). Re-derive them when takes change
+ *  (research/audio/QUEUE.md, "Mix"). */
 type Mix = { g: number; jit?: number; cap?: number; max?: number; climb?: boolean };
 const MIX: Partial<Record<Sfx | GunLayer | StepKind | HumKind, Mix>> = {
   shotCore: { g: 0.42, jit: 0.05, cap: 6, max: 0.9 },
@@ -552,7 +556,8 @@ const MIX: Partial<Record<Sfx | GunLayer | StepKind | HumKind, Mix>> = {
   ui: { g: 0.28, cap: 2, max: 0.25 },
   pop: { g: 0.21, cap: 3, max: 0.4, climb: true },
   nope: { g: 0.41, cap: 1, max: 0.5 },
-  // guns by class (GUN_KITS): cores rotate takes; voice caps let auto fire overlap; gains from measured punch (QUEUE.md "Mix")
+  // guns by class (GUN_KITS): cores rotate takes; voice caps let auto fire overlap; gains from measured punch (QUEUE.md
+  // "Mix")
   smgCore: { g: 0.47, jit: 0.05, cap: 8, max: 0.5 },
   rifleCore: { g: 0.38, jit: 0.04, cap: 6, max: 0.7 },
   shotgunCore: { g: 0.31, jit: 0.03, cap: 3, max: 1.0 },
@@ -597,12 +602,14 @@ const MIX: Partial<Record<Sfx | GunLayer | StepKind | HumKind, Mix>> = {
   tailInHeavy: { g: 0.17, jit: 0.03, cap: 2, max: 1.5 },
   distLight: { g: 0.14, jit: 0.04, cap: 4, max: 1.6 },
   distHeavy: { g: 0.12, jit: 0.04, cap: 4, max: 2.1 },
-  pencilTick: { g: 0.19, jit: 0.04, cap: 1, max: 0.4 }, // the tick: a little above the UI click (role -10 vs ui -12), dry
+  // the tick: a little above the UI click (role -10 vs ui -12), dry
+  pencilTick: { g: 0.19, jit: 0.04, cap: 1, max: 0.4 },
   facRipen: { g: 0.02 },
   facBottler: { g: 0.06 },
   facScrappress: { g: 0.03 },
   facCoupon: { g: 0.04 },
-  // wildlife (ai/fauna.ts): squawk -1 (it gives you away, so it carries), grunt -2 (the charge warning), squeal -3, splash -2, scuttle -18
+  // wildlife (ai/fauna.ts): squawk -1 (it gives you away, so it carries), grunt -2 (the charge warning), squeal -3,
+  // splash -2, scuttle -18
   squawk: { g: 0.38, jit: 0.06, cap: 2, max: 0.8 },
   grunt: { g: 0.36, jit: 0.06, cap: 2, max: 0.8 },
   squeal: { g: 0.18, jit: 0.05, cap: 2, max: 0.7 },
@@ -617,7 +624,8 @@ const MIX: Partial<Record<Sfx | GunLayer | StepKind | HumKind, Mix>> = {
   stepMud: { g: 0.11, jit: 0.1, cap: 2, max: 0.4 },
   stepCave: { g: 0.1, jit: 0.1, cap: 2, max: 0.45 },
 };
-// ---- factory hums (home/bunker.ts): one looping voice per line, faded toward the level the bunker sets each frame ----
+// ---- factory hums (home/bunker.ts): one looping voice per line, faded toward the level the bunker sets each frame
+// ----
 export type HumKind = "facRipen" | "facBottler" | "facScrappress" | "facCoupon";
 const hums: Partial<Record<HumKind, { src: AudioBufferSourceNode; g: GainNode }>> = {};
 /** a factory line's hum at `level` 0..1 (distance falloff and whether it runs; 0 fades it out and stops it) */
@@ -651,7 +659,8 @@ export function stopFactoryHums() {
   }
 }
 type StepKind = "stepDirt" | "stepSand" | "stepGrass" | "stepPlank" | "stepStone" | "stepMud" | "stepCave";
-/** a footstep on the given ground (world/map/types Ground); falls back to the generic step while that surface has no takes */
+/** a footstep on the given ground (world/map/types Ground); falls back to the generic step while that surface has no
+ *  takes */
 export function stepOn(ground: string | undefined, vol = 1) {
   const kind = ("step" + (ground ?? "dirt")[0].toUpperCase() + (ground ?? "dirt").slice(1)) as StepKind;
   if (!ctx || vol <= 0.01 || !BUFS[kind]?.length) {

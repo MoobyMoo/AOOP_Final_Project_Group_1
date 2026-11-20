@@ -219,7 +219,8 @@ const isle = await G(() => {
     pw = get("story_paperweight"),
     board = get("landmark_billboard"),
     ex = window.__g.exits().find((e) => e.id === "hatch");
-  // the wheel is in the world's chunk meshes (their arrays are freed once uploaded): the tallest thing whose bounds reach (90, 126)
+  // the wheel is in the world's chunk meshes (their arrays are freed once uploaded): the tallest thing whose bounds
+  // reach (90, 126)
   let high = 0;
   sc.traverse((o) => {
     const g = o.isMesh && o.geometry;
@@ -441,7 +442,7 @@ await p.waitForTimeout(700);
 }
 await shot("p14-items-ground", 900);
 
-// ---------------------------------------------------------------- the same, close up (captures only: ?pitch= and ?dist= pull the raid camera in)
+// -------------------------------------- the same, close up (captures only: ?pitch= and ?dist= pull the raid camera in)
 if (SHOTS) {
   await raid({ quests: { ...QUESTS, done: [], unlocks: [] } }, "&peace&pitch=30&yaw=-30&dist=8");
   await G(() => window.__g.tp(-9.9, 103.4));
@@ -489,7 +490,8 @@ if (SHOTS) {
   await p.keyboard.press("Escape");
   await aside("alien-pod", 1.4, -0.4);
   await shot("c04-pod-voucher", 900);
-  await raid({ quests: { ...QUESTS, done: [], unlocks: [] } }, "&peace&pitch=36&yaw=-6&dist=27"); // from the side of the hoarding: straight behind it the see-through cuts it away
+  // from the side of the hoarding: straight behind it the see-through cuts it away
+  await raid({ quests: { ...QUESTS, done: [], unlocks: [] } }, "&peace&pitch=36&yaw=-6&dist=27");
   await G(() => window.__g.tp(86.5, 108.2));
   await shot("c06-hoarding", 1200);
 }
@@ -500,7 +502,8 @@ await p.waitForSelector('button[data-go="1"]', { timeout: 120000 });
 await p.waitForTimeout(800);
 await p.click('button[data-go="1"]');
 log(await until(() => !!document.querySelector(".intro3"), null, 5000), "a new save: the arrival plays");
-// the arrival runs on the game's own clock (a slow frame stretches it), so the captures wait on that clock, not the wall's
+// the arrival runs on the game's own clock (a slow frame stretches it), so the captures wait on that clock, not the
+// wall's
 const t0 = await G(() => window.__G.time),
   at = (sec) => until((q) => window.__G.time - q[0] >= q[1], [t0, sec], 20000);
 await at(0.5);

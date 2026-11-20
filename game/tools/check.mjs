@@ -50,8 +50,9 @@ const STATIC = [
 ];
 
 const BASELINE = [
+  // record new findings first (prune refuses to run while any are unrecorded), then drop the fixed ones
+  ["eslint-record", "npx", ["eslint", ".", "--suppress-all", "--pass-on-unpruned-suppressions"]],
   ["eslint-prune", "npx", ["eslint", ".", "--prune-suppressions"]],
-  ["eslint-record", "npx", ["eslint", ".", "--suppress-all"]],
   [
     "cycles-record",
     "npx",

@@ -515,7 +515,8 @@ function playRoll3d(
   );
   const out = el.querySelector<HTMLElement>(".out")!,
     fence = el.querySelector<HTMLElement>(".fence3")!;
-  // the camera's horizontal direction (home/bunker.ts: pitch 55, yaw -30 at rest): the wheel stops with the pocket facing it
+  // the camera's horizontal direction (home/bunker.ts: pitch 55, yaw -30 at rest): the wheel stops with the pocket
+  // facing it
   const yaw = G.stage.cam.yaw,
     wpos = rig.wheel.getWorldPosition(new THREE.Vector3()),
     toward = wpos.clone().add(new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)));
@@ -614,13 +615,15 @@ function playRoll3d(
     },
     () => {
       rolling!.phase = "roll";
-      sfx(game === "coin" ? "coinFlip" : "rouletteSpin"); // the spin take carries the ball's ticks and its drop at 3.0 s
+      // the spin take carries the ball's ticks and its drop at 3.0 s
+      sfx(game === "coin" ? "coinFlip" : "rouletteSpin");
       const t0 = performance.now();
       let landed = false;
       const tick = () => {
         const t = Math.min(roll.duration, (performance.now() - t0) / 1000);
         roll.step(t);
-        if (game === "coin") react(THREE.MathUtils.clamp((rig.coin.position.y - rig.rest.pos.y) / 0.45, 0, 1)); // he watches it go up
+        // he watches it go up
+        if (game === "coin") react(THREE.MathUtils.clamp((rig.coin.position.y - rig.rest.pos.y) / 0.45, 0, 1));
         if (!landed && t >= roll.land) {
           landed = true;
           if (game === "coin") sfx("coinLand");
@@ -633,7 +636,7 @@ function playRoll3d(
   );
 }
 
-// ---------------------------------------------------------------- the roll animation (over the slip; the fallback with no Fence's window)
+// --------------------------------------------- the roll animation (over the slip; the fallback with no Fence's window)
 function overlay(cls: string, html: string) {
   const el = document.createElement("div");
   el.className = `ov3 ${cls}${reduced() ? " rm" : ""}`;
@@ -926,7 +929,8 @@ if (typeof location !== "undefined" && new URLSearchParams(location.search).has(
     winChance,
     LOCKBOXES,
     WAGERS,
-    /** capture aid: hold the counter shot at time t of a coin or wheel roll landing on `side` (no roll, no ledger); null clears */
+    /** capture aid: hold the counter shot at time t of a coin or wheel roll landing on `side` (no roll, no ledger);
+     *  null clears */
     preview: (game: Game | null, side = "heads", t = 0, act: "none" | "wince" | "cheer" = "none", actT = 0) => {
       const rig = host && fenceRig(host.fence());
       if (!rig || !host) return false;

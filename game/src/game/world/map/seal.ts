@@ -1,9 +1,9 @@
-// Sealing a border line (G1.5-13, the demo slice). A rock ridge authored for looks has gaps between its boulders; that was
-// fine while the land behind it was part of the map, not once the ridge is the edge of the demo. This walks a polyline
-// that must be closed, finds every stretch where a monkey (radius 0.45) could stand on the line itself (every path from
-// one side to the other crosses the line somewhere, so a point there with that much clearance is a way through), and
-// returns rocks that plug those stretches. Pure data: it reads the same collider table the grid builds from
-// (colliders.ts), so the lint's exact check (grid.ts exactReach) and this agree.
+// Sealing a border line (G1.5-13, the demo slice). A rock ridge authored for looks has gaps between its boulders; that
+// was fine while the land behind it was part of the map, not once the ridge is the edge of the demo. This walks a
+// polyline that must be closed, finds every stretch where a monkey (radius 0.45) could stand on the line itself (every
+// path from one side to the other crosses the line somewhere, so a point there with that much clearance is a way
+// through), and returns rocks that plug those stretches. Pure data: it reads the same collider table the grid builds
+// from (colliders.ts), so the lint's exact check (grid.ts exactReach) and this agree.
 import type { Placed } from "../../contracts";
 import { collidersFor, pinVariant } from "./colliders";
 import { toWorld, polySigned, type Pt, type PtLike } from "./types";
@@ -75,7 +75,8 @@ function openStretches(list: Placed[], line: Pt[], outline: readonly PtLike[], r
     for (let t = 0; t <= len; t += step) {
       const x = ax + ((bx - ax) * t) / len,
         z = az + ((bz - az) * t) / len;
-      // outside the outline (1 u cells: the walkable edge can sit up to half a cell past the polygon) or against a collider
+      // outside the outline (1 u cells: the walkable edge can sit up to half a cell past the polygon) or against a
+      // collider
       const open = polySigned(outline, x, z) > -1.1 && cols.every((q) => dist(q, x, z) >= rad + 0.04);
       if (open) {
         start ??= [x, z];

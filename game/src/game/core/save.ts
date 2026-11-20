@@ -106,7 +106,8 @@ function look(value: unknown): MonkeyLook {
       style: choice(feet.style, defaults.feet.style, ["round", "shoes"]),
       color: color(feet.color, defaults.feet.color),
     },
-    ...(ext ? { x: ext } : {}), // creator extras (build, jacket, pocket square, extra colour zones, gear tints): look.ts sanitizes them
+    // creator extras (build, jacket, pocket square, extra colour zones, gear tints): look.ts sanitizes them
+    ...(ext ? { x: ext } : {}),
   } as MonkeyLook;
 }
 
@@ -123,7 +124,8 @@ function gear(value: unknown, legacy: boolean): Gear {
 }
 /** G1.5 row 36: the old one-off "extended_mag" item is the magazine attachment now */
 const renamed = (inst: string) => (inst === "extended_mag" ? "att_mag_ext" : inst);
-/** the locker: equipment instances, gun attachment ids and guns off the slots (never the bound Kingpin: it is boundWeapons) */
+/** the locker: equipment instances, gun attachment ids and guns off the slots (never the bound Kingpin: it is
+ *  boundWeapons) */
 const instances = (value: unknown): string[] =>
   Array.isArray(value)
     ? value.flatMap((raw) => {

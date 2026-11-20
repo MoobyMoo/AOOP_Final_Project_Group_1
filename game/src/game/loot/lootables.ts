@@ -3,8 +3,8 @@
 // your satchel) or a knocked-out enemy's body. Each has one search session (loot/search.ts) for the whole raid:
 // per-item reveal on Duckov's quality clock, interrupted searches resume where they stopped, taken slots stay taken.
 //
-// E opens the shared looting screen on it (ui/lootview.ts openLoot, wired in loot/raidloot.ts beginSearch). This hook is
-// the read side for anything else that needs the world's lootables (the map, a nearby-items list, tests):
+// E opens the shared looting screen on it (ui/lootview.ts openLoot, wired in loot/raidloot.ts beginSearch). This hook
+// is the read side for anything else that needs the world's lootables (the map, a nearby-items list, tests):
 //   lootHook.current()          the lootable being searched now (null when the screen closed or you walked off)
 //   lootHook.state(t)           { label, kind, type, elapsed, duration, revealed, total, taken, done }
 //   lootHook.contents(t)        the slots: { item, revealAt, revealed, taken } in order

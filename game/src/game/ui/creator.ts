@@ -251,7 +251,8 @@ function set(path: string, v: string | number | boolean) {
   if (path === "x.pocketSquare") v = v === "yes";
   const parts = path.split(".");
   let o = look as unknown as Record<string, unknown>;
-  for (let i = 0; i < parts.length - 1; i++) o = (o[parts[i]] ??= {}) as Record<string, unknown>; // look.x and its groups are optional
+  // look.x and its groups are optional
+  for (let i = 0; i < parts.length - 1; i++) o = (o[parts[i]] ??= {}) as Record<string, unknown>;
   o[parts[parts.length - 1]] = v;
   apply();
 }

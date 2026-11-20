@@ -58,7 +58,7 @@ const place = (s: SaveV1, def: string, x: number, z: number) => {
   s.base.items.push({ uid: s.base.next++, def, x, z, r: 0 });
 };
 
-// ---------------------------------------------------------------- factory: 200 seeds of random stashes, lines, tiers, raids, collections
+// ---------------------------------------------- factory: 200 seeds of random stashes, lines, tiers, raids, collections
 let batchesRun = 0,
   collected = 0;
 const INPUTS = ["banana", "coconut", "old_gear", "spring", "scrap_tin", "paper", "ink", "honey_pot"];
@@ -101,7 +101,8 @@ for (let seed = 1; seed <= 200; seed++) {
       feeds = Object.fromEntries(LINES.map((l) => [l.id, feedable(cp, l)]));
     const settled = settleRaid(cp, rng() < 0.5 ? "bonked" : "quit", 2);
     const rec = settled.settlements!.at(-1)!;
-    // the settlement balances on its own (Sol's ledger); then each run entry: inputs left the stash, outputs are on a tray
+    // the settlement balances on its own (Sol's ledger); then each run entry: inputs left the stash, outputs are on a
+    // tray
     const runs = runEntries(settled, mark).filter((e) => e.k === "run");
     for (const e of runs) {
       const def = LINES.find((l) => e.note?.startsWith(l.id + " "))!,
@@ -406,7 +407,8 @@ for (let seed = 1; seed <= 400; seed++) {
   credit(s, "sale", Math.floor(rng() * 200));
   const box = own(LOCKBOXES[Math.floor(rng() * LOCKBOXES.length)].id);
   s.reserved.push(box);
-  if (rng() < 0.2) s.reserved.push(...Array.from({ length: 40 }, () => own("plank"))); // a full stash: the prize waits in delivery
+  // a full stash: the prize waits in delivery
+  if (rng() < 0.2) s.reserved.push(...Array.from({ length: 40 }, () => own("plank")));
   const fee = LOCKBOXES.find((b) => b.id === itemType(box))!.fee,
     can = canOpen(s, box),
     frozen = JSON.stringify(s),

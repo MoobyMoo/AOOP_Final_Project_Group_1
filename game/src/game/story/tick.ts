@@ -1,9 +1,9 @@
-// The tick (LORE.md story bible v1 decision 7; research/story/STORY_BIBLE.md section 8 prop 10). A soft pencil tick and a
-// tiny check mark that flashes beside the banana counter for a quarter of a second, on dubious transactions:
+// The tick (LORE.md story bible v1 decision 7; research/story/STORY_BIBLE.md section 8 prop 10). A soft pencil tick and
+// a tiny check mark that flashes beside the banana counter for a quarter of a second, on dubious transactions:
 //   every Double or Nothing roll, every payout from one of Sal's wagers, every run of the coupon press, and any single
-//   sale over 100 bananas.
-// It is never explained: no tooltip, no line of text anywhere in the game mentions it. Keep it that way.
-// Sound: "pencilTick", three ElevenLabs takes of one pencil stroke on a ledger, dry and a little too close (core/audio.ts).
+//   sale over 100 bananas. It is never explained: no tooltip, no line of text anywhere in the game mentions it. Keep it
+//   that way. Sound: "pencilTick", three ElevenLabs takes of one pencil stroke on a ledger, dry and a little too close
+//   (core/audio.ts).
 import { sfx } from "../core/audio";
 import { ledgerWatchers, type EconEntry } from "../core/wallet";
 

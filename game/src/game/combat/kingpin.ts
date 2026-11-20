@@ -1,14 +1,14 @@
-// The Kingpin .45: the Businessman's sidearm (fictional; no real make or model).
-// The model and its fire/reload motion are authored in Blender by tools/blender/kingpin/build_kingpin.py and shipped as
-// public/models/kingpin45.glb: nodes body > { frame, slide, hammer, trigger, mag, mag_ext, muzzle, eject }, clips "fire"
-// and "reload" baked at 100 fps. Grip at the origin, barrel along +z, ejection port on +x (the handR side).
-// preloadKingpin() loads the file once (await it at boot); createKingpin() is synchronous after that.
-// Two draw calls per gun: frame + slide + hammer + trigger are merged into one rigidly skinned mesh (one bone per
-// moving part) and the magazine is its own mesh (it swaps geometry and dissolves when dropped).
-// GunView.pose() samples the clips by normalised time, so it is still a pure function of {fireT, reloadT} and gameplay
-// owns the clock. No allocation after createKingpin(). GunFx is pooled (no allocation after createGunFx).
-// FX sources: research/look/FINDINGS.md VFX row (punchy flash, ejected brass, bright tracers, directional impact
-// bursts) and research/duckov-re/CODE_FINDINGS.md 2.5 (flash-class feedback fades in 56-125 ms).
+// The Kingpin .45: the Businessman's sidearm (fictional; no real make or model). The model and its fire/reload motion
+// are authored in Blender by tools/blender/kingpin/build_kingpin.py and shipped as public/models/kingpin45.glb: nodes
+// body > { frame, slide, hammer, trigger, mag, mag_ext, muzzle, eject }, clips "fire" and "reload" baked at 100 fps.
+// Grip at the origin, barrel along +z, ejection port on +x (the handR side). preloadKingpin() loads the file once
+// (await it at boot); createKingpin() is synchronous after that. Two draw calls per gun: frame + slide + hammer +
+// trigger are merged into one rigidly skinned mesh (one bone per moving part) and the magazine is its own mesh (it
+// swaps geometry and dissolves when dropped). GunView.pose() samples the clips by normalised time, so it is still a
+// pure function of {fireT, reloadT} and gameplay owns the clock. No allocation after createKingpin(). GunFx is pooled
+// (no allocation after createGunFx). FX sources: research/look/FINDINGS.md VFX row (punchy flash, ejected brass, bright
+// tracers, directional impact bursts) and research/duckov-re/CODE_FINDINGS.md 2.5 (flash-class feedback fades in 56-125
+// ms).
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -20,8 +20,9 @@ import { itemType } from "../loot/instances";
 
 const BRASS = "#f0b548";
 const KINGPIN_URL = `${import.meta.env.BASE_URL}models/kingpin45.glb`;
-/** gun attachments (G1.5 row 36): one node per attachment id (att_sight_holo ...), each modelled with its mount point at
- *  its origin, +z forward like the gun. Optional: with no file, or no node for an id, the attachment has no visual. */
+/** gun attachments (G1.5 row 36): one node per attachment id (att_sight_holo ...), each modelled with its mount point
+ *  at its origin, +z forward like the gun. Optional: with no file, or no node for an id, the attachment has no
+ *  visual. */
 const ATTACH_URL = `${import.meta.env.BASE_URL}models/attachments.glb`;
 /** which named empty in kingpin45.glb each attachment slot mounts on */
 export const SOCKET_OF: Record<AttSlot, string> = {
@@ -33,7 +34,7 @@ export const SOCKET_OF: Record<AttSlot, string> = {
   stock: "socket_stock",
 };
 
-// ------------------------------------------------------------------------------------------------ geometry helpers (brass)
+// -------------------------------------------------------------------------------------------- geometry helpers (brass)
 /** paint a geometry one colour (vertex colours), non-indexed, no uv, so every part merges into one buffer */
 function tint(g: THREE.BufferGeometry, hex: string): THREE.BufferGeometry {
   const gg = g.index ? g.toNonIndexed() : g;
@@ -365,8 +366,8 @@ async function load(): Promise<void> {
 }
 /** attachments.glb (Fable, de35941): one root node per attachment id, its mount point at its origin, axes as the gun's.
  *  Palette parts use MAT_Kingpin with the gun's palette UVs and AO in COLOR_0, so the Kingpin's own material goes on at
- *  mount time (userData.palette marks them); untextured parts (the sight dot, the laser lens) stay flat emissive colour.
- *  Missing file = no attachment visuals. */
+ *  mount time (userData.palette marks them); untextured parts (the sight dot, the laser lens) stay flat emissive
+ *  colour. Missing file = no attachment visuals. */
 async function loadAttachments(): Promise<Asset["atts"]> {
   const out: Asset["atts"] = new Map();
   let gltf: Awaited<ReturnType<GLTFLoader["loadAsync"]>>;
@@ -422,8 +423,8 @@ async function loadAttachments(): Promise<Asset["atts"]> {
 export function preloadKingpin(): Promise<void> {
   return (loading ??= load());
 }
-/** the attachment model for an attachment item id (instance ids too), with MODEL_LIKE stand-ins, as createKingpin mounts
- *  it; undefined with no model (or before preloadKingpin()). Palette parts are marked userData.palette: put
+/** the attachment model for an attachment item id (instance ids too), with MODEL_LIKE stand-ins, as createKingpin
+ *  mounts it; undefined with no model (or before preloadKingpin()). Palette parts are marked userData.palette: put
  *  gunMaterial() on them (or a fading copy on a magazine). Clone obj before adding it to a scene. */
 export function attachmentAsset(id: string | null): AttModel | undefined {
   if (!id || !ASSET) return undefined;
@@ -585,7 +586,8 @@ export function createKingpin(): GunView {
 // and alpha-blended in the same batch through premultiplied output) and one instanced brass pool. Plus one PointLight
 // that stays in the scene at intensity 0 so the light count never changes (no shader recompiles on a shot).
 // G1.5 row 03 (POLISH_FINDINGS 4, Duckov's serialized particle counts and lifetimes, our own art):
-// - muzzle: one 0.1 s flash card, three small secondary cards (the tongue and two side jets), three 0.1-0.2 s smoke puffs
+// - muzzle: one 0.1 s flash card, three small secondary cards (the tongue and two side jets), three 0.1-0.2 s smoke
+//   puffs
 // - one casing per shot, alive 0.9-1.2 s in total (flight, one bounce, a moment on the ground, a dither-out)
 // - impacts by surface: metal and stone throw 2-8 sparks (0.15-0.35 s), wood splinters, dirt clods, foliage leaf
 //   flecks; an enemy hit is a cartoon star with 1-3 flecks (no blood, ever); a crit adds a coral burst
@@ -673,7 +675,8 @@ export type KingpinFx = GunFx & {
     shells: number;
     triangles: number;
   };
-  /** a bullet stopped: the effect for what it hit (an enemy, or a surface from combat/surface.ts); crit = a coral burst */
+  /** a bullet stopped: the effect for what it hit (an enemy, or a surface from combat/surface.ts); crit = a coral
+   *  burst */
   impactOn(at: THREE.Vector3, dir: THREE.Vector3, what: Surface | "enemy", crit?: boolean): void;
   /** n puffs of ground dust at a point, pushed along (dx, dz); colour = the ground's */
   dust(at: THREE.Vector3, dx: number, dz: number, n: number, color: string, size?: number): void;
@@ -822,7 +825,8 @@ export function createGunFx(scene: THREE.Scene): KingpinFx {
   }
   // ---- brass pool
   const shellGeo = (() => {
-    const parts = [rod(BRASS, 0.036, 0.125, 0, 0, 0, 8), rod("#c98a2c", 0.041, 0.018, 0, 0, -0.062, 8)]; // oversized so it reads from 40 u
+    // oversized so it reads from 40 u
+    const parts = [rod(BRASS, 0.036, 0.125, 0, 0, 0, 8), rod("#c98a2c", 0.041, 0.018, 0, 0, -0.062, 8)];
     return merged(parts);
   })();
   const shellFade = new THREE.InstancedBufferAttribute(new Float32Array(SHELLS).fill(1), 1);
@@ -1218,7 +1222,8 @@ export function createGunFx(scene: THREE.Scene): KingpinFx {
   function dust(at: THREE.Vector3, dx: number, dz: number, count: number, color: string, size = 1) {
     dustC.set(color);
     for (let i = 0; i < count; i++) {
-      // small and short-lived: grows 1.3-1.6x (it was 2.2-2.8x, a metre-wide smudge at the feet; Moo 2026-11-15 "blurred, low quality")
+      // small and short-lived: grows 1.3-1.6x (it was 2.2-2.8x, a metre-wide smudge at the feet; Moo 2026-11-15
+      // "blurred, low quality")
       const a = rnd() * 6.283,
         sp = rr(0.3, 1.0),
         sz = rr(0.12, 0.17) * size;

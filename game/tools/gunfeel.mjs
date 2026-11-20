@@ -842,7 +842,8 @@ if (want("laser")) {
 }
 if (want("arsenal")) {
   const bands = JSON.parse(fs.readFileSync(new URL("../research/duckov-re/balance_ranges.json", import.meta.url)));
-  const BY = { pistol: "pistol", smg: "SMG", rifle: "rifle", shotgun: "shotgun", sniper: "sniper", lmg: "rifle" }; // LMG: Duckov's belt-fed guns are rifle-class (POLISH_FINDINGS 17)
+  // LMG: Duckov's belt-fed guns are rifle-class (POLISH_FINDINGS 17)
+  const BY = { pistol: "pistol", smg: "SMG", rifle: "rifle", shotgun: "shotgun", sniper: "sniper", lmg: "rifle" };
   const band = (cls, stat) => bands.categories.guns.by_class[BY[cls]].stats[stat];
   const ttkBand = (cls) =>
     bands.ttk.find((t) => t.tier === "ordinary.hp_0_60" && t.class === BY[cls] && t.ammo === "neutral_ammo").stats
@@ -905,7 +906,8 @@ if (want("arsenal")) {
       await p.keyboard.press("r");
       await p.waitForFunction(() => window.__g.G.reloadT < 0, null, { timeout: 20000 });
     }
-    // time to kill a still 48 HP target (Duckov's ordinary hp_0_60 median), hip at 6 u; snipers aimed at 12 u, shotguns at 5 u
+    // time to kill a still 48 HP target (Duckov's ordinary hp_0_60 median), hip at 6 u; snipers aimed at 12 u, shotguns
+    // at 5 u
     const dist = d.cls === "sniper" ? 12 : d.cls === "shotgun" ? 5 : 6,
       aimed = d.cls === "sniper";
     const spot = await p.evaluate((dist) => {
@@ -955,7 +957,8 @@ if (want("arsenal")) {
       hits: window.__g.G.log.hits,
       t: window.__g.G.raidT,
     }));
-    const deliberate = d.cls === "sniper"; // a sniper waits for the aimed cone to settle between shots (it grows 30 deg a shot)
+    // a sniper waits for the aimed cone to settle between shots (it grows 30 deg a shot)
+    const deliberate = d.cls === "sniper";
     // an auto gun's trigger is held; a semi, bolt or burst gun is clicked every loop (one round or burst per pull,
     // combat/trigger.ts; the loop's ~50 ms keeps a pull inside the 0.12 s buffer, so it fires at its interval)
     const held = !deliberate && d.fire === "auto",
@@ -1265,8 +1268,8 @@ if (want("bench")) {
       { id, cal: d.caliber },
     );
     // recoil recovery is measured where the cursor stands still: tools/feelcapture.mjs steps one shot at exactly 60 fps
-    // (feel/recoil.json). Here the tracking cursor moves a little every step as the camera leads, and the game counts that
-    // as counter-pulling the kick, so a recoil number from this loop would understate it
+    // (feel/recoil.json). Here the tracking cursor moves a little every step as the camera leads, and the game counts
+    // that as counter-pulling the kick, so a recoil number from this loop would understate it
     const rec = { peak: null, back: null };
     const trials = [];
     for (let k = 0; k < TRIALS; k++) {
@@ -1291,7 +1294,8 @@ if (want("bench")) {
               await wait(0.1);
             }
           }
-          await wait(aimed ? 2.5 : 1.5); // the cone back at rest, the recoil settled (and the aim fully down for snipers)
+          // the cone back at rest, the recoil settled (and the aim fully down for snipers)
+          await wait(aimed ? 2.5 : 1.5);
           const x = G.pp.x + Math.sin(lane) * dist,
             z = G.pp.z + Math.cos(lane) * dist;
           B.id = window.__ui.dummy(x, z, 48, true);

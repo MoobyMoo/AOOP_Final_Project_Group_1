@@ -5,7 +5,8 @@
 // - A target opens with a per-item search reveal (loot/search.ts): the cell being searched shows a ring, the rest stay
 //   dark until revealed, and searching only advances while the screen is open. Unknown items can't be taken.
 // - Mouse: double-click does the obvious thing, drag moves (Ctrl splits), a click pins the card with its buttons.
-// - Pad (lootPad, each sim step): the d-pad or left stick moves focus across cells; A the obvious thing, X picks the item
+// - Pad (lootPad, each sim step): the d-pad or left stick moves focus across cells; A the obvious thing, X picks the
+//   item
 //   up to move it (A puts it down, B cancels), Y takes all or sorts, LT the card's second action, RT drops, B or View
 //   closes, LB and RB switch menu tabs. Keys: arrows move, Enter is A, R sorts, E or Esc close.
 // World API: openLoot({ name, items, search }) where items is the live list of what is inside and search is

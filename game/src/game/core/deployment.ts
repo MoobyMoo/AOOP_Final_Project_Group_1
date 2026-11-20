@@ -7,13 +7,13 @@
 //  - clicking an eligible entry opens a separate confirmation showing the cost; confirming checks again, pays, waits
 //    0.5 s (unscaled), then loads behind a curtain;
 //  - spawn: an explicit location wins; otherwise a random candidate from the entry group's start points, with a
-//    fallback. Ours makes the fallback explicit and adds a 12 m enemy exclusion (SYSTEMS_PORT R02 port spec).
-// This module never moves items: the only transaction is the fare (Sol's settlement owns everything else).
-// Prerequisites (G1.5 row 40, Moo: "like how the teleporter works, we need to unlock something to be able to TP
-// there"): Duckov's MapSelectionEntry carries Condition[]; while any fails the card shows its lock indicator and can't be
-// picked. Ours are data on each destination, each with the reason the board shows: a job's unlock (the plantation road
-// opens with Sal's road map) or an item you keep in the stash (the cove needs a signal flare, like Duckov's item-gated
-// boat route).
+//    fallback. Ours makes the fallback explicit and adds a 12 m enemy exclusion (SYSTEMS_PORT R02 port spec). This
+//    module never moves items: the only transaction is the fare (Sol's settlement owns everything else). Prerequisites
+//    (G1.5 row 40, Moo: "like how the teleporter works, we need to unlock something to be able to TP there"): Duckov's
+//    MapSelectionEntry carries Condition[]; while any fails the card shows its lock indicator and can't be picked. Ours
+//    are data on each destination, each with the reason the board shows: a job's unlock (the plantation road opens with
+//    Sal's road map) or an item you keep in the stash (the cove needs a signal flare, like Duckov's item-gated boat
+//    route).
 import type { SaveV1 } from "../contracts";
 import { START } from "../world/layout";
 import { ENTRIES } from "../world/map/level";
@@ -36,7 +36,8 @@ export type DestinationDef = {
   requires: Prereq[]; // all must hold (Duckov MapSelectionEntry conditions); [] = always open
 };
 /** a destination condition and the lock reason the card shows while it fails */
-/** netWorth = a rich-list title index (core/networth.ts TITLES): the destination opens once your net worth reaches it */
+/** netWorth = a rich-list title index (core/networth.ts TITLES): the destination opens once your net worth reaches
+ *  it */
 export type Prereq =
   { unlock: string; reason: string } | { item: string; reason: string } | { netWorth: number; reason: string };
 export const prereqMet = (p: Prereq, save: SaveV1) =>
@@ -122,9 +123,9 @@ export const canDeploy = (id: string, save: SaveV1) => {
 
 export type DeployRequest = { destinationId: string; name: string; entryGroup: string; map: MapId; paid: number };
 let pending: DeployRequest | null = null;
-/** Confirm: re-check, pay the fare once and write the save (core/save.ts save, passed in), and hand back the request. Refuses while a launch is already on its
- *  way, so a double-click can't pay twice. The caller starts the raid, then calls settleDeploy() (or cancelDeploy()
- *  if loading failed, which refunds). */
+/** Confirm: re-check, pay the fare once and write the save (core/save.ts save, passed in), and hand back the request.
+ *  Refuses while a launch is already on its way, so a double-click can't pay twice. The caller starts the raid, then
+ *  calls settleDeploy() (or cancelDeploy() if loading failed, which refunds). */
 export function deploy(
   id: string,
   save: SaveV1,

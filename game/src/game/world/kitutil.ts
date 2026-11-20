@@ -61,7 +61,8 @@ let MATS: Record<MatId, THREE.Material> | null = null;
 /** one shared material per MatId (vertex colours; rim + canopy cookie from shading.ts) */
 export function kitMaterial(id: MatId): THREE.Material {
   MATS ??= {
-    // withSeeThrough: props, trunks, shrubs and walls dither away where they cover the hero or an attacker (render/cutout.ts)
+    // withSeeThrough: props, trunks, shrubs and walls dither away where they cover the hero or an attacker
+    // (render/cutout.ts)
     matte: withSeeThrough(
       patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 }), { rim: 0.35 }),
     ),

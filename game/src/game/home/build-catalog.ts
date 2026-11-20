@@ -1,8 +1,8 @@
 // The blueprint catalog's markup (build mode, home/basebuild.ts). The first build used to put all fifteen cards, each
-// with its description and bill, on screen at once: about 420 words at minute 7 (research/ux/NEXT_STEP_AND_TEXT_AUDIT.md,
-// review verdict 5). Now one recommended card leads with what it does and its materials as have/need; every other
-// blueprint sits one click below as a compact row (name, price, what stops it). Click a compact row you can't build
-// yet and it takes the top slot, so its bill is never more than a click away.
+// with its description and bill, on screen at once: about 420 words at minute 7
+// (research/ux/NEXT_STEP_AND_TEXT_AUDIT.md, review verdict 5). Now one recommended card leads with what it does and its
+// materials as have/need; every other blueprint sits one click below as a compact row (name, price, what stops it).
+// Click a compact row you can't build yet and it takes the top slot, so its bill is never more than a click away.
 //
 // The recommendation is data, not a hand-kept list: the build the tutorial step or the tracked job asks for, else the
 // plan you pinned, else the first blueprint in catalog order that nothing but bananas or materials holds back.

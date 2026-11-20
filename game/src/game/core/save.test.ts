@@ -299,7 +299,8 @@ assert(reset().v === 1, "Node without storage resets");
   assert(bx?.build === 1 && bx.jacket === "two", "look.x out-of-range values clamp to safe defaults");
 }
 {
-  // gun attachments (G1.5 row 36), now on gun slots: old saves fold their extended mag into the Kingpin's magazine slot, once
+  // gun attachments (G1.5 row 36), now on gun slots: old saves fold their extended mag into the Kingpin's magazine
+  // slot, once
   const k0 = (sv: { guns: import("../contracts").GunSlots }) => sv.guns[0]!.atts;
   const E = { sight: null, muzzle: null, mag: null, laser: null, grip: null, stock: null };
   const fresh = migrate(null);
@@ -473,7 +474,8 @@ assert(reset().v === 1, "Node without storage resets");
   reset();
   if (prevStorage) Object.defineProperty(globalThis, "localStorage", prevStorage);
 }
-const cash = (save: { money: number }) => save.money; // read through a call: TS would narrow save.money to the last asserted literal
+// read through a call: TS would narrow save.money to the last asserted literal
+const cash = (save: { money: number }) => save.money;
 {
   // the buildable vault (G1.5 row 17; research/look/vault/PROGRESSION.md): new saves start empty; an old save keeps
   // its stations, and the Fence and Sal it had become arrivals already seen
@@ -914,7 +916,8 @@ const cash = (save: { money: number }) => save.money; // read through a call: TS
   );
 }
 {
-  // the story bible's demo plants (G1.5 story bible v1): new items and jobs survive a save and an older save is untouched
+  // the story bible's demo plants (G1.5 story bible v1): new items and jobs survive a save and an older save is
+  // untouched
   const s = migrate({
     v: 1,
     lookDone: true,

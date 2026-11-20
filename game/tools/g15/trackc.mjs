@@ -242,9 +242,9 @@ if (want("areas")) {
 
 // ================================================================ ground: the open areas, with actor and loot masks
 // The judged open ground (beach, Palm Edge, the plantation yard, the mangrove, the foreman's yard) at the council's
-// spots (and three spots 3 u round each), plus <name>_mask.png: the hero in red, loot containers in green and enemies in
-// blue, as drawn (what shows of them). A script
-// (tools/g15/popstats.py) compares those pixels with the ground ring round them: does the actor pop off the ground?
+// spots (and three spots 3 u round each), plus <name>_mask.png: the hero in red, loot containers in green and enemies
+// in blue, as drawn (what shows of them). A script (tools/g15/popstats.py) compares those pixels with the ground ring
+// round them: does the actor pop off the ground?
 const masks = (p, file) =>
   ev(p, () => {
     const g = window.__g,
@@ -538,7 +538,7 @@ if (want("boar")) {
   await p.ctx.close();
 }
 
-// ================================================================ spots: track A's new pieces under the see-through and the contact shades
+// ============================================ spots: track A's new pieces under the see-through and the contact shades
 // The Keeper's stilted deck (the hero on it: nothing under his feet may hole) and the lookout zipline's sagging cable
 // (the hero under it: the cable is a kit piece, so it dithers only where it crosses him)
 if (want("spots")) {
@@ -564,9 +564,9 @@ if (want("spots")) {
   await p.ctx.close();
 }
 
-// ================================================================ notice: a telegraph under Track B's compact in-fight notice
-// A boar straight up-screen of the hero (so its windup cue lands near the top centre), a completion fired mid-fight (the
-// HUD turns it into the compact notice in the toast slot), and the two screen rectangles compared
+// ========================================================= notice: a telegraph under Track B's compact in-fight notice
+// A boar straight up-screen of the hero (so its windup cue lands near the top centre), a completion fired mid-fight
+// (the HUD turns it into the compact notice in the toast slot), and the two screen rectangles compared
 if (want("notice")) {
   const p = await open("seed=4242");
   await freeze(p);
@@ -576,8 +576,8 @@ if (want("notice")) {
   );
   vis.notice = [];
   for (const [n, boar] of boars.slice(0, 3).entries()) {
-    // the compact completion notice itself (what a banner becomes in a fight), up before the windup starts, so the check
-    // never depends on the fight state or the queue
+    // the compact completion notice itself (what a banner becomes in a fight), up before the windup starts, so the
+    // check never depends on the fight state or the queue
     await ev(
       p,
       (n) =>

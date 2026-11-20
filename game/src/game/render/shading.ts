@@ -4,8 +4,10 @@
 // - grass wind + player push in the vertex shader
 import * as THREE from "three";
 
-/** "toon" (default): the Shorts' cartoon look, flat bands + brown ink on everything. "soft": the round-3 council version */
-const STYLE = new URLSearchParams(location.search).get("style") ?? "bright"; // bright (Moo's pick 2026-11-15) | toon | soft
+/** "toon" (default): the Shorts' cartoon look, flat bands + brown ink on everything. "soft": the round-3 council
+ *  version */
+// bright (Moo's pick 2026-11-15) | toon | soft
+const STYLE = new URLSearchParams(location.search).get("style") ?? "bright";
 export const TOON = STYLE === "toon";
 const toonGrad = (() => {
   const d = new Uint8Array([120, 120, 200, 255, 255]);
@@ -26,8 +28,8 @@ export function surf(p: THREE.MeshStandardMaterialParameters): AnyMat {
 const QS = new URLSearchParams(location.search);
 /** cloud shadows (G1.5 council fix round, track C; replaces the old canopy cookie, which swung direct light 0.35-1.15
  *  at 20 u and read as faint mottling, never as shade): soft cloud shapes about 20 u apart drift over the island at
- *  ~0.6 u/s and take up to CLOUD of the direct sun where they pass. Never brighter than the plain sun, so they can't add
- *  clipping. Off underground (x > UNDER_X) and in the vault. ?cloud= overrides the strength (0 = off). */
+ *  ~0.6 u/s and take up to CLOUD of the direct sun where they pass. Never brighter than the plain sun, so they can't
+ *  add clipping. Off underground (x > UNDER_X) and in the vault. ?cloud= overrides the strength (0 = off). */
 export const CLOUD = Number(QS.get("cloud") ?? 0.33);
 /** where the cloud mask starts on the fbm (lower = more of the ground under cloud): ?cloudlo= */
 const CLOUD_LO = Number(QS.get("cloudlo") ?? 0.46);

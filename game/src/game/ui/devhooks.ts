@@ -6,7 +6,8 @@ import { rollContainer, CONTAINERS, type ContainerType } from "../loot/container
 import { gearStats } from "../loot/equipment";
 import { openLoot, closeLoot, lootDebug, type LootTarget } from "./lootview";
 import { own, itemType } from "../loot/instances";
-/** settlement (G1.5 Wave 1): every item is an owned instance "type…@id"; tests seed through own() and compare by itemType() */
+/** settlement (G1.5 Wave 1): every item is an owned instance "type…@id"; tests seed through own() and compare by
+ *  itemType() */
 export { own, itemType };
 import { consumeInstance, externalHolders } from "../core/raid-journal";
 /** the test containers opened here hold real items: the settlement journal must see them (they are not in G.crates) */

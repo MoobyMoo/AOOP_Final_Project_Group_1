@@ -152,7 +152,8 @@ import { gfx } from "../render/graphics";
 
 export const bunkerScene = new THREE.Scene();
 bunkerScene.background = new THREE.Color("#1d1a17");
-// prices from Sol's economy sim (loot/tables.ts PRICES; gate: a median first raid buys one upgrade, all three take 4 raids)
+// prices from Sol's economy sim (loot/tables.ts PRICES; gate: a median first raid buys one upgrade, all three take 4
+// raids)
 export const PRICES = {
   mag: LOOT_PRICES.upgrades.mag,
   pack: LOOT_PRICES.upgrades.pack,
@@ -272,8 +273,10 @@ function sync() {
   blocked = walkBlocked(G.save);
   refreshFixtures();
   board?.refresh(G.save);
-  syncNpcs(bunkerScene, facObj, stations); // the cast (story/vault.ts): at their facilities, or free-standing with a talk station
-  syncPlants(bunkerScene, facObj, stations); // the story bible's vault plants (story/plants.ts): the panel, hooks, paper, rack
+  // the cast (story/vault.ts): at their facilities, or free-standing with a talk station
+  syncNpcs(bunkerScene, facObj, stations);
+  // the story bible's vault plants (story/plants.ts): the panel, hooks, paper, rack
+  syncPlants(bunkerScene, facObj, stations);
   contactShades();
 }
 // Contact shade under every station and starter (G1.5 council fix round, track C: the judges found the bench, the
@@ -349,7 +352,8 @@ function refreshFixtures() {
     wall.traverse((o) => {
       if (/^slot\d$/.test(o.name)) slots.push(o.getWorldPosition(new THREE.Vector3()));
     });
-    const fwd = new THREE.Vector3(Math.sin(wall.rotation.y), 0, Math.cos(wall.rotation.y)).multiplyScalar(0.12); // a hair in front of the shelf back
+    // a hair in front of the shelf back
+    const fwd = new THREE.Vector3(Math.sin(wall.rotation.y), 0, Math.cos(wall.rotation.y)).multiplyScalar(0.12);
     s.trophies.forEach((t, i) => {
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTex(itemDef(t).icon) }));
       sp.scale.setScalar(0.55);
@@ -783,7 +787,8 @@ function humFactories() {
   for (const kind of Object.values(HUM)) factoryHum(kind, level[kind] ?? 0);
 }
 /** the camera's close shot: a focus, a distance and a pitch (degrees), blended in by w 0..1 (home/econ-ui.ts) */
-const camShot = { w: 0, focus: new THREE.Vector3(), dist: 3, pitch: 45, yaw: null as number | null }; // yaw (radians) null = keep the vault's
+// yaw (radians) null = keep the vault's
+const camShot = { w: 0, focus: new THREE.Vector3(), dist: 3, pitch: 45, yaw: null as number | null };
 export function renderBunker(dt: number) {
   G.rig.root.position.copy(pp);
   G.rig.root.position.y += lift;

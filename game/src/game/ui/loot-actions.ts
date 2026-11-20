@@ -392,7 +392,8 @@ function gunOut(k: 0 | 1, where: "pack" | "them"): boolean {
   changed();
   return true;
 }
-/** a gun into slot `on` (default: the first empty one). An occupied slot swaps: its gun goes where this one came from */
+/** a gun into slot `on` (default: the first empty one). An occupied slot swaps: its gun goes where this one came
+ *  from */
 function gunFrom(src: Src, on?: 0 | 1): boolean {
   if (!home() && !G.alive) return false;
   const inst = itemAt(src);

@@ -21,7 +21,8 @@ export const PLAYER = {
   roll: { time: 0.34, dist: 3.2, skid: 0.2, skidSpeed: 0.6, cooldown: 0.6, noise: 4, buffer: 0.12 },
   /** weight states (ratio = carried / maxWeight): light <= 0.25 +15%, normal, heavy > 0.75 -40% + louder steps,
    *  overweight > 1 -70% (a crawl, never a freeze: rule 17). Pack slots still cap the count. */
-  // maxWeight 45 = Duckov; Kingpin interval 0.2 = slowest Duckov pistol (heavy .45); noise 20 = Duckov pistol band (BALANCE_RANGES top 10, lead 11-15)
+  // maxWeight 45 = Duckov; Kingpin interval 0.2 = slowest Duckov pistol (heavy .45); noise 20 = Duckov pistol band
+  // (BALANCE_RANGES top 10, lead 11-15)
   maxWeight: 45,
   weight: { light: 0.25, heavy: 0.75, lightBonus: 0.15, heavySlow: 0.4, overSlow: 0.7 },
 };
@@ -30,20 +31,21 @@ export const PLAYER = {
  *  cancel it. A dash also interrupts firing, melee recovery and item use; it never interrupts the 0.1 s melee wind-up.
  *
  *  RELOAD (combat/reload.ts). Two modes: "mag" loads the whole missing amount when the timer completes (one timer for a
- *  top-up and an empty gun, no chamber +1, as in Duckov); "round" inserts one round per perRound seconds and keeps every
- *  completed insert when cancelled (for a future scatter gun). autoReload off by default: pulling the trigger on an
- *  empty gun starts the reload instead, with a dry click limited to one per 200 ms.
- *  Kingpin numbers, chosen on purpose: Duckov's low-tier demo pistol is 13 rounds / 1.1 s / 9 damage, its 8-round
- *  pistols reload in 1.8 s. The Kingpin is our heavy .45: 8 rounds (12 with the extended mag) of 12 damage, so one
- *  magazine (96) sits just under their 13 x 9 = 117, and its 1.2 s reload sits between their two. 1.2 s also matches
- *  the authored gun and arm reload clips (kingpin45.glb "reload", monkey.glb "reload"), so nothing is time-stretched.
+ *  top-up and an empty gun, no chamber +1, as in Duckov); "round" inserts one round per perRound seconds and keeps
+ *  every completed insert when cancelled (for a future scatter gun). autoReload off by default: pulling the trigger on
+ *  an empty gun starts the reload instead, with a dry click limited to one per 200 ms. Kingpin numbers, chosen on
+ *  purpose: Duckov's low-tier demo pistol is 13 rounds / 1.1 s / 9 damage, its 8-round pistols reload in 1.8 s. The
+ *  Kingpin is our heavy .45: 8 rounds (12 with the extended mag) of 12 damage, so one magazine (96) sits just under
+ *  their 13 x 9 = 117, and its 1.2 s reload sits between their two. 1.2 s also matches the authored gun and arm reload
+ *  clips (kingpin45.glb "reload", monkey.glb "reload"), so nothing is time-stretched.
  *
  *  CRITS (G1.5 row 02, POLISH_FINDINGS 3, Duckov's aim-time classification): a shot fired while the cursor is on an
  *  enemy's head target is critical; anything else is a body shot, which only crits through gear perks (perk.crit).
  *  Crit damage = damage x critMult x (1 + gear critDmg bonus), where the bonus is gearStats().critDmg - 1.5 (the
  *  eyepatch's +0.15 makes the Kingpin crit 1.3 x 1.15 = 1.5). Duckov's form is (gun + ammo) x (1 + holder). */
 // The Kingpin is now one row of the arsenal (combat/guns.ts GUNS.kingpin45, the numbers above unchanged). KINGPIN and
-// KINGPIN_HANDLING stay as views of that row for the Kingpin-specific readers (?tune "kingpin" / "gun", the review page).
+// KINGPIN_HANDLING stay as views of that row for the Kingpin-specific readers (?tune "kingpin" / "gun", the review
+// page).
 export const KINGPIN = Object.assign(GUNS.kingpin45, {
   /** what the extended mag attachment (att_mag_ext, +50%) makes it */ extMag: 12,
   /** rounds of .45 a new save starts with */ startAmmo: 24,
@@ -111,7 +113,8 @@ export const HEALS: Record<string, { heal: number; time: number; uses?: number; 
 };
 /** armor from wearables (helmets), Duckov formula: damage x 2 / (max(0, armor - pen) + 2) */
 export const armorMult = (armor: number, pen = 0) => (armor > 0 ? 2 / (Math.max(0, armor - pen) + 2) : 1);
-/** feedback channels kept separate (rule 8): flash, sound, camera kick, knockback; hit-stop only on melee kills + the stun */
+/** feedback channels kept separate (rule 8): flash, sound, camera kick, knockback; hit-stop only on melee kills + the
+ *  stun */
 export const FEEL = {
   flash: 0.09,
   shotKick: 0.09,

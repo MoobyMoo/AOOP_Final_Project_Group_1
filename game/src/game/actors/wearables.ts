@@ -50,8 +50,10 @@ export const WEARABLES: Wearable[] = [
   { id: "pirate_bandana", slot: "head", name: "Rum Runner's Bandana", rarity: "common" },
   { id: "pirate_coat", slot: "body", name: "Rum Runner's Coat", rarity: "uncommon" },
 ];
-export const DEFAULT_GEAR: Gear = { head: "bowler", face: "shades", body: "suit", back: "satchel", ears: null }; // the bound kit (loot/equipment.ts BOUND_KIT); the suit is the body itself
-/** recolourable zones of each wearable: main + accent map to palette regions (creator: LookExt.gear[slot].main / .accent) */
+// the bound kit (loot/equipment.ts BOUND_KIT); the suit is the body itself
+export const DEFAULT_GEAR: Gear = { head: "bowler", face: "shades", body: "suit", back: "satchel", ears: null };
+/** recolourable zones of each wearable: main + accent map to palette regions (creator: LookExt.gear[slot].main /
+ *  .accent) */
 export const WEAR_ZONES: Record<string, { main: Region; accent?: Region }> = {
   guard_helmet: { main: "metal", accent: "yellow" },
   guard_plate: { main: "metal", accent: "yellow" },
@@ -129,7 +131,8 @@ export function preloadWearables(url = `${import.meta.env.BASE_URL}models/wearab
   });
   return loading;
 }
-/** true when wearables.glb holds a mesh for this id (headsets also ship an "<id>_nb" neckband variant for under hats) */
+/** true when wearables.glb holds a mesh for this id (headsets also ship an "<id>_nb" neckband variant for under
+ *  hats) */
 export const hasWearable = (id: string) => TMPL.has(id);
 /** the template geometries of a wearable (socket space); the monkey rig skins body armour from these */
 export const wearableGeos = (id: string): THREE.BufferGeometry[] => (TMPL.get(id) ?? []).map((t) => t.geo);

@@ -1,8 +1,8 @@
 // The end-of-raid payout slip in UI v6 (BUILD_PLAN phase 2): one navy panel on the dimmed vault, the way home as the
-// big title, three numbers (time, bonks, crates), the haul as rows (rarity tick, icon, short name, count, value) and its
-// total, then only the lines that matter this time (raft bonus, what you lost, deliveries, Sal's bet,
-// the factory, Double or Nothing, jobs moved, the one thing to do now). Shown by home/bunker.ts as the arrival panel
-// (class "result v6"); home/econ-ui.ts finds .slip for Double or Nothing's stamp.
+// big title, three numbers (time, bonks, crates), the haul as rows (rarity tick, icon, short name, count, value) and
+// its total, then only the lines that matter this time (raft bonus, what you lost, deliveries, Sal's bet, the factory,
+// Double or Nothing, jobs moved, the one thing to do now). Shown by home/bunker.ts as the arrival panel (class "result
+// v6"); home/econ-ui.ts finds .slip for Double or Nothing's stamp.
 import { itemDef } from "../loot/raidloot";
 import { quantity } from "../loot/stacks";
 import { shortName } from "../loot/shortnames";

@@ -109,7 +109,8 @@ const parts: P[] = [],
   spare: P[] = []; // spent particles are kept and reused (G1.5 row 03: pool everything)
 const partGeo = new THREE.SphereGeometry(1, 6, 4);
 const partMats = new Map<string, THREE.MeshBasicMaterial>();
-/** a pop of small sparks or dust. size scales the particles (1 = 0.06-0.13 u radius: sparks; 2 reads as kicked-up dust) */
+/** a pop of small sparks or dust. size scales the particles (1 = 0.06-0.13 u radius: sparks; 2 reads as kicked-up
+ *  dust) */
 export function burst(at: THREE.Vector3, n: number, color: string, power = 1, size = 1) {
   n = cappedBurst(n, parts.length, fxLimits.max);
   const mat = partMats.get(color) ?? partMats.set(color, new THREE.MeshBasicMaterial({ color })).get(color)!;

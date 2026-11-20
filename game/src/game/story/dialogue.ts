@@ -1,5 +1,6 @@
 // The NPC dialogue, the job rows and the tracker line. Pure HTML from the save; the vault (story/vault.ts) and the raid
-// (story/raid.ts) show them and handle the clicks; story/typewriter.ts animates the lines; story/joblog.ts is the job log.
+// (story/raid.ts) show them and handle the clicks; story/typewriter.ts animates the lines; story/joblog.ts is the job
+// log.
 //   dialogue  UI v6 (mockup scene "Dialogue", Duckov's DoSubtitle): the giver's lines in a subtitle box at the bottom
 //             centre, paged and typed (every line kept: the audit's G2), your replies as pills under it; on the right
 //             ONE job card (ready, else the one you're on, else the recommended offer) with its current task first, the
@@ -105,7 +106,8 @@ function nowHtml(g: Guidance) {
     `${where}</div>`
   );
 }
-/** the current task of one job: a tutorial step asks the tutorial (it may be the ride back), any other job its own state */
+/** the current task of one job: a tutorial step asks the tutorial (it may be the ride back), any other job its own
+ *  state */
 const cueFor = (save: SaveV1, q: QuestDef, ctx: GuideCtx): Guidance =>
   q.tutorial ? guide(save, ctx) : questGuide(save, q, ctx);
 

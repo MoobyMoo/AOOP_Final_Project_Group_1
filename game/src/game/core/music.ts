@@ -4,13 +4,15 @@
 //  - bunker: bunkerTheme (lounge-jazz exotica) over bunkerBed (room tone)
 //  - raid: an area theme and an ambience bed picked from G.area (AREA below), crossfading over ~3 s when they change;
 //    walking off every zone keeps the last area's pair, so seams between zones never flicker
-//  - combat: a jazz-percussion layer on top of any area theme; it follows the hunting intensity and pulls the theme down
+//  - combat: a jazz-percussion layer on top of any area theme; it follows the hunting intensity and pulls the theme
+//    down
 //  - boss: while Foreman Knucklebark is alerted or attacking, bossTheme replaces the area theme and the combat layer;
 //    it fades out over ~4 s once he is down or loses you. stingBossIntro on the way in, stingBossDown when he falls.
 //    His phases layer it (BOSS_FINDINGS): phase 2 brings the combat percussion back in under the boss theme, phase 3
 //    pushes the theme 8% faster (playbackRate keeps the pitch) with the percussion up; each shift lands a short duck
-// Stings duck everything else for their length. Files: public/audio/music/manifest.json from tools/audio/build_music.mjs;
-// a missing file leaves its layer silent (and a missing area theme falls back to the beach pair).
+//    Stings duck everything else for their length. Files: public/audio/music/manifest.json from
+//    tools/audio/build_music.mjs; a missing file leaves its layer silent (and a missing area theme falls back to the
+//    beach pair).
 import { G } from "./state";
 import { audioCtx, musicBus } from "./audio";
 import { bossFight, bossPhase } from "../ai/enemies";

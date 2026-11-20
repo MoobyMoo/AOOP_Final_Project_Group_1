@@ -8,10 +8,10 @@
 //              dodges, heals under 35%
 // Both get the same prepared kit: 125 HP (one heart upgrade), the guard helmet and plate (mid-tier armour),
 // 3 smoothies and a mid-tier gun (Cash Flow, 330 rounds). The players themselves: tools/bossctl.browser.js.
-//   node tools/bossfight.mjs smoke|skilled|facetank|matrix [runs] [gun]
-// BASE must be a free systems port 5352-5359 (never 5318 or 5340). Writes BOSS_OUT (default /tmp/bv-bossfight).
-// TEXTLOG=1 records every bark, toast and banner the fight puts on screen (row.text: [raid s, kind, text]).
-// CAST=1 records each fight at real speed through tools/screencast.mjs (the system ffmpeg) to BOSS_OUT/<kind>-<seed>.webm.
+//   node tools/bossfight.mjs smoke|skilled|facetank|matrix [runs] [gun] BASE must be a free systems port 5352-5359
+//   (never 5318 or 5340). Writes BOSS_OUT (default /tmp/bv-bossfight). TEXTLOG=1 records every bark, toast and banner
+//   the fight puts on screen (row.text: [raid s, kind, text]). CAST=1 records each fight at real speed through
+//   tools/screencast.mjs (the system ffmpeg) to BOSS_OUT/<kind>-<seed>.webm.
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { chromium } from "playwright-core";

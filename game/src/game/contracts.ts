@@ -71,8 +71,9 @@ export type EquipDef = Wearable & {
     hearing?: number;
     speed?: number;
   };
-  // crit +chance 0..1, critDmg +mult, aim = magnet deg, notice = enemy notice-range factor (<1 = stealthier), search = crate
-  // open-time factor (<1 faster), heal = heal amount factor, hearing = show enemy footsteps within N u, speed = move factor
+  // crit +chance 0..1, critDmg +mult, aim = magnet deg, notice = enemy notice-range factor (<1 = stealthier), search =
+  // crate open-time factor (<1 faster), heal = heal amount factor, hearing = show enemy footsteps within N u, speed =
+  // move factor
   bound?: boolean; // starter piece: never dropped on a bonk-out, never sold; goes home when replaced
 };
 /** non-player looks: wild monkeys, bandits (bandana, mask, striped shirt, sack), gorillas */
@@ -102,7 +103,8 @@ export type RigState = {
   faceYaw: number; // upper body + head + arms aim heading (twist up to ~75 deg from moveYaw, beyond that the hips turn)
   action: RigAction;
   actionT: number; // 0..1 progress through timed actions (fire, reload, melee, roll, hurt, throw, windup, slam, defeat)
-  armed: "none" | "pistol" | "long" | "briefcase"; // "long": the two-handed long-gun hold (SMG, rifle, shotgun, sniper, LMG)
+  // "long": the two-handed long-gun hold (SMG, rifle, shotgun, sniper, LMG)
+  armed: "none" | "pistol" | "long" | "briefcase";
   flash: number; // 0..1 hurt/hit flash, per instance (never mutate shared materials)
   /** the long-gun hold (armed "long"): the off hand's point on the gun (gun space), how far the stock reaches behind
    *  the grip and the bore's height above it (gun units), and the gun's scale in the hand */
@@ -133,13 +135,15 @@ export interface Rig {
   fume?(k: number): void; // the Plantation boss enraged (phase 3): 0..1 blends a redder, angrier face
   dressBoss?(): void; // gorillas: the Plantation boss look (bigger, armor plates, head left bare: headshots count)
   setGear?(gear: Gear): void; // monkeys: swap wearables on the head/face/back sockets
-  knockOff?(slot: WearSlot): THREE.Object3D | null; // detach a wearable (world space) for the hit gag; gameplay animates it and re-attaches via setGear
+  // detach a wearable (world space) for the hit gag; gameplay animates it and re-attaches via setGear
+  knockOff?(slot: WearSlot): THREE.Object3D | null;
   dispose(): void;
 }
-// actors/rig.ts exports: createRig(plan: "monkey", look: MonkeyLook): Rig; createRig(plan: "monkey" | "gorilla", style: EnemyStyle): Rig
-// actors/wearables.ts exports: WEARABLES: Wearable[], DEFAULT_GEAR: Gear, buildWearable(id): THREE.Object3D (for icons/pickups too)
-// actors/look.ts exports: DEFAULT_LOOK, LOOK_PRESETS: {name, look}[], randomLook(rng), encodeLook(l): string, decodeLook(s): MonkeyLook | null
-// Budget per rig: <= 8 draw calls, <= 6k triangles, zero allocation in pose().
+// actors/rig.ts exports: createRig(plan: "monkey", look: MonkeyLook): Rig; createRig(plan: "monkey" | "gorilla", style:
+// EnemyStyle): Rig actors/wearables.ts exports: WEARABLES: Wearable[], DEFAULT_GEAR: Gear, buildWearable(id):
+// THREE.Object3D (for icons/pickups too) actors/look.ts exports: DEFAULT_LOOK, LOOK_PRESETS: {name, look}[],
+// randomLook(rng), encodeLook(l): string, decodeLook(s): MonkeyLook | null Budget per rig: <= 8 draw calls, <= 6k
+// triangles, zero allocation in pose().
 
 // ---------------------------------------------------------------- combat/ (Fable B: the Kingpin .45)
 export interface GunView {
@@ -152,7 +156,8 @@ export interface GunView {
   setAttachments?(fitted: GunAtts): void;
   /** the fitted laser's beam origin (null with no laser, or no laser model) */
   laser?: THREE.Object3D | null;
-  pose(s: { fireT: number; reloadT: number }): void; // fireT: 0..1 after a shot (slide back/forward), reloadT: 0..1 (or -1 = not reloading)
+  // fireT: 0..1 after a shot (slide back/forward), reloadT: 0..1 (or -1 = not reloading)
+  pose(s: { fireT: number; reloadT: number }): void;
   /** how the monkey holds it: "one" = the pistol hold; "two" = a long gun, shouldered, the off hand on `support`
    *  (actors/rig.ts long-gun hold). Absent = "one". */
   hold?: "one" | "two";
@@ -163,7 +168,8 @@ export interface GunView {
 }
 export interface GunFx {
   // pooled; no per-shot allocation
-  fire(muzzle: THREE.Object3D, eject: THREE.Object3D, to: THREE.Vector3, hit: "enemy" | "wall" | "none"): void; // flash + light + shell + tracer + impact puff
+  // flash + light + shell + tracer + impact puff
+  fire(muzzle: THREE.Object3D, eject: THREE.Object3D, to: THREE.Vector3, hit: "enemy" | "wall" | "none"): void;
   update(dt: number): void;
   /** a bullet landed (projectile bullets call this on arrival instead of fire() drawing an instant tracer) */
   impact?(at: THREE.Vector3, dir: THREE.Vector3, hit: "enemy" | "wall"): void;
@@ -180,7 +186,8 @@ export type KitPiece = {
   blocksMove: boolean;
   blocksShot: boolean;
   tall: boolean;
-  /** a tall plant: the see-through clears it round the hero and the aim point (render/cutout.ts). Other tall pieces stay whole */
+  /** a tall plant: the see-through clears it round the hero and the aim point (render/cutout.ts). Other tall pieces
+   *  stay whole */
   veg?: boolean;
 };
 // ---------------------------------------------------------------- map v3 (G1-22, lead-owned)
@@ -212,7 +219,8 @@ export type Collider =
       low?: boolean;
       id?: string;
     };
-/** one placed kit instance in a map file. k = builder id ("palm", "building:cellblock", "wall:stone"...), o = builder options */
+/** one placed kit instance in a map file. k = builder id ("palm", "building:cellblock", "wall:stone"...), o = builder
+ *  options */
 export type Placed = {
   k: string;
   x: number;
@@ -238,12 +246,14 @@ export type BuildingDef = {
     locked?: string; /* key item id */
   }[];
   lights: string[]; // parts keys of point-light anchors inside
-  breakables?: { id: string; intact: string; debris: string; remains: string }[]; // breakable wall parts (collider carries the id)
+  // breakable wall parts (collider carries the id)
+  breakables?: { id: string; intact: string; debris: string; remains: string }[];
 };
 // world/kit_house.ts (Fable W2) exports preloadHouse(), building(id, opts?): BuildingDef, houseModule(name, opts?) for
 //   one-off assembly. Each kit (nature/build/house) also exports collidersFor(k, o?): Collider[] for its placed pieces.
 
-// world/kit2.ts exports builders (seeded rng param) returning KitPiece[] for: palm, broadTree, bush, fern, bigLeaf, bananaPlant,
+// world/kit2.ts exports builders (seeded rng param) returning KitPiece[] for: palm, broadTree, bush, fern, bigLeaf,
+// bananaPlant,
 //   rock, log, stump, crate(tier), barrel, sack, tent, campfire, lantern, fence, tarp, ruin pieces, vine door, raft,
 //   hatch, driftwood/shells, plus the bunker room set. Lights/animated parts are returned separately as Object3D.
 
@@ -252,7 +262,8 @@ export type BuildingDef = {
  *  The keys are code names; loot/tiers.ts has our display names and colours. The four pre-tier names keep the
  *  quality they always mapped to (common 1, uncommon 3, rare 4, epic 5), so no item changes worth by the extension. */
 export type Rarity = "junk" | "common" | "fine" | "uncommon" | "rare" | "epic" | "legendary";
-type ItemKind = "sell" | "heal" | "key" | "ammo" | "attachment" | "part" | "wear" | "gun" | "note" | "lockbox"; // note = a readable lore note (loot/storyitems.ts); lockbox = a sealed box the Fence opens (loot/lockbox.ts)
+// note = a readable lore note (loot/storyitems.ts); lockbox = a sealed box the Fence opens (loot/lockbox.ts)
+type ItemKind = "sell" | "heal" | "key" | "ammo" | "attachment" | "part" | "wear" | "gun" | "note" | "lockbox";
 export type ItemDef = {
   id: string;
   name: string;
@@ -273,16 +284,17 @@ export type RaidLootCtx = {
   ammoFound: number;
   orderNeeds: string[];
 };
-// loot/tables.ts exports: ITEMS, CRATE_TABLES, rollCrate(tier, ctx, rng): string[] (may be [] = honest empty), rollEnemyDrop(kind, ctx, rng): string[]
-// Seeded: never Math.random. Explicit probabilities, independent of list order.
+// loot/tables.ts exports: ITEMS, CRATE_TABLES, rollCrate(tier, ctx, rng): string[] (may be [] = honest empty),
+// rollEnemyDrop(kind, ctx, rng): string[] Seeded: never Math.random. Explicit probabilities, independent of list order.
 
 /** GUN ATTACHMENTS (G1.5 row 36; Duckov's gun SlotCollection, research/duckov-re/POLISH_FINDINGS.md "Attachments").
  *  The Kingpin is a pistol, so it has a pistol's slots. Each holds an attachment item id (loot/attachments.ts) or null.
  *  Attachments carry stat modifiers (add, percent, multiply, applied in that order) onto the gun's handling stats. */
 export type AttSlot = "sight" | "muzzle" | "mag" | "laser" | "grip" | "stock";
 export type GunAtts = Record<AttSlot, string | null>;
-/** WEAPON SLOTS (Duckov's primary / secondary gun slots, POLISH_FINDINGS 17): a gun instance ("contraband_carbine@uuid")
- *  and what is fitted on it. Index 0 = key 1, index 1 = key 2; the briefcase (V) is the melee slot and never leaves. */
+/** WEAPON SLOTS (Duckov's primary / secondary gun slots, POLISH_FINDINGS 17): a gun instance
+ *  ("contraband_carbine@uuid") and what is fitted on it. Index 0 = key 1, index 1 = key 2; the briefcase (V) is the
+ *  melee slot and never leaves. */
 export type GunSlot = { inst: string; atts: GunAtts };
 export type GunSlots = [GunSlot | null, GunSlot | null];
 
@@ -304,7 +316,8 @@ export type SaveV1 = {
   lookDone: boolean;
   gear: Gear;
   locker: string[]; // gear = worn instances; locker = equipment and gun attachments kept at home (instances / ids)
-  satchel: { items: string[]; x: number; z: number } | null; // pack dropped on a bonk-out: recoverable once next raid (Duckov corpse rule)
+  // pack dropped on a bonk-out: recoverable once next raid (Duckov corpse rule)
+  satchel: { items: string[]; x: number; z: number } | null;
   upgrades: { mag: number; pack: number; heart: number };
   keys: string[];
   trophies: string[];
@@ -314,9 +327,13 @@ export type SaveV1 = {
   salMovedIn: boolean;
   guns: GunSlots; // gun 1 / gun 2 with their attachments (the bound Kingpin starts in gun 1)
   stats: { bonkOuts: number; extracts: number; best: number };
-  base: BaseLayout; // the vault's built facilities (home/facilities.ts; G1.5 row 17). Old saves migrate to the old room's stations
-  econ?: import("./core/wallet").EconSave; // the banana ledger, net worth, factory lines, market, wagers (core/wallet.ts; Progression v0.2). core/save.ts always fills it
-  quests?: import("./core/quests").QuestSave; // jobs, notes read, unlocks and the quest payout ledger (core/quests.ts; G1.5 row 40). core/save.ts always fills it
+  // the vault's built facilities (home/facilities.ts; G1.5 row 17). Old saves migrate to the old room's stations
+  base: BaseLayout;
+  // the banana ledger, net worth, factory lines, market, wagers (core/wallet.ts; Progression v0.2). core/save.ts always
+  // fills it
+  econ?: import("./core/wallet").EconSave;
+  // jobs, notes read, unlocks and the quest payout ledger (core/quests.ts; G1.5 row 40). core/save.ts always fills it
+  quests?: import("./core/quests").QuestSave;
 };
 /** the vault's saved layout (Duckov BuildingManager save: building id, grid cell, rotation, tokens). x, z = the
  *  footprint's min-corner cell, r = quarter turns; tokens = facilities packed up into storage (placing one is free) */
@@ -330,7 +347,8 @@ export type BaseLayout = {
   /** the one pinned plan ("bench" to build, "lv:bench" its next level): its missing materials get the wrench badge */
   pin?: string;
 };
-// core/save.ts exports: load(): SaveV1; save(s: SaveV1): void (called only at home); reset(): SaveV1; migrate(raw: unknown): SaveV1
+// core/save.ts exports: load(): SaveV1; save(s: SaveV1): void (called only at home); reset(): SaveV1; migrate(raw:
+// unknown): SaveV1
 
 // ---------------------------------------------------------------- core/bot.ts (Codex Sol)
 export type BotView = {
@@ -360,7 +378,8 @@ export type BotView = {
   }[];
   crates: { id: number; x: number; z: number; tier: CrateTier; opened: boolean }[];
   pickups: { id: number; x: number; z: number; item: string }[];
-  exits: { id: "hatch" | "raft" | "tunnel" | "boat"; x: number; z: number; open?: boolean }[]; // tunnel opens once the grotto rubble is broken
+  // tunnel opens once the grotto rubble is broken
+  exits: { id: "hatch" | "raft" | "tunnel" | "boat"; x: number; z: number; open?: boolean }[];
   stations: { id: "sell" | "bench" | "orders" | "ladder" | "mirror" | "sal"; x: number; z: number }[];
   walkable(x: number, z: number): boolean;
   path(fx: number, fz: number, tx: number, tz: number): { x: number; z: number }[];
@@ -387,4 +406,5 @@ export type BotInput = {
   /** draw gun 1 or 2 */
   swap?: 1 | 2;
 };
-// core/bot.ts exports: createBot(opts: { greed: number; reactionLag: number; seed: number }): { tick(v: BotView, dt: number): BotInput; events: object[] }
+// core/bot.ts exports: createBot(opts: { greed: number; reactionLag: number; seed: number }): { tick(v: BotView, dt:
+// number): BotInput; events: object[] }

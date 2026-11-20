@@ -57,8 +57,8 @@ export type QuestSave = {
   /** settlement ids already credited to extract tasks (the last 40) */
   counted: string[];
   ledger: QuestPayout[];
-  /** Uncle Barney's intro chain (the tutorial): "new" = not started (it starts when a new player arrives), "on" = running,
-   *  "done" = finished, "skipped" = skipped in the settings or by a save that already had progress */
+  /** Uncle Barney's intro chain (the tutorial): "new" = not started (it starts when a new player arrives), "on" =
+   *  running, "done" = finished, "skipped" = skipped in the settings or by a save that already had progress */
   tutorial: "new" | "on" | "done" | "skipped";
 };
 export const freshQuests = (): QuestSave => ({
@@ -87,8 +87,9 @@ const strs = (v: unknown): string[] =>
 const obj = (v: unknown): Record<string, unknown> =>
   v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
 /** validate a saved QuestSave, or build one for a save from before jobs (the migration). legacy = the raw save. An old
- *  save keeps what it already had: Sal moved in (his first three jobs count as done) and, after a return, the plantation
- *  road that one extraction used to open (with the road map job done). The intro never plays for a save that has already been played. */
+ *  save keeps what it already had: Sal moved in (his first three jobs count as done) and, after a return, the
+ *  plantation road that one extraction used to open (with the road map job done). The intro never plays for a save that
+ *  has already been played. */
 export function sanitizeQuests(
   value: unknown,
   legacy: { salMovedIn: boolean; extracts: number; raids: number; lookDone: boolean },

@@ -18,7 +18,8 @@ const MAX = Number(arg("--max", 4)),
   STEPS = Number(arg("--steps", 8)),
   SKIP = new Set((arg("--skip", "") || "").split(",").filter(Boolean));
 /** longest a processed take may be before it is dropped as overlong (seconds); stings and roars may ring */
-/** quietest peak (dBFS) a take may have before it is dropped as too weak to normalise; a distant echo tail is quiet by nature */
+/** quietest peak (dBFS) a take may have before it is dropped as too weak to normalise; a distant echo tail is quiet by
+ *  nature */
 const WEAK = {
   tailInLight: -32,
   tailInMid: -32,
@@ -72,8 +73,9 @@ const dur = (f) =>
       .stdout,
   );
 const camel = (s) => s.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
-/** peak, RMS and flat factor (> 0: runs of samples stuck at the peak, i.e. clipping). astats works in float; volumedetect
- *  would force 16-bit first and clip the inter-sample overs that decoded mp3s carry, so it under-reads hot takes */
+/** peak, RMS and flat factor (> 0: runs of samples stuck at the peak, i.e. clipping). astats works in float;
+ *  volumedetect would force 16-bit first and clip the inter-sample overs that decoded mp3s carry, so it under-reads hot
+ *  takes */
 function levels(f) {
   const r = ff([
     "-i",
@@ -98,7 +100,8 @@ if (!existsSync(RAW) || !readdirSync(RAW).some((f) => f.endsWith(".mp3"))) {
   console.error(`no raw takes in ${RAW}; leaving ${OUT} as it is`);
   process.exit(1);
 }
-/** steps in a take: { a, b } seconds, `sharp` = dB rise into the onset, `lvl` = its peak frame relative to the take's */
+/** steps in a take: { a, b } seconds, `sharp` = dB rise into the onset, `lvl` = its peak frame relative to the
+ *  take's */
 /** grain starts in a murmur take: a frame within 16 dB of the take's peak, at least 0.2 s after the last grain */
 const GRAIN = 0.15;
 function grains(f) {
@@ -162,7 +165,8 @@ for (const f of readdirSync(RAW)
 const manifest = {},
   tmp = join(OUT, ".tmp.wav"),
   report = [];
-/** cut [a, b] of src (b = null: to the start of the final silence), trim, normalise and keep it as the kind's next take */
+/** cut [a, b] of src (b = null: to the start of the final silence), trim, normalise and keep it as the kind's next
+ *  take */
 function take(kind, src, a, b, out, label) {
   if (b === null) {
     // ElevenLabs pads takes to whole seconds and ends them with a few ms of encoder noise, so a reverse strip stalls:
@@ -196,8 +200,8 @@ function take(kind, src, a, b, out, label) {
     len = dur(tmp) || 0,
     cap = LONG[kind] ?? 1.2,
     clip = levels(src).flat;
-  // drop: silent or too quiet to normalise without lifting the noise floor, clipped, empty, or far past the kind's length
-  // (a take that rambles on is the wrong sound); trim: a little long, so cut it to the cap with a 60 ms fade
+  // drop: silent or too quiet to normalise without lifting the noise floor, clipped, empty, or far past the kind's
+  // length (a take that rambles on is the wrong sound); trim: a little long, so cut it to the cap with a 60 ms fade
   const why =
     lv.max < -30
       ? "near-silent"
@@ -314,10 +318,11 @@ for (const [name, files] of Object.entries(groups)) {
     continue;
   }
   if (isStep) {
-    // a walk of several steps per take: keep each step that is a clean single hit (60-450 ms), alternating takes for variety
-    // a footstep take is a walk of several steps (or one step): normalise it, find each step by its onset on the energy
-    // envelope, and keep the clean ones: a sharp rise (>= 22 dB in 80 ms, a heel strike rather than shuffling) that
-    // lands within 14 dB of the walk's loudest step. Silence-splitting fails here: gritty walks never go quiet
+    // a walk of several steps per take: keep each step that is a clean single hit (60-450 ms), alternating takes for
+    // variety a footstep take is a walk of several steps (or one step): normalise it, find each step by its onset on
+    // the energy envelope, and keep the clean ones: a sharp rise (>= 22 dB in 80 ms, a heel strike rather than
+    // shuffling) that lands within 14 dB of the walk's loudest step. Silence-splitting fails here: gritty walks never
+    // go quiet
     const walks = files.map((f, k) => {
       const w = join(OUT, `.walk${k}.wav`),
         pk = levels(join(RAW, f)).max;

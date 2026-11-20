@@ -1,6 +1,6 @@
-// What an item is and does, for the item card (UI v3 G1.5 row 24 "find out what an item does" without help; UI v6 cut it
-// to a kind tag and label/value rows). Numbers come from the systems (combat/weapons.ts HEALS, loot/equipment.ts); the
-// words live here.
+// What an item is and does, for the item card (UI v3 G1.5 row 24 "find out what an item does" without help; UI v6 cut
+// it to a kind tag and label/value rows). Numbers come from the systems (combat/weapons.ts HEALS, loot/equipment.ts);
+// the words live here.
 import { HEALS } from "../combat/weapons";
 import { FOODS } from "../core/survival-data";
 import { itemType } from "../loot/instances";
@@ -51,7 +51,8 @@ const BLURB: Record<string, string> = {
 };
 
 /** the item card's words (UI v6, mockup "Pack"): a short kind tag for the white pill, the label/value rows, and an
- *  attachment's stat lines (each marked better or worse for you). How to use it is the card's buttons, not a sentence */
+ *  attachment's stat lines (each marked better or worse for you). How to use it is the card's buttons, not a
+ *  sentence */
 export type ItemCopy = {
   name: string;
   rarity: string;

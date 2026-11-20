@@ -1,12 +1,12 @@
 // npm run sim, part two: the Progression v0.2 economy (LORE.md "bananas are power"). Run from loot/sim.ts with the
 // demo raid results it already rolled. Gates (each prints a line and throws on FAIL):
 //   Net worth   a good first hour (10 raids, the jobs, the first factory line) reaches Manager and not Senior Manager;
-//               a poor one (low hauls, 3 bonk-outs, 3 jobs) reaches Associate and not Manager
-//   Factory     zero raiding makes zero; a finite stash runs dry and then makes zero; a raid's value-add is capped
-//               (tier 3, unstaffed: <= 35% of a median hatch raid; the staffing ceiling: <= 45%)
-//   Market      today's prices average near base; holding for the best of the next three raids gains little
-//   Gambling    Double or Nothing returns < 1 per banana staked (a sink) but only slightly; betting can't farm net worth
-//   Lockboxes   the printed odds are what the roll does; the average prize is worth 1.15-1.6x the fee
+//   a poor one (low hauls, 3 bonk-outs, 3 jobs) reaches Associate and not Manager Factory     zero raiding makes zero;
+//   a finite stash runs dry and then makes zero; a raid's value-add is capped (tier 3, unstaffed: <= 35% of a median
+//   hatch raid; the staffing ceiling: <= 45%) Market      today's prices average near base; holding for the best of the
+//   next three raids gains little Gambling    Double or Nothing returns < 1 per banana staked (a sink) but only
+//   slightly; betting can't farm net worth Lockboxes   the printed odds are what the roll does; the average prize is
+//   worth 1.15-1.6x the fee
 import type { SaveV1 } from "../contracts";
 import { migrate } from "../core/save";
 import { TITLES, titleIndex, titleName } from "../core/networth";
@@ -90,8 +90,10 @@ export function econSim(demo: Map<string, Raid[]>) {
   const stashRuns = runRaids(stocked, 100),
     dry = stashRuns.slice(5).reduce((a, b) => a + b, 0),
     fromStash = stashRuns.reduce((a, b) => a + b, 0);
-  const bound = LINES.reduce((a, l) => a + batchValueAdd(l) * 3, 0); // the stash above feeds exactly 3 batches of each line
-  // realistic: tier 1 ripening room + bottling line fed by what a median-ish hatch raid brings home (upper bound: all of it)
+  // the stash above feeds exactly 3 batches of each line
+  const bound = LINES.reduce((a, l) => a + batchValueAdd(l) * 3, 0);
+  // realistic: tier 1 ripening room + bottling line fed by what a median-ish hatch raid brings home (upper bound: all
+  // of it)
   const real = hatch.slice(0, 2000).map((r) => {
     const n = (id: string) => r.items.filter((i) => itemType(i) === id).length;
     return (
@@ -106,10 +108,10 @@ export function econSim(demo: Map<string, Raid[]>) {
   );
 
   // ---------------------------------------------------------------- Net worth (thresholds)
-  // a good first hour: about 10 raids at 3-6 min plus vault time (Sol's pacing gate); hatch for three, then the cove and
-  // the boss route alternate; median hauls (the pack upgrade after raid 2); every money job in the chain; the ripening
-  // room bought on reaching Associate (it adds its margin each raid after). A poor hour: quarter-percentile hauls,
-  // three bonk-outs (the pouch keeps ~nothing), only the first three jobs.
+  // a good first hour: about 10 raids at 3-6 min plus vault time (Sol's pacing gate); hatch for three, then the cove
+  // and the boss route alternate; median hauls (the pack upgrade after raid 2); every money job in the chain; the
+  // ripening room bought on reaching Associate (it adds its margin each raid after). A poor hour: quarter-percentile
+  // hauls, three bonk-outs (the pouch keeps ~nothing), only the first three jobs.
   const jobs = { good: 20 + 25 + 40 + 30 + 35 + 15 + 120, poor: 20 + 25 + 40 };
   const hour = (q: number, bonks: number[], jobPay: number) => {
     let life = 0,
@@ -196,7 +198,8 @@ export function econSim(demo: Map<string, Raid[]>) {
     wheelIn += 100;
     if (landed("wheel", "red", rng()).side === "red") wheelOut += 200;
   }
-  // betting and net worth: 2000 players, 100 raids each, staking 100 every raid; what betting adds to net worth (the wallet's high-water rule)
+  // betting and net worth: 2000 players, 100 raids each, staking 100 every raid; what betting adds to net worth (the
+  // wallet's high-water rule)
   const farm: number[] = [];
   for (let p = 0; p < 2000; p++) {
     const s = migrate(null);

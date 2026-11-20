@@ -4,15 +4,15 @@
 //    that squawk is a noise event at your position, so a flushed parrot gives you away), frogs at the swamp's water and
 //    in the grotto (hop off). They scatter when you come near and when gunfire goes off in a radius.
 //  - wildlife that can hurt you, run as G.enemies entries so bullets, the briefcase, damage numbers, knockouts and the
-//    searchable body (loot/bodies.ts, the shared loot screen) all work unchanged: boars graze in the plantation fields and
-//    on the jungle edge, neutral until you come close or hit one, then charge after a telegraph (the "!" cue, a pawing
-//    windup); crocs lurk in the mangrove water and ambush you at the water's edge, bite once and sink back.
-// Their calm states are named like the monkeys' ("patrol", "return") so the HUD's health bars, threat arrows and the
-// combat music only react once an animal is actually coming for you (windup, charge, bite).
-// Enemies and animals ignore each other (the simple option the brief offers): the monkeys' perception only ever looks
-// at you. Animals hear through makeNoise (combat.ts calls faunaHear) and see you by distance.
-// Models: Fable's rigged fauna_<id> nodes in public/models/fauna.glb when the file is there (cloned with their
-// skeletons, clips matched by name), else clean code-built stand-ins (a few lit shapes per animal).
+//    searchable body (loot/bodies.ts, the shared loot screen) all work unchanged: boars graze in the plantation fields
+//    and on the jungle edge, neutral until you come close or hit one, then charge after a telegraph (the "!" cue, a
+//    pawing windup); crocs lurk in the mangrove water and ambush you at the water's edge, bite once and sink back.
+//    Their calm states are named like the monkeys' ("patrol", "return") so the HUD's health bars, threat arrows and the
+//    combat music only react once an animal is actually coming for you (windup, charge, bite). Enemies and animals
+//    ignore each other (the simple option the brief offers): the monkeys' perception only ever looks at you. Animals
+//    hear through makeNoise (combat.ts calls faunaHear) and see you by distance. Models: Fable's rigged fauna_<id>
+//    nodes in public/models/fauna.glb when the file is there (cloned with their skeletons, clips matched by name), else
+//    clean code-built stand-ins (a few lit shapes per animal).
 import * as THREE from "three";
 import { own } from "../loot/instances"; // settlement: every item is an owned instance
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -92,9 +92,10 @@ type Model = {
   phase?: () => number;
 };
 const PATCHED = new WeakSet<THREE.Material>();
-/** Fable's rig for an animal: fauna_<id> is an armature with one skinned mesh, bones <id>_<bone>, clips <id>_<clip>
- *  (30 fps). SkeletonUtils.clone per instance so every animal has its own skeleton; the clips bind by bone name. Its
- *  MAT_Fauna takes COLOR_0, so the loader's own material renders it; we only add our rim light (render/shading patch) */
+/** Fable's rig for an animal: fauna_<id> is an armature with one skinned mesh, bones <id>_<bone>, clips <id>_<clip> (30
+ *  fps). SkeletonUtils.clone per instance so every animal has its own skeleton; the clips bind by bone name. Its
+ *  MAT_Fauna takes COLOR_0, so the loader's own material renders it; we only add our rim light (render/shading
+ *  patch) */
 function fromGlb(id: FaunaId): Model | null {
   const src = GLB?.getObjectByName(`fauna_${id}`);
   if (!src) return null;
@@ -161,7 +162,8 @@ function part(g: THREE.BufferGeometry, color: string, x = 0, y = 0, z = 0, paren
   parent?.add(m);
   return m;
 }
-/** the stand-ins: a few shapes each, sized to read at the gameplay camera (a crab is a fist, a boar knee-high to a monkey) */
+/** the stand-ins: a few shapes each, sized to read at the gameplay camera (a crab is a fist, a boar knee-high to a
+ *  monkey) */
 function standIn(id: FaunaId): Model {
   const root = new THREE.Group(),
     body = new THREE.Group();
@@ -234,7 +236,8 @@ function standIn(id: FaunaId): Model {
     ])
       part(new THREE.BoxGeometry(0.16, 0.1, 0.22), "#3e5a2e", x, 0.05, z, body);
   }
-  // the small ones a little larger than life, like the ground items (loot/ground.ts): a fist-sized crab still has to read
+  // the small ones a little larger than life, like the ground items (loot/ground.ts): a fist-sized crab still has to
+  // read
   body.scale.setScalar({ crab: 1.4, parrot: 1.7, frog: 1.4, boar: 1, croc: 1 }[id]);
   // one draw call for everything that doesn't move on its own: the shapes merged into one vertex-coloured mesh
   const moving = new Set(
@@ -296,8 +299,8 @@ export const faunaList = () => ({
   hostile: hostiles.map((e) => ({ id: e.fauna, x: e.p.x, z: e.p.z, state: e.state, hp: e.hp, down: e.down })),
 });
 
-/** a hostile animal's Rig (contracts.ts): bounds, a head socket for headshots, and the knockout pose (the death clip, or
- *  the stand-in tipping over). Everything else is driven by fauna.ts per state */
+/** a hostile animal's Rig (contracts.ts): bounds, a head socket for headshots, and the knockout pose (the death clip,
+ *  or the stand-in tipping over). Everything else is driven by fauna.ts per state */
 const models = new Map<Enemy, Model>();
 function animalRig(id: "boar" | "croc", m: Model): Rig {
   const d = FAUNA[id],
@@ -467,7 +470,8 @@ function spawnHostile(id: "boar" | "croc", x: number, z: number, idn: number) {
 }
 
 // ---------------------------------------------------------------- hearing (combat.ts makeNoise calls this)
-/** gunfire and other loud noises scatter the ambient animals within their hearing; a hit or a shot close by sets a boar off */
+/** gunfire and other loud noises scatter the ambient animals within their hearing; a hit or a shot close by sets a boar
+ *  off */
 export function faunaHear(at: THREE.Vector3, r: number, kind: string) {
   const loud = kind === "shot" || kind === "smash" || kind === "melee";
   for (const a of ambient) {
@@ -711,7 +715,8 @@ function step(a: Ambient, v: THREE.Vector3, dt: number) {
 }
 
 // ---------------------------------------------------------------- the boar: neutral, then a telegraphed charge
-/** Fable's boar strides (planted hooves): walk 0.7 m a 0.8 s loop, run 1.3 m a 0.4 s loop, charge 1.8 m a 0.333 s loop */
+/** Fable's boar strides (planted hooves): walk 0.7 m a 0.8 s loop, run 1.3 m a 0.4 s loop, charge 1.8 m a 0.333 s
+ *  loop */
 const BOAR_STRIDE = { walk: 0.7 / 0.8, run: 1.3 / 0.4, charge: 1.8 / 0.3333 };
 const hitT = new WeakMap<Enemy, number>();
 function boarClip(e: Enemy, dt: number, hurt: boolean) {
@@ -814,9 +819,9 @@ function boar(e: Enemy, dt: number, hurt: boolean) {
       e.state = "patrol";
   }
 }
-// ---------------------------------------------------------------- the croc: lurks, ambushes at the edge, bites once, sinks
-/** Fable's croc: the origin is the water line (ai/enemies.ts keeps it there), the bind pose is surfaced; lurk sits 0.15 m
- *  lower, surface rises, bite snaps shut 0.95 m ahead at 0.47 of its 0.6 s, retreat backs off 0.7 m and goes under */
+// ------------------------------------------------------------ the croc: lurks, ambushes at the edge, bites once, sinks
+/** Fable's croc: the origin is the water line (ai/enemies.ts keeps it there), the bind pose is surfaced; lurk sits 0.15
+ *  m lower, surface rises, bite snaps shut 0.95 m ahead at 0.47 of its 0.6 s, retreat backs off 0.7 m and goes under */
 function croc(e: Enemy, dt: number, hurt: boolean) {
   const c = FAUNA.croc,
     d = flat(e.p, G.pp),

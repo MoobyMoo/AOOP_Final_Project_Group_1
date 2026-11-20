@@ -3,11 +3,13 @@
 
 export type Ground = "grass" | "sand" | "dirt" | "stone" | "cave" | "plank" | "mud";
 export type Pt = [number, number];
-/** what the world edge is made of along a boundary edge: sea / river (water, shots pass), cliff (rock), jungle (dense foliage on a berm) */
+/** what the world edge is made of along a boundary edge: sea / river (water, shots pass), cliff (rock), jungle (dense
+ *  foliage on a berm) */
 export type EdgeKind = "coast" | "river" | "cliff" | "jungle";
 /** scatter rule set used inside a zone (dress.ts BIOMES) */
 export type Biome = "beach" | "jungle" | "yard" | "farm" | "swamp" | "ruin" | "crash" | "hollow" | "falls" | "cave";
-/** named area: id/name for banners and the map, ground paint, scatter biome. flat = no terrain undulation (built places) */
+/** named area: id/name for banners and the map, ground paint, scatter biome. flat = no terrain undulation (built
+ *  places) */
 export type Zone = {
   id: string;
   name: string;

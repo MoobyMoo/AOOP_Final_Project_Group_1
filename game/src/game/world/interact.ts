@@ -29,7 +29,8 @@ let drop: {
   smoke?: THREE.Points;
   gondola?: THREE.Object3D;
 } | null = null;
-/** seconds until the supply balloon comes down this raid (null once it has): the Radio Operator warns you (story/raid.ts) */
+/** seconds until the supply balloon comes down this raid (null once it has): the Radio Operator warns you
+ *  (story/raid.ts) */
 export const supplyDropIn = () => (drop && !drop.done ? drop.t - G.raidT : null);
 export const supplyDropArea = () => drop?.at.area ?? "";
 

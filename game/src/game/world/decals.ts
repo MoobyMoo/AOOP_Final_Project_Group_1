@@ -167,8 +167,8 @@ function material() {
     transparent: true,
     depthWrite: false,
     // out = FLOOR * s + dst * (1 - s), s = the vertex colour (how much of each channel the decal takes away). Against
-    // sunlit ground that is the tint as a plain multiplier; in shade and indoors, where the ground is already near FLOOR,
-    // the same decal takes about half as much. A pure multiply went black under trees and inside the buildings.
+    // sunlit ground that is the tint as a plain multiplier; in shade and indoors, where the ground is already near
+    // FLOOR, the same decal takes about half as much. A pure multiply went black under trees and inside the buildings.
     blending: THREE.CustomBlending,
     blendEquation: THREE.AddEquation,
     blendSrc: THREE.ConstantColorFactor,
@@ -186,7 +186,8 @@ function mesh(a: Acc) {
   const g = new THREE.BufferGeometry(),
     pos = new Float32Array(a.pos);
   for (let i = 0; i < pos.length; i += 3)
-    pos[i + 1] = (Number.isNaN(pos[i + 1]) ? heightAt(pos[i], pos[i + 2]) : pos[i + 1]) + LIFT; // heights resolve at flush: the surface (floors) is known by then
+    // heights resolve at flush: the surface (floors) is known by then
+    pos[i + 1] = (Number.isNaN(pos[i + 1]) ? heightAt(pos[i], pos[i + 2]) : pos[i + 1]) + LIFT;
   g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
   const c8 = new Uint8Array(a.col.length);
   for (let i = 0; i < c8.length; i++) c8[i] = Math.round(Math.max(0, Math.min(1, a.col[i])) * 255);

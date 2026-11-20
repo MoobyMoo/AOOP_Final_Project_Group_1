@@ -407,7 +407,7 @@ export const SHAPES: Shape[] = [
   },
 ];
 
-// ---------------------------------------------------------------- zones (names, ground paint, scatter biome; never walkability)
+// ------------------------------------------------------- zones (names, ground paint, scatter biome; never walkability)
 const rect = (x0: number, z0: number, x1: number, z1: number): Pt[] => [
   [x0, z0],
   [x1, z0],
@@ -543,13 +543,13 @@ export const ZONES: Zone[] = [
   { id: "grotto-c", name: "Root Chamber", pts: oval(154, -24, 12, 10), ground: "cave", biome: "cave", under: true },
 ];
 
-/** named places that are not zones: a name only (no ground paint, no scatter biome, no flattening), so they never change
- *  how a place looks. They cover only cells no zone covers. The foreman's yard (the boss arena, between Palm Edge and the
- *  Old Plantation) read "Exile Beach" on the HUD (G1.5 council packet) */
+/** named places that are not zones: a name only (no ground paint, no scatter biome, no flattening), so they never
+ *  change how a place looks. They cover only cells no zone covers. The foreman's yard (the boss arena, between Palm
+ *  Edge and the Old Plantation) read "Exile Beach" on the HUD (G1.5 council packet) */
 export const AREA_LABELS: { id: string; name: string; pts: Pt[] }[] = [
   { id: "yard", name: "Foreman's Yard", pts: rect(-14, 41, 16, 58) },
 ];
-// ---------------------------------------------------------------- roads (ground paint; the funnels are the things beside them)
+// -------------------------------------------------------- roads (ground paint; the funnels are the things beside them)
 /** the full map's switch, read here because ROADS is built before DEMO below */
 const NORTH_MODE = typeof location !== "undefined" && /[?&]north\b/.test(location.search);
 /** the beach's tracks are sand; the rest of the network is dirt and planks (map/roads.ts) */
@@ -850,7 +850,7 @@ for (const [x, z] of [
     ["driftwood", 0.5, -2.2, rr(0, 6)],
   ]);
 
-// ---------------------------------------------------------------- The Prison Ferry (enterable hull; the stern boards break)
+// ----------------------------------------------------------- The Prison Ferry (enterable hull; the stern boards break)
 put("ferry", 64, 101, 0, 1, undefined, "ferry");
 breakable("hull-boards", "hull", 60, 98.5, 60, 103.5, 4, false, "The ferry's hold"); // broken stays broken for the raid
 WALLS_.push(BOW_HATCH); // shortcut S3: the planks between the bow and the rocks (map/sites.ts)
@@ -942,7 +942,7 @@ const POINT_ROCKS: [number, number, number, number][] = [
   }
 }
 
-// ---------------------------------------------------------------- Palm Edge: the checkpoint (first building, first guard)
+// ------------------------------------------------------------- Palm Edge: the checkpoint (first building, first guard)
 // the Palm Edge boulder rows: the level pass's dune ridge and the forest replace them (below)
 ridge(
   [
@@ -1044,7 +1044,7 @@ group(-50, 50, 0, [
   ["fern", 0, 3.4],
 ]); // the choke before the camp gate
 
-// ---------------------------------------------------------------- Peel Gang Camp (palisade compound; the key crate is up the watchtower)
+// ---------------------------------------------- Peel Gang Camp (palisade compound; the key crate is up the watchtower)
 // the palisade follows the ground (level pass, map/level.ts CAMP_RING): a bowed west wall, a jogged south wall, the
 // breakable east stretch and a back gate toward Signal Rock; the north wall is the demo border and stays straight
 {
@@ -1116,8 +1116,8 @@ group(-64.4, 46.8, 0, [
   ["log", -4.8, 2.6, 0.5],
 ]);
 // G1 council fix round 1: the camp read as equipment spaced out on clean sand. It is lived in now: a sandbag post
-// covering the south gate with a decoy sentry behind it, the gang's washing strung by the stores, a lean-to bunk, crates
-// stacked where they were unloaded, a second decoy propped by the fire.
+// covering the south gate with a decoy sentry behind it, the gang's washing strung by the stores, a lean-to bunk,
+// crates stacked where they were unloaded, a second decoy propped by the fire.
 group(-57.0, 38.0, 0.2, [
   ["sandbags", 0, 0],
   ["dummy_seated", 0.4, -1.3, -0.2],
@@ -1150,7 +1150,7 @@ group(-34, 26, 0.1, [
   ["rockm", 3, -2.4],
 ]);
 
-// ---------------------------------------------------------------- Old Plantation (farmhouse + barn, fields, tractor, the molasses vat, the zipline lookout)
+// --------------------------- Old Plantation (farmhouse + barn, fields, tractor, the molasses vat, the zipline lookout)
 enclosure(
   "fence",
   -18,
@@ -1175,7 +1175,8 @@ enclosure(
 put("building:farmhouse", -6.5, 11.5, 0, 1, undefined, "farmhouse");
 put("building:barn", 17.5, 24.5, -H, 1, { open: true }, "barn");
 put("tractor", 6, 31, 0.4, 1, undefined, "tractor");
-put("vat", -9, 31, 0, 1, { lift: 0.4 }, "vat"); // the asset base sits 0.54 u under its origin: lifted so the staves stand on the ground
+// the asset base sits 0.54 u under its origin: lifted so the staves stand on the ground
+put("vat", -9, 31, 0, 1, { lift: 0.4 }, "vat");
 put("zip_tower", 21, 8, 0, 1, undefined, "zip-tower");
 rows(-16, 22, -12, 27);
 rows(8, 34, 23, 38.5);
@@ -1260,7 +1261,7 @@ group(38, 9, 0, [
   ["sack", 1.4, 2.4],
 ]); // the halfway post on the colony road
 
-// ---------------------------------------------------------------- the central ridge (north of the plantation) and the radio shack
+// ----------------------------------------------------- the central ridge (north of the plantation) and the radio shack
 // the central ridge: an outcrop the terrain lifts behind (level pass, below), not a boulder row
 ridge(
   [
@@ -1318,7 +1319,7 @@ group(1, -40, 0, [
   ["log", -4.6, 2.6, 1],
 ]); // the warning before the hollow
 
-// ---------------------------------------------------------------- Mangrove Boardwalk (causeway over the swamp; wade off it at your own risk)
+// ------------------------------------------ Mangrove Boardwalk (causeway over the swamp; wade off it at your own risk)
 boardwalk([
   [30, 58],
   [48, 54],
@@ -1368,7 +1369,8 @@ for (const [x, z, s] of [
   [78, 70, 1.1],
   [66, 74, 1],
 ])
-  put("mangrove", x + rr(-0.6, 0.6), z + rr(-0.6, 0.6), rr(0, 6.28), s); // (44.6, 48.4 was 44, 48: its stilt feet closed a 4-cell nav pocket with the two scatter trees west of it)
+  // (44.6, 48.4 was 44, 48: its stilt feet closed a 4-cell nav pocket with the two scatter trees west of it)
+  put("mangrove", x + rr(-0.6, 0.6), z + rr(-0.6, 0.6), rr(0, 6.28), s);
 group(48, 54, 0, [
   ["barrel_teal", 1.5, -2.0],
   ["sack", -1.6, -1.9],
@@ -1390,7 +1392,7 @@ group(68, 24, 0, [
   ["barrel_wood", -2.6, -2.4],
 ]);
 
-// ---------------------------------------------------------------- Penal Colony (stone compound, the cellblock, the cracked wall, the vine door)
+// --------------------------------------- Penal Colony (stone compound, the cellblock, the cracked wall, the vine door)
 enclosure("stone", 50, -22, 86, 14, [
   { side: "s", at: 68, w: 4.4, posts: "pillar_a" },
   { side: "w", at: 2, w: 4.4, posts: "pillar_b" },
@@ -1469,7 +1471,8 @@ ridge(
   ],
   1.25,
 );
-// (two runs here, 73.7-76.4 and 83.6-86, doubled the compound's own north wall in the same place: coplanar stone, removed G1.5-12)
+// (two runs here, 73.7-76.4 and 83.6-86, doubled the compound's own north wall in the same place: coplanar stone,
+// removed G1.5-12)
 
 // ---------------------------------------------------------------- Bomber Wreck (EGG ep03) and the road from the camp
 put("bomber", -66, -44, 0.3, 1, undefined, "bomber");
@@ -1543,7 +1546,7 @@ group(-36, -53, 0, [
   ["barrel_wood", 5.2, -2.6],
 ]); // the logging site
 
-// ---------------------------------------------------------------- The Sleeper's Hollow (giant tree, the audit notice, roots into the grotto)
+// ------------------------------------------ The Sleeper's Hollow (giant tree, the audit notice, roots into the grotto)
 put("giant", -6, -66, 0, 1, undefined, "giant-tree");
 put("audit", -6, -63.1, 0, 1, undefined, "audit");
 put("portal_roots", -15, -68, 0.5, 1, undefined, "hollow-roots");
@@ -1581,7 +1584,7 @@ group(2, -58, 0, [
   ["rockm", -7, 0.4],
 ]);
 
-// ---------------------------------------------------------------- Waterfall Pool (walk through the falls to the nook) and the road from the colony
+// ------------------------------------ Waterfall Pool (walk through the falls to the nook) and the road from the colony
 put("waterfall", 66, -72, 0, 1, undefined, "falls");
 put("pool", 66, -63.5, 0, 1, { r: 6.4 });
 ridge(
@@ -1642,7 +1645,7 @@ group(36, -61, 0, [
   ["flowers", 4.6, 3.4],
 ]); // the mushroom ring
 
-// ---------------------------------------------------------------- the north ridge, the river checkpoint, Raft Landing (boathouse + dock)
+// ---------------------------------------------- the north ridge, the river checkpoint, Raft Landing (boathouse + dock)
 ridge(
   [
     [-60, -84],
@@ -1767,7 +1770,7 @@ group(-74, -74, 0, [
   ["signpost_a", -3, 2.6, 0.4],
 ]); // the west path's marker
 
-// ---------------------------------------------------------------- the grotto (underground): mouth, smugglers' hall, root chamber, the tunnel out
+// -------------------------------------- the grotto (underground): mouth, smugglers' hall, root chamber, the tunnel out
 put("portal_cave_dark", 141.5, 63, H, 1, undefined, "cove-cave-back");
 put("portal_roots", 150, -31.4, 0, 1, undefined, "hollow-roots-back");
 breakable("grotto-rubble", "rock", 184.6, 32.4, 180.6, 37.2, 10, true, "The Smuggler Tunnel: a new way home");
@@ -1832,11 +1835,12 @@ for (const [x, z] of [
 // Plantation (with the Mangrove Boardwalk between them, which is open swamp: walling it off would take 150 u of made-up
 // barrier across open ground, while the colony's own walls already make a border). Everything north of the line below
 // stays in the data; ?north opens it again for development. The line, west to east: a rock ridge from the cliff to the
-// camp, the Peel Gang barricade in the camp's north gate, a ridge from the camp to the central ridge, the rockslide in the
-// central ridge's gap (the north road), the central ridge, a rockfall in the colony's west gate (the farm road), the
-// colony's south wall with the collapsed boardwalk and its fallen arch, and a ridge from the colony to the east cliff.
-// The grotto's two ways in (the cove cave and the camp well) are shut too. Duckov closes its routes the same way: a
-// visible, solid thing in the world plus a mark on the map (POLISH_FINDINGS 5); the pieces and the names are ours.
+// camp, the Peel Gang barricade in the camp's north gate, a ridge from the camp to the central ridge, the rockslide in
+// the central ridge's gap (the north road), the central ridge, a rockfall in the colony's west gate (the farm road),
+// the colony's south wall with the collapsed boardwalk and its fallen arch, and a ridge from the colony to the east
+// cliff. The grotto's two ways in (the cove cave and the camp well) are shut too. Duckov closes its routes the same
+// way: a visible, solid thing in the world plus a mark on the map (POLISH_FINDINGS 5); the pieces and the names are
+// ours.
 export const DEMO = !(typeof location !== "undefined" && /[?&]north\b/.test(location.search));
 /** the demo's west seal, the cliff to the camp's north-west corner (west to east: the closed side is on its left) */
 const WEST_SEAL: Pt[] = [
@@ -1855,7 +1859,8 @@ export const BORDER_BANDS: { pts: Pt[]; rise: number; fadeX?: [number, number] }
       ...OUTCROPS.filter((o) => o.rise > 0).map((o) => ({ pts: o.pts, rise: o.rise })),
     ]
   : [];
-/** inside the demo slice (x, z). The grotto and everything north of the line above is out. Used to park sockets and spawns */
+/** inside the demo slice (x, z). The grotto and everything north of the line above is out. Used to park sockets and
+ *  spawns */
 export function inDemo(x: number, z: number) {
   if (!DEMO) return true;
   // the grotto is in the demo (Moo: an underground level with its own map tab); past the cave-in in the Smuggler
@@ -1925,8 +1930,8 @@ export const ROUTE_LOCKS: RouteLock[] = DEMO
         inside: [66, 38],
         beyond: [68, 10],
       },
-      // the grotto is open (lead, 2026-11-15): the cave-in moved from the cove cave's mouth to the Smuggler Tunnel, and the
-      // root climb from the Root Chamber up to the Sleeper's Hollow is choked
+      // the grotto is open (lead, 2026-11-15): the cave-in moved from the cove cave's mouth to the Smuggler Tunnel, and
+      // the root climb from the Root Chamber up to the Sleeper's Hollow is choked
       {
         id: "smuggler-tunnel",
         kind: "cave-in",
@@ -1963,14 +1968,16 @@ if (DEMO) {
   let ls = 151103;
   const lr = () => (ls = (ls * 16807) % 2147483647) / 2147483647,
     lrr = (a: number, b: number) => a + lr() * (b - a);
-  /** boulders and big rocks shoulder to shoulder, overlapping enough that a monkey can't squeeze between (radius 0.45) */
+  /** boulders and big rocks shoulder to shoulder, overlapping enough that a monkey can't squeeze between (radius
+   *  0.45) */
   const seal = (pts: Pt[], s = 1.9, step = 1.25) => {
     for (let i = 0; i < pts.length - 1; i++) {
       const [ax, az] = pts[i],
         [bx, bz] = pts[i + 1],
         len = Math.hypot(bx - ax, bz - az),
         n = Math.max(1, Math.round(len / (step * s)));
-      // lint probes 5 u past the line (its left side walking from the first point: the polylines run with the slice on the right)
+      // lint probes 5 u past the line (its left side walking from the first point: the polylines run with the slice on
+      // the right)
       for (let t = 0; t <= len; t += 1.5)
         SEAL_PROBES.push([
           ax + ((bx - ax) * t) / len + ((bz - az) / len) * 5,
@@ -2011,7 +2018,8 @@ if (DEMO) {
     ],
     1.7,
   ); // clear of the palisade corner (rock in a wall reads as a glitch)
-  // ---- the Peel Gang barricade: the north gate shut, sandbags behind it, the gang's junk piled outside, a painted sign
+  // ---- the Peel Gang barricade: the north gate shut, sandbags behind it, the gang's junk piled outside, a painted
+  // sign
   {
     const g = P.find((p) => p.k === "gate" && Math.abs(p.x + 64) < 0.1 && Math.abs(p.z - 12) < 0.1);
     if (g) g.o = { ...(g.o ?? {}), open: false };
@@ -2052,7 +2060,9 @@ if (DEMO) {
     ["rockm", 3.6, 2.8, 0.6],
     ["log", -3.2, 2.9, 0.7],
     ["signpost_raft", 3.0, 7.0, 3.14],
-  ]); // on the farm-yard side of the locked gate, board pointing east off the path (inside the strip behind the gate its board collider closed a 19-24 cell nav pocket)
+    // on the farm-yard side of the locked gate, board pointing east off the path (inside the strip behind the gate its
+    // board collider closed a 19-24 cell nav pocket)
+  ]);
   // ---- east: the central ridge's end to the colony's west wall; the rockfall in the colony's west gate
   seal(
     [
@@ -2122,8 +2132,8 @@ if (DEMO) {
     1.9,
   );
   // ---- the cove cave has fallen in; the camp well is boarded over (the grotto's two ways in)
-  // the Smuggler Tunnel has fallen in past the hall (the breakable rubble that opened it is gone in the demo): cave rock
-  // and rubble across the corridor, loose stones spilled back toward the hall
+  // the Smuggler Tunnel has fallen in past the hall (the breakable rubble that opened it is gone in the demo): cave
+  // rock and rubble across the corridor, loose stones spilled back toward the hall
   for (let i = WALLS_.length - 1; i >= 0; i--) if (WALLS_[i].id === "grotto-rubble") WALLS_.splice(i, 1);
   for (const [lx, s, k] of [
     [-2.6, 1.25, "caverock"],
@@ -2133,7 +2143,8 @@ if (DEMO) {
   ] as [number, number, string][])
     put(k, TUNNEL_LOCK.x + TUNNEL_LOCK.dz * lx, TUNNEL_LOCK.z - TUNNEL_LOCK.dx * lx, lrr(0, 6.28), s);
   for (let t = 3; t <= 11; t += 2)
-    SEAL_PROBES.push([TUNNEL_LOCK.x + TUNNEL_LOCK.dx * t, TUNNEL_LOCK.z + TUNNEL_LOCK.dz * t]); // the lint: past it is out of reach
+    // the lint: past it is out of reach
+    SEAL_PROBES.push([TUNNEL_LOCK.x + TUNNEL_LOCK.dx * t, TUNNEL_LOCK.z + TUNNEL_LOCK.dz * t]);
   group(TUNNEL_LOCK.x - 1.6, TUNNEL_LOCK.z - 1.8, 0.7, [
     ["rubble_pile_rock", 0, 0, 0.4, 1.1],
     ["rocks", -1.4, 0.8, 1.2, 1.2],
@@ -2244,7 +2255,8 @@ export const PATHS: Pt[][] = [
     [-60.6, -46.4],
     [-57, -47.8],
   ], // round the wreck
-  // G1.5 row 09, the demo slice: where feet and wheels go at the checkpoint, the plantation, the foreman's yard, the cove
+  // G1.5 row 09, the demo slice: where feet and wheels go at the checkpoint, the plantation, the foreman's yard, the
+  // cove
   [
     [4.2, 77.6],
     [1.6, 79.4],
@@ -2327,9 +2339,9 @@ export const PATHS: Pt[][] = [
 ];
 P.forEach(pinVariant); // multi-rock and leaning nature pieces get a fixed variant (colliders.ts)
 /** the demo's border, west to east, as one line that must be closed: the west seal, the camp's north wall (its gate is
- *  the barricade), the north-east seal, the central ridge with the rockslide in its gap, the ridge end to the colony, the
- *  colony's west and south walls (the rockfall and the fallen arch in their gates), the east seal. Ridges authored for
- *  looks had gaps a monkey fits through; seal.ts finds them and plugs them with more rock */
+ *  the barricade), the north-east seal, the central ridge with the rockslide in its gap, the ridge end to the colony,
+ *  the colony's west and south walls (the rockfall and the fallen arch in their gates), the east seal. Ridges authored
+ *  for looks had gaps a monkey fits through; seal.ts finds them and plugs them with more rock */
 export const DEMO_BORDER: Pt[] = [
   [-103.5, 10.5],
   ...WEST_SEAL.slice(1, -1),
@@ -2435,8 +2447,9 @@ export const LANDMARKS = [
  *  slice's own loot is in CONTAINER_SOCKETS (typed, G1.5-27); loot/sockets.ts picks per raid from both.
  *  Tiers rise with distance from the hatch and behind contested doors. */
 export const CRATES: CrateSocket[] = [
-  // (G1.5-27: the slice's generic sockets in the ferry, the cove, the lookout, the camp, the plantation and the mangrove
-  // became typed containers, CONTAINER_SOCKETS below.) Peel Gang camp: the key is up the tower, far from both gates
+  // (G1.5-27: the slice's generic sockets in the ferry, the cove, the lookout, the camp, the plantation and the
+  // mangrove became typed containers, CONTAINER_SOCKETS below.) Peel Gang camp: the key is up the tower, far from both
+  // gates
   { ...at("watchtower", 0.2, 0.25), tier: "gold", fixed: "key", y: 3.07 },
   // Penal Colony: the yard, the locked evidence cell, the back yard; the vault and the shrine are gated
   { x: 59.4, z: 9.4, tier: "wood" },
@@ -2476,10 +2489,11 @@ export const CRATES: CrateSocket[] = [
  *  hunts you for the raid). The retreat is the way out you can always take (south to the fork, then west along the
  *  trail); npm run sim checks it, and that a sprinting hero beats him from the yard to the hatch. */
 /** Typed containers (G1.5-27): Sol's five pools (loot/containers.ts CONTAINERS) placed by his rules, which follow the
- *  room: ammo tins at guard posts, food baskets in kitchens and camps, parts crates by workshops and boats, medical boxes
- *  at rest and treatment spots, weapon crates in the two secured places. Budget 8 food, 6 ammo, 8 parts, 4 medical,
- *  2 weapon (DEMO_CONTAINER_BUDGET); loot/sockets.ts spawns a type-balanced share of them each raid. Each is its own
- *  model (kit_build container(type)), so it reads before you open it. Interior ones square up with their building. */
+ *  room: ammo tins at guard posts, food baskets in kitchens and camps, parts crates by workshops and boats, medical
+ *  boxes at rest and treatment spots, weapon crates in the two secured places. Budget 8 food, 6 ammo, 8 parts, 4
+ *  medical, 2 weapon (DEMO_CONTAINER_BUDGET); loot/sockets.ts spawns a type-balanced share of them each raid. Each is
+ *  its own model (kit_build container(type)), so it reads before you open it. Interior ones square up with their
+ *  building. */
 export type ContainerSocket = {
   id: string;
   type:
@@ -2501,9 +2515,11 @@ export type ContainerSocket = {
   in?: string;
   yaw?: number;
   note: string;
-  /** spawns every raid (the grotto's den: worth the trip) */ always?: boolean;
-  /** hung on a wall (Fable's cont_medcabinet and cont_jacket: the origin on the wall plane at its foot, the box 0.8 up):
-   *  no floor blocker; yaw turns its front (+z) into the room */ wall?: boolean;
+  /** spawns every raid (the grotto's den: worth the trip) */
+  always?: boolean;
+  /** hung on a wall (Fable's cont_medcabinet and cont_jacket: the origin on the wall plane at its foot, the box 0.8
+   *  up): no floor blocker; yaw turns its front (+z) into the room */
+  wall?: boolean;
 };
 const cs = (
   id: string,
@@ -2565,9 +2581,9 @@ export const CONTAINER_SOCKETS: ContainerSocket[] = [
     // inside, the hut is too small to stand beside it (bot softlock, G1.5 matrix)
     "the checkpoint's locked rack, behind the hut",
   ),
-  // the population pass (G1.5): the small, frequent containers (Duckov's trash cans, toolboxes, cabinets) where they make
-  // sense: junk and sacks round the camps and the beach, toolboxes by benches, lunchboxes where people eat, pockets in
-  // jackets left on bunks and lines, safes in the office, the gang boss's corner and the smugglers' hall
+  // the population pass (G1.5): the small, frequent containers (Duckov's trash cans, toolboxes, cabinets) where they
+  // make sense: junk and sacks round the camps and the beach, toolboxes by benches, lunchboxes where people eat,
+  // pockets in jackets left on bunks and lines, safes in the office, the gang boss's corner and the smugglers' hall
   cs("beach-junk", "trash", { x: -39.2, z: 100.6 }, "the flotsam pile"),
   cs("beach-sack", "sack", { x: 36.6, z: 102.6 }, "a washed-up supply sack"),
   cs("cove-sack", "sack", { x: -85.6, z: 95.6 }, "the smugglers' supplies"),
@@ -2597,12 +2613,12 @@ export const CONTAINER_SOCKETS: ContainerSocket[] = [
   cs("hall-lunch", "lunchbox", { x: 162.6, z: 28.2 }, "the smugglers' supper"),
   cs("roots-cabinet", "medical", { x: 151.2, z: -19.6 }, "a medicine chest in the root chamber"),
   // the medicine cabinet hangs on the farmhouse partition's west face, between its door and the table (the north wall's
-  // free stretch is a window)
-  // Fable's coat rack (cont_jacket): wall-mounted like the cabinet (the origin on the wall's inner face at its foot, the
-  // rack 0.8 up, 0.30 proud, 1.22 wide), facing into the room. Each sits on a bare stretch of wall, read from the
-  // building's own colliders: clear of its windows (the low wall segments), doors, shelves, beds, the desk and the stove.
-  // The farmhouse: the main room's west wall between the corner shelf and the side door; the plantation office: the
-  // partition's east face beside the beds. The camp has no huts with walls: its rack hangs on the palisade's inner face
+  // free stretch is a window) Fable's coat rack (cont_jacket): wall-mounted like the cabinet (the origin on the wall's
+  // inner face at its foot, the rack 0.8 up, 0.30 proud, 1.22 wide), facing into the room. Each sits on a bare stretch
+  // of wall, read from the building's own colliders: clear of its windows (the low wall segments), doors, shelves,
+  // beds, the desk and the stove. The farmhouse: the main room's west wall between the corner shelf and the side door;
+  // the plantation office: the partition's east face beside the beds. The camp has no huts with walls: its rack hangs
+  // on the palisade's inner face
   cs("hut-jacket", "jacket", { x: 5.8, z: 76.69 }, "the guard's coat on the hut wall", {
     in: "hut-south",
     yaw: 0,
@@ -2653,7 +2669,8 @@ export const CONTAINER_SOCKETS: ContainerSocket[] = [
   cs("ford-sack", "sack", { x: -75.6, z: 62.6 }, "dropped at the ford in a hurry"),
 ];
 /** portals the demo shuts (the grotto's two ways in) */
-export const portalOpen = (id: string) => !DEMO || (id !== "camp-well" && id !== "hollow-roots"); // the cove cave is open: the grotto is in the demo
+// the cove cave is open: the grotto is in the demo
+export const portalOpen = (id: string) => !DEMO || (id !== "camp-well" && id !== "hollow-roots");
 export const BOSS_ENCOUNTER = {
   x: 1,
   z: 48.5,
@@ -2687,7 +2704,8 @@ export const BOSS_PROPS = {
   /** where he supervises from at the start of phase 2: the far end of his yard, by the signpost */
   office: { x: 2.4, z: 57.6 },
 };
-/** the map's static danger area for the boss (before he is spotted; ai/enemies.ts bossMarkers() takes over in a raid) */
+/** the map's static danger area for the boss (before he is spotted; ai/enemies.ts bossMarkers() takes over in a
+ *  raid) */
 export const BOSS_ARENA = {
   id: "plantation-foreman",
   label: "Foreman Knucklebark",
@@ -2705,9 +2723,10 @@ const base: Spawn[] = [
   { kind: "brute", x: 4, z: 24 },
   { kind: "sleeper", x: 2, z: -57.4 },
 ];
-/** two patrol sets; one is picked per raid. Only enemies within 32 u simulate; at most 6 awake at once. Reward
- *  routes are contested: the colony's cells, the bomber, both ways into the raft landing (pacing report issue 2): a
- *  brute holds the river checkpoint and the landing gang stands in sight of the raft ring, so the 3 s stand-still is earned. */
+/** two patrol sets; one is picked per raid. Only enemies within 32 u simulate; at most 6 awake at once. Reward routes
+ *  are contested: the colony's cells, the bomber, both ways into the raft landing (pacing report issue 2): a brute
+ *  holds the river checkpoint and the landing gang stands in sight of the raft ring, so the 3 s stand-still is
+ *  earned. */
 export const SPAWNS: Spawn[][] = [
   [
     ...base,
@@ -2953,7 +2972,8 @@ export const ENCOUNTERS: EncounterDef[] = [
 ];
 // ---------------------------------------------------------------- wildlife (G1.5 population pass, ai/fauna.ts)
 export type FaunaId = "crab" | "parrot" | "frog" | "boar" | "croc";
-/** where each animal lives: a count in [min, max] seeded per raid at these points (parrots perch on the nearest palm) */
+/** where each animal lives: a count in [min, max] seeded per raid at these points (parrots perch on the nearest
+ *  palm) */
 export const FAUNA_SPAWNS: { id: FaunaId; min: number; max: number; points: Pt[]; note: string }[] = [
   {
     id: "crab",
@@ -3078,14 +3098,15 @@ export const SUPPLY_DROPS = SUPPLY_DROPS_ALL.filter((d) => inDemo(d.x, d.z));
 export const START = { x: -5.5, z: 97.4 };
 
 // ---------------------------------------------------------------- STORY (G1.5 row 40; the quests worker's data entry)
-/** Story sockets: the Grove Keeper trader's camp (land side of the mangrove jetty), the Keepers' root cellar (the secret
- *  their job reveals, under the great mangrove at the swamp's east edge), and where the lore notes and job items turn
- *  up. container = a CONTAINER_SOCKETS id: the item is added to that container's search (and, while a job still wants
- *  it, the container is forced present that raid); otherwise it lies loose at x, z. story/raid.ts reads these. */
+/** Story sockets: the Grove Keeper trader's camp (land side of the mangrove jetty), the Keepers' root cellar (the
+ *  secret their job reveals, under the great mangrove at the swamp's east edge), and where the lore notes and job items
+ *  turn up. container = a CONTAINER_SOCKETS id: the item is added to that container's search (and, while a job still
+ *  wants it, the container is forced present that raid); otherwise it lies loose at x, z. story/raid.ts reads these. */
 export const STORY_SOCKETS = {
   keeperCamp: { x: 42.9, z: 58.7, yaw: 3.1 },
   rootCellar: { x: 66.4, z: 57.4, yaw: 0.4 }, // under the great mangrove (level pass)
-  /** secret caches a note reveals (loot/storyitems.ts NoteDef.reveals): marked on the map once read, there every raid */
+  /** secret caches a note reveals (loot/storyitems.ts NoteDef.reveals): marked on the map once read, there every
+   *  raid */
   caches: [
     { id: "saltbeard", x: -100.6, z: 110.4, yaw: 0.3 }, // out on the headland (level pass): a dead end's payoff
     { id: "gang", x: -50.5, z: 33.5, yaw: 1.2 },

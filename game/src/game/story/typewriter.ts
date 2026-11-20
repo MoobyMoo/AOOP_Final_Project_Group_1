@@ -9,7 +9,8 @@
 //    authored line is split at sentence ends, never cut;
 //  - a click (or Enter or Space on the focused card) completes the page at once, with no burst of skipped blips; the
 //    next separate click advances; a click inside ADVANCE_LOCK ms of completing is ignored (a double-tap can't skip);
-//  - each revealed letter or digit calls murmur(voice): core/audio.ts rate-limits it; spaces and punctuation are silent;
+//  - each revealed letter or digit calls murmur(voice): core/audio.ts rate-limits it; spaces and punctuation are
+//    silent;
 //  - prefers-reduced-motion, or a reveal speed of 0, shows every page complete at once.
 // Markup (dialogue.ts linesHtml): .npc3-lines[data-voice][data-pages] holds p.npc3-page per page; data-state is
 // "typing", "done" (page complete, more to come) or "end" (the last page complete). Styles: story.css.

@@ -1,5 +1,5 @@
-// G1.5 council videos: real-time clips (ts=1) recorded through the CDP screencast, assembled with the system ffmpeg into
-// VP9 webm, plus a 12-frame contact sheet each (judges who only see stills).
+// G1.5 council videos: real-time clips (ts=1) recorded through the CDP screencast, assembled with the system ffmpeg
+// into VP9 webm, plus a 12-frame contact sheet each (judges who only see stills).
 //   node tools/g15/video.mjs <outdir> [raid,dash]      BASE=http://127.0.0.1:5358 (never 5318 or 5340)
 //   raid   Palm Edge: walk to a container with WASD, E, the search reveals item by item, take searched, walk on; an armed
 //          wild monkey opens fire, the hero strafes and shoots it down, walks over and searches the body

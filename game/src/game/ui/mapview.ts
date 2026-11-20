@@ -62,7 +62,8 @@ export function buildMapShots(scene?: THREE.Scene) {
   // (map v6: no dashed demo line. The closed north dims like every other out-of-bounds place; the route-closed locks
   // and the "Closed for the demo" caption say where and why)
   imgs.surface = bakeMap(s, "surface", SURFACE, 2560, poly ? { closed: { edge: demoEdge(), poly } } : {});
-  imgs.under = bakeMap(s, "under", UNDER, 1024, { lit: (x, z) => !underClosed && inDemo(x, z) }); // the blueprint: rooms shut for the demo stay dark
+  // the blueprint: rooms shut for the demo stay dark
+  imgs.under = bakeMap(s, "under", UNDER, 1024, { lit: (x, z) => !underClosed && inDemo(x, z) });
   if (new URLSearchParams(location.search).has("dev"))
     (window as unknown as { __map: unknown }).__map = {
       imgs,
@@ -371,7 +372,8 @@ function open(start?: Level) {
   raf = requestAnimationFrame(tick);
 }
 const MAGNIFIER = `<svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.2" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M14.6 14.6l6 6" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg>`;
-/** the compass: a ring, a dot, a red pointer on the rim and "North" curving round outside it; turned by the map's yaw */
+/** the compass: a ring, a dot, a red pointer on the rim and "North" curving round outside it; turned by the map's
+ *  yaw */
 const COMPASS = `<svg viewBox="0 0 140 140" aria-hidden="true"><defs><path id="mv3-arc" d="M 20 70 A 50 50 0 0 1 120 70"/></defs><text><textPath href="#mv3-arc" startOffset="50%" text-anchor="middle">North</textPath></text><circle class="ring" cx="70" cy="70" r="38"/><circle class="dot" cx="70" cy="70" r="4.5"/><path class="ptr" d="M70 36.5 78 49 70 46 62 49z"/></svg>`;
 const SUB: Record<Level, string> = {
   surface: "Exile Beach to the Old Plantation",
@@ -432,7 +434,8 @@ function setLevel(l: Level, opening = false) {
     y0 = Math.min(y0, sy);
     y1 = Math.max(y1, sy);
   }
-  const pad = { l: vw * 0.06, r: vw * 0.1, t: vh * 0.2, b: vh * 0.15 }; // clear of the bar and title above, the markers bar below, the zoom slider right
+  // clear of the bar and title above, the markers bar below, the zoom slider right
+  const pad = { l: vw * 0.06, r: vw * 0.1, t: vh * 0.2, b: vh * 0.15 };
   fit = Math.min((vw - pad.l - pad.r) / (x1 - x0), (vh - pad.t - pad.b) / (y1 - y0));
   // focus: the turned box's centre, shifted by the padding difference, back in image px
   const cx = (x0 + x1) / 2 - (pad.l - pad.r) / 2 / fit,
@@ -463,7 +466,8 @@ function setLevel(l: Level, opening = false) {
     labelEls.push({ el: d, x: mid[0], z: mid[1] - 7 });
   }
   if (l === "under" && underClosed) {
-    // the grotto is shut for the demo: one caption over it instead of its area names (the cave-in lock sits at its mouth)
+    // the grotto is shut for the demo: one caption over it instead of its area names (the cave-in lock sits at its
+    // mouth)
     const d = document.createElement("span"),
       k = routeLocks("under")[0];
     d.className = "lab closed";
@@ -510,7 +514,8 @@ function place() {
       `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-50%)` +
       (e.dataset.rot ? ` rotate(${e.dataset.rot}deg)` : "");
   };
-  // markers first, then the labels, each pushed up or down off any marker or earlier label it would cover (screen space)
+  // markers first, then the labels, each pushed up or down off any marker or earlier label it would cover (screen
+  // space)
   const boxes: { l: number; t: number; r: number; b: number }[] = [];
   // the title, the compass, the zoom rail, the markers bar and the footer sit over the view: labels step off them too
   for (const q of document.querySelectorAll<HTMLElement>(
@@ -821,7 +826,8 @@ export function updateMinimap() {
     let dx = q.x - MINI_PX / 2,
       dy = q.y - MINI_PX / 2;
     const d = Math.hypot(dx, dy);
-    const rim = k.kind === "exit" || k.kind === "boat" || k.kind === "boss" || k.kind === "job"; // a bearing when out of range
+    // a bearing when out of range
+    const rim = k.kind === "exit" || k.kind === "boat" || k.kind === "boss" || k.kind === "job";
     if (d > R) {
       if (!rim) {
         e.style.display = "none";

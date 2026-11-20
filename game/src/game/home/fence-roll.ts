@@ -49,7 +49,8 @@ export function fenceRig(fence: THREE.Object3D | null): FenceRig | null {
       n++;
     }
   }
-  const base = n ? Math.atan2(c.z, c.x) : -8 * SEG; // the baked ball rests in pocket 8 (vault_factory.py: "the eighth pocket"): its angle anchors the ring
+  // the baked ball rests in pocket 8 (vault_factory.py: "the eighth pocket"): its angle anchors the ring
+  const base = n ? Math.atan2(c.z, c.x) : -8 * SEG;
   if (n) {
     c.set(c.x / n, 0.02, c.z / n);
     for (let i = 0; i < pos.count; i++)
@@ -83,7 +84,8 @@ function placeBall(rig: FenceRig, k: number, r: number, y: number, off = 0) {
   const a = pocketAngle(rig, k) + off;
   rig.ball.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
 }
-/** which colour the ball sits on: the colour of the pocket-floor triangle under it (tests read this to check the outcome) */
+/** which colour the ball sits on: the colour of the pocket-floor triangle under it (tests read this to check the
+ *  outcome) */
 export function ballColour(rig: FenceRig): string {
   const g = rig.top.geometry,
     pos = g.getAttribute("position"),
@@ -119,7 +121,8 @@ export function ballColour(rig: FenceRig): string {
   }
   return "unknown";
 }
-/** the colour of every pocket, k = 0..36, read off the rotor (a test aid: it should be green, then red/black alternating) */
+/** the colour of every pocket, k = 0..36, read off the rotor (a test aid: it should be green, then red/black
+ *  alternating) */
 export function pocketColours(rig: FenceRig): string[] {
   const keep = rig.ball.position.clone(),
     out: string[] = [];
@@ -151,7 +154,8 @@ export function coinRoll(rig: FenceRig, side: string): Roll {
     SETTLE = side === "edge" ? 1.1 : 0.6;
   const end = Math.PI * 2 * 4 + (side === "tails" ? Math.PI : side === "edge" ? Math.PI / 2 : 0);
   const landY = side === "edge" ? p0.y - 0.025 + 0.12 : p0.y; // on its edge the centre stands a radius above the marble
-  const p1 = p0.clone().add(new THREE.Vector3(-0.06, 0, 0.12)); // it lands a hand's width nearer you, away from the Fence
+  // it lands a hand's width nearer you, away from the Fence
+  const p1 = p0.clone().add(new THREE.Vector3(-0.06, 0, 0.12));
   coin.rotation.order = "YXZ";
   const pose = (s: number, flip: number, hop: number) => {
     coin.position.lerpVectors(p0, p1, s);
@@ -161,8 +165,8 @@ export function coinRoll(rig: FenceRig, side: string): Roll {
   return {
     duration: FLY + SETTLE,
     land: FLY,
-    // framed from the front: the coin's arc on the left, the Fence's head and shoulders behind the counter (his window's
-    // space: the counter top is y 1.07, he stands at z -0.55)
+    // framed from the front: the coin's arc on the left, the Fence's head and shoulders behind the counter (his
+    // window's space: the counter top is y 1.07, he stands at z -0.55)
     focus: () => coin.parent!.localToWorld(new THREE.Vector3(p0.x * 0.5, 1.5, -0.1)),
     step(t) {
       if (t < FLY) {
@@ -174,12 +178,14 @@ export function coinRoll(rig: FenceRig, side: string): Roll {
         damp = (1 - u) * (1 - u);
       if (side === "edge")
         pose(1, end + 0.42 * damp * Math.sin(u * 22), 0); // teetering, then upright
-      else pose(1, end + 0.18 * damp * Math.sin(u * 30), 0.035 * Math.max(0, Math.sin(u * Math.PI * 2)) * damp); // a little hop and a rattle
+      // a little hop and a rattle
+      else pose(1, end + 0.18 * damp * Math.sin(u * 30), 0.035 * Math.max(0, Math.sin(u * Math.PI * 2)) * damp);
     },
   };
 }
-/** the wheel: the rotor spins down over about 4 s; the ball runs the other way round the bowl, spirals in and drops into
- *  pocket k at `land` (3.0 s, the take's drop), then rides it until the rotor stops with that pocket facing `toward` */
+/** the wheel: the rotor spins down over about 4 s; the ball runs the other way round the bowl, spirals in and drops
+ *  into pocket k at `land` (3.0 s, the take's drop), then rides it until the rotor stops with that pocket facing
+ *  `toward` */
 export function wheelRoll(rig: FenceRig, k: number, toward: THREE.Vector3): Roll {
   const top = rig.top,
     DROP = 3.0,

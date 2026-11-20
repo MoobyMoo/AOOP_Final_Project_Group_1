@@ -95,7 +95,8 @@ export function rideWager(save: SaveV1, raidId: string) {
   }
   e.wager = { ...w, state: "riding", raid: raidId };
 }
-/** the raid settled: judge a bet riding on it, pay once (stake x odds; net worth counts betting only while you're ahead overall). Mutates. */
+/** the raid settled: judge a bet riding on it, pay once (stake x odds; net worth counts betting only while you're ahead
+ *  overall). Mutates. */
 export function judgeWager(save: SaveV1, record: Settlement, feats: readonly string[]) {
   const e = econ(save),
     w = e.wager;

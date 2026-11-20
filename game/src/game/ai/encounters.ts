@@ -15,7 +15,8 @@ export type RegionRoster = {
   name: string;
   /** the Rum Runners' longboat raid event (ai/raid-events.ts): a 55% roll, landing 110-210 s in */
   pirateLanding: boolean;
-  /** the lone Hired Gun sniper at Lookout Bend (35% of raids). The office pair always stands: it's the foreman's turf */
+  /** the lone Hired Gun sniper at Lookout Bend (35% of raids). The office pair always stands: it's the foreman's
+   *  turf */
   hiredLookout: boolean;
   /** the crashed saucer: "teaser" = always there, smoking, its pod holding the voucher and salvage, no Zapper;
    *  "zapper" = the old rare (8%) find with the Zapper and plasma cells in the pod */
@@ -24,7 +25,8 @@ export type RegionRoster = {
   pirateShip: boolean;
 };
 export const REGION_ROSTERS: Record<MapId, RegionRoster> = {
-  // the demo: wild monkeys (a few armed), the Peel Gang, the fauna; Hired Guns only at the office safe and the foreman's call-in
+  // the demo: wild monkeys (a few armed), the Peel Gang, the fauna; Hired Guns only at the office safe and the
+  // foreman's call-in
   "ground-zero": {
     name: "Exile Beach to the Old Plantation",
     pirateLanding: false,

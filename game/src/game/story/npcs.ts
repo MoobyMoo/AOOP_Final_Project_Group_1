@@ -34,7 +34,8 @@ const none: Gear = { head: null, face: null, body: null, back: null, ears: null 
 
 // ---------------------------------------------------------------- outfit extras
 function visor(sockets: NpcSockets) {
-  // the banker's eyeshade: a band round the brow and a deep green translucent brim over the eyes (face socket = between the eyes)
+  // the banker's eyeshade: a band round the brow and a deep green translucent brim over the eyes (face socket = between
+  // the eyes)
   const g = new THREE.Group();
   g.name = "npc_visor";
   const band = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.025, 6, 32, Math.PI * 1.2), mat("#1f4a2c"));
@@ -71,7 +72,8 @@ function garters(root: THREE.Object3D) {
   }
 }
 function mask(sockets: NpcSockets) {
-  // the woven palm-leaf mask: an oval of straw-gold leaf weave over the face, two dark eye slits, a short crest of fronds
+  // the woven palm-leaf mask: an oval of straw-gold leaf weave over the face, two dark eye slits, a short crest of
+  // fronds
   const g = new THREE.Group();
   g.name = "npc_mask";
   const shell = new THREE.Mesh(
@@ -498,7 +500,8 @@ export const CHATTER: (string | string[])[] = [
   "My mum radioed. Says I sound thin. It's a radio, Mum.",
   "Bigfoot filed his taxes again. On time. The Bureau thinks it's a prank. Every year.",
   "Mainland news: BananaGPT raised another round. Nobody knows what it does. Investors say that's the point.",
-  // the alien twist's one demo plant (LORE.md "Elonkey Muskey, the alien twist"): a parody name, no photo, voice, real company or politics
+  // the alien twist's one demo plant (LORE.md "Elonkey Muskey, the alien twist"): a parody name, no photo, voice, real
+  // company or politics
   "Elonkey Muskey's rocket has landed in the sea again. He calls it 'a water-based Moon'.",
   "The Peel Gang thinks the foreman's ledger is a cookbook. It sort of is.",
   "Hired Guns charge by the day. The gangs pay by the banana. Somebody's losing that maths.",

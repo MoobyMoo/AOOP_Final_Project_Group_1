@@ -5,7 +5,8 @@ import { unitKeys } from "../loot/stacks";
 import { heldRounds } from "../combat/arsenal";
 
 let signature = "";
-/** extra item holders the world lists don't cover (the ?dev test containers in ui/devhooks.ts): their items count as present */
+/** extra item holders the world lists don't cover (the ?dev test containers in ui/devhooks.ts): their items count as
+ *  present */
 export const externalHolders: (() => string[])[] = [];
 export function consumeInstance(inst: string) {
   const active = G.save.activeRaid;
@@ -17,7 +18,8 @@ export function consumeInstance(inst: string) {
     active.consumed.push(inst);
   }
 }
-/** something a wager can ask about happened this raid ("ko:boss"); saved with the raid checkpoint, so a reload keeps it */
+/** something a wager can ask about happened this raid ("ko:boss"); saved with the raid checkpoint, so a reload keeps
+ *  it */
 export function noteFeat(feat: string) {
   const active = G.save.activeRaid;
   if (active && !(active.feats ??= []).includes(feat)) active.feats.push(feat);

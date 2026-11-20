@@ -556,7 +556,8 @@ await p.waitForTimeout(1500);
     await shot("b13-bottle-tide", 0);
   }
 }
-// Follow the Crate: the crate on the dock once the foreman's down, heavy, its label read, home, Dial, the panel, Barney, the headline
+// Follow the Crate: the crate on the dock once the foreman's down, heavy, its label read, home, Dial, the panel,
+// Barney, the headline
 await boot({
   lookDone: true,
   money: 120,

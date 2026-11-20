@@ -60,7 +60,7 @@ const cx = (c: number) => BOUNDS.minX + c + 0.5,
   cz = (r: number) => BOUNDS.minZ + r + 0.5;
 export const isUnder = (x: number) => x > UNDER_X;
 
-// ---------------------------------------------------------------- the outline (analytic; terrain and edge dressing use it too)
+// -------------------------------------------------------- the outline (analytic; terrain and edge dressing use it too)
 const OVER = (SHAPES.find((s) => s.t === "poly") as Extract<(typeof SHAPES)[number], { t: "poly" }>).pts;
 /** signed distance to the walkable outline: > 0 inside. kind = what the nearest edge is made of */
 /** signed distance to the overworld outline alone (> 0 inside), whatever x is (the terrain past the east edge) */
@@ -269,7 +269,8 @@ function colDist(q: WCol, x: number, z: number) {
     lz = Math.abs(dx * q.s + dz * q.c) - q.hz;
   return lx <= 0 && lz <= 0 ? Math.max(lx, lz) : Math.hypot(Math.max(lx, 0), Math.max(lz, 0));
 }
-const active = (q: WCol) => q.gate < 0 || (q.whenOpen ? gates[q.gate].open : !gates[q.gate].open); // an open door leaf is solid only while open
+// an open door leaf is solid only while open
+const active = (q: WCol) => q.gate < 0 || (q.whenOpen ? gates[q.gate].open : !gates[q.gate].open);
 
 export type Blocker = { x: number; z: number; r: number; shots: boolean; ram?: boolean; id?: string };
 /** per-raid blockers (crates, the supply drop). Cleared by resetRaidColliders() */
@@ -431,8 +432,9 @@ export function initGrid(
           );
       }
       for (const c of def.colliders) addCollider(c, p, c.id !== undefined ? (ids.get(c.id) ?? -1) : -1);
-      // the swung-open leaf: a thin slab from its hinge (leaves hinge at their -x jamb, kit_build/kit_house), solid while the
-      // door is open so you can't walk through the door itself (Moo: "door has no collision"). Movement only: no shots, no nav.
+      // the swung-open leaf: a thin slab from its hinge (leaves hinge at their -x jamb, kit_build/kit_house), solid
+      // while the door is open so you can't walk through the door itself (Moo: "door has no collision"). Movement only:
+      // no shots, no nav.
       for (const d of def.doors) {
         const leaf = def.parts?.[d.leaf],
           gi = ids.get(d.id),
@@ -443,7 +445,8 @@ export function initGrid(
           az = leaf.position.z,
           dx = Math.cos(d.open) * len,
           dz = -Math.sin(d.open) * len;
-        // some leaves are authored mirrored (hinge on the +x jamb): the open leaf is the side whose middle sits farther from the doorway
+        // some leaves are authored mirrored (hinge on the +x jamb): the open leaf is the side whose middle sits farther
+        // from the doorway
         const far = (sx: number) => {
           const [mx, mz] = toWorld(p, ax + sx * dx * 0.5, az + sx * dz * 0.5);
           return Math.hypot(mx - gd.x, mz - gd.z);
@@ -603,7 +606,8 @@ export function waterCell(x: number, z: number) {
   if (i < 0) return true;
   return cells[i] === WATER && !blockedAt(i, x, z, MOVE);
 }
-/** how far a point is from the nearest solid thing (colliders, crates, the outline), up to 3 u: socket placement checks */
+/** how far a point is from the nearest solid thing (colliders, crates, the outline), up to 3 u: socket placement
+ *  checks */
 export function clearance(x: number, z: number, crates = true) {
   let d = 3;
   const c0 = Math.floor(x - BOUNDS.minX),
@@ -959,7 +963,7 @@ export function pathLength(pts: { x: number; z: number }[], fx: number, fz: numb
   return l;
 }
 
-// ---------------------------------------------------------------- lint (level-design skill: validate the critical path's key order, not just connectivity)
+// ---------------------------- lint (level-design skill: validate the critical path's key order, not just connectivity)
 /** flood fill from a point, following portals; returns a reachability test */
 export function flood(x: number, z: number) {
   const seen = new Uint8Array(GW * GH),

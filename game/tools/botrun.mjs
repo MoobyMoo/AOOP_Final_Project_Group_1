@@ -1599,7 +1599,8 @@ async function runCampaign(browser, { raids, ts, greed, seed, lag = 0.25, bossRo
   page.on("pageerror", (error) => errors.push(String(error)));
   const base = process.env.BASE ?? "http://127.0.0.1:5352";
   assert.ok(systemsPortAllowed(base), "campaigns require a systems port or the wave-1 loopback server");
-  const url = `${base}/game.html?fresh=1&bot=1&ts=${ts}&post=0&dpr=1&fixdpr=1&greed=${greed}&lag=${lag}&seed=${seed}${bossRoute ? `&botroute=${bossRoute}` : ""}${process.env.BOT_GUN ? `&botgun=${process.env.BOT_GUN}` : ""}`; // BOT_GUN: start in gun 1 with this gun (main.ts, test only)
+  // BOT_GUN: start in gun 1 with this gun (main.ts, test only)
+  const url = `${base}/game.html?fresh=1&bot=1&ts=${ts}&post=0&dpr=1&fixdpr=1&greed=${greed}&lag=${lag}&seed=${seed}${bossRoute ? `&botroute=${bossRoute}` : ""}${process.env.BOT_GUN ? `&botgun=${process.env.BOT_GUN}` : ""}`;
   const started = Date.now();
   const build = await captureBuild(buildDir, base);
   const report = {

@@ -3,12 +3,12 @@
 // (modules + props) and prefab.glb (the six buildings). Vertex colours carry albedo x baked AO; no UVs, no textures.
 //
 // USE
-//   await preloadHouse();
-//   const b = building("cellblock");                 // BuildingDef (+ breakables, size, tris), everything in local space
-//   chunk.push(...b.pieces);                          // static: floor, wall bottoms (to 1.1 u), door frames, bars, furniture
-//   scene.add(b.parts.root); b.parts.root.position.set(x, y, z); b.parts.root.rotation.y = yaw;
-//   grid.add(placeColliders(b.colliders, x, z, yaw)); // or collidersFor("building:cellblock")
-//   const m = houseModule("wall_plank_window");       // one 2 u module, for one-off assembly; m.colliders
+//   await preloadHouse(); const b = building("cellblock");                 // BuildingDef (+ breakables, size, tris),
+//   everything in local space chunk.push(...b.pieces);                          // static: floor, wall bottoms (to 1.1
+//   u), door frames, bars, furniture scene.add(b.parts.root); b.parts.root.position.set(x, y, z);
+//   b.parts.root.rotation.y = yaw; grid.add(placeColliders(b.colliders, x, z, yaw)); // or
+//   collidersFor("building:cellblock") const m = houseModule("wall_plank_window");       // one 2 u module, for one-off
+//   assembly; m.colliders
 //
 // SPACE  +y up, front faces +z, origin on the ground at the footprint centre. Modules are 2 u; walls are 3 u high and
 //        0.2-0.34 thick, centred on the grid line. A wall module runs along local x with its outside on +z. Doors are
@@ -29,14 +29,13 @@
 //                        (show + fling, as kit_build's wallSection).   brk<N>_remains: hidden, show on break.
 //
 // COLLIDERS (contract Collider, building space)
-//   walls                seg, move + shot, one per solid stretch (they stop at door and window openings)
-//   windows              seg, move + low: you cannot walk through, shots and sight pass (the sill is at 1.1 u)
-//   cell bars            seg, move only (shot: false, not low): bullets and sight pass between the bars
-//   doors                seg along the closed leaf with id = door id. Plank / steel leaves block shots, bar doors do not.
-//                        Drop or ignore the collider while the door is open.
-//   cracked wall         seg, move + shot, id = breakable id (remove on break)
-//   furniture            box / circle. Under about 1.3 u it is low cover; shelves and cabinets block shots too.
-//   Not collided: chairs, stools, buckets, rugs, the doorstep slabs, the boathouse pier and its ladder.
+//   walls                seg, move + shot, one per solid stretch (they stop at door and window openings) windows
+//   seg, move + low: you cannot walk through, shots and sight pass (the sill is at 1.1 u) cell bars            seg,
+//   move only (shot: false, not low): bullets and sight pass between the bars doors                seg along the closed
+//   leaf with id = door id. Plank / steel leaves block shots, bar doors do not. Drop or ignore the collider while the
+//   door is open. cracked wall         seg, move + shot, id = breakable id (remove on break) furniture            box /
+//   circle. Under about 1.3 u it is low cover; shelves and cabinets block shots too. Not collided: chairs, stools,
+//   buckets, rugs, the doorstep slabs, the boathouse pier and its ladder.
 //
 // DRAW CALLS  static pieces merge into the chunk. Per building the part meshes are: roof 1, upper 4-5 (1 merged), one
 //   per door leaf (+1 emissive on marked or locked doors), 3 for a cracked wall. Cellblock 16 (12 merged), hut 7 (4).

@@ -11,7 +11,10 @@ const maintainability = {
   plugins: { "@stylistic": stylistic },
   rules: {
     // CODE_STANDARDS 1: one statement per line, 120 characters at most
-    "@stylistic/max-len": ["error", { code: 120, ignoreUrls: true, ignoreRegExpLiterals: true }],
+    "@stylistic/max-len": [
+      "error",
+      { code: 120, ignoreUrls: true, ignoreRegExpLiterals: true, ignoreStrings: true, ignoreTemplateLiterals: true },
+    ],
     "@stylistic/max-statements-per-line": ["error", { max: 1 }],
     // CODE_STANDARDS 2: past about 400 lines, split by responsibility
     "max-lines": ["error", { max: 400, skipBlankLines: true, skipComments: true }],

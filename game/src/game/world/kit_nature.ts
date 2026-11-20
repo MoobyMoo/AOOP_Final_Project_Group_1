@@ -82,9 +82,11 @@ export function preloadNature(base = `${import.meta.env.BASE_URL}models/nature/`
 export const natureTypes = () => [...LIB].map(([type, v]) => ({ type, variants: v.length }));
 
 type Meta = { r: number; move?: boolean; shot?: boolean; tall?: boolean; tint?: number; squash?: number };
-/** the tall plants the see-through clears (render/cutout.ts); roots and cliffs are tall but stay whole, like Duckov's rocks */
+/** the tall plants the see-through clears (render/cutout.ts); roots and cliffs are tall but stay whole, like Duckov's
+ *  rocks */
 const VEG = new Set(["palm", "palmlean", "tree", "treefar", "mangrove", "giant", "banana"]);
-/** collision + variation per piece type. r = footprint radius at scale 1. tint = per-instance colour jitter on foliage. */
+/** collision + variation per piece type. r = footprint radius at scale 1. tint = per-instance colour jitter on
+ *  foliage. */
 const META: Record<string, Meta> = {
   palm: { r: 0.3, move: true, shot: true, tall: true, tint: 1, squash: 0.08 },
   palmlean: { r: 0.3, move: true, shot: true, tall: true, tint: 1 },
@@ -209,7 +211,8 @@ export function grassTuft(variant = 0): THREE.BufferGeometry {
   const src = vs[variant % vs.length][0].geo,
     n = src.attributes.position.count,
     g = new THREE.BufferGeometry();
-  const col = (src.attributes.color.array as Float32Array).map((c) => c * 1.2); // stored 0..1; tips go a little over 1 like the L1 tuft
+  // stored 0..1; tips go a little over 1 like the L1 tuft
+  const col = (src.attributes.color.array as Float32Array).map((c) => c * 1.2);
   g.setAttribute("position", src.attributes.position.clone());
   g.setAttribute("normal", src.attributes.normal.clone());
   g.setAttribute("color", new THREE.BufferAttribute(col, 3));
@@ -219,7 +222,8 @@ export function grassTuft(variant = 0): THREE.BufferGeometry {
   return g;
 }
 
-// ---- waterfall: cliff (kit materials + hero cutout) with an animated water sheet and foam. No textures: the streaks are
+// ---- waterfall: cliff (kit materials + hero cutout) with an animated water sheet and foam. No textures: the streaks
+// are
 // procedural and scroll along uv.y (distance along the flow in world units). Animates from U.uTime (the game clock).
 const WGLSL = /* glsl */ `
 float wf_hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -265,7 +269,8 @@ function waterMaterial(kind: "sheet" | "foam") {
 }
 /** the falls as one object. Origin = the middle of the 2.6 u wide walk-through gap at ground level; the sheet faces +z
  *  (south, the camera side). The cliff spans x -7.4..7.4, z -3.7..1.8, 6.9 u above the ground; the gap runs along z.
- *  Children: "cliff" (matte + foliage, hero cutout), "water", "foam". Collision is the caller's (block the two piers). */
+ *  Children: "cliff" (matte + foliage, hero cutout), "water", "foam". Collision is the caller's (block the two
+ *  piers). */
 export function waterfall(): THREE.Object3D {
   const g = new THREE.Group();
   g.name = "waterfall";

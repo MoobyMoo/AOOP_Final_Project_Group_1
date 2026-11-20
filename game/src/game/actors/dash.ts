@@ -4,9 +4,10 @@
 // - afterimages: up to 3 frozen copies of the hero's body, one every 0.1 s of the dash (~0.95 u apart, wider than the
 //   body, so each reads as its own crisp silhouette instead of a smear; Moo 2026-11-15: the 5-ghost trail at 0.07 s
 //   "looks blurred, low quality"), each an unlit cool-teal silhouette that fades out over 0.22 s. Each ghost writes
-//   depth so its overlapping limbs do not double up into uneven alpha. They are pooled SkinnedMeshes sharing the hero's geometry; each keeps its
-//   own snapshot of the bone matrices (its skeleton never updates), so a ghost costs one draw call and no skinning
-//   work on the CPU. Wearables (hat, shades, satchel) are not copied: the silhouette reads as the body.
+//   depth so its overlapping limbs do not double up into uneven alpha. They are pooled SkinnedMeshes sharing the hero's
+//   geometry; each keeps its own snapshot of the bone matrices (its skeleton never updates), so a ghost costs one draw
+//   call and no skinning work on the CPU. Wearables (hat, shades, satchel) are not copied: the silhouette reads as the
+//   body.
 // - speed lines: thin white streaks left behind along the dash, drawn in the gun FX sprite batch (no extra draw call).
 // - a dust kick at the push-off and a smaller one at the stop, coloured by the ground (none on grass).
 // The pose itself (procedural forward lean until a "dash" clip exists) lives in actors/rig.ts.

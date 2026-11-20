@@ -162,5 +162,6 @@ const res = await p.evaluate(async () => {
 });
 fs.writeFileSync(`${OUT}.webm`, Buffer.from(res.b64, "base64"));
 fs.writeFileSync(`${OUT}.cues.json`, JSON.stringify(res.cues, null, 1));
-console.log(JSON.stringify({ bytes: fs.statSync(`${OUT}.webm`).size, cues: res.cues.length, errs })); // remux for a duration header: ffmpeg -i x.webm -c copy y.webm
+// remux for a duration header: ffmpeg -i x.webm -c copy y.webm
+console.log(JSON.stringify({ bytes: fs.statSync(`${OUT}.webm`).size, cues: res.cues.length, errs }));
 await b.close();

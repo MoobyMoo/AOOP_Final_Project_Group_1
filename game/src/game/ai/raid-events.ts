@@ -14,7 +14,8 @@ import { kitMaterial } from "../world/kitutil";
 import { RUM_SHIP_ANCHOR } from "./ship-anchor";
 
 export const VISITOR_SOCKETS = { boat: { x: 26, z: 100.2 }, robot: { x: 18.6, z: 23.4 }, alien: { x: -29, z: 24 } };
-/** alien = the saucer is in the jungle; zapper = its pod holds the Zapper (the alien region), else the voucher and salvage */
+/** alien = the saucer is in the jungle; zapper = its pod holds the Zapper (the alien region), else the voucher and
+ *  salvage */
 export const visitors = {
   pirateAt: null as number | null,
   pirates: 3,
@@ -107,9 +108,11 @@ export function startVisitors() {
   props.length = 0;
   ship = null;
   smoke = null;
-  const plan = regionVisitors(mulberry32(G.seed ^ 0x715170)); // this map's roster masks what the region doesn't have (ai/encounters.ts)
+  // this map's roster masks what the region doesn't have (ai/encounters.ts)
+  const plan = regionVisitors(mulberry32(G.seed ^ 0x715170));
   Object.assign(visitors, plan, { warned: false, landed: false, robotQuiet: 0, robotCount: 0 });
-  if (new URLSearchParams(location.search).has("peace") || G.tutorialRaid) visitors.pirateAt = null; // no pirate landing in Barney's tutorial raid
+  // no pirate landing in Barney's tutorial raid
+  if (new URLSearchParams(location.search).has("peace") || G.tutorialRaid) visitors.pirateAt = null;
   const point = nearbyWalkable(VISITOR_SOCKETS.robot.x, VISITOR_SOCKETS.robot.z);
   robot = prop("npc_robot_r1", point.x, point.z);
   const eye = robot.userData.parts.eye as THREE.Object3D;
@@ -259,7 +262,8 @@ export function updateVisitors(dt: number) {
         positions.setZ(index, smokeBase.z + Math.cos(index * 1.7) * 0.3);
       }
       positions.setY(index, y);
-      positions.setX(index, positions.getX(index) + (0.25 + Math.sin(y * 1.3 + index) * 0.2) * dt); // drifts with the breeze
+      // drifts with the breeze
+      positions.setX(index, positions.getX(index) + (0.25 + Math.sin(y * 1.3 + index) * 0.2) * dt);
     }
     positions.needsUpdate = true;
   }

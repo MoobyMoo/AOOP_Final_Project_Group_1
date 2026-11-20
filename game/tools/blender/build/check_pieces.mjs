@@ -171,7 +171,8 @@ for (const group of want) {
         const p = m.geometry.attributes.position;
         for (let i = 0; i < p.count; i++) {
           v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld);
-          if (v.y > 1.8 || (spec.flatUnder && v.y < spec.flatUnder)) continue; // walk-under height; the SOS stones are walk-over
+          // walk-under height; the SOS stones are walk-over
+          if (v.y > 1.8 || (spec.flatUnder && v.y < spec.flatUnder)) continue;
           let d = Infinity;
           for (let k = 0; k < spec.circles.length; k += 3)
             d = Math.min(d, Math.hypot(v.x - spec.circles[k], v.z - spec.circles[k + 1]) - spec.circles[k + 2]);

@@ -58,7 +58,8 @@ const save = () =>
     ),
   );
 const bs = () => G(() => window.__g.home.build.state());
-/** put the mouse over the cell the ghost's anchor should land on (Duckov's rounding: cursor - integer half-footprint) */
+/** put the mouse over the cell the ghost's anchor should land on (Duckov's rounding: cursor - integer
+ *  half-footprint) */
 async function aimAt(ax, az, w, d, r) {
   const fw = r & 1 ? d : w,
     fd = r & 1 ? w : d,

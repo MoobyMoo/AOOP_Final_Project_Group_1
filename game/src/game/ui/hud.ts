@@ -99,10 +99,10 @@ let actA = 0,
   wpT = 0,
   lastWp = "";
 // ---- the notification scheduler (council fix round, track B: v15b stacked a banner, a note toast, the next-step card,
-// the tracker and a prompt during damage). One transient message on screen at a time, the rest queued (3 at most);
-// a note read just after or before a completion merges into it; completions in a live fight are a compact notice in
-// the toast slot (44 px), never the big banner; radio chatter waits for a lull (dropped after 10 s). The tutorial's next-step card is
-// the one standing instruction (story.css hides the duplicate tracker while it shows).
+// the tracker and a prompt during damage). One transient message on screen at a time, the rest queued (3 at most); a
+// note read just after or before a completion merges into it; completions in a live fight are a compact notice in the
+// toast slot (44 px), never the big banner; radio chatter waits for a lull (dropped after 10 s). The tutorial's
+// next-step card is the one standing instruction (story.css hides the duplicate tracker while it shows).
 export type NoteKind = "info" | "note" | "radio" | "done";
 type Note = { html: string; kind: NoteKind; t0: number; merged?: string };
 let held: Note | null = null,
@@ -289,7 +289,8 @@ export const hud = {
     E.cross = el("h3-cross", `<u class="ring"></u><u class="rest"></u><i></i><i></i><i></i><i></i><b></b>`, scr);
     shownScatter = shownRest = 0;
     lastCross = "";
-    // the action ring at the cursor (Duckov's ActionProgressHUD, frames/reload: a ring nested inside the crosshair ticks)
+    // the action ring at the cursor (Duckov's ActionProgressHUD, frames/reload: a ring nested inside the crosshair
+    // ticks)
     E.rl = el(
       "h3-rl",
       `<svg viewBox="0 0 60 60"><circle class="tr" cx="30" cy="30" r="24"/><circle class="fg fgb" cx="30" cy="30" r="24" pathLength="100"/><circle class="fg" cx="30" cy="30" r="24" pathLength="100"/></svg>`,
@@ -349,8 +350,8 @@ export const hud = {
     }
     lastHp = G.hp;
   },
-  /** heals report here from actors/player.ts; the action ring and bar read G.useItem, G.equipping and the reload directly
-   *  each frame (hud.update), so this only keeps the old call sites working */
+  /** heals report here from actors/player.ts; the action ring and bar read G.useItem, G.equipping and the reload
+   *  directly each frame (hud.update), so this only keeps the old call sites working */
   use(_u: { id: string; t: number; time: number } | null) {},
   money() {},
   ammo() {
@@ -478,7 +479,8 @@ export const hud = {
   bonkOut() {
     hud.banner("Bonked!", "The crew is carrying you home", { force: true });
   },
-  /** noise stays a mechanic (enemies hear it) but has no on-screen ring (Moo 2026-11-15: "I don't think having that ripple circle is good") */
+  /** noise stays a mechanic (enemies hear it) but has no on-screen ring (Moo 2026-11-15: "I don't think having that
+   *  ripple circle is good") */
   noiseRing(at: THREE.Vector3, r: number) {
     if (at && r > 0) return;
     const m = new THREE.Mesh(

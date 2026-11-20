@@ -1,14 +1,14 @@
 // Raid loot in the world: crates, typed containers and knocked-out bodies you search with E, and items lying on the
 // ground as their own models that you pick up with E (G1.5 rows 04+, 18, 27).
-//  - Search (POLISH_FINDINGS 1; Sol's loot/search.ts): a container opens after its own delay, then reveals one item at a
-//    time (1 s, 1.5 s rare, 2 s epic, times the gear's search factor). Walking away pauses it; coming back resumes the same
-//    session. Bodies hold what the enemy wore and carried (loot/bodies.ts), searched the same way.
-//  - E opens the shared looting screen (ui/lootview.ts openLoot, UI v3) on the lootable's session: it reveals one item at
-//    a time only while it is open and keeps the items list and the session in step. The bot can't use a screen: with
+//  - Search (POLISH_FINDINGS 1; Sol's loot/search.ts): a container opens after its own delay, then reveals one item at
+//    a time (1 s, 1.5 s rare, 2 s epic, times the gear's search factor). Walking away pauses it; coming back resumes
+//    the same session. Bodies hold what the enemy wore and carried (loot/bodies.ts), searched the same way.
+//  - E opens the shared looting screen (ui/lootview.ts openLoot, UI v3) on the lootable's session: it reveals one item
+//    at a time only while it is open and keeps the items list and the session in step. The bot can't use a screen: with
 //    G.bot set the world runs the same session itself and tosses each revealed item onto the ground for it to pick up.
-//  - Ground items (loot/ground.ts): Duckov's toss when something is dropped, at rest when it is placed, E to pick up the
-//    selected one (the nearest within reach, drawn with a warm rim). A full pack never deletes loot: the find stays on
-//    the ground and E swaps it for your cheapest loose item (rule 20).
+//  - Ground items (loot/ground.ts): Duckov's toss when something is dropped, at rest when it is placed, E to pick up
+//    the selected one (the nearest within reach, drawn with a warm rim). A full pack never deletes loot: the find stays
+//    on the ground and E swaps it for your cheapest loose item (rule 20).
 import * as THREE from "three";
 import { shoreOf } from "../actors/swim";
 import { heroSwim } from "../actors/hero-water";
@@ -53,7 +53,8 @@ export const containerType = (crate: Crate) => crate.type;
 const RAR_COLOR: Record<string, string> = Object.fromEntries(Object.values(TIERS).map((t) => [t.key, t.color]));
 /** a generic crate's opening delay by tier (the old whole-crate search times, now just the lid) */
 const OPEN: Record<string, number> = { wood: 0.5, green: 0.9, gold: 1.4 };
-/** type colours for the readability mark (kit_build container(): slate-blue weapon, straw food, olive ammo, teal parts, coral medical) */
+/** type colours for the readability mark (kit_build container(): slate-blue weapon, straw food, olive ammo, teal parts,
+ *  coral medical) */
 const TYPE_COLOR: Record<ContainerType, string> = {
   weapon: "#7fa6ff",
   food: "#ffd36a",
@@ -85,7 +86,8 @@ let nid = 1;
 const marks: { c: Crate; m: THREE.Object3D; y: number }[] = [];
 let markGeo: THREE.BufferGeometry | null = null;
 const markMats = new Map<string, THREE.Material>();
-/** the readability mark over a container (parts.mark): a small chevron in its type colour, near you and while unsearched */
+/** the readability mark over a container (parts.mark): a small chevron in its type colour, near you and while
+ *  unsearched */
 function addMark(c: Crate, at: THREE.Vector3, color: string) {
   markGeo ??= new THREE.ConeGeometry(0.16, 0.3, 4).rotateX(Math.PI);
   const mat =
@@ -113,7 +115,8 @@ export function setupCrates() {
   searching = null;
   selected = null;
   hullResolution(G.stage.renderer.domElement.clientWidth || 1920, G.stage.renderer.domElement.clientHeight || 1080);
-  // generic crates: the fixed rewards (the watchtower key crate in the demo) and, with the north open, its tiered sockets
+  // generic crates: the fixed rewards (the watchtower key crate in the demo) and, with the north open, its tiered
+  // sockets
   for (const s of selectSockets(G.rng)) {
     const b = crateKit(s.tier, { variant: nid }),
       obj = mergePieces(b.pieces);
@@ -226,7 +229,8 @@ export function sessionOf(c: Crate): SearchSession | null {
       ctx.containerType = undefined;
     }
     items = items.map(own);
-    if (c.kind === "container" && c.socket) items.push(...storyExtras(c.socket)); // a lore note or a job item hidden in this one (story/raid.ts)
+    // a lore note or a job item hidden in this one (story/raid.ts)
+    if (c.kind === "container" && c.socket) items.push(...storyExtras(c.socket));
     c.items = items;
     c.session = createSearch(items, {
       openSeconds: c.kind === "container" && c.type ? CONTAINERS[c.type].openSeconds : OPEN[c.tier],
@@ -302,8 +306,8 @@ function lootTargetOf(c: Crate, s: SearchSession): LootTarget {
     },
   };
 }
-/** start (or resume) searching a lootable: opens the looting screen on it (the bot: the world runs the search). Returns its session.
- *  @public tools/bot-loot-cycle.test.mjs imports it in the page */
+/** start (or resume) searching a lootable: opens the looting screen on it (the bot: the world runs the search). Returns
+ *  its session. @public tools/bot-loot-cycle.test.mjs imports it in the page */
 export function beginSearch(c: Crate) {
   const s = sessionOf(c);
   if (!c.started) {
@@ -340,7 +344,8 @@ function endSearch() {
   hud.search(null, 0);
 }
 
-/** the supply balloon's gondola is a container too (gold-tier contents, searched in the looting screen like any other) */
+/** the supply balloon's gondola is a container too (gold-tier contents, searched in the looting screen like any
+ *  other) */
 export function addSupplyCrate(x: number, z: number, obj: THREE.Object3D) {
   const c: Crate = {
     id: nid++,
@@ -551,8 +556,8 @@ export function placeItem(item: string, x: number, z: number, n?: number, y = gr
   return p;
 }
 /** loose finds lying on things (the population pass; Duckov's loose-loot spawners): a seeded handful each raid on the
- *  tops of crates, barrels, benches and sack piles in the slice. Each sits on the top it is on (a ray down onto the drawn
- *  piece), so nothing floats */
+ *  tops of crates, barrels, benches and sack piles in the slice. Each sits on the top it is on (a ray down onto the
+ *  drawn piece), so nothing floats */
 const LOOSE_ON = new Set([
   "crate_wood",
   "crate_wood_b",
@@ -684,7 +689,8 @@ export function giveItem(item: string, n?: number): boolean {
     hud.ammo();
     return true;
   }
-  // a gun goes into the first empty gun slot, empty of rounds; with both full it packs like loot (never swaps the one in hand)
+  // a gun goes into the first empty gun slot, empty of rounds; with both full it packs like loot (never swaps the one
+  // in hand)
   if (d.kind === "gun" && equipFound(item) >= 0) {
     sfx("pick");
     hud.ammo();

@@ -157,7 +157,8 @@ export function updateCampfires(time: number, scene: THREE.Scene, renderer: THRE
   }
   if (embers && embers.parent !== scene) scene.add(embers);
   for (const t of tongues) {
-    const a = Math.sin(time * 9.1 + t.ph) * 0.5 + Math.sin(time * 15.7 + t.ph * 1.9) * 0.5; // -1..1, never periodic to the eye
+    // -1..1, never periodic to the eye
+    const a = Math.sin(time * 9.1 + t.ph) * 0.5 + Math.sin(time * 15.7 + t.ph * 1.9) * 0.5;
     t.o.scale.set(1 - a * 0.06, 1 + a * 0.13, 1 - a * 0.06);
     t.o.rotation.set(
       Math.cos(t.yaw) * t.lean + Math.sin(time * 6.3 + t.ph) * 0.09,

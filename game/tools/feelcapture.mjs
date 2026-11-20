@@ -121,7 +121,8 @@ async function open(query, video) {
   p.ctx = ctx;
   return p;
 }
-/** the clear lane (13 u of open, visible ground) that points closest to screen-right, so hero and target share the frame */
+/** the clear lane (13 u of open, visible ground) that points closest to screen-right, so hero and target share the
+ *  frame */
 const lane = (p) =>
   p.evaluate(() => {
     const g = window.__g,

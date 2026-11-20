@@ -107,10 +107,12 @@ const FURNITURE: Record<string, Collider[]> = {
     low(2.92, 2.2, 0.25), // three chairs round the table, the bedroom stool
     { t: "box", x: -1.0, z: -3.62, w: 1.0, d: 0.3, yaw: 0, move: true, shot: false, low: true },
   ], // the stove's flue box outside the back wall
-  guard_hut: [low(-0.9, 0.2, 0.3), low(0.7, -0.6, 0.28), low(-3.05, 1.4, 0.2)], // the stool, the desk chair, the plant's outer leaves
+  // the stool, the desk chair, the plant's outer leaves
+  guard_hut: [low(-0.9, 0.2, 0.3), low(0.7, -0.6, 0.28), low(-3.05, 1.4, 0.2)],
 };
 const placedHouses = () => PLACED.filter((p) => p.k.startsWith("building:"));
-/** world-space footprints (axis aligned after the quarter turn), for scatter, grass and the map to keep off the floors */
+/** world-space footprints (axis aligned after the quarter turn), for scatter, grass and the map to keep off the
+ *  floors */
 export function houseFootprints(): Footprint[] {
   return placedHouses().map((p) => {
     const s = houseDef(p).size,
@@ -131,8 +133,9 @@ export function buildHouses(scene: THREE.Scene) {
       near = { value: 0 },
       s = def.size;
     if (pieceRec.on) pieceRec.owner = { src: "house", k: p.k, x: p.x, z: p.z, yaw, s: 1, id: p.id, p };
-    // the building's statics (floor, lower walls, furniture, the barrels on its porch) never go into the see-through: the
-    // building fades its own roof and walls, and as one tall piece the cutout dissolved its floor and porch (G1.5-12)
+    // the building's statics (floor, lower walls, furniture, the barrels on its porch) never go into the see-through:
+    // the building fades its own roof and walls, and as one tall piece the cutout dissolved its floor and porch
+    // (G1.5-12)
     addPieces(
       def.pieces.map((q) => (q.tall ? { ...q, tall: false } : q)),
       p.x,
@@ -416,7 +419,8 @@ export function updateHouses(dt: number, under = false) {
       }
     }
   }
-  darkK += ((under ? 1.45 : inside ? 1 : 0) - darkK) * Math.min(1, dt * 4); // the grotto is darker still: only its lamps and the cave mouth light it
+  // the grotto is darker still: only its lamps and the cave mouth light it
+  darkK += ((under ? 1.45 : inside ? 1 : 0) - darkK) * Math.min(1, dt * 4);
   underK += ((under ? 1 : 0) - underK) * Math.min(1, dt * 4);
   const dirK = 1 - UNDER_SUN * underK;
   st.sun.intensity = base.sun * (1 - 0.5 * darkK) * dirK;

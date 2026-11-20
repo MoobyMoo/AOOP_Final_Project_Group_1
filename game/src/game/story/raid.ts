@@ -177,12 +177,13 @@ export function storyRaidStart() {
   keeper = null;
   const k = STORY_SOCKETS.keeperCamp;
   if (inDemo(k.x, k.z)) {
-    // the deck stands on stilts in the swamp: its top clears the water line and every bit of drawn ground under it (it sat
-    // 0.5 u under the water, G1.5 council packet). The deck is low cover you talk across, not walk onto
+    // the deck stands on stilts in the swamp: its top clears the water line and every bit of drawn ground under it (it
+    // sat 0.5 u under the water, G1.5 council packet). The deck is low cover you talk across, not walk onto
     let top = (zoneAt(k.x, k.z)?.water ?? -1e9) + 0.08;
     for (let r = 0; r <= KEEPER_DECK_R + 0.4; r += 0.4)
       for (let a = 0; a < 6.28; a += 0.5)
-        top = Math.max(top, meshHeightMax(k.x + Math.cos(a) * r, k.z + Math.sin(a) * r, 0.4) + 0.15); // the 0.1 u deck slab clears it by 0.05
+        // the 0.1 u deck slab clears it by 0.05
+        top = Math.max(top, meshHeightMax(k.x + Math.cos(a) * r, k.z + Math.sin(a) * r, 0.4) + 0.15);
     const camp = keeperCampModel(),
       gy = top;
     camp.position.set(k.x, gy, k.z);
@@ -283,7 +284,8 @@ export function storyRaidStart() {
   // the Radio Operator: a hint for the tracked job a few seconds in
   radioT = radioIn(G.save) && !G.bot ? 3.5 : -1;
   buildTracker();
-  startPlants(); // the story bible's raid plants (bottles, the crate, the receipt, the voucher, the tape, the merc line)
+  // the story bible's raid plants (bottles, the crate, the receipt, the voucher, the tape, the merc line)
+  startPlants();
   tutorialRaidStart(); // Uncle Barney's tutorial: the launch counts; a gentler first raid (story/tutorial.ts)
 }
 const caches: THREE.Object3D[] = [];
@@ -393,8 +395,8 @@ export function storyStep(dt: number) {
   tutorialRaidStep(dt);
   stepPlants();
 }
-/** the Keeper's "!" (story/marks.ts): a job on offer or ready to hand over, full size when it's the cue's purpose. Rechecked
- *  every half second, like the vault's marks */
+/** the Keeper's "!" (story/marks.ts): a job on offer or ready to hand over, full size when it's the cue's purpose.
+ *  Rechecked every half second, like the vault's marks */
 let markT = 0;
 let keeperWork = false;
 let keeperPrimary = false;
@@ -726,7 +728,8 @@ function stepPlants() {
     }
   }
   for (const c of G.crates) {
-    // the saucer's sealed pod holds a laminated voucher (until you've read it): the card lies in the pod while it's there
+    // the saucer's sealed pod holds a laminated voucher (until you've read it): the card lies in the pod while it's
+    // there
     if (c.socket === "alien-pod" && !plantSeen.has("voucher") && !c.started && !readOrHeld("note_alien_voucher")) {
       plantSeen.add("voucher");
       slip(c, "note_alien_voucher");
@@ -737,7 +740,8 @@ function stepPlants() {
       voucherCard.removeFromParent();
       voucherCard = null;
     }
-    // R-1's panel prints a strip of tape before the parts drop: it hangs out of the slot on its chest, and reads on the HUD
+    // R-1's panel prints a strip of tape before the parts drop: it hangs out of the slot on its chest, and reads on the
+    // HUD
     if (c.socket === "robot-panel" && c.started && !plantSeen.has("tape")) {
       plantSeen.add("tape");
       tape("ASSET LOCATED. 1 SUIT. 1 BRIEFCASE. 1 BOWLER. VALUE: PENDING. OWNER: PENDING. COUNTING.");
@@ -780,8 +784,9 @@ const holds = (c: Crate, type: string) => {
     ? ss.slots.some((q) => !q.taken && itemType(q.item) === type)
     : !!c.items?.some((i) => itemType(i) === type);
 };
-/** a small kit prop on a raid prop's named point (R-1's tape_slot, the pod's voucher_slot: tools/blender/build/g_factions.py).
- *  It is a child of that prop, so it goes when the prop is cleared at the next raid (ai/raid-events.ts disposeProp) */
+/** a small kit prop on a raid prop's named point (R-1's tape_slot, the pod's voucher_slot:
+ *  tools/blender/build/g_factions.py). It is a child of that prop, so it goes when the prop is cleared at the next raid
+ *  (ai/raid-events.ts disposeProp) */
 function hang(on: THREE.Object3D | undefined, slot: string, name: string): THREE.Object3D | null {
   const at = (on?.userData.parts as Record<string, THREE.Object3D> | undefined)?.[slot];
   if (!on || !at) return null;

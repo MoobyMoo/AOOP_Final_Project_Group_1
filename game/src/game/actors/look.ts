@@ -12,8 +12,9 @@ import type {
 } from "../contracts";
 import { shade } from "./charmat";
 
-/** DEFAULT_LOOK = the current brand Businessman (longform/cast/businessman_profile_v17_current.png): orange-brown fur, peach
- *  face, charcoal suit, white shirt, wide orange tie; with DEFAULT_GEAR: black bowler with a wide orange band, wayfarers. */
+/** DEFAULT_LOOK = the current brand Businessman (longform/cast/businessman_profile_v17_current.png): orange-brown fur,
+ *  peach face, charcoal suit, white shirt, wide orange tie; with DEFAULT_GEAR: black bowler with a wide orange band,
+ *  wayfarers. */
 export const DEFAULT_LOOK: MonkeyLook = {
   v: 2,
   fur: "#e07a32",
@@ -36,7 +37,7 @@ const BROWS: BrowStyle[] = ["bold", "thin", "bushy", "none"],
 const TIES: TieStyle[] = ["tie", "bowtie", "none"],
   FEET: FeetStyle[] = ["round", "shoes"];
 
-// ---------------------------------------------------------------- creator options beyond contracts.ts (for the lead to fold into MonkeyLook)
+// ------------------------------------------ creator options beyond contracts.ts (for the lead to fold into MonkeyLook)
 /** suit front, a swappable mesh: two-button jacket, double-breasted jacket, vest over shirt sleeves, open jacket */
 type JacketStyle = "two" | "double" | "vest" | "open";
 const JACKETS: JacketStyle[] = ["two", "double", "vest", "open"];
@@ -46,7 +47,8 @@ const JACKETS: JacketStyle[] = ["two", "double", "vest", "open"];
  *   jacket        suit style (JacketStyle)                       pocketSquare  show the pocket square
  *   colors        zones the contract has no field for: innerEar (default: between fur and face), eyes, shirt, brows
  *                 (brows + nostrils + mouth line), buttons, square (pocket square), hands (default: the face colour)
- *   gear          recolour the worn gear per slot: main / accent (which region each maps to: wearables.ts WEAR_ZONES) */
+ *   gear          recolour the worn gear per slot: main / accent (which region each maps to: wearables.ts
+ *   WEAR_ZONES) */
 export type LookExt = {
   build?: number;
   jacket?: JacketStyle;
@@ -298,7 +300,8 @@ export type MonkeyEnemySpec = {
   ears: string | null;
   bandana?: string;
 };
-/** wild monkeys: no clothes, scrappy tuft, boomerang. Bandits (Peel Gang): striped shirt, bandana, loot sack, mean brows. */
+/** wild monkeys: no clothes, scrappy tuft, boomerang. Bandits (Peel Gang): striped shirt, bandana, loot sack, mean
+ *  brows. */
 export function monkeyEnemy(style: EnemyStyle): MonkeyEnemySpec {
   const rng = mulberry(style.seed * 2654435761),
     vary = (c: string, dh: number, dl: number) => {

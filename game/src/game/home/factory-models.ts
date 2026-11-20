@@ -18,7 +18,8 @@ import { vaultModel } from "./vaultkit";
 
 type Spin = { o: THREE.Object3D; axis: "x" | "z"; speed: number; power: boolean };
 type Bob = { o: THREE.Object3D; amp: number; speed: number; y: number };
-/** parts that bob: [node, travel down from its rest height in metres, speed] (animateFacilities in home/basebuild.ts) */
+/** parts that bob: [node, travel down from its rest height in metres, speed] (animateFacilities in
+ *  home/basebuild.ts) */
 const BOBS: Record<string, [string, number, number]> = {
   bottler: ["filler_nozzle", 0.08, 4],
   scrappress: ["press_ram", 0.22, 3],
@@ -33,7 +34,8 @@ export function lineModel(id: string): THREE.Group {
   try {
     const m = vaultModel(`fac_${id}`);
     g.add(m);
-    // the conveyor's rollers turn the work toward the tray; the coupon press's two printing rollers counter-rotate, on power
+    // the conveyor's rollers turn the work toward the tray; the coupon press's two printing rollers counter-rotate, on
+    // power
     for (let i = 0, r; (r = m.getObjectByName(`roller_${i}`)); i++)
       spin.push({ o: r, axis: "z", speed: -4, power: false });
     for (let i = 0, r; (r = m.getObjectByName(`printer_roller_${i}`)); i++)

@@ -1,8 +1,9 @@
 // Review page for the house kit: house.html?view=prefab|all|modules|plantation|colony|landing|selftest
 // Same Stage as the game (pitch 55, yaw -30, FOV 24, dist 40; sun elevation 50).
 //   id=<prefab>   roof=0 (hide roof + upper: the faded state)   fade=smart (hide roof + only the camera-side uppers)
-//   open=1 (doors open)   col=1 (collider + interior outlines)   lights=0 (no lamp lights)   ry=<deg> (turn the building)   broken=1   merge=1 (mergeUpper)
-//   dist=N  fx/fz = focus   t=<cookie time>   names=a,b (modules)   page=N cols=N rows=N cell=N
+//   open=1 (doors open)   col=1 (collider + interior outlines)   lights=0 (no lamp lights)   ry=<deg> (turn the
+//   building)   broken=1   merge=1 (mergeUpper) dist=N  fx/fz = focus   t=<cookie time>   names=a,b (modules)   page=N
+//   cols=N rows=N cell=N
 import * as THREE from "three";
 import { Stage } from "../render/stage";
 import { mat, U } from "../render/shading";

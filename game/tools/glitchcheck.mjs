@@ -73,8 +73,9 @@ if (!at || flag("check")) {
   }));
   r.crops = spots;
   writeFileSync(`${out}/glitch.json`, JSON.stringify(r, null, 1));
-  // characters inside characters: a scripted fight in the foreman's yard with real keys (--no-fight skips it). The hero is
-  // kept alive, walks into the foreman and his escorts, rolls into them and reloads mid-fight; every frame is sampled
+  // characters inside characters: a scripted fight in the foreman's yard with real keys (--no-fight skips it). The hero
+  // is kept alive, walks into the foreman and his escorts, rolls into them and reloads mid-fight; every frame is
+  // sampled
   if (!flag("no-fight")) {
     const f = await open("", false),
       secs = Number(arg("fight", 24));

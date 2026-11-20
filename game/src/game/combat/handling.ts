@@ -89,7 +89,8 @@ const maxScatter = () => lerp(GUN.max, GUN.maxAds, HS.ads);
 const growScatter = () => lerp(GUN.grow, GUN.growAds, HS.ads);
 /** degrees per second back toward rest (Duckov: lerp(rec, recADS, ads) x ScatterGrow x ShootSpeed) */
 const recoverScatter = () => lerp(H.recover, GUN.recoverAds, HS.ads) * growScatter() * shotsPerSecond();
-/** the cone a round leaves in right now, degrees (Duckov CurrentScatter = scatterBeforeControl x character multiplier) */
+/** the cone a round leaves in right now, degrees (Duckov CurrentScatter = scatterBeforeControl x character
+ *  multiplier) */
 export const currentScatter = () => HS.scatter * HS.move;
 export function resetHandling() {
   refreshGun();

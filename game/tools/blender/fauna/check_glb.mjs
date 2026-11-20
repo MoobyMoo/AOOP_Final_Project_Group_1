@@ -3,11 +3,11 @@
 //   node tools/blender/fauna/check_glb.mjs
 //
 // fauna.glb: every `fauna_<id>` root resolves with one skinned mesh under it, every bone and clip name in
-// tools/blender/fauna/manifest.json resolves, every clip track binds to a bone of its own animal, and an
-// AnimationMixer on a clone of the root actually moves the skeleton. containers.glb: the five old containers are
-// still there, and each new `cont_<type>` has the `lid` part, the `mark` point and the static mesh kit_build.ts reads.
-// Drops: items/meat.glb and items/hide.glb load, sit on y = 0, and their ids are in the lists ground.ts and icons.ts use.
-// Exits non-zero on the first failure.
+// tools/blender/fauna/manifest.json resolves, every clip track binds to a bone of its own animal, and an AnimationMixer
+// on a clone of the root actually moves the skeleton. containers.glb: the five old containers are still there, and each
+// new `cont_<type>` has the `lid` part, the `mark` point and the static mesh kit_build.ts reads. Drops: items/meat.glb
+// and items/hide.glb load, sit on y = 0, and their ids are in the lists ground.ts and icons.ts use. Exits non-zero on
+// the first failure.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import * as THREE from "three";
@@ -196,7 +196,7 @@ for (const name of [...OLD, ...NEW]) {
   );
 }
 
-// ---------------------------------------------------------------- the animal drops: item GLBs, icons, and the lists that resolve an id
+// ------------------------------------------------ the animal drops: item GLBs, icons, and the lists that resolve an id
 const groundTs = readFileSync(ROOT + "src/game/loot/ground.ts", "utf8"),
   iconsTs = readFileSync(ROOT + "src/game/ui/icons.ts", "utf8");
 const listed = (src, key) =>

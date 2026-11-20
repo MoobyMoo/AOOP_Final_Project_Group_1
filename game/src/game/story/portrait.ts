@@ -60,7 +60,8 @@ function render(id: NpcId): string {
   const x = c.getContext("2d")!,
     img = x.createImageData(SIZE, SIZE);
   for (let y = 0; y < SIZE; y++)
-    img.data.set(px.subarray((SIZE - 1 - y) * SIZE * 4, (SIZE - y) * SIZE * 4), y * SIZE * 4); // flip: GL rows run bottom-up
+    // flip: GL rows run bottom-up
+    img.data.set(px.subarray((SIZE - 1 - y) * SIZE * 4, (SIZE - y) * SIZE * 4), y * SIZE * 4);
   x.putImageData(img, 0, 0);
   return c.toDataURL("image/png");
 }

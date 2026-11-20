@@ -22,7 +22,8 @@ export function labelMat(w: number, h: number, bg: string, ink: Ink): THREE.Mesh
   return m;
 }
 export const MONO = '700 %px "IBM Plex Mono", monospace';
-/** one line of type, centred; `font` is a CSS font with % where the pixel size goes, `size` the type's share of the height */
+/** one line of type, centred; `font` is a CSS font with % where the pixel size goes, `size` the type's share of the
+ *  height */
 export const typed =
   (text: string, fg: string, font = MONO, size = 0.5): Ink =>
   (x, w, h) => {

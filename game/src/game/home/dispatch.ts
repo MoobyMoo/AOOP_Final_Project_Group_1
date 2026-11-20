@@ -181,7 +181,7 @@ export function makeBoard(): Board {
   return { root, refresh };
 }
 
-// ---------------------------------------------------------------- the destination view and the confirm step (ui3 panels)
+// -------------------------------------------------------------- the destination view and the confirm step (ui3 panels)
 const fare = (cost: number) => (cost ? `🍌 ${cost}` : "Free");
 const crop = (id: string) => {
   const d = destOf(id)!;
@@ -213,7 +213,7 @@ export function confirmHtml(id: string, save: SaveV1) {
     <div class="actions"><button data-a="launch:${d.id}" class="launch">Launch</button><button class="ghost" data-a="dests">Back</button></div>`;
 }
 
-// ---------------------------------------------------------------- the loading curtain (Duckov SceneLoader's curtain scene)
+// ------------------------------------------------------------ the loading curtain (Duckov SceneLoader's curtain scene)
 let curtain: HTMLDivElement | null = null;
 export function showCurtain(name: string, region: string) {
   curtain?.remove();

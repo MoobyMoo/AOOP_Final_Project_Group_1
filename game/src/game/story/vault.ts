@@ -96,8 +96,8 @@ export function syncNpcs(scene: THREE.Scene, facObj: (id: string) => THREE.Objec
     if (walking && arrival) arrival.who = p; // walking in: poseNpcs moves the rig along the path
     scene.add(rig.root);
   }
-  // Uncle Barney: by the pod's landing spot while he's teaching you (he met you at the bottom of the hatch), back in his
-  // armchair corner after (its starter station opens his dialogue)
+  // Uncle Barney: by the pod's landing spot while he's teaching you (he met you at the bottom of the hatch), back in
+  // his armchair corner after (its starter station opens his dialogue)
   const teaching = qs(G.save).tutorial === "on",
     rig = rigOf("barney");
   const at = teaching ? new THREE.Vector3(2.1, 0, -7.1) : new THREE.Vector3(-14.1, 0, -10.6),
@@ -120,7 +120,8 @@ export function syncNpcs(scene: THREE.Scene, facObj: (id: string) => THREE.Objec
 // the tutorial ended or was skipped: Barney goes back to his armchair
 addEventListener("bv:tutorial", () => api?.refresh());
 addEventListener("bv:tutorial-end", () => api?.refresh());
-/** scripted reactions by NPC (home/econ-ui.ts sets and clears them): up = head pitched up 0..1, act and its clock t (s) */
+/** scripted reactions by NPC (home/econ-ui.ts sets and clears them): up = head pitched up 0..1, act and its clock t
+ *  (s) */
 export const npcReact: Partial<Record<NpcId, { up: number; act: "none" | "wince" | "cheer"; t: number }>> = {};
 const RQ = new THREE.Quaternion(),
   RX = new THREE.Vector3(1, 0, 0);
@@ -371,7 +372,8 @@ let bubble: HTMLDivElement | null = null,
   bubbleT = 0;
 const proj = new THREE.Vector3();
 /** what a bark must never cover (council fix round B, v04: Sal's bark sat on the stash and banana count): the vault
- *  HUD, the job tracker, build mode's panels, the tutorial card and the income and build floaters, each grown by 16 px */
+ *  HUD, the job tracker, build mode's panels, the tutorial card and the income and build floaters, each grown by 16
+ *  px */
 const RESERVE =
   ".home-top .place, .home-chips, .q3-track.home, .bld3-cat, .bld3-hud, .bld3-keys, .home-hint, .home-tip, .tut3.on, .floater, .curtain3";
 const MARGIN = 16;
@@ -428,7 +430,8 @@ function placeBubble() {
   const t = `translate(${best[0].toFixed(0)}px,${best[1].toFixed(0)}px)`;
   bubble.style.transform = t;
   bubble.style.setProperty("--t", t);
-  bubble.classList.toggle("moved", Math.hypot(best[0] - (ax - w / 2), best[1] - (ay - h)) > 24); // the tail only points when it sits over the speaker
+  // the tail only points when it sits over the speaker
+  bubble.classList.toggle("moved", Math.hypot(best[0] - (ax - w / 2), best[1] - (ay - h)) > 24);
 }
 function bark(p: Placed, text: string) {
   bubble?.remove();

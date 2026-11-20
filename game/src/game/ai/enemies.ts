@@ -154,7 +154,8 @@ export function spawnEnemies(set: number) {
   clearTells();
   for (const e of G.enemies) e.rig.dispose();
   G.enemies = [];
-  // the demo slice rolls its encounters once per raid (G1.5 population pass, A05); the full map keeps its two patrol sets
+  // the demo slice rolls its encounters once per raid (G1.5 population pass, A05); the full map keeps its two patrol
+  // sets
   const demo = DEMO ? demoSpawns(G.rng) : null;
   G.encounters = demo ? demo.rolled.map((r) => ({ id: r.id, count: r.count })) : [];
   const list: (Spawn & { wake?: number })[] = demo ? demo.spawns : SPAWNS[set % SPAWNS.length];
@@ -472,9 +473,9 @@ function goTo(e: Enemy, tx: number, tz: number, speed: number, dt: number, far =
     e.repath = (far ? HUNT_NAV.repath : 0.45) + G.rng() * 0.2;
     const nodes = far ? HUNT_NAV.nodes : 6000;
     e.path = straightWalk(e.p.x, e.p.z, tx, tz) ? [{ x: tx, z: tz }] : findPath(e.p.x, e.p.z, tx, tz, nodes);
-    // the target can stand where you can walk but its 1 u nav cell is blocked (against sandbags or a crate): A* then ends at
-    // the nearest open cell, often on the far side of the cover, and the chaser waits there forever (G1.5-12 bot softlock).
-    // Aim at an open spot beside the target that has a clear straight walk to it instead.
+    // the target can stand where you can walk but its 1 u nav cell is blocked (against sandbags or a crate): A* then
+    // ends at the nearest open cell, often on the far side of the cover, and the chaser waits there forever (G1.5-12
+    // bot softlock). Aim at an open spot beside the target that has a clear straight walk to it instead.
     const end = e.path[e.path.length - 1];
     if (
       e.state !== "patrol" &&
@@ -490,7 +491,8 @@ function goTo(e: Enemy, tx: number, tz: number, speed: number, dt: number, far =
         if (!walkable(x, z) || !openWalk(x, z, tx, tz)) continue;
         const via = openWalk(e.p.x, e.p.z, x, z) ? [{ x, z }] : findPath(e.p.x, e.p.z, x, z, 3000),
           last = via[via.length - 1];
-        if (!last || (Math.hypot(last.x - x, last.z - z) > 0.6 && !openWalk(last.x, last.z, x, z))) continue; // (a pocket narrower than a nav cell: walk the last bit straight)
+        // (a pocket narrower than a nav cell: walk the last bit straight)
+        if (!last || (Math.hypot(last.x - x, last.z - z) > 0.6 && !openWalk(last.x, last.z, x, z))) continue;
         const cost = pathLength(via, e.p.x, e.p.z) + Math.hypot(last.x - x, last.z - z);
         if (cost < best) {
           best = cost;
@@ -631,8 +633,8 @@ function separate() {
       b.p.x += nx * push;
       b.p.z += nz * push;
     }
-    // the player: a light body is pushed off them; a heavy one (a brute, the foreman) holds its ground and the player is
-    // pushed instead (the hero was drawn inside Foreman Knucklebark, G1.5 council c05b)
+    // the player: a light body is pushed off them; a heavy one (a brute, the foreman) holds its ground and the player
+    // is pushed instead (the hero was drawn inside Foreman Knucklebark, G1.5 council c05b)
     const dx = a.p.x - G.pp.x,
       dz = a.p.z - G.pp.z,
       d = Math.hypot(dx, dz),
@@ -649,8 +651,8 @@ function separate() {
     e.p.y = waterlineOr(e, standHeight(e.p.x, e.p.z));
     e.rig.root.position.copy(e.p);
   }
-  // then whatever overlap is left (a heavy body, or a light one the walls pushed back) moves the player out, last, so no
-  // character is ever drawn inside another. Not on the zipline, and not through the Sleeper's charge (it rams you)
+  // then whatever overlap is left (a heavy body, or a light one the walls pushed back) moves the player out, last, so
+  // no character is ever drawn inside another. Not on the zipline, and not through the Sleeper's charge (it rams you)
   if (!G.alive || G.zipping) return;
   for (let pass = 0; pass < 2; pass++)
     for (const a of live) {
@@ -691,8 +693,9 @@ function unpin(a: Enemy) {
 const PLAYER_BODY = 0.4;
 /** big bodies don't get shoved by the player */
 const heavy = (e: Enemy) => e.rig.bounds.radius >= 0.8;
-/** how close the player's centre comes to an enemy's: a heavy body keeps its whole radius (the foreman's 1.2 u: at 0.8 of
- *  it the hero still sank into his belly and arms; his swat reaches 2.7 u, a brute's slam 2.6, so every hit still lands) */
+/** how close the player's centre comes to an enemy's: a heavy body keeps its whole radius (the foreman's 1.2 u: at 0.8
+ *  of it the hero still sank into his belly and arms; his swat reaches 2.7 u, a brute's slam 2.6, so every hit still
+ *  lands) */
 export const playerGap = (e: Enemy) => (heavy(e) ? e.rig.bounds.radius : e.rig.bounds.radius * 0.8) + PLAYER_BODY;
 
 /** Fable's croc has its origin on the water line: in the swamp it rides the water, not the mud under it */

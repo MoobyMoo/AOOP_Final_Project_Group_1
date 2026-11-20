@@ -11,9 +11,9 @@
 //  - STRUCTURES (walls, towers, crates, cliffs, landmarks) are never cut: Duckov leaves them whole and draws the
 //    hidden hero as a stippled silhouette (render/silhouette.ts). Their aObj reach is stored negative.
 //  - ATTACKER CAPSULES (ours, G1.5 council fix round, track C; no Duckov counterpart found in the footage): every kit
-//    material dithers away where it covers a projected capsule round an enemy that is attacking, nearer the camera
-//    than the actor there. Margin 16 px at 1080p, fading in and out over 0.12 s. The hero's own two capsules are no
-//    longer cut out of the world (they read as a hero-shaped hole, 05_behind_wall); enemy bodies still dither over them.
+//    material dithers away where it covers a projected capsule round an enemy that is attacking, nearer the camera than
+//    the actor there. Margin 16 px at 1080p, fading in and out over 0.12 s. The hero's own two capsules are no longer
+//    cut out of the world (they read as a hero-shaped hole, 05_behind_wall); enemy bodies still dither over them.
 //  - HOW: an opaque ORDERED 4x4 dither with Duckov's matrix (16 coverage levels): surviving pixels stay fully opaque
 //    and normally shaded. No translucency; the shadow pass and collision are untouched (a cut tree keeps its shadow).
 import * as THREE from "three";
@@ -22,7 +22,8 @@ import * as THREE from "three";
 const START_ABOVE_FEET = 0.25,
   HEIGHT_FADE = 2.0;
 /** the clearing's rim as fractions of the screen height: fully cut inside the first, untouched outside the second
- *  (footage NloRvSN2O0I 18:24: stumps to 215 px from the duck, whole trees from 262 px, half-cut ones between, at 1080p) */
+ *  (footage NloRvSN2O0I 18:24: stumps to 215 px from the duck, whole trees from 262 px, half-cut ones between, at
+ *  1080p) */
 const CLEAR_IN = 0.23;
 const CLEAR_OUT = 0.27;
 /** how far behind the target (u, on the ground plan) a plant is still cleared: the area's depth at our camera. 0 would
@@ -137,10 +138,11 @@ export function withSeeThrough<T extends THREE.Material>(m: T): T {
   m.customProgramCacheKey = () => (key ? key() : "") + "cap2";
   return m;
 }
-// An enemy standing between the camera and the hero (the foreman in a close fight, c05) hid him the same way a crate did.
-// Enemy bodies take the hero's two capsules only (never an attacker's: it would cut itself), at a lighter dither than
-// props (a quarter of the pixels stay), so the threat keeps its body and the hero shows through. Skinned meshes only: the
-// world position is taken after skinning, and held guns (which may share a material with the hero's) are left alone.
+// An enemy standing between the camera and the hero (the foreman in a close fight, c05) hid him the same way a crate
+// did. Enemy bodies take the hero's two capsules only (never an attacker's: it would cut itself), at a lighter dither
+// than props (a quarter of the pixels stay), so the threat keeps its body and the hero shows through. Skinned meshes
+// only: the world position is taken after skinning, and held guns (which may share a material with the hero's) are left
+// alone.
 const HCAPGLSL = /* glsl */ `
 #ifndef CUT_HCAPS
 #define CUT_HCAPS
@@ -263,7 +265,8 @@ const ca = new THREE.Vector3(),
   fwd = new THREE.Vector3(),
   right = new THREE.Vector3(),
   cv = new THREE.Vector3();
-const NOCAP = typeof location !== "undefined" && /[?&]nocap\b/.test(location.search); // A/B: the see-through without actor capsules
+// A/B: the see-through without actor capsules
+const NOCAP = typeof location !== "undefined" && /[?&]nocap\b/.test(location.search);
 /** call once per frame (after the camera moved) with up to CAPS capsules; the rest of the slots are cleared */
 export function updateCapsules(cam: THREE.PerspectiveCamera, renderer: THREE.WebGLRenderer, caps: Capsule[]) {
   if (NOCAP) {
