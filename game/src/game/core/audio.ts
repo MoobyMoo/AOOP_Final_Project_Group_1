@@ -7,6 +7,7 @@
 //  - each kind has a voice cap; the oldest voice is cut with a short fade when the cap is hit
 //  - three buses (sfx, ui, music) into one compressor so music can duck under combat later
 import { tuneObject } from "./tune";
+import { cosmeticRandom } from "./rngs";
 let ctx: AudioContext | null = null,
   master: GainNode | null = null,
   loaded = false,
@@ -385,7 +386,7 @@ const kitOf = (s: GunSound): Kit => ({
   ...(s.open ? { open: s.open } : {}),
   ...(s.close ? { close: s.close } : {}),
 });
-const jit = (k: string) => 1 + (Math.random() - 0.5) * 2 * (MIX[k as keyof typeof MIX]?.jit ?? 0);
+const jit = (k: string) => 1 + (cosmeticRandom() - 0.5) * 2 * (MIX[k as keyof typeof MIX]?.jit ?? 0);
 /** how a sound reaches the ear (combat/acoustics.ts acousticAt): metres from the listener, screen pan -1..1, indoors,
  *  and own = the player's own gun (only that one goes through the suppressor filter) */
 export type Acoustic = { dist: number; pan: number; interior: boolean; own?: boolean };
@@ -641,7 +642,7 @@ export function factoryHum(kind: HumKind, level: number) {
     src.loop = true;
     g.gain.value = 0;
     src.connect(g).connect(sfxBus);
-    src.start(0, Math.random() * buf.duration);
+    src.start(0, cosmeticRandom() * buf.duration);
     h = hums[kind] = { src, g };
   }
   if (!h) return;
@@ -668,7 +669,7 @@ export function stepOn(ground: string | undefined, vol = 1) {
     return;
   }
   const m = MIX[kind]!;
-  voice(kind, pickBuf(kind)!, vol, 1 + (Math.random() - 0.5) * 2 * (m.jit ?? 0), 0, sfxBus!);
+  voice(kind, pickBuf(kind)!, vol, 1 + (cosmeticRandom() - 0.5) * 2 * (m.jit ?? 0), 0, sfxBus!);
 }
 const UI_KINDS = new Set<string>(["ui", "pick", "rare", "cash", "buy", "pop", "nope", "tick", "pencilTick"]);
 const BUFS: Record<string, AudioBuffer[]> = {};
@@ -696,8 +697,8 @@ async function loadSamples() {
 function pickBuf(kind: string): AudioBuffer | null {
   const list = BUFS[kind];
   if (!list?.length) return null;
-  let i = Math.floor(Math.random() * list.length);
-  if (list.length > 1 && i === last[kind]) i = (i + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length;
+  let i = Math.floor(cosmeticRandom() * list.length);
+  if (list.length > 1 && i === last[kind]) i = (i + 1 + Math.floor(cosmeticRandom() * (list.length - 1))) % list.length;
   last[kind] = i;
   return list[i];
 }
@@ -736,7 +737,7 @@ function playSample(kind: Sfx, vol: number, combo: number): boolean {
   const bus = (UI_KINDS.has(kind) ? uiBus : sfxBus)!;
   const rate = (k: string) => {
     const m = MIX[k as keyof typeof MIX];
-    return m?.climb ? 1 + Math.min(combo * 0.045, 0.8) : 1 + (Math.random() - 0.5) * 2 * (m?.jit ?? 0);
+    return m?.climb ? 1 + Math.min(combo * 0.045, 0.8) : 1 + (cosmeticRandom() - 0.5) * 2 * (m?.jit ?? 0);
   };
   if (kind === "shot") {
     const core = pickBuf("shotCore");

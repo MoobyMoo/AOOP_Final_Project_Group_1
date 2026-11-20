@@ -15,6 +15,7 @@ import { RUM_SHIP_ANCHOR, SHIP_KEEP } from "../ai/ship-anchor";
 import { tuneObject } from "../core/tune";
 import type { EdgeKind } from "../world/map/types";
 import { SWIM, SWIM_RANGES } from "./swim-data";
+import { cosmeticRandom } from "../core/rngs";
 
 tuneObject("swim", SWIM, SWIM_RANGES, { note: "the sea: wading, swimming, drowning, the rip (actors/swim-data.ts)" });
 
@@ -184,12 +185,12 @@ function drown(b: Swimmer, s: SwimState, dt: number, ev: SwimEvents) {
   b.hp -= ev.damage;
   s.glubT -= dt;
   if (s.glubT <= 0) {
-    s.glubT = 0.55 + Math.random() * 0.3;
+    s.glubT = 0.55 + cosmeticRandom() * 0.3;
     ev.glub = true;
   }
   s.gaspT -= dt;
   if (s.gaspT <= 0) {
-    s.gaspT = 1.6 + Math.random() * 0.6;
+    s.gaspT = 1.6 + cosmeticRandom() * 0.6;
     ev.gasp = true;
   }
   if (b.hp > 0) return;

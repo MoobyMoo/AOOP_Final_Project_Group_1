@@ -17,6 +17,8 @@ import type { KingpinFx } from "../combat/kingpin";
 import { PLAYER } from "../combat/weapons";
 import { zoneAt } from "../world/grid";
 import { tuneObject } from "../core/tune";
+import type { Player } from "../core/state";
+import { cosmeticRandom } from "../core/rngs";
 
 /** dash look constants (?tune "dash"; read live every frame) */
 const DASH_FX = {
@@ -58,10 +60,10 @@ let dashT = -1,
   nextLine = 0,
   src: THREE.SkinnedMesh | null = null;
 
-function body(): THREE.SkinnedMesh | null {
+function body(hero: Player): THREE.SkinnedMesh | null {
   if (src && src.parent) return src;
   src = null;
-  G.rig.root.traverse((o) => {
+  hero.rig.root.traverse((o) => {
     if (!src && (o as THREE.SkinnedMesh).isSkinnedMesh && o.userData.rigBody) src = o as THREE.SkinnedMesh;
   });
   return src;
@@ -98,8 +100,8 @@ function ghostFor(s: THREE.SkinnedMesh): Ghost | null {
   if (!g && ghosts.length) g = ghosts.reduce((a, b) => (b.t > a.t ? b : a)); // all busy: reuse the oldest
   return g ?? null;
 }
-function snapshot() {
-  const s = body();
+function snapshot(hero: Player) {
+  const s = body(hero);
   if (!s) return;
   const g = ghostFor(s);
   if (!g) return;
@@ -121,7 +123,7 @@ function snapshot() {
   g.mesh.visible = true;
   g.mat.opacity = DASH_FX.alpha;
 }
-const fx = () => G.fx as KingpinFx;
+const fx = (hero: Player) => hero.fx as KingpinFx;
 /** ground dust colour per ground kind (dash and footstep dust; none on grass, plank and stone) */
 const DUST: Partial<Record<string, string>> = { sand: "#e6cf9c", dirt: "#b89566", mud: "#8a6f4c", cave: "#9d968b" };
 export function dustColor(x: number, z: number) {
@@ -129,41 +131,45 @@ export function dustColor(x: number, z: number) {
 }
 
 /** the dash started this frame (actors/player.ts) */
-export function startDash(d: THREE.Vector3) {
+export function startDash(hero: Player, d: THREE.Vector3) {
   dir.copy(d).setY(0).normalize();
   dashT = 0;
   nextGhost = DASH_FX.every * 0.5;
   nextLine = 0;
-  const c = dustColor(G.pp.x, G.pp.z);
-  if (c && DASH_FX.pushDust > 0) fx().dust(G.pp, -dir.x * 2.2, -dir.z * 2.2, DASH_FX.pushDust, c, 1.15);
+  const c = dustColor(hero.pp.x, hero.pp.z);
+  if (c && DASH_FX.pushDust > 0) fx(hero).dust(hero.pp, -dir.x * 2.2, -dir.z * 2.2, DASH_FX.pushDust, c, 1.15);
 }
 /** per render frame, after the rig is posed (core/raid.ts renderRaid) */
-export function updateDashFx(dt: number) {
+export function updateDashFx(hero: Player, dt: number) {
   if (dashT >= 0) {
     dashT += dt;
-    if (G.rollT < 0 || dashT > PLAYER.roll.time + 0.02) {
+    if (hero.rollT < 0 || dashT > PLAYER.roll.time + 0.02) {
       // over (or cancelled): the stop puff
       dashT = -1;
-      const c = dustColor(G.pp.x, G.pp.z);
-      if (c && DASH_FX.stopDust > 0) fx().dust(G.pp, dir.x * 1.2, dir.z * 1.2, DASH_FX.stopDust, c, 0.9);
+      const c = dustColor(hero.pp.x, hero.pp.z);
+      if (c && DASH_FX.stopDust > 0) fx(hero).dust(hero.pp, dir.x * 1.2, dir.z * 1.2, DASH_FX.stopDust, c, 0.9);
     } else {
       while (dashT >= nextGhost && nextGhost < PLAYER.roll.time) {
-        snapshot();
+        snapshot(hero);
         nextGhost += Math.max(0.01, DASH_FX.every);
       }
       while (dashT >= nextLine) {
         nextLine += Math.max(0.005, DASH_FX.lineEvery);
-        const len = DASH_FX.lineLen + Math.random() * DASH_FX.lineLenRand,
-          side = (Math.random() - 0.5) * DASH_FX.lineSpread,
-          h = 0.35 + Math.random() * 1.3;
-        at.set(G.pp.x - dir.x * (len + 0.2) + dir.z * side, G.pp.y + h, G.pp.z - dir.z * (len + 0.2) - dir.x * side);
-        fx().speedLine(
+        const len = DASH_FX.lineLen + cosmeticRandom() * DASH_FX.lineLenRand,
+          side = (cosmeticRandom() - 0.5) * DASH_FX.lineSpread,
+          h = 0.35 + cosmeticRandom() * 1.3;
+        at.set(
+          hero.pp.x - dir.x * (len + 0.2) + dir.z * side,
+          hero.pp.y + h,
+          hero.pp.z - dir.z * (len + 0.2) - dir.x * side,
+        );
+        fx(hero).speedLine(
           at,
           dir.x * len,
           0,
           dir.z * len,
-          0.035 + Math.random() * 0.025,
-          0.14 + Math.random() * 0.06,
+          0.035 + cosmeticRandom() * 0.025,
+          0.14 + cosmeticRandom() * 0.06,
           0.9,
         );
       }

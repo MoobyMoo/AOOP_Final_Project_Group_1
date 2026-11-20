@@ -6,6 +6,7 @@ import type { Gear, WearSlot } from "../contracts";
 import { G } from "../core/state";
 import { PLAYER } from "../combat/weapons";
 import { SLOTS, equipDef, gearStats, parseInst, repairCost } from "../loot/equipment";
+import { localPlayer } from "../core/players";
 
 export const SLOT_NAME: Record<WearSlot, string> = {
   head: "Head",
@@ -50,7 +51,10 @@ function gearSummary(gear: Gear) {
     limit = PLAYER.maxWeight + 4 * G.save.upgrades.pack + s.maxWeight;
   return { head: s.headArmor, body: s.bodyArmor, limit, hearing: s.hearing };
 }
-export const carryLimit = () => gearSummary(G.gear).limit;
+export const carryLimit = () => {
+  const me = localPlayer();
+  return gearSummary(me.gear).limit;
+};
 /** what a full repair of worn + locker gear would cost */
 export function repairBill(gear: Gear, locker: string[]) {
   return [...SLOTS.map((s) => gear[s]), ...locker].reduce((a, inst) => a + (inst ? repairCost(inst) : 0), 0);

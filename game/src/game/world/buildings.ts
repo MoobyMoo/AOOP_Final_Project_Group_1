@@ -25,6 +25,8 @@ import { gate, setGate } from "./grid";
 import { itemDef } from "../loot/tables";
 import { sfx } from "../core/audio";
 import { burst } from "../../fx";
+import { localPlayer } from "../core/players";
+import { cosmeticRandom } from "../core/rngs";
 
 export { preloadHouse };
 type Door = {
@@ -266,7 +268,8 @@ function toLocal(h: House, v: THREE.Vector3, out: THREE.Vector3) {
   return out.set(dx * c - dz * s, v.y - h.y, dx * s + dz * c);
 }
 function nearHouse(h: House, pad: number) {
-  toLocal(h, G.pp, lp);
+  const me = localPlayer();
+  toLocal(h, me.pp, lp);
   return Math.abs(lp.x - h.cx) < h.hx + pad && Math.abs(lp.z - h.cz) < h.hz + pad;
 }
 /** is a world point inside one of a building's interior volumes */
@@ -361,6 +364,7 @@ const dq = new THREE.Quaternion(),
   ev = new THREE.Euler();
 /** per render frame: roof/wall fade, dark-room tint, door swing, flying debris */
 export function updateHouses(dt: number, under = false) {
+  const me = localPlayer();
   const st = G.stage;
   base ??= {
     sun: st.sun.intensity,
@@ -369,15 +373,15 @@ export function updateHouses(dt: number, under = false) {
     sky: st.hemi.color.clone(),
     ground: st.hemi.groundColor.clone(),
   };
-  chest.copy(G.pp).setY(G.pp.y + 1.1);
-  aimAt.copy(G.aimPoint).setY(G.aimPoint.y + 1.0);
+  chest.copy(me.pp).setY(me.pp.y + 1.1);
+  aimAt.copy(me.aimPoint).setY(me.aimPoint.y + 1.0);
   let inside = false;
   for (const h of houses) {
-    const d = Math.hypot(G.pp.x - h.p.x, G.pp.z - h.p.z);
+    const d = Math.hypot(me.pp.x - h.p.x, me.pp.z - h.p.z);
     let inn = false,
       occ = false;
     if (d < 44) {
-      inn = insideHouse(h, G.pp, 0.2);
+      inn = insideHouse(h, me.pp, 0.2);
       // the sight line to the hero or to the aim point crosses the building: its roof is in the way
       occ = !inn && (occludes(h, st.camera.position, chest) || occludes(h, st.camera.position, aimAt));
       inside ||= inn;
@@ -433,7 +437,10 @@ const doorOf = (gateId: string) => {
   for (const h of houses) for (const d of h.doors) if (d.gateId === gateId) return d;
   return null;
 };
-const hasKey = (id: string) => G.pack.some((inst) => inst.split(/[#@]/)[0] === id) || G.save.keys.includes(id);
+const hasKey = (id: string) => {
+  const me = localPlayer();
+  return me.pack.some((inst) => inst.split(/[#@]/)[0] === id) || G.save.keys.includes(id);
+};
 export function openDoorForEnemy(gateId: string): boolean {
   const door = doorOf(gateId),
     current = gate(gateId);
@@ -444,6 +451,7 @@ export function openDoorForEnemy(gateId: string): boolean {
 }
 /** E/F on a door: returns the toast text when it can't move, "" when it did */
 export function useDoor(gateId: string): string {
+  const me = localPlayer();
   const d = doorOf(gateId),
     g = gate(gateId);
   if (!d || !g) return "";
@@ -453,7 +461,7 @@ export function useDoor(gateId: string): string {
   }
   if (
     g.open &&
-    (Math.hypot(G.pp.x - g.x, G.pp.z - g.z) < 0.95 ||
+    (Math.hypot(me.pp.x - g.x, me.pp.z - g.z) < 0.95 ||
       G.enemies.some((e) => !e.down && Math.hypot(e.p.x - g.x, e.p.z - g.z) < 1.1))
   )
     return "Something is in the doorway"; // never shut a door on anyone
@@ -463,6 +471,7 @@ export function useDoor(gateId: string): string {
 }
 /** a door or a cracked wall of a building gave way (combat calls this through props.breakWallVisual) */
 export function breakDoorVisual(gateId: string) {
+  const me = localPlayer();
   const g = gate(gateId);
   if (!g) return;
   const at = new THREE.Vector3(g.x, groundHeight(g.x, g.z) + 1.1, g.z);
@@ -483,16 +492,16 @@ export function breakDoorVisual(gateId: string) {
       if (!c.debris) return;
       c.debris.visible = true;
       c.t = 0;
-      const hit = c.debris.worldToLocal(G.pp.clone().setY(at.y));
+      const hit = c.debris.worldToLocal(me.pp.clone().setY(at.y));
       for (const k of c.chunks) {
         const dir = k.p0.clone().sub(hit);
         dir.y = 0;
         const l = dir.length() || 1;
         k.v
           .copy(dir.multiplyScalar(1 / l))
-          .multiplyScalar(2.2 + Math.random() * 3.2)
-          .setY(2.5 + Math.random() * 3.5);
-        k.w.set((Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9);
+          .multiplyScalar(2.2 + cosmeticRandom() * 3.2)
+          .setY(2.5 + cosmeticRandom() * 3.5);
+        k.w.set((cosmeticRandom() - 0.5) * 9, (cosmeticRandom() - 0.5) * 9, (cosmeticRandom() - 0.5) * 9);
         k.rest = false;
       }
     }

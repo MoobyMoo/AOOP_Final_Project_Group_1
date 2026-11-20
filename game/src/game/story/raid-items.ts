@@ -8,13 +8,16 @@ import { has as built } from "../home/facilities";
 import { STORY_SOCKETS } from "../world/map/grove";
 import { isNote } from "../loot/storyitems";
 import { itemType, own } from "../loot/instances";
+import { localPlayer } from "../core/players";
 
 /** what the story has put out this raid (story/raid.ts clears it at raid start and adds the loose notes) */
 export const spawned = new Set<string>();
 
 // ---------------------------------------------------------------- what turns up where
-const ownedAnywhere = (type: string) =>
-  [...homeItems(G.save), ...(G.save.satchel?.items ?? []), ...G.pack].some((inst) => itemType(inst) === type);
+const ownedAnywhere = (type: string) => {
+  const me = localPlayer();
+  return [...homeItems(G.save), ...(G.save.satchel?.items ?? []), ...me.pack].some((inst) => itemType(inst) === type);
+};
 /** a job item turns up while its job is on and you don't already have one; a note until you've read it */
 export function wanted(type: string) {
   if (isNote(type)) return !qs(G.save).notes.includes(type) && !ownedAnywhere(type);

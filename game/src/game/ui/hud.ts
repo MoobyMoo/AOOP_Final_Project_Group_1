@@ -95,6 +95,7 @@ let actA = 0,
 // toast slot (44 px), never the big banner; radio chatter waits for a lull (dropped after 10 s). The tutorial's
 // next-step card is the one standing instruction (story.css hides the duplicate tracker while it shows).
 import type { NoteKind } from "./hudport";
+import { localPlayer } from "../core/players";
 type Note = { html: string; kind: NoteKind; t0: number; merged?: string };
 let held: Note | null = null,
   cur: Note | null = null,
@@ -127,8 +128,9 @@ const screenUp = () => !!document.querySelector("#ui .panel, .lv, .mv3, .mb3-pag
 const RADIO_HOLD = 30000;
 /** a fight is on: hurt in the last 3.5 s, a reload or heal running, or a monkey engaging close by */
 function combatLive() {
-  if (performance.now() - lastHurtAt < 3500 || G.reloadT >= 0 || G.useItem) return true;
-  return G.enemies.some((e) => !e.down && e.active && !e.fauna && HOSTILE.has(e.state) && flat(e.p, G.pp) < 18);
+  const me = localPlayer();
+  if (performance.now() - lastHurtAt < 3500 || me.reloadT >= 0 || me.useItem) return true;
+  return G.enemies.some((e) => !e.down && e.active && !e.fauna && HOSTILE.has(e.state) && flat(e.p, me.pp) < 18);
 }
 function show(n: Note) {
   cur = { ...n, t0: performance.now() };
@@ -182,25 +184,27 @@ function notify(n: { html: string; kind: NoteKind }, first = false) {
 }
 /** the timed action in progress, for the ring and the bar: a reload, a heal, putting gear on, the 0.15 s draw */
 function currentAction(): { k: number; label: string; cancel: boolean; ringOnly?: boolean } | null {
+  const me = localPlayer();
   // a reload reads on the ammo tag (hudbar drawReload); here only the ring at the cursor
-  if (G.reloadT >= 0) return { k: G.reloadT, label: "", cancel: true, ringOnly: true };
-  if (G.useItem) return { k: G.useItem.t / G.useItem.time, label: shortName(G.useItem.id), cancel: true };
-  if (G.equipping) return { k: G.equipping.t / G.equipping.time, label: shortName(G.equipping.inst), cancel: true };
-  if (G.drawT < DRAW_TIME) return { k: G.drawT / DRAW_TIME, label: "", cancel: false, ringOnly: true };
+  if (me.reloadT >= 0) return { k: me.reloadT, label: "", cancel: true, ringOnly: true };
+  if (me.useItem) return { k: me.useItem.t / me.useItem.time, label: shortName(me.useItem.id), cancel: true };
+  if (me.equipping) return { k: me.equipping.t / me.equipping.time, label: shortName(me.equipping.inst), cancel: true };
+  if (me.drawT < DRAW_TIME) return { k: me.drawT / DRAW_TIME, label: "", cancel: false, ringOnly: true };
   return null;
 }
 /** X: cancel the timed action (Duckov's "[X] Cancel" under the action bar). X is free in a raid (input.ts) */
 function cancelAction() {
-  if (G.reloadT >= 0) {
-    cancelReload();
+  const me = localPlayer();
+  if (me.reloadT >= 0) {
+    cancelReload(me);
     return true;
   }
-  if (G.useItem) {
-    G.useItem = null;
+  if (me.useItem) {
+    me.useItem = null;
     return true;
   }
-  if (G.equipping) {
-    interruptEquip();
+  if (me.equipping) {
+    interruptEquip(me);
     return true;
   }
   return false;
@@ -232,10 +236,11 @@ const set = (el: HTMLElement | undefined, html: string) => {
 };
 /** a quick slot pressed (0-5 = slots 3-8): use that heal, or say why not */
 function quickUse(k: number) {
+  const me = localPlayer();
   const id = quickItem(k);
   if (!id || useHeal(id) || lootOpen()) return;
-  if (!G.pack.some((inst) => itemType(inst) === id)) hud.toast(`No ${itemDef(id).name} left`);
-  else if (G.hp >= G.maxHp) hud.toast("You're already at full health");
+  if (!me.pack.some((inst) => itemType(inst) === id)) hud.toast(`No ${itemDef(id).name} left`);
+  else if (me.hp >= me.maxHp) hud.toast("You're already at full health");
 }
 const mmss = (t: number) => `${String(Math.floor(t / 60)).padStart(2, "0")}:${(t % 60).toFixed(3).padStart(6, "0")}`;
 const pad2 = (n: number) => String(n).padStart(2, "0");
@@ -331,18 +336,19 @@ export const hud = {
     if (bar && drawWeapons(bar)) lastRl = ""; // the reload strip lives in the slot just redrawn
   },
   health() {
+    const me = localPlayer();
     if (!bar) return;
-    drawHealth(bar, G.hp, G.maxHp);
-    if (lastHp >= 0 && G.hp < lastHp) {
+    drawHealth(bar, me.hp, me.maxHp);
+    if (lastHp >= 0 && me.hp < lastHp) {
       // a hit shakes the capsule (restart the animation)
       bar.hp.classList.remove("shake");
       void bar.hp.offsetWidth;
       bar.hp.classList.add("shake");
     }
-    lastHp = G.hp;
+    lastHp = me.hp;
   },
-  /** heals report here from actors/player.ts; the action ring and bar read G.useItem, G.equipping and the reload
-   *  directly each frame (hud.update), so this only keeps the old call sites working */
+  /** heals report here from actors/player.ts; the action ring and bar read the player's useItem, equipping and the
+   *  reload directly each frame (hud.update), so this only keeps the old call sites working */
   use(_u: { id: string; t: number; time: number } | null) {},
   money() {},
   ammo() {
@@ -498,11 +504,12 @@ export const hud = {
     E.extract.innerHTML = `<div class="l">${name}${secs === null ? "" : " in"}</div>${secs === null ? `<div class="t wait">Stand still</div>` : `<div class="t num">${mmss(secs)}</div>`}<div class="bar"><i style="width:${Math.min(100, k * 100).toFixed(1)}%"></i></div>`;
   },
   update(dt: number) {
+    const you = localPlayer();
     if (!E.cross) return;
     updateSurvivalHud(E.survival, G.save.survival, prefs.survivalNumbers !== false);
     updateLoot(dt);
     // follow-character pieces: projected each frame, written in reference px
-    const me = toScreen(heroAt.copy(G.pp).setY(G.pp.y + 1.2)),
+    const me = toScreen(heroAt.copy(you.pp).setY(you.pp.y + 1.2)),
       mx = toRef(me.x),
       my = toRef(me.y);
     if (glyphs.version !== shownGlyphs) {
@@ -513,25 +520,25 @@ export const hud = {
     }
     {
       // stamina ring beside the character, hidden when full (Duckov: stamina under FollowCharacterHUD, offset left)
-      const k = G.stamina / 100,
-        v = k >= 0.999 ? "full" : `${k.toFixed(2)}|${G.stamina < 20}`;
+      const k = you.stamina / 100,
+        v = k >= 0.999 ? "full" : `${k.toFixed(2)}|${you.stamina < 20}`;
       if (v !== lastStam) {
         lastStam = v;
         E.stam.style.opacity = v === "full" ? "0" : "1";
         E.stam.style.setProperty("--k", k.toFixed(3));
-        E.stam.classList.toggle("low", G.stamina < 20);
+        E.stam.classList.toggle("low", you.stamina < 20);
       }
       if (v !== "full") E.stam.style.transform = `translate(${(mx - 54).toFixed(1)}px,${(my - 18).toFixed(1)}px)`;
     }
     if (promptT > 0) E.prompt.style.transform = `translate(${(mx + 46).toFixed(1)}px,${(my - 4).toFixed(1)}px)`;
     hud.ammo();
     hud.load();
-    if (bar && G.reloadT >= 0) drawReload(bar, G.reloadT);
+    if (bar && you.reloadT >= 0) drawReload(bar, you.reloadT);
     {
-      const dr = G.drawT < DRAW_TIME ? (G.drawT / DRAW_TIME).toFixed(2) : "";
+      const dr = you.drawT < DRAW_TIME ? (you.drawT / DRAW_TIME).toFixed(2) : "";
       if (bar && dr !== lastRl) {
         lastRl = dr;
-        const c = bar.weapons.querySelector(`[data-k="${G.slot}"]`) as HTMLElement | null;
+        const c = bar.weapons.querySelector(`[data-k="${you.slot}"]`) as HTMLElement | null;
         c?.querySelector<HTMLElement>(".draw")?.style.setProperty("--dr", dr || "1");
       }
     }
@@ -575,7 +582,7 @@ export const hud = {
       bannerT = 0;
     } // a fight started: the big banner steps aside
     if (promptT <= 0 && E.prompt.classList.contains("on")) E.prompt.classList.remove("on");
-    const a = toScreen(G.aimPoint);
+    const a = toScreen(you.aimPoint);
     E.cross.style.transform = `translate(${a.x.toFixed(1)}px,${a.y.toFixed(1)}px)`;
     {
       // the action ring and bar (POLISH_FINDINGS 12: progress = current / total, alpha approaching shown or hidden at 8
@@ -629,7 +636,7 @@ export const hud = {
         E.cross.classList.toggle("ads", HS.ads > 0.5);
       }
     }
-    const lock = !G.intent.aimNdc;
+    const lock = !you.intent.aimNdc;
     if (E.cross.classList.contains("lock") !== lock) E.cross.classList.toggle("lock", lock);
     for (let i = noiseRings.length - 1; i >= 0; i--) {
       const n = noiseRings[i];
@@ -644,7 +651,7 @@ export const hud = {
         noiseRings.splice(i, 1);
       }
     }
-    for (const ev of drainEquipmentEvents()) {
+    for (const ev of drainEquipmentEvents(you)) {
       if (ev.type === "broken") hud.toast(ev.message ?? "Armor broken!");
       else if (ev.type === "interrupted") hud.toast("Interrupted!");
       else if (ev.type === "equipped" && ev.inst) hud.toast(`Wearing the ${itemDef(ev.inst).name}`);
@@ -656,7 +663,7 @@ export const hud = {
     {
       // headphones: footsteps you can hear show as small rings where the enemy is (Duckov SoundVisable)
       let f = "";
-      for (const e of heardEnemies()) {
+      for (const e of heardEnemies(you)) {
         const s = toScreen(new THREE.Vector3(e.x, 0.2, e.z));
         if (s.on) f += `<i style="left:${Math.round(s.x)}px;top:${Math.round(s.y)}px"></i>`;
       }
@@ -670,7 +677,7 @@ export const hud = {
       let b = "";
       for (const e of G.enemies) {
         const recent = e.hitAt !== undefined && G.raidT - e.hitAt < 4,
-          engaged = !["patrol", "sleep", "return"].includes(e.state) && flat(e.p, G.pp) < 24;
+          engaged = !["patrol", "sleep", "return"].includes(e.state) && flat(e.p, you.pp) < 24;
         if (e.down || !e.active || !(recent || engaged)) continue;
         // a body with a moving top (the foreman's raised fists, measured in ai/bosspose.ts) carries the bar on it
         const top = e.top ? e.top(ehpAt) : ehpAt.copy(e.p).setY(e.rig.bounds.height);
@@ -685,7 +692,7 @@ export const hud = {
     }
     let h = "";
     for (const e of G.enemies) {
-      if (e.down || !e.active || ["patrol", "sleep", "return"].includes(e.state) || flat(e.p, G.pp) > 24) continue;
+      if (e.down || !e.active || ["patrol", "sleep", "return"].includes(e.state) || flat(e.p, you.pp) > 24) continue;
       if (bossHud.marks(e)) continue; // his own edge badge shows him (ui/hudboss.ts)
       const s = toScreen(e.p.clone().setY(1));
       if (s.on) continue;
@@ -707,7 +714,7 @@ export const hud = {
       day = 10 * 60 + Math.floor(G.raidT * 2),
       hh = Math.floor(day / 60) % 24,
       mm = day % 60;
-    const area = CLEARINGS.find((c) => c.id === (G.area || placeAt(G.pp.x, G.pp.z)))?.name ?? "Exile Beach",
+    const area = CLEARINGS.find((c) => c.id === (you.area || placeAt(you.pp.x, you.pp.z)))?.name ?? "Exile Beach",
       key = `${hh}:${mm}|${area}|${m}:${s}`;
     if (key !== lastClock) {
       lastClock = key;

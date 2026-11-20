@@ -38,6 +38,7 @@ import { bossThreats, hiredLeaving } from "../ai/bossfight";
 import { FAUNA } from "../ai/fauna";
 import { headCenter } from "../combat/headshot";
 import * as THREE from "three";
+import { localPlayer } from "./players";
 const headTmp = new THREE.Vector3();
 const aimTmp = new THREE.Vector3();
 const BEAST_THREAT = ["windup", "charge", "bite"];
@@ -107,17 +108,19 @@ let deploying = false;
 const routeProfile = new URLSearchParams(location.search).get("botroute");
 /** the gun in hand and the other slot, for the bot (core/bot.ts fires at the gun's own interval and range) */
 function botGun() {
-  const o = G.slot === 0 ? 1 : 0,
+  const me = localPlayer();
+  const o = me.slot === 0 ? 1 : 0,
     od = gunOf(G.save?.guns?.[o]?.inst);
   return {
-    slot: G.slot,
+    slot: me.slot,
     interval: GUN.interval,
     range: GUN.range,
-    drawing: drawing(),
-    other: od ? { slot: o as 0 | 1, rounds: G.loaded[o] + G.reserve[od.caliber] } : null,
+    drawing: drawing(me),
+    other: od ? { slot: o as 0 | 1, rounds: me.loaded[o] + me.reserve[od.caliber] } : null,
   };
 }
 function view(): BotObservation {
+  const me = localPlayer();
   return {
     t: G.time,
     scene: G.scene === "map" ? "raid" : G.scene,
@@ -136,36 +139,36 @@ function view(): BotObservation {
     combatEvents: botTelemetry.combatEvents,
     homePanelOpen: homeApi.panelOpen(),
     searching: !!currentSearch(),
-    extracting: !!G.extract.id,
-    packMinValue: Math.min(...G.pack.map(worth)),
+    extracting: !!me.extract.id,
+    packMinValue: Math.min(...me.pack.map(worth)),
     exitArmed: Object.fromEntries(exits.map((exit) => [exit.id, exit.armed])),
     player: {
-      x: G.pp.x,
-      z: G.pp.z,
-      hearts: Math.ceil(G.hp / 34),
-      maxHearts: Math.ceil(G.maxHp / 34),
-      hp: G.hp,
-      maxHp: G.maxHp,
-      stamina: G.stamina,
-      usingItem: !!G.useItem,
-      ammo: G.ammo,
-      mag: G.mag,
-      reloading: G.reloadT >= 0,
+      x: me.pp.x,
+      z: me.pp.z,
+      hearts: Math.ceil(me.hp / 34),
+      maxHearts: Math.ceil(me.maxHp / 34),
+      hp: me.hp,
+      maxHp: me.maxHp,
+      stamina: me.stamina,
+      usingItem: !!me.useItem,
+      ammo: me.ammo,
+      mag: me.mag,
+      reloading: me.reloadT >= 0,
       gun: botGun(),
-      rolling: G.rollT >= 0,
-      packFree: G.packSlots - G.pack.length,
-      packValue: packValue(),
-      healing: G.pack.reduce((sum, item) => sum + healingValue(item), 0),
-      smoothies: MED_HEALS.reduce((sum, type) => sum + countItems(G.pack, type), 0),
+      rolling: me.rollT >= 0,
+      packFree: me.packSlots - me.pack.length,
+      packValue: packValue(me),
+      healing: me.pack.reduce((sum, item) => sum + healingValue(item), 0),
+      smoothies: MED_HEALS.reduce((sum, type) => sum + countItems(me.pack, type), 0),
       shotNoise: GUN.noise,
     },
     enemies: G.enemies.filter(botSees).map(botEnemy),
     boars: routeProfile
       ? G.enemies
-          .filter((e) => e.fauna === "boar" && e.active && !e.down && los(G.pp.x, G.pp.z, e.p.x, e.p.z))
+          .filter((e) => e.fauna === "boar" && e.active && !e.down && los(me.pp.x, me.pp.z, e.p.x, e.p.z))
           .map((e) => ({ x: e.p.x, z: e.p.z, notice: FAUNA.boar.noticeShot }))
       : undefined,
-    bossThreats: bossThreats(),
+    bossThreats: bossThreats(me),
     crates: G.crates
       .filter((crate) => crate.kind !== "body")
       .map((c) => {
@@ -197,7 +200,7 @@ function view(): BotObservation {
       open: gate.open,
       breakable: gate.hp !== undefined,
       usable:
-        !gate.locked || G.pack.some((inst) => itemType(inst) === gate.locked) || G.save.keys.includes(gate.locked),
+        !gate.locked || me.pack.some((inst) => itemType(inst) === gate.locked) || G.save.keys.includes(gate.locked),
     })),
     stations: stations.flatMap((s) => {
       const id = s.id === "trophies" ? "orders" : s.id === "deploy" ? "ladder" : s.id === "locker" ? "mirror" : s.id;
@@ -214,11 +217,12 @@ function view(): BotObservation {
     money: G.save.money,
     raids: G.save.raids,
     doorOpen: gridState.doorOpen,
-    hasKey: G.pack.some((inst) => itemType(inst) === "vine_key"),
+    hasKey: me.pack.some((inst) => itemType(inst) === "vine_key"),
   };
 }
 function prepareBotSupplies(): boolean {
-  if (G.useItem) return true;
+  const me = localPlayer();
+  if (me.useItem) return true;
   const type = preparationFood(G.save.survival);
   if (!type) return false;
   let food = foodForDeficit(G.save.reserved, G.save.survival);
@@ -232,29 +236,30 @@ function prepareBotSupplies(): boolean {
   }
   if (!food) return false;
   homeApi.act(`food:use:${itemType(food)}`);
-  if (!G.useItem) return false;
+  if (!me.useItem) return false;
   bot?.events.push({ type: "food-prepared", raid: G.save.raids, item: itemType(food) });
   return true;
 }
 export function botTick(dt: number): Intent {
+  const me = localPlayer();
   const healingReserve = routeProfile === "prepared" ? BOT_POLICY.boss.healing : BOT_POLICY.supplies.ordinaryHealing;
   setBotHealingReserve(routeProfile === "unprepared" ? 0 : healingReserve);
   const v = view();
   const preparing = G.scene === "bunker" && !deploying && prepareBotSupplies();
   const b: ReturnType<Bot["tick"]> = bot && !preparing ? bot.tick(v, dt) : { move: [0, 0] };
-  if (G.scene === "raid" && !G.useItem && !G.equipping && !G.extract.id && !b.fire && !b.roll && !b.melee) {
-    const food = foodForDeficit(G.pack, G.save.survival, true);
+  if (G.scene === "raid" && !me.useItem && !me.equipping && !me.extract.id && !b.fire && !b.roll && !b.melee) {
+    const food = foodForDeficit(me.pack, G.save.survival, true);
     if (food) {
-      G.useItem = { id: food, t: 0, time: HEALS[itemType(food)].time };
-      cancelReload();
+      me.useItem = { id: food, t: 0, time: HEALS[itemType(food)].time };
+      cancelReload(me);
       b.heal = false;
       bot?.events.push({ type: "food-used", raid: G.save.raids, item: itemType(food) });
     }
   }
   if (
     G.scene === "raid" &&
-    !G.equipping &&
-    !G.extract.id &&
+    !me.equipping &&
+    !me.extract.id &&
     !currentSearch() &&
     !v.player.reloading &&
     !b.reload &&
@@ -262,12 +267,12 @@ export function botTick(dt: number): Intent {
     !b.melee &&
     !b.roll
   ) {
-    const index = G.pack.findIndex((inst) => {
+    const index = me.pack.findIndex((inst) => {
       const def = equipDef(inst);
-      return def && betterEquipment(inst, G.gear[def.slot]);
+      return def && betterEquipment(inst, me.gear[def.slot]);
     });
-    if (index >= 0 && equipFromPack(index))
-      bot?.events.push({ type: "equipment-start", t: G.time, inst: G.pack[index] });
+    if (index >= 0 && equipFromPack(me, index))
+      bot?.events.push({ type: "equipment-start", t: G.time, inst: me.pack[index] });
   }
   if (G.scene !== "bunker") deploying = false;
   if (G.scene === "bunker" && !deploying && !preparing) {
@@ -288,14 +293,14 @@ export function botTick(dt: number): Intent {
     } else if (b.ui === "start") {
       for (const slot of SLOTS) {
         const before = G.save.money;
-        if (repair(slot))
+        if (repair(me, slot))
           bot?.events.push({ type: "equipment-repaired", t: G.time, slot, cost: before - G.save.money });
       }
       const stock = {
         rounds: G.save.ammo.ammo45,
         healing: G.save.reserved.reduce((sum, inst) => sum + healingValue(inst), 0),
         money: G.save.money,
-        freeSlots: Math.max(0, G.packSlots - G.save.reserved.length),
+        freeSlots: Math.max(0, me.packSlots - G.save.reserved.length),
       };
       for (const action of botResupply(stock, PRICES, routeProfile)) {
         const before = G.save.money;
@@ -323,7 +328,7 @@ export function botTick(dt: number): Intent {
             index = candidate;
           }
         });
-        if (index >= 0) equipFromLocker(index);
+        if (index >= 0) equipFromLocker(me, index);
       }
       for (let index = G.save.locker.length - 1; index >= 0; index--)
         if (!equipDef(G.save.locker[index])?.bound) {
@@ -347,7 +352,7 @@ export function botTick(dt: number): Intent {
     l = Math.hypot(mx, mz) || 1;
   let aimNdc: { x: number; y: number } | null = null;
   if (b.aim) {
-    const p = aimTmp.set(b.aim[0], b.aimY ?? G.pp.y + 1, b.aim[1]).project(G.stage.camera);
+    const p = aimTmp.set(b.aim[0], b.aimY ?? me.pp.y + 1, b.aim[1]).project(G.stage.camera);
     aimNdc = { x: p.x, y: p.y };
   }
   return {

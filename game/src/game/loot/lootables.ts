@@ -17,6 +17,7 @@
 import { G, type Crate } from "../core/state";
 import type { SearchSession, SearchSlot } from "./search";
 import { checkpointInventory } from "../core/raid-journal";
+import { localPlayer } from "../core/players";
 
 export type Lootable = Crate;
 export type LootState = {
@@ -79,7 +80,8 @@ export const lootHook = {
     };
   },
   take(t: Lootable, index: number): string | null {
-    if (G.scene === "raid" && !G.alive) return null;
+    const me = localPlayer();
+    if (G.scene === "raid" && !me.alive) return null;
     const s = api?.session(t);
     if (!s || !api) return null;
     const slot = s.slots[index];

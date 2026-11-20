@@ -149,6 +149,7 @@ import {
 import { isLockerItem } from "../core/settlement";
 import { syncPlants, panelReady, playPanel, panelPlaying } from "../story/plants";
 import { gfx } from "../render/graphics";
+import { localPlayer } from "../core/players";
 
 export const bunkerScene = new THREE.Scene();
 bunkerScene.background = new THREE.Color("#1d1a17");
@@ -405,8 +406,9 @@ let face = 0,
   lift = 0,
   squish = 1;
 export function enterBunker(deploy: (req: DeployRequest) => void, mirror: () => void, summary?: string) {
+  const me = localPlayer();
   recoverSurvival(G.save.survival);
-  G.useItem = null;
+  me.useItem = null;
   save(G.save);
   onDeploy = deploy;
   onMirror = mirror;
@@ -442,24 +444,24 @@ export function enterBunker(deploy: (req: DeployRequest) => void, mirror: () => 
   G.stage.hemi.intensity = VAULT_FILL;
   G.stage.sun.intensity = VAULT_SUN;
   G.stage.bounce.intensity = 0.5;
-  if (!G.rig) {
-    G.rig = createRig("monkey", G.save.look);
-    G.gun = createKingpin();
-    G.fx = createGunFx(bunkerScene);
-    G.rig.sockets.handR.add(G.gun.root);
+  if (!me.rig) {
+    me.rig = createRig("monkey", G.save.look);
+    me.gun = createKingpin();
+    me.fx = createGunFx(bunkerScene);
+    me.rig.sockets.handR.add(me.gun.root);
   }
-  G.rig.setLook?.(G.save.look);
-  G.gear = { ...G.save.gear };
-  G.rig.setGear?.(G.save.gear);
-  G.pack = [];
-  bunkerScene.add(G.rig.root);
-  G.rig.root.visible = true;
-  G.gun.root.visible = false; // holstered at home (the raid shows it each frame)
-  G.rig.root.scale.setScalar(1);
+  me.rig.setLook?.(G.save.look);
+  me.gear = { ...G.save.gear };
+  me.rig.setGear?.(G.save.gear);
+  me.pack = [];
+  bunkerScene.add(me.rig.root);
+  me.rig.root.visible = true;
+  me.gun.root.visible = false; // holstered at home (the raid shows it each frame)
+  me.rig.root.scale.setScalar(1);
   pp.set(SPAWN.x, 0, SPAWN.z);
   vel.set(0, 0, 0);
   face = 0;
-  G.rig.root.position.copy(pp);
+  me.rig.root.position.copy(pp);
   if (pod) {
     pod.door.rotation.y = POD_DOOR_OPEN;
     pod.gauge.rotation.z = POD_GAUGE_REST;
@@ -470,6 +472,7 @@ export function enterBunker(deploy: (req: DeployRequest) => void, mirror: () => 
   if (summary) showPanel(summary, "result v6");
 }
 export function leaveBunker() {
+  const me = localPlayer();
   finishArrival(); // a scene still playing is marked seen
   stopFactoryHums();
   closeBuild();
@@ -478,7 +481,7 @@ export function leaveBunker() {
   tutorialLeaveVault();
   squish = 1;
   lift = 0;
-  G.rig?.root.scale.setScalar(1); // the raid shares the rig: undo the pod's stretch
+  me.rig?.root.scale.setScalar(1); // the raid shares the rig: undo the pod's stretch
   // back to the raid's own light (stage.ts SUN and BOUNCE): this used to restore 6 and 1.6, the pre-G1-council fill, so
   // every raid entered from the vault ran brighter-flatter than a raid opened straight from the URL
   const q = new URLSearchParams(location.search);
@@ -488,6 +491,7 @@ export function leaveBunker() {
   G.stage.bounce.intensity = Number(q.get("bounce") ?? BOUNCE);
 }
 function drawHud() {
+  const me = localPlayer();
   const ui = document.getElementById("ui")!;
   ui.innerHTML = `<div class="home-top"><div class="place"><b>The Vault</b><span>Under Exile Beach</span></div><span class="home-chips">${titleChipHtml()}<span class="home-stash num" title="Stash slots used">Stash <b>${stashUsed(G.save)}</b>/${stashCapacity(G.save)}</span><span class="home-money">🍌 <b>${G.save.money}</b></span></span></div><div class="hud-prompt" id="hp"></div>
     ${marketBoardHtml()}
@@ -495,7 +499,7 @@ function drawHud() {
     <button data-supplies>Prepare supplies</button></div></div>
     <div class="home-hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk &nbsp;<kbd>E</kbd> use &nbsp;<kbd>B</kbd> build</div>`;
   ui.querySelector("[data-supplies]")?.addEventListener("click", () => {
-    showPanel(suppliesHtml(G.save, !!G.useItem), "supplies");
+    showPanel(suppliesHtml(G.save, !!me.useItem), "supplies");
   });
   updateSurvivalHud(ui.querySelector(".survival-hud"), G.save.survival, prefs.survivalNumbers !== false);
 }
@@ -674,13 +678,14 @@ function landStation(id: string) {
 }
 let dashCd = 0;
 export function stepBunker(dt: number) {
+  const me = localPlayer();
   updateSurvivalHud(
     document.querySelector(".home-supplies .survival-hud"),
     G.save.survival,
     prefs.survivalNumbers !== false,
   );
   stepSupplies(dt);
-  const i = G.intent;
+  const i = me.intent;
   G.time += dt;
   U.uTime.value = G.time;
   if (launching) return;
@@ -778,11 +783,12 @@ function humFactories() {
 // yaw (radians) null = keep the vault's
 const camShot = { w: 0, focus: new THREE.Vector3(), dist: 3, pitch: 45, yaw: null as number | null };
 export function renderBunker(dt: number) {
-  G.rig.root.position.copy(pp);
-  G.rig.root.position.y += lift;
-  G.rig.root.rotation.y = face;
-  G.rig.root.scale.set(1 / Math.sqrt(squish), squish, 1 / Math.sqrt(squish));
-  G.rig.pose({
+  const me = localPlayer();
+  me.rig.root.position.copy(pp);
+  me.rig.root.position.y += lift;
+  me.rig.root.rotation.y = face;
+  me.rig.root.scale.set(1 / Math.sqrt(squish), squish, 1 / Math.sqrt(squish));
+  me.rig.pose({
     time: G.time,
     speed: launching ? 0 : vel.length(),
     moveYaw: face,
@@ -1058,8 +1064,9 @@ const atFac = (id: string, up = 2.4) => {
  *  MapSelectionView delay), then the pod: step in, the door swings shut, the gauge climbs, squash, whoosh up the pipe,
  *  and the curtain. onDeploy (main.ts) builds the raid behind the curtain. */
 function launch(id: string, instant = false) {
+  const me = localPlayer();
   if (launching) return;
-  if (G.useItem) {
+  if (me.useItem) {
     sfx("nope");
     return;
   }
@@ -1145,6 +1152,7 @@ function podSequence(req: DeployRequest) {
   );
 }
 function act(a: string) {
+  const me = localPlayer();
   const sv = G.save;
   if (a.startsWith("food:")) return foodAction(a);
   if (a === "deploy") return launch("beach", true); // the pacing bot and old callers: straight to the beach
@@ -1186,7 +1194,7 @@ function act(a: string) {
     return;
   }
   if (a === "repairAll") {
-    const paid = repairAll(repairFactor(sv)); // the workbench's level makes repairs cheaper
+    const paid = repairAll(me, repairFactor(sv)); // the workbench's level makes repairs cheaper
     if (paid > 0) {
       sfx("buy");
       money();
@@ -1240,7 +1248,7 @@ function act(a: string) {
       const kp = sv.guns.find((g) => g && g.inst === sv.boundWeapons?.kingpin);
       if (kp && !kp.atts.mag) kp.atts.mag = own("att_mag_ext");
       else sv.locker.push(own("att_mag_ext"));
-      refreshGun();
+      refreshGun(me);
     } // the bench builds the magazine attachment: fitted on the Kingpin, or into the locker if a mag is on
     save(sv);
     sfx("buy");
@@ -1325,8 +1333,9 @@ function payLevel(id: FacilityId) {
   if (st) open(st);
 }
 function foodAction(action: string): void {
+  const me = localPlayer();
   const type = action.split(":")[2];
-  if (action === "food:cancel") G.useItem = null;
+  if (action === "food:cancel") me.useItem = null;
   else if (action.startsWith("food:buy:")) {
     if (!buyFood(G.save, type)) {
       sfx("nope");
@@ -1336,19 +1345,20 @@ function foodAction(action: string): void {
     money();
     sfx("buy");
   } else if (action.startsWith("food:use:")) {
-    if (G.useItem || !FOODS[type] || !usefulConsumable(type, G.save.survival, 100, 100)) return;
+    if (me.useItem || !FOODS[type] || !usefulConsumable(type, G.save.survival, 100, 100)) return;
     const inst = G.save.reserved.find((item) => itemType(item) === type);
     if (!inst) return;
-    G.useItem = { id: inst, t: 0, time: FOODS[type].time };
+    me.useItem = { id: inst, t: 0, time: FOODS[type].time };
     sfx("ui");
   }
-  showPanel(suppliesHtml(G.save, !!G.useItem), "supplies");
+  showPanel(suppliesHtml(G.save, !!me.useItem), "supplies");
 }
 function stepSupplies(dt: number): void {
-  const use = G.useItem;
+  const me = localPlayer();
+  const use = me.useItem;
   if (!use) return;
-  if (G.intent.roll || G.intent.esc) {
-    G.useItem = null;
+  if (me.intent.roll || me.intent.esc) {
+    me.useItem = null;
     return;
   }
   use.t += dt;
@@ -1356,7 +1366,7 @@ function stepSupplies(dt: number): void {
   if (status) status.textContent = `Using ${itemDef(use.id).name}: ${use.t.toFixed(1)}/${use.time}s`;
   if (use.t < use.time) return;
   const result = completeUse(G.save.reserved, use.id, G.save.survival, 100, 100, 1);
-  G.useItem = null;
+  me.useItem = null;
   if (result) {
     save(G.save);
     sfx("heal");

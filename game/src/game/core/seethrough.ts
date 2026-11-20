@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { G, flat, type Enemy } from "./state";
 import { CAPS, seeThroughActor, type Capsule } from "../render/cutout";
 import { RENDER_ORDER, silhouetteOf, sizeSilhouette } from "../render/silhouette";
+import { localPlayer } from "./players";
 
 /** states in which an enemy is coming for you (ai/enemies.ts, ai/fauna.ts, ai/gunners.ts, ai/boss.ts) */
 const ATTACKING = new Set([
@@ -45,20 +46,21 @@ export function seeThroughAll() {
   }
 }
 export function seeThroughCapsules(dt: number): Capsule[] {
+  const me = localPlayer();
   const out: Capsule[] = [];
   // the hero: a capsule from the shins to under the hat brim (the radius rounds it off over the hat), and the gun
   heroIn = Math.min(1, heroIn + dt / FADE);
-  const h = G.rig?.bounds.height ?? 2,
-    p = G.pp;
+  const h = me.rig?.bounds.height ?? 2,
+    p = me.pp;
   const body = pool[0];
   body.a.set(p.x, p.y + 0.35, p.z);
   body.b.set(p.x, p.y + Math.max(0.6, h - 0.45), p.z);
   body.r = 0.5;
-  body.s = G.alive ? heroIn : 0;
+  body.s = me.alive ? heroIn : 0;
   body.floor = p.y + 0.12;
   out.push(body);
-  dir.copy(G.aimPoint).sub(p).setY(0);
-  if (dir.lengthSq() < 1e-4) dir.set(Math.sin(G.aimYaw), 0, Math.cos(G.aimYaw));
+  dir.copy(me.aimPoint).sub(p).setY(0);
+  if (dir.lengthSq() < 1e-4) dir.set(Math.sin(me.aimYaw), 0, Math.cos(me.aimYaw));
   dir.normalize();
   const gun = pool[1];
   gun.a.set(p.x, p.y + 1.05, p.z);
@@ -70,18 +72,18 @@ export function seeThroughCapsules(dt: number): Capsule[] {
   // attackers: fade each in while it attacks, out after; the two nearest that are showing get the slots. Every enemy
   // body near you also lets the hero show through it (render/cutout.ts seeThroughActor; once per rig)
   for (const e of G.enemies) {
-    if (!e.rig.root.userData.seeThrough && flat(e.p, G.pp) < 40) {
+    if (!e.rig.root.userData.seeThrough && flat(e.p, me.pp) < 40) {
       seeThroughActor(e.rig.root);
       e.rig.root.userData.seeThrough = true;
     }
-    const on = e.active && !e.down && ATTACKING.has(e.state) && flat(e.p, G.pp) < RANGE;
+    const on = e.active && !e.down && ATTACKING.has(e.state) && flat(e.p, me.pp) < RANGE;
     const k = Math.max(0, Math.min(1, (fade.get(e) ?? 0) + (on ? dt : -dt) / FADE));
     if (k > 0) fade.set(e, k);
     else fade.delete(e);
   }
   const live = [...fade]
     .filter(([e]) => !e.down && e.active)
-    .sort((a, b) => flat(a[0].p, G.pp) - flat(b[0].p, G.pp))
+    .sort((a, b) => flat(a[0].p, me.pp) - flat(b[0].p, me.pp))
     .slice(0, (CAPS - 2) / 2);
   for (const [e, k] of live) {
     const r = e.rig.bounds.radius,
@@ -113,8 +115,9 @@ const drawAfterWorld = (o: THREE.Object3D) => {
   if ((o as THREE.Mesh).isMesh && o !== silhouette) o.renderOrder = RENDER_ORDER.hero;
 };
 function heroBody(): THREE.SkinnedMesh | null {
+  const me = localPlayer();
   let body: THREE.SkinnedMesh | null = null;
-  G.rig.root.traverse((o) => {
+  me.rig.root.traverse((o) => {
     if (!body && (o as THREE.SkinnedMesh).isSkinnedMesh && o.userData.rigBody) body = o as THREE.SkinnedMesh;
   });
   return body;
@@ -122,7 +125,8 @@ function heroBody(): THREE.SkinnedMesh | null {
 /** the hero's silhouette for this raid: made (or moved onto a new body) at raid start, so stage.warm compiles it behind
  *  the curtain. show = false hides it (the vault has its own camera and no cover to stand behind) */
 export function heroSilhouette(show: boolean) {
-  if (!G.rig) return;
+  const me = localPlayer();
+  if (!me.rig) return;
   if (!show) {
     if (silhouette) silhouette.visible = false;
     return;
@@ -138,11 +142,12 @@ export function heroSilhouette(show: boolean) {
 }
 /** per raid frame: the silhouette follows the body's look, and whatever the hero wears or holds now draws after it */
 export function updateHeroSilhouette() {
+  const me = localPlayer();
   if (!silhouette || !silhouette.visible) return;
   const body = silhouette.parent?.children.find((o) => o.userData.rigBody) as THREE.SkinnedMesh | undefined;
   if (body && silhouette.geometry !== body.geometry) silhouette.geometry = body.geometry; // the look can change parts
-  if (body) silhouette.visible = body.visible && G.alive;
-  G.rig.root.traverse(drawAfterWorld);
+  if (body) silhouette.visible = body.visible && me.alive;
+  me.rig.root.traverse(drawAfterWorld);
   sizeSilhouette(G.stage.renderer.getDrawingBufferSize(bufferSize).y);
 }
 /** forget the attackers (a new raid) */

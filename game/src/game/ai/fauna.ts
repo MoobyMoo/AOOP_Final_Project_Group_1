@@ -28,6 +28,9 @@ import { sfx } from "../core/audio";
 import { burst } from "../../fx";
 import { PLACED } from "../world/map/grove";
 import { FAUNA_SPAWNS, type FaunaId } from "../world/map/wildlife";
+import type { Player } from "../core/state";
+import { targetFor } from "../core/players";
+import { simRandom } from "../core/state";
 
 export type { FaunaId };
 /** the numbers (ours; tuned for a 2 u monkey walking 4.6 u/s) */
@@ -289,11 +292,11 @@ type Ambient = {
 const ambient: Ambient[] = [];
 const hostiles: Enemy[] = [];
 let palms: { x: number; z: number; y: number }[] = [];
-export const faunaStats = () => ({
+export const faunaStats = (hero: Player) => ({
   ambient: ambient.length,
   hostile: hostiles.filter((e) => !e.down).length,
   glb: !!GLB,
-  near: ambient.filter((a) => flat(a.p, G.pp) < 32).length + hostiles.filter((e) => !e.down && e.active).length,
+  near: ambient.filter((a) => flat(a.p, hero.pp) < 32).length + hostiles.filter((e) => !e.down && e.active).length,
 });
 export const faunaList = () => ({
   ambient: ambient.map((a) => ({ id: a.id, x: a.p.x, y: a.p.y, z: a.p.z, state: a.state })),
@@ -359,14 +362,14 @@ export function spawnFauna(nextId: () => number) {
   }));
   const used = new Set<(typeof palms)[number]>(); // one parrot a palm
   for (const f of FAUNA_SPAWNS) {
-    const n = f.min + Math.floor(G.rng() * (f.max - f.min + 1)),
+    const n = f.min + Math.floor(simRandom() * (f.max - f.min + 1)),
       pts = [...f.points];
     for (let k = 0; k < n && pts.length; k++) {
-      const [px, pz] = pts.splice(Math.floor(G.rng() * pts.length), 1)[0];
+      const [px, pz] = pts.splice(Math.floor(simRandom() * pts.length), 1)[0];
       // on open ground near the authored point (a mangrove's roots or a rock can sit on it)
       let x = px,
         z = pz;
-      for (let r = 0, a = G.rng() * 6.28; r < 3.5 && !walkable(x, z); r += 0.35, a += 2.4) {
+      for (let r = 0, a = simRandom() * 6.28; r < 3.5 && !walkable(x, z); r += 0.35, a += 2.4) {
         x = px + Math.cos(a) * r;
         z = pz + Math.sin(a) * r;
       }
@@ -399,12 +402,12 @@ export function spawnFauna(nextId: () => number) {
         m,
         p: V(hx, hz, y),
         home: V(hx, hz, y),
-        face: G.rng() * 6.28,
+        face: simRandom() * 6.28,
         state: f.id === "parrot" ? "perch" : "idle",
-        t: G.rng() * 3,
+        t: simRandom() * 3,
         v: new THREE.Vector3(),
         perchY,
-        seed: G.rng() * 10,
+        seed: simRandom() * 10,
       });
     }
   }
@@ -440,11 +443,11 @@ function spawnHostile(id: "boar" | "croc", x: number, z: number, idn: number) {
     rig,
     p: V(x, z),
     vel: new THREE.Vector3(),
-    face: G.rng() * 6.28,
+    face: simRandom() * 6.28,
     hp: d.hp,
     max: d.hp,
     state: id === "boar" ? "patrol" : "patrol",
-    t: G.rng() * 3,
+    t: simRandom() * 3,
     actionT: 0,
     home: V(x, z),
     path: [],
@@ -473,11 +476,11 @@ function spawnHostile(id: "boar" | "croc", x: number, z: number, idn: number) {
 // ---------------------------------------------------------------- hearing (combat.ts makeNoise calls this)
 /** gunfire and other loud noises scatter the ambient animals within their hearing; a hit or a shot close by sets a boar
  *  off */
-export function faunaHear(at: THREE.Vector3, r: number, kind: string) {
+export function faunaHear(hero: Player, at: THREE.Vector3, r: number, kind: string) {
   const loud = kind === "shot" || kind === "smash" || kind === "melee";
   for (const a of ambient) {
     const d = flat(a.p, at);
-    if (d < Math.min(FAUNA[a.id].hear, r * 1.4) || (loud && d < FAUNA[a.id].hear)) scare(a, at);
+    if (d < Math.min(FAUNA[a.id].hear, r * 1.4) || (loud && d < FAUNA[a.id].hear)) scare(hero, a, at);
   }
   for (const e of hostiles)
     if (
@@ -492,9 +495,9 @@ export function faunaHear(at: THREE.Vector3, r: number, kind: string) {
       sfx("grunt");
     }
 }
-function scare(a: Ambient, from: { x: number; z: number }) {
+function scare(hero: Player, a: Ambient, from: { x: number; z: number }) {
   if (a.id === "parrot") {
-    if (a.state === "perch") flush(a);
+    if (a.state === "perch") flush(hero, a);
     return;
   }
   if (a.state === "burrowed" || a.state === "flee" || a.state === "hop" || a.state === "emerge") return;
@@ -506,25 +509,25 @@ function scare(a: Ambient, from: { x: number; z: number }) {
   if (a.id === "crab") {
     a.state = "flee";
     a.t = 1.2;
-    sfx("scuttle", Math.max(0, 1 - Math.hypot(a.p.x - G.pp.x, a.p.z - G.pp.z) / 14));
+    sfx("scuttle", Math.max(0, 1 - Math.hypot(a.p.x - hero.pp.x, a.p.z - hero.pp.z) / 14));
   } else {
     a.state = "hop";
     a.t = 3;
   }
 }
 /** a parrot takes off: a squawk, and the noise of it is at your position (it gives you away) */
-function flush(a: Ambient) {
+function flush(hero: Player, a: Ambient) {
   a.state = "fly";
   a.t = 0;
   sfx("squawk"); // "fly" starts with the takeoff on the perch
   const land = nearestPalm(a.p.x, a.p.z, a.home, 18, 45);
   a.home.set(
-    land ? land.x + 0.3 : a.p.x + (a.p.x - G.pp.x) * 4,
+    land ? land.x + 0.3 : a.p.x + (a.p.x - hero.pp.x) * 4,
     land ? land.y : a.p.y + 14,
-    land ? land.z : a.p.z + (a.p.z - G.pp.z) * 4,
+    land ? land.z : a.p.z + (a.p.z - hero.pp.z) * 4,
   );
   a.v.copy(a.p); // the take-off point
-  noiseHook?.(G.pp.clone(), FAUNA.parrot.noise, "parrot");
+  noiseHook?.(hero.pp.clone(), FAUNA.parrot.noise, "parrot");
 }
 let noiseHook: ((at: THREE.Vector3, r: number, kind: string) => void) | null = null;
 /** combat.ts hands its makeNoise in here (no import cycle) */
@@ -534,40 +537,45 @@ export const setFaunaNoise = (f: typeof noiseHook) => {
 
 // ---------------------------------------------------------------- per sim step
 const tmp = new THREE.Vector3();
+/** one step for the animals: each reacts to the nearest player (core/players.ts targetFor) */
 export function updateFauna(dt: number) {
-  const sprint = G.sprinting;
   for (const a of ambient) {
-    const d = flat(a.p, G.pp);
+    const hero = targetFor(a.p),
+      sprint = hero.sprinting,
+      d = flat(a.p, hero.pp);
     a.t += dt;
     a.m.root.visible = d < 46;
     if (d > 46 && a.state !== "fly") continue;
     if (d < 34 || a.state === "fly") a.m.mixer?.update(dt); // past the screen's reach the pose can wait
-    if (a.id === "crab") crab(a, d, dt, sprint);
-    else if (a.id === "frog") frog(a, d, dt);
-    else parrot(a, d, dt, sprint);
+    if (a.id === "crab") crab(hero, a, d, dt, sprint);
+    else if (a.id === "frog") frog(hero, a, d, dt);
+    else parrot(hero, a, d, dt, sprint);
     a.m.root.position.copy(a.p);
     a.m.root.rotation.y = a.face;
   }
   for (const e of hostiles) {
-    const m = models.get(e);
-    if (m?.mixer && e.rig.root.visible && flat(e.p, G.pp) < 34) m.mixer.update(dt);
+    const hero = targetFor(e.p),
+      m = models.get(e);
+    if (m?.mixer && e.rig.root.visible && flat(e.p, hero.pp) < 34) m.mixer.update(dt);
     if (e.down || !e.active) continue;
     const hpSeen = (e as Enemy & { hpSeen?: number }).hpSeen ?? e.hp,
       hurt = e.hp < hpSeen;
     (e as Enemy & { hpSeen?: number }).hpSeen = e.hp;
-    if (e.fauna === "boar") boar(e, dt, hurt);
-    else croc(e, dt, hurt);
+    if (e.fauna === "boar") boar(hero, e, dt, hurt);
+    else croc(hero, e, dt, hurt);
   }
 }
-function crab(a: Ambient, d: number, dt: number, sprint: boolean) {
+function crab(hero: Player, a: Ambient, d: number, dt: number, sprint: boolean) {
   const body = a.m.parts.body,
     m = a.m;
   if (a.state === "idle") {
-    if (d < FAUNA.crab.scare * (sprint ? 1.5 : 1)) return scare(a, G.pp);
+    if (d < FAUNA.crab.scare * (sprint ? 1.5 : 1)) return scare(hero, a, hero.pp);
     // a sideways shuffle round home: along its own +x (its left), which is how Fable's scuttle reads
     if (a.t > 1.5) {
       a.t = 0;
-      a.v.set(Math.cos(a.face), 0, -Math.sin(a.face)).multiplyScalar(G.rng() < 0.4 ? 0 : G.rng() < 0.5 ? 0.6 : -0.6);
+      a.v
+        .set(Math.cos(a.face), 0, -Math.sin(a.face))
+        .multiplyScalar(simRandom() < 0.4 ? 0 : simRandom() < 0.5 ? 0.6 : -0.6);
       if (flat(a.p, a.home) > 2) {
         a.v.set(a.home.x - a.p.x, 0, a.home.z - a.p.z).setLength(0.6);
         a.face = Math.atan2(a.v.x, a.v.z) - Math.PI / 2;
@@ -615,13 +623,13 @@ function crab(a: Ambient, d: number, dt: number, sprint: boolean) {
     }
   }
 }
-function frog(a: Ambient, d: number, dt: number) {
+function frog(hero: Player, a: Ambient, d: number, dt: number) {
   const body = a.m.parts.body,
     m = a.m;
   if (a.state === "idle") {
     if (!m.glb) body.scale.y = 1 + Math.sin(G.time * 5 + a.seed) * 0.05;
     else m.play!("idle");
-    if (d < FAUNA.frog.scare) scare(a, G.pp);
+    if (d < FAUNA.frog.scare) scare(hero, a, hero.pp);
     return;
   }
   if (m.glb) {
@@ -650,7 +658,7 @@ function frog(a: Ambient, d: number, dt: number) {
     a.home.copy(a.p);
   }
 }
-function parrot(a: Ambient, d: number, dt: number, sprint: boolean) {
+function parrot(hero: Player, a: Ambient, d: number, dt: number, sprint: boolean) {
   const w = a.m.parts,
     m = a.m,
     flap = (amp: number, f: number) => {
@@ -663,7 +671,7 @@ function parrot(a: Ambient, d: number, dt: number, sprint: boolean) {
       flap(0.05, 3);
       w.body.rotation.y = Math.sin(G.time * 0.7 + a.seed) * 0.6;
     }
-    if (d < FAUNA.parrot.scare * (sprint ? 1.4 : 1)) flush(a);
+    if (d < FAUNA.parrot.scare * (sprint ? 1.4 : 1)) flush(hero, a);
     return;
   }
   // takeoff (0.6 s on the perch), the flight arc to the landing palm with the wings beating, the landing (0.67 s).
@@ -745,9 +753,9 @@ function boarCrouch(body: THREE.Object3D, k: number) {
   body.scale.set(base * (1 + CROUCH.sx * k), base * (1 + CROUCH.sy * k), base * (1 + CROUCH.sz * k));
   body.rotation.x = CROUCH.pitch * k;
 }
-function boar(e: Enemy, dt: number, hurt: boolean) {
+function boar(hero: Player, e: Enemy, dt: number, hurt: boolean) {
   const b = FAUNA.boar,
-    d = flat(e.p, G.pp);
+    d = flat(e.p, hero.pp);
   e.t -= dt;
   boarClip(e, dt, hurt);
   // the anticipation (no ground lane: the owner's call, BOSS_FINDINGS 1.8): head down, hindquarters up, squashed and
@@ -756,7 +764,7 @@ function boar(e: Enemy, dt: number, hurt: boolean) {
   if (body) boarCrouch(body, e.state === "windup" ? Math.min(1, 1 - e.t / b.wind) : 0);
   switch (e.state) {
     case "patrol": {
-      if (hurt || d < (G.sprinting ? b.noticeSprint : b.notice)) {
+      if (hurt || d < (hero.sprinting ? b.noticeSprint : b.notice)) {
         e.state = "windup";
         e.t = b.wind;
         sfx("grunt");
@@ -764,9 +772,9 @@ function boar(e: Enemy, dt: number, hurt: boolean) {
         break;
       }
       if (e.t <= 0) {
-        e.t = 2 + G.rng() * 3;
-        const a = G.rng() * 6.28,
-          r = G.rng() * 4;
+        e.t = 2 + simRandom() * 3;
+        const a = simRandom() * 6.28,
+          r = simRandom() * 4;
         tmp.set(e.home.x + Math.cos(a) * r - e.p.x, 0, e.home.z + Math.sin(a) * r - e.p.z);
         e.vel.copy(tmp.lengthSq() > 0.1 ? tmp.setLength(1.1) : tmp.set(0, 0, 0));
       }
@@ -774,7 +782,7 @@ function boar(e: Enemy, dt: number, hurt: boolean) {
       break;
     }
     case "windup": // the telegraph: it squares up and paws (ai/enemies.ts windCue shows the "!")
-      e.face = Math.atan2(G.pp.x - e.p.x, G.pp.z - e.p.z);
+      e.face = Math.atan2(hero.pp.x - e.p.x, hero.pp.z - e.p.z);
       e.vel.set(0, 0, 0);
       if (e.t <= 0) {
         e.state = "charge";
@@ -788,8 +796,8 @@ function boar(e: Enemy, dt: number, hurt: boolean) {
       e.actionT += b.charge * dt;
       e.vel.setLength(b.charge);
       if (d < b.radius + 0.75) {
-        hurtPlayer(e.p, "gore", b.hit);
-        G.vel.addScaledVector(tmp.set(Math.sin(e.face), 0, Math.cos(e.face)), 7);
+        hurtPlayer(hero, e.p, "gore", b.hit);
+        hero.vel.addScaledVector(tmp.set(Math.sin(e.face), 0, Math.cos(e.face)), 7);
         e.state = "recover";
         e.t = b.recover;
         e.vel.set(0, 0, 0);
@@ -823,9 +831,9 @@ function boar(e: Enemy, dt: number, hurt: boolean) {
 // ------------------------------------------------------------ the croc: lurks, ambushes at the edge, bites once, sinks
 /** Fable's croc: the origin is the water line (ai/enemies.ts keeps it there), the bind pose is surfaced; lurk sits 0.15
  *  m lower, surface rises, bite snaps shut 0.95 m ahead at 0.47 of its 0.6 s, retreat backs off 0.7 m and goes under */
-function croc(e: Enemy, dt: number, hurt: boolean) {
+function croc(hero: Player, e: Enemy, dt: number, hurt: boolean) {
   const c = FAUNA.croc,
-    d = flat(e.p, G.pp),
+    d = flat(e.p, hero.pp),
     m = models.get(e)!,
     body = m.parts.body;
   const sink = (to: number, k: number) => {
@@ -842,7 +850,7 @@ function croc(e: Enemy, dt: number, hurt: boolean) {
         e.t = c.wind;
         sfx("splash");
         burst(e.p.clone().setY(0.1), 14, "#bfe8e2", 0.8);
-        e.face = Math.atan2(G.pp.x - e.p.x, G.pp.z - e.p.z);
+        e.face = Math.atan2(hero.pp.x - e.p.x, hero.pp.z - e.p.z);
         m.play?.("surface", { once: true, speed: 0.8 / c.wind }); // the 0.8 s surfacing squeezed into the telegraph
       }
       break;
@@ -860,8 +868,8 @@ function croc(e: Enemy, dt: number, hurt: boolean) {
       // the jaws close 0.95 m ahead of the origin at 0.47 of the clip (0.28 s in); the stand-in bites on contact
       const snap = m.glb ? 0.6 - e.t >= 0.28 : true,
         jaw = tmp.set(e.p.x + Math.sin(e.face) * 0.95, 0, e.p.z + Math.cos(e.face) * 0.95);
-      if (snap && e.actionT !== 1 && (m.glb ? flat(jaw, G.pp) < 0.95 : d < c.reach)) {
-        hurtPlayer(e.p, "bite", c.bite);
+      if (snap && e.actionT !== 1 && (m.glb ? flat(jaw, hero.pp) < 0.95 : d < c.reach)) {
+        hurtPlayer(hero, e.p, "bite", c.bite);
         e.actionT = 1;
       }
       if (m.glb && 0.6 - e.t > 0.3) e.vel.multiplyScalar(0.6);

@@ -60,6 +60,10 @@ import { armEnemy, stepGunner } from "./gunners";
 import type { Faction } from "../contracts";
 import { threatCue, impactRing, updateTells, clearTells } from "./telegraph";
 import { alertEnemy, bossBrains, hearNoise, mark, sharedAlerts } from "./senses";
+import { targetFor, targetablePlayers } from "../core/players";
+import type { Player } from "../core/state";
+import { holdWorld } from "../core/session";
+import { simRandom } from "../core/state";
 
 export function bossMarkers() {
   return [...bossBrains].map(([enemy, brain]) => bossMarker(brain, enemy.p));
@@ -136,11 +140,11 @@ export function spawnEnemies(set: number) {
       rig,
       p: V(s.x, s.z),
       vel: new THREE.Vector3(),
-      face: G.rng() * 6.28,
+      face: simRandom() * 6.28,
       hp: st.hp,
       max: st.hp,
       state: s.kind === "sleeper" ? "sleep" : "patrol",
-      t: G.rng() * 2,
+      t: simRandom() * 2,
       actionT: 0,
       home: V(s.x, s.z),
       group: s.group,
@@ -285,15 +289,19 @@ const onScreen = (p: THREE.Vector3) => {
     .project(G.stage.camera);
   return Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.92 && v.z < 1;
 };
+/** may this enemy start an attack on `target` now? The solo rule: only while it is on this machine's screen, so
+ *  nothing hits you from off-screen. Co-op swaps in a rule relative to the target (COOP_FEASIBILITY.md 6 B): the
+ *  host's viewport must never decide another player's fight */
+const attackVisible = (e: Enemy, _target: Player) => onScreen(e.p);
 /** the flat offset to the player, in a scratch vector: use it before the next call, clone it to keep it */
-const toPlayer = (e: Enemy) => scr.tp.set(G.pp.x - e.p.x, 0, G.pp.z - e.p.z);
-function sees(e: Enemy, range: number) {
-  if (!G.alive || G.zipping) return false;
-  const d = flat(e.p, G.pp);
-  if (d > range * gearStats(G.gear).notice) return false;
-  const tp = toPlayer(e).normalize();
+const toPlayer = (hero: Player, e: Enemy) => scr.tp.set(hero.pp.x - e.p.x, 0, hero.pp.z - e.p.z);
+function sees(hero: Player, e: Enemy, range: number) {
+  if (!hero.alive || hero.zipping) return false;
+  const d = flat(e.p, hero.pp);
+  if (d > range * gearStats(hero.gear).notice) return false;
+  const tp = toPlayer(hero, e).normalize();
   const facing = tp.x * Math.sin(e.face) + tp.z * Math.cos(e.face);
-  return (facing > -0.25 || d < 3.5) && los(e.p.x, e.p.z, G.pp.x, G.pp.z);
+  return (facing > -0.25 || d < 3.5) && los(e.p.x, e.p.z, hero.pp.x, hero.pp.z);
 }
 /** a straight line you can walk on the exact colliders (straightWalk also wants open 1 u nav cells, which a pocket by
  *  sandbags or crates does not have) */
@@ -320,7 +328,7 @@ function goTo(e: Enemy, tx: number, tz: number, speed: number, dt: number, far =
     }
   e.repath -= dt;
   if (e.repath <= 0 || !e.path.length) {
-    e.repath = (far ? HUNT_NAV.repath : 0.45) + G.rng() * 0.2;
+    e.repath = (far ? HUNT_NAV.repath : 0.45) + simRandom() * 0.2;
     const nodes = far ? HUNT_NAV.nodes : 6000;
     e.path = straightWalk(e.p.x, e.p.z, tx, tz) ? [{ x: tx, z: tz }] : findPath(e.p.x, e.p.z, tx, tz, nodes);
     // the target can stand where you can walk but its 1 u nav cell is blocked (against sandbags or a crate): A* then
@@ -483,17 +491,19 @@ function separate() {
       b.p.x += nx * push;
       b.p.z += nz * push;
     }
-    // the player: a light body is pushed off them; a heavy one (a brute, the foreman) holds its ground and the player
-    // is pushed instead (the hero was drawn inside Foreman Knucklebark, G1.5 council c05b)
-    const dx = a.p.x - G.pp.x,
-      dz = a.p.z - G.pp.z,
-      d = Math.hypot(dx, dz),
-      m = playerGap(a);
-    if (d < m && !(a.kind === "sleeper" && a.state === "charge") && !heavy(a)) {
-      const nx = d > 1e-4 ? dx / d : 1,
-        nz = d > 1e-4 ? dz / d : 0;
-      a.p.x += nx * (m - d);
-      a.p.z += nz * (m - d);
+    // each player: a light body is pushed off them; a heavy one (a brute, the foreman) holds its ground and the
+    // player is pushed instead (the hero was drawn inside Foreman Knucklebark, G1.5 council c05b)
+    for (const hero of targetablePlayers()) {
+      const dx = a.p.x - hero.pp.x,
+        dz = a.p.z - hero.pp.z,
+        d = Math.hypot(dx, dz),
+        m = playerGap(a);
+      if (d < m && !(a.kind === "sleeper" && a.state === "charge") && !heavy(a)) {
+        const nx = d > 1e-4 ? dx / d : 1,
+          nz = d > 1e-4 ? dz / d : 0;
+        a.p.x += nx * (m - d);
+        a.p.z += nz * (m - d);
+      }
     }
   }
   for (const e of live) {
@@ -503,31 +513,33 @@ function separate() {
   }
   // then whatever overlap is left (a heavy body, or a light one the walls pushed back) moves the player out, last, so
   // no character is ever drawn inside another. Not on the zipline, and not through the Sleeper's charge (it rams you)
-  if (!G.alive || G.zipping) return;
-  for (let pass = 0; pass < 2; pass++)
-    for (const a of live) {
-      if (a.kind === "sleeper" && a.state === "charge") continue;
-      const dx = G.pp.x - a.p.x,
-        dz = G.pp.z - a.p.z,
-        d = Math.hypot(dx, dz),
-        m = playerGap(a);
-      if (d >= m - 0.01) continue;
-      const nx = d > 1e-4 ? dx / d : Math.sin(G.moveYaw + Math.PI),
-        nz = d > 1e-4 ? dz / d : Math.cos(G.moveYaw + Math.PI);
-      G.pp.x += nx * (m - d);
-      G.pp.z += nz * (m - d);
-      collide(G.pp, PLAYER.radius);
-      G.pp.y = standHeight(G.pp.x, G.pp.z);
-    }
-  for (const a of live) unpin(a);
+  for (const hero of targetablePlayers()) {
+    if (!hero.alive || hero.zipping) continue;
+    for (let pass = 0; pass < 2; pass++)
+      for (const a of live) {
+        if (a.kind === "sleeper" && a.state === "charge") continue;
+        const dx = hero.pp.x - a.p.x,
+          dz = hero.pp.z - a.p.z,
+          d = Math.hypot(dx, dz),
+          m = playerGap(a);
+        if (d >= m - 0.01) continue;
+        const nx = d > 1e-4 ? dx / d : Math.sin(hero.moveYaw + Math.PI),
+          nz = d > 1e-4 ? dz / d : Math.cos(hero.moveYaw + Math.PI);
+        hero.pp.x += nx * (m - d);
+        hero.pp.z += nz * (m - d);
+        collide(hero.pp, PLAYER.radius);
+        hero.pp.y = standHeight(hero.pp.x, hero.pp.z);
+      }
+    for (const a of live) unpin(hero, a);
+  }
 }
 /** the player pinned between a body and a wall or a prop (the foreman's yard drums, G1.5 boss pass glitch probe:
  *  0.09 u deep): the wall undid the push-out, so the body gives way by what is left. In the open a heavy body still
  *  holds its ground (the passes above move the player first) */
-function unpin(a: Enemy) {
+function unpin(hero: Player, a: Enemy) {
   if (a.kind === "sleeper" && a.state === "charge") return;
-  const dx = a.p.x - G.pp.x;
-  const dz = a.p.z - G.pp.z;
+  const dx = a.p.x - hero.pp.x;
+  const dz = a.p.z - hero.pp.z;
   const d = Math.hypot(dx, dz);
   const m = playerGap(a);
   if (d >= m - 0.01) return;
@@ -553,6 +565,8 @@ function waterlineOr(e: Enemy, ground: number) {
   const w = e.fauna === "croc" ? zoneAt(e.p.x, e.p.z)?.water : undefined;
   return w !== undefined ? Math.max(ground, w) : ground;
 }
+/** one AI step for every enemy. Each picks its own target (core/players.ts targetFor: the nearest player) and wakes
+ *  within 32 u of it, so with more players every hero has enemies waking around them */
 export function updateEnemies(dt: number) {
   for (const [ally, alert] of sharedAlerts) {
     alert.delay -= dt;
@@ -566,7 +580,8 @@ export function updateEnemies(dt: number) {
   }
   const hunter = huntingBoss();
   for (const e of G.enemies) {
-    const d = flat(e.p, G.pp);
+    const hero = targetFor(e.p),
+      d = flat(e.p, hero.pp);
     // staggered activation (A05); a boss's hunt stays awake however far you run
     e.active = e.still ? true : (d < 32 || huntsWith(e, hunter)) && G.raidT >= (e.wakeAt ?? 0);
     e.flash = Math.max(0, e.flash - dt);
@@ -579,7 +594,7 @@ export function updateEnemies(dt: number) {
       }
       const boss = bossBrains.get(e);
       // the KO beat, then the bar fades and the Hired Guns walk off
-      if (boss) bossFrame(e, boss.state === "down" ? NO_EVENTS : stepDown(e, boss, dt), dt, bossNav);
+      if (boss) bossFrame(hero, e, boss.state === "down" ? NO_EVENTS : stepDown(hero, e, boss, dt), dt, bossNav);
       e.downT += dt;
       poseRig(e, dt);
       let stars = e.rig.root.getObjectByName("body-stars");
@@ -626,26 +641,26 @@ export function updateEnemies(dt: number) {
       continue;
     }
     e.t -= dt;
-    if (isBoss(e)) updateBoss(e, dt);
+    if (isBoss(e)) updateBoss(hero, e, dt);
     else if (hiredLeaving(e)) {
       /* ai/bossfight.ts walks them off the job */
     } else if (e.armed) {
       const go = huntsWith(e, hunter) ? huntGo : goTo; // a Hired Gun on his hunt walks the long way with him
-      stepGunner(e, dt, { go, patrol, alert: alertEnemy, onScreen });
-    } else if (e.group === "plantation-boss") updateEscort(e, dt, d);
+      stepGunner(hero, e, dt, { go, patrol, alert: alertEnemy, onScreen });
+    } else if (e.group === "plantation-boss") updateEscort(hero, e, dt, d);
     else
       switch (e.kind) {
         case "wild":
-          wild(e, dt, d);
+          wild(hero, e, dt, d);
           break;
         case "bandit":
-          bandit(e, dt, d);
+          bandit(hero, e, dt, d);
           break;
         case "brute":
-          brute(e, dt, d);
+          brute(hero, e, dt, d);
           break;
         case "sleeper":
-          sleeper(e, dt, d);
+          sleeper(hero, e, dt, d);
           break;
       }
     if (e.kind !== "sleeper" || e.state !== "charge") {
@@ -795,39 +810,45 @@ function poseRig(e: Enemy, dt: number) {
 }
 
 // ---------------------------------------------------------------- wild monkey
-function wild(e: Enemy, dt: number, d: number) {
+function wild(hero: Player, e: Enemy, dt: number, d: number) {
   const s = ENEMY.wild;
   switch (e.state) {
     case "patrol":
       patrol(e, dt, 1.6);
-      if (sees(e, s.sight)) {
-        e.lastSeen = G.pp.clone();
+      if (sees(hero, e, s.sight)) {
+        e.lastSeen = hero.pp.clone();
         alertEnemy(e, true);
       }
       break;
     case "notice":
       e.vel.set(0, 0, 0);
-      e.face = Math.atan2(G.pp.x - e.p.x, G.pp.z - e.p.z);
+      e.face = Math.atan2(hero.pp.x - e.p.x, hero.pp.z - e.p.z);
       if (e.t <= 0) {
         e.state = "kite";
-        e.t = 0.8 + G.rng();
+        e.t = 0.8 + simRandom();
       }
       break;
     case "kite": {
-      if (!G.alive) {
+      if (!hero.alive) {
         e.state = "return";
         break;
       }
-      const tp = toPlayer(e).normalize();
+      const tp = toPlayer(hero, e).normalize();
       e.face = Math.atan2(tp.x, tp.z);
       const want = d < s.keep[0] ? -1 : d > s.keep[1] ? 1 : 0;
       const sway = Math.sin(G.time * 0.9 + e.id) * 0.8 * s.speed * 0.6;
       const goal = scr.want.set(tp.x * want * s.speed - tp.z * sway, 0, tp.z * want * s.speed + tp.x * sway);
       e.vel.lerp(goal, Math.min(1, dt * 5));
-      if (d > 14 && !los(e.p.x, e.p.z, G.pp.x, G.pp.z)) {
-        goTo(e, G.pp.x, G.pp.z, s.speed, dt);
+      if (d > 14 && !los(e.p.x, e.p.z, hero.pp.x, hero.pp.z)) {
+        goTo(e, hero.pp.x, hero.pp.z, s.speed, dt);
       }
-      if (e.t <= 0 && d < s.rangMax + 1 && los(e.p.x, e.p.z, G.pp.x, G.pp.z) && onScreen(e.p) && engaged() < 6) {
+      if (
+        e.t <= 0 &&
+        d < s.rangMax + 1 &&
+        los(e.p.x, e.p.z, hero.pp.x, hero.pp.z) &&
+        attackVisible(e, hero) &&
+        engaged() < 6
+      ) {
         e.state = "windup";
         e.t = s.wind;
         e.vel.set(0, 0, 0);
@@ -837,9 +858,9 @@ function wild(e: Enemy, dt: number, d: number) {
       break;
     }
     case "windup":
-      e.face = Math.atan2(G.pp.x - e.p.x, G.pp.z - e.p.z);
+      e.face = Math.atan2(hero.pp.x - e.p.x, hero.pp.z - e.p.z);
       if (e.t <= 0) {
-        throwRang(e);
+        throwRang(hero, e);
         e.state = "throwing";
         e.t = 0.2;
       }
@@ -851,22 +872,22 @@ function wild(e: Enemy, dt: number, d: number) {
       e.vel.set(0, 0, 0);
       if (!e.rang) {
         e.state = "kite";
-        e.t = s.recover + G.rng() * 1.2;
+        e.t = s.recover + simRandom() * 1.2;
       }
       break;
     case "return":
       goTo(e, e.home.x, e.home.z, 2.5, dt);
       if (flat(e.p, e.home) < 1) e.state = "patrol";
-      if (sees(e, 7)) alertEnemy(e);
+      if (sees(hero, e, 7)) alertEnemy(e);
       break;
   }
 }
-function throwRang(e: Enemy, angle = 0) {
+function throwRang(hero: Player, e: Enemy, angle = 0) {
   const holder = makeRangVisual();
   G.stage.scene.add(holder); // the readable look lives in combat/rangfx.ts (G1.5 row 19)
-  const flight = e.group ? Math.min(0.5, flat(e.p, G.pp) / ENEMY.wild.rangSpeed) : 0;
-  const target = toPlayer(e).clone().addScaledVector(G.vel, flight);
-  const out = Math.min(ENEMY.wild.rangMax, flat(e.p, G.pp) + 1.5);
+  const flight = e.group ? Math.min(0.5, flat(e.p, hero.pp) / ENEMY.wild.rangSpeed) : 0;
+  const target = toPlayer(hero, e).clone().addScaledVector(hero.vel, flight);
+  const out = Math.min(ENEMY.wild.rangMax, flat(e.p, hero.pp) + 1.5);
   const aim = aimRang(target.x, target.z, out),
     dir = e.group ? V(aim.x, aim.z) : target.normalize();
   dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), angle);
@@ -918,7 +939,9 @@ function updateRangs(dt: number) {
     r.mesh.position.copy(r.p);
     r.mesh.rotation.y += dt * 22;
     // it keeps flying: dodge the throw and the return
-    if (flat(r.p, G.pp) < 0.8 && !r.hitDone && hurtPlayer(r.p, "boomerang", ENEMY.wild.dmg)) r.hitDone = true;
+    for (const hero of targetablePlayers())
+      if (flat(r.p, hero.pp) < 0.8 && !r.hitDone && hurtPlayer(hero, r.p, "boomerang", ENEMY.wild.dmg))
+        r.hitDone = true;
     if (r.t > 4) remove(i, r, true);
   }
   function remove(i: number, r: (typeof G.rangs)[number], drop: boolean) {
@@ -930,39 +953,39 @@ function updateRangs(dt: number) {
 }
 
 // ---------------------------------------------------------------- bandit snatcher
-function bandit(e: Enemy, dt: number, d: number) {
+function bandit(hero: Player, e: Enemy, dt: number, d: number) {
   const s = ENEMY.bandit;
   switch (e.state) {
     case "patrol":
       patrol(e, dt, 1.6);
-      if (sees(e, s.sight * (e.group === "landing" || e.group === "ruin" ? 1.4 : 1))) {
-        e.lastSeen = G.pp.clone();
+      if (sees(hero, e, s.sight * (e.group === "landing" || e.group === "ruin" ? 1.4 : 1))) {
+        e.lastSeen = hero.pp.clone();
         alertEnemy(e, true);
       }
       break;
     case "notice":
       e.vel.set(0, 0, 0);
-      e.face = Math.atan2(G.pp.x - e.p.x, G.pp.z - e.p.z);
+      e.face = Math.atan2(hero.pp.x - e.p.x, hero.pp.z - e.p.z);
       if (e.t <= 0) e.state = "chase";
       break;
     case "chase":
-      if (!G.alive) {
+      if (!hero.alive) {
         e.state = "return";
         break;
       }
-      if (sees(e, 24)) {
-        e.lastSeen = G.pp.clone();
+      if (sees(hero, e, 24)) {
+        e.lastSeen = hero.pp.clone();
         e.lostT = 0;
       }
       goTo(e, e.lastSeen?.x ?? e.home.x, e.lastSeen?.z ?? e.home.z, s.speed, dt);
-      if (d < s.reach + 0.3 && los(e.p.x, e.p.z, G.pp.x, G.pp.z) && onScreen(e.p) && engaged() < 6) {
+      if (d < s.reach + 0.3 && los(e.p.x, e.p.z, hero.pp.x, hero.pp.z) && attackVisible(e, hero) && engaged() < 6) {
         e.state = "windup";
         e.t = s.wind;
         e.vel.set(0, 0, 0);
         sfx("windup", 0.4);
         e.flash = 0.05;
       }
-      if (d > 24 || !los(e.p.x, e.p.z, G.pp.x, G.pp.z)) {
+      if (d > 24 || !los(e.p.x, e.p.z, hero.pp.x, hero.pp.z)) {
         e.lostT += dt;
         if (e.lostT > (e.group === "landing" || e.group === "ruin" ? 9 : 6)) {
           e.state = "return";
@@ -971,12 +994,12 @@ function bandit(e: Enemy, dt: number, d: number) {
       } else e.lostT = 0;
       break;
     case "windup":
-      e.face = Math.atan2(G.pp.x - e.p.x, G.pp.z - e.p.z);
+      e.face = Math.atan2(hero.pp.x - e.p.x, hero.pp.z - e.p.z);
       if (e.t <= 0) {
         e.state = "swipe";
         e.t = 0.3;
-        if (flat(e.p, G.pp) < s.reach + 0.4 && los(e.p.x, e.p.z, G.pp.x, G.pp.z)) {
-          if (hurtPlayer(e.p, "swipe", s.dmg, e) && e.stolen.length) {
+        if (flat(e.p, hero.pp) < s.reach + 0.4 && los(e.p.x, e.p.z, hero.pp.x, hero.pp.z)) {
+          if (hurtPlayer(hero, e.p, "swipe", s.dmg, e) && e.stolen.length) {
             e.state = "flee";
             e.t = 3.5;
             sfx("snatch");
@@ -996,7 +1019,7 @@ function bandit(e: Enemy, dt: number, d: number) {
       if (e.t <= 0) e.state = "chase";
       break;
     case "flee": {
-      const away = toPlayer(e).normalize().multiplyScalar(-6);
+      const away = toPlayer(hero, e).normalize().multiplyScalar(-6);
       goTo(e, e.p.x + away.x, e.p.z + away.z, s.flee, dt);
       if (e.t <= 0) e.state = "chase";
       break;
@@ -1004,33 +1027,33 @@ function bandit(e: Enemy, dt: number, d: number) {
     case "return":
       goTo(e, e.home.x, e.home.z, 2.6, dt);
       if (flat(e.p, e.home) < 1) e.state = "patrol";
-      if (sees(e, 7)) alertEnemy(e);
+      if (sees(hero, e, 7)) alertEnemy(e);
       break;
   }
 }
 // ---------------------------------------------------------------- gorilla brute
-function brute(e: Enemy, dt: number, d: number) {
+function brute(hero: Player, e: Enemy, dt: number, d: number) {
   const s = ENEMY.brute;
   switch (e.state) {
     case "patrol":
       patrol(e, dt, 1.2);
-      if (sees(e, s.sight)) alertEnemy(e);
+      if (sees(hero, e, s.sight)) alertEnemy(e);
       break;
     case "notice":
       e.vel.set(0, 0, 0);
-      e.face = Math.atan2(G.pp.x - e.p.x, G.pp.z - e.p.z);
+      e.face = Math.atan2(hero.pp.x - e.p.x, hero.pp.z - e.p.z);
       if (e.t <= 0) {
         e.state = "chase";
         sfx("roar", 0.5);
       }
       break;
     case "chase":
-      if (!G.alive) {
+      if (!hero.alive) {
         e.state = "return";
         break;
       }
-      goTo(e, G.pp.x, G.pp.z, s.speed, dt);
-      if (d < s.slam - 0.2 && onScreen(e.p)) {
+      goTo(e, hero.pp.x, hero.pp.z, s.speed, dt);
+      if (d < s.slam - 0.2 && attackVisible(e, hero)) {
         e.state = "windup";
         e.t = s.wind;
         e.vel.set(0, 0, 0);
@@ -1050,13 +1073,14 @@ function brute(e: Enemy, dt: number, d: number) {
         sfx("slam");
         G.stage.trauma = Math.min(1, G.stage.trauma + 0.45);
         burst(e.p.clone().setY(0.3), 22, "#c9a46a", 1.4, 2.2);
-        if (flat(e.p, G.pp) < s.slam + 0.3 && los(e.p.x, e.p.z, G.pp.x, G.pp.z)) hurtPlayer(e.p, "slam", s.dmg);
+        if (flat(e.p, hero.pp) < s.slam + 0.3 && los(e.p.x, e.p.z, hero.pp.x, hero.pp.z))
+          hurtPlayer(hero, e.p, "slam", s.dmg);
         for (const g of gates)
           if (g.hp !== undefined && !g.open && Math.hypot(g.x - e.p.x, g.z - e.p.z) < s.slam + 1.5 + g.w * 0.25)
-            hitWall(g.id, 3, V(g.x, g.z, 1)); // the slam smashes breakable walls and boarded doors
+            hitWall(hero, g.id, 3, V(g.x, g.z, 1)); // the slam smashes breakable walls and boarded doors
         for (const o of G.enemies)
           if (o !== e && !o.down && flat(o.p, e.p) < s.slam)
-            damage(o, 20, "slam", o.p.clone().sub(e.p).setY(0).normalize());
+            damage(hero, o, 20, "slam", o.p.clone().sub(e.p).setY(0).normalize());
       }
       break;
     }
@@ -1073,14 +1097,14 @@ function brute(e: Enemy, dt: number, d: number) {
     case "return":
       goTo(e, e.home.x, e.home.z, 2.2, dt);
       if (flat(e.p, e.home) < 1.2) e.state = "patrol";
-      if (sees(e, 6)) alertEnemy(e);
+      if (sees(hero, e, 6)) alertEnemy(e);
       break;
   }
 }
 // ---------------------------------------------------------------- the Sleeper
-function sleeper(e: Enemy, dt: number, d: number) {
+function sleeper(hero: Player, e: Enemy, dt: number, d: number) {
   const s = ENEMY.sleeper;
-  const inHollow = flat(G.pp, e.home) < 17;
+  const inHollow = flat(hero.pp, e.home) < 17;
   switch (e.state) {
     case "sleep":
       e.vel.set(0, 0, 0);
@@ -1095,18 +1119,18 @@ function sleeper(e: Enemy, dt: number, d: number) {
       }
       break;
     case "roar":
-      e.face = Math.atan2(G.pp.x - e.p.x, G.pp.z - e.p.z);
+      e.face = Math.atan2(hero.pp.x - e.p.x, hero.pp.z - e.p.z);
       if (e.t <= 0) {
         e.state = "aim";
         e.t = s.aim;
       }
       break;
     case "aim": {
-      if (!inHollow || !G.alive) {
+      if (!inHollow || !hero.alive) {
         e.state = "back";
         break;
       }
-      if (e.t > s.aim * 0.5) e.face = Math.atan2(G.pp.x - e.p.x, G.pp.z - e.p.z);
+      if (e.t > s.aim * 0.5) e.face = Math.atan2(hero.pp.x - e.p.x, hero.pp.z - e.p.z);
       if (e.t <= 0) {
         e.state = "charge";
         e.t = 2.2;
@@ -1126,7 +1150,7 @@ function sleeper(e: Enemy, dt: number, d: number) {
           e.t = s.stun;
           sfx("thunk");
           G.stage.trauma = Math.min(1, G.stage.trauma + 0.55);
-          G.hitStop = 0.08;
+          holdWorld(0.08);
           floatText("THUNK! Get him now!", e.p.clone().setY(4), "#8a5a34", 28);
           burst(e.p.clone().setY(2), 18, "#7cc24f", 1.2);
         } else {
@@ -1139,7 +1163,7 @@ function sleeper(e: Enemy, dt: number, d: number) {
       e.p.x = nx;
       e.p.z = nz;
       e.vel.set(fx * s.charge, 0, fz * s.charge);
-      if (d < 1.6) hurtPlayer(e.p, "charge", s.dmg);
+      if (d < 1.6) hurtPlayer(hero, e.p, "charge", s.dmg);
       if (e.t <= 0) {
         e.state = "aim";
         e.t = s.aim + 0.4;
@@ -1166,7 +1190,7 @@ function sleeper(e: Enemy, dt: number, d: number) {
           if (z) z.visible = true;
         }
       }
-      if (inHollow && G.alive && d < 13) {
+      if (inHollow && hero.alive && d < 13) {
         e.state = "aim";
         e.t = s.aim;
       }
@@ -1184,7 +1208,7 @@ const bossView: BossView = {
   onScreen: false,
   alive: true,
   inYard: true,
-  laneClear: () => !viewBoss || bossLaneClear(viewBoss),
+  laneClear: () => !viewBoss || bossLaneClear(targetFor(viewBoss.p), viewBoss),
 };
 const NO_EVENTS: readonly BossEvent[] = [];
 /** facing decides what his plates cover (ai/bossrules.ts plateFactor): he turns at most this fast while he squares
@@ -1195,39 +1219,41 @@ const BOSS_TURN = 5;
 const SUPERVISE_PACE = 0.8;
 const SUPERVISE_HOLD = 1.5;
 const superviseScr = { spot: { x: 0, z: 0 }, guns: { x: 0, z: 0 } };
-function updateBoss(e: Enemy, dt: number) {
+function updateBoss(hero: Player, e: Enemy, dt: number) {
   const brain = bossBrains.get(e)!;
   const before = brain.state;
   const v = bossView;
   viewBoss = e;
   v.hp = e.hp;
+  v.maxHp = e.max;
   v.position = e.p;
-  v.target = G.pp;
-  v.visible = G.alive && !G.zipping && flat(e.p, G.pp) <= BOSS.sight && los(e.p.x, e.p.z, G.pp.x, G.pp.z);
-  v.onScreen = onScreen(e.p);
-  v.alive = G.alive;
+  v.target = hero.pp;
+  v.visible =
+    hero.alive && !hero.zipping && flat(e.p, hero.pp) <= BOSS.sight && los(e.p.x, e.p.z, hero.pp.x, hero.pp.z);
+  v.onScreen = attackVisible(e, hero);
+  v.alive = hero.alive;
   v.escortsBusy = escortsBusy(e);
-  v.inYard = bossInYard(brain, e.p) && bossInYard(brain, G.pp);
+  v.inYard = bossInYard(brain, e.p) && bossInYard(brain, hero.pp);
   const events = stepBoss(brain, v, dt);
   e.state = brain.state;
   e.t = brain.timer;
-  bossWalk(e, brain, dt);
-  bossFacing(e, brain, dt);
+  bossWalk(hero, e, brain, dt);
+  bossFacing(hero, e, brain, dt);
   if (brain.state === "notice" && before !== "notice") {
     mark(e);
     sfx("notice");
   }
-  bossFrame(e, events, dt, bossNav);
+  bossFrame(hero, e, events, dt, bossNav);
 }
 /** a KO'd foreman's brain still steps once to raise the "down" event */
-function stepDown(e: Enemy, brain: BossBrain, dt: number) {
+function stepDown(hero: Player, e: Enemy, brain: BossBrain, dt: number) {
   const v = bossView;
   v.hp = 0;
   v.position = e.p;
-  v.target = G.pp;
+  v.target = hero.pp;
   v.visible = false;
   v.onScreen = false;
-  v.alive = G.alive;
+  v.alive = hero.alive;
   v.escortsBusy = false;
   v.inYard = bossInYard(brain, e.p);
   return stepBoss(brain, v, dt);
@@ -1242,7 +1268,7 @@ function escortsBusy(e: Enemy) {
 }
 /** out of his yard he walks to where he last saw or heard you (brain.lastKnown: never idle, ai/bossbrain.ts track);
  *  supervising, to his office in the yard, or BOSS.hunt.superviseGap u behind his Hired Guns away from it */
-function bossWalk(e: Enemy, brain: BossBrain, dt: number) {
+function bossWalk(hero: Player, e: Enemy, brain: BossBrain, dt: number) {
   const speed = BOSS.speed[brain.phase - 1];
   const face0 = e.face;
   const office = BOSS_PROPS.office;
@@ -1254,23 +1280,23 @@ function bossWalk(e: Enemy, brain: BossBrain, dt: number) {
     // out of his yard he follows BOSS.hunt.superviseGap u behind his Hired Guns: never standing while you leave, and
     // never backing off as you come at him
     // (out of sight he walks right up to where he last saw you, so his tracking catches up: ai/bossbrain.ts track)
-    const hero = brain.lastKnown;
+    const lastKnown = brain.lastKnown;
     const guns = hiredMiddle();
     const seen = brain.unseenT === 0;
-    const toGuns = guns && seen ? Math.hypot(guns.x - hero.x, guns.z - hero.z) : 0;
+    const toGuns = guns && seen ? Math.hypot(guns.x - lastKnown.x, guns.z - lastKnown.z) : 0;
     const range = seen ? superviseRange(BOSS.hunt.superviseGap, toGuns, BOSS.hunt.gunLead) : 0;
-    const spot = superviseSpot(hero, e.p, range, superviseScr.spot);
-    if (flat(e.p, hero) > range + SUPERVISE_HOLD) huntGo(e, spot.x, spot.z, speed, dt);
+    const spot = superviseSpot(lastKnown, e.p, range, superviseScr.spot);
+    if (flat(e.p, lastKnown) > range + SUPERVISE_HOLD) huntGo(e, spot.x, spot.z, speed, dt);
     else e.vel.set(0, 0, 0);
     e.face = face0;
   } else if (brain.state === "chase") {
     // in his yard he closes on you as the tuned fight always had him (tools/bossfight.mjs); out on the hunt he trails
     // where he last saw or heard you
     if (bossView.inYard) {
-      goTo(e, G.pp.x, G.pp.z, speed, dt);
+      goTo(e, hero.pp.x, hero.pp.z, speed, dt);
       // the yard reaches 30 u, so the hero can stand on its rim while he walks into a block the 1 u nav grid lets
       // through: he walked in place there for 650 s (12-gate matrix, seed 11; tools/bosshunt.mjs rim)
-      unwedge(e, G.pp, dt);
+      unwedge(e, hero.pp, dt);
     } else huntGo(e, brain.lastKnown.x, brain.lastKnown.z, speed, dt);
     e.face = face0; // goTo faces the way he walks; he faces you instead (bossFacing)
   } else if (brain.state === "return") huntGo(e, e.home.x, e.home.z, speed, dt);
@@ -1295,14 +1321,14 @@ function hiredMiddle() {
 }
 /** he squares up to you while he chases, roars or notices you, and stays committed to the locked direction from
  *  wind-up to recovery */
-function bossFacing(e: Enemy, brain: BossBrain, dt: number) {
+function bossFacing(hero: Player, e: Enemy, brain: BossBrain, dt: number) {
   if (brain.state === "windup" || brain.state === "active") {
     e.face = brain.lockedYaw;
     return;
   }
   const squaring = brain.state === "chase" || brain.state === "roar" || brain.state === "notice";
-  if (!squaring || !G.alive) return;
-  const want = Math.atan2(G.pp.x - e.p.x, G.pp.z - e.p.z);
+  if (!squaring || !hero.alive) return;
+  const want = Math.atan2(hero.pp.x - e.p.x, hero.pp.z - e.p.z);
   const d = Math.atan2(Math.sin(want - e.face), Math.cos(want - e.face));
   e.face += Math.sign(d) * Math.min(Math.abs(d), BOSS_TURN * dt);
 }
@@ -1311,11 +1337,12 @@ const bossNav: BossNav = {
   onScreen,
   mark,
   hire: (x, z, index) => {
+    const me = targetFor({ x, z }); // the player the hired guns come for
     const h = spawnFaction(x, z, "hired", BOSS.hired.gun, "plantation-hired");
     h.tag = "foreman-hired";
     h.hp = h.max = BOSS.hired.hp;
-    h.face = Math.atan2(G.pp.x - x, G.pp.z - z);
-    h.lastSeen = G.pp.clone();
+    h.face = Math.atan2(me.pp.x - x, me.pp.z - z);
+    h.lastSeen = me.pp.clone();
     alertEnemy(h);
     h.t = 0.6 + index * 0.5;
     mark(h);
@@ -1324,10 +1351,10 @@ const bossNav: BossNav = {
 };
 /** past this, an escort on his hunt walks to you instead of kiting (ENEMY.wild keep and range are inside it) */
 const ESCORT_CATCH_UP = 20;
-function updateEscort(e: Enemy, dt: number, distance: number) {
+function updateEscort(hero: Player, e: Enemy, dt: number, distance: number) {
   const leader = [...bossBrains].find(([boss]) => boss.group === e.group);
   if (!leader) {
-    wild(e, dt, distance);
+    wild(hero, e, dt, distance);
     return;
   }
   const [, brain] = leader;
@@ -1340,7 +1367,7 @@ function updateEscort(e: Enemy, dt: number, distance: number) {
   // on his hunt they come too: out of throwing range they close in on you (a wild monkey alone would give up at 26 u)
   if (brain.hunting && distance > ESCORT_CATCH_UP) {
     e.state = "kite";
-    huntGo(e, G.pp.x, G.pp.z, ENEMY.wild.speed, dt);
+    huntGo(e, hero.pp.x, hero.pp.z, ENEMY.wild.speed, dt);
     return;
   }
   if (brain.hunting && e.state === "return") e.state = "kite";
@@ -1352,18 +1379,18 @@ function updateEscort(e: Enemy, dt: number, distance: number) {
   if (!escortMayAttack(brain, index, G.raidT) && ["windup", "kite"].includes(e.state)) {
     e.state = "kite";
     e.t = 0.15;
-    const target = toPlayer(e).normalize();
+    const target = toPlayer(hero, e).normalize();
     e.face = Math.atan2(target.x, target.z);
-    if (distance > 8.5) goTo(e, G.pp.x, G.pp.z, ENEMY.wild.speed, dt);
+    if (distance > 8.5) goTo(e, hero.pp.x, hero.pp.z, ENEMY.wild.speed, dt);
     else e.vel.copy(target).multiplyScalar(distance < 7 ? -1.5 : 0);
     return;
   }
-  wild(e, dt, distance);
+  wild(hero, e, dt, distance);
 }
 function patrol(e: Enemy, dt: number, speed: number) {
   if (e.t <= 0) {
-    e.t = 1.5 + G.rng() * 2.5;
-    const a = G.rng() * 6.28;
+    e.t = 1.5 + simRandom() * 2.5;
+    const a = simRandom() * 6.28;
     e.path = [];
     e.lastSeen = V(e.home.x + Math.cos(a) * 3, e.home.z + Math.sin(a) * 3);
   }

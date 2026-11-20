@@ -12,6 +12,7 @@ import { onTune, tuneObject } from "../core/tune";
 import { setShotSuppressed } from "../core/audio";
 import type { AttSlot, GunAtts, GunSlot } from "../contracts";
 import { cancelReload } from "./reload";
+import type { Player } from "../core/state";
 
 /** sights: how much a sight's zoom also narrows the FOV at full ADS (ours; Duckov's camera only pushes the lead, its
  *  FOV is 23.5 -> 22.8 for every gun). FOV scale = adsFov / (1 + fovPerZoom x the sight's added lead factor). */
@@ -67,9 +68,9 @@ export const GUN_DEF = {
 };
 
 /** the gun slot in hand (null: empty slot) */
-const activeSlot = (): GunSlot | null => G.save?.guns?.[G.slot] ?? null;
+const activeSlot = (hero: Player): GunSlot | null => G.save?.guns?.[hero.slot] ?? null;
 /** what is fitted on the gun in hand */
-const fitted = (): GunAtts => activeSlot()?.atts ?? EMPTY_GUN;
+export const fitted = (hero: Player): GunAtts => activeSlot(hero)?.atts ?? EMPTY_GUN;
 /** the gun row an instance or id names */
 export const gunDefOf = (inst: string | null | undefined): ArmDef | undefined => gunOf(inst);
 /** the unmodified value of each stat for a gun (the item tag words adds against it) */
@@ -126,8 +127,8 @@ export function statsFor(def: ArmDef, atts: GunAtts) {
   };
 }
 /** recompute GUN from the gun in hand and its attachments; pushes the visible and audible side too */
-export function refreshGun() {
-  const slot = activeSlot(),
+export function refreshGun(hero: Player) {
+  const slot = activeSlot(hero),
     def = gunDefOf(slot?.inst) ?? GUNS.kingpin45;
   ARM = def;
   H = def.h;
@@ -148,15 +149,15 @@ export function refreshGun() {
     sound: def.sound,
   });
   if (G.save) {
-    G.magSize = GUN.mag;
-    if (G.scene === "raid" && G.mag > G.magSize) {
-      G.ammo += G.mag - G.magSize;
-      G.mag = G.magSize;
+    hero.magSize = GUN.mag;
+    if (G.scene === "raid" && hero.mag > hero.magSize) {
+      hero.ammo += hero.mag - hero.magSize;
+      hero.mag = hero.magSize;
     }
     // the extended mag is its own piece hanging under the standard magazine (attachments.glb), so the old longer-mag
     // geometry stays off: both at once would overlap
-    G.gun?.setVariant?.({ extMag: false });
-    G.gun?.setAttachments?.(fitted());
+    hero.gun?.setVariant?.({ extMag: false });
+    hero.gun?.setAttachments?.(fitted(hero));
   }
   setShotSuppressed(GUN.suppressed);
 }
@@ -164,46 +165,44 @@ export function refreshGun() {
 export type FitResult = { ok: true; old: string | null } | { ok: false; why: string };
 /** fit an attachment id into its slot on gun slot `on` (default: the gun in hand); returns the one it replaced (the
  *  caller puts it somewhere) */
-export function fit(id: string, on: 0 | 1 = G.slot): FitResult {
-  if (G.scene === "raid" && !G.alive) return { ok: false, why: "The raid has ended" };
+export function fit(hero: Player, id: string, on: 0 | 1 = hero.slot): FitResult {
+  if (G.scene === "raid" && !hero.alive) return { ok: false, why: "The raid has ended" };
   const gs = G.save.guns[on],
     def = gunDefOf(gs?.inst);
   if (!gs || !def) return { ok: false, why: "No gun in that slot" };
   const a = attachmentDef(id);
   if (!a) return { ok: false, why: `That doesn't fit the ${def.name}` };
   if (!def.slots.includes(a.slot)) return { ok: false, why: `The ${def.name} has no ${a.slot} slot` };
-  if (G.scene === "raid" && G.reloadT >= 0 && on === G.slot) cancelReload();
+  if (G.scene === "raid" && hero.reloadT >= 0 && on === hero.slot) cancelReload(hero);
   const old = gs.atts[a.slot];
   gs.atts[a.slot] = id;
-  refreshGun();
+  refreshGun(hero);
   return { ok: true, old };
 }
 /** take the attachment off a slot; returns its id (the caller puts it somewhere) */
-export function unfit(slot: AttSlot, on: 0 | 1 = G.slot): string | null {
-  if (G.scene === "raid" && !G.alive) return null;
+export function unfit(hero: Player, slot: AttSlot, on: 0 | 1 = hero.slot): string | null {
+  if (G.scene === "raid" && !hero.alive) return null;
   const gs = G.save.guns[on];
   const id = gs?.atts[slot];
   if (!gs || !id) return null;
-  if (G.scene === "raid" && G.reloadT >= 0 && on === G.slot) cancelReload();
+  if (G.scene === "raid" && hero.reloadT >= 0 && on === hero.slot) cancelReload(hero);
   gs.atts[slot] = null;
-  refreshGun();
+  refreshGun(hero);
   return id;
 }
 // capture and test handle (tools/gunfeel.mjs)
+// the tools' handle; dev/legacy-g.ts adds fitted, fit, unfit and refreshGun bound to the local player
 (globalThis as unknown as { __gunStats: object }).__gunStats = {
   GUN,
-  fitted,
-  fit,
-  unfit,
-  refreshGun,
   statsFor,
   arm: () => ARM,
 };
 
 /** A tune change to the gun, the Kingpin or the sights rebuilds the gun in hand. Called once by main.ts at boot, in its
  *  fixed order (it used to run when this module loaded) */
-export function initGunStats() {
+export function initGunStats(hero: Player) {
+  refreshGun(hero); // the tune registry has applied any saved overrides to H and KINGPIN (combat/handling.ts)
   onTune((group) => {
-    if (group === "gun" || group === "kingpin" || group === "sight") refreshGun();
+    if (group === "gun" || group === "kingpin" || group === "sight") refreshGun(hero);
   });
 }

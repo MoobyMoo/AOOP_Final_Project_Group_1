@@ -8,7 +8,7 @@ import { Stage } from "./render/stage";
 import { Input, type Intent } from "./core/input";
 import { glyphs } from "./core/bindings";
 import { G } from "./core/state";
-import { commitSave, load } from "./core/save";
+import { commitSave, load, profileKey } from "./core/save";
 import { countItems } from "./loot/stacks";
 import { unlockAudio, sfx, stepOn, gunShot, factoryHum, gunReload, sfxAt } from "./core/audio";
 import { musicTick, setMusic, sting, musicState } from "./core/music";
@@ -33,6 +33,9 @@ import { gfx, gfxState } from "./render/graphics";
 import { autoDetect } from "./render/gfxdetect";
 import { closeLoot, lootOpen, lootTarget, openLoot } from "./ui/lootview";
 import { bindHud } from "./ui/hudport";
+import { canPauseWorld } from "./core/session";
+import { readCommands, setCommandSource } from "./core/players";
+import { installToolHandles, legacyG } from "./dev/legacy-g";
 import {
   path,
   walkable,
@@ -107,6 +110,7 @@ import { initVaultStory } from "./story/vault";
 import { initEconClicks } from "./home/econ-ui";
 import { initBaseBuild } from "./home/basebuild";
 import { initBunkerKeys } from "./home/bunker";
+import { localPlayer } from "./core/players";
 
 const QS = new URLSearchParams(location.search);
 
@@ -116,7 +120,8 @@ const QS = new URLSearchParams(location.search);
 // when they still ran at load (master d047cbb's module order), so behaviour is unchanged; keep it.
 // The game's systems reach the HUD and the loot screen through ui/hudport.ts: plug them in before anything can call
 bindHud(hud, { open: openLoot, close: closeLoot, isOpen: lootOpen, target: lootTarget });
-initGunStats();
+installToolHandles(); // the test tools' handles, bound to the local player (dev/legacy-g.ts)
+initGunStats(localPlayer());
 initScale();
 initLootView();
 initTypewriter();
@@ -136,10 +141,10 @@ G.stage = new Stage(document.getElementById("game") as HTMLCanvasElement);
 // first launch only: a GPU-name check and a short fill test pick the graphics preset (render/gfxdetect.ts)
 autoDetect(G.stage.renderer);
 G.input = new Input(G.stage.renderer.domElement);
-if (QS.has("fresh")) localStorage.removeItem("bv_g1");
+if (QS.has("fresh")) localStorage.removeItem(profileKey());
 G.save = load();
 G.bot = QS.has("bot");
-G.intent = G.input.read(0);
+localPlayer().intent = G.input.read(0);
 // test only (tools/botrun.mjs sanity runs): a fresh bot save starts with this gun in gun 1 and 90 rounds of its
 // caliber, the Kingpin in gun 2, so the bot fires, reloads and switches a new gun from its first raid. Home-side,
 // before any raid
@@ -161,9 +166,12 @@ if (G.bot) {
   setBot(bot);
   (window as unknown as { __bot: unknown }).__bot = bot;
 }
+// the local player's commands: the bot's, or this machine's keyboard, mouse and pad
+setCommandSource(localPlayer(), G.bot ? botTick : (dt) => G.input.read(dt));
+localPlayer().bot = G.bot;
 if (QS.has("dev"))
   Object.assign(window as unknown as object, {
-    __G: G,
+    __G: legacyG(), // the tools' view: the hero's fields read the local player (dev/legacy-g.ts)
     __RIG_TUNE: RIG_TUNE,
     __music: musicState,
     __sfx: { sfx, stepOn, gunShot, factoryHum, gunReload, sfxAt, sting },
@@ -201,11 +209,11 @@ if (QS.has("dev"))
   }; // story captures and tests // live tuning panel (core/tune.ts)
 // the glitch hunt (tools/glitchcheck.mjs)
 if (QS.has("glitch")) (window as unknown as { __glitch: unknown }).__glitch = await import("./dev/glitch");
-G.rig = createRig("monkey", G.save.look);
-G.gun = createKingpin();
-G.fx = createGunFx(raidScene);
-G.rig.sockets.handR.add(G.gun.root);
-G.rig.setGear?.(G.save.gear);
+localPlayer().rig = createRig("monkey", G.save.look);
+localPlayer().gun = createKingpin();
+localPlayer().fx = createGunFx(raidScene);
+localPlayer().rig.sockets.handR.add(localPlayer().gun.root);
+localPlayer().rig.setGear?.(G.save.gear);
 
 function goHome(summary?: string) {
   setMusic("bunker");
@@ -248,6 +256,7 @@ function goRaid(req: DeployRequest) {
   );
 }
 function onRaidEnd(r: RaidResult) {
+  const me = localPlayer();
   const sv = G.save,
     record = sv.settlements?.find((entry) => entry.id === r.raidId);
   if (!record || shownSettlements.has(record.id)) return;
@@ -295,14 +304,14 @@ function onRaidEnd(r: RaidResult) {
     lost: r.lost.length,
     log: structuredClone(r.log),
     factions: structuredClone(G.factionLog),
-    ammo: G.ammo + G.mag,
-    hp: G.hp,
-    maxHp: G.maxHp,
-    usefulFound: G.lootCtx.usefulFound,
+    ammo: me.ammo + me.mag,
+    hp: me.hp,
+    maxHp: me.maxHp,
+    usefulFound: me.lootCtx.usefulFound,
     upgrades: { ...sv.upgrades },
     inventory: r.inventory,
   });
-  G.alive = true;
+  me.alive = true;
   goHome(html);
 }
 const shownSettlements = new Set<string>();
@@ -323,24 +332,25 @@ if (perf.on) {
   Object.assign((window as unknown as { __perf: object }).__perf, hooks);
 }
 function frame() {
+  const me = localPlayer();
   const real = Math.min(clock.getDelta(), 0.1) * TS;
   const p0 = performance.now();
   acc += real;
   let n = 0;
   while (acc >= STEP && n++ < 8 * TS) {
-    G.intent = G.bot ? botTick(STEP) : G.input.read(STEP);
+    readCommands(STEP); // each player's command for this step, from its source (the keyboard and pad, or the bot)
     if (!G.bot) pauseNav(G.input.nav); // Start opens the pause screen; the pad moves its focus (ui/settings.ts)
-    if (settingsOpen()) {
+    if (settingsOpen() && canPauseWorld()) {
       acc -= STEP;
       continue;
     } // paused under the settings plate: input is read and dropped
     // a menu screen has the pad: its buttons are the menu's now (the d-pad is the quick slots, the map and Cancel in
     // play), so the game hears none of them this step; View and Start still close and pause (ui/menunav.ts)
-    if (!G.bot && padMenus(G.input.nav) && glyphs.device === "pad") muteForMenu(G.intent);
-    if (G.intent.map && G.scene === "raid") toggleMap();
-    if (G.intent.inv && G.scene === "raid") hud.inventory();
+    if (!G.bot && padMenus(G.input.nav) && glyphs.device === "pad") muteForMenu(me.intent);
+    if (me.intent.map && G.scene === "raid") toggleMap();
+    if (me.intent.inv && G.scene === "raid") hud.inventory();
     if (hud.invOpen() && G.scene === "raid")
-      Object.assign(G.intent, {
+      Object.assign(me.intent, {
         fire: false,
         firePressed: false,
         ads: false,
@@ -349,19 +359,19 @@ function frame() {
         roll: false,
       }); // the loot screen takes the mouse and R (sort)
     // E closes an open container; don't reopen it
-    if (hud.swallowInteract() && G.scene === "raid") Object.assign(G.intent, { interact: false, interactHeld: false });
-    if (G.intent.mini && G.scene === "raid") toggleMinimap();
-    hud.actions(G.intent); // quick slots 3-8 and Cancel (ui/hud.ts)
-    if (G.intent.esc && mapOpen()) toggleMap();
+    if (hud.swallowInteract() && G.scene === "raid") Object.assign(me.intent, { interact: false, interactHeld: false });
+    if (me.intent.mini && G.scene === "raid") toggleMinimap();
+    hud.actions(me.intent); // quick slots 3-8 and Cancel (ui/hud.ts)
+    if (me.intent.esc && mapOpen()) toggleMap();
     if (G.scene === "raid") {
       interpSnap();
       if (G.hitStop > 0) {
         G.hitStop -= STEP;
         // a click inside a hit-stop is kept for the step after it: a semi gun fires only on a fresh pull, so a dropped
         // press is a lost shot (combat/trigger.ts). Not the bot's: its taps are never buffered, so its runs replay
-        pullInStop ||= G.intent.firePressed && !G.bot;
+        pullInStop ||= me.intent.firePressed && !G.bot;
       } else {
-        if (pullInStop && !hud.invOpen()) G.intent.firePressed = true; // the loot screen took the mouse since
+        if (pullInStop && !hud.invOpen()) me.intent.firePressed = true; // the loot screen took the mouse since
         pullInStop = false;
         if (mapOpen() || menuPageOpen() || storyPanelOpen()) neutral();
         stepRaid(STEP);
@@ -417,12 +427,13 @@ function muteForMenu(i: Intent) {
   });
 }
 function neutral() {
-  const i = G.intent;
+  const me = localPlayer();
+  const i = me.intent;
   i.move = { x: 0, z: 0 };
   i.fire = i.firePressed = i.melee = i.roll = i.interact = i.reload = i.heal = false;
 }
 (window as unknown as { __g: unknown }).__g = {
-  G,
+  G: legacyG(),
   path,
   walkable,
   los,
@@ -449,8 +460,8 @@ function neutral() {
       ...G.enemies.filter((e) => !e.down).map((e) => ({ x: e.p.x, z: e.p.z })),
     ]),
   tp: (x: number, z: number) => {
-    G.pp.set(x, groundHeight(x, z), z);
-    G.vel.set(0, 0, 0);
+    localPlayer().pp.set(x, groundHeight(x, z), z);
+    localPlayer().vel.set(0, 0, 0);
   },
   gates,
   setGate,
@@ -462,22 +473,22 @@ function neutral() {
   // the sea (tools/swimtest.mjs): where the hero is in the water and what it is doing to him
   canBe: (x: number, z: number) => canBeAt(x, z, G.bot),
   swim: () => ({
-    ship: shipDist(G.pp.x, G.pp.z),
+    ship: shipDist(localPlayer().pp.x, localPlayer().pp.z),
     state: heroSwim.state,
     depth: heroSwim.depth,
     out: heroSwim.out,
     drowning: heroSwim.drowning,
     hinted: heroSwim.hinted,
     lost: heroSwim.lost,
-    stamina: G.stamina,
-    hp: G.hp,
-    alive: G.alive,
-    gun: G.gun.root.visible,
-    mag: G.mag,
-    sprinting: G.sprinting,
-    x: G.pp.x,
-    z: G.pp.z,
-    y: G.pp.y,
+    stamina: localPlayer().stamina,
+    hp: localPlayer().hp,
+    alive: localPlayer().alive,
+    gun: localPlayer().gun.root.visible,
+    mag: localPlayer().mag,
+    sprinting: localPlayer().sprinting,
+    x: localPlayer().pp.x,
+    z: localPlayer().pp.z,
+    y: localPlayer().pp.y,
     tint: tintNow(),
   }),
   // the boss fight (tools/bossfight.mjs fixtures and captures): what is on screen, the puddles, a scripted controller

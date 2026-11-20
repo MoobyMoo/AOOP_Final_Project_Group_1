@@ -11,6 +11,7 @@
 import * as THREE from "three";
 import { G, type Enemy } from "../core/state";
 import { burst as puff } from "../../fx";
+import { cosmeticRandom } from "../core/rngs";
 
 /** the symbol's height on a 1080-line screen (the judges' 28-36 px) */
 const SYMBOL_PX = 32;
@@ -352,7 +353,7 @@ export function threatCue(e: Enemy, sleeperAim: number) {
       ripple(e.p, e.p.y, 1.1 + k * 0.6);
     } else if (e.kind === "brute" || e.kind === "sleeper") {
       c.dustT = 0.16;
-      const jitter = () => (Math.random() - 0.5) * 1.4;
+      const jitter = () => (cosmeticRandom() - 0.5) * 1.4;
       dust(tellAt.set(e.p.x + jitter(), e.p.y, e.p.z + jitter()), 2);
     }
   }

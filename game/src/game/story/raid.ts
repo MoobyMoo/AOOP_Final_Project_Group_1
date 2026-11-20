@@ -69,6 +69,7 @@ import { NOTES, CACHE_LABEL, READS_AS } from "../loot/storyitems";
 import { extraMarks } from "../ui/mapdata";
 import { crate as crateKit } from "../world/kit_build";
 import { mergePieces } from "../world/kitutil";
+import { localPlayer } from "../core/players";
 
 let dest = "beach",
   lastArea = "",
@@ -116,6 +117,7 @@ export const storyPanelOpen = () => !!panel;
 
 // ---------------------------------------------------------------- raid start
 export function storyRaidStart() {
+  const me = localPlayer();
   koSeen.clear();
   spawned.clear();
   lastArea = "";
@@ -241,7 +243,7 @@ export function storyRaidStart() {
     G.crates.push(crate);
   }
   // loot weighting: what your jobs want (the same order-needs nudge Sal's old order used)
-  for (const id of wantedItems(G.save)) if (!G.lootCtx.orderNeeds.includes(id)) G.lootCtx.orderNeeds.push(id);
+  for (const id of wantedItems(G.save)) if (!me.lootCtx.orderNeeds.includes(id)) me.lootCtx.orderNeeds.push(id);
   // the Radio Operator: a hint for the tracked job a few seconds in
   radioT = radioIn(G.save) && !G.bot ? 3.5 : -1;
   buildTracker();
@@ -253,14 +255,15 @@ const caches: THREE.Object3D[] = [];
 
 // ---------------------------------------------------------------- per sim step
 export function storyStep(dt: number) {
-  if (!G.alive) {
+  const me = localPlayer();
+  if (!me.alive) {
     closePanel();
     return;
   }
   // visits
-  if (G.area && G.area !== lastArea) {
-    lastArea = G.area;
-    notify(questEvent(G.save, { t: "visit", area: G.area }));
+  if (me.area && me.area !== lastArea) {
+    lastArea = me.area;
+    notify(questEvent(G.save, { t: "visit", area: me.area }));
   }
   // knockouts (fauna don't count: no job asks for them)
   for (const e of G.enemies)
@@ -274,11 +277,11 @@ export function storyStep(dt: number) {
   // the Keeper
   if (keeper) keeperMark(dt);
   if (keeper) {
-    const d = flat(G.pp, keeper);
+    const d = flat(me.pp, keeper);
     if (panel && d > 3.4) closePanel();
-    else if (!panel && !G.bot && d < KEEPER_DECK_R + 1.0 && !G.zipping) {
+    else if (!panel && !G.bot && d < KEEPER_DECK_R + 1.0 && !me.zipping) {
       hud.prompt("E · Talk to the Grove Keeper");
-      if (G.intent.interact) openKeeper();
+      if (me.intent.interact) openKeeper();
     }
   }
   // the Radio Operator
@@ -313,9 +316,10 @@ let markT = 0;
 let keeperWork = false;
 let keeperPrimary = false;
 function keeperMark(dt: number) {
+  const me = localPlayer();
   if ((markT -= dt) <= 0) {
     markT = 0.5;
-    keeperWork = jobsOf(G.save, "keeper", G.pack).some((j) => j.st === "available" || j.st === "ready");
+    keeperWork = jobsOf(G.save, "keeper", me.pack).some((j) => j.st === "available" || j.st === "ready");
     keeperPrimary = guide(G.save, raidCtx()).npc === "keeper";
   }
   poseMark(markOf("keeper"), keeper!.rig.sockets.head, keeperWork || keeperPrimary, keeperPrimary, G.time);
@@ -329,7 +333,10 @@ function radioTip() {
   hud.toast(`📻 <b>Dial:</b> ${esc(line)}`, "radio");
   sfx("notice");
 }
-const raidCtx = (): GuideCtx => ({ scene: "raid", pack: G.pack, sellable: 0 });
+const raidCtx = (): GuideCtx => {
+  const me = localPlayer();
+  return { scene: "raid", pack: me.pack, sellable: 0 };
+};
 function notify(list: QuestNotice[]) {
   if (!list.length) return;
   dirty = true;
@@ -411,13 +418,14 @@ function keeperExtra() {
     .join("")}</div>`;
 }
 function openKeeper(lines?: string[]) {
+  const me = localPlayer();
   closePanel(false);
   panel = document.createElement("div");
   panel.className = "panel npc raid v6";
   panel.innerHTML = dialogueHtml("keeper", G.save, {
     lines,
-    items: G.pack,
-    pack: G.pack,
+    items: me.pack,
+    pack: me.pack,
     extra: keeperExtra(),
     ctx: raidCtx(),
   });
@@ -437,6 +445,7 @@ function closePanel(sound = true) {
   if (sound) sfx("ui");
 }
 function keeperAct(a: string) {
+  const me = localPlayer();
   const [k, verb, id] = a.split(":");
   if (k === "trade") {
     const t = TRADES.find((q) => q.item === verb && (!q.unlock || unlocked(G.save, q.unlock)));
@@ -444,7 +453,7 @@ function keeperAct(a: string) {
       sfx("nope");
       return;
     }
-    if (!giveItem(own(t.item))) {
+    if (!giveItem(me, own(t.item))) {
       sfx("nope");
       hud.toast("Your pack is full");
       return;
@@ -457,7 +466,7 @@ function keeperAct(a: string) {
     checkpointInventory(true);
     G.save = commitSave(G.save);
     sfx("cash");
-    floatText(`−🍌 ${t.price}`, G.pp.clone().setY(2.6), "#fff3c4", 22);
+    floatText(`−🍌 ${t.price}`, me.pp.clone().setY(2.6), "#fff3c4", 22);
     openKeeper(["A fair trade. The island approves."]);
     return;
   }
@@ -480,7 +489,7 @@ function keeperAct(a: string) {
   if (verb === "turnin") {
     let paid: ReturnType<typeof payQuest> = null;
     try {
-      paid = payQuest(G.save, id, { pack: G.pack, slots: G.packSlots });
+      paid = payQuest(G.save, id, { pack: me.pack, slots: me.packSlots });
     } catch (e) {
       console.error("job payout refused", e);
     }
@@ -490,10 +499,10 @@ function keeperAct(a: string) {
       return;
     }
     G.save = commitSave(paid.save);
-    G.pack.length = 0;
-    G.pack.push(...paid.pack);
-    sortPack();
-    for (const inst of paid.drop) placeItem(inst, G.pp.x + 0.8, G.pp.z + 0.8);
+    me.pack.length = 0;
+    me.pack.push(...paid.pack);
+    sortPack(me);
+    for (const inst of paid.drop) placeItem(inst, me.pp.x + 0.8, me.pp.z + 0.8);
     checkpointInventory(true);
     hud.pack();
     sfx("rare");
@@ -511,6 +520,7 @@ const cellarHint = () => unlocked(G.save, "secret:root-cellar");
 /** Wire the raid's story into the map, the loot screen, the menu bar and the keys. main.ts calls it once at boot, in
  *  its fixed order (these used to run when the module loaded, so the load order decided who registered first). */
 export function initStoryRaid() {
+  const me = localPlayer();
   // the tracked job's current area on the map and the minimap (the audit's G7: the selected task only, from authored
   // areas, never every job's; it goes when the task is done or another job is tracked), and the caches you know of
   extraMarks.push(() => {
@@ -546,7 +556,7 @@ export function initStoryRaid() {
   lootHooks.note = (type) => noteTagHtml(READS_AS[type] ?? type);
   lootHooks.readsAs = (type) => READS_AS[type] ?? null;
   // the menu bar's Jobs and Notes pages in a raid (ui/menubar.ts)
-  menuPages.jobs = () => jobLogHtml(G.save, { items: G.pack, pack: G.pack, ctx: raidCtx() });
+  menuPages.jobs = () => jobLogHtml(G.save, { items: me.pack, pack: me.pack, ctx: raidCtx() });
   menuPages.notes = () => notesLogHtml(G.save);
   // E or Esc closes the Keeper's panel (capture: the settings plate must not open on the same Esc)
   addEventListener(
@@ -593,10 +603,12 @@ void questStatus;
 
 // ---------------------------------------------------------------- the story bible's raid plants (section 8)
 let plantSeen = new Set<string>();
-const has = (type: string) =>
-  [...homeItems(G.save), ...G.pack, ...(G.save.satchel?.items ?? []), ...G.pickups.map((p) => p.item)].some(
+const has = (type: string) => {
+  const me = localPlayer();
+  return [...homeItems(G.save), ...me.pack, ...(G.save.satchel?.items ?? []), ...G.pickups.map((p) => p.item)].some(
     (inst) => itemType(inst) === type,
   );
+};
 const readOrHeld = (note: string) => qs(G.save).notes.includes(note) || has(note);
 const clearSpot = (x: number, z: number) => {
   for (const r of [0, 0.8, 1.6, 2.4, 3.2, 4])

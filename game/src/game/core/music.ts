@@ -2,8 +2,8 @@
 // Streamed through media elements into the music bus (decoding minutes of stereo would cost ~30 MB a track), so each
 // layer is just an <audio> element with a gain we fade. What plays:
 //  - bunker: bunkerTheme (lounge-jazz exotica) over bunkerBed (room tone)
-//  - raid: an area theme and an ambience bed picked from G.area (AREA below), crossfading over ~3 s when they change;
-//    walking off every zone keeps the last area's pair, so seams between zones never flicker
+//  - raid: an area theme and an ambience bed picked from the local player's area (AREA below), crossfading over ~3 s
+//    when they change; walking off every zone keeps the last area's pair, so seams between zones never flicker
 //  - combat: a jazz-percussion layer on top of any area theme; it follows the hunting intensity and pulls the theme
 //    down
 //  - boss: while Foreman Knucklebark is alerted or attacking, bossTheme replaces the area theme and the combat layer;
@@ -16,6 +16,7 @@
 import { G } from "./state";
 import { audioCtx, musicBus } from "./audio";
 import { bossFight, bossPhase } from "../ai/enemies";
+import { localPlayer } from "./players";
 
 type Layer = { el: HTMLAudioElement; g: GainNode; target: number; fade: number; ref: number };
 const layers: Record<string, Layer> = {};
@@ -116,11 +117,12 @@ export function sting(name: Sting, under = name === "stingRare" ? 0.55 : 0.25) {
 }
 /** combat intensity 0..1: awake enemies hunting the player, closer counts more */
 function hunting() {
-  if (G.scene !== "raid" || !G.alive) return 0;
+  const me = localPlayer();
+  if (G.scene !== "raid" || !me.alive) return 0;
   let s = 0;
   for (const e of G.enemies) {
     if (e.down || !e.active || ["patrol", "return", "sleep", "recover", "down"].includes(e.state)) continue;
-    const d = Math.hypot(e.p.x - G.pp.x, e.p.z - G.pp.z);
+    const d = Math.hypot(e.p.x - me.pp.x, e.p.z - me.pp.z);
     if (d < 30) s += d < 14 ? 1 : (30 - d) / 16;
   }
   return Math.min(1, s);
@@ -161,6 +163,7 @@ function bossPhaseShift(next: number) {
   if (th) th.el.playbackRate = phase === 3 ? BOSS_SHIFT.rage : 1;
 }
 export function musicTick(dt: number) {
+  const me = localPlayer();
   const ctx = audioCtx();
   if (!ctx || !musicBus) return;
   if (!files) {
@@ -175,7 +178,7 @@ export function musicTick(dt: number) {
     area = "beach";
   }
   if (scene === "raid") {
-    const a = AREA[G.area];
+    const a = AREA[me.area];
     if (a) area = a;
     // boss: on when he is in the fight, off ~0 s after he falls (the down sting covers it) or 4 s after he loses you
     const b = bossFight();

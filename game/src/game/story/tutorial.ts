@@ -46,6 +46,7 @@ import { esc, logRadio } from "./dialogue";
 import { guide, type Guidance, type GuideCtx } from "./guidance";
 import { portrait } from "./portrait";
 import { legacyCap } from "../ui/glyphs";
+import { localPlayer } from "../core/players";
 
 // ---------------------------------------------------------------- the card (one action at a time; <kbd> keys)
 /** what Dial says on the radio when a raid step starts (the first raid only). Flavour in Barney's voice, never a second
@@ -166,12 +167,13 @@ export function tutorialAct(act: string) {
 }
 /** pay the current step if it's done (payQuest: at home, or into the live pack in a raid), then take the next */
 export function tutorialCheck(): QuestDef | null {
+  const me = localPlayer();
   const step = tutorialStep(G.save);
   if (!step || questStatus(G.save, step.id) !== "ready") return null;
   const raid = G.scene === "raid" && !!G.save.activeRaid;
   let paid: ReturnType<typeof payQuest> = null;
   try {
-    paid = payQuest(G.save, step.id, raid ? { pack: G.pack, slots: G.packSlots } : undefined);
+    paid = payQuest(G.save, step.id, raid ? { pack: me.pack, slots: me.packSlots } : undefined);
   } catch (e) {
     console.error("tutorial payout refused", e);
   }
@@ -179,11 +181,11 @@ export function tutorialCheck(): QuestDef | null {
   if (raid) {
     G.save = commitSave(paid.save);
     if (paid.pack) {
-      G.pack.length = 0;
-      G.pack.push(...paid.pack);
-      sortPack();
+      me.pack.length = 0;
+      me.pack.push(...paid.pack);
+      sortPack(me);
     }
-    for (const inst of paid.drop) placeItem(inst, G.pp.x + 0.8, G.pp.z + 0.8);
+    for (const inst of paid.drop) placeItem(inst, me.pp.x + 0.8, me.pp.z + 0.8);
     checkpointInventory(true);
   } else Object.assign(G.save, paid.save);
   const next = advanceTutorial(G.save);
@@ -192,7 +194,12 @@ export function tutorialCheck(): QuestDef | null {
   else G.save = commitSave(G.save);
   sfx("rare");
   if (paid.record.money)
-    floatText(`+🍌 ${paid.record.money}`, (raid ? G.pp : new THREE.Vector3(0, 0, -8)).clone().setY(2.8), "#ffd84a", 26);
+    floatText(
+      `+🍌 ${paid.record.money}`,
+      (raid ? me.pp : new THREE.Vector3(0, 0, -8)).clone().setY(2.8),
+      "#ffd84a",
+      26,
+    );
   pending = [...step.done, ...(next ? next.offer : [])];
   if (raid) {
     hud.banner(`Step done: ${step.title}`); // the card brings the new action; no "Next:" label (Moo)
@@ -280,22 +287,24 @@ let tutCrate: Crate | null = null,
   reloading = false,
   mapSeen = false;
 const near = (x: number, z: number, r: number) => {
+  const me = localPlayer();
   for (let k = 0; k < 40; k++) {
     const a = k * 2.4,
       d = k < 8 ? 0 : 0.6 + k * 0.08;
     const px = x + Math.cos(a) * d,
       pz = z + Math.sin(a) * d;
-    if (walkable(px, pz) && Math.hypot(px - G.pp.x, pz - G.pp.z) > r) return { x: px, z: pz };
+    if (walkable(px, pz) && Math.hypot(px - me.pp.x, pz - me.pp.z) > r) return { x: px, z: pz };
   }
   return null;
 };
 /** the raid started (story/raid.ts storyRaidStart, after the crates): credit the launch; on a tutorial raid, Barney's
  *  crate by the spawn and one wild monkey nearby, the rest of the monkeys near the spawn sent elsewhere */
 export function tutorialRaidStart() {
+  const me = localPlayer();
   tutCrate = null;
   tutMonkey = null;
   started = new Set(G.crates.filter((c) => c.started).map((c) => c.id));
-  packIds = new Set(G.pack);
+  packIds = new Set(me.pack);
   reloading = false;
   mapSeen = false;
   hintFor = "";
@@ -309,10 +318,11 @@ export function tutorialRaidStart() {
   if (G.tutorialRaid && G.save.raids === 0 && echo) setTimeout(() => radio(echo), 3000);
 }
 function stageTutorialRaid() {
+  const me = localPlayer();
   // Barney's crate: a few steps in front of where you land, with his note in it
-  const fx = Math.sin(G.moveYaw),
-    fz = Math.cos(G.moveYaw),
-    at = near(G.pp.x + fx * 4.5, G.pp.z + fz * 4.5, 2.5);
+  const fx = Math.sin(me.moveYaw),
+    fz = Math.cos(me.moveYaw),
+    at = near(me.pp.x + fx * 4.5, me.pp.z + fz * 4.5, 2.5);
   if (at && !qs(G.save).done.includes("barney_note")) {
     const b = crateKit("wood", { variant: 3 }),
       obj = mergePieces(b.pieces);
@@ -320,7 +330,7 @@ function stageTutorialRaid() {
     obj.userData.lid = b.parts.lid;
     obj.userData.perRaid = true;
     obj.position.set(at.x, groundHeight(at.x, at.z), at.z);
-    obj.rotation.y = G.moveYaw + Math.PI;
+    obj.rotation.y = me.moveYaw + Math.PI;
     G.stage.scene.add(obj);
     block(at.x, at.z, 0.6, true);
     const items = ["note_barney_welcome", "banana", "coconut", "bandage"].map(own);
@@ -344,7 +354,7 @@ function stageTutorialRaid() {
   }
   // thin the monkeys near the spawn to one wild one (the boss and the animals stay where they are)
   const R = 45,
-    spawn = { x: G.pp.x, z: G.pp.z };
+    spawn = { x: me.pp.x, z: me.pp.z };
   const nearby = G.enemies.filter(
     (e) => !e.fauna && !isBoss(e) && !e.down && Math.hypot(e.p.x - spawn.x, e.p.z - spawn.z) < R,
   );
@@ -369,6 +379,7 @@ function stageTutorialRaid() {
 }
 /** per raid sim step (story/raid.ts storyStep) */
 export function tutorialRaidStep(dt: number) {
+  const me = localPlayer();
   if (!tutorialOn()) {
     hint?.classList.remove("on");
     arrowAt(null);
@@ -382,13 +393,13 @@ export function tutorialRaidStep(dt: number) {
       started.add(c.id);
       if (c.kind !== "body") tutorialAct("open");
     }
-  for (const inst of G.pack)
+  for (const inst of me.pack)
     if (!packIds.has(inst)) {
       packIds.add(inst);
       if (currentSearch()) tutorialAct("take");
     }
   // a reload begun, the map opened
-  const rl = G.reloadT >= 0;
+  const rl = me.reloadT >= 0;
   if (rl && !reloading) tutorialAct("reload");
   reloading = rl;
   if (mapOpen() && !mapSeen) {
@@ -398,7 +409,7 @@ export function tutorialRaidStep(dt: number) {
   tutorialCheck();
   const now = tutorialStep(G.save),
     busy = !!document.querySelector(".lv, .mv3, .mb3-page, .panel");
-  updateHint(dt, busy, { scene: "raid", pack: G.pack, sellable: 0 });
+  updateHint(dt, busy, { scene: "raid", pack: me.pack, sellable: 0 });
   const hatch = exits.find((e) => e.id === "hatch");
   const t =
     !now || busy

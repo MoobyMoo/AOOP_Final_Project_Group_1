@@ -7,6 +7,7 @@ import { G } from "../core/state";
 import { houses, insideHouse } from "../world/buildings";
 import { zoneAt } from "../world/grid";
 import type { Acoustic } from "../core/audio";
+import { localPlayer } from "../core/players";
 
 const v = new THREE.Vector3();
 /** indoors: a building's interior rooms, the Warden's Vault, or an underground zone (the grotto, the tunnel) */
@@ -20,8 +21,9 @@ function indoors(x: number, z: number) {
 /** distance, screen pan (-0.85..0.85) and indoor flag of a sound at p; own = the player's own gun (it keeps the
  *  suppressor) */
 export function acousticAt(p: { x: number; y?: number; z: number }, own = false): Acoustic {
-  const dist = Math.hypot(p.x - G.pp.x, p.z - G.pp.z);
-  v.set(p.x, p.y ?? G.pp.y + 1, p.z).project(G.stage.camera);
+  const me = localPlayer();
+  const dist = Math.hypot(p.x - me.pp.x, p.z - me.pp.z);
+  v.set(p.x, p.y ?? me.pp.y + 1, p.z).project(G.stage.camera);
   const pan = dist < 0.5 ? 0 : Math.max(-0.85, Math.min(0.85, v.x * 0.85));
   return { dist, pan, interior: indoors(p.x, p.z), own };
 }

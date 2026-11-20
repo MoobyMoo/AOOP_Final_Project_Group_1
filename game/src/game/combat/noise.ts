@@ -8,9 +8,10 @@ import { hearNoise } from "../ai/senses";
 import { AI_PRESETS, factionHostile } from "../ai/factions";
 import { enemyHearingRange } from "./boss_hooks";
 import { hud } from "../ui/hudport";
+import type { Player } from "../core/state";
 
-export function makeNoise(at: THREE.Vector3, r: number, kind: string, source?: Enemy) {
-  faunaHear(at, r, kind); // gunfire and the like scatter the ambient animals (ai/fauna.ts)
+export function makeNoise(hero: Player, at: THREE.Vector3, r: number, kind: string, source?: Enemy) {
+  faunaHear(hero, at, r, kind); // gunfire and the like scatter the ambient animals (ai/fauna.ts)
   for (const e of G.enemies) {
     if (e.down || (source && !factionHostile(source.armed?.faction ?? "wild", e.armed?.faction ?? "wild"))) continue;
     const d = flat(at, e.p);

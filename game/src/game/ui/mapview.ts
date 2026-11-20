@@ -40,6 +40,7 @@ import {
   type Pin,
 } from "./mapdata";
 import { ICON, TIPS, PIN_GLYPHS, PIN_COLORS, ME_FACE, ME_NOTCH, pinSvg, glyphSvg } from "./mapicons";
+import { localPlayer } from "../core/players";
 
 const imgs: Partial<Record<Level, MapImage>> = {};
 const pins: Pin[] = JSON.parse(localStorage.getItem("bv_pins") ?? "[]");
@@ -118,11 +119,13 @@ export function resetTrail() {
   trailKey = -1;
 }
 export function recordTrail() {
+  const me = localPlayer();
   const l = trail[trail.length - 1];
-  if (!l || Math.hypot(l.x - G.pp.x, l.z - G.pp.z) > 3) trail.push({ x: G.pp.x, z: G.pp.z });
+  if (!l || Math.hypot(l.x - me.pp.x, l.z - me.pp.z) > 3) trail.push({ x: me.pp.x, z: me.pp.z });
 }
 let trailKey = -1;
 function trailPoints(m: MapImage, l: Level) {
+  const me = localPlayer();
   // split into runs per level so a portal hop does not draw a line across the map
   const runs: string[] = [];
   let cur: string[] = [];
@@ -134,7 +137,7 @@ function trailPoints(m: MapImage, l: Level) {
     }
     cur.push(`${((q.x - m.minX) * m.ppu).toFixed(1)},${((q.z - m.minZ) * m.ppu).toFixed(1)}`);
   }
-  if (cur.length) cur.push(`${((G.pp.x - m.minX) * m.ppu).toFixed(1)},${((G.pp.z - m.minZ) * m.ppu).toFixed(1)}`);
+  if (cur.length) cur.push(`${((me.pp.x - m.minX) * m.ppu).toFixed(1)},${((me.pp.z - m.minZ) * m.ppu).toFixed(1)}`);
   if (cur.length > 1) runs.push(cur.join(" "));
   return runs.map((r) => `<polyline points="${r}"/>`).join("");
 }
@@ -195,11 +198,12 @@ function onKey(e: KeyboardEvent) {
 const FLOOR: Record<Level, string> = { surface: "Surface", under: "Grotto · B1" };
 
 function open(start?: Level) {
+  const me = localPlayer();
   if (!imgs.surface || !imgs.under) return;
-  const here = levelOf(G.pp.x);
+  const here = levelOf(me.pp.x);
   el = document.createElement("div");
   el.className = "mv3";
-  const found = [...G.discovered].filter((id) => {
+  const found = [...me.discovered].filter((id) => {
     const c = CLEARINGS.find((q) => q.id === id);
     return c && inDemo(c.x, c.z);
   }).length;
@@ -263,8 +267,8 @@ function open(start?: Level) {
   };
   (el.querySelector(".mv3-zoom .ctr") as HTMLElement).onclick = () => {
     const m = imgs[level]!;
-    if (levelOf(G.pp.x) === level) {
-      const p = planePx(m, G.pp.x, G.pp.z);
+    if (levelOf(me.pp.x) === level) {
+      const p = planePx(m, me.pp.x, me.pp.z);
       fx = p.x;
       fy = p.y;
       zoomTo(Math.max(zoom, fit * 2.5));
@@ -377,16 +381,17 @@ const CENTRE = `<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="tru
 
 /** show one floor: its image, its labels, its markers, fitted whole */
 function setLevel(l: Level, opening = false) {
+  const you = localPlayer();
   if (!el) return;
   level = l;
   const m = imgs[l]!,
-    here = levelOf(G.pp.x);
+    here = levelOf(you.pp.x);
   el.classList.toggle("under", l === "under");
   el.classList.toggle("peek", l !== here);
   (el.querySelector(".mv3-where .floor") as HTMLElement).textContent = FLOOR[l];
   (el.querySelector(".mv3-title .sub") as HTMLElement).textContent = SUB[l];
   (el.querySelector(".mv3-title h1") as HTMLElement).textContent = TITLE[l];
-  const area = CLEARINGS.find((c) => c.id === G.area);
+  const area = CLEARINGS.find((c) => c.id === you.area);
   (el.querySelector(".mv3-where .area") as HTMLElement).textContent =
     l === here ? (area?.name ?? "") : `You're on the ${here === "under" ? "grotto floor" : "surface"}`;
   const flr = el.querySelector(".mv3-zoom .flr") as HTMLElement;
@@ -443,7 +448,7 @@ function setLevel(l: Level, opening = false) {
   labelEls = [];
   for (const a of areaLabels(l)) {
     const d = document.createElement("span");
-    d.className = "lab" + (a.id === G.area ? " cur" : "") + (G.discovered.has(a.id) ? "" : " new");
+    d.className = "lab" + (a.id === you.area ? " cur" : "") + (you.discovered.has(a.id) ? "" : " new");
     d.textContent = a.name;
     over.appendChild(d);
     labelEls.push({ el: d, x: a.x, z: a.z });
@@ -490,6 +495,7 @@ function clampFocus() {
   fy = THREE.MathUtils.clamp(fy, b.t, b.b);
 }
 function place() {
+  const you = localPlayer();
   if (!el) return;
   const M = matrix();
   (el.querySelector(".mv3-plane") as HTMLElement).style.transform = M.toString();
@@ -536,9 +542,9 @@ function place() {
         b: p.y + hh + sp.offsetHeight + 2,
       });
   }
-  if (levelOf(G.pp.x) === level) {
+  if (levelOf(you.pp.x) === level) {
     // "You": the whole badge (its heading notch included) and the word under it
-    const p = toScreen(G.pp.x, G.pp.z),
+    const p = toScreen(you.pp.x, you.pp.z),
       e = markEls.get("me")!,
       hs = (e.offsetWidth || 34) / 2 + 2,
       sp = e.querySelector("span") as HTMLElement | null;
@@ -617,10 +623,10 @@ function place() {
     if (!hide) boxes.push({ l: x - w, t: y - h, r: x + w, b: y + h }); // later labels step off this one
   }
   const me = markEls.get("me")!;
-  me.style.visibility = levelOf(G.pp.x) === level ? "visible" : "hidden";
+  me.style.visibility = levelOf(you.pp.x) === level ? "visible" : "hidden";
   (me.firstElementChild as HTMLElement).style.transform =
-    `rotate(${deg(G.stage.cam.yaw - G.moveYaw + Math.PI).toFixed(1)}deg)`;
-  put(me, G.pp.x, G.pp.z);
+    `rotate(${deg(G.stage.cam.yaw - you.moveYaw + Math.PI).toFixed(1)}deg)`;
+  put(me, you.pp.x, you.pp.z);
 }
 /** a marker's face: the player's markers are their own icon and colour, everything else its role's icon */
 const face = (k: Mark, size?: number) => (k.kind === "pin" ? pinSvg(k.icon, k.color, size) : ICON[k.kind]);
@@ -670,28 +676,29 @@ function update() {
 /** the HUD's waypoint table (Duckov's bottom-right map/waypoint distance): your newest marker on this floor, else the
  *  nearest open extract. Distances in metres (1 u = 1 m) */
 export function waypoint(): { svg: string; label: string; d: number; kind: "pin" | "exit" } | null {
-  const l = levelOf(G.pp.x);
+  const me = localPlayer();
+  const l = levelOf(me.pp.x);
   for (let i = pins.length - 1; i >= 0; i--) {
     const p = pins[i];
     if (levelOf(p.x) === l)
       return {
         svg: pinSvg(p.i ?? 0, p.c ?? PIN_DEFAULT, 26),
         label: "Your marker",
-        d: Math.hypot(p.x - G.pp.x, p.z - G.pp.z),
+        d: Math.hypot(p.x - me.pp.x, p.z - me.pp.z),
         kind: "pin",
       };
   }
   // no marker of yours: the tracked job's area, measured to its edge (an offscreen cue for the selected task, G7)
   const job = marks(l, []).find((k) => k.kind === "job");
   if (job) {
-    const d = Math.max(0, Math.hypot(job.x - G.pp.x, job.z - G.pp.z) - (job.r ?? 0));
+    const d = Math.max(0, Math.hypot(job.x - me.pp.x, job.z - me.pp.z) - (job.r ?? 0));
     if (d > 0) return { svg: ICON.job, label: job.label, d, kind: "pin" };
   }
   let best: Mark | null = null,
     bd = 1e9;
   for (const k of marks(l, []))
     if ((k.kind === "exit" || k.kind === "boat") && !/·/.test(k.label)) {
-      const d = Math.hypot(k.x - G.pp.x, k.z - G.pp.z);
+      const d = Math.hypot(k.x - me.pp.x, k.z - me.pp.z);
       if (d < bd) {
         bd = d;
         best = k;
@@ -737,6 +744,7 @@ export function buildMinimap() {
   miniIcons = mini.querySelector(".mm3-icons");
 }
 export function updateMinimap() {
+  const me = localPlayer();
   if (!mini || !miniPlane || !miniVec || !miniIcons) return;
   if (!miniOn || el) {
     mini.style.display = "none";
@@ -749,12 +757,12 @@ export function updateMinimap() {
     // the rect is cached (PERF_PLAN follow-up 1): read every frame after the HUD's style writes it forced a full
     // layout, 10% of the boss fight's frame time. It refreshes on resize and whenever the minimap was hidden
     const r = (miniRect ??= mini.getBoundingClientRect());
-    const a = miniAim.copy(G.aimPoint).project(G.stage.camera);
+    const a = miniAim.copy(me.aimPoint).project(G.stage.camera);
     const ax = (a.x * 0.5 + 0.5) * innerWidth;
     const ay = (-a.y * 0.5 + 0.5) * innerHeight;
     mini.classList.toggle("faded", ax > r.left - 20 && ax < r.right + 20 && ay > r.top - 20 && ay < r.bottom + 20);
   }
-  const l = levelOf(G.pp.x),
+  const l = levelOf(me.pp.x),
     m = imgs[l];
   if (!m) return;
   if (l !== miniLevel) {
@@ -771,7 +779,7 @@ export function updateMinimap() {
   }
   const z = MINI_PX / MINI_RANGE / m.ppu,
     yaw = G.stage.cam.yaw,
-    p = planePx(m, G.pp.x, G.pp.z);
+    p = planePx(m, me.pp.x, me.pp.z);
   const M = new DOMMatrix()
     .translate(MINI_PX / 2, MINI_PX / 2)
     .rotate(deg(yaw))
@@ -781,7 +789,9 @@ export function updateMinimap() {
   const now = performance.now();
   if (now - miniMarksT > 250) {
     miniMarksT = now;
-    miniMarks = marks(l, pins).filter((k) => k.kind !== "link" || Math.hypot(k.x - G.pp.x, k.z - G.pp.z) < MINI_RANGE);
+    miniMarks = marks(l, pins).filter(
+      (k) => k.kind !== "link" || Math.hypot(k.x - me.pp.x, k.z - me.pp.z) < MINI_RANGE,
+    );
     const keep = new Set<string>();
     for (const k of miniMarks) {
       let e = miniEls.get(k.id);
@@ -833,7 +843,7 @@ export function updateMinimap() {
     e.style.transform = `translate(${(MINI_PX / 2 + dx).toFixed(1)}px,${(MINI_PX / 2 + dy).toFixed(1)}px) translate(-50%,-50%)`;
   }
   (mini.querySelector(".mm3-me") as HTMLElement).style.transform =
-    `translate(-50%,-50%) rotate(${deg(yaw - G.moveYaw + Math.PI).toFixed(1)}deg)`;
+    `translate(-50%,-50%) rotate(${deg(yaw - me.moveYaw + Math.PI).toFixed(1)}deg)`;
   const nx = Math.sin(yaw),
     ny = -Math.cos(yaw); // north (-z, image up) on screen: image-up turned by the map rotation
   (mini.querySelector(".mm3-n") as HTMLElement).style.transform =

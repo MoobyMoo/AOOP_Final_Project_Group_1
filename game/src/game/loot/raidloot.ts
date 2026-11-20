@@ -72,13 +72,13 @@ export const worth = (id: string) => {
   const d = itemDef(id);
   return d.kind === "key" ? 999 : d.value;
 };
-export const sortPack = () => {
-  const using = G.useItem ? new Set(unitKeys([G.useItem.id])) : null;
-  G.pack = mergeStacks(G.pack).sort((a, b) => worth(b) - worth(a));
-  if (G.useItem && using)
-    G.useItem.id = G.pack.find((inst) => unitKeys([inst]).some((unit) => using.has(unit))) ?? G.useItem.id;
+export const sortPack = (hero: Player) => {
+  const using = hero.useItem ? new Set(unitKeys([hero.useItem.id])) : null;
+  hero.pack = mergeStacks(hero.pack).sort((a, b) => worth(b) - worth(a));
+  if (hero.useItem && using)
+    hero.useItem.id = hero.pack.find((inst) => unitKeys([inst]).some((unit) => using.has(unit))) ?? hero.useItem.id;
 };
-export const packValue = () => G.pack.reduce((a, id) => a + itemDef(id).value, 0);
+export const packValue = (hero: Player) => hero.pack.reduce((a, id) => a + itemDef(id).value, 0);
 
 let nid = 1;
 const marks: { c: Crate; m: THREE.Object3D; y: number }[] = [];
@@ -122,7 +122,7 @@ export function setupCrates() {
     obj.userData.lid = b.parts.lid;
     const host = s.in ? PLACED.find((p) => p.id === s.in) : undefined;
     obj.position.set(s.x, groundHeight(s.x, s.z) + (s.y ?? 0), s.z);
-    obj.rotation.y = host ? (host.yaw ?? 0) + Math.floor(G.rng() * 2) * Math.PI : G.rng() * 6.28;
+    obj.rotation.y = host ? (host.yaw ?? 0) + Math.floor(simRandom() * 2) * Math.PI : simRandom() * 6.28;
     G.stage.scene.add(obj);
     block(s.x, s.z, 0.6, true);
     const type = !s.fixed ? demoContainerType(s) : undefined;
@@ -150,7 +150,7 @@ export function setupCrates() {
     obj.userData.lid = b.parts.lid;
     const host = s.in ? PLACED.find((p) => p.id === s.in) : undefined;
     obj.position.set(s.x, groundHeight(s.x, s.z) + (s.y ?? 0), s.z);
-    obj.rotation.y = s.yaw ?? (host ? (host.yaw ?? 0) + Math.floor(G.rng() * 2) * Math.PI : G.rng() * 6.28);
+    obj.rotation.y = s.yaw ?? (host ? (host.yaw ?? 0) + Math.floor(simRandom() * 2) * Math.PI : simRandom() * 6.28);
     G.stage.scene.add(obj);
     const box = new THREE.Box3().setFromObject(obj),
       r = Math.max(0.45, Math.min(0.75, Math.max(box.max.x - box.min.x, box.max.z - box.min.z) * 0.42));
@@ -207,18 +207,18 @@ export function setupCrates() {
 // ---------------------------------------------------------------- search sessions (one per lootable, kept all raid)
 /** the lootable's search, created on first open: a container rolls its pool once, a crate its tier table, a body is
  *  frozen at the knockout (loot/bodies.ts) */
-export function sessionOf(c: Crate): SearchSession | null {
+export function sessionOf(hero: Player, c: Crate): SearchSession | null {
   if (c.session !== undefined && c.session !== null) return c.session;
-  const factor = gearStats(G.gear).search;
+  const factor = gearStats(hero.gear).search;
   if (c.kind === "body") c.session = c.enemy ? bodySearch(c.enemy) : null;
   else {
-    const ctx = G.lootCtx as LootContext;
+    const ctx = hero.lootCtx as LootContext;
     let items: string[];
     if (c.fixed === "satchel") items = [...(c.items ?? [])];
     else if (c.kind === "container" && c.type) items = rollContainer(c.type, G.rng, ctx);
     else {
       ctx.fixed = c.fixed as LootContext["fixed"];
-      ctx.ownsExtendedMag = [...G.save.guns.map((g) => g?.atts.mag), ...G.save.locker, ...G.pack].some(
+      ctx.ownsExtendedMag = [...G.save.guns.map((g) => g?.atts.mag), ...G.save.locker, ...hero.pack].some(
         (inst) => inst && itemType(inst) === "att_mag_ext",
       );
       ctx.containerType = c.type;
@@ -244,12 +244,12 @@ let searching: Crate | null = null;
 const searchSwaps = new Set<string>();
 export const currentSearch = () => searching;
 /** the nearest thing to search within reach (bodies a little closer: you crouch over them) */
-export function nearestCrate(r = 1.9) {
+export function nearestCrate(hero: Player, r = 1.9) {
   let best: Crate | null = null,
     bd = r;
   for (const c of G.crates) {
     if (c.opened) continue;
-    const d = flat(c, G.pp) - (c.kind === "body" ? 0.3 : 0);
+    const d = flat(c, hero.pp) - (c.kind === "body" ? 0.3 : 0);
     if (d < bd) {
       bd = d;
       best = c;
@@ -273,7 +273,7 @@ const CONTAINER_NAME: Record<ContainerType, string> = {
   jacket: "Hanging jacket",
 };
 /** the screen's view of a lootable: the live items list and its session (they stay in step: the screen splices both) */
-function lootTargetOf(c: Crate, s: SearchSession): LootTarget {
+function lootTargetOf(hero: Player, c: Crate, s: SearchSession): LootTarget {
   if (c.kind === "body") c.items = s.slots.filter((q) => !q.taken).map((q) => q.item);
   c.items ??= s.slots.filter((q) => !q.taken).map((q) => q.item);
   const name =
@@ -297,7 +297,7 @@ function lootTargetOf(c: Crate, s: SearchSession): LootTarget {
     kind: c.kind === "body" ? "body" : "container",
     items: c.items,
     search: s,
-    near: () => G.alive && G.rollT < 0 && flat(c, G.pp) < 2.2,
+    near: () => hero.alive && hero.rollT < 0 && flat(c, hero.pp) < 2.2,
     onClose: () => {
       if (searching === c) searching = null;
       if (emptied(c)) c.opened = true;
@@ -306,22 +306,22 @@ function lootTargetOf(c: Crate, s: SearchSession): LootTarget {
 }
 /** start (or resume) searching a lootable: opens the looting screen on it (the bot: the world runs the search). Returns
  *  its session. @public tools/bot-loot-cycle.test.mjs imports it in the page */
-export function beginSearch(c: Crate) {
-  const s = sessionOf(c);
+export function beginSearch(hero: Player, c: Crate) {
+  const s = sessionOf(hero, c);
   if (!c.started) {
     if (c.kind === "body")
       for (const slot of s?.slots ?? []) {
-        if (isUseful(slot.item, G.lootCtx)) G.lootCtx.usefulFound++;
+        if (isUseful(slot.item, hero.lootCtx)) hero.lootCtx.usefulFound++;
         const definition = itemDef(slot.item);
-        if (definition.kind === "ammo") G.lootCtx.ammoFound += definition.stack ?? 1;
+        if (definition.kind === "ammo") hero.lootCtx.ammoFound += definition.stack ?? 1;
       }
     c.started = true;
-    G.log.crates++;
-    if (G.log.firstCrate < 0) G.log.firstCrate = G.raidT;
+    hero.log.crates++;
+    if (hero.log.firstCrate < 0) hero.log.firstCrate = G.raidT;
     if (c.kind !== "body") {
       sfx("crate");
       squashOpen(c);
-      makeNoise(V(c.x, c.z), { wood: 3, green: 6, gold: 10 }[c.tier], "loot");
+      makeNoise(hero, V(c.x, c.z), { wood: 3, green: 6, gold: 10 }[c.tier], "loot");
     }
     if (c.fixed === "satchel") hud.toast("Your satchel. Take what fits; the rest stays here.");
   }
@@ -332,7 +332,7 @@ export function beginSearch(c: Crate) {
   }
   searching = c;
   searchSwaps.clear();
-  if (!G.bot) lootScreen.open(lootTargetOf(c, s));
+  if (!G.bot) lootScreen.open(lootTargetOf(hero, c, s));
   else sfx("crateTick");
   return s;
 }
@@ -395,33 +395,36 @@ export function dropLoot(e: Enemy) {
 // ---------------------------------------------------------------- per sim step
 let selected: Pickup | null = null;
 /** pickups within r of the player, nearest first (for the lead's nearby-items list) */
-const nearbyPickups = (r = 3) =>
-  G.pickups.filter((p) => p.landed && flat(p.p, G.pp) < r).sort((a, b) => flat(a.p, G.pp) - flat(b.p, G.pp));
-export function updateLoot(dt: number) {
-  // pickups: the toss, then rest
+const nearbyPickups = (hero: Player, r = 3) =>
+  G.pickups.filter((p) => p.landed && flat(p.p, hero.pp) < r).sort((a, b) => flat(a.p, hero.pp) - flat(b.p, hero.pp));
+/** the pickups on the ground: the toss, then rest (the shared world: once per step) */
+export function updatePickups(dt: number) {
   for (const p of G.pickups) {
     p.t += dt;
     if (p.land !== undefined) p.land += dt;
     if (p.v) stepThrow(p, dt);
   }
+}
+/** one player's looting this step: what E does near them, and their search */
+export function updateLoot(hero: Player, dt: number) {
   // what E does here: the selected pickup if it is the nearer thing, else the nearest lootable
   selected = null;
   let sd = PICK_REACH;
   for (const p of G.pickups) {
     if (!p.landed || p.t < 0.25) continue;
-    const d = flat(p.p, G.pp);
+    const d = flat(p.p, hero.pp);
     if (d < sd) {
       sd = d;
       selected = p;
     }
   }
-  const near = nearestCrate();
-  const pickFirst = !!selected && (!near || sd < flat(near, G.pp) - 0.35 || !!searching);
-  if (G.alive && !G.zipping) {
+  const near = nearestCrate(hero);
+  const pickFirst = !!selected && (!near || sd < flat(near, hero.pp) - 0.35 || !!searching);
+  if (hero.alive && !hero.zipping) {
     if (pickFirst && selected) {
       const d = itemDef(selected.item);
       if (!searching) hud.prompt(`E · Pick up ${d.name}${selected.n && d.kind === "ammo" ? ` (${selected.n})` : ""}`);
-      if (G.intent.interact && collect(selected)) {
+      if (hero.intent.interact && collect(hero, selected)) {
         const i = G.pickups.indexOf(selected);
         if (i >= 0) G.pickups.splice(i, 1);
         releaseModel(selected.obj, selected.key ?? "");
@@ -429,7 +432,7 @@ export function updateLoot(dt: number) {
       }
     } else if (near && !searching) {
       hud.prompt(`E · ${near.kind === "body" ? "Search" : near.started ? "Search" : "Open"} ${near.label ?? "crate"}`);
-      if (G.intent.interact) beginSearch(near);
+      if (hero.intent.interact) beginSearch(hero, near);
     }
   }
   // the search itself. Items live in the container (Duckov's InteractableLootbox + LootView; Moo: "we see the item menu
@@ -443,7 +446,7 @@ export function updateLoot(dt: number) {
   } else if (searching) {
     const c = searching,
       s = c.session;
-    if (flat(c, G.pp) > 2.2 || G.rollT >= 0 || !G.alive || !s) endSearch();
+    if (flat(c, hero.pp) > 2.2 || hero.rollT >= 0 || !hero.alive || !s) endSearch();
     else {
       const shown = advanceSearch(s, dt);
       c.search = s.duration > 0 ? s.elapsed / s.duration : 1;
@@ -454,25 +457,25 @@ export function updateLoot(dt: number) {
         if (!slot.revealed || slot.taken) continue;
         const item = slot.item,
           d = itemDef(item);
-        if (!fits(item)) {
+        if (!fits(hero, item)) {
           // a full pack: swap the cheapest loose item into the container if this one is worth more
-          if (equipDef(item)?.bound || G.pack.length < G.packSlots) continue;
-          const cheapest = cheapestLoot();
-          if (!(priority(cheapest) < priority(item))) continue;
+          if (equipDef(item)?.bound || hero.pack.length < hero.packSlots) continue;
+          const cheapest = cheapestLoot(hero);
+          if (!(priority(hero, cheapest) < priority(hero, item))) continue;
           // A plan bonus can disappear after an oversized stack enters the pack. Skip a swap
           // already made with the same inventory so displaced loot cannot trade places forever.
-          const swap = JSON.stringify([item, G.pack]);
+          const swap = JSON.stringify([item, hero.pack]);
           if (searchSwaps.has(swap)) continue;
           searchSwaps.add(swap);
-          G.pack.splice(G.pack.indexOf(cheapest), 1);
+          hero.pack.splice(hero.pack.indexOf(cheapest), 1);
           s.slots.push({ item: cheapest, revealAt: 0, revealed: true, taken: false });
           c.items?.push(cheapest);
-          G.log.swaps++;
+          hero.log.swaps++;
         }
         take(s, i);
         const k = c.items?.indexOf(item) ?? -1;
         if (k >= 0) c.items!.splice(k, 1);
-        const result = transferItem(item);
+        const result = transferItem(hero, item);
         if (result.rest) {
           slot.item = result.rest;
           slot.taken = false;
@@ -482,14 +485,14 @@ export function updateLoot(dt: number) {
         if (tierAtLeast(d.rarity, "rare")) sfx("rare"); // Executive (q4) and up: loot/tiers.ts
       }
       // searched out, or fully revealed with only what it can't carry left: done with this one
-      if (emptied(c) || (s.elapsed >= s.duration && s.slots.every((q) => q.taken || !fits(q.item)))) {
+      if (emptied(c) || (s.elapsed >= s.duration && s.slots.every((q) => q.taken || !fits(hero, q.item)))) {
         c.opened = true;
         endSearch();
       }
     }
   }
   for (const k of marks) {
-    const d = flat(k.c, G.pp),
+    const d = flat(k.c, hero.pp),
       on = !k.c.opened && d < 9 && d > 0.6;
     k.m.visible = on;
     if (on) {
@@ -527,7 +530,7 @@ function makePickup(item: string, x: number, y: number, z: number, n?: number): 
   item = own(item);
   if (n !== undefined && itemDef(item).kind === "ammo") item = withCount(item, n);
   const { obj, key } = takeModel(item);
-  obj.rotation.y = G.rng() * Math.PI * 2;
+  obj.rotation.y = simRandom() * Math.PI * 2;
   G.stage.scene.add(obj);
   const p: Pickup = { id: nid++, item, p: new THREE.Vector3(x, y, z), obj, vy: 0, landed: false, t: 0, n, key };
   G.pickups.push(p);
@@ -602,7 +605,7 @@ function looseItems() {
   );
   const total = Object.values(LOOSE_POOL).reduce((a, b) => a + b, 0),
     pick = () => {
-      let r = G.rng() * total;
+      let r = simRandom() * total;
       for (const [id, w] of Object.entries(LOOSE_POOL)) {
         r -= w;
         if (r < 0) return id;
@@ -610,9 +613,9 @@ function looseItems() {
       return "banana";
     };
   for (let n = 0; n < LOOSE_PER_RAID && spots.length; n++) {
-    const p = spots.splice(Math.floor(G.rng() * spots.length), 1)[0],
-      ox = (G.rng() - 0.5) * 0.25,
-      oz = (G.rng() - 0.5) * 0.25;
+    const p = spots.splice(Math.floor(simRandom() * spots.length), 1)[0],
+      ox = (simRandom() - 0.5) * 0.25,
+      oz = (simRandom() - 0.5) * 0.25;
     // on level ground only: a prop settled onto a slope tilts its top (dress.ts settle)
     if (
       Math.abs(groundHeight(p.x + 0.6, p.z) - groundHeight(p.x - 0.6, p.z)) +
@@ -626,12 +629,12 @@ function looseItems() {
   }
 }
 /** the old entry point: k of n items around a point. Placed at rest on open ground in reach of the point */
-export function spawnPickup(id: string, from: THREE.Vector3, k = 0, n = 1, n2?: number) {
+export function spawnPickup(hero: Player, id: string, from: THREE.Vector3, k = 0, n = 1, n2?: number) {
   // dropped by you (the loot screen's Drop: from your own position): Duckov's toss along your aim, not a placement
-  if (n === 1 && k === 0 && G.scene === "raid" && flat(from, G.pp) < 0.3)
-    return dropItem(id, from.clone().setY(G.pp.y + 1), G.aimYaw, n2);
-  let a = (k / Math.max(1, n)) * Math.PI * 2 + G.rng(),
-    r = 1.2 + G.rng() * 0.5,
+  if (n === 1 && k === 0 && G.scene === "raid" && flat(from, hero.pp) < 0.3)
+    return dropItem(id, from.clone().setY(hero.pp.y + 1), hero.aimYaw, n2);
+  let a = (k / Math.max(1, n)) * Math.PI * 2 + simRandom(),
+    r = 1.2 + simRandom() * 0.5,
     tx = from.x,
     tz = from.z;
   for (let t = 0; t < 12; t++) {
@@ -641,8 +644,8 @@ export function spawnPickup(id: string, from: THREE.Vector3, k = 0, n = 1, n2?: 
     a += 2.4;
     if (t % 3 === 2) r = Math.max(0.9, r - 0.2);
     if (t === 11) {
-      tx = G.pp.x;
-      tz = G.pp.z;
+      tx = hero.pp.x;
+      tz = hero.pp.z;
     }
   }
   return placeItem(id, tx, tz, n2);
@@ -657,22 +660,23 @@ let botPlanNeeds: Readonly<Record<string, number>> = {};
 export function setBotPlanNeeds(needs: Readonly<Record<string, number>>) {
   botPlanNeeds = needs;
 }
-function priority(item: string) {
+function priority(hero: Player, item: string) {
   if (!G.bot) return worth(item);
-  const base = botHealingReserve > 0 ? lootPriority(item, G.pack, botHealingReserve) : worth(item);
-  return base + planBonus(item, G.pack, botPlanNeeds);
+  const base = botHealingReserve > 0 ? lootPriority(item, hero.pack, botHealingReserve) : worth(item);
+  return base + planBonus(item, hero.pack, botPlanNeeds);
 }
-const cheapestLoot = () => G.pack.reduce((cheapest, item) => (priority(item) < priority(cheapest) ? item : cheapest));
-function fits(item: string) {
+const cheapestLoot = (hero: Player) =>
+  hero.pack.reduce((cheapest, item) => (priority(hero, item) < priority(hero, cheapest) ? item : cheapest));
+function fits(hero: Player, item: string) {
   const d = itemDef(item);
   if (equipDef(item)?.bound) return false;
   if (d.kind === "ammo") return true;
   if (d.kind === "gun" && freeGunSlot() >= 0) return true; // Duckov TryPlug: an empty gun slot first, then the pack
-  return canInsert(G.pack, splitStack(own(item), 1)[0], G.packSlots);
+  return canInsert(hero.pack, splitStack(own(item), 1)[0], hero.packSlots);
 }
 /** put an item into the pack / the gun / the ammo pouch. Returns false if it did not fit (the caller keeps it) */
-export function giveItem(item: string, n?: number): boolean {
-  if (G.scene === "raid" && !G.alive) return false;
+export function giveItem(hero: Player, item: string, n?: number): boolean {
+  if (G.scene === "raid" && !hero.alive) return false;
   item = own(item);
   const d = itemDef(item);
   if (equipDef(item)?.bound) return false;
@@ -680,19 +684,19 @@ export function giveItem(item: string, n?: number): boolean {
   if (d.kind === "ammo") {
     const cal = itemType(item),
       k = n ?? d.stack ?? 8;
-    if (isCaliber(cal)) G.reserve[cal] += k;
+    if (isCaliber(cal)) hero.reserve[cal] += k;
     consumeInstance(item);
     sfx("pick");
-    floatText(`+${k} ${CALIBERS[cal as Caliber]?.short ?? ""} rounds`, G.pp.clone().setY(2.4), "#ffcf6a", 20);
+    floatText(`+${k} ${CALIBERS[cal as Caliber]?.short ?? ""} rounds`, hero.pp.clone().setY(2.4), "#ffcf6a", 20);
     hud.ammo();
     return true;
   }
   // a gun goes into the first empty gun slot, empty of rounds; with both full it packs like loot (never swaps the one
   // in hand)
-  if (d.kind === "gun" && equipFound(item) >= 0) {
+  if (d.kind === "gun" && equipFound(hero, item) >= 0) {
     sfx("pick");
     hud.ammo();
-    floatText(`${d.name}`, G.pp.clone().setY(2.4), RAR_COLOR[d.rarity], 22);
+    floatText(`${d.name}`, hero.pp.clone().setY(2.4), RAR_COLOR[d.rarity], 22);
     hud.toast(
       `` +
         `${d.name}` +
@@ -705,29 +709,29 @@ export function giveItem(item: string, n?: number): boolean {
     return true;
   }
   // gun attachments pack like loot; Duckov never fits a part on pickup (Tab, then drag it onto the Kingpin)
-  if (!canInsert(G.pack, item, G.packSlots)) return false;
+  if (!canInsert(hero.pack, item, hero.packSlots)) return false;
   if (isEquip(item)) {
-    const result = collectEquipment(item);
+    const result = collectEquipment(hero, item);
     if (result !== "full") {
-      sortPack();
+      sortPack(hero);
       sfx("pick");
       hud.pack();
       return true;
     }
   }
-  insertStack(G.pack, item, G.packSlots);
-  sortPack();
+  insertStack(hero.pack, item, hero.packSlots);
+  sortPack(hero);
   sfx("pick");
   hud.pack();
-  floatText(`${d.icon} ${d.name}`, G.pp.clone().setY(2.4), RAR_COLOR[d.rarity], 20);
+  floatText(`${d.icon} ${d.name}`, hero.pp.clone().setY(2.4), RAR_COLOR[d.rarity], 20);
   if (d.kind === "attachment") hud.toast(`${d.name}: press Tab and drag it onto a gun to fit it`);
   if (d.kind === "gun") hud.toast(`${d.name} packed: both gun slots are full. Tab to swap it in`);
   if (itemType(item) === "vine_key") hud.toast("The Vine Key! Get it home and it opens the vault door next raid.");
   return true;
 }
 /** E on a ground item. Returns true if it was taken */
-function collect(p: Pickup): boolean {
-  const result = transferItem(p.item, p.n);
+function collect(hero: Player, p: Pickup): boolean {
+  const result = transferItem(hero, p.item, p.n);
   if (result.moved) {
     if (!result.rest) return true;
     p.item = result.rest;
@@ -735,17 +739,17 @@ function collect(p: Pickup): boolean {
     return false;
   }
   if (equipDef(p.item)?.bound) return false;
-  if (G.pack.length >= G.packSlots) {
+  if (hero.pack.length >= hero.packSlots) {
     // a full pack: swap for the cheapest loose item, which is tossed out where you stand
-    const cheapest = cheapestLoot();
-    if (priority(cheapest) < priority(p.item)) {
-      G.pack.splice(G.pack.indexOf(cheapest), 1);
-      dropItem(cheapest, G.pp.clone().setY(G.pp.y + 1), G.aimYaw);
-      G.pack.push(p.item);
+    const cheapest = cheapestLoot(hero);
+    if (priority(hero, cheapest) < priority(hero, p.item)) {
+      hero.pack.splice(hero.pack.indexOf(cheapest), 1);
+      dropItem(cheapest, hero.pp.clone().setY(hero.pp.y + 1), hero.aimYaw);
+      hero.pack.push(p.item);
       const equipment = equipDef(p.item);
-      if (equipment && !G.gear[equipment.slot]) equipFromPack(G.pack.length - 1);
-      sortPack();
-      G.log.swaps++;
+      if (equipment && !hero.gear[equipment.slot]) equipFromPack(hero, hero.pack.length - 1);
+      sortPack(hero);
+      hero.log.swaps++;
       sfx("pick");
       hud.pack();
       return true;
@@ -757,32 +761,36 @@ function collect(p: Pickup): boolean {
 
 // the looting screen's hook (loot/lootables.ts)
 import { bindLootApi } from "./lootables";
-function transferItem(item: string, count?: number): { moved: string | null; rest: string | null } {
-  if (giveItem(item, count)) return { moved: item, rest: null };
-  if ((G.scene === "raid" && !G.alive) || equipDef(item)?.bound || quantity(item) <= 1)
+import type { Player } from "../core/state";
+import { localPlayer } from "../core/players";
+import { simRandom } from "../core/state";
+function transferItem(hero: Player, item: string, count?: number): { moved: string | null; rest: string | null } {
+  if (giveItem(hero, item, count)) return { moved: item, rest: null };
+  if ((G.scene === "raid" && !hero.alive) || equipDef(item)?.bound || quantity(item) <= 1)
     return { moved: null, rest: item };
-  const preview = [...G.pack],
-    rest = insertStack(preview, item, G.packSlots);
+  const preview = [...hero.pack],
+    rest = insertStack(preview, item, hero.packSlots);
   const movedCount = quantity(item) - (rest ? quantity(rest) : 0);
   if (!movedCount) return { moved: null, rest: item };
   const [moved] = splitStack(item, movedCount);
-  if (!giveItem(moved)) return { moved: null, rest: item };
+  if (!giveItem(hero, moved)) return { moved: null, rest: item };
   return { moved, rest };
 }
 
 /** Hand the loot screen its raid-side calls (searching, giving, moving items). Called once by main.ts at boot, in its
  *  fixed order (it used to run when this module loaded) */
 export function initRaidLoot() {
+  // the loot screen is this machine's: it acts for the local player
   bindLootApi({
-    session: sessionOf,
-    begin: beginSearch,
+    session: (c) => sessionOf(localPlayer(), c),
+    begin: (c) => beginSearch(localPlayer(), c),
     end: endSearch,
     current: currentSearch,
-    nearest: () => nearestCrate(),
-    fits,
-    give: giveItem,
-    transfer: transferItem,
+    nearest: () => nearestCrate(localPlayer()),
+    fits: (item) => fits(localPlayer(), item),
+    give: (item) => giveItem(localPlayer(), item),
+    transfer: (item) => transferItem(localPlayer(), item),
     take,
-    nearby: (r) => nearbyPickups(r).map((p) => ({ item: p.item, x: p.p.x, z: p.p.z, id: p.id })),
+    nearby: (r) => nearbyPickups(localPlayer(), r).map((p) => ({ item: p.item, x: p.p.x, z: p.p.z, id: p.id })),
   });
 }

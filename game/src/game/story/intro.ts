@@ -12,6 +12,7 @@ import { raidScene } from "../core/raid";
 import { standHeight } from "../world/terrain";
 import { burst, initFx, updateFx } from "../../fx";
 import { esc } from "./dialogue";
+import { localPlayer } from "../core/players";
 
 type Shot = {
   dur: number;
@@ -114,6 +115,7 @@ export const introRunning = () => running;
 /** play the arrival; done() runs once it ends or is skipped. Marks the save first, so it plays once even if you close
  *  the tab halfway. */
 export function playIntro(done: () => void) {
+  const me = localPlayer();
   if (running) return;
   running = true;
   qs(G.save).intro = true;
@@ -140,11 +142,11 @@ export function playIntro(done: () => void) {
   G.stage.hemi.intensity = Number(QS.get("fill") ?? 0.9);
   G.stage.sun.intensity = Number(QS.get("sun") ?? SUN);
   G.stage.bounce.intensity = Number(QS.get("bounce") ?? BOUNCE); // stage.ts's raid light
-  G.rig.setLook?.(G.save.look);
-  G.rig.setGear?.(G.save.gear);
-  G.rig.root.scale.setScalar(1);
-  G.gun.root.visible = false;
-  raidScene.add(G.rig.root);
+  me.rig.setLook?.(G.save.look);
+  me.rig.setGear?.(G.save.gear);
+  me.rig.root.scale.setScalar(1);
+  me.gun.root.visible = false;
+  raidScene.add(me.rig.root);
   const ui = document.getElementById("ui")!;
   ui.innerHTML = "";
   const el = document.createElement("div");
@@ -170,8 +172,8 @@ export function playIntro(done: () => void) {
     setTimeout(() => {
       el.remove();
       restoreFog();
-      G.rig.root.position.y = 0;
-      G.rig.root.visible = true;
+      me.rig.root.position.y = 0;
+      me.rig.root.visible = true;
       running = false;
       done();
     }, 420);
@@ -219,18 +221,18 @@ export function playIntro(done: () => void) {
       if (i === 4) sfx("door");
     }
     const r = s.rig?.(k, t);
-    G.rig.root.visible = !!r;
+    me.rig.root.visible = !!r;
     if (r) {
       const gy = standHeight(r.x, r.z);
-      G.rig.root.position.set(r.x, gy + (r.y ?? 0), r.z);
-      G.rig.root.rotation.y = r.yaw;
+      me.rig.root.position.set(r.x, gy + (r.y ?? 0), r.z);
+      me.rig.root.rotation.y = r.yaw;
       if (i === 1 && r.action === "hurt" && !landed) {
         landed = true;
         sfx("thunk");
         burst(V(r.x, r.z, gy + 0.3), 18, "#efe2bf", 1);
         G.stage.trauma = 0.25;
       }
-      G.rig.pose({
+      me.rig.pose({
         time: G.time,
         speed: r.speed ?? 0,
         moveYaw: r.yaw,

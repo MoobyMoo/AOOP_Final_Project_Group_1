@@ -10,6 +10,7 @@ import * as THREE from "three";
 import { G, flat, type Enemy } from "../core/state";
 import { HEAD } from "./weapons";
 import { GUN } from "./gunstats";
+import type { Player } from "../core/state";
 
 const ray = new THREE.Ray(),
   ndc = new THREE.Vector3(),
@@ -35,7 +36,7 @@ export function headCenter(e: Enemy, out: THREE.Vector3): number {
 
 /** test the cursor ray against every live enemy's head (nearest along the ray wins). Call once per sim step while
  *  aiming with the mouse; clears aimHead otherwise. */
-export function updateAimHead(cursor: { x: number; y: number } | null): Enemy | null {
+export function updateAimHead(hero: Player, cursor: { x: number; y: number } | null): Enemy | null {
   aimHead.enemy = null;
   if (!cursor) return null;
   const cam = G.stage.camera;
@@ -46,7 +47,7 @@ export function updateAimHead(cursor: { x: number; y: number } | null): Enemy | 
     .normalize();
   let best = Infinity;
   for (const e of G.enemies) {
-    if (e.down || !e.active || flat(e.p, G.pp) > GUN.range + 2) continue;
+    if (e.down || !e.active || flat(e.p, hero.pp) > GUN.range + 2) continue;
     const r = headCenter(e, b);
     const t =
       ray.distanceSqToPoint(b) <= r * r ? (ray.closestPointToPoint(b, hit), hit.distanceTo(ray.origin)) : Infinity;

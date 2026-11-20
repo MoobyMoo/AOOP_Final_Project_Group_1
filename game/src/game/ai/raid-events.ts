@@ -11,6 +11,7 @@ import { floatText } from "../../fx";
 import { asset } from "../world/kit_build";
 import { kitMaterial } from "../world/kitutil";
 import { RUM_SHIP_ANCHOR } from "./ship-anchor";
+import { targetFor, targetablePlayers } from "../core/players";
 import { sfx } from "../core/audio";
 import { hud } from "../ui/hudport";
 import { logRadio } from "../story/dialogue";
@@ -252,7 +253,7 @@ export function triggerPirates(delay = 12) {
   visitors.warned = false;
 }
 export function updateVisitors(dt: number) {
-  if (!G.alive) return;
+  if (!targetablePlayers().some((p) => p.alive)) return; // the raid's clock waits while nobody is up
   if (ship) rideSwell(ship);
   if (smoke) {
     const positions = smoke.geometry.attributes.position as THREE.BufferAttribute;
@@ -307,7 +308,16 @@ export function updateVisitors(dt: number) {
     }
   }
   const panel = G.crates.find((crate) => crate.socket === "robot-panel");
-  if (robot && panel && !panel.started && flat(G.pp, panel) < 5 && G.vel.length() < 0.2 && G.fireT >= 1) {
+  const hero = panel ? targetFor(panel) : null; // whoever stands at the panel
+  if (
+    robot &&
+    panel &&
+    hero &&
+    !panel.started &&
+    flat(hero.pp, panel) < 5 &&
+    hero.vel.length() < 0.2 &&
+    hero.fireT >= 1
+  ) {
     visitors.robotQuiet += dt;
     if (visitors.robotQuiet > 6) {
       visitors.robotQuiet = 0;

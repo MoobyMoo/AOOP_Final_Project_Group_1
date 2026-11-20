@@ -12,7 +12,7 @@ const TELEPORT = 2.5; // a jump bigger than this in one step (spawn, portal, ?at
 
 function bodies(): THREE.Vector3[] {
   const out: THREE.Vector3[] = [];
-  if (G.rig) out.push(G.rig.root.position); // G.pp is this same vector
+  for (const p of G.players) if (p.rig) out.push(p.rig.root.position); // p.pp is this same vector
   for (const e of G.enemies) if (e.rig?.root) out.push(e.rig.root.position);
   return out;
 }

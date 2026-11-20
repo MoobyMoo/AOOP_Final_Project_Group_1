@@ -3,7 +3,7 @@
 // pushed by squash, stretch and lean on top of the clip, dust at his feet, the glint just before the hit. The charge
 // runs straight along its locked line until something solid stops him (any of his front probes, not just the centre).
 import * as THREE from "three";
-import { G, flat, type Enemy } from "../core/state";
+import { flat, type Enemy } from "../core/state";
 import { bossChargeBlocked, inAttackArea, windupTime, type BossBrain } from "./boss";
 import { BOSS, BOSS_TELLS, type BossPoint } from "./bossdata";
 import { walkable } from "../world/grid";
@@ -14,6 +14,8 @@ import { glint, dust } from "./telegraph";
 import * as arena from "./bossarena";
 import { bossClipOf } from "./bosspose";
 import { BOSS_BEATS } from "../actors/clipinfo";
+import type { Player } from "../core/state";
+import { cosmeticRandom } from "../core/rngs";
 
 export type TellState = { tellT: number; glinted: boolean };
 export type ChargeState = { from: BossPoint | null; stall: number; hit: boolean };
@@ -66,10 +68,10 @@ function windupDust(t: TellState, brain: BossBrain, e: Enemy, dt: number) {
   if (brain.attack === "charge") {
     t.tellT = BOSS_TELLS.dustEvery.charge;
     dust(e.p, 4, Math.sin(brain.lockedYaw) * 1.6, Math.cos(brain.lockedYaw) * 1.6);
-    if (Math.random() < 0.5) sfx("impactDirt", 0.35);
+    if (cosmeticRandom() < 0.5) sfx("impactDirt", 0.35);
   } else if (brain.attack === "slam") {
     t.tellT = BOSS_TELLS.dustEvery.slam;
-    const a = Math.random() * Math.PI * 2;
+    const a = cosmeticRandom() * Math.PI * 2;
     dust(tmp.set(e.p.x + Math.cos(a) * 1.3, e.p.y, e.p.z + Math.sin(a) * 1.3), 2);
   }
 }
@@ -90,7 +92,14 @@ function posePush(e: Enemy, pose: { sy: number; sxz: number; lean: number } | nu
 // ---------------------------------------------------------------- the charge
 /** straight along the locked line at BOSS.charge.speed until something solid stops him or the run ends; returns true
  *  the frame it hits you */
-export function charge(run: ChargeState, brain: BossBrain, yard: arena.Arena, e: Enemy, dt: number): boolean {
+export function charge(
+  hero: Player,
+  run: ChargeState,
+  brain: BossBrain,
+  yard: arena.Arena,
+  e: Enemy,
+  dt: number,
+): boolean {
   const fx = Math.sin(brain.lockedYaw);
   const fz = Math.cos(brain.lockedYaw);
   const step = BOSS.charge.speed * dt;
@@ -108,12 +117,12 @@ export function charge(run: ChargeState, brain: BossBrain, yard: arena.Arena, e:
     e.p.x = nx;
     e.p.z = nz;
   }
-  if (run.hit || flat(e.p, G.pp) >= reach + 0.6) return false;
-  if (!inAttackArea("charge", e.p, brain.lockedYaw, brain.target, G.pp, 0.3)) return false;
+  if (run.hit || flat(e.p, hero.pp) >= reach + 0.6) return false;
+  if (!inAttackArea("charge", e.p, brain.lockedYaw, brain.target, hero.pp, 0.3)) return false;
   run.hit = true;
-  if (!hurtPlayer(e.p, "foreman charge", BOSS.charge.damage, undefined, BOSS.blunt)) return false;
-  G.vel.x += fx * 5;
-  G.vel.z += fz * 5;
+  if (!hurtPlayer(hero, e.p, "foreman charge", BOSS.charge.damage, undefined, BOSS.blunt)) return false;
+  hero.vel.x += fx * 5;
+  hero.vel.z += fz * 5;
   return true;
 }
 /** what a charge from here at `to` would meet before it reaches you: probes across his body width (LANE_PROBES),

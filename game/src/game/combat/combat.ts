@@ -25,6 +25,11 @@ import { throwDemo } from "./rangfx";
 import { bossDamage } from "./boss_hooks"; // -> ../ai/boss once Sol's row-26 commit is merged
 import { zoneAt } from "../world/grid";
 import { factionHostile, protectFactionHit } from "../ai/factions";
+import type { Player } from "../core/state";
+import { targetablePlayers } from "../core/players";
+import { holdWorld } from "../core/session";
+import { cosmeticRandom } from "../core/rngs";
+import { simRandom } from "../core/state";
 
 const tmp = new THREE.Vector3(),
   to = new THREE.Vector3(),
@@ -52,6 +57,8 @@ type Bullet = {
   speed: number;
   team: Team;
   owner: Enemy | null;
+  /** the player who fired it (a player round); null for an enemy's */
+  shooter: Player | null;
   /** a near miss already whizzed past the hero */ flyby?: boolean;
 };
 const MAX_BULLETS = 128; // an SMG at 18 /s and a 5-pellet shotgun both fit with room for enemy fire
@@ -68,12 +75,13 @@ const pool: Bullet[] = Array.from({ length: MAX_BULLETS }, () => ({
   speed: 48,
   team: "player" as Team,
   owner: null,
+  shooter: null,
 }));
 export const bulletHooks = {
-  hitPlayer: null as null | ((from: THREE.Vector3, damage: number, owner: Enemy | null) => void),
+  hitPlayer: null as null | ((victim: Player, from: THREE.Vector3, damage: number, owner: Enemy | null) => void),
 };
 /** a shooter, for fireGun: where the rounds leave from and whose they are */
-export type Shooter = { team: Team; from: THREE.Vector3; owner?: Enemy | null };
+export type Shooter = { team: Team; from: THREE.Vector3; owner?: Enemy | null; player?: Player };
 /** one trigger pull's aim: the yaw of each pellet (one entry per projectile), and the crit classification */
 export type ShotAim = { yaws: readonly number[]; crit?: boolean; head?: Enemy | null; critMult?: number };
 /** FIRE A GUN (the player's shoot() and AI shooters alike): one projectile per entry in aim.yaws, each carrying the
@@ -106,6 +114,7 @@ export function fireGun(
     b.damage = dmg;
     b.team = shooter.team;
     b.owner = shooter.owner ?? null;
+    b.shooter = shooter.player ?? null;
     b.flyby = false;
   }
 }
@@ -138,66 +147,74 @@ function ensureBulletMesh() {
   G.stage.scene.add(bulletMesh);
   return bulletMesh;
 }
-const fxk = () => G.fx as KingpinFx;
+const fxk = (hero: Player) => hero.fx as KingpinFx;
 /** crit damage multiplier for the gun in hand with the worn gear (weapons.ts CRITS) */
-function critMultiplier() {
-  return GUN.critMult * (1 + gearStats(G.gear).critDmg - GEAR_CRIT_BASE);
+export function critMultiplier(hero: Player) {
+  return GUN.critMult * (1 + gearStats(hero.gear).critDmg - GEAR_CRIT_BASE);
 }
 const yaws: number[] = [];
-export function shoot() {
-  G.log.shots++;
+export function shoot(hero: Player) {
+  hero.log.shots++;
   if (G.bot) recordBotCombat("shot", "pistol", G.raidT);
   // the magnet: bend toward the enemy nearest the aim ray within the gun's magnet angle (wider while aiming)
-  const stats = gearStats(G.gear);
-  let yaw = G.aimYaw,
+  const stats = gearStats(hero.gear);
+  let yaw = hero.aimYaw,
     target: Enemy | null = null,
-    bestA = (G.ads ? ARM.magnetAds : ARM.magnet) + (stats.aim * Math.PI) / 180;
+    bestA = (hero.ads ? ARM.magnetAds : ARM.magnet) + (stats.aim * Math.PI) / 180;
   for (const e of G.enemies) {
     if (e.down || !e.active) continue;
-    const d = flat(G.pp, e.p);
+    const d = flat(hero.pp, e.p);
     if (d > GUN.range) continue;
     const a =
-      Math.abs(angDiff(Math.atan2(e.p.x - G.pp.x, e.p.z - G.pp.z), G.aimYaw)) - Math.atan2(e.rig.bounds.radius, d);
+      Math.abs(angDiff(Math.atan2(e.p.x - hero.pp.x, e.p.z - hero.pp.z), hero.aimYaw)) -
+      Math.atan2(e.rig.bounds.radius, d);
     if (a < bestA) {
       bestA = a;
       target = e;
     }
   }
-  if (target) yaw = Math.atan2(target.p.x - G.pp.x, target.p.z - G.pp.z);
+  if (target) yaw = Math.atan2(target.p.x - hero.pp.x, target.p.z - hero.pp.z);
   // the round leaves the muzzle aimed AT the aim point, not parallel to the hero's aim line (Duckov ItemAgent_Gun.cs
   // 982-995: direction = aim point - muzzle, when the aim point is further from the holder than the muzzle + 0.1).
   // Before this the muzzle's side offset carried every round 0.3-0.4 u wide of a target at 6 u (G1.5 Track D bench)
-  G.gun.pose({ fireT: 0, reloadT: -1 });
-  G.gun.root.updateMatrixWorld(true);
-  G.gun.muzzle.getWorldPosition(to);
+  hero.gun.pose({ fireT: 0, reloadT: -1 });
+  hero.gun.root.updateMatrixWorld(true);
+  hero.gun.muzzle.getWorldPosition(to);
   {
-    const ax = target ? target.p.x : G.aimPoint.x,
-      az = target ? target.p.z : G.aimPoint.z;
-    if (Math.hypot(ax - G.pp.x, az - G.pp.z) > Math.hypot(to.x - G.pp.x, to.z - G.pp.z) + 0.1)
+    const ax = target ? target.p.x : hero.aimPoint.x,
+      az = target ? target.p.z : hero.aimPoint.z;
+    if (Math.hypot(ax - hero.pp.x, az - hero.pp.z) > Math.hypot(to.x - hero.pp.x, to.z - hero.pp.z) + 0.1)
       yaw = Math.atan2(ax - to.x, az - to.z);
   }
   // scatter (combat/handling.ts): each pellet leaves somewhere inside the live cone, then the cone grows and the cursor
   // kicks
   tmp
-    .copy(G.pp)
-    .setY(G.pp.y + 1)
+    .copy(hero.pp)
+    .setY(hero.pp.y + 1)
     .project(G.stage.camera);
   yaws.length = 0;
-  yaws.push(yaw + onShot({ x: tmp.x * innerWidth * 0.5, y: tmp.y * innerHeight * 0.5 }));
+  yaws.push(yaw + onShot(hero, { x: tmp.x * innerWidth * 0.5, y: tmp.y * innerHeight * 0.5 }));
   for (let k = 1; k < GUN.pellets; k++) yaws.push(yaw + scatterDev());
-  G.fx.fire(G.gun.muzzle, G.gun.eject, to, "none"); // flash, light, brass; the bullet itself draws the tracer
+  hero.fx.fire(hero.gun.muzzle, hero.gun.eject, to, "none"); // flash, light, brass; the bullet itself draws the tracer
   // crit at aim time (headshot.ts): the cursor on a head makes this shot critical; body shots crit only via gear perks
-  const head = G.intent.aimNdc ? aimHead.enemy : null,
-    critical = !!head || G.rng() < stats.crit;
-  fireGun({ team: "player", from: to }, GUN, { yaws, crit: critical, head, critMult: critMultiplier() });
-  gunShot(ARM.sound, 1, acousticAt(G.pp, true));
+  const head = hero.intent.aimNdc ? aimHead.enemy : null,
+    critical = !!head || simRandom() < stats.crit;
+  fireGun({ team: "player", from: to, player: hero }, GUN, {
+    yaws,
+    crit: critical,
+    head,
+    critMult: critMultiplier(hero),
+  });
+  gunShot(ARM.sound, 1, acousticAt(hero.pp, true));
   // indoor tail inside; brass by the floor (a ray gun drops none)
-  if (ARM.sound.set !== "zapper") shellOn(groundAt(G.pp.x, G.pp.z));
+  if (ARM.sound.set !== "zapper") shellOn(groundAt(hero.pp.x, hero.pp.z));
   G.stage.kick.add(tmp.set(-Math.sin(yaw), 0, -Math.cos(yaw)).multiplyScalar(FEEL.shotKick * ARM.kick));
-  makeNoise(G.pp, GUN.noise, "shot"); // a suppressor shrinks this (combat/gunstats.ts)
+  makeNoise(hero, hero.pp, GUN.noise, "shot"); // a suppressor shrinks this (combat/gunstats.ts)
 }
 /** advance bullets one sim step; hits resolve on contact */
-export function updateBullets(dt: number) {
+/** move every round one step. Enemy rounds are tested against every player (the first one along the round is hit);
+ *  `view` is this machine's player: whose impact effects pool and whose ears the impacts use */
+export function updateBullets(view: Player, dt: number) {
   for (const b of pool) {
     if (!b.alive) {
       if (b.dieT >= 0) {
@@ -210,16 +227,18 @@ export function updateBullets(dt: number) {
     const wallD = rayShot(b.p.x, b.p.z, b.d.x, b.d.z, step + 0.01);
     let hit: Enemy | null = null,
       hitD = Math.min(step, wallD),
-      playerHit = false;
-    if (b.team === "enemy") {
-      const px = G.pp.x - b.p.x,
-        pz = G.pp.z - b.p.z,
-        along = px * b.d.x + pz * b.d.z;
-      if (G.alive && along >= -0.3 && along <= hitD && Math.abs(px * b.d.z - pz * b.d.x) < 0.45 + 0.12) {
-        hitD = Math.max(0, along);
-        playerHit = true;
+      victim: Player | null = null;
+    if (b.team === "enemy")
+      for (const p of targetablePlayers()) {
+        const px = p.pp.x - b.p.x,
+          pz = p.pp.z - b.p.z,
+          along = px * b.d.x + pz * b.d.z;
+        if (p.alive && along >= -0.3 && along <= hitD && Math.abs(px * b.d.z - pz * b.d.x) < 0.45 + 0.12) {
+          hitD = Math.max(0, along);
+          victim = p;
+        }
       }
-    }
+    const playerHit = !!victim;
     for (const e of G.enemies) {
       if (
         b.team !== "player" &&
@@ -236,32 +255,42 @@ export function updateBullets(dt: number) {
         hitD = Math.max(0, along);
       }
     }
-    if (b.team === "enemy" && !playerHit && !b.flyby && G.alive) nearMiss(b, hitD);
+    if (b.team === "enemy" && !playerHit && !b.flyby && view.alive) nearMiss(view, b, hitD);
     if (hit) {
       b.p.addScaledVector(b.d, hitD);
       b.flown += hitD;
       b.alive = false;
       b.dieT = 0;
-      if (b.team === "player") G.log.hits++;
+      if (b.shooter) b.shooter.log.hits++;
       // the effect sits where the round was aimed: the head for a headshot on that enemy, else mid-body
       if (b.crit && b.head === hit) headCenter(hit, hitAt);
       else hitAt.copy(b.p).setY(hit.p.y + hit.rig.bounds.height * 0.5);
       b.p.y = hitAt.y;
-      damage(hit, b.damage, b.team === "player" ? "pistol" : "slam", b.d, b.crit, hitAt, b.crit && b.head === hit);
-      fxk().impactOn(hitAt, b.d, "enemy", b.crit);
-    } else if (playerHit) {
+      // the KO counts on the shooter's log (an enemy's round that drops another enemy: this machine's, as before)
+      damage(
+        b.shooter ?? view,
+        hit,
+        b.damage,
+        b.team === "player" ? "pistol" : "slam",
+        b.d,
+        b.crit,
+        hitAt,
+        b.crit && b.head === hit,
+      );
+      fxk(view).impactOn(hitAt, b.d, "enemy", b.crit);
+    } else if (victim) {
       b.p.addScaledVector(b.d, hitD);
       b.alive = false;
       b.dieT = 0;
-      bulletHooks.hitPlayer?.(hitAt.copy(b.p).addScaledVector(b.d, -2), b.damage, b.owner);
+      bulletHooks.hitPlayer?.(victim, hitAt.copy(b.p).addScaledVector(b.d, -2), b.damage, b.owner);
     } else if (wallD <= step) {
       b.p.addScaledVector(b.d, wallD);
       b.flown += wallD;
       b.alive = false;
       b.dieT = 0;
       const surf = surfaceAt(b.p.x + b.d.x * 0.2, b.p.z + b.d.z * 0.2);
-      fxk().impactOn(b.p, b.d, surf);
-      sfx(IMPACT_SFX[surf], Math.max(0.15, 1 - flat(b.p, G.pp) / 28));
+      fxk(view).impactOn(b.p, b.d, surf);
+      sfx(IMPACT_SFX[surf], Math.max(0.15, 1 - flat(b.p, view.pp) / 28));
       const w = wallAt(b.p.x + b.d.x * 0.3, b.p.z + b.d.z * 0.3);
       if (w && b.team === "player") hud.toast("Bullets won't break that. Try the briefcase!");
     } else {
@@ -271,7 +300,7 @@ export function updateBullets(dt: number) {
       if (b.left <= 0) {
         b.alive = false;
         b.dieT = 0;
-        groundImpact(b.p);
+        groundImpact(view, b.p);
       }
     }
   }
@@ -282,9 +311,9 @@ export function updateBullets(dt: number) {
 const FLYBY_R = 1.5,
   FLYBY_GAP = 0.1;
 let lastFlyby = -1;
-function nearMiss(b: Bullet, travel: number) {
-  const px = G.pp.x - b.p.x,
-    pz = G.pp.z - b.p.z,
+function nearMiss(hero: Player, b: Bullet, travel: number) {
+  const px = hero.pp.x - b.p.x,
+    pz = hero.pp.z - b.p.z,
     along = px * b.d.x + pz * b.d.z;
   if (along < 0 || along > travel) return;
   const side = px * b.d.z - pz * b.d.x,
@@ -296,7 +325,7 @@ function nearMiss(b: Bullet, travel: number) {
   sfxAt(
     "flyby",
     1 - (0.45 * off) / FLYBY_R,
-    acousticAt({ x: G.pp.x - Math.sign(side) * b.d.z * 6, z: G.pp.z + Math.sign(side) * b.d.x * 6 }).pan,
+    acousticAt({ x: hero.pp.x - Math.sign(side) * b.d.z * 6, z: hero.pp.z + Math.sign(side) * b.d.x * 6 }).pan,
   ); // 6 u to that side: far enough to read on screen
 }
 /** a round that runs out of range lands on the ground: the impact by what it lands in (sand, water, mud, planks, stone,
@@ -311,8 +340,8 @@ const GROUND_SFX = {
   grass: "impactDirt",
   dirt: "impactDirt",
 } as const;
-function groundImpact(p: { x: number; z: number }) {
-  const v = Math.max(0, 1 - flat(p as THREE.Vector3, G.pp) / 28);
+export function groundImpact(hero: Player, p: { x: number; z: number }) {
+  const v = Math.max(0, 1 - flat(p as THREE.Vector3, hero.pp) / 28);
   if (v < 0.05) return;
   sfx(GROUND_SFX[groundAt(p.x, p.z)], Math.max(0.15, v));
 }
@@ -355,25 +384,25 @@ export function clearBullets() {
   }
   clearFeedback();
 }
-export function swingBriefcase() {
-  const fx = Math.sin(G.aimYaw),
-    fz = Math.cos(G.aimYaw);
+export function swingBriefcase(hero: Player) {
+  const fx = Math.sin(hero.aimYaw),
+    fz = Math.cos(hero.aimYaw);
   let any = false;
   for (const e of G.enemies) {
     if (e.down) continue;
-    const d = flat(G.pp, e.p) - e.rig.bounds.radius;
+    const d = flat(hero.pp, e.p) - e.rig.bounds.radius;
     if (d > BRIEFCASE.reach) continue;
-    const a = Math.abs(angDiff(Math.atan2(e.p.x - G.pp.x, e.p.z - G.pp.z), G.aimYaw));
+    const a = Math.abs(angDiff(Math.atan2(e.p.x - hero.pp.x, e.p.z - hero.pp.z), hero.aimYaw));
     if (a > BRIEFCASE.arc / 2 && d > 0.4) continue;
-    if (!los(G.pp.x, G.pp.z, e.p.x, e.p.z)) continue;
-    damage(e, BRIEFCASE.damage, "briefcase", V(fx, fz));
+    if (!los(hero.pp.x, hero.pp.z, e.p.x, e.p.z)) continue;
+    damage(hero, e, BRIEFCASE.damage, "briefcase", V(fx, fz));
     any = true;
   }
   // breakable walls in front
   for (const r of [0.9, 1.5, 2.0]) {
-    const w = wallAt(G.pp.x + fx * r, G.pp.z + fz * r);
+    const w = wallAt(hero.pp.x + fx * r, hero.pp.z + fz * r);
     if (w) {
-      hitWall(w.id, 1, G.pp.clone().add(V(fx * r, fz * r, 1)));
+      hitWall(hero, w.id, 1, hero.pp.clone().add(V(fx * r, fz * r, 1)));
       any = true;
       break;
     }
@@ -382,10 +411,10 @@ export function swingBriefcase() {
     sfx("bonk");
     G.stage.kick.add(V(fx, fz).multiplyScalar(0.08));
   }
-  makeNoise(G.pp, BRIEFCASE.noise, "melee");
+  makeNoise(hero, hero.pp, BRIEFCASE.noise, "melee");
 }
 const wallHp = new Map<string, number>();
-export function hitWall(id: string, n: number, at: THREE.Vector3) {
+export function hitWall(hero: Player, id: string, n: number, at: THREE.Vector3) {
   const w = gate(id);
   // breakable wall sections and boarded doors are both gates in the grid
   if (!w || w.hp === undefined || w.open) return;
@@ -401,8 +430,8 @@ export function hitWall(id: string, n: number, at: THREE.Vector3) {
     sfx("thunk");
     G.stage.trauma = Math.min(1, G.stage.trauma + 0.4);
     if (w.reveals) hud.banner(w.reveals);
-    G.log.breaks.push(id);
-    makeNoise(at, 10, "smash");
+    hero.log.breaks.push(id);
+    makeNoise(hero, at, 10, "smash");
     if (w.persist && !G.save.fixtures.includes("open:" + id)) G.save.fixtures.push("open:" + id);
   } else floatText(["crack!", "CRACK!", "KRAK!"][Math.min(2, w.hp - hp - 1)] ?? "crack!", at, "#7a5a3c", 20);
 }
@@ -413,6 +442,7 @@ export function resetWalls() {
 /** apply damage to an enemy. Player-origin hits (pistol, briefcase) get a damage number, a hit marker and its sound;
  *  crit = the round was classified critical at aim time (headshot.ts); at = where it landed (for the number) */
 export function damage(
+  hero: Player,
   e: Enemy,
   n: number,
   by: "pistol" | "briefcase" | "slam" | "ram",
@@ -449,7 +479,7 @@ export function damage(
   if (by !== "pistol") burst(e.p.clone().setY(1.2), by === "briefcase" ? 10 : 5, "#fff3b0", 0.7);
   if (by === "briefcase") floatText("BONK!", e.p.clone().setY(e.rig.bounds.height + 0.8), "#e8493a", 24);
   if (e.state === "sleep" || e.state === "patrol" || e.state === "return") alertEnemy(e, true);
-  if (kill) knockOut(e, by);
+  if (kill) knockOut(hero, e, by);
 }
 /** the KO voice plays sometimes, not on every kill (Moo: "it shouldn't play after each kill, it plays sometimes"):
  *  about one KO in three, never within 4 s of the last one, and always if it has been quiet for 25 s. Cosmetic, so it
@@ -459,29 +489,29 @@ let koVoiceAt = -1e9;
 function koVoiceRoll(): boolean {
   const t = performance.now() / 1000,
     since = t - koVoiceAt;
-  if (since < KO_VOICE.gap || (since < KO_VOICE.quiet && Math.random() >= KO_VOICE.chance)) return false;
+  if (since < KO_VOICE.gap || (since < KO_VOICE.quiet && cosmeticRandom() >= KO_VOICE.chance)) return false;
   koVoiceAt = t;
   return true;
 }
-function knockOut(e: Enemy, by: string) {
+function knockOut(hero: Player, e: Enemy, by: string) {
   if (G.bot)
     recordBotCombat("kill", by === "briefcase" ? "melee" : by === "pistol" ? "pistol" : "environment", G.raidT, e.id);
   e.down = true;
   e.state = "down";
   e.downT = 0;
   e.vel.set(0, 0, 0);
-  G.log.kills[e.fauna ?? e.kind] = (G.log.kills[e.fauna ?? e.kind] ?? 0) + 1;
-  if (by === "pistol" || by === "briefcase") G.log.killsBy[by]++;
+  hero.log.kills[e.fauna ?? e.kind] = (hero.log.kills[e.fauna ?? e.kind] ?? 0) + 1;
+  if (by === "pistol" || by === "briefcase") hero.log.killsBy[by]++;
   sfx("ko");
   G.stage.kick.add(
     e.p
       .clone()
-      .sub(G.pp)
+      .sub(hero.pp)
       .setY(0)
       .normalize()
       .multiplyScalar(FEEL.killKick * 0.5),
   );
-  if (by === "briefcase") G.hitStop = FEEL.hitStopKill;
+  if (by === "briefcase") holdWorld(FEEL.hitStopKill);
   // the floater and the monkey's voice say the same thing (Moo: "the monkey spurts out cute sounds")
   const line = e.id % 4;
   floatText(
@@ -506,16 +536,14 @@ void isWall;
 void tmp;
 void ENEMY;
 // capture and test handle (tools/combatfeel.mjs): read-only queries, no game state changes
+// the tools' handle; dev/legacy-g.ts adds groundImpact, damage and critMultiplier bound to the local player
 (globalThis as unknown as { __combat: object }).__combat = {
   fireGun,
-  groundImpact,
-  damage,
   acousticAt,
   groundAt,
   surfaceAt,
   headCenter,
   aimHead,
-  critMultiplier,
   rayShot,
   throwDemo,
   ground: (x: number, z: number) => zoneAt(x, z)?.ground ?? null,

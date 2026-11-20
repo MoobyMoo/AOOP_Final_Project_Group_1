@@ -143,9 +143,9 @@ check(
 );
 const state = read("src/game/core/state.ts");
 check(
-  state.includes(`  hp: ${D.PLAYER.hp},\n  maxHp: ${D.PLAYER.hp},`),
+  state.includes(`    hp: ${D.PLAYER.hp},\n    maxHp: ${D.PLAYER.hp},`),
   "player HP",
-  `core/state.ts's starting G.hp and G.maxHp must equal PLAYER.hp (${D.PLAYER.hp})`,
+  `core/state.ts's createPlayer must start hp and maxHp at PLAYER.hp (${D.PLAYER.hp})`,
 );
 for (const file of copiesOf(/\b25 \* [A-Za-z.]*heart\b/, code, "src/game/combat/weapons.ts"))
   check(false, "heart upgrade", `${file} multiplies hearts by a literal; use HEART_HP (combat/weapons.ts)`);

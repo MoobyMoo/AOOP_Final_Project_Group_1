@@ -10,6 +10,7 @@ import { floatText, burst } from "../../fx";
 import { hud } from "../ui/hudport";
 import { BOSS, type BossBrain } from "./boss";
 import { AI_PRESETS } from "./factions";
+import { simRandom } from "../core/state";
 
 /** the boss brains by enemy (ai/boss.ts); set at raid start by ai/enemies.ts */
 export const bossBrains = new Map<Enemy, BossBrain>();
@@ -116,7 +117,7 @@ export function alertEnemy(e: Enemy, direct = false) {
             !ally.down &&
             ["patrol", "return"].includes(ally.state)
           ) {
-            sharedAlerts.set(ally, { delay: 0.45 + G.rng() * 0.35, at: (e.lastSeen ?? e.p).clone() });
+            sharedAlerts.set(ally, { delay: 0.45 + simRandom() * 0.35, at: (e.lastSeen ?? e.p).clone() });
           }
     }
   }

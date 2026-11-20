@@ -7,6 +7,7 @@ import { G } from "../core/state";
 import { asset, buildReady } from "../world/kit_build";
 import { mergePieces } from "../world/kitutil";
 import { standHeight } from "../world/terrain";
+import { cosmeticRandom } from "../core/rngs";
 
 /** the crate's middle above its foot (crate_thrown's `center` point; the cracked crate shares it) */
 const CRATE_CENTER = 0.41;
@@ -98,8 +99,8 @@ export function shatterCrate(x: number, z: number, yaw: number) {
   for (const [key, obj] of Object.entries(parts)) {
     if (!/^piece\d+$/.test(key)) continue;
     const s = FLING.spread;
-    const from = new THREE.Vector3((Math.random() - 0.5) * s, CRATE_CENTER, (Math.random() - 0.5) * s);
-    const spin = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.random() * 6, Math.random() * 6, 0));
+    const from = new THREE.Vector3((cosmeticRandom() - 0.5) * s, CRATE_CENTER, (cosmeticRandom() - 0.5) * s);
+    const spin = new THREE.Quaternion().setFromEuler(new THREE.Euler(cosmeticRandom() * 6, cosmeticRandom() * 6, 0));
     planks.push({ obj, from, to: obj.position.clone(), spin, rest: obj.quaternion.clone() });
   }
   flung.push({ planks, t: 0, time: FLING.time, hop: FLING.hop });

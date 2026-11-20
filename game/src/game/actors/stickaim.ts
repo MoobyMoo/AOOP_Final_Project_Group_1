@@ -15,6 +15,7 @@ import { G, angDiff } from "../core/state";
 import { prefs } from "../core/prefs";
 import { tuneObject } from "../core/tune";
 import type { Intent } from "../core/input";
+import type { Player } from "../core/state";
 
 const STICK = tuneObject(
   "stickAim",
@@ -56,15 +57,15 @@ function screenOf(x: number, y: number, z: number) {
   return scratch;
 }
 /** pull the target angle and reach toward the enemy nearest the stick's line */
-function assist(hx: number, hy: number, ang: number, reach: number, H: number, W: number) {
+function assist(hero: Player, hx: number, hy: number, ang: number, reach: number, H: number, W: number) {
   const cone = (STICK.assistDeg * Math.PI) / 180;
   let best = cone,
     bx = 0,
     by = 0;
   for (const e of G.enemies) {
     if (e.down || !e.active) continue;
-    const dx = e.p.x - G.pp.x,
-      dz = e.p.z - G.pp.z;
+    const dx = e.p.x - hero.pp.x,
+      dz = e.p.z - hero.pp.z;
     if (dx * dx + dz * dz > STICK.assistRange * STICK.assistRange) continue;
     const s = screenOf(e.p.x, e.p.y + 1, e.p.z);
     if (s.z > 1 || Math.abs(s.x) > 1 || Math.abs(s.y) > 1) continue;
@@ -84,18 +85,18 @@ function assist(hx: number, hy: number, ang: number, reach: number, H: number, W
 }
 
 /** turn the right stick into i.aimNdc (and leave the mouse's aim alone) */
-export function resolveStickAim(i: Intent, dt: number) {
+export function resolveStickAim(hero: Player, i: Intent, dt: number) {
   const s = i.aimStick;
   if (!s) return;
   const W = innerWidth,
     H = innerHeight;
-  const h = screenOf(G.pp.x, G.pp.y + 1, G.pp.z);
+  const h = screenOf(hero.pp.x, hero.pp.y + 1, hero.pp.z);
   const hx = (h.x * 0.5 + 0.5) * W,
     hy = (-h.y * 0.5 + 0.5) * H;
   if (!cursor.live) {
     // start where the aim already is (the mouse's last point, or the walking direction)
     cursor.live = true;
-    const a = screenOf(G.aimPoint.x, G.aimPoint.y, G.aimPoint.z);
+    const a = screenOf(hero.aimPoint.x, hero.aimPoint.y, hero.aimPoint.z);
     const ax = (a.x * 0.5 + 0.5) * W - hx,
       ay = (-a.y * 0.5 + 0.5) * H - hy;
     cursor.ang = Math.atan2(ay, ax);
@@ -108,7 +109,7 @@ export function resolveStickAim(i: Intent, dt: number) {
     cursor.idle = 0;
     cursor.tAng = Math.atan2(s.y, s.x);
     cursor.tReach = (STICK.reachMin + (far - STICK.reachMin) * s.m) * H;
-    if (prefs.stick.assist) assist(hx, hy, cursor.tAng, cursor.tReach, H, W);
+    if (prefs.stick.assist) assist(hero, hx, hy, cursor.tAng, cursor.tReach, H, W);
   } else {
     cursor.idle += dt;
     const mv = i.move;

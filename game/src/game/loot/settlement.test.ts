@@ -16,6 +16,7 @@ import { qs, accept, grantArrivals, questStatus, skipTutorial } from "../core/qu
 import { payQuest } from "../core/settlement";
 import { consumeInstance } from "../core/raid-journal";
 import { mergeStacks, insertStack, splitStack, quantity, countItems, takeUnits, unitKeys, stackLimit } from "./stacks";
+import { localPlayer } from "../core/players";
 
 let checks = 0;
 function assert(ok: unknown, message: string): asserts ok {
@@ -35,7 +36,7 @@ const { fit, unfit, GUN } = await import("../combat/gunstats");
 const { takeGun, swapSlots, switchTo, equipFound, heldRounds, drawing, DRAW_TIME } = await import("../combat/arsenal");
 const { startReload, updateReload, cancelReload } = await import("../combat/reload");
 const { GUN_DEF } = await import("../combat/gunstats");
-const g = () => G as typeof G; // read through a call so TS does not narrow to the literals just assigned
+const g = () => localPlayer(); // read through a call so TS does not narrow to the literals just assigned
 const total = (r: Rounds) => CALIBER_IDS.reduce((a, c) => a + r[c], 0);
 
 const singles = Array.from({ length: 12 }, () => own("banana"));
@@ -236,19 +237,19 @@ for (let seed = 1; seed <= 150; seed++) {
     pick = <T>(list: T[]) => list[Math.floor(random() * list.length)];
   G.save = current;
   G.scene = "raid";
-  G.alive = true;
-  G.reloadT = -1;
-  G.meleeT = -1;
-  G.rollT = -1;
-  G.useItem = null;
-  G.equipping = null;
-  G.reserve = { ...current.ammo };
-  G.loaded = [0, 0];
-  G.slot = current.guns[0] ? 0 : 1;
+  localPlayer().alive = true;
+  localPlayer().reloadT = -1;
+  localPlayer().meleeT = -1;
+  localPlayer().rollT = -1;
+  localPlayer().useItem = null;
+  localPlayer().equipping = null;
+  localPlayer().reserve = { ...current.ammo };
+  localPlayer().loaded = [0, 0];
+  localPlayer().slot = current.guns[0] ? 0 : 1;
   for (let step = 0; step < 100; step++) {
     G.save = current; // the journal hands back a fresh save each checkpoint; the arsenal reads through G.save
     const choice = Math.floor(random() * 18),
-      held = total(heldRounds());
+      held = total(heldRounds(localPlayer()));
     if (choice === 0 && pack.length < 8) {
       const inst = own(pick(["hardhat#38", "banana", "bandage", ...PARTS, ...GUN_LOOT, ...STACKS]));
       minted.push(inst);
@@ -275,20 +276,20 @@ for (let seed = 1; seed <= 150; seed++) {
       const index = pack.findIndex((inst) => !!attachmentDef(inst));
       const k = pick([0, 1] as const);
       if (index >= 0 && gunOf(G.save.guns[k]?.inst)?.slots.includes(attachmentDef(pack[index])!.slot)) {
-        const result = fit(pack.splice(index, 1)[0], k);
+        const result = fit(localPlayer(), pack.splice(index, 1)[0], k);
         if (result.ok && result.old) pack.push(result.old);
       }
     }
     if (choice === 6 && pack.length < 8) {
       const k = pick([0, 1] as const);
-      const inst = unfit(pick([...ATT_SLOTS]), k);
+      const inst = unfit(localPlayer(), pick([...ATT_SLOTS]), k);
       if (inst) pack.push(inst);
     }
     if (choice === 7) {
       const index = pack.findIndex((inst) => !!gunOf(inst));
       if (index >= 0) {
         const inst = pack[index];
-        if (equipFound(inst) >= 0) pack.splice(index, 1);
+        if (equipFound(localPlayer(), inst) >= 0) pack.splice(index, 1);
       }
     } // pickup / slot from the pack
     if (choice === 8) {
@@ -297,29 +298,30 @@ for (let seed = 1; seed <= 150; seed++) {
       if (gs && gs.inst !== G.save.boundWeapons?.kingpin) {
         const n = Object.values(gs.atts).filter(Boolean).length;
         if (pack.length + 1 + n <= 8) {
-          const out = takeGun(k)!;
+          const out = takeGun(localPlayer(), k)!;
           pack.push(out.inst, ...out.atts);
         }
       }
     }
-    if (choice === 9) swapSlots();
-    if (choice === 10) switchTo(G.slot === 0 ? 1 : 0);
+    if (choice === 9) swapSlots(localPlayer());
+    if (choice === 10) switchTo(localPlayer(), localPlayer().slot === 0 ? 1 : 0);
     if (choice === 11 && GUN.armed) {
-      if (startReload(GUN_DEF)) {
+      if (startReload(localPlayer(), GUN_DEF)) {
         if (random() < 0.3) {
-          updateReload(G.reloadTime * 0.5);
-          cancelReload();
-        } else for (let t = 0; t < 40 && G.reloadT >= 0; t++) updateReload(0.25);
+          updateReload(localPlayer(), localPlayer().reloadTime * 0.5);
+          cancelReload(localPlayer());
+        } else for (let t = 0; t < 40 && localPlayer().reloadT >= 0; t++) updateReload(localPlayer(), 0.25);
       }
     }
     // shots fired: these rounds are spent
-    if (choice === 12 && GUN.armed && G.mag > 0) G.mag -= 1 + Math.floor(random() * Math.min(G.mag, 3));
+    if (choice === 12 && GUN.armed && localPlayer().mag > 0)
+      localPlayer().mag -= 1 + Math.floor(random() * Math.min(localPlayer().mag, 3));
     if (choice === 13) {
       const index = pack.findIndex((inst) => itemDef(inst).kind === "ammo");
       if (index >= 0) {
         const inst = pack.splice(index, 1)[0],
           cal = itemType(inst) as keyof Rounds;
-        G.reserve[cal] += itemDef(inst).stack ?? 8;
+        localPlayer().reserve[cal] += itemDef(inst).stack ?? 8;
         consumed.push(inst);
       }
     }
@@ -347,7 +349,7 @@ for (let seed = 1; seed <= 150; seed++) {
     }
     if (choice !== 12 && choice !== 13 && choice !== 0)
       assert(
-        total(heldRounds()) === held,
+        total(heldRounds(localPlayer())) === held,
         `seed ${seed} step ${step}: moving guns, parts and reloading never changes the rounds held`,
       );
     for (const k of [0, 1] as const) {
@@ -364,7 +366,7 @@ for (let seed = 1; seed <= 150; seed++) {
       consumed,
       x: 4,
       z: 5,
-      ammo: heldRounds(),
+      ammo: heldRounds(localPlayer()),
       elapsed: step,
     });
     validateOwnership(current);
@@ -421,59 +423,65 @@ for (let seed = 1; seed <= 150; seed++) {
   };
   G.save = beginRaid(home, "calibers", [], home.gear);
   G.scene = "raid";
-  G.alive = true;
-  G.reloadT = -1;
-  G.meleeT = -1;
-  G.rollT = -1;
-  G.useItem = null;
-  G.equipping = null;
-  G.reserve = { ...G.save.ammo };
-  G.loaded = [0, 0];
-  G.slot = 0;
+  localPlayer().alive = true;
+  localPlayer().reloadT = -1;
+  localPlayer().meleeT = -1;
+  localPlayer().rollT = -1;
+  localPlayer().useItem = null;
+  localPlayer().equipping = null;
+  localPlayer().reserve = { ...G.save.ammo };
+  localPlayer().loaded = [0, 0];
+  localPlayer().slot = 0;
   GUN.armed = true;
-  assert(G.ammo === 5, "the Kingpin's reserve is the .45 count");
+  assert(localPlayer().ammo === 5, "the Kingpin's reserve is the .45 count");
   assert(
-    switchTo(1) && g().slot === 1 && drawing() && g().ammo === 40,
+    switchTo(localPlayer(), 1) && g().slot === 1 && drawing(localPlayer()) && g().ammo === 40,
     "drawing the carbine shows the rifle reserve, and the draw is on",
   );
-  G.drawT = DRAW_TIME;
-  assert(!drawing(), "after 0.15 s the gun is live");
-  assert(startReload(GUN_DEF), "the carbine reloads");
-  for (let t = 0; t < 20 && G.reloadT >= 0; t++) updateReload(0.25);
+  localPlayer().drawT = DRAW_TIME;
+  assert(!drawing(localPlayer()), "after 0.15 s the gun is live");
+  assert(startReload(localPlayer(), GUN_DEF), "the carbine reloads");
+  for (let t = 0; t < 20 && localPlayer().reloadT >= 0; t++) updateReload(localPlayer(), 0.25);
   assert(
-    G.loaded[1] === 30 && G.reserve.ammo_rifle === 10 && G.reserve.ammo45 === 5,
+    localPlayer().loaded[1] === 30 && localPlayer().reserve.ammo_rifle === 10 && localPlayer().reserve.ammo45 === 5,
     "reload draws only rifle rounds (caliber matching)",
   );
-  G.loaded[1] = 2;
-  assert(startReload(GUN_DEF), "a top-up starts");
-  updateReload(1);
+  localPlayer().loaded[1] = 2;
+  assert(startReload(localPlayer(), GUN_DEF), "a top-up starts");
+  updateReload(localPlayer(), 1);
   assert(
-    switchTo(0) && G.reloadT < 0 && G.loaded[1] === 2 && G.reserve.ammo_rifle === 10,
+    switchTo(localPlayer(), 0) &&
+      localPlayer().reloadT < 0 &&
+      localPlayer().loaded[1] === 2 &&
+      localPlayer().reserve.ammo_rifle === 10,
     "switching cancels a full-mag reload: nothing went in, nothing lost",
   );
   assert(
-    G.loaded[0] === 0 && G.mag === 0 && startReload(GUN_DEF),
+    localPlayer().loaded[0] === 0 && localPlayer().mag === 0 && startReload(localPlayer(), GUN_DEF),
     "each gun keeps its own magazine; the Kingpin reloads from .45",
   );
-  for (let t = 0; t < 20 && G.reloadT >= 0; t++) updateReload(0.25);
+  for (let t = 0; t < 20 && localPlayer().reloadT >= 0; t++) updateReload(localPlayer(), 0.25);
   assert(
     g().loaded[0] === 5 && g().reserve.ammo45 === 0 && g().reserve.ammo_rifle === 10,
     "five .45 rounds were all the .45 there was",
   );
-  G.meleeT = 0;
-  assert(!switchTo(1), "a swing blocks the switch (Duckov CanEditInventory)");
-  G.meleeT = -1;
+  localPlayer().meleeT = 0;
+  assert(!switchTo(localPlayer(), 1), "a swing blocks the switch (Duckov CanEditInventory)");
+  localPlayer().meleeT = -1;
   const pump = own("coconut_cracker");
-  takeGun(1);
-  assert(equipFound(pump) === 1, "a found gun takes the first empty slot");
-  assert(equipFound(own("pipe_dream")) === -1, "both full: the pickup goes to the pack");
-  switchTo(1);
-  G.drawT = 1;
-  assert(startReload(GUN_DEF), "the pump loads shell by shell");
-  updateReload(0.85);
-  const shells = G.loaded[1];
+  takeGun(localPlayer(), 1);
+  assert(equipFound(localPlayer(), pump) === 1, "a found gun takes the first empty slot");
+  assert(equipFound(localPlayer(), own("pipe_dream")) === -1, "both full: the pickup goes to the pack");
+  switchTo(localPlayer(), 1);
+  localPlayer().drawT = 1;
+  assert(startReload(localPlayer(), GUN_DEF), "the pump loads shell by shell");
+  updateReload(localPlayer(), 0.85);
+  const shells = localPlayer().loaded[1];
   assert(
-    switchTo(0) && G.loaded[1] === shells && shells === 2 && G.reserve.ammo_shell === 5,
+    switchTo(localPlayer(), 0) &&
+      localPlayer().loaded[1] === shells &&
+      shells === 2 &&
+      localPlayer().reserve.ammo_shell === 5,
     "a switch keeps the shells already inserted (single-round mode)",
   );
 }
@@ -520,16 +528,16 @@ attachmentSave.ammo = { ...noRounds(), ammo45: 19 };
 attachmentSave.guns[0]!.atts.mag = own("att_mag_ext");
 G.save = beginRaid(attachmentSave, "magazine-spill", [], attachmentSave.gear);
 G.scene = "raid";
-G.alive = true;
-G.reloadT = -1;
-G.slot = 0;
-G.reserve = noRounds();
-G.loaded = [0, 0];
-G.mag = 12;
-G.ammo = 7;
-const magazine = unfit("mag", 0);
+localPlayer().alive = true;
+localPlayer().reloadT = -1;
+localPlayer().slot = 0;
+localPlayer().reserve = noRounds();
+localPlayer().loaded = [0, 0];
+localPlayer().mag = 12;
+localPlayer().ammo = 7;
+const magazine = unfit(localPlayer(), "mag", 0);
 assert(
-  G.mag === 8 && G.ammo === 11 && magazine === attachmentSave.guns[0]!.atts.mag,
+  localPlayer().mag === 8 && localPlayer().ammo === 11 && magazine === attachmentSave.guns[0]!.atts.mag,
   "smaller magazine returns four loaded rounds without changing the attachment id",
 );
 G.save.guns[0]!.atts.mag = magazine;
@@ -647,8 +655,8 @@ try {
 assert(missingRejected, "a transfer that silently deletes an owned instance is rejected");
 G.save = safe;
 G.scene = "raid";
-G.alive = true;
-G.pack = [];
+localPlayer().alive = true;
+localPlayer().pack = [];
 const session = createSearch(["banana", "banana"]);
 advanceSearch(session, 10);
 const target = { session, items: session.slots.map((slot) => slot.item), opened: false } as (typeof G.crates)[number];
@@ -659,15 +667,15 @@ bindLootApi({
   end: () => {},
   current: () => target,
   nearest: () => target,
-  fits: () => G.pack.length < capacity,
+  fits: () => localPlayer().pack.length < capacity,
   give: (inst) => {
-    if (G.pack.length >= capacity) return false;
-    G.pack.push(inst);
+    if (localPlayer().pack.length >= capacity) return false;
+    localPlayer().pack.push(inst);
     return true;
   },
   transfer: (inst) => {
-    if (G.pack.length >= capacity) return { moved: null, rest: inst };
-    G.pack.push(inst);
+    if (localPlayer().pack.length >= capacity) return { moved: null, rest: inst };
+    localPlayer().pack.push(inst);
     return { moved: inst, rest: null };
   },
   take,
@@ -677,15 +685,15 @@ assert(lootHook.take(target, 0) === null && !session.slots[0].taken, "full capac
 capacity = 8;
 const transfer = lootHook.take(target, 0);
 assert(
-  transfer === G.pack[0] && !target.items!.includes(transfer!),
+  transfer === localPlayer().pack[0] && !target.items!.includes(transfer!),
   "loot hook moves the exact instance out of its source",
 );
-G.alive = false;
+localPlayer().alive = false;
 assert(
   lootHook.take(target, 1) === null && !session.slots[1].taken,
   "an open loot target cannot transfer after settlement freezes input",
 );
-G.alive = true;
+localPlayer().alive = true;
 const stable = storage.getItem("bv_g1");
 const invalid = structuredClone(recovered);
 invalid.locker.push(invalid.gear.head!);

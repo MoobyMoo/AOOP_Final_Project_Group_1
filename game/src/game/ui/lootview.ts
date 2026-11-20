@@ -22,7 +22,7 @@ import { itemType } from "../loot/instances";
 import { quantity } from "../loot/stacks";
 import { sfx } from "../core/audio";
 import { sting } from "../core/music";
-import { carriedWeight } from "../actors/player";
+import { carriedWeight } from "../actors/carry";
 import { glyphs } from "../core/bindings";
 import type { PadNav } from "../core/input";
 import { iconHtml } from "./itemicon";
@@ -44,6 +44,7 @@ import {
 import { hotbarHtml, hotbarKey, leftHtml, refreshPlan, themHtml } from "./loot-html";
 import { cardHtml, cardKey } from "./loot-card";
 import "./loot6.css";
+import { localPlayer } from "../core/players";
 
 export type { LootTarget } from "./loot-state";
 export { lootHooks } from "./loot-state";
@@ -65,17 +66,18 @@ export const lootSwallowsInteract = () => (!!L.root && !!L.target) || performanc
 
 // ---------------------------------------------------------------- render (only on change)
 function sigs() {
-  const g = home() ? G.save.gear : G.gear,
-    q = G.equipping;
+  const me = localPlayer();
+  const g = home() ? G.save.gear : me.gear,
+    q = me.equipping;
   const mark = (L.sel ? key(L.sel) : "") + "/" + (L.moving ? key(L.moving) : "");
   const left = [
-    home() ? G.save.money : G.pack.join(","),
+    home() ? G.save.money : me.pack.join(","),
     Object.values(g ?? {}).join(","),
     JSON.stringify(G.save.guns),
     q ? q.slot : "",
-    G.slot,
-    G.packSlots,
-    home() ? 0 : carriedWeight().toFixed(1),
+    me.slot,
+    me.packSlots,
+    home() ? 0 : carriedWeight(me).toFixed(1),
     mark,
   ].join("|");
   const them = L.target
@@ -209,10 +211,11 @@ export function toggleInventory(open = !L.root) {
 
 /** per frame while open (hud.update in the raid): search reveal, the ring, range, external changes */
 export function updateLoot(dt: number) {
+  const me = localPlayer();
   const root = L.root;
   if (!root) return;
   if (L.target?.near && !L.target.near()) return closeLoot();
-  if (G.scene === "raid" && !G.alive) return closeLoot();
+  if (G.scene === "raid" && !me.alive) return closeLoot();
   const s = L.target?.search;
   if (s && s.elapsed < s.duration) {
     const fresh = advanceSearch(s, dt);
@@ -225,7 +228,7 @@ export function updateLoot(dt: number) {
     if (!fresh.length) ringProgress(root, s);
   }
   render();
-  const q = G.equipping;
+  const q = me.equipping;
   if (q) root.querySelector<HTMLElement>(".c6.busy")?.style.setProperty("--k", (q.t / q.time).toFixed(3));
   if (L.msgT > 0) {
     L.msgT -= dt;

@@ -36,6 +36,7 @@ import { buildShell, sconce, vaultModel, vaultModelSplit, SCONCES_N, SCONCES_E }
 import { radioDeskModel, armchairModel, shelvesModel, marketBoardModel } from "../story/props";
 import { lineModel, fenceProps } from "./factory-models";
 import { isLine } from "./factory";
+import { localPlayer } from "../core/players";
 
 // ---------------------------------------------------------------- models
 /** facility id -> vault kit asset (the "blueprints" starter is fac_blueprint; the rest are fac_<id>) */
@@ -429,8 +430,9 @@ function uidAt(x: number, z: number) {
 }
 
 export function stepBuild(dt: number) {
+  const me = localPlayer();
   if (!host || mode === "off") return;
-  const i = G.intent;
+  const i = me.intent;
   // camera: WASD pans over the floor (Duckov BuilderView camera speed 10)
   const mv = new THREE.Vector3(i.move.x, 0, i.move.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), G.stage.cam.yaw);
   camFocus.addScaledVector(mv, dt * 10);

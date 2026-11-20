@@ -65,6 +65,8 @@ export type BossBrain = {
 };
 export type BossView = {
   hp: number;
+  /** his max HP as spawned (co-op prep: a scaled boss phases on his own max, not BOSS.hp); unset = BOSS.hp */
+  maxHp?: number;
   position: BossPoint;
   target: BossPoint;
   visible: boolean;
@@ -138,10 +140,10 @@ export function isBoss(enemy: { tag?: string }): boolean {
 }
 /** a point inside his yard (BOSS.yard u from home) */
 export const bossInYard = (brain: BossBrain, p: BossPoint) => distance(p, brain.home) <= BOSS.yard;
-/** the phase his HP puts him in */
-export function phaseFor(hp: number): BossPhase {
-  if (hp <= BOSS.hp * BOSS.phaseAt[1]) return 3;
-  return hp <= BOSS.hp * BOSS.phaseAt[0] ? 2 : 1;
+/** the phase his HP puts him in, out of his max (BOSS.hp unless he spawned with another) */
+export function phaseFor(hp: number, maxHp: number = BOSS.hp): BossPhase {
+  if (hp <= maxHp * BOSS.phaseAt[1]) return 3;
+  return hp <= maxHp * BOSS.phaseAt[0] ? 2 : 1;
 }
 /** wind-up length of an attack in a phase (the charge's is its aim plus its lock) */
 export function windupTime(attack: BossAttack, phase: BossPhase, combo = false): number {
@@ -157,7 +159,7 @@ export const bossTelegraphing = (brain: BossBrain) => brain.state === "windup" |
 /** Duckov's armour rule 2/(A - pen + 2) (BALANCE_RANGES) */
 const plateFactor = (armor: number, pen = 0) => 2 / (Math.max(0, armor - pen) + 2);
 
-type Hittable = { tag?: string; state?: string; face?: number; hp?: number };
+type Hittable = { tag?: string; state?: string; face?: number; hp?: number; max?: number };
 type ShotDir = { x: number; z: number };
 /** a body shot from -dir lands inside his front arc (where the plates are) */
 function frontHit(enemy: Hittable, dir?: ShotDir): boolean {
@@ -197,7 +199,7 @@ export function bossDamage(
   if (kind === "front") brain.plated++;
   if (bossGuarded(brain)) n *= BOSS.guarded;
   if (enemy.hp !== undefined && brain.phase < 3) {
-    const mark = BOSS.hp * BOSS.phaseAt[brain.phase - 1];
+    const mark = (enemy.max ?? BOSS.hp) * BOSS.phaseAt[brain.phase - 1];
     n = Math.max(0.0001, Math.min(n, enemy.hp - mark));
   }
   brain.stats.dealt[kind] += n;

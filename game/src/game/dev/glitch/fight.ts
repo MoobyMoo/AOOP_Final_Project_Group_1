@@ -2,6 +2,7 @@
 import { G } from "../../core/state";
 import { playerGap } from "../../ai/enemies";
 import { out, add, r2 } from "./core";
+import { localPlayer } from "../../core/players";
 
 // ---------------------------------------------------------------- 8. characters inside characters (a scripted fight)
 /** tools/glitchcheck.mjs drives a fight with real keys (the hero walks into the foreman and his escorts); this samples
@@ -13,6 +14,7 @@ const fightProbe = {
   frames: 0,
 };
 export function fightStart() {
+  const me = localPlayer();
   fightProbe.on = true;
   fightProbe.worst.clear();
   fightProbe.frames = 0;
@@ -28,12 +30,12 @@ export function fightStart() {
       const a = live[i],
         ra = a.rig.bounds.radius * 0.8,
         name = (e: typeof a) => e.tag ?? e.fauna ?? e.kind;
-      if (G.alive && !G.zipping && !(a.kind === "sleeper" && a.state === "charge"))
+      if (me.alive && !me.zipping && !(a.kind === "sleeper" && a.state === "charge"))
         keep(
           `player|${name(a)}`,
-          playerGap(a) - Math.hypot(a.p.x - G.pp.x, a.p.z - G.pp.z),
-          G.pp.x,
-          G.pp.z,
+          playerGap(a) - Math.hypot(a.p.x - me.pp.x, a.p.z - me.pp.z),
+          me.pp.x,
+          me.pp.z,
           `the hero is drawn inside ${name(a)}`,
         );
       for (let j = i + 1; j < live.length; j++) {
