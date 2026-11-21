@@ -87,6 +87,7 @@ browser.newPage = async (options) => {
         origin: performance.timeOrigin,
         journey: window.__journey,
         profile: window.__prof,
+        navProf: window.__navProf,
         resources: window.__resourceFrames,
       }));
       await trace.send("Tracing.end");

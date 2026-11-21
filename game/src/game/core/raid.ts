@@ -60,6 +60,7 @@ import { bindWorldGfx } from "../render/gfxworld";
 import { setRaidMap, type MapId } from "../ai/encounters";
 import { localPlayer } from "./players";
 import { resetRaidCamera } from "./raid-render";
+import { NAV_PROF, navProfReset, navProfStep } from "../world/nav-prof";
 
 const QS = new URLSearchParams(location.search);
 /** ?seed= is the world seed: map scatter, crate sockets and patrol set all derive from it (the bot has ?botseed=) */
@@ -259,6 +260,7 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
     entry.title ?? (DEMO ? "Exile Beach" : "Banana Grove"),
     G.save.raids === 0 ? "find loot, bonk bandits, get home with it" : `raid ${G.save.raids + 1}`,
   );
+  if (NAV_PROF) navProfReset();
   checkpointInventory(true);
 }
 /** One participant leaves the raid (extracted or bonked): their pack and gear settle into their profile's save, they
@@ -329,6 +331,7 @@ export function stepRaid(dt: number) {
   storyStep(dt);
   recordTrail();
   checkpointInventory();
+  if (NAV_PROF) navProfStep(G.raidT);
   if (!me.alive && me.hp <= 0) {
     me.bonkT += dt;
     if (me.bonkT > 1.8 && me.bonkT - dt <= 1.8) finish("bonked", 0);

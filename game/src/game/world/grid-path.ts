@@ -2,6 +2,7 @@
 // test. Split from world/grid.ts (code-health C).
 import { UNDER_X } from "./map/outline";
 import { DC, DR, GH, GW, ci, cx, cz, navState, passable, walkable } from "./grid-core";
+import { NAV_PROF, navProfPath } from "./nav-prof";
 
 export const cornerBlock = new Uint8Array((GW + 1) * (GH + 1));
 export const isUnder = (x: number) => x > UNDER_X;
@@ -64,11 +65,20 @@ export function path(
   maxNodes = 60000,
   allow?: (x: number, z: number) => boolean,
 ): { x: number; z: number }[] {
-  if (isUnder(fx) !== isUnder(tx)) return [];
+  const t0 = NAV_PROF ? performance.now() : 0;
+  let blockedGoal = false;
+  if (isUnder(fx) !== isUnder(tx)) {
+    if (NAV_PROF) navProfPath(0, performance.now() - t0, false, true, false);
+    return [];
+  }
   let g = ci(tx, tz);
   const s = ci(fx, fz);
-  if (s < 0 || g < 0) return [];
+  if (s < 0 || g < 0) {
+    if (NAV_PROF) navProfPath(0, performance.now() - t0, false, true, false);
+    return [];
+  }
   if (!passable(g)) {
+    blockedGoal = true;
     // a blocked goal (a crate, a tree): aim for the nearest open cell within 3 u
     let best = -1,
       bd = 1e9;
@@ -85,7 +95,10 @@ export function path(
           best = r * GW + c;
         }
       }
-    if (best < 0) return [];
+    if (best < 0) {
+      if (NAV_PROF) navProfPath(0, performance.now() - t0, blockedGoal, true, false);
+      return [];
+    }
     g = best;
   }
   navState.gen++;
@@ -140,7 +153,10 @@ export function path(
       }
     }
   }
-  if (!found) return [];
+  if (!found) {
+    if (NAV_PROF) navProfPath(n, performance.now() - t0, blockedGoal, true, n >= maxNodes);
+    return [];
+  }
   const out: { x: number; z: number }[] = [];
   for (let k = g; k !== s && k >= 0; k = came[k]) out.push({ x: cx(k % GW), z: cz((k / GW) | 0) });
   out.reverse();
@@ -153,6 +169,7 @@ export function path(
       a = out[k];
     }
   }
+  if (NAV_PROF) navProfPath(n, performance.now() - t0, blockedGoal, false, false);
   return simp;
 }
 /** true if a straight walk from a to b stays on open nav cells and clear of every collider */
