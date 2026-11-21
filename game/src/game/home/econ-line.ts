@@ -70,7 +70,7 @@ export function linePanelHtml(id: LineId) {
         `</b><small>bananas</small></span>`
       : "") +
     (def.rounds
-      ? `<span class="lchip"><span class="emo">🔸</span><b class="num">×` +
+      ? `<span class="lchip">${iconHtml("ammo_rifle", 30)}<b class="num">×` +
         `${def.rounds.n}` +
         `</b><small>rifle rounds</small></span>`
       : "");
@@ -86,7 +86,7 @@ export function linePanelHtml(id: LineId) {
     <h4>Output tray <span class="q3-dim num">${batches} of ${cap} batches</span></h4>
     ${
       tray
-        ? `<div class="ltray">${[...groups].map(([t, n]) => `<span class="lchip" style="--rar:var(--rar-${itemDef(t).rarity})">${iconHtml(t, 30)}<b class="num">×${n}</b></span>`).join("")}${st.cash ? `<span class="lchip cash"><span class="emo">🍌</span><b class="num">${st.cash}</b></span>` : ""}${st.rounds ? `<span class="lchip"><span class="emo">🔸</span><b class="num">×${st.rounds}</b></span>` : ""}</div>
+        ? `<div class="ltray">${[...groups].map(([t, n]) => `<span class="lchip" style="--rar:var(--rar-${itemDef(t).rarity})">${iconHtml(t, 30)}<b class="num">×${n}</b></span>`).join("")}${st.cash ? `<span class="lchip cash"><span class="emo">🍌</span><b class="num">${st.cash}</b></span>` : ""}${st.rounds ? `<span class="lchip">${iconHtml("ammo_rifle", 30)}<b class="num">×${st.rounds}</b></span>` : ""}</div>
       <div class="actions"><button data-econ="line:collect:${id}">Collect the tray</button></div>`
         : `<p class="dim lnote">Empty. Finish a raid with ${esc(r.in)} in your stash.</p>`
     }

@@ -1,13 +1,12 @@
-"""Stage the Factions v0.2 pieces as icon models for render.py: the Rum Runners' gear, the Zapper, and the three
-things you open (the treasure chest, the alien pod, Prototype R-1).
+"""Stage the Factions v0.2 pieces as icon models for render.py: the Rum Runners' gear and the three things you open
+(the treasure chest, the alien pod, Prototype R-1). The Zapper's icon is staged with the other guns (icon_guns.py).
 
   blender -b --factory-startup --python-exit-code 1 --python tools/items/icon_factions.py
   blender -b spikes/items/faction_icons.blend --python-exit-code 1 --python tools/items/render.py
-  python3 tools/items/compose.py --only tricorn,pirate_bandana,pirate_coat,cutlass,zapper,cont_treasure,cont_alien_pod,npc_robot_r1
+  python3 tools/items/compose.py --only tricorn,pirate_bandana,pirate_coat,cutlass,cont_treasure,cont_alien_pod,npc_robot_r1
 
-Needs tools/blender/build/wearables.blend (build_wearables.py), tools/blender/build/blend/factions.blend (build.py
---group factions) and public/models/guns/zapper.glb (build_guns.py). Every icon shows the mesh that ships: the gear as
-the monkey wears it, the gun with its cell in, the containers shut. The cutlass is turned out of its hand-socket pose
+Needs tools/blender/build/wearables.blend (build_wearables.py) and tools/blender/build/blend/factions.blend (build.py
+--group factions). Every icon shows the mesh that ships: the gear as the monkey wears it, the containers shut. The cutlass is turned out of its hand-socket pose
 to lie in profile, point up.
 """
 import json
@@ -26,7 +25,6 @@ GEAR = {"tricorn": ("Rum Runner's Tricorn", "wearable", (-8, 0, 14), 0.9), "pira
         "pirate_coat": ("Rum Runner's Coat", "wearable", (0, 0, 10), 0.88), "cutlass": ("Rum Runner's Cutlass", "weapon", (0, -42, 35), 0.94)}
 KIT = {"cont_treasure": ("Treasure Chest", "container", (0, 0, 0), 0.88), "cont_alien_pod": ("Alien Pod", "container", (0, 0, 0), 0.86),
        "npc_robot_r1": ("Prototype R-1", "container", (0, 0, 0), 0.92)}
-GUN = {"zapper": ("The Zapper", "weapon", (0, 0, 35 - math.degrees(math.atan2(-1, 0))), 0.94)}
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -87,16 +85,6 @@ for ident, root in roots.items():
         tag(join([c for c in root.children_recursive if c.type == "MESH"]), ident, KIT[ident])
     for n in names:
         bpy.data.objects.remove(bpy.data.objects[n], do_unlink=True)
-
-# ---- the Zapper, as it ships
-before = set(scene.objects)
-bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, "public", "models", "guns", "zapper.glb"))
-new = [o for o in scene.objects if o not in before]
-empties = [o.name for o in new if o.type != "MESH"]
-gun = join([o for o in new if o.type == "MESH"])
-for name in empties:
-    bpy.data.objects.remove(bpy.data.objects[name], do_unlink=True)
-tag(gun, "zapper", GUN["zapper"])
 
 os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "faction_icons.blend"))

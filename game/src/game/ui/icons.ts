@@ -1,6 +1,8 @@
 // Rendered 3D item icons: public/icons/<id>.png, one 256 x 256 transparent PNG per icon (G1.5 row 08, the icon spec
 // in POLISH_FINDINGS 6: same camera for every icon, 30 degrees down and 35 degrees off the front, soft key light,
 // only the object in the frame). Shown in 90 px inventory cells at 1080p, so 256 px covers 2x displays too.
+// The guns and the ammo are icons v2 (research/look/icons_v2/NOTES.md): a gun lies along the cell's diagonal at a
+// size set by its length, and both have a pale edge.
 // Built from the Blender models in tools/items/; the ids are the short loot ids (ui/itemicon.ts maps the table ids
 // to them), the wearable ids in actors/wearables.ts, and the typed containers (kit_build.ts container(type)).
 // tools/items/compose.py fails if this list and the rendered set drift apart.
@@ -22,6 +24,11 @@ const ICON_IDS: string[] = [
   "bandage",
   "firstaid",
   "ammo",
+  // the other calibers, by caliber id (tools/items/models_ammo.py); the one above is the .45 box
+  "ammo_rifle",
+  "ammo_shell",
+  "ammo_sniper",
+  "ammo_plasma",
   "key",
   "extmag",
   "radio_key",
@@ -82,6 +89,7 @@ const ICON_IDS: string[] = [
   "bean_counter",
   "long_ledger",
   "hostile_takeover",
+  "zapper",
   // Kingpin attachments, by their node id in attachments.glb (tools/items/icon_attachments.py stages that GLB)
   "att_sight_holo",
   "att_sight_2x",
@@ -103,12 +111,11 @@ const ICON_IDS: string[] = [
   "cont_trash",
   "cont_sack",
   "cont_jacket",
-  // Factions v0.2 (tools/items/icon_factions.py): the Rum Runners' gear, the Zapper, and the three things you open
+  // Factions v0.2 (tools/items/icon_factions.py): the Rum Runners' gear and the three things you open
   "tricorn",
   "pirate_bandana",
   "pirate_coat",
   "cutlass",
-  "zapper",
   "cont_treasure",
   "cont_alien_pod",
   "npc_robot_r1",
