@@ -74,7 +74,7 @@ function cellHtml(inst: string | undefined, k: string, o: { pouch?: boolean; cou
   const plan = planShort[itemType(inst)] ? `<span class="plan" aria-label="Needed for your plan">🔧</span>` : "";
   const count = units > 1 ? `<span class="ct num">${units}</span>` : "";
   return (
-    `<button class="${cls}" style="--rar:var(--rar-${d.rarity})" data-src="${k}" aria-label="${esc(d.name)}">` +
+    `<button class="${cls}" style="--rar:var(--rar-${d.rarity})" data-rar="${d.rarity}" data-src="${k}" aria-label="${esc(d.name)}">` +
     `<i class="rar"></i>${iconHtml(inst, 58)}${lock}${plan}${count}${durHtml(inst)}` +
     `<span class="band">${esc(shortName(inst))}</span></button>`
   );
@@ -102,7 +102,7 @@ function eqHtml(src: string, label: string) {
   const busy = z === "slot" && me.equipping?.slot === s ? " busy" : "";
   const kept = (z === "gun" && isKingpin(inst)) || (inst && equipDef(inst)?.bound) ? " kept" : "";
   const cls = `c6 eq${inst || z === "fixed" ? "" : " none"}${isSel(src) ? " sel" : ""}${busy}${kept}`;
-  const rar = d ? ` style="--rar:var(--rar-${d.rarity})"` : "";
+  const rar = d ? ` style="--rar:var(--rar-${d.rarity})" data-rar="${d.rarity}"` : "";
   const aria = z === "fixed" ? "Briefcase" : inst ? d!.name : label;
   const body =
     `${d ? `<i class="rar"></i>` : ""}${inst ? iconHtml(inst, 58) : art}${extra}${inst ? durHtml(inst) : ""}` +
@@ -186,7 +186,9 @@ export function hotbarHtml() {
     const body = item
       ? `${iconHtml(item, 50)}<span class="ct num">${n}</span><span class="band">` + `${esc(shortName(item))}</span>`
       : "";
-    return `<div class="hb"><div class="c6 hot${item && !n ? " none" : ""}">${body}</div>${cap(id)}</div>`;
+    const r = item ? itemDef(item).rarity : null;
+    const rar = r ? ` style="--rar:var(--rar-${r})" data-rar="${r}"` : "";
+    return `<div class="hb"><div class="c6 hot${item && !n ? " none" : ""}"${rar}>${body}</div>${cap(id)}</div>`;
   }).join("");
   return `<div class="lv-hot v6-panel">${cells}</div>`;
 }

@@ -95,7 +95,27 @@
   scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
 }
 
-/* a cell: the visible rounded square inset 4, a dark name band, the rarity as a thin bar along the top */
+/* a cell: the visible rounded square inset 4 and a dark name band. Quality (Moo 2026-11-21, after Duckov's
+   ItemLevelAndSearchSoundMod, research/duckov-re/MODS_FINDINGS.md 3.5): Standard and up fill the whole square with
+   their colour, darker at the top so the icon stays readable, brighter towards the name band. Scrap and Petty stay
+   plain with the thin bar along the top, the way Duckov leaves white items uncoloured. Unsearched cells (.unk) carry
+   no data-rar, so the colour only shows once the item is revealed. */
+.c6[data-rar]:not([data-rar="junk"], [data-rar="common"]) {
+  --fill: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--rar) 24%, var(--v6-cell)) 0%,
+    color-mix(in srgb, var(--rar) 52%, var(--v6-cell)) 100%
+  );
+  --fill-hover: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--rar) 34%, #3f4e51) 0%,
+    color-mix(in srgb, var(--rar) 64%, #3f4e51) 100%
+  );
+  --line: color-mix(in srgb, var(--rar) 80%, transparent);
+}
+.c6[data-rar]:not([data-rar="junk"], [data-rar="common"]) .rar {
+  display: none;
+}
 .c6 {
   position: relative;
   width: 90px;
@@ -114,8 +134,8 @@
   position: absolute;
   inset: 4px;
   border-radius: 10px;
-  background: var(--v6-cell);
-  box-shadow: inset 0 0 0 1.5px var(--v6-cell-line);
+  background: var(--fill, var(--v6-cell));
+  box-shadow: inset 0 0 0 1.5px var(--line, var(--v6-cell-line));
 }
 .c6 .ico {
   position: absolute;
@@ -289,7 +309,7 @@
   stroke-linecap: round;
 }
 .c6:not(.empty):not(.unk):hover::before {
-  background: #3f4e51;
+  background: var(--fill-hover, #3f4e51);
 }
 .c6.sel::before {
   box-shadow:

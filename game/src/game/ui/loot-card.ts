@@ -233,7 +233,7 @@ function partsHtml(k: 0 | 1, src: Src) {
     const art = id ? `<i class="rar"></i>${iconHtml(id, 40)}` : "";
     return (
       `<div class="pc"><button class="c6 part${id ? "" : " none"}${sel}${lift}"${
-        a ? ` style="--rar:var(--rar-` + `${a.rarity})"` : ""
+        a ? ` style="--rar:var(--rar-${a.rarity})" data-rar="${a.rarity}"` : ""
       } data-src="${sk}" aria-label="${esc(a ? a.name : SLOT_LABEL[slot])}">${art}</button>` +
       `<span class="lab">${SLOT_LABEL[slot]}</span></div>`
     );
