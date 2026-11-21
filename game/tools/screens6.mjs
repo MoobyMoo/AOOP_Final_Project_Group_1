@@ -299,6 +299,8 @@ const PARTS = {
   express: [".st6"],
   confirm: [".st6"],
   build: [".bld3-cat", ".bld3-hud", ".bld3-keys", ".home-chips"],
+  face: [".creator .cats", ".creator .cbody", ".creator .go", ".creator .c-stage"],
+  suit: [".creator .cats", ".creator .cbody", ".creator .go", ".creator .c-stage"],
 };
 const LAYOUT = (sels) => {
   const rs = sels.map((s) => [s, document.querySelector(s)?.getBoundingClientRect()]).filter(([, r]) => r && r.width);

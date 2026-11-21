@@ -342,7 +342,8 @@ export type Settlement = {
 };
 
 // ---------------------------------------------------------------- core/save.ts (Codex Sol)
-// v2 adds per-participant settlement keys (SettlementKey); v0/v1 saves migrate in place with nothing lost.
+// v2 adds per-participant settlement keys (SettlementKey), v3 the creator's kit (look.x.kit, actors/kit.ts); v0-v2
+// saves migrate in place with nothing lost.
 export type SaveV1 = {
   survival: import("./core/survival").SurvivalState;
   activeRaid?: RaidCheckpoint;
@@ -350,7 +351,7 @@ export type SaveV1 = {
   delivery?: string[];
   deployReceipt?: { id: string; paid: number };
   boundWeapons?: { kingpin: string; briefcase: string };
-  v: 2;
+  v: 3;
   createdAt: string;
   raids: number;
   money: number;

@@ -71,6 +71,7 @@ import { initPlayer } from "./actors/player";
 import { initVaultStory } from "./story/vault";
 import { initBaseBuild } from "./home/basebuild";
 import { initBuildPad } from "./home/build-pad";
+import { initCreatorPad } from "./ui/creator-pad";
 import { installGameHandle } from "./dev/game-handle"; // last, so every module main.ts imports itself keeps its load slot
 
 const QS = new URLSearchParams(location.search);
@@ -97,6 +98,7 @@ initVaultStory();
 initEconClicks();
 initBaseBuild();
 initBuildPad();
+initCreatorPad();
 initBunkerKeys();
 initTick();
 G.stage = new Stage(document.getElementById("game") as HTMLCanvasElement);

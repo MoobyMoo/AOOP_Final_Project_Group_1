@@ -22,6 +22,7 @@ import "./ui/map.css";
 import "./home/econ.css";
 import "./home/station6.css";
 import "./home/vault6.css";
+import "./ui/creator6.css";
 import "./ui/payout6.css";
 import "@fontsource/lilita-one";
 import "@fontsource/nunito/700.css";

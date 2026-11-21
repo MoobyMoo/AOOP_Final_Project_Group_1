@@ -6,7 +6,7 @@ import type { MonkeyLook, Gear, WearSlot } from "../contracts";
 import { setRegion, shade, regionDefault, STATIC_PALETTE, REGIONS, type Region } from "./charmat";
 import { instWearable, wearable, hasWearable, baseId, instDur, WEAR_ZONES } from "./wearables";
 import { DEFAULT_LOOK, lookExt, type MonkeyEnemySpec } from "./look";
-import { EQUIP } from "../loot/equipment";
+import { kitMesh, kitOf, kitTint } from "./kit";
 import { Model, armorPart, clamp } from "./rig-load";
 import type { CharRig, GearMats } from "./rig-char";
 
@@ -43,6 +43,9 @@ function dull(pal: Float32Array, i: number) {
   pal[o + 1] = (pal[o + 1] * 0.4 + l * 0.6) * 0.5;
   pal[o + 2] = (pal[o + 2] * 0.4 + l * 0.6) * 0.5;
 }
+/** the torso under a jacket: the vest shows shirt sleeves, the tux has its own tailored torso (Astra's creator
+ *  looks) */
+const torsoOf = (jacket: string) => (jacket === "vest" ? "torso_vest" : jacket === "tux" ? "torso_tux" : "torso_suit");
 /** how far a pack moves out when body armour is worn under it (fractions added to the back socket's x / z scale) */
 const ARMOR_FIT = { x: 0.1, z: 0.09 };
 
@@ -80,33 +83,48 @@ export class MonkeyWear {
     private host: WearHost,
     readonly spec: MonkeyEnemySpec | null,
   ) {}
-  /** head, face, back and ears pieces are rigid meshes on sockets; body armour is skinned into the mesh (refresh) */
-  private attach(slot: WearSlot, inst: string | null) {
-    this.gearObj[slot]?.removeFromParent();
-    this.gearObj[slot] = null;
-    const id = baseId(inst);
-    if (!id || slot === "body") return;
-    // headsets: the band goes over the bare head, or round the back of it ("<id>_nb") when a hat is in the way
-    const mesh = slot === "ears" && this.gear.head && hasWearable(id + "_nb") ? id + "_nb" : id;
-    const o = instWearable(mesh, this.host.matsFor(slot));
-    o.name = id;
-    this.host.sockets[slot].add(o);
-    this.gearObj[slot] = o;
+  /** the mesh drawn in a slot: your bound piece in your kit's style (actors/kit.ts; null = None), anything else as
+   *  itself. Headsets go round the back of the head ("<id>_nb") when a hat is drawn */
+  private meshFor(slot: WearSlot): string | null {
+    const id = baseId(this.gear[slot]);
+    if (!id || slot === "body") return null;
+    const mesh = kitMesh(this.spec ? null : kitOf(lookExt(this.look)), slot, id);
+    if (slot === "ears" && mesh && this.meshFor("head") && hasWearable(mesh + "_nb")) return mesh + "_nb";
+    return mesh;
+  }
+  /** head, face, back and ears pieces are rigid meshes on sockets; body armour is skinned into the mesh (refresh).
+   *  Puts on, swaps or takes off each socket piece whose drawn mesh changed (the gear, or the creator's kit) */
+  private dress() {
+    for (const slot of SLOTS) {
+      if (slot === "body") continue;
+      const mesh = this.meshFor(slot),
+        cur = this.gearObj[slot];
+      if ((cur ? cur.userData.mesh : null) === mesh) continue;
+      cur?.removeFromParent();
+      this.gearObj[slot] = null;
+      if (!mesh) continue;
+      const o = instWearable(mesh, this.host.matsFor(slot));
+      o.name = baseId(this.gear[slot])!;
+      o.userData.mesh = mesh;
+      this.host.sockets[slot].add(o);
+      this.gearObj[slot] = o;
+    }
   }
   /** gear colours. Socket pieces have a palette copy per slot; body armour uses the non-body regions of the rig's own
-   *  palette. The creator's tints (LookExt.gear[slot].main / .accent) recolour a piece's zones only when the piece is
-   *  one of the player's own bound pieces (EQUIP[id].bound: bowler, shades, satchel); found gear keeps the colours it
-   *  was made with. A broken piece (durability 0) goes dull and dark. */
+   *  palette. The creator's colours (your kit: actors/kit.ts) recolour a piece's zones only when it is one of your own
+   *  bound pieces (the bowler, the shades, the satchel), in whatever style it draws as; found gear keeps the colours
+   *  it was made with. A broken piece (durability 0) goes dull and dark. */
   private gearColors() {
-    const g = lookExt(this.look).gear;
+    const kit = this.spec ? null : kitOf(lookExt(this.look));
     for (const slot of SLOTS) {
       const inst = this.gear[slot],
         id = baseId(inst),
         body = slot === "body";
       if (!id && !body) continue;
-      const pal = body ? this.host.pal : this.host.matsFor(slot).pal,
-        z = id ? WEAR_ZONES[id] : undefined,
-        c = !this.spec && id && EQUIP[id]?.bound ? g?.[slot] : undefined;
+      const mesh = body ? id : ((this.gearObj[slot]?.userData.mesh as string | undefined) ?? id),
+        pal = body ? this.host.pal : this.host.matsFor(slot).pal,
+        z = mesh ? WEAR_ZONES[mesh] : undefined,
+        c = kitTint(kit, slot, id);
       if (body)
         for (const i of ARMOR_REGS) {
           pal[i * 3] = STATIC_PALETTE[i * 3];
@@ -142,7 +160,7 @@ export class MonkeyWear {
     }
     const parts = [
       "head",
-      this.spec ? "torso_" + this.spec.torso : jacket === "vest" ? "torso_vest" : "torso_suit",
+      this.spec ? "torso_" + this.spec.torso : torsoOf(jacket),
       "hands",
       "tail",
       "feet_" + l.feet.style,
@@ -155,7 +173,7 @@ export class MonkeyWear {
     if (suit) {
       parts.push("front_" + jacket);
       if (l.tie.style !== "none" && !noTie) parts.push("tie_" + l.tie.style);
-      if (x.pocketSquare && jacket !== "vest" && !noTie) parts.push("square");
+      if (x.pocketSquare && jacket !== "vest" && jacket !== "tux" && !noTie) parts.push("square");
     }
     if (this.spec?.tuft) parts.push("tuft");
     const armor = this.gear.body ? armorPart(this.host.model, baseId(this.gear.body)!) : null;
@@ -176,6 +194,7 @@ export class MonkeyWear {
   }
   setLook(look: MonkeyLook) {
     this.look = look;
+    this.dress(); // the creator's kit may draw a piece in another style
     const p = this.host.pal,
       x = lookExt(look),
       c = x.colors ?? {};
@@ -205,8 +224,7 @@ export class MonkeyWear {
    *  An unknown id or one with no mesh (the suit: it is the body) shows nothing. An enemy rig starts in
    *  enemyGear(seed, kind); on it a null slot keeps the kind's own prop (the bandit's bandana and sack). */
   setGear(gear: Gear) {
-    const prev = this.gear,
-      sp = this.spec;
+    const sp = this.spec;
     const next: Gear = sp
       ? {
           head: gear.head ?? sp.head,
@@ -217,12 +235,7 @@ export class MonkeyWear {
         }
       : { ...gear };
     this.gear = next;
-    for (const slot of SLOTS) {
-      if (slot === "body") continue;
-      const id = baseId(next[slot]);
-      if (id !== baseId(prev[slot]) || (id && !this.gearObj[slot]) || (slot === "ears" && !next.head !== !prev.head))
-        this.attach(slot, next[slot]);
-    }
+    this.dress();
     this.refresh();
   }
   knockOff(slot: WearSlot): THREE.Object3D | null {

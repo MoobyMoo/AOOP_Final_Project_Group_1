@@ -6,7 +6,9 @@
 // the loot screen's B and Y, and a short raid played with the pad only (a still dummy knocked out with stick aim and
 // the trigger, the nearest crate walked to and looted, then Give up the raid from the pause menu).
 // UI v6 phase 3: the vault's station plates, the Fence, the Banana Express and build mode with the pad only (focus
-// ring on at once, every control in the d-pad's reach, B backs out, Y builds; the palm placed with stick, d-pad, X, A).
+// ring on at once, every control in the d-pad's reach, B backs out, Y builds; the palm placed with stick, d-pad, X, A);
+// the creator from the mirror (LB and RB categories, the d-pad to every option, A picks, a slider, the right stick
+// turns him, Y front view, B backs out to Done; the kit is saved and the bound kit keeps its slots).
 // UI v6 phase 2, every new screen with the pad only: the Tab screen (focus by d-pad with its card, X move, RT drop,
 // A wear, A into a gun's parts and B out, LB and RB through Jobs and Map), the loot screen (A takes the focused item),
 // the vault's dialogue (Y skips, the d-pad reaches Take the job, A takes it, B closes), the vault's job log (View,
@@ -684,6 +686,121 @@ const focused = (p) =>
   await tap(p, 3);
   log(await until(p, () => !document.querySelector(".bld3")), "Y opens and closes build mode");
   log(!errs.length, "no console errors (stations, Express, build mode with the pad)", errs.join(" | "));
+  await p.close();
+}
+
+// ============================================================== phase 3: the creator from the mirror, pad only
+/** walk the focus to the control matching sel with real d-pad presses, toward it each time (it must be reachable) */
+async function padTo(p, sel, max = 30) {
+  for (let k = 0; k < max; k++) {
+    const d = await G(
+      p,
+      (sel) => {
+        const t = document.querySelector(sel),
+          a = document.activeElement;
+        if (!t) return "gone";
+        if (a === t) return "here";
+        const tr = t.getBoundingClientRect(),
+          ar = a && a !== document.body ? a.getBoundingClientRect() : { left: 0, top: 0, right: 0, bottom: 0 };
+        const dx = (tr.left + tr.right - ar.left - ar.right) / 2,
+          dy = (tr.top + tr.bottom - ar.top - ar.bottom) / 2;
+        return Math.abs(dy) > Math.abs(dx) * 0.6 ? (dy > 0 ? "down" : "up") : dx > 0 ? "right" : "left";
+      },
+      sel,
+    );
+    if (d === "here") return true;
+    if (d === "gone") return false;
+    await tap(p, { up: 12, down: 13, left: 14, right: 15 }[d]);
+  }
+  return false;
+}
+{
+  const { p, errs } = await vaultPage(FULL_VAULT);
+  log(await standAt(p, "mirror", "Dressing mirror"), "stand at the Dressing Mirror (setup)");
+  await tap(p, 0);
+  log(
+    await until(p, () => window.__G.scene === "creator" && !!document.querySelector(".creator .cats")),
+    "A opens the creator (v6)",
+  );
+  const c0 = await focused(p);
+  log(!!c0 && /Presets/.test(c0.text) && c0.ring, "the picked category has the focus at once", JSON.stringify(c0));
+  await tap(p, 5);
+  await tap(p, 5);
+  log(
+    await until(p, () => document.querySelector('.creator [data-tab="face"]')?.getAttribute("aria-pressed") === "true"),
+    "RB, RB: Face",
+  );
+  const reach = await G(p, () => window.__ui.padReach(".creator"));
+  log(
+    reach && !reach.missed.length && !reach.mouseOnly.length,
+    "every option in Face is in the d-pad's reach",
+    JSON.stringify(reach),
+  );
+  log(await padTo(p, '.creator .opt[data-v="round"]'), "the d-pad walks to the Round glasses");
+  await tap(p, 0);
+  const kit = () => G(p, () => window.__G.save.look);
+  const shown = () => G(p, () => window.__G.players[0].rig.root.getObjectByName("shades")?.userData.mesh ?? null);
+  await p.waitForTimeout(200);
+  log((await shown()) === "c_round", "A picks them: he wears the round glasses", await shown());
+  log(await padTo(p, '.creator .sw[data-k="x.kit.glasses.main"][data-v="#c9302c"]'), "the d-pad reaches the red frame");
+  await tap(p, 0);
+  await shot(p, "pad-creator-face");
+  log(await padTo(p, '.creator input[data-k="eyes.spacing"]'), "the d-pad reaches Eye spacing");
+  const s0 = await G(p, () => Number(document.querySelector('.creator input[data-k="eyes.spacing"]').value));
+  await tap(p, 15);
+  await tap(p, 15);
+  const s1 = await G(p, () => Number(document.querySelector('.creator input[data-k="eyes.spacing"]').value));
+  log(s1 > s0 + 0.02, "right moves the slider", `${s0} -> ${s1}`);
+  const y0 = await G(p, () => window.__G.players[0].rig.root.rotation.y);
+  await axes(p, [0, 0, 1, 0]);
+  await p.waitForTimeout(500);
+  await axes(p, [0, 0, 0, 0]);
+  await p.waitForTimeout(300);
+  const y1 = await G(p, () => window.__G.players[0].rig.root.rotation.y);
+  log(Math.abs(y1 - y0) > 0.3, "the right stick turns him", `${y0.toFixed(2)} -> ${y1.toFixed(2)}`);
+  await tap(p, 3);
+  await p.waitForTimeout(800);
+  const y2 = await G(p, () => window.__G.players[0].rig.root.rotation.y);
+  log(Math.abs(y2 - y1) > 0.2, "Y turns him back to the front", `${y1.toFixed(2)} -> ${y2.toFixed(2)}`);
+  // Your suit: the Tuxedo and no hat
+  await tap(p, 5);
+  log(
+    await until(
+      p,
+      () => document.querySelector('.creator [data-tab="outfit"]')?.getAttribute("aria-pressed") === "true",
+    ),
+    "RB: Your suit",
+  );
+  log(await padTo(p, '.creator .opt[data-v="tux"]'), "the d-pad walks to the Tuxedo");
+  await tap(p, 0);
+  log(await padTo(p, '.creator .pill[data-k="x.kit.hat.style"][data-v="none"]'), "the d-pad reaches Hat: None");
+  await tap(p, 0);
+  log(
+    await G(p, () => !window.__G.players[0].rig.root.getObjectByName("bowler")),
+    "Hat: None hides the bowler (it stays worn, with its stats)",
+  );
+  await shot(p, "pad-creator-suit");
+  await tap(p, 1);
+  log(/Your suit/.test((await focused(p))?.text ?? ""), "B: back to the category", (await focused(p))?.text);
+  await tap(p, 1);
+  log(/Done/.test((await focused(p))?.text ?? ""), "B again: the confirm has the focus", (await focused(p))?.text);
+  await tap(p, 0);
+  log(await until(p, () => window.__G.scene === "bunker", null, 5000), "A on Done: back in the vault");
+  const sv = await kit();
+  const k = sv.x?.kit ?? {};
+  log(
+    k.glasses?.style === "round" && k.glasses?.main === "#c9302c" && k.hat?.style === "none" && sv.x?.jacket === "tux",
+    "the kit is saved: round red glasses, no hat, the tux",
+    JSON.stringify({ kit: k, jacket: sv.x?.jacket }),
+  );
+  const worn = await G(p, () => window.__G.save.gear);
+  const type = (inst) => (inst ? inst.split(/[#@~]/)[0] : null);
+  log(
+    type(worn.head) === "bowler" && type(worn.face) === "shades" && type(worn.back) === "satchel",
+    "the bound kit still sits in its slots (stats unchanged)",
+    JSON.stringify(worn),
+  );
+  log(!errs.length, "no console errors (the creator with the pad)", errs.join(" | "));
   await p.close();
 }
 
