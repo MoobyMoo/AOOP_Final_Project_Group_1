@@ -5,8 +5,9 @@
   python3 tools/items/compose.py --only id,id
 
 One object per gun in tools/blender/guns/manifest.json, named by its gunId (kind=weapon), every node joined as it
-ships: the magazine in, a built-in scope on, a bipod folded. Each lies in profile with its muzzle to screen-right, as
-the Kingpin's icon does. --only restages just those guns and keeps the others already in gun_icons.blend.
+ships: the magazine in, a built-in scope on, a bipod folded. Each takes the shared diagonal pose, sizing rule, light rig and
+finish in gunpose.py, as the Kingpin's icon does. --only restages just those guns and keeps the others already in
+gun_icons.blend. The Zapper is one of them (it used to be staged by icon_factions.py).
 """
 import json
 import math
@@ -16,9 +17,12 @@ import sys
 import bpy
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import gunpose  # noqa: E402
+
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-MANIFEST = json.load(open(os.path.join(ROOT, "tools", "blender", "guns", "manifest.json")))
+MANIFEST = gunpose.MANIFEST
 ONLY = [i for i in (argv[argv.index("--only") + 1].split(",") if "--only" in argv else []) if i] or list(MANIFEST)
 OUT = os.path.join(ROOT, "spikes", "items")
 BLEND = os.path.join(OUT, "gun_icons.blend")
@@ -52,11 +56,11 @@ for gid in ONLY:
     gun.rotation_mode = "XYZ"   # the glTF importer leaves QUATERNION mode, so render.py's rotation_euler would be ignored
     for k in list(gun.keys()):
         del gun[k]
-    # the glTF importer lands the bore on Blender's -Y; render.py's camera right vector sits 35 degrees round z from +x
-    gun["kind"], gun["icon_rot"], gun["icon_fill"] = "weapon", (0, 0, 35 - math.degrees(math.atan2(-1, 0))), 0.94
+    gun["kind"] = "weapon"
+    share = gunpose.pose(gun, math.atan2(-1, 0), MANIFEST[gid]["length"])   # the glTF importer lands the bore on Blender's -Y
     stats[gid] = {"name": MANIFEST[gid]["name"], "kind": "weapon", "tris": sum(len(p.vertices) - 2 for p in gun.data.polygons), "materials": len(gun.data.materials),
-                  "dims_m": [round(v, 3) for v in gun.dimensions]}
-    print("@@ staged %-20s %5d tris  %s" % (gid, stats[gid]["tris"], stats[gid]["dims_m"]))
+                  "dims_m": [round(v, 3) for v in gun.dimensions], "finish": gunpose.FINISH, "icon_size": share}
+    print("@@ staged %-20s %5d tris  %s  size %.3f" % (gid, stats[gid]["tris"], stats[gid]["dims_m"], share))
 os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.save_as_mainfile(filepath=BLEND)
 json.dump(stats, open(sp, "w"), indent=1)

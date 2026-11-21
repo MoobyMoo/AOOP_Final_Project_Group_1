@@ -60,7 +60,7 @@
   "ok": true
  },
  "ammo": {
-  "fill": 0.715,
+  "fill": 0.844,
   "ok": true
  },
  "key": {
@@ -212,7 +212,7 @@
   "ok": true
  },
  "kingpin": {
-  "fill": 0.863,
+  "fill": 0.668,
   "ok": true
  },
  "cont_weapon": {
@@ -232,6 +232,82 @@
   "ok": true
  },
  "cont_medical": {
+  "fill": 0.844,
+  "ok": true
+ },
+ "contraband_carbine": {
+  "fill": 0.859,
+  "ok": true
+ },
+ "cash_flow": {
+  "fill": 0.883,
+  "ok": true
+ },
+ "coconut_cracker": {
+  "fill": 0.834,
+  "ok": true
+ },
+ "bean_counter": {
+  "fill": 0.91,
+  "ok": true
+ },
+ "hostile_takeover": {
+  "fill": 0.965,
+  "ok": true
+ },
+ "pocket_change": {
+  "fill": 0.678,
+  "ok": true
+ },
+ "golden_parachute": {
+  "fill": 0.719,
+  "ok": true
+ },
+ "peel_sprayer": {
+  "fill": 0.871,
+  "ok": true
+ },
+ "insider_trader": {
+  "fill": 0.855,
+  "ok": true
+ },
+ "bootleg_rifle": {
+  "fill": 0.863,
+  "ok": true
+ },
+ "board_meeting": {
+  "fill": 0.91,
+  "ok": true
+ },
+ "pipe_dream": {
+  "fill": 0.809,
+  "ok": true
+ },
+ "the_audit": {
+  "fill": 0.832,
+  "ok": true
+ },
+ "long_ledger": {
+  "fill": 0.957,
+  "ok": true
+ },
+ "zapper": {
+  "fill": 0.77,
+  "ok": true
+ },
+ "ammo_rifle": {
+  "fill": 0.844,
+  "ok": true
+ },
+ "ammo_shell": {
+  "fill": 0.844,
+  "ok": true
+ },
+ "ammo_sniper": {
+  "fill": 0.844,
+  "ok": true
+ },
+ "ammo_plasma": {
   "fill": 0.844,
   "ok": true
  }
