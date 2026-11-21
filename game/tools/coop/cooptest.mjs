@@ -9,6 +9,8 @@
 // The signalling mailbox (tools/net/signal-core.mjs) answers the game's /signal requests inside this process.
 import { chromium } from "playwright-core";
 import { createSignal } from "../net/signal-core.mjs";
+import { startCast } from "../screencast.mjs";
+import { newPlayer, openExpress, until } from "./vault.mjs";
 
 const BASE = process.env.BASE ?? "http://bv.localhost";
 if (["5318", "5340"].includes(new URL(BASE).port)) throw new Error("that port belongs to another server");
@@ -31,10 +33,7 @@ const log = (ok, name, note = "") => {
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${note ? "  " + note : ""}`);
 };
 async function page(name) {
-  const ctx = await browser.newContext({
-    viewport: { width: 1280, height: 720 },
-    ...(VIDEO ? { recordVideo: { dir: VIDEO, size: { width: 1280, height: 720 } } } : {}),
-  });
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   await ctx.route(`${BASE}/signal/**`, async (route) => {
     const req = route.request(),
       url = new URL(req.url());
@@ -53,54 +52,12 @@ async function page(name) {
     if (m.type() === "error" && !/Failed to load resource/.test(m.text())) p.errs.push(`console: ${m.text()}`);
   });
   p.label = name;
+  if (VIDEO) p.cast = await startCast(ctx, p);
   return p;
 }
-const until = async (p, fn, arg, ms = 10000) => {
-  const t = Date.now();
-  while (Date.now() - t < ms) {
-    if (await p.evaluate(fn, arg)) return true;
-    await p.waitForTimeout(60);
-  }
-  return false;
-};
 const shot = async (p, name) => {
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/${name}.png` });
 };
-/** a fresh save past the creator and the arrival, in the vault */
-async function newPlayer(p, url = `${BASE}/game.html?dev&notutorial${extra}`) {
-  await p.goto(`${BASE}/game.html?dev&fresh`);
-  await p.waitForFunction(() => window.__G?.save, null, { timeout: 120000 });
-  await p.evaluate(() => {
-    const s = window.__G.save;
-    s.quests.intro = true;
-    localStorage.setItem("bv_g1", JSON.stringify({ ...s, lookDone: true }));
-  });
-  await p.goto(url);
-  await p.waitForFunction(() => window.__G?.scene === "bunker" && window.__g?.home, null, { timeout: 120000 });
-  await until(p, () => window.__g.home.arriving(), null, 6000); // Sal's arrival plays on a save past the tutorial
-  await until(p, () => !window.__g.home.arriving(), null, 25000);
-  await p.waitForTimeout(600);
-}
-/** walk into the Banana Express's reach and open its plate */
-async function openExpress(p) {
-  await p.evaluate(() => window.__g.home.pos.set(0, 0, -8.2));
-  await p.waitForTimeout(250);
-  await p.keyboard.down("w");
-  const near = () =>
-    document.getElementById("hp")?.classList.contains("on") &&
-    /Banana Express|Departures/.test(document.getElementById("hp").textContent);
-  await until(p, near, null, 6000);
-  await p.keyboard.up("w");
-  await p.waitForTimeout(150);
-  await p.keyboard.press("e");
-  try {
-    await p.waitForSelector(".panel.dest .dcard", { timeout: 15000 });
-  } catch (e) {
-    await p.screenshot({ path: "/tmp/bv-coop-fail-express.png" });
-    console.log("prompt:", await p.evaluate(() => document.getElementById("hp")?.textContent));
-    throw e;
-  }
-}
 const debug = (p) => p.evaluate(() => JSON.parse(JSON.stringify({ ...window.__coop.debug(), teleport: undefined })));
 const tp = (p, x, z) =>
   p.label === "guest"
@@ -118,7 +75,7 @@ const host = await page("host"),
 const t0 = Date.now();
 try {
   // ---- Host and Join
-  await newPlayer(host);
+  await newPlayer(host, BASE, extra);
   await openExpress(host);
   log(await host.locator('[data-a="coop:host"]').isVisible(), "the Banana Express offers Host a crew");
   await host.click('[data-a="coop:host"]');
@@ -130,11 +87,15 @@ try {
   log(/\?join=[A-Z2-9]{6}/.test(link), "and an invite link", link);
   await shot(host, "c01-host-code");
   const guestUrl = `${link}&dev&notutorial${extra}`.replace(/^https?:\/\/[^/]+/, BASE);
-  await newPlayer(guest, guestUrl);
-  log(
-    await until(guest, () => window.__coop.debug().state === "connected", null, 20000),
-    "the guest opens the link and joins",
-  );
+  await newPlayer(guest, BASE, extra, guestUrl);
+  const joined = await until(guest, () => window.__coop.debug().state === "connected", null, 30000);
+  log(joined, "the guest opens the link and joins");
+  if (!joined) {
+    for (const p of [host, guest]) {
+      const d = await debug(p);
+      console.log(`  ${p.label}: ${d.state} ${d.role} ${d.code} ${d.error}\n    ${d.trace.join("\n    ")}`);
+    }
+  }
   log(
     await until(host, () => window.__coop.debug().state === "connected", null, 5000),
     "the host sees the friend aboard",
@@ -163,18 +124,15 @@ try {
     ),
   );
   log(crates[0] === crates[1], "the crates stand in the same places on both");
-  if (process.argv.includes("--dump")) {
-    for (const p of [host, guest])
-      console.log(
-        p.label,
-        await p.evaluate(() =>
-          window.__G.enemies
-            .map((e) => `${e.id}:${e.fauna ?? e.kind}@${e.p.x.toFixed(0)},${e.p.z.toFixed(0)}`)
-            .join(" "),
-        ),
-      );
-    process.exit(0);
+  {
+    const ids = await Promise.all(
+      [host, guest].map((p) =>
+        p.evaluate(() => window.__G.enemies.map((e) => `${e.id}:${e.fauna ?? e.kind}`).join(" ")),
+      ),
+    );
+    log(ids[0] === ids[1], "and the same enemies, by id and kind");
   }
+  const raidStart = { t: Date.now(), host: (await debug(host)).traffic, guest: (await debug(guest)).traffic };
   await host.waitForTimeout(1500);
   await shot(host, "c04-host-raid");
   await shot(guest, "c05-guest-raid");
@@ -271,52 +229,120 @@ try {
   );
   await shot(guest, "c06-guest-ko");
 
-  // ---- loot: each searches a crate of their own
+  // ---- loot: each searches a crate of their own (the nearest that has something to take)
   for (const p of [host, guest]) {
-    const spot = await p.evaluate(() => {
-      const g = window.__g,
-        me = window.__G.pp;
-      const list = window.__G.crates
-        .filter((c) => c.kind !== "body" && !c.fixed)
-        .sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z));
-      for (const c of list)
-        for (let r = 0.7; r <= 1.5; r += 0.2)
-          for (let a = 0; a < 6.28; a += 0.4) {
-            const x = c.x + Math.sin(a) * r,
-              z = c.z + Math.cos(a) * r;
-            if (g.walkable(x, z)) return { id: c.id, x, z };
-          }
-      return null;
-    });
-    await tp(p, spot.x, spot.z);
-    await p.waitForTimeout(700);
-    await p.keyboard.press("e");
-    const opened = await until(p, () => !!document.querySelector(".lv"), null, 4000);
-    const cell = ".lv-them button[aria-label]";
-    const found = opened && (await until(p, (sel) => !!document.querySelector(sel), cell, 20000));
-    const before = await p.evaluate(() => window.__G.pack.length);
-    if (found) {
-      const bb = await p.locator(cell).first().boundingBox();
-      await p.mouse.dblclick(bb.x + bb.width / 2, bb.y + bb.height / 2);
+    const tried = [];
+    let ok = false,
+      why = "";
+    for (let attempt = 0; attempt < 3 && !ok; attempt++) {
+      const spot = await p.evaluate((skip) => {
+        const g = window.__g,
+          me = window.__G.pp;
+        const list = window.__G.crates
+          .filter((c) => c.kind !== "body" && !c.fixed && !skip.includes(c.id))
+          .sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z));
+        for (const c of list)
+          for (let r = 0.7; r <= 1.5; r += 0.2)
+            for (let a = 0; a < 6.28; a += 0.4) {
+              const x = c.x + Math.sin(a) * r,
+                z = c.z + Math.cos(a) * r;
+              if (g.walkable(x, z)) return { id: c.id, x, z };
+            }
+        return null;
+      }, tried);
+      tried.push(spot.id);
+      await tp(p, spot.x, spot.z);
+      await p.waitForTimeout(700);
+      await p.keyboard.press("e");
+      const opened = await until(p, () => !!document.querySelector(".lv"), null, 4000);
+      const cell = ".lv-them button[aria-label]";
+      const found = opened && (await until(p, (sel) => !!document.querySelector(sel), cell, 20000));
+      const before = await p.evaluate(() => JSON.stringify(window.__G.pack));
+      if (found) {
+        const bb = await p.locator(cell).first().boundingBox();
+        await p.mouse.dblclick(bb.x + bb.width / 2, bb.y + bb.height / 2);
+      }
+      // a stack can grow without a new cell (ammo into ammo): the pack's contents changing is the take
+      ok = found && (await until(p, (b) => JSON.stringify(window.__G.pack) !== b, before, 3000));
+      why += `crate ${spot.id}: ${!opened ? "didn't open" : !found ? "nothing revealed" : ok ? "taken" : "take failed"}; `;
+      if (ok) await shot(p, `c07-${p.label}-loot`);
+      await p.keyboard.press("e");
+      await p.waitForTimeout(300);
     }
-    const took = await until(p, (n) => window.__G.pack.length > n, before, 3000);
-    log(opened && found && took, `the ${p.label} searches a crate and takes what's in it`);
-    await shot(p, `c07-${p.label}-loot`);
-    await p.keyboard.press("e");
-    await p.waitForTimeout(300);
+    log(ok, `the ${p.label} searches a crate and takes what's in it`, why);
+  }
+  // ---- a hit: an awake bandit beside the guest; the host's knockback reaches the guest as a correction
+  {
+    const at = await pos(guest);
+    const id = await host.evaluate(([x, z]) => window.__ui.spawnOne("bandit", x + 1.5, z).id, [at.x, at.z]);
+    log(
+      await until(guest, () => window.__coop.debug().guest.hurts > 0, null, 15000),
+      "a bandit the host runs hurts the guest",
+    );
+    await guest.keyboard.down("w");
+    await guest.waitForTimeout(700);
+    await guest.keyboard.up("w");
+    await host.evaluate((i) => {
+      const e = window.__G.enemies.find((q) => q.id === i);
+      Object.assign(e, { down: true, state: "down", downT: 0 });
+      e.vel.set(0, 0, 0);
+    }, id);
+    await guest.waitForTimeout(800);
+    const a = await pos(guest),
+      b = await partnerPos(host);
+    const hp = await Promise.all([
+      guest.evaluate(() => window.__G.hp),
+      host.evaluate(() => window.__g.G.players.find((q) => !q.local).hp),
+    ]);
+    log(
+      Math.hypot(a.x - b.x, a.z - b.z) < 0.25,
+      "after the knockback both agree where the guest is",
+      `${Math.hypot(a.x - b.x, a.z - b.z).toFixed(3)} u`,
+    );
+    log(Math.abs(hp[0] - hp[1]) < 1 && hp[0] < 100, "and on its health", `${hp[0]} / ${hp[1]}`);
+    await shot(guest, "c075-guest-hurt");
   }
 
-  // ---- extract: each on their own
+  // ---- leaving: the host extracts first and keeps hosting; the guest plays on, then extracts too
+  const raidEnd = { t: Date.now(), host: (await debug(host)).traffic, guest: (await debug(guest)).traffic };
   const packs = {};
-  for (const p of [guest, host]) {
+  const toHatch = async (p) => {
     packs[p.label] = await p.evaluate(() => window.__G.pack.length);
     const ex = await p.evaluate(() => window.__g.exits().find((e) => e.id === "hatch"));
     await tp(p, ex.x + 8, ex.z - 4);
     await p.waitForTimeout(500);
     await tp(p, ex.x, ex.z);
+  };
+  await toHatch(host);
+  log(
+    await until(host, () => !window.__G.alive && window.__g.G.save.settlements?.length === 1, null, 20000),
+    "the host extracts: its save settles",
+  );
+  await host.waitForTimeout(1500);
+  log(await host.evaluate(() => window.__G.scene === "raid"), "and it keeps hosting while the guest is out there");
+  {
+    const a = await pos(guest);
+    let b = a;
+    // whichever way is open (the crate the guest searched may have a rock or a barrel beside it)
+    for (const key of ["s", "d", "w", "a"]) {
+      await guest.keyboard.down(key);
+      await guest.waitForTimeout(1200);
+      await guest.keyboard.up(key);
+      await guest.waitForTimeout(800);
+      b = await pos(guest);
+      if (Math.hypot(b.x - a.x, b.z - a.z) > 2) break;
+    }
+    const c = await partnerPos(host);
+    log(
+      Math.hypot(b.x - a.x, b.z - a.z) > 2 && !!c && Math.hypot(b.x - c.x, b.z - c.z) < 0.25,
+      "the guest carries on: it walks, and the host still runs its body",
+      `walked ${Math.hypot(b.x - a.x, b.z - a.z).toFixed(2)} u, ${c ? Math.hypot(b.x - c.x, b.z - c.z).toFixed(3) : "no body"} apart`,
+    );
   }
+  await shot(host, "c08-host-hosting");
+  await toHatch(guest);
   log(await until(guest, () => window.__G.scene === "bunker", null, 20000), "the guest extracts and comes home");
-  log(await until(host, () => window.__G.scene === "bunker", null, 20000), "the host extracts and comes home");
+  log(await until(host, () => window.__G.scene === "bunker", null, 10000), "and then the host comes home too");
   for (const p of [host, guest]) {
     const s = await p.evaluate(() => {
       const sv = JSON.parse(localStorage.getItem("bv_g1"));
@@ -329,11 +355,19 @@ try {
       JSON.stringify(s),
     );
   }
-  await shot(guest, "c08-guest-payout");
-  await shot(host, "c09-host-payout");
+  await shot(guest, "c09-guest-payout");
+  await shot(host, "c10-host-payout");
 
   // ---- the numbers
-  const secs = (Date.now() - t0) / 1000;
+  const secs = (Date.now() - t0) / 1000,
+    raidSecs = (raidEnd.t - raidStart.t) / 1000;
+  /** KiB/s one side sent during the raid (application payload; DTLS, SCTP, UDP and IP headers come on top) */
+  const rate = (side) =>
+    raidEnd[side] && raidStart[side]
+      ? +((raidEnd[side].sentBytes - raidStart[side].sentBytes) / 1024 / raidSecs).toFixed(2)
+      : null;
+  const pps = (side) =>
+    raidEnd[side] ? +((raidEnd[side].sentPackets - raidStart[side].sentPackets) / raidSecs).toFixed(1) : null;
   const [hd, gd] = await Promise.all([debug(host), debug(guest)]);
   const g = gd.guest;
   const numbers = {
@@ -349,11 +383,12 @@ try {
     hostMissedCommands: hd.host.missed,
     hostCatchUps: hd.host.caughtUp,
     unknownEnemies: g.unknownEnemies,
-    rosterRemoved: g.rosterRemoved,
-    hostUpKBs: hd.traffic ? +(hd.traffic.sentBytes / 1024 / secs).toFixed(2) : null,
-    guestUpKBs: gd.traffic ? +(gd.traffic.sentBytes / 1024 / secs).toFixed(2) : null,
-    hostPackets: hd.traffic?.sentPackets,
-    guestPackets: gd.traffic?.sentPackets,
+    rosterUnmatched: g.rosterUnmatched,
+    raidSeconds: Math.round(raidSecs),
+    hostToGuestKiBs: rate("host"),
+    guestToHostKiBs: rate("guest"),
+    hostPacketsPerS: pps("host"),
+    guestPacketsPerS: pps("guest"),
   };
   console.log("NUMBERS " + JSON.stringify(numbers));
 } catch (e) {
@@ -361,6 +396,7 @@ try {
 } finally {
   for (const p of [host, guest])
     log(p.errs.length === 0, `0 page errors on the ${p.label}`, p.errs.slice(0, 5).join(" | "));
+  for (const p of [host, guest]) if (p.cast) await p.cast.stop(`${VIDEO}/${p.label}.webm`);
   await host.context().close();
   await guest.context().close();
   await browser.close();

@@ -77,7 +77,5 @@ export function hurtFeedback(hero: Player, n: number, away: THREE.Vector3, src: 
 }
 /** co-op (core/net/host.ts): a hit on a player another machine shows, so that machine can play it */
 export const playerHooks = {
-  remoteHurt: null as
-    | null
-    | ((hero: Player, n: number, from: THREE.Vector3, src: string, armoured: boolean) => void),
+  remoteHurt: null as null | ((hero: Player, n: number, from: THREE.Vector3, src: string, armoured: boolean) => void),
 };

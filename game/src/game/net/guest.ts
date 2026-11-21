@@ -127,7 +127,7 @@ const guestNet: RaidNet = {
     setSessionMode("coop");
     Object.assign(st, { seq: 0, acked: 0, tick: 0, lastBodyTick: -1, heals: [], healId: 0, inbox: [] });
     st.hist.fill(null);
-    st.avatar = addAvatar(st.host, raidScene, "host");
+    st.avatar = addAvatar(st.host, raidScene, "host", "Host");
     st.avatar.pp.copy(localPlayer().pp);
     replicaReset(st.avatar);
     st.stats.rosterUnmatched = matchRoster(start.roster);
@@ -223,6 +223,8 @@ function recordCommand() {
 /** a snapshot arrived (net/coop.ts): kept for the next step, which applies it */
 export function guestMessage(bytes: Uint8Array) {
   const me = localPlayer();
+  // the host's raid runs a moment before this one is built (the pod ride): nothing of it belongs in the vault
+  if (!st.avatar) return;
   switch (bytes[0]) {
     case MSG.SNAP: {
       const s = readSnapshot(bytes);
@@ -346,10 +348,10 @@ function endCoopRaid() {
   if (raidHooks.net === guestNet) raidHooks.net = null;
 }
 
-/** dev and tests (?dev): move the guest's body; the host moves it too, and the next half second is not scored */
+/** dev and tests (?dev): move the guest's body; the host moves it too, and the next 2 s are not scored */
 export function guestTeleport(x: number, z: number) {
   const me = localPlayer();
   me.pp.set(x, me.pp.y, z);
-  st.quietUntil = st.tick + 30;
+  st.quietUntil = st.tick + 120;
   send(writeNumbers(w, MSG.TELEPORT, [x, z]));
 }

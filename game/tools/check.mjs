@@ -16,7 +16,7 @@ const DIST = join(RUN, "dist");
 mkdirSync(join(RUN, "logs"));
 
 // package.json test scripts that need the build, so they run in the browser lane after it
-const BROWSER_SCRIPTS = ["test:nextstep"];
+const BROWSER_SCRIPTS = ["test:nextstep", "test:coop"];
 const scripts = JSON.parse(readFileSync("package.json", "utf8")).scripts;
 const selfTests = Object.keys(scripts)
   .filter((name) => /^test:/.test(name) || ["sim", "textcheck"].includes(name))

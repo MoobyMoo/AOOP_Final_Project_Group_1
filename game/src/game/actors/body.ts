@@ -20,7 +20,7 @@ const tmp = new THREE.Vector3(),
 /** where the hero may be: land, or the sea by a coast (made once, not per move) */
 const can = (x: number, z: number) => canBeAt(x, z, G.bot);
 /** move the body by d: kept to the land or the sea by a coast, slid along walls, stood on the ground or the water */
-export function moveBy(hero: Player, d: THREE.Vector3) {
+function moveBy(hero: Player, d: THREE.Vector3) {
   tmp.copy(hero.pp).add(d);
   // the land, or the sea by a coast (swim.ts canBeAt: the bot and every other actor keep to the land)
   if (!can(tmp.x, tmp.z) && can(hero.pp.x, hero.pp.z)) {

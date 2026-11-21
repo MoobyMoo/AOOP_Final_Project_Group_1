@@ -3,7 +3,7 @@
 // a reliable one is resent after another round trip (so it arrives late, still in order). Each side conditions what it
 // sends, so the two directions add up to the round trip. The latency, jitter and loss model is the netcode spike's
 // loopback (t3/coop-netcode-spike b2cbb75, src/net/loopback.ts) on the real clock instead of a manual one.
-import type { Channel, Transport } from "./transport";
+import { Inbox, type Channel, type Transport } from "./transport";
 
 export type LinkConditions = { rttMs: number; jitterMs: number; loss: number; seed: number };
 /** ?netsim=150,5 -> 150 ms RTT, +-30 ms jitter (the spike's loss-60 profile), 5% loss; null when absent */
@@ -13,8 +13,7 @@ export function parseNetsim(v: string | null): LinkConditions | null {
   if (!Number.isFinite(rtt) || rtt < 0) return null;
   return { rttMs: rtt, jitterMs: Math.min(30, rtt / 5), loss: Number.isFinite(loss) ? loss / 100 : 0, seed: 4242 };
 }
-export class ConditionedTransport implements Transport {
-  onMessage: Transport["onMessage"] = () => {};
+export class ConditionedTransport extends Inbox implements Transport {
   onClose = () => {};
   /** messages this side dropped or resent */
   dropped = 0;
@@ -25,8 +24,9 @@ export class ConditionedTransport implements Transport {
     private readonly inner: Transport,
     private readonly link: LinkConditions,
   ) {
+    super();
     this.seed = link.seed >>> 0;
-    inner.onMessage = (channel, bytes) => this.onMessage(channel, bytes);
+    inner.onMessage = (channel, bytes) => this.deliver(channel, bytes);
     inner.onClose = () => this.onClose();
   }
   /** the spike's LCG: the same losses every run of a test */

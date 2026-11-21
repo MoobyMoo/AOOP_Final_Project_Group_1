@@ -109,15 +109,19 @@ function updateStrip() {
     });
   }
 }
-/** main.ts, at boot: the strip and pill follow the crew; an invite link (?join=CODE) joins its crew */
+/** main.ts, once the game is up: an invite link (?join=CODE) joins its crew (not earlier: a page still loading the
+ *  island can stall the connection past its time limit) */
+export function joinFromLink() {
+  const code = new URLSearchParams(location.search).get("join");
+  if (code) void joinCoop(code);
+}
+/** main.ts, at boot: the strip and pill follow the crew */
 export function initCoop() {
   onCoopChange(() => {
     updateStrip();
     updatePill();
   });
   setInterval(updatePill, 500);
-  const code = new URLSearchParams(location.search).get("join");
-  if (code) void joinCoop(code);
   if (new URLSearchParams(location.search).has("dev"))
     (window as unknown as { __coop: object }).__coop = {
       debug: coopDebug,

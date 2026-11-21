@@ -166,22 +166,21 @@ export function updateBullets(view: Player, dt: number) {
       // the KO counts on the shooter's log (an enemy's round that drops another enemy: this machine's, as before)
       if (!b.ghost)
         damage(
-        b.shooter ?? view,
-        hit,
-        b.damage,
-        b.team === "player" ? "pistol" : "slam",
-        b.d,
-        b.crit,
-        hitAt,
-        b.crit && b.head === hit,
-      );
+          b.shooter ?? view,
+          hit,
+          b.damage,
+          b.team === "player" ? "pistol" : "slam",
+          b.d,
+          b.crit,
+          hitAt,
+          b.crit && b.head === hit,
+        );
       fxk(view).impactOn(hitAt, b.d, "enemy", b.crit);
     } else if (victim) {
       b.p.addScaledVector(b.d, hitD);
       b.alive = false;
       b.dieT = 0;
-      if (!b.ghost)
-        bulletHooks.hitPlayer?.(victim, hitAt.copy(b.p).addScaledVector(b.d, -2), b.damage, b.owner);
+      if (!b.ghost) bulletHooks.hitPlayer?.(victim, hitAt.copy(b.p).addScaledVector(b.d, -2), b.damage, b.owner);
     } else if (wallD <= step) {
       b.p.addScaledVector(b.d, wallD);
       b.flown += wallD;
@@ -357,13 +356,13 @@ function knockOut(hero: Player, e: Enemy, by: string) {
   sfx("ko");
   if (hero.local)
     G.stage.kick.add(
-    e.p
-      .clone()
-      .sub(hero.pp)
-      .setY(0)
-      .normalize()
-      .multiplyScalar(FEEL.killKick * 0.5),
-  );
+      e.p
+        .clone()
+        .sub(hero.pp)
+        .setY(0)
+        .normalize()
+        .multiplyScalar(FEEL.killKick * 0.5),
+    );
   if (by === "briefcase") holdWorld(FEEL.hitStopKill);
   // the floater and the monkey's voice say the same thing (Moo: "the monkey spurts out cute sounds")
   const line = e.id % 4;

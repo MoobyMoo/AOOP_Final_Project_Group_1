@@ -21,14 +21,33 @@ const HIGH_WATER = 256 * 1024;
 /** one message at most this big: Chrome's SCTP takes up to 256 KB, but a snapshot is kept near one packet anyway */
 const MAX_BYTES = 64 * 1024;
 
-export class WebRtcTransport implements Transport {
-  onMessage: Transport["onMessage"] = () => {};
+/** messages that arrive before anyone listens are held, not lost: the far side may send the moment its channel opens,
+ *  while this side is still finishing its own connect (the guest's hello raced the host's handler, research/coop/
+ *  PROTO.md "Join") */
+export class Inbox {
+  private handler: Transport["onMessage"] | null = null;
+  private held: [Channel, Uint8Array][] = [];
+  get onMessage(): Transport["onMessage"] {
+    return (channel, bytes) => this.deliver(channel, bytes);
+  }
+  set onMessage(fn: Transport["onMessage"]) {
+    this.handler = fn;
+    for (const [channel, bytes] of this.held.splice(0)) fn(channel, bytes);
+  }
+  deliver(channel: Channel, bytes: Uint8Array) {
+    if (this.handler) this.handler(channel, bytes);
+    else if (this.held.length < 64) this.held.push([channel, bytes]);
+  }
+}
+
+export class WebRtcTransport extends Inbox implements Transport {
   onClose = () => {};
   readonly traffic = newTraffic();
   private closed = false;
   private readonly reliable: RTCDataChannel;
   private readonly unreliable: RTCDataChannel;
   constructor(private readonly peer: RTCPeerConnection) {
+    super();
     this.reliable = peer.createDataChannel("bv-reliable-v1", { negotiated: true, id: 0, ordered: true });
     this.unreliable = peer.createDataChannel("bv-state-v1", {
       negotiated: true,
@@ -48,7 +67,7 @@ export class WebRtcTransport implements Transport {
       if (!(event.data instanceof ArrayBuffer) || event.data.byteLength > MAX_BYTES) return;
       this.traffic.recvBytes += event.data.byteLength;
       this.traffic.recvPackets++;
-      this.onMessage(kind, new Uint8Array(event.data));
+      this.deliver(kind, new Uint8Array(event.data));
     });
     channel.addEventListener("close", () => this.close());
   }

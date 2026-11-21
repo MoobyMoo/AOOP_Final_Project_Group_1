@@ -16,7 +16,7 @@ import {
 } from "./protocol";
 import { readHit, readHurt, readNumbers, readShot, writeHit, writeHurt, writeNumbers, writeShot } from "./events";
 import { ConditionedTransport, parseNetsim } from "./conditioner";
-import { newTraffic, type Channel, type Transport } from "./transport";
+import { Inbox, newTraffic, type Channel, type Transport } from "./transport";
 
 let passed = 0;
 function check(ok: boolean, what: string) {
@@ -182,5 +182,17 @@ const w = new Writer();
     "a bad network delays reliable messages but keeps them all, in order",
   );
   check(link.resent > 0, "and some of them were resent");
+}
+{
+  // the join race (PROTO.md "Join"): the guest's hello can land before the host listens; it must wait, not vanish
+  const inbox = new Inbox(),
+    heard: number[] = [];
+  inbox.deliver("reliable", new Uint8Array([MSG.HELLO]));
+  inbox.onMessage = (_c, b) => heard.push(b[0]);
+  inbox.deliver("reliable", new Uint8Array([MSG.SNAP]));
+  check(
+    heard.join() === `${MSG.HELLO},${MSG.SNAP}`,
+    "a message before anyone listens is delivered when they do, in order",
+  );
 }
 console.log(`net: ${passed} checks passed`);

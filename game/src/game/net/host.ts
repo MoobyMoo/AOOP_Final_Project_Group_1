@@ -94,7 +94,7 @@ const hostNet: RaidNet = {
     st.tick = 0;
     st.held = null;
     const at = guestSpawn();
-    const body = addAvatar(st.info, raidScene, "guest");
+    const body = addAvatar(st.info, raidScene, "guest", "Friend");
     body.pp.set(at.x, localPlayer().pp.y, at.z);
     body.moveYaw = body.aimYaw = at.facing;
     body.maxHp = body.hp = localPlayer().maxHp;

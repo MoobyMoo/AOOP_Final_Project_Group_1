@@ -4,11 +4,12 @@
 import { G } from "../core/state";
 import { hud } from "../ui/hudport";
 import { followLaunch } from "../home/vault-launch";
-import { hostGame, joinGame, validCode } from "./connect";
+import { connectTrace, hostGame, joinGame, validCode } from "./connect";
 import { MSG, decodeJson, encodeJson } from "./protocol";
 import { hostConnected, hostDisconnected, hostMessage, hostStats } from "./host";
 import { guestConnected, guestDisconnected, guestMessage, guestRaid, guestStats, guestTeleport } from "./guest";
 import type { RaidStart } from "./guest";
+import { replicaStats } from "./replica";
 import type { PartnerInfo } from "./avatar";
 import type { Transport } from "./transport";
 
@@ -138,8 +139,9 @@ export function coopDebug() {
   return {
     ...coop,
     traffic: link?.traffic ?? null,
+    trace: [...connectTrace],
     host: hostStats,
-    guest: guestStats,
+    guest: { ...guestStats, ...replicaStats() },
     teleport: guestTeleport,
   };
 }

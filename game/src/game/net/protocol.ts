@@ -31,7 +31,7 @@ export const gunIndex = (id: string | undefined) => {
 };
 export const gunAt = (i: number): string | undefined => GUN_IDS[i];
 const KINDS = ["wild", "bandit", "brute", "sleeper", "boar", "croc"] as const;
-export type WireKind = (typeof KINDS)[number];
+type WireKind = (typeof KINDS)[number];
 /** every enemy state the AI uses (ai/), so a state crosses as one byte; an unknown one arrives as "chase" */
 const STATES = [
   "patrol",
