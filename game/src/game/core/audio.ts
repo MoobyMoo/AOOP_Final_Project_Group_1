@@ -9,7 +9,7 @@
 import { tuneObject } from "./tune";
 import { cosmeticRandom } from "./rngs";
 import { HumKind, MIX, Sfx, StepKind } from "./audio-mix";
-import { GUN_KITS, GunSet, Kit } from "./audio-guns";
+import { GunSet, GunSound, kitOf, toneAt } from "./audio-guns";
 let ctx: AudioContext | null = null,
   master: GainNode | null = null,
   loaded = false,
@@ -182,17 +182,6 @@ export function murmur(voice: Voice) {
   murmurAt = ctx.currentTime;
   sfx(VOICE_SFX[voice]);
 }
-/** a gun's sound: its class set, a gain on top of the set's mix, the tail's longest ring (s), and per-gun overrides of
- *  the kit (a pump gun's rack as its mechanism and reload close, a break action's clunk as its reload open) */
-export type GunSound = { set: GunSet; gain: number; tail: number } & Partial<
-  Pick<Kit, "mech" | "mechAt" | "open" | "close">
->;
-const kitOf = (s: GunSound): Kit => ({
-  ...GUN_KITS[s.set],
-  ...(s.mech ? { mech: s.mech, mechAt: s.mechAt } : {}),
-  ...(s.open ? { open: s.open } : {}),
-  ...(s.close ? { close: s.close } : {}),
-});
 const jit = (k: string) => 1 + (cosmeticRandom() - 0.5) * 2 * (MIX[k as keyof typeof MIX]?.jit ?? 0);
 /** how a sound reaches the ear (combat/acoustics.ts acousticAt): metres from the listener, screen pan -1..1, indoors,
  *  and own = the player's own gun (only that one goes through the suppressor filter) */
@@ -243,19 +232,32 @@ export function gunShot(sound: GunSound, vol = 1, ac: Acoustic = HERE) {
   // the distant report takes over
   const farW = vol * sound.gain * sstep(8, 30, ac.dist) * (1 - 0.6 * sstep(40, 80, ac.dist));
   if (near > 0.01) {
-    voice(kit.core, core, near, jit(kit.core), 0, at.near);
+    const rate = sound.rate ?? 1,
+      toned = toneAt(ctx, sound, at.near);
+    voice(kit.core, core, near * (sound.coreGain ?? 1), rate * jit(kit.core), 0, toned);
     const mech = ac.dist < 15 && kit.mech && pickBuf(kit.mech);
-    if (mech) voice(kit.mech!, mech, near, jit(kit.mech!), kit.mechAt ?? 0.03, ac.own ? sfxBus! : at.near);
+    if (mech)
+      voice(
+        kit.mech!,
+        mech,
+        near * (sound.mechGain ?? 1),
+        jit(kit.mech!),
+        kit.mechAt ?? 0.03,
+        ac.own ? sfxBus! : at.near,
+      );
     const tk = ac.interior ? (pickBuf(IN_TAIL[w]) ? IN_TAIL[w] : IN_TAIL.mid) : kit.tail,
       tail = tk && pickBuf(tk);
     if (tail)
       voice(
         tk!,
         tail,
-        near * (0.6 + 0.4 * Math.min(1, vol)) * (ac.interior ? 1 : 1 + 0.5 * sstep(6, 25, ac.dist)),
-        jit(tk!),
+        near *
+          (ac.interior ? 1 : (sound.tailGain ?? 1)) *
+          (0.6 + 0.4 * Math.min(1, vol)) *
+          (ac.interior ? 1 : 1 + 0.5 * sstep(6, 25, ac.dist)),
+        (ac.interior ? 1 : rate) * jit(tk!),
         0.01,
-        at.near,
+        ac.interior ? at.near : toned,
         ac.interior ? undefined : sound.tail,
       );
   }

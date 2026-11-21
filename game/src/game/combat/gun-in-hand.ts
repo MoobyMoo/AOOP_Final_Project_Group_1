@@ -8,7 +8,7 @@
 // A leaf module (data imports only), so core/state.ts can build them without an import cycle.
 import { GUNS } from "./guns";
 import type { GunDef, Handling } from "./gun-types";
-import type { GunSound } from "../core/audio";
+import type { GunSound } from "../core/audio-guns";
 
 /** the Kingpin's numbers until refreshGun has run (the empty slot reads as the Kingpin too, so readers always see a
  *  valid gun; stats.armed says if one is in hand) */
@@ -75,6 +75,9 @@ export function newHandling() {
     rx: 0,
     ry: 0,
     shots: 0,
+    /** shots in the current string (0 on the first; combat/handling.ts onShot) and seconds since the last shot */
+    string: 0,
+    since: 1e9,
     /** the kick in progress (px at 1440 tall, over kickDur seconds; kickT since it started) */
     kickX: 0,
     kickY: 0,

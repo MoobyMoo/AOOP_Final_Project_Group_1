@@ -34,7 +34,7 @@ const storage = {
 };
 Object.defineProperty(globalThis, "localStorage", { configurable: true, value: storage });
 const { fit, unfit } = await import("../combat/gunstats");
-const { takeGun, swapSlots, switchTo, equipFound, heldRounds, drawing, DRAW_TIME } = await import("../combat/arsenal");
+const { takeGun, swapSlots, switchTo, equipFound, heldRounds, drawing, drawTime } = await import("../combat/arsenal");
 const { startReload, updateReload, cancelReload } = await import("../combat/reload");
 const g = () => localPlayer(); // read through a call so TS does not narrow to the literals just assigned
 const total = (r: Rounds) => CALIBER_IDS.reduce((a, c) => a + r[c], 0);
@@ -438,8 +438,8 @@ for (let seed = 1; seed <= 150; seed++) {
     switchTo(localPlayer(), 1) && g().slot === 1 && drawing(localPlayer()) && g().ammo === 40,
     "drawing the carbine shows the rifle reserve, and the draw is on",
   );
-  localPlayer().drawT = DRAW_TIME;
-  assert(!drawing(localPlayer()), "after 0.15 s the gun is live");
+  localPlayer().drawT = drawTime(localPlayer());
+  assert(!drawing(localPlayer()), "after its draw time the gun is live");
   assert(startReload(localPlayer(), g().hand.def), "the carbine reloads");
   for (let t = 0; t < 20 && localPlayer().reloadT >= 0; t++) updateReload(localPlayer(), 0.25);
   assert(

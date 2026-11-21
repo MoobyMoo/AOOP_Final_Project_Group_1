@@ -5,21 +5,12 @@
 // whole.
 import fs from "node:fs";
 import { launch, openRaid } from "./raidpage.mjs";
+import { equip, hero } from "./gunlab.mjs";
 const [OUT = "/tmp/bv-arsenal-shots", only = ""] = process.argv.slice(2);
 fs.mkdirSync(OUT, { recursive: true });
 const b = await launch();
 const errs = [];
 const open = (query, w = 1920, h = 1080) => openRaid(b, errs, { query, w, h });
-const hero = (p) =>
-  p.evaluate(() => {
-    const G = window.__g.G,
-      v = G.pp
-        .clone()
-        .setY(G.pp.y + 1)
-        .project(G.stage.camera);
-    return [(v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight];
-  });
-
 // ---- the HUD with two guns, and the Tab screen with both slots
 {
   const p = await open("");
@@ -96,20 +87,7 @@ const hero = (p) =>
   const ids = await p.evaluate(() => Object.keys(window.__arsenal.defs()));
   for (const id of ids.filter((i) => !only || only.split(",").includes(i))) {
     const cal = await p.evaluate((id) => window.__arsenal.defs()[id].caliber, id);
-    await p.evaluate(
-      ({ id, cal }) => {
-        const ui = window.__ui,
-          G = window.__g.G;
-        if (id === "kingpin45") window.__arsenal.switchTo(0);
-        else {
-          ui.gun2(id);
-          window.__arsenal.switchTo(1);
-        }
-        ui.rounds(cal, 20);
-        G.drawT = 1;
-      },
-      { id, cal },
-    );
+    await equip(p, id, cal, 20);
     const [hx, hy] = await hero(p);
     await p.mouse.move(hx + 420, hy + 40);
     await p.waitForTimeout(900);

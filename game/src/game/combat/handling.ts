@@ -43,6 +43,9 @@ tuneObject(
     recoverDelay: { min: 0, max: 0.5, step: 0.01, label: "hold before settle (s)" },
     recoverSpeed: { min: 20, max: 3000, step: 10, label: "settle speed (px/s @1440)" },
     recoilMul: { min: 0, max: 4, step: 0.05, label: "recoil multiplier" },
+    first: { min: 0.3, max: 2, step: 0.01, label: "first shot's vertical kick x" },
+    climb: { min: 0, max: 0.2, step: 0.005, label: "climb: + vertical kick per shot in a string" },
+    zig: { min: 0, max: 1, step: 0.05, label: "zigzag: sideways kick alternates" },
     adsTime: { min: 0.05, max: 1.5, step: 0.01, label: "ADS time (s)" },
     adsWalk: { min: 0.1, max: 1, step: 0.01, label: "ADS walk multiplier" },
     adsDist: { min: 1, max: 4, step: 0.01, label: "ADS camera lead factor (bare gun)" },
@@ -86,6 +89,8 @@ export function resetHandling(hero: Player) {
   HS.move = 1;
   HS.rx = HS.ry = 0;
   HS.shots = 0;
+  HS.string = 0;
+  HS.since = 1e9;
   HS.kickT = 1e9;
   HS.mouseX = HS.mouseY = NaN;
 }
@@ -93,6 +98,10 @@ export function resetHandling(hero: Player) {
 const adsInput = (hero: Player, i: Intent) =>
   i.ads && !hero.sprinting && hero.rollT < 0 && hero.meleeT < 0 && hero.reloadT < 0 && !hero.useItem && !hero.equipping;
 const pxScale = () => innerHeight / 1440;
+/** a string of shots ends after this long without one (s), or two of the gun's intervals if that is longer */
+const STRING_GAP = 0.3;
+/** the climb stops adding after this many shots in a string */
+const CLIMB_SHOTS = 10;
 
 /** per sim step, before the aim point is picked */
 export function updateHandling(hero: Player, dt: number, i: Intent) {
@@ -150,6 +159,7 @@ export function updateHandling(hero: Player, dt: number, i: Intent) {
     }
   }
   HS.kickT += dt;
+  HS.since += dt;
 }
 /** the cursor with the recoil offset, in NDC (what the aim point is picked from) */
 export function kickedNdc(hero: Player, ndc: { x: number; y: number }) {
@@ -166,6 +176,8 @@ export function onShot(hero: Player, heroPx: { x: number; y: number } | null): n
   const dev = scatterDev(hero);
   HS.scatter = Math.min(maxScatter(hero), Math.max(restScatter(hero), HS.scatter + growScatter(hero)));
   HS.shots++;
+  HS.string = HS.since > Math.max(STRING_GAP, 2 * GUN.interval) ? 0 : HS.string + 1;
+  HS.since = 0;
   // kick direction: outward along hero -> cursor on screen (V) and across it (H, Duckov's -Perpendicular)
   if (heroPx && hero.intent.aimNdc) {
     const cx = hero.intent.aimNdc.x * innerWidth * 0.5 + HS.rx - heroPx.x,
@@ -173,8 +185,13 @@ export function onShot(hero: Player, heroPx: { x: number; y: number } | null): n
     const l = Math.hypot(cx, cy) || 1,
       nx = cx / l,
       ny = cy / l;
-    const v = lerp(H.vMin, H.vMax, simRandom()) * GUN.scaleV * H.recoilMul,
-      h = lerp(H.hMin, H.hMax, simRandom()) * GUN.scaleH * H.recoilMul;
+    // the gun's shape over the string: a first-shot kick, a climb that builds, a zigzag that swaps sides each shot
+    // (the two draws stay in their old order: vertical, then sideways)
+    const shape = (HS.string === 0 ? H.first : 1) * (1 + H.climb * Math.min(HS.string, CLIMB_SHOTS)),
+      side = HS.string % 2 === 0 ? 1 : -1,
+      hZig = side * 0.5 * (Math.abs(H.hMin) + Math.abs(H.hMax));
+    const v = lerp(H.vMin, H.vMax, simRandom()) * GUN.scaleV * H.recoilMul * shape,
+      h = lerp(lerp(H.hMin, H.hMax, simRandom()), hZig, H.zig) * GUN.scaleH * H.recoilMul;
     HS.kickX = nx * v + h * ny;
     HS.kickY = ny * v - h * nx;
     HS.kickDur = Math.max(0.005, Math.min(H.recoilTime, 1 / shotsPerSecond(hero)));
