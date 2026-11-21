@@ -230,7 +230,7 @@ function partsHtml(k: 0 | 1, src: Src) {
       a = attachmentDef(id);
     const sel = L.sel && key(L.sel) === sk ? " sel" : "";
     const lift = L.moving && key(L.moving) === sk ? " lift" : "";
-    const art = id ? `<i class="rar"></i>${iconHtml(id, 40)}` : "";
+    const art = id ? iconHtml(id, 40) : "";
     return (
       `<div class="pc"><button class="c6 part${id ? "" : " none"}${sel}${lift}"${
         a ? ` style="--rar:var(--rar-${a.rarity})" data-rar="${a.rarity}"` : ""

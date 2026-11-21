@@ -75,7 +75,7 @@ function cellHtml(inst: string | undefined, k: string, o: { pouch?: boolean; cou
   const count = units > 1 ? `<span class="ct num">${units}</span>` : "";
   return (
     `<button class="${cls}" style="--rar:var(--rar-${d.rarity})" data-rar="${d.rarity}" data-src="${k}" aria-label="${esc(d.name)}">` +
-    `<i class="rar"></i>${iconHtml(inst, 58)}${lock}${plan}${count}${durHtml(inst)}` +
+    `${iconHtml(inst, 58)}${lock}${plan}${count}${durHtml(inst)}` +
     `<span class="band">${esc(shortName(inst))}</span></button>`
   );
 }
@@ -105,7 +105,7 @@ function eqHtml(src: string, label: string) {
   const rar = d ? ` style="--rar:var(--rar-${d.rarity})" data-rar="${d.rarity}"` : "";
   const aria = z === "fixed" ? "Briefcase" : inst ? d!.name : label;
   const body =
-    `${d ? `<i class="rar"></i>` : ""}${inst ? iconHtml(inst, 58) : art}${extra}${inst ? durHtml(inst) : ""}` +
+    `${inst ? iconHtml(inst, 58) : art}${extra}${inst ? durHtml(inst) : ""}` +
     `${name ? `<span class="band">${esc(name)}</span>` : ""}`;
   return (
     `<div class="eqc"><button class="${cls}"${rar} data-src="${src}" aria-label="${esc(aria)}">${body}</button>` +
