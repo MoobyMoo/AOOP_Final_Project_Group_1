@@ -52,6 +52,7 @@ const savePins = () => localStorage.setItem("bv_pins", JSON.stringify(pins));
 
 // ---------------------------------------------------------------- the bake (once, at load: main.ts)
 export function buildMapShots(scene?: THREE.Scene) {
+  crops.clear();
   const s = scene ?? G.stage.scene;
   const poly = closedPoly();
   // (map v6: no dashed demo line. The closed north dims like every other out-of-bounds place; the route-closed locks
@@ -72,13 +73,17 @@ export function buildMapShots(scene?: THREE.Scene) {
 /** a north-up square crop of the surface map around (x, z), radius r u, with a landing pin at the centre: the
  *  destination cards in the vault (home/dispatch.ts). Cached per call site; null before the bake ran. */
 const crops = new Map<string, string>();
+let cropCanvas: HTMLCanvasElement | null = null;
 export function mapCrop(x: number, z: number, r: number, px = 240): string | null {
   const m = imgs.surface,
     k = `${x},${z},${r},${px}`;
   if (!m) return null;
   if (crops.has(k)) return crops.get(k)!;
-  const c = document.createElement("canvas");
-  c.width = c.height = px;
+  const c = (cropCanvas ??= document.createElement("canvas"));
+  if (c.width !== px || c.height !== px) {
+    c.width = px;
+    c.height = px;
+  }
   const g = c.getContext("2d")!;
   g.fillStyle = "#24302e";
   g.fillRect(0, 0, px, px);
