@@ -16,6 +16,8 @@ const BASE = process.env.BASE ?? "http://bv.localhost";
 if (["5318", "5340"].includes(new URL(BASE).port)) throw new Error("that port belongs to another server");
 const arg = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
 const NETSIM = arg("--netsim");
+/** the other ending: once the host has extracted, its tab closes; the guest must play on alone */
+const HOST_QUITS = process.argv.includes("--host-quits");
 const SHOTS = arg("--shots");
 const VIDEO = arg("--video");
 const extra = `${NETSIM ? `&netsim=${NETSIM}` : ""}`;
@@ -340,10 +342,34 @@ try {
     );
   }
   await shot(host, "c08-host-hosting");
-  await toHatch(guest);
-  log(await until(guest, () => window.__G.scene === "bunker", null, 20000), "the guest extracts and comes home");
-  log(await until(host, () => window.__G.scene === "bunker", null, 10000), "and then the host comes home too");
-  for (const p of [host, guest]) {
+  if (HOST_QUITS) {
+    await host.close(); // the tab closes: the connection drops mid-raid
+    log(
+      await until(guest, () => window.__g.G.players.length === 1, null, 15000),
+      "the host's tab closes: the guest is alone",
+    );
+    const a = await pos(guest);
+    await guest.keyboard.down("d");
+    await guest.waitForTimeout(1200);
+    await guest.keyboard.up("d");
+    const b = await pos(guest);
+    const awake = await guest.evaluate(() => window.__G.enemies.filter((e) => e.active && !e.down).length);
+    log(
+      Math.hypot(b.x - a.x, b.z - a.z) > 1,
+      "and plays on: it walks, its island runs itself again",
+      `${awake} enemies awake`,
+    );
+    await toHatch(guest);
+    log(
+      await until(guest, () => window.__G.scene === "bunker", null, 20000),
+      "the guest extracts on its own and comes home",
+    );
+  } else {
+    await toHatch(guest);
+    log(await until(guest, () => window.__G.scene === "bunker", null, 20000), "the guest extracts and comes home");
+    log(await until(host, () => window.__G.scene === "bunker", null, 10000), "and then the host comes home too");
+  }
+  for (const p of HOST_QUITS ? [guest] : [host, guest]) {
     const s = await p.evaluate(() => {
       const sv = JSON.parse(localStorage.getItem("bv_g1"));
       const last = sv.settlements?.at(-1);
@@ -356,7 +382,7 @@ try {
     );
   }
   await shot(guest, "c09-guest-payout");
-  await shot(host, "c10-host-payout");
+  if (!HOST_QUITS) await shot(host, "c10-host-payout");
 
   // ---- the numbers
   const secs = (Date.now() - t0) / 1000,
@@ -368,7 +394,7 @@ try {
       : null;
   const pps = (side) =>
     raidEnd[side] ? +((raidEnd[side].sentPackets - raidStart[side].sentPackets) / raidSecs).toFixed(1) : null;
-  const [hd, gd] = await Promise.all([debug(host), debug(guest)]);
+  const [hd, gd] = await Promise.all([HOST_QUITS ? { host: {}, traffic: null } : debug(host), debug(guest)]);
   const g = gd.guest;
   const numbers = {
     netsim: NETSIM ?? "none",

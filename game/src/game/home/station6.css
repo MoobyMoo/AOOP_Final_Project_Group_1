@@ -661,3 +661,7 @@
   pointer-events: none;
   white-space: nowrap;
 }
+/* the full-screen menus own the top of the screen: the loot screen and its tab bar, a menu page, the big map */
+body:has(.lv, .mb3, .mb3-page, .mv3) .crew6-pill {
+  display: none;
+}
