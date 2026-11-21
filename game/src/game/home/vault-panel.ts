@@ -17,15 +17,27 @@ import { localPlayer } from "../core/players";
 import { vault } from "./vault-port";
 import { bunkerScene, objects, room, vel } from "./bunker-state";
 import { sync } from "./vault-room";
+import { backCap, cap } from "../ui/glyphs";
+import { glyphs } from "../core/bindings";
+import { focusFirst } from "../ui/menunav";
 
 export function drawHud() {
   const me = localPlayer();
   const ui = document.getElementById("ui")!;
-  ui.innerHTML = `<div class="home-top"><div class="place"><b>The Vault</b><span>Under Exile Beach</span></div><span class="home-chips">${titleChipHtml()}<span class="home-stash num" title="Stash slots used">Stash <b>${stashUsed(G.save)}</b>/${stashCapacity(G.save)}</span><span class="home-money">🍌 <b>${G.save.money}</b></span></span></div><div class="hud-prompt" id="hp"></div>
-    ${marketBoardHtml()}
-    <div class="home-right"><div class="home-supplies"><div class="survival-hud">${survivalHtml()}</div>
-    <button data-supplies>Prepare supplies</button></div></div>
-    <div class="home-hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk &nbsp;<kbd>E</kbd> use &nbsp;<kbd>B</kbd> build</div>`;
+  // UI v6 phase 3: the vault's chrome on the reference layer (1920x1080 px, ui/scale.ts), like the raid HUD
+  const chips =
+    `<span class="home-chips">${titleChipHtml()}<span class="home-stash num" title="Stash slots used">Stash ` +
+    `<b>${stashUsed(G.save)}</b>/${stashCapacity(G.save)}</span><span class="home-money num">🍌 <b>${G.save.money}</b>` +
+    `</span></span>`;
+  const top = `<div class="home-top"><div class="place"><b>The Vault</b><span>Under Exile Beach</span></div>${chips}</div>`;
+  const right =
+    `<div class="home-right"><div class="home-supplies"><div class="survival-hud">${survivalHtml()}</div>` +
+    `<button class="v6-btn" data-supplies>Prepare supplies</button></div></div>`;
+  // no key list (phase 1's rule): walking and Use show on the prompt; Jobs and Build have no place to be found else
+  const hint = `<div class="home-hint"><span>${cap("jobs")}Jobs</span><span>${cap("build")}Build</span></div>`;
+  ui.innerHTML =
+    `<div class="ui-ref v6 home6">${top}<div class="hud-prompt" id="hp"></div>${marketBoardHtml()}${right}${hint}` +
+    `</div>`;
   ui.querySelector("[data-supplies]")?.addEventListener("click", () => {
     showPanel(suppliesHtml(G.save, !!me.useItem), "supplies");
   });
@@ -39,17 +51,18 @@ export function money() {
   const st = document.querySelector(".home-stash");
   if (st) st.innerHTML = `Stash <b>${stashUsed(G.save)}</b>/${stashCapacity(G.save)}`;
 }
-const BRK = `<i class="brk tl"></i><i class="brk tr"></i><i class="brk bl"></i><i class="brk br"></i>`;
-// UI v3: every station is the same pinstripe plate as the raid screens (brass brackets, tie stripe under the title)
+/** a station plate on UI v6 (phase 3): the dimmed vault, one navy panel centred on the reference layer, and a Close
+ *  button that names its key (Esc, or B on a pad) */
+const stationFrame = (html: string) =>
+  `<div class="scrim"></div><div class="ui-ref"><div class="v6-panel st6"><div class="st6-body">${html}</div>` +
+  `<div class="st6-foot"><button class="v6-btn st6-x" data-close>${backCap()}Close</button></div></div></div>`;
 export function showPanel(html: string, cls = "") {
   closePanel();
   room.panel = document.createElement("div");
-  room.panel.className = "panel " + cls;
-  // UI v6 screens (dialogue, job log, payout slip) bring their own layer and need no frame or "Esc to close" line;
-  // the station plates keep the ui3 frame until phase 3
-  const v6 = /\bv6\b/.test(cls);
-  const body = v6 ? html : BRK + html.replace("</header>", `</header><div class="tie"></div>`);
-  room.panel.innerHTML = body + (v6 ? "" : `<div class="foot"><kbd>E</kbd> or <kbd>Esc</kbd> to close</div>`);
+  // screens that draw their own v6 layer (dialogue, job log, payout slip) pass "v6"; the rest are station plates
+  const own = /\bv6\b/.test(cls);
+  room.panel.className = own ? `panel ${cls}` : `panel v6 station ${cls}`.trim();
+  room.panel.innerHTML = own ? html : stationFrame(html);
   document.getElementById("ui")!.appendChild(room.panel);
   room.panel.style.pointerEvents = "auto";
   room.panel
@@ -64,6 +77,8 @@ export function showPanel(html: string, cls = "") {
   );
   mountDialogue(room.panel); // the giver's lines, a page at a time (story/typewriter.ts)
   mountScrollCues(room.panel); // a side panel taller than the screen says it scrolls (ui/scrollcue.ts)
+  // a plate opened with the pad shows where the pad is at once (a dialogue's A reads the lines first: ui/menunav.ts)
+  if (!own && glyphs.device === "pad") focusFirst(room.panel);
 }
 export function closePanel() {
   const part = room.panel?.classList.contains("qlog")
@@ -89,7 +104,6 @@ export function openBuildMode() {
       drawHud();
     },
   });
-  document.querySelector(".home-tip")?.remove();
 }
 /** the locker (G1-23): the shared loot screen (ui/lootview.ts) with the locker as the target: what you wear on the
  *  left, stored gear on the right, the leather tag in the middle. Double-click or drag to swap. */

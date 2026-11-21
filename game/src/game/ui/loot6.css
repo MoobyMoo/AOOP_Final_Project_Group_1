@@ -303,7 +303,9 @@
   position: absolute;
   inset: 1px;
   border-radius: 12px;
-  box-shadow: 0 0 0 2px #fff;
+  box-shadow:
+    0 0 0 3px #fff,
+    var(--v6-glow);
   pointer-events: none;
 }
 .c6.drop-ok::before {
@@ -364,8 +366,9 @@
   box-shadow: none;
 }
 .lv-pill:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: 2px;
+  outline: var(--v6-ring);
+  outline-offset: var(--v6-ring-gap);
+  box-shadow: var(--v6-glow);
 }
 .lv-pill .kc {
   height: 18px;
@@ -556,8 +559,9 @@
   filter: brightness(1.12);
 }
 .lv-act:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: 2px;
+  outline: var(--v6-ring);
+  outline-offset: var(--v6-ring-gap);
+  box-shadow: var(--v6-glow);
 }
 .lv-act.hint {
   background: none;

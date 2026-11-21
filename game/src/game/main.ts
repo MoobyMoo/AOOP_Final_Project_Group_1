@@ -70,6 +70,7 @@ import { initJobLog } from "./story/joblog";
 import { initPlayer } from "./actors/player";
 import { initVaultStory } from "./story/vault";
 import { initBaseBuild } from "./home/basebuild";
+import { initBuildPad } from "./home/build-pad";
 import { installGameHandle } from "./dev/game-handle"; // last, so every module main.ts imports itself keeps its load slot
 
 const QS = new URLSearchParams(location.search);
@@ -95,6 +96,7 @@ initGraphicsClass();
 initVaultStory();
 initEconClicks();
 initBaseBuild();
+initBuildPad();
 initBunkerKeys();
 initTick();
 G.stage = new Stage(document.getElementById("game") as HTMLCanvasElement);
@@ -384,6 +386,7 @@ function muteForMenu(i: Intent) {
     ads: false,
     swap1: false,
     swap2: false,
+    build: false, // Y closed build mode or skipped a line: it must not open build mode in the same step
   });
 }
 function neutral() {

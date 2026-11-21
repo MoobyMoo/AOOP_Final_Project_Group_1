@@ -34,17 +34,20 @@
   font-style: normal;
   color: var(--a-warn);
 }
-/* UI v6: the raid tracker is a capsule under the minimap, the action first and the job's name under it (mockup) */
+/* UI v6: the raid tracker is a capsule under the minimap, the action first and the job's name under it (mockup);
+   the vault's is the same capsule under the rings (phase 3) */
 .q3-track.raid {
   right: 18px;
   top: 214px;
+}
+.q3-track.v6-capsule {
   width: 340px;
   padding: 10px 14px 12px;
   gap: 10px;
   font-family: var(--v6-font);
   color: #fff;
 }
-.q3-track.raid .q3-dia {
+.q3-track.v6-capsule .q3-dia {
   width: 10px;
   height: 10px;
   margin-top: 6px;
@@ -55,47 +58,38 @@
   font-size: 0;
   color: transparent;
 }
-.q3-track.raid .q3-t {
+.q3-track.v6-capsule .q3-t {
   gap: 3px;
   min-width: 0;
 }
-.q3-track.raid .q3-t > span {
+.q3-track.v6-capsule .q3-t > span {
   order: -1;
   font: 800 17px/1.25 var(--v6-font);
   color: #fff;
 }
-.q3-track.raid .q3-t > span b {
+.q3-track.v6-capsule .q3-t > span b {
   float: right;
   margin-left: 10px;
   font: 800 15px/1.4 var(--v6-font);
   color: var(--v6-mute);
 }
-.q3-track.raid .q3-t > span em {
+.q3-track.v6-capsule .q3-t > span em {
   font-style: normal;
   color: var(--v6-acc-text);
 }
-.q3-track.raid .q3-t > b {
+.q3-track.v6-capsule .q3-t > b {
   font: 700 14px/1.3 var(--v6-font);
   color: var(--v6-mute2);
 }
-.q3-track.raid .q3-t > small {
+.q3-track.v6-capsule .q3-t > small {
   font: 700 14px/1.25 var(--v6-font);
   color: var(--v6-mute2);
 }
-#ui .q3-track.raid .kc {
+#ui .q3-track.v6-capsule .kc {
   margin: 0 3px;
 }
 .q3-track.home {
   position: relative;
-  right: auto;
-  top: auto;
-  margin-right: 2px;
-  text-align: right;
-  flex-direction: row-reverse;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
-}
-.q3-track.home .q3-t {
-  align-items: flex-end;
 }
 #ui:has(> .panel) .q3-track.home,
 #ui:has(.bld3) .q3-track.home,

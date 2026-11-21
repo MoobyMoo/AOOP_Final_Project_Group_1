@@ -48,7 +48,7 @@ export function open(s: Station) {
   if (s.id === "look") return; // a hover label (story/plants.ts)
   if (s.id === "sell") {
     tutorialAct("fence"); // Barney's "Open a Window": say hello
-    return showPanel(sellHtml(sv));
+    return showPanel(sellHtml(sv), "npc v6 fence");
   }
   if (s.id === "bench") return showPanel(benchHtml());
   if (s.id === "mirror") return act("look");

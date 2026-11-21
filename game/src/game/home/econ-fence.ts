@@ -56,7 +56,7 @@ export function lockboxRowsHtml() {
   const sv = G.save,
     boxes = [...sv.reserved, ...(sv.delivery ?? [])].filter(isLockbox);
   if (!boxes.length) return "";
-  return `<h4 style="margin:16px 20px 8px">Sealed lockboxes <span class="q3-dim">the Fence opens them for a fee · odds printed on the box</span></h4><div class="rows">${boxes
+  return `<h4>Sealed lockboxes <span class="q3-dim">fee to open</span></h4><div class="rows">${boxes
     .map((inst) => {
       const box = lockboxOf(itemType(inst))!,
         can = canOpen(sv, inst);

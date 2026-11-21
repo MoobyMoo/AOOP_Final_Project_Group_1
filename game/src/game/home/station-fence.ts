@@ -24,29 +24,26 @@ import { atFac } from "./vault-room";
 import { closePanel, money } from "./vault-panel";
 
 /** the Fence's counter: what you can sell at today's prices, what a job or your pinned plan kept back (the pain
- *  research: no silent sale of needed materials, DUCKOV_PLAYER_PAIN.md F1), lockboxes and spare gear */
+ *  research: no silent sale of needed materials, DUCKOV_PLAYER_PAIN.md F1), lockboxes and spare gear. UI v6 phase 3:
+ *  he talks like everyone else (his line in the subtitle, his jobs on the side) and the counter is his side panel's
+ *  extra, as Sal's shop is Sal's */
 export function sellHtml(sv: typeof G.save) {
   const items = sellable(sv),
     v = items.reduce((a, i) => a + marketPrice(sv, i), 0);
-  const total = `<div class="total"><span>Stash value at today's prices</span><b>🍌 ${v}</b></div>`;
-  const sell = `<div class="actions"><button data-a="sellAll">Sell spare loot for 🍌 ${v}</button></div>`;
+  const total = `<div class="total"><span>At today's prices</span><b>🍌 ${v}</b></div>`;
+  const sell = `<div class="actions"><button class="v6-btn pri" data-a="sellAll">Sell for 🍌 ${v}</button></div>`;
   const none = `<p class="dim">Nothing to sell. Go get some loot.</p>`;
   const grid = items.length ? `<div class="grid">${items.map(fenceCell).join("")}</div>${total}${sell}` : none;
-  const extras = keptLineHtml(sv) + lockboxRowsHtml() + gearSaleHtml();
-  return `${fenceHead(`${countItems(items)} items in your stash`)}${grid}${extras}`;
+  const head = `<h4>Your stash<span class="q3-dim num">${countItems(items)} to sell</span></h4>`;
+  const extra = head + grid + keptLineHtml(sv) + lockboxRowsHtml() + gearSaleHtml();
+  return dialogueHtml("fence", G.save, { extra });
 }
-/** the Fence's window: his dialogue head (portrait, name, a line keyed to your progress) over the sell counter */
-const fenceHead = (sub: string) =>
-  dialogueHtml("fence", G.save, { lines: undefined }).replace(
-    /<header>[\s\S]*?<\/header>/,
-    `<header><h2>The Fence</h2><small>${sub}</small></header>`,
-  );
 function gearSaleHtml() {
   const rows = G.save.locker
     .map((inst, i) => ({ inst, i, d: equipDef(inst), a: attachmentDef(inst) }))
     .filter((r) => (r.d && !r.d.bound) || r.a);
   if (!rows.length) return "";
-  return `<h4 style="margin:16px 0 8px">Spare gear from your locker</h4><div class="rows">${rows
+  return `<h4>Spare gear</h4><div class="rows">${rows
     .map(({ inst, i }) => {
       const d = itemDef(inst);
       return `<div class="row"><b>${iconHtml(inst, 26)} ${d.name}</b><small>${detailsLine(inst)}</small><button class="act" data-a="sellGear:${i}">🍌 ${d.value}</button></div>`;

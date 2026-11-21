@@ -14,6 +14,7 @@
 //               chips and the market board never overlap (the owner's master capture had the tracker over the rings)
 //   DIST=/tmp/bv-build BASE=http://bv.localhost node --import ./tools/routed.mjs tools/hudcheck.mjs [--shots DIR]
 import { chromium } from "playwright-core";
+import { openOnSave } from "./vaultfixture.mjs";
 const BASE = process.env.BASE ?? "http://bv.localhost";
 const SHOTS = process.argv.includes("--shots") ? process.argv[process.argv.indexOf("--shots") + 1] : null;
 const SIZES = [
@@ -333,36 +334,27 @@ const VAULT = () => {
   return { shown: rs.map(([k]) => k), off, hits };
 };
 async function vault(w, h, tag) {
-  const p = await b.newPage({ viewport: { width: w, height: h } });
-  const errs = [];
-  await p.goto(`${BASE}/blank`);
-  await G(p, () => {
-    localStorage.clear();
-    localStorage.setItem(
-      "bv_g1",
-      JSON.stringify({
-        lookDone: true,
-        money: 1240,
-        survival: { water: 64, energy: 38 },
-        quests: {
-          intro: true,
-          tutorial: "skipped",
-          done: ["barney_welcome"],
-          active: ["keeper_lanterns"],
-          tracked: "keeper_lanterns",
-          unlocks: [],
-          notes: [],
-          seen: [],
-          progress: {},
-        },
-      }),
-    );
-  });
-  p.on("pageerror", (e) => errs.push(String(e)));
-  p.on("console", (m) => {
-    if (m.type() === "error") errs.push(m.text());
-  });
-  await p.goto(`${BASE}/game.html?dev`);
+  const { p, errs } = await openOnSave(
+    b,
+    BASE,
+    {
+      lookDone: true,
+      money: 1240,
+      survival: { water: 64, energy: 38 },
+      quests: {
+        intro: true,
+        tutorial: "skipped",
+        done: ["barney_welcome"],
+        active: ["keeper_lanterns"],
+        tracked: "keeper_lanterns",
+        unlocks: [],
+        notes: [],
+        seen: [],
+        progress: {},
+      },
+    },
+    { w, h },
+  );
   await p.waitForFunction(() => window.__G?.scene === "bunker" && window.__g?.home, null, { timeout: 120000 });
   await G(p, () => document.fonts.ready);
   await p.waitForTimeout(1500);

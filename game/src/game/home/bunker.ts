@@ -9,6 +9,7 @@ import { recoverSurvival } from "../core/survival";
 import { updateSurvivalHud } from "../ui/survival-hud";
 import { prefs } from "../core/prefs";
 import { bindsTo } from "../core/bindings";
+import { cap, watchCaps } from "../ui/glyphs";
 import { clearCapsules } from "../render/cutout";
 import { heroSilhouette } from "../core/seethrough";
 import { restoreSky } from "../world/buildings-live";
@@ -152,12 +153,12 @@ function trackerTick(dt: number) {
   if (!ui) return;
   // the tracker stacks under the supplies in the vault's right column, so the two can never overlap (UI v6 phase 2:
   // the owner's vault capture had "Seed Lanterns 0/2" drawn over the rings and "Prepare supplies")
-  const column = ui.querySelector<HTMLElement>(":scope > .home-right") ?? ui;
+  const column = ui.querySelector<HTMLElement>(".home-right") ?? ui;
   let el = column.querySelector<HTMLElement>(":scope > .q3-track");
   const html = trackerHtml(G.save, homeCtx());
   if (!el) {
     el = document.createElement("div");
-    el.className = "q3-track home";
+    el.className = "q3-track home v6-capsule";
     column.appendChild(el);
   }
   if (el.innerHTML !== html) el.innerHTML = html;
@@ -225,6 +226,7 @@ function landStation(id: string) {
 
 export function stepBunker(dt: number) {
   const me = localPlayer();
+  watchCaps(document.getElementById("ui")!); // keycaps or pad glyphs, for the device in use
   updateSurvivalHud(
     document.querySelector(".home-supplies .survival-hud"),
     G.save.survival,
@@ -260,6 +262,7 @@ export function stepBunker(dt: number) {
     return;
   } // Barney has something to say (story/tutorial.ts)
   if (arrivalPlaying()) return stepArrival(dt); // someone is moving in (story/vault.ts)
+  if (i.build && !G.bot) return openBuildMode(); // the pad's Build (the keyboard's B: initBunkerKeys)
   const due = arrivalPending(G.save);
   if (due) return startArrival(due);
   if (panelPlaying()) return; // the panel behind the armchair is opening (story/plants.ts)
@@ -302,7 +305,7 @@ function promptHtml(s: Station) {
   if (s.id === "look") return `<span>${s.label}</span>`;
   const shop = unlocked(G.save, "flag:salMovedIn") ? "Smuggler Sal: jobs and his shop" : "Smuggler Sal: jobs";
   const panel = s.id === "barney" && panelReady() ? "Look at the wall panel behind the armchair" : s.label;
-  return `<kbd>E</kbd> ${s.id === "sal" ? shop : panel}`;
+  return `${cap("use")}<span>${s.id === "sal" ? shop : panel}</span>`;
 }
 /** a cell's screen position in CSS px (tests drive the build UI with the real mouse) */
 function cellToScreen(x: number, z: number) {

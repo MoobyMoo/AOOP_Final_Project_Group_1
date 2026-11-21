@@ -5,12 +5,15 @@
 // at rest, right-stick aim, the light aim assist, fire, reload, dash, a quick slot, the pause screen with the pad,
 // the loot screen's B and Y, and a short raid played with the pad only (a still dummy knocked out with stick aim and
 // the trigger, the nearest crate walked to and looted, then Give up the raid from the pause menu).
+// UI v6 phase 3: the vault's station plates, the Fence, the Banana Express and build mode with the pad only (focus
+// ring on at once, every control in the d-pad's reach, B backs out, Y builds; the palm placed with stick, d-pad, X, A).
 // UI v6 phase 2, every new screen with the pad only: the Tab screen (focus by d-pad with its card, X move, RT drop,
 // A wear, A into a gun's parts and B out, LB and RB through Jobs and Map), the loot screen (A takes the focused item),
 // the vault's dialogue (Y skips, the d-pad reaches Take the job, A takes it, B closes), the vault's job log (View,
 // RB to Notes, B) and the payout slip (A, A).
 //   DIST=/tmp/bv-build BASE=http://bv.localhost node --import ./tools/routed.mjs tools/padtest.mjs [--shots DIR]
 import { chromium } from "playwright-core";
+import { FULL_VAULT, openOnSave } from "./vaultfixture.mjs";
 const BASE = process.env.BASE ?? "http://bv.localhost";
 const SHOTS = process.argv.includes("--shots") ? process.argv[process.argv.indexOf("--shots") + 1] : null;
 const b = await chromium.launch({
@@ -399,47 +402,20 @@ const shot = async (p, name) => {
 
 // ============================================================== phase 2: the vault's dialogue, job log and payout slip
 {
-  const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
-  const errs = [];
-  await p.addInitScript(SHIM);
-  await p.goto(`${BASE}/blank`);
-  await G(p, () => {
-    localStorage.clear();
-    localStorage.setItem(
-      "bv_g1",
-      JSON.stringify({
-        lookDone: true,
-        money: 400,
-        salMovedIn: true,
-        base: {
-          v: 1,
-          next: 5,
-          tokens: {},
-          items: [
-            { uid: 1, def: "fence", x: -13, z: -12, r: 0 },
-            { uid: 3, def: "sal", x: 10, z: -12, r: 0 },
-            { uid: 4, def: "radio", x: -9, z: -6, r: 1 },
-          ],
-        },
-        quests: {
-          intro: true,
-          tutorial: "skipped",
-          done: ["barney_welcome", "sal_roadmap", "sal_office", "sal_supplies", "radio_static"],
-          active: [],
-          tracked: null,
-          unlocks: ["flag:salMovedIn"],
-          notes: ["note_guard_log"],
-          seen: ["line:sal-counts", "arrive:fence", "arrive:sal", "arrive:radio"],
-          progress: {},
-        },
-      }),
-    );
-  });
-  p.on("pageerror", (e) => errs.push(String(e)));
-  p.on("console", (m) => {
-    if (m.type() === "error") errs.push(m.text());
-  });
-  await p.goto(`${BASE}/game.html?dev`);
+  const { p, errs } = await openOnSave(
+    b,
+    BASE,
+    {
+      ...FULL_VAULT,
+      quests: {
+        ...FULL_VAULT.quests,
+        active: [],
+        tracked: null,
+        unlocks: ["flag:salMovedIn", "npc:fence", "npc:sal"],
+      },
+    },
+    { init: SHIM },
+  );
   await p.waitForFunction(() => window.__G?.scene === "bunker" && window.__g?.home, null, { timeout: 120000 });
   await p.waitForTimeout(1500);
   const sal = await G(p, () => window.__g.home.stations().find((s) => s.id === "sal"));
@@ -515,6 +491,199 @@ const shot = async (p, name) => {
     "A, A: Continue closes the payout slip",
   );
   log(!errs.length, "no console errors (vault screens with the pad)", errs.join(" | "));
+  await p.close();
+}
+
+// ============================================================== phase 3: the vault's stations, the Express, build mode
+async function vaultPage(save) {
+  const out = await openOnSave(b, BASE, save, { init: SHIM });
+  await out.p.waitForFunction(() => window.__G?.scene === "bunker" && window.__g?.home, null, { timeout: 120000 });
+  await out.p.waitForTimeout(1500);
+  return out;
+}
+/** walk-free setup: stand where the station's prompt shows (each side of it in turn) */
+async function standAt(p, id, label) {
+  const st = await G(p, (id) => window.__g.home.stations().find((s) => s.id === id), id);
+  if (!st) return false;
+  for (const [dx, dz] of [
+    [0, 1.6],
+    [0, -1.6],
+    [1.6, 0],
+    [-1.6, 0],
+    [0, 2.4],
+    [2.4, 0],
+    [-2.4, 0],
+  ]) {
+    await G(p, ([x, z]) => window.__g.home.pos.set(x, 0, z), [st.x + dx, st.z + dz]);
+    await p.waitForTimeout(250);
+    const t = await G(p, () => document.querySelector("#hp.on")?.textContent ?? "");
+    if (t.includes(label)) return true;
+  }
+  return false;
+}
+/** the focused control: its text, and whether the focus ring shows */
+const focused = (p) =>
+  G(p, () => {
+    const el = document.activeElement;
+    if (!el || el === document.body) return null;
+    const cs = getComputedStyle(el);
+    return {
+      text: (el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 40),
+      ring: cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) >= 2,
+      in: el.closest(".st6, .talk-side, .bld3, .creator, .c6-stage")?.className ?? "",
+    };
+  });
+{
+  const { p, errs } = await vaultPage(FULL_VAULT);
+  await tap(p, 13); // any pad input: the glyphs switch to the pad
+  log(
+    await until(p, () => document.querySelector('.home-hint [data-cap="build"]')?.classList.contains("face")),
+    "the vault's keys show pad glyphs (View, Y)",
+    await G(p, () => document.querySelector(".home-hint")?.textContent ?? ""),
+  );
+  // the workbench: A opens it, the focus ring is on its first control at once, the d-pad moves, B closes
+  log(await standAt(p, "bench", "Workbench"), "stand at the workbench (setup)");
+  await tap(p, 0);
+  log(await until(p, () => !!document.querySelector(".panel.station .st6")), "A opens the workbench plate (v6)");
+  const f0 = await focused(p);
+  log(!!f0 && /st6/.test(f0.in) && f0.ring, "the pad's focus shows on the plate at once", JSON.stringify(f0));
+  await tap(p, 13);
+  const f1 = await focused(p);
+  log(!!f1 && f1.text !== f0?.text && f1.ring, "the d-pad moves the focus", `${f0?.text} -> ${f1?.text}`);
+  log(
+    await G(p, () => {
+      const b = document.querySelector('.st6-x [data-padbtn="1"]'),
+        k = document.querySelector('.st6-x [data-cap="menu"]');
+      return !!b && getComputedStyle(b).display !== "none" && (!k || getComputedStyle(k).display === "none");
+    }),
+    "Close shows B, not Esc, with the pad",
+  );
+  const reach = await G(p, () => window.__ui.padReach(".panel.station .st6"));
+  log(
+    reach && !reach.missed.length && !reach.mouseOnly.length,
+    "every control on the plate is in the d-pad's reach",
+    JSON.stringify(reach),
+  );
+  await shot(p, "pad-bench");
+  await tap(p, 1);
+  log(await until(p, () => !document.querySelector("#ui > .panel"), null, 1000), "B closes the plate");
+  // the Fence: his counter is his side panel; the d-pad reaches Sell, and everything on it
+  log(await standAt(p, "sell", "Fence"), "stand at the Fence's window (setup)");
+  await tap(p, 0);
+  await until(p, () => !!document.querySelector(".panel.fence .talk-side"));
+  const fr = await G(p, () => window.__ui.padReach(".panel.fence"));
+  log(
+    fr && !fr.missed.length && !fr.mouseOnly.length,
+    "every control at the Fence is in the d-pad's reach",
+    JSON.stringify(fr),
+  );
+  await tap(p, 1);
+  await until(p, () => !document.querySelector("#ui > .panel"), null, 1000);
+  // the Banana Express: A on a card, the confirm's Launch focused first, right to Back, A goes back, B closes
+  log(await standAt(p, "deploy", "Banana Express"), "stand at the pod (setup)");
+  await tap(p, 0);
+  log(await until(p, () => !!document.querySelector(".panel.dest .dcard")), "A opens the Banana Express");
+  const d0 = await focused(p);
+  log(!!d0 && /Exile Beach/.test(d0.text) && d0.ring, "the first destination has the focus", JSON.stringify(d0));
+  const er = await G(p, () => window.__ui.padReach(".panel.dest"));
+  log(er && !er.missed.length && !er.mouseOnly.length, "every destination is in the d-pad's reach", JSON.stringify(er));
+  await tap(p, 0);
+  log(await until(p, () => !!document.querySelector(".panel.dest.confirm")), "A picks it: the confirm");
+  const c0 = await focused(p);
+  log(/Launch/.test(c0?.text ?? ""), "Launch has the focus", c0?.text);
+  await tap(p, 15);
+  const c1 = await focused(p);
+  log(/Back/.test(c1?.text ?? ""), "the d-pad reaches Back", c1?.text);
+  await shot(p, "pad-express");
+  await tap(p, 0);
+  log(
+    await until(p, () => !!document.querySelector(".panel.dest:not(.confirm) .dcard")),
+    "A on Back: the destinations again",
+  );
+  await tap(p, 1);
+  log(await until(p, () => !document.querySelector("#ui > .panel"), null, 1000), "B closes the Express");
+  // build mode: Y opens it, the d-pad reaches the Potted Palm, A picks it, the stick and d-pad place, X turns, A builds
+  await G(p, () => window.__g.home.pos.set(0, 0, -4));
+  await p.waitForTimeout(300);
+  await tap(p, 3);
+  log(await until(p, () => !!document.querySelector(".bld3")), "Y opens build mode");
+  log(
+    await G(
+      p,
+      () =>
+        !!document.querySelector('.bld3-keys [data-padbtn="4"]') &&
+        getComputedStyle(document.querySelector('.bld3-keys [data-padbtn="4"]')).display !== "none",
+    ),
+    "the keys bar shows LB and RB for Select",
+  );
+  const br = await G(p, () => window.__ui.padReach(".bld3"));
+  log(
+    br && !br.missed.length && !br.mouseOnly.length,
+    "every control in build mode is in the d-pad's reach",
+    JSON.stringify(br),
+  );
+  let palm = false;
+  for (let k = 0; k < 40 && !palm; k++) {
+    const f = await G(p, () => ({
+      b: document.activeElement?.dataset?.b,
+      sum: document.activeElement?.tagName === "SUMMARY",
+      open: document.querySelector(".bmore")?.open,
+    }));
+    if (f.b === "plant") palm = true;
+    else if (f.sum && !f.open) await tap(p, 0);
+    else await tap(p, 13);
+  }
+  log(palm, "the d-pad reaches the Potted Palm in All blueprints");
+  await tap(p, 0);
+  log(await until(p, () => window.__g.home.build.state().mode === "place"), "A picks it: placing");
+  const cf0 = await G(p, () => window.__g.home.build.state().cursor);
+  await axes(p, [0.8, 0, 0, 0]);
+  await p.waitForTimeout(500);
+  await axes(p, [0, 0, 0, 0]);
+  await p.waitForTimeout(200);
+  const cf1 = await G(p, () => window.__g.home.build.state().cursor);
+  log(cf1.x !== cf0.x || cf1.z !== cf0.z, "the left stick moves the ghost", `${cf0.x},${cf0.z} -> ${cf1.x},${cf1.z}`);
+  await tap(p, 14);
+  await p.waitForTimeout(150);
+  const cf2 = await G(p, () => window.__g.home.build.state().cursor);
+  log(
+    Math.abs(cf2.x - cf1.x) + Math.abs(cf2.z - cf1.z) === 1,
+    "the d-pad nudges it one cell",
+    `${cf1.x},${cf1.z} -> ${cf2.x},${cf2.z}`,
+  );
+  const r0 = await G(p, () => window.__g.home.build.state().rot);
+  await tap(p, 2);
+  log((await G(p, () => window.__g.home.build.state().rot)) === ((r0 + 1) & 3), "X turns it");
+  for (let k = 0; k < 12 && !(await G(p, () => window.__g.home.build.state().cursor.ok)); k++) await tap(p, 15);
+  await shot(p, "pad-build-place");
+  const n0 = await G(p, () => window.__G.save.base.items.length);
+  await tap(p, 0);
+  log(
+    await until(
+      p,
+      (n0) => window.__G.save.base.items.length === n0 + 1 && window.__g.home.build.state().mode === "browse",
+      n0,
+    ),
+    "A builds the palm",
+  );
+  await tap(p, 5);
+  log(await until(p, () => window.__g.home.build.state().selected !== null), "RB selects a built facility");
+  const sf = await focused(p);
+  log(/Move/.test(sf?.text ?? "") && sf.ring, "its Move button has the focus", sf?.text);
+  await shot(p, "pad-build-select");
+  await tap(p, 0);
+  log(await until(p, () => window.__g.home.build.state().mode === "move"), "A on Move: moving it");
+  await tap(p, 1);
+  log(await until(p, () => window.__g.home.build.state().mode === "browse"), "B cancels the move");
+  await tap(p, 1);
+  log(await until(p, () => window.__g.home.build.state().selected === null), "B lets go of the selection");
+  await tap(p, 1);
+  log(await until(p, () => !document.querySelector(".bld3")), "B leaves build mode");
+  await tap(p, 3);
+  await until(p, () => !!document.querySelector(".bld3"));
+  await tap(p, 3);
+  log(await until(p, () => !document.querySelector(".bld3")), "Y opens and closes build mode");
+  log(!errs.length, "no console errors (stations, Express, build mode with the pad)", errs.join(" | "));
   await p.close();
 }
 

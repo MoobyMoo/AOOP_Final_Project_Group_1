@@ -77,8 +77,9 @@
 }
 .panel.v6 .v6-btn:focus-visible,
 .v6-btn:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: 2px;
+  outline: var(--v6-ring);
+  outline-offset: var(--v6-ring-gap);
+  box-shadow: var(--v6-glow);
 }
 
 /* the subtitle */
@@ -173,12 +174,14 @@
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
 }
-/* more below (ui/scrollcue.ts sets .cue): the rows fade into the panel's foot under a chevron, so a cut-off line reads
+/* more below (ui/scrollcue.ts sets .cue; the station plates too: home/station6.css): the rows fade into the panel's foot under a chevron, so a cut-off line reads
    as "scroll", and a focused row scrolled into view stops above the fade (the lead's phase-2 review) */
-.talk-side {
+.talk-side,
+.st6-body {
   scroll-padding-bottom: 64px;
 }
-.talk-side::after {
+.talk-side::after,
+.st6-body::after {
   content: "";
   position: sticky;
   bottom: -6px;
@@ -194,7 +197,8 @@
       50% calc(100% - 10px) / 32px 32px no-repeat,
     linear-gradient(rgba(13, 27, 40, 0), rgba(13, 27, 40, 0.97) 62%);
 }
-.talk-side.cue::after {
+.talk-side.cue::after,
+.st6-body.cue::after {
   opacity: 1;
 }
 .talk-side > .who {
@@ -389,7 +393,8 @@ details.more > summary:focus-visible {
   margin: 0 8px 8px;
 }
 
-/* the NPC's extras (Sal's book and shop, the Keeper's trades): the station rows in the v6 language */
+/* the NPC's extras (Sal's book and shop, the Keeper's trades): the station rows in the v6 language,
+   shared with the station plates (home/station6.css) */
 .talk-side .xtra {
   margin-top: 8px;
 }
@@ -409,12 +414,12 @@ details.more > summary:focus-visible {
   font: 800 15px/1 var(--v6-font);
   color: var(--v6-strip-t);
 }
-.panel.v6 .talk-side .rows {
+.panel.v6 :is(.talk-side, .st6) .rows {
   display: flex;
   flex-direction: column;
   border: 0;
 }
-.panel.v6 .talk-side .row {
+.panel.v6 :is(.talk-side, .st6) .row {
   display: grid;
   grid-template-columns: 1fr auto;
   align-items: center;
@@ -422,27 +427,27 @@ details.more > summary:focus-visible {
   padding: 10px 10px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
-.panel.v6 .talk-side .row b {
+.panel.v6 :is(.talk-side, .st6) .row b {
   font: 800 17px/1.2 var(--v6-font);
 }
-.panel.v6 .talk-side .row small {
+.panel.v6 :is(.talk-side, .st6) .row small {
   grid-column: 1;
   font: 700 14px/1.3 var(--v6-font);
   color: var(--v6-mute2);
 }
-.panel.v6 .talk-side .row .act,
-.panel.v6 .talk-side .row .wg3-st {
+.panel.v6 :is(.talk-side, .st6) .row .act,
+.panel.v6 :is(.talk-side, .st6) .row .wg3-st {
   grid-row: 1/3;
   grid-column: 2;
 }
-.panel.v6 .talk-side .row b .ico {
+.panel.v6 :is(.talk-side, .st6) .row b .ico {
   display: inline-block;
   width: 24px;
   height: 24px;
   vertical-align: middle;
   margin: -4px 6px 0 0;
 }
-.panel.v6 .talk-side button.act {
+.panel.v6 :is(.talk-side, .st6) button.act {
   height: 34px;
   padding: 0 12px;
   border: 0;
@@ -453,14 +458,14 @@ details.more > summary:focus-visible {
   white-space: nowrap;
   cursor: pointer;
 }
-.panel.v6 .talk-side button.act:hover {
+.panel.v6 :is(.talk-side, .st6) button.act:hover {
   background: rgba(255, 255, 255, 0.22);
 }
-.panel.v6 .talk-side button.act.on {
+.panel.v6 :is(.talk-side, .st6) button.act.on {
   background: var(--v6-acc-pale);
   color: var(--v6-ink);
 }
-.panel.v6 .talk-side button.act:disabled {
+.panel.v6 :is(.talk-side, .st6) button.act:disabled {
   opacity: 0.4;
   cursor: default;
 }
