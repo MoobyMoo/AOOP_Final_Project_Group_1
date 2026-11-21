@@ -1,8 +1,11 @@
 // The shape of a gun row (combat/guns.ts GUNS) and its handling. Types only (split from guns.ts, code-health D).
 import type { AttSlot, Rarity } from "../contracts";
 import type { Caliber } from "./calibers";
-import type { GunSound } from "../core/audio";
+import type { GunSound } from "../core/audio-guns";
 
+/** the crosshair's look for a gun (ui/reticle.css): the ticks still sit at the live cone, the shape is the gun's */
+export type SightStyle =
+  "cross" | "dot" | "chevron" | "ring" | "tee" | "holo" | "open" | "brackets" | "post" | "duplex";
 export type GunClass = "pistol" | "smg" | "rifle" | "shotgun" | "sniper" | "lmg";
 export type FireMode = "semi" | "auto" | "burst" | "bolt";
 export type ReloadMode = "mag" | "round";
@@ -30,6 +33,12 @@ export type Handling = {
   recoverDelay: number;
   recoverSpeed: number;
   recoilMul: number;
+  /** recoil shape over a string of shots (combat/handling.ts onShot; ours, Duckov kicks every shot alike): the first
+   *  shot's vertical kick x `first`; each later shot in the string adds `climb` x the vertical kick, up to
+   *  CLIMB_SHOTS; `zig` 0..1 pulls the sideways kick toward a left-right zigzag (1 = alternate every shot) */
+  first: number;
+  climb: number;
+  zig: number;
   adsTime: number;
   adsWalk: number;
   adsDist: number;
@@ -61,6 +70,10 @@ export type GunDef = {
   magnet: number;
   magnetAds: number;
   /** camera kick on a shot, x FEEL.shotKick */ kick: number;
+  /** seconds after a draw before the gun is live (combat/arsenal.ts drawing; Duckov holdStadyTime is 0.15 for all) */
+  draw: number;
+  /** the crosshair's look (ui/reticle.css) */
+  sight: SightStyle;
   slots: readonly AttSlot[];
   h: Handling;
   /** sale value (bananas), kg */ value: number;

@@ -98,6 +98,13 @@ export type GunLayer =
   | "lmgBelt"
   | "lmgTail"
   | "zapperCore"
+  | "pocketCore"
+  | "goldenCore"
+  | "peelCore"
+  | "bootlegCore"
+  | "boardCore"
+  | "auditCore"
+  | "ledgerCore"
   | "pumpRack"
   | "boltCycle"
   | "breakClunk"
@@ -187,6 +194,15 @@ export const MIX: Partial<Record<Sfx | GunLayer | StepKind | HumKind, Mix>> = {
   sniperCore: { g: 0.53, jit: 0.03, cap: 2, max: 1.0 },
   lmgCore: { g: 0.26, jit: 0.05, cap: 8, max: 0.6 },
   zapperCore: { g: 0.29, jit: 0.06, cap: 4, max: 0.8 },
+  // a gun's own core (gun identity, 2026-11-21, QUEUE.md "Gun identity"): each takes its class core's punch, so the
+  // class loudness holds; golden and board are short spiky takes, capped below the punch match (1.04, 0.83)
+  pocketCore: { g: 0.55, jit: 0.05, cap: 6, max: 0.6 },
+  goldenCore: { g: 0.8, jit: 0.04, cap: 6, max: 0.6 },
+  peelCore: { g: 0.49, jit: 0.05, cap: 8, max: 0.5 },
+  bootlegCore: { g: 0.34, jit: 0.05, cap: 6, max: 0.7 },
+  boardCore: { g: 0.7, jit: 0.04, cap: 6, max: 0.6 },
+  auditCore: { g: 0.45, jit: 0.03, cap: 3, max: 0.8 },
+  ledgerCore: { g: 0.24, jit: 0.03, cap: 2, max: 1.0 },
   smgMech: { g: 0.24, jit: 0.08, cap: 4, max: 0.3 },
   rifleMech: { g: 0.24, jit: 0.06, cap: 4, max: 0.35 },
   lmgBelt: { g: 0.24, jit: 0.08, cap: 4, max: 0.4 },

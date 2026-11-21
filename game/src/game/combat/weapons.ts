@@ -76,7 +76,7 @@ export const KINGPIN = Object.assign(GUNS.kingpin45, {
  *  ADS: adsTime to full aim, adsWalk = walk multiplier while aiming, adsDist = camera lead factor (Duckov
  *  ADSAimDistanceFactor), adsFov = FOV scale at full aim. Every other gun's handling is its class median in guns.ts. */
 export const KINGPIN_HANDLING = GUNS.kingpin45.h;
-import type { GunSound } from "../core/audio";
+import type { GunSound } from "../core/audio-guns";
 /** a gun as the reload loop sees it */
 export type GunDef = {
   mag: number;
