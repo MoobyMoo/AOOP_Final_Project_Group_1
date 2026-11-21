@@ -598,3 +598,66 @@
     transition: none;
   }
 }
+
+/* ---------------------------------------------------------------- co-op: the crew strip under the destinations */
+.st6 .crew6 {
+  margin: 10px 4px 0;
+}
+.panel.v6 .st6 .crew6 h4 {
+  margin-top: 4px;
+}
+.st6 .crew6-row,
+.st6 .crew6-join {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 10px 0;
+}
+.st6 .crew6-big {
+  font: 800 34px/1 var(--v6-font);
+  letter-spacing: 0.12em;
+  color: var(--v6-acc-text);
+  font-variant-numeric: tabular-nums;
+}
+.st6 :is(.crew6-link, .crew6-code) {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--v6-cell);
+  color: var(--v6-text);
+  font: 700 15px/1 var(--v6-font);
+}
+.st6 .crew6-code {
+  flex: none;
+  width: 150px;
+  font-size: 22px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.panel.v6 .st6 .crew6-join button:first-of-type {
+  background: var(--v6-acc-pale);
+  color: var(--v6-ink);
+}
+.st6 .crew6-ok {
+  color: var(--v6-good);
+}
+.panel.v6 .st6 .crew6-err {
+  color: #ffc27a;
+}
+.crew6-pill {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  z-index: 24;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(23, 33, 38, 0.82);
+  color: var(--v6-text, #fff);
+  font: 800 15px/1 var(--v6-font, "Nunito", sans-serif);
+  pointer-events: none;
+  white-space: nowrap;
+}

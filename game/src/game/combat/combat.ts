@@ -23,16 +23,14 @@ import type { Player } from "../core/state";
 import { Team, damage, pool, tmp, to } from "./bullets";
 /** a shooter, for fireGun: where the rounds leave from and whose they are */
 export type Shooter = { team: Team; from: THREE.Vector3; owner?: Enemy | null; player?: Player };
+/** what fireGun needs of a gun (a GunDef or a hand's stats; id: which gun, for the co-op shot message) */
+export type ShotGun = Pick<GunDef, "damage" | "pellets" | "range" | "bulletSpeed"> & { id?: string };
 /** one trigger pull's aim: the yaw of each pellet (one entry per projectile), and the crit classification */
 export type ShotAim = { yaws: readonly number[]; crit?: boolean; head?: Enemy | null; critMult?: number };
 /** FIRE A GUN (the player's shoot() and AI shooters alike): one projectile per entry in aim.yaws, each carrying the
  *  gun's shot budget split over its pellets (Duckov: Damage / ShotCount per projectile), at the gun's speed and range.
  *  Visual flash, sound and noise are the caller's (the player has its own FX pool; AI shooters bring theirs). */
-export function fireGun(
-  shooter: Shooter,
-  gun: Pick<GunDef, "damage" | "pellets" | "range" | "bulletSpeed">,
-  aim: ShotAim,
-) {
+export function fireGun(shooter: Shooter, gun: ShotGun, aim: ShotAim) {
   const per = gun.damage / Math.max(1, gun.pellets),
     crit = !!aim.crit;
   const dmg = Math.max(1, Math.round(per * (crit ? (aim.critMult ?? 1) : 1)));
@@ -57,8 +55,18 @@ export function fireGun(
     b.owner = shooter.owner ?? null;
     b.shooter = shooter.player ?? null;
     b.flyby = false;
+    b.ghost = shotHooks.ghost;
   }
+  shotHooks.fired?.(shooter, gun, aim, dmg);
 }
+/** co-op (core/net): the host tells the guest about every round fired; on the guest, every round is a drawn copy
+ *  (ghost) and its own shots go to the host, which owns the hits */
+export const shotHooks = {
+  ghost: false,
+  fired: null as null | ((shooter: Shooter, gun: ShotGun, aim: ShotAim, dmg: number) => void),
+  /** co-op guest: its briefcase swing goes to the host, which owns the hit */
+  swung: null as null | ((hero: Player) => void),
+};
 /** crit damage multiplier for the gun in hand with the worn gear (weapons.ts CRITS) */
 export function critMultiplier(hero: Player) {
   return hero.hand.stats.critMult * (1 + gearStats(hero.gear).critDmg - GEAR_CRIT_BASE);
@@ -123,6 +131,7 @@ export function shoot(hero: Player) {
   makeNoise(hero, hero.pp, hero.hand.stats.noise, "shot"); // a suppressor shrinks this (combat/gunstats.ts)
 }
 export function swingBriefcase(hero: Player) {
+  if (shotHooks.ghost && shotHooks.swung) return shotHooks.swung(hero);
   const fx = Math.sin(hero.aimYaw),
     fz = Math.cos(hero.aimYaw);
   let any = false;

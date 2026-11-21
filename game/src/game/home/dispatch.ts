@@ -187,7 +187,8 @@ const crop = (id: string) => {
   const d = destOf(id)!;
   return mapCrop(d.preview.x, d.preview.z, d.preview.r) ?? "";
 };
-export function destinationsHtml(save: SaveV1) {
+/** the destination plate; crew: the co-op strip under the cards (net/coop-ui.ts) */
+export function destinationsHtml(save: SaveV1, crew = "") {
   const cards = DESTINATIONS.map((d) => {
     const st = destinationState(d.id, save),
       img = crop(d.id);
@@ -200,7 +201,7 @@ export function destinationsHtml(save: SaveV1) {
       <span class="dimg">${img ? `<img src="${img}" alt="">` : ""}</span>
       <span class="dbody"><b>${d.name}</b><small>${d.blurb}</small><span class="dfoot"><span class="dfare num">${fare(d.cost)}</span>${tail}</span></span></button>`;
   }).join("");
-  return `<header><h2>Banana Express</h2><small class="num">🍌 ${save.money}</small></header><p class="quote">"Keep your arms inside the tube."</p><div class="dest3">${cards}</div>`;
+  return `<header><h2>Banana Express</h2><small class="num">🍌 ${save.money}</small></header><p class="quote">"Keep your arms inside the tube."</p><div class="dest3">${cards}</div>${crew}`;
 }
 export function confirmHtml(id: string, save: SaveV1) {
   const d = destOf(id)!,

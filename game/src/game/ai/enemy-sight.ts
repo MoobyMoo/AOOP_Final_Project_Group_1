@@ -10,7 +10,11 @@ import { onScreen, scr } from "./enemy-nav";
 /** may this enemy start an attack on `target` now? The solo rule: only while it is on this machine's screen, so
  *  nothing hits you from off-screen. Co-op swaps in a rule relative to the target (COOP_FEASIBILITY.md 6 B): the
  *  host's viewport must never decide another player's fight */
-export const attackVisible = (e: Enemy, _target: Player) => onScreen(e.p);
+export const attackVisible = (e: Enemy, target: Player) => (target.local ? onScreen(e.p) : nearView(e.p, target));
+/** co-op: roughly what a player's own screen shows around it (the raid camera frames about 34 x 19 u at 16:9), so a
+ *  guest is attacked by what it can see, whatever the host's camera shows */
+export const nearView = (p: { x: number; z: number }, target: Player) =>
+  Math.abs(p.x - target.pp.x) < 17 && Math.abs(p.z - target.pp.z) < 13;
 /** the flat offset to the player, in a scratch vector: use it before the next call, clone it to keep it */
 export const toPlayer = (hero: Player, e: Enemy) => scr.tp.set(hero.pp.x - e.p.x, 0, hero.pp.z - e.p.z);
 export function sees(hero: Player, e: Enemy, range: number) {

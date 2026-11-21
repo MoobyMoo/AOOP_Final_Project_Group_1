@@ -51,6 +51,8 @@ type Bullet = {
   /** the player who fired it (a player round); null for an enemy's */
   shooter: Player | null;
   /** a near miss already whizzed past the hero */ flyby?: boolean;
+  /** drawn only: a co-op guest's copy of a round the host owns (it stops where it hits and hurts no one) */
+  ghost?: boolean;
 };
 const MAX_BULLETS = 128;
 // an SMG at 18 /s and a 5-pellet shotgun both fit with room for enemy fire
@@ -71,6 +73,10 @@ export const pool: Bullet[] = Array.from({ length: MAX_BULLETS }, () => ({
 }));
 export const bulletHooks = {
   hitPlayer: null as null | ((victim: Player, from: THREE.Vector3, damage: number, owner: Enemy | null) => void),
+  /** co-op host (core/net/host.ts): a player's round or swing hurt an enemy, so the guest can show it */
+  hitEnemy: null as
+    | null
+    | ((hero: Player, e: Enemy, n: number, crit: boolean, kill: boolean, armoured: boolean, at: THREE.Vector3) => void),
 };
 let bulletMesh: THREE.InstancedMesh | null = null;
 const bm = new THREE.Matrix4(),
@@ -158,7 +164,8 @@ export function updateBullets(view: Player, dt: number) {
       else hitAt.copy(b.p).setY(hit.p.y + hit.rig.bounds.height * 0.5);
       b.p.y = hitAt.y;
       // the KO counts on the shooter's log (an enemy's round that drops another enemy: this machine's, as before)
-      damage(
+      if (!b.ghost)
+        damage(
         b.shooter ?? view,
         hit,
         b.damage,
@@ -173,7 +180,8 @@ export function updateBullets(view: Player, dt: number) {
       b.p.addScaledVector(b.d, hitD);
       b.alive = false;
       b.dieT = 0;
-      bulletHooks.hitPlayer?.(victim, hitAt.copy(b.p).addScaledVector(b.d, -2), b.damage, b.owner);
+      if (!b.ghost)
+        bulletHooks.hitPlayer?.(victim, hitAt.copy(b.p).addScaledVector(b.d, -2), b.damage, b.owner);
     } else if (wallD <= step) {
       b.p.addScaledVector(b.d, wallD);
       b.flown += wallD;
@@ -310,8 +318,11 @@ export function damage(
   const player = by === "pistol" || by === "briefcase",
     kill = e.hp <= 0;
   if (player) {
-    damageNumber(n, at ?? hitAt.copy(e.p).setY(e.p.y + e.rig.bounds.height * 0.6), crit);
-    hitMarker(kill ? (crit ? "critKill" : "kill") : crit ? "crit" : "hit", undefined, armoured);
+    const where = at ?? hitAt.copy(e.p).setY(e.p.y + e.rig.bounds.height * 0.6);
+    damageNumber(n, where, crit);
+    // the hit marker is the shooter's: a co-op guest's comes from the host (core/net)
+    if (hero.local) hitMarker(kill ? (crit ? "critKill" : "kill") : crit ? "crit" : "hit", undefined, armoured);
+    bulletHooks.hitEnemy?.(hero, e, n, crit, kill, armoured, where);
   }
   if (by !== "pistol") sfx("bonk");
   if (e.kind !== "brute" && e.kind !== "sleeper")
@@ -344,7 +355,8 @@ function knockOut(hero: Player, e: Enemy, by: string) {
   hero.log.kills[e.fauna ?? e.kind] = (hero.log.kills[e.fauna ?? e.kind] ?? 0) + 1;
   if (by === "pistol" || by === "briefcase") hero.log.killsBy[by]++;
   sfx("ko");
-  G.stage.kick.add(
+  if (hero.local)
+    G.stage.kick.add(
     e.p
       .clone()
       .sub(hero.pp)

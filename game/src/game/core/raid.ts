@@ -60,6 +60,7 @@ import { bindWorldGfx } from "../render/gfxworld";
 import { setRaidMap, type MapId } from "../ai/encounters";
 import { localPlayer } from "./players";
 import { resetRaidCamera } from "./raid-render";
+import { raidHooks } from "./session";
 
 const QS = new URLSearchParams(location.search);
 /** ?seed= is the world seed: map scatter, crate sockets and patrol set all derive from it (the bot has ?botseed=) */
@@ -96,6 +97,8 @@ let onEnd: (r: RaidResult) => void = () => {};
 export type RaidEntry = { entryGroup?: string; title?: string; map?: MapId };
 /** the last spawn choice (tests, captures): which candidate, its enemy clearance, and any fallback taken */
 export let lastSpawn: SpawnPick | null = null;
+/** the patrol set this raid spawned (a co-op host sends it to its guest, core/net/host.ts) */
+export let lastSpawnSet = 0;
 export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   const me = localPlayer();
   if (G.bot) {
@@ -112,7 +115,9 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   G.raidT = 0;
   me.alive = true;
   resetSeeThrough();
-  G.seed = (Math.imul(WORLD_SEED, 2654435761) + G.save.raids * 7919 + 13) >>> 0;
+  const net = raidHooks.net,
+    hostEntry = net?.entry() ?? null; // a co-op guest raids on the host's seed (core/net/guest.ts)
+  G.seed = hostEntry ? hostEntry.seed : (Math.imul(WORLD_SEED, 2654435761) + G.save.raids * 7919 + 13) >>> 0;
   G.rng = mulberry32(G.seed);
   // props are rebuilt each raid because doors/walls depend on the save (cheap: a few dozen meshes)
   for (const o of raidScene.children.filter((c) => c.userData.perRaid)) o.removeFromParent();
@@ -203,7 +208,10 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
       let n = 90000;
       spawnFauna(() => n++);
     }
-  } else spawnEnemies((G.save.raids + WORLD_SEED) % 2); // peace keeps the animals
+  } else {
+    lastSpawnSet = hostEntry ? hostEntry.spawnSet : (G.save.raids + WORLD_SEED) % 2;
+    spawnEnemies(lastSpawnSet);
+  } // peace keeps the animals
   // the spawn (SYSTEMS_PORT R02): an explicit ?at=x,z wins (captures, tests), else a safe candidate of the entry group
   lastSpawn = pickEntry(
     entry.entryGroup ?? "beach",
@@ -217,6 +225,10 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
     );
   me.pp.set(lastSpawn.entry.x, 0, lastSpawn.entry.z);
   me.moveYaw = me.aimYaw = lastSpawn.entry.facing;
+  if (hostEntry?.at) {
+    me.pp.set(hostEntry.at.x, 0, hostEntry.at.z);
+    me.moveYaw = me.aimYaw = hostEntry.at.facing;
+  }
   {
     const at = QS.get("at")?.split(",").map(Number);
     if (at && at.length === 2 && at.every(Number.isFinite) && walkable(at[0], at[1])) {
@@ -260,6 +272,7 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
     G.save.raids === 0 ? "find loot, bonk bandits, get home with it" : `raid ${G.save.raids + 1}`,
   );
   checkpointInventory(true);
+  net?.started();
 }
 /** One participant leaves the raid (extracted or bonked): their pack and gear settle into their profile's save, they
  *  stop playing, and their result comes back. Co-op prep: one player finishing does not end the raid for the others;
@@ -298,13 +311,16 @@ function finishParticipant(
   const cause = how === "bonked" && hero.swim.lost ? "sea" : undefined;
   return { raidId: record.id, inventory, how, kept, lost, bonus, raidT: G.raidT, log: hero.log, cause };
 }
-/** the raid is over on this machine: back to the vault with the local player's result */
-function finishRaid(result: RaidResult | null) {
+/** the raid is over on this machine: back to the vault with the local player's result (a co-op host who held its end
+ *  while a guest played on calls this when the guest leaves, core/net/host.ts) */
+export function finishRaid(result: RaidResult | null) {
   if (result) onEnd(result);
 }
 /** the local player leaves (solo: the raid ends with them) */
 function finish(how: RaidResult["how"], bonus: number, reason: string = how) {
-  finishRaid(finishParticipant(localPlayer(), how, bonus, reason));
+  const result = finishParticipant(localPlayer(), how, bonus, reason);
+  if (raidHooks.net?.holdEnd(result)) return;
+  finishRaid(result);
 }
 /** the settings menu's "Quit to bunker": leaving mid-raid counts as a bonk-out (loose pack and worn gear stay behind,
  *  the pouch comes home), so quitting can never be a free extract */
@@ -314,21 +330,32 @@ export function quitRaid() {
 /** one sim step of the raid: every player acts on its own command, then the shared world moves */
 export function stepRaid(dt: number) {
   const me = localPlayer(); // this machine's player: its screen and its bonk-out
+  const net = raidHooks.net; // a co-op raid (core/net); null solo
   G.raidT += dt;
   G.time += dt;
-  updateVisitors(dt);
-  for (const hero of G.players) updatePlayer(hero, dt);
+  if (!net?.guest) updateVisitors(dt);
+  // a player another machine controls (co-op) is stepped by the network: the host moves a guest's body from its
+  // commands, a guest draws the host where the host says it is
+  for (const hero of G.players) {
+    if (hero.local) updatePlayer(hero, dt);
+    else net?.stepRemote(hero, dt);
+  }
   updateBullets(me, dt);
   perf.aiBegin();
-  updateEnemies(dt);
-  updateFauna(dt);
+  if (net?.guest) net.world(dt);
+  else {
+    updateEnemies(dt);
+    updateFauna(dt);
+  }
   perf.aiEnd();
   updatePickups(dt);
-  for (const hero of G.players) updateLoot(hero, dt);
-  for (const hero of G.players) updateInteractions(hero, dt);
+  // each player loots and extracts on its own machine (co-op loot is personal: research/coop/PROTO.md)
+  for (const hero of G.players) if (hero.local) updateLoot(hero, dt);
+  for (const hero of G.players) if (hero.local) updateInteractions(hero, dt);
   storyStep(dt);
   recordTrail();
   checkpointInventory();
+  net?.afterStep(dt);
   if (!me.alive && me.hp <= 0) {
     me.bonkT += dt;
     if (me.bonkT > 1.8 && me.bonkT - dt <= 1.8) finish("bonked", 0);

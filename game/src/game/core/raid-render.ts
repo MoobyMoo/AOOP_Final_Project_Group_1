@@ -22,6 +22,8 @@ import { seeThroughCapsules, updateHeroSilhouette } from "./seethrough";
 import { updateCampfires } from "../render/campfire";
 import { updateMinimap } from "../ui/minimap";
 import { localPlayer } from "./players";
+import { raidHooks } from "./session";
+import type { Player } from "./state";
 
 const QS = new URLSearchParams(location.search);
 /** the raid camera (?tune "camera"): angles in degrees, distance in u, FOV landscape / portrait. Follow: the focus
@@ -78,8 +80,7 @@ export function resetRaidCamera(p: THREE.Vector3) {
 
 /** the hero's swim loop: flailing once out of breath, else by pace (a paddle moves at 2.3 u/s, a sprint-paddle 3.6) */
 const STROKE_MOVING = 0.6;
-function strokeFor(speed: number): SwimStroke {
-  const me = localPlayer();
+function strokeFor(me: Player, speed: number): SwimStroke {
   if (me.swim.drowning) return "drown";
   if (speed < STROKE_MOVING) return "idle";
   return me.sprinting ? "sprint" : "swim";
@@ -88,6 +89,25 @@ function strokeFor(speed: number): SwimStroke {
 /** per render frame (not per sim step): pose, camera, FX */
 export function renderRaid(dt: number) {
   const me = localPlayer();
+  poseHero(me, dt);
+  // a co-op partner's body (core/net): posed the same way from what the network says it is doing
+  for (const p of G.players) if (!p.local && p.rig?.root.parent) poseHero(p, dt);
+  renderBullets();
+  updateRangFx(dt);
+  updateFeedback(dt);
+  updateFx(dt);
+  hud.update(dt);
+  updateMinimap();
+  updateHouses(dt, isUnder(me.pp.x));
+  updateProps(dt);
+  renderLoot(me, dt);
+  updateLightPool(dt, me.pp);
+  U.uTime.value = G.time;
+  U.uPlayer.value.copy(me.pp);
+  placeCamera(me, raidHooks.net?.viewTarget() ?? me, dt);
+}
+/** one player's rig, gun and gun effects for this frame */
+function poseHero(me: Player, dt: number) {
   const action =
     !me.alive && me.hp <= 0
       ? "defeat"
@@ -145,7 +165,7 @@ export function renderRaid(dt: number) {
     flash,
     hold,
     swim: swimming ? 1 : 0,
-    stroke: swimming ? strokeFor(speed) : undefined,
+    stroke: swimming ? strokeFor(me, speed) : undefined,
   });
   // level the gun in the hand and point it along the aim (the socket's own rotation follows the arm pose)
   me.rig.root.updateMatrixWorld(true);
@@ -155,20 +175,11 @@ export function renderRaid(dt: number) {
   me.gun.root.scale.setScalar(GUN_SCALE);
   me.gun.pose({ fireT: Math.min(1, me.fireT), reloadT: me.reloadT });
   updateDashFx(me, dt); // after the pose: the afterimages copy it
-  updateLaser(); // the laser attachment's beam and dot follow the posed gun
+  if (me.local) updateLaser(); // the laser attachment's beam and dot follow the posed gun
   me.fx.update(dt);
-  renderBullets();
-  updateRangFx(dt);
-  updateFeedback(dt);
-  updateFx(dt);
-  hud.update(dt);
-  updateMinimap();
-  updateHouses(dt, isUnder(me.pp.x));
-  updateProps(dt);
-  renderLoot(me, dt);
-  updateLightPool(dt, me.pp);
-  U.uTime.value = G.time;
-  U.uPlayer.value.copy(me.pp);
+}
+/** the camera follows `view` (the local player, or the co-op partner it watches); me: whose gun sets the ADS push */
+function placeCamera(me: Player, view: Player, dt: number) {
   // camera: damped follow + a lead toward the aim point (CODE_FINDINGS 8.1: aim lookahead, kept modest, rule 19). ADS
   // pushes it: lead factor and cap x the gun's ADS lead factor, FOV x its ADS scale, both by the aim amount
   // (POLISH_FINDINGS 16, Duckov GameCamera.LateUpdate / UpdateFov)
@@ -180,19 +191,19 @@ export function renderRaid(dt: number) {
   G.stage.cam.dist = C.dist;
   const adsFov = 1 + (me.hand.stats.adsFov - 1) * me.handling.ads;
   G.stage.setFov(C.fov, C.fovPortrait, adsFov * beatFov(dt)); // beatFov: a camera-only punch-in (the boss KO)
-  const lead = leadV.copy(me.aimPoint).sub(me.pp).setY(0);
+  const lead = leadV.copy(view.aimPoint).sub(view.pp).setY(0);
   const L = Math.min(lead.length(), C.leadMax * push);
   lead.setLength(L * C.lead * push);
   {
     const y = focus.y;
-    const follow = me.fireCd > -0.2 && !beatAiming() ? C.followFiring : C.follow;
-    focus.lerp(beatAim(goalV.copy(me.pp).add(lead)), Math.min(1, dt * follow)); // beatAim: the KO frames the foreman
-    focus.y = y + (me.pp.y - y) * Math.min(1, dt * C.heightFollow);
+    const follow = view.fireCd > -0.2 && !beatAiming() ? C.followFiring : C.follow;
+    focus.lerp(beatAim(goalV.copy(view.pp).add(lead)), Math.min(1, dt * follow)); // beatAim: the KO frames the foreman
+    focus.y = y + (view.pp.y - y) * Math.min(1, dt * C.heightFollow);
   } // ground bumps reach the camera slowly: no step-by-step bob (Moo: dizzy)
   camLead.copy(lead);
   camFocus.copy(focus);
   G.stage.place(focus, dt, G.time);
-  updateCutout(G.stage.camera, chest.copy(me.pp).setY(me.pp.y + 1.1), G.stage.renderer, me.aimPoint, me.pp.y);
+  updateCutout(G.stage.camera, chest.copy(view.pp).setY(view.pp.y + 1.1), G.stage.renderer, view.aimPoint, view.pp.y);
   updateCapsules(G.stage.camera, G.stage.renderer, seeThroughCapsules(dt)); // the hero and his attackers stay visible
   updateHeroSilhouette();
   updateCampfires(G.time, G.stage.scene, G.stage.renderer);

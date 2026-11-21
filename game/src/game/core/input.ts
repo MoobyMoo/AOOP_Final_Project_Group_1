@@ -11,6 +11,8 @@ import { prefs } from "./prefs";
 
 export type Intent = {
   move: { x: number; z: number }; // camera-relative stick, |v| <= 1
+  /** the frame move is in: unset = the camera's; 0 = world space (a co-op guest's quantized command, core/net) */
+  frameYaw?: number;
   aimNdc: { x: number; y: number } | null; // mouse (or the stick's aim point) in NDC, null in keyboard mode
   /** the right stick after its dead zone (screen axes, y down), when the controller is the device in use */
   aimStick: Stick | null;

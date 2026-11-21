@@ -75,6 +75,12 @@ a.pp.set(0, 0, 0);
 b.pp.set(40, 0, 0);
 check(targetFor({ x: 30, z: 0 }) === b && targetFor({ x: 2, z: 0 }) === a, "an enemy targets the nearer player");
 check(targetFor({ x: 20, z: 0 }) === a, "a tie goes to the earlier player");
+// co-op: a bonked or extracted player is no target while another is still playing (net/host.ts keeps hosting)
+a.alive = false;
+check(targetFor({ x: 2, z: 0 }) === b, "the living player is the target, however near the other");
+b.alive = false;
+check(targetFor({ x: 2, z: 0 }) === a, "with nobody alive, the nearest (one player: the hero, as solo always did)");
+a.alive = b.alive = true;
 check(sameTarget({ kind: "player", id: a.id }, { kind: "player", id: a.id }), "target refs compare by kind and id");
 check(!sameTarget({ kind: "player", id: a.id }, { kind: "enemy", id: a.id }), "a player and an enemy never match");
 
