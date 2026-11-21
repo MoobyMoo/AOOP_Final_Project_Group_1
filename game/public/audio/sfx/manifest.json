@@ -543,5 +543,38 @@
   "murmurWren_10.mp3",
   "murmurWren_11.mp3",
   "murmurWren_12.mp3"
+ ],
+ "auditCore": [
+  "auditCore_1.mp3",
+  "auditCore_2.mp3",
+  "auditCore_3.mp3"
+ ],
+ "boardCore": [
+  "boardCore_1.mp3",
+  "boardCore_2.mp3",
+  "boardCore_3.mp3"
+ ],
+ "bootlegCore": [
+  "bootlegCore_1.mp3",
+  "bootlegCore_2.mp3",
+  "bootlegCore_3.mp3"
+ ],
+ "ledgerCore": [
+  "ledgerCore_1.mp3",
+  "ledgerCore_2.mp3",
+  "ledgerCore_3.mp3"
+ ],
+ "peelCore": [
+  "peelCore_1.mp3",
+  "peelCore_2.mp3",
+  "peelCore_3.mp3"
+ ],
+ "pocketCore": [
+  "pocketCore_1.mp3",
+  "pocketCore_2.mp3"
+ ],
+ "goldenCore": [
+  "goldenCore_1.mp3",
+  "goldenCore_2.mp3"
  ]
 }

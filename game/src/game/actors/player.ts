@@ -305,7 +305,7 @@ export function updatePlayer(hero: Player, dt: number) {
     }
   }
 
-  // ---- weapon slots (combat/arsenal.ts): 1 / 2 draw a gun, the wheel cycles; a draw takes 0.15 s before it can fire
+  // ---- weapon slots (combat/arsenal.ts): 1 / 2 draw a gun, the wheel cycles; a draw takes the gun's draw time
   hero.drawT += dt;
   if (i.swap1) switchTo(hero, 0);
   else if (i.swap2) switchTo(hero, 1);

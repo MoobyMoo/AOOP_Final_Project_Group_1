@@ -3,6 +3,8 @@
 // numbers read from the page (combat/handling.ts __gun, core/raid.ts __cam, core/tune.ts __tune), crops saved.
 //   node tools/gunfeel.mjs <outdir> [scenario,...]     BASE=http://127.0.0.1:5356 (never 5318 or 5340)
 // scenarios: burst rest kick ads tune menu sights comp supp laser   (the last four: G1.5 row 36 attachments)
+//            identity: every gun, a full magazine hip and aimed with the cursor still: recoil traces and the aimed
+//            sight picture (gun identity, 2026-11-21); writes identity.json, recoil_sheet.png, identity/<id>_*.png
 //            arsenal: every gun in combat/guns.ts measured in game (time to kill a still 48 HP target, the resting
 //            cone hip and aimed, the first shot's kick in px at 1440, the aimed camera lead and FOV) and set against
 //            Duckov's class bands (research/duckov-re/balance_ranges.json); writes arsenal.md and arsenal.json
@@ -11,6 +13,7 @@
 //            (env TRIALS, GUNS=id,id to limit)
 import { chromium } from "playwright-core";
 import fs from "node:fs";
+import { equip, gunList, hero, simWait } from "./gunlab.mjs";
 const [OUT = "/tmp/bv-gun-shots", only = ""] = process.argv.slice(2);
 const BASE = process.env.BASE ?? "http://127.0.0.1:5356";
 if (["5318", "5340"].includes(new URL(BASE).port)) throw new Error("that port belongs to another server");
@@ -44,16 +47,6 @@ async function open(query) {
   p.ctx = ctx;
   return p;
 }
-/** hero on screen (CSS px) */
-const hero = (p) =>
-  p.evaluate(() => {
-    const G = window.__g.G,
-      v = G.pp
-        .clone()
-        .setY(G.pp.y + 1)
-        .project(G.stage.camera);
-    return [(v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight];
-  });
 /** start a per-frame recorder of the handling state and the crosshair */
 const record = (p) =>
   p.evaluate(() => {
@@ -856,21 +849,7 @@ if (want("arsenal")) {
     const d = defs[id],
       cal = d.caliber;
     // in hand, drawn, with a full magazine and rounds to spare (all through the real pickup and reload paths)
-    await p.evaluate(
-      ({ id, cal }) => {
-        const ui = window.__ui,
-          G = window.__g.G;
-        if (id === "kingpin45") window.__arsenal.switchTo(0);
-        else {
-          ui.gun2(id);
-          window.__arsenal.switchTo(1);
-        }
-        ui.rounds(cal, 300);
-        G.drawT = 1;
-        G.hp = G.maxHp;
-      },
-      { id, cal },
-    );
+    await equip(p, id, cal, 300);
     await p.waitForTimeout(300);
     for (let k = 0; k < 4 && (await p.evaluate(() => window.__g.G.mag < window.__g.G.magSize)); k++) {
       await p.keyboard.press("r");
@@ -1229,8 +1208,7 @@ if (want("bench")) {
       return i;
     };
   });
-  const defs = await p.evaluate(() => JSON.parse(JSON.stringify(window.__arsenal.defs())));
-  const ids = Object.keys(defs).filter((id) => !ONLY.length || ONLY.includes(id));
+  const { defs, ids } = await gunList(p, ONLY);
   // one clear lane for every gun: the first direction with 13 u of open, visible ground
   const lane = await p.evaluate(() => {
     const g = window.__g,
@@ -1253,21 +1231,7 @@ if (want("bench")) {
     const d = defs[id],
       dist = d.cls === "sniper" ? 12 : d.cls === "shotgun" ? 5 : 6,
       aimed = d.cls === "sniper";
-    await p.evaluate(
-      ({ id, cal }) => {
-        const ui = window.__ui,
-          G = window.__g.G;
-        if (id === "kingpin45") window.__arsenal.switchTo(0);
-        else {
-          ui.gun2(id);
-          window.__arsenal.switchTo(1);
-        }
-        ui.rounds(cal, 900);
-        G.drawT = 1;
-        G.hp = G.maxHp;
-      },
-      { id, cal: d.caliber },
-    );
+    await equip(p, id, d.caliber, 900);
     // recoil recovery is measured where the cursor stands still: tools/feelcapture.mjs steps one shot at exactly 60 fps
     // (feel/recoil.json). Here the tracking cursor moves a little every step as the camera leads, and the game counts
     // that as counter-pulling the kick, so a recoil number from this loop would understate it
@@ -1425,6 +1389,217 @@ if (want("bench")) {
   );
   fs.writeFileSync(`${OUT}/bench.json`, JSON.stringify(rows, null, 1));
   log.bench = rows.map((r) => ({ id: r.id, model: r.model, median: r.median, p90: r.p90, hitRate: r.hitRate }));
+}
+if (want("identity")) {
+  // GUN IDENTITY (2026-11-21; Moo: "no two guns should play the same right? the fire rate... the recoil.... and
+  // default scope?"). Per gun: the cursor held still 0.3 of the screen above the hero (so the outward kick reads as
+  // up and the sideways kick as left/right), a full magazine from the hip with the trigger held (semi, bolt and burst
+  // guns pulled every step, a fast clicker), then a full magazine fully aimed; the recoil offset (px at 1440) every
+  // sim step, through 0.6 s after the last round. At full aim, before the aimed magazine, a screenshot: the gun's
+  // sight picture (zoom, lead, reticle). Writes identity.json, recoil_sheet.png and sights_sheet.png.
+  const ONLY = (process.env.GUNS ?? "").split(",").filter(Boolean);
+  const p = await open("peace=1&nofauna=1");
+  await p.evaluate(() => {
+    const G = window.__g.G,
+      inp = G.input,
+      read = inp.read.bind(inp),
+      gun = window.__gun;
+    const D = (window.__idr = { on: false, ads: false, ndc: null, rec: [], pulls: false, reload: false });
+    inp.read = (dt) => {
+      const i = read(dt);
+      if (!D.ndc) return i;
+      i.aimNdc = { x: D.ndc.x, y: D.ndc.y };
+      i.ads = D.ads;
+      i.move = { x: 0, z: 0 };
+      i.fire = i.firePressed = false;
+      if (D.reload) {
+        i.reload = true;
+        D.reload = false;
+      }
+      if (!D.on) return i;
+      const k = 1440 / innerHeight;
+      D.rec.push({
+        t: +G.raidT.toFixed(4),
+        x: +(gun.HS.rx * k).toFixed(2),
+        y: +(gun.HS.ry * k).toFixed(2),
+        n: gun.HS.shots,
+      });
+      // the trigger: held for an auto gun, pulled every step for the others (D.pulls, set per gun)
+      i.fire = G.mag > 0;
+      i.firePressed = i.fire && (D.pulls || D.rec.length === 1);
+      return i;
+    };
+  });
+  const { defs, ids } = await gunList(p, ONLY);
+  const rows = [];
+  fs.mkdirSync(`${OUT}/identity`, { recursive: true });
+  for (const id of ids) {
+    const d = defs[id];
+    const wait = (s) => simWait(p, s);
+    await equip(p, id, d.caliber, 900);
+    const mags = {};
+    for (const ads of [false, true]) {
+      // full magazine, cone at rest, recoil settled, the aim all the way in (or out)
+      await p.evaluate(() => {
+        const G = window.__g.G,
+          v = G.pp
+            .clone()
+            .setY(G.pp.y + 1)
+            .project(G.stage.camera);
+        window.__idr.ndc = { x: v.x, y: v.y + 0.6 };
+        window.__idr.on = false;
+      });
+      await p.evaluate((ads) => (window.__idr.ads = ads), ads);
+      // reload through the game (R), as the bench does
+      for (let n = 0; n < 200; n++) {
+        const full = await p.evaluate(() => {
+          const G = window.__g.G;
+          if (G.mag < G.magSize && G.reloadT < 0) window.__idr.reload = true;
+          return G.mag >= G.magSize && G.reloadT < 0;
+        });
+        if (full) break;
+        await wait(0.1);
+      }
+      await wait(1.6);
+      // the last pass's recoil settled (a belt-fed spray takes many seconds to come back)
+      for (let n = 0; n < 300; n++) {
+        if (await p.evaluate(() => Math.hypot(window.__gun.HS.rx, window.__gun.HS.ry) < 0.5)) break;
+        await wait(0.1);
+      }
+      if (ads) {
+        const box = await p.evaluate(() => {
+          const c = document.querySelector(".h3-cross").getBoundingClientRect();
+          return { x: c.x, y: c.y };
+        });
+        await p.screenshot({ path: `${OUT}/identity/${id}_sight.png` });
+        await p.screenshot({
+          path: `${OUT}/identity/${id}_reticle.png`,
+          clip: { x: Math.max(0, box.x - 90), y: Math.max(0, box.y - 90), width: 180, height: 180 },
+        });
+      }
+      const view = await p.evaluate(() => ({
+        fov: window.__g.G.stage.camera.fov,
+        ads: window.__gun.HS.ads,
+      }));
+      await p.evaluate((pulls) => {
+        const D = window.__idr;
+        D.rec = [];
+        D.pulls = pulls;
+        D.on = true;
+      }, d.fire !== "auto");
+      const t0 = Date.now();
+      while (Date.now() - t0 < 60000) {
+        const dry = await p.evaluate(() => window.__g.G.mag === 0);
+        if (dry) break;
+        await wait(0.1);
+      }
+      await wait(0.6);
+      const rec = await p.evaluate(() => {
+        window.__idr.on = false;
+        return window.__idr.rec;
+      });
+      mags[ads ? "ads" : "hip"] = { view, rec };
+    }
+    const sum = (r) => {
+      const shots = r.length ? r.at(-1).n - r[0].n : 0,
+        ys = r.map((q) => q.y),
+        xs = r.map((q) => q.x);
+      return {
+        shots,
+        peakOut: Math.max(...ys),
+        sideMin: Math.min(...xs),
+        sideMax: Math.max(...xs),
+        end: r.at(-1) ? [r.at(-1).x, r.at(-1).y] : null,
+      };
+    };
+    rows.push({
+      id,
+      name: d.name,
+      cls: d.cls,
+      hip: { ...sum(mags.hip.rec), rec: mags.hip.rec },
+      ads: { ...sum(mags.ads.rec), rec: mags.ads.rec, fov: mags.ads.view.fov, aim: mags.ads.view.ads },
+      fovHip: mags.hip.view.fov,
+    });
+    const r = rows.at(-1);
+    console.log(
+      `identity ${id}: hip ${r.hip.shots} rounds, peak out ${r.hip.peakOut} px, side ${r.hip.sideMin}..${r.hip.sideMax}; ` +
+        `ADS ${r.ads.shots} rounds, peak out ${r.ads.peakOut} px, FOV ${r.fovHip?.toFixed?.(1)} -> ${r.ads.fov.toFixed(1)}`,
+    );
+  }
+  await p.ctx.close();
+  fs.writeFileSync(`${OUT}/identity.json`, JSON.stringify(rows));
+  // the recoil sheet: per gun, left the cursor's path (sideways x, outward up) over the magazine, right the same over
+  // time (outward solid, sideways dashed), so the shape reads: a climb, a zigzag, the hold before it settles. Both on
+  // the gun's own scale, printed on the panel (a still cursor never counter-pulls, so an auto gun's spray runs to
+  // hundreds of px). Hip gold, aimed teal, a dot per round
+  const cell = (r) => {
+    const S = Math.max(
+        1,
+        ...[r.hip.rec, r.ads.rec].flatMap((rec) => rec.map((q) => Math.max(q.y / 185, Math.abs(q.x) / 90))),
+      ),
+      path = (rec, col) => {
+        const pts = rec.map((q) => `${(100 + q.x / S).toFixed(1)},${(200 - q.y / S).toFixed(1)}`);
+        const dots = rec
+          .filter((q, k) => k > 0 && q.n !== rec[k - 1].n)
+          .map(
+            (q) =>
+              `<circle cx="${(100 + q.x / S).toFixed(1)}" cy="${(200 - q.y / S).toFixed(1)}" r="2" fill="${col}"/>`,
+          );
+        return `<polyline points="${pts.join(" ")}" fill="none" stroke="${col}" stroke-width="1.4" opacity=".85"/>${dots.join("")}`;
+      };
+    const span = Math.max(...[r.hip.rec, r.ads.rec].map((rec) => (rec.at(-1)?.t ?? 0) - (rec[0]?.t ?? 0)), 0.1),
+      top = Math.max(
+        5,
+        ...[r.hip.rec, r.ads.rec].flatMap((rec) => rec.map((q) => Math.max(Math.abs(q.y), Math.abs(q.x)))),
+      );
+    const time = (rec, col) => {
+      const t0 = rec[0]?.t ?? 0,
+        X = (q) => (210 + ((q.t - t0) / span) * 200).toFixed(1),
+        Y = (v) => (110 - (v / top) * 90).toFixed(1);
+      return (
+        `<polyline points="${rec.map((q) => `${X(q)},${Y(q.y)}`).join(" ")}" fill="none" stroke="${col}" stroke-width="1.4"/>` +
+        `<polyline points="${rec.map((q) => `${X(q)},${Y(q.x)}`).join(" ")}" fill="none" stroke="${col}" stroke-width="1" stroke-dasharray="3 2" opacity=".8"/>`
+      );
+    };
+    return `<div class="c"><svg viewBox="0 0 420 215" width="420" height="215">
+        <line x1="100" y1="10" x2="100" y2="210" stroke="#3a3040"/><line x1="10" y1="200" x2="190" y2="200" stroke="#3a3040"/>
+        <text x="4" y="16" fill="#999" font-size="10">path, ${S.toFixed(1)} px per unit</text>
+        ${path(r.hip.rec, "#f6c453")}${path(r.ads.rec, "#5fd3c4")}
+        <line x1="210" y1="110" x2="410" y2="110" stroke="#3a3040"/><line x1="210" y1="20" x2="210" y2="200" stroke="#3a3040"/>
+        <text x="214" y="16" fill="#999" font-size="10">±${Math.round(top)} px over ${span.toFixed(1)} s</text>
+        ${time(r.hip.rec, "#f6c453")}${time(r.ads.rec, "#5fd3c4")}</svg>
+        <b>${r.name}</b><i>${r.cls} · hip ${r.hip.shots} rds, peak ${Math.round(r.hip.peakOut)} px · aimed ${r.ads.shots} rds, peak ${Math.round(r.ads.peakOut)} px · FOV ${r.fovHip.toFixed(1)} → ${r.ads.fov.toFixed(1)}</i></div>`;
+  };
+  const html = `<html><body style="margin:0;background:#1b1420;font:12px system-ui;color:#eee">
+    <style>.g{display:grid;grid-template-columns:repeat(4,430px);gap:8px;padding:12px}.c{background:#251c2b;padding:4px;border-radius:6px}
+    b{display:block;font-size:14px;margin:2px 4px}i{display:block;font-style:normal;color:#bbb;margin:0 4px 4px}</style>
+    <div style="padding:12px 12px 0;font-size:15px">Recoil over one magazine: the cursor's offset (px at 1440 tall), sideways
+    → and outward ↑, cursor held still (left: the path; right: over time, outward solid, sideways dashed; each gun on
+    its own scale). <span style="color:#f6c453">hip</span> · <span style="color:#5fd3c4">aimed</span> · a dot per round</div>
+    <div class="g">${rows.map(cell).join("")}</div></body></html>`;
+  const sp = await b.newPage({ viewport: { width: 1780, height: 400 } });
+  await sp.setContent(html);
+  await sp.screenshot({ path: `${OUT}/recoil_sheet.png`, fullPage: true });
+  await sp.close();
+  // the sight sheet: each gun fully aimed, the whole view (zoom and lead) and the reticle up close
+  const sights = `<html><body style="margin:0;background:#1b1420;font:13px system-ui;color:#eee">
+    <div style="padding:12px 12px 0;font-size:15px">Default sight picture, fully aimed, no attachments, cursor 0.3 of the
+    screen above the hero: the view (FOV and lead) and the reticle up close</div>
+    <div style="display:grid;grid-template-columns:repeat(4,430px);gap:8px;padding:12px">${rows
+      .map(
+        (r) => `<div style="background:#251c2b;padding:4px;border-radius:6px;position:relative">
+          <img src="file://${fs.realpathSync(OUT)}/identity/${r.id}_sight.png" style="width:422px;display:block">
+          <img src="file://${fs.realpathSync(OUT)}/identity/${r.id}_reticle.png" style="position:absolute;right:8px;top:8px;width:110px;border:2px solid #fff3">
+          <b style="display:block;margin:4px">${r.name}</b>
+          <i style="display:block;font-style:normal;color:#bbb;margin:0 4px 4px">${r.cls} · FOV ${r.fovHip.toFixed(1)} → ${r.ads.fov.toFixed(1)}</i></div>`,
+      )
+      .join("")}</div></body></html>`;
+  fs.writeFileSync(`${OUT}/identity/sights.html`, sights);
+  const ss = await b.newPage({ viewport: { width: 1780, height: 400 } });
+  await ss.goto(`file://${fs.realpathSync(OUT)}/identity/sights.html`);
+  await ss.screenshot({ path: `${OUT}/sights_sheet.png`, fullPage: true });
+  await ss.close();
+  log.identity = rows.map((r) => ({ id: r.id, hip: r.hip.peakOut, ads: r.ads.peakOut }));
 }
 fs.writeFileSync(`${OUT}/gunfeel.json`, JSON.stringify(log, null, 1));
 console.log(JSON.stringify(log, null, 1));

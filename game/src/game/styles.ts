@@ -14,6 +14,7 @@ import "./ui/rarity.css";
 import "./ui/ui3.css";
 import "./ui/v6.css";
 import "./ui/hud6.css";
+import "./ui/reticle.css";
 import "./ui/menu6.css";
 import "./ui/loot6.css";
 import "./story/talk6.css";

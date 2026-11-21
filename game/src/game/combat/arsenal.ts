@@ -4,7 +4,8 @@
 //  - pressing the held slot's key does nothing; the wheel cycles 1 -> 2 (Duckov: Left/Right arrows, or the wheel when
 //    its ScrollWheelBehaviour option is "Weapon"; Moo asked for the wheel). Ours skips melee in the cycle: our V is an
 //    instant briefcase swing over the gun, not a held weapon (G1 design), so there is nothing to hold.
-//  - a draw takes 0.15 s (ItemAgentHolder holdStadyTime): the new gun cannot fire until then; scatter resets on draw.
+//  - a draw takes the gun's `draw` (0.15 s for the Kingpin, Duckov's holdStadyTime; longer for long guns): the new gun
+//    cannot fire until then; scatter resets on draw.
 //  - switching is allowed when idle or reloading only (CanEditInventory): melee, dash, healing and equipping block it.
 //    A switch cancels the reload and loses its progress; single-round inserts already done stay in the gun.
 //  - each gun keeps its own loaded rounds (Duckov stores them on the gun item): player.loaded[slot].
@@ -22,8 +23,9 @@ import { sfx } from "../core/audio";
 import type { GunSlot, GunView } from "../contracts";
 import type { Player } from "../core/state";
 
-/** Duckov ItemAgentHolder.holdStadyTime: seconds after a draw before the gun is live */
-export const DRAW_TIME = 0.15;
+/** seconds after a draw before the gun in hand is live: the gun's own `draw` (Duckov ItemAgentHolder.holdStadyTime
+ *  is 0.15 for every gun; the Kingpin keeps it) */
+export const drawTime = (hero: Player) => hero.hand.arm.draw;
 /** the view factory (main.ts sets it once the gun models are loaded; tests leave it null) */
 export const arsenalHooks = {
   createView: null as null | ((id: string) => GunView),
@@ -68,7 +70,7 @@ export function cycleGun(hero: Player, dir: 1 | -1): boolean {
   return switchTo(hero, hero.slot === 0 ? 1 : 0);
 }
 /** is the gun in hand still being drawn */
-export const drawing = (hero: Player) => hero.drawT < DRAW_TIME;
+export const drawing = (hero: Player) => hero.drawT < drawTime(hero);
 
 /** a fresh, empty gun slot for an instance */
 const slotFor = (inst: string): GunSlot => ({ inst, atts: { ...EMPTY_GUN } });
