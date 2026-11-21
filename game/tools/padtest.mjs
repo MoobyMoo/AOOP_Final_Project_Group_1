@@ -14,10 +14,13 @@
 // the vault's dialogue (Y skips, the d-pad reaches Take the job, A takes it, B closes), the vault's job log (View,
 // RB to Notes, B) and the payout slip (A, A).
 //   DIST=/tmp/bv-build BASE=http://bv.localhost node --import ./tools/routed.mjs tools/padtest.mjs [--shots DIR]
+//   [--video DIR] (the gamepad-only loop, recorded)
 import { chromium } from "playwright-core";
 import { FULL_VAULT, openOnSave } from "./vaultfixture.mjs";
+import { startCast } from "./screencast.mjs";
 const BASE = process.env.BASE ?? "http://bv.localhost";
 const SHOTS = process.argv.includes("--shots") ? process.argv[process.argv.indexOf("--shots") + 1] : null;
+const VIDEO = process.argv.includes("--video") ? process.argv[process.argv.indexOf("--video") + 1] : null;
 const b = await chromium.launch({
   executablePath: "/usr/bin/chromium",
   args: ["--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist"],
@@ -146,6 +149,83 @@ const stickAt = (p, x, y, z) =>
     },
     [x, y, z],
   );
+/** the nearest unopened crate (not a body) */
+const nearestCrate = (p) =>
+  G(p, () => {
+    const g = window.__G;
+    let best = null,
+      bd = 1e9;
+    for (const c of g.crates) {
+      if (c.opened || c.kind === "body") continue;
+      const d = Math.hypot(c.x - g.pp.x, c.z - g.pp.z);
+      if (d < bd) {
+        bd = d;
+        best = { x: c.x, z: c.z, d };
+      }
+    }
+    return best;
+  });
+/** a dummy's place and state */
+const foeOf = (p, id) =>
+  G(
+    p,
+    (id) => {
+      const q = window.__G.enemies.find((k) => k.id === id);
+      return q ? { x: q.p.x, y: q.p.y, z: q.p.z, down: q.down, hp: q.hp } : null;
+    },
+    id,
+  );
+/** knock a dummy out: the right stick on him, the trigger, X to reload when empty */
+async function knockOut(p, id) {
+  for (let i = 0; i < 60 && !(await foeOf(p, id))?.down; i++) {
+    const q = await foeOf(p, id);
+    if (!q) break;
+    const s = await stickAt(p, q.x, q.y + 1, q.z);
+    await axes(p, [0, 0, s.x, s.y]);
+    if (await G(p, () => window.__G.mag === 0 && window.__G.reloadT < 0)) await tap(p, 2);
+    await btn(p, 7, 1);
+    await p.waitForTimeout(160);
+    await btn(p, 7, 0);
+    await p.waitForTimeout(60);
+  }
+  await axes(p, [0, 0, 0, 0]);
+  return (await foeOf(p, id))?.down === true;
+}
+/** at a crate: A opens it, Y takes everything once searched, B closes */
+async function lootHere(p, tag) {
+  for (let k = 0; k < 3 && !(await G(p, () => !!document.querySelector(".lv"))); k++) {
+    await tap(p, 0);
+    await p.waitForTimeout(400);
+  }
+  log(await until(p, () => !!document.querySelector(".lv"), null, 3000), `${tag}A opens the crate`);
+  await until(p, () => !window.__ui.lootDebug().them.includes("?"), null, 15000);
+  await tap(p, 3);
+  await p.waitForTimeout(300);
+  await tap(p, 1);
+  log(await until(p, () => !document.querySelector(".lv"), null, 1500), `${tag}Y takes, B closes`);
+}
+/** walk the raid's own path to a point with the stick (the thumb follows the game's route) */
+async function raidWalk(p, x, z, near = 1.2, max = 25000) {
+  const route = await G(p, ([x, z]) => window.__g.path(window.__G.pp.x, window.__G.pp.z, x, z), [x, z]);
+  let wp = 0;
+  const t = Date.now();
+  while (Date.now() - t < max) {
+    const s = await stickToward(p, x, z);
+    if (s.d < near) break;
+    while (route && wp < route.length - 1) {
+      const w = await stickToward(p, route[wp].x, route[wp].z);
+      if (w.d > 0.7) break;
+      wp++;
+    }
+    const target = route?.[wp] ?? { x, z },
+      m = await stickToward(p, target.x, target.z);
+    await axes(p, [m.sx, m.sz, 0, 0]);
+    await p.waitForTimeout(50);
+  }
+  await axes(p, [0, 0, 0, 0]);
+  await p.waitForTimeout(200);
+  return (await stickToward(p, x, z)).d < near + 0.5;
+}
 const shot = async (p, name) => {
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/${name}.png` });
 };
@@ -856,6 +936,133 @@ async function padTo(p, sel, max = 30) {
   await p.close();
 }
 
+// ============================================================== phase 3: the gamepad-only proof
+// One full loop with the pad and nothing else: the vault (walk to the mirror), the creator (new glasses, Done), the
+// Banana Express (walk to the pod, pick Exile Beach, Launch), the raid (a crate looted, a still dummy knocked out with
+// stick aim and the trigger, a heal from quick slot 3, walk back to the hatch and stand in it), and home: the payout
+// slip continued with A. Setup only: the save, the dummy, and a scratch so the heal has something to heal.
+/** hold the left stick toward a vault point until the prompt names the station (or we're there) */
+async function vaultWalk(p, x, z, label, max = 12000) {
+  const t = Date.now();
+  while (Date.now() - t < max) {
+    const s = await G(
+      p,
+      ([x, z, label]) => {
+        const g = window.__G,
+          at = window.__g.home.pos,
+          yaw = g.stage.cam.yaw,
+          c = Math.cos(yaw),
+          sn = Math.sin(yaw);
+        const dx = x - at.x,
+          dz = z - at.z,
+          l = Math.hypot(dx, dz) || 1;
+        const here = label && (document.querySelector("#hp.on")?.textContent ?? "").includes(label);
+        return { sx: (dx * c - dz * sn) / l, sz: (dx * sn + dz * c) / l, d: l, here };
+      },
+      [x, z, label],
+    );
+    if (s.here || s.d < 0.5) break;
+    await axes(p, [s.sx, s.sz, 0, 0]);
+    await p.waitForTimeout(60);
+  }
+  await axes(p, [0, 0, 0, 0]);
+  await p.waitForTimeout(250);
+  return label ? (await G(p, () => document.querySelector("#hp.on")?.textContent ?? "")).includes(label) : true;
+}
+{
+  const { p, errs } = await openOnSave(b, BASE, FULL_VAULT, { init: SHIM, query: "dev&nofauna&peace" });
+  const cast = VIDEO ? await startCast(p.context(), p, { width: 1280, height: 800 }) : null;
+  await p.waitForFunction(() => window.__G?.scene === "bunker" && window.__g?.home, null, { timeout: 120000 });
+  await p.waitForTimeout(1500);
+  // the vault: walk to the mirror and change the glasses
+  const st = await G(p, () => window.__g.home.stations());
+  const mirror = st.find((q) => q.id === "mirror"),
+    pod = st.find((q) => q.id === "deploy");
+  log(await vaultWalk(p, mirror.x + 1, mirror.z + 0.4, "Dressing mirror"), "loop: the stick walks to the mirror");
+  // the body is drawn where he is (it stayed by the pod before UI v6 phase 3: stale rig matrices in the vault)
+  const drawnAt = () =>
+    G(p, () => {
+      const r = window.__G.players[0].rig;
+      let body = null;
+      r.root.traverse((o) => {
+        if (o.isSkinnedMesh && o.parent?.name === "MonkeyRig") body = o;
+      });
+      const w = body.getWorldPosition(body.position.clone());
+      return Math.hypot(w.x - r.root.position.x, w.z - r.root.position.z);
+    });
+  log((await drawnAt()) < 0.3, "loop: his body is drawn where he walked to", (await drawnAt()).toFixed(2));
+  await tap(p, 0);
+  log(await until(p, () => window.__G.scene === "creator"), "loop: A opens the creator");
+  await tap(p, 5);
+  await tap(p, 5);
+  await padTo(p, '.creator .opt[data-v="wide"]');
+  await tap(p, 0);
+  await tap(p, 1);
+  await tap(p, 1);
+  await tap(p, 0);
+  log(
+    await until(p, () => window.__G.scene === "bunker" && window.__G.save.look.x?.kit?.glasses?.style === "wide"),
+    "loop: wide visor picked, B, B, A: back in the vault",
+  );
+  await shot(p, "loop-1-vault");
+  // the Banana Express
+  log(await vaultWalk(p, pod.x, pod.z + 1.6, "Banana Express"), "loop: the stick walks to the pod");
+  await tap(p, 0);
+  await until(p, () => !!document.querySelector(".panel.dest .dcard"));
+  await tap(p, 0); // Exile Beach has the focus
+  await until(p, () => !!document.querySelector(".panel.dest.confirm"));
+  await tap(p, 0); // Launch has the focus
+  log(await until(p, () => window.__G.scene === "raid", null, 30000), "loop: A, A, A: launched to Exile Beach");
+  await p.waitForTimeout(2500);
+  await shot(p, "loop-2-raid");
+  const hatch = await G(p, () => window.__g.exits().find((e) => e.id === "hatch"));
+  // loot: the nearest crate
+  const crate = await nearestCrate(p);
+  log(!!crate && (await raidWalk(p, crate.x, crate.z, 1.4)), "loop: the stick walks to the nearest crate");
+  await lootHere(p, "loop: ");
+  // fight: a still dummy ahead (setup), stick aim and the trigger
+  // a clear spot 6 u away in plain sight (the crate we just emptied may stand in the way of "straight ahead")
+  const at = await G(p, () => {
+    const g = window.__G,
+      w = window.__g;
+    for (let k = 0; k < 16; k++) {
+      const f = g.aimYaw + (k * Math.PI) / 8,
+        x = g.pp.x + Math.sin(f) * 6,
+        z = g.pp.z + Math.cos(f) * 6;
+      if (w.walkable(x, z) && w.los(g.pp.x, g.pp.z, x, z)) return { x, z };
+    }
+    return { x: g.pp.x + Math.sin(g.aimYaw) * 6, z: g.pp.z + Math.cos(g.aimYaw) * 6 };
+  });
+  const id = await G(p, ([x, z]) => window.__ui.dummy(x, z, 30, true), [at.x, at.z]);
+  log(await knockOut(p, id), "loop: stick aim and the trigger knock the dummy out");
+  await shot(p, "loop-3-fight");
+  // heal: a scratch (setup) and a bandage on quick slot 3 (setup: give), used with the d-pad's left
+  await G(p, () => {
+    window.__ui.give("bandage");
+    window.__G.hp = window.__G.maxHp - 20;
+  });
+  await p.waitForTimeout(400);
+  const hp0 = await G(p, () => window.__G.hp);
+  await tap(p, 14);
+  log(await until(p, (h) => window.__G.hp > h, hp0, 6000), "loop: the d-pad's left uses quick slot 3: healed");
+  // extract: back to the hatch, stand in it
+  log(await raidWalk(p, hatch.x, hatch.z, 0.8, 40000), "loop: the stick walks back to the hatch");
+  log(await until(p, () => window.__G.scene === "bunker", null, 25000), "loop: standing in the hatch: home");
+  log(await until(p, () => !!document.querySelector(".panel.result"), null, 5000), "loop: the payout slip");
+  await p.waitForTimeout(1500); // the arrival's fade
+  await shot(p, "loop-4-slip");
+  for (let k = 0; k < 4 && (await G(p, () => !!document.querySelector(".panel.result"))); k++) {
+    await tap(p, 0);
+    await p.waitForTimeout(300);
+  }
+  log(await until(p, () => !document.querySelector(".panel.result"), null, 3000), "loop: A continues: the vault");
+  log((await drawnAt()) < 0.3, "loop: home again, his body is drawn where he stands", (await drawnAt()).toFixed(2));
+  await shot(p, "loop-5-home");
+  log(!errs.length, "loop: no console errors over the whole loop", errs.join(" | "));
+  if (cast) await cast.stop(`${VIDEO}/padloop.webm`);
+  await p.close();
+}
+
 // ================================================================ a short raid with the pad only
 {
   const { p, errs } = await page("raid&dev&fresh&notutorial&nofauna", 1280, 800);
@@ -867,15 +1074,7 @@ async function padTo(p, sel, max = 30) {
   });
   const id = await G(p, ([x, z]) => window.__ui.dummy(x, z, 30, true), [at.x, at.z]);
   await p.waitForTimeout(300);
-  const e = () =>
-    G(
-      p,
-      (id) => {
-        const q = window.__G.enemies.find((k) => k.id === id);
-        return q ? { x: q.p.x, y: q.p.y, z: q.p.z, down: q.down, hp: q.hp } : null;
-      },
-      id,
-    );
+  const e = () => foeOf(p, id);
   const t = await e();
   // aim assist: point the stick 6 deg off him; the aim settles nearer him than the stick
   const aim = await stickAt(p, t.x, t.y + 1, t.z),
@@ -891,70 +1090,15 @@ async function padTo(p, sel, max = 30) {
     `${dAim.toFixed(1)} deg off after assist`,
   );
   // knock him out: trigger held, re-aiming as he is hit, reloading with X when empty
-  for (let i = 0; i < 60 && !(await e())?.down; i++) {
-    const q = await e();
-    if (!q) break;
-    const s = await stickAt(p, q.x, q.y + 1, q.z);
-    await axes(p, [0, 0, s.x, s.y]);
-    if (await G(p, () => window.__G.mag === 0 && window.__G.reloadT < 0)) await tap(p, 2);
-    await btn(p, 7, 1);
-    await p.waitForTimeout(160);
-    await btn(p, 7, 0);
-    await p.waitForTimeout(60);
-  }
-  log((await e())?.down === true, "stick aim and the trigger knock out the dummy");
+  log(await knockOut(p, id), "stick aim and the trigger knock out the dummy");
   await btn(p, 7, 0);
-  await axes(p, [0, 0, 0, 0]);
   await shot(p, "pad-raid-fight");
   // walk to the nearest unopened crate with the stick and loot it
   // the route is the game's own path (world/grid.ts); the stick follows it the way a player's thumb would
-  const crate = await G(p, () => {
-    const g = window.__G;
-    let best = null,
-      bd = 1e9;
-    for (const c of g.crates) {
-      if (c.opened || c.kind === "body") continue;
-      const d = Math.hypot(c.x - g.pp.x, c.z - g.pp.z);
-      if (d < bd) {
-        bd = d;
-        best = { x: c.x, z: c.z, d };
-      }
-    }
-    return best && { ...best, route: window.__g.path(g.pp.x, g.pp.z, best.x, best.z) };
-  });
-  let reached = false,
-    wp = 0;
-  for (let i = 0; i < 400 && crate; i++) {
-    const s = await stickToward(p, crate.x, crate.z);
-    if (s.d < 1.5) {
-      reached = true;
-      break;
-    }
-    while (wp < crate.route.length - 1) {
-      const w = await stickToward(p, crate.route[wp].x, crate.route[wp].z);
-      if (w.d > 0.7) break;
-      wp++;
-    }
-    const target = crate.route[wp] ?? crate,
-      m = await stickToward(p, target.x, target.z);
-    await axes(p, [m.sx, m.sz, 0, 0]);
-    await p.waitForTimeout(50);
-  }
-  await axes(p, [0, 0, 0, 0]);
-  await p.waitForTimeout(200);
+  const crate = await nearestCrate(p);
+  const reached = !!crate && (await raidWalk(p, crate.x, crate.z, 1.5));
   log(reached, "the left stick walks to the nearest crate", crate ? `${crate.d.toFixed(1)} u away` : "no crate");
-  if (reached) {
-    for (let k = 0; k < 3 && !(await G(p, () => !!document.querySelector(".lv"))); k++) {
-      await tap(p, 0);
-      await p.waitForTimeout(400);
-    }
-    log(await until(p, () => !!document.querySelector(".lv"), null, 3000), "A opens the crate");
-    await until(p, () => !window.__ui.lootDebug().them.includes("?"), null, 12000);
-    await tap(p, 3);
-    await p.waitForTimeout(300);
-    await tap(p, 1);
-    log(await until(p, () => !document.querySelector(".lv"), null, 1500), "Y takes, B closes");
-  }
+  if (reached) await lootHere(p, "");
   // leave: Start, down to Give up the raid, A twice
   await tap(p, 9);
   await until(p, () => !!document.querySelector(".pause6"), null, 1000);

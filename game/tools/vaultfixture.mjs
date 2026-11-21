@@ -50,8 +50,14 @@ export const FULL_VAULT = {
 };
 /** a new page on the game with `save` in localStorage before boot; errs collects the game page's errors (the /blank
  *  page that writes the save is a 404 by design). init runs before every page script (the pad shim) */
-export async function openOnSave(browser, base, save, { w = 1280, h = 800, init = null, query = "dev" } = {}) {
-  const p = await browser.newPage({ viewport: { width: w, height: h } });
+export async function openOnSave(
+  browser,
+  base,
+  save,
+  { w = 1280, h = 800, init = null, query = "dev", video = null } = {},
+) {
+  const viewport = { width: w, height: h };
+  const p = await browser.newPage(video ? { viewport, recordVideo: { dir: video, size: viewport } } : { viewport });
   const errs = [];
   if (init) await p.addInitScript(init);
   await p.goto(`${base}/blank`);

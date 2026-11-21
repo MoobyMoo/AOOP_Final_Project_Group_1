@@ -15,3 +15,16 @@ export function iconHtml(item: string, size = 40) {
     ? `<img class="ico" src="${iconUrl(id)}" srcset="${iconUrl(id, true)} 2x" width="${size}" height="${size}" alt="${d.name}" draggable="false">`
     : `<span class="emo" style="font-size:${Math.round(size * 0.62)}px">${d.icon}</span>`;
 }
+/** a display-only item cell in the loot screen's v6 look (ui/loot6.css .c6, with its quality fill from data-rar): the
+ *  vault's plates show items this way (the Fence's counter, the trophy wall), so there is one cell rule, not two.
+ *  corner = a small line top right (a price), count = the stack's count pill */
+export function itemCellHtml(inst: string, o: { corner?: string; count?: number; cls?: string; title?: string } = {}) {
+  const d = itemDef(inst),
+    r = d.rarity;
+  const count = o.count && o.count > 1 ? `<span class="ct num">${o.count}</span>` : "";
+  const corner = o.corner ? `<span class="v num">${o.corner}</span>` : "";
+  return (
+    `<div class="c6 static${o.cls ? " " + o.cls : ""}" style="--rar:var(--rar-${r})" data-rar="${r}"` +
+    ` title="${o.title ?? d.name}"><i class="rar"></i>${iconHtml(inst, 58)}${corner}${count}</div>`
+  );
+}

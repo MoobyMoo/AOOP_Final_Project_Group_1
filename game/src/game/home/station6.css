@@ -190,53 +190,32 @@
   grid-template-columns: repeat(auto-fill, 90px);
   margin: 4px 4px 0;
 }
-.panel.v6 :is(.st6, .talk-side) .cell {
-  position: relative;
-  width: 90px;
-  height: 90px;
-  display: grid;
-  place-items: center;
+/* an item on a plate is the loot screen's cell (ui/itemicon.ts itemCellHtml: .c6 with its quality fill, ui/loot6.css),
+   display only; its price sits top right */
+.c6.static {
+  cursor: default;
 }
-.panel.v6 :is(.st6, .talk-side) .cell::before {
-  content: "";
-  position: absolute;
-  inset: 4px;
-  border-radius: 10px;
-  background: var(--v6-cell);
-  box-shadow: inset 0 0 0 1.5px var(--v6-cell-line);
-}
-.panel.v6 :is(.st6, .talk-side) .cell::after {
-  content: "";
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 8px;
-  height: 3px;
-  border-radius: 2px;
-  background: var(--rar, transparent);
-}
-.panel.v6 :is(.st6, .talk-side) .cell img,
-.panel.v6 :is(.st6, .talk-side) .cell .emo {
-  position: relative;
-  width: 58px;
-  height: 58px;
-  font-size: 34px;
-  line-height: 58px;
-  text-align: center;
-}
-.panel.v6 :is(.st6, .talk-side) .cell .v {
+.c6.static .v {
   position: absolute;
   right: 10px;
-  top: 8px;
+  top: 9px;
   font: 800 13px/1 var(--v6-font);
   color: var(--v6-acc-text);
-  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
 }
-.panel.v6 :is(.st6, .talk-side) .cell.mup .v {
+.c6.static.mup .v {
   color: var(--v6-good);
 }
-.panel.v6 :is(.st6, .talk-side) .cell.mdown .v {
+.c6.static.mup .v::before {
+  content: "▲ ";
+  font-size: 10px;
+}
+.c6.static.mdown .v {
   color: #ffa3a2;
+}
+.c6.static.mdown .v::before {
+  content: "▼ ";
+  font-size: 10px;
 }
 
 /* a level's bill, the kept-back line, the market board in the plate, a lockbox's printed odds */

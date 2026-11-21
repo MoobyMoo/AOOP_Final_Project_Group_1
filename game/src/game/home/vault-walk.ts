@@ -87,6 +87,9 @@ export function renderBunker(dt: number) {
     armed: "none",
     flash: 0,
   });
+  // the whole rig's world matrices, as the raid does each frame (core/raid-render.ts): without it the body kept the
+  // matrices it had at the vault's spawn and stayed drawn by the pod while you walked (UI v6 phase 3's pad loop)
+  me.rig.root.updateMatrixWorld(true);
   poseNpcs(G.time, pp);
   updateFx(dt);
   animateFacilities(objects.values(), dt, G.time, powered(G.save));
