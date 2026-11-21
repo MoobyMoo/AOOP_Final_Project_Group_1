@@ -2,7 +2,7 @@
 // and the carried load.
 import { drawAmmo, drawHealth, drawLoad, drawQuick, drawWeapons } from "./hudbar";
 import { localPlayer } from "../core/players";
-import { hs } from "./hud-state";
+import { hs, restartAnim } from "./hud-state";
 
 /** the gun slots and the ammo block over the gun in hand (ui/hudbar.ts) */
 export function hudWeapons() {
@@ -12,12 +12,7 @@ export function hudHealth() {
   const me = localPlayer();
   if (!hs.bar) return;
   drawHealth(hs.bar, me.hp, me.maxHp);
-  if (hs.lastHp >= 0 && me.hp < hs.lastHp) {
-    // a hit shakes the capsule (restart the animation)
-    hs.bar.hp.classList.remove("shake");
-    void hs.bar.hp.offsetWidth;
-    hs.bar.hp.classList.add("shake");
-  }
+  if (hs.lastHp >= 0 && me.hp < hs.lastHp) restartAnim(hs.bar.hp, "shake");
   hs.lastHp = me.hp;
 }
 export function hudAmmo() {

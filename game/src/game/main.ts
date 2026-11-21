@@ -16,7 +16,7 @@ import { interpSnap, interpApply, interpRestore } from "./core/interp";
 import { startRaid, stepRaid, buildRaidWorld, raidScene, quitRaid, type RaidResult } from "./core/raid";
 import { renderRaid } from "./core/raid-render";
 import { settleDeploy, cancelDeploy, type DeployRequest } from "./core/deployment";
-import { hideCurtain } from "./home/dispatch";
+import { hideCurtain, warmDispatchCrops } from "./home/dispatch";
 import { initSettings, pauseNav, settingsOpen } from "./ui/settings";
 import { perf } from "./core/perf";
 import { cullStats, checkFrozen } from "./render/cull";
@@ -164,6 +164,7 @@ await Promise.all([preloadNature(), preloadHouse(), preloadGroundItems(), preloa
 buildRaidWorld();
 G.stage.setScene(raidScene);
 buildMapShots(raidScene);
+warmDispatchCrops();
 // UI captures and tools/uitest.mjs
 if (QS.has("dev")) (window as unknown as { __ui: unknown }).__ui = await import("./ui/devhooks");
 if (QS.has("tune")) (await import("./ui/tunepanel")).openTunePanel();

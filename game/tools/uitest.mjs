@@ -117,10 +117,14 @@ async function run(w, h) {
   await task("2 move loot (drag both ways, take all)", async () => {
     await G(() => window.__ui.body(["bandage", "brass_compass", "ammo45", "coconut", "peel_jacket#64"]));
     await p.waitForSelector(".lv-them .c6.unk");
+    await G(() => {
+      window.__t2Grid = document.querySelector(".lv-them .lv-grid");
+    });
     const unknownAtOpen = await p.locator(".lv-them .c6.unk").count();
-    if (unknownAtOpen < 1) return "nothing was hidden at open";
-    if (!(await p.locator(".lv-them .c6.scan .ring").count())) return "no search ring";
-    if (!(await until(() => window.__ui.lootDebug().them[0] !== "?", null, 4000))) return "first item never revealed";
+    if (unknownAtOpen < 1) throw new Error("nothing was hidden at open");
+    if (!(await p.locator(".lv-them .c6.scan .ring").count())) throw new Error("no search ring");
+    if (!(await until(() => window.__ui.lootDebug().them[0] !== "?", null, 4000)))
+      throw new Error("first item never revealed");
     const before = await G(() => window.__G.pack.length);
     const bandages = await G(() =>
       window.__G.pack
@@ -139,21 +143,33 @@ async function run(w, h) {
         1500,
       ))
     )
-      return "drag into pack failed to conserve its bandage";
+      throw new Error("drag into pack failed to conserve its bandage");
     if ((await G(() => window.__G.pack.length)) !== before)
-      return "taking a bandage used a new slot instead of merging";
+      throw new Error("taking a bandage used a new slot instead of merging");
+    const afterDrag1 = await G(() => ({
+      sameGrid: document.querySelector(".lv-them .lv-grid") === window.__t2Grid && window.__t2Grid?.isConnected,
+      sel: window.__ui.lootDebug().sel,
+    }));
+    if (!afterDrag1.sameGrid) throw new Error("container grid was detached across drag/reveal");
+    if (afterDrag1.sel !== null) throw new Error(`mouse drag left unexpected sel=${afterDrag1.sel}`);
     await drag(cell("me", "Golden Banana"), ".lv-them .lv-grid");
     if (!(await until(() => window.__ui.lootDebug().them.includes("golden_banana"), null, 1500)))
-      return "drag into body failed";
+      throw new Error("drag into body failed");
     await until(() => !window.__ui.lootDebug().them.includes("?"), null, 9000);
+    if (
+      !(await G(() => document.querySelector(".lv-them .lv-grid") === window.__t2Grid && window.__t2Grid?.isConnected))
+    )
+      throw new Error("container grid was detached during search reveals");
     await click('.lv-them [data-act="takeall"]');
-    return (
-      (await until(
+    if (
+      !(await until(
         () => window.__ui.lootDebug().them.length === 0 || window.__G.pack.length >= window.__G.packSlots,
         null,
         2000,
-      )) || "take searched left items"
-    );
+      ))
+    )
+      throw new Error("take searched left items");
+    return true;
   });
 
   // ---- Ctrl-drag splits an ammo stack
@@ -269,7 +285,7 @@ async function run(w, h) {
       window.__ui.crate("weapon", ["att_sight_2x"]);
     });
     if (!(await until(() => window.__ui.lootDebug().them.includes("att_sight_2x"), null, 9000)))
-      return "the scope was never revealed";
+      throw new Error("the scope was never revealed");
     const z0 = await G(() => window.__gunStats.GUN.adsDist);
     // UI v6: a gun's attachment slots sit on its card (Duckov shows a gun's slots in its details): pin gun 1 first
     await click('.lv-me [data-src="gun:0"]');
@@ -282,25 +298,24 @@ async function run(w, h) {
         1500,
       ))
     )
-      return "dragging onto the sight slot did not fit it";
+      throw new Error("dragging onto the sight slot did not fit it");
     const z1 = await G(() => window.__gunStats.GUN.adsDist);
     const lines = await p.locator(".lv-tagwrap .does.stats").innerText();
-    if (!/Aim zoom \+72%/.test(lines)) return `tag lines: ${lines.replace(/\n/g, " | ")}`;
+    if (!/Aim zoom \+72%/.test(lines)) throw new Error(`tag lines: ${lines.replace(/\n/g, " | ")}`);
     if (
       !(await p.locator('.lv-tagwrap [data-src="att:0.sight"] img, .lv-tagwrap [data-src="att:0.sight"] .emo').count())
     )
-      return "slot not redrawn";
-    await dbl('.lv-tagwrap [data-src="att:0.sight"]');
-    if (
-      !(await until(
+      throw new Error("slot not redrawn");
+    const sightOff = () =>
+      until(
         () =>
           window.__G.save.guns[0].atts.sight === null &&
           window.__G.pack.some((i) => window.__ui.itemType(i) === "att_sight_2x"),
         null,
         1500,
-      ))
-    )
-      return "double-clicking the slot did not take it off";
+      );
+    await dbl('.lv-tagwrap [data-src="att:0.sight"]');
+    if (!(await sightOff())) throw new Error("double-clicking the slot did not take it off");
     await dbl(cell("me", "Lookout 2x Scope"));
     if (
       !(await until(
@@ -311,18 +326,9 @@ async function run(w, h) {
         1500,
       ))
     )
-      return "double-clicking it in the pack did not fit it";
+      throw new Error("double-clicking it in the pack did not fit it");
     await drag('.lv-tagwrap [data-src="att:0.sight"]', ".lv-me .lv-grid");
-    if (
-      !(await until(
-        () =>
-          window.__G.save.guns[0].atts.sight === null &&
-          window.__G.pack.some((i) => window.__ui.itemType(i) === "att_sight_2x"),
-        null,
-        1500,
-      ))
-    )
-      return "dragging it off did not remove it";
+    if (!(await sightOff())) throw new Error("dragging it off did not remove it");
     return `aim zoom x${z0.toFixed(2)} -> x${z1.toFixed(2)}; ${lines.replace(/\n/g, ", ")}`;
   });
 

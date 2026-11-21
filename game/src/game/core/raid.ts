@@ -32,12 +32,13 @@ import { setupCrates, placeItem } from "../loot/crates";
 import { updatePlayer } from "../actors/player";
 import { resetWalls } from "../combat/combat";
 import { updateBullets, clearBullets } from "../combat/bullets";
+import { warmFeedback } from "../combat/feedback";
 import { makeNoise } from "../combat/noise";
 import { clearRangFx } from "../combat/rangfx";
 import { clearDashFx } from "../actors/dash";
 import type { KingpinFx } from "../combat/gunfx-state";
 import { hud, closeLoot } from "../ui/hud";
-import { initFx } from "../../fx";
+import { initFx, warmFx } from "../../fx";
 import { resetSeeThrough, seeThroughAll, heroSilhouette } from "./seethrough";
 import { surfaceAt } from "../combat/surface";
 import { bossWarmKit } from "../ai/bossfight";
@@ -60,6 +61,7 @@ import { bindWorldGfx } from "../render/gfxworld";
 import { setRaidMap, type MapId } from "../ai/encounters";
 import { localPlayer } from "./players";
 import { resetRaidCamera } from "./raid-render";
+import { NAV_PROF, navProfReset, navProfStep } from "../world/nav-prof";
 
 const QS = new URLSearchParams(location.search);
 /** ?seed= is the world seed: map scatter, crate sockets and patrol set all derive from it (the bot has ?botseed=) */
@@ -248,6 +250,8 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   seeThroughAll();
   heroSilhouette(true);
   surfaceAt(me.pp.x, me.pp.z);
+  warmFeedback();
+  warmFx();
   const kit = bossWarmKit();
   raidScene.add(...kit);
   G.stage.warm(raidScene);
@@ -259,6 +263,7 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
     entry.title ?? (DEMO ? "Exile Beach" : "Banana Grove"),
     G.save.raids === 0 ? "find loot, bonk bandits, get home with it" : `raid ${G.save.raids + 1}`,
   );
+  if (NAV_PROF) navProfReset();
   checkpointInventory(true);
 }
 /** One participant leaves the raid (extracted or bonked): their pack and gear settle into their profile's save, they
@@ -329,6 +334,7 @@ export function stepRaid(dt: number) {
   storyStep(dt);
   recordTrail();
   checkpointInventory();
+  if (NAV_PROF) navProfStep(G.raidT);
   if (!me.alive && me.hp <= 0) {
     me.bonkT += dt;
     if (me.bonkT > 1.8 && me.bonkT - dt <= 1.8) finish("bonked", 0);

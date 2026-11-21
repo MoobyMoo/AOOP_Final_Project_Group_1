@@ -2,7 +2,7 @@
 // and cells blocked or freed at run time (doors, broken walls).
 import type { Collider } from "../contracts";
 import { toWorldCollider } from "./map/types";
-import { Blocker, MOVE, RAMF, SHOT, blockers, ci, cols, navDyn } from "./grid-core";
+import { Blocker, MOVE, RAMF, SHOT, blockers, ci, cols, markNavDirty, navDyn } from "./grid-core";
 
 export function addCollider(
   c: Collider,
@@ -25,6 +25,7 @@ export function block(x: number, z: number, r: number, shots = true, ram = false
       const i = ci(gx + 0.5, gz + 0.5);
       if (i >= 0 && Math.hypot(gx + 0.5 - x, gz + 0.5 - z) < r + 0.2) navDyn[i]++;
     }
+  markNavDirty();
   return b;
 }
 /** take a per-raid blocker away again (a prop the foreman smashed, ai/bossfight.ts): collision and A* free its cells */
@@ -40,4 +41,5 @@ export function unblock(b: Blocker) {
       if (i >= 0 && inside && navDyn[i] > 0) navDyn[i]--;
     }
   }
+  markNavDirty();
 }

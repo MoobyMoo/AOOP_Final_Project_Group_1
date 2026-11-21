@@ -13,9 +13,6 @@ export const hs = {
   bar: null as BarEls | null,
   /** the bindings/device the keycaps were last drawn for (core/bindings.ts glyphs.version) */
   shownGlyphs: -1,
-  lastHeard: "",
-  lastEhp: "",
-  lastArrows: "",
   lastClock: "",
   lastHp: -1,
   lastPrompt: "",
@@ -28,6 +25,7 @@ export const hs = {
   shownScatter: 0,
   shownRest: 0,
   lastCross: "",
+  lastCrossPos: "",
   actA: 0,
   actK: 0,
   actLabel: "",
@@ -42,12 +40,29 @@ export const hs = {
   bannerForced: false,
 };
 const proj = new THREE.Vector3();
+const screenOut = { x: 0, y: 0, on: false };
 export function toScreen(p: THREE.Vector3) {
   proj.copy(p).project(G.stage.camera);
-  return {
-    x: (proj.x * 0.5 + 0.5) * innerWidth,
-    y: (-proj.y * 0.5 + 0.5) * innerHeight,
-    on: Math.abs(proj.x) < 1 && Math.abs(proj.y) < 1 && proj.z < 1,
-  };
+  screenOut.x = (proj.x * 0.5 + 0.5) * innerWidth;
+  screenOut.y = (-proj.y * 0.5 + 0.5) * innerHeight;
+  screenOut.on = Math.abs(proj.x) < 1 && Math.abs(proj.y) < 1 && proj.z < 1;
+  return screenOut;
+}
+const animTick = new WeakMap<HTMLElement, number>();
+let frameSeq = 1;
+/** advance once per HUD frame so multiple hits in one tick restart once without flipping back */
+export function nextHudFrame() {
+  frameSeq++;
+}
+/** restart a CSS keyframe animation with alternating :where(.alt) keyframes (zero forced synchronous layout) */
+export function restartAnim(el: HTMLElement, cls: string) {
+  if (!el.classList.contains(cls)) {
+    el.classList.add(cls);
+    animTick.set(el, frameSeq);
+    return;
+  }
+  if (animTick.get(el) === frameSeq) return;
+  animTick.set(el, frameSeq);
+  el.classList.toggle("alt");
 }
 export type Note = { html: string; kind: NoteKind; t0: number; merged?: string };

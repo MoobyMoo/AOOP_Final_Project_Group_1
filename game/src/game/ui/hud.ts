@@ -41,9 +41,9 @@ export { closeLoot };
 // toast slot (44 px), never the big banner; radio chatter waits for a lull (dropped after 10 s). The tutorial's
 // next-step card is the one standing instruction (story.css hides the duplicate tracker while it shows).
 import { localPlayer } from "../core/players";
-import { hs, root, toScreen } from "./hud-state";
+import { hs, restartAnim, root, toScreen } from "./hud-state";
 import { hudBanner, hudToast } from "./hud-notes";
-import { hudUpdate, noiseRings } from "./hud-frame";
+import { hudUpdate, noiseRings, resetHudFrame } from "./hud-frame";
 import { hudAmmo, hudBar, hudHealth, hudLoad, hudPack, hudWeapons } from "./hud-vitals";
 /** X: cancel the timed action (Duckov's "[X] Cancel" under the action bar). X is free in a raid (input.ts) */
 function cancelAction() {
@@ -77,20 +77,14 @@ function quickUse(k: number) {
   else if (me.hp >= me.maxHp) hudToast("You're already at full health");
 }
 const mmss = (t: number) => `${String(Math.floor(t / 60)).padStart(2, "0")}:${(t % 60).toFixed(3).padStart(6, "0")}`;
+const searchAt = new THREE.Vector3();
 
 function hudBuild() {
   closeLoot();
+  resetHudFrame();
   root().innerHTML = "";
   hs.E = {};
-  hs.lastArrows =
-    hs.lastClock =
-    hs.lastPrompt =
-    hs.lastHeard =
-    hs.lastEhp =
-    hs.lastStam =
-    hs.lastRl =
-    hs.lastSearch =
-      "";
+  hs.lastClock = hs.lastPrompt = hs.lastStam = hs.lastRl = hs.lastSearch = hs.lastCrossPos = "";
   hs.lastHp = -1;
   lootHooks.changed = () => {
     hudHealth();
@@ -214,7 +208,7 @@ function hudSearch(c: Crate | null, k: number) {
     }
     return;
   }
-  const s = toScreen(new THREE.Vector3(c.x, 1.6, c.z));
+  const s = toScreen(searchAt.set(c.x, 1.6, c.z));
   hs.lastSearch = "on";
   hs.E.search.style.display = "block";
   hs.E.search.style.transform = `translate(${toRef(s.x).toFixed(1)}px,${toRef(s.y).toFixed(1)}px)`;
@@ -228,9 +222,7 @@ function hudHitMarker(kill: boolean) {
 function hudHurt(_src: string) {
   hs.lastHurtAt = performance.now();
   if (!hs.E.hurt) return;
-  hs.E.hurt.classList.remove("on");
-  void hs.E.hurt.offsetWidth;
-  hs.E.hurt.classList.add("on");
+  restartAnim(hs.E.hurt, "on");
 }
 
 function hudEnemyDown(_e: Enemy) {}

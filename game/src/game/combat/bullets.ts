@@ -262,9 +262,11 @@ export function renderBullets() {
     m.setColorAt(n++, b.team === "enemy" ? BULLET_ENEMY_COLOR : BULLET_HERO_COLOR);
   }
   m.count = n;
-  m.instanceMatrix.needsUpdate = true;
   m.visible = n > 0;
-  if (m.instanceColor) m.instanceColor.needsUpdate = true;
+  if (n > 0) {
+    m.instanceMatrix.needsUpdate = true;
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
+  }
 }
 export function clearBullets() {
   for (const b of pool) {

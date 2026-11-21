@@ -40,7 +40,7 @@ export type BarEls = {
   quick: HTMLElement;
   ammo: HTMLElement;
 };
-const shown = { hp: "", load: "", weapons: "", quick: "", ammo: "", left: "", reload: "" };
+const shown = { hp: "", load: "", g0: "-", g1: "-", slot: -1, quick: "", ammo: "", left: "", reload: "" };
 /** quick slots 3-8: each heal type you pick up takes the first free slot and keeps it for the raid (Duckov binds items
  *  to quick slots; ours bind themselves so a first-time player never has to) */
 let quick: (string | null)[] = [null, null, null, null, null, null];
@@ -51,7 +51,9 @@ const sentence = (s: string) => s.charAt(0) + s.slice(1).toLowerCase();
 
 /** the bar's markup inside the HUD's reference layer */
 export function buildBar(add: (cls: string, html: string) => HTMLElement): BarEls {
-  for (const k of Object.keys(shown) as (keyof typeof shown)[]) shown[k] = "";
+  shown.hp = shown.load = shown.quick = shown.ammo = shown.left = shown.reload = "";
+  shown.g0 = shown.g1 = "-";
+  shown.slot = -1;
   quick = [null, null, null, null, null, null];
   const hp = add(
     "h3-hp",
@@ -113,9 +115,12 @@ export function drawLoad(el: BarEls) {
 /** the gun slots: icon (quality glow), the frame on the one in hand; the ammo block moves over it */
 export function drawWeapons(el: BarEls) {
   const me = localPlayer();
-  const key = G.save.guns.map((gs) => gs?.inst ?? "-").join("|") + "|" + me.slot;
-  if (key === shown.weapons) return false;
-  shown.weapons = key;
+  const g0 = G.save.guns[0]?.inst ?? "-";
+  const g1 = G.save.guns[1]?.inst ?? "-";
+  if (g0 === shown.g0 && g1 === shown.g1 && me.slot === shown.slot) return false;
+  shown.g0 = g0;
+  shown.g1 = g1;
+  shown.slot = me.slot;
   for (const i of [0, 1] as const) {
     const slot = el.weapons.querySelector<HTMLElement>(`[data-k="${i}"]`)!,
       gs = G.save.guns[i],

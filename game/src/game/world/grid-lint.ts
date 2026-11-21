@@ -27,6 +27,7 @@ import {
   ci,
   cols,
   gates,
+  markNavDirty,
   navDyn,
   navState,
   navStatic,
@@ -50,6 +51,7 @@ export function lintReport(o: { exact?: boolean } = {}): LintReport {
   const saved = gates.map((g) => g.open),
     saveDyn = navDyn.slice();
   navDyn.fill(0);
+  markNavDirty();
   const set = (f: (g: Gate) => boolean) => {
     for (const g of gates) g.open = f(g);
   };
@@ -244,6 +246,7 @@ export function lintReport(o: { exact?: boolean } = {}): LintReport {
     );
   gates.forEach((g, i) => (g.open = saved[i]));
   navDyn.set(saveDyn);
+  markNavDirty();
   return { errors, warnings, stats, info };
 }
 /** breakables that are shortcuts between two reachable places, not gates to somewhere new */

@@ -187,6 +187,11 @@ const crop = (id: string) => {
   const d = destOf(id)!;
   return mapCrop(d.preview.x, d.preview.z, d.preview.r) ?? "";
 };
+/** pre-render and cache every destination card crop once imgs.surface is baked so opening Banana Express has no
+ *  canvas readback hitch */
+export function warmDispatchCrops() {
+  for (const d of DESTINATIONS) crop(d.id);
+}
 export function destinationsHtml(save: SaveV1) {
   const cards = DESTINATIONS.map((d) => {
     const st = destinationState(d.id, save),

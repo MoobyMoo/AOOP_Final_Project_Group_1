@@ -396,6 +396,12 @@ export function commitSave(value: SaveV1, profile: ProfileId = LOCAL_PROFILE): S
   return next;
 }
 
+/** Persist a SaveV1 already identified, delivery-claimed and ownership-validated by the raid checkpoint path. */
+export function writeCommittedSave(value: SaveV1, profile: ProfileId = LOCAL_PROFILE): SaveV1 {
+  globalThis.localStorage.setItem(profileKey(profile), JSON.stringify(value));
+  return value;
+}
+
 export function save(value: SaveV1): boolean {
   try {
     Object.assign(value, commitSave(value));

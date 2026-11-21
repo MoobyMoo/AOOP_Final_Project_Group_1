@@ -14,7 +14,7 @@
 // ledger only ever counts loose rounds per caliber plus what is loaded in the two slots.
 import { G } from "../core/state";
 import { GUNS, gunId } from "./guns";
-import { type Caliber } from "./calibers";
+import { CALIBER_IDS, noRounds, type Caliber } from "./calibers";
 import { cancelReload } from "./reload";
 import { refreshGun, gunDefOf } from "./gunstats";
 import { resetHandling } from "./handling";
@@ -152,13 +152,20 @@ export function loadForRaid(hero: Player) {
   hero.burstLeft = 0;
 }
 /** every round the player holds, per caliber: loose reserve plus loaded (the settlement checkpoint) */
-export function heldRounds(hero: Player): Record<Caliber, number> {
-  const out = { ...hero.reserve };
-  for (const k of [0, 1] as const) {
+export function fillHeldRounds(hero: Player, out: Record<Caliber, number>): Record<Caliber, number> {
+  const r = hero.reserve;
+  for (let i = 0; i < CALIBER_IDS.length; i++) {
+    const c = CALIBER_IDS[i];
+    out[c] = r[c];
+  }
+  for (let k = 0; k < 2; k++) {
     const def = gunDefOf(G.save.guns[k]?.inst);
     if (def) out[def.caliber] += hero.loaded[k];
   }
   return out;
+}
+export function heldRounds(hero: Player): Record<Caliber, number> {
+  return fillHeldRounds(hero, noRounds());
 }
 // the tools' handle; dev/legacy-g.ts adds the gun moves and state() bound to the local player
 (globalThis as unknown as { __arsenal: object }).__arsenal = {
