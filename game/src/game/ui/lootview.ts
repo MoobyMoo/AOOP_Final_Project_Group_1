@@ -81,6 +81,8 @@ export function openLoot(t: LootTarget | null) {
   L.root.setAttribute("aria-label", t ? t.name : "Your pack");
   L.root.classList.toggle("home", home());
   render();
+  const themGrid = L.root.querySelector<HTMLElement>(".lv-them .lv-grid");
+  if (themGrid) themGrid.scrollTop = 0;
   if (fresh) sfx("ui");
   // the pad starts on the first item (and shows its card); the mouse and the arrow keys start with nothing pinned
   if (glyphs.device !== "pad") return;
@@ -185,7 +187,9 @@ export function lootPad(n: PadNav) {
   }
   if (n.second && at) cardButton(':not([data-act="primary"]):not([data-act="drop"])');
   if (n.drop && at) cardButton('[data-act="drop"]');
-  // with the pad the card always describes the focused cell (a move or a take can leave nothing pinned)
+  // with the pad the card always describes the focused cell (a move or a take can leave nothing pinned); on mouse/kbm a
+  // pointerdown focuses the dragged cell and must not hijack L.sel or rewrite the container panel mid-drag
+  if (glyphs.device !== "pad") return;
   const el = document.activeElement as HTMLElement | null;
   if (el?.dataset.src && L.root?.contains(el) && !L.moving) pin(el);
 }

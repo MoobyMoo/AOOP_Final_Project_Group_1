@@ -8,7 +8,7 @@ import { refreshCaps } from "./glyphs";
 import { toRef } from "./scale";
 import { nearestInDirection, type Dir } from "./spatialnav";
 import { L, entries, home, key, parse, popped, same, type Src } from "./loot-state";
-import { hotbarHtml, hotbarKey, leftHtml, refreshPlan, themHtml } from "./loot-html";
+import { hotbarHtml, hotbarKey, leftHtml, refreshPlan, themParts } from "./loot-html";
 import { cardHtml, cardKey } from "./loot-card";
 import { localPlayer } from "../core/players";
 
@@ -32,7 +32,9 @@ function sigs() {
   const me = localPlayer();
   const g = home() ? G.save.gear : me.gear,
     q = me.equipping;
-  const mark = (L.sel ? key(L.sel) : "") + "/" + (L.moving ? key(L.moving) : "");
+  const leftMark =
+    (L.sel && L.sel.z !== "them" ? key(L.sel) : "") + "/" + (L.moving && L.moving.z !== "them" ? key(L.moving) : "");
+  const themMark = (L.sel?.z === "them" ? key(L.sel) : "") + "/" + (L.moving?.z === "them" ? key(L.moving) : "");
   const left = [
     home() ? G.save.money : me.pack.join(","),
     Object.values(g ?? {}).join(","),
@@ -41,14 +43,14 @@ function sigs() {
     me.slot,
     me.packSlots,
     home() ? 0 : carriedWeight(me).toFixed(1),
-    mark,
+    leftMark,
   ].join("|");
   const them = L.target
     ? entries()
         .map((e) => e.item + (e.revealed ? "+" : "?"))
         .join(",") +
       "|" +
-      mark
+      themMark
     : "";
   return { left, them };
 }
@@ -66,7 +68,20 @@ export function render() {
   const them = root.querySelector<HTMLElement>(".lv-them")!;
   if (L.target && s.them !== lv.sigThem) {
     lv.sigThem = s.them;
-    them.innerHTML = themHtml();
+    const p = themParts();
+    let grid = them.querySelector<HTMLElement>(".lv-grid");
+    if (!grid) {
+      them.innerHTML =
+        `<h2 class="lv-title"></h2>` +
+        `<div class="v6-panel lv-box"><div class="v6-strip lv-sect"></div>` +
+        `<div class="lv-grid" data-drop="themGrid"></div></div>`;
+      grid = them.querySelector<HTMLElement>(".lv-grid")!;
+    }
+    const title = them.querySelector<HTMLElement>(".lv-title")!;
+    const strip = them.querySelector<HTMLElement>(".lv-box > .lv-sect")!;
+    if (title.innerHTML !== p.title) title.innerHTML = p.title;
+    if (strip.innerHTML !== p.strip) strip.innerHTML = p.strip;
+    grid.innerHTML = p.cells;
     popped.clear();
   }
   them.style.display = L.target ? "" : "none";

@@ -137,10 +137,10 @@ export function leftHtml() {
     `<div class="lv-grid" data-drop="packGrid">${cells}</div>${weightHtml()}`
   );
 }
-/** the right panel: the target's cells, searching ones with the reveal ring */
-export function themHtml() {
+/** the right panel's title, header strip and grid cells (updated in place so .lv-them .lv-grid stays mounted) */
+export function themParts() {
   const t = L.target;
-  if (!t) return "";
+  if (!t) return { title: "", strip: "", cells: "" };
   const list = entries(),
     shown = list.filter((e) => e.revealed).length,
     searching = list.length - shown;
@@ -166,11 +166,11 @@ export function themHtml() {
     .join("");
   const state = home() ? "Locker" : searching ? "Searching…" : list.length ? "Loot" : "Empty";
   const count = home() ? `${list.length}` : `${shown}/${list.length}`;
-  return (
-    `<h2 class="lv-title">${esc(t.name)} <small class="num">(${count})</small></h2>` +
-    `<div class="v6-panel lv-box"><div class="v6-strip lv-sect">${state}${take}${sort}${extra}</div>` +
-    `<div class="lv-grid" data-drop="themGrid">${cells}</div></div>`
-  );
+  return {
+    title: `${esc(t.name)} <small class="num">(${count})</small>`,
+    strip: `${state}${take}${sort}${extra}`,
+    cells,
+  };
 }
 const RING =
   `<svg class="ring" viewBox="0 0 40 40"><circle class="tr" cx="20" cy="20" r="16" pathLength="100"/>` +
