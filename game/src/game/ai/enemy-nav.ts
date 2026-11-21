@@ -27,6 +27,9 @@ function openWalk(ax: number, az: number, bx: number, bz: number) {
   for (let k = 1; k <= n; k++) if (!walkable(ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n)) return false;
   return true;
 }
+// precomputed 8 pocket probe offsets around a blocked target (radius 1.2 u)
+const POCKET_X = Array.from({ length: 8 }, (_, i) => Math.cos((i / 8) * Math.PI * 2) * 1.2);
+const POCKET_Z = Array.from({ length: 8 }, (_, i) => Math.sin((i / 8) * Math.PI * 2) * 1.2);
 /** walk toward a point along the nav grid. `far` (a hunter across the map, ai/bosshunt.ts) searches the whole map and
  *  re-plans less often, since a long route changes little between plans */
 export function goTo(e: Enemy, tx: number, tz: number, speed: number, dt: number, far = false) {
@@ -47,8 +50,10 @@ export function goTo(e: Enemy, tx: number, tz: number, speed: number, dt: number
   if (e.repath <= 0 || !e.path.length) {
     e.repath = (far ? HUNT_NAV.repath : 0.45) + simRandom() * 0.2;
     const nodes = far ? HUNT_NAV.nodes : 6000;
-    const isStraight = straightWalk(e.p.x, e.p.z, tx, tz);
-    e.path = isStraight ? [{ x: tx, z: tz }] : findPath(e.p.x, e.p.z, tx, tz, nodes);
+    const ex = e.p.x,
+      ez = e.p.z;
+    const isStraight = straightWalk(ex, ez, tx, tz);
+    e.path = isStraight ? [{ x: tx, z: tz }] : findPath(ex, ez, tx, tz, nodes);
     let pocketEntry = false,
       pocketCalls = 0,
       doorEntry = false,
@@ -60,23 +65,24 @@ export function goTo(e: Enemy, tx: number, tz: number, speed: number, dt: number
     if (
       e.state !== "patrol" &&
       e.state !== "return" &&
-      Math.hypot(e.p.x - tx, e.p.z - tz) > 1.0 &&
+      Math.hypot(ex - tx, ez - tz) > 1.0 &&
       (!end || Math.hypot(end.x - tx, end.z - tz) > 0.9)
     ) {
       pocketEntry = true;
       let best = Infinity;
       for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2,
-          x = tx + Math.cos(a) * 1.2,
-          z = tz + Math.sin(a) * 1.2;
+        const x = tx + POCKET_X[i],
+          z = tz + POCKET_Z[i];
+        // triangle inequality: any route from (ex,ez) to (x,z) has cost >= straight-line distance
+        if (Math.hypot(x - ex, z - ez) >= best + 1e-9) continue;
         if (!walkable(x, z) || !openWalk(x, z, tx, tz)) continue;
-        const canOpen = openWalk(e.p.x, e.p.z, x, z);
+        const canOpen = openWalk(ex, ez, x, z);
         if (!canOpen) pocketCalls++;
-        const via = canOpen ? [{ x, z }] : findPath(e.p.x, e.p.z, x, z, 3000),
+        const via = canOpen ? [{ x, z }] : findPath(ex, ez, x, z, 3000),
           last = via[via.length - 1];
         // (a pocket narrower than a nav cell: walk the last bit straight)
         if (!last || (Math.hypot(last.x - x, last.z - z) > 0.6 && !openWalk(last.x, last.z, x, z))) continue;
-        const cost = pathLength(via, e.p.x, e.p.z) + Math.hypot(last.x - x, last.z - z);
+        const cost = pathLength(via, ex, ez) + Math.hypot(last.x - x, last.z - z);
         if (cost < best) {
           best = cost;
           e.path = [...via, { x, z }, { x: tx, z: tz }];
@@ -86,19 +92,25 @@ export function goTo(e: Enemy, tx: number, tz: number, speed: number, dt: number
     if (!e.path.length && e.state !== "patrol" && e.state !== "return") {
       doorEntry = true;
       let best = Infinity;
-      for (const door of gates)
-        if (door.kind === "door" && !door.locked && !door.open && flat(e.p, door) < 16)
-          for (const side of [-1, 1]) {
-            const x = door.x + door.nx * side * 1.3,
-              z = door.z + door.nz * side * 1.3;
-            doorCalls++;
-            const approach = findPath(e.p.x, e.p.z, x, z, 6000);
-            const cost = pathLength(approach, e.p.x, e.p.z) + Math.hypot(door.x - tx, door.z - tz);
-            if (approach.length && cost < best) {
-              best = cost;
-              e.path = approach;
-            }
+      for (const door of gates) {
+        if (door.kind !== "door" || door.locked || door.open || flat(e.p, door) >= 16) continue;
+        const doorToTarget = Math.hypot(door.x - tx, door.z - tz);
+        if (doorToTarget >= best + 1e-9) continue;
+        for (const side of [-1, 1]) {
+          const x = door.x + door.nx * side * 1.3,
+            z = door.z + door.nz * side * 1.3;
+          // path() can snap a blocked goal up to 3.2 u away, so bound approach length conservatively
+          const minApproach = Math.max(0, Math.hypot(x - ex, z - ez) - 3.25);
+          if (minApproach + doorToTarget >= best + 1e-9) continue;
+          doorCalls++;
+          const approach = findPath(ex, ez, x, z, 6000);
+          const cost = pathLength(approach, ex, ez) + doorToTarget;
+          if (approach.length && cost < best) {
+            best = cost;
+            e.path = approach;
           }
+        }
+      }
     }
     if (NAV_PROF) navProfReplan(far, isStraight, pocketEntry, pocketCalls, doorEntry, doorCalls);
   }

@@ -35,6 +35,7 @@ import {
   gateOf,
   gates,
   labelOf,
+  markNavDirty,
   navDyn,
   navState,
   navStatic,
@@ -93,7 +94,10 @@ function addGate(g: Gate) {
 /** open or close a gate (door opened/closed, wall broken). Collision, A* and sight follow at once */
 export function setGate(id: string, open: boolean) {
   const g = gate(id);
-  if (g) g.open = open;
+  if (g && g.open !== open) {
+    g.open = open;
+    markNavDirty();
+  }
 }
 export const state = {
   get doorOpen() {
@@ -106,6 +110,7 @@ export function resetRaidColliders() {
   blockers.length = 0;
   navDyn.fill(0);
   for (const g of gates) g.open = false;
+  markNavDirty();
 }
 
 // the outline and the zones are plain data: rasterized at import, so scatter rules and the terrain can ask at once
@@ -370,6 +375,7 @@ export function initGrid(
     }
   }
   for (let i = 0; i < GW * GH; i++) if (navStatic[i]) gateOf[i] = -1;
+  markNavDirty();
 }
 /** the 1 u nav grid's passable cells over a box (tools/levelcheck.mjs: the lint's own flood, made visible) */
 export function navPassable(x0: number, z0: number, x1: number, z1: number) {

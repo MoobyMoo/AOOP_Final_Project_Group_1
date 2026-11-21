@@ -46,14 +46,20 @@ export type WCol = {
 };
 export const cols: WCol[] = [];
 /** the nav grid's buffers and counters that initGrid rebuilds: the collider buckets per cell, whether the grid is
- *  built, the scatter count, the path search's generation stamp */
+ *  built, the scatter count, the path search's generation stamp and passability cache version */
 export const navState = {
   cellStart: new Int32Array(GW * GH + 1),
   cellItems: new Int32Array(0),
   ready: false,
   scattered: 0,
   gen: 0,
+  passDirty: true,
+  navVer: 0,
 };
+/** cached 0/1 passability per cell (refreshed lazily by syncPassCache whenever cells, static/dynamic blocks or gates
+ *  change) so A* and straightWalk avoid repeated multi-array + gate lookups per cell */
+export const passCache = new Uint8Array(GW * GH);
+let gateSnap = new Uint8Array(0);
 /** per-raid openable things: doors, breakable walls, the vine door. A closed gate's colliders are solid */
 export type Gate = {
   id: string;
@@ -77,6 +83,33 @@ export const active = (q: WCol) => q.gate < 0 || (q.whenOpen ? gates[q.gate].ope
 export type Blocker = { x: number; z: number; r: number; shots: boolean; ram?: boolean; id?: string };
 /** per-raid blockers (crates, the supply drop). Cleared by resetRaidColliders() */
 export const blockers: Blocker[] = [];
+export function markNavDirty() {
+  navState.passDirty = true;
+}
+/** refresh passCache if any nav buffer or gate state changed since the last sync; bumps navState.navVer on change */
+export function syncPassCache() {
+  let dirty = navState.passDirty;
+  if (!dirty) {
+    if (gateSnap.length !== gates.length) dirty = true;
+    else {
+      for (let k = 0; k < gates.length; k++) {
+        if (gateSnap[k] !== (gates[k].open ? 1 : 0)) {
+          dirty = true;
+          break;
+        }
+      }
+    }
+  }
+  if (!dirty) return;
+  if (gateSnap.length !== gates.length) gateSnap = new Uint8Array(gates.length);
+  for (let k = 0; k < gates.length; k++) gateSnap[k] = gates[k].open ? 1 : 0;
+  const total = GW * GH;
+  for (let i = 0; i < total; i++) {
+    passCache[i] = cells[i] === OPEN && !navStatic[i] && !navDyn[i] && (gateOf[i] < 0 || gates[gateOf[i]].open) ? 1 : 0;
+  }
+  navState.passDirty = false;
+  navState.navVer++;
+}
 // ---------------------------------------------------------------- queries
 export const passable = (i: number) =>
   i >= 0 && cells[i] === OPEN && !navStatic[i] && !navDyn[i] && (gateOf[i] < 0 || gates[gateOf[i]].open);
