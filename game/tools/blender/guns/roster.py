@@ -17,9 +17,11 @@ from gk import (M, BORE, Gun, slab, strap, band_slab, tube, disc, rod, bead, pla
                 outline, prism, loft, lathe, box, add_box, bevel, bevel_all, cut, mirror_x, move, mk, rim)
 
 GUNS = {}
-def gun(gid, name, cls, tier):
+def gun(gid, name, cls, tier, scale=1.0):
+    """scale: the whole gun, sized about its grip after it is assembled (build_guns.py), for a gun whose parts are right
+    but whose size in the hand is not. Everything follows it: meshes, points, sockets, pivots and the travel."""
     def reg(fn):
-        GUNS[gid] = {"name": name, "cls": cls, "tier": tier, "fn": fn}
+        GUNS[gid] = {"name": name, "cls": cls, "tier": tier, "fn": fn, "scale": scale}
         return fn
     return reg
 
@@ -427,7 +429,7 @@ def the_audit(g):
     g.point("eject", (0.12, 0.37, 0.27))
     g.extras.update(moving="bolt", travel=0.16, mag="mag")
 
-@gun("long_ledger", "Long Ledger", "sniper", "high")
+@gun("long_ledger", "Long Ledger", "sniper", "high", scale=0.925)               # 3.24 -> 3.00 long: no longer than the monkey is tall
 def long_ledger(g):
     """Long elegant rifle: banker-green lacquered stock, brass fittings, a polished action, a barrel that goes on and
     on, a long scope in brass rings. Signature: the butt is ruled like a ledger page, gold lines and a red margin."""
@@ -578,7 +580,7 @@ def pipe_dream(g):
     g.extras.update(moving="fore_end", travel=0.12, mag="shells", magKind="shells")
 
 # ================================================================================================ pistols
-@gun("pocket_change", "Pocket Change", "pistol", "low")
+@gun("pocket_change", "Pocket Change", "pistol", "low", scale=1.19)             # 0.80 -> 0.95 long: it was lost in the hand
 def pocket_change(g):
     """Snub revolver that has seen better decades: a dull frame, a cylinder gone to rust in stripes, a rusty stub of a
     barrel, a red-brown grip wrapped in tape. Signature: a copper penny for a front sight, another set in the grip."""
@@ -600,7 +602,7 @@ def pocket_change(g):
     g.point("eject", (0.10, CY, 0.05))
     g.extras.update(moving="hammer", travel=0.0, swing=-32.0, mag="cylinder", magKind="cylinder")
 
-@gun("golden_parachute", "Golden Parachute", "pistol", "high")
+@gun("golden_parachute", "Golden Parachute", "pistol", "high", scale=0.8)     # 1.44 -> 1.15 long: a pistol, not an SMG
 def golden_parachute(g):
     """Gold-trimmed hand cannon: a long, tall slide with a gold spine and pinstripes, a heavy barrel in a gold bushing,
     walnut grips, a gold baseplate, trigger and hammer. Signature: the ripcord handle hanging off the butt, and the
@@ -640,7 +642,7 @@ def golden_parachute(g):
     g.extras.update(moving="slide", travel=0.16, mag="mag")
 
 # ================================================================================================ Factions v0.2: the crash site
-@gun("zapper", "The Zapper", "pistol", "high")
+@gun("zapper", "The Zapper", "pistol", "high", scale=0.833)                    # 1.50 -> 1.25 long
 def zapper(g):
     """Novelty ray-gun out of the alien pod: a fat red teardrop of a body with ivory pinstripes, a T-tail of three
     fins, three cooling discs stepping down to a brass emitter, an ivory grip. The coil between the discs is its own

@@ -4,54 +4,19 @@
 import * as THREE from "three";
 import { cosmeticRandom } from "../core/rngs";
 import { G } from "../core/state";
-import type { MonkeyLook, Gear, WearSlot } from "../contracts";
-import { DEFAULT_LOOK, LOOK_PRESETS, randomLook, encodeLook, decodeLook, lookExt } from "../actors/look";
-import { WEAR_ZONES } from "../actors/wearables";
-import { BOUND_KIT } from "../loot/equipment";
-import { regionDefault } from "../actors/charmat";
+import type { MonkeyLook, Gear } from "../contracts";
+import { DEFAULT_LOOK, LOOK_PRESETS, randomLook, encodeLook, decodeLook, type MonkeyLookX } from "../actors/look";
+import { sanitizeKit } from "../actors/kit";
+import { creatorHtml, type Tab } from "./creator-html";
+import "./creator6.css";
+import { padButton } from "./glyphs";
+import { glyphs } from "../core/bindings";
 import { save } from "../core/save";
 import { sfx } from "../core/audio";
 import { U } from "../render/shading";
 import { buildRoom } from "../home/vault-room";
 import { localPlayer } from "../core/players";
 
-const FUR = [
-  "#e07a32",
-  "#c8682c",
-  "#a0582a",
-  "#7a4e2e",
-  "#4a3a30",
-  "#d9a441",
-  "#e8d0a0",
-  "#9a9aa0",
-  "#f0f0ea",
-  "#b8452a",
-];
-const SKIN = ["#f6c896", "#f2d2b0", "#e6b483", "#d9a070", "#ffe0c8", "#c99a7a", "#f4c0b0"];
-const SUIT = [
-  "#3c5a8c",
-  "#2a2a34",
-  "#5a2a3a",
-  "#2f5a3e",
-  "#8a6a3e",
-  "#e8e2d4",
-  "#6a3a8a",
-  "#c9302c",
-  "#3a8a9a",
-  "#f2cc3b",
-];
-const EYE = ["#1c1416", "#3a2a22", "#2f5a8c", "#2a7a4a", "#6a3a8a", "#8a2a2a"];
-const SHIRT = ["#f6f2ea", "#dfe8f2", "#f3e0b0", "#f2c8c8", "#c8e0c8", "#3a3640", "#1e1b24"];
-const METAL = ["#e8b84a", "#c9ccd6", "#b87333", "#1e1b24", "#f3ead6"];
-const GEARC = ["#2a2a30", "#f46a10", "#c9302c", "#e8b84a", "#2f6ad1", "#2a9a5a", "#e84a9a", "#f3ead6", "#8a6a3e"];
-const JACKET_NAMES: [string, string][] = [
-  ["two", "Two-button"],
-  ["double", "Double-breasted"],
-  ["vest", "Vest"],
-  ["open", "Open"],
-];
-const ACCENT = ["#ff8a2a", "#c9302c", "#ffd84a", "#2f6ad1", "#2a9a5a", "#e84a9a", "#f3ead6", "#1e1b24"];
-type Tab = "presets" | "head" | "face" | "outfit" | "code";
 let tab: Tab = "presets",
   el: HTMLDivElement | null = null,
   onDone: () => void = () => {},
@@ -63,8 +28,7 @@ const FRONT = 0.35;
 let goal = FRONT,
   vel = 0,
   lastX = 0,
-  lastT = 0,
-  ctl: HTMLDivElement | null = null;
+  lastT = 0;
 let look: MonkeyLook, gear: Gear;
 const P = new URLSearchParams(location.search);
 
@@ -85,6 +49,8 @@ export function openCreator(done: () => void, scene: THREE.Scene) {
   document.getElementById("ui")!.innerHTML = "";
   document.getElementById("ui")!.appendChild(el);
   el.style.pointerEvents = "auto";
+  el.addEventListener("click", onClick);
+  el.addEventListener("input", onInput);
   render();
   const c = G.stage.renderer.domElement;
   spin = goal = FRONT;
@@ -114,17 +80,8 @@ export function openCreator(done: () => void, scene: THREE.Scene) {
     lastT = now;
   };
   c.classList.add("c-canvas");
-  ctl?.remove();
-  ctl = document.createElement("div");
-  ctl.className = "c-stage";
-  ctl.innerHTML = `<span class="hint">Drag to turn him</span><button data-view="1" title="Turn him back to face you">${VIEW_ICON}Front view</button>`;
-  document.getElementById("ui")!.appendChild(ctl);
-  ctl.style.pointerEvents = "auto";
-  ctl.querySelector<HTMLElement>("[data-view]")!.onclick = () => {
-    vel = 0;
-    goal = FRONT + Math.round((spin - FRONT) / (Math.PI * 2)) * Math.PI * 2;
-    sfx("ui");
-  };
+  // opened with the pad: the focus shows on the picked category at once
+  if (glyphs.device === "pad") el.querySelector<HTMLElement>('.cats [aria-pressed="true"]')?.focus();
   if (P.has("bot")) setTimeout(finish, 300);
 }
 function apply() {
@@ -132,124 +89,97 @@ function apply() {
   me.rig.setLook?.(look);
   me.rig.setGear?.(gear); /* raw instances: the rig strips "#dur" and dulls broken pieces */
 }
-const sw = (cols: string[], cur: string, key: string) =>
-  `<div class="sw">${cols.map((c) => `<i data-k="${key}" data-v="${c}" style="background:${c}" class="${c === cur ? "on" : ""}"></i>`).join("")}<label><input type="color" data-k="${key}" value="${cur}"></label></div>`;
-const chips = (opts: string[], cur: string, key: string) =>
-  `<div class="chips">${opts.map((o) => `<b data-k="${key}" data-v="${o}" class="${o === cur ? "on" : ""}">${o === "bowtie" ? "Bow tie" : o[0].toUpperCase() + o.slice(1)}</b>`).join("")}</div>`;
-const chipsL = (opts: [string, string][], cur: string, key: string) =>
-  `<div class="chips">${opts.map(([v, n]) => `<b data-k="${key}" data-v="${v}" class="${v === cur ? "on" : ""}">${n}</b>`).join("")}</div>`;
-const hexOf = (c: THREE.Color | string) => "#" + new THREE.Color(c).getHexString();
-const slider = (label: string, key: string, v: number, min: number, max: number) =>
-  `<div class="sl"><span>${label}</span><input type="range" data-k="${key}" min="${min}" max="${max}" step="0.01" value="${v}"><em>${v.toFixed(2)}</em></div>`;
-/** tints for YOUR bound pieces (bowler, shades, satchel); found gear keeps its own colours (G1-23) */
-function gearColours(slot: WearSlot, X: ReturnType<typeof lookExt>) {
-  const id = BOUND_KIT[slot],
-    z = id ? WEAR_ZONES[id] : undefined;
-  if (!z) return "";
-  const cur = X.gear?.[slot as "head" | "face" | "back"];
-  return `<div class="gc"><span>Main</span>${sw(GEARC, cur?.main ?? regionDefault(z.main), `x.gear.${slot}.main`)}${z.accent ? `<span>Trim</span>${sw(GEARC, cur?.accent ?? regionDefault(z.accent), `x.gear.${slot}.accent`)}` : ""}</div>`;
+/** the focused option as a selector over its data attributes, so a redraw can hand the focus back (the pad and the
+ *  keyboard would lose their place on every pick) */
+function focusKey(): string | null {
+  const f = document.activeElement as HTMLElement | null;
+  if (!f || !el?.contains(f)) return null;
+  const sel = Object.entries(f.dataset)
+    .map(([k, v]) => `[data-${k.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase())}="${v}"]`)
+    .join("");
+  return sel ? f.tagName.toLowerCase() + sel : null;
 }
 function render() {
   if (!el) return;
-  const L = look,
-    X = lookExt(L);
-  const tabs: [Tab, string][] = [
-    ["presets", "Presets"],
-    ["head", "Head"],
-    ["face", "Face"],
-    ["outfit", "Your suit"],
-    ["code", "Share"],
-  ];
-  let body = "";
-  if (tab === "presets")
-    body = `<div class="presets">${LOOK_PRESETS.map((p, i) => `<button data-preset="${i}">${p.name}</button>`).join("")}</div><button class="rand" data-rand="1">🎲 Randomize</button>`;
-  if (tab === "head")
-    body = `<h4>Fur</h4>${sw(FUR, L.fur, "fur")}${slider("Head size", "headSize", L.headSize, -0.25, 0.25)}<h4>Ears</h4>${chips(["round", "pointy", "floppy"], L.ears.style, "ears.style")}${slider("Ear size", "ears.size", L.ears.size, 0.75, 1.35)}<h4>Inner ears</h4>${sw([hexOf(new THREE.Color(L.fur).lerp(new THREE.Color(L.face), 0.5)), ...SKIN.slice(0, 4), "#e8a0a0"], X.colors?.innerEar ?? hexOf(new THREE.Color(L.fur).lerp(new THREE.Color(L.face), 0.5)), "x.colors.innerEar")}<h4>Tail curl</h4>${slider("Curl", "tail.curl", L.tail.curl, 0, 1)}`;
-  if (tab === "face")
-    body = `<h4>Face</h4>${sw(SKIN, L.face, "face")}<h4>Eyes</h4>${chips(["round", "sleepy", "sparkle", "beady"], L.eyes.style, "eyes.style")}${slider("Eye spacing", "eyes.spacing", L.eyes.spacing, 0.85, 1.15)}${sw(EYE, X.colors?.eyes ?? regionDefault("pupil"), "x.colors.eyes")}<h4>Brows</h4>${chips(["bold", "thin", "bushy", "none"], L.brows.style, "brows.style")}${sw(["#3a2420", "#1e1b24", "#7a4e2e", "#c9c2b8", "#e8b84a"], X.colors?.brows ?? regionDefault("dark"), "x.colors.brows")}${slider("Brow mood", "brows.tilt", L.brows.tilt, -1, 1)}<h4>Mouth</h4>${chips(["smile", "grin", "smirk", "toothy", "whistle"], L.mouth, "mouth")}<p class="dim">Tip: your shades come off at the bunker locker if you want to see the eyes.</p>`;
-  if (tab === "outfit")
-    body = `<h4>Build</h4>${slider("Slim to stocky", "x.build", X.build ?? 0, -1, 1)}<h4>Jacket</h4>${chipsL(JACKET_NAMES, X.jacket ?? "two", "x.jacket")}<h4>Suit</h4>${sw(SUIT, L.suit, "suit")}<h4>Shirt</h4>${sw(SHIRT, X.colors?.shirt ?? regionDefault("shirt"), "x.colors.shirt")}<h4>Buttons</h4>${sw(METAL, X.colors?.buttons ?? regionDefault("gold"), "x.colors.buttons")}<h4>Trousers</h4>${sw(SUIT, L.pants, "pants")}<h4>Tie</h4>${chips(["tie", "bowtie", "none"], L.tie.style, "tie.style")}${sw(ACCENT, L.tie.color, "tie.color")}<h4>Pocket square</h4>${chipsL(
-      [
-        ["yes", "On"],
-        ["no", "Off"],
-      ],
-      X.pocketSquare ? "yes" : "no",
-      "x.pocketSquare",
-    )}${X.pocketSquare ? sw(ACCENT, X.colors?.square ?? regionDefault("square"), "x.colors.square") : ""}<h4>Feet</h4>${chips(["round", "shoes"], L.feet.style, "feet.style")}${sw([...FUR.slice(0, 5), "#2a2a30", "#6e4b2e"], L.feet.color, "feet.color")}<h4>Your bowler</h4>${gearColours("head", X)}<h4>Your shades</h4>${gearColours("face", X)}<h4>Your satchel</h4>${gearColours("back", X)}<p class="dim">Hats, armor and packs you find in raids are changed in your pack (Tab) or the bunker locker.</p>`;
-  if (tab === "code")
-    body = `<p>Share your look: copy this code, or paste a friend's.</p><textarea readonly>${encodeLook(L)}</textarea><button data-copy="1">Copy code</button><input class="paste" placeholder="paste a code here"><button data-paste="1">Use pasted code</button><p class="msg"></p>`;
-  el.innerHTML = `<div class="c-head"><h2>Make your Businessman</h2><small>drag to turn him around</small></div><div class="c-tabs">${tabs.map(([t, n]) => `<b data-tab="${t}" class="${t === tab ? "on" : ""}">${n}</b>`).join("")}</div><div class="c-body">${body}</div><div class="c-foot"><button class="reset" data-reset="1">Reset</button><button class="go" data-go="1">${G.save.lookDone ? "Done" : "Let's get to business ▸"}</button></div>`;
-  el.querySelectorAll<HTMLElement>("[data-tab]").forEach(
-    (b) =>
-      (b.onclick = () => {
-        tab = b.dataset.tab as Tab;
-        sfx("ui");
-        render();
-      }),
-  );
-  el.querySelectorAll<HTMLElement>("[data-preset]").forEach(
-    (b) =>
-      (b.onclick = () => {
-        look = structuredClone(LOOK_PRESETS[+b.dataset.preset!].look);
-        apply();
-        sfx("pop");
-        render();
-      }),
-  );
-  el.querySelectorAll<HTMLElement>("[data-rand]").forEach(
-    (b) =>
-      (b.onclick = () => {
-        look = randomLook(cosmeticRandom);
-        apply();
-        sfx("pop");
-        render();
-      }),
-  );
-  el.querySelectorAll<HTMLElement>("i[data-k], b[data-k]").forEach(
-    (b) =>
-      (b.onclick = () => {
-        set(b.dataset.k!, b.dataset.v!);
-        sfx("ui");
-        render();
-      }),
-  );
-  el.querySelectorAll<HTMLInputElement>("input[type=color]").forEach(
-    (b) =>
-      (b.oninput = () => {
-        set(b.dataset.k!, b.value);
-      }),
-  );
-  el.querySelectorAll<HTMLInputElement>("input[type=range]").forEach(
-    (b) =>
-      (b.oninput = () => {
-        set(b.dataset.k!, Number(b.value));
-        (b.nextElementSibling as HTMLElement).textContent = Number(b.value).toFixed(2);
-      }),
-  );
-  el.querySelector<HTMLElement>("[data-copy]")?.addEventListener("click", () => {
-    navigator.clipboard?.writeText(encodeLook(look)).catch(() => {});
-    (el!.querySelector(".msg") as HTMLElement).textContent = "Copied!";
-  });
-  el.querySelector<HTMLElement>("[data-paste]")?.addEventListener("click", () => {
-    const v = (el!.querySelector(".paste") as HTMLInputElement).value,
-      l = decodeLook(v);
-    const m = el!.querySelector(".msg") as HTMLElement;
-    if (!l) {
-      m.textContent = "That code didn't work. Nothing changed.";
-      sfx("nope");
-      return;
-    }
-    look = l;
-    apply();
-    sfx("pop");
-    render();
-  });
-  el.querySelector<HTMLElement>("[data-reset]")!.onclick = () => {
-    look = structuredClone(DEFAULT_LOOK);
-    apply();
-    render();
-  };
-  el.querySelector<HTMLElement>("[data-go]")!.onclick = finish;
+  const keep = focusKey(),
+    scroll = el.querySelector(".cscroll")?.scrollTop ?? 0;
+  el.innerHTML = creatorHtml(look, tab, !G.save.lookDone) + stageHtml();
+  el.querySelector<HTMLElement>(".cscroll")!.scrollTop = scroll;
+  if (keep) el.querySelector<HTMLElement>(keep)?.focus({ preventScroll: true });
+}
+/** under the monkey: how to turn him (the mouse drags, the pad's right stick) and Front view */
+const stageHtml = () =>
+  `<div class="ui-ref v6 cstage-ref"><div class="c-stage"><span class="hint"><span class="kbonly">Drag to turn him</span>` +
+  `<span class="padonly"><kbd class="kc stick">R</kbd>Turn him</span></span>` +
+  `<button class="v6-btn" data-view="1">${padButton(3)}${VIEW_ICON}Front view</button></div></div>`;
+/** one listener for every option (the markup is redrawn on each pick: ui/creator-html.ts) */
+function onClick(e: MouseEvent) {
+  const b = (e.target as HTMLElement).closest<HTMLElement>("button");
+  if (!b || !el?.contains(b)) return;
+  const d = b.dataset;
+  if (d.tab) return pickTab(d.tab as Tab);
+  if (d.preset) look = structuredClone(LOOK_PRESETS[+d.preset].look);
+  else if (d.rand) look = randomLook(cosmeticRandom);
+  else if (d.reset) look = structuredClone(DEFAULT_LOOK);
+  else if (d.go) return finish();
+  else if (d.view) return frontView();
+  else if (d.copy) return copyCode();
+  else if (d.paste) return void pasteCode();
+  else if (d.k && d.v !== undefined) {
+    set(d.k, d.v);
+    sfx("ui");
+    return render();
+  } else return;
+  apply();
+  sfx("pop");
+  render();
+}
+function onInput(e: Event) {
+  const i = e.target as HTMLInputElement;
+  if (!i.dataset.k) return;
+  set(i.dataset.k, i.type === "range" ? Number(i.value) : i.value);
+}
+export function pickTab(t: Tab) {
+  if (t === tab) return;
+  tab = t;
+  sfx("ui");
+  render();
+  el?.querySelector<HTMLElement>(".cscroll")?.scrollTo({ top: 0 });
+}
+export function frontView() {
+  vel = 0;
+  goal = FRONT + Math.round((spin - FRONT) / (Math.PI * 2)) * Math.PI * 2;
+  sfx("ui");
+}
+function copyCode() {
+  navigator.clipboard?.writeText(encodeLook(look)).catch(() => {});
+  say("Copied!");
+}
+/** a pasted code, or the clipboard's when the box is empty (a pad has no keys to paste with) */
+async function pasteCode() {
+  const box = el?.querySelector<HTMLInputElement>(".paste");
+  const text = box?.value || (await navigator.clipboard?.readText().catch(() => "")) || "";
+  const l = decodeLook(text);
+  if (!l) {
+    say("That code didn't work. Nothing changed.");
+    sfx("nope");
+    return;
+  }
+  look = l;
+  apply();
+  sfx("pop");
+  render();
+}
+function say(msg: string) {
+  const m = el?.querySelector<HTMLElement>(".msg");
+  if (m) m.textContent = msg;
+}
+/** the creator is open (its pad map: ui/creator-pad.ts) */
+export const creatorOpen = () => !!el;
+/** turn him with the pad's right stick (ui/creator-pad.ts, once a sim step) */
+export function turnBy(x: number, dt: number) {
+  goal += x * 3.2 * dt;
+  vel = 0;
 }
 function set(path: string, v: string | number | boolean) {
   if (path === "x.pocketSquare") v = v === "yes";
@@ -258,6 +188,11 @@ function set(path: string, v: string | number | boolean) {
   // look.x and its groups are optional
   for (let i = 0; i < parts.length - 1; i++) o = (o[parts[i]] ??= {}) as Record<string, unknown>;
   o[parts[parts.length - 1]] = v;
+  // a kit piece always names its style, so a colour picked first never leaves it drawn as nothing (actors/kit.ts)
+  if (path.startsWith("x.kit.")) {
+    const x = (look as MonkeyLookX).x!;
+    x.kit = sanitizeKit(x.kit);
+  }
   apply();
 }
 function finish() {
@@ -267,8 +202,6 @@ function finish() {
   sfx("extract");
   el?.remove();
   el = null;
-  ctl?.remove();
-  ctl = null;
   const c = G.stage.renderer.domElement;
   c.onpointerdown = c.onpointermove = c.onpointerup = c.onpointercancel = null;
   c.classList.remove("c-canvas", "c-turning");
@@ -296,6 +229,9 @@ export function renderCreator(dt: number) {
     armed: "none",
     flash: 0,
   });
+  // the whole rig's world matrices, as the raid does each frame (core/raid-render.ts): from the vault's mirror the
+  // body kept the matrices it had at the vault's spawn and drew there, top left behind the panel, not here
+  r.root.updateMatrixWorld(true);
   // close-up: the monkey on the right third of the screen, the panel on the left
   const cam = G.stage.cam,
     saved = { ...cam };

@@ -12,6 +12,7 @@ import { matsHtml } from "./econ-line";
 import { catalogHtml } from "./build-catalog";
 import { facilityModel } from "./vault-models";
 import { bm } from "./build-state";
+import { backCap, cap, confirmCap, padButton } from "../ui/glyphs";
 
 export function cancelPick() {
   if (bm.moving) {
@@ -120,22 +121,52 @@ function levelSelected(uid = bm.selected?.uid) {
   render();
   return true;
 }
-// ---------------------------------------------------------------- the build UI (ui3)
-const BRK = `<i class="brk tl"></i><i class="brk tr"></i><i class="brk bl"></i><i class="brk br"></i>`;
+// ---------------------------------------------------------------- the build UI (UI v6 phase 3)
+/** a keyboard-only key that is not a binding (the mouse, and build mode's own M and X) */
+const kb = (label: string) => `<kbd class="kc kbonly">${label}</kbd>`;
+/** the keys bar: what each input does right now, on the device in use (ui/glyphs.ts) */
+function keysHtml(sel: boolean) {
+  if (bm.mode === "place" || bm.mode === "move") {
+    const here = bm.mode === "move" ? "Move here" : "Build here";
+    return `<span>${kb("Click")}${confirmCap()}${here}</span><span>${cap("reload")}Rotate</span><span>${backCap()}Cancel</span>`;
+  }
+  const look = `${cap("up")}${cap("left")}${cap("down")}${cap("right")}${cap("move")}`;
+  const own = sel ? `<span class="kbonly">${kb("M")}Move</span><span class="kbonly">${kb("X")}Pack up</span>` : "";
+  const pick = `<span>${kb("Click")}${padButton(4)}${padButton(5)}Select</span>`;
+  return `${pick}${own}<span>${look}Look around</span><span>${cap("build")}Done</span>`;
+}
+/** the focused control's key, so a redraw can give the focus back (the pad would lose its place) */
+function focusKey(): string | null {
+  const el = document.activeElement as HTMLElement | null;
+  if (!el || !bm.ui?.contains(el)) return null;
+  const d = el.dataset;
+  return d.b
+    ? `[data-b="${d.b}"]`
+    : d.pin
+      ? `[data-pin="${d.pin}"]`
+      : d.h
+        ? `[data-h="${d.h}"]`
+        : el.matches("summary")
+          ? "summary"
+          : null;
+}
 export function render() {
   if (!bm.ui) return;
+  const keep = focusKey();
   const sel = bm.selected && defOf(bm.selected.def);
   const cards = catalogHtml({ picked: bm.pick?.id ?? null, focus: bm.focusId, moreOpen: bm.moreOpen });
-  bm.ui.innerHTML = `<div class="bld3-cat">${BRK}<header><h2>Blueprints</h2><small class="num">🍌 ${G.save.money}</small></header><div class="tie"></div>
-      ${cards}</div>
-    <div class="bld3-hud${bm.mode === "browse" && !sel ? " idle" : ""}"></div>
-    <div class="bld3-keys">${bm.mode === "place" || bm.mode === "move" ? `<span><kbd>Click</kbd>${bm.mode === "move" ? "Move here (free)" : "Build here"}</span><span><kbd>R</kbd>Rotate</span><span><kbd>Esc</kbd>Cancel</span>` : `<span><kbd>Click</kbd>a card, or a built facility</span>${sel ? `<span><kbd>M</kbd>Move</span><span><kbd>X</kbd>Pack up</span>` : ""}<span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>Look around</span><span><kbd>B</kbd> or <kbd>Esc</kbd>Done</span>`}</div>`;
+  const head = `<div class="v6-strip">Blueprints<small class="num">🍌 ${G.save.money}</small></div>`;
+  const idle = bm.mode === "browse" && !sel ? " idle" : "";
+  bm.ui.innerHTML =
+    `<div class="ui-ref v6"><div class="v6-panel bld3-cat">${head}${cards}</div>` +
+    `<div class="v6-panel bld3-hud${idle}"></div><div class="bld3-keys">${keysHtml(!!sel)}</div></div>`;
   bm.ui.querySelectorAll<HTMLButtonElement>("[data-b]").forEach((b) => (b.onclick = () => cardClick(b.dataset.b!)));
   bm.ui.querySelectorAll<HTMLButtonElement>("[data-pin]").forEach((b) => (b.onclick = () => pinCard(b.dataset.pin!)));
   bm.ui.querySelector<HTMLDetailsElement>(".bmore")?.addEventListener("toggle", (e) => {
     bm.moreOpen = (e.currentTarget as HTMLDetailsElement).open;
   });
   hud();
+  if (keep) bm.ui.querySelector<HTMLElement>(keep)?.focus({ preventScroll: true });
 }
 /** a card click: build it if you can; otherwise bring its card (what it does, its bill, its pin) to the top */
 function cardClick(id: string) {
@@ -163,10 +194,11 @@ function selectedHtml(sel: FacilityDef) {
   const title = `<b>${sel.name}${sel.levels ? ` · level ${level}` : ""}</b><span>${sel.does}</span>`;
   const next = nx ? `<span class="blv">Level ${level + 1}: ${nx.does}${matsHtml(nx.mats)}</span>` : "";
   const up = nx ? `<button data-h="level" ${lv.ok ? "" : "disabled"}>Level up · 🍌 ${nx.cost}</button>` : "";
-  const buttons = `<button data-h="move">Move</button><button data-h="pack" class="ghost">Pack up</button>${up}`;
+  const buttons =
+    `<button class="v6-btn" data-h="move">Move</button><button class="v6-btn" data-h="pack">Pack up</button>` +
+    up.replace("<button ", '<button class="v6-btn pri" ');
   const acts = `<span class="bact">${buttons}</span>`;
-  const note = `<em class="dim">Moving is free. Packing up keeps it, and its level, in storage; placing it again is
-    free; nothing is refunded.</em>`;
+  const note = `<em class="dim">Moving is free. Packed things wait in storage, no refund.</em>`;
   return title + next + acts + note;
 }
 export function hud() {
@@ -181,15 +213,17 @@ export function hud() {
     const cost = bm.mode === "move" ? "Moving is free" : can.free ? "From storage: free" : bill;
     html = `<b>${bm.pick.name}</b><span class="num">${cost}</span><em class="${bm.cursor.ok ? "ok" : "bad"}">${bm.cursor.ok ? "Fits" : bm.cursor.reason || "Point at the floor"}</em>`;
   } else if (sel && bm.selected) html = selectedHtml(sel);
-  else html = `<span>Pick a blueprint, then click the floor. Built things can be moved or packed up.</span>`;
+  else html = `<span>Pick a blueprint, then place it.</span>`;
   if (recent) html += `<em class="bad flash">${recent}</em>`;
   if (el.dataset.h === html) return;
   el.dataset.h = html;
-  el.innerHTML = BRK + html;
+  const keep = focusKey();
+  el.innerHTML = html;
   const on = (h: string, f: () => void) => {
     el.querySelector<HTMLButtonElement>(`[data-h="${h}"]`)?.addEventListener("click", f);
   };
   on("move", () => startMove());
   on("pack", () => packSelected());
   on("level", () => levelSelected());
+  if (keep) bm.ui?.querySelector<HTMLElement>(keep)?.focus({ preventScroll: true });
 }

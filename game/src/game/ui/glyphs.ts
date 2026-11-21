@@ -149,6 +149,10 @@ export function padButton(b: number) {
   const [cls, inner] = padCap(`b${b}`);
   return `<kbd class="${cls} padonly" data-padbtn="${b}" aria-label="${padName(`b${b}`)}">${inner}</kbd>`;
 }
+/** a menu's way back: the Menu key's cap (Esc) on the keyboard, B on a pad (UI v6 phase 3: "B backs out everywhere") */
+export const backCap = () => `${cap("menu", "kbonly")}${padButton(1)}`;
+/** a menu's confirm: A on a pad (the keyboard and mouse click the button itself) */
+export const confirmCap = () => padButton(0);
 /** redraw every cap under `root` for the current device and bindings */
 export function refreshCaps(root: ParentNode) {
   for (const el of root.querySelectorAll<HTMLElement>("[data-padbtn]")) {
@@ -164,6 +168,14 @@ export function refreshCaps(root: ParentNode) {
     el.innerHTML = p ? p[1] : "";
     if (p) el.setAttribute("aria-label", p[2]);
   }
+}
+let capsAt = -1;
+/** redraw the caps under root once the device or a binding changed (the vault and the creator call it every step;
+ *  the raid HUD keeps its own count: ui/hud-frame.ts) */
+export function watchCaps(root: ParentNode) {
+  if (glyphs.version === capsAt) return;
+  capsAt = glyphs.version;
+  refreshCaps(root);
 }
 /** the old literal key labels in prompts and guidance ("E · Search", key: "B") to their actions */
 const LEGACY: Record<string, string> = {

@@ -13,6 +13,10 @@ export const groundHooks = { gunModel: null as null | ((id: string) => THREE.Obj
 const GUN_GROUND_SCALE = 0.65;
 export const GLBS = [
   "ammo",
+  "ammo_plasma",
+  "ammo_rifle",
+  "ammo_shell",
+  "ammo_sniper",
   "aviators",
   "bandage",
   "banditmask",

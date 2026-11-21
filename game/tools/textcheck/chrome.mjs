@@ -1,6 +1,7 @@
-// UI v6 phase 2 text budgets for the chrome of the screens it owns (the owner, 2026-11-20: "a lot of parts are still
-// way too verbose"; Duckov's screens say very little). Static, over the source of those screens: buttons at most 3
-// words, labels at most 4, one-line hints at most 10, an item's short cell label at most 2 words and 11 characters.
+// UI v6 phase 2 and 3 text budgets for the chrome of the screens they own (the owner, 2026-11-20: "a lot of parts
+// are still way too verbose"; Duckov's screens say very little). Static, over the source of those screens: buttons at
+// most 3 words, labels at most 4, one-line hints at most 10, an item's short cell label at most 2 words and 11
+// characters.
 // Story content (quest data, dialogue lines, notes, item names and blurbs) is not chrome and is checked elsewhere.
 import { words } from "./rules.mjs";
 
@@ -16,6 +17,12 @@ export const CHROME_FILES = [
   "src/game/story/joblog.ts",
   "src/game/story/dialogue.ts",
   "src/game/loot/shortnames.ts",
+  // UI v6 phase 3: the vault's chrome and plates, build mode, the creator
+  "src/game/home/vault-panel.ts",
+  "src/game/home/station-fence.ts",
+  "src/game/home/build-hud.ts",
+  "src/game/ui/creator.ts",
+  "src/game/ui/creator-html.ts",
 ];
 export const BUDGET = { button: 3, label: 4, hint: 10 };
 /** the patterns that hold chrome text in those files, by budget. Each captures the text in group 1 */

@@ -189,6 +189,7 @@
    0.123,
    0.088
   ],
+  "finish": "rim",
   "glb_bytes": 41200
  },
  "key": {
@@ -629,7 +630,8 @@
    0.237,
    1.152,
    0.831
-  ]
+  ],
+  "finish": "rim"
  },
  "cont_weapon": {
   "name": "Weapon Crate",
@@ -862,7 +864,8 @@
    0.256,
    2.377,
    0.883
-  ]
+  ],
+  "finish": "rim"
  },
  "cash_flow": {
   "name": "Cash Flow",
@@ -873,7 +876,8 @@
    0.263,
    1.835,
    0.965
-  ]
+  ],
+  "finish": "rim"
  },
  "coconut_cracker": {
   "name": "Coconut Cracker",
@@ -884,7 +888,8 @@
    0.31,
    2.525,
    0.732
-  ]
+  ],
+  "finish": "rim"
  },
  "bean_counter": {
   "name": "Bean Counter",
@@ -895,7 +900,8 @@
    0.34,
    2.943,
    0.855
-  ]
+  ],
+  "finish": "rim"
  },
  "hostile_takeover": {
   "name": "Hostile Takeover",
@@ -906,7 +912,8 @@
    0.301,
    2.83,
    1.033
-  ]
+  ],
+  "finish": "rim"
  },
  "pocket_change": {
   "name": "Pocket Change",
@@ -914,10 +921,11 @@
   "tris": 988,
   "materials": 1,
   "dims_m": [
-   0.19,
-   0.801,
-   0.688
-  ]
+   0.226,
+   0.954,
+   0.819
+  ],
+  "finish": "rim"
  },
  "golden_parachute": {
   "name": "Golden Parachute",
@@ -925,10 +933,11 @@
   "tris": 2324,
   "materials": 1,
   "dims_m": [
-   0.237,
-   1.444,
-   0.876
-  ]
+   0.19,
+   1.155,
+   0.701
+  ],
+  "finish": "rim"
  },
  "peel_sprayer": {
   "name": "Peel Sprayer",
@@ -939,7 +948,8 @@
    0.209,
    1.846,
    0.857
-  ]
+  ],
+  "finish": "rim"
  },
  "insider_trader": {
   "name": "Insider Trader",
@@ -950,7 +960,8 @@
    0.235,
    2.12,
    1.03
-  ]
+  ],
+  "finish": "rim"
  },
  "bootleg_rifle": {
   "name": "Bootleg Rifle",
@@ -961,7 +972,8 @@
    0.326,
    2.325,
    0.95
-  ]
+  ],
+  "finish": "rim"
  },
  "board_meeting": {
   "name": "Board Meeting",
@@ -972,7 +984,8 @@
    0.305,
    2.604,
    0.823
-  ]
+  ],
+  "finish": "rim"
  },
  "pipe_dream": {
   "name": "Pipe Dream",
@@ -983,7 +996,8 @@
    0.249,
    2.437,
    0.728
-  ]
+  ],
+  "finish": "rim"
  },
  "the_audit": {
   "name": "The Audit",
@@ -994,7 +1008,8 @@
    0.243,
    2.583,
    0.746
-  ]
+  ],
+  "finish": "rim"
  },
  "long_ledger": {
   "name": "Long Ledger",
@@ -1002,10 +1017,11 @@
   "tris": 2368,
   "materials": 1,
   "dims_m": [
-   0.303,
-   3.243,
-   0.871
-  ]
+   0.28,
+   3.0,
+   0.806
+  ],
+  "finish": "rim"
  },
  "tricorn": {
   "name": "Rum Runner's Tricorn",
@@ -1090,10 +1106,11 @@
   "tris": 1536,
   "materials": 2,
   "dims_m": [
-   0.68,
-   1.5,
-   1.034
-  ]
+   0.566,
+   1.25,
+   0.861
+  ],
+  "finish": "rim"
  },
  "lockbox_fine": {
   "name": "Standard Lockbox",
@@ -1238,5 +1255,57 @@
    0.01
   ],
   "glb_bytes": 12800
+ },
+ "ammo_rifle": {
+  "name": "Rifle Rounds",
+  "kind": "item",
+  "tris": 996,
+  "materials": 1,
+  "dims_m": [
+   0.133,
+   0.059,
+   0.084
+  ],
+  "finish": "rim",
+  "glb_bytes": 36564
+ },
+ "ammo_shell": {
+  "name": "Shotgun Shells",
+  "kind": "item",
+  "tris": 480,
+  "materials": 2,
+  "dims_m": [
+   0.103,
+   0.108,
+   0.066
+  ],
+  "finish": "rim",
+  "glb_bytes": 20416
+ },
+ "ammo_sniper": {
+  "name": "Sniper Rounds",
+  "kind": "item",
+  "tris": 628,
+  "materials": 2,
+  "dims_m": [
+   0.15,
+   0.104,
+   0.037
+  ],
+  "finish": "rim",
+  "glb_bytes": 23480
+ },
+ "ammo_plasma": {
+  "name": "Plasma Cells",
+  "kind": "item",
+  "tris": 1080,
+  "materials": 2,
+  "dims_m": [
+   0.086,
+   0.099,
+   0.075
+  ],
+  "finish": "rim",
+  "glb_bytes": 43524
  }
 }

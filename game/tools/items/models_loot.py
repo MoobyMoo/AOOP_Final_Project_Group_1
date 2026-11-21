@@ -420,6 +420,8 @@ def ammo():
     loose = bullet(0.0105, 0.044, 8)
     m.add(loose.rot(rx=90).rot(rz=-62).at(0.03, -d / 2 - 0.006, 0.0105), mat="metal")
     m.add(bullet(0.0105, 0.044, 8).rot(rx=90).rot(rz=-118).at(0.074, -d / 2 + 0.004, 0.0105), mat="metal")
+    m.size_class = 0.84                                # as big in its cell as the other calibers (models_ammo.py)
+    m.finish = "rim"
     return m
 
 

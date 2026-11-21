@@ -132,6 +132,9 @@ export function give(id: string) {
   const me = localPlayer();
   return giveItem(me, own(id));
 }
+// ---- the held gun against the body that holds it (tools/gunclip.mjs)
+export { holdClip } from "../dev/holdclip";
+export { LONG_HOLD, PISTOL_HOLD } from "../actors/rig-hold";
 // ---- floating labels (tools/hudcheck.mjs): a floater and a damage number at the same point must not overlap
 export { floatText } from "../../fx";
 export { damageNumber } from "../combat/feedback";
@@ -139,3 +142,34 @@ export { damageNumber } from "../combat/feedback";
 export { ITEMS } from "../loot/items";
 export { shortName } from "../loot/shortnames";
 export { HEALS } from "../combat/weapons";
+// ---- the pad's reach (tools/padtest.mjs, UI v6 phase 3: "nothing is reachable only by mouse"): from the first
+// control, every one the d-pad can step to, the ones it never reaches, and anything clickable it can't focus at all
+import { focusables } from "./menunav";
+import { nearestInDirection, type Dir } from "./spatialnav";
+const DIRS: Dir[] = ["up", "down", "left", "right"];
+const label = (e: Element) => (e.getAttribute("aria-label") ?? e.textContent ?? "").trim().slice(0, 32) || e.tagName;
+export function padReach(sel: string) {
+  const root = document.querySelector<HTMLElement>(sel);
+  if (!root) return null;
+  const all = focusables(root),
+    seen = new Set<HTMLElement>(all.slice(0, 1)),
+    queue = all.slice(0, 1);
+  while (queue.length) {
+    const el = queue.shift()!;
+    for (const d of DIRS) {
+      const n = nearestInDirection(el, d, all);
+      if (n && !seen.has(n)) {
+        seen.add(n);
+        queue.push(n);
+      }
+    }
+  }
+  const mouseOnly = [...root.querySelectorAll<HTMLElement>("*")].filter(
+    (e) =>
+      (e.onclick || getComputedStyle(e).cursor === "pointer") &&
+      e.getBoundingClientRect().width > 0 &&
+      !all.includes(e) &&
+      !e.closest("button, summary, [data-pages]"), // a dialogue's lines: A reads on, Y skips (ui/menunav.ts)
+  );
+  return { total: all.length, missed: all.filter((e) => !seen.has(e)).map(label), mouseOnly: mouseOnly.map(label) };
+}

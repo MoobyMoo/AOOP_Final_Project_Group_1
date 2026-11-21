@@ -11,6 +11,7 @@ import type {
   FeetStyle,
 } from "../contracts";
 import { shade } from "./charmat";
+import { sanitizeKit, type Kit } from "./kit";
 
 /** DEFAULT_LOOK = the current brand Businessman (longform/cast/businessman_profile_v17_current.png): orange-brown fur,
  *  peach face, charcoal suit, white shirt, wide orange tie; with DEFAULT_GEAR: black bowler with a wide orange band,
@@ -38,25 +39,25 @@ const TIES: TieStyle[] = ["tie", "bowtie", "none"],
   FEET: FeetStyle[] = ["round", "shoes"];
 
 // ------------------------------------------ creator options beyond contracts.ts (for the lead to fold into MonkeyLook)
-/** suit front, a swappable mesh: two-button jacket, double-breasted jacket, vest over shirt sleeves, open jacket */
-type JacketStyle = "two" | "double" | "vest" | "open";
-const JACKETS: JacketStyle[] = ["two", "double", "vest", "open"];
+/** suit front, a swappable mesh: two-button jacket, double-breasted jacket, vest over shirt sleeves, open jacket, the
+ *  shawl-collar tuxedo (Astra's creator looks: its own torso and front, research/look/creator/tux.png) */
+type JacketStyle = "two" | "double" | "vest" | "open" | "tux";
+const JACKETS: JacketStyle[] = ["two", "double", "vest", "open", "tux"];
 /** Extra creator fields the rig understands. They ride on the look as the optional `x` property (MonkeyLookX), so the
  *  contract type is untouched; every field is optional and defaults to the brand look.
  *   build         -1 slim .. 0 standard .. 1 chubby (shape key "build" on the torso, sleeves, legs, suit front, tie)
  *   jacket        suit style (JacketStyle)                       pocketSquare  show the pocket square
  *   colors        zones the contract has no field for: innerEar (default: between fur and face), eyes, shirt, brows
  *                 (brows + nostrils + mouth line), buttons, square (pocket square), hands (default: the face colour)
- *   gear          recolour the worn gear per slot: main / accent (which region each maps to: wearables.ts
- *   WEAR_ZONES) */
+ *   kit           your own kit's look: the hat, glasses and bag your bound bowler, shades and satchel draw as, and
+ *                 their colours (actors/kit.ts; save v3. Up to v2 the colours were `gear`, moved on load) */
 export type LookExt = {
   build?: number;
   jacket?: JacketStyle;
   pocketSquare?: boolean;
   colors?: { innerEar?: string; eyes?: string; shirt?: string; brows?: string; buttons?: string; square?: string };
-  gear?: { head?: GearTint; face?: GearTint; back?: GearTint; body?: GearTint; ears?: GearTint };
+  kit?: Kit;
 };
-type GearTint = { main?: string; accent?: string };
 export type MonkeyLookX = MonkeyLook & { x?: LookExt };
 export const lookExt = (l: MonkeyLook): LookExt => (l as MonkeyLookX).x ?? {};
 
@@ -230,10 +231,7 @@ export function sanitizeLook(raw: unknown): MonkeyLook | null {
 const optCol = (v: unknown) => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : undefined);
 function sanitizeExt(x: LookExt | undefined): LookExt | undefined {
   if (!x || typeof x !== "object") return undefined;
-  const zone = (z: { main?: string; accent?: string } | undefined) =>
-    z && typeof z === "object" ? { main: optCol(z.main), accent: optCol(z.accent) } : undefined;
-  const c = x.colors ?? {},
-    g = x.gear ?? {};
+  const c = x.colors ?? {};
   return JSON.parse(
     JSON.stringify({
       build: clamp(x.build, -1, 1, 0),
@@ -247,7 +245,7 @@ function sanitizeExt(x: LookExt | undefined): LookExt | undefined {
         buttons: optCol(c.buttons),
         square: optCol(c.square),
       },
-      gear: { head: zone(g.head), face: zone(g.face), back: zone(g.back), body: zone(g.body), ears: zone(g.ears) },
+      kit: sanitizeKit(x.kit, (x as { gear?: unknown }).gear),
     }),
   );
 }

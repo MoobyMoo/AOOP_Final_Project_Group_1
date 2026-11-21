@@ -40,6 +40,11 @@
   --v6-font: "Nunito", system-ui, sans-serif;
   --v6-seg: "DSEG7", ui-monospace, monospace;
   --v6-comic: "Lilita One", system-ui, sans-serif;
+  /* the focus ring (phase 3): where the keyboard or the pad is, on every v6 screen. White with a soft glow, so it
+     never reads as the banana accent, which means "chosen" (the active tab, a picked swatch, the item in hand) */
+  --v6-ring: 3px solid #fff;
+  --v6-ring-gap: 2px;
+  --v6-glow: 0 0 12px rgba(255, 255, 255, 0.5);
   /* the quality colours --rar-* are in ui/rarity.css */
 }
 /* a reference layer: 1920x1080 px scaled to the window (ui/scale.ts) */
@@ -75,6 +80,18 @@
 }
 
 /* ---------------------------------------------------------------- primitives */
+/* the focus ring on any v6 control: :focus-visible for keys, and every focus while the pad is the device (a script's
+   focus() is not always :focus-visible) */
+.v6 :is(button, summary, input, select, [tabindex="0"]):focus-visible,
+html.bv-pad .v6 :is(button, summary, input, select, [tabindex="0"]):focus {
+  outline: var(--v6-ring);
+  outline-offset: var(--v6-ring-gap);
+  box-shadow: var(--v6-glow);
+}
+/* keyboard-only caps and words (ui/glyphs.ts backCap): gone while the pad is in use */
+html.bv-pad .kbonly {
+  display: none !important;
+}
 .v6-panel {
   background: var(--v6-panel);
   border-radius: 12px;

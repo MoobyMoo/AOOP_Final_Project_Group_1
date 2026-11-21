@@ -95,7 +95,24 @@
   scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
 }
 
-/* a cell: the visible rounded square inset 4, a dark name band, the rarity as a thin bar along the top */
+/* a cell: the visible rounded square inset 4 and a dark name band. Quality (Moo 2026-11-21, after Duckov's
+   ItemLevelAndSearchSoundMod, research/duckov-re/MODS_FINDINGS.md 3.5): Standard and up fill the whole square with
+   their colour, darker at the top so the icon stays readable, brighter towards the name band. Scrap and Petty stay
+   plain, the way Duckov leaves white items uncoloured (Moo: no stripe on them either). Unsearched cells (.unk) carry
+   no data-rar, so the colour only shows once the item is revealed. */
+.c6[data-rar]:not([data-rar="junk"], [data-rar="common"]) {
+  --fill: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--rar) 24%, var(--v6-cell)) 0%,
+    color-mix(in srgb, var(--rar) 52%, var(--v6-cell)) 100%
+  );
+  --fill-hover: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--rar) 34%, #3f4e51) 0%,
+    color-mix(in srgb, var(--rar) 64%, #3f4e51) 100%
+  );
+  --line: color-mix(in srgb, var(--rar) 80%, transparent);
+}
 .c6 {
   position: relative;
   width: 90px;
@@ -114,8 +131,8 @@
   position: absolute;
   inset: 4px;
   border-radius: 10px;
-  background: var(--v6-cell);
-  box-shadow: inset 0 0 0 1.5px var(--v6-cell-line);
+  background: var(--fill, var(--v6-cell));
+  box-shadow: inset 0 0 0 1.5px var(--line, var(--v6-cell-line));
 }
 .c6 .ico {
   position: absolute;
@@ -127,6 +144,18 @@
   object-fit: contain;
   pointer-events: none;
   filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.4));
+}
+/* a gun fills the cell's rounded square, as Duckov's do: it is cut by the square's edge and the name band lies over
+   its stock (Moo 2026-11-21: "the guns should fill the box more", "the whole gun doesnt need to be in there") */
+.c6 .ico.gun {
+  left: 4px;
+  top: 4px;
+  width: calc(100% - 8px);
+  height: calc(100% - 8px);
+  margin-left: 0;
+  border-radius: 10px;
+  background: none;
+  filter: none;
 }
 .c6 .emo {
   position: absolute;
@@ -155,15 +184,6 @@
   white-space: nowrap;
   overflow: hidden;
   pointer-events: none;
-}
-.c6 .rar {
-  position: absolute;
-  left: 18px;
-  right: 18px;
-  top: 4px;
-  height: 3px;
-  border-radius: 0 0 3px 3px;
-  background: var(--rar);
 }
 .c6 .ct {
   position: absolute;
@@ -289,7 +309,7 @@
   stroke-linecap: round;
 }
 .c6:not(.empty):not(.unk):hover::before {
-  background: #3f4e51;
+  background: var(--fill-hover, #3f4e51);
 }
 .c6.sel::before {
   box-shadow:
@@ -303,7 +323,9 @@
   position: absolute;
   inset: 1px;
   border-radius: 12px;
-  box-shadow: 0 0 0 2px #fff;
+  box-shadow:
+    0 0 0 3px #fff,
+    var(--v6-glow);
   pointer-events: none;
 }
 .c6.drop-ok::before {
@@ -364,8 +386,9 @@
   box-shadow: none;
 }
 .lv-pill:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: 2px;
+  outline: var(--v6-ring);
+  outline-offset: var(--v6-ring-gap);
+  box-shadow: var(--v6-glow);
 }
 .lv-pill .kc {
   height: 18px;
@@ -556,8 +579,9 @@
   filter: brightness(1.12);
 }
 .lv-act:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: 2px;
+  outline: var(--v6-ring);
+  outline-offset: var(--v6-ring-gap);
+  box-shadow: var(--v6-glow);
 }
 .lv-act.hint {
   background: none;
@@ -599,11 +623,6 @@
   width: 40px;
   height: 40px;
   margin-left: -20px;
-}
-.lv-card .c6.part .rar {
-  left: 14px;
-  right: 14px;
-  top: 3px;
 }
 .lv-card .pc .lab {
   font: 700 14px/18px var(--v6-font);

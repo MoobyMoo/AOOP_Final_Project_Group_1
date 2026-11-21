@@ -24,6 +24,8 @@ import { consumeInstance } from "../core/raid-journal";
 import { usefulConsumable } from "../core/consumables";
 import { L, attOf, entries, gk, home, itemAt, parse, same, say, stackOf, type Entry, type Src } from "./loot-state";
 import { localPlayer } from "../core/players";
+import { setQuick } from "./hudbar";
+import { hud } from "./hudport";
 import { changed, fitFrom, fitTarget, gunFrom, isGun, packFull, putBack, removeEntry } from "./loot-fit";
 import { gunOut, takeOff, unfitTo, wearFromLocker, wearFromPack } from "./loot-wear";
 function replaceEntry(e: Entry, rest: string | null) {
@@ -262,12 +264,16 @@ export function secondary(act: string, src: Src) {
   else if (act === "use" && src.z === "pack") useHeal(me.pack[src.i]);
   else if (act === "drop" && src.z === "pack") dropFromPack(src.i);
 }
-export type Dst = Src | { z: "themGrid" } | { z: "packGrid" };
-export const parseDst = (k: string): Dst | null => (k === "themGrid" || k === "packGrid" ? { z: k } : parse(k));
+export type Dst = Src | { z: "themGrid" } | { z: "packGrid" } | { z: "hot"; k: number };
+export const parseDst = (k: string): Dst | null =>
+  k === "themGrid" || k === "packGrid" ? { z: k } : k.startsWith("hot:") ? { z: "hot", k: +k.slice(4) } : parse(k);
+/** a heal you carry can go on a quick slot (ui/hudbar.ts setQuick) */
+const bindable = (src: Src) => src.z === "pack" && !!HEALS[itemType(itemAt(src) ?? "")];
 const toThem = (d: Dst) => d.z === "them" || d.z === "themGrid";
 const toPack = (d: Dst) => d.z === "pack" || d.z === "packGrid";
 export function drop(src: Src, dst: Dst, ctrl: boolean) {
   const me = localPlayer();
+  if (dst.z === "hot") return void bindQuick(src, dst.k);
   if (dst.z === "att") return void fitFrom(src, attOf(dst.s)[0]);
   if (dst.z === "gun") return void (attachmentDef(itemAt(src)) ? fitFrom(src, gk(dst.s)) : gunFrom(src, gk(dst.s)));
   if (src.z === "att") return void unfitTo(src.s, toThem(dst) ? "them" : "pack");
@@ -298,6 +304,7 @@ export function drop(src: Src, dst: Dst, ctrl: boolean) {
 export function canDrop(src: Src, k: string): boolean {
   const dst = parseDst(k);
   if (!dst || same(src, dst as Src)) return false;
+  if (dst.z === "hot") return bindable(src);
   if (dst.z === "att") {
     const a = attachmentDef(itemAt(src)),
       [g, slot] = attOf(dst.s);
@@ -323,4 +330,13 @@ export function canDrop(src: Src, k: string): boolean {
   if (toThem(dst)) return !!L.target && (src.z === "pack" || (src.z === "slot" && home()));
   if (toPack(dst)) return !home() && (src.z === "them" || src.z === "pack" || src.z === "slot");
   return false;
+}
+/** put the heal at src on quick slot k (0-5 = slots 3-8) */
+export function bindQuick(src: Src, k: number) {
+  if (!bindable(src)) return void say("Only heals go on a quick slot", true);
+  const id = itemType(itemAt(src)!);
+  setQuick(k, id);
+  hud.pack(); // the HUD's quick bar redraws on a pack change only
+  sfx("pick", 0.6);
+  say(`${itemDef(id).name} on ${k + 3}`);
 }

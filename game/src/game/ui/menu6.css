@@ -58,7 +58,7 @@
   filter: none;
 }
 .mb3-row button:focus-visible {
-  outline: 2px solid #fff;
+  outline: var(--v6-ring);
   outline-offset: 3px;
 }
 /* LB and RB flank the row while a pad is in use */
@@ -103,8 +103,9 @@ html.bv-pad .lv-act.padonly {
 html.bv-pad .mb3-page :focus,
 html.bv-pad #ui > .panel :focus,
 html.bv-pad .lv button:focus {
-  outline: 2px solid #fff;
-  outline-offset: 2px;
+  outline: var(--v6-ring);
+  outline-offset: var(--v6-ring-gap);
+  box-shadow: var(--v6-glow);
 }
 html.bv-pad .lv .c6:focus {
   outline: 0;

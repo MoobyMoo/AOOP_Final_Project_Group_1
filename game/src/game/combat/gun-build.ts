@@ -2,8 +2,8 @@
 // sound, kick and aim magnet per class, and gun(), which fills a row's defaults. The sources and units are in
 // guns.ts's header. Split from guns.ts (code-health D).
 import type { AttSlot } from "../contracts";
-import type { GunSound } from "../core/audio";
-import type { GunClass, GunDef, Handling } from "./gun-types";
+import type { GunSound } from "../core/audio-guns";
+import type { GunClass, GunDef, Handling, SightStyle } from "./gun-types";
 
 const BULLET_SCALE = 0.7;
 const DEG = Math.PI / 180;
@@ -33,6 +33,9 @@ const BASE: Record<GunClass, Handling> = {
     recoverDelay: 0.08,
     recoverSpeed: 550,
     recoilMul: 1,
+    first: 1,
+    climb: 0,
+    zig: 0,
     adsTime: 0.35,
     adsWalk: 0.5,
     adsDist: 1,
@@ -61,6 +64,9 @@ const BASE: Record<GunClass, Handling> = {
     recoverDelay: 0.1,
     recoverSpeed: 550,
     recoilMul: 1,
+    first: 1,
+    climb: 0,
+    zig: 0,
     adsTime: 0.45,
     adsWalk: 0.55,
     adsDist: 1,
@@ -89,6 +95,9 @@ const BASE: Record<GunClass, Handling> = {
     recoverDelay: 0.12,
     recoverSpeed: 500,
     recoilMul: 1,
+    first: 1,
+    climb: 0,
+    zig: 0,
     adsTime: 0.6,
     adsWalk: 0.45,
     adsDist: 1,
@@ -119,6 +128,9 @@ const BASE: Record<GunClass, Handling> = {
     recoverDelay: 0.2,
     recoverSpeed: 550,
     recoilMul: 1,
+    first: 1,
+    climb: 0,
+    zig: 0,
     adsTime: 0.5,
     adsWalk: 0.6,
     adsDist: 1,
@@ -149,6 +161,9 @@ const BASE: Record<GunClass, Handling> = {
     recoverDelay: 0.15,
     recoverSpeed: 300,
     recoilMul: 1,
+    first: 1,
+    climb: 0,
+    zig: 0,
     adsTime: 0.75,
     adsWalk: 0.4,
     adsDist: 1.54,
@@ -178,6 +193,9 @@ const BASE: Record<GunClass, Handling> = {
     recoverDelay: 0.12,
     recoverSpeed: 500,
     recoilMul: 1,
+    first: 1,
+    climb: 0,
+    zig: 0,
     adsTime: 0.8,
     adsWalk: 0.4,
     adsDist: 1,
@@ -211,6 +229,17 @@ const SOUND: Record<GunClass, GunSound> = {
   sniper: { set: "sniper", gain: 1, tail: 3 },
   lmg: { set: "lmg", gain: 1, tail: 1.1 },
 };
+/** draw time per class (s): a gun's row may set its own. Duckov's holdStadyTime is 0.15 for every gun; ours grows
+ *  with the gun's bulk so a swap to a long gun costs a beat (gun identity, 2026-11-21) */
+const DRAW: Record<GunClass, number> = { pistol: 0.15, smg: 0.2, rifle: 0.3, shotgun: 0.3, sniper: 0.45, lmg: 0.6 };
+const SIGHT: Record<GunClass, SightStyle> = {
+  pistol: "cross",
+  smg: "tee",
+  rifle: "cross",
+  shotgun: "brackets",
+  sniper: "post",
+  lmg: "tee",
+};
 const KICK: Record<GunClass, number> = { pistol: 1, smg: 0.55, rifle: 0.8, shotgun: 2.2, sniper: 2.6, lmg: 0.9 };
 const MAGNET: Record<GunClass, [number, number]> = {
   pistol: [7, 10],
@@ -234,8 +263,10 @@ type Row = Omit<
   | "autoReload"
   | "pen"
   | "reloadMode"
+  | "draw"
+  | "sight"
 > &
-  Partial<Pick<GunDef, "pellets" | "perRound" | "autoReload" | "pen" | "reloadMode" | "kick">> & {
+  Partial<Pick<GunDef, "pellets" | "perRound" | "autoReload" | "pen" | "reloadMode" | "kick" | "draw" | "sight">> & {
     h?: Partial<Handling>;
     slots: string;
     snd?: Partial<GunSound>;
@@ -249,6 +280,8 @@ export function gun(r: Row): GunDef {
     pen: 0,
     reloadMode: "mag",
     kick: KICK[r.cls],
+    draw: DRAW[r.cls],
+    sight: SIGHT[r.cls],
     ...r,
     h: hand(r.cls, r.h),
     slots: SLOTS[r.slots],

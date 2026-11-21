@@ -6,12 +6,31 @@ import { clamp } from "./rig-load";
 import { Q, UP } from "./rig-math";
 import { RIG_TUNE } from "./rig-tune";
 
-/** LONG-GUN HOLD (armed "long"; Fable 2026-11-15: stocks reach ~0.7 u behind the grip, so the one-handed pistol pose
- *  put the butt inside the body). Procedural on top of the "aim" layer: two-bone IK puts the right hand on the grip
- *  with the butt in the pocket of the right shoulder (shoulder + fwd x butt, down x drop), the gun level along the aim,
- *  and the left hand on the gun's support point (under the fore-end; clamped to the arm's reach). The chest blades
- *  `blade` rad so the left shoulder comes forward, as a shooter stands. Mid-reload the left hand goes to the well. */
-const LONG_HOLD = { butt: 0.02, drop: 0.06, inward: 0.05, blade: 0.42, elbowOut: 0.6, elbowDown: 1 };
+/** LONG-GUN HOLD (armed "long"). Procedural on top of the "aim" layer: two-bone IK puts the right hand on the grip,
+ *  the gun level along the aim, and the left hand on the gun's support point (under the fore-end; clamped to the
+ *  arm's reach). The chest blades `blade` rad so the left shoulder comes forward, as a shooter stands. Mid-reload the
+ *  left hand goes to the well.
+ *  Where the gun sits (Moo 2026-11-21: guns must not pass through the monkey; measured by tools/gunclip.mjs): the
+ *  first hold put the butt in the shoulder (butt 0.02, inward 0.05), but a monkey's chest is as deep as a stock is
+ *  long, so the stock ran through the chest and out of the back. Now the gun rides outside the gun arm, beside the
+ *  body: `inward` is negative (outboard of the shoulder), `butt` negative (the butt behind the shoulder, past the
+ *  arm), the elbow tucked in (`elbowOut` negative) so the forearm stays off the stock. In body units:
+ *  shoulder + fwd x butt, down x drop, towards the chest x inward. The dash is a full-body clip that throws
+ *  both arms back, which put a long gun through the head: `dashKeep` is how much of the hold stays on through it. */
+export const LONG_HOLD = {
+  butt: -0.35,
+  drop: 0.06,
+  inward: -0.3,
+  blade: 0.42,
+  elbowOut: -0.6,
+  elbowDown: 1,
+  dashKeep: 0.5,
+};
+/** PISTOL HOLD: the "aim" clip brings a pistol up beside the cheek, and a monkey's head is wide enough that the gun's
+ *  rear sat inside it (tools/gunclip.mjs). Both hands move together from where the clip puts them, by this much in
+ *  body units: forward along the aim, down, and out to the gun side. Both holds are reachable from ?dev as
+ *  window.__ui.PISTOL_HOLD and window.__ui.LONG_HOLD, to try values against tools/gunclip.mjs. */
+export const PISTOL_HOLD = { fwd: 0.2, drop: 0.24, out: 0.12 };
 /** IK scratch (no allocation in pose) */
 const IKV = {
   f: new THREE.Vector3(),
@@ -55,6 +74,24 @@ export class LongGunHold {
     /** the hand sockets (IK end points) L, R */
     private tips: THREE.Object3D[],
   ) {}
+  /** move both hands of the pistol hold by PISTOL_HOLD, keeping the grip they have on each other (w: the weight) */
+  pistol(aimYaw: number, w: number) {
+    const P = PISTOL_HOLD;
+    if (!P.fwd && !P.drop && !P.out) return;
+    this.root.updateMatrixWorld(true);
+    const ws = this.body.getWorldScale(IKV.s).x,
+      Rt = IKV.r.set(-Math.cos(aimYaw), 0, Math.sin(aimYaw)), // the monkey's right
+      move = IKV.f
+        .set(Math.sin(aimYaw), 0, Math.cos(aimYaw))
+        .multiplyScalar(P.fwd * ws)
+        .addScaledVector(UP, -P.drop * ws)
+        .addScaledVector(Rt, P.out * ws);
+    for (const side of [1, 0]) {
+      const target = this.tips[side].getWorldPosition(IKV.g).add(move),
+        pole = IKV.p.copy(Rt).multiplyScalar(side ? LONG_HOLD.elbowOut : -LONG_HOLD.elbowOut);
+      ik(this.arms[side], this.arms[side + 2], this.tips[side], target, pole.addScaledVector(UP, -1), w);
+    }
+  }
   /** blade the chest, then IK the right hand to the grip and the left to the support (aimYaw: the gun arm's yaw;
    *  reload: the reload's progress 0-1, or -1; w: the hold's weight) */
   apply(s: RigState, aimYaw: number, reload: number, w: number) {

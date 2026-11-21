@@ -450,5 +450,37 @@
   "tris": 1424,
   "islands": 48,
   "ground_z": 0.0
+ },
+ "ammo_plasma": {
+  "pass": true,
+  "errors": [],
+  "warnings": [],
+  "tris": 1080,
+  "islands": 6,
+  "ground_z": 0.0
+ },
+ "ammo_rifle": {
+  "pass": true,
+  "errors": [],
+  "warnings": [],
+  "tris": 996,
+  "islands": 9,
+  "ground_z": 0.0
+ },
+ "ammo_shell": {
+  "pass": true,
+  "errors": [],
+  "warnings": [],
+  "tris": 480,
+  "islands": 6,
+  "ground_z": 0.0
+ },
+ "ammo_sniper": {
+  "pass": true,
+  "errors": [],
+  "warnings": [],
+  "tris": 628,
+  "islands": 5,
+  "ground_z": 0.0
  }
 }

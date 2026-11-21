@@ -177,6 +177,14 @@ function bindQuick() {
 }
 /** the heal type in a quick slot (0-5 = slots 3-8) */
 export const quickItem = (k: number) => quick[k] ?? null;
+/** UI v6 phase 3: bind a heal type to quick slot k (0-5) by hand (the Tab and loot screens: drag it onto the slot,
+ *  the pad's Move onto it, or a quick-slot key over it). If it sat in another slot, the two swap. Duckov binds by hand
+ *  too; ours still fills free slots by itself, so a first-time player never has to */
+export function setQuick(k: number, id: string) {
+  const was = quick.indexOf(id);
+  if (was >= 0) quick[was] = quick[k];
+  quick[k] = id;
+}
 
 /** the reload's progress on the ammo tag (0..1), written only when the shown hundredth changes */
 export function drawReload(el: BarEls, k: number) {

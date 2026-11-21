@@ -17,7 +17,9 @@ import { freshSurvival, sanitizeSurvival } from "./survival";
 import { LOCAL_PROFILE, type ProfileId } from "./state";
 import { migrateActiveRaid, migrateQuestLedgerKeys, migrateSettlements } from "./participation";
 
-export const SAVE_VERSION = 2 as const;
+/** 3: the creator's cosmetic layer (actors/kit.ts: look.x.kit; v2's look.x.gear tints move onto it). 2: the
+ *  per-participant settlement keys (core/participation.ts). 1 and older migrate on load */
+export const SAVE_VERSION = 3 as const;
 
 export function retainKeys(save: SaveV1, kept: readonly string[]) {
   for (const id of kept)
@@ -114,7 +116,8 @@ function look(value: unknown): MonkeyLook {
       style: choice(feet.style, defaults.feet.style, ["round", "shoes"]),
       color: color(feet.color, defaults.feet.color),
     },
-    // creator extras (build, jacket, pocket square, extra colour zones, gear tints): look.ts sanitizes them
+    // creator extras (build, jacket, pocket square, extra colour zones, your kit): look.ts sanitizes them, and moves a
+    // v2 save's gear tints onto the kit (actors/kit.ts)
     ...(ext ? { x: ext } : {}),
   } as MonkeyLook;
 }
@@ -210,7 +213,7 @@ export function migrate(value: unknown, profile: ProfileId = LOCAL_PROFILE): Sav
   const defaults = fresh();
   try {
     const raw = object(value);
-    if (raw.v !== undefined && raw.v !== 0 && raw.v !== 1 && raw.v !== SAVE_VERSION) return defaults;
+    if (raw.v !== undefined && ![0, 1, 2, SAVE_VERSION].includes(raw.v as number)) return defaults;
     const upgrades = object(raw.upgrades),
       stats = object(raw.stats),
       order = object(raw.order);

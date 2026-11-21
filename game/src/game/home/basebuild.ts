@@ -9,8 +9,9 @@ import { save } from "../core/save";
 import { burst, floatText, popIn, squash } from "../../fx";
 import { AREA, anchorAt, build, centreOf, move, reservedCells } from "./facilities";
 import { cellsOf, checkPlace, defOf, frontRow } from "./facilities-place";
-import "./vault.css";
+import "./vault6.css";
 import { localPlayer } from "../core/players";
+import { glyphs } from "../core/bindings";
 import { Host, bm } from "./build-state";
 import { GHOST, cancelPick, flash, hud, packSelected, render, setGhost, startMove } from "./build-hud";
 
@@ -112,8 +113,9 @@ function paintTiles(list: { x: number; z: number; c: THREE.Color }[]) {
   bm.tiles.instanceMatrix.needsUpdate = true;
   if (bm.tiles.instanceColor) bm.tiles.instanceColor.needsUpdate = true;
 }
-/** the cell under the mouse (or under the given world point) */
+/** the cell under the mouse; with a pad, the floor under the screen's centre (the camera's focus: home/build-pad.ts) */
 function aim(): { x: number; z: number } | null {
+  if (glyphs.device === "pad") return { x: bm.camFocus.x, z: bm.camFocus.z };
   const m = G.input.mouse;
   ray.setFromCamera(new THREE.Vector2(m.x, m.y), G.stage.camera);
   return ray.ray.intersectPlane(plane, hit) ? { x: hit.x, z: hit.z } : null;

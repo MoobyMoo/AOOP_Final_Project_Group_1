@@ -8,7 +8,7 @@ import { itemDef } from "../loot/items";
 import { CLEARINGS } from "../world/layout";
 import { placeAt } from "../world/grid";
 import { drainEquipmentEvents, heardEnemies } from "../loot/equipment-actions";
-import { DRAW_TIME } from "../combat/arsenal";
+import { drawTime } from "../combat/arsenal";
 import { waypoint } from "./mapview";
 import { toRef } from "./scale";
 import { bossHud } from "./hudboss";
@@ -49,14 +49,15 @@ export function resetHudFrame() {
 }
 /** how long held radio waits for a lull before it is dropped from the screen (ms; the radio log keeps it) */
 const RADIO_HOLD = 30000;
-/** the timed action in progress, for the ring and the bar: a reload, a heal, putting gear on, the 0.15 s draw */
+/** the timed action in progress, for the ring and the bar: a reload, a heal, putting gear on, the gun's draw */
 function currentAction(): { k: number; label: string; cancel: boolean; ringOnly?: boolean } | null {
   const me = localPlayer();
   // a reload reads on the ammo tag (hudbar drawReload); here only the ring at the cursor
   if (me.reloadT >= 0) return { k: me.reloadT, label: "", cancel: true, ringOnly: true };
   if (me.useItem) return { k: me.useItem.t / me.useItem.time, label: shortName(me.useItem.id), cancel: true };
   if (me.equipping) return { k: me.equipping.t / me.equipping.time, label: shortName(me.equipping.inst), cancel: true };
-  if (me.drawT < DRAW_TIME) return { k: me.drawT / DRAW_TIME, label: "", cancel: false, ringOnly: true };
+  const draw = drawTime(me);
+  if (me.drawT < draw) return { k: me.drawT / draw, label: "", cancel: false, ringOnly: true };
   return null;
 }
 /** the crosshair reads the gun (POLISH_FINDINGS 16, Duckov AimMarker): each tick sits base + perDeg x scatter px from
@@ -119,7 +120,8 @@ export function hudUpdate(dt: number) {
   hudLoad();
   if (hs.bar && you.reloadT >= 0) drawReload(hs.bar, you.reloadT);
   {
-    const dr = you.drawT < DRAW_TIME ? (you.drawT / DRAW_TIME).toFixed(2) : "";
+    const draw = drawTime(you),
+      dr = you.drawT < draw ? (you.drawT / draw).toFixed(2) : "";
     if (hs.bar && dr !== hs.lastRl) {
       hs.lastRl = dr;
       const c = hs.bar.weapons.querySelector(`[data-k="${you.slot}"]`) as HTMLElement | null;
@@ -167,6 +169,7 @@ export function hudUpdate(dt: number) {
   } // a fight started: the big banner steps aside
   if (hs.promptT <= 0 && hs.E.prompt.classList.contains("on")) hs.E.prompt.classList.remove("on");
   const a = toScreen(you.aimPoint);
+  if (hs.E.cross.dataset.sight !== you.hand.arm.sight) hs.E.cross.dataset.sight = you.hand.arm.sight;
   const crossTf = `translate(${a.x.toFixed(1)}px,${a.y.toFixed(1)}px)`;
   if (crossTf !== hs.lastCrossPos) {
     hs.lastCrossPos = crossTf;

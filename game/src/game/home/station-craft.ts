@@ -39,7 +39,7 @@ export function craftHtml(at: "med" | "press") {
         .map(([id, n]) => `${n} ${itemDef(id).name} (${countItems(sv.reserved, id)} in stash)`)
         .join(", ");
       const wanted = Object.keys(r.inputs).some((id) => wantedItems(sv).includes(id)) ? ". A job needs this too" : "";
-      return `<div class="row"><b>${r.out === "ammo" ? "🔸" : iconHtml(r.out, 26)} ${r.name}</b><small>From ${need}${wanted}${can.ok ? "" : `. ${can.reason}`}</small><button class="act" data-a="craft:${r.id}" ${can.ok ? "" : "disabled"}>Make</button></div>`;
+      return `<div class="row"><b>${iconHtml(r.out === "ammo" ? "ammo45" : r.out, 26)} ${r.name}</b><small>From ${need}${wanted}${can.ok ? "" : `. ${can.reason}`}</small><button class="act" data-a="craft:${r.id}" ${can.ok ? "" : "disabled"}>Make</button></div>`;
     })
     .join("");
   const lv = `Level ${levelOf(sv, at)}`,

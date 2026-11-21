@@ -8,9 +8,10 @@ function update(el: HTMLElement) {
   const more = el.scrollTop + el.clientHeight < el.scrollHeight - SLACK;
   if (more !== el.classList.contains("cue")) el.classList.toggle("cue", more);
 }
-/** watch every side panel under root: scrolling, and any part growing (a "More work" list opening, fonts, portraits) */
+/** watch every side panel and station plate under root: scrolling, and any part growing (a "More work" list
+ *  opening, fonts, portraits) */
 export function mountScrollCues(root: ParentNode) {
-  for (const el of root.querySelectorAll<HTMLElement>(".talk-side")) {
+  for (const el of root.querySelectorAll<HTMLElement>(".talk-side, .st6-body")) {
     if (watched.has(el)) {
       update(el);
       continue;

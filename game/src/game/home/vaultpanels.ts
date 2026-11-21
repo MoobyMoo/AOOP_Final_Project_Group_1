@@ -1,6 +1,6 @@
 // The station plates the growing vault added (research/look/vault/PROGRESSION.md): a station's next level, the
 // supply shelves, the market board, and the line at the Fence that says what "Sell everything" kept back. Markup only
-// (the ui3 plate classes; vault.css for layout), data from home/facilities.ts and core/needs.ts. home/bunker.ts shows
+// (the v6 station plate: home/station6.css), data from home/facilities.ts and core/needs.ts. home/bunker.ts shows
 // them and handles their buttons (data-a).
 import { head } from "./plate";
 import type { SaveV1 } from "../contracts";

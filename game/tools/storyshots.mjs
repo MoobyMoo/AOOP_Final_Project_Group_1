@@ -184,7 +184,7 @@ await p.keyboard.press("e");
 await p.waitForSelector(".panel");
 {
   const text = await dialogueText(p, ".panel");
-  log(/The Fence/.test(text) && /Sell spare loot/.test(text), "the Fence's window: his line over the counter");
+  log(/The Fence/.test(text) && /Sell for/.test(text), "the Fence's window: his line over the counter");
 }
 await shot("s08-fence-dialogue");
 await p.keyboard.press("Escape");

@@ -1,0 +1,163 @@
+/* Each gun's own crosshair look (combat/gun-types.ts SightStyle, the gun row's `sight`; ui/hud-frame.ts sets
+   data-sight). Gun identity, 2026-11-21 (Moo: "no two guns should play the same... and default scope?"). The ticks
+   still sit at the live cone (--spread, ui/hud6.css), so every look reads the scatter the same way; only the shape
+   is the gun's. Children: i:nth-child(3) right tick, (4) left, (5) lower, (6) upper; b the centre. "cross" is the
+   hud6.css default and has no rules here. */
+.h3-cross {
+  --xc: var(--v6-text);
+}
+.h3-cross.ads {
+  --xc: var(--v6-acc);
+}
+.h3-cross.lock {
+  --xc: var(--v6-coral);
+}
+
+/* dot: a toy's sight, short ticks and a fat round pip */
+.h3-cross[data-sight="dot"] i:nth-child(n + 3):nth-child(-n + 4) {
+  width: 6px;
+}
+.h3-cross[data-sight="dot"] i:nth-child(n + 5) {
+  height: 6px;
+}
+.h3-cross[data-sight="dot"] b,
+.h3-cross.ads[data-sight="dot"] b {
+  width: 7px;
+  height: 7px;
+  left: -3.5px;
+  top: -3.5px;
+  border-radius: 50%;
+}
+
+/* tee: no upper tick */
+.h3-cross[data-sight="tee"] i:nth-child(6),
+.h3-cross[data-sight="post"] i:nth-child(6),
+.h3-cross[data-sight="chevron"] i:nth-child(6) {
+  display: none;
+}
+
+/* chevron: an open caret under the aim point, no dot (match pistols and the burst rifle) */
+.h3-cross[data-sight="chevron"] b,
+.h3-cross.ads[data-sight="chevron"] b {
+  width: 9px;
+  height: 9px;
+  left: -4.5px;
+  top: -1px;
+  background: transparent;
+  border-left: 2px solid var(--xc);
+  border-top: 2px solid var(--xc);
+  box-shadow: none;
+  transform: rotate(45deg);
+  filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.8));
+}
+
+/* ring and holo: a small circle at the centre (holo: a bigger one with a dot, and shorter ticks) */
+.h3-cross[data-sight="ring"] b,
+.h3-cross.ads[data-sight="ring"] b,
+.h3-cross[data-sight="holo"] b,
+.h3-cross.ads[data-sight="holo"] b {
+  width: 10px;
+  height: 10px;
+  left: -5px;
+  top: -5px;
+  border-radius: 50%;
+  background: transparent;
+  border: 2px solid var(--xc);
+  box-sizing: border-box;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.5),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.5);
+}
+.h3-cross[data-sight="holo"] b,
+.h3-cross.ads[data-sight="holo"] b {
+  width: 18px;
+  height: 18px;
+  left: -9px;
+  top: -9px;
+}
+.h3-cross[data-sight="holo"] b::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 3px;
+  height: 3px;
+  margin: -1.5px 0 0 -1.5px;
+  border-radius: 50%;
+  background: var(--xc);
+}
+.h3-cross[data-sight="holo"] i:nth-child(n + 3):nth-child(-n + 4) {
+  width: 6px;
+}
+.h3-cross[data-sight="holo"] i:nth-child(n + 5) {
+  height: 6px;
+}
+
+/* open: long ticks, nothing in the middle (hip-fire hoses) */
+.h3-cross[data-sight="open"] i:nth-child(n + 3):nth-child(-n + 4) {
+  width: 16px;
+}
+.h3-cross[data-sight="open"] i:nth-child(n + 5) {
+  height: 16px;
+}
+.h3-cross[data-sight="open"] b {
+  display: none;
+}
+
+/* post: no upper tick, a thick post from below (the plain bolt-rifle scope) */
+.h3-cross[data-sight="post"] i:nth-child(5) {
+  width: 4px;
+  height: 18px;
+  left: -2px;
+}
+
+/* duplex: long hairline ticks and a pin-prick centre (the telescope) */
+.h3-cross[data-sight="duplex"] i:nth-child(n + 3):nth-child(-n + 4) {
+  width: 22px;
+  height: 1.5px;
+}
+.h3-cross[data-sight="duplex"] i:nth-child(n + 5) {
+  width: 1.5px;
+  height: 22px;
+  left: -0.75px;
+}
+.h3-cross[data-sight="duplex"] b,
+.h3-cross.ads[data-sight="duplex"] b {
+  width: 2px;
+  height: 2px;
+  left: -1px;
+  top: -1px;
+}
+
+/* brackets: four corners boxing the cone (shotgun patterns) */
+.h3-cross[data-sight="brackets"] i,
+.h3-cross.ads[data-sight="brackets"] i,
+.h3-cross.lock[data-sight="brackets"] i {
+  width: 9px;
+  height: 9px;
+  background: transparent;
+  box-shadow: none;
+  border: 0 solid var(--xc);
+  filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.8));
+}
+.h3-cross[data-sight="brackets"] i:nth-child(3) {
+  left: calc(0.7 * var(--spread));
+  top: calc(-0.7 * var(--spread) - 9px);
+  border-width: 2px 2px 0 0;
+}
+.h3-cross[data-sight="brackets"] i:nth-child(4) {
+  right: calc(0.7 * var(--spread));
+  top: calc(-0.7 * var(--spread) - 9px);
+  border-width: 2px 0 0 2px;
+}
+.h3-cross[data-sight="brackets"] i:nth-child(5) {
+  left: calc(0.7 * var(--spread));
+  top: calc(0.7 * var(--spread));
+  border-width: 0 2px 2px 0;
+}
+.h3-cross[data-sight="brackets"] i:nth-child(6) {
+  left: calc(-0.7 * var(--spread) - 9px);
+  top: calc(0.7 * var(--spread));
+  bottom: auto;
+  border-width: 0 0 2px 2px;
+}
