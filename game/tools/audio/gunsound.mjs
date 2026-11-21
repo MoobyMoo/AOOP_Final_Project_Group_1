@@ -10,7 +10,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { rolldown } from "rolldown";
+import { loadModule } from "../ux-bundle.mjs";
 
 const OUT = process.argv[2] ?? "research/look/gun_identity/sound";
 const WAV = process.argv[3] ?? join(homedir(), "Workspace/General/work/gun-identity-2026-11-21/sound");
@@ -19,29 +19,12 @@ const SR = 44100;
 mkdirSync(OUT, { recursive: true });
 mkdirSync(WAV, { recursive: true });
 
-const entry = `
-  export { GUNS, GUN_IDS } from "./src/game/combat/guns";
-  export * from "./src/game/core/audio-guns";
-  export { MIX } from "./src/game/core/audio-mix";
-`;
-const bundle = await rolldown({
-  input: "gs-entry",
-  platform: "node",
-  logLevel: "silent",
-  plugins: [
-    {
-      name: "gs-entry",
-      resolveId: (id) => (id === "gs-entry" ? id : undefined),
-      load: (id) => (id === "gs-entry" ? entry : undefined),
-    },
-  ],
-});
-const { output } = await bundle.generate({ format: "esm", codeSplitting: false });
-await bundle.close();
-globalThis.location ??= { search: "" };
-const D = await import(`data:text/javascript;base64,${Buffer.from(output[0].code).toString("base64")}`);
-// (before the gun identity pass there was no kitOf export: the class kit with the row's action overrides)
-const kitOf = D.kitOf ?? ((s) => ({ ...D.GUN_KITS[s.set], ...(s.mech ? { mech: s.mech, mechAt: s.mechAt } : {}) }));
+const [{ GUNS, GUN_IDS }, { kitOf }, { MIX }] = await Promise.all([
+  loadModule("src/game/combat/guns.ts", "gunsound-guns"),
+  loadModule("src/game/core/audio-guns.ts", "gunsound-kits"),
+  loadModule("src/game/core/audio-mix.ts", "gunsound-mix"),
+]);
+const D = { GUNS, GUN_IDS, MIX };
 const manifest = JSON.parse(readFileSync(join(SFX, "manifest.json"), "utf8"));
 
 const run = (args) => {

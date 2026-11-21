@@ -19,7 +19,7 @@ export type Kit = {
   round?: GunLayer;
   open?: GunLayer;
 };
-export const GUN_KITS: Record<GunSet, Kit> = {
+const GUN_KITS: Record<GunSet, Kit> = {
   pistol: {
     core: "shotCore",
     mech: "shotMech",
