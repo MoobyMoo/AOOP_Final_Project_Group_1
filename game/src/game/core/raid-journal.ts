@@ -322,7 +322,9 @@ export function checkpointInventory(force = false) {
     G.save === last.save &&
     !G.save.delivery?.length &&
     sameStrings(G.save.locker, last.locker) &&
-    sameSatchel(satchel, last.satchel) &&
+    // against the committed (already merged) satchel, not the last raw one: commitSave merges partial stacks, so a raw
+    // satchel that still differs from it must take the full commit (review of neon/perf-fight)
+    sameSatchel(satchel, G.save.satchel) &&
     gunsIdentified(G.save.guns, G.save.boundWeapons?.kingpin);
   G.save = skipIdentify ? writeCommittedSave(next) : commitSave(next);
   recordLast(

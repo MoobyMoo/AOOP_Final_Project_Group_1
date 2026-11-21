@@ -27,7 +27,9 @@ import { hudAmmo, hudHealth, hudLoad, hudPack } from "./hud-vitals";
 
 /** the enemy health-bar anchor scratch */
 const ehpAt = new THREE.Vector3();
-type EhpSlot = { i: HTMLElement; b: HTMLElement; x: number; y: number; w: number; on: boolean };
+/** `owner` is the enemy id the slot last showed: a new owner gets a fresh fill so its bar never slides from the last
+ *  enemy's health (the fill eases over .12 s, hud6.css .h3-ehp b) */
+type EhpSlot = { i: HTMLElement; b: HTMLElement; x: number; y: number; w: number; on: boolean; owner: number };
 type HeardSlot = { el: HTMLElement; x: number; y: number; on: boolean };
 type ArrowSlot = { el: HTMLElement; x: number; y: number; ang: string; hot: boolean; on: boolean };
 const ehpPool: EhpSlot[] = [];
@@ -309,7 +311,7 @@ export function hudUpdate(dt: number) {
         const bEl = document.createElement("b");
         iEl.appendChild(bEl);
         hs.E.ehp.appendChild(iEl);
-        slot = { i: iEl, b: bEl, x: NaN, y: NaN, w: -1, on: true };
+        slot = { i: iEl, b: bEl, x: NaN, y: NaN, w: -1, on: true, owner: e.id };
         ehpPool.push(slot);
       } else if (!slot.on) {
         slot.i.style.display = "";
@@ -320,7 +322,14 @@ export function hudUpdate(dt: number) {
         slot.y = y;
         slot.i.style.transform = `translate(${x}px,${y}px)`;
       }
-      if (w !== slot.w) {
+      if (slot.owner !== e.id) {
+        slot.owner = e.id;
+        const fresh = document.createElement("b");
+        fresh.style.width = `${w}%`;
+        slot.b.replaceWith(fresh);
+        slot.b = fresh;
+        slot.w = w;
+      } else if (w !== slot.w) {
         slot.w = w;
         slot.b.style.width = `${w}%`;
       }

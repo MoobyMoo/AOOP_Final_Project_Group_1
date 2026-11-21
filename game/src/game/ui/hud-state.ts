@@ -13,9 +13,6 @@ export const hs = {
   bar: null as BarEls | null,
   /** the bindings/device the keycaps were last drawn for (core/bindings.ts glyphs.version) */
   shownGlyphs: -1,
-  lastHeard: "",
-  lastEhp: "",
-  lastArrows: "",
   lastClock: "",
   lastHp: -1,
   lastPrompt: "",

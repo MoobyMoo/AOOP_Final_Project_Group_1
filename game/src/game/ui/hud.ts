@@ -84,16 +84,7 @@ function hudBuild() {
   resetHudFrame();
   root().innerHTML = "";
   hs.E = {};
-  hs.lastArrows =
-    hs.lastClock =
-    hs.lastPrompt =
-    hs.lastHeard =
-    hs.lastEhp =
-    hs.lastStam =
-    hs.lastRl =
-    hs.lastSearch =
-    hs.lastCrossPos =
-      "";
+  hs.lastClock = hs.lastPrompt = hs.lastStam = hs.lastRl = hs.lastSearch = hs.lastCrossPos = "";
   hs.lastHp = -1;
   lootHooks.changed = () => {
     hudHealth();

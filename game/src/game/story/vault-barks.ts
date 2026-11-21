@@ -18,7 +18,9 @@ const RESERVE =
   ".home-top .place, .home-chips, .q3-track.home, .bld3-cat, .bld3-hud, .bld3-keys, .home-hint, .home-tip, .tut3.on, .floater, .curtain3";
 const MARGIN = 16;
 
-// Cached bubble dimensions and reserved-HUD rects (invalidated on text/element/moved/resize/layout change)
+// Cached bubble size (invalidated on a new bubble, text, moved state, viewport size or a web-font load). The reserved
+// HUD rects are measured every frame, as before: a layout watcher on #ui ran through every later raid (review of
+// neon/perf-fight)
 let cachedEl: HTMLDivElement | null = null,
   cachedHtml = "",
   cachedMoved = false,
@@ -27,73 +29,33 @@ let cachedEl: HTMLDivElement | null = null,
   cachedW = 0,
   cachedH = 0,
   lastTransform = "",
-  lastMoved: boolean | null = null;
-let reserveKeep: DOMRect[] | null = null,
-  reserveVW = -1,
-  reserveVH = -1,
-  layoutDirtyAt = 0,
-  observerReady = false;
-
-function markLayoutDirty() {
-  reserveKeep = null;
-  layoutDirtyAt = performance.now();
-}
+  lastMoved: boolean | null = null,
+  fontsHooked = false;
 
 function invalidateBubbleCache() {
   cachedEl = null;
   lastTransform = "";
   lastMoved = null;
-  markLayoutDirty();
 }
 
-function ensureLayoutObserver() {
-  if (observerReady || typeof window === "undefined") return;
-  observerReady = true;
-  addEventListener("resize", () => {
-    cachedEl = null;
-    markLayoutDirty();
-  });
-  if (typeof MutationObserver !== "undefined") {
-    const obs = new MutationObserver((records) => {
-      // ignore transform/class updates on the bark bubble itself so placing it never invalidates RESERVE
-      for (let i = 0; i < records.length; i++) {
-        if (records[i].target !== vs.bubble) {
-          markLayoutDirty();
-          return;
-        }
-      }
-    });
-    const ui = document.getElementById("ui");
-    if (ui) obs.observe(ui, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style"] });
-    obs.observe(document.body, { childList: true });
-  }
+function hookFontLoads() {
+  if (fontsHooked || typeof document === "undefined" || !document.fonts) return;
+  fontsHooked = true;
+  document.fonts.addEventListener("loadingdone", () => (cachedEl = null));
 }
 
-function readReserveRects(vw: number, vh: number): DOMRect[] {
-  const now = performance.now();
-  if (
-    reserveKeep &&
-    reserveVW === vw &&
-    reserveVH === vh &&
-    now - layoutDirtyAt > 500 &&
-    !document.querySelector(".floater")
-  ) {
-    return reserveKeep;
-  }
+function readReserveRects(): DOMRect[] {
   const keep: DOMRect[] = [];
   for (const el of document.querySelectorAll<HTMLElement>(RESERVE)) {
     const r = el.getBoundingClientRect();
     if (r.width && r.height && getComputedStyle(el).opacity !== "0") keep.push(r);
   }
-  reserveKeep = keep;
-  reserveVW = vw;
-  reserveVH = vh;
   return keep;
 }
 
 export function placeBubble() {
   if (!vs.bubble || !vs.bubbleFor) return;
-  ensureLayoutObserver();
+  hookFontLoads();
   vs.bubbleFor.rig.sockets.head.getWorldPosition(proj);
   proj.y += 0.75;
   proj.project(G.stage.camera);
@@ -114,7 +76,7 @@ export function placeBubble() {
   }
   const w = cachedW,
     h = cachedH;
-  const keep = readReserveRects(vw, vh);
+  const keep = readReserveRects();
   const clampX = (x: number) => Math.min(Math.max(x, MARGIN), vw - w - MARGIN),
     clampY = (y: number) => Math.min(Math.max(y, MARGIN), vh - h - MARGIN);
   const cover = (x: number, y: number) => {
