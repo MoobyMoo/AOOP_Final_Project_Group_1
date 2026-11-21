@@ -35,7 +35,9 @@
     "test:rng": "node tools/tstest.mjs src/game/core/rngs.test.ts",
     "test:players": "node tools/tstest.mjs src/game/core/players.test.ts",
     "test:rules": "node tools/rulescheck.mjs",
-    "perf": "vite build --outDir /tmp/bv-perf-gate --emptyOutDir && DIST=/tmp/bv-perf-gate BASE=http://bv.localhost node --import ./tools/routed.mjs tools/perfgate.mjs"
+    "perf": "vite build --outDir /tmp/bv-perf-gate --emptyOutDir && DIST=/tmp/bv-perf-gate BASE=http://bv.localhost node --import ./tools/routed.mjs tools/perfgate.mjs",
+    "test:net": "node tools/tstest.mjs src/game/net/net.test.ts --location",
+    "test:coop": "node --import ./tools/routed.mjs tools/coop/cooptest.mjs"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.3.0",

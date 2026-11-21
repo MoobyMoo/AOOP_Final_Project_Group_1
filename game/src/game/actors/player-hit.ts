@@ -41,20 +41,17 @@ export function hurtPlayer(
   hero.sprinting = false;
   if (hero.useItem) {
     hero.useItem = null;
-    hud.use(null);
-    hud.toast("Interrupted!");
+    if (hero.local) {
+      hud.use(null);
+      hud.toast("Interrupted!");
+    }
   }
   const away = hero.pp.clone().sub(from).setY(0).normalize();
   hero.vel.addScaledVector(away, 6);
-  G.stage.trauma = Math.min(1, G.stage.trauma + FEEL.hurtTrauma * Math.min(1, n / 20 + 0.3));
-  G.stage.kick.addScaledVector(away, 0.22);
-  holdWorld(0.05);
-  sfx("hurt");
-  if (n < Math.round(raw)) sfx("hitArmour", 0.7); // your armour took some of it
-  floatText(`-${n}`, hero.pp.clone().setY(2.5), "#ff5a4a", 26);
-  hud.hurt(src);
-  hud.health(); // an ordinary hit never cancels a reload (row 20)
-  if (steal && hero.pack.length > hero.pouchSlots) {
+  // what the hit looks and sounds like is for the player it hit: on this machine, or on a co-op guest's (core/net)
+  if (hero.local) hurtFeedback(hero, n, away, src, n < Math.round(raw));
+  else playerHooks.remoteHurt?.(hero, n, from, src, n < Math.round(raw));
+  if (steal && hero.local && hero.pack.length > hero.pouchSlots) {
     const loose = hero.pack.splice(hero.pouchSlots, 1)[0];
     steal.stolen.push(loose);
     hud.toast(`A bandit snatched your ${itemDef(loose).name}! Bonk him to get it back`);
@@ -62,7 +59,23 @@ export function hurtPlayer(
   }
   if (hero.hp <= 0) {
     hero.alive = false;
-    hud.bonkOut();
+    if (hero.local) hud.bonkOut();
   }
   return n;
 }
+/** the hit as the hurt player feels it: the shake and kick, the beat, the squeak, the number and the HUD. armoured:
+ *  the armour took some of it. A co-op guest plays this when the host says it was hit (core/net/guest.ts) */
+export function hurtFeedback(hero: Player, n: number, away: THREE.Vector3, src: string, armoured: boolean) {
+  G.stage.trauma = Math.min(1, G.stage.trauma + FEEL.hurtTrauma * Math.min(1, n / 20 + 0.3));
+  G.stage.kick.addScaledVector(away, 0.22);
+  holdWorld(0.05);
+  sfx("hurt");
+  if (armoured) sfx("hitArmour", 0.7); // your armour took some of it
+  floatText(`-${n}`, hero.pp.clone().setY(2.5), "#ff5a4a", 26);
+  hud.hurt(src);
+  hud.health(); // an ordinary hit never cancels a reload (row 20)
+}
+/** co-op (core/net/host.ts): a hit on a player another machine shows, so that machine can play it */
+export const playerHooks = {
+  remoteHurt: null as null | ((hero: Player, n: number, from: THREE.Vector3, src: string, armoured: boolean) => void),
+};

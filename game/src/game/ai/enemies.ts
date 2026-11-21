@@ -5,6 +5,7 @@
 // the Sleeper = sleeps (3 Z's), noise pops Z's, roars, crouches and aims (dust, a glint at the lock), charges until
 // he rams something; only stunned hits count.
 // Activation: only enemies within 32 u think; at most 6 engaged at once. No wind-up may start off-screen (advisor 15).
+import type * as THREE from "three";
 import { G, flat, type Enemy } from "../core/state";
 import { ENEMY, PLAYER } from "../combat/weapons";
 import { zoneAt } from "../world/grid";
@@ -22,6 +23,7 @@ import { targetFor, targetablePlayers } from "../core/players";
 import type { Player } from "../core/state";
 import { goTo, huntGo, onScreen, patrol } from "./enemy-nav";
 import { koStars, poseRig } from "./enemy-pose";
+import { nearView } from "./enemy-sight";
 import { bandit, brute, updateRangs, wild } from "./enemy-kinds";
 import { sleeper } from "./kind-sleeper";
 import { bossNav, stepDown, updateBoss, updateEscort } from "./foreman-body";
@@ -234,7 +236,9 @@ export function updateEnemies(dt: number) {
       /* ai/bossfight.ts walks them off the job */
     } else if (e.armed) {
       const go = huntsWith(e, hunter) ? huntGo : goTo; // a Hired Gun on his hunt walks the long way with him
-      stepGunner(hero, e, dt, { go, patrol, alert: alertEnemy, onScreen });
+      // a gunner fires only at what its target could see: this machine's screen, or a co-op guest's (enemy-sight.ts)
+      const sees = hero.local ? onScreen : (p: THREE.Vector3) => nearView(p, hero);
+      stepGunner(hero, e, dt, { go, patrol, alert: alertEnemy, onScreen: sees });
     } else if (e.group === "plantation-boss") updateEscort(hero, e, dt, d);
     else
       switch (e.kind) {

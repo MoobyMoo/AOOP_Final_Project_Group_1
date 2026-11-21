@@ -14,8 +14,6 @@ import { tuneObject } from "../core/tune";
 import { gearStats } from "../loot/equipment";
 import { EQUIP_MOVE, interruptEquip, updateEquipment } from "../loot/equipment-actions";
 import { zoneAt, roadDist } from "../world/grid";
-import { collide } from "../world/grid-collide";
-import { standHeight } from "../world/terrain-height";
 import { sfx, stepOn } from "../core/audio";
 import { shoot, swingBriefcase } from "../combat/combat";
 import { bulletHooks } from "../combat/bullets";
@@ -30,7 +28,8 @@ import { switchTo, cycleGun, drawing } from "../combat/arsenal";
 import { PULL_BUFFER, canFire, triggerStep, type TriggerGun } from "../combat/trigger";
 import { startDash, dustColor } from "./dash";
 import { resolveStickAim } from "./stickaim";
-import { swimSpeed, swimY, canBeAt, type SwimEvents } from "./swim";
+import { swimSpeed, type SwimEvents } from "./swim";
+import { faceWalk, rollMotion, walk } from "./body";
 import { stepHeroSwim, wadeStep } from "./swimhero";
 import { SWIM_TEXT } from "./swim-data";
 import type { KingpinFx } from "../combat/gunfx-state";
@@ -65,9 +64,7 @@ tuneObject(
   { note: "movement and stamina (combat/weapons.ts PLAYER)" },
 );
 const UP = new THREE.Vector3(0, 1, 0);
-const tmp = new THREE.Vector3(),
-  moveScratch = new THREE.Vector3(),
-  stepDelta = new THREE.Vector3();
+const moveScratch = new THREE.Vector3();
 /** the gun in hand as the trigger sees it, refilled each step (no allocation per step) */
 const TRIG: TriggerGun = { fire: "semi", interval: 1 };
 
@@ -189,7 +186,7 @@ export function updatePlayer(hero: Player, dt: number) {
       hero.log.rolls++;
       if (hero.log.firstRoll < 0) hero.log.firstRoll = G.raidT;
       useStamina(hero, S.roll);
-      const mv = moveVec(i.move);
+      const mv = moveVec(i.move, i.frameYaw);
       hero.rollDir.copy(mv.lengthSq() > 0.01 ? mv.normalize() : V(Math.sin(hero.aimYaw), Math.cos(hero.aimYaw)));
       hero.meleeT = -1;
       interruptEquip(hero);
@@ -203,22 +200,10 @@ export function updatePlayer(hero: Player, dt: number) {
       startDash(hero, hero.rollDir);
     }
   }
-  if (hero.rollT >= 0) {
-    hero.rollT += dt / PLAYER.roll.time;
-    const sp = PLAYER.roll.dist / PLAYER.roll.time;
-    move(hero, stepDelta.copy(hero.rollDir).multiplyScalar(sp * dt));
-    hero.moveYaw = Math.atan2(hero.rollDir.x, hero.rollDir.z);
-    hero.vel.copy(hero.rollDir).multiplyScalar(sp);
-    if (hero.rollT >= 1) {
-      hero.rollT = -1;
-      hero.skidT = PLAYER.roll.skid;
-      hero.rollCd = PLAYER.roll.cooldown;
-    }
-    return;
-  }
+  if (rollMotion(hero, dt)) return;
 
   // ---- move: walk/sprint, weight state, pain, skid, item use, shooting/ADS
-  const mv = moveVec(i.move),
+  const mv = moveVec(i.move, i.frameYaw),
     moving = mv.lengthSq() > 0.01;
   // reloading does not stop a sprint (row 20)
   const busy = hero.fireCd > -0.25 || i.ads || hero.useItem || hero.equipping || hero.meleeT >= 0;
@@ -245,10 +230,10 @@ export function updatePlayer(hero: Player, dt: number) {
   if (hero.useItem) speed *= 1 - HEALS[itemType(hero.useItem.id)].slow;
   if (hero.ads) speed *= hero.hand.h.adsWalk;
   else if (hero.fireCd > -0.25) speed *= 0.85; // Duckov: walk x AdsWalkSpeedMultiplier while aiming
-  hero.vel.lerp(mv.multiplyScalar(speed), Math.min(1, dt * 14));
-  move(hero, stepDelta.copy(hero.vel).multiplyScalar(dt));
+  hero.walkSpeed = speed; // what a co-op guest tells the host it walked at (core/net/guest.ts)
+  walk(hero, mv, speed, dt);
+  faceWalk(hero);
   if (hero.vel.lengthSq() > 0.3) {
-    hero.moveYaw = Math.atan2(hero.vel.x, hero.vel.z);
     hero.stepT -= dt * hero.vel.length();
     if (hero.stepT < 0) {
       hero.stepT = 1.7;
@@ -259,7 +244,7 @@ export function updatePlayer(hero: Player, dt: number) {
       const dc = hero.sprinting && hero.swim.state === "dry" ? dustColor(hero.pp.x, hero.pp.z) : null;
       if (dc) (hero.fx as KingpinFx).dust(hero.pp, -hero.vel.x * 0.08, -hero.vel.z * 0.08, 1, dc, 0.8);
     }
-  } else if (Math.abs(angDiff(hero.aimYaw, hero.moveYaw)) > 1.3) hero.moveYaw = hero.aimYaw;
+  }
   // the water: drain, drown, the rip current, the wake (swim.ts)
   swimHud(hero, stepHeroSwim(hero, dt, hero.sprinting, moving));
   if (!hero.alive) return;
@@ -413,23 +398,10 @@ function swimHud(hero: Player, ev: SwimEvents) {
   if (ev.damage > 0) hud.health();
   if (ev.drowned) hud.banner(SWIM_TEXT.sweptTitle, SWIM_TEXT.sweptSub, { force: true });
 }
-/** where the hero may be: land, or the sea by a coast (made once, not per move) */
-const can = (x: number, z: number) => canBeAt(x, z, G.bot);
-function moveVec(m: { x: number; z: number }) {
-  return moveScratch.set(m.x, 0, m.z).applyAxisAngle(UP, G.stage.cam.yaw);
-}
-function move(hero: Player, d: THREE.Vector3) {
-  tmp.copy(hero.pp).add(d);
-  // the land, or the sea by a coast (swim.ts canBeAt: the bot and every other actor keep to the land)
-  if (!can(tmp.x, tmp.z) && can(hero.pp.x, hero.pp.z)) {
-    if (can(tmp.x, hero.pp.z)) tmp.z = hero.pp.z;
-    else if (can(hero.pp.x, tmp.z)) tmp.x = hero.pp.x;
-    else tmp.copy(hero.pp);
-  }
-  hero.pp.x = tmp.x;
-  hero.pp.z = tmp.z;
-  collide(hero.pp, PLAYER.radius, !G.bot);
-  hero.pp.y = swimY(hero.swim, standHeight(hero.pp.x, hero.pp.z));
+/** the stick in world space: camera-relative, unless the intent says which frame it is in (a co-op guest's commands
+ *  are world-space, frameYaw 0, so the host and the guest turn it the same way) */
+function moveVec(m: { x: number; z: number }, frameYaw = G.stage.cam.yaw) {
+  return moveScratch.set(m.x, 0, m.z).applyAxisAngle(UP, frameYaw);
 }
 
 /** Enemy rounds (fireGun with team "enemy") land through hurtPlayer, so the roll contract and armour apply. Called

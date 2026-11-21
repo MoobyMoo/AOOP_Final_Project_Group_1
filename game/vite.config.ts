@@ -1,6 +1,8 @@
-// Dev server: also accepts play logs from human playtests (POST /__playlog) and saves them to playlogs/.
+// Dev server: also accepts play logs from human playtests (POST /__playlog) and saves them to playlogs/, and answers
+// co-op signalling at /signal (tools/net/signal-core.mjs), so Host and Join work on any dev or preview server.
 import { defineConfig } from "vite";
 import { mkdirSync, writeFileSync } from "node:fs";
+import { signalMiddleware } from "./tools/net/signal-core.mjs";
 
 export default defineConfig({
   // Moo reviews from a Mac over Tailscale at http://lab-pc:5318. Vite's DNS-rebinding guard answers 403 to any host
@@ -8,6 +10,15 @@ export default defineConfig({
   server: { allowedHosts: ["lab-pc", "lab-pc.tail22aad9.ts.net"] },
   build: { rollupOptions: { input: { game: "game.html", index: "index.html" } } },
   plugins: [
+    {
+      name: "coop-signal",
+      configureServer(server) {
+        server.middlewares.use("/signal", signalMiddleware());
+      },
+      configurePreviewServer(server) {
+        server.middlewares.use("/signal", signalMiddleware());
+      },
+    },
     {
       name: "playlog",
       configureServer(server) {

@@ -171,6 +171,8 @@ export function createPlayer(id: PlayerId, profileId: ProfileId, local: boolean)
     /** where the hero stands: the rig root's own position vector once a raid starts (core/raid.ts) */
     pp: new THREE.Vector3(),
     vel: new THREE.Vector3(),
+    /** the walking speed its controller chose last step (actors/player.ts; a co-op guest sends it, core/net) */
+    walkSpeed: 0,
     moveYaw: 0,
     aimYaw: 0,
     aimPoint: new THREE.Vector3(),

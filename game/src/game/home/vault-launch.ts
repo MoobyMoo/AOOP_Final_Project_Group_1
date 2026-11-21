@@ -12,22 +12,23 @@ import { deploy, destOf, type DeployRequest } from "../core/deployment";
 import { localPlayer } from "../core/players";
 import { pp, room } from "./bunker-state";
 import { closePanel, money, showPanel } from "./vault-panel";
+import { coopAct, crewHtml } from "../net/coop-ui";
 
 // ---------------------------------------------------------------- leaving: the Banana Express
 /** Launch: pay once (core/deployment.ts refuses a second call while one is pending), wait 0.5 s (Duckov's
  *  MapSelectionView delay), then the pod: step in, the door swings shut, the gauge climbs, squash, whoosh up the pipe,
  *  and the curtain. onDeploy (main.ts) builds the raid behind the curtain. */
-function launch(id: string, instant = false) {
+function launch(id: string, instant = false): boolean {
   const me = localPlayer();
-  if (room.launching) return;
+  if (room.launching) return false;
   if (me.useItem) {
     sfx("nope");
-    return;
+    return false;
   }
   if (G.save.deployReceipt) {
     sfx("nope");
     floatText("Reload to finish the pending fare refund.", V(0, -9, 2.6), "#ffb648", 22);
-    return;
+    return false;
   }
   const outbound = structuredClone(G.save);
   let r: ReturnType<typeof deploy>;
@@ -39,12 +40,12 @@ function launch(id: string, instant = false) {
   } catch {
     sfx("nope");
     floatText("Could not save. Fare not paid.", V(0, -9, 2.6), "#ffb648", 22);
-    return;
+    return false;
   }
   if (!r.ok) {
     sfx("nope");
     floatText(r.reason, V(0, -9, 2.6), "#ffb648", 22);
-    return;
+    return false;
   }
   room.launching = true;
   room.panel?.querySelectorAll("button").forEach((b) => (b.disabled = true));
@@ -54,10 +55,13 @@ function launch(id: string, instant = false) {
   if (r.req.paid) floatText(`Fare −🍌 ${r.req.paid}`, V(0, -9, 3), "#fff3c4", 24);
   if (instant) {
     room.onDeploy(r.req);
-    return;
+    return true;
   }
   setTimeout(() => podSequence(r.req), 500);
+  return true;
 }
+/** a co-op guest boards when its host launches (net/coop.ts): the pod and the fare as usual; false if it can't go */
+export const followLaunch = (id: string) => launch(id);
 function podSequence(req: DeployRequest) {
   const from = pp.clone(),
     into = new THREE.Vector3(0, 0, -11),
@@ -118,9 +122,10 @@ export function launchAct(a: string): boolean {
     return true;
   }
   if (a === "dests") {
-    showPanel(destinationsHtml(sv), "dest");
+    showPanel(destinationsHtml(sv, crewHtml()), "dest");
     return true;
   }
+  if (coopAct(a)) return true;
   if (a.startsWith("dest:")) {
     sfx("ui");
     showPanel(confirmHtml(a.slice(5), sv), "dest confirm");

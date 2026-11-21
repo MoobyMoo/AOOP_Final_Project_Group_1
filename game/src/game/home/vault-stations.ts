@@ -21,10 +21,11 @@ import { benchAct, benchHtml } from "./station-bench";
 import { fenceAct, sellHtml } from "./station-fence";
 import { craftAct, craftHtml, payLevel, pinAct } from "./station-craft";
 import { launchAct } from "./vault-launch";
+import { crewHtml } from "../net/coop-ui";
 const cell = (i: string) => itemCellHtml(i, { corner: String(itemDef(i).value) });
 export function open(s: Station) {
   const sv = G.save;
-  if (s.id === "deploy") return showPanel(destinationsHtml(sv), "dest");
+  if (s.id === "deploy") return showPanel(destinationsHtml(sv, crewHtml()), "dest");
   if (s.id === "blueprints") return openBuildMode();
   if (s.id === "locker") return openLocker();
   if (s.id === "trophies")
