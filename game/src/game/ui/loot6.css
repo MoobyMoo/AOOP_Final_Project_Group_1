@@ -145,6 +145,18 @@
   pointer-events: none;
   filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.4));
 }
+/* a gun fills the cell's rounded square, as Duckov's do: it is cut by the square's edge and the name band lies over
+   its stock (Moo 2026-11-21: "the guns should fill the box more", "the whole gun doesnt need to be in there") */
+.c6 .ico.gun {
+  left: 4px;
+  top: 4px;
+  width: calc(100% - 8px);
+  height: calc(100% - 8px);
+  margin-left: 0;
+  border-radius: 10px;
+  background: none;
+  filter: none;
+}
 .c6 .emo {
   position: absolute;
   left: 0;

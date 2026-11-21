@@ -631,8 +631,7 @@
    1.152,
    0.831
   ],
-  "finish": "rim",
-  "icon_size": 0.596
+  "finish": "rim"
  },
  "cont_weapon": {
   "name": "Weapon Crate",
@@ -866,8 +865,7 @@
    2.377,
    0.883
   ],
-  "finish": "rim",
-  "icon_size": 0.856
+  "finish": "rim"
  },
  "cash_flow": {
   "name": "Cash Flow",
@@ -879,8 +877,7 @@
    1.835,
    0.965
   ],
-  "finish": "rim",
-  "icon_size": 0.752
+  "finish": "rim"
  },
  "coconut_cracker": {
   "name": "Coconut Cracker",
@@ -892,8 +889,7 @@
    2.525,
    0.732
   ],
-  "finish": "rim",
-  "icon_size": 0.882
+  "finish": "rim"
  },
  "bean_counter": {
   "name": "Bean Counter",
@@ -905,8 +901,7 @@
    2.943,
    0.855
   ],
-  "finish": "rim",
-  "icon_size": 0.953
+  "finish": "rim"
  },
  "hostile_takeover": {
   "name": "Hostile Takeover",
@@ -918,8 +913,7 @@
    2.83,
    1.033
   ],
-  "finish": "rim",
-  "icon_size": 0.934
+  "finish": "rim"
  },
  "pocket_change": {
   "name": "Pocket Change",
@@ -927,12 +921,11 @@
   "tris": 988,
   "materials": 1,
   "dims_m": [
-   0.19,
-   0.801,
-   0.688
+   0.226,
+   0.954,
+   0.819
   ],
-  "finish": "rim",
-  "icon_size": 0.55
+  "finish": "rim"
  },
  "golden_parachute": {
   "name": "Golden Parachute",
@@ -940,12 +933,11 @@
   "tris": 2324,
   "materials": 1,
   "dims_m": [
-   0.237,
-   1.444,
-   0.876
+   0.19,
+   1.155,
+   0.701
   ],
-  "finish": "rim",
-  "icon_size": 0.667
+  "finish": "rim"
  },
  "peel_sprayer": {
   "name": "Peel Sprayer",
@@ -957,8 +949,7 @@
    1.846,
    0.857
   ],
-  "finish": "rim",
-  "icon_size": 0.754
+  "finish": "rim"
  },
  "insider_trader": {
   "name": "Insider Trader",
@@ -970,8 +961,7 @@
    2.12,
    1.03
   ],
-  "finish": "rim",
-  "icon_size": 0.809
+  "finish": "rim"
  },
  "bootleg_rifle": {
   "name": "Bootleg Rifle",
@@ -983,8 +973,7 @@
    2.325,
    0.95
   ],
-  "finish": "rim",
-  "icon_size": 0.847
+  "finish": "rim"
  },
  "board_meeting": {
   "name": "Board Meeting",
@@ -996,8 +985,7 @@
    2.604,
    0.823
   ],
-  "finish": "rim",
-  "icon_size": 0.896
+  "finish": "rim"
  },
  "pipe_dream": {
   "name": "Pipe Dream",
@@ -1009,8 +997,7 @@
    2.437,
    0.728
   ],
-  "finish": "rim",
-  "icon_size": 0.867
+  "finish": "rim"
  },
  "the_audit": {
   "name": "The Audit",
@@ -1022,8 +1009,7 @@
    2.583,
    0.746
   ],
-  "finish": "rim",
-  "icon_size": 0.892
+  "finish": "rim"
  },
  "long_ledger": {
   "name": "Long Ledger",
@@ -1031,12 +1017,11 @@
   "tris": 2368,
   "materials": 1,
   "dims_m": [
-   0.303,
-   3.243,
-   0.871
+   0.28,
+   3.0,
+   0.806
   ],
-  "finish": "rim",
-  "icon_size": 1.0
+  "finish": "rim"
  },
  "tricorn": {
   "name": "Rum Runner's Tricorn",
@@ -1121,12 +1106,11 @@
   "tris": 1536,
   "materials": 2,
   "dims_m": [
-   0.68,
-   1.5,
-   1.034
+   0.566,
+   1.25,
+   0.861
   ],
-  "finish": "rim",
-  "icon_size": 0.68
+  "finish": "rim"
  },
  "lockbox_fine": {
   "name": "Standard Lockbox",

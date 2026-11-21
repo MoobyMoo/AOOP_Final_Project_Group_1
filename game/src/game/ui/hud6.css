@@ -250,6 +250,15 @@
   object-fit: contain;
   filter: drop-shadow(0 0 5px var(--rar, transparent)) drop-shadow(0 3px 2px rgba(0, 0, 0, 0.5));
 }
+/* the gun fills its card (icons v3); the quality colour moves from a glow round the gun to the card's edge */
+.h3-slot.gun img.gun {
+  width: 100%;
+  height: 100%;
+  border-radius: 15px;
+  background: none;
+  filter: none;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--rar, transparent) 70%, transparent);
+}
 .h3-slot.gun .emo {
   font-size: 46px;
 }

@@ -34,8 +34,6 @@ MIN_FILL = 0.60
 # every rarity fill; plus a little more colour and contrast. Widths are in pixels of the 256 px icon.
 RIM = {"rgb": (1.0, 0.96, 0.88), "edge": 0.55, "width": 2.5, "top": 0.35, "top_width": 3.0,
        "saturation": 1.25, "lift": 0.9, "contrast": 1.12}
-MAX_FILL = 0.985                # a model drawn at a set scale (gunpose.py) must still fit the frame
-
 argv = sys.argv[1:]
 only = set(argv[argv.index("--only") + 1].split(",")) if "--only" in argv else None
 stats = json.load(open(os.path.join(OUT, "stats.json")))
@@ -126,8 +124,7 @@ report, icons = {}, []
 for ident in ids:
     hi, fill = composite(ident)
     icons.append((ident, hi))
-    floor = 0.0 if "icon_size" in stats[ident] else MIN_FILL     # a gun's size is its rule's, not a share of the frame
-    report[ident] = {"fill": round(fill, 3), "ok": floor <= fill <= MAX_FILL}
+    report[ident] = {"fill": round(fill, 3), "ok": fill >= MIN_FILL}
     if "--no-icons" not in argv:
         down(hi, 256).save(os.path.join(ICONS, ident + ".png"), optimize=True)
 tag = "_preview" if only or "--no-icons" in argv else ""
@@ -149,6 +146,6 @@ if listed != on_disk:
     sys.exit(f"ICON_IDS mismatch: only in icons.ts {sorted(set(listed) - set(on_disk))}, only in public/icons {sorted(set(on_disk) - set(listed))}")
 if not tag and listed != sorted(ids):
     sys.exit(f"ICON_IDS mismatch: only in icons.ts {sorted(set(listed) - set(ids))}, only rendered {sorted(set(ids) - set(listed))}")
-print(f"composited {len(ids)} icons; min fill {min(r['fill'] for r in report.values()):.2f}; outside the limits: {bad or 'none'}")
+print(f"composited {len(ids)} icons; min fill {min(r['fill'] for r in report.values()):.2f}; below {MIN_FILL}: {bad or 'none'}")
 if bad:
     sys.exit(1)

@@ -89,6 +89,25 @@ const hero = (p) =>
   await p.screenshot({ path: `${OUT}/tab_both_slots.png` });
   await p.close();
 }
+// ---- a backpack of mixed guns and loot: how the gun icons sit beside ordinary items, on every quality colour
+{
+  const p = await open("");
+  await p.evaluate(() => {
+    const ui = window.__ui,
+      G = window.__g.G;
+    G.pack.length = 0;
+    const mixed = ["pocket_change", "banana", "cash_flow", "long_ledger", "ammo_rifle~15", "coconut_cracker"];
+    mixed.push("honey_pot", "golden_parachute", "hostile_takeover", "bandage");
+    for (const id of mixed) G.pack.push(ui.own(id));
+    ui.hud.pack();
+  });
+  await p.keyboard.press("Tab");
+  await p.waitForSelector(".lv");
+  await p.waitForTimeout(500);
+  await p.mouse.move(960, 900);
+  await p.screenshot({ path: `${OUT}/pack_mixed.png`, clip: { x: 60, y: 90, width: 480, height: 500 } });
+  await p.close();
+}
 // ---- every gun in hand, close camera; a long gun also aimed (ADS) and mid-reload
 {
   const p = await open("dist=11&pitch=38", 1400, 900);

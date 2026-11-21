@@ -71,6 +71,12 @@ kbd {
   display: block;
   object-fit: contain;
 }
+/* a gun's icon is a full-bleed picture: the gun runs out of its square (icons v3, research/look/icons_v3/NOTES.md).
+   Outside an item cell it sits on its own small dark tile, so the cut reads as a frame and not as a missing piece. */
+.ico.gun {
+  border-radius: 16%;
+  background: rgba(8, 12, 16, 0.42);
+}
 @media (prefers-reduced-motion: reduce) {
   * {
     animation-duration: 0.01ms !important;
