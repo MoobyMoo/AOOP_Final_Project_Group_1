@@ -647,6 +647,16 @@ const focused = (p) =>
     JSON.stringify(reach),
   );
   await shot(p, "pad-bench");
+  // the keyboard on the same plate: the arrow keys move the same focus, with its ring
+  const k0 = await focused(p);
+  await p.keyboard.press("ArrowDown");
+  const k1 = await focused(p);
+  log(
+    !!k1 && k1.text !== k0?.text && k1.ring && /st6/.test(k1.in),
+    "the arrow keys move the focus too",
+    `${k0?.text} -> ${k1?.text}`,
+  );
+  await shot(p, "kb-bench");
   await tap(p, 1);
   log(await until(p, () => !document.querySelector("#ui > .panel"), null, 1000), "B closes the plate");
   // the Fence: his counter is his side panel; the d-pad reaches Sell, and everything on it

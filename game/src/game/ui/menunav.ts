@@ -22,10 +22,11 @@ export function registerPadClose(sel: string, close: () => void) {
   closers.push({ sel, close });
 }
 
-/** a screen with its own pad map (home/build-pad.ts, ui/creator-pad.ts): it has the pad while open() says so */
-const own: { open: () => boolean; pad: (n: PadNav) => void }[] = [];
-export function registerPadScreen(open: () => boolean, pad: (n: PadNav) => void) {
-  own.push({ open, pad });
+/** a screen with its own pad map (home/build-pad.ts, ui/creator-pad.ts): it has the pad while open() says so. keys:
+ *  the root the arrow keys move focus in (build mode leaves it out: there the arrows pan the camera) */
+const own: { open: () => boolean; pad: (n: PadNav) => void; keys?: string }[] = [];
+export function registerPadScreen(open: () => boolean, pad: (n: PadNav) => void, keys?: string) {
+  own.push({ open, pad, keys });
 }
 
 /** how much of a panel one d-pad press past its last button scrolls: most of a page, keeping a line for context */
@@ -134,4 +135,22 @@ function confirm(root: HTMLElement) {
 export function focusFirst(root: HTMLElement) {
   const list = focusables(root);
   (list.find((el) => el.matches(".pri")) ?? list[0])?.focus({ preventScroll: true });
+}
+const ARROWS: Record<string, Dir> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
+/** the keyboard on the same screens (UI v6 phase 3): the arrow keys move the focus as the d-pad does, Enter and Space
+ *  press the focused button (the browser's own), Esc closes (each screen's own). The loot screen and the pause screen
+ *  keep their own keys; a focused slider or text box keeps its arrows. Called once by main.ts at boot */
+export function initMenuKeys() {
+  addEventListener("keydown", (e) => {
+    const dir = ARROWS[e.key];
+    if (!dir || lootOpen() || mapOpen()) return;
+    const a = document.activeElement;
+    if (a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement) return;
+    const mine = own.find((o) => o.open());
+    const root = mine ? (mine.keys ? document.querySelector<HTMLElement>(mine.keys) : null) : screen()?.root;
+    if (!root) return;
+    e.preventDefault();
+    e.stopPropagation();
+    focusStep(root, dir);
+  });
 }

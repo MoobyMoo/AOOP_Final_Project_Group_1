@@ -51,5 +51,5 @@ function creatorPad(n: PadNav) {
 }
 /** hand the creator the pad. Called once by main.ts at boot, in its fixed order */
 export function initCreatorPad() {
-  registerPadScreen(() => G.scene === "creator" && creatorOpen(), creatorPad);
+  registerPadScreen(() => G.scene === "creator" && creatorOpen(), creatorPad, ".creator");
 }
