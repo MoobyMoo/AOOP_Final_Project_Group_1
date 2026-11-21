@@ -34,7 +34,7 @@ import { GorillaRig } from "./rig-gorilla";
 import { Q, UP, XA, ZA, wrap } from "./rig-math";
 import { MonkeyWear } from "./rig-wear";
 import { MonkeyGait } from "./rig-gait";
-import { HeadSteady, LongGunHold } from "./rig-hold";
+import { HeadSteady, LONG_HOLD, LongGunHold } from "./rig-hold";
 import { RIG_TUNE } from "./rig-tune";
 
 /** actions the rigs can play beyond the contract's RigAction (report: contracts.ts lacks these) */
@@ -274,8 +274,11 @@ class MonkeyRig extends CharRig {
     }
     this.steady.step(this.full.weight, dt, snap);
     this.longK = snap ? (long ? 1 : 0) : this.longK + ((long ? 1 : 0) - this.longK) * (1 - Math.exp(-dt * 14));
-    if (this.longK > 0.002 && s.hold)
-      this.hold.apply(s, this.aimYaw, act === "reload" ? clamp(s.actionT, 0, 1) : -1, this.longK * free);
+    if (this.longK > 0.002 && s.hold) {
+      const keep = Math.max(free, dashing ? LONG_HOLD.dashKeep : 0);
+      this.hold.apply(s, this.aimYaw, act === "reload" ? clamp(s.actionT, 0, 1) : -1, this.longK * keep);
+    }
+    if (s.armed === "pistol" && !long) this.hold.pistol(this.aimYaw, this.aimK * free);
     // recoil: fast out, slower recover (Duckov: back 20/s, recover 8/s); moves the gun socket, a little of it reaches
     // the chest
     const hr = this.sockets.handR,
