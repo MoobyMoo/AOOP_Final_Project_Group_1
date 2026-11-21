@@ -22,12 +22,14 @@ import { itemType } from "../loot/instances";
 import { quantity } from "../loot/stacks";
 import { sfx } from "../core/audio";
 import { sting } from "../core/music";
-import { glyphs } from "../core/bindings";
+import { bindsTo, glyphs } from "../core/bindings";
+import { QUICK_ACTIONS } from "../core/bindings-data";
 import type { PadNav } from "../core/input";
 import { iconHtml } from "./itemicon";
 import { type Dir } from "./spatialnav";
 import { L, entries, home, itemAt, key, parse, popped, same, type LootTarget, type Src } from "./loot-state";
 import {
+  bindQuick,
   canDrop,
   drop,
   parseDst,
@@ -350,6 +352,13 @@ function onKey(e: KeyboardEvent) {
   if (e.key === "Enter" && at) {
     e.preventDefault();
     return primary(at);
+  }
+  // a quick-slot key (3-8) over a heal puts it on that slot (UI v6 phase 3; the HUD's own use waits while open)
+  const slot = QUICK_ACTIONS.findIndex((id) => bindsTo(e.code, id)),
+    over = L.hover ?? L.sel;
+  if (slot >= 0 && over && !e.repeat && !home()) {
+    e.stopPropagation();
+    return bindQuick(over, slot);
   }
 }
 /** for tests: what the screen shows, by panel; `them` lists item types (instances carry "@id") */

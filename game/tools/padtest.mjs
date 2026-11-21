@@ -689,6 +689,58 @@ const focused = (p) =>
   await p.close();
 }
 
+// ============================================================== phase 3: a heal onto a quick slot from the Tab screen
+{
+  const { p, errs } = await page("raid&dev&fresh&notutorial&peace&nofauna");
+  await G(p, () => {
+    window.__ui.give("bandage");
+    window.__ui.give("smoothie");
+  });
+  await p.waitForTimeout(300);
+  const slotOf = (id) =>
+    G(p, (id) => [...document.querySelectorAll(".h3-q")].findIndex((q) => q.title && q.title.includes(id)), id);
+  await tap(p, 8); // View: the Tab screen
+  await until(p, () => !!document.querySelector(".lv .lv-hot"));
+  const i = await G(p, () => window.__G.pack.findIndex((x) => x.startsWith("smoothie")));
+  log(await padTo(p, `.lv [data-src="pack:${i}"]`), "the d-pad reaches the smoothie in the pack");
+  await tap(p, 2); // X: pick it up
+  log(
+    await until(p, () => document.querySelectorAll(".lv-hot .c6.drop-ok").length === 6),
+    "X picks it up: all six quick slots show they take it",
+  );
+  log(await padTo(p, '.lv-hot [data-drop="hot:3"]'), "the d-pad reaches quick slot 6");
+  await tap(p, 0);
+  log(
+    await until(p, () =>
+      /Smoothie/.test(document.querySelector('.lv-hot [data-drop="hot:3"]')?.getAttribute("aria-label") ?? ""),
+    ),
+    "A puts it on slot 6",
+    await G(p, () => document.querySelector('.lv-hot [data-drop="hot:3"]')?.getAttribute("aria-label")),
+  );
+  await shot(p, "pad-hotbar-bind");
+  // the keyboard: a quick-slot key over the bandage puts it on that slot
+  const j = await G(p, () => window.__G.pack.findIndex((x) => x.startsWith("bandage")));
+  const bb = await p.locator(`.lv [data-src="pack:${j}"]`).boundingBox();
+  await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2);
+  await p.waitForTimeout(200);
+  await p.keyboard.press("Digit8");
+  log(
+    await until(p, () =>
+      /Bandage/i.test(document.querySelector('.lv-hot [data-drop="hot:5"]')?.getAttribute("aria-label") ?? ""),
+    ),
+    "the keyboard: 8 over the bandage puts it on slot 8",
+  );
+  await tap(p, 1);
+  await until(p, () => !document.querySelector(".lv"));
+  log(
+    await until(p, () => /Smoothie/.test(document.querySelectorAll(".h3-q")[3]?.title ?? ""), null, 2000),
+    "the HUD's slot 6 shows the smoothie",
+    String(await slotOf("Smoothie")),
+  );
+  log(!errs.length, "no console errors (quick slots with the pad)", errs.join(" | "));
+  await p.close();
+}
+
 // ============================================================== phase 3: the creator from the mirror, pad only
 /** walk the focus to the control matching sel with real d-pad presses, toward it each time (it must be reachable) */
 async function padTo(p, sel, max = 30) {

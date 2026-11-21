@@ -15,6 +15,7 @@ import { carryLimit, condition } from "./equipui";
 import { iconHtml } from "./itemicon";
 import { cap, padButton } from "./glyphs";
 import { quickItem } from "./hudbar";
+import { HEALS } from "../combat/weapons";
 import { QUICK_ACTIONS } from "../core/bindings-data";
 import { L, entries, esc, gear, home, isKingpin, key, popped, stackOf } from "./loot-state";
 import type { WearSlot } from "../contracts";
@@ -177,23 +178,32 @@ const RING =
 function unknownHtml(scan: boolean) {
   return `<div class="c6 unk${scan ? " scan" : ""}">${scan ? RING : ""}</div>`;
 }
-/** the hotbar: quick slots 3-8 as the HUD binds them (display only: they bind themselves, ui/hudbar.ts) */
+/** the hotbar: quick slots 3-8 as the HUD binds them (ui/hudbar.ts). Each slot takes a heal dropped on it: a drag,
+ *  the pad's Move, or a quick-slot key over the item (UI v6 phase 3) */
 export function hotbarHtml() {
   const me = localPlayer();
+  // a heal picked up with the pad's Move: every slot shows it takes it
+  const takes = L.moving?.z === "pack" && !!HEALS[itemType(me.pack[L.moving.i] ?? "")];
   const cells = QUICK_ACTIONS.map((id, k) => {
     const item = quickItem(k),
       n = item ? countItems(me.pack, item) : 0;
     const body = item
       ? `${iconHtml(item, 50)}<span class="ct num">${n}</span><span class="band">` + `${esc(shortName(item))}</span>`
       : "";
-    return `<div class="hb"><div class="c6 hot${item && !n ? " none" : ""}">${body}</div>${cap(id)}</div>`;
+    const tag = item ? esc(itemDef(item).name) : `Quick slot ${k + 3}`;
+    return (
+      `<div class="hb"><div class="c6 hot${item && !n ? " none" : ""}${takes ? " drop-ok" : ""}" data-drop="hot:${k}"` +
+      ` tabindex="-1"` +
+      ` aria-label="${tag}">${body}</div>${cap(id)}</div>`
+    );
   }).join("");
   return `<div class="lv-hot v6-panel">${cells}</div>`;
 }
 export const hotbarKey = () => {
   const me = localPlayer();
-  return QUICK_ACTIONS.map((_, k) => {
+  const slots = QUICK_ACTIONS.map((_, k) => {
     const item = quickItem(k);
     return item ? `${item}:${countItems(me.pack, item)}` : "";
   }).join(",");
+  return `${slots}|${L.moving ? key(L.moving) : ""}`;
 };
