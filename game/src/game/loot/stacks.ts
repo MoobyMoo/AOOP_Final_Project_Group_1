@@ -1,25 +1,64 @@
 import { instanceBody, instanceId, itemType, own, stackCount } from "./instances";
 import { AMMO_STACKS, ITEM_STACK_LIMITS } from "./stack-data";
 
+const MAX_CACHE = 8192;
+const unitIdsCache = new Map<string, readonly string[]>();
+const unitKeysCache = new Map<string, readonly string[]>();
+
 export const quantity = (inst: string): number => {
   return stackCount(inst, AMMO_STACKS[itemType(inst)]?.pickup ?? 1);
 };
-export function unitIds(inst: string): string[] {
+/** strip trailing `-u<digits>` provenance suffix without RegExp allocation */
+export function unitSource(unit: string): string {
+  const idx = unit.lastIndexOf("-u");
+  if (idx < 0 || idx + 2 >= unit.length) return unit;
+  for (let i = idx + 2; i < unit.length; i++) {
+    const code = unit.charCodeAt(i);
+    if (code < 48 || code > 57) return unit;
+  }
+  return unit.slice(0, idx);
+}
+export function unitIds(inst: string): readonly string[] {
+  const cached = unitIdsCache.get(inst);
+  if (cached) return cached;
   const identity = instanceId(inst);
   if (!identity) throw new Error(`Unowned stack: ${inst}`);
   const count = quantity(inst);
-  const units = identity.startsWith("units__")
-    ? identity.slice(7).split("__")
-    : Array.from({ length: count }, (_, index) => `${identity}-u${index}`);
-  if (units.length !== count || new Set(units).size !== count) throw new Error(`Invalid stack provenance: ${inst}`);
+  let units: string[];
+  if (identity.startsWith("units__")) {
+    units = identity.slice(7).split("__");
+    if (units.length !== count || (count > 1 && new Set(units).size !== count))
+      throw new Error(`Invalid stack provenance: ${inst}`);
+  } else if (count === 1) {
+    units = [`${identity}-u0`];
+  } else {
+    units = Array.from({ length: count }, (_, index) => `${identity}-u${index}`);
+    if (units.length !== count) throw new Error(`Invalid stack provenance: ${inst}`);
+  }
+  if (unitIdsCache.size >= MAX_CACHE) unitIdsCache.clear();
+  unitIdsCache.set(inst, units);
   return units;
 }
-export const unitKeys = (items: readonly string[]): string[] =>
-  items.flatMap((inst) => {
-    const type = itemType(inst);
-    return unitIds(inst).map((unit) => `${type}:${unit}`);
-  });
-export function fromUnits(inst: string, units: string[]): string {
+export function unitKeysOf(inst: string): readonly string[] {
+  const cached = unitKeysCache.get(inst);
+  if (cached) return cached;
+  const type = itemType(inst),
+    units = unitIds(inst),
+    keys = new Array<string>(units.length);
+  for (let i = 0; i < units.length; i++) keys[i] = `${type}:${units[i]}`;
+  if (unitKeysCache.size >= MAX_CACHE) unitKeysCache.clear();
+  unitKeysCache.set(inst, keys);
+  return keys;
+}
+export function unitKeys(items: readonly string[]): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < items.length; i++) {
+    const keys = unitKeysOf(items[i]);
+    for (let j = 0; j < keys.length; j++) out.push(keys[j]);
+  }
+  return out;
+}
+export function fromUnits(inst: string, units: readonly string[]): string {
   if (!units.length) throw new Error("Empty stack");
   return `${instanceBody(inst).replace(/~[0-9]+$/, "")}~${units.length}@units__${units.join("__")}`;
 }

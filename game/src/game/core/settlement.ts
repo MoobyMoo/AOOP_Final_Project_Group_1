@@ -5,7 +5,7 @@ import { itemDef } from "../loot/items";
 import { tierAtLeast } from "../loot/tiers";
 import { ATT_SLOTS, attachmentDef, isAttachment } from "../loot/attachments";
 import { gunOf } from "../combat/guns";
-import { CALIBER_IDS, isCaliber, noRounds, type Rounds } from "../combat/calibers";
+import { CALIBER_IDS, noRounds } from "../combat/calibers";
 import { EXIT_DEFS, exitCondition, exitCosts, type ExitId } from "../world/extraction";
 import { stashCapacity, stashUsed } from "../home/facilities";
 import { homeItems, qs, questOf, questStatus, type QuestPayout } from "./quests";
@@ -13,8 +13,19 @@ import { credit } from "./wallet";
 import { judgeWager, rideWager } from "./gamble";
 import { runLines, trayItems } from "../home/factory";
 import { refreshMarket } from "../loot/market";
-import { mergeStacks, insertStack, unitKeys, unitIds, fromUnits, takeUnits, quantity } from "../loot/stacks";
+import { mergeStacks, insertStack, unitKeys, unitIds, takeUnits } from "../loot/stacks";
 import { activeParticipation, isSettlementKey, sameParticipation, settlementKeyOf } from "./participation";
+import {
+  addRounds,
+  asRounds,
+  carryRaidLedger,
+  itemRounds,
+  reconcileRaidCheckpoint,
+  seedRaidLedger,
+  subRounds,
+  validRounds,
+} from "./raid-ledger";
+export { asRounds };
 
 /** ammo = every round held per caliber (loose reserve + loaded in both guns); rounds / spentRounds = the per-caliber
  *  ledger (Duckov caliber matching: a .45 found never becomes a rifle round) */
@@ -63,6 +74,7 @@ export function identifySave(save: SaveV1): SaveV1 {
   if (next.delivery) next.delivery = mergeStacks(next.delivery.map(own));
   if (next.satchel) next.satchel.items = mergeStacks(next.satchel.items.map(own));
   for (const line of Object.values(next.econ?.lines ?? {})) line.tray = mergeStacks(line.tray.map(own));
+  carryRaidLedger(save.activeRaid, next.activeRaid);
   return next;
 }
 /** what goes to the locker (gear, attachments and guns) rather than the reserved shelf */
@@ -77,15 +89,19 @@ export function claimDelivery(save: SaveV1) {
     else save.delivery![index] = rest;
   }
 }
-export function validateOwnership(save: SaveV1) {
+export function validateOwnership(save: SaveV1, precomputedOwned?: readonly string[]) {
   const seen = new Set<string>();
   const fixed = new Set(Object.values(save.boundWeapons ?? {}));
   for (const [slot, inst] of Object.entries(save.boundWeapons ?? {}))
     if (itemType(inst) !== slot) throw new Error(`Invalid bound weapon: ${slot}`);
-  for (const inst of ownedItems(save)) {
+  const owned = precomputedOwned ?? ownedItems(save);
+  for (let i = 0; i < owned.length; i++) {
+    const inst = owned[i];
     if (!instanceId(inst) || (itemDef(inst).icon === "❔" && !fixed.has(inst)))
       throw new Error(`Invalid item ownership: ${inst}`);
-    for (const identity of unitIds(inst)) {
+    const units = unitIds(inst);
+    for (let j = 0; j < units.length; j++) {
+      const identity = units[j];
       if (seen.has(identity)) throw new Error(`Invalid item ownership: ${inst}`);
       seen.add(identity);
     }
@@ -118,8 +134,11 @@ export function validateOwnership(save: SaveV1) {
   )
     throw new Error("Invalid raid checkpoint");
   if (active)
-    for (const inst of active.consumed) {
-      for (const identity of unitIds(inst)) {
+    for (let i = 0; i < active.consumed.length; i++) {
+      const inst = active.consumed[i],
+        units = unitIds(inst);
+      for (let j = 0; j < units.length; j++) {
+        const identity = units[j];
         if (seen.has(identity)) throw new Error(`Consumed item still owned or consumed twice: ${inst}`);
         seen.add(identity);
       }
@@ -152,42 +171,16 @@ export function beginRaid(
     origin: [],
     introduced: [],
   };
-  next.activeRaid.origin = ownedItems(next);
-  next.activeRaid.rounds = addRounds(save.ammo, itemRounds(ownedItems(next)));
+  const owned = ownedItems(next),
+    ownedRounds = itemRounds(owned);
+  next.activeRaid.origin = owned;
+  next.activeRaid.rounds = addRounds(save.ammo, ownedRounds);
   next.activeRaid.spentRounds = noRounds();
   rideWager(next, id); // Sal's wager: the stake leaves the wallet as the pod launches (core/gamble.ts)
-  validateOwnership(next);
+  validateOwnership(next, owned);
+  seedRaidLedger(next.activeRaid, ownedRounds);
   return next;
 }
-const validRounds = (r: unknown): r is Rounds =>
-  !!r &&
-  typeof r === "object" &&
-  CALIBER_IDS.every(
-    (c) => (r as Rounds)[c] === undefined || (Number.isSafeInteger((r as Rounds)[c]) && (r as Rounds)[c] >= 0),
-  );
-/** rounds inside ammo item stacks, per caliber (each ammo item type is its caliber) */
-function itemRounds(items: string[]): Rounds {
-  const out = noRounds();
-  for (const inst of items) {
-    const def = itemDef(inst),
-      type = itemType(inst);
-    if (def.kind === "ammo" && isCaliber(type)) out[type] += def.stack ?? 8;
-  }
-  return out;
-}
-const addRounds = (...list: Rounds[]): Rounds => {
-  const out = noRounds();
-  for (const r of list) for (const c of CALIBER_IDS) out[c] += r[c] ?? 0;
-  return out;
-};
-const subRounds = (a: Rounds, b: Rounds): Rounds => {
-  const out = noRounds();
-  for (const c of CALIBER_IDS) out[c] = (a[c] ?? 0) - (b[c] ?? 0);
-  return out;
-};
-/** an old save's single .45 count as a per-caliber ledger */
-export const asRounds = (v: unknown): Rounds =>
-  typeof v === "number" ? { ...noRounds(), ammo45: v } : validRounds(v) ? { ...noRounds(), ...v } : noRounds();
 export function checkpointRaid(
   save: SaveV1,
   checkpoint: Omit<RaidCheckpoint, "id" | "origin" | "introduced" | "rounds" | "spentRounds">,
@@ -195,32 +188,9 @@ export function checkpointRaid(
   if (!save.activeRaid) return save;
   const next = structuredClone(save);
   next.activeRaid = { ...save.activeRaid, ...structuredClone(checkpoint) };
-  const previous = [...save.activeRaid.origin, ...save.activeRaid.introduced];
-  const previousIds = new Set(unitKeys(previous));
-  const previousSources = new Set(previous.flatMap(unitIds).map((unit) => unit.replace(/-u[0-9]+$/, "")));
-  const present = [...ownedItems(next), ...checkpoint.consumed];
-  const presentIds = new Set(unitKeys(present));
-  for (const identity of previousIds)
-    if (!presentIds.has(identity)) throw new Error(`Item disappeared during raid: ${identity}`);
-  const introduced = present.flatMap((inst) => {
-    const units = unitIds(inst).filter((unit) => !previousIds.has(`${itemType(inst)}:${unit}`));
-    if (units.some((unit) => previousSources.has(unit.replace(/-u[0-9]+$/, ""))))
-      throw new Error(`Stack quantity appeared without a source: ${inst}`);
-    return units.length ? [units.length === quantity(inst) ? inst : fromUnits(inst, units)] : [];
-  });
-  next.activeRaid.introduced = [...save.activeRaid.introduced, ...introduced];
-  const rounds = addRounds(checkpoint.ammo, itemRounds(ownedItems(next)));
-  const spent = subRounds(
-    addRounds(
-      asRounds(save.activeRaid.rounds ?? addRounds(asRounds(save.activeRaid.ammo), itemRounds(ownedItems(save)))),
-      itemRounds(introduced),
-    ),
-    rounds,
-  );
-  for (const c of CALIBER_IDS) if (spent[c] < 0) throw new Error(`Ammunition appeared without a source: ${c}`);
-  next.activeRaid.rounds = rounds;
-  next.activeRaid.spentRounds = addRounds(asRounds(save.activeRaid.spentRounds), spent);
-  validateOwnership(next);
+  const owned = ownedItems(next);
+  reconcileRaidCheckpoint(save.activeRaid, next.activeRaid, owned, checkpoint.consumed, () => ownedItems(save));
+  validateOwnership(next, owned);
   return next;
 }
 export function settleRaid(save: SaveV1, reason: string, pouchSlots: number, bonusRate = 0): SaveV1 {
