@@ -4,7 +4,17 @@
 // Host, sends the link; the friend opens it, lands in their own vault and boards when the host launches.
 import { G } from "../core/state";
 import { sfx } from "../core/audio";
-import { coop, coopDebug, hostCoop, inviteLink, joinCoop, leaveCoop, onCoopChange, setCoopState } from "./coop";
+import {
+  bindFollowLaunch,
+  coop,
+  coopDebug,
+  hostCoop,
+  inviteLink,
+  joinCoop,
+  leaveCoop,
+  onCoopChange,
+  setCoopState,
+} from "./coop";
 import { partner } from "./avatar";
 
 /** the strip's HTML for the current crew state */
@@ -115,8 +125,9 @@ export function joinFromLink() {
   const code = new URLSearchParams(location.search).get("join");
   if (code) void joinCoop(code);
 }
-/** main.ts, at boot: the strip and pill follow the crew */
-export function initCoop() {
+/** main.ts, at boot: wire the vault launcher, and the strip and pill follow the crew */
+export function initCoop(onFollowLaunch: (id: string) => boolean) {
+  bindFollowLaunch(onFollowLaunch);
   onCoopChange(() => {
     updateStrip();
     updatePill();

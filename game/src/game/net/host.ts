@@ -34,7 +34,8 @@ import {
   type WireCommand,
   type WireEnemy,
 } from "./protocol";
-import { SHOOTER, readNumbers, readShot, writeHit, writeHurt, writeShot } from "./events";
+import { SHOOTER, readNumbers, readShot, writeHit, writeHurt } from "./events";
+import { packFiredShot } from "./shot-wire";
 import { addAvatar, mountGunIndex, removeAvatar, type PartnerInfo } from "./avatar";
 import type { Transport } from "./transport";
 
@@ -102,20 +103,16 @@ const hostNet: RaidNet = {
     shotHooks.fired = (shooter, gun, aim, dmg) => {
       if (shooter.player && !shooter.player.local) return; // the guest drew its own
       send(
-        writeShot(w, {
-          shooter: shooter.player ? SHOOTER.host : SHOOTER.enemy,
-          enemyId: shooter.owner?.id ?? 0xffff,
-          gun: gunIndex(gun.id),
-          x: shooter.from.x,
-          y: shooter.from.y,
-          z: shooter.from.z,
+        packFiredShot(
+          w,
+          shooter,
+          gun,
+          aim,
           dmg,
-          speed: gun.bulletSpeed,
-          range: gun.range,
-          crit: !!aim.crit,
-          head: 0xffff,
-          yaws: [...aim.yaws],
-        }),
+          shooter.player ? SHOOTER.host : SHOOTER.enemy,
+          shooter.owner?.id ?? 0xffff,
+          0xffff,
+        ),
       );
     };
     bulletHooks.hitEnemy = (hero, e, n, crit, kill, armoured, at) =>

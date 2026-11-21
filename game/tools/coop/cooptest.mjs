@@ -10,6 +10,7 @@
 import { chromium } from "playwright-core";
 import { createSignal } from "../net/signal-core.mjs";
 import { startCast } from "../screencast.mjs";
+import { createChecks } from "../test-helpers.mjs";
 import { newPlayer, openExpress, until } from "./vault.mjs";
 
 const BASE = process.env.BASE ?? "http://bv.localhost";
@@ -29,11 +30,8 @@ const browser = await chromium.launch({
   args: ["--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist", "--disable-features=WebRtcHideLocalIpsWithMdns"],
 });
 const signal = createSignal();
-let failed = 0;
-const log = (ok, name, note = "") => {
-  if (!ok) failed++;
-  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${note ? "  " + note : ""}`);
-};
+const checks = createChecks();
+const { log } = checks;
 async function page(name) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   await ctx.route(`${BASE}/signal/**`, async (route) => {
@@ -427,5 +425,5 @@ try {
   await guest.context().close();
   await browser.close();
 }
-console.log(`\ncooptest: ${failed ? `${failed} FAILED` : "all passed"}`);
-process.exitCode = failed ? 1 : 0;
+console.log(`\ncooptest: ${checks.failed ? `${checks.failed} FAILED` : "all passed"}`);
+process.exitCode = checks.failed ? 1 : 0;

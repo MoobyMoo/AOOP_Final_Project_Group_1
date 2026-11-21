@@ -1,5 +1,7 @@
 // The vault side of the co-op test (tools/coop/cooptest.mjs): a fresh player in the vault, and the walk to the
 // Banana Express. BASE and the ?netsim flag come from the caller.
+import { enterFreshVault } from "../test-helpers.mjs";
+
 export const until = async (p, fn, arg, ms = 10000) => {
   const t = Date.now();
   while (Date.now() - t < ms) {
@@ -10,15 +12,7 @@ export const until = async (p, fn, arg, ms = 10000) => {
 };
 
 export async function newPlayer(p, base, extra, url = `${base}/game.html?dev&notutorial${extra}`) {
-  await p.goto(`${base}/game.html?dev&fresh`);
-  await p.waitForFunction(() => window.__G?.save, null, { timeout: 120000 });
-  await p.evaluate(() => {
-    const s = window.__G.save;
-    s.quests.intro = true;
-    localStorage.setItem("bv_g1", JSON.stringify({ ...s, lookDone: true }));
-  });
-  await p.goto(url);
-  await p.waitForFunction(() => window.__G?.scene === "bunker" && window.__g?.home, null, { timeout: 120000 });
+  await enterFreshVault(p, base, url);
   await until(p, () => window.__g.home.arriving(), null, 6000); // Sal's arrival plays on a save past the tutorial
   await until(p, () => !window.__g.home.arriving(), null, 25000);
   await p.waitForTimeout(600);

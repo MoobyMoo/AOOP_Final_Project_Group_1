@@ -28,7 +28,8 @@ import {
   type Snapshot,
   type WireCommand,
 } from "./protocol";
-import { SHOOTER, readHit, readHurt, writeNumbers, writeShot } from "./events";
+import { SHOOTER, readHit, readHurt, writeNumbers } from "./events";
+import { packFiredShot } from "./shot-wire";
 import { addAvatar, removeAvatar, type PartnerInfo } from "./avatar";
 import {
   matchRoster,
@@ -136,22 +137,7 @@ const guestNet: RaidNet = {
     shotHooks.ghost = true;
     shotHooks.fired = (shooter, gun, aim, dmg) => {
       if (!shooter.player?.local) return;
-      send(
-        writeShot(w, {
-          shooter: SHOOTER.guest,
-          enemyId: 0xffff,
-          gun: gunIndex(gun.id),
-          x: shooter.from.x,
-          y: shooter.from.y,
-          z: shooter.from.z,
-          dmg,
-          speed: gun.bulletSpeed,
-          range: gun.range,
-          crit: !!aim.crit,
-          head: aim.head?.id ?? 0xffff,
-          yaws: [...aim.yaws],
-        }),
-      );
+      send(packFiredShot(w, shooter, gun, aim, dmg, SHOOTER.guest, 0xffff, aim.head?.id ?? 0xffff));
     };
     shotHooks.swung = (hero) => send(writeNumbers(w, MSG.MELEE, [hero.aimYaw]));
     wrapCommands(localPlayer());

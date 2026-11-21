@@ -3,7 +3,6 @@
 // (net/host.ts); the guest launches when its host does and plays the host's raid (net/guest.ts).
 import { G } from "../core/state";
 import { hud } from "../ui/hudport";
-import { followLaunch } from "../home/vault-launch";
 import { connectTrace, hostGame, joinGame, validCode } from "./connect";
 import { MSG, decodeJson, encodeJson } from "./protocol";
 import { hostConnected, hostDisconnected, hostMessage, hostStats } from "./host";
@@ -22,6 +21,11 @@ export const coop = {
 };
 let link: Transport | null = null;
 let abort: AbortController | null = null;
+let launchFollow: (id: string) => boolean = () => false;
+/** main.ts wires the vault's pod launcher at boot (CODE_STANDARDS 5) so net/ does not import home/ */
+export function bindFollowLaunch(fn: (id: string) => boolean) {
+  launchFollow = fn;
+}
 const listeners = new Set<() => void>();
 /** the crew strip and pill redraw on every change (net/coop-ui.ts) */
 export const onCoopChange = (fn: () => void) => listeners.add(fn);
@@ -119,7 +123,7 @@ function message(t: Transport, bytes: Uint8Array) {
 function followHost(t: Transport, start: RaidStart) {
   if (G.scene === "bunker") {
     guestRaid(start);
-    if (followLaunch(start.dest)) return;
+    if (launchFollow(start.dest)) return;
   }
   hud.toast("Your host launched without you: wait at the Banana Express for their next run");
   t.send("reliable", encodeJson(MSG.LEFT, { guest: true }));

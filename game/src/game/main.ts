@@ -73,6 +73,7 @@ import { initBaseBuild } from "./home/basebuild";
 import { initBuildPad } from "./home/build-pad";
 import { initCreatorPad } from "./ui/creator-pad";
 import { initCoop, joinFromLink } from "./net/coop-ui";
+import { followLaunch } from "./home/vault-launch";
 import { installGameHandle } from "./dev/game-handle"; // last, so every module main.ts imports itself keeps its load slot
 
 const QS = new URLSearchParams(location.search);
@@ -103,7 +104,7 @@ initCreatorPad();
 initMenuKeys();
 initBunkerKeys();
 initTick();
-initCoop(); // Host and Join (net/coop-ui.ts)
+initCoop(followLaunch); // Host and Join (net/coop-ui.ts)
 G.stage = new Stage(document.getElementById("game") as HTMLCanvasElement);
 // first launch only: a GPU-name check and a short fill test pick the graphics preset (render/gfxdetect.ts)
 autoDetect(G.stage.renderer);

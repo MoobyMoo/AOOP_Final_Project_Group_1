@@ -10,6 +10,7 @@
 //   unlock   E at the pod: the plantation card is open now; pick it, Launch: the fare is paid once, you land inland
 // node tools/questtest.mjs [--shots DIR] [--headed]   BASE=http://127.0.0.1:5358 (never 5318 or 5340). Exit 1 on failure.
 import { chromium } from "playwright-core";
+import { enterFreshVault } from "./test-helpers.mjs";
 const BASE = process.env.BASE ?? "http://127.0.0.1:5358";
 if (["5318", "5340"].includes(new URL(BASE).port)) throw new Error("that port belongs to another server");
 const SHOTS = process.argv.includes("--shots") ? process.argv[process.argv.indexOf("--shots") + 1] : null;
@@ -53,16 +54,8 @@ const standBy = async (x, z) => {
 };
 
 // ---- a new player (look done, arrival seen), straight into the vault
-await p.goto(`${BASE}/game.html?dev&fresh`);
-await p.waitForFunction(() => window.__G?.save, null, { timeout: 120000 });
-await G(() => {
-  const s = window.__G.save;
-  s.quests.intro = true;
-  localStorage.setItem("bv_g1", JSON.stringify({ ...s, lookDone: true }));
-});
 // Barney's chain skipped: Sal moves in (research/look/vault/PROGRESSION.md)
-await p.goto(`${BASE}/game.html?dev&notutorial`);
-await p.waitForFunction(() => window.__G?.scene === "bunker" && window.__g?.home, null, { timeout: 120000 });
+await enterFreshVault(p, BASE);
 log(await until(() => window.__g.home.arriving(), null, 6000), "skipping Barney's chain: Sal's arrival scene plays");
 log(await until(() => !window.__g.home.arriving(), null, 20000), "and ends");
 await p.waitForTimeout(600);
