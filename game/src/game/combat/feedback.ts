@@ -96,6 +96,10 @@ function build() {
   mark.innerHTML = "<i></i><i></i><i></i><i></i><b></b><u></u>";
   document.body.appendChild(mark);
 }
+/** pre-create the stylesheet and pooled nodes behind the raid curtain so the first hit never invalidates page CSS */
+export function warmFeedback() {
+  build();
+}
 
 /** a damage number at a hit point (world); crit numbers are 1.2x and gold on a starburst */
 export function damageNumber(n: number, at: THREE.Vector3, crit: boolean) {

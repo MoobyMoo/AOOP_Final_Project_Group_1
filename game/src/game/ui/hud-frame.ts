@@ -21,12 +21,30 @@ import { shortName } from "../loot/shortnames";
 import { drawReload } from "./hudbar";
 import { updateLoot } from "./lootview";
 import { localPlayer } from "../core/players";
-import { hs, root, toScreen } from "./hud-state";
+import { hs, nextHudFrame, root, toScreen } from "./hud-state";
 import { combatLive, hudToast, notify, screenUp, show } from "./hud-notes";
 import { hudAmmo, hudHealth, hudLoad, hudPack } from "./hud-vitals";
 
 /** the enemy health-bar anchor scratch */
 const ehpAt = new THREE.Vector3();
+type EhpSlot = { i: HTMLElement; b: HTMLElement; x: number; y: number; w: number; on: boolean };
+type HeardSlot = { el: HTMLElement; x: number; y: number; on: boolean };
+type ArrowSlot = { el: HTMLElement; x: number; y: number; ang: string; hot: boolean; on: boolean };
+const ehpPool: EhpSlot[] = [];
+const heardPool: HeardSlot[] = [];
+const arrowPool: ArrowSlot[] = [];
+let rlCircles: SVGCircleElement[] = [];
+let actBarFill: HTMLElement | null = null;
+let actLabelEl: HTMLElement | null = null;
+/** clear cached DOM pools whenever hudBuild() recreates the raid HUD root */
+export function resetHudFrame() {
+  ehpPool.length = 0;
+  heardPool.length = 0;
+  arrowPool.length = 0;
+  rlCircles = [];
+  actBarFill = null;
+  actLabelEl = null;
+}
 /** how long held radio waits for a lull before it is dropped from the screen (ms; the radio log keeps it) */
 const RADIO_HOLD = 30000;
 /** the timed action in progress, for the ring and the bar: a reload, a heal, putting gear on, the 0.15 s draw */
@@ -69,6 +87,7 @@ const WP_ICON =
 export function hudUpdate(dt: number) {
   const you = localPlayer();
   if (!hs.E.cross) return;
+  nextHudFrame();
   updateSurvivalHud(hs.E.survival, G.save.survival, prefs.survivalNumbers !== false);
   updateLoot(dt);
   // follow-character pieces: projected each frame, written in reference px
@@ -146,7 +165,11 @@ export function hudUpdate(dt: number) {
   } // a fight started: the big banner steps aside
   if (hs.promptT <= 0 && hs.E.prompt.classList.contains("on")) hs.E.prompt.classList.remove("on");
   const a = toScreen(you.aimPoint);
-  hs.E.cross.style.transform = `translate(${a.x.toFixed(1)}px,${a.y.toFixed(1)}px)`;
+  const crossTf = `translate(${a.x.toFixed(1)}px,${a.y.toFixed(1)}px)`;
+  if (crossTf !== hs.lastCrossPos) {
+    hs.lastCrossPos = crossTf;
+    hs.E.cross.style.transform = crossTf;
+  }
   {
     // the action ring and bar (POLISH_FINDINGS 12: progress = current / total, alpha approaching shown or hidden at 8
     // per second; frames/reload: the ring at the cursor and the bar over the hotbar together, X cancels)
@@ -157,7 +180,8 @@ export function hudUpdate(dt: number) {
       hs.actK = act.k;
       if (act.label !== hs.actLabel) {
         hs.actLabel = act.label;
-        (hs.E.act.querySelector(".l") as HTMLElement).textContent = act.label;
+        actLabelEl ??= hs.E.act.querySelector(".l") as HTMLElement;
+        actLabelEl.textContent = act.label;
       }
       hs.E.act.classList.toggle("nocancel", !act.cancel);
       hs.E.act.classList.toggle("ringonly", !!act.ringOnly);
@@ -165,14 +189,19 @@ export function hudUpdate(dt: number) {
     const on = hs.actA > 0.001,
       k = Math.max(0, Math.min(1, hs.actK));
     if (on) {
-      hs.E.rl.style.display = "block";
-      hs.E.rl.style.opacity = hs.actA.toFixed(3);
-      hs.E.rl.style.transform = `translate(${a.x.toFixed(1)}px,${a.y.toFixed(1)}px)`;
-      for (const c of hs.E.rl.querySelectorAll<SVGCircleElement>(".fg"))
-        c.style.strokeDashoffset = String(100 * (1 - k));
-      hs.E.act.style.display = "block";
-      hs.E.act.style.opacity = hs.actA.toFixed(3);
-      (hs.E.act.querySelector(".bar i") as HTMLElement).style.width = `${(k * 100).toFixed(1)}%`;
+      if (hs.E.rl.style.display !== "block") {
+        hs.E.rl.style.display = "block";
+        hs.E.act.style.display = "block";
+      }
+      const op = hs.actA.toFixed(3);
+      hs.E.rl.style.opacity = op;
+      hs.E.rl.style.transform = crossTf;
+      if (!rlCircles.length) rlCircles = Array.from(hs.E.rl.querySelectorAll<SVGCircleElement>(".fg"));
+      const dash = String(100 * (1 - k));
+      for (let i = 0; i < rlCircles.length; i++) rlCircles[i].style.strokeDashoffset = dash;
+      hs.E.act.style.opacity = op;
+      actBarFill ??= hs.E.act.querySelector(".bar i") as HTMLElement;
+      actBarFill.style.width = `${(k * 100).toFixed(1)}%`;
     } else if (hs.E.rl.style.display !== "none") {
       hs.E.rl.style.display = "none";
       hs.E.act.style.display = "none";
@@ -226,51 +255,133 @@ export function hudUpdate(dt: number) {
   }
   {
     // headphones: footsteps you can hear show as small rings where the enemy is (Duckov SoundVisable)
-    let f = "";
+    let n = 0;
     for (const e of heardEnemies(you)) {
       const s = toScreen(ehpAt.set(e.x, 0.2, e.z));
-      if (s.on) f += `<i style="left:${Math.round(s.x)}px;top:${Math.round(s.y)}px"></i>`;
+      if (!s.on) continue;
+      const x = Math.round(s.x),
+        y = Math.round(s.y);
+      let slot = heardPool[n];
+      if (!slot) {
+        const el = document.createElement("i");
+        hs.E.heard.appendChild(el);
+        slot = { el, x: NaN, y: NaN, on: true };
+        heardPool.push(slot);
+      } else if (!slot.on) {
+        slot.el.style.display = "";
+        slot.on = true;
+      }
+      if (x !== slot.x) {
+        slot.x = x;
+        slot.el.style.left = `${x}px`;
+      }
+      if (y !== slot.y) {
+        slot.y = y;
+        slot.el.style.top = `${y}px`;
+      }
+      n++;
     }
-    if (f !== hs.lastHeard) {
-      hs.E.heard.innerHTML = f;
-      hs.lastHeard = f;
+    for (let i = n; i < heardPool.length; i++) {
+      if (heardPool[i].on) {
+        heardPool[i].el.style.display = "none";
+        heardPool[i].on = false;
+      }
     }
   }
   {
-    // enemy health over anyone fighting you or hit in the last 4 s
-    let b = "";
+    // enemy health over anyone fighting you or hit in the last 4 s (pooled, GPU transform positioned)
+    let n = 0;
     for (const e of G.enemies) {
       const recent = e.hitAt !== undefined && G.raidT - e.hitAt < 4,
-        engaged = !["patrol", "sleep", "return"].includes(e.state) && flat(e.p, you.pp) < 24;
+        idle = e.state === "patrol" || e.state === "sleep" || e.state === "return",
+        engaged = !idle && flat(e.p, you.pp) < 24;
       if (e.down || !e.active || !(recent || engaged)) continue;
       // a body with a moving top (the foreman's raised fists, measured in ai/bosspose.ts) carries the bar on it
       const top = e.top ? e.top(ehpAt) : ehpAt.copy(e.p).setY(e.rig.bounds.height);
       const s = toScreen(top.setY(top.y + 0.35));
       if (!s.on) continue;
-      b += `<i style="left:${Math.round(s.x)}px;top:${Math.round(s.y)}px"><b style="width:${Math.max(0, Math.round((e.hp / e.max) * 100))}%"></b></i>`;
+      const x = Math.round(s.x),
+        y = Math.round(s.y),
+        w = Math.max(0, Math.round((e.hp / e.max) * 100));
+      let slot = ehpPool[n];
+      if (!slot) {
+        const iEl = document.createElement("i");
+        const bEl = document.createElement("b");
+        iEl.appendChild(bEl);
+        hs.E.ehp.appendChild(iEl);
+        slot = { i: iEl, b: bEl, x: NaN, y: NaN, w: -1, on: true };
+        ehpPool.push(slot);
+      } else if (!slot.on) {
+        slot.i.style.display = "";
+        slot.on = true;
+      }
+      if (x !== slot.x || y !== slot.y) {
+        slot.x = x;
+        slot.y = y;
+        slot.i.style.transform = `translate(${x}px,${y}px)`;
+      }
+      if (w !== slot.w) {
+        slot.w = w;
+        slot.b.style.width = `${w}%`;
+      }
+      n++;
     }
-    if (b !== hs.lastEhp) {
-      hs.E.ehp.innerHTML = b;
-      hs.lastEhp = b;
+    for (let i = n; i < ehpPool.length; i++) {
+      if (ehpPool[i].on) {
+        ehpPool[i].i.style.display = "none";
+        ehpPool[i].on = false;
+      }
     }
   }
-  let h = "";
-  for (const e of G.enemies) {
-    if (e.down || !e.active || ["patrol", "sleep", "return"].includes(e.state) || flat(e.p, you.pp) > 24) continue;
-    if (bossHud.marks(e)) continue; // his own edge badge shows him (ui/hudboss.ts)
-    const s = toScreen(e.p.clone().setY(1));
-    if (s.on) continue;
+  {
+    let n = 0;
     const cx = innerWidth / 2,
       cy = innerHeight / 2,
-      ang = Math.atan2(s.y - cy, s.x - cx),
-      rx = innerWidth / 2 - 40,
-      ry = innerHeight / 2 - 40;
-    const k = Math.min(rx / Math.abs(Math.cos(ang) || 1e-3), ry / Math.abs(Math.sin(ang) || 1e-3));
-    h += `<div class="arrow ${e.state === "windup" || e.state === "aim" ? "hot" : ""}" style="left:${Math.round(cx + Math.cos(ang) * k)}px;top:${Math.round(cy + Math.sin(ang) * k)}px;transform:translate(-50%,-50%) rotate(${ang.toFixed(2)}rad)"></div>`;
-  }
-  if (h !== hs.lastArrows) {
-    hs.E.arrows.innerHTML = h;
-    hs.lastArrows = h;
+      rx = cx - 40,
+      ry = cy - 40;
+    for (const e of G.enemies) {
+      const idle = e.state === "patrol" || e.state === "sleep" || e.state === "return";
+      if (e.down || !e.active || idle || flat(e.p, you.pp) > 24) continue;
+      if (bossHud.marks(e)) continue; // his own edge badge shows him (ui/hudboss.ts)
+      const s = toScreen(ehpAt.copy(e.p).setY(1));
+      if (s.on) continue;
+      const ang = Math.atan2(s.y - cy, s.x - cx);
+      const k = Math.min(rx / Math.abs(Math.cos(ang) || 1e-3), ry / Math.abs(Math.sin(ang) || 1e-3));
+      const x = Math.round(cx + Math.cos(ang) * k),
+        y = Math.round(cy + Math.sin(ang) * k),
+        angStr = ang.toFixed(2),
+        hot = e.state === "windup" || e.state === "aim";
+      let slot = arrowPool[n];
+      if (!slot) {
+        const el = document.createElement("div");
+        el.className = hot ? "arrow hot" : "arrow";
+        hs.E.arrows.appendChild(el);
+        slot = { el, x: NaN, y: NaN, ang: "", hot, on: true };
+        arrowPool.push(slot);
+      } else {
+        if (!slot.on) {
+          slot.el.style.display = "";
+          slot.on = true;
+        }
+        if (hot !== slot.hot) {
+          slot.hot = hot;
+          slot.el.className = hot ? "arrow hot" : "arrow";
+        }
+      }
+      if (x !== slot.x || y !== slot.y || angStr !== slot.ang) {
+        slot.x = x;
+        slot.y = y;
+        slot.ang = angStr;
+        slot.el.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%) rotate(${angStr}rad)`;
+      }
+      n++;
+    }
+    for (let i = n; i < arrowPool.length; i++) {
+      if (arrowPool[i].on) {
+        arrowPool[i].el.style.display = "none";
+        arrowPool[i].on = false;
+      }
+    }
   }
   // clock: the island's time of day (raid time runs it forward from 10:00), its word, the area and the raid time
   const m = Math.floor(G.raidT / 60),

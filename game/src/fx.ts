@@ -58,13 +58,17 @@ export function updateFx(dt: number) {
     f.t += dt;
     f.pos.y += dt * 1.4;
     const s = floatScratch.copy(f.pos).project(camera);
-    // transform only (no layout per frame): UI v6 feel rule
-    const x = (s.x * 0.5 + 0.5) * innerWidth + f.dx,
-      y0 = (-s.y * 0.5 + 0.5) * innerHeight + f.dy;
-    // its size is read once, on its first frame; after that it stacks clear of older labels (ui/labelstack.ts)
-    if (!f.box.live) claimLabel(f.box, x, y0, f.el.offsetWidth, f.el.offsetHeight);
-    const y = placeLabel(f.box, x, y0, dt);
-    f.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;
+    f.sx = (s.x * 0.5 + 0.5) * innerWidth + f.dx;
+    f.sy = (-s.y * 0.5 + 0.5) * innerHeight + f.dy;
+    if (!f.box.live) {
+      const box = measureFloater(f);
+      claimLabel(f.box, f.sx, f.sy, box.w, box.h);
+    }
+  }
+  for (let i = floaters.length - 1; i >= 0; i--) {
+    const f = floaters[i];
+    const y = placeLabel(f.box, f.sx, f.sy, dt);
+    f.el.style.transform = `translate(${f.sx.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;
     f.el.style.opacity = String(1 - easeOut(Math.max(0, f.t - 0.55) / 0.5));
     if (f.t > 1.05) {
       f.el.remove();
@@ -110,6 +114,14 @@ const parts: P[] = [],
   spare: P[] = []; // spent particles are kept and reused (G1.5 row 03: pool everything)
 const partGeo = new THREE.SphereGeometry(1, 6, 4);
 const partMats = new Map<string, THREE.MeshBasicMaterial>();
+const WARM_PARTS = 32;
+/** pre-populate the particle spare pool behind the raid curtain so early bursts allocate no Mesh/Vector3 objects */
+export function warmFx() {
+  const target = Math.min(WARM_PARTS, fxLimits.max);
+  while (parts.length + spare.length < target) {
+    spare.push({ o: new THREE.Mesh(partGeo), v: new THREE.Vector3(), life: 0, max: 0, s: 0 });
+  }
+}
 /** a pop of small sparks or dust. size scales the particles (1 = 0.06-0.13 u radius: sparks; 2 reads as kicked-up
  *  dust) */
 export function burst(at: THREE.Vector3, n: number, color: string, power = 1, size = 1) {
@@ -136,8 +148,39 @@ export function burst(at: THREE.Vector3, n: number, color: string, power = 1, si
   }
 }
 
-const floaters: { el: HTMLDivElement; pos: THREE.Vector3; t: number; dx: number; dy: number; box: LabelBox }[] = [];
+type Floater = {
+  el: HTMLDivElement;
+  pos: THREE.Vector3;
+  t: number;
+  dx: number;
+  dy: number;
+  sx: number;
+  sy: number;
+  key: string;
+  box: LabelBox;
+};
+const floaters: Floater[] = [];
+const floaterSizes = new Map<string, { w: number; h: number }>();
+const floaterScratchBox = { w: 0, h: 0 };
 const floatScratch = new THREE.Vector3();
+function measureFloater(f: Floater) {
+  const ready = typeof document !== "undefined" && document.fonts?.status === "loaded";
+  if (ready) {
+    const cached = floaterSizes.get(f.key);
+    if (cached) return cached;
+  }
+  const w = f.el.offsetWidth;
+  const h = f.el.offsetHeight;
+  if (ready && w > 0 && h > 0) {
+    if (floaterSizes.size >= 128) floaterSizes.clear();
+    const entry = { w, h };
+    floaterSizes.set(f.key, entry);
+    return entry;
+  }
+  floaterScratchBox.w = w;
+  floaterScratchBox.h = h;
+  return floaterScratchBox;
+}
 /** the floaters wear a dark ink stroke, so a dark fill (the old default brown, the lilac "skrrt") would vanish into it:
  *  lift any dark colour 60% toward white, keeping its hue */
 function inkable(color: string) {
@@ -163,5 +206,5 @@ export function floatText(text: string, at: THREE.Vector3, color = "#2a1a12", si
   el.style.fontSize = size + "px";
   el.style.transform = "translate(-9999px,0)";
   document.body.appendChild(el);
-  floaters.push({ el, pos: at.clone(), t: 0, dx, dy, box: newLabelBox() });
+  floaters.push({ el, pos: at.clone(), t: 0, dx, dy, sx: 0, sy: 0, key: `${size}|${text}`, box: newLabelBox() });
 }

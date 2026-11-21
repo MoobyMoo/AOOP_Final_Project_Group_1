@@ -155,9 +155,8 @@ function statusLine(el: HTMLElement, b: BossBar) {
   const first = !span.textContent;
   span.textContent = text;
   if (first) return;
-  span.classList.remove("say");
-  void span.offsetWidth; // restart the pulse
-  span.classList.add("say");
+  if (span.classList.contains("say")) span.classList.toggle("alt");
+  else span.classList.add("say");
 }
 function measureKeepOut() {
   KEEP_OUT.forEach((sel, i) => {

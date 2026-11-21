@@ -169,7 +169,18 @@
 .h3-hp.shake {
   animation: v6-shake 0.3s;
 }
+.h3-hp.shake:where(.alt) {
+  animation-name: v6-shake-b;
+}
 @keyframes v6-shake {
+  25% {
+    transform: translateX(-4px);
+  }
+  55% {
+    transform: translateX(3px);
+  }
+}
+@keyframes v6-shake-b {
   25% {
     transform: translateX(-4px);
   }
@@ -809,7 +820,20 @@
 .h3-boss .st.say {
   animation: v6-boss-say 0.45s ease-out;
 }
+.h3-boss .st.say:where(.alt) {
+  animation-name: v6-boss-say-b;
+}
 @keyframes v6-boss-say {
+  0% {
+    transform: scale(1.18);
+    filter: brightness(1.6);
+  }
+  100% {
+    transform: none;
+    filter: none;
+  }
+}
+@keyframes v6-boss-say-b {
   0% {
     transform: scale(1.18);
     filter: brightness(1.6);
@@ -1143,6 +1167,8 @@
 }
 .h3-ehp i {
   position: absolute;
+  left: 0;
+  top: 0;
   width: 58px;
   height: 7px;
   margin-left: -29px;
@@ -1178,6 +1204,8 @@
 }
 .h3-arrows .arrow {
   position: absolute;
+  left: 0;
+  top: 0;
   width: 0;
   height: 0;
   border-left: 14px solid var(--v6-acc);
@@ -1199,7 +1227,15 @@
 .h3-hurt.on {
   animation: v6-hurt 0.45s ease-out;
 }
+.h3-hurt.on:where(.alt) {
+  animation-name: v6-hurt-b;
+}
 @keyframes v6-hurt {
+  from {
+    box-shadow: inset 0 0 160px 40px rgba(255, 91, 74, 0.55);
+  }
+}
+@keyframes v6-hurt-b {
   from {
     box-shadow: inset 0 0 160px 40px rgba(255, 91, 74, 0.55);
   }
