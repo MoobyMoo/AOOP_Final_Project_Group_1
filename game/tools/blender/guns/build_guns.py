@@ -44,6 +44,14 @@ def build(gid):
             for ob in parts: by[node + "/" + ob.name.split(".")[0]] = by.get(node + "/" + ob.name.split(".")[0], 0) + tris_of(ob)
         print("@@ tris", gid, " ".join(f"{k}={v}" for k, v in sorted(by.items(), key=lambda kv: -kv[1])))
     obs = {name: join(name, parts) for name, parts in g.nodes.items() if parts}
+    k = spec["scale"]
+    if k != 1.0:                                                    # the roster's whole-gun scale, about the grip (the root)
+        for ob in obs.values(): ob.data.transform(Matrix.Scale(k, 4))
+        size = lambda at: tuple(round(v * k, 4) for v in at)
+        g.points = {n: size(at) for n, at in g.points.items()}
+        g.sockets = {n: (size(at), rides) for n, (at, rides) in g.sockets.items()}
+        g.pivots = {n: size(at) for n, at in g.pivots.items()}
+        if "travel" in g.extras: g.extras["travel"] = round(g.extras["travel"] * k, 4)
     # ambient occlusion. The frame and the moving part shade each other. A magazine is seen out of the gun, and a
     # built-in scope or a bipod can be hidden or swung away: those get their own occlusion only, and cast none.
     loose = [n for n in obs if n in g.extras.get("loose", ()) or n == g.extras.get("mag")]

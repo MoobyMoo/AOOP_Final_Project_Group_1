@@ -16,6 +16,7 @@
     "test:nextstep": "node --import ./tools/routed.mjs tools/nextstepcheck.mjs",
     "test:progression": "node tools/progressioncheck.mjs",
     "check:ux": "node tools/ux-checks.mjs",
+    "check:gunclip": "node --import ./tools/routed.mjs tools/gunclip.mjs",
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",

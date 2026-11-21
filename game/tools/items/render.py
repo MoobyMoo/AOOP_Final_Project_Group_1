@@ -141,6 +141,7 @@ plane = bpy.data.objects.new("ShadowCatcher", pm)
 plane.is_shadow_catcher = True
 rig.objects.link(plane)
 
+ANCHORS = {}        # where each pinned point landed, (u, v) from the top left: spikes/items/icon_anchors.json
 models = [o for o in scene.objects if o.type == "MESH" and "kind" in o.keys()]
 for o in models:
     o.hide_render = True
@@ -157,6 +158,13 @@ for ob in models:
         light.data.energy = rig_spec[name]
     bg.inputs["Strength"].default_value = rig_spec["sky"]
     pts = [rm @ v.co for v in ob.data.vertices]
+    zmin = min(p.z for p in pts)
+    # "icon_focus": a box in the model's own coordinates (x0, y0, z0, x1, y1, z1). Only what lies inside it is
+    # framed, so the rest of the model may run out of the picture (a long gun's barrel and stock, gunpose.py).
+    box = ob.get("icon_focus")
+    if box:
+        pts = [rm @ v.co for v in ob.data.vertices if all(box[i] <= v.co[i] <= box[i + 3] for i in range(3))]
+    shift = ob.get("icon_shift", 0.0)   # frames the picture is moved up (a gun sits above its cell's name band)
     us = [p.dot(right) for p in pts]
     vs = [p.dot(up) for p in pts]
     w, h = max(us) - min(us), max(vs) - min(vs)
@@ -166,7 +174,6 @@ for ob in models:
     if "icon_scale" in ob.keys():       # frames per model unit, instead of a share of the frame (gunpose.py)
         fill_frac = ob["icon_scale"] * max(w, h)
     s = fill_frac / max(w, h)
-    zmin = min(p.z for p in pts)
     ob.rotation_euler = rot
     ob.scale = (s, s, s)
     ob.location = (0, 0, -zmin * s)
@@ -185,17 +192,35 @@ for ob in models:
         centre = sum(world, Vector()) / len(world)
         dist = lens / 36.0 * max(w, h) * s / fill_frac
         aim = centre.copy()
-        for _ in range(6):
+        # "icon_anchor": (x, y, z, u, v): this point of the model lands at (u, v) of the frame, from the top left,
+        # instead of the framed part being centred. A gun's muzzle is pinned this way (gunpose.py).
+        anchor = ob.get("icon_anchor")
+        pin = Vector(ob.location) + (rm @ Vector(anchor[:3])) * s if anchor else None
+
+        def project(q, eye):
+            depth = (eye - q).dot(view_dir)
+            return Vector(((q - eye).dot(right) / depth * lens / 36.0, (q - eye).dot(up) / depth * lens / 36.0))
+
+        for _ in range(12):
             eye = aim + view_dir * dist
-            px = [(q - eye).dot(right) / (eye - q).dot(view_dir) * lens / 36.0 for q in world]
-            py = [(q - eye).dot(up) / (eye - q).dot(view_dir) * lens / 36.0 for q in world]
-            span = max(max(px) - min(px), max(py) - min(py))
-            aim += (right * (max(px) + min(px)) / 2 + up * (max(py) + min(py)) / 2) * dist * 36.0 / lens
-            dist *= span / fill_frac
+            seen = [project(q, eye) for q in world]
+            px, py = [q.x for q in seen], [q.y for q in seen]
+            if pin:     # pinned: the framed part runs from the pin to fill_frac of the frame, rightwards and downwards
+                at = project(pin, eye)
+                off = at - Vector((anchor[3] - 0.5, 0.5 - anchor[4]))
+                grow = max((max(px) - at.x) / (fill_frac - anchor[3]), (at.y - min(py)) / (fill_frac - anchor[4]))
+            else:
+                off = Vector(((max(px) + min(px)) / 2, (max(py) + min(py)) / 2 + shift))
+                grow = max(max(px) - min(px), max(py) - min(py)) / fill_frac
+            aim += (right * off.x + up * off.y) * dist * 36.0 / lens
+            dist *= grow
         cam.location = aim + view_dir * dist
+        if pin:
+            at = project(pin, cam.location)
+            ANCHORS[ob.name] = [round(at.x + 0.5, 4), round(0.5 - at.y, 4)]
     else:
         cam_data.type = "ORTHO"
-        cam.location = right * cu + up * (cv - 0.012) + view_dir * CAM_DIST
+        cam.location = right * cu + up * (cv - 0.012 - shift) + view_dir * CAM_DIST
     ob.hide_render = False
     # pass 1: the model
     plane.hide_render = True
@@ -219,3 +244,9 @@ for ob in models:
     ob.scale = (1, 1, 1)
     ob.location = (0, 0, 0)
     print(f"@@ rendered {ob.name}  fill {fill_frac:.2f}")
+if ANCHORS:         # a record for tools/items/muzzle_check.py; a partial run updates its own entries
+    import json
+    ap = os.path.join(ROOT, "spikes", "items", "icon_anchors.json")
+    merged = json.load(open(ap)) if os.path.exists(ap) else {}
+    merged.update(ANCHORS)
+    json.dump(merged, open(ap, "w"), indent=1)

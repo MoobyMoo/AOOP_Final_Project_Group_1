@@ -1,8 +1,8 @@
 // Rendered 3D item icons: public/icons/<id>.png, one 256 x 256 transparent PNG per icon (G1.5 row 08, the icon spec
 // in POLISH_FINDINGS 6: same camera for every icon, 30 degrees down and 35 degrees off the front, soft key light,
 // only the object in the frame). Shown in 90 px inventory cells at 1080p, so 256 px covers 2x displays too.
-// The guns and the ammo are icons v2 (research/look/icons_v2/NOTES.md): a gun lies along the cell's diagonal at a
-// size set by its length, and both have a pale edge.
+// The ammo is icons v2 (research/look/icons_v2/NOTES.md), the guns icons v3 (research/look/icons_v3/NOTES.md): a gun
+// lies along the diagonal and runs out of its square, which it fills in a cell (ui/loot6.css .ico.gun).
 // Built from the Blender models in tools/items/; the ids are the short loot ids (ui/itemicon.ts maps the table ids
 // to them), the wearable ids in actors/wearables.ts, and the typed containers (kit_build.ts container(type)).
 // tools/items/compose.py fails if this list and the rendered set drift apart.

@@ -5,12 +5,11 @@
   python3 tools/items/compose.py --only id,id
 
 One object per gun in tools/blender/guns/manifest.json, named by its gunId (kind=weapon), every node joined as it
-ships: the magazine in, a built-in scope on, a bipod folded. Each takes the shared diagonal pose, sizing rule, light rig and
+ships: the magazine in, a built-in scope on, a bipod folded. Each takes the shared diagonal pose, framing rule, light rig and
 finish in gunpose.py, as the Kingpin's icon does. --only restages just those guns and keeps the others already in
 gun_icons.blend. The Zapper is one of them (it used to be staged by icon_factions.py).
 """
 import json
-import math
 import os
 import sys
 
@@ -57,10 +56,14 @@ for gid in ONLY:
     for k in list(gun.keys()):
         del gun[k]
     gun["kind"] = "weapon"
-    share = gunpose.pose(gun, math.atan2(-1, 0), MANIFEST[gid]["length"])   # the glTF importer lands the bore on Blender's -Y
+    lo, hi = gunpose.stretch(gid)
+    # the glTF importer lands the bore (the gun's +z) on Blender's -Y, so the stretch lo..hi is y from -hi to -lo
+    cx, cy, cz = MANIFEST[gid]["sockets"]["socket_muzzle"]["at"]            # gun (x, y, z) is Blender (x, -z, y)
+    gunpose.pose(gun, -90.0, (cx, -cz, cy), (-10.0, -hi, -10.0, 10.0, -lo, 10.0))
     stats[gid] = {"name": MANIFEST[gid]["name"], "kind": "weapon", "tris": sum(len(p.vertices) - 2 for p in gun.data.polygons), "materials": len(gun.data.materials),
-                  "dims_m": [round(v, 3) for v in gun.dimensions], "finish": gunpose.FINISH, "icon_size": share}
-    print("@@ staged %-20s %5d tris  %s  size %.3f" % (gid, stats[gid]["tris"], stats[gid]["dims_m"], share))
+                  "dims_m": [round(v, 3) for v in gun.dimensions], "finish": gunpose.FINISH}
+    print("@@ staged %-20s %5d tris  %s  stretch %.2f to %.2f of %.2f to %.2f" % (
+        gid, stats[gid]["tris"], stats[gid]["dims_m"], lo, hi, MANIFEST[gid]["bounds"][0][2], MANIFEST[gid]["bounds"][1][2]))
 os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.save_as_mainfile(filepath=BLEND)
 json.dump(stats, open(sp, "w"), indent=1)

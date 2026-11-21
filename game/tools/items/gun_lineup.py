@@ -8,7 +8,7 @@ Needs icon_guns.py and icon_kingpin.py to have run. Under Blender it restages th
 right, all at the same frames-per-unit, and saves spikes/items/gun_lineup.blend. Under plain Python it crops the
 renders and stacks them shortest to longest, butts on one line, with each gun's class, model length, length in the
 hand (core/raid-render.ts GUN_SCALE) and its share of the longest, beside a bar the height of the monkey. Writes
-research/look/icons_v2/lineup.jpg. Nothing here changes a model or a scale.
+research/look/icons_v3/lineup.jpg. Nothing here changes a model or a scale.
 """
 import json
 import os
@@ -33,7 +33,7 @@ def stage():
     for ob in bpy.data.objects:
         if "kind" not in ob.keys():
             continue
-        for key in ("icon_roll", "icon_lens", "icon_fill"):
+        for key in ("icon_roll", "icon_lens", "icon_fill", "icon_focus", "icon_anchor"):
             if key in ob.keys():
                 del ob[key]
         ob["icon_rot"] = (0, 0, 125)        # profile, muzzle to screen-right (the old icon pose)
@@ -81,7 +81,7 @@ def draw():
                f"{length / longest:.2f} of longest", font=font(14), fill="#a9b4b6")
         d.line((x0 + bar, y, x0 + bar, y + crop.height), fill=(255, 210, 58, 90))
         y += crop.height + gap
-    out = os.path.join(ROOT, "research", "look", "icons_v2", "lineup.jpg")
+    out = os.path.join(ROOT, "research", "look", "icons_v3", "lineup.jpg")
     sheet.convert("RGB").resize((width // 2, height // 2), Image.LANCZOS).save(out, quality=86, optimize=True)
     print("wrote", out)
 
