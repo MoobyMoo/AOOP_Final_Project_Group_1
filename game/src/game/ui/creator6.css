@@ -1,0 +1,365 @@
+/* The creator in UI v6 (phase 3; ui/creator.ts, ui/creator-html.ts; mockup "Creator: Face" and "Creator: Your suit",
+   .lavish/ui-v6/index.html): Duckov's creator layout. The category list at x60 (290 wide), the picked category's
+   options beside it at x370 (640 wide), the monkey on the right, "Let's get to business" bottom right, "Drag to turn
+   him" under the monkey. Picked options wear the banana accent; the focus ring is white (ui/v6.css). Replaces the
+   creator half of ui3.css. */
+.creator {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: #fff;
+}
+.creator .ui-ref > * {
+  pointer-events: auto;
+}
+/* the categories */
+.creator .cats {
+  position: absolute;
+  left: 60px;
+  top: 90px;
+  width: 290px;
+  padding: 8px;
+}
+.creator .ct {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 58px;
+  padding: 0 12px 0 8px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: #fff;
+  font: 800 26px/1 var(--v6-font);
+  text-align: left;
+  cursor: pointer;
+}
+.creator .ct:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.creator .ct .ci {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.12);
+}
+.creator .ct .ci svg {
+  width: 22px;
+  height: 22px;
+}
+.creator .ct[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.12);
+}
+.creator .ct[aria-pressed="true"] .ci {
+  background: var(--v6-acc);
+  color: var(--v6-ink);
+}
+.creator .cfoot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+.creator .cfoot .v6-btn {
+  height: 36px;
+  font-size: 15px;
+}
+
+/* the picked category's options */
+.creator .cbody {
+  position: absolute;
+  left: 370px;
+  top: 90px;
+  width: 640px;
+  max-height: calc(var(--rh) - 200px);
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+}
+.creator .cscroll {
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 8px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+}
+.creator .cscroll > .v6-strip:not(:first-child) {
+  margin-top: 14px;
+}
+.creator .note {
+  margin: 10px 10px 0;
+  font: 700 15px/1.35 var(--v6-font);
+  color: var(--v6-mute);
+}
+/* picture cards with a name band: the glasses, the jacket cuts */
+.creator .opts {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  margin: 8px 6px 12px;
+}
+.creator .opt {
+  position: relative;
+  height: 108px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 10px;
+  background: var(--v6-cell);
+  box-shadow: inset 0 0 0 1.5px var(--v6-cell-line);
+  color: #fff;
+  cursor: pointer;
+}
+.creator .opt:hover {
+  background: #3e4c4f;
+}
+.creator .opt svg {
+  position: absolute;
+  left: 50%;
+  top: 12px;
+  width: 96px;
+  height: 60px;
+  margin-left: -48px;
+}
+.creator .opt .band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 24px;
+  padding: 0 4px;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.55);
+  font: 700 13px/24px var(--v6-font);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.creator .opt[aria-pressed="true"] {
+  box-shadow:
+    inset 0 0 0 2px var(--v6-acc),
+    0 0 10px rgba(255, 216, 74, 0.45);
+}
+/* a labelled row: swatches or pills */
+.creator .swr {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 10px;
+}
+.creator .swr + .swr,
+.creator .v6-strip + .swr,
+.creator .sl + .swr {
+  margin-top: 10px;
+}
+.creator .swr > b {
+  flex: none;
+  width: 92px;
+  font: 800 16px/1 var(--v6-font);
+}
+.creator .sws,
+.creator .pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.creator .sw {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.25);
+  cursor: pointer;
+}
+.creator .sw[aria-pressed="true"] {
+  box-shadow:
+    0 0 0 2px #0f1418,
+    0 0 0 4px var(--v6-acc);
+}
+.creator .sw:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+/* any colour (the system picker): keyboard and mouse; gone while the pad is in use, it can't drive the picker */
+.creator .cpick {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: conic-gradient(#ff5b5b, #ffd84a, #5fd36a, #5aa8ff, #c86bff, #ff5b5b);
+  cursor: pointer;
+}
+.creator .cpick input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.creator .cpick:has(input:focus-visible) {
+  outline: var(--v6-ring);
+  outline-offset: var(--v6-ring-gap);
+}
+html.bv-pad .creator .cpick {
+  display: none;
+}
+.creator .pill {
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 17px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font: 800 15px/1 var(--v6-font);
+  cursor: pointer;
+}
+.creator .pill:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+.creator .pill[aria-pressed="true"] {
+  background: var(--v6-acc);
+  color: var(--v6-ink);
+}
+.creator .presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px;
+}
+.creator .presets .pill {
+  height: 44px;
+  padding: 0 18px;
+  font-size: 17px;
+}
+.creator .acts {
+  display: flex;
+  gap: 8px;
+  margin: 10px;
+}
+/* sliders: a track and a round thumb */
+.creator .sl {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 10px 0;
+  font: 700 15px/1 var(--v6-font);
+}
+.creator .sl > span {
+  flex: none;
+  width: 120px;
+}
+.creator .sl input {
+  flex: 1;
+  height: 20px;
+  margin: 0;
+  background: none;
+  appearance: none;
+  cursor: pointer;
+}
+.creator .sl input::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.16);
+}
+.creator .sl input::-webkit-slider-thumb {
+  width: 20px;
+  height: 20px;
+  margin-top: -6px;
+  border-radius: 10px;
+  background: #f6f1ec;
+  appearance: none;
+}
+.creator .sl input::-moz-range-track {
+  height: 8px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.16);
+}
+.creator .sl input::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 10px;
+  background: #f6f1ec;
+}
+/* the share code */
+.creator .code,
+.creator .paste {
+  display: block;
+  width: calc(100% - 20px);
+  margin: 10px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.3);
+  color: #fff;
+  font: 700 14px/1.35 var(--v6-font);
+}
+.creator .code {
+  height: 92px;
+  resize: none;
+  word-break: break-all;
+}
+/* the one big confirm (Duckov's), bottom right */
+.creator .go {
+  position: absolute;
+  right: 60px;
+  bottom: 40px;
+  height: 68px;
+  padding: 0 30px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--v6-acc);
+  color: var(--v6-ink);
+  font: 900 28px/68px var(--v6-font);
+  box-shadow:
+    0 6px 0 #b8911a,
+    0 0 18px rgba(255, 216, 74, 0.35);
+  cursor: pointer;
+}
+.creator .go:hover {
+  background: #ffe06a;
+}
+.creator .go:active {
+  transform: translateY(3px);
+  box-shadow:
+    0 3px 0 #b8911a,
+    0 0 18px rgba(255, 216, 74, 0.35);
+}
+/* under the monkey: how to turn him, and Front view */
+.creator .c-stage {
+  position: absolute;
+  left: calc(50% + 155px);
+  bottom: 46px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.creator .c-stage .hint > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--v6-cap);
+  font: 700 15px/1 var(--v6-font);
+}
+.creator .c-stage .v6-btn {
+  height: 36px;
+  padding: 0 12px;
+  background: var(--v6-cap);
+  font-size: 15px;
+}
+.c-canvas {
+  cursor: grab;
+}
+.c-canvas.c-turning {
+  cursor: grabbing;
+}

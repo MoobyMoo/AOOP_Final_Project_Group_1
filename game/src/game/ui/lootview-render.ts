@@ -122,7 +122,9 @@ export function pin(el: HTMLElement) {
 }
 const focusables = () =>
   [...(L.root?.querySelectorAll<HTMLElement>(L.moving ? "[data-src],[data-drop]" : "[data-src]") ?? [])].filter(
-    (el) => !el.closest(".lv-hotwrap"),
+    // the hotbar takes a moving heal (ui/loot-actions.ts bindQuick); a whole grid is the mouse's drop zone, not a
+    // place for the pad (its centre sat under the pack's last row and swallowed the step down to the hotbar)
+    (el) => (!!L.moving || !el.closest(".lv-hotwrap")) && !el.matches('[data-drop$="Grid"]'),
   );
 export function step(dir: Dir) {
   const root = L.root;

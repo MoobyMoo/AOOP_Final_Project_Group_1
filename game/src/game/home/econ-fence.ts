@@ -5,7 +5,7 @@ import { G } from "../core/state";
 import { save } from "../core/save";
 import { sfx } from "../core/audio";
 import { sting } from "../core/music";
-import { iconHtml } from "../ui/itemicon";
+import { iconHtml, itemCellHtml } from "../ui/itemicon";
 import { itemDef } from "../loot/items";
 import { itemType } from "../loot/instances";
 import { TIERS, TIER_KEYS, tierQuality } from "../loot/tiers";
@@ -27,23 +27,10 @@ export function sellable(sv = G.save) {
 export function fenceCell(inst: string) {
   const d = itemDef(inst),
     p = marketPrice(G.save, inst),
-    moved = p !== d.value;
-  return (
-    `<div class="cell` +
-    `${moved ? (p > d.value ? " mup" : " mdown") : ""}` +
-    `" style="--rar:var(--rar-` +
-    `${d.rarity}` +
-    `)" title="` +
-    `${esc(d.name)}` +
-    `${quantity(inst) > 1 ? ` ×` + `${quantity(inst)}` : ""}` +
-    `${moved ? ` (base ` + `${d.value}` + `)` : ""}` +
-    `">` +
-    `${iconHtml(inst, 54)}` +
-    `<span class="v">` +
-    `${quantity(inst) > 1 ? `×` + `${quantity(inst)}` + ` · ` : ""}` +
-    `${p}` +
-    `</span></div>`
-  );
+    moved = p !== d.value,
+    n = quantity(inst);
+  const title = `${esc(d.name)}${n > 1 ? ` ×${n}` : ""}${moved ? ` (base ${d.value})` : ""}`;
+  return itemCellHtml(inst, { corner: String(p), count: n, cls: moved ? (p > d.value ? "mup" : "mdown") : "", title });
 }
 function oddsTableHtml(type: string) {
   const box = lockboxOf(type);
@@ -56,7 +43,7 @@ export function lockboxRowsHtml() {
   const sv = G.save,
     boxes = [...sv.reserved, ...(sv.delivery ?? [])].filter(isLockbox);
   if (!boxes.length) return "";
-  return `<h4 style="margin:16px 20px 8px">Sealed lockboxes <span class="q3-dim">the Fence opens them for a fee · odds printed on the box</span></h4><div class="rows">${boxes
+  return `<h4>Sealed lockboxes <span class="q3-dim">fee to open</span></h4><div class="rows">${boxes
     .map((inst) => {
       const box = lockboxOf(itemType(inst))!,
         can = canOpen(sv, inst);

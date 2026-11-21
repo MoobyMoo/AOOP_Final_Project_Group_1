@@ -24,6 +24,7 @@ import "../loot/equipment-actions.test";
 import "../loot/search.test";
 import "../ai/boss.test";
 import "../home/progression.test";
+import "../actors/kit.test";
 
 let checks = 0;
 function assert(ok: boolean, message: string): asserts ok {
@@ -1011,7 +1012,7 @@ const cash = (save: { money: number }) => save.money;
     },
   };
   const migrated = migrate(legacyV1);
-  assert((migrated.v as number) === 2, "v1 save migrates to v2");
+  assert(migrated.v === SAVE_VERSION, "v1 save migrates to the current version (v2's settlement keys, v3's kit)");
   assert(migrated.money === 120 && migrated.raids === 2, "v1 money and raids survive v2 migration");
   equal(
     (migrated.settlements![0] as { participation?: unknown }).participation,

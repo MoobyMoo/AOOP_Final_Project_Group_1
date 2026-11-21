@@ -2,7 +2,7 @@
 // station takes a panel button's action (act). Each station's own panel and actions are its station-*.ts module;
 // home/bunker.ts binds these two to home/vault-port.ts at boot.
 import { G } from "../core/state";
-import { iconHtml } from "../ui/itemicon";
+import { itemCellHtml } from "../ui/itemicon";
 import { itemDef } from "../loot/items";
 import { has, stashCapacity, stashUsed, type FacilityId } from "./facilities";
 import { marketPanelHtml, shelfPanelHtml } from "./vaultpanels";
@@ -21,8 +21,7 @@ import { benchAct, benchHtml } from "./station-bench";
 import { fenceAct, sellHtml } from "./station-fence";
 import { craftAct, craftHtml, payLevel, pinAct } from "./station-craft";
 import { launchAct } from "./vault-launch";
-const cell = (i: string) =>
-  `<div class="cell" style="--rar:var(--rar-${itemDef(i).rarity})" title="${itemDef(i).name}">${iconHtml(i, 54)}<span class="v">${itemDef(i).value}</span></div>`;
+const cell = (i: string) => itemCellHtml(i, { corner: String(itemDef(i).value) });
 export function open(s: Station) {
   const sv = G.save;
   if (s.id === "deploy") return showPanel(destinationsHtml(sv), "dest");
@@ -48,7 +47,7 @@ export function open(s: Station) {
   if (s.id === "look") return; // a hover label (story/plants.ts)
   if (s.id === "sell") {
     tutorialAct("fence"); // Barney's "Open a Window": say hello
-    return showPanel(sellHtml(sv));
+    return showPanel(sellHtml(sv), "npc v6 fence");
   }
   if (s.id === "bench") return showPanel(benchHtml());
   if (s.id === "mirror") return act("look");

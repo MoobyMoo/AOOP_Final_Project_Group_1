@@ -66,6 +66,10 @@ export const WEAR_ZONES: Record<string, { main: Region; accent?: Region }> = {
   beanie: { main: "green", accent: "pink" },
   crown: { main: "gold", accent: "red" },
   shades: { main: "hat", accent: "lens" },
+  // the creator's other glasses for your kit (actors/kit.ts; tools/blender/creator_glasses.py): frame and lenses
+  c_round: { main: "hat", accent: "lens" },
+  c_wide: { main: "hat", accent: "lens" },
+  c_halfrim: { main: "hat", accent: "glass" },
   aviators: { main: "gold", accent: "green" },
   monocle: { main: "gold", accent: "glass" },
   eyepatch: { main: "dark" },

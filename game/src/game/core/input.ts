@@ -38,8 +38,10 @@ export type Intent = {
   cancel: boolean;
   /** the vault's job log from the pad (the keyboard's Tab is a keydown listener in home/bunker.ts) */
   jobs?: boolean;
+  /** the vault's build mode from the pad (the keyboard's B is a keydown listener in home/bunker.ts) */
+  build?: boolean;
 };
-/** menu navigation from the controller, edges with key-repeat (the pause screen; focus everywhere is phase 3) */
+/** menu navigation from the controller, edges with key-repeat (every menu screen: ui/menunav.ts, ui/settings.ts) */
 export type PadNav = {
   up: boolean;
   down: boolean;
@@ -249,6 +251,7 @@ export class Input {
       quick,
       cancel: this.hit("cancel"),
       jobs: this.pad.hit(buttonIndex(binding("jobs").pad)),
+      build: this.pad.hit(buttonIndex(binding("build").pad)),
     };
     if (usingPad) {
       const r = this.pad.right;

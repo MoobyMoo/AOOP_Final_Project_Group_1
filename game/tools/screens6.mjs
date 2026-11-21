@@ -9,6 +9,7 @@
 //   DIST=/tmp/bv-build BASE=http://bv.localhost node --import ./tools/routed.mjs tools/screens6.mjs [--shots DIR]
 //   [--only pack,loot] [--sizes 1080]
 import { chromium } from "playwright-core";
+import { FULL_VAULT, JOBS } from "./vaultfixture.mjs";
 const BASE = process.env.BASE ?? "http://bv.localhost";
 const arg = (k) => (process.argv.includes(k) ? process.argv[process.argv.indexOf(k) + 1] : null);
 const SHOTS = arg("--shots");
@@ -91,15 +92,7 @@ const MID = {
     ],
   },
 };
-const ON_JOBS = {
-  intro: true,
-  done: ["barney_welcome", "sal_roadmap", "sal_office", "sal_supplies", "radio_static"],
-  active: ["sal_payroll", "radio_picnic"],
-  tracked: "sal_payroll",
-  unlocks: ["dest:plantation", "flag:salMovedIn", "fac:radio"],
-  notes: ["note_guard_log"],
-  seen: ["line:sal-counts"],
-};
+const ON_JOBS = JOBS;
 
 /** the raid's pack: gear on, a mixed pack, a heal on the hotbar */
 async function fillPack(p) {
@@ -173,7 +166,62 @@ const SCENES = {
     await G(p, () => window.__ui.slip(false));
     await p.waitForTimeout(1200);
   },
+  // UI v6 phase 3: the vault's stations, build mode, the Banana Express and the creator
+  async vault(p) {
+    await boot(p, FULL_VAULT, "");
+  },
+  async fence(p) {
+    await station(p, "sell");
+  },
+  async bench(p) {
+    await station(p, "bench");
+  },
+  async craft(p) {
+    await station(p, "med");
+  },
+  async trophy(p) {
+    await station(p, "trophies");
+  },
+  async supplies(p) {
+    await boot(p, FULL_VAULT, "");
+    await p.click("[data-supplies]");
+    await p.waitForSelector("#ui > .panel");
+    await p.waitForTimeout(500);
+  },
+  async express(p) {
+    await station(p, "deploy");
+  },
+  async confirm(p) {
+    await boot(p, FULL_VAULT, "");
+    await G(p, () => window.__g.home.act("dest:beach"));
+    await p.waitForSelector("#ui > .panel");
+    await p.waitForTimeout(500);
+  },
+  async build(p) {
+    await boot(p, FULL_VAULT, "");
+    await G(p, () => window.__g.home.build.open());
+    await p.waitForTimeout(900);
+  },
+  async face(p) {
+    await creator(p, "face");
+  },
+  async suit(p) {
+    await creator(p, "outfit");
+  },
 };
+async function station(p, id) {
+  await boot(p, FULL_VAULT, "");
+  await G(p, (id) => window.__g.home.open(id), id);
+  await p.waitForSelector("#ui > .panel");
+  await p.waitForTimeout(500);
+}
+async function creator(p, tab) {
+  await boot(p, FULL_VAULT, "");
+  await G(p, () => window.__g.home.act("look"));
+  await until(p, () => window.__G.scene === "creator");
+  await p.click(`.creator [data-tab="${tab}"]`);
+  await p.waitForTimeout(1500);
+}
 async function hoverCell(p, panel, name) {
   const el = p.locator(`${panel} [aria-label="${name}"]`).first();
   if (!(await el.count())) return;
@@ -189,6 +237,17 @@ const ROOTS = {
   vaultjobs: "#ui > .panel, .mb3",
   talk: "#ui > .panel",
   slip: "#ui > .panel",
+  vault: "#ui",
+  fence: "#ui > .panel",
+  bench: "#ui > .panel",
+  craft: "#ui > .panel",
+  trophy: "#ui > .panel",
+  supplies: "#ui > .panel",
+  express: "#ui > .panel",
+  confirm: "#ui > .panel",
+  build: "#ui",
+  face: "#ui",
+  suit: "#ui",
 };
 const WORDS = (sel) => {
   const seen = new Set(),
@@ -231,6 +290,17 @@ const PARTS = {
   vaultjobs: [".jlog6 .jl", ".jlog6 .jd", ".mb3-row"],
   talk: [".talk-sub", ".talk-side", ".home-chips"],
   slip: [".slip6"],
+  vault: [".home-top .place", ".home-chips", ".mkt3", ".home-supplies", ".q3-track.home", ".home-hint"],
+  fence: [".talk-sub", ".talk-side", ".home-chips"],
+  bench: [".st6"],
+  craft: [".st6"],
+  trophy: [".st6"],
+  supplies: [".st6"],
+  express: [".st6"],
+  confirm: [".st6"],
+  build: [".bld3-cat", ".bld3-hud", ".bld3-keys", ".home-chips"],
+  face: [".creator .cats", ".creator .cbody", ".creator .go", ".creator .c-stage"],
+  suit: [".creator .cats", ".creator .cbody", ".creator .go", ".creator .c-stage"],
 };
 const LAYOUT = (sels) => {
   const rs = sels.map((s) => [s, document.querySelector(s)?.getBoundingClientRect()]).filter(([, r]) => r && r.width);
@@ -317,8 +387,10 @@ const AUDIT = async (world) => {
     return [px[i], px[i + 1], px[i + 2]];
   };
   const out = [];
-  for (const el of document.querySelectorAll(".lv *, .mb3 *, .mb3-page *, #ui > .panel *")) {
-    if (el.closest("svg,[aria-hidden=true],[hidden],.padonly,.q3-paper,.paper")) continue;
+  for (const el of document.querySelectorAll(
+    ".lv *, .mb3 *, .mb3-page *, #ui > .panel *, .home6 *, .bld3 *, .creator *",
+  )) {
+    if (el.closest("svg,[aria-hidden=true],[hidden],.padonly,.q3-paper,.paper,.ui-ref.h3,.q3-dia")) continue;
     const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
     if (!own) continue;
     const r = el.getBoundingClientRect();
@@ -334,7 +406,7 @@ const AUDIT = async (world) => {
       e = e.parentElement;
     }
     if (hidden) continue;
-    const scroller = el.closest(".jscroll, .talk-side, .lv-grid, .rows, .slip6");
+    const scroller = el.closest(".jscroll, .talk-side, .lv-grid, .rows, .slip6, .st6-body, .bld3-cat");
     if (scroller) {
       const sr = scroller.getBoundingClientRect();
       if (r.top > sr.bottom || r.bottom < sr.top) continue;
@@ -354,6 +426,7 @@ const AUDIT = async (world) => {
     const opaque = layers.length && layers[layers.length - 1][3] >= 0.999;
     let base = opaque ? layers.pop().slice(0, 3) : p90(r);
     const scrim = el.closest(".lv, .mb3-page, .panel")?.querySelector(":scope > .scrim");
+    // a vault HUD part behind an open plate is faded out (opacity 0 on a parent is caught above)
     if (scrim && !opaque) base = over(parse(getComputedStyle(scrim).backgroundColor), base);
     if (cellSq && cellSq[3] > 0 && !opaque) base = over(cellSq, base);
     for (let i = layers.length - 1; i >= 0; i--) base = over(layers[i], base);
@@ -434,7 +507,7 @@ for (const [w, h, tag] of SIZES) {
           log(!over.length, "every item's short label fits a cell band and a quick-slot band", over.join(", "));
         }
       }
-      const lay = await G(p, LAYOUT, PARTS[name]);
+      const lay = await G(p, LAYOUT, PARTS[name] ?? []);
       log(
         !lay.missing.length && !lay.off.length && !lay.hits.length,
         `${tag} ${name}: on screen, nothing overlapping`,
