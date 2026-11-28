@@ -16,7 +16,7 @@ import type { Pt } from "./types";
 import { NODES } from "./roads";
 import { HATCH } from "./grove-data";
 
-export type ExitSiteKind = "hatch" | "tube";
+type ExitSiteKind = "hatch" | "tube";
 export type ExitSite = { id: string; kind: ExitSiteKind; name: string; at: Pt };
 /** how many sites open per raid, and the share of the farthest sites the draw may pick from (Duckov's 0.8) */
 export const EXIT_ROLL = { min: 2, max: 3, farShare: 0.8 };

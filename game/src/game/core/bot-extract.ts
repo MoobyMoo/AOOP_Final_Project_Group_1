@@ -2,7 +2,7 @@
 // exit it heads for (code-health D, split from core/bot.ts).
 import type { BotInput } from "../contracts";
 import { BOT_POLICY } from "./bot-policy";
-import { BotObservation, BotState, Goal, dead, distance, setGoal } from "./bot-state";
+import { BotObservation, BotState, Goal, dead, distance, log, setGoal } from "./bot-state";
 import { choose, walk } from "./bot-nav";
 import { bossReachable, midFight } from "./bot-goals";
 
@@ -82,12 +82,21 @@ export function headForExit(b: BotState, v: BotObservation, input: BotInput, doo
     }
   }
   const exits: Goal[] = v.exits.filter((exit) => exit.open !== false).map((exit) => ({ ...exit, kind: "exit" }));
-  const exit =
+  const pick = () =>
     choose(
       b,
       v,
       exits.filter((exit) => (preferred === "home" ? freeHome(exit) : exit.id === preferred)),
     ) ?? choose(b, v, exits);
+  let exit = pick();
+  // every way home this raid opened lies past a hazard it would rather go round (a hired gun's patrol filling a
+  // corridor): a player would run it, so the bot does too, for the rest of the raid
+  if (!exit && exits.length && !b.reckless) {
+    b.reckless = true;
+    b.blocked.clear();
+    log(b, v, "reckless-exit", { exits: exits.map((candidate) => candidate.id) });
+    exit = pick();
+  }
   if (exit && v.exitArmed?.[exit.id] === false) {
     const arming: Goal[] = Array.from({ length: 8 }, (_, index) => ({
       kind: "arm",

@@ -9,6 +9,7 @@ import { BotObservation, BotState, Goal, Point, dead, distance, goalKey, setGoal
 import { bossAllowed } from "./bot-goals";
 // An A* search probes thousands of cells against one observation. Capture its exclusions once.
 function pathSafety(b: BotState, v: BotObservation) {
+  if (b.reckless) return () => true;
   const hazards: { enemy: Point; radius: number; from: number }[] = [];
   for (const boar of v.boars ?? []) {
     hazards.push({ enemy: boar, radius: boar.notice, from: distance(v.player, boar) });

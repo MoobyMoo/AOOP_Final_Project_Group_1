@@ -109,6 +109,7 @@ function observe(b: BotState, v: BotObservation) {
     b.engagedBosses.clear();
     b.bossTactics = false;
     b.breakUntil = undefined;
+    b.reckless = false;
     b.extracting = false;
     b.ended = false;
     b.smoothies = 0;

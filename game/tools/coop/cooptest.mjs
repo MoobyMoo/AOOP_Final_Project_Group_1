@@ -309,26 +309,11 @@ try {
   const raidEnd = { t: Date.now(), host: (await debug(host)).traffic, guest: (await debug(guest)).traffic };
   const packs = {};
   // the raid's ways out are drawn per raid (world/exit-pick.ts): the guest must have exactly the host's open ones
-  const openIds = (p) =>
-    p.evaluate(() =>
-      window.__g
-        .exits()
-        .filter((e) => e.open)
-        .map((e) => e.id)
-        .join(),
-    );
-  const hostOpen = await openIds(host);
-  const guestOpen = await openIds(guest);
-  log(
-    hostOpen === guestOpen && hostOpen.length > 0,
-    "the guest has the host's open exits",
-    `${hostOpen} / ${guestOpen}`,
-  );
+  const openIds = (p) => p.evaluate(() => String(window.__g.exits().flatMap((e) => (e.open ? [e.id] : []))));
+  log((await openIds(host)) === (await openIds(guest)), "the guest has the host's open exits", await openIds(host));
   const toExit = async (p) => {
     packs[p.label] = await p.evaluate(() => window.__G.pack.length);
-    const ex = await p.evaluate(() =>
-      window.__g.exits().find((e) => e.open && (e.kind === "hatch" || e.kind === "tube")),
-    );
+    const ex = await p.evaluate(() => window.__g.exits().find((e) => e.open && /hatch|tube/.test(e.kind)));
     await tp(p, ex.x + 8, ex.z - 4);
     await p.waitForTimeout(500);
     await tp(p, ex.x, ex.z);

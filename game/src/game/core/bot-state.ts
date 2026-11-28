@@ -153,6 +153,8 @@ export interface BotState {
   threatSeen: Map<string, number>;
   bossTactics: boolean;
   breakUntil: number | undefined;
+  /** this raid's way home is only open past a hazard it would rather avoid: it routes through (core/bot-extract.ts) */
+  reckless: boolean;
 }
 export function log(b: BotState, v: BotObservation, type: string, fields: object = {}) {
   b.events.push({ type, t: v.t, raidT: v.raidT, raid: v.raidId ?? v.raids, ...fields });
@@ -213,5 +215,6 @@ export function createBotState(opts: { greed: number; reactionLag: number; seed:
     threatSeen: new Map(),
     bossTactics: false,
     breakUntil: undefined,
+    reckless: false,
   };
 }
