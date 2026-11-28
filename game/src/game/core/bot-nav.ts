@@ -118,6 +118,26 @@ function repairRoute(b: BotState, v: BotObservation, target: Point, reach = 1.1)
   }
   return null;
 }
+function validateRoute(b: BotState, v: BotObservation, points: Point[], target: Point, reach: number): Point[] | null {
+  if (!points.length) return null;
+  let from: Point = v.player;
+  const checked: Point[] = [];
+  for (const point of points) {
+    if (segment(b, v, from, point)) {
+      checked.push(point);
+      from = point;
+    } else {
+      const repaired = repairRoute(b, { ...v, player: { ...v.player, ...from } }, point);
+      if (!repaired) return null;
+      checked.push(...repaired);
+      from = repaired.at(-1) ?? from;
+    }
+  }
+  if (distance(from, target) <= reach) return checked;
+  if (segment(b, v, from, target)) return [...checked, target];
+  const tail = repairRoute(b, { ...v, player: { ...v.player, ...from } }, target, reach);
+  return tail && [...checked, ...tail];
+}
 function directRoute(b: BotState, v: BotObservation, target: Point, reach = 1.8): Point[] | null {
   if (distance(v.player, target) <= reach) return [];
   const endpoints: Point[] = [target];
@@ -151,30 +171,19 @@ function directRoute(b: BotState, v: BotObservation, target: Point, reach = 1.8)
         }
       }
     }
-    if (!points.length) continue;
-    let from: Point = v.player,
-      valid = true;
-    const checked: Point[] = [];
-    for (const point of points) {
-      if (segment(b, v, from, point)) {
-        checked.push(point);
-        from = point;
-      } else {
-        const repaired = repairRoute(b, { ...v, player: { ...v.player, ...from } }, point);
-        if (!repaired) {
-          valid = false;
-          break;
-        }
-        checked.push(...repaired);
-        from = repaired.at(-1) ?? from;
-      }
-    }
-    if (valid && distance(from, target) <= reach) return checked;
-    if (valid && segment(b, v, from, target)) return [...checked, target];
-    if (valid) {
-      const tail = repairRoute(b, { ...v, player: { ...v.player, ...from } }, target, reach);
-      if (tail) return [...checked, ...tail];
-    }
+    const checked = validateRoute(b, v, points, target, reach);
+    if (checked) return checked;
+    if (!points.length || !v.safePath) continue;
+    // A grid route can run too close to a solid prop for the player. Search around it if local repair failed.
+    const detour = v.safePath(
+      v.player.x,
+      v.player.z,
+      endpoint.x,
+      endpoint.z,
+      (x, z) => allowed(x, z) && v.walkable(x, z),
+    );
+    const checkedDetour = validateRoute(b, v, detour, target, reach);
+    if (checkedDetour) return checkedDetour;
   }
   return null;
 }

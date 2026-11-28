@@ -1486,6 +1486,25 @@ async function selfTest() {
       },
     ],
     [
+      "replan extraction with player clearance when a grid route leads through a pinch point",
+      () => {
+        const bot = createBot({ greed: 0.5, reactionLag: 0, seed: 2 });
+        const view = observation();
+        const hatch = { id: "hatch", x: 12, z: 0, open: true };
+        const pinch = { x: 4, z: 0 };
+        const detour = [{ x: 0, z: 3 }, { x: hatch.x, z: 3 }, hatch];
+        view.raidT = 170;
+        view.crates = [];
+        view.exits = [hatch];
+        view.walkable = (x, z) => x < 2.5 || x > 6 || z >= 2.5;
+        view.safePath = (fromX, fromZ, toX, toZ, allow) =>
+          allow(pinch.x, pinch.z) ? [pinch, { x: toX, z: toZ }] : detour;
+        const input = bot.tick(view, 1 / 60);
+        assert.deepEqual(input.move, [0, 1]);
+        assert.ok(bot.events.some((event) => event.goal === "exit:hatch"));
+      },
+    ],
+    [
       "bridge from an off-grid pocket to a reachable path origin",
       () => {
         const bot = createBot({ greed: 0.5, reactionLag: 0, seed: 1 });

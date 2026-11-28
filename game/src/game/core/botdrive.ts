@@ -341,21 +341,17 @@ export function botTick(dt: number): Intent {
       b.interact = false;
     }
   }
-  // world-space move → camera-relative stick
-  const yaw = G.stage.cam.yaw,
-    c = Math.cos(yaw),
-    s = Math.sin(yaw),
-    [wx, wz] = b.move;
-  const mx = wx * c - wz * s,
-    mz = wx * s + wz * c,
-    l = Math.hypot(mx, mz) || 1;
+  const [x, z] = b.move;
+  const length = Math.max(1, Math.hypot(x, z));
+  // The bot picks a world target. The mouse input still uses the live camera for the game's aim and recoil rules.
   let aimNdc: { x: number; y: number } | null = null;
   if (b.aim) {
     const p = aimTmp.set(b.aim[0], b.aimY ?? me.pp.y + 1, b.aim[1]).project(G.stage.camera);
     aimNdc = { x: p.x, y: p.y };
   }
   return {
-    move: { x: mx / Math.max(1, l), z: mz / Math.max(1, l) },
+    move: { x: x / length, z: z / length },
+    frameYaw: 0,
     aimNdc,
     aimStick: null,
     fire: !!b.fire,
