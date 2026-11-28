@@ -44,6 +44,7 @@ const BROWSER_SUITES = [
   // the keyboard contract (research/ux/KEYBOARD_CONTRACT.md): every screen's Esc, Enter, focus, toggle key and leaks
   "keytest",
   "jobtags",
+  "bodymark",
 ];
 const suiteArgs = { glitchcheck: ["--out", join(RUN, "glitch"), "--no-crops"] };
 

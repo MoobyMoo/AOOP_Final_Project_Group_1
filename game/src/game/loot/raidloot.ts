@@ -71,7 +71,13 @@ export function dropLoot(e: Enemy) {
     r: 0.5,
   };
   G.crates.push(c);
+  // Moo, 2026-11-29: "once we loot the body it should show something else". A body with loot wears the crates'
+  // "unsearched" chevron (warm white, its own colour); looting it clears the chevron and stops its KO stars
+  // (ai/enemies.ts), so a looted body reads differently from a fresh one
+  if (!c.opened) addMark(c, new THREE.Vector3(e.p.x, groundHeight(e.p.x, e.p.z) + 1.25, e.p.z), BODY_MARK);
 }
+/** the chevron colour over a body with loot left: warm white, apart from every container type's colour */
+const BODY_MARK = "#fff1d6";
 
 /** pickups within r of the player, nearest first (for the lead's nearby-items list) */
 const nearbyPickups = (hero: Player, r = 3) =>

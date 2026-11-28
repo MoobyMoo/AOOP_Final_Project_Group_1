@@ -204,6 +204,8 @@ export function updateEnemies(dt: number) {
       }
       stars.position.y = 0.8;
       stars.rotation.y += dt * 2;
+      // a looted body stops seeing stars: with its chevron gone (loot/raidloot.ts dropLoot), it reads as done
+      stars.visible = !G.crates.some((c) => c.enemy === e && c.opened);
       continue;
     }
     if (!e.active) {
