@@ -1,7 +1,7 @@
 // ITEM TIERS: Duckov's item quality, our names and colours (Moo 2026-11-15: "guns, armor etc like Duckov can have
 // rarity"). Mechanism: research/duckov-re/POLISH_FINDINGS.md 17 "Item quality". Seven levels, index = Duckov quality
 // 0..6. Pure data: safe in saves, the loot sim and node tests.
-//   reveal  Duckov's search time per quality (QUALITY_SEARCH_SECONDS, loot/containers.ts): 1, 1, 1, 1, 1.5, 2, 1 s
+//   reveal  search time per quality (TIER_REVEAL, used by loot/containers.ts): 0.35 s for q0 up to 3.2 s for q6, our tuning
 //   colour  one colour per level; the loot cell, the tag stripe, the HUD gun card rim and the ground beam all use it
 //   drops   containers weigh pool entries by tier (loot/containers.ts qualityWeights, L01)
 //   value   tier sets a gun's or armour piece's price band (TIER_VALUE)
