@@ -61,6 +61,9 @@ export const BOSS = {
    *  full, with no bonus on top. A stun is the longest window he gives; at openBonus one bait was worth 29% of his
    *  HP */
   stunBonus: 1,
+  /** the most one stun can cost him, as a share of his max HP: past it his plates clank back and he is up (one bait
+   *  was worth 24 to 29% of him; the old fight's 27% was what made it "one bait decides it") */
+  stunCap: 0.16,
   /** his recoveries per phase: with his plates off he gets back up faster (phase 3 is a race, not a rest) */
   recoverScale: [1, 1, 0.8] as ByPhase,
   /** the stagger meter: damage fills it (plated hits 30%, the briefcase 2x); full = a stagger, which cancels the move
@@ -103,6 +106,10 @@ export const BOSS = {
     speed: 13,
     length: 15,
     past: 4,
+    /** bait: something solid within this many u behind where you stood at the lock. Only then does he run on into
+     *  it and stun himself; anything else in his way he sees coming and skids to a stop in front of (a kiting player
+     *  got 4 stuns from 9 charges off clutter they never stood near, FOREMAN_V2.md section 9) */
+    bait: 2.5,
     /** until the lock the lane points at where you'll be when he gets there if you keep your heading (at most
      *  `leadMax` s ahead): a steady circle is run over, a change of direction after the glint is a clean dodge */
     leadMax: 1,

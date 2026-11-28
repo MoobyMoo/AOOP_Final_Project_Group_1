@@ -21,6 +21,7 @@ import {
   enemyHearingRange,
   registerBoss,
   bossChargeBlocked,
+  bossChargeBrakes,
   inAttackArea,
   windupTime,
   phaseFor,
@@ -146,6 +147,40 @@ check(bossDamage(marked, 100, "head") < 100, "the plates still count while the r
 reg.poise = 0;
 for (let i = 0; i < 10 && st(reg) !== "stunned"; i++) bossDamage(enemy, 20, "body", "briefcase");
 check(st(reg) === "stunned" && reg.stunKind === "stagger", "enough damage staggers him");
+// ---- one stun costs him at most BOSS.stunCap of his HP: past it his plates clank back and he is getting up
+{
+  const capped = { tag: BOSS.id, face: 0, hp: BOSS.hp, max: BOSS.hp };
+  const cb = createBossBrain({ x: 0, z: 0 });
+  cb.state = "stunned";
+  cb.phase = 3;
+  cb.timer = 2;
+  registerBoss(capped, cb);
+  const cap = BOSS.hp * BOSS.stunCap;
+  let total = 0;
+  for (let i = 0; i < 4; i++) total += bossDamage(capped, 20, "head");
+  check(total === 80 && cb.timer === 2 && !cb.pending.length, "under the cap a stun is a stun");
+  for (let i = 0; i < 40; i++) total += bossDamage(capped, 20, "head");
+  check(total > cap - 1 && total < cap + 0.01, `a stun takes at most ${BOSS.stunCap * 100}% of his HP off him`);
+  check(cb.timer <= 0.25 && cb.pending.filter((e) => e.type === "shrug").length === 1, "then it ends early, once");
+  check(BOSS.stunCap <= 0.18, "inside FOREMAN_V2's 18% row");
+  const again = createBossBrain({ x: 0, z: 0 });
+  again.stunTaken = 500;
+  again.state = "active";
+  again.attack = "charge";
+  bossChargeBlocked(again);
+  check(again.stunTaken === 0, "each stun starts its count again");
+}
+// ---- something solid in his way that was no bait: he brakes into a skid instead of stunning himself
+{
+  const br = createBossBrain({ x: 0, z: 0 });
+  br.state = "active";
+  br.attack = "charge";
+  br.timer = 1;
+  bossChargeBrakes(br);
+  const ev = stepBoss(br, view({ target: { x: 0, z: 9 } }), 0.01);
+  check(st(br) === "recover" && br.open && ev.some((e) => e.type === "skid"), "a skid, his back to you, no stun");
+  check(br.stats.stuns.charge === 0, "and no stun counted");
+}
 // ---- open: stunned, or recovering from a big move. Plates loose, every hit counts BOSS.openBonus x
 plateBrain.state = "stunned";
 check(bossOpen(plateBrain) && shot("body", -1) === 100 * BOSS.stunBonus, "a stunned foreman's plates hang loose");

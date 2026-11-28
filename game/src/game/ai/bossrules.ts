@@ -26,6 +26,8 @@ export type BossEvent =
   /** the leap comes down; wave = the landing throws the pound's wave (phase 3's leapPound) */
   | { type: "land"; target: BossPoint; wave: boolean }
   | { type: "stun"; kind: "charge" | "stagger" }
+  /** a stun cut short: it had cost him BOSS.stunCap of his HP, his plates clank back */
+  | { type: "shrug" }
   | { type: "skid" }
   | { type: "radio" }
   /** phase 3: his plates burst off (and the Hired Guns walk) */
@@ -81,6 +83,8 @@ export type BossBrain = {
   /** a capture tool's order for his next move, whatever the pattern says (tools/wiredshots.mjs); never set in play */
   forced: BossMove | null;
   stunKind: "charge" | "stagger" | null;
+  /** damage taken in the stun he is in (BOSS.stunCap ends it early) */
+  stunTaken: number;
   pendingPhase: BossPhase | 0;
   lastWords: boolean;
   /** events raised outside stepBoss (a hit staggering him) wait here for the next step */
@@ -160,6 +164,7 @@ export function createBossBrain(home: BossPoint): BossBrain {
     lastMove: null,
     forced: null,
     stunKind: null,
+    stunTaken: 0,
     pendingPhase: 0,
     lastWords: false,
     pending: [],
@@ -244,6 +249,7 @@ export function bossDamage(
     kind = front && !bare ? "front" : "back";
   }
   if (!brain) return n;
+  if (brain.state === "stunned") n = cappedStun(brain, n, enemy.max ?? BOSS.hp);
   if (kind === "front") brain.plated++;
   if (enemy.hp !== undefined && brain.phase < 3) {
     const mark = (enemy.max ?? BOSS.hp) * BOSS.phaseAt[brain.phase - 1];
@@ -253,6 +259,21 @@ export function bossDamage(
   fillPoise(brain, n, by === "briefcase", kind === "front");
   return n;
 }
+/** a hit on a stunned foreman, held to what is left of BOSS.stunCap; the hit that reaches it ends the stun early */
+function cappedStun(brain: BossBrain, n: number, maxHp: number): number {
+  const left = Math.max(0, maxHp * BOSS.stunCap - brain.stunTaken);
+  const dealt = Math.min(n, left);
+  brain.stunTaken += dealt;
+  if (dealt < n || dealt === left) {
+    if (brain.timer > STUN_SHRUG) {
+      brain.timer = STUN_SHRUG;
+      brain.pending.push({ type: "shrug" });
+    }
+  }
+  return Math.max(0.0001, dealt);
+}
+/** a capped stun lasts this much longer (s): time to see his plates come back, not to hit him again */
+const STUN_SHRUG = 0.25;
 function fillPoise(brain: BossBrain, n: number, briefcase: boolean, plated: boolean) {
   brain.sinceHit = 0;
   if (NO_POISE.includes(brain.state)) return;
@@ -277,14 +298,19 @@ function stun(brain: BossBrain, kind: "charge" | "stagger") {
   brain.poise = 0;
   brain.locked = false;
   brain.open = false;
+  brain.stunTaken = 0;
   brain.stats.stuns[kind]++;
   if (kind === "stagger") brain.staggerAt = brain.stats.fightT;
   brain.pending.push({ type: "stun", kind });
 }
-/** ai/bossfight.ts: the charge ran into something solid */
+/** ai/bosstells.ts: the charge ran into the solid thing you stood in front of (bait) */
 export function bossChargeBlocked(brain: BossBrain) {
   if (brain.state !== "active" || brain.attack !== "charge") return;
   stun(brain, "charge");
+}
+/** ai/bosstells.ts: something solid ahead that was no bait: he sees it coming and the run ends here in a skid */
+export function bossChargeBrakes(brain: BossBrain) {
+  if (brain.state === "active" && brain.attack === "charge") brain.timer = 0;
 }
 
 // ---------------------------------------------------------------- shared helpers

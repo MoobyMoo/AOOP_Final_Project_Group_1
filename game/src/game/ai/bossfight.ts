@@ -58,7 +58,7 @@ export function initBossFight(boss: Enemy, brain: BossBrain) {
     yard: arena.spawnArena(),
     crew: newCrew(),
     tell: { tellT: 0, glinted: false },
-    run: { from: null, stall: 0, hit: false },
+    run: { from: null, stall: 0, hit: false, bait: null },
     leap: newLeap(),
     plated: 0,
     tinkT: 0,
@@ -162,6 +162,7 @@ function onEvent(hero: Player, f: Fight, e: Enemy, ev: BossEvent, nav: BossNav) 
   } else if (ev.type === "attack") land(hero, f, e, ev.attack, ev.yaw, ev.target);
   else if (ev.type === "land") touchdown(hero, f, e, ev.wave);
   else if (ev.type === "stun") stunned(f, e, ev.kind);
+  else if (ev.type === "shrug") shrugOff(e);
   else if (ev.type === "skid") floatText("skrrt", tmp.set(e.p.x, e.p.y + 3, e.p.z), "#5a4a6a", 18);
   else if (ev.type === "phase") phaseShift(f, e, ev.phase);
   else if (ev.type === "radio") callIn(f.crew, e.p, hero.pp, bossInYard(f.brain, e.p));
@@ -197,6 +198,13 @@ function stunned(f: Fight, e: Enemy, kind: "charge" | "stagger") {
   const text = thunk ? "THUNK!" : "STAGGERED!";
   floatText(text, tmp.set(e.p.x, e.p.y + e.rig.bounds.height + 1.1, e.p.z), "#ffd84a", thunk ? 26 : 24);
   bark(f, e, thunk ? "stunCharge" : "stagger");
+}
+/** the stun had cost him all a stun may (BOSS.stunCap): his plates clank back into place and he is getting up */
+function shrugOff(e: Enemy) {
+  sfx("thunk", 0.7);
+  e.flash = Math.max(e.flash, 0.14);
+  burst(tmp.set(e.p.x, e.p.y + e.rig.bounds.height * 0.6, e.p.z), 14, "#c9d2dc", 1.4, 1.2);
+  floatText("CLANK", tmp.set(e.p.x, e.p.y + e.rig.bounds.height + 0.9, e.p.z), "#c9d2dc", 20);
 }
 function fightStarts(hero: Player, f: Fight, e: Enemy) {
   const state = f.brain.state;

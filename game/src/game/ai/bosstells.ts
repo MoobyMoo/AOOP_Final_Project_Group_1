@@ -4,7 +4,7 @@
 // runs straight along its locked line until something solid stops him (any of his front probes, not just the centre).
 import * as THREE from "three";
 import { flat, type Enemy } from "../core/state";
-import { bossChargeBlocked, inAttackArea, type BossBrain } from "./boss";
+import { bossChargeBlocked, bossChargeBrakes, inAttackArea, type BossBrain } from "./boss";
 import { BOSS, BOSS_TELLS, type BossPoint } from "./bossdata";
 import { walkable } from "../world/grid-core";
 import { sfx } from "../core/audio";
@@ -19,7 +19,8 @@ import { cosmeticRandom } from "../core/rngs";
 import { smooth } from "../actors/rig-load";
 
 export type TellState = { tellT: number; glinted: boolean };
-export type ChargeState = { from: BossPoint | null; stall: number; hit: boolean };
+/** bait: was something solid right behind where you stood when the lane locked (null until the run's first frame) */
+export type ChargeState = { from: BossPoint | null; stall: number; hit: boolean; bait: boolean | null };
 const FRONT_PROBES = [0, -0.6, 0.6] as const;
 const tmp = new THREE.Vector3();
 
@@ -102,15 +103,20 @@ export function charge(
   e.vel.set(0, 0, 0);
   const nx = e.p.x + fx * step;
   const nz = e.p.z + fz * step;
+  run.bait ??= baited(yard, brain.target, fx, fz, reach);
   let hit = arena.breakableAt(yard, nx + fx * reach, nz + fz * reach);
   if (hit && hit.kind !== "drum") {
     arena.breakProp(yard, hit); // his own crates and sandbags don't stop him: he ploughs through and they're gone
     hit = null;
   }
   if (hit || frontBlocked(nx, nz, fx, fz, reach) || stalled(run, e, fx, fz, step)) {
-    if (hit) arena.breakProp(yard, hit);
-    bossChargeBlocked(brain);
-    burst(tmp.set(nx + fx * reach, e.p.y + 1.8, nz + fz * reach), 16, "#ffd84a", 1.2);
+    if (!run.bait)
+      bossChargeBrakes(brain); // no bait: he saw it coming and digs his heels in short of it
+    else {
+      if (hit) arena.breakProp(yard, hit);
+      bossChargeBlocked(brain);
+      burst(tmp.set(nx + fx * reach, e.p.y + 1.8, nz + fz * reach), 16, "#ffd84a", 1.2);
+    }
   } else {
     e.p.x = nx;
     e.p.z = nz;
@@ -123,6 +129,22 @@ export function charge(
   hero.vel.z += fz * 5;
   return true;
 }
+/** real bait: something solid (a tree, a rock, the office, a standing drum; not his own crates and sandbags, which
+ *  he ploughs through) within BOSS.charge.bait u behind where you stood at the lock, across his front */
+function baited(yard: arena.Arena, at: BossPoint, fx: number, fz: number, reach: number): boolean {
+  for (let d = BAIT_STEP; d <= BOSS.charge.bait; d += BAIT_STEP) {
+    const x = at.x + fx * d;
+    const z = at.z + fz * d;
+    const prop = arena.breakableAt(yard, x, z);
+    if (prop) {
+      if (prop.kind === "drum") return true;
+      continue;
+    }
+    for (const o of FRONT_PROBES) if (!walkable(x + fz * o * reach, z - fx * o * reach)) return true;
+  }
+  return false;
+}
+const BAIT_STEP = 0.25;
 /** what a charge from here at `to` would meet before it reaches you: probes across his body width (LANE_PROBES),
  *  swept along the lane to your near side. False when something solid stands between: he keeps
  *  walking instead of charging into it (he stunned himself on rocks 6 u short of a standing hero, Fable's hunt review
@@ -179,4 +201,5 @@ export function resetCharge(run: ChargeState) {
   run.hit = false;
   run.from = null;
   run.stall = 0;
+  run.bait = null;
 }
