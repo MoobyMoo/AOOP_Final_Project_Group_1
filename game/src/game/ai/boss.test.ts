@@ -12,6 +12,7 @@ import {
   inWavePath,
   ledTarget,
   searchTime,
+  patience,
   bossPockets,
   createBossBrain,
   stepBoss,
@@ -654,13 +655,25 @@ check(
   const again = run(trail, view({ target: { x: 0, z: 6 } }), BOSS.reaction + 0.1);
   check(st(trail) === "chase" || st(trail) === "windup", "seeing you again starts it again, with no second intro");
   check(!again.some((e) => e.type === "phase"), "and nothing resets: his phase and his HP are as you left them");
-  // walking home he still has eyes
+  // out of his yard he has given up: sight of you doesn't turn him on his way home, a hit does, for a while
   const back = createBossBrain({ x: 0, z: 0 });
   back.state = "return";
   back.introduced = true;
   back.spotted = true;
-  stepBoss(back, view({ position: { x: 0, z: 60 }, target: { x: 0, z: 66 }, inYard: false }), 0.01);
-  check(st(back) === "notice" && back.hunting, "seen on his way home, he turns on you (!)");
+  const near60 = view({ position: { x: 0, z: 60 }, target: { x: 0, z: 66 }, inYard: false });
+  run(back, near60, 1);
+  check(st(back) === "return" && !back.hunting, "seen on his way home out there, he keeps walking");
+  const beside = view({ position: { x: 0, z: 60 }, target: { x: 0, z: 62 }, inYard: false });
+  check(!run(back, beside, 3).some((e) => e.type === "windup") && st(back) === "return", "even right beside him");
+  const body = { tag: BOSS.id, face: 0, hp: BOSS.hp, max: BOSS.hp };
+  registerBoss(body, back);
+  bossDamage(body, 10, "body");
+  stepBoss(back, near60, 0.01);
+  check(st(back) === "notice" && back.hunting, "shot on his way home, he turns on you (!)");
+  let quitAgain = false;
+  let after = 0;
+  for (; after < 60 && !quitAgain; after += 0.5) quitAgain = run(back, near60, 0.5).some((e) => e.type === "giveUp");
+  check(quitAgain && after <= BOSS.hunt.provoke / BOSS.hunt.seenRate + 6, `and gives up again ${after} s later`);
 }
 // within BOSS.hunt.sense he needs no sight of you: he never loses a player hiding behind one crate beside him
 {
@@ -712,6 +725,22 @@ check(
   home.lostT = 99;
   stepBoss(home, view({ target: { x: 0, z: 9 } }), 0.01);
   check(home.lostT === 0 && st(home) !== "return", "his yard refills it");
+  // in plain sight out there the whole time (a player who lured him out and stands and fights): it still runs out
+  const lured = createBossBrain({ x: 0, z: 0 });
+  lured.state = "chase";
+  lured.introduced = true;
+  lured.hunting = true;
+  lured.spotted = true;
+  let left = false;
+  let s = 0;
+  for (; s < 120 && !left; s += 0.5) left = run(lured, seen, 0.5).some((e) => e.type === "giveUp");
+  check(st(lured) === "return" && !run(lured, seen, 5).some((e) => e.type === "windup"), "and stays given up");
+  const most = patience(56) / BOSS.hunt.seenRate;
+  check(
+    left && s <= most + 6,
+    `in sight the whole time out there he still goes home (${s} s; at most ${most.toFixed(0)})`,
+  );
+  check(patience(56) / BOSS.hunt.seenRate <= 45, "inside three quarters of a minute, 26 u past his yard");
 }
 check(searchTime(0) === BOSS.hunt.search && searchTime(BOSS.yard) === BOSS.hunt.search, "in his yard: the full search");
 check(searchTime(BOSS.hunt.farFrom) === BOSS.hunt.searchFar, "far from home he gives up sooner");
@@ -749,6 +778,7 @@ let roamHp = BOSS.hp,
 for (let tick = 0; tick < 30000; tick++) {
   if (tick % 400 === 0) roamDist = [2, 7, 2.5, 9, 3, 12][(tick / 400) % 6];
   if (tick % 50 === 0 && roamHp > 40) roamHp -= 2;
+  roam.lostT = 0; // (this is about his kit out there, not how long his patience lasts: that is checked above)
   const at = { x: 60, z: 80 };
   const v = view({
     hp: roamHp,

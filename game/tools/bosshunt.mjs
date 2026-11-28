@@ -37,10 +37,10 @@ const STALL = 5;
 const FAR = 7;
 const HOME = 3;
 const HOME_AT = [1, 48.5];
-/** break: from the hero first slipping his sight out there to him turning for home, at most this many game seconds
- *  (his patience away from the yard is BOSS.hunt.lose 7 s plus a search of at most 14 s, spent only while he has no
- *  sight of the hero; the rest is glimpses as he comes round the cover) */
-const GIVE_UP = 40;
+/** break and duck: from the hero first slipping his sight out there to him turning for home, at most this many game
+ *  seconds. His patience 26 u past the yard is about 18 s (BOSS.hunt.lose 7 s plus the search time for that far),
+ *  spent at full rate out of sight and at half rate in contact, so 36 s at the very most, plus the move he is in */
+const GIVE_UP = 45;
 /** hide(): how far the hero looks for a spot out of his sight (u), and how long it keeps at it (game s) */
 const HIDE = { reach: 12, limit: 90 };
 /** u in a second: under it he is standing (he walks 5 u/s), over it the hero is on the move */
@@ -220,7 +220,7 @@ async function runOne(name, run) {
       ([wait, from]) => {
         const { G } = window.__g;
         const p = window.__huntTrace.at(-1);
-        return (p.state === "patrol" && window.__huntTrace.some((q) => q.state === "search")) || G.raidT - from > wait;
+        return (p.state === "patrol" && window.__huntTrace.some((q) => q.state === "return")) || G.raidT - from > wait;
       },
       [run.wait, arrived],
       { timeout: (run.wait * 1000) / ts + 120000, polling: 250 },
@@ -383,10 +383,11 @@ function judge(name, all, arrived, errors, run) {
   }
   const last = trace[trace.length - 1];
   const lostAt = trace.findIndex((p) => p.state === "search");
-  const gaveUp = lostAt >= 0 ? trace.findIndex((p, i) => i > lostAt && p.state === "return") : -1;
+  // (he may give up straight from the chase when his patience out there runs out, with no search)
+  const gaveUp = trace.findIndex((p) => p.state === "return");
   const searched = lostAt >= 0 && gaveUp > lostAt ? trace[gaveUp].t - trace[lostAt].t : 0;
   const home = gaveUp >= 0 && (last.state === "patrol" || last.state === "return") && fromHome(last) < HOME;
-  const healed = lostAt >= 0 ? last.hp - trace[lostAt].hp : 0;
+  const healed = gaveUp >= 0 ? last.hp - trace[gaveUp].hp : 0;
   const leftYard = trace.some((p) => fromHome(p) > 30);
   const step = (p, i) => (i ? Math.hypot(p.x - trace[i - 1].x, p.z - trace[i - 1].z) : 0);
   const travelled = trace.reduce((sum, p, i) => sum + (step(p, i) < 5 ? step(p, i) : 0), 0); // (not the cave hop)

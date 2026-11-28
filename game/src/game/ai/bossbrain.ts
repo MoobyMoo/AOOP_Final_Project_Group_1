@@ -2,7 +2,7 @@
 // raising events ai/bossfight.ts shows. Rules and types: ai/bossrules.ts; numbers: ai/bossdata.ts; the moveset and why
 // each move exists: research/look/boss/FOREMAN_V2.md.
 import { BOSS, type BossAttack, type BossMove } from "./bossdata";
-import { distance, ledTarget, phaseFor, searchTime, windupTime, yawTo } from "./bossrules";
+import { distance, ledTarget, patience, phaseFor, searchTime, windupTime, yawTo } from "./bossrules";
 import type { BossBrain, BossEvent, BossState, BossView } from "./bossrules";
 
 const FIGHTING: readonly BossState[] = ["chase", "fetch", "windup", "active", "recover", "stunned", "roar"];
@@ -188,8 +188,11 @@ function homeward(brain: BossBrain, view: BossView): boolean {
   const yard = BOSS.yard;
   const strayed = distance(view.target, brain.home) > yard || distance(view.position, brain.home) > yard;
   if (view.alive && (brain.hunting || !strayed)) return false;
-  if (view.alive && brain.spotted && senses(view)) {
+  // out here he has given up: sight of you no longer turns him, a hit does (for BOSS.hunt.provoke s of patience)
+  if (view.alive && brain.provoked) {
+    brain.provoked = false;
     brain.hunting = true;
+    brain.lostT = Math.max(0, patience(distance(view.position, brain.home)) - BOSS.hunt.provoke);
     brain.state = "notice";
     brain.timer = BOSS.reaction;
     return false;
@@ -204,6 +207,7 @@ const sees = (view: BossView) => view.visible && distance(view.position, view.ta
 const senses = (view: BossView) => sees(view) || distance(view.position, view.target) <= BOSS.hunt.sense;
 function goHome(brain: BossBrain) {
   brain.state = "return";
+  brain.provoked = false;
   brain.timer = 0;
   brain.queue = [];
   brain.locked = false;
@@ -213,24 +217,24 @@ function goHome(brain: BossBrain) {
 }
 /** in sight (or within BOSS.hunt.sense) he knows where you are. Out of it he only knows where he last saw or heard
  *  you (ai/senses.ts hearNoise moves it): he walks there, and at it, or BOSS.hunt.lose s later if he can't reach it,
- *  he starts to search. Away from his yard every second without you spends his patience, and at its end he gives up */
+ *  he starts to search. Away from his yard every second spends his patience, and at its end he gives up */
 function track(brain: BossBrain, view: BossView, dt: number, events: BossEvent[]) {
+  const has = view.visible || distance(view.position, view.target) <= BOSS.hunt.sense;
   if (view.inYard) brain.lostT = 0;
-  if (view.visible || distance(view.position, view.target) <= BOSS.hunt.sense) {
+  else if (brain.hunting) brain.lostT += has ? dt * BOSS.hunt.seenRate : dt;
+  const walking = brain.state === "chase" || brain.state === "search";
+  if (brain.hunting && walking && brain.lostT >= patience(distance(view.position, brain.home))) {
+    giveUp(brain, events);
+    return;
+  }
+  if (has) {
     brain.unseenT = 0;
     brain.lastKnown.x = view.target.x;
     brain.lastKnown.z = view.target.z;
     return;
   }
   brain.unseenT += dt;
-  if (!brain.hunting) return;
-  if (!view.inYard) brain.lostT += dt; // whatever he is doing: a leap over your cover is not sight of you
-  if (brain.state !== "chase" && brain.state !== "search") return;
-  if (brain.lostT >= BOSS.hunt.lose + searchTime(distance(view.position, brain.home))) {
-    giveUp(brain, events);
-    return;
-  }
-  if (brain.state !== "chase") return;
+  if (!brain.hunting || brain.state !== "chase") return;
   // hiding in his yard where the screen still shows him, inside his leap: that is the flush's business, not a search
   if (view.inYard && view.onScreen && distance(view.position, view.target) <= BOSS.leap.max) return;
   const there = distance(view.position, brain.lastKnown) < BOSS.hunt.reach;
@@ -308,7 +312,9 @@ function notice(brain: BossBrain) {
 }
 /** walking home inside his yard: seeing you starts it again (no second intro); at home he is back on his post */
 function goingHome(brain: BossBrain, view: BossView) {
-  if (view.alive && brain.spotted && senses(view)) {
+  // (only in his yard: out of it he has given up, and a player standing beside him turned him round every 3 s)
+  if (view.alive && brain.spotted && view.inYard && senses(view)) {
+    brain.provoked = false;
     brain.hunting = true;
     brain.state = "notice";
     brain.timer = BOSS.reaction;

@@ -61,8 +61,10 @@ export type BossBrain = {
   /** where he last saw or heard you, and how long he has gone without seeing you */
   lastKnown: BossPoint;
   unseenT: number;
-  /** seconds without sight of you spent away from his yard on this hunt (BOSS.hunt: his patience out there) */
+  /** his patience spent away from his yard on this hunt (s; BOSS.hunt), and whether a hit has just provoked him
+   *  on his walk home */
   lostT: number;
+  provoked: boolean;
   /** the plan step, the move it is on, the attack winding up or landing, what is left of a combo */
   step: number;
   move: BossMove;
@@ -157,6 +159,7 @@ export function createBossBrain(home: BossPoint): BossBrain {
     lastKnown: { ...home },
     unseenT: 0,
     lostT: 0,
+    provoked: false,
     step: 0,
     move: BOSS.plans[1][0],
     attack: "swipe",
@@ -196,6 +199,8 @@ export function phaseFor(hp: number, maxHp: number = BOSS.hp): BossPhase {
   if (hp <= maxHp * BOSS.phaseAt[1]) return 3;
   return hp <= maxHp * BOSS.phaseAt[0] ? 2 : 1;
 }
+/** his patience away from his yard, from `fromHome` u out (s of BOSS.hunt budget) */
+export const patience = (fromHome: number) => BOSS.hunt.lose + searchTime(fromHome);
 /** how long he searches where he lost you: BOSS.hunt.search s in his yard, down to searchFar s by farFrom u from
  *  home (the further he has strayed, the sooner he gives up) */
 export function searchTime(fromHome: number): number {
@@ -263,6 +268,7 @@ export function bossDamage(
     kind = front && !bare ? "front" : "back";
   }
   if (!brain) return n;
+  if (brain.state === "return") brain.provoked = true;
   if (brain.state === "stunned") n = cappedStun(brain, n, enemy.max ?? BOSS.hp);
   if (kind === "front") brain.plated++;
   if (enemy.hp !== undefined && brain.phase < 3) {

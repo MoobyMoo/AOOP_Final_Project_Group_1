@@ -42,11 +42,23 @@ export const BOSS = {
    *  home. What you took off him stays off: he does not heal. Within `sense` u he knows where you are with no line
    *  of sight (a skilled fixture stood 2.6 u from him behind one of his own crates while he searched, gave up and
    *  went home); his attacks still wait for sight of you. Away from his yard his patience is one budget (`lose` plus
-   *  the search time for how far he has strayed): every second without sight of you spends it, seeing you again
-   *  does not refill it, and when it is gone he turns for home the moment you are out of sight. Only his yard
-   *  refills it. Without that a player ducking in and out of cover 26 u past his yard held him for 6.7 minutes
-   *  (Moo, 2026-11-29: "foreman still chase u for ever... which we dont want") */
-  hunt: { reach: 2, lose: 7, search: 14, searchFar: 5, farFrom: 110, wander: 4, look: 2.5, sense: 4 },
+   *  the search time for how far he has strayed): every second out there spends it, a whole second while he has no
+   *  sight of you and `seenRate` of one while he has, and nothing but his yard refills it. When it is gone he says
+   *  so and walks home, whether or not he can see you. Shoot him on the way and he turns on you for `provoke` s
+   *  more. (Sight-only patience was not enough: a player ducking in and out of cover 26 to 31 u past his yard held
+   *  him for 6.7 and then 10.5 minutes. Moo, 2026-11-29: "foreman still chase u for ever... which we dont want") */
+  hunt: {
+    reach: 2,
+    lose: 7,
+    search: 14,
+    searchFar: 5,
+    farFrom: 110,
+    wander: 4,
+    look: 2.5,
+    sense: 4,
+    seenRate: 0.5,
+    provoke: 8,
+  },
   /** armour on Duckov's rule 2/(A - pen + 2) (BALANCE_RANGES): 4.7 on his front 140 degrees (0.3 at pen 0), 2.4 on
    *  his back plates and flanks (0.45), 1.6 on his skull (0.55). The briefcase takes a flat 30% off anywhere.
    *  Outside a window every shot is worth well under half of one inside it (openBonus): the windows are the fight.
