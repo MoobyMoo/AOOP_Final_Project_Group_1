@@ -73,3 +73,34 @@ export function stepTube(tube: Tube, t: number) {
   }
   pos.needsUpdate = true;
 }
+/** an open exit's light column (Moo, 2026-11-29: "i still dont see actual extraction points"; Duckov marks its exits
+ *  with a column you see from far off): tall enough to rise into the 45° frame long before the exit itself does, fading
+ *  out at the top, drawn additively so it never hides what stands behind it. Looks only */
+const BEAM = { height: 26, rTop: 0.45, rBottom: 1.1, opacity: 0.32 };
+export function buildBeacon(x: number, y: number, z: number, color: string): THREE.Mesh {
+  const g = new THREE.CylinderGeometry(BEAM.rTop, BEAM.rBottom, BEAM.height, 16, 6, true);
+  const pos = g.getAttribute("position");
+  const col = new Float32Array(pos.count * 4);
+  const c = new THREE.Color(color);
+  for (let i = 0; i < pos.count; i++) {
+    const t = pos.getY(i) / BEAM.height + 0.5; // 0 at the foot, 1 at the top
+    col.set([c.r, c.g, c.b, (1 - t) * (1 - t)], i * 4);
+  }
+  g.setAttribute("color", new THREE.BufferAttribute(col, 4));
+  const m = new THREE.Mesh(
+    g,
+    new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: BEAM.opacity,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+    }),
+  );
+  m.position.set(x, y + BEAM.height / 2, z);
+  m.renderOrder = 3;
+  m.frustumCulled = false;
+  m.name = "exit-beacon";
+  return m;
+}

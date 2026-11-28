@@ -40,6 +40,8 @@ export type Exit = {
   definition?: ExitDef;
   /** a return tube's mouth and smoke (world/exit-tubes.ts), shown while it is open */
   tube?: Tube;
+  /** a drawn site's light column (world/exit-tubes.ts buildBeacon), shown while it is open */
+  beacon?: THREE.Mesh;
   condition?: { open: boolean; reason: string };
 };
 export const exits: Exit[] = [];
@@ -114,6 +116,7 @@ export function openExits(ids: readonly string[]) {
     e.open = ids.includes(e.id);
     e.ring.visible = e.fill.visible = e.open;
     if (e.tube) e.tube.marker.visible = e.tube.smoke.visible = e.open;
+    if (e.beacon) e.beacon.visible = e.open;
   }
 }
 /** the sites open this raid (the co-op host sends them to its guest, net/host.ts) */

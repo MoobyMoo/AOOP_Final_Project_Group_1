@@ -48,6 +48,10 @@ export const supplyDropIn = () => (drop && !drop.done ? drop.t - G.raidT : null)
 export const supplyDropArea = () => drop?.at.area ?? "";
 
 export function startInteractions(hero: Player) {
+  // the place you land in is already known: the raid's arrival banner names it and this raid's ways out
+  // (core/raid.ts); its own discovery banner on the first frame used to replace that one
+  hero.area = areaAt(hero.pp.x, hero.pp.z);
+  if (hero.area) hero.discovered.add(hero.area);
   hero.interact.lastHp = hero.hp;
   hero.extract = { id: "", t: 0 };
   hero.interact.fading = false;

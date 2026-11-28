@@ -11,7 +11,8 @@ import { resetRaidColliders } from "../world/grid";
 import { walkable } from "../world/grid-core";
 import { START } from "../world/layout";
 import { DEMO } from "../world/map/grove";
-import { openExits, resetProps } from "../world/props-live";
+import { openExitIds, openExits, resetProps } from "../world/props-live";
+import { EXIT_SITES } from "../world/map/exit-sites";
 import { chooseRaidExits } from "../world/exit-pick";
 import { resetHouses } from "../world/buildings-live";
 import { buildWorld } from "../world/world";
@@ -275,14 +276,18 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   setOnExtract((id, bonus) => finish(id, bonus));
   G.stage.focus.copy(me.pp);
   resetRaidCamera(me.pp);
+  // the arrival names this raid's ways out (they change every raid: world/exit-pick.ts); the first raid keeps its
+  // lesson line (Barney's tutorial raid opens the hatch only)
   hud.banner(
     entry.title ?? (DEMO ? "Exile Beach" : "Banana Grove"),
-    G.save.raids === 0 ? "find loot, bonk bandits, get home with it" : `raid ${G.save.raids + 1}`,
+    G.save.raids === 0 ? "find loot, bonk bandits, get home with it" : `Ways out: ${openExitNames().join(" · ")}`,
   );
   if (NAV_PROF) navProfReset();
   checkpointInventory(true);
   net?.started();
 }
+/** this raid's open exit sites by name (world/map/exit-sites.ts) */
+const openExitNames = () => openExitIds().map((id) => EXIT_SITES.find((s) => s.id === id)?.name ?? id);
 /** One participant leaves the raid (extracted or bonked): their pack and gear settle into their profile's save, they
  *  stop playing, and their result comes back. Co-op prep: one player finishing does not end the raid for the others;
  *  finishRaid does that. Solo calls both, in the order they always ran */

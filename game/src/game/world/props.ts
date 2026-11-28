@@ -28,7 +28,7 @@ import * as K from "./kit_build";
 import { EXIT_DEFS, exitCondition } from "./extraction";
 import { buildStoryProps } from "./storyprops";
 import { EXIT_SITES } from "./map/exit-sites";
-import { buildTube } from "./exit-tubes";
+import { buildBeacon, buildTube } from "./exit-tubes";
 import { localPlayer } from "../core/players";
 import { Chunk, Exit, exits, flags, flames, live, pullLever, walls } from "./props-live";
 const yawOf = (a: number[], b: number[]) => Math.atan2(b[0] - a[0], b[1] - a[1]);
@@ -124,6 +124,9 @@ export function buildProps(scene: THREE.Scene) {
       exit.tube.marker.visible = exit.tube.smoke.visible = false;
       scene.add(exit.tube.marker, exit.tube.smoke);
     }
+    exit.beacon = buildBeacon(x, groundHeight(x, z), z, s.kind === "hatch" ? "#ffe066" : "#7fe08c");
+    exit.beacon.visible = false;
+    scene.add(exit.beacon);
     exits.push(exit);
   }
   {
