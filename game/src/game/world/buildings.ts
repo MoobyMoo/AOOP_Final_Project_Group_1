@@ -1,9 +1,9 @@
 // Enterable buildings at runtime (G1_BRIEF "Map v3" rule 3; mechanisms from the Duckov census: OcclusionFade,
 // DarkRoomFade, SodaPointLight, Door, Breakable). A building is a kit_house HouseDef placed by the map:
 //   - floors, wall bottoms (to 1.1 u), door frames, bars and furniture are static and go into the world chunks;
-//   - the roof goes, whole and at once, when the sight line from the camera to the hero or to the aim point crosses the
-//     building (Duckov footage NloRvSN2O0I 11:11.1: gone in one frame while the duck aims at the house from the yard;
-//     research/look/seethrough/FINDINGS.md). The walls stay up, as in Duckov: behind one the hero shows as his
+//   - the roof goes, whole and at once, only when the hero steps inside (Moo, 2026-11-28: "buildings only unveil when
+//     the mc steps into them"; this replaces the aim/sight-line rule taken from Duckov footage NloRvSN2O0I 11:11.1).
+//     The walls stay up, as in Duckov: behind one the hero shows as his
 //     silhouette (render/silhouette.ts). Ours only: inside, the camera-side upper walls and the partitions go too, so
 //     the room reads at our wall heights (W2's "smart" fade); the far walls always stay;
 //   - inside, the daylight drops (dark-room tint) and the building's lamps come on through the light pool;

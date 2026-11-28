@@ -1,5 +1,7 @@
 // Renderer, bright-style post, telephoto follow camera, shadow box that follows the focus.
-// Settings come from the L1 look target (research/look FINDINGS; council R3): 55 deg pitch, -30 deg yaw, FOV 24,
+// Settings come from the L1 look target (research/look FINDINGS; council R3): -30 deg yaw, FOV 24, distance 40, and a
+// 45 deg pitch (Moo, 2026-11-28: "more top down" than Duckov. Duckov's serialized arm is 55 deg and ours matched it,
+// but our open beaches and flat palm crowns read flatter than its pine forests and walls, so we tilt lower),
 // warm low sun, cool hemisphere fill, PCF soft shadows, bloom + SMAA only (bright style: no tone-map pass, no AO pass).
 // The graphics presets (render/graphics.ts) set the pixel ratio, shadow map, shadow box and post pass; ?gfx, ?shm,
 // ?dpr, ?post and ?fixdpr still override them for captures and tests.
@@ -128,7 +130,7 @@ export class Stage {
   sunDir: THREE.Vector3;
   focus = new THREE.Vector3();
   cam = {
-    pitch: deg(Number(QS.get("pitch") ?? 55)),
+    pitch: deg(Number(QS.get("pitch") ?? 45)),
     yaw: deg(Number(QS.get("yaw") ?? -30)),
     dist: Number(QS.get("dist") ?? 40),
   };

@@ -132,7 +132,11 @@ export function playIntro(done: () => void) {
     fog.near *= 2.4;
     fog.far *= 2.4;
   } else if (fog instanceof THREE.FogExp2) fog.density *= 0.4;
+  // the shots move the stage camera; put the gameplay camera back afterwards so the last shot's pitch and distance
+  // never carry into the vault or the first raid
+  const camKept = { ...G.stage.cam };
   const restoreFog = () => {
+    Object.assign(G.stage.cam, camKept);
     if (fog instanceof THREE.Fog && kept) {
       fog.near = kept[0];
       fog.far = kept[1];

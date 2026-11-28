@@ -29,9 +29,11 @@ export const tierOf = (r: Rarity | undefined): TierDef => TIERS[r ?? "common"] ?
 export const tierQuality = (r: Rarity | undefined): number => tierOf(r).q;
 export const tierColor = (r: Rarity | undefined): string => tierOf(r).color;
 export const tierAtLeast = (r: Rarity | undefined, min: Rarity): boolean => tierQuality(r) >= TIERS[min].q;
-/** Duckov's per-quality search reveal (GameplayDataSettings looting.inspectingTimes), seconds, indexed by quality
- *  0..6 */
-export const TIER_REVEAL = [1, 1, 1, 1, 1.5, 2, 1] as const;
+/** search reveal per quality 0..6, seconds: OUR tuning (Moo, 2026-11-28: looting time depends on rarity, as in Duckov).
+ *  Duckov reads its curve from GameplayDataSettings looting.inspectingTimes, which the export doesn't contain
+ *  (research/duckov-re/CODE_FINDINGS.md 8.3), so these aren't its numbers. Each tier is slower than the one below, so a
+ *  slow reveal tells you something good is coming */
+export const TIER_REVEAL = [0.35, 0.55, 0.8, 1.1, 1.6, 2.3, 3.2] as const;
 /** Duckov's map bonus: a draw from U[(1 - 1/Q) W, W] over the cumulative weights in tier order cuts the low end instead
  *  of multiplying rare weights (RandomContainer.cs:34). Q = 1 is no bonus. Returns the index picked. */
 export function truncatedPick(weights: readonly number[], q: number, u: number): number {

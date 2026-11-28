@@ -64,7 +64,6 @@ export type House = {
 };
 export const houses: House[] = [];
 export const lp = new THREE.Vector3();
-const lc = new THREE.Vector3();
 export function toLocal(h: House, v: THREE.Vector3, out: THREE.Vector3) {
   const dx = v.x - h.p.x,
     dz = v.z - h.p.z,
@@ -87,31 +86,6 @@ export function inAnyHouse(v: THREE.Vector3, pad = INDOOR_ACOUSTIC_PAD): boolean
   for (const h of houses) if (insideHouse(h, v, pad)) return true;
   return false;
 }
-/** does the segment camera -> point pass through the building's box (slab test in its local space) */
-function occludes(h: House, cam: THREE.Vector3, pt: THREE.Vector3) {
-  toLocal(h, cam, lc);
-  toLocal(h, pt, lp);
-  const d = lp.clone().sub(lc),
-    lo = [h.cx - h.hx - 0.3, 0, h.cz - h.hz - 0.3],
-    hi = [h.cx + h.hx + 0.3, h.h + 1.8, h.cz + h.hz + 0.3],
-    o = [lc.x, lc.y, lc.z],
-    dir = [d.x, d.y, d.z];
-  let t0 = 0,
-    t1 = 0.97; // stop just short of the player: standing against the wall outside is not "behind"
-  for (let a = 0; a < 3; a++) {
-    if (Math.abs(dir[a]) < 1e-6) {
-      if (o[a] < lo[a] || o[a] > hi[a]) return false;
-      continue;
-    }
-    let ta = (lo[a] - o[a]) / dir[a],
-      tb = (hi[a] - o[a]) / dir[a];
-    if (ta > tb) [ta, tb] = [tb, ta];
-    t0 = Math.max(t0, ta);
-    t1 = Math.min(t1, tb);
-    if (t0 > t1) return false;
-  }
-  return true;
-}
 /** Indoors and underground: how far the dark-room fade has gone, the light it started from, and the underground
  *  fade. */
 const dark = {
@@ -133,8 +107,7 @@ const UNDER_SUN = Number(UQ.get("usun") ?? 0.15),
   UNDER_FILL = Number(UQ.get("ufill") ?? 0.6),
   UNDER_SKY = new THREE.Color("#" + (UQ.get("usky") ?? "9fb2dc")),
   UNDER_GROUND = new THREE.Color("#2e3440");
-const chest = new THREE.Vector3(),
-  aimAt = new THREE.Vector3();
+
 /** start of a raid: doors as authored, cracked walls whole again unless the save keeps them open */
 export function resetHouses() {
   for (const h of houses) {
@@ -185,21 +158,18 @@ export function updateHouses(dt: number, under = false) {
     sky: st.hemi.color.clone(),
     ground: st.hemi.groundColor.clone(),
   };
-  chest.copy(me.pp).setY(me.pp.y + 1.1);
-  aimAt.copy(me.aimPoint).setY(me.aimPoint.y + 1.0);
   let inside = false;
   for (const h of houses) {
     const d = Math.hypot(me.pp.x - h.p.x, me.pp.z - h.p.z);
-    let inn = false,
-      occ = false;
+    let inn = false;
     if (d < 44) {
+      // Moo, 2026-11-28: a building opens only when the hero steps inside, never because the cursor or the sight line
+      // passes over it (a hero behind a building shows as the stippled silhouette, render/silhouette.ts)
       inn = insideHouse(h, me.pp, INDOOR_FADE_PAD);
-      // the sight line to the hero or to the aim point crosses the building: its roof is in the way
-      occ = !inn && (occludes(h, st.camera.position, chest) || occludes(h, st.camera.position, aimAt));
       inside ||= inn;
     }
     h.inside = inn;
-    h.want = inn || occ ? 1 : 0;
+    h.want = inn ? 1 : 0;
     stepFade(h.roof, h.want, dt);
     stepFade(h.near, inn ? 1 : 0, dt);
     for (const o of h.roofParts) o.visible = h.roof.value < 1;

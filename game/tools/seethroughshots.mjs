@@ -5,7 +5,7 @@
 //   DIST=/tmp/bv-build BASE=http://bv.localhost node --import ./tools/routed.mjs tools/seethroughshots.mjs <outdir>
 //   [--no-clips] [--no-checks] [--query "&nocap"]   (--no-checks: capturing an older build for a before sheet)
 // It is also the see-through's check: the hidden hero's silhouette shows behind the watchtower and not in the open, the
-// roof goes when you aim into a house while its walls stay, and inside the camera-side walls go too.
+// roof stays on from outside (behind it or aiming into it) and goes only inside, where the camera-side walls go too.
 // Exit 1 on any page error or failed check.
 import { chromium } from "playwright-core";
 import { mkdirSync, writeFileSync, rmSync } from "node:fs";
@@ -175,14 +175,18 @@ async function stills() {
   if (back) {
     await still("08_behind_house", back[0], back[1]);
     const [roof, walls] = await farmFades();
-    check("behind the house: roof gone, walls up", roof === 1 && walls === 0, `roof ${roof} walls ${walls}`);
+    check(
+      "behind the house: roof stays (Moo: only inside opens it)",
+      roof === 0 && walls === 0,
+      `roof ${roof} walls ${walls}`,
+    );
     await still("09_house_aim_in", 2 * FARM[0] - back[0], 2 * FARM[1] - back[1] + 2, FARM);
     const [roofAim, wallsAim] = await farmFades();
-    const aimOk = roofAim === 1 && wallsAim === 0;
-    check("aiming into the house: roof gone, walls up", aimOk, `roof ${roofAim} walls ${wallsAim}`);
+    const aimOk = roofAim === 0 && wallsAim === 0;
+    check("aiming into the house from outside: roof stays", aimOk, `roof ${roofAim} walls ${wallsAim}`);
     await aimAt(2 * FARM[0] - back[0] + 6, 2 * FARM[1] - back[1] + 8);
     const [roofAway] = await farmFades();
-    check("aiming away from the house: roof back", roofAway === 0, `roof ${roofAway}`);
+    check("aiming away from the house: roof still on", roofAway === 0, `roof ${roofAway}`);
   }
   await still("10_inside_house", FARM[0], FARM[1]);
   const [roofIn, wallsIn] = await farmFades();
