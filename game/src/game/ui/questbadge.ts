@@ -24,7 +24,9 @@ function jobNeed(inst: string, pack: readonly string[]): JobNeed | null {
   if (!quests.length) return null;
   const need = quests.reduce((sum, q) => sum + q.need, 0);
   const jobs = quests.map((q) => jobLabel(q.id, q.label));
-  return { have: Math.min(n.owned.total, need), need, jobs };
+  // a job handed in on the island (the Keeper's) takes only what you carry, as its cue counts (story/guidance.ts)
+  const carried = quests.every((q) => questOf(q.id)?.turnIn === "raid");
+  return { have: Math.min(carried ? n.owned.pack : n.owned.total, need), need, jobs };
 }
 
 /** the badge: "!" and have/need, a done state once you own enough */

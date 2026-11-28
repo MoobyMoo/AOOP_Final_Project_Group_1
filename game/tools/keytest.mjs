@@ -10,8 +10,9 @@
 //   leak      W held, R and a click on the world while it is open move nothing, reload nothing, fire nothing
 // The dialogue rows check the advance: a click anywhere, Enter, Space and E finish a line, then turn the page; the
 // hint "Click / Enter" is on the card; Esc skips to the end, the next Esc closes; on the last page Enter takes the job;
-// the Take-the-job button is pinned outside the scrolling panel, whole and uncovered (1280x720 and 1920x1080). Every
-// check fails by throwing (test-helpers.mjs runTask).
+// the Take-the-job button is pinned outside the scrolling panel, whole and uncovered (1280x720 and 1920x1080). A
+// conversation with nothing to press (Barney's first greeting) closes on Enter, Space or a click at its last line.
+// Every check fails by throwing (test-helpers.mjs runTask).
 //   DIST=/tmp/bv-build BASE=http://bv.localhost node --import ./tools/routed.mjs tools/keytest.mjs [--only TEXT]
 import { chromium } from "playwright-core";
 import { FULL_VAULT, openOnSave } from "./vaultfixture.mjs";
@@ -374,6 +375,52 @@ if (!ONLY || "dialogue".includes(ONLY)) {
       });
       await r.close();
     }
+  }
+}
+// ---------------------------------------------------------------- a conversation with nothing to take
+/** a conversation with nothing in it to press: Uncle Barney's first greeting on a new profile (no job to take, no
+ *  replies; his tutorial card only). Through the creator and the arrival the way a new player comes */
+async function quietTalker() {
+  const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
+  p.on("pageerror", (e) => errs.push(String(e)));
+  await p.goto(`${BASE}/game.html?dev&fresh`);
+  await p.waitForFunction(() => window.__G?.scene === "creator" && !!document.querySelector("[data-go]"), null, {
+    timeout: 120000,
+  });
+  await p.click("[data-go]");
+  await p.waitForTimeout(1500);
+  await p.keyboard.press("Escape"); // skips the arrival
+  const ok = await pollPage(
+    p,
+    () => window.__G.scene === "bunker" && !!document.querySelector("#ui > .panel .talk-sub"),
+    null,
+    20000,
+  );
+  const bare = await G(p, () => !document.querySelector("#ui > .panel .pri, #ui > .panel .talk-side button"));
+  if (ok && bare) return { p, id: "barney" };
+  await p.close();
+  return { p: null, id: null };
+}
+if (!ONLY || "nothing to take".includes(ONLY)) {
+  for (const [what, act] of [
+    ["Enter", (q) => q.keyboard.press("Enter")],
+    ["Space", (q) => q.keyboard.press("Space")],
+    ["a click on the world", (q) => q.mouse.click(300, 300)],
+  ]) {
+    const { p, id } = await quietTalker();
+    const name = `nothing to take (${id ?? "none found"})`;
+    const before = checks.failed;
+    await step(`${name}: on the last line, ${what} closes the conversation`, async () => {
+      if (!p) fail("no giver without an offer in the fixture");
+      await G(p, () => document.querySelector(".talk-sub .npc3-skip")?.click());
+      await p.waitForTimeout(150);
+      await act(p);
+      await p.waitForTimeout(300);
+      if (await G(p, () => !!document.querySelector("#ui > .panel"))) fail("still open");
+      if (await G(p, () => !!document.querySelector(".pause6"))) fail("the pause menu opened");
+    });
+    if (checks.failed > before) failedRows.add(name);
+    await p?.close();
   }
 }
 console.log(`\nscreens that failed: ${[...failedRows].join("; ") || "none"}`);

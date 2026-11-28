@@ -41,8 +41,9 @@ function topScreen(): BackName | null {
   for (const n of BACK_ORDER) if (steps.get(n)?.open()) return n;
   return null;
 }
-/** one step back on the topmost screen; the screen that took it, or null when nothing was open */
-function backOut(): BackName | null {
+/** one step back on the topmost screen; the screen that took it, or null when nothing was open (story/typewriter.ts
+ *  also takes it when a finished conversation has nothing left to press) */
+export function backOut(): BackName | null {
   const n = topScreen();
   if (n) steps.get(n)!.back();
   return n;

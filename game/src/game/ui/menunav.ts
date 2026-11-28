@@ -147,7 +147,8 @@ const spends = (el: HTMLElement) => /🍌/.test(el.textContent ?? "") || /^(laun
 export function focusFirst(root: HTMLElement) {
   const list = focusables(root).filter((el) => !el.matches(".npc3-skip"));
   const pri = list.find((el) => el.matches(".pri") && !spends(el));
-  const pick = pri ?? list.find((el) => !spends(el));
+  // the conversation's card last: a reply or the job's button is the better default (story/typewriter.ts reads it)
+  const pick = pri ?? list.find((el) => !spends(el) && !el.matches(".npc3-lines")) ?? list.find((el) => !spends(el));
   if (pick) return pick.focus({ preventScroll: true });
   if (!root.hasAttribute("tabindex")) root.tabIndex = -1;
   root.focus({ preventScroll: true });
