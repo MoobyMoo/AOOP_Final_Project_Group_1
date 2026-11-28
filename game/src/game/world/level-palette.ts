@@ -12,6 +12,9 @@ export const LEVEL_PALETTE = {
   /** the forest floor along a wall's foot: turf, then bare loam */
   forestTurf: "#5e7d3e",
   forestLoam: "#6f6748",
+  /** the kit trees and undergrowth of a forest wall's edge (world/forestedge.ts, dress-edges.ts): their baked foliage
+   *  colour times this, so they sit with the canopy behind them instead of reading lime against it */
+  wallTreeShade: 0.72,
   /** the wall's canopy (world/backdrop.ts): deep greens, a step darker than the open turf */
   wallCrowns: ["#3d5a29", "#47652e", "#365224", "#4e6c34", "#304a21", "#557236"],
 };

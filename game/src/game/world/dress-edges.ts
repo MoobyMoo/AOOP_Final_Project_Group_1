@@ -5,10 +5,14 @@ import { groundHeight, terrainHeight } from "./terrain-height";
 import { BOUNDS } from "./map/outline";
 import type { EdgeKind } from "./map/types";
 import { naturePiece } from "./kit_nature";
+import { LEVEL_PALETTE } from "./level-palette";
 import { addPieces, crownOf, objects, pieceRec } from "./dress-pieces";
 
 // ------------------------------------------- the world edge (rule-dressed: visual only, it stands outside the outline)
 const N = (type: string, rng: () => number, s: number) => naturePiece(type, rng, s);
+/** a forest wall's own piece: its foliage in the wall's shade (world/level-palette.ts) */
+const wall = (type: string, rng: () => number, s: number) =>
+  naturePiece(type, rng, s, { shade: LEVEL_PALETTE.wallTreeShade });
 export function dressEdges(rng: () => number) {
   const rr = (a: number, b: number) => a + rng() * (b - a),
     info = { kind: "jungle" as EdgeKind | "cave" };
@@ -79,9 +83,9 @@ export function dressEdges(rng: () => number) {
       // line forestedge.ts plants; here only the undergrowth at their feet and a few palms breaking the crowns' line,
       // so it reads as a solid mass of trees you can't walk into (Moo, 2026-11-28; Duckov frame NloRvSN2O0I 17:57)
       if (band < 1.8) {
-        if (f < (front ? 0.35 : 0.5)) add(N(f < 0.3 ? "fern" : "bigleaf", rng, rr(1, 1.4)), x, z, yaw, "edge");
+        if (f < (front ? 0.35 : 0.5)) add(wall(f < 0.3 ? "fern" : "bigleaf", rng, rr(1, 1.4)), x, z, yaw, "edge");
       } else if (band < 6 && f < 0.12) {
-        add(N("palm", rng, rr(1.05, 1.4)), x, z, yaw, "edge");
+        add(wall("palm", rng, rr(1.05, 1.4)), x, z, yaw, "edge");
       }
     }
   pieceRec.owner = null;

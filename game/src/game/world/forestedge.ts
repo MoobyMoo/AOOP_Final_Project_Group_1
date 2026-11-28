@@ -9,6 +9,7 @@ import { forestRaster, forestDist, inSlice } from "./forest";
 import { inside } from "./grid-outline";
 import { placeEdgePiece } from "./dress";
 import { mulberry32 } from "../loot/tables";
+import { LEVEL_PALETTE } from "./level-palette";
 
 /** step along the edge (cells of the forest raster), how far inside the edge a piece stands (u), and the mixes */
 const FRONT = {
@@ -68,7 +69,8 @@ export function dressForestEdge(seed: number) {
       const front = inside(x + 2.1, z - 3.6) || inside(x + 3.9, z - 6.7);
       const list = front ? FRONT.low : FRONT.tall;
       const type = list[Math.floor(rng() * list.length)];
-      placeEdgePiece(type, rng, 0.95 + rng() * 0.45, x, z, rng() * 6.28, "forest-edge", "forest");
+      const s = 0.95 + rng() * 0.45;
+      placeEdgePiece(type, rng, s, x, z, rng() * 6.28, "forest-edge", "forest", LEVEL_PALETTE.wallTreeShade);
       n++;
     }
   }

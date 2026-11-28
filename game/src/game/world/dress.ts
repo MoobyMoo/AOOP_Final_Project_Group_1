@@ -348,8 +348,9 @@ export function placeEdgePiece(
   yaw: number,
   k: string,
   src: PieceOwner["src"] = "edge",
+  shade = 1,
 ) {
-  const ps = naturePiece(type, rng, s);
+  const ps = naturePiece(type, rng, s, { shade });
   crownOf(ps, x, z, yaw, groundHeight(x, z) - 0.04);
   if (pieceRec.on) pieceRec.owner = { src, k: `${src}:${type}`, x, z, yaw, s: 1 };
   addPieces(ps, x, z, yaw);
