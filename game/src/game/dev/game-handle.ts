@@ -44,6 +44,8 @@ export function installGameHandle() {
     los,
     collide,
     home: homeApi,
+    /** where every placed body stands and what is wrong with it (dev/placement.ts; tools/placecheck.mjs) */
+    placement: () => import("./placement"),
     info: () => ({ calls: G.stage.renderer.info.render.calls, tris: G.stage.renderer.info.render.triangles }),
     // map v3 checks: lint report, world build stats, objects in the current frame (G1-21), teleport, gates
     level: levelHooks,

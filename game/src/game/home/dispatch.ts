@@ -33,6 +33,8 @@ export type Pod = {
 };
 export const POD_DOOR_OPEN = -1.9,
   POD_GAUGE_REST = 1.9;
+/** where the hero stands to be sent: the middle of the pod's pad (the pod is 3 x 3 cells at x -1, z -12), y its top */
+export const POD_PAD = { x: 0, z: -11, y: 0.4 };
 const lampMat = () => {
   const m = new THREE.MeshBasicMaterial({ color: new THREE.Color("#7dff8a").multiplyScalar(2.2), toneMapped: false });
   m.name = "lamp_emit";

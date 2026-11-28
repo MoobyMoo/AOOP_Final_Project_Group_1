@@ -7,7 +7,7 @@ import { G, V } from "../core/state";
 import { sfx } from "../core/audio";
 import { commitSave } from "../core/save";
 import { floatText, burst, squash, tween, easeInOut } from "../../fx";
-import { destinationsHtml, confirmHtml, showCurtain, POD_DOOR_OPEN, POD_GAUGE_REST } from "./dispatch";
+import { destinationsHtml, confirmHtml, showCurtain, POD_DOOR_OPEN, POD_GAUGE_REST, POD_PAD } from "./dispatch";
 import { deploy, destOf, type DeployRequest } from "../core/deployment";
 import { localPlayer } from "../core/players";
 import { pp, room } from "./bunker-state";
@@ -64,14 +64,14 @@ function launch(id: string, instant = false): boolean {
 export const followLaunch = (id: string) => launch(id);
 function podSequence(req: DeployRequest) {
   const from = pp.clone(),
-    into = new THREE.Vector3(0, 0, -11),
+    into = new THREE.Vector3(POD_PAD.x, 0, POD_PAD.z),
     p = room.pod!;
   sfx("step");
   tween(
     0.45,
     (k) => {
       pp.lerpVectors(from, into, easeInOut(k));
-      room.lift = Math.sin(k * Math.PI) * 0.25 + k * 0.4;
+      room.lift = Math.sin(k * Math.PI) * 0.25 + k * POD_PAD.y;
       room.face = 0;
     },
     () => {
@@ -96,7 +96,7 @@ function podSequence(req: DeployRequest) {
             0.4,
             (k) => {
               room.squish = 0.72 + k * 0.8;
-              room.lift = 0.4 + k * k * 11;
+              room.lift = POD_PAD.y + k * k * 11;
             },
             () => {
               showCurtain(req.name, destOf(req.destinationId)?.region ?? "");
