@@ -97,7 +97,7 @@ async function lineUp(pick, at, gap = 1.1) {
   await page.waitForTimeout(1500); // the camera eases after the jump: let it settle before the cursor goes on it
   return id;
 }
-/** aim at the enemy's feet (the aim point is on the ground) or, with `head`, on its head target (combat/headshot.ts),
+/** aim at the enemy's torso or, with `head`, on its head target (combat/headshot.ts),
  *  and land `blow` until it is down, a few tries */
 async function knockOut(id, blow, head = false) {
   for (let k = 0; k < 6; k++) {
@@ -105,7 +105,8 @@ async function knockOut(id, blow, head = false) {
       ([id, head]) => {
         const { G } = window.__g;
         const e = G.enemies.find((q) => q.id === id);
-        const at = head ? window.__g.head(e) : e.p;
+        // a body shot aims mid-torso: the feet miss at the 45-degree camera (Sol's Playtest A run)
+        const at = head ? window.__g.head(e) : e.p.clone().setY(e.p.y + (e.rig?.bounds?.height ?? 1.6) * 0.45);
         const v = e.p.clone().set(at.x, at.y, at.z).project(G.stage.camera);
         return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight };
       },

@@ -120,12 +120,18 @@ async function walkUpAndTalk(p, st, all) {
     const a = await hero(p);
     await p.waitForTimeout(500);
     const c = await hero(p);
+    // a talk turns him to the person, not the station's point (home/vault-walk.ts talkStance): facing the station
+    // or an NPC standing within 3 u of it both count
     const face = await G(
       p,
       (s) => {
         const r = window.__G.rig.root;
-        const want = Math.atan2(s.x - r.position.x, s.z - r.position.z);
-        return Math.abs(Math.atan2(Math.sin(want - r.rotation.y), Math.cos(want - r.rotation.y)));
+        const off = (x, z) => {
+          const want = Math.atan2(x - r.position.x, z - r.position.z);
+          return Math.abs(Math.atan2(Math.sin(want - r.rotation.y), Math.cos(want - r.rotation.y)));
+        };
+        const npcs = (window.__g.npcAt?.() ?? []).filter((n) => Math.hypot(n.x - s.x, n.z - s.z) < 3);
+        return Math.min(off(s.x, s.z), ...npcs.map((n) => off(n.x, n.z)));
       },
       target === st.id ? st : (all.find((q) => q.id === target) ?? st),
     );

@@ -49,6 +49,8 @@ export function installGameHandle() {
     placement: () => import("./placement"),
     /** each vault NPC's walk blend, 0 = standing (tools/talkpose.mjs) */
     npcMoves: () => vs.placed.map((n) => (n.rig as unknown as { gait?: { wMove: number } }).gait?.wMove ?? 0),
+    /** where each vault NPC stands (tools/talkpose.mjs: a talk turns the hero to the person, home/vault-walk.ts) */
+    npcAt: () => vs.placed.map((n) => ({ id: n.id, x: n.at.x, z: n.at.z })),
     info: () => ({ calls: G.stage.renderer.info.render.calls, tris: G.stage.renderer.info.render.triangles }),
     // map v3 checks: lint report, world build stats, objects in the current frame (G1-21), teleport, gates
     level: levelHooks,
