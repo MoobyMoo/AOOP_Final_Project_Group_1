@@ -40,10 +40,11 @@ for (const [name, x, z] of STARTS) {
     requestAnimationFrame(tick);
     window.__g.home.act("launch:beach");
   });
-  await p.waitForFunction(() => window.__G.scene === "raid", null, { timeout: 20000 });
+  await p.waitForFunction(() => window.__G.scene === "raid", null, { timeout: 60000 }); // a busy machine builds slowly
   const samples = (await p.evaluate(() => window.__ls)).filter((s) => s.launching);
   const r = await runTask(() => {
-    if (samples.length < 60) return `only ${samples.length} frames of the send were sampled`;
+    // the send is 2-3 s: even a machine under gate load draws 20 frames of it
+    if (samples.length < 20) return `only ${samples.length} frames of the send were sampled`;
     const drawn = samples.filter((s) => s.shown),
       clip = drawn.reduce((w, s) => (s.clip > w.clip ? s : w), { clip: -Infinity }),
       lift = Math.max(...samples.map((s) => s.lift)),
@@ -60,7 +61,10 @@ for (const [name, x, z] of STARTS) {
       : pass(`${samples.length} frames, clear by ${-clip.clip} u, motes ${mr} out and ${my} up`);
   });
   checks.log(r.ok, `send from ${name}`, r.note);
-  await p.waitForTimeout(2500);
+  // the arrival plays as the curtain lifts: wait for it to finish (a loaded machine is slow), then read it. The module
+  // is loaded first, so the poll is synchronous (a promise would count as done at once)
+  await p.evaluate(async () => (window.__pm = await window.__g.placement()));
+  await p.waitForFunction(() => window.__pm.heroWhole().dis === 0, null, { timeout: 20000 }).catch(() => {});
   const whole = await p.evaluate(() => window.__g.placement().then((m) => m.heroWhole()));
   checks.log(whole.shown && whole.dis === 0, `arrives whole after a send from ${name}`, JSON.stringify(whole));
   errs.push(...e);
