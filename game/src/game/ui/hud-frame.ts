@@ -22,7 +22,7 @@ import { drawReload } from "./hudbar";
 import { updateLoot } from "./lootview";
 import { localPlayer } from "../core/players";
 import { hs, nextHudFrame, root, toScreen } from "./hud-state";
-import { combatLive, hudToast, notify, screenUp, show } from "./hud-notes";
+import { combatLive, hudToast, notify, screenUp, showQueued } from "./hud-notes";
 import { hudAmmo, hudHealth, hudLoad, hudPack } from "./hud-vitals";
 
 /** the enemy health-bar anchor scratch */
@@ -156,12 +156,12 @@ export function hudUpdate(dt: number) {
   }
   const bannerUp = hs.E.banner.classList.contains("on") && hs.bannerT > 0;
   if (hs.cur && hs.queue.length && performance.now() - hs.cur.t0 > 1400)
-    show(hs.queue.shift()!); // the next one waits its turn
+    showQueued(); // the next one waits its turn
   else if (hs.toastT <= 0 && hs.cur) {
     hs.cur = null;
     hs.E.toast.classList.remove("on");
-    if (hs.queue.length && !bannerUp) show(hs.queue.shift()!);
-  } else if (!hs.cur && hs.queue.length && !bannerUp) show(hs.queue.shift()!); // after a banner, the queue resumes
+    if (hs.queue.length && !bannerUp) showQueued();
+  } else if (!hs.cur && hs.queue.length && !bannerUp) showQueued(); // after a banner, the queue resumes
   if (hs.bannerT <= 0 && hs.E.banner.classList.contains("on")) hs.E.banner.classList.remove("on");
   else if (hs.E.banner.classList.contains("on") && !hs.bannerForced && combatLive()) {
     hs.E.banner.classList.remove("on");

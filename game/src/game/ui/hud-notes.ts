@@ -33,13 +33,22 @@ export function combatLive() {
   if (performance.now() - hs.lastHurtAt < 3500 || me.reloadT >= 0 || me.useItem) return true;
   return G.enemies.some((e) => !e.down && e.active && !e.fauna && HOSTILE.has(e.state) && flat(e.p, me.pp) < 18);
 }
-export function show(n: Note) {
+function show(n: Note) {
   hs.cur = { ...n, t0: performance.now() };
   hs.toastT = n.kind === "done" ? 3.2 : 4.5;
   hs.E.toast.className = `h3-toast${n.kind === "done" ? " compact" : ""}`;
   hs.E.toast.innerHTML = n.html + (n.merged ? `<small class="n">${n.merged}</small>` : "");
   void hs.E.toast.offsetWidth;
   hs.E.toast.classList.add("on");
+}
+/** show the next queued note. Radio queued before a screen or a fight began (the tutorial's first raid: Dial's echo
+ *  queued behind the step banner before Barney's card existed) is checked again here and held for the next lull,
+ *  so it never prints over the card (Sol's tutorialtest trace, 2026-11-28) */
+export function showQueued() {
+  const n = hs.queue.shift();
+  if (!n) return;
+  if (n.kind === "radio" && (combatLive() || screenUp())) hs.held = { ...n, t0: performance.now() };
+  else show(n);
 }
 export function notify(n: { html: string; kind: NoteKind }, first = false) {
   const now = performance.now();
