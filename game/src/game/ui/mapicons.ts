@@ -80,7 +80,7 @@ export const TIPS: Record<MarkKind | "me", [string, string]> = {
   lock: ["Route closed", "Shut for the demo: opens in the full game"],
   danger: ["Boss territory", "The boss holds this ground"],
   boss: ["Boss sighted", "Last seen here, and moving"],
-  job: ["Your tracked job", "Somewhere in this circle"],
+  job: ["Your tracked job", "Your tracked job: somewhere in this circle"],
   down: ["Boss bonked", "Taken care of"],
   pin: ["Your marker", "Right-click it to take it off the map"],
 };

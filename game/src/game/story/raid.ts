@@ -32,9 +32,8 @@ import { npcRig, RADIO_TOASTS } from "./npcs";
 import { keeperCampModel, cellarModel, KEEPER_DECK_R } from "./props";
 import { esc, logRadio, noteTagHtml, trackerHtml } from "./dialogue";
 import { addJobLogRefresh, jobLogHtml, notesLogHtml } from "./joblog";
-import { guide } from "./guidance";
 import { markOf } from "./marks";
-import { questArea } from "./quest-areas";
+import { jobMarks } from "./job-marks";
 import { menuPages, refreshPage } from "../ui/menubar";
 import { toggleMap } from "../ui/mapview";
 import { registerPadRoot } from "../ui/menunav";
@@ -291,24 +290,9 @@ function updateTracker() {
  *  its fixed order (these used to run when the module loaded, so the load order decided who registered first). */
 export function initStoryRaid() {
   const me = localPlayer();
-  // the tracked job's current area on the map and the minimap (the audit's G7: the selected task only, from authored
-  // areas, never every job's; it goes when the task is done or another job is tracked), and the caches you know of
-  extraMarks.push(() => {
-    if (!G.save || G.scene !== "raid") return [];
-    const g = guide(G.save, raidCtx());
-    const area = g.purpose.startsWith("quest:") || g.purpose.startsWith("ready:") ? questArea(g.area) : null;
-    if (!area || !inDemo(area.x, area.z)) return [];
-    return [
-      {
-        id: `job-${g.purpose}`,
-        kind: "job" as const,
-        x: area.x,
-        z: area.z,
-        r: area.r,
-        label: `${g.title}: ${g.action}`,
-      },
-    ];
-  });
+  // every accepted job's current area on the map and the minimap, the tracked one bright (story/job-marks.ts), and
+  // the caches you know of
+  extraMarks.push(() => (G.save && G.scene === "raid" ? jobMarks(G.save, raidCtx(), inDemo) : []));
   extraMarks.push(() =>
     STORY_SOCKETS.caches
       .filter((q) => G.save && unlocked(G.save, `cache:${q.id}`))

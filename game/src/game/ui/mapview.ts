@@ -298,7 +298,8 @@ function open(start?: Level) {
     }
     const kind = (t.classList.contains("me") ? "me" : t.dataset.kind) as MarkKind | "me",
       k = bigMap.markList.find((q) => bigMap.markEls.get(q.id) === t);
-    const [name, what] = TIPS[kind] ?? ["", ""];
+    const [name, legend] = TIPS[kind] ?? ["", ""];
+    const what = k?.kind === "job" && k.quiet ? "A job you took: track it in Jobs" : legend;
     (tip.querySelector("b") as HTMLElement).textContent = k && kind !== "pin" && kind !== "danger" ? k.label : name;
     (tip.querySelector("span") as HTMLElement).textContent =
       kind === "danger" && k ? `${k.label}: ${what.toLowerCase()}` : what;

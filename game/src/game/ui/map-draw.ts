@@ -271,7 +271,7 @@ export function update() {
     bigMap.markList = list;
     for (const k of list) {
       keep.add(k.id);
-      const e = syncMarkEl(bigMap.markEls, k, face(k) + `<span>${k.label}</span>`, (el) =>
+      const e = syncMarkEl(bigMap.markEls, k, face(k) + `<span>${k.name ?? k.label}</span>`, (el) =>
         over.insertBefore(el, bigMap.markEls.get("me")!),
       );
       e.dataset.x = String(k.x);
