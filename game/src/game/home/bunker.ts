@@ -57,7 +57,7 @@ import { act, open } from "./vault-stations";
 import { closePanel, drawHud, money, openBuildMode, showPanel } from "./vault-panel";
 import { VAULT_FILL, VAULT_SUN, atFac, buildRoom, facObj, sync } from "./vault-room";
 import { salShopHtml, stepSupplies } from "./station-shop";
-import { collide } from "./vault-walk";
+import { collide, talkStance } from "./vault-walk";
 bunkerScene.background = new THREE.Color("#1d1a17");
 
 export function enterBunker(deploy: (req: DeployRequest) => void, mirror: () => void, summary?: string) {
@@ -258,6 +258,7 @@ export function stepBunker(dt: number) {
   if (barneyPending().length) {
     const lines = barneyPending();
     clearBarneyPending();
+    talkStance("barney");
     openNpc("barney", lines);
     return;
   } // Barney has something to say (story/tutorial.ts)
