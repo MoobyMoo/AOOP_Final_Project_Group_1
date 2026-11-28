@@ -54,6 +54,8 @@
 }
 .lv-sect {
   margin-top: 6px;
+  height: 44px;
+  padding-right: 4px;
 }
 .lv-sect .num {
   margin-left: 6px;
@@ -119,9 +121,25 @@
   background: none;
   color: #fff;
   font: inherit;
-  cursor: pointer;
+  cursor: default;
   outline: 0;
   touch-action: none;
+}
+/* an item cell drags (AFFORDANCE_AUDIT 5.3: grab over what drags); the fixed briefcase only pins its card */
+.c6[data-src] {
+  cursor: grab;
+}
+.c6[data-src="fixed:case"] {
+  cursor: pointer;
+}
+.lv.dragging-on,
+.lv.dragging-on * {
+  cursor: grabbing !important;
+}
+/* pressed: the square sinks 2 px while held (5.2) */
+.c6[data-src]:active::before {
+  translate: 0 2px;
+  filter: brightness(0.9);
 }
 .c6::before {
   content: "";
@@ -396,25 +414,36 @@
 }
 
 /* pills and the weight bar */
+/* Sort, Take all, Store all, Change your look: secondary buttons (research/ux/AFFORDANCE_AUDIT.md 5.1, rows 9-10): the
+   item card's main action is the screen's one pale primary, so these wear the translucent look, 36 high */
 .lv-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 26px;
-  padding: 0 12px;
+  height: 36px;
+  min-width: 64px;
+  justify-content: center;
+  padding: 0 14px;
   border: 0;
-  border-radius: 8px;
-  background: var(--v6-acc-pale);
-  color: var(--v6-ink);
-  font: 800 15px/26px var(--v6-font);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font: 800 16px/36px var(--v6-font);
   cursor: pointer;
-  box-shadow: 0 0 10px rgba(255, 241, 184, 0.4);
-  margin-left: 6px;
+  margin-left: 8px;
+  transition: transform 80ms ease-out;
+}
+.lv-pill:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.22);
+}
+.lv-pill:active:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+  transform: translateY(2px);
+  transition: none;
 }
 .lv-pill:disabled {
   opacity: 0.45;
   cursor: default;
-  box-shadow: none;
 }
 .lv-pill:focus-visible {
   outline: var(--v6-ring);
@@ -589,25 +618,41 @@
   padding-top: 10px;
   border-top: 1px solid rgba(255, 255, 255, 0.16);
 }
+/* the card's buttons (AFFORDANCE_AUDIT 5.1-5.2, row 10): 36 high, 10 px corners; its main action is the pale primary */
 .lv-act {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  height: 32px;
-  padding: 0 12px;
+  height: 36px;
+  min-width: 64px;
+  padding: 0 14px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 10px;
   background: rgba(255, 255, 255, 0.14);
   color: #fff;
-  font: 800 15px/1 var(--v6-font);
+  font: 800 16px/1 var(--v6-font);
   cursor: pointer;
+  transition: transform 80ms ease-out;
 }
 .lv-act.pri {
   background: var(--v6-acc-pale);
   color: var(--v6-ink);
+  box-shadow: 0 0 10px rgba(255, 241, 184, 0.45);
 }
-.lv-act:hover {
-  filter: brightness(1.12);
+button.lv-act:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+button.lv-act.pri:hover {
+  background: #fff6cf;
+}
+button.lv-act:active {
+  background: rgba(255, 255, 255, 0.08);
+  transform: translateY(2px);
+  transition: none;
+}
+button.lv-act.pri:active {
+  background: #f2e09a;
 }
 .lv-act:focus-visible {
   outline: var(--v6-ring);
@@ -615,7 +660,9 @@
   box-shadow: var(--v6-glow);
 }
 .lv-act.hint {
+  min-width: 0;
   background: none;
+  box-shadow: none;
   padding: 0 6px;
   cursor: default;
   color: var(--v6-mute);
@@ -772,10 +819,12 @@
 /* INVENTORY_WEAPONS_PARITY B fixes 4-6, 12 (ui/lootview.ts, ui/loot-menu.ts). While an item is picked with the mouse
    (.picking), the empty cells and quick slots are where a click puts it: they light and take the pointer */
 .lv.picking .c6.empty,
-.lv.picking .c6.hot {
+.lv.picking .c6.hot,
+.lv.picking .c6.none {
   cursor: pointer;
 }
 .lv.picking .c6.empty:hover::before,
+.lv.picking .c6.none:hover::before,
 .lv.picking .c6.hot:hover::before {
   background: #465a5d;
   box-shadow: inset 0 0 0 2px var(--v6-acc-pale);
@@ -880,4 +929,14 @@
 #ui:has(> .lv.home) > .home6,
 #ui:has(> .lv.home) > .npc3-bark {
   visibility: hidden;
+}
+/* pressed, the same as every button (AFFORDANCE_AUDIT 5.2) */
+.lv-menu button:active,
+.lv-split button:active {
+  translate: 0 2px;
+  filter: brightness(0.9);
+}
+.lv-split button.pri:hover {
+  filter: none;
+  background: #fff6cf;
 }

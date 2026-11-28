@@ -287,6 +287,39 @@ await task("count (13): a stackable one shows 1; empty box no (0/0)", async () =
   return true;
 });
 
+await task("affordance: buttons 32 px+, one primary, hand only on a click", async () => {
+  await seedPack(["bandage~2", "brass_compass"]);
+  await G(() => window.__ui.crate("food", ["coconut"]));
+  await until(() => !window.__ui.lootDebug().them.includes("?"), null, 12000);
+  // nothing picked: an empty cell, a quick slot or an unknown cell does nothing on a click, so no hand
+  const handOnEmpty = await G(() =>
+    [...document.querySelectorAll(".lv .c6.empty, .lv .c6.hot, .lv .c6.unk")].some(
+      (c) => getComputedStyle(c).cursor === "pointer",
+    ),
+  );
+  if (handOnEmpty) return "a hand cursor on a cell a click does nothing to";
+  await click(cell("pack", 0));
+  await p.waitForTimeout(150);
+  // picked: now a click on an empty cell puts it there, so the hand shows
+  if (!(await G(() => getComputedStyle(document.querySelector(".lv .c6.empty")).cursor === "pointer")))
+    return "no hand on an empty cell while an item is picked";
+  const r = await G(() => {
+    const small = [],
+      pri = [];
+    for (const b of document.querySelectorAll(".lv button:not(.c6), .lv .lv-act:not(.hint)")) {
+      const box = b.getBoundingClientRect();
+      if (!box.width) continue;
+      if (Math.min(box.width, box.height) < 32) small.push(`${b.textContent.trim()} ${box.width}x${box.height}`);
+      if (b.matches(".pri, .lv-pill") && getComputedStyle(b).backgroundColor.startsWith("rgb(255, 241"))
+        pri.push(b.textContent.trim());
+    }
+    return { small, pri };
+  });
+  if (r.small.length) return `under 32 px: ${r.small.join(", ")}`;
+  if (r.pri.length > 1) return `more than one primary: ${r.pri.join(", ")}`;
+  return true;
+});
+
 if (errs.length) {
   failed++;
   console.log(`FAIL  page errors: ${errs.slice(0, 3).join(" | ")}`);

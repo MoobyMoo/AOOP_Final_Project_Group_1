@@ -156,7 +156,7 @@ export function leftHtml() {
   let cells = "";
   for (let i = 0; i < Math.max(me.packSlots, grid.length); i++)
     cells += cellHtml(grid[i], "pack:" + i, { pouch: i < me.pouchSlots, locked: me.locked.has(i) });
-  const sort = `<button class="lv-pill" data-act="sort">${home() ? "" : padButton(3)}Sort</button>`;
+  const sort = `<button class="lv-pill" data-act="sort">${L.target && !home() ? "" : padButton(3)}Sort</button>`;
   return (
     `${eq}<div class="v6-strip lv-sect">Backpack <span class="num">(${pack().length}/${me.packSlots})</span>${sort}</div>` +
     `<div class="lv-grid" data-drop="packGrid">${cells}</div>${weightHtml()}`
@@ -185,7 +185,7 @@ export function themParts() {
   }
   const stash = t.kind === "stash";
   const take = stash
-    ? `<button class="lv-pill" data-act="storeall">${padButton(3)}Store all</button>`
+    ? `<button class="lv-pill" data-act="storeall">Store all</button>`
     : `<button class="lv-pill" data-act="takeall" ${shown ? "" : "disabled"}>` + `${padButton(3)}Take all</button>`;
   const sort = stash ? `<button class="lv-pill" data-act="sortthem">Sort</button>` : "";
   const extra = (t.actions ?? [])

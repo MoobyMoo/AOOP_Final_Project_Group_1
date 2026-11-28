@@ -236,6 +236,7 @@ function ghostEnd() {
   lv.ghost?.remove();
   lv.ghost = null;
   L.root?.querySelectorAll(".drop-ok,.dragging").forEach((n) => n.classList.remove("drop-ok", "dragging"));
+  L.root?.classList.remove("dragging-on");
 }
 function dropKeyAt(x: number, y: number): string | null {
   const el = document.elementFromPoint(x, y) as HTMLElement | null,
@@ -325,6 +326,7 @@ function onMove(e: PointerEvent) {
     lv.ghost.innerHTML = iconHtml(inst, 76) + (lv.press.ctrl || e.ctrlKey ? `<span class="q">½</span>` : "");
     document.body.appendChild(lv.ghost);
     lv.press.el.classList.add("dragging");
+    L.root.classList.add("dragging-on");
     for (const n of L.root.querySelectorAll<HTMLElement>("[data-src],[data-drop]")) {
       if (canDrop(lv.press.src, n.dataset.src ?? n.dataset.drop!)) n.classList.add("drop-ok");
     }
