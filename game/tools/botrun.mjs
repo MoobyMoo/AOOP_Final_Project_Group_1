@@ -1471,9 +1471,16 @@ async function selfTest() {
         view.crates = [];
         view.walkable = () => true;
         view.path = (fromX, fromZ, toX, toZ) => (fromX < 100 === toX < 100 ? [{ x: toX, z: toZ }] : []);
-        view.portals = [{ id: "cave", x: 1, z: 0, to: { x: 150, z: 0 } }];
+        view.portals = [
+          { id: "cave", x: 1, z: 0, to: { x: 150, z: 0 } },
+          { id: "return", x: 150, z: 0, to: { x: 1, z: 0 } },
+        ];
         view.exits = [{ id: "tunnel", x: 160, z: 0, open: true }];
         assert.equal(bot.tick(view, 1 / 60).interact, true);
+        view.player.x = 150;
+        const afterPortal = bot.tick(view, 1 / 60);
+        assert.equal(afterPortal.interact, undefined, "do not take the return portal");
+        assert.ok(afterPortal.move[0] > 0, "continue toward the exit");
       },
     ],
     [
@@ -1500,6 +1507,31 @@ async function selfTest() {
         const input = bot.tick(view, 1 / 60);
         assert.deepEqual(input.move, [0, 1]);
         assert.ok(bot.events.some((event) => event.goal === "exit:hatch"));
+      },
+    ],
+    [
+      "continue around a boar after it goes out of sight on the way to an exit",
+      () => {
+        const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 16 });
+        const view = observation();
+        const exit = { id: "tube-halfway", kind: "tube", x: 12, z: 0, open: true };
+        const detour = [{ x: 0, z: 5 }, { x: 12, z: 5 }, exit];
+        const walkable = (x, z) => x < 1 || x > 11 || z >= 5 || z <= 0.25;
+        view.demo = true;
+        view.raidT = 208;
+        view.crates = [];
+        view.exits = [exit];
+        view.walkable = walkable;
+        view.boars = [{ x: 8, z: 0, notice: 3 }];
+        view.safePath = (_x, _z, _tx, _tz, allow) => (allow(8, 0) ? [{ x: 0, z: 0 }, exit] : detour);
+        assert.deepEqual(bot.tick(view, 1 / 60).move, [0, 1], "start the detour");
+
+        view.player.z = 1;
+        view.boars = [];
+        assert.deepEqual(bot.tick(view, 1.6).move, [0, 1], "keep walking the clear detour when the boar disappears");
+
+        view.walkable = (x, z) => walkable(x, z) && !(x < 1 && z > 1.5);
+        assert.deepEqual(bot.tick(view, 1.6).move, [0, -1], "reroute if the detour actually closes");
       },
     ],
     [
