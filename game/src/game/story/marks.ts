@@ -6,9 +6,25 @@ import * as THREE from "three";
 import type { NpcId } from "../core/quests";
 
 const LOOK = { primary: { scale: 0.55, opacity: 1 }, secondary: { scale: 0.38, opacity: 0.55 } };
-/** how far above the head socket the mark floats, and its bob (m, rad/s) */
-const LIFT = 0.75;
-const BOB = { amp: 0.06, rate: 3 };
+/** the gap between the top of the head (or the hat on it) and the bottom of the mark, and its bob (m, rad/s). It used
+ *  to float 0.75 u over the head socket, which read as stuck to the wall behind the counter NPCs (Moo's Fence shot,
+ *  2026-11-28); now it sits just over the head, clear of a hat by GAP */
+const GAP = 0.06;
+const BOB = { amp: 0.04, rate: 3 };
+/** how far each rig's drawn top (its hat) rises above its head socket, measured once from its posed bounds */
+const crowns = new WeakMap<THREE.Object3D, number>();
+const box = new THREE.Box3(),
+  at = new THREE.Vector3();
+function crownOf(root: THREE.Object3D, head: THREE.Object3D) {
+  let c = crowns.get(root);
+  if (c === undefined) {
+    root.updateMatrixWorld(true);
+    box.setFromObject(root, true);
+    c = Math.max(0, box.max.y - head.getWorldPosition(at).y);
+    crowns.set(root, c);
+  }
+  return c;
+}
 
 const marks = new Map<NpcId, THREE.Sprite>();
 let tex: THREE.CanvasTexture | null = null;
@@ -51,14 +67,23 @@ export function markOf(id: NpcId) {
   }
   return m;
 }
-/** show it over a head (or hide it): primary = this NPC is the cue's giver */
-export function poseMark(m: THREE.Sprite, head: THREE.Object3D, show: boolean, primary: boolean, time: number) {
+/** show it over a head (or hide it): primary = this NPC is the cue's giver; root = the rig (its hat sets the height) */
+export function poseMark(
+  m: THREE.Sprite,
+  root: THREE.Object3D,
+  head: THREE.Object3D,
+  show: boolean,
+  primary: boolean,
+  time: number,
+) {
   m.visible = show;
   if (!show) return;
   const look = primary ? LOOK.primary : LOOK.secondary;
   m.scale.setScalar(look.scale);
   (m.material as THREE.SpriteMaterial).opacity = look.opacity;
   m.userData.primary = primary;
+  const crown = crownOf(root, head);
   head.getWorldPosition(m.position);
-  m.position.y += LIFT + Math.sin(time * BOB.rate) * BOB.amp;
+  // the sprite's middle: over the crown by the gap, half its height and the bob's reach
+  m.position.y += crown + GAP + look.scale / 2 + BOB.amp + Math.sin(time * BOB.rate) * BOB.amp;
 }

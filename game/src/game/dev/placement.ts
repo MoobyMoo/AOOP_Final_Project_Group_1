@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { G } from "../core/state";
 import { localPlayer } from "../core/players";
 import { vs } from "../story/vault-cast";
+import { openQuestLog } from "../story/vault";
 import { storyRun } from "../story/raid-state";
 import { SPAWN } from "../home/catalog";
 import { POD_PAD } from "../home/dispatch";
@@ -234,4 +235,17 @@ export function heroWhole() {
       dis = Math.max(dis, (q.userData.dissolve as { uDis: { value: number } } | undefined)?.uDis.value ?? 0);
   });
   return { shown: root.visible, dis };
+}
+/** the vault's Notes page (tools/placecheck.mjs reads the moved builds in it) */
+export const openNotes = () => openQuestLog("notes");
+/** each placed NPC's head socket height and the top of its drawn body (hat included), as posed (marks' lift) */
+export function npcTops() {
+  const box = new THREE.Box3(),
+    at = new THREE.Vector3();
+  return vs.placed.map((p) => {
+    p.rig.root.updateMatrixWorld(true);
+    box.setFromObject(p.rig.root, true);
+    p.rig.sockets.head.getWorldPosition(at);
+    return { id: p.id, head: Math.round(at.y * 100) / 100, top: Math.round(box.max.y * 100) / 100 };
+  });
 }

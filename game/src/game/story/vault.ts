@@ -127,7 +127,7 @@ export function poseNpcs(time: number, pp: THREE.Vector3) {
     const m = markOf(p.id),
       show = vs.work.has(p.id) || p.id === vs.primary;
     if (show && m.parent !== p.rig.root.parent) p.rig.root.parent?.add(m);
-    poseMark(m, p.rig.sockets.head, show, p.id === vs.primary, time);
+    poseMark(m, p.rig.root, p.rig.sockets.head, show, p.id === vs.primary, time);
   }
   for (const p of vs.placed) {
     if (vs.arrival?.id === p.id && vs.arrival.t < vs.arrival.walk) continue; // walking in (walkPose)
