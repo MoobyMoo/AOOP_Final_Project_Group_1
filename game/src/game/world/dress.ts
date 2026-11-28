@@ -11,34 +11,12 @@ import { mergePieces, kitMaterial } from "./kitutil";
 import { isUnder } from "./grid-path";
 import { groundHeight, meshHeight, meshHeightMax, POOL_Y } from "./terrain-height";
 import { withCutout } from "../render/cutout";
+import { clearGhosts, ghostOf, type GhostPlant } from "./plant-ghosts";
+import type { PlantBounds } from "../render/cutout";
 import { naturePiece, natureTypes, waterfall } from "./kit_nature";
 import * as K from "./kit_build";
-import { PieceOwner, UP, addPieces, chunks, crownOf, objCode, objects, pieceRec, tagWith } from "./dress-pieces";
+import { PieceOwner, UP, addPieces, chunks, crownOf, objects, pieceRec, plantBounds } from "./dress-pieces";
 import { contact, dressGround, shade } from "./dress-ground";
-/** a tall asset's moving parts (Gull Point's lamp, the beacon's fire and flag, the SOS mast's shirt) see-through with
- *  its body: each part mesh takes the cutout material and the body's own aObj, so a lamp never hangs in the air over
- *  a tower the cut has dithered away (wave-1 wiring: the code stand-ins had no moving parts) */
-function cutPartsWithBody(root: THREE.Object3D, pieces: KitPiece[]) {
-  root.updateMatrixWorld(true);
-  const box = new THREE.Box3(),
-    part = new THREE.Box3();
-  for (const p of pieces) {
-    if (!p.tall) continue;
-    p.geo.computeBoundingBox();
-    box.union(part.copy(p.geo.boundingBox!).applyMatrix4(root.matrixWorld));
-  }
-  if (box.isEmpty()) return;
-  // the set pieces with moving parts are structures (lighthouse, beacon, SOS mast): never cleared, like their bodies
-  const q = objCode(box, false);
-  root.traverse((o) => {
-    const mesh = o as THREE.Mesh;
-    const id = (o.userData.mat ?? "matte") as MatId;
-    if (!mesh.isMesh || mesh.material !== kitMaterial(id)) return; // a part with a material of its own keeps it
-    mesh.geometry = mesh.geometry.clone();
-    tagWith(mesh.geometry, q);
-    mesh.material = tallMaterial(id);
-  });
-}
 /** small loose props settle onto the slope they stand on (up to 15 deg): flat-bottomed on a slope they lifted one side
  *  clear of the ground by up to 0.4 u (G1.5-12). Walls, fences, buildings and set pieces stay upright */
 const LOOSE =
@@ -55,16 +33,19 @@ function settle(k: string, x: number, z: number): THREE.Quaternion | undefined {
     max = (15 * Math.PI) / 180;
   return ang > max ? new THREE.Quaternion().slerp(q, max / ang) : q;
 }
-const tallMats: Partial<Record<MatId, THREE.Material>> = {};
-function tallMaterial(id: MatId) {
-  if (!tallMats[id]) {
+const plantMats: Record<string, THREE.Material> = {};
+/** the materials of a chunk's tall plants: the kit material plus the see-through's clearing (render/cutout.ts), once
+ *  for the solid layer and once for the ghost layer (world/plant-ghosts.ts) */
+function plantMaterial(id: MatId, ghost: boolean) {
+  const key = `${id}|${ghost}`;
+  if (!plantMats[key]) {
     const base = kitMaterial(id) as THREE.MeshStandardMaterial;
     const m = base.clone();
     m.onBeforeCompile = base.onBeforeCompile;
     m.customProgramCacheKey = base.customProgramCacheKey;
-    tallMats[id] = withCutout(m);
-  } // emissive too: a lantern's flame goes with its lantern (it floated on in the hole, G1.5-12)
-  return tallMats[id]!;
+    plantMats[key] = withCutout(m, ghost);
+  }
+  return plantMats[key];
 }
 /** the world is a few million triangles of non-indexed vertices: store normals as int8 and colours as uint8 (20 bytes a
  *  vertex instead of 36) and drop the CPU copy once the GPU has it. Emissive colours go above 1, so they stay float */
@@ -88,18 +69,29 @@ function lean(g: THREE.BufferGeometry, packColor: boolean) {
       });
   return g;
 }
+/** a plant batch's pieces with the vertices each took in the merged buffers (pieces merge in the order they came) */
+function plantsOf(bounds: PlantBounds[], geos: THREE.BufferGeometry[]): GhostPlant[] {
+  let start = 0;
+  return bounds.map((b, i) => {
+    const count = geos[i].attributes.position.count;
+    start += count;
+    return { ...b, start: start - count, count };
+  });
+}
 /** merge every chunk into meshes and add them to the scene; returns stats */
 export function flushChunks(scene: THREE.Scene) {
   let meshes = 0,
     tris = 0;
-  for (const [, subs] of chunks) {
+  clearGhosts();
+  for (const [key, subs] of chunks) {
     const g = new THREE.Group();
     g.name = "chunk";
     for (const [sub, geos] of subs) {
-      const [id, tall] = sub.split("|") as [MatId, string],
+      const [id, plant] = sub.split("|") as [MatId, string],
         merged = lean(mergeGeometries(geos, false)!, id !== "emissive");
+      const m = new THREE.Mesh(merged, plant === "1" ? plantMaterial(id, false) : kitMaterial(id));
+      if (plant === "1") g.add(ghostOf(m, plantMaterial(id, true), plantsOf(plantBounds.get(`${key}|${id}`)!, geos)));
       for (const q of geos) q.dispose();
-      const m = new THREE.Mesh(merged, tall === "1" ? tallMaterial(id) : kitMaterial(id));
       m.castShadow = id !== "emissive";
       m.receiveShadow = id !== "emissive";
       g.add(m);
@@ -109,6 +101,7 @@ export function flushChunks(scene: THREE.Scene) {
     scene.add(g);
   }
   chunks.clear();
+  plantBounds.clear();
   const dc = dressGround(scene);
   return { meshes: meshes + dc.meshes, tris: Math.round(tris) };
 }
@@ -326,7 +319,6 @@ function buildOne(scene: THREE.Scene, p: Placed, rng: () => number) {
     b.parts.root.scale.setScalar(s);
     scene.add(b.parts.root);
     clearFlatParts(b.parts.root);
-    cutPartsWithBody(b.parts.root, b.pieces);
     if (p.id) placedParts.set(p.id, b.parts);
   } else if (p.id) placedParts.set(p.id, b.parts);
 }

@@ -5,6 +5,7 @@
 // DIST=/tmp/bv-build BASE=http://bv.localhost node --import ./tools/routed.mjs tools/levelshots.mjs <outdir> [--quick]
 // --quick: the map and the bake only. Exit 1 on any page error.
 import { openPeaceRaid } from "./test-helpers.mjs";
+import { castFrames, glide } from "./pageclip.mjs";
 import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 
@@ -87,57 +88,9 @@ async function routeLine(D, nodes) {
 }
 async function clip(name, line) {
   const dir = `${out}/frames_${name}`;
-  rmSync(dir, { recursive: true, force: true });
-  mkdirSync(dir, { recursive: true });
-  let n = 0;
-  const cdp = await ctx.newCDPSession(page);
-  cdp.on("Page.screencastFrame", async (f) => {
-    writeFileSync(`${dir}/f${String(n++).padStart(5, "0")}.jpg`, Buffer.from(f.data, "base64"));
-    await cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }).catch(() => {});
-  });
   await tp(line[0][0], line[0][1], 800);
-  await cdp.send("Page.startScreencast", {
-    format: "jpeg",
-    quality: 70,
-    maxWidth: 960,
-    maxHeight: 540,
-    everyNthFrame: 3,
-  });
-  await page.evaluate(
-    ([line, speed]) =>
-      new Promise((done) => {
-        let i = 0;
-        let x = line[0][0];
-        let z = line[0][1];
-        let last = performance.now();
-        const step = (now) => {
-          let left = speed * Math.min(0.05, (now - last) / 1000);
-          last = now;
-          while (left > 0 && i < line.length - 1) {
-            const [tx, tz] = line[i + 1];
-            const d = Math.hypot(tx - x, tz - z);
-            if (d <= left) {
-              x = tx;
-              z = tz;
-              i++;
-              left -= d;
-            } else {
-              x += ((tx - x) * left) / d;
-              z += ((tz - z) * left) / d;
-              left = 0;
-            }
-          }
-          window.__g.tp(x, z);
-          if (i >= line.length - 1) done();
-          else requestAnimationFrame(step);
-        };
-        requestAnimationFrame(step);
-      }),
-    [line, GLIDE],
-  );
-  await page.waitForTimeout(600);
-  await cdp.send("Page.stopScreencast").catch(() => {});
-  await cdp.detach().catch(() => {});
+  const cast = { format: "jpeg", quality: 70, maxWidth: 960, maxHeight: 540, everyNthFrame: 3 };
+  const n = await castFrames({ ctx, page }, dir, cast, 600, () => glide(page, line, GLIDE));
   const args = [
     "-y",
     "-loglevel",

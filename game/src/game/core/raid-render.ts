@@ -19,6 +19,7 @@ import { updateFx } from "../../fx";
 import { U } from "../render/shading";
 import { updateCutout, updateCapsules } from "../render/cutout";
 import { GAME_CAMERA } from "../render/camera-data";
+import { updateGhosts } from "../world/plant-ghosts";
 import { seeThroughCapsules, updateHeroSilhouette } from "./seethrough";
 import { updateCampfires } from "../render/campfire";
 import { updateMinimap } from "../ui/minimap";
@@ -206,6 +207,7 @@ function placeCamera(me: Player, view: Player, dt: number) {
   G.stage.place(focus, dt, G.time);
   updateCutout(G.stage.camera, chest.copy(view.pp).setY(view.pp.y + 1.1), G.stage.renderer, view.aimPoint, view.pp.y);
   updateCapsules(G.stage.camera, G.stage.renderer, seeThroughCapsules(dt)); // the hero and his attackers stay visible
+  updateGhosts(G.stage.camera.position); // the plants those two are fading draw their blended layer this frame
   updateHeroSilhouette();
   updateCampfires(G.time, G.stage.scene, G.stage.renderer);
 }

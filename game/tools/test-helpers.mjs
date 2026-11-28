@@ -60,14 +60,15 @@ export async function enterFreshVault(p, base, url = `${base}/game.html?dev&notu
 }
 
 /** a quiet raid for captures: a fresh save dropped straight into the island with the enemies at peace (?peace), the
- *  dev handles on and a fixed seed. Returns the browser, its context, the page and the page errors seen so far */
-export async function openPeaceRaid({ base, width = 1600, height = 900, extra = "" }) {
+ *  dev handles on and a fixed seed (scale = the screen's device pixel ratio: 2 is a Retina Mac). Returns the browser,
+ *  its context, the page and the page errors seen so far */
+export async function openPeaceRaid({ base, width = 1600, height = 900, extra = "", scale = 1 }) {
   if (["5318", "5340"].includes(new URL(base).port)) throw new Error("ports 5318 and 5340 are not ours");
   const browser = await chromium.launch({
     executablePath: "/usr/bin/chromium",
     args: ["--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist"],
   });
-  const ctx = await browser.newContext({ viewport: { width, height } });
+  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale });
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
