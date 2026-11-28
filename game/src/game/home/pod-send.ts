@@ -18,7 +18,7 @@ import { VAULT_BODY_R } from "./vault-walk";
 
 /** the pod's glass and tube, measured on the vault kit's vault_pod (glass radius 1.0 from 0.44 to 2.76 up; the cap
  *  narrows to the tube's mouth, 0.36 across, by 3.3) */
-export const POD_GLASS_R = 1.0,
+const POD_GLASS_R = 1.0,
   POD_MOUTH_Y = 3.3;
 /** where the hero lines up in front of the door before stepping in (the door opens on the pod's +z side and its open
  *  leaf reaches 1.92 forward of the axis), and the lane beside the pod he comes forward along first if he launched from

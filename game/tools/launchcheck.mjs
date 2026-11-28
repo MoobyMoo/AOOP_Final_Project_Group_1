@@ -6,8 +6,8 @@
 //   DIST=/tmp/bv-build BASE=http://bv.localhost node --import ./tools/routed.mjs tools/launchcheck.mjs
 // Uses its own browser and save only (never 5318). Exit 1 on any failure.
 import { launch, BASE } from "./raidpage.mjs";
-import { FULL_VAULT, openOnSave } from "./vaultfixture.mjs";
-import { createChecks, runTask, pass } from "./test-helpers.mjs";
+import { FULL_VAULT, openOnSave, vaultReady } from "./vaultfixture.mjs";
+import { createChecks, finishSuite, runTask, pass } from "./test-helpers.mjs";
 
 if (["5318", "5340"].includes(new URL(BASE).port)) throw new Error("that port belongs to another server");
 /** the pod (home/pod-send.ts): glass radius 1.0, the tube's mouth at 3.3, the pad's top at 0.4 */
@@ -24,13 +24,7 @@ const b = await launch(),
   errs = [];
 for (const [name, x, z] of STARTS) {
   const { p, errs: e } = await openOnSave(b, BASE, FULL_VAULT, { w: 1280, h: 720 });
-  await p.waitForFunction(
-    () => window.__G?.scene === "bunker" && window.__g?.home && !window.__g.home.arriving(),
-    null,
-    {
-      timeout: 120000,
-    },
-  );
+  await vaultReady(p);
   await p.waitForTimeout(1200);
   await p.evaluate(([x, z]) => window.__g.home.pos.set(x, 0, z), [x, z]);
   await p.waitForTimeout(600);
@@ -72,7 +66,4 @@ for (const [name, x, z] of STARTS) {
   errs.push(...e);
   await p.close();
 }
-checks.log(errs.length === 0, "no page errors", errs.slice(0, 3).join(" | "));
-await b.close();
-console.log(checks.failed ? `launchcheck: ${checks.failed} failed` : "launchcheck: all passed");
-process.exit(checks.failed ? 1 : 0);
+await finishSuite("launchcheck", checks, errs, b);

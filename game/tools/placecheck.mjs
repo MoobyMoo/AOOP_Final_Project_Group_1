@@ -6,8 +6,8 @@
 //   DIST=/tmp/bv-build BASE=http://bv.localhost node --import ./tools/routed.mjs tools/placecheck.mjs
 // Uses ?fresh in its own browser only (never on 5318). Exit 1 on any failure.
 import { launch, BASE } from "./raidpage.mjs";
-import { FULL_VAULT, openOnSave } from "./vaultfixture.mjs";
-import { createChecks, runTask, pass } from "./test-helpers.mjs";
+import { FULL_VAULT, errPage, openOnSave, vaultReady } from "./vaultfixture.mjs";
+import { createChecks, enterFreshVault, finishSuite, runTask, pass } from "./test-helpers.mjs";
 
 if (["5318", "5340"].includes(new URL(BASE).port)) throw new Error("that port belongs to another server");
 const b = await launch(),
@@ -44,11 +44,6 @@ async function bodiesApart(p, scene, talks) {
     await p.waitForTimeout(400);
   }
 }
-const vaultReady = (p) =>
-  p.waitForFunction(() => window.__G?.scene === "bunker" && window.__g?.home && !window.__g.home.arriving(), null, {
-    timeout: 120000,
-  });
-
 // 1. the vault at the demo's end: everyone moved in, Barney in his armchair corner
 {
   const { p, errs: e } = await openOnSave(b, BASE, FULL_VAULT, { w: 1280, h: 720 });
@@ -68,17 +63,8 @@ const vaultReady = (p) =>
 }
 // 2. the vault while Barney teaches: he stands by the pod's landing spot
 {
-  const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
-  p.on("pageerror", (e) => errs.push(String(e)));
-  await p.goto(`${BASE}/game.html?dev&fresh`);
-  await p.waitForFunction(() => window.__G?.save, null, { timeout: 120000 });
-  await p.evaluate(() => {
-    const s = window.__G.save;
-    s.quests.intro = true;
-    s.quests.tutorial = "on";
-    localStorage.setItem("bv_g1", JSON.stringify({ ...s, lookDone: true }));
-  });
-  await p.goto(`${BASE}/game.html?dev`);
+  const p = await errPage(b, errs);
+  await enterFreshVault(p, BASE, `${BASE}/game.html?dev`, { tutorial: "on" }); // Barney teaches
   await vaultReady(p);
   await p.waitForTimeout(1200);
   const teaching = await p.evaluate(() => window.__g.home.stations().some((s) => s.id === "talk"));
@@ -92,15 +78,11 @@ const vaultReady = (p) =>
 }
 // 3. a raid: the Keeper, every entry point and the guest's spot beside each
 {
-  const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
-  p.on("pageerror", (e) => errs.push(String(e)));
+  const p = await errPage(b, errs);
   await p.goto(`${BASE}/game.html?fresh=1&raid=1&dev&peace=1&nofauna=1`);
   await p.waitForFunction(() => window.__g?.G?.scene === "raid" && window.__ui, null, { timeout: 120000 });
   await p.waitForTimeout(1500);
   checks.log((await judgeAll(p, "raid")) >= 3, "raid: the census found the Keeper and the entry points");
   await p.close();
 }
-checks.log(errs.length === 0, "no page errors", errs.slice(0, 3).join(" | "));
-await b.close();
-console.log(checks.failed ? `placecheck: ${checks.failed} failed` : "placecheck: all passed");
-process.exit(checks.failed ? 1 : 0);
+await finishSuite("placecheck", checks, errs, b);

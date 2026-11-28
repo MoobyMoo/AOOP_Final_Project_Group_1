@@ -20,7 +20,7 @@ import { walkable } from "../world/grid-core";
 import { clearance } from "../world/grid-collide";
 import { standHeight } from "../world/terrain-height";
 import { guestSpotNear } from "../net/host";
-import { type Body, clipDepth, cut, isGround, judge, solids } from "./placement-geo";
+import { type Body, clipDepth, isGround, judge, solids } from "./placement-geo";
 import { podExtent } from "../home/pod-send";
 
 /** the station each vault NPC belongs to: its counter, desk or chair (story/vault.ts AT, home/vault-layout.ts) */
@@ -121,22 +121,6 @@ export function report(): Verdict[] {
     z: Math.round(b.z * 100) / 100,
     bad: [...(b.nav ?? []), ...(G.scene === "bunker" ? buildable(b) : []), ...judge(b, meshes, ground, root)],
   }));
-}
-/** a named object's world box, skinned bodies as posed (console probes while fixing a placement) */
-export function boxOf(name: string) {
-  const o = G.stage.scene.getObjectByName(name);
-  if (!o) return null;
-  o.updateMatrixWorld(true);
-  const b = new THREE.Box3().setFromObject(o, true),
-    r = (v: number) => Math.round(v * 100) / 100;
-  return { min: [r(b.min.x), r(b.min.y), r(b.min.z)], max: [r(b.max.x), r(b.max.y), r(b.max.z)] };
-}
-/** the outline of everything solid at height h within `reach` of (x, z), rounded (console probes while fixing) */
-export function outlineAt(x: number, z: number, h: number, reach = 1) {
-  const r = (v: number) => Math.round(v * 100) / 100;
-  return cut(solids(G.stage.scene, castSkip()), G.stage.scene, { who: "", x, z, y: 0, yaw: 0, r: 0 }, h, reach).map(
-    (s) => `${s.owner} ${r(s.x0)},${r(s.z0)} -> ${r(s.x1)},${r(s.z1)}`,
-  );
 }
 
 // ---------------------------------------------------------------- bodies never inside each other (Moo's Barney shot)

@@ -18,7 +18,7 @@ export type Body = {
 };
 type Seg = { x0: number; z0: number; x1: number; z1: number; owner: string; own: boolean };
 /** where on the body the cuts are made, above the feet: shins, hips, chest, head */
-export const BODY_CUTS = [0.2, 0.55, 0.9, 1.25];
+const BODY_CUTS = [0.2, 0.55, 0.9, 1.25];
 /** the eye line the facing ray runs along */
 const EYE = 1.05;
 /** no closer than this to whatever the body faces, unless it is its own station */
@@ -36,7 +36,7 @@ const tri = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()],
   box = new THREE.Box3();
 
 /** the top-level thing a mesh belongs to, named for the report */
-export function ownerName(o: THREE.Object3D, root: THREE.Object3D) {
+function ownerName(o: THREE.Object3D, root: THREE.Object3D) {
   let top = o;
   while (top.parent && top.parent !== root) top = top.parent;
   const name = top.name || top.type;
@@ -100,7 +100,7 @@ function eachTri(
   }
 }
 /** the meshes' outline at height h near (x, z): one segment per triangle the plane cuts */
-export function cut(meshes: THREE.Mesh[], root: THREE.Object3D, b: Body, h: number, reach: number) {
+function cut(meshes: THREE.Mesh[], root: THREE.Object3D, b: Body, h: number, reach: number) {
   const segs: Seg[] = [];
   for (const m of meshes) {
     const owner = ownerName(m, root),
