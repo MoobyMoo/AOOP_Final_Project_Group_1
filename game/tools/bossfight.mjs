@@ -26,7 +26,9 @@ import { startCast } from "./screencast.mjs";
 
 const base = process.env.BASE ?? "http://127.0.0.1:5355";
 const port = Number(new URL(base).port);
-assert.ok(port >= 5352 && port <= 5359, "boss fixtures use a systems port 5352-5359");
+// (npm run check serves the build from disk at bv.localhost through tools/routed.mjs: no port at all)
+const routed = !!process.env.DIST && base === "http://bv.localhost";
+assert.ok(routed || (port >= 5352 && port <= 5359), "boss fixtures use a systems port 5352-5359");
 const out = process.env.BOSS_OUT ?? "/tmp/bv-bossfight";
 const [mode = "smoke", runsArg = "10", gunArg = "cash_flow"] = process.argv.slice(2);
 /** a skilled player standing on one spot longer than this (s) is pinned: the run fails */

@@ -44,8 +44,13 @@ const BROWSER_SUITES = [
   // the keyboard contract (research/ux/KEYBOARD_CONTRACT.md): every screen's Esc, Enter, focus, toggle key and leaks
   "keytest",
   "jobtags",
+  "bossfight",
 ];
-const suiteArgs = { glitchcheck: ["--out", join(RUN, "glitch"), "--no-crops"] };
+// bossfight: one "callouts" run (no boss callout over a UI banner, none after the bonk)
+const suiteArgs = {
+  glitchcheck: ["--out", join(RUN, "glitch"), "--no-crops"],
+  bossfight: ["callouts", "1"],
+};
 
 const STATIC = [
   ["tsc", "npx", ["tsc", "--noEmit"]],

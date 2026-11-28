@@ -289,12 +289,35 @@ s2.chaseT = 1;
 s2.step = 1;
 s2.move = "charge";
 run(s2, far, windupTime("charge", 1) + 0.05);
-const skid = run(s2, far, BOSS.charge.length / BOSS.charge.speed + 0.05);
+// the run ends BOSS.charge.past u beyond where you stood at the lock: a stun takes something solid right behind you
+const runTime = (9 + BOSS.charge.past) / BOSS.charge.speed;
+check(st(s2) === "active" && Math.abs(s2.timer - (runTime - 0.05)) < 0.02, "the charge runs to just past you");
+check(BOSS.charge.past >= 2 && BOSS.charge.past <= 6, "far enough to carry through you, not across the yard");
+const skid = run(s2, far, runTime);
 check(
   skid.some((e) => e.type === "skid") && st(s2) === "recover" && s2.timer >= 1 && s2.open,
   "a missed charge skids into a recovery window, his back to you",
 );
 
+// ---- the charge's lane leads a player who keeps their heading; standing still, it points straight at them
+{
+  const lead = createBossBrain({ x: 0, z: 0 });
+  lead.state = "chase";
+  lead.chaseT = 1;
+  lead.step = 1;
+  lead.move = "charge";
+  const circling = view({ target: { x: 0, z: 9 }, targetVel: { x: 4.6, z: 0 } });
+  run(lead, circling, BOSS.charge.aim[0] + 0.02);
+  check(lead.locked && lead.lockedYaw > 0.2, "the locked lane points ahead of the way you were walking");
+  check(lead.target.x > 2 && lead.target.x <= 4.6 * BOSS.charge.leadMax + 1e-6, "by your heading, capped");
+  const still = createBossBrain({ x: 0, z: 0 });
+  still.state = "chase";
+  still.chaseT = 1;
+  still.step = 1;
+  still.move = "charge";
+  run(still, far, BOSS.charge.aim[0] + 0.02);
+  check(still.locked && Math.abs(still.lockedYaw) < 1e-9, "standing still: straight at you");
+}
 // ---- he only charges down an open lane, in his yard too (a kiting player drew 19 charges, all 19 into yard clutter,
 // FOREMAN_V2.md). Blocked, the pattern serves the next move that fits; the double charge's second run is dropped
 {

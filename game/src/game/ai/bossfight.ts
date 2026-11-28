@@ -1,13 +1,14 @@
 // Foreman Knucklebark's fight in the world (the brain is ai/boss.ts, the numbers ai/bossdata.ts; ai/enemies.ts calls
-// in here). This module owns what you see and feel of him: the tells on his body (pose, sound, dust, the lock glint;
-// nothing drawn on the ground, the owner's call, BOSS_FINDINGS 1.8), the charge and what it thunks into, his barks,
-// the boss bar feed and the KO beat. The yard's props and crates are ai/bossarena.ts; the Hired Guns ai/bosshired.ts.
+// in here). This module owns what you see and feel of him: the tells on his body (clips, sound, dust, the lock glint;
+// nothing drawn on the ground, the owner's call, BOSS_FINDINGS 1.8), where each hit lands, his barks, the boss bar
+// feed and the KO beat. The charge is ai/bosstells.ts, the leap ai/bossleap.ts, the pound's wave ai/bosswave.ts, the
+// yard's props, crates and drums ai/bossarena.ts, the Hired Guns ai/bosshired.ts.
 // Fairness rules it keeps (BOSS_FINDINGS 2.5):
 //  - nothing hits you that wasn't telegraphed on screen first: every hit is checked against the area locked at the
 //    wind-up and line of sight, and no wind-up starts off-screen (the brain needs onScreen)
 //  - one telegraph at a time: escorts and Hired Guns hold fire while he winds up or charges
-//  - a way out: you outrun him at a sprint and extract (there is no leash: he hunts you for the raid); the Hired
-//    Guns' contract runs out, and voids when he falls
+//  - a way out: you outrun him at a sprint; out of his sight he searches where he lost you, then gives up and
+//    walks home (Moo, 2026-11-28). The Hired Guns' contract runs out, and voids when he falls or goes home
 import * as THREE from "three";
 import { G, flat, type Enemy } from "../core/state";
 import { bossInYard, bossTelegraphing, inAttackArea, type BossBrain, type BossEvent } from "./boss";
@@ -121,6 +122,7 @@ export function bossFrame(hero: Player, e: Enemy, events: readonly BossEvent[], 
   tells(f.tell, f.brain, f.yard, e, dt);
   const b = f.brain;
   if (b.state === "active" && b.attack === "leap") leapFly(f.leap, b, e);
+  else if (f.leap.up) leapEnds(f.leap, e); // cut short in the air (you went down mid-flight): he is on the ground
   if (b.state !== "active" || b.attack !== "charge") resetCharge(f.run);
   else if (charge(hero, f.run, b, f.yard, e, dt)) bark(f, e, "hurt");
   if (arena.updateFlying(hero, f.yard, dt)) bark(f, e, "hurt");

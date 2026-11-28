@@ -2,7 +2,9 @@
 // world ai/bossfight.ts. Sources: research/duckov-re/BOSS_FINDINGS.md (section numbers below) and BALANCE_RANGES
 // "Boss presets". Duckov has no phase engine, stun, poise or ground telegraph in code (BOSS_FINDINGS 1.2, 1.5, 1.8):
 // those mechanics and their numbers are ours, tuned with tools/bossfight.mjs and tools/botrun.mjs. The moveset is
-// research/look/boss/FOREMAN_V2.md (Moo, 2026-11-28: "its moveset has to be fun not just charge over at u"). Duckov's
+// research/look/boss/FOREMAN_V2.md (Moo, 2026-11-28: "its moveset has to be fun not just charge over at u"; section 9
+// records what was built against what was designed, HP among it: 1,000 with heavier plates, not the doc's 620,
+// approved by the lead the same day because rounds and seconds per kill both fell). Duckov's
 // code has no leash or give-up rule (1.6), so the hunt is ours too: he chases while he has you, searches where he
 // lost you, then gives up and walks home (Moo, 2026-11-28: "the boss shouldnt just chase u forever"; this replaced
 // the hunt-for-the-raid of 2026-11-20).
@@ -71,28 +73,35 @@ export const BOSS = {
   /** the first sighting: a stomp-and-bark intro before the first attack */
   introTime: 3.5,
   /** wind-ups (s) are reaction + a step at least (BOSS_FINDINGS 2.1) */
-  swipe: { windup: [0.6, 0.55, 0.5] as ByPhase, reach: 3.0, arc: 2.1, damage: 28, recover: 0.9, start: 2.7 },
+  swipe: { windup: [0.6, 0.55, 0.5] as ByPhase, reach: 3.0, arc: 2.1, damage: 32, recover: 0.9, start: 2.7 },
   /** the second swing: a forehand back across with a full step in (he travels `step` u during its wind-up), so
    *  backing off the first swing walks into this one */
-  swipe2: { windup: 0.45, step: 1.6, reach: 3.2, arc: 2.1, damage: 28, recover: 0.9 },
+  swipe2: { windup: 0.45, step: 1.6, reach: 3.2, arc: 2.1, damage: 32, recover: 0.9 },
   /** the pound: `radius` u round his fists, then (wave.delay s later: the ground heaves first, so a player who just
    *  stepped out of the ring has a beat to answer) a wall of dust rolls outward from there to wave.reach at
    *  wave.speed. It starts from as far as `start` u: the wave is for a player circling at mid range */
   slam: {
     windup: [1.0, 0.9, 0.75] as ByPhase,
     radius: 4.2,
-    damage: 46,
+    damage: 54,
     recover: 1.5,
     start: 8,
-    wave: { delay: 0.25, speed: 10, reach: 10, damage: 26, width: 0.9 },
+    wave: { delay: 0.25, speed: 10, reach: 10, damage: 34, width: 0.9 },
   },
+  /** the charge runs to where you stood at the lock plus `past` u (at most `length`): a stun takes something solid
+   *  right behind you (real bait). Running the full length every time, a miss ended in yard clutter and stunned him
+   *  for free (10 of 11 charges at a kiting player, FOREMAN_V2.md) */
   charge: {
     aim: [0.7, 0.6, 0.5] as ByPhase,
     lock: 0.45,
     speed: 13,
     length: 15,
+    past: 4,
+    /** until the lock the lane points at where you'll be when he gets there if you keep your heading (at most
+     *  `leadMax` s ahead): a steady circle is run over, a change of direction after the glint is a clean dodge */
+    leadMax: 1,
     halfWidth: 0.9,
-    damage: 44,
+    damage: 50,
     recover: 1.1,
     min: 5,
     max: 16,
@@ -104,14 +113,14 @@ export const BOSS = {
     flight: 0.9,
     lead: 0.55,
     radius: 3.6,
-    damage: 44,
+    damage: 50,
     recover: 1.3,
     min: 6,
     max: 15,
     height: 4.5,
   },
   /** the crate: from phase 2 it lands `lead` s ahead of the way you're going (at most leadMax u) */
-  toss: { windup: 0.75, flight: 1.05, radius: 2.1, damage: 28, recover: 0.7, min: 5, max: 18, lead: 1.2, leadMax: 5 },
+  toss: { windup: 0.75, flight: 1.05, radius: 2.1, damage: 32, recover: 0.7, min: 5, max: 18, lead: 1.2, leadMax: 5 },
   /** Spill: he walks to a standing drum within `reach` u (at fetchPace x his speed, giving up after fetchMax s),
    *  lifts it and throws it; where it lands a molasses puddle stays for the fight */
   drum: {

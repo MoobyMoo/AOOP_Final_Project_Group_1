@@ -319,16 +319,22 @@ function windup(brain: BossBrain, view: BossView, events: BossEvent[]) {
   if (brain.attack === "charge" || brain.attack === "leap") {
     brain.state = "active";
     brain.locked = true;
-    brain.timer = brain.attack === "leap" ? BOSS.leap.flight : BOSS.charge.length / BOSS.charge.speed;
+    brain.timer = brain.attack === "leap" ? BOSS.leap.flight : chargeRun(brain, view) / BOSS.charge.speed;
   } else if (brain.queue.length) {
     brain.state = "recover";
     brain.timer = BOSS.comboGap;
   } else settle(brain, brain.attack);
 }
-/** the charge's lane and the leap's crouch turn with you; the charge then locks with a cue */
+/** how far the charge runs: to where you stood at the lock and BOSS.charge.past u beyond, never past its length */
+const chargeRun = (brain: BossBrain, view: BossView) =>
+  Math.min(BOSS.charge.length, distance(view.position, brain.target) + BOSS.charge.past);
+/** the leap's crouch turns with you; the charge's lane points at where you'll be when he arrives if you keep your
+ *  heading, then locks with a cue */
 function follow(brain: BossBrain, view: BossView, events: BossEvent[]) {
-  brain.lockedYaw = yawTo(view.position, view.target);
-  brain.target = { x: view.target.x, z: view.target.z };
+  const C = BOSS.charge;
+  const arrive = brain.timer + distance(view.position, view.target) / C.speed;
+  brain.target = brain.attack === "charge" ? ledTarget(view, Math.min(C.leadMax, arrive)) : { ...view.target };
+  brain.lockedYaw = yawTo(view.position, brain.target);
   if (brain.attack !== "charge" || brain.timer > BOSS.charge.lock) return;
   brain.locked = true;
   events.push({ type: "lock", attack: "charge", yaw: brain.lockedYaw });
