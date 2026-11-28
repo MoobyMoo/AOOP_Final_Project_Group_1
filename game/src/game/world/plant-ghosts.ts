@@ -88,6 +88,8 @@ export function updateGhosts(cam: THREE.Vector3) {
     }
     const vertices = mark(cam, g);
     if (vertices > 0) list(g, vertices);
-    g.mesh.visible = vertices !== 0 && g.mesh.geometry.drawRange.count > 0;
+    // nothing fades any more: empty the list, or the next frame (marks unchanged) would draw the old one again
+    else if (vertices === 0) g.mesh.geometry.setDrawRange(0, 0);
+    g.mesh.visible = g.mesh.geometry.index !== null && g.mesh.geometry.drawRange.count > 0;
   }
 }
