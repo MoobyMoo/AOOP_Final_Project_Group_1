@@ -55,12 +55,11 @@ const GRADE = {
  *  glow on every silhouette edge, whatever the sun's side, so the hero, enemies, fauna and loot part from a dark
  *  ground by light. 0 = off: ?pedge= strength, ?pedgec= colour */
 const EDGE = { k: { value: Number(QS.get("pedge") ?? 0) }, color: { value: colorOf("pedgec", "ffe9c2") } };
-/** firmness of the contact shade under characters (actors/monkey3d.ts) and ground loot: ?blob= */
-export const CONTACT_K = Number(QS.get("blob") ?? 1);
 /** Look v2 grass (Moo, 2026-11-28: "how duckov does grass ... still seems a lot better"; POLISH_FINDINGS 8: Duckov's
  *  TerrainGrass shader has a root colour and two upper colours, a wind highlight and character influence). Each blade
  *  grades from `root` at the ground to `tip`; `tipB` replaces the tip colour in drifting patches; `gust` is how much a
- *  passing gust lightens the tips; `wind` scales the sway; up to four enemies push the blades as the hero does
+ *  passing gust lightens the tips; `wind` scales the sway; enemies and ground loot push the blades as the hero
+ *  does (xyz, and the reach in w)
  *  (core/raid-render.ts fills `pushers`). Neutral by default: ?groot ?gtip ?gtipb (hex) ?ggust ?gwind ?gpush=1
  *  ?gtuft=1 ?gdense=. */
 export const GRASS_LOOK = {
@@ -69,8 +68,10 @@ export const GRASS_LOOK = {
   tipB: { value: colorOf("gtipb", QS.get("gtip") ?? "ffffff") },
   gust: { value: Number(QS.get("ggust") ?? 0) },
   wind: { value: Number(QS.get("gwind") ?? 1) },
-  pushers: { value: [0, 1, 2, 3].map(() => new THREE.Vector3(1e6, 0, 1e6)) },
+  pushers: { value: Array.from({ length: 10 }, () => new THREE.Vector4(1e6, 0, 1e6, 1)) },
   pushOn: QS.get("gpush") === "1",
+  /** how far the blades lie down round the hero and each pusher (0 = they only lean): ?gpart= */
+  part: { value: Number(QS.get("gpart") ?? 0) },
   /** the thin-bladed tuft (world/kit_nature.ts grassTuftFine) instead of the kit's, and how many times the tufts:
    *  ?gtuft=1 ?gdense= */
   fine: QS.get("gtuft") === "1",
@@ -135,11 +136,12 @@ export function patch<T extends THREE.Material>(mat: T, o: PatchOpts = {}): T {
         uGrassTipB: GRASS_LOOK.tipB,
         uGrassGust: GRASS_LOOK.gust,
         uGrassWind: GRASS_LOOK.wind,
+        uGrassPart: GRASS_LOOK.part,
         uPushers: GRASS_LOOK.pushers,
       });
       sh.vertexShader = sh.vertexShader.replace(
         "#include <common>",
-        "#include <common>\nvarying float vGrassH;\nuniform float uGrassWind;\nuniform vec3 uPushers[4];",
+        "#include <common>\nvarying float vGrassH;\nuniform float uGrassWind;\nuniform float uGrassPart;\nuniform vec4 uPushers[10];",
       );
       sh.vertexShader = sh.vertexShader.replace(
         "#include <begin_vertex>",
@@ -150,10 +152,12 @@ export function patch<T extends THREE.Material>(mat: T, o: PatchOpts = {}): T {
     float w = (sin(uTime * 1.7 + ip.x * 0.31 + ip.z * 0.23) * 0.13 + sin(uTime * 3.3 + ip.x * 1.7) * 0.04) * uGrassWind;
     vec2 away = ip.xz - uPlayer.xz; float d = length(away);
     vec2 push = d > 0.001 ? normalize(away) * smoothstep(1.5, 0.2, d) * 0.55 : vec2(0.0);
-    for (int i = 0; i < 4; i++) {
-      vec2 off = ip.xz - uPushers[i].xz; float od = length(off);
-      if (od > 0.001 && od < 1.5) push += normalize(off) * smoothstep(1.5, 0.2, od) * 0.55;
+    float lie = smoothstep(1.2, 0.3, d) * uGrassPart;
+    for (int i = 0; i < 10; i++) {
+      vec2 off = ip.xz - uPushers[i].xz; float od = length(off), pr = uPushers[i].w;
+      if (od > 0.001 && od < pr) { push += normalize(off) * smoothstep(pr, pr * 0.15, od) * 0.55; lie = max(lie, smoothstep(pr, pr * 0.3, od) * uGrassPart); }
     }
+    transformed.y *= 1.0 - 0.8 * lie;
     transformed.x += (w * 0.8 + push.x) * h; transformed.z += (w * 0.5 + push.y) * h; transformed.y -= length(push) * h * 0.35; }`,
       );
     }

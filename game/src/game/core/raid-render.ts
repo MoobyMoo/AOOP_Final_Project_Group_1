@@ -17,6 +17,7 @@ import { updateDashFx } from "../actors/dash";
 import { hud } from "../ui/hud";
 import { updateFx } from "../../fx";
 import { GRASS_LOOK, U } from "../render/shading";
+import { GRASS_FALLOFF_ON, grassFalloff } from "../render/gfxworld";
 import { updateCutout, updateFoci } from "../render/cutout";
 import { updateCapsules } from "../render/capsules";
 import { GAME_CAMERA } from "../render/camera-data";
@@ -108,21 +109,31 @@ export function renderRaid(dt: number) {
   U.uTime.value = G.time;
   U.uPlayer.value.copy(me.pp);
   if (GRASS_LOOK.pushOn) grassPushers(me);
+  if (GRASS_FALLOFF_ON) grassFalloff(G.stage.focus.x, G.stage.focus.z);
   placeCamera(me, raidHooks.net?.viewTarget() ?? me, dt);
 }
-/** look v2: the grass bends away from the enemies too (Duckov's grass takes a character influence). The four standing
- *  enemies nearest the camera's player within GRASS_PUSH_RANGE go to the grass shader; unused slots park far away */
+/** look v2: the grass bends away from the enemies too (Duckov's grass takes a character influence) and lies down
+ *  round loot, so the carpet buries neither. The nearest standing enemies, landed pickups and unopened containers
+ *  within GRASS_PUSH_RANGE go to the grass shader (x, y, z, reach); unused slots park far away */
 const GRASS_PUSH_RANGE = 26;
+const near = (me: Player, x: number, z: number) =>
+  Math.abs(x - me.pp.x) < GRASS_PUSH_RANGE && Math.abs(z - me.pp.z) < GRASS_PUSH_RANGE;
 function grassPushers(me: Player) {
   const slots = GRASS_LOOK.pushers.value;
   let used = 0;
   for (const e of G.enemies) {
-    if (used >= slots.length) break;
-    if (e.down || Math.abs(e.p.x - me.pp.x) > GRASS_PUSH_RANGE || Math.abs(e.p.z - me.pp.z) > GRASS_PUSH_RANGE)
-      continue;
-    slots[used++].copy(e.p);
+    if (used >= 4) break;
+    if (!e.down && near(me, e.p.x, e.p.z)) slots[used++].set(e.p.x, 0, e.p.z, 1.5);
   }
-  for (; used < slots.length; used++) slots[used].set(1e6, 0, 1e6);
+  for (const p of G.pickups) {
+    if (used >= 7) break;
+    if (p.landed && near(me, p.p.x, p.p.z)) slots[used++].set(p.p.x, 0, p.p.z, 0.9);
+  }
+  for (const c of G.crates) {
+    if (used >= slots.length) break;
+    if (!c.opened && near(me, c.x, c.z)) slots[used++].set(c.x, 0, c.z, (c.r ?? 0.6) + 0.7);
+  }
+  for (; used < slots.length; used++) slots[used].set(1e6, 0, 1e6, 1);
 }
 /** one player's rig, gun and gun effects for this frame */
 function poseHero(me: Player, dt: number) {
