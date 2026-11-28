@@ -18,6 +18,7 @@ import { hud } from "../ui/hud";
 import { updateFx } from "../../fx";
 import { U } from "../render/shading";
 import { updateCutout, updateCapsules } from "../render/cutout";
+import { GAME_CAMERA } from "../render/camera-data";
 import { seeThroughCapsules, updateHeroSilhouette } from "./seethrough";
 import { updateCampfires } from "../render/campfire";
 import { updateMinimap } from "../ui/minimap";
@@ -33,11 +34,11 @@ const QS = new URLSearchParams(location.search);
 const CAMERA = tuneObject(
   "camera",
   {
-    pitch: Number(QS.get("pitch") ?? 55),
-    yaw: Number(QS.get("yaw") ?? -30),
-    dist: Number(QS.get("dist") ?? 40),
-    fov: 24,
-    fovPortrait: 34,
+    pitch: Number(QS.get("pitch") ?? GAME_CAMERA.pitch),
+    yaw: Number(QS.get("yaw") ?? GAME_CAMERA.yaw),
+    dist: Number(QS.get("dist") ?? GAME_CAMERA.dist),
+    fov: GAME_CAMERA.fov as number,
+    fovPortrait: GAME_CAMERA.fovPortrait as number,
     lead: 0.22,
     leadMax: 10,
     follow: 12,
@@ -208,4 +209,4 @@ function placeCamera(me: Player, view: Player, dt: number) {
   updateHeroSilhouette();
   updateCampfires(G.time, G.stage.scene, G.stage.renderer);
 }
-(globalThis as unknown as { __cam: object }).__cam = { lead: camLead, focus: camFocus, CAMERA };
+(globalThis as unknown as { __cam: object }).__cam = { lead: camLead, focus: camFocus, CAMERA, GAME_CAMERA };

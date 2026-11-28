@@ -1,4 +1,6 @@
-// Shared helpers for Playwright browser suites (tools/uitest.mjs, tools/questtest.mjs, tools/coop/).
+// Shared helpers for Playwright browser suites (tools/uitest.mjs, tools/questtest.mjs, tools/coop/) and the capture
+// tools.
+import { chromium } from "playwright-core";
 
 const PASS_NOTE = Symbol("passNote");
 
@@ -55,4 +57,48 @@ export async function enterFreshVault(p, base, url = `${base}/game.html?dev&notu
   });
   await p.goto(url);
   await p.waitForFunction(() => window.__G?.scene === "bunker" && window.__g?.home, null, { timeout: 120000 });
+}
+
+/** a quiet raid for captures: a fresh save dropped straight into the island with the enemies at peace (?peace), the
+ *  dev handles on and a fixed seed. Returns the browser, its context, the page and the page errors seen so far */
+export async function openPeaceRaid({ base, width = 1600, height = 900, extra = "" }) {
+  if (["5318", "5340"].includes(new URL(base).port)) throw new Error("ports 5318 and 5340 are not ours");
+  const browser = await chromium.launch({
+    executablePath: "/usr/bin/chromium",
+    args: ["--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist"],
+  });
+  const ctx = await browser.newContext({ viewport: { width, height } });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => {
+    if (m.type() === "error" && !m.text().includes("404")) errors.push(m.text());
+  });
+  await page.goto(`${base}/game.html?fresh=1&raid=1&peace=1&dev=1&seed=4242&notutorial=1${extra}`);
+  await page.waitForFunction(() => window.__g?.world?.() && window.__g.level, null, { timeout: 180000 });
+  await page.waitForTimeout(2500);
+  return { browser, ctx, page, errors };
+}
+/** where a ground point (at the hero's chest height) is on the page, in CSS px */
+export function screenOf(page, x, z) {
+  return page.evaluate(
+    ([x, z]) => {
+      const g = window.__g.G;
+      const v = g.pp
+        .clone()
+        .set(x, g.pp.y + 1, z)
+        .project(g.stage.camera);
+      return [(v.x * 0.5 + 0.5) * innerWidth, (0.5 - v.y * 0.5) * innerHeight];
+    },
+    [x, z],
+  );
+}
+/** move the mouse onto a ground point and let the aim and the camera's lead settle */
+export async function aimAt(page, x, z, settle = 900) {
+  const { width, height } = page.viewportSize();
+  for (let pass = 0; pass < 2; pass++) {
+    const [sx, sy] = await screenOf(page, x, z);
+    await page.mouse.move(Math.max(4, Math.min(width - 4, sx)), Math.max(4, Math.min(height - 4, sy)));
+    await page.waitForTimeout(settle / 2);
+  }
 }

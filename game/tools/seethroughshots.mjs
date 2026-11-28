@@ -7,7 +7,7 @@
 // It is also the see-through's check: the hidden hero's silhouette shows behind the watchtower and not in the open, the
 // roof stays on from outside (behind it or aiming into it) and goes only inside, where the camera-side walls go too.
 // Exit 1 on any page error or failed check.
-import { chromium } from "playwright-core";
+import { aimAt as aimPage, openPeaceRaid } from "./test-helpers.mjs";
 import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 
@@ -17,7 +17,6 @@ const noChecks = process.argv.includes("--no-checks");
 const queryAt = process.argv.indexOf("--query");
 const extra = queryAt < 0 ? "" : process.argv[queryAt + 1];
 const base = process.env.BASE ?? "http://127.0.0.1:5356";
-if (["5318", "5340"].includes(new URL(base).port)) throw new Error("ports 5318 and 5340 are not ours");
 mkdirSync(out, { recursive: true });
 /** the densest walkable forest on the demo map, and the farmhouse (building space centre) */
 const FOREST = [13, -17];
@@ -25,20 +24,7 @@ const FARM = [-6.5, 12.5];
 /** clip speed (u/s): the hero's walk */
 const WALK = 4.6;
 
-const browser = await chromium.launch({
-  executablePath: "/usr/bin/chromium",
-  args: ["--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist"],
-});
-const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } });
-const page = await ctx.newPage();
-const errors = [];
-page.on("pageerror", (e) => errors.push(String(e)));
-page.on("console", (m) => {
-  if (m.type() === "error" && !m.text().includes("404")) errors.push(m.text());
-});
-await page.goto(`${base}/game.html?fresh=1&raid=1&peace=1&dev=1&seed=4242&notutorial=1${extra}`);
-await page.waitForFunction(() => window.__g?.world?.() && window.__g.level, null, { timeout: 180000 });
-await page.waitForTimeout(2500);
+const { browser, ctx, page, errors } = await openPeaceRaid({ base, extra });
 
 const failed = [];
 function check(name, ok, detail) {
@@ -85,26 +71,8 @@ async function tp(x, z, settle = 1600) {
   await page.evaluate(([x, z]) => window.__g.tp(x, z), [x, z]);
   await page.waitForTimeout(settle);
 }
-/** where a ground point is on the page (CSS px) */
-function screenOf(x, z) {
-  return page.evaluate(
-    ([x, z]) => {
-      const g = window.__g;
-      const v = g.G.pp
-        .clone()
-        .set(x, g.G.pp.y + 1, z)
-        .project(g.G.stage.camera);
-      return [(v.x * 0.5 + 0.5) * innerWidth, (0.5 - v.y * 0.5) * innerHeight];
-    },
-    [x, z],
-  );
-}
-/** aim the mouse at a ground point, or at the hero's own feet side (a neutral aim) */
-async function aimAt(x, z) {
-  const [sx, sy] = await screenOf(x, z);
-  await page.mouse.move(Math.max(4, Math.min(1596, sx)), Math.max(4, Math.min(896, sy)));
-  await page.waitForTimeout(900);
-}
+/** aim the mouse at a ground point */
+const aimAt = (x, z) => aimPage(page, x, z);
 /** the walkable spot behind the nearest object of a kind, seen from the camera: [x, z] or null */
 function behind(kind, from, gap) {
   return page.evaluate(
