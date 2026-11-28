@@ -1,11 +1,8 @@
 // Console probes for the glitch register (research/look/glitch/REGISTER.md): measure, slice and fit nature
-// pieces, find flat faces, test occlusion, profile an owner. Reached as window.__glitch.<name> with ?glitch=1.
+// pieces, find flat faces, profile an owner. Reached as window.__glitch.<name> with ?glitch=1.
 import { r2, owners, meshH, type W, colIndex } from "./core";
 import * as K from "../../world/kit_build";
 import { trisOf } from "./coplanar";
-import { G } from "../../core/state";
-import { CUT } from "../../render/cutout";
-import { pieceRec } from "../../world/dress-pieces";
 import { debugGrid } from "../../world/grid";
 import { walkable } from "../../world/grid-core";
 import * as THREE from "three";
@@ -48,48 +45,6 @@ export function ownerFlats(k: string, x: number, z: number) {
       ]),
     )
     .filter((f) => f.some((p) => p[3] < 0.04));
-}
-/** debug: the cutout's occluder test (render/cutout.ts cut_occl) for the tall pieces near a point, with this frame's
- *  camera */
-export function occlTest(x: number, z: number, r = 6) {
-  const cam = G.stage.camera.position,
-    T = CUT.uHeroW.value,
-    out2: unknown[] = [];
-  for (const rec of pieceRec.list) {
-    if (!rec.tall || Math.hypot(rec.o.x - x, rec.o.z - z) > r) continue;
-    const g = rec.geo.clone().applyMatrix4(rec.m);
-    g.computeBoundingBox();
-    const b = g.boundingBox!;
-    const ox = (b.min.x + b.max.x) / 2,
-      oz = (b.min.z + b.max.z) / 2,
-      top = b.max.y,
-      reach = Math.max(b.max.x - ox, b.max.z - oz);
-    const cx = cam.x,
-      cz = cam.z,
-      dx = T.x - cx,
-      dz = T.z - cz,
-      len = Math.hypot(dx, dz),
-      ux = dx / len,
-      uz = dz / len,
-      along = (ox - cx) * ux + (oz - cz) * uz;
-    const a = Math.max(0, Math.min(len, along)),
-      lat = Math.hypot(cx + ux * a - ox, cz + uz * a - oz),
-      los = cam.y + (T.y - cam.y) * (Math.max(0, Math.min(len, along + reach)) / len);
-    const cut = top >= T.y + 0.1 && along <= len + reach && lat <= reach + 0.9 && top > los - 0.6;
-    out2.push({
-      cut,
-      k: rec.o.k,
-      x: r2(ox),
-      z: r2(oz),
-      top: r2(top),
-      reach: r2(reach),
-      along: r2(along - len),
-      lat: r2(lat),
-      los: r2(los),
-      Ty: r2(T.y),
-    });
-  }
-  return out2;
 }
 /** debug: the nearest static movement collider to a point and the spot `need` u clear of it, pushed straight away */
 export function clearSpot(x: number, z: number, need: number) {

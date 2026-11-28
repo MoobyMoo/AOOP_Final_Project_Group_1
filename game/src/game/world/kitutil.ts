@@ -59,6 +59,9 @@ export function piece(
   };
 }
 
+/** what tells the two lit kit materials apart, besides foliage being double-sided: their rim light and roughness.
+ *  A tall plant's trunk and crown batch as one mesh and carry these per vertex instead (dress-pieces.ts) */
+export const KIT_LOOK = { matte: { rim: 0.35, roughness: 0.85 }, foliage: { rim: 0.55, roughness: 0.8 } } as const;
 let MATS: Record<MatId, THREE.Material> | null = null;
 /** one shared material per MatId (vertex colours; rim + canopy cookie from shading.ts) */
 export function kitMaterial(id: MatId): THREE.Material {
@@ -66,12 +69,19 @@ export function kitMaterial(id: MatId): THREE.Material {
     // withSeeThrough: props, trunks, shrubs and walls dither away where they cover the hero or an attacker
     // (render/cutout.ts)
     matte: withSeeThrough(
-      patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 }), { rim: 0.35 }),
+      patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: KIT_LOOK.matte.roughness, metalness: 0 }), {
+        rim: KIT_LOOK.matte.rim,
+      }),
     ),
     foliage: withSeeThrough(
       patch(
-        new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0, side: THREE.DoubleSide }),
-        { rim: 0.55 },
+        new THREE.MeshStandardMaterial({
+          vertexColors: true,
+          roughness: KIT_LOOK.foliage.roughness,
+          metalness: 0,
+          side: THREE.DoubleSide,
+        }),
+        { rim: KIT_LOOK.foliage.rim },
       ),
     ),
     emissive: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),

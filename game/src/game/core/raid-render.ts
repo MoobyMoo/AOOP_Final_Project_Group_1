@@ -17,8 +17,11 @@ import { updateDashFx } from "../actors/dash";
 import { hud } from "../ui/hud";
 import { updateFx } from "../../fx";
 import { U } from "../render/shading";
-import { updateCutout, updateCapsules } from "../render/cutout";
-import { seeThroughCapsules, updateHeroSilhouette } from "./seethrough";
+import { updateCutout, updateFoci } from "../render/cutout";
+import { updateCapsules } from "../render/capsules";
+import { GAME_CAMERA } from "../render/camera-data";
+import { updateGhosts } from "../world/plant-ghosts";
+import { seeThroughCapsules, seeThroughFoci, updateHeroSilhouette } from "./seethrough";
 import { updateCampfires } from "../render/campfire";
 import { updateMinimap } from "../ui/minimap";
 import { localPlayer } from "./players";
@@ -33,11 +36,11 @@ const QS = new URLSearchParams(location.search);
 const CAMERA = tuneObject(
   "camera",
   {
-    pitch: Number(QS.get("pitch") ?? 55),
-    yaw: Number(QS.get("yaw") ?? -30),
-    dist: Number(QS.get("dist") ?? 40),
-    fov: 24,
-    fovPortrait: 34,
+    pitch: Number(QS.get("pitch") ?? GAME_CAMERA.pitch),
+    yaw: Number(QS.get("yaw") ?? GAME_CAMERA.yaw),
+    dist: Number(QS.get("dist") ?? GAME_CAMERA.dist),
+    fov: GAME_CAMERA.fov as number,
+    fovPortrait: GAME_CAMERA.fovPortrait as number,
     lead: 0.22,
     leadMax: 10,
     follow: 12,
@@ -205,7 +208,9 @@ function placeCamera(me: Player, view: Player, dt: number) {
   G.stage.place(focus, dt, G.time);
   updateCutout(G.stage.camera, chest.copy(view.pp).setY(view.pp.y + 1.1), G.stage.renderer, view.aimPoint, view.pp.y);
   updateCapsules(G.stage.camera, G.stage.renderer, seeThroughCapsules(dt)); // the hero and his attackers stay visible
+  updateFoci(seeThroughFoci(dt)); // the boss and whoever is telegraphing get the hero's kind of clearing
+  updateGhosts(G.stage.camera.position); // the plants all of those are fading draw their blended layer this frame
   updateHeroSilhouette();
   updateCampfires(G.time, G.stage.scene, G.stage.renderer);
 }
-(globalThis as unknown as { __cam: object }).__cam = { lead: camLead, focus: camFocus, CAMERA };
+(globalThis as unknown as { __cam: object }).__cam = { lead: camLead, focus: camFocus, CAMERA, GAME_CAMERA };

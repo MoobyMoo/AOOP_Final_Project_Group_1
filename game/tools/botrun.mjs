@@ -27,6 +27,17 @@ assert.ok(Number.isSafeInteger(campaignWallMs) && campaignWallMs > 0, "positive 
 /** the foreman at his phase-2 mark: the self-test fixtures that open phase 2 */
 const PHASE2_HP = BOSS.hp * BOSS.phaseAt[0];
 
+async function importSource(input) {
+  const { rolldown } = await import("rolldown");
+  const bundle = await rolldown({ input });
+  try {
+    const { output } = await bundle.generate({ format: "esm" });
+    return import(`data:text/javascript;base64,${Buffer.from(output[0].code).toString("base64")}`);
+  } finally {
+    await bundle.close();
+  }
+}
+
 function settlementLedger(record) {
   const identities = (inst) => {
     const [body, id] = inst.split("@"),
@@ -165,23 +176,10 @@ async function selfTest() {
   assert.throws(() => buildEntry('<script src="/assets/game-stale.js"></script>'));
   assert.throws(() => buildEntry('<script type="module" src="/assets/../game.js"></script>'));
   console.log("PASS identify the entry from HTML rather than stale asset files");
-  const { rolldown } = await import("rolldown");
-  const bundle = await rolldown({ input: "src/game/core/bot.ts" });
-  const { output } = await bundle.generate({ format: "esm" });
-  await bundle.close();
-  const botModule = await import(`data:text/javascript;base64,${Buffer.from(output[0].code).toString("base64")}`);
-  const { createBot } = botModule;
-  const policyBundle = await rolldown({ input: "src/game/core/bot-policy.ts" });
-  const policyOutput = await policyBundle.generate({ format: "esm" });
-  await policyBundle.close();
-  const policy = `data:text/javascript;base64,${Buffer.from(policyOutput.output[0].code).toString("base64")}`;
-  const { preparedResupply, botResupply } = await import(policy);
-  const weaponBundle = await rolldown({ input: "src/game/combat/weapons.ts" });
-  const weaponOutput = await weaponBundle.generate({ format: "esm" });
-  await weaponBundle.close();
-  const { aimRang } = await import(
-    `data:text/javascript;base64,${Buffer.from(weaponOutput.output[0].code).toString("base64")}`
-  );
+  const { createBot } = await importSource("src/game/core/bot.ts");
+  const { recoveryPosition } = await importSource("src/game/core/bot-nav.ts");
+  const { preparedResupply, botResupply } = await importSource("src/game/core/bot-policy.ts");
+  const { aimRang } = await importSource("src/game/combat/weapons.ts");
   const observation = () => ({
     t: 0,
     scene: "raid",
@@ -1486,6 +1484,58 @@ async function selfTest() {
       },
     ],
     [
+      "replan extraction with player clearance when a grid route leads through a pinch point",
+      () => {
+        const bot = createBot({ greed: 0.5, reactionLag: 0, seed: 2 });
+        const view = observation();
+        const hatch = { id: "hatch", x: 12, z: 0, open: true };
+        const pinch = { x: 4, z: 0 };
+        const detour = [{ x: 0, z: 3 }, { x: hatch.x, z: 3 }, hatch];
+        view.raidT = 170;
+        view.crates = [];
+        view.exits = [hatch];
+        view.walkable = (x, z) => x < 2.5 || x > 6 || z >= 2.5;
+        view.safePath = (fromX, fromZ, toX, toZ, allow) =>
+          allow(pinch.x, pinch.z) ? [pinch, { x: toX, z: toZ }] : detour;
+        const input = bot.tick(view, 1 / 60);
+        assert.deepEqual(input.move, [0, 1]);
+        assert.ok(bot.events.some((event) => event.goal === "exit:hatch"));
+      },
+    ],
+    [
+      "bridge to an alternate origin when the grid route starts on the wrong side of a narrow exit",
+      () => {
+        const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 3 });
+        const view = observation();
+        const hatch = { id: "hatch", x: 12, z: 6, open: true };
+        view.raidT = 250;
+        view.crates = [];
+        view.exits = [hatch];
+        view.walkable = (x, z) => z >= 5.5 || (x >= 0 && x <= 0.6 && z >= 0);
+        view.safePath = (fromX, fromZ) => (fromZ >= 5.5 ? [hatch] : [{ x: 0, z: -2 }, hatch]);
+        const input = bot.tick(view, 1 / 60);
+        assert.ok(input.move[1] > 0.9, "walk out through the open side before heading for the hatch");
+        assert.ok(bot.events.some((event) => event.goal === "exit:hatch"));
+      },
+    ],
+    [
+      "seed 17 returns to clear terrain after the Foreman pushes the bot outside the outline",
+      () => {
+        const pushed = { x: -24.548057425, z: 42.0229375 };
+        const foreman = { x: -23.02020123, z: 41.49960162 };
+        const onLand = (x) => x >= -23.5;
+        const hasRoom = (x, z) => Math.hypot(x - foreman.x, z - foreman.z) >= 1.6;
+        const restored = recoveryPosition(pushed, onLand, hasRoom);
+        assert.deepEqual(restored, { x: -23.5, z: 43.5 }, "skip nearer cells off terrain or overlapping the Foreman");
+        assert.equal(recoveryPosition(restored, onLand, hasRoom), undefined, "stay put on walkable terrain");
+        assert.equal(
+          recoveryPosition(pushed, onLand, () => false),
+          undefined,
+          "stay local when no cell is safe",
+        );
+      },
+    ],
+    [
       "bridge from an off-grid pocket to a reachable path origin",
       () => {
         const bot = createBot({ greed: 0.5, reactionLag: 0, seed: 1 });
@@ -1767,19 +1817,8 @@ async function runCampaign(browser, { raids, ts, greed, seed, lag = 0.25, bossRo
 }
 
 async function writeReport() {
-  const { rolldown } = await import("rolldown");
-  const timingBundle = await rolldown({ input: "src/game/loot/search.ts" });
-  const timingOutput = await timingBundle.generate({ format: "esm" });
-  await timingBundle.close();
-  const { estimateHumanRaid } = await import(
-    `data:text/javascript;base64,${Buffer.from(timingOutput.output[0].code).toString("base64")}`
-  );
-  const policyBundle = await rolldown({ input: "src/game/core/bot-policy.ts" });
-  const policyOutput = await policyBundle.generate({ format: "esm" });
-  await policyBundle.close();
-  const { BOT_POLICY: botPolicy } = await import(
-    `data:text/javascript;base64,${Buffer.from(policyOutput.output[0].code).toString("base64")}`
-  );
+  const { estimateHumanRaid } = await importSource("src/game/loot/search.ts");
+  const { BOT_POLICY: botPolicy } = await importSource("src/game/core/bot-policy.ts");
   const bossPolicy = botPolicy.boss;
   const files = matrix.map(campaignFile);
   const campaigns = await Promise.all(

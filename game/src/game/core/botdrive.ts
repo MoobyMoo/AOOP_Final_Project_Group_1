@@ -1,17 +1,19 @@
 // Bot hook: builds a BotView from game state, asks the bot (Sol's core/bot.ts once merged; a tiny built-in driver
 // until then) for a BotInput, and turns it into an Intent. Also drives the home loop through the bunker API.
 import { countItems } from "../loot/stacks";
-import { G, type Enemy } from "./state";
+import { G, type Enemy, type Player } from "./state";
 import type { Intent } from "./input";
 import { gunOf, GUNS } from "../combat/guns";
 import { drawing } from "../combat/arsenal";
 import type { BotObservation, TestBotInput } from "./bot-state";
 import { botTelemetry } from "./bot";
 import { BOT_POLICY, botResupply } from "./bot-policy";
+import { recoveryPosition } from "./bot-nav";
 import { los, areaAt, state as gridState } from "../world/grid";
 import { collide } from "../world/grid-collide";
 import { path } from "../world/grid-path";
 import { walkable, gates } from "../world/grid-core";
+import { standHeight } from "../world/terrain-height";
 import { DEMO } from "../world/map/grove";
 import { PLAYER, HEALS, MED_HEALS } from "../combat/weapons";
 import { foodForDeficit, preparationFood } from "./consumables";
@@ -32,6 +34,7 @@ import { build, canBuild, has, togglePin, type FacilityId } from "../home/facili
 import { defOf, findSpot } from "../home/facilities-place";
 import { save } from "./save";
 import { isBoss, brainOf, bossGuarded } from "../ai/boss";
+import { playerGap } from "../ai/enemies";
 import { isHired } from "../ai/bosshired";
 import { bossThreats, hiredLeaving } from "../ai/bossfight";
 import { FAUNA } from "../ai/fauna-hostile";
@@ -99,6 +102,19 @@ function botWalkable(x: number, z: number): boolean {
   const probe = { x, z };
   collide(probe, PLAYER.radius);
   return Math.hypot(probe.x - x, probe.z - z) < 1e-5;
+}
+function recoverFromTerrain(me: Player) {
+  if (!me.alive || me.zipping || me.interact.fading) return;
+  const { x, z } = me.pp;
+  const point = recoveryPosition(me.pp, walkable, (x, z) => {
+    if (!botWalkable(x, z)) return false;
+    // Leave enough room for enemy separation to keep us on land on the following tick.
+    return !G.enemies.some((e) => e.active && !e.down && Math.hypot(e.p.x - x, e.p.z - z) < playerGap(e));
+  });
+  if (!point) return;
+  me.pp.set(point.x, standHeight(point.x, point.z), point.z);
+  me.vel.set(0, 0, 0);
+  bot?.events.push({ type: "terrain-recovery", raid: G.save.raids, raidT: G.raidT, from: { x, z }, to: point });
 }
 export function setBot(b: Bot) {
   bot = b;
@@ -241,6 +257,7 @@ function prepareBotSupplies(): boolean {
 }
 export function botTick(dt: number): Intent {
   const me = localPlayer();
+  if (G.scene === "raid") recoverFromTerrain(me);
   const healingReserve = routeProfile === "prepared" ? BOT_POLICY.boss.healing : BOT_POLICY.supplies.ordinaryHealing;
   setBotHealingReserve(me, routeProfile === "unprepared" ? 0 : healingReserve);
   const v = view();
@@ -341,21 +358,17 @@ export function botTick(dt: number): Intent {
       b.interact = false;
     }
   }
-  // world-space move → camera-relative stick
-  const yaw = G.stage.cam.yaw,
-    c = Math.cos(yaw),
-    s = Math.sin(yaw),
-    [wx, wz] = b.move;
-  const mx = wx * c - wz * s,
-    mz = wx * s + wz * c,
-    l = Math.hypot(mx, mz) || 1;
+  const [x, z] = b.move;
+  const length = Math.max(1, Math.hypot(x, z));
+  // The bot picks a world target. The mouse input still uses the live camera for the game's aim and recoil rules.
   let aimNdc: { x: number; y: number } | null = null;
   if (b.aim) {
     const p = aimTmp.set(b.aim[0], b.aimY ?? me.pp.y + 1, b.aim[1]).project(G.stage.camera);
     aimNdc = { x: p.x, y: p.y };
   }
   return {
-    move: { x: mx / Math.max(1, l), z: mz / Math.max(1, l) },
+    move: { x: x / length, z: z / length },
+    frameYaw: 0,
     aimNdc,
     aimStick: null,
     fire: !!b.fire,

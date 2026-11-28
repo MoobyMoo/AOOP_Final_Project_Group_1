@@ -67,7 +67,7 @@ export function playRoll3d(
   );
   const out = el.querySelector<HTMLElement>(".out")!,
     fence = el.querySelector<HTMLElement>(".fence3")!;
-  // the camera's horizontal direction (home/bunker.ts: pitch 55, yaw -30 at rest): the wheel stops with the pocket
+  // the camera's horizontal direction (home/bunker.ts: the game camera's yaw at rest): the wheel stops with the pocket
   // facing it
   const yaw = G.stage.cam.yaw,
     wpos = rig.wheel.getWorldPosition(new THREE.Vector3()),

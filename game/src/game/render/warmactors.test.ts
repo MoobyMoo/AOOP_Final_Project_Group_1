@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { ActorWarmup } from "./warmactors";
-import { seeThroughActor } from "./cutout";
+import { seeThroughActor } from "./capsules";
 
 function check(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);

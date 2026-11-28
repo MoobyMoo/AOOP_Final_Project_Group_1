@@ -11,7 +11,7 @@
 //   set=bandit  Peel Gang bandits in peel_jacket + pot_helmet, beside a plain bandit and one with a headset
 //   set=face    every face piece with the helmets and headsets it has to clear
 //   set=broken  each new piece at durability 0 beside the same piece intact
-//   cam=close|game (game = the real 55 deg / 40 u camera)  turn=<deg> (180 = backs)  row=<i> from=<col> n=<cols> (zoom
+//   cam=close|game (game = the real camera, GAME_CAMERA)  turn=<deg> (180 = backs)  row=<i> from=<col> n=<cols> (zoom
 //   on a few) action / speed / t / armed work as in the other views.
 // kind=boss (G1.5 row 26) previews the boss gorilla before rig.ts has a kind for it: the brute's rig wearing the GLB
 // parts
@@ -20,9 +20,10 @@
 //   view=gear&set=escort shows the escort gear combinations.
 // action=dash (G1.5 row 14) previews the new "dash" clip before the game code maps it: this page plays it through the
 //   roll's full-body slot (same 0.34 s, same snap-in and 0.12 s blend out). Review only; it changes nothing in rig.ts.
-// The gameplay view is the real camera (Stage: 55 deg pitch, -30 deg yaw, FOV 24, distance 40).
+// The gameplay view is the real camera (render/camera-data.ts GAME_CAMERA).
 import * as THREE from "three";
 import { Stage } from "../render/stage";
+import { GAME_CAMERA } from "../render/camera-data";
 import { U, patch } from "../render/shading";
 import { setRegion } from "./charmat";
 import { preloadCharacters, createRig, rigStats, CLIP_INFO, type RigActionX } from "./rig";
@@ -273,8 +274,8 @@ if (view === "lineup") {
     }),
   );
   focus.set(0, game ? 0.9 : 1.05, 0);
-  stage.cam.dist = num("dist", game ? 40 : Math.max(8.6, cols * dx * 1.5, rows.length * 7.5));
-  stage.cam.pitch = THREE.MathUtils.degToRad(num("pitch", game ? 55 : 14));
+  stage.cam.dist = num("dist", game ? GAME_CAMERA.dist : Math.max(8.6, cols * dx * 1.5, rows.length * 7.5));
+  stage.cam.pitch = THREE.MathUtils.degToRad(num("pitch", game ? GAME_CAMERA.pitch : 14));
   stage.cam.yaw = th;
 } else if (view === "boss") {
   const close = QS.get("cam") === "close",
@@ -293,8 +294,8 @@ if (view === "lineup") {
   add("brute", ...at(-8.6, -1), { yaw: face, seed: 2 });
   add("player", ...at(8, 1.6), { yaw: face + Math.PI, armed: "pistol" });
   focus.set(0, close ? 2.0 : 1.2, 0);
-  stage.cam.dist = num("dist", close ? 24 : 40);
-  stage.cam.pitch = THREE.MathUtils.degToRad(num("pitch", close ? 12 : 55));
+  stage.cam.dist = num("dist", close ? 24 : GAME_CAMERA.dist);
+  stage.cam.pitch = THREE.MathUtils.degToRad(num("pitch", close ? 12 : GAME_CAMERA.pitch));
   stage.cam.yaw = th;
 } else {
   const big = kind === "brute" || kind === "sleeper" || kind === "boss";
@@ -334,7 +335,7 @@ if (view === "lineup") {
     stage.cam.yaw = THREE.MathUtils.degToRad(num("camyaw", 138));
   } else {
     focus.y = 0.9;
-    stage.cam.dist = num("dist", 40);
+    stage.cam.dist = num("dist", GAME_CAMERA.dist);
   }
 }
 

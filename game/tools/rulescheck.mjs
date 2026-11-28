@@ -55,6 +55,14 @@ const tracked = (...globs) =>
 const copiesOf = (re, files, home) => files.filter((file) => file !== home && re.test(read(file)));
 const code = tracked("src/*.ts", "tools/*.mjs", "tools/*.js").filter((file) => file !== "tools/rulescheck.mjs");
 
+// ---- 0. the game camera: render/camera-data.ts GAME_CAMERA. The raid once kept its own default pitch and overwrote
+// the stage's every frame, so a change to the stage's number never reached play (2026-11-28)
+const cameraCopies = copiesOf(/"(pitch|dist)"\)?\s*(\?\?|,\s*game \?)\s*\d/, tracked("src/game/*.ts"), "");
+check(
+  !cameraCopies.length,
+  "game camera",
+  `a default typed beside ?pitch or ?dist in ${cameraCopies}: read render/camera-data.ts GAME_CAMERA`,
+);
 // ---- 1. the boss's yard: ai/bossdata.ts BOSS.yard
 check(
   D.BOSS_ENCOUNTER.radius === D.BOSS.yard &&

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { seeThroughActor } from "./cutout";
+import { seeThroughActor } from "./capsules";
 
 export class ActorWarmup {
   private variants = new WeakMap<THREE.Material, THREE.Material>();
