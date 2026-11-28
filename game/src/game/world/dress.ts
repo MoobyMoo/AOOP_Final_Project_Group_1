@@ -62,7 +62,7 @@ function lean(g: THREE.BufferGeometry, packColor: boolean) {
     for (let i = 0; i < c.length; i++) c8[i] = Math.round(Math.max(0, Math.min(1, c[i])) * 255);
     g.setAttribute("color", new THREE.BufferAttribute(c8, 3, true));
   }
-  for (const k of ["position", "normal", "color", "aObj"])
+  for (const k of ["position", "normal", "color", "aObj", "aKit"])
     if (g.attributes[k])
       (g.attributes[k] as THREE.BufferAttribute).onUpload(function (this: THREE.BufferAttribute) {
         (this as unknown as { array: unknown }).array = null;

@@ -2,7 +2,7 @@
 // glitch and level tools, and the palm crowns. Split from world/dress.ts (code-health C).
 import * as THREE from "three";
 import type { KitPiece, MatId, Placed } from "../contracts";
-import { M } from "./kitutil";
+import { KIT_LOOK, M } from "./kitutil";
 import { groundHeight } from "./terrain-height";
 import { OBJ_SCALE, type PlantBounds } from "../render/cutout";
 
@@ -41,18 +41,24 @@ function addPiece(p: KitPiece, x: number, z: number, yaw: number, s = 1, y?: num
   const geo = p.geo.clone().applyMatrix4(tmpM);
   // only tall plants are cleared by the see-through (render/cutout.ts): they batch apart, with their own material.
   // Tall structures are never cut, so they batch with everything else
-  const plant = p.tall && !!p.veg;
+  // A plant's trunk and crown go in one batch (the foliage material; the trunk's own rim and roughness ride on its
+  // vertices), which halves the plants' draw calls and pays for the fading layer's
+  const plant = p.tall && !!p.veg && p.mat !== "emissive";
   const key = `${Math.floor(x / CH)},${Math.floor(z / CH)}`;
-  if (plant) tagPlant(geo, x, y ?? groundHeight(x, z) - 0.04, z, `${key}|${p.mat}`);
+  if (plant && p.mat !== "emissive") tagPlant(geo, x, y ?? groundHeight(x, z) - 0.04, z, p.mat, `${key}|${PLANT_MAT}`);
   if (pieceRec.on && pieceRec.owner)
     pieceRec.list.push({ o: pieceRec.owner, geo: p.geo, m: tmpM.clone(), mat: p.mat, tall: p.tall });
-  const sub = `${p.mat}|${plant ? 1 : 0}`;
+  const sub = plant ? `${PLANT_MAT}|1` : `${p.mat}|0`;
   const c = chunks.get(key) ?? chunks.set(key, new Map()).get(key)!;
   (c.get(sub) ?? c.set(sub, []).get(sub)!).push(geo);
 }
+/** the kit material every tall plant batch draws with */
+const PLANT_MAT = "foliage" satisfies MatId;
 /** a tall plant's base, top and base height on every vertex (aObj, Int16: render/cutout.ts OBJ_SCALE). Every piece of
- *  one plant (trunk, crown) carries the plant's own base, so the see-through clears it as a whole */
-function tagPlant(geo: THREE.BufferGeometry, x: number, y: number, z: number, batch: string) {
+ *  one plant (trunk, crown) carries the plant's own base, so the see-through clears it as a whole. aKit (2 bytes)
+ *  keeps the piece's own look inside the shared batch: its rim light as a share of the batch material's, and its
+ *  roughness */
+function tagPlant(geo: THREE.BufferGeometry, x: number, y: number, z: number, mat: "matte" | "foliage", batch: string) {
   geo.computeBoundingBox();
   const cl = (v: number) => Math.max(-32767, Math.min(32767, Math.round(v)));
   const box = geo.boundingBox!;
@@ -64,6 +70,10 @@ function tagPlant(geo: THREE.BufferGeometry, x: number, y: number, z: number, ba
   const a = new Int16Array(n * 4);
   for (let i = 0; i < n; i++) a.set(q, i * 4);
   geo.setAttribute("aObj", new THREE.BufferAttribute(a, 4));
+  const look = [KIT_LOOK[mat].rim / KIT_LOOK[PLANT_MAT].rim, KIT_LOOK[mat].roughness];
+  const kit = new Uint8Array(n * 2);
+  for (let i = 0; i < n; i++) kit.set([Math.round(look[0] * 255), Math.round(look[1] * 255)], i * 2);
+  geo.setAttribute("aKit", new THREE.BufferAttribute(kit, 2, true));
 }
 export function addPieces(
   ps: KitPiece[],

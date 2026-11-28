@@ -148,6 +148,8 @@ const CAPS_MAIN = `
   if (uCutOn > 0.5) { float capC = cut_caps(gl_FragCoord.xy, vCutW); if (capC < 1.0 && capC < cut_ordered(gl_FragCoord.xy)) discard; }
 #endif`;
 type Hooked = THREE.Material["onBeforeCompile"] & { caps?: boolean };
+/** the rim light as render/shading.ts patch() writes it into a kit material */
+const RIM_LINE = "outgoingLight += uRimColor * rimF * uRim * ck;";
 /** the actor-capsule see-through alone (every kit material: render/kitutil.ts) */
 export function withSeeThrough<T extends THREE.Material>(m: T): T {
   if ((m.onBeforeCompile as Hooked).caps) return m;
@@ -247,7 +249,9 @@ export function withCutout<T extends THREE.Material>(m: T, ghost = false): T {
         "#include <common>",
         `#include <common>
 attribute vec4 aObj;
+attribute vec2 aKit;
 varying vec4 vPlant;
+varying vec2 vKit;
 uniform vec2 uHeroPx; uniform vec2 uAimPx; uniform vec2 uBufPx; uniform vec3 uHeroW; uniform vec3 uAimW;${VW_DECL}
 ${PLANT_VERT}`,
       )
@@ -255,6 +259,7 @@ ${PLANT_VERT}`,
         "#include <begin_vertex>",
         `#include <begin_vertex>
   vPlant = cut_plant(aObj / vec4(${scale}));
+  vKit = aKit;
   vCutW = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
       );
     sh.fragmentShader = sh.fragmentShader
@@ -264,6 +269,7 @@ ${PLANT_VERT}`,
 #include <common>
 uniform vec2 uHeroPx; uniform vec2 uAimPx; uniform vec2 uClearPx; uniform float uFeetY; uniform float uGhost;
 varying vec4 vPlant;
+varying vec2 vKit;
 ${CAPGLSL}
 ${CUTGLSL}`,
       )
@@ -276,6 +282,12 @@ ${CUTGLSL}`,
   if (uGhost > 0.5 ? (cutSolid || cutAlpha < ${ALPHA_MIN.toFixed(2)}) : !cutSolid) discard;`,
       )
       .replace("#include <dithering_fragment>", "#include <dithering_fragment>\n  gl_FragColor.a = cutAlpha;");
+    // a plant's trunk and crown share this material: each piece's own roughness and rim light ride on its vertices
+    // (aKit, dress-pieces.ts). The rim line is the kit patch's (render/shading.ts)
+    if (!sh.fragmentShader.includes(RIM_LINE)) throw new Error("cutout: the kit material's rim light line has changed");
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n  roughnessFactor = vKit.y;")
+      .replace(RIM_LINE, RIM_LINE.replace("rimF * uRim", "rimF * uRim * vKit.x"));
   };
   f.caps = true;
   m.onBeforeCompile = f;
