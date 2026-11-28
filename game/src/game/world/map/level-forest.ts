@@ -1,6 +1,7 @@
 // The level pass's forest: rocky outcrops, the forest bands that wall the roads, and the forest's numbers. Data
 // only.
 import type { Pt } from "./types";
+import { SWAMP_POOLS } from "./swamp-pools";
 
 /** rock outcrops: rocks in clumps along a line, deeper on its closed (left) side. The dune lines are the forest's
  *  seaward edge (the forest seals them); seal: plug the line's gaps (seal.ts); rise: a terrain band behind it */
@@ -199,6 +200,31 @@ export const FOREST_BANDS: { id: string; pts: Pt[]; w: number }[] = [
     ],
     w: 3,
   },
+  // the beach's palm groves (Moo, 2026-11-28: "too open rn and ppl would get lost"): the open sand between the dune
+  // line and the Coast Road becomes forest, so the beach is one plain lane along the sea with the ways inland as clear
+  // gaps (the checkpoint road, the dune path, the smugglers' path)
+  {
+    id: "beach-grove-w",
+    pts: [
+      [-62, 87],
+      [-52, 88],
+      [-40, 88.5],
+      [-28, 88],
+      [-14, 87.5],
+    ],
+    w: 10,
+  },
+  {
+    id: "beach-grove-e",
+    pts: [
+      [12.5, 86],
+      [20, 86.5],
+      [30, 87],
+      [40, 89],
+      [47, 91.5],
+    ],
+    w: 9,
+  },
 ];
 // ---------------------------------------------------------------- the forest (the owner, 2026-11-16: "like how Ground
 // Zero has trees blocking your path... so it's not too open"). Everything in the demo slice that is not a corridor, an
@@ -214,7 +240,7 @@ export const FOREST = {
   z0: -12,
   z1: 124,
   /** walkable corridor width per road class, and Banana Creek's */
-  corridor: { main: 23, path: 10, spur: 6.6, board: 9, trail: 3, creek: 7 } as Record<string, number>,
+  corridor: { main: 14.5, path: 8, spur: 6, board: 9, trail: 3, creek: 7 } as Record<string, number>,
   /** how far an open zone's ground reaches past its outline (u): the cleared apron round a compound */
   zoneApron: { camp: 1.5, plantation: 4.5, westbend: 4.5, yard: 4 } as Record<string, number>,
   /** clearings round authored things so each stands in the open (radius, u) */
@@ -235,11 +261,9 @@ export const FOREST = {
     [68, 27, 5],
     [40.4, 31, 3.4],
     [-75.6, 62.6, 2.6],
-    // the mangrove forest's open water (the boardwalks run between them): Keeper's Landing, the great mangrove, the
-    // croc pool and the jetty's end
-    [44, 58, 9],
-    [70, 59, 8],
-    [60, 65, 7.5],
+    // the mangrove forest's open water (the boardwalks run between them; map/swamp-pools.ts)
+    ...SWAMP_POOLS.map((p) => p.clearing ?? [p.x, p.z, p.r]),
+    // the jetty's end: dry ground for its landed supplies
     [46, 70, 5],
   ] as [number, number, number][],
   /** the edge's wobble (u) and its noise frequency, so a forest edge never runs parallel to its road */

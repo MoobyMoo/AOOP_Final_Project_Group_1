@@ -813,7 +813,7 @@ async function gateRealInput() {
     [-38, 30, "between the camp and the saucer"],
     [44, 12, "south of the colony road"],
     [-37, 44, "between the Saucer Path and the Lookout Road"],
-    [20, 52, "east of the yard"],
+    [19, 48, "east of the yard"],
   ];
   const rows = [];
   let fails = 0;

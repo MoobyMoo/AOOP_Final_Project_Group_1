@@ -7,36 +7,17 @@ import { spline } from "./organic";
 // -------------------------------------------------------- roads (ground paint; the funnels are the things beside them)
 /** the full map's switch, read here because ROADS is built before DEMO below */
 const NORTH_MODE = typeof location !== "undefined" && /[?&]north\b/.test(location.search);
-/** the beach's tracks are sand; the rest of the network is dirt and planks (map/roads.ts) */
-const SAND_ROADS = new Set([
-  "coast-cove",
-  "coast-w1",
-  "coast-w2",
-  "coast-w3",
-  "coast-w4",
-  "coast-w5",
-  "coast-e1",
-  "coast-e2",
-  "coast-e3",
-  "coast-e4",
-  "coast-e5",
-  "spit-track",
-  "skiff-track",
-  "gull-track",
-  "cove-landing",
-  "headland-track",
-  "dune-path",
-]);
+// the beach's tracks are packed dirt across the sand, like the rest of the network (they were sand on sand and
+// vanished: Moo, 2026-11-28, "the pathing should be clear"); planks stay planks (map/roads.ts)
 /** the road network's edges as painted roads: splined (planks stay straight, on their causeway) */
 export const NETWORK: Omit<Road, "bb">[] = EDGES.map((e, i) => {
   const c = ROAD_CLASS[e.cls];
   const pts: Pt[] = [NODES[e.a], ...e.via, NODES[e.b]];
-  const ground = c.ground === "dirt" && SAND_ROADS.has(e.id) ? "sand" : c.ground;
   return {
     id: e.id,
     pts: e.cls === "board" ? pts : spline(pts, 1.6, c.wob, i + 1),
     w: c.w,
-    ground,
+    ground: c.ground,
     cls: e.cls,
     raise: e.cls === "board" ? 0.02 : undefined,
     corridor: e.corridor,

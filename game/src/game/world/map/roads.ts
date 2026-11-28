@@ -2,15 +2,16 @@
 // edge into a painted Road, tools/levelcheck.mjs counts its loops and routes. Duckov's Ground Zero roads are one warm
 // dirt colour at a steady width, winding round tree clumps and meeting at Y junctions, with a traced cycle rank of 5
 // (LEVEL_DESIGN_FINDINGS §3, frames umfz4kNMTR8_00-21 and _00-23); ours run 4 to 7 by lock state.
-// x = east, z = south. Widths: main 4.5 u, path 2.6 u, spur 2.4 u; planks keep the boardwalk's 3.4 u.
+// x = east, z = south. Widths: main 5.6 u, path 3.4 u, spur 2.4 u (main and path widened 2026-11-28 so the road is
+// the plainest thing on screen, Moo: "the pathing should be clear like duckov Ground Zero"); planks keep 3.4 u.
 import { EDGES_A } from "./roads-edges-a";
 import { EDGES_B } from "./roads-edges-b";
 import type { Pt } from "./types";
 import { RoadClass, RoadEdge } from "./roads-types";
 /** how each class is drawn and painted: width (u), ground, and the spline's wobble (u) */
 export const ROAD_CLASS: Record<RoadClass, { w: number; ground: "dirt" | "sand" | "plank"; wob: number }> = {
-  main: { w: 4.5, ground: "dirt", wob: 0.45 },
-  path: { w: 2.6, ground: "dirt", wob: 0.35 },
+  main: { w: 5.6, ground: "dirt", wob: 0.45 },
+  path: { w: 3.4, ground: "dirt", wob: 0.35 },
   spur: { w: 2.4, ground: "dirt", wob: 0.3 },
   board: { w: 3.4, ground: "plank", wob: 0 },
   /** game trails: narrow, half-hidden ways through the forest (painted faintly) */

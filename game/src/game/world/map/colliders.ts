@@ -324,7 +324,8 @@ const BUILD: Record<string, Collider[]> = {
     C(0.35, true, false, 2.2, 0.85),
     C(0.5, true, false, -3.3, 2.45),
   ],
-  tractor: [B(3.0, 3.6, true)],
+  // body and wheels as meshed (x -1.38..1.73, z -1.3..1.4); 3 x 3.6 ran 0.4 u past both ends (level pass 3)
+  tractor: [B(3.1, 2.9, true, 0.17, 0.05)],
   lemon_stand: [B(1.5, 0.9, false, 0.35, 0.1)],
   // traversal
   zip_tower: [C(1.5)],

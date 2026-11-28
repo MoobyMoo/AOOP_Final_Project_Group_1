@@ -39,10 +39,10 @@ export function buildTube(x: number, y: number, z: number): Tube {
   const marker = new THREE.Group();
   const rim = new THREE.Mesh(new THREE.TorusGeometry(MOUTH_R, 0.12, 8, 28), BRASS);
   rim.rotation.x = -Math.PI / 2;
-  rim.position.y = 0.06;
+  rim.position.y = 0.1;
   const throat = new THREE.Mesh(new THREE.CircleGeometry(MOUTH_R - 0.05, 28), THROAT);
   throat.rotation.x = -Math.PI / 2;
-  throat.position.y = 0.05;
+  throat.position.y = 0.09;
   marker.add(rim, throat);
   marker.position.set(x, y, z);
   // each puff's fixed place in the column (a golden-angle spiral, no random draw) and its starting height

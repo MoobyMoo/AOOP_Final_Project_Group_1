@@ -1,7 +1,9 @@
 // The forest masses' front row (the lead: "every visible gap that looks walkable either is walkable or is visibly
 // blocked, never an invisible stop"). The edge dressing (dress.ts dressEdges) scatters the berm by chance; this walks
-// every forest edge a hero can reach and guarantees a piece of brush, rock or log about every FRONT.spacing u just
-// inside it, low on the camera's side (the camera sits south-south-west) so it never hides the hero, taller behind.
+// every forest edge a hero can reach and guarantees a piece about every FRONT.spacing u just inside it. Most are tree
+// trunks and big rocks, so a wall reads as trees like Ground Zero's (Moo, 2026-11-28: "only the trees and big rocks,
+// fences, etc... should block monkey path... and it should be clear"); the brush sits between them. On the camera's
+// side (it sits south-south-west) the mix has a few more ferns, and the see-through cuts the trunks round the hero.
 // Visual only: the forest itself is the blocker (world/forest.ts). Its own rng: the edge dressing keeps its rolls.
 import { forestRaster, forestDist, inSlice } from "./forest";
 import { inside } from "./grid-outline";
@@ -10,10 +12,10 @@ import { mulberry32 } from "../loot/tables";
 
 /** step along the edge (cells of the forest raster), how far inside the edge a piece stands (u), and the mixes */
 const FRONT = {
-  spacing: 1,
+  spacing: 0.85,
   inset: 0.7,
-  low: ["fern", "bush", "bigleaf", "fern"],
-  tall: ["bush", "banana", "bigleaf", "bush", "rockm", "stump"],
+  low: ["tree", "fern", "palm", "fern", "treefar", "rockl", "fern", "palm"],
+  tall: ["tree", "palm", "fern", "treefar", "rockl", "palm", "tree", "fern"],
 };
 /** step from a point along the distance field's gradient to FRONT.inset inside the real (wobbled) edge, or null */
 function onEdge(x: number, z: number): [number, number] | null {

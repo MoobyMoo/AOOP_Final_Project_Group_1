@@ -8,6 +8,8 @@ import { ZONES } from "./map/zones";
 import { UNDER_X, RIVER_Z } from "./map/outline";
 import { type Ground } from "./map/types";
 import { roadDist } from "./grid";
+import { poolDepth } from "./swamp";
+import { LEVEL_PALETTE } from "./level-palette";
 import { edgeDist } from "./grid-outline";
 import { fbm } from "./noise";
 import { patch } from "../render/shading";
@@ -18,25 +20,26 @@ import { POOLS, WARP, WET, bbox, inBB, info, landDist, rinfo, sstep, warpOf, zon
 const GROUND_C: Record<Ground | "jungle" | "wet" | "rock", THREE.Color> = {
   grass: new THREE.Color("#86a64e"),
   sand: new THREE.Color("#dcc08a"),
-  dirt: new THREE.Color("#ceb47f"),
+  dirt: new THREE.Color(LEVEL_PALETTE.road),
   stone: new THREE.Color("#c4ab84"),
   cave: new THREE.Color("#6f6458"),
   plank: new THREE.Color("#b08f62"),
   mud: new THREE.Color("#7c7f58"),
-  jungle: new THREE.Color("#5e7d3e"),
+  jungle: new THREE.Color(LEVEL_PALETTE.forestTurf),
   wet: new THREE.Color("#b89c6a"),
   rock: new THREE.Color("#9d8f7a"),
 };
 const G2 = {
   yard: new THREE.Color("#63803f"),
-  loam: new THREE.Color("#6f6748"),
+  loam: new THREE.Color(LEVEL_PALETTE.forestLoam),
   grassDry: new THREE.Color("#9aa85c"),
   grassMoist: new THREE.Color("#6f8a48"),
   worn: new THREE.Color("#a99262"),
-  dirtD: new THREE.Color("#bba06c"),
+  dirtD: new THREE.Color(LEVEL_PALETTE.roadWorn),
   caveL: new THREE.Color("#7d7062"),
   rockD: new THREE.Color("#7f7466"),
   deep: new THREE.Color("#5f8f86"),
+  track: new THREE.Color(LEVEL_PALETTE.roadOnSand),
 };
 // later = on top: first-listed zones win
 const PAINT = [...ZONES]
@@ -128,9 +131,9 @@ function sampleGround(x: number, z: number, bare: THREE.Color, grass: THREE.Colo
   if (road && rd < 2.4) {
     const sd = -(rd + wob * 0.2),
       gr = road.ground,
-      kc = sstep(sd, -1.5, 0.1) * (gr === "sand" ? 0.6 : 1);
+      kc = sstep(sd, -0.55, 0.1) * (gr === "sand" ? 0.6 : 1);
     tmp.copy(GROUND_C[gr]);
-    if (gr === "dirt") tmp.lerp(G2.dirtD, m);
+    if (gr === "dirt") tmp.lerp(G2.dirtD, m).lerp(G2.track, sstep(ls, 0.3, 0.7) * 0.85);
     if (gr === "plank") tmp.multiplyScalar(0.8);
     bare.lerp(tmp, kc);
     fine += (FINE[gr] - fine) * kc;
@@ -156,6 +159,13 @@ function sampleGround(x: number, z: number, bare: THREE.Color, grass: THREE.Colo
       grass.lerp(GROUND_C.jungle, k);
       bare.lerp(G2.loam, k);
     }
+  }
+  // a mangrove pool's bed darkens as it deepens, so the swim water reads deep through the swamp's plane
+  // (world/swamp.ts; like the sea's drop-off above)
+  const pd = poolDepth(x, z);
+  if (pd > 0) {
+    bare.lerp(G2.deep, sstep(pd, 0.3, 0.8) * 0.6).multiplyScalar(1 - sstep(pd, 0.55, 1.2) * 0.6);
+    g = Math.min(g, 1 - sstep(pd, 0.2, 0.45));
   }
   o.shore = coastDist(x, z, d);
   o.g = g;

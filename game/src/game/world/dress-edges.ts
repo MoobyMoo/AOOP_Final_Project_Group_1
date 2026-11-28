@@ -75,35 +75,13 @@ export function dressEdges(rng: () => number) {
         }
         continue;
       }
-      // jungle
-      if (front && band < 4.2) {
-        if (f < 0.55) {
-          add(N(f < 0.22 ? "fern" : f < 0.4 ? "bush" : "bigleaf", rng, rr(0.8, 1.2)), x, z, yaw, "edge");
-        }
-        continue;
-      }
+      // jungle: the wall is the canopy (world/backdrop.ts packs its round crowns right up to the edge) over the trunk
+      // line forestedge.ts plants; here only the undergrowth at their feet and a few palms breaking the crowns' line,
+      // so it reads as a solid mass of trees you can't walk into (Moo, 2026-11-28; Duckov frame NloRvSN2O0I 17:57)
       if (band < 1.8) {
-        if (f < 0.7) {
-          add(
-            N(f < 0.25 ? "bush" : f < 0.42 ? "fern" : f < 0.56 ? "bigleaf" : "banana", rng, rr(0.9, 1.4)),
-            x,
-            z,
-            yaw,
-            "edge",
-          );
-        }
-      } else if (band < 6) {
-        if (f < 0.55) {
-          add(
-            N(f < 0.22 ? "palm" : f < 0.44 ? "tree" : "bush", rng, f < 0.44 ? rr(0.95, 1.25) : rr(1.3, 1.8)),
-            x,
-            z,
-            yaw,
-            "edge",
-          );
-        }
-      } else if (f < 0.13) {
-        add(N("treefar", rng, rr(1.3, 1.9)), x, z, yaw, "edge");
+        if (f < (front ? 0.35 : 0.5)) add(N(f < 0.3 ? "fern" : "bigleaf", rng, rr(1, 1.4)), x, z, yaw, "edge");
+      } else if (band < 6 && f < 0.12) {
+        add(N("palm", rng, rr(1.05, 1.4)), x, z, yaw, "edge");
       }
     }
   pieceRec.owner = null;

@@ -53,16 +53,17 @@ export const FAUNA_SPAWNS: { id: FaunaId; min: number; max: number; points: Pt[]
     id: "frog",
     min: 5,
     max: 7,
+    // the mangrove's points sit on the pools' wading bands (map/swamp-pools.ts), not in their swim water
     note: "the mangrove's water and the grotto",
     points: [
-      [38, 62],
+      [33.6, 60.5],
       [44, 48],
-      [56, 62],
-      [60, 60],
+      [54.2, 62.4],
+      [60.4, 57.8],
       [65.6, 39],
       [66.6, 46],
       [48.6, 72.4],
-      [74, 57],
+      [76.8, 56.5],
       [158, 24],
       [170, 34],
       [152, -18],
@@ -87,13 +88,15 @@ export const FAUNA_SPAWNS: { id: FaunaId; min: number; max: number; points: Pt[]
     id: "croc",
     min: 2,
     max: 2,
-    note: "the mangrove water",
+    // in the wading band round the pools (map/swamp-pools.ts): they lurk at the edge of the swim water and take
+    // whoever wades or swims past; they never cross the deep middle
+    note: "the mangrove water's edge",
     points: [
-      [60, 65],
-      [62, 62],
-      [57, 67],
-      [44, 62],
-      [72, 58],
+      [66, 66.6],
+      [55, 68.6],
+      [62.6, 59],
+      [44, 65.7],
+      [76.6, 60.8],
     ],
   },
 ];

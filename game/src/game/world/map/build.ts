@@ -245,11 +245,27 @@ function nearestOn(pts: readonly Pt[], x: number, z: number) {
 /** how a pushed piece settles: the step outward each try (u), the most it may travel past the road's edge, and the
  *  footprint given to pieces with no collider (driftwood, shells) so nothing is pushed into them either */
 const SETTLE = { step: 0.4, maxExtra: 3, looseR: 0.45, gap: 0.05 };
+/** does a footprint r at (x, z) touch a wall run (its box along local z, map/colliders.ts collidersFor)? A pushed
+ *  signpost used to land in a fence once the roads widened (level pass 3) */
+function inWallRun(q: Placed, x: number, z: number, r: number) {
+  const box = collidersFor(q.k, q.o)?.[0];
+  if (!box || box.t !== "box") return false;
+  const yaw = q.yaw ?? 0;
+  const dx = x - q.x;
+  const dz = z - q.z;
+  const lx = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+  const lz = dx * Math.sin(yaw) + dz * Math.cos(yaw);
+  return Math.abs(lx) < box.w / 2 + r && Math.abs(lz) < box.d / 2 + r;
+}
 /** is the piece at (x, z) with footprint r clear of every other piece and of every road */
 function clearAt(list: Placed[], self: Placed, x: number, z: number, r: number, roads: { pts: Pt[]; w: number }[]) {
   for (const road of roads) if (nearestOn(road.pts, x, z).d < road.w / 2 + r + 0.25) return false;
   for (const q of list) {
-    if (q === self || q.k.startsWith("wall:") || q.k.startsWith("building:")) continue;
+    if (q === self || q.k.startsWith("building:")) continue;
+    if (q.k.startsWith("wall:")) {
+      if (inWallRun(q, x, z, r)) return false;
+      continue;
+    }
     const qr = reach(q) || SETTLE.looseR;
     if (Math.hypot(q.x - x, q.z - z) < qr + r - SETTLE.gap) return false;
   }

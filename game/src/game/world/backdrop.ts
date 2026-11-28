@@ -13,13 +13,16 @@ import { terrainHeight, SEA_Y } from "./terrain-height";
 import { fbm } from "./noise";
 import { patch } from "../render/shading";
 import { UNDER_X } from "./map/outline";
+import { inSlice } from "./forest";
+import { roadDist } from "./grid";
+import { LEVEL_PALETTE } from "./level-palette";
 import type { EdgeKind } from "./map/types";
 
 /** the canopy's layout (looks only, tuned by eye at the gameplay camera and on the map) */
 const CANOPY = {
   /** instancing block (u) and the jittered sampling grid: its step and extent */
   block: 64,
-  step: 3.3,
+  step: 2.6,
   x0: -194,
   z0: -140,
   z1: 176,
@@ -27,9 +30,17 @@ const CANOPY = {
   /** where the crowns start past a cliff or a jungle edge (u): the kit trees own the first 6-7 u, and the crowns
    *  fade in over `fadeIn` u as the kit thins out (the overlap hides the seam) */
   cliffStart: 5.5,
-  jungleStart: 4.5,
-  fadeIn: 4,
-  keepBase: 0.25,
+  jungleStart: 1.2,
+  /** a crown's centre stands at least this share of its radius in from a jungle edge */
+  overhang: 0.9,
+  /** ... and at least this share of its radius from any road's edge */
+  roadKeep: 0.8,
+  /** ... and no road may come within camClear u of the point this share of its radius behind it, seen from the
+   *  camera */
+  camKeep: 1.1,
+  camClear: 0.6,
+  fadeIn: 1.5,
+  keepBase: 0.8,
   /** never in water, and clearings where a slow noise dips (`gap` keeps a few crowns in them) */
   dryAbove: 0.3,
   clearFreq: 0.045,
@@ -41,7 +52,7 @@ const CANOPY = {
   far: 0.5,
   farBand: 14,
   /** the crown's centre over the ground, as a share of its radius; its squash and the lean jitter */
-  lift: 0.42,
+  lift: 0.55,
   squash: 0.72,
   squashRange: 0.18,
   depth: 0.9,
@@ -52,8 +63,8 @@ const CANOPY = {
   value: 0.92,
   valueRange: 0.16,
 };
-/** canopy olive to deep green (linear): the edge band's kit trees sit in this range under the game's grade */
-const GREENS = ["#4f6e33", "#5b7a37", "#466530", "#62803c", "#3f5c2c", "#6e8a42"].map((c) => new THREE.Color(c));
+/** the canopy's greens: world/level-palette.ts (a step darker than the open turf, so a wall reads as one dark mass) */
+const GREENS = LEVEL_PALETTE.wallCrowns.map((c) => new THREE.Color(c));
 /** per crown, packed: x, y, z, radius, and two jitters (shade and lean) */
 const STRIDE = 6;
 export type BackdropStats = { crowns: number; blocks: number; tris: number };
@@ -65,16 +76,23 @@ function crownAt(x: number, z: number, r: number, sc: number, info: { kind: Edge
   const band = -d;
   const k = info.kind;
   if (k === "coast" || k === "river") return null;
-  const start = k === "cliff" ? CANOPY.cliffStart : CANOPY.jungleStart;
+  const rad = CANOPY.radius + sc * CANOPY.radiusRange + (band > CANOPY.farBand ? CANOPY.far : 0);
+  // a crown sits back from the edge by part of its own radius, so it overhangs a trail's mouth without closing it
+  const start = k === "cliff" ? CANOPY.cliffStart : Math.max(CANOPY.jungleStart, rad * CANOPY.overhang);
   if (band < start) return null;
+  // and never leans its bulk over a road or a trail: the road's edge stays crisp and a trail's mouth stays open
+  if (roadDist(x, z) < rad * CANOPY.roadKeep) return null;
+  // nor stands so close on the camera's side of one (it sits south-south-west) that its top hides the road behind it
+  const back = rad * CANOPY.camKeep;
+  if (roadDist(x + 0.5 * back, z - 0.87 * back) < CANOPY.camClear) return null;
   const fade = THREE.MathUtils.smoothstep(band, start, start + CANOPY.fadeIn);
   if (r > CANOPY.keepBase + (1 - CANOPY.keepBase) * fade) return null;
   const y0 = terrainHeight(x, z);
   if (y0 < SEA_Y + CANOPY.dryAbove) return null;
-  // clearings and thick stands: a slow noise thins the canopy in patches so the mass has shape, not a carpet
+  // clearings and thick stands: a slow noise thins the canopy in patches so the mass has shape, not a carpet. Not
+  // inside the play area: there a gap in the crowns reads as a way through (Moo, 2026-11-28)
   const patchy = fbm(x * CANOPY.clearFreq + 3, z * CANOPY.clearFreq - 11);
-  if (patchy < CANOPY.clear && r > CANOPY.gap) return null;
-  const rad = CANOPY.radius + sc * CANOPY.radiusRange + (band > CANOPY.farBand ? CANOPY.far : 0);
+  if (!inSlice(x, z) && patchy < CANOPY.clear && r > CANOPY.gap) return null;
   return { y: y0 + rad * CANOPY.lift, rad };
 }
 /** every crown, packed per instancing block; the rolls come from the world seed, six per grid point, always */

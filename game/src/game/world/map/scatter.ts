@@ -12,36 +12,36 @@ import { edgeDist } from "../grid-outline";
 import { fbm } from "../noise";
 import { mulberry32 } from "../../loot/tables";
 
-/** [kind, weight, min scale, max scale, solid (needs clear ground and stays off roads)] */
+/** [kind, weight, min scale, max scale, solid (needs clear ground and stays off roads)]. Only what looks like it blocks
+ *  is solid: trees, palms, big rocks, logs, barrels and crates. Small rocks and the understory are
+ *  walk-through (Moo, 2026-11-28: "only the trees and big rocks, fences, etc... should block monkey path") */
 type Row = [string, number, number, number, boolean?];
 type Rule = { p: number; rows: Row[] };
 const T = true;
+/** how far a solid scatter piece stands from a forest or jungle edge (u): clear of the berm's rise */
+const SOLID_EDGE = 2.8;
+// Open ground stays plainly open (the lead, 2026-11-28: "no single trees dotted across open grass... where you want
+// walkable space, leave it clearly bare"): low cover only, knee-high at most, and the odd big rock or log as cover.
+// Trees grow in the forest masses (world/forest.ts), which is where a wall is meant to be.
 const GLADE: Row[] = [
-  ["fern", 5, 0.8, 1.3],
-  ["bush", 5, 0.8, 1.3],
-  ["bigleaf", 3, 0.8, 1.2],
-  ["flowers", 2, 0.8, 1.2],
+  ["fern", 5, 0.7, 1.0],
+  ["flowers", 3, 0.8, 1.2],
   ["rocks", 3, 0.9, 1.5],
   ["litter", 2, 0.8, 1.2],
-  ["banana", 2.5, 0.8, 1.1],
-  ["rockm", 2.5, 0.8, 1.2, T],
-  ["log", 1.6, 0.9, 1.1, T],
-  ["stump", 1.8, 0.9, 1.1, T],
-  ["pebbles", 1, 0.8, 1.2],
+  ["bush", 1.5, 0.6, 0.85],
+  ["rocks", 2.5, 0.8, 1.2],
+  ["log", 1.2, 0.9, 1.1, T],
+  ["pebbles", 1.5, 0.8, 1.2],
   ["rockl", 1, 0.9, 1.3, T],
-  ["tree", 1.6, 0.8, 1.05, T],
-  ["palm", 1.2, 0.9, 1.15, T],
 ];
 const GROVE: Row[] = [
-  ["tree", 3.5, 0.8, 1.1, T],
-  ["palm", 2.5, 0.9, 1.2, T],
-  ["bush", 6, 0.9, 1.4],
-  ["fern", 5, 0.9, 1.4],
-  ["bigleaf", 3, 0.9, 1.3],
-  ["banana", 3, 0.9, 1.2],
-  ["rockm", 1.5, 0.8, 1.2, T],
+  ["fern", 5, 0.8, 1.1],
+  ["bigleaf", 2, 0.7, 1.0],
+  ["banana", 2, 0.8, 1.0],
+  ["bush", 2, 0.6, 0.9],
+  ["flowers", 2, 0.8, 1.2],
+  ["rocks", 1.5, 0.8, 1.2],
   ["litter", 1.5, 0.9, 1.3],
-  ["stump", 1, 0.9, 1.1, T],
 ];
 /** what crooks leave lying about a yard: cheap, chunky, readable (cover you can crouch behind, things to loot round) */
 const CLUTTER: Row[] = [
@@ -51,8 +51,7 @@ const CLUTTER: Row[] = [
   ["sack", 4, 0.9, 1.1],
   ["sack_pile", 1.6, 1, 1, T],
   ["log_bench_b", 1, 1, 1, T],
-  ["stump", 1.5, 0.9, 1.1, T],
-  ["rockm", 1.5, 0.7, 1.0, T],
+  ["rocks", 1.5, 0.7, 1.0],
   ["rocks", 3, 0.9, 1.3],
   ["lantern", 1.2, 1, 1],
   ["bedroll_a", 1, 1, 1],
@@ -63,33 +62,27 @@ const RULES: Record<Biome, Rule> = {
   jungle: {
     p: 0.62,
     rows: [
-      ["palm", 6, 0.9, 1.25, T],
-      ["palmlean", 2, 0.9, 1.2, T],
-      ["fern", 5, 0.8, 1.3],
-      ["bush", 4, 0.8, 1.2],
+      ["fern", 5, 0.8, 1.1],
+      ["bush", 2, 0.6, 0.9],
       ["bigleaf", 3, 0.8, 1.2],
       ["banana", 2, 0.9, 1.1],
       ["rocks", 2, 0.9, 1.4],
       ["flowers", 1.5, 0.8, 1.2],
       ["litter", 1.5, 0.8, 1.2],
       ["log", 1.4, 1, 1, T],
-      ["rockm", 2, 0.8, 1.2, T],
-      ["stump", 1.2, 0.9, 1.1, T],
+      ["rocks", 2, 0.8, 1.2],
     ],
   },
+  // the beach: sparse, low and walk-through, so the coast road and the dune line's palms are what you read
   beach: {
-    p: 0.46,
+    p: 0.3,
     rows: [
       ["beachgrass", 6, 0.8, 1.3],
       ["shells", 2, 0.8, 1.2],
-      ["driftwood", 4, 0.8, 1.4],
+      ["driftwood", 1.5, 0.8, 1.2],
       ["pebbles", 1.5, 0.8, 1.3],
       ["rocks", 4, 0.9, 1.5],
-      ["rockm", 2.4, 0.8, 1.3, T],
       ["rockl", 0.8, 0.9, 1.2, T],
-      ["palm", 1.4, 0.9, 1.2, T],
-      ["palmlean", 1.6, 0.9, 1.2, T],
-      ["log", 0.8, 0.9, 1.1, T],
     ],
   },
   yard: { p: 0.4, rows: [...CLUTTER, ["pebbles", 3, 0.7, 1.2], ["litter", 3, 0.7, 1.1]] },
@@ -128,10 +121,9 @@ const RULES: Record<Biome, Rule> = {
       ["rubble_pile", 3, 0.9, 1.2, T],
       ["rubble_pile_rock", 1.5, 0.9, 1.2, T],
       ["litter", 1.5, 0.8, 1.1],
-      ["rockm", 1.5, 0.7, 1, T],
+      ["rocks", 1.5, 0.7, 1],
       ["barrel_wood", 1, 1, 1, T],
       ["sack", 1.5, 0.9, 1.1],
-      ["stump", 0.8, 0.9, 1, T],
     ],
   },
   crash: {
@@ -140,12 +132,11 @@ const RULES: Record<Biome, Rule> = {
       ["litter", 2, 0.8, 1.2],
       ["pebbles", 1.5, 0.8, 1.3],
       ["rocks", 4, 0.9, 1.4],
-      ["stump", 3, 0.9, 1.1, T],
       ["log", 1.6, 0.9, 1.1, T],
       ["fern", 3, 0.8, 1.2],
       ["bush", 2, 0.8, 1.1],
       ["rubble_pile_rock", 1.6, 0.9, 1.2, T],
-      ["rockm", 1.5, 0.8, 1.1, T],
+      ["rocks", 1.5, 0.8, 1.1],
       ["barrel_rust", 1, 1, 1, T],
       ["sack", 1, 0.9, 1.1],
     ],
@@ -157,11 +148,10 @@ const RULES: Record<Biome, Rule> = {
       ["fern", 4, 0.9, 1.3],
       ["mushroom", 4, 0.9, 1.5],
       ["rocks", 3, 0.9, 1.4],
-      ["stump", 2, 0.9, 1.2, T],
       ["bigleaf", 2.5, 0.9, 1.2],
       ["pebbles", 1, 0.8, 1.2],
       ["log", 1, 0.9, 1.1, T],
-      ["rockm", 1.2, 0.8, 1.2, T],
+      ["rocks", 1.2, 0.8, 1.2],
       ["bush", 2, 0.8, 1.2],
     ],
   },
@@ -175,8 +165,7 @@ const RULES: Record<Biome, Rule> = {
       ["rocks", 3, 0.9, 1.4],
       ["bush", 3, 0.9, 1.2],
       ["banana", 2, 0.9, 1.1],
-      ["rockm", 1.6, 0.8, 1.2, T],
-      ["stump", 0.8, 0.9, 1.1, T],
+      ["rocks", 1.6, 0.8, 1.2],
     ],
   },
   cave: {
@@ -337,7 +326,8 @@ export function makeScatter(seed: number, houses: Footprint[]): Placed[] {
         solid = !!row[4],
         rd = roadDist(x, z);
       if (rd < (solid ? 2.4 : 0.7)) continue;
-      if (solid && (o !== 0 || d < 2.2)) continue;
+      // a solid piece keeps off the forest's berm, where it would sink into the slope (an invisible wall round it)
+      if (solid && (o !== 0 || d < SOLID_EDGE)) continue;
       if (solid) {
         stamp(x, z, 0.8, 2);
         stamp(x, z, 1.9, 1);

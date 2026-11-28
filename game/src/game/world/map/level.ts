@@ -26,8 +26,11 @@ export const LEVEL_GATES = {
   /** a dead-end leaf further than this round trip needs a reviewed payoff (§5 gate 14) */
   leafReviewU: 60,
   /** Ground Zero's movement space, measured by tools/navmetrics.py on its nav cache (research/duckov-re/
-   *  FOREST_FINDINGS.md "Targets for Bananaville"); levelcheck runs the same script on our grid */
-  walkableShare: [0.55, 0.65] as const,
+   *  FOREST_FINDINGS.md "Targets for Bananaville"); levelcheck runs the same script on our grid. The walkable floor
+   *  moved from 55% to 48% on 2026-11-28 (level pass 3, Moo: "too open rn and ppl would get lost"): Ground Zero's
+   *  share counts the grass between the trunks it scatters over open ground, and ours now masses its trees into walls
+   *  and leaves open ground bare; the beach's palm groves are ours too (Ground Zero has no coast) */
+  walkableShare: [0.48, 0.65] as const,
   bigMassShare: [0.75, 0.9] as const,
   roadWidthM: [12, 20] as const,
   /** trails: Ground Zero's interquartile range wall to wall (coarse cells_thickness 2.5-6.5 m agent-centre + 0.6) */

@@ -1,6 +1,7 @@
 // The island's walkable outline as a shape: distance to the coast and to the outer polygon, and whether a point is
 // inside. Split from world/grid.ts (code-health C).
 import { forestDist } from "./forest";
+import { poolLand } from "./swamp";
 import { SHAPES, UNDER_X } from "./map/outline";
 import { inPoly, segDist, type EdgeKind } from "./map/types";
 
@@ -26,9 +27,15 @@ export function overDist(x: number, z: number, out?: { kind: EdgeKind | "cave" }
   if (out) out.kind = k;
   const d = Math.sqrt(d2);
   const signed = inPoly(OVER, x, z) ? d : -d;
-  // the forest masses are holes in the outline with a jungle edge (world/forest.ts)
+  // the forest masses are holes in the outline with a jungle edge (world/forest.ts), the mangrove pools' deep water
+  // holes with a river edge (world/swamp.ts): you swim them, nothing paths through them
   const f = forestDist(x, z);
-  if (f >= signed) return signed;
+  const pool = poolLand(x, z);
+  if (f >= signed && pool >= signed) return signed;
+  if (pool < f) {
+    if (out) out.kind = "river";
+    return pool;
+  }
   if (out) out.kind = "jungle";
   return f;
 }
