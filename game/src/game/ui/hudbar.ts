@@ -169,14 +169,20 @@ export function drawAmmo(el: BarEls) {
 
 function bindQuick() {
   const me = localPlayer();
+  for (let k = 0; k < quick.length; k++) quickItem(k);
   for (const id of Object.keys(HEALS)) {
     if (quick.includes(id) || !me.pack.some((inst) => itemType(inst) === id)) continue;
     const k = quick.indexOf(null);
     if (k >= 0) quick[k] = id;
   }
 }
-/** the heal type in a quick slot (0-5 = slots 3-8) */
-export const quickItem = (k: number) => quick[k] ?? null;
+/** the heal type in a quick slot (0-5 = slots 3-8). A used-up stack leaves its slot instead of staying as a greyed 0
+ *  (Moo, 2026-11-28); the next one picked up is bound again by bindQuick */
+export function quickItem(k: number): string | null {
+  const id = quick[k] ?? null;
+  if (id && !localPlayer().pack.some((inst) => itemType(inst) === id)) quick[k] = null;
+  return quick[k] ?? null;
+}
 /** UI v6 phase 3: bind a heal type to quick slot k (0-5) by hand (the Tab and loot screens: drag it onto the slot,
  *  the pad's Move onto it, or a quick-slot key over it). If it sat in another slot, the two swap. Duckov binds by hand
  *  too; ours still fills free slots by itself, so a first-time player never has to */

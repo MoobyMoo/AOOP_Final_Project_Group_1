@@ -13,8 +13,8 @@
 //   6 swap guns 1/2     take a carbine from a crate straight into gun 2, then 2 / 1 / the wheel draw each gun: the
 //                        HUD card frame, the ammo block's caliber and the 0.15 s draw all follow (POLISH_FINDINGS 17)
 //   7 right caliber      R on the carbine loads rifle rounds only; .45 picked up goes to the .45 reserve
-//   8 tier reveal        a Boardroom (q5) find takes 2 s to reveal against a Petty (q1) one's 1 s (Duckov's per-quality
-//                        inspect times, loot/tiers.ts), and its cell and tag carry the tier colour
+//   8 tier reveal        a Boardroom (q5) find takes 2.3 s to reveal against a Petty (q1) one's 0.55 s (our per-tier
+//                        curve, loot/tiers.ts), and its cell and tag carry the tier colour
 // Also: Ctrl-drag splits an ammo stack, R sorts, Esc and E close, nothing overlaps at 1280x720.
 // node tools/uitest.mjs [--headed]   BASE=http://127.0.0.1:5349 (never 5318 or 5340). Exit code 1 on any failure.
 import { chromium } from "playwright-core";
@@ -253,11 +253,23 @@ async function run(w, h) {
     const hint = await p.locator(".h3-quick .h3-q").first().innerText();
     if (!hint.includes("3")) return "quick slot 3 has no key label";
     await p.keyboard.press("3");
-    return await until(
+    const used = await until(
       () => window.__G.hp > 50 && !window.__G.pack.some((i) => window.__ui.itemType(i) === "bandage"),
       null,
       3000,
     );
+    if (used !== true) return used;
+    // Moo, 2026-11-28: a used-up stack leaves its slot, it doesn't stay as a greyed 0
+    const cleared = await until(
+      () => {
+        const q = document.querySelector(".h3-quick .h3-q");
+        return !!q && !q.classList.contains("none") && q.children.length === 1; // only the key cap left
+      },
+      null,
+      2000,
+    );
+    if (cleared !== true) throw new Error("quick slot 3 still shows the spent bandage");
+    return true;
   });
 
   // ---- 4 find out what an item does
@@ -431,7 +443,7 @@ async function run(w, h) {
     return `rifle ${have.ammo_rifle} -> ${r.ammo_rifle} into the carbine (30), .45 untouched at ${r.ammo45}; a .45 stack went to .45 only`;
   });
   // ---- 8 a high-tier find reveals slower, in its tier colour
-  await task("8 tier reveal (q5 takes 2 s, q1 1 s)", async () => {
+  await task("8 tier reveal (q5 2.3 s, slower than q1)", async () => {
     await G(() => window.__ui.body(["banana", "long_ledger"]));
     const t0 = Date.now();
     if (!(await until(() => window.__ui.lootDebug().them[0] === "banana", null, 4000)))
@@ -446,7 +458,8 @@ async function run(w, h) {
       q1 = at[0] - 0,
       q5 = at[1] - at[0],
       wall = [(t1 - t0) / 1000, (t2 - t1) / 1000];
-    if (Math.abs(q5 - 2) > 0.05 || q5 < q1 + 0.6)
+    // loot/tiers.ts TIER_REVEAL: q5 is 2.3 s, and every tier is slower than the ones below (Moo, 2026-11-28)
+    if (Math.abs(q5 - 2.3) > 0.05 || q5 < q1 + 1)
       throw new Error(
         `reveal schedule q1 ends ${q1.toFixed(2)} s, q5 takes ${q5.toFixed(2)} s (wall ${wall.map((w) => w.toFixed(2)).join(" / ")} s)`,
       );
