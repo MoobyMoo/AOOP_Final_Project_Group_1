@@ -43,9 +43,10 @@ near(reloaded.energy, 100 - 2.5 / 60, "remainder persists over reload");
 partial.energy = 12;
 partial.water = 68;
 recoverSurvival(partial);
-check(partial.energy === 50 && partial.water === 68, "home raises only deficits below 50");
+// Moo, 2026-11-28: "their energy and water should be filled when they are in the bunker" (reverses the 11-16 50% floor)
+check(partial.energy === 100 && partial.water === 100, "home fills energy and water");
 recoverSurvival(partial);
-check(partial.energy === 50 && partial.water === 68, "home never refills full");
+check(partial.energy === 100 && partial.water === 100, "a second arrival changes nothing");
 const hungry = freshSurvival();
 hungry.energy = 0;
 hungry.water = 0;
