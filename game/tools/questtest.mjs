@@ -67,6 +67,13 @@ await p.waitForTimeout(600);
 // ---- talk to Sal and take his first job
 const sal = await G(() => window.__g.home.stations().find((s) => s.id === "sal"));
 log(!!sal && sal.x > 9, "Sal is at his desk in his alcove east of the round door", JSON.stringify(sal));
+/** Esc until the vault panel is gone: a line still typing takes its first Esc to finish (the keyboard contract) */
+async function closeTalk() {
+  for (let k = 0; k < 3 && (await p.locator("#ui > .panel").count()); k++) {
+    await p.keyboard.press("Escape");
+    await p.waitForTimeout(250);
+  }
+}
 await standBy(sal.x, sal.z + 1.2);
 log(
   await until(() => /Smuggler Sal/.test(document.getElementById("hp")?.textContent ?? ""), null, 2000),
@@ -86,7 +93,7 @@ await p.waitForTimeout(300);
   log(q.active.includes("sal_roadmap") && q.tracked === "sal_roadmap", "taking the job makes it active and tracked");
 }
 await shot("q02-sal-accepted");
-await p.keyboard.press("Escape");
+await closeTalk();
 await p.waitForTimeout(300);
 log(
   await until(
@@ -239,7 +246,7 @@ await shot("q07-sal-ready");
   log(stored.done.includes("sal_roadmap") && stored.ledger.length === 1, "the payout is saved");
   await shot("q08-sal-done");
 }
-await p.keyboard.press("Escape");
+await closeTalk();
 await p.waitForTimeout(300);
 
 // ---- the pod: the plantation road is open; deploy there

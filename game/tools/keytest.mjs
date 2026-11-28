@@ -111,18 +111,23 @@ async function row(r) {
     page = await (r.scene === "raid" ? raidPage() : vaultPage());
     await r.open(page);
     await page.waitForTimeout(500);
-    // a screen that opens talking (the Fence) reads to its end first: the dialogue rows below check the talking
-    // (by Esc, its first back step, so the focus stays where the screen put it)
-    if (
-      await G(page, () => ["done", "typing"].includes(document.querySelector(".talk-sub .npc3-lines")?.dataset.state))
-    ) {
-      await page.keyboard.press("Escape");
-      await page.waitForTimeout(150);
-    }
+    if (!(await rootOf(page, r.root))) fail(`${r.name} did not open`);
+    // a screen that opens talking (the Fence) reads to its end first: the dialogue rows below check the talking.
+    // Through its Skip button by script, which leaves the focus where the screen put it
+    await G(page, () => document.querySelector(".talk-sub .npc3-skip")?.click());
+    await page.waitForTimeout(150);
     if (!(await rootOf(page, r.root))) fail(`${r.name} did not open`);
     return page;
   };
   let page = null;
+  /** open it again for the next check; false (the row ends, logged) if it no longer opens */
+  const reopen = async () => {
+    const before = checks.failed;
+    await run("opens again", async () => {
+      await fresh();
+    });
+    return checks.failed === before;
+  };
   const run = async (what, f) => {
     const before = checks.failed;
     await step(`${r.name}: ${what}`, f);
@@ -171,7 +176,7 @@ async function row(r) {
       const hit = (await G(page, () => window.__keytestClicked)) || (await state()) !== s0;
       if (!hit) fail("Enter pressed nothing");
     });
-    await fresh();
+    if (!(await reopen())) return;
   }
   await run("Esc closes it, one layer", async () => {
     await page.keyboard.press("Escape");
@@ -180,14 +185,14 @@ async function row(r) {
     if (r.root !== ".pause6" && (await rootOf(page, ".pause6"))) fail("the pause menu opened behind it");
   });
   if (r.toggle) {
-    await fresh();
+    if (!(await reopen())) return;
     await run(`its key (${r.toggle}) shuts it`, async () => {
       await page.keyboard.press(r.toggle);
       await page.waitForTimeout(400);
       if (await rootOf(page, r.root)) fail("still open");
     });
   }
-  await fresh();
+  if (!(await reopen())) return;
   await run("no key leaks while it is open (W held, R, a click on the world)", async () => {
     const a = await hero(page);
     await page.keyboard.down("KeyW");
@@ -215,7 +220,17 @@ const ROWS = [
   { name: "vault: job log", scene: "vault", open: key("Tab"), root: "#ui > .panel", toggle: "Tab" },
   { name: "vault: workbench", scene: "vault", open: station("bench"), root: "#ui > .panel", toggle: "e" },
   { name: "vault: Banana Express", scene: "vault", open: station("deploy"), root: "#ui > .panel", toggle: "e" },
-  { name: "vault: lockers", scene: "vault", open: station("locker"), root: ".lv", toggle: "e" },
+  {
+    name: "vault: lockers",
+    scene: "vault",
+    // a stored helmet: the locker opens on it, and Enter wears it
+    open: async (p) => {
+      await G(p, () => window.__G.save.locker.push(window.__ui.own("guard_helmet")));
+      await station("locker")(p);
+    },
+    root: ".lv",
+    toggle: "e",
+  },
   { name: "vault: supply shelves", scene: "vault", open: station("shelf"), root: "#ui > .panel", toggle: "e" },
   { name: "vault: market board", scene: "vault", open: station("market"), root: "#ui > .panel", toggle: "e" },
   { name: "vault: the Fence", scene: "vault", open: station("sell"), root: "#ui > .panel", unsafe: /Sell for|sellAll/ },
@@ -276,27 +291,32 @@ if (!ONLY || "dialogue".includes(ONLY)) {
     await run('the card says "Click / Enter"', async () => {
       if (!(await talk(p)).hint) fail("no hint on the card");
     });
-    // each input in turn: the first press finishes a typing line, so press until the page turns (at most twice)
+    // each input on a fresh conversation: the first press finishes a typing line, so press until the page turns
+    // (at most twice)
     for (const [what, act] of [
       ["a left click on the world", (q) => q.mouse.click(300, 300)],
       ["Enter", (q) => q.keyboard.press("Enter")],
       ["Space", (q) => q.keyboard.press("Space")],
       ["E", (q) => q.keyboard.press("e")],
     ]) {
+      const { p: t } = await talker(1280, 720);
       await run(`${what} turns the page, and nothing else moves`, async () => {
-        const t0 = await talk(p);
-        if (t0.state === "end") return;
-        const a = await hero(p);
-        for (let k = 0; k < 2 && (await talk(p)).page === t0.page; k++) {
-          await act(p);
-          await p.waitForTimeout(200);
+        if (!t) fail("no talker");
+        const t0 = await talk(t);
+        const a = await hero(t);
+        const jobs = await G(t, () => window.__G.save.quests.active.length);
+        for (let k = 0; k < 2 && (await talk(t))?.page === t0.page; k++) {
+          await act(t);
+          await t.waitForTimeout(200);
         }
-        const t1 = await talk(p);
+        const t1 = await talk(t);
         if (!t1) fail("the card closed");
         if (t1.page === t0.page) fail(`still on page ${t0.page + 1} of ${t0.pages}`);
-        const c = await hero(p);
+        const c = await hero(t);
         if (a.x !== c.x || a.z !== c.z) fail("he walked");
+        if ((await G(t, () => window.__G.save.quests.active.length)) !== jobs) fail("it also took the job");
       });
+      await t?.close();
     }
     await p.close();
     const { p: q } = await talker(1280, 720);

@@ -58,25 +58,33 @@ function focusStep(root: HTMLElement, dir: Dir) {
       ? document.activeElement
       : null;
   const next = cur ? nearestInDirection(cur, dir, list) : list[0];
-  if (!next) {
-    // past the last button: a panel with words below it (Sal's book, ui/scrollcue.ts) scrolls the rest into view
-    if (cur && (dir === "up" || dir === "down")) pageScroll(cur, root, dir === "down" ? 1 : -1);
-    return;
+  const vertical = dir === "up" || dir === "down";
+  // past the last button of a scrolling panel: its words below (Sal's book, ui/scrollcue.ts) scroll into view before
+  // the focus leaves it (a primary pinned under the panel, story/dialogue.ts, would otherwise take the press)
+  if (cur && vertical && (!next || !scrollerOf(cur, root)?.contains(next))) {
+    if (pageScroll(cur, root, dir === "down" ? 1 : -1)) return;
   }
+  if (!next) return;
   next.focus({ preventScroll: true });
   next.scrollIntoView({ block: "nearest" });
   sfx("ui", 0.4);
 }
-/** scroll the scrolling box that holds el by most of a page, if it has more that way */
-function pageScroll(el: HTMLElement, root: HTMLElement, sign: 1 | -1) {
+/** the scrolling box under root that holds el, or null */
+function scrollerOf(el: HTMLElement, root: HTMLElement): HTMLElement | null {
   for (let e: HTMLElement | null = el; e && root.contains(e); e = e.parentElement) {
-    if (e.scrollHeight <= e.clientHeight + 1 || !/auto|scroll/.test(getComputedStyle(e).overflowY)) continue;
-    const room = sign > 0 ? e.scrollHeight - e.clientHeight - e.scrollTop : e.scrollTop;
-    if (room < 1) return;
-    e.scrollBy({ top: sign * e.clientHeight * PAGE });
-    sfx("ui", 0.4);
-    return;
+    if (e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)) return e;
   }
+  return null;
+}
+/** scroll the scrolling box that holds el by most of a page, if it has more that way; true if it scrolled */
+function pageScroll(el: HTMLElement, root: HTMLElement, sign: 1 | -1) {
+  const e = scrollerOf(el, root);
+  if (!e) return false;
+  const room = sign > 0 ? e.scrollHeight - e.clientHeight - e.scrollTop : e.scrollTop;
+  if (room < 1) return false;
+  e.scrollBy({ top: sign * e.clientHeight * PAGE });
+  sfx("ui", 0.4);
+  return true;
 }
 /** the d-pad's move this step, if any, on root */
 export function navStep(root: HTMLElement, n: PadNav) {
