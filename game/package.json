@@ -23,6 +23,7 @@
     "preview": "vite preview --host",
     "sim": "node tools/tstest.mjs src/game/loot/sim.ts --single-file --location",
     "test:save": "node tools/tstest.mjs src/game/core/save.test.ts --location",
+    "test:quests": "node tools/tstest.mjs src/game/core/quests.test.ts --location",
     "test:journal": "node tools/tstest.mjs src/game/core/raid-journal.test.ts --single-file --location",
     "test:ai": "node tools/tstest.mjs src/game/ai/factions.test.ts --location",
     "test:swim": "node tools/tstest.mjs src/game/actors/swim.test.ts --single-file --location",

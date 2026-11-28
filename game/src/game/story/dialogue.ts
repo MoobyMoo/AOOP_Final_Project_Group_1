@@ -22,6 +22,7 @@ import { countItems } from "../loot/stacks";
 import { NPCS, greetLine } from "./npcs";
 import { portrait } from "./portrait";
 import { guide, planNote, questGuide, recommendedOffer, type GuideCtx, type Guidance } from "./guidance";
+import { taskTags } from "./quest-tags";
 import { paginate } from "./typewriter";
 import { legacyCap, padButton } from "../ui/glyphs";
 import "./talk6.css";
@@ -81,7 +82,7 @@ export function tasksHtml(save: SaveV1, q: QuestDef, items?: readonly string[], 
     const num = p.need > 1 || t.t === "fetch" ? `${p.have}/${p.need}` : "";
     return (
       `<li class="${p.ok ? "ok" : ""}"><i>${p.ok ? "✔" : "◇"}</i>` +
-      `<span>${esc(t.text)}${kbd(t.key)}${inPack}${where}</span><b class="num">${num}</b></li>`
+      `<span>${esc(t.text)}${kbd(t.key)}${inPack}${tagsHtml(taskTags(t))}${where}</span><b class="num">${num}</b></li>`
     );
   });
   return `<ul class="q3-tasks">${rows.join("")}</ul>`;
@@ -105,7 +106,7 @@ function nowHtml(g: Guidance) {
   const where = g.where ? `<span class="where">${esc(g.where)}</span>` : "";
   return (
     `<div class="obj"><i></i><b>${esc(g.action)}${kbd(g.key)}${carried}</b><span class="cnt num">${count}</span>` +
-    `${where}</div>`
+    `${tagsHtml(g.tags)}${where}</div>`
   );
 }
 /** the current task of one job: a tutorial step asks the tutorial (it may be the ride back), any other job its own
@@ -214,12 +215,18 @@ export function trackerHtml(save: SaveV1, ctx: GuideCtx) {
   const count = g.count ? ` <b class="num">${g.count.have}/${g.count.need}</b>` : "";
   const carried = g.carried ? ` <em>+${g.carried} in pack</em>` : "";
   const where = g.where ? `<small class="q3-where">${esc(g.where)}</small>` : "";
+  const tags = tagsHtml(g.tags);
   const note = g.purpose.startsWith("plan:") ? "" : planNote(save);
   const plan = note ? `<small class="q3-plan">🔧 ${esc(note)}</small>` : "";
   return (
     `<span class="q3-dia">◆</span><span class="q3-t" data-purpose="${esc(g.purpose)}" data-target="${esc(g.target)}">` +
-    `<b>${esc(g.title)}</b><span>${esc(g.action)}${rawKbd(g.key)}${count}${carried}</span>${where}${plan}</span>`
+    `<b>${esc(g.title)}</b><span>${esc(g.action)}${rawKbd(g.key)}${count}${carried}</span>${tags}${where}${plan}</span>`
   );
+}
+/** a task's conditions as pills beside its line (story/quest-tags.ts): the tracker and the job log */
+export function tagsHtml(tags: Guidance["tags"]) {
+  if (!tags?.length) return "";
+  return `<small class="q3-tags">${tags.map((t) => `<i class="q3-tag ${t.k}">${esc(t.text)}</i>`).join("")}</small>`;
 }
 
 /** a note's full text for the item tag (read in the loot or Tab screen), one paragraph per chunk */

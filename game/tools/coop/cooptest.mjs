@@ -227,6 +227,8 @@ try {
     "the host credits the knockout to the guest's body",
     JSON.stringify(by),
   );
+  const kos = (await Promise.all([guest, host].map((p) => p.evaluate((id) => window.__g.koOf(id), targetId)))).join();
+  log(kos === "true:kingpin45,false:kingpin45", "the KO record (jobs with a weapon) names the guest and its gun", kos);
   await shot(guest, "c06-guest-ko");
 
   // ---- loot: each searches a crate of their own (the nearest that has something to take)

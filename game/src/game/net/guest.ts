@@ -233,6 +233,8 @@ export function guestMessage(bytes: Uint8Array) {
         hitMarker(h.kill ? (h.crit ? "critKill" : "kill") : h.crit ? "crit" : "hit", undefined, h.armoured);
         me.log.hits++;
         if (h.kill && e) {
+          // the host landed it for us: our jobs with a weapon or headshot count it (story/raid.ts)
+          e.ko = { by: me, weapon: h.weapon, head: h.head };
           st.stats.killsMine++;
           me.log.kills[e.fauna ?? e.kind] = (me.log.kills[e.fauna ?? e.kind] ?? 0) + 1;
           me.log.killsBy.pistol++;

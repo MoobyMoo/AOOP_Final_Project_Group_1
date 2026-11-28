@@ -124,6 +124,8 @@ const hostNet: RaidNet = {
           kill,
           armoured,
           mine: hero === st.guest?.body,
+          head: kill && !!e.ko?.head,
+          weapon: (kill && e.ko?.weapon) || "",
           x: at.x,
           y: at.y,
           z: at.z,
@@ -229,7 +231,7 @@ function guestShot(body: Player, bytes: Uint8Array) {
   const from = new THREE.Vector3(s.x, s.y, s.z);
   fireGun(
     { team: "player", from, player: body },
-    { damage: s.dmg, pellets: 1, range: s.range, bulletSpeed: s.speed },
+    { id, damage: s.dmg, pellets: 1, range: s.range, bulletSpeed: s.speed },
     { yaws: s.yaws, crit: s.crit, head, critMult: 1 },
   );
   body.fireT = 0;

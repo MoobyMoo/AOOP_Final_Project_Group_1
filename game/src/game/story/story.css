@@ -85,6 +85,49 @@
   font: 700 14px/1.25 var(--v6-font);
   color: var(--v6-mute2);
 }
+/* a task's conditions (story/quest-tags.ts): pills under the action, drawn from the task like its count. The weapon and
+   the headshot rule are what you change for the job, so they take the accent; the area is where, so it stays quiet */
+.q3-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 2px 0 1px;
+}
+.q3-tag {
+  padding: 3px 7px 4px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.12);
+  font: 800 13px/1 var(--v6-font);
+  font-style: normal;
+  color: var(--v6-mute);
+  white-space: nowrap;
+}
+.q3-tag.weapon,
+.q3-tag.head {
+  background: rgba(255, 216, 74, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(255, 216, 74, 0.5);
+  color: var(--v6-acc-text);
+}
+.q3-tag.area::before,
+.q3-tag.via::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 5px 1px 0;
+  border-radius: 3px 3px 3px 0;
+  background: currentColor;
+  transform: rotate(-45deg);
+}
+.q3-track.v6-capsule .q3-t > small.q3-tags {
+  order: -1;
+}
+.q3-tasks li small.q3-tags {
+  display: flex;
+}
+.obj .q3-tags {
+  grid-column: 2/4;
+}
 #ui .q3-track.v6-capsule .kc {
   margin: 0 3px;
 }

@@ -109,6 +109,11 @@ export function installGameHandle() {
     boss: bossDebug,
     bossBrain: () => [...bossFights()][0] ?? null,
     head: devHead,
+    /** who knocked this enemy out and with what ("<by the local player>:<weapon>"), for the co-op job credit check */
+    koOf: (id: number) => {
+      const ko = G.enemies.find((e) => e.id === id)?.ko;
+      return ko ? `${ko.by.local}:${ko.weapon}` : null;
+    },
     bossConst: BOSS,
     bossArea: inAttackArea,
     puddles: puddleList,

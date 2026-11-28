@@ -4,7 +4,8 @@
 //                           area round it, not an exact pin, because the player still has to search
 //   ring:<group id>         an encounter's ring (GROUP_RINGS: the foreman's yard, the gang camp, the plantation)
 //   keeper                  the Grove Keeper's camp (a raid giver's turn-in)
-import { CONTAINER_SOCKETS, STORY_SOCKETS } from "../world/map/grove";
+//   exit:<exit id>          a way out (an extract task's `via`: the cove boat)
+import { CONTAINER_SOCKETS, POI, STORY_SOCKETS } from "../world/map/grove";
 import { GROUP_RINGS } from "../world/map/wildlife";
 
 export type QuestArea = { x: number; z: number; r: number };
@@ -12,12 +13,19 @@ export type QuestArea = { x: number; z: number; r: number };
 const SEARCH_R = 9;
 /** the Keeper's deck and jetty (m) */
 const KEEPER_R = 7;
+/** a way out's ring on the map (m): the exit and the shore round it */
+const EXIT_R = 6;
+const EXIT_AT: Record<string, { x: number; z: number }> = { boat: POI.coveBoat, hatch: POI.hatch };
 
 export function questArea(at: string | undefined): QuestArea | null {
   if (!at) return null;
   if (at === "keeper") {
     const k = STORY_SOCKETS.keeperCamp;
     return { x: k.x, z: k.z, r: KEEPER_R };
+  }
+  if (at.startsWith("exit:")) {
+    const p = EXIT_AT[at.slice(5)];
+    return p ? { x: p.x, z: p.z, r: EXIT_R } : null;
   }
   if (at.startsWith("ring:")) {
     const ring = GROUP_RINGS[at.slice(5)];

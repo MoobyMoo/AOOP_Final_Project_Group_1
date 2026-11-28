@@ -23,7 +23,7 @@ import {
 import { NOTES, BARNEY_LEDGER, CACHE_LABEL } from "../loot/storyitems";
 import { portrait } from "./portrait";
 import { GIVER, guide, questGuide, type GuideCtx, type Guidance } from "./guidance";
-import { esc, linesHtml, radioLines, tasksHtml } from "./dialogue";
+import { esc, linesHtml, radioLines, tagsHtml, tasksHtml } from "./dialogue";
 import { paginate } from "./typewriter";
 import { legacyCap } from "../ui/glyphs";
 import "./joblog6.css";
@@ -132,7 +132,11 @@ function stepHtml(g: Guidance, q: QuestDef, o: LogOpts) {
     o.ctx.scene === "raid" && g.area ? `<button class="jpill" data-a="q:map:${q.id}">${PIN}Show on map</button>` : "";
   const where = g.where || map ? `<span class="where">${esc(g.where ?? "")}${map}</span>` : "";
   const key = g.key ? ` ${legacyCap(g.key, o.ctx.scene === "raid" ? "raid" : "vault")}` : "";
-  return `<div class="obj"><i></i><b>${esc(g.action)}${key}${carried}</b><span class="cnt num">${count}</span>${where}</div>`;
+  const tags = tagsHtml(g.tags);
+  return (
+    `<div class="obj"><i></i><b>${esc(g.action)}${key}${carried}</b><span class="cnt num">${count}</span>` +
+    `${tags}${where}</div>`
+  );
 }
 
 // ---------------------------------------------------------------- Notes
