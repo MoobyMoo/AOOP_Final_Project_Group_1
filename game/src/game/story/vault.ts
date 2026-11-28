@@ -27,7 +27,7 @@ const npcFace = (id: NpcId) => {
 import { dialogueHtml, esc } from "./dialogue";
 import { addJobLogRefresh, jobLogHtml, notesLogHtml } from "./joblog";
 import { menuOpened, menuHooks, openPage } from "../ui/menubar";
-import { registerPadClose } from "../ui/menunav";
+import { registerPadRoot } from "../ui/menunav";
 import type { Station } from "../home/bunker-state";
 import { Extras, NpcRig, Placed, VaultApi, vs } from "./vault-cast";
 import { bark, barkById, placeBubble } from "./vault-barks";
@@ -399,7 +399,7 @@ export function questAct(a: string): boolean {
  *  in the vault: story/raid.ts set a raid one too, but this one, loading later, replaced it (AUDIT.md "Bugs found") */
 export function initVaultStory() {
   // the pad's B closes any vault panel (ui/menunav.ts); the Keeper's raid panel registers its own
-  registerPadClose("#ui > .panel:not(.raid)", () => vs.api?.close());
+  registerPadRoot("#ui > .panel:not(.raid)");
   // the tutorial ended or was skipped: Barney goes back to his armchair
   addEventListener("bv:tutorial", () => vs.api?.refresh());
   addEventListener("bv:tutorial-end", () => vs.api?.refresh());

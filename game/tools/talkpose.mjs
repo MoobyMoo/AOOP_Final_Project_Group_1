@@ -6,7 +6,7 @@
 //   DIST=/tmp/bv-build BASE=http://bv.localhost node --import ./tools/routed.mjs tools/talkpose.mjs
 import { chromium } from "playwright-core";
 import { FULL_VAULT, openOnSave } from "./vaultfixture.mjs";
-import { createChecks, launchGame } from "./test-helpers.mjs";
+import { createChecks, launchGame, finishSuite, quietRaid } from "./test-helpers.mjs";
 
 const BASE = process.env.BASE ?? "http://bv.localhost";
 const b = await launchGame(chromium);
@@ -75,15 +75,16 @@ async function walkThenOpen(p, name, open, keys = ["KeyW"]) {
 }
 // ---------------------------------------------------------------- a raid: the Keeper at a sprint
 {
-  const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
-  p.on("pageerror", (e) => errs.push(String(e)));
-  await p.goto(`${BASE}/game.html?fresh&raid&dev&notutorial&peace&nofauna`);
-  await p.waitForFunction(() => window.__ui && window.__G?.scene === "raid", null, { timeout: 90000 });
-  await p.waitForTimeout(1500);
-  await walkThenOpen(p, "raid, the Keeper at a sprint", () => G(p, () => window.__ui.keeper()), ["KeyW", "ShiftLeft"]);
+  const p = await quietRaid(b, BASE, errs);
+  await walkThenOpen(
+    p,
+    "raid, the Keeper at a sprint",
+    async () => {
+      if (!(await G(p, () => window.__ui.keeper()))) throw new Error("no Keeper on this map");
+    },
+    ["KeyW", "ShiftLeft"],
+  );
+  log(await G(p, () => !!document.querySelector(".panel.npc.raid")), "raid: the Keeper's panel is still open");
   await p.close();
 }
-log(!errs.length, "no page errors", errs.slice(0, 3).join(" | "));
-console.log(`\n${checks.failed ? "FAILED" : "ok"}: ${checks.failed} failed`);
-await b.close();
-process.exit(checks.failed ? 1 : 0);
+await finishSuite(checks, b, errs);

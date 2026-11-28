@@ -72,22 +72,40 @@ export const PAD_SHIM = () => {
   };
   navigator.getGamepads = () => [window.__pad, null, null, null];
 };
-/** press and release one pad button (standard mapping index) on a page with PAD_SHIM */
+/** set one pad button (standard mapping index) to v (0-1) on a page with PAD_SHIM */
+export const padButtonTo = (p, i, v) =>
+  p.evaluate(
+    ([i, v]) => {
+      const q = window.__pad.buttons[i];
+      q.value = v;
+      q.pressed = v > 0.5;
+      window.__pad.timestamp++;
+    },
+    [i, v],
+  );
+/** press and release one pad button */
 export async function padTap(p, i, ms = 150) {
-  const set = (v) =>
-    p.evaluate(
-      ([i, v]) => {
-        const q = window.__pad.buttons[i];
-        q.value = v;
-        q.pressed = v > 0.5;
-        window.__pad.timestamp++;
-      },
-      [i, v],
-    );
-  await set(1);
+  await padButtonTo(p, i, 1);
   await p.waitForTimeout(ms);
-  await set(0);
+  await padButtonTo(p, i, 0);
   await p.waitForTimeout(80);
+}
+/** a page in a fresh, peaceful raid (no enemies, no fauna, no tutorial, dev hooks on); page errors go to errs */
+export async function quietRaid(b, base, errs, { w = 1280, h = 800, init = null } = {}) {
+  const p = await b.newPage({ viewport: { width: w, height: h } });
+  p.on("pageerror", (e) => errs.push(String(e)));
+  if (init) await p.addInitScript(init);
+  await p.goto(`${base}/game.html?fresh&raid&dev&notutorial&peace&nofauna`);
+  await p.waitForFunction(() => window.__ui && window.__G?.scene === "raid", null, { timeout: 90000 });
+  await p.waitForTimeout(1500);
+  return p;
+}
+/** the suite's last lines: no page errors, the tally, the browser closed, the exit code */
+export async function finishSuite(checks, b, errs) {
+  checks.log(!errs.length, "no page errors", errs.slice(0, 3).join(" | "));
+  console.log(`\n${checks.failed ? "FAILED" : "ok"}: ${checks.failed} failed`);
+  await b.close();
+  process.exit(checks.failed ? 1 : 0);
 }
 /** poll fn in the page until it returns something truthy, or ms run out */
 export async function pollPage(p, fn, arg, ms = 3000) {

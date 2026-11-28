@@ -1,6 +1,8 @@
 // Dev and test hooks for the UI (loaded only with ?dev): open a real container or body in the loot screen without
 // walking to one, so captures and tools/uitest.mjs can drive the screen with real mouse and keys.
 import { G } from "../core/state";
+import { openKeeper } from "../story/keeper";
+import { storyRun } from "../story/raid-state";
 import { createSearch } from "../loot/search";
 import { rollContainer, CONTAINERS, type ContainerType } from "../loot/containers";
 import { gearStats } from "../loot/equipment";
@@ -142,8 +144,15 @@ export { damageNumber } from "../combat/feedback";
 export { ITEMS } from "../loot/items";
 export { shortName } from "../loot/shortnames";
 export { HEALS } from "../combat/weapons";
-/** the Keeper's dialogue without walking to her (tools/esctest.mjs, tools/talkpose.mjs) */
-export { openKeeper as keeper } from "../story/keeper";
+/** the Keeper's dialogue without the walk: the hero is set down at her deck (her panel closes past 3.4 u) and it
+ *  opens (tools/esctest.mjs, tools/talkpose.mjs). False on a map without her */
+export function keeper() {
+  const k = storyRun.keeper;
+  if (!k) return false;
+  localPlayer().pp.set(k.x + 2, localPlayer().pp.y, k.z);
+  openKeeper();
+  return true;
+}
 // ---- the pad's reach (tools/padtest.mjs, UI v6 phase 3: "nothing is reachable only by mouse"): from the first
 // control, every one the d-pad can step to, the ones it never reaches, and anything clickable it can't focus at all
 import { focusables } from "./menunav";

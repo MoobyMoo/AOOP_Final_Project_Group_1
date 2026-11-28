@@ -1,6 +1,7 @@
 // The vault's panels (code-health D, split from home/bunker.ts): the station plates (showPanel, closePanel), the HUD
 // across the top, the money and stash counters, build mode and the locker. A plate's buttons run vault.act
 // (home/vault-port.ts).
+import { menuChipHtml } from "../ui/backout";
 import { suppliesHtml } from "./supplies";
 import { survivalHtml, updateSurvivalHud } from "../ui/survival-hud";
 import { prefs } from "../core/prefs";
@@ -28,7 +29,7 @@ export function drawHud() {
   const chips =
     `<span class="home-chips">${titleChipHtml()}<span class="home-stash num" title="Stash slots used">Stash ` +
     `<b>${stashUsed(G.save)}</b>/${stashCapacity(G.save)}</span><span class="home-money num">🍌 <b>${G.save.money}</b>` +
-    `</span></span>`;
+    `</span>${menuChipHtml()}</span>`;
   const top = `<div class="home-top"><div class="place"><b>The Vault</b><span>Under Exile Beach</span></div>${chips}</div>`;
   const right =
     `<div class="home-right"><div class="home-supplies"><div class="survival-hud">${survivalHtml()}</div>` +

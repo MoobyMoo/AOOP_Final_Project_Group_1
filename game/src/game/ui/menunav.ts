@@ -6,20 +6,21 @@
 //   d-pad / left stick  focus moves by direction (ui/spatialnav.ts)
 //   A                   presses the focused button, opens a disclosure, or advances the dialogue
 //   Y                   skips the dialogue to its last page
-//   B                   closes the screen (screens register how: registerPadClose)
+//   B                   closes the screen (ui/backout.ts: every screen's back step, Esc's too)
 //   LB / RB             the menu tabs (ui/menubar.ts menuStep)
 import type { PadNav } from "../core/input";
 import { sfx } from "../core/audio";
 import { lootOpen, lootPad } from "./lootview";
 import { closePage, menuBarOpen, menuPageOpen, menuStep } from "./menubar";
-import { mapOpen, toggleMap } from "./mapview";
+import { mapOpen } from "./mapview";
 import { nearestInDirection, type Dir } from "./spatialnav";
+import { registerBack } from "./backout";
 
-/** how B closes a screen, by the selector of its root (story/vault.ts: the vault's panels; story/raid.ts: the
- *  Keeper) */
-const closers: { sel: string; close: () => void }[] = [];
-export function registerPadClose(sel: string, close: () => void) {
-  closers.push({ sel, close });
+/** a screen the d-pad drives, by the selector of its root (story/vault.ts: the vault's panels; story/raid.ts: the
+ *  Keeper). How it closes is its back step (ui/backout.ts) */
+const roots: string[] = [];
+export function registerPadRoot(sel: string) {
+  roots.push(sel);
 }
 
 /** a screen with its own pad map (home/build-pad.ts, ui/creator-pad.ts): it has the pad while open() says so. keys:
@@ -32,12 +33,12 @@ export function registerPadScreen(open: () => boolean, pad: (n: PadNav) => void,
 /** how much of a panel one d-pad press past its last button scrolls: most of a page, keeping a line for context */
 const PAGE = 0.7;
 const FOCUSABLE = "button:not([disabled]), summary, [tabindex='0'], input, select";
-/** the screen the pad drives right now, and how to close it */
-function screen(): { root: HTMLElement; close: () => void } | null {
-  if (menuPageOpen()) return { root: document.querySelector<HTMLElement>(".mb3-page")!, close: closePage };
-  for (const c of closers) {
-    const root = document.querySelector<HTMLElement>(c.sel);
-    if (root) return { root, close: c.close };
+/** the root of the screen the pad drives right now */
+function screen(): { root: HTMLElement } | null {
+  if (menuPageOpen()) return { root: document.querySelector<HTMLElement>(".mb3-page")! };
+  for (const sel of roots) {
+    const root = document.querySelector<HTMLElement>(sel);
+    if (root) return { root };
   }
   return null;
 }
@@ -95,18 +96,12 @@ export function padMenus(n: PadNav): boolean {
   }
   if (mapOpen()) {
     if (n.prevTab || n.nextTab) menuStep(n.nextTab ? 1 : -1);
-    else if (n.back) toggleMap();
     return true;
   }
   const s = screen();
   if (!s) return false;
   if ((n.prevTab || n.nextTab) && menuBarOpen()) {
     menuStep(n.nextTab ? 1 : -1);
-    return true;
-  }
-  if (n.back) {
-    s.close();
-    sfx("ui");
     return true;
   }
   navStep(s.root, n);
@@ -138,9 +133,13 @@ export function focusFirst(root: HTMLElement) {
 }
 const ARROWS: Record<string, Dir> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
 /** the keyboard on the same screens (UI v6 phase 3): the arrow keys move the focus as the d-pad does, Enter and Space
- *  press the focused button (the browser's own), Esc closes (each screen's own). The loot screen and the pause screen
+ *  press the focused button (the browser's own), Esc backs out (ui/backout.ts). The loot screen and the pause screen
  *  keep their own keys; a focused slider or text box keeps its arrows. Called once by main.ts at boot */
 export function initMenuKeys() {
+  registerBack("page", menuPageOpen, () => {
+    closePage();
+    sfx("ui");
+  });
   addEventListener("keydown", (e) => {
     const dir = ARROWS[e.key];
     if (!dir || lootOpen() || mapOpen()) return;

@@ -227,3 +227,25 @@ html.bv-pad .kbonly {
     animation: none;
   }
 }
+
+/* the way to the menu (ui/backout.ts menuChipHtml): Duckov's "Controls [O]" chip, the word then its key, on the dark
+   capsule any text over the world gets; it is a button too. The raid places it top right (hud6.css .h3-menu), the
+   vault at the end of its chips (vault6.css) */
+.menu-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 7px 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--v6-cap);
+  color: #f9f9fc;
+  font: 800 16px/1 var(--v6-font);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.menu-chip:hover,
+.menu-chip:focus-visible {
+  background: rgba(6, 12, 18, 0.82);
+}

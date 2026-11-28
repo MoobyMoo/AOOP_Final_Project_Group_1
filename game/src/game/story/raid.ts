@@ -37,7 +37,8 @@ import { markOf } from "./marks";
 import { questArea } from "./quest-areas";
 import { menuPages, refreshPage } from "../ui/menubar";
 import { toggleMap } from "../ui/mapview";
-import { registerPadClose } from "../ui/menunav";
+import { registerPadRoot } from "../ui/menunav";
+import { registerBack } from "../ui/backout";
 import { tutorialRaidStart, tutorialRaidStep, tutorialRaidEnd } from "./tutorial";
 import { spawned, wanted } from "./raid-items";
 import { BOTTLE_NOTES, CACHE_LABEL, READS_AS } from "../loot/storyitems";
@@ -330,11 +331,11 @@ export function initStoryRaid() {
   addJobLogRefresh(() => {
     if (G.scene === "raid") refreshPage();
   });
-  // E or Esc closes the Keeper's panel (capture: the settings plate must not open on the same Esc)
+  // E closes the Keeper's panel (Esc is its back step, ui/backout.ts)
   addEventListener(
     "keydown",
     (e) => {
-      if (!storyRun.panel || e.repeat || (e.key !== "Escape" && e.key.toLowerCase() !== "e")) return;
+      if (!storyRun.panel || e.repeat || e.key.toLowerCase() !== "e") return;
       e.preventDefault();
       e.stopImmediatePropagation();
       closePanel();
@@ -356,7 +357,8 @@ export function initStoryRaid() {
       toggleMap(); // the map shows the tracked job's search area
     else refreshPage();
   });
-  registerPadClose(".panel.npc.raid", () => closePanel());
+  registerPadRoot(".panel.npc.raid");
+  registerBack("keeper", storyPanelOpen, () => closePanel());
 }
 /** the raid ended: credit an extraction to the jobs that want one (main.ts, with the settlement record) */
 export function storyRaidEnd(record: { id: string; reason: string }) {

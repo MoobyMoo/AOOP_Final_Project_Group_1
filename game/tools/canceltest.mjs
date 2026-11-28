@@ -7,19 +7,14 @@
 // doesn't stop it).
 //   DIST=/tmp/bv-build BASE=http://bv.localhost node --import ./tools/routed.mjs tools/canceltest.mjs
 import { chromium } from "playwright-core";
-import { PAD_SHIM, createChecks, launchGame, padTap, pollPage } from "./test-helpers.mjs";
+import { PAD_SHIM, createChecks, launchGame, padTap, pollPage, finishSuite, quietRaid } from "./test-helpers.mjs";
 
 const BASE = process.env.BASE ?? "http://bv.localhost";
 const b = await launchGame(chromium);
 const checks = createChecks();
 const log = checks.log;
 const errs = [];
-const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
-p.on("pageerror", (e) => errs.push(String(e)));
-await p.addInitScript(PAD_SHIM);
-await p.goto(`${BASE}/game.html?fresh&raid&dev&notutorial&peace&nofauna`);
-await p.waitForFunction(() => window.__ui && window.__G?.scene === "raid", null, { timeout: 90000 });
-await p.waitForTimeout(1500);
+const p = await quietRaid(b, BASE, errs, { h: 720, init: PAD_SHIM });
 const G = (fn, arg) => p.evaluate(fn, arg);
 
 /** the cancel prompt as the player sees it: shown, its words, its key's text, the pad button it names */
@@ -37,7 +32,11 @@ const prompt = () =>
     const words = [...range.getClientRects()].map((r) => r.height).filter((h) => h > 0);
     return {
       shown: getComputedStyle(act).visibility !== "hidden" && !!kr && kr.width > 0,
-      text: el.textContent.replace(/\s+/g, " ").trim(),
+      // the key's cap and the words are separate boxes: read them as the player does, apart
+      text: [...el.childNodes]
+        .map((n) => (n.textContent ?? "").trim())
+        .filter(Boolean)
+        .join(" "),
       key: k?.hidden ? "" : (k?.textContent ?? "").trim(),
       pad: k?.getAttribute("aria-label") ?? "",
       px: words.length ? Math.max(...words) : 0,
@@ -127,7 +126,4 @@ const keyOf = (t) => KEYS[t] ?? (t.length === 1 ? t.toLowerCase() : t);
   await padTap(p, 13);
   log(!(await healing()), "the pad's Cancel button stops the heal");
 }
-log(!errs.length, "no page errors", errs.slice(0, 3).join(" | "));
-console.log(`\n${checks.failed ? "FAILED" : "ok"}: ${checks.failed} failed`);
-await b.close();
-process.exit(checks.failed ? 1 : 0);
+await finishSuite(checks, b, errs);

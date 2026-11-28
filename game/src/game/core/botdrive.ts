@@ -373,7 +373,6 @@ export function botTick(dt: number): Intent {
     heal: !!b.heal,
     swap1: b.swap === 1,
     swap2: b.swap === 2,
-    esc: false,
     wheel: 0,
     quick: -1,
     cancel: false,

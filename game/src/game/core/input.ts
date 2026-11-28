@@ -31,7 +31,6 @@ export type Intent = {
   heal: boolean;
   swap1: boolean;
   swap2: boolean;
-  esc: boolean;
   /** mouse wheel steps (or Switch gun presses) this frame: +1 = next gun (combat/arsenal.ts cycleGun) */
   wheel: number;
   /** a quick slot pressed this step (0-5 = slots 3-8), else -1 */
@@ -143,7 +142,10 @@ export class Input {
   }
   private key(e: KeyboardEvent, isDown: boolean) {
     const t = e.target as HTMLElement | null;
-    if (t && ((t.tagName === "INPUT" && (t as HTMLInputElement).type === "text") || t.tagName === "TEXTAREA")) return;
+    const typing =
+      !!t && ((t.tagName === "INPUT" && (t as HTMLInputElement).type === "text") || t.tagName === "TEXTAREA");
+    // a key released in a text box must still let go: kept in `down`, a W held into the box walked on forever
+    if (typing && isDown) return;
     if (isDown && this.capture && e.code !== "Escape") {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -248,7 +250,6 @@ export class Input {
       mini: this.hit("mini"),
       swap1: this.hit("gun1"),
       swap2: this.hit("gun2"),
-      esc: this.hit("menu"),
       wheel: this.hit("swap") ? 1 : 0,
       quick,
       cancel: this.hit("cancel"),
@@ -337,7 +338,6 @@ export class Input {
       heal: false,
       swap1: false,
       swap2: false,
-      esc: false,
       wheel: 0,
       quick: -1,
       cancel: false,

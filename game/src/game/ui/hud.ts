@@ -43,6 +43,7 @@ export { closeLoot };
 import { localPlayer } from "../core/players";
 import { hs, restartAnim, root, toScreen } from "./hud-state";
 import { hudBanner, hudToast } from "./hud-notes";
+import { menuChipHtml } from "./backout";
 import { hudUpdate, noiseRings, resetHudFrame } from "./hud-frame";
 import { hudAmmo, hudBar, hudHealth, hudLoad, hudPack, hudWeapons } from "./hud-vitals";
 /** X: cancel the timed action (Duckov's "[X] Cancel" under the action bar). X is free in a raid (input.ts) */
@@ -133,12 +134,15 @@ function hudBuild() {
   hs.E.wp = el("h3-wp v6-capsule", `<span class="ic"></span><span class="t"><small></small><b class="num"></b></span>`);
   hs.wpT = 0;
   hs.lastWp = "";
-  // ... and the action bar above the hotbar's middle with the cancel key under it (frames/reload)
+  // ... and the action bar above the hotbar's middle with "[X] Cancel" under it, the key and the word, as Duckov
+  // prints it (frames/reload). Moo never found the cancel key when it was a bare keycap (2026-11-28)
   hs.E.act = el(
     "h3-act",
-    `<span class="l"></span><div class="row"><div class="bar"><i></i></div>${cap("cancel", "x")}</div>`,
+    `<span class="l"></span><div class="row"><div class="bar"><i></i></div></div>` +
+      `<div class="h3-cancel">${cap("cancel", "x")}<span>Cancel</span></div>`,
   );
   hs.E.extract = el("h3-extract", "");
+  hs.E.menu = el("h3-menu", menuChipHtml()); // top right: where the menu is (ui/backout.ts)
   hs.E.toast = el("h3-toast", "");
   hs.E.banner = el("h3-banner", "");
   hs.cur = hs.held = null;
@@ -257,7 +261,10 @@ function hudExtract(label: string, k: number, secs: number | null = null) {
   }
   const name = label.replace(/^\p{Extended_Pictographic}️?\s*/u, "");
   if (!hs.E.extract.classList.contains("on")) hs.E.extract.classList.add("on");
-  hs.E.extract.innerHTML = `<div class="l">${name}${secs === null ? "" : " in"}</div>${secs === null ? `<div class="t wait">Stand still</div>` : `<div class="t num">${mmss(secs)}</div>`}<div class="bar"><i style="width:${Math.min(100, k * 100).toFixed(1)}%"></i></div>`;
+  hs.E.extract.innerHTML =
+    `<div class="l">${name}${secs === null ? "" : " in"}</div>${secs === null ? `<div class="t wait">Stand still</div>` : `<div class="t num">${mmss(secs)}</div>`}<div class="bar"><i style="width:${Math.min(100, k * 100).toFixed(1)}%"></i></div>` +
+    // how to call it off, as every timed action says (Duckov's CountDownArea: leaving the area cancels it)
+    `<div class="c">Step out to cancel</div>`;
 }
 
 export const hud = {

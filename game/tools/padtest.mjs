@@ -4,7 +4,7 @@
 // script moves: sticks, triggers, buttons. Checks: device switching (keycaps -> Xbox glyphs), analog movement, no drift
 // at rest, right-stick aim, the light aim assist, fire, reload, dash, a quick slot, the pause screen with the pad,
 // the loot screen's B and Y, and a short raid played with the pad only (a still dummy knocked out with stick aim and
-// the trigger, the nearest crate walked to and looted, then Give up the raid from the pause menu).
+// the trigger, the nearest crate walked to and looted, then Leave the raid from the pause menu).
 // UI v6 phase 3: the vault's station plates, the Fence, the Banana Express and build mode with the pad only (focus
 // ring on at once, every control in the d-pad's reach, B backs out, Y builds; the palm placed with stick, d-pad, X, A);
 // the creator from the mirror (LB and RB categories, the d-pad to every option, A picks, a slider, the right stick
@@ -18,6 +18,7 @@
 import { chromium } from "playwright-core";
 import { FULL_VAULT, openOnSave } from "./vaultfixture.mjs";
 import { startCast } from "./screencast.mjs";
+import { PAD_SHIM, padButtonTo } from "./test-helpers.mjs";
 const BASE = process.env.BASE ?? "http://bv.localhost";
 const SHOTS = process.argv.includes("--shots") ? process.argv[process.argv.indexOf("--shots") + 1] : null;
 const VIDEO = process.argv.includes("--video") ? process.argv[process.argv.indexOf("--video") + 1] : null;
@@ -33,19 +34,7 @@ const log = (ok, what, extra = "") => {
   console.log(`${ok ? "PASS" : "FAIL"}  ${what}${extra ? "  " + extra : ""}`);
 };
 
-const SHIM = () => {
-  const button = () => ({ pressed: false, touched: false, value: 0 });
-  window.__pad = {
-    id: "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)",
-    index: 0,
-    connected: true,
-    mapping: "standard",
-    axes: [0, 0, 0, 0],
-    buttons: Array.from({ length: 17 }, button),
-    timestamp: 0,
-  };
-  navigator.getGamepads = () => [window.__pad, null, null, null];
-};
+const SHIM = PAD_SHIM;
 async function page(query, w = 1280, h = 800) {
   const p = await b.newPage({ viewport: { width: w, height: h } });
   const errs = [];
@@ -77,17 +66,7 @@ const axes = (p, a) =>
     },
     a,
   );
-const btn = (p, i, v) =>
-  G(
-    p,
-    ([i, v]) => {
-      const q = window.__pad.buttons[i];
-      q.value = v;
-      q.pressed = v > 0.5;
-      window.__pad.timestamp++;
-    },
-    [i, v],
-  );
+const btn = padButtonTo;
 const tap = async (p, i, ms = 150) => {
   await btn(p, i, 1);
   await p.waitForTimeout(ms);
@@ -1109,7 +1088,7 @@ async function vaultWalk(p, x, z, label, max = 12000) {
   const reached = !!crate && (await raidWalk(p, crate.x, crate.z, 1.5));
   log(reached, "the left stick walks to the nearest crate", crate ? `${crate.d.toFixed(1)} u away` : "no crate");
   if (reached) await lootHere(p, "");
-  // leave: Start, down to Give up the raid, A twice
+  // leave: Start, down to Leave the raid, A twice
   await tap(p, 9);
   await until(p, () => !!document.querySelector(".pause6"), null, 1000);
   for (let k = 0; k < 4 && !(await G(p, () => document.activeElement?.dataset?.a === "quit")); k++) {
@@ -1121,7 +1100,7 @@ async function vaultWalk(p, x, z, label, max = 12000) {
   await tap(p, 0);
   log(
     await until(p, () => window.__G.scene === "bunker", null, 20000),
-    "Give up the raid with A, A: home to the vault",
+    "Leave the raid with A, A: home to the vault",
   );
   log(!errs.length, "no console errors (pad-only raid)", errs.join(" | "));
   await p.close();

@@ -1,8 +1,10 @@
 // The pause screen (UI v6, mockup scene "Pause: Controls"): Esc or the controller's Start opens it in a raid or the
-// vault when nothing else owns Esc (the loot screen, the map and the station panels close first: this listener runs in
-// the capture phase before theirs and stands aside while any of them is open). The raid pauses while it is open.
-// Left, the menu: Resume, Settings, and in a raid Give up the raid, which counts as a bonk-out after a second click
-// (quitting must never be a free extract: the pouch comes home, the rest stays). Right, Settings in tabs: Controls
+// vault when nothing else is open (ui/backout.ts: the topmost screen takes Esc first). The raid pauses while it's
+// open.
+// Left, the menu: Resume, Settings, Controls, and in a raid Leave the raid, which says in one line what leaving costs and
+// counts as a bonk-out after a second press (quitting must never be a free extract: the pouch and your own kit come
+// home, the rest stays; core/settlement.ts). The vault has no Quit: the game has no title screen yet (the demo
+// wrapper's needs are in research/ux/never-lost/NOTES.md). Right, Settings in tabs: Controls
 // (ui/controls-panel.ts), Graphics (ui/settings_gfx.ts), Audio (the four buses, core/audio.ts) and Interface.
 // The controller drives it too: up/down (dpad or stick) move the focus, A presses, B backs out, the bumpers switch
 // tabs.
@@ -17,6 +19,7 @@ import { gfxSectionHtml, wireGfxSection } from "./settings_gfx";
 import { cancelListening, controlsListening, mountControls, unmountControls } from "./controls-panel";
 import "./pause.css";
 import { localPlayer } from "../core/players";
+import { registerBack, registerPauseOpener } from "./backout";
 
 type Tab = "controls" | "graphics" | "audio" | "interface";
 const TABS: [Tab, string][] = [
@@ -35,35 +38,25 @@ const BUSES: [keyof typeof VOLUME, string][] = [
 let el: HTMLDivElement | null = null,
   quitArmed = false,
   tab: Tab = "controls";
-let hooks: { blocked: () => boolean; quit: () => void } = { blocked: () => false, quit: () => {} };
+let hooks: { busy: () => boolean; quit: () => void } = { busy: () => false, quit: () => {} };
 export const settingsOpen = () => !!el;
 
 /** may the pause screen open right now */
 const canOpen = () => {
   const me = localPlayer();
-  return (
-    (G.scene === "raid" || G.scene === "bunker") && !hooks.blocked() && !(G.scene === "raid" && !me.alive) && !G.bot
-  );
+  return (G.scene === "raid" || G.scene === "bunker") && !hooks.busy() && !(G.scene === "raid" && !me.alive) && !G.bot;
 };
 
-/** main.ts wires this once: `blocked` = something else owns Esc right now; `quit` = leave the raid */
+/** main.ts wires this once: `busy` = a scene change is under way (the pod leaving); `quit` = leave the raid */
 export function initSettings(h: typeof hooks) {
   hooks = h;
-  addEventListener(
-    "keydown",
-    (e) => {
-      if (e.key !== "Escape" || e.repeat) return;
-      if (el) {
-        e.preventDefault();
-        if (!cancelListening()) closeSettings();
-        return;
-      }
-      if (!canOpen()) return;
-      e.preventDefault();
-      openSettings();
-    },
-    true,
-  );
+  registerPauseOpener(canOpen, openSettings);
+  // one step back: a rebind that is listening is cancelled, else the pause screen closes. The pad's B while
+  // listening is the new binding (core/input.ts capture), never a back step
+  registerBack("pause", settingsOpen, () => {
+    if (controlsListening() || cancelListening()) return;
+    closeSettings();
+  });
 }
 
 function audioHtml() {
@@ -94,15 +87,21 @@ function tabHtml(t: Tab) {
   if (t === "interface") return interfaceHtml();
   return "";
 }
+/** the menu's pages: Settings opens on Graphics, Controls on its own tab */
+const MENU_TABS: [string, Tab][] = [
+  ["Settings", "graphics"],
+  ["Controls", "controls"],
+];
+/** what leaving a raid costs, in one line (core/settlement.ts settleRaid: a quit is a bonk-out) */
+const LEAVE_COST = "Keeps your pouch and own kit. Loses the rest.";
 function menuHtml(raid: boolean) {
   const quit = raid
-    ? `<button type="button" data-a="quit">Give up the raid</button>` +
-      `<p class="quitnote" hidden>Only your pouch comes home.</p>`
+    ? `<button type="button" data-a="quit">Leave the raid</button><p class="quitnote">${LEAVE_COST}</p>`
     : "";
+  const pages = MENU_TABS.map(([name, t]) => `<button type="button" data-a="page:${t}">${name}</button>`).join("");
   return (
     `<nav class="pmenu"><h5>${raid ? "Paused" : "Menu"}</h5>` +
-    `<button type="button" data-a="resume">Resume</button>` +
-    `<button type="button" class="on" aria-current="page">Settings</button>${quit}</nav>`
+    `<button type="button" data-a="resume">Resume</button>${pages}${quit}</nav>`
   );
 }
 function panelHtml() {
@@ -149,6 +148,14 @@ function showTab(t: Tab, focusTab = false) {
       }
     };
   });
+  // the menu's Settings or Controls lights with its tab (Audio and Interface count as Settings)
+  const page = t === "controls" ? "controls" : "graphics";
+  el.querySelectorAll<HTMLButtonElement>(".pmenu [data-a^='page:']").forEach((b) => {
+    const on = b.dataset.a === `page:${page}`;
+    b.classList.toggle("on", on);
+    if (on) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
+  });
   const body = el.querySelector<HTMLElement>(".tabbody")!;
   body.dataset.body = t;
   body.innerHTML = tabHtml(t);
@@ -176,7 +183,10 @@ function act(a: string, b: HTMLButtonElement) {
     b.textContent = prefs.survivalNumbers ? "On" : "Off";
     sfx("ui");
   } else if (a === "resume") closeSettings();
-  else if (a === "skiptut") {
+  else if (a.startsWith("page:")) {
+    showTab(a.slice(5) as Tab);
+    sfx("ui");
+  } else if (a === "skiptut") {
     if (skipTutorial(G.save)) {
       save(G.save);
       dispatchEvent(new Event("bv:tutorial"));
@@ -187,9 +197,8 @@ function act(a: string, b: HTMLButtonElement) {
   } else if (a === "quit") {
     if (!quitArmed) {
       quitArmed = true;
-      b.textContent = "Give up? Press again";
+      b.textContent = "Sure? Leave";
       b.classList.add("armed");
-      el?.querySelector<HTMLElement>(".quitnote")?.removeAttribute("hidden");
       sfx("nope");
       return;
     }
@@ -212,17 +221,9 @@ function focusables() {
     (x) => x.offsetParent !== null && !x.closest("[hidden]"),
   );
 }
-/** the controller in the pause screen (main.ts, each sim step) and Start to open it */
+/** the controller in the pause screen (main.ts, each sim step; B and Start are ui/backout.ts's) */
 export function pauseNav(n: PadNav) {
-  if (!el) {
-    if (n.menu && canOpen()) openSettings();
-    return;
-  }
-  if (controlsListening()) return; // the next button is the new binding
-  if (n.menu || (n.back && !cancelListening())) {
-    closeSettings();
-    return;
-  }
+  if (!el || controlsListening()) return; // listening: the next button is the new binding
   if (n.prevTab || n.nextTab) {
     const i = TABS.findIndex(([k]) => k === tab),
       j = (i + (n.nextTab ? 1 : TABS.length - 1)) % TABS.length;

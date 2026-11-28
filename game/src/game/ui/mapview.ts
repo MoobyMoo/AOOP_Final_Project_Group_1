@@ -39,6 +39,7 @@ import {
 } from "./mapdata";
 import { ICON, TIPS, PIN_GLYPHS, PIN_COLORS, pinSvg, glyphSvg } from "./mapicons";
 import { localPlayer } from "../core/players";
+import { registerBack } from "./backout";
 import { bigMap, imgs, miniMap, pins, planePx, trail } from "./map-common";
 import { ZMAX, matrix, place, setLevel, update } from "./map-draw";
 /** the icon and colour the markers bar has picked (Duckov: selected index 0, white) */
@@ -360,6 +361,7 @@ export function waypoint(): { svg: string; label: string; d: number; kind: "pin"
 /** The menu bar's Map tab, and the minimap's cached rect dropped on resize. Called once by main.ts at boot, in its
  *  fixed order (it used to run when this module loaded) */
 export function initMapView() {
+  registerBack("map", mapOpen, toggleMap);
   registerMenu("map", {
     open: () => {
       if (!bigMap.el) open();

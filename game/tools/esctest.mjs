@@ -8,7 +8,7 @@
 //   DIST=/tmp/bv-build BASE=http://bv.localhost node --import ./tools/routed.mjs tools/esctest.mjs [--only TEXT]
 import { chromium } from "playwright-core";
 import { FULL_VAULT, openOnSave } from "./vaultfixture.mjs";
-import { PAD_SHIM, createChecks, launchGame, padTap, pollPage } from "./test-helpers.mjs";
+import { PAD_SHIM, createChecks, launchGame, padTap, pollPage, finishSuite, quietRaid } from "./test-helpers.mjs";
 
 const BASE = process.env.BASE ?? "http://bv.localhost";
 const ONLY = process.argv.includes("--only") ? process.argv[process.argv.indexOf("--only") + 1] : null;
@@ -50,14 +50,7 @@ async function vault(save = FULL_VAULT) {
   await out.p.waitForTimeout(1500);
   return out.p;
 }
-async function raidPage() {
-  const p = track(await b.newPage({ viewport: { width: 1280, height: 800 } }));
-  await p.addInitScript(PAD_SHIM);
-  await p.goto(`${BASE}/game.html?fresh&raid&dev&notutorial&peace&nofauna`);
-  await p.waitForFunction(() => window.__ui && window.__G?.scene === "raid", null, { timeout: 90000 });
-  await p.waitForTimeout(1500);
-  return p;
-}
+const raidPage = () => quietRaid(b, BASE, errs, { init: PAD_SHIM });
 /** press one of Esc / B / Start */
 async function press(p, how) {
   if (how === "esc") await p.keyboard.press("Escape");
@@ -76,7 +69,12 @@ async function reset(st) {
 async function check(st, name, openIt, how, after) {
   if (!want(name)) return;
   const p = await reset(st);
-  await openIt(p);
+  try {
+    await openIt(p);
+  } catch (e) {
+    log(false, `${name}: setup`, String(e.message ?? e));
+    return;
+  }
   const before = await onScreen(p);
   await press(p, how);
   const left = await onScreen(p);
@@ -181,7 +179,8 @@ const ALL = ["esc", "b", "start"];
     if (!want(name)) continue;
     const p = await reset(st);
     await stationOpen("mirror")(p);
-    const open = (await onScreen(p)).join() === "creator";
+    const ready = () => window.__G.scene === "creator" && !!document.querySelector(".creator .cats");
+    const open = (await pollPage(p, ready, null, 8000)) && (await onScreen(p)).join() === "creator";
     await press(p, how);
     const done = await G(p, () => document.activeElement?.matches("[data-go]") ?? false);
     await press(p, how);
@@ -210,7 +209,7 @@ const ALL = ["esc", "b", "start"];
   };
   for (const how of ALL) await check(st, "raid, the Jobs page", jobs, how, []);
   const keeper = async (p) => {
-    await G(p, () => window.__ui.keeper());
+    if (!(await G(p, () => window.__ui.keeper()))) throw new Error("no Keeper on this map");
     await p.waitForTimeout(400);
   };
   for (const how of ALL) await check(st, "raid, the Keeper's dialogue", keeper, how, []);
@@ -220,7 +219,11 @@ const ALL = ["esc", "b", "start"];
   if (want(name)) {
     const p = await reset(st);
     await key("Tab")(p);
-    await G(p, () => window.__ui.hud.bonkOut());
+    await G(p, () => {
+      window.__G.hp = 0;
+      window.__G.alive = false;
+      window.__ui.hud.bonkOut();
+    });
     const home = await pollPage(
       p,
       () => window.__G.scene === "bunker" && !!document.querySelector("#ui > .panel"),
@@ -241,8 +244,10 @@ if (want("new player")) {
   const p = track(await b.newPage({ viewport: { width: 1280, height: 800 } }));
   await p.addInitScript(PAD_SHIM);
   await p.goto(`${BASE}/game.html?dev&fresh`);
-  await p.waitForFunction(() => window.__G?.scene === "creator", null, { timeout: 120000 });
-  await p.waitForTimeout(1200);
+  await p.waitForFunction(() => window.__G?.scene === "creator" && !!document.querySelector(".creator .cats"), null, {
+    timeout: 120000,
+  });
+  await p.waitForTimeout(600);
   // first launch: Esc can only move to Done (there is nothing to go back to); it never skips the creator
   await press(p, "esc");
   const done = await G(p, () => document.activeElement?.matches("[data-go]") ?? false);
@@ -269,7 +274,4 @@ if (want("new player")) {
   await p.close();
 }
 
-log(!errs.length, "no page errors", errs.slice(0, 3).join(" | "));
-console.log(`\n${checks.failed ? "FAILED" : "ok"}: ${checks.failed} failed`);
-await b.close();
-process.exit(checks.failed ? 1 : 0);
+await finishSuite(checks, b, errs);

@@ -52,8 +52,9 @@ const RADIO_HOLD = 30000;
 /** the timed action in progress, for the ring and the bar: a reload, a heal, putting gear on, the gun's draw */
 function currentAction(): { k: number; label: string; cancel: boolean; ringOnly?: boolean } | null {
   const me = localPlayer();
-  // a reload reads on the ammo tag (hudbar drawReload); here only the ring at the cursor
-  if (me.reloadT >= 0) return { k: me.reloadT, label: "", cancel: true, ringOnly: true };
+  // a reload also reads on the ammo tag (hudbar drawReload); the bar is here for its Cancel line (Duckov prints
+  // "[X] Cancel" under every reload, frames/reload)
+  if (me.reloadT >= 0) return { k: me.reloadT, label: "Reloading", cancel: true };
   if (me.useItem) return { k: me.useItem.t / me.useItem.time, label: shortName(me.useItem.id), cancel: true };
   if (me.equipping) return { k: me.equipping.t / me.equipping.time, label: shortName(me.equipping.inst), cancel: true };
   const draw = drawTime(me);
