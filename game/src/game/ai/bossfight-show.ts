@@ -5,7 +5,7 @@ import { G, flat, type Enemy } from "../core/state";
 import { bossGuarded, type BossBrain } from "./boss";
 import { BOSS, BOSS_BARKS, BOSS_HINTS, BOSS_VOICE } from "./bossdata";
 import type { BossBark } from "./bossdata";
-import { floatText, burst } from "../../fx";
+import { burst } from "../../fx";
 import { hud } from "../ui/hudport";
 import type { BossBar } from "../ui/hudboss";
 import * as arena from "./bossarena";
@@ -15,7 +15,7 @@ import { bossTop } from "./bosspose";
 import type { Player } from "../core/state";
 import { cosmeticRandom } from "../core/rngs";
 
-/** feedback timings: the plate "tink" throttle and hint, the miss taunt, the KO beat (bark spacing: BOSS_VOICE).
+/** feedback timings: the plate glance's throttle and hint, the miss taunt, the KO beat (bark spacing: BOSS_VOICE).
  *  platedHintBar: the hint waits this long after the boss bar is up (it used to show ~4 s before the bar and the
  *  intro bark, Fable's hunt review 2026-11-20). barkAbove: the bubble's tail over the top of his body (bossTop).
  *  ko.aimShare: the KO beat frames the hero-foreman line this far toward him, so his fall is in the middle of the
@@ -113,7 +113,7 @@ export function platesAndTaunts(hero: Player, f: Fight, e: Enemy, dt: number) {
     if (f.tinkT <= 0) {
       const y = e.p.y + e.rig.bounds.height * 0.55;
       const at = tmp.set(e.p.x + (cosmeticRandom() - 0.5) * 1.2, y, e.p.z + (cosmeticRandom() - 0.5) * 0.6);
-      floatText("tink", at, "#c9d2dc", 16);
+      burst(at, 3, "#c9d2dc", 0.5);
       f.tinkT = FEEL.tinkEvery;
     }
     f.plated = f.brain.plated;

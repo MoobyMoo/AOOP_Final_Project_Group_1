@@ -28,6 +28,7 @@
     "test:swim": "node tools/tstest.mjs src/game/actors/swim.test.ts --single-file --location",
     "test:settlement": "node tools/tstest.mjs src/game/loot/settlement.test.ts --single-file --location",
     "test:trigger": "node tools/tstest.mjs src/game/combat/trigger.test.ts",
+    "test:labels": "node tools/tstest.mjs src/game/ui/labelstack.test.ts",
     "test:gunid": "node tools/tstest.mjs src/game/combat/gunid.test.ts",
     "test:boss": "node tools/tstest.mjs src/game/ai/boss.test.ts --location",
     "test:nav": "node tools/tstest.mjs src/game/world/grid-path.test.ts --single-file --location",
