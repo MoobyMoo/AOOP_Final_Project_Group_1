@@ -3,12 +3,15 @@
 //   A                   picks the focused option
 //   LB / RB             the previous or next category
 //   right stick         turns him; Y: Front view
-//   B                   backs out: from an option to its category, from the categories to the confirm button
+//   B (and Esc)         backs out: from an option to its category, from the categories to the confirm button, and
+//                       from there out of the mirror (ui/backout.ts). A new look's first visit never leaves this
+//                       way: Done is the one way on, so a stray Esc can't skip the creator
 import type { PadNav } from "../core/input";
 import { G } from "../core/state";
 import { sfx } from "../core/audio";
 import { localPlayer } from "../core/players";
 import { focusFirst, navStep, pressFocused, registerPadScreen } from "./menunav";
+import { registerBack } from "./backout";
 import { TABS } from "./creator-html";
 import { creatorOpen, frontView, pickTab, turnBy } from "./creator";
 
@@ -25,11 +28,15 @@ function nudgeSlider(n: PadNav) {
   sfx("ui", 0.4);
   return true;
 }
-function back(el: HTMLElement) {
+function back() {
+  const el = root();
+  if (!el) return;
   const f = document.activeElement as HTMLElement | null;
   const on = el.querySelector<HTMLElement>('.cats [aria-pressed="true"]');
+  const go = el.querySelector<HTMLElement>("[data-go]");
+  if (f && f === go && G.save.lookDone) return go.click(); // the mirror: Done is focused, so out
   if (f && el.querySelector(".cbody")?.contains(f) && on) on.focus({ preventScroll: true });
-  else el.querySelector<HTMLElement>("[data-go]")?.focus({ preventScroll: true });
+  else go?.focus({ preventScroll: true });
   sfx("ui", 0.4);
 }
 function creatorPad(n: PadNav) {
@@ -44,12 +51,13 @@ function creatorPad(n: PadNav) {
     el.querySelector<HTMLElement>(`[data-tab="${next}"]`)?.focus({ preventScroll: true });
     return;
   }
-  if (n.back) return back(el);
   if (n.alt) return frontView();
   if (!nudgeSlider(n)) navStep(el, n);
   if (n.confirm && !pressFocused(el)) focusFirst(el);
 }
 /** hand the creator the pad. Called once by main.ts at boot, in its fixed order */
 export function initCreatorPad() {
-  registerPadScreen(() => G.scene === "creator" && creatorOpen(), creatorPad, ".creator");
+  const open = () => G.scene === "creator" && creatorOpen();
+  registerPadScreen(open, creatorPad, ".creator");
+  registerBack("creator", open, back);
 }

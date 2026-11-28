@@ -13,6 +13,7 @@ import { standHeight } from "../world/terrain-height";
 import { burst, initFx, updateFx } from "../../fx";
 import { esc } from "./dialogue";
 import { localPlayer } from "../core/players";
+import { registerBack } from "../ui/backout";
 
 type Shot = {
   dur: number;
@@ -111,7 +112,16 @@ const SHOTS: Shot[] = [
 const INTRO_SECONDS = SHOTS.reduce((a, s) => a + s.dur, 0);
 
 let running = false;
-export const introRunning = () => running;
+/** skip what is playing (a click, Space, Enter, or Esc through ui/backout.ts); null when nothing is */
+let skip: (() => void) | null = null;
+/** Esc skips the arrival like any other back step. Called once by main.ts at boot */
+export function initIntro() {
+  registerBack(
+    "intro",
+    () => !!skip,
+    () => skip?.(),
+  );
+}
 /** play the arrival; done() runs once it ends or is skipped. Marks the save first, so it plays once even if you close
  *  the tab halfway. */
 export function playIntro(done: () => void) {
@@ -168,6 +178,7 @@ export function playIntro(done: () => void) {
   const finish = () => {
     if (ended) return;
     ended = true;
+    skip = null;
     removeEventListener("keydown", onKey, true);
     el.removeEventListener("pointerdown", onClick);
     blk.classList.add("on");
@@ -183,7 +194,7 @@ export function playIntro(done: () => void) {
     }, 420);
   };
   const onKey = (e: KeyboardEvent) => {
-    if (e.key === "Escape" || e.key === " " || e.key === "Enter") {
+    if (e.key === " " || e.key === "Enter") {
       e.preventDefault();
       e.stopImmediatePropagation();
       sfx("ui");
@@ -196,6 +207,7 @@ export function playIntro(done: () => void) {
   };
   addEventListener("keydown", onKey, true);
   el.addEventListener("pointerdown", onClick);
+  skip = onClick;
   const tick = () => {
     if (ended) return;
     const now = performance.now(),

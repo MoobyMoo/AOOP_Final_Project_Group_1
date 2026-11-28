@@ -18,6 +18,7 @@ import { dialogueHtml, esc } from "./dialogue";
 import { type GuideCtx } from "./guidance";
 import { mountDialogue } from "./typewriter";
 import { mountScrollCues } from "../ui/scrollcue";
+import { focusFirst } from "../ui/menunav";
 import { localPlayer } from "../core/players";
 import { storyRun } from "./raid-state";
 
@@ -81,6 +82,7 @@ export function openKeeper(lines?: string[]) {
     .forEach((b) => (b.onclick = () => keeperAct(b.dataset.a!)));
   mountDialogue(storyRun.panel);
   mountScrollCues(storyRun.panel);
+  focusFirst(storyRun.panel); // the keyboard contract: the focus lands on the default (her lines read first)
   if (!lines) sfx("ui");
 }
 export function closePanel(sound = true) {

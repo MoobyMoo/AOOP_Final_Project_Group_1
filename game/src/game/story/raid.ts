@@ -32,12 +32,12 @@ import { npcRig, RADIO_TOASTS } from "./npcs";
 import { keeperCampModel, cellarModel, KEEPER_DECK_R } from "./props";
 import { esc, logRadio, noteTagHtml, trackerHtml } from "./dialogue";
 import { addJobLogRefresh, jobLogHtml, notesLogHtml } from "./joblog";
-import { guide } from "./guidance";
 import { markOf } from "./marks";
-import { questArea } from "./quest-areas";
+import { jobMarks } from "./job-marks";
 import { menuPages, refreshPage } from "../ui/menubar";
 import { toggleMap } from "../ui/mapview";
-import { registerPadClose } from "../ui/menunav";
+import { registerPadRoot } from "../ui/menunav";
+import { registerBack } from "../ui/backout";
 import { tutorialRaidStart, tutorialRaidStep, tutorialRaidEnd } from "./tutorial";
 import { spawned, wanted } from "./raid-items";
 import { BOTTLE_NOTES, CACHE_LABEL, READS_AS } from "../loot/storyitems";
@@ -290,24 +290,9 @@ function updateTracker() {
  *  its fixed order (these used to run when the module loaded, so the load order decided who registered first). */
 export function initStoryRaid() {
   const me = localPlayer();
-  // the tracked job's current area on the map and the minimap (the audit's G7: the selected task only, from authored
-  // areas, never every job's; it goes when the task is done or another job is tracked), and the caches you know of
-  extraMarks.push(() => {
-    if (!G.save || G.scene !== "raid") return [];
-    const g = guide(G.save, raidCtx());
-    const area = g.purpose.startsWith("quest:") || g.purpose.startsWith("ready:") ? questArea(g.area) : null;
-    if (!area || !inDemo(area.x, area.z)) return [];
-    return [
-      {
-        id: `job-${g.purpose}`,
-        kind: "job" as const,
-        x: area.x,
-        z: area.z,
-        r: area.r,
-        label: `${g.title}: ${g.action}`,
-      },
-    ];
-  });
+  // every accepted job's current area on the map and the minimap, the tracked one bright (story/job-marks.ts), and
+  // the caches you know of
+  extraMarks.push(() => (G.save && G.scene === "raid" ? jobMarks(G.save, raidCtx(), inDemo) : []));
   extraMarks.push(() =>
     STORY_SOCKETS.caches
       .filter((q) => G.save && unlocked(G.save, `cache:${q.id}`))
@@ -330,17 +315,7 @@ export function initStoryRaid() {
   addJobLogRefresh(() => {
     if (G.scene === "raid") refreshPage();
   });
-  // E or Esc closes the Keeper's panel (capture: the settings plate must not open on the same Esc)
-  addEventListener(
-    "keydown",
-    (e) => {
-      if (!storyRun.panel || e.repeat || (e.key !== "Escape" && e.key.toLowerCase() !== "e")) return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      closePanel();
-    },
-    true,
-  );
+  // the Keeper's panel is a conversation: E turns its pages (story/typewriter.ts), Esc and B close it (ui/backout.ts)
   // the job log's Track and Show on map buttons on the raid's Jobs page; a pick redraws the page
   document.addEventListener("click", (e) => {
     const b = (e.target as HTMLElement | null)?.closest?.<HTMLElement>(
@@ -356,7 +331,8 @@ export function initStoryRaid() {
       toggleMap(); // the map shows the tracked job's search area
     else refreshPage();
   });
-  registerPadClose(".panel.npc.raid", () => closePanel());
+  registerPadRoot(".panel.npc.raid");
+  registerBack("keeper", storyPanelOpen, () => closePanel());
 }
 /** the raid ended: credit an extraction to the jobs that want one (main.ts, with the settlement record) */
 export function storyRaidEnd(record: { id: string; reason: string }) {

@@ -152,6 +152,11 @@ export function updateMinimap() {
       dx *= R / d;
       dy *= R / d;
       e.classList.add("rim");
+      // a job off the minimap points the way out to it (Moo, 2026-11-28: "so players actually know where to go")
+      if (k.kind === "job") {
+        const a = `${Math.atan2(dy, dx).toFixed(2)}rad`;
+        if (e.style.getPropertyValue("--a") !== a) e.style.setProperty("--a", a);
+      }
     } else e.classList.remove("rim");
     e.style.display = "";
     const tf = `translate(${(half + dx).toFixed(1)}px,${(half + dy).toFixed(1)}px) translate(-50%,-50%)`;

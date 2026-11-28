@@ -19,6 +19,7 @@ import { settleDeploy, cancelDeploy, type DeployRequest } from "./core/deploymen
 import { hideCurtain, warmDispatchCrops } from "./home/dispatch";
 import { materialize } from "./actors/dissolve";
 import { initSettings, pauseNav, settingsOpen } from "./ui/settings";
+import { initBackOut, padBack } from "./ui/backout";
 import { perf } from "./core/perf";
 import { cullStats, checkFrozen } from "./render/cull";
 import { gfx, gfxState, initGraphicsClass } from "./render/graphics";
@@ -55,7 +56,7 @@ import { botTick, setBot } from "./core/botdrive";
 import { createBot } from "./core/bot";
 import { hud } from "./ui/hud";
 import { setRaidDestination, storyRaidEnd, storyPanelOpen, initStoryRaid } from "./story/raid";
-import { playIntro, introRunning } from "./story/intro";
+import { playIntro, initIntro } from "./story/intro";
 import { qs, skipTutorial } from "./core/quests";
 import { beginTutorial, initTutorial } from "./story/tutorial";
 import { initTick } from "./story/tick"; // the tick (never explained)
@@ -85,6 +86,7 @@ const QS = new URLSearchParams(location.search);
 // when they still ran at load (master d047cbb's module order), so behaviour is unchanged; keep it.
 // The game's systems reach the HUD and the loot screen through ui/hudport.ts: plug them in before anything can call
 bindHud(hud, { open: openLoot, close: closeLoot, isOpen: lootOpen, target: lootTarget });
+initBackOut(); // first: Esc's one listener runs before every other key listener (ui/backout.ts)
 installToolHandles(); // the test tools' handles, bound to the local player (dev/legacy-g.ts)
 initGunStats(localPlayer());
 initScale();
@@ -93,6 +95,7 @@ initTypewriter();
 initJobLog();
 initMapView();
 initTutorial();
+initIntro();
 initStoryRaid();
 initRaidLoot();
 initPlayer();
@@ -147,12 +150,9 @@ if (QS.has("dev"))
   }); // captures and debugging only
 addEventListener("pointerdown", unlockAudio);
 addEventListener("keydown", unlockAudio);
-// Esc settings (ui/settings.ts): the loot screen, the map and the bunker panels own Esc while open and close first;
+// the pause screen (ui/settings.ts): Esc or Start with nothing open (ui/backout.ts), never while the pod is leaving;
 // quitting a raid from it is a bonk-out (core/raid.ts quitRaid)
-initSettings({
-  blocked: () => lootOpen() || mapOpen() || menuPageOpen() || homeApi.panelOpen() || storyPanelOpen() || introRunning(),
-  quit: () => quitRaid(),
-});
+initSettings({ busy: () => homeApi.launching(), quit: () => quitRaid() });
 
 // world + rig up front (the map snapshot needs the raid scene built); the gun model is a GLB, loaded before anything
 // asks for it
@@ -311,7 +311,10 @@ function frame() {
   let n = 0;
   while (acc >= STEP && n++ < 8 * TS) {
     readCommands(STEP); // each player's command for this step, from its source (the keyboard and pad, or the bot)
-    if (!G.bot) pauseNav(G.input.nav); // Start opens the pause screen; the pad moves its focus (ui/settings.ts)
+    // B and Start: one step back on the topmost screen, else Start pauses (ui/backout.ts). B also dodges in play: a
+    // press spent backing out must not roll the hero as the screen closes
+    if (!G.bot && !G.input.capture && padBack(G.input.nav)) Object.assign(me.intent, { roll: false });
+    if (!G.bot) pauseNav(G.input.nav); // the pad moves the pause screen's focus (ui/settings.ts)
     if (settingsOpen() && canPauseWorld()) {
       acc -= STEP;
       continue;
@@ -323,6 +326,8 @@ function frame() {
     if (me.intent.inv && G.scene === "raid") hud.inventory();
     if (hud.invOpen() && G.scene === "raid")
       Object.assign(me.intent, {
+        move: { x: 0, z: 0 }, // he stands while the pack or a container is open (the keyboard contract, rule 5)
+        sprint: false,
         fire: false,
         firePressed: false,
         ads: false,
@@ -334,7 +339,6 @@ function frame() {
     if (hud.swallowInteract() && G.scene === "raid") Object.assign(me.intent, { interact: false, interactHeld: false });
     if (me.intent.mini && G.scene === "raid") toggleMinimap();
     hud.actions(me.intent); // quick slots 3-8 and Cancel (ui/hud.ts)
-    if (me.intent.esc && mapOpen()) toggleMap();
     if (G.scene === "raid") {
       interpSnap();
       if (G.hitStop > 0) {

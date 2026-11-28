@@ -25,6 +25,7 @@ import { floatText, burst, initFx, popIn } from "../../fx";
 import { U, CLOUD } from "../render/shading";
 import { PLAYER } from "../combat/weapons";
 import { lootOpen, lootSwallowsInteract } from "../ui/lootview";
+import { registerBack } from "../ui/backout";
 import { STARTERS, SPAWN, centreOf } from "./facilities";
 import { cellsOf, defOf } from "./facilities-place";
 import { closeBuild, buildOpen, stepBuild, confirmAt, buildState } from "./basebuild";
@@ -239,6 +240,13 @@ function landStation(id: string) {
 }
 
 export function stepBunker(dt: number) {
+  // the hero walks only on the walking path below; anything else that takes the step (a panel, build mode, the
+  // locker, a story beat, the pod) leaves him standing. Kept, his last stride speed made him run in place under every
+  // dialogue opened mid-walk (Moo, 2026-11-28: "stuck in a running in place animation")
+  if (!stepVault(dt)) vel.set(0, 0, 0);
+}
+/** one vault step; true only when the hero walked (his velocity is live) */
+function stepVault(dt: number): boolean {
   const me = localPlayer();
   watchCaps(document.getElementById("ui")!); // keycaps or pad glyphs, for the device in use
   updateSurvivalHud(
@@ -250,23 +258,25 @@ export function stepBunker(dt: number) {
   const i = me.intent;
   G.time += dt;
   U.uTime.value = G.time;
-  if (room.launching) return;
+  if (room.launching) return false;
   if (buildOpen()) {
     stepBuild(dt);
     tutorialHome(dt, 0, { sprint: false, roll: false }, tutTargets(), true);
-    return;
+    return false;
   }
-  if (lootOpen() || lootSwallowsInteract()) return; // the locker (ui/lootview.ts) owns Esc and E while open
-  if (document.querySelector("#ui > .ov3")) return; // a roll or a lockbox reveal owns the keys (home/econ-ui.ts)
+  if (lootOpen() || lootSwallowsInteract()) return false; // the locker (ui/lootview.ts) owns E while open
+  if (document.querySelector("#ui > .ov3")) return false; // a roll or a lockbox reveal owns the keys (home/econ-ui.ts)
   if (i.jobs) toggleJobLog();
   if (room.panel) {
     stepNpcs(dt, pp, true);
     tutorialHome(dt, 0, { sprint: false, roll: false }, tutTargets(), true);
-    if (i.esc || (i.interact && !G.input.nav.confirm)) {
+    // E shuts a station's plate (its own key); a conversation it never closes, only turns its pages
+    // (story/typewriter.ts): Esc closes it (the affordance audit, row 3)
+    if (i.interact && !G.input.nav.confirm && !room.panel.querySelector(".talk-sub")) {
       closePanel();
       sfx("ui");
     }
-    return;
+    return false;
   } // the pad's A presses the panel's buttons (ui/menunav.ts)
   tutorialCheck(); // pay a finished step first, so Barney's panel opens on the newest lines, not a stale step
   if (barneyPending().length) {
@@ -274,15 +284,25 @@ export function stepBunker(dt: number) {
     clearBarneyPending();
     talkStance("barney");
     openNpc("barney", lines);
-    return;
+    return false;
   } // Barney has something to say (story/tutorial.ts)
-  if (arrivalPlaying()) return stepArrival(dt); // someone is moving in (story/vault.ts)
-  if (i.build && !G.bot) return openBuildMode(); // the pad's Build (the keyboard's B: initBunkerKeys)
+  if (arrivalPlaying()) {
+    stepArrival(dt);
+    return false;
+  } // someone is moving in (story/vault.ts)
+  if (i.build && !G.bot) {
+    openBuildMode();
+    return false;
+  } // the pad's Build (the keyboard's B: initBunkerKeys)
   const due = arrivalPending(G.save);
-  if (due) return startArrival(due);
-  if (panelPlaying()) return; // the panel behind the armchair is opening (story/plants.ts)
-  if (runStoryQueue()) return; // a story beat waiting its turn (story/vault.ts: Dial's last headline)
-  if (maybeReview()) return; // a promotion's Performance Review (home/econ-ui.ts) plays once, when no panel is open
+  if (due) {
+    startArrival(due);
+    return false;
+  }
+  if (panelPlaying()) return false; // the panel behind the armchair is opening (story/plants.ts)
+  if (runStoryQueue()) return false; // a story beat waiting its turn (story/vault.ts: Dial's last headline)
+  // a promotion's Performance Review (home/econ-ui.ts) plays once, when no panel is open
+  if (maybeReview()) return false;
   stepNpcs(dt, pp, false);
   trackerTick(dt);
   const mv = new THREE.Vector3(i.move.x, 0, i.move.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), G.stage.cam.yaw);
@@ -312,8 +332,12 @@ export function stepBunker(dt: number) {
   }
   if (room.near && i.interact) {
     sfx("ui");
+    // he turns to what he opened (the lead, 2026-11-28: "idle, facing the NPC"), as the rig shows him standing
+    room.face = Math.atan2(room.near.x - pp.x, room.near.z - pp.z);
     open(room.near);
+    return false; // talking or at a station from this step on: he stops where he is
   }
+  return true;
 }
 /** the E prompt by a station (a "look" plant is a hover label only) */
 function promptHtml(s: Station) {
@@ -344,6 +368,8 @@ export const homeApi = {
   },
   stations: () => stations.map(({ id, x, z, uid }) => ({ id, x, z, uid })),
   launching: () => room.launching,
+  /** the station whose E prompt shows (tools/talkpose.mjs: he must face what he opened) */
+  near: () => room.near?.id ?? null,
   /** a built facility's scene object (dev checks: tools/factorycheck.mjs reads its named nodes) */
   model: (uid: number) => objects.get(uid) ?? null,
   /** a station's scene object by id: an alcove's once its owner has moved in (the Fence's counter), or a build's */
@@ -371,6 +397,14 @@ export const homeApi = {
  *  to run when this module loaded) */
 export function initBunkerKeys() {
   bindVault({ act, open });
+  registerBack(
+    "panel",
+    () => G.scene === "bunker" && !!room.panel,
+    () => {
+      closePanel();
+      sfx("ui");
+    },
+  );
   // Job log (Tab by default; the raid's Tab screen shows the same log beside your pack). J used to open it too, but J
   // is also Shoot's alternate, so it now belongs to Shoot alone (UI v6 build)
   addEventListener("keydown", (e) => {

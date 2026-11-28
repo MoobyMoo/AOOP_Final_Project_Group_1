@@ -511,7 +511,22 @@
   border-radius: 5px;
   background: var(--v6-acc-pale);
 }
-#ui .h3-act.nocancel .x {
+/* "[X] Cancel" under the bar: the key then the word (Duckov's frames/reload: about 1.7% of the screen's height) */
+.h3-act .h3-cancel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+  font: 800 19px/1 var(--v6-font);
+  color: #f9f9fc;
+}
+#ui .h3-act .h3-cancel .kc {
+  min-width: 26px;
+  height: 26px;
+  font-size: 16px;
+}
+.h3-act.nocancel .h3-cancel {
   display: none;
 }
 .h3-act.ringonly {
@@ -677,6 +692,11 @@
   display: block;
   height: 100%;
   background: var(--v6-good);
+}
+.h3-extract .c {
+  margin-top: 7px;
+  font: 700 16px/1 var(--v6-font);
+  color: rgba(249, 249, 252, 0.8);
 }
 
 /* ------------------------------------------------ the boss bar (ai/bossfight.ts), top centre */
@@ -1267,4 +1287,16 @@ body:has(.lv) .mm3 {
   .h3-bossedge.on {
     animation: none;
   }
+}
+
+/* ------------------------------------------------ top right: the way to the menu (Duckov's "Controls [O]" corner),
+   beside the minimap (map.css .mm3: 190 reference px wide, 24 from the right) */
+.h3-menu {
+  position: absolute;
+  top: 20px;
+  right: 226px;
+}
+/* a screen over the HUD has its own way out (its back cap); the chip steps aside */
+body:has(.lv, .mv3, .mb3-page, .pause6) .h3-menu {
+  display: none;
 }

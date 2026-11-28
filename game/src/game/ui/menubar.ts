@@ -117,7 +117,6 @@ export function openPage(tab: "jobs" | "notes") {
     page.className = "mb3-page v6";
     page.setAttribute("role", "dialog");
     document.body.appendChild(page);
-    addEventListener("keydown", onPageKey, true);
   }
   page.setAttribute("aria-label", TABS[tab].name);
   page.innerHTML = `<div class="scrim"></div><div class="ui-ref">${html}</div>`;
@@ -132,13 +131,5 @@ export function closePage() {
   const t = page.dataset.tab as MenuTab;
   page.remove();
   page = null;
-  removeEventListener("keydown", onPageKey, true);
   menuClosed(t);
-}
-function onPageKey(e: KeyboardEvent) {
-  if (e.key !== "Escape") return;
-  e.preventDefault();
-  e.stopImmediatePropagation();
-  closePage();
-  sfx("ui");
 }

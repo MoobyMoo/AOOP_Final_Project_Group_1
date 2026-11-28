@@ -6,20 +6,21 @@
 //   d-pad / left stick  focus moves by direction (ui/spatialnav.ts)
 //   A                   presses the focused button, opens a disclosure, or advances the dialogue
 //   Y                   skips the dialogue to its last page
-//   B                   closes the screen (screens register how: registerPadClose)
+//   B                   closes the screen (ui/backout.ts: every screen's back step, Esc's too)
 //   LB / RB             the menu tabs (ui/menubar.ts menuStep)
 import type { PadNav } from "../core/input";
 import { sfx } from "../core/audio";
 import { lootOpen, lootPad } from "./lootview";
 import { closePage, menuBarOpen, menuPageOpen, menuStep } from "./menubar";
-import { mapOpen, toggleMap } from "./mapview";
+import { mapOpen } from "./mapview";
 import { nearestInDirection, type Dir } from "./spatialnav";
+import { registerBack } from "./backout";
 
-/** how B closes a screen, by the selector of its root (story/vault.ts: the vault's panels; story/raid.ts: the
- *  Keeper) */
-const closers: { sel: string; close: () => void }[] = [];
-export function registerPadClose(sel: string, close: () => void) {
-  closers.push({ sel, close });
+/** a screen the d-pad drives, by the selector of its root (story/vault.ts: the vault's panels; story/raid.ts: the
+ *  Keeper). How it closes is its back step (ui/backout.ts) */
+const roots: string[] = [];
+export function registerPadRoot(sel: string) {
+  roots.push(sel);
 }
 
 /** a screen with its own pad map (home/build-pad.ts, ui/creator-pad.ts): it has the pad while open() says so. keys:
@@ -32,12 +33,12 @@ export function registerPadScreen(open: () => boolean, pad: (n: PadNav) => void,
 /** how much of a panel one d-pad press past its last button scrolls: most of a page, keeping a line for context */
 const PAGE = 0.7;
 const FOCUSABLE = "button:not([disabled]), summary, [tabindex='0'], input, select";
-/** the screen the pad drives right now, and how to close it */
-function screen(): { root: HTMLElement; close: () => void } | null {
-  if (menuPageOpen()) return { root: document.querySelector<HTMLElement>(".mb3-page")!, close: closePage };
-  for (const c of closers) {
-    const root = document.querySelector<HTMLElement>(c.sel);
-    if (root) return { root, close: c.close };
+/** the root of the screen the pad drives right now */
+function screen(): { root: HTMLElement } | null {
+  if (menuPageOpen()) return { root: document.querySelector<HTMLElement>(".mb3-page")! };
+  for (const sel of roots) {
+    const root = document.querySelector<HTMLElement>(sel);
+    if (root) return { root };
   }
   return null;
 }
@@ -51,29 +52,39 @@ export const focusables = (root: ParentNode) => [...root.querySelectorAll<HTMLEl
 function focusStep(root: HTMLElement, dir: Dir) {
   const list = focusables(root);
   const cur =
-    document.activeElement instanceof HTMLElement && root.contains(document.activeElement)
+    document.activeElement instanceof HTMLElement &&
+    document.activeElement !== root &&
+    root.contains(document.activeElement)
       ? document.activeElement
       : null;
   const next = cur ? nearestInDirection(cur, dir, list) : list[0];
-  if (!next) {
-    // past the last button: a panel with words below it (Sal's book, ui/scrollcue.ts) scrolls the rest into view
-    if (cur && (dir === "up" || dir === "down")) pageScroll(cur, root, dir === "down" ? 1 : -1);
-    return;
+  const vertical = dir === "up" || dir === "down";
+  // past the last button of a scrolling panel: its words below (Sal's book, ui/scrollcue.ts) scroll into view before
+  // the focus leaves it (a primary pinned under the panel, story/dialogue.ts, would otherwise take the press)
+  if (cur && vertical && (!next || !scrollerOf(cur, root)?.contains(next))) {
+    if (pageScroll(cur, root, dir === "down" ? 1 : -1)) return;
   }
+  if (!next) return;
   next.focus({ preventScroll: true });
   next.scrollIntoView({ block: "nearest" });
   sfx("ui", 0.4);
 }
-/** scroll the scrolling box that holds el by most of a page, if it has more that way */
-function pageScroll(el: HTMLElement, root: HTMLElement, sign: 1 | -1) {
+/** the scrolling box under root that holds el, or null */
+function scrollerOf(el: HTMLElement, root: HTMLElement): HTMLElement | null {
   for (let e: HTMLElement | null = el; e && root.contains(e); e = e.parentElement) {
-    if (e.scrollHeight <= e.clientHeight + 1 || !/auto|scroll/.test(getComputedStyle(e).overflowY)) continue;
-    const room = sign > 0 ? e.scrollHeight - e.clientHeight - e.scrollTop : e.scrollTop;
-    if (room < 1) return;
-    e.scrollBy({ top: sign * e.clientHeight * PAGE });
-    sfx("ui", 0.4);
-    return;
+    if (e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)) return e;
   }
+  return null;
+}
+/** scroll the scrolling box that holds el by most of a page, if it has more that way; true if it scrolled */
+function pageScroll(el: HTMLElement, root: HTMLElement, sign: 1 | -1) {
+  const e = scrollerOf(el, root);
+  if (!e) return false;
+  const room = sign > 0 ? e.scrollHeight - e.clientHeight - e.scrollTop : e.scrollTop;
+  if (room < 1) return false;
+  e.scrollBy({ top: sign * e.clientHeight * PAGE });
+  sfx("ui", 0.4);
+  return true;
 }
 /** the d-pad's move this step, if any, on root */
 export function navStep(root: HTMLElement, n: PadNav) {
@@ -84,6 +95,7 @@ export function navStep(root: HTMLElement, n: PadNav) {
 }
 /** true when a menu screen took the pad this step */
 export function padMenus(n: PadNav): boolean {
+  placeTip(); // a closed screen takes its focused control with it, with no focusout: the tip follows each step
   for (const o of own) {
     if (!o.open()) continue;
     o.pad(n);
@@ -95,18 +107,12 @@ export function padMenus(n: PadNav): boolean {
   }
   if (mapOpen()) {
     if (n.prevTab || n.nextTab) menuStep(n.nextTab ? 1 : -1);
-    else if (n.back) toggleMap();
     return true;
   }
   const s = screen();
   if (!s) return false;
   if ((n.prevTab || n.nextTab) && menuBarOpen()) {
     menuStep(n.nextTab ? 1 : -1);
-    return true;
-  }
-  if (n.back) {
-    s.close();
-    sfx("ui");
     return true;
   }
   navStep(s.root, n);
@@ -121,26 +127,79 @@ export function pressFocused(root: HTMLElement): boolean {
   el.click();
   return true;
 }
-/** A: the focused control, else the dialogue line (finish the page, then the next), else focus the first control */
+/** A: the dialogue line while there is more to say (finish the page, then the next: the default is focused from the
+ *  start now, research/ux/KEYBOARD_CONTRACT.md), else the focused control, else focus the first control */
 function confirm(root: HTMLElement) {
-  if (pressFocused(root)) return;
   const lines = root.querySelector<HTMLElement>(".talk-sub .npc3-lines[data-pages]");
   if (lines && lines.dataset.state !== "end") {
     lines.click();
     return;
   }
+  if (pressFocused(root)) return;
   focusFirst(root);
 }
 /** nothing focused yet: the screen's one thing to do (Take the job, Continue), else its first control */
+/** a control that spends money (its label shows a banana price) or starts a raid (Launch): never the one a screen
+ *  opens on, so Enter can't spend by accident (the affordance standard 5.5, fable/ui-affordance) */
+const spends = (el: HTMLElement) => /🍌/.test(el.textContent ?? "") || /^(launch:|deploy:)/.test(el.dataset.a ?? "");
+/** a screen opens on its primary, else (the primary spends) its first control that doesn't spend, else the panel
+ *  itself, where Enter does nothing and the first arrow starts from the top (the keyboard contract, rule 3) */
 export function focusFirst(root: HTMLElement) {
-  const list = focusables(root);
-  (list.find((el) => el.matches(".pri")) ?? list[0])?.focus({ preventScroll: true });
+  const list = focusables(root).filter((el) => !el.matches(".npc3-skip"));
+  const pri = list.find((el) => el.matches(".pri") && !spends(el));
+  // the conversation's card last: a reply or the job's button is the better default (story/typewriter.ts reads it)
+  const pick = pri ?? list.find((el) => !spends(el) && !el.matches(".npc3-lines")) ?? list.find((el) => !spends(el));
+  if (pick) return pick.focus({ preventScroll: true });
+  if (!root.hasAttribute("tabindex")) root.tabIndex = -1;
+  root.focus({ preventScroll: true });
 }
 const ARROWS: Record<string, Dir> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
 /** the keyboard on the same screens (UI v6 phase 3): the arrow keys move the focus as the d-pad does, Enter and Space
- *  press the focused button (the browser's own), Esc closes (each screen's own). The loot screen and the pause screen
+ *  press the focused button (the browser's own), Esc backs out (ui/backout.ts). The loot screen and the pause screen
  *  keep their own keys; a focused slider or text box keeps its arrows. Called once by main.ts at boot */
+/** "Enter" beside the focused control while a screen is open (the keyboard contract, rule 6): one cap that follows
+ *  the focus, so no button's own layout changes. Off with nothing focused, on the pad, and over the world */
+let tip: HTMLElement | null = null;
+const SCREENS = ".panel, .lv, .pause6, .bld3, .mb3-page";
+function placeTip() {
+  const a = document.activeElement as HTMLElement | null;
+  const on = !!a && a !== document.body && !!a.closest(SCREENS) && a.matches(FOCUSABLE) && a.tagName !== "INPUT";
+  if (!on) {
+    tip?.classList.remove("on");
+    return;
+  }
+  tip ??= Object.assign(document.createElement("span"), { className: "enter-tip", textContent: "Enter" });
+  if (!tip.isConnected) document.body.appendChild(tip);
+  // beside the control, never over its words; above its right end where the screen's edge is too close
+  const r = a.getBoundingClientRect();
+  tip.classList.add("on");
+  const w = tip.offsetWidth,
+    h = tip.offsetHeight;
+  const beside = r.right + 8 + w <= innerWidth - 4;
+  const x = beside ? r.right + 8 : r.right - w;
+  const y = beside ? r.top + (r.height - h) / 2 : r.top - h - 6;
+  tip.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
+}
 export function initMenuKeys() {
+  addEventListener("focusin", placeTip);
+  addEventListener("focusout", () => setTimeout(placeTip, 0));
+  addEventListener("scroll", placeTip, true);
+  // Enter with nothing in the screen focused presses its default (the highlighted primary, else its first control);
+  // a focused button takes Enter itself (the browser's own press). A dialogue with more to say took it already
+  // (story/typewriter.ts)
+  addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.repeat || lootOpen() || mapOpen()) return;
+    const root = screen()?.root;
+    if (!root || (document.activeElement instanceof HTMLElement && root.contains(document.activeElement))) return;
+    const d = root.querySelector<HTMLElement>(".pri") ?? focusables(root)[0];
+    if (!d) return;
+    e.preventDefault();
+    d.click();
+  });
+  registerBack("page", menuPageOpen, () => {
+    closePage();
+    sfx("ui");
+  });
   addEventListener("keydown", (e) => {
     const dir = ARROWS[e.key];
     if (!dir || lootOpen() || mapOpen()) return;

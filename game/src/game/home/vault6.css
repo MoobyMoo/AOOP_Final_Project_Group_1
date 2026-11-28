@@ -459,3 +459,10 @@ html.bv-pad .bld3 .bcard:focus,
   opacity: 0;
   pointer-events: none;
 }
+
+/* the way to the menu sits last in the chips, at their height (ui/backout.ts menuChipHtml) */
+.home6 .home-chips > .menu-chip {
+  height: 48px;
+  padding: 0 10px 0 14px;
+  border-radius: 12px;
+}

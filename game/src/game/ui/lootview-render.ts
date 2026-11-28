@@ -26,6 +26,9 @@ export const lv = {
   // ---------------------------------------------------------------- input: pointer drag, double-click, keys, tooltips
   press: null as { src: Src; x: number; y: number; el: HTMLElement; ctrl: boolean } | null,
   ghost: null as HTMLDivElement | null,
+  /** a container opened while still searching: the focus waits on your side and moves to its first find once one is
+   *  revealed (the keyboard contract: focus lands somewhere sensible) */
+  focusThem: false,
 };
 // ---------------------------------------------------------------- render (only on change)
 function sigs() {
@@ -96,6 +99,13 @@ export function render() {
     refreshCaps(root);
   }
   if (focus) root.querySelector<HTMLElement>(`[data-src="${focus}"]`)?.focus({ preventScroll: true });
+  if (lv.focusThem) {
+    const first = root.querySelector<HTMLElement>(".lv-them [data-src]");
+    if (first) {
+      lv.focusThem = false;
+      first.focus({ preventScroll: true });
+    }
+  }
 }
 export function renderCard() {
   const root = L.root;

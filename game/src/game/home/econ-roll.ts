@@ -10,19 +10,25 @@ import * as THREE from "three";
 import { coinRoll, wheelRoll, restCoin, type FenceRig } from "./fence-roll";
 import { host, reduced } from "./econ-host";
 
-/** E, Esc, Enter or Space closes a result overlay (a roll, a lockbox). The press is spent here: Input.consume keeps
- *  the game from reading the same E as "close the slip" on its next step, so one press does one thing. Returns the
- *  remover */
+/** the result overlay on screen now, and how it closes (Esc and B: its back step, registered by home/econ-ui.ts) */
+export let overlayClose: (() => void) | null = null;
+/** E, Enter or Space closes a result overlay (a roll, a lockbox); Esc and B do through ui/backout.ts. The press is
+ *  spent here: Input.consume keeps the game from reading the same E as "close the slip" on its next step, so one
+ *  press does one thing. Returns the remover */
 export function closeKeys(close: () => void) {
   const key = (e: KeyboardEvent) => {
-    if (!["e", "escape", "enter", " "].includes(e.key.toLowerCase())) return;
+    if (!["e", "enter", " "].includes(e.key.toLowerCase())) return;
     e.stopPropagation();
     e.preventDefault();
     G.input.consume(e.code);
     close();
   };
   addEventListener("keydown", key, true);
-  return () => removeEventListener("keydown", key, true);
+  overlayClose = close;
+  return () => {
+    removeEventListener("keydown", key, true);
+    if (overlayClose === close) overlayClose = null;
+  };
 }
 function showRollOutcome(out: HTMLElement, fence: HTMLElement, won: boolean, label: string) {
   out.hidden = false;

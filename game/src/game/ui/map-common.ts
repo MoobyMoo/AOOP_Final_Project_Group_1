@@ -62,7 +62,7 @@ export function dangerSvg(m: MapImage, list: Mark[]) {
   return areas
     .map((k) => {
       const p = planePx(m, k.x, k.z);
-      return `<circle class="${k.kind}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${(k.r! * m.ppu).toFixed(1)}"/>`;
+      return `<circle class="${k.kind}${k.quiet ? " quiet" : ""}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${(k.r! * m.ppu).toFixed(1)}"/>`;
     })
     .join("");
 }
@@ -92,11 +92,11 @@ export function syncMarkEl(
   mount: (el: HTMLElement) => void,
 ): HTMLElement {
   let e = els.get(k.id);
-  const sig = k.kind + (k.kind === "pin" ? `${k.icon}${k.color}` : "");
+  const sig = k.kind + (k.kind === "pin" ? `${k.icon}${k.color}` : "") + (k.quiet ? "q" : "");
   if (!e || e.dataset.sig !== sig) {
     e?.remove();
     e = document.createElement("em");
-    e.className = "mk " + k.kind;
+    e.className = "mk " + k.kind + (k.quiet ? " quiet" : "");
     e.dataset.kind = k.kind;
     e.dataset.sig = sig;
     e.innerHTML = html;

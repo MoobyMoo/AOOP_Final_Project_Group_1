@@ -2,6 +2,7 @@
 // its weight, a one-line blurb, a white kind pill, then label-left value-right rows. A pinned card (clicked, or focused
 // with the pad or keys) adds its actions as buttons, each with its pad glyph while a pad is in use. A gun's card holds
 // its attachment slots (Duckov shows a gun's slots in its details); a lore note's card is the paper itself.
+import { jobLabel } from "./questbadge";
 import { G } from "../core/state";
 import { itemDef } from "../loot/items";
 import { equipDef, gearStats } from "../loot/equipment";
@@ -129,7 +130,9 @@ function needRows(inst: string): string[] {
     .filter((q) => q.source !== "line")
     .map((q) => {
       const have = Math.min(n.owned.total, q.need);
-      return row(q.source === "plan" ? "🔧 Plan" : "! Job", `${esc(q.label)} ${have}/${q.need}`, { cls: "" });
+      // a job names its giver ("Dial: Flare Parts, 1/2"), the same words as the cell's badge (ui/questbadge.ts)
+      const name = q.source === "quest" ? jobLabel(q.id, q.label) : q.label;
+      return row(q.source === "plan" ? "🔧 Plan" : "! Job", `${esc(name)}, ${have}/${q.need}`, { cls: "" });
     });
 }
 /** the buttons on a pinned card (and their pad glyphs) */

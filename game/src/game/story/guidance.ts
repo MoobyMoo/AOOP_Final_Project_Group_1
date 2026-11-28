@@ -316,7 +316,14 @@ function questCue(save: SaveV1, q: QuestDef, ctx: GuideCtx): Cued {
   }
   if (t.t === "extract" && home) {
     const to = t.dest ? (DEST_NAMES[t.dest] ?? "the island") : "the island";
-    return { ...base, purpose, action: `Ride the pod to ${to}`, key: "E", target: "station:pod", dest: t.dest };
+    return {
+      ...base,
+      purpose,
+      action: `Ride the Express to ${to}`,
+      key: "E",
+      target: "station:pod",
+      dest: t.dest,
+    };
   }
   if (t.t === "build") {
     const blocker = buildBlocker(ask(save, ctx, q.title, true), { id: t.facility, level: false }, purpose);

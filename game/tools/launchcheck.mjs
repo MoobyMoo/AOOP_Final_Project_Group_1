@@ -70,4 +70,4 @@ for (const [name, x, z] of STARTS) {
   errs.push(...e);
   await p.close();
 }
-await finishSuite("launchcheck", checks, errs, b);
+await finishSuite(checks, b, errs);

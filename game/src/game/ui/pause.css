@@ -64,7 +64,6 @@
 .pause6 .pmenu button.on {
   background: var(--v6-acc);
   color: #1b1a14;
-  cursor: default;
 }
 .pause6 .pmenu button.armed {
   background: #ff9d9b;

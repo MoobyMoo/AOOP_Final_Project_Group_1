@@ -50,6 +50,7 @@ import { guide, type Guidance, type GuideCtx } from "./guidance";
 import { portrait } from "./portrait";
 import { legacyCap } from "../ui/glyphs";
 import { localPlayer } from "../core/players";
+import { arrowAt, type ArrowTarget } from "./tutorial-arrow";
 
 // ---------------------------------------------------------------- the card (one action at a time; <kbd> keys)
 /** what Dial says on the radio when a raid step starts (the first raid only). Flavour in Barney's voice, never a second
@@ -66,7 +67,6 @@ let hint: HTMLDivElement | null = null,
   shownT = 0,
   idleT = 0,
   lastStep = "";
-let arrow: THREE.Group | null = null;
 const tutorialOn = () => qs(G.save).tutorial === "on";
 
 function hintEl(layer: Element) {
@@ -130,30 +130,6 @@ function updateHint(dt: number, busy: boolean, ctx: GuideCtx) {
 const progressed = () => {
   idleT = 0;
 };
-
-// ---------------------------------------------------------------- the arrow over the thing to use
-function arrowAt(target: { x: number; y: number; z: number } | null) {
-  if (!target) {
-    if (arrow) arrow.visible = false;
-    return;
-  }
-  if (!arrow) {
-    arrow = new THREE.Group();
-    arrow.name = "tut_arrow";
-    const m = new THREE.MeshBasicMaterial({ color: new THREE.Color("#ff8a2a").multiplyScalar(1.4), toneMapped: false });
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.6, 4), m);
-    cone.rotation.x = Math.PI;
-    arrow.add(cone);
-    const stem = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.5, 0.16), m);
-    stem.position.y = 0.5;
-    arrow.add(stem);
-    arrow.renderOrder = 10;
-  }
-  if (arrow.parent !== G.stage.scene) G.stage.scene.add(arrow);
-  arrow.visible = true;
-  arrow.position.set(target.x, target.y + 0.35 + Math.sin(G.time * 4) * 0.18, target.z);
-  arrow.rotation.y += 0.04;
-}
 
 // ---------------------------------------------------------------- paying a finished step and taking the next
 /** what Barney has to say next time you're in the vault (a finished step's thanks and the next one's pitch) */
@@ -271,10 +247,11 @@ export function tutorialHome(
   arrowAt(busy || !s ? null : arrowFor(guide(G.save, ctx).target, targets));
 }
 /** where the arrow hangs in the vault: over whatever the guidance points at (the pod, the window, the desk) */
-function arrowFor(target: string, t: VaultTargets) {
-  if (target === "station:pod") return t.pod.clone().setY(4.6);
-  if (target === "station:sell" && t.fence) return t.fence.clone().setY(2.6);
-  if (target === "station:desk") return t.desk.clone().setY(1.7);
+function arrowFor(target: string, t: VaultTargets): ArrowTarget | null {
+  const at = (v: THREE.Vector3, y: number, name: string) => ({ x: v.x, y, z: v.z, name });
+  if (target === "station:pod") return at(t.pod, 3.4, "Banana Express"); // in front of the glass at the 45° camera
+  if (target === "station:sell" && t.fence) return at(t.fence, 2.6, "The Fence's window");
+  if (target === "station:desk") return at(t.desk, 1.7, "Blueprint desk");
   return null;
 }
 export function tutorialLeaveVault() {
@@ -418,11 +395,11 @@ export function tutorialRaidStep(dt: number) {
     !now || busy
       ? null
       : now.id === "barney_crate" && tutCrate && !tutCrate.opened
-        ? { x: tutCrate.x, y: groundHeight(tutCrate.x, tutCrate.z) + 1.4, z: tutCrate.z }
+        ? { x: tutCrate.x, y: groundHeight(tutCrate.x, tutCrate.z) + 1.4, z: tutCrate.z, name: "Barney's crate" }
         : now.id === "barney_fight" && tutMonkey && !tutMonkey.down
-          ? { x: tutMonkey.p.x, y: tutMonkey.p.y + 2.3, z: tutMonkey.p.z }
+          ? { x: tutMonkey.p.x, y: tutMonkey.p.y + 2.3, z: tutMonkey.p.z, name: "The wild monkey" }
           : now.id === "barney_home" && mapSeen && hatch
-            ? { x: hatch.x, y: groundHeight(hatch.x, hatch.z) + 1.8, z: hatch.z }
+            ? { x: hatch.x, y: groundHeight(hatch.x, hatch.z) + 1.8, z: hatch.z, name: "The hatch" }
             : null;
   arrowAt(t);
 }

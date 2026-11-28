@@ -227,3 +227,82 @@ html.bv-pad .kbonly {
     animation: none;
   }
 }
+
+/* the way to the menu (ui/backout.ts menuChipHtml): Duckov's "Controls [O]" chip, the word then its key, on the dark
+   capsule any text over the world gets; it is a button too. The raid places it top right (hud6.css .h3-menu), the
+   vault at the end of its chips (vault6.css) */
+.menu-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 7px 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--v6-cap);
+  color: #f9f9fc;
+  font: 800 16px/1 var(--v6-font);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.menu-chip:hover,
+.menu-chip:focus-visible {
+  background: rgba(6, 12, 18, 0.82);
+}
+
+/* the way out of an open screen (ui/backout.ts syncBackChip): "Close" and Esc (B on a pad), top right where the Menu
+   chip sits, which steps aside while it shows. In a raid it keeps clear of the minimap, as the Menu chip does */
+.back-chip {
+  position: fixed;
+  top: calc(16px * var(--s, 1));
+  right: calc(16px * var(--s, 1));
+  z-index: 60;
+  display: none;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 7px 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(6, 12, 18, 0.82);
+  color: #f9f9fc;
+  font: 800 16px/1 var(--v6-font);
+  cursor: pointer;
+  transform: scale(var(--s, 1));
+  transform-origin: 100% 0;
+}
+.back-chip.raid {
+  top: calc(20px * var(--s, 1));
+  right: calc(226px * var(--s, 1));
+}
+.back-chip.on {
+  display: inline-flex;
+}
+body:has(.back-chip.on) .menu-chip {
+  visibility: hidden;
+}
+
+/* the keyboard contract (research/ux/KEYBOARD_CONTRACT.md rule 6): "Enter" beside the focused control of an open
+   screen, as Duckov prints its keys on its prompts (ui/menunav.ts places it; keyboard only, a pad shows A) */
+.enter-tip {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 61;
+  display: none;
+  place-items: center;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--v6-key);
+  color: var(--v6-ink);
+  font: 800 13px/1 var(--v6-font);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+.enter-tip.on {
+  display: inline-grid;
+}
+html.bv-pad .enter-tip {
+  display: none;
+}

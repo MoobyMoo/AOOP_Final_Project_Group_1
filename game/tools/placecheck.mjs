@@ -124,4 +124,4 @@ async function bodiesApart(p, scene, talks) {
   errs.push(...e);
   await p.close();
 }
-await finishSuite("placecheck", checks, errs, b);
+await finishSuite(checks, b, errs);

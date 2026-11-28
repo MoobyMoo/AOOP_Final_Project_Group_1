@@ -6,6 +6,7 @@ import { save } from "../core/save";
 import { sfx } from "../core/audio";
 import { sting } from "../core/music";
 import { iconHtml, itemCellHtml } from "../ui/itemicon";
+import { questBadgeHtml } from "../ui/questbadge";
 import { itemDef } from "../loot/items";
 import { itemType } from "../loot/instances";
 import { TIERS, TIER_KEYS, tierQuality } from "../loot/tiers";
@@ -30,7 +31,9 @@ export function fenceCell(inst: string) {
     moved = p !== d.value,
     n = quantity(inst);
   const title = `${esc(d.name)}${n > 1 ? ` ×${n}` : ""}${moved ? ` (base ${d.value})` : ""}`;
-  return itemCellHtml(inst, { corner: String(p), count: n, cls: moved ? (p > d.value ? "mup" : "mdown") : "", title });
+  const badge = questBadgeHtml(inst, []); // a job still wants it: the "!" says so before you sell
+  const cls = moved ? (p > d.value ? "mup" : "mdown") : "";
+  return itemCellHtml(inst, { corner: String(p), count: n, cls, title, badge });
 }
 function oddsTableHtml(type: string) {
   const box = lockboxOf(type);

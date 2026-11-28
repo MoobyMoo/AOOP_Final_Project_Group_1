@@ -10,7 +10,7 @@
 //   unlock   E at the pod: the plantation card is open now; pick it, Launch: the fare is paid once, you land inland
 // node tools/questtest.mjs [--shots DIR] [--headed]   BASE=http://127.0.0.1:5358 (never 5318 or 5340). Exit 1 on failure.
 import { chromium } from "playwright-core";
-import { enterFreshVault } from "./test-helpers.mjs";
+import { enterFreshVault, escUntilGone } from "./test-helpers.mjs";
 const BASE = process.env.BASE ?? "http://127.0.0.1:5358";
 if (["5318", "5340"].includes(new URL(BASE).port)) throw new Error("that port belongs to another server");
 const SHOTS = process.argv.includes("--shots") ? process.argv[process.argv.indexOf("--shots") + 1] : null;
@@ -67,6 +67,7 @@ await p.waitForTimeout(600);
 // ---- talk to Sal and take his first job
 const sal = await G(() => window.__g.home.stations().find((s) => s.id === "sal"));
 log(!!sal && sal.x > 9, "Sal is at his desk in his alcove east of the round door", JSON.stringify(sal));
+const closeTalk = () => escUntilGone(p);
 await standBy(sal.x, sal.z + 1.2);
 log(
   await until(() => /Smuggler Sal/.test(document.getElementById("hp")?.textContent ?? ""), null, 2000),
@@ -86,7 +87,7 @@ await p.waitForTimeout(300);
   log(q.active.includes("sal_roadmap") && q.tracked === "sal_roadmap", "taking the job makes it active and tracked");
 }
 await shot("q02-sal-accepted");
-await p.keyboard.press("Escape");
+await closeTalk();
 await p.waitForTimeout(300);
 log(
   await until(
@@ -239,7 +240,7 @@ await shot("q07-sal-ready");
   log(stored.done.includes("sal_roadmap") && stored.ledger.length === 1, "the payout is saved");
   await shot("q08-sal-done");
 }
-await p.keyboard.press("Escape");
+await closeTalk();
 await p.waitForTimeout(300);
 
 // ---- the pod: the plantation road is open; deploy there
