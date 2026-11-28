@@ -86,4 +86,42 @@ async function bodiesApart(p, scene, talks) {
   await bodiesApart(p, "raid", []);
   await p.close();
 }
+// 4. no silent loss: a save from before with a palm on Barney's armchair spot. The palm goes to storage, a notice says
+//    so once on arrival, and the Notes log keeps it
+{
+  const items = [...FULL_VAULT.base.items, { uid: 99, def: "plant", x: -14, z: -11, r: 0 }];
+  const { p, errs: e } = await openOnSave(b, BASE, { ...FULL_VAULT, base: { ...FULL_VAULT.base, items, next: 100 } });
+  await vaultReady(p);
+  const notice = await p
+    .waitForFunction(() => document.querySelector("#ui > .panel.moved")?.textContent ?? "", null, { timeout: 20000 })
+    .then((h) => h.jsonValue())
+    .catch(() => "");
+  const r = await runTask(() =>
+    /Barney needed his spot back\. Your Potted Palm is in storage\./.test(notice)
+      ? pass()
+      : `notice: ${JSON.stringify(notice.slice(0, 160))}`,
+  );
+  checks.log(r.ok, "moved build: the vault says so on arrival", r.note);
+  const saved = await p.evaluate(() => ({
+    palms: window.__G.save.base.items.filter((i) => i.def === "plant" && i.x === -14 && i.z === -11).length,
+    token: window.__G.save.base.tokens.plant ?? 0,
+    seen: (window.__G.save.base.moved ?? []).every((m) => m.seen),
+  }));
+  checks.log(!saved.palms && saved.token >= 1 && saved.seen, "moved build: in storage, told", JSON.stringify(saved));
+  await p.keyboard.press("Escape");
+  await p.waitForTimeout(400);
+  await p.evaluate(() => window.__g.placement().then((m) => m.openNotes()));
+  const log = await p
+    .waitForFunction(() => document.querySelector(".panel.qlog .jlog6")?.textContent ?? "", null, { timeout: 5000 })
+    .then((h) => h.jsonValue())
+    .catch(() => "");
+  checks.log(/Moved to storage/.test(log) && /Potted Palm/.test(log), "moved build: listed in the Notes log");
+  // told once: reload on the same save, and no notice comes back
+  await p.reload();
+  await vaultReady(p);
+  await p.waitForTimeout(2500);
+  checks.log(await p.evaluate(() => !document.querySelector("#ui > .panel.moved")), "moved build: told only once");
+  errs.push(...e);
+  await p.close();
+}
 await finishSuite("placecheck", checks, errs, b);

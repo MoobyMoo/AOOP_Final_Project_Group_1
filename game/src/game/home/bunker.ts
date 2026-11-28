@@ -31,7 +31,16 @@ import { closeBuild, buildOpen, stepBuild, confirmAt, buildState } from "./baseb
 import { choose, startMove, packSelected } from "./build-hud";
 import { type DeployRequest } from "../core/deployment";
 import { arrivalPending, markArrived, unlocked } from "../core/quests";
-import { initVault, stepNpcs, openNpc, openQuestLog, setExtras, runStoryQueue, checkWagerWin } from "../story/vault";
+import {
+  initVault,
+  stepNpcs,
+  openNpc,
+  openQuestLog,
+  setExtras,
+  runStoryQueue,
+  checkWagerWin,
+  queueStory,
+} from "../story/vault";
 import { playArrival, stepArrival, finishArrival, arrivalPlaying } from "../story/vault-arrival";
 import { clearBarks } from "../story/vault-barks";
 import { trackerHtml } from "../story/dialogue";
@@ -58,6 +67,7 @@ import { VAULT_FILL, VAULT_SUN, atFac, buildRoom, facObj, sync } from "./vault-r
 import { salShopHtml, stepSupplies } from "./station-shop";
 import { collide, talkStance } from "./vault-walk";
 import { podReset } from "./pod-send";
+import { takeStorageNotice } from "./storage-notice";
 bunkerScene.background = new THREE.Color("#1d1a17");
 
 export function enterBunker(deploy: (req: DeployRequest) => void, mirror: () => void, summary?: string) {
@@ -121,6 +131,12 @@ export function enterBunker(deploy: (req: DeployRequest) => void, mirror: () => 
   sync();
   drawHud();
   checkWagerWin(); // a won wager counts for Sal's "A Hedge Is Not a Betrayal" (story/vault.ts)
+  // builds this load put back in storage (home/storage-notice.ts): told once, when nothing else is showing
+  const moved = takeStorageNotice(G.save);
+  if (moved) {
+    save(G.save);
+    queueStory(() => showPanel(moved, "moved"));
+  }
   if (summary) showPanel(summary, "result v6");
 }
 export function leaveBunker() {
