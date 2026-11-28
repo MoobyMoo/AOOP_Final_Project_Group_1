@@ -22,6 +22,7 @@ import { faunaStats, faunaList } from "../ai/fauna";
 import { groundHeight } from "../world/terrain-height";
 import { CONTAINER_SOCKETS } from "../world/map/grove";
 import { homeApi } from "../home/bunker";
+import { vs } from "../story/vault-cast";
 import { dropItem } from "../loot/loot-search";
 import { placeItem } from "../loot/crates";
 import { levelHooks } from "../dev/levelhooks";
@@ -44,6 +45,8 @@ export function installGameHandle() {
     los,
     collide,
     home: homeApi,
+    /** each vault NPC's walk blend, 0 = standing (tools/talkpose.mjs) */
+    npcMoves: () => vs.placed.map((n) => (n.rig as unknown as { gait?: { wMove: number } }).gait?.wMove ?? 0),
     info: () => ({ calls: G.stage.renderer.info.render.calls, tris: G.stage.renderer.info.render.triangles }),
     // map v3 checks: lint report, world build stats, objects in the current frame (G1-21), teleport, gates
     level: levelHooks,

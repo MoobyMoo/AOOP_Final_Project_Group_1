@@ -142,6 +142,8 @@ export { damageNumber } from "../combat/feedback";
 export { ITEMS } from "../loot/items";
 export { shortName } from "../loot/shortnames";
 export { HEALS } from "../combat/weapons";
+/** the Keeper's dialogue without walking to her (tools/esctest.mjs, tools/talkpose.mjs) */
+export { openKeeper as keeper } from "../story/keeper";
 // ---- the pad's reach (tools/padtest.mjs, UI v6 phase 3: "nothing is reachable only by mouse"): from the first
 // control, every one the d-pad can step to, the ones it never reaches, and anything clickable it can't focus at all
 import { focusables } from "./menunav";

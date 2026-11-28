@@ -56,3 +56,51 @@ export async function enterFreshVault(p, base, url = `${base}/game.html?dev&notu
   await p.goto(url);
   await p.waitForFunction(() => window.__G?.scene === "bunker" && window.__g?.home, null, { timeout: 120000 });
 }
+
+/** a W3C standard-mapping Xbox pad in place of navigator.getGamepads, for p.addInitScript (the suite moves its
+ *  buttons through window.__pad) */
+export const PAD_SHIM = () => {
+  const button = () => ({ pressed: false, touched: false, value: 0 });
+  window.__pad = {
+    id: "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)",
+    index: 0,
+    connected: true,
+    mapping: "standard",
+    axes: [0, 0, 0, 0],
+    buttons: Array.from({ length: 17 }, button),
+    timestamp: 0,
+  };
+  navigator.getGamepads = () => [window.__pad, null, null, null];
+};
+/** press and release one pad button (standard mapping index) on a page with PAD_SHIM */
+export async function padTap(p, i, ms = 150) {
+  const set = (v) =>
+    p.evaluate(
+      ([i, v]) => {
+        const q = window.__pad.buttons[i];
+        q.value = v;
+        q.pressed = v > 0.5;
+        window.__pad.timestamp++;
+      },
+      [i, v],
+    );
+  await set(1);
+  await p.waitForTimeout(ms);
+  await set(0);
+  await p.waitForTimeout(80);
+}
+/** poll fn in the page until it returns something truthy, or ms run out */
+export async function pollPage(p, fn, arg, ms = 3000) {
+  const t = Date.now();
+  while (Date.now() - t < ms) {
+    if (await p.evaluate(fn, arg)) return true;
+    await p.waitForTimeout(40);
+  }
+  return false;
+}
+/** the built game's Chromium (GPU on, as every browser suite runs it) */
+export const launchGame = (chromium) =>
+  chromium.launch({
+    executablePath: "/usr/bin/chromium",
+    args: ["--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist"],
+  });
