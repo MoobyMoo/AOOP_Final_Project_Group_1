@@ -1098,10 +1098,7 @@ async function vaultWalk(p, x, z, label, max = 12000) {
   await tap(p, 0);
   await p.waitForTimeout(150);
   await tap(p, 0);
-  log(
-    await until(p, () => window.__G.scene === "bunker", null, 20000),
-    "Leave the raid with A, A: home to the vault",
-  );
+  log(await until(p, () => window.__G.scene === "bunker", null, 20000), "Leave the raid with A, A: home to the vault");
   log(!errs.length, "no console errors (pad-only raid)", errs.join(" | "));
   await p.close();
 }
