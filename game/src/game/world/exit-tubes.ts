@@ -74,9 +74,10 @@ export function stepTube(tube: Tube, t: number) {
   pos.needsUpdate = true;
 }
 /** an open exit's light column (Moo, 2026-11-29: "i still dont see actual extraction points"; Duckov marks its exits
- *  with a column you see from far off): tall enough to rise into the 45° frame long before the exit itself does, fading
- *  out at the top, drawn additively so it never hides what stands behind it. Looks only */
-const BEAM = { height: 26, rTop: 0.45, rBottom: 1.1, opacity: 0.32 };
+ *  with a column of light): a short pillar on the site, fading out at the top, drawn additively so it never hides what
+ *  stands behind it. Short on purpose: at the 45° camera a tall one south of the hero leans up the screen across them,
+ *  and its top glints through the dissolved canopy; exits out of frame are the HUD pill's arrow's job. Looks only */
+const BEAM = { height: 7, rTop: 0.6, rBottom: 1.1, opacity: 0.42 };
 export function buildBeacon(x: number, y: number, z: number, color: string): THREE.Mesh {
   const g = new THREE.CylinderGeometry(BEAM.rTop, BEAM.rBottom, BEAM.height, 16, 6, true);
   const pos = g.getAttribute("position");
@@ -95,7 +96,6 @@ export function buildBeacon(x: number, y: number, z: number, color: string): THR
       opacity: BEAM.opacity,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
     }),
   );
   m.position.set(x, y + BEAM.height / 2, z);
