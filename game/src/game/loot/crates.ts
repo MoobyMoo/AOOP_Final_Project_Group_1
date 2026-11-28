@@ -72,7 +72,7 @@ export function setupCrates() {
     b: ReturnType<typeof crateKit>,
     s: { x: number; z: number; y?: number; in?: string; yaw?: number },
   ) => {
-    const obj = mergePieces(b.pieces);
+    const obj = mergePieces(b.pieces, true, true);
     obj.add(b.parts.root);
     obj.userData.lid = b.parts.lid;
     const host = s.in ? PLACED.find((p) => p.id === s.in) : undefined;
@@ -137,7 +137,7 @@ export function setupCrates() {
   // your satchel from the last bonk-out: recoverable once (Duckov corpse rule, CODE_FINDINGS 4.2)
   const sat = G.save.satchel;
   if (sat) {
-    const obj = mergePieces(satchelKit().pieces);
+    const obj = mergePieces(satchelKit().pieces, true, true);
     obj.position.set(sat.x, groundHeight(sat.x, sat.z), sat.z);
     G.stage.scene.add(obj);
     const c: Crate = {

@@ -93,7 +93,7 @@ export const RAW = new Map<string, THREE.Object3D>();
 let ITEM_MAT: THREE.MeshStandardMaterial | null = null;
 function itemMaterial() {
   if (ITEM_MAT) return ITEM_MAT;
-  const m = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 }), { rim: 0.55 });
+  const m = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 }), { rim: 0.55, grade: "pop" });
   const base = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     base.call(m, sh, r);

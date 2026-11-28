@@ -43,16 +43,19 @@ function vaultMat(id: string): THREE.Material {
     m = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.12 }), {
       rim: 0.4,
       cookie: false,
+      grade: "none",
     });
   else if (id === "floor")
     m = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0 }), {
       rim: 0,
       cookie: false,
+      grade: "none",
     });
   else
     m = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 }), {
       rim: 0.3,
       cookie: false,
+      grade: "none",
     });
   m.name = id;
   MATS.set(id, m);

@@ -91,7 +91,7 @@ export function fromGlb(id: FaunaId): Model | null {
     m.frustumCulled = true;
     for (const mt of Array.isArray(m.material) ? m.material : [m.material])
       if (!PATCHED.has(mt)) {
-        patch(mt, { rim: 0.55 });
+        patch(mt, { rim: 0.55, grade: "pop" });
         PATCHED.add(mt);
       }
   });

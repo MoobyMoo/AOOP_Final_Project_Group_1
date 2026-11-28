@@ -33,6 +33,23 @@ const QS = new URLSearchParams(location.search);
 export const CLOUD = Number(QS.get("cloud") ?? 0.33);
 /** where the cloud mask starts on the fbm (lower = more of the ground under cloud): ?cloudlo= */
 const CLOUD_LO = Number(QS.get("cloudlo") ?? 0.46);
+/** Look v2 (Moo, 2026-11-28: "maybe our game is too vibrant"; FINDINGS rows 58 and 79): a saturation and value scale
+ *  on the albedo, one set per class of material. "world" is the scenery (kit props, foliage, walls, the backdrop, the
+ *  sea), "pop" is what must read first (characters, fauna, loot, guns, loot containers). The ground has its own pair
+ *  (world/terrain-shader.ts GROUND_LOOK). x = saturation, y = value, z = self-fill: a share of the albedo added as
+ *  light, so a character's camera side (the sun sits behind the scene) holds its colour while the world's shade goes
+ *  deep. ?wsat ?wval ?psat ?pval ?pfill override them. */
+const gradeOf = (k: string, sat: number, val: number, fill: number) =>
+  new THREE.Vector3(
+    Number(QS.get(k + "sat") ?? sat),
+    Number(QS.get(k + "val") ?? val),
+    Number(QS.get(k + "fill") ?? fill),
+  );
+export const GRADE = {
+  world: { value: gradeOf("w", 1, 1, 0) },
+  pop: { value: gradeOf("p", 1, 1, 0) },
+};
+export type GradeClass = keyof typeof GRADE | "none";
 export const U = {
   uTime: { value: 0 },
   uCloud: { value: CLOUD },
@@ -49,13 +66,18 @@ float lt_noise(vec2 p) { vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 
 float lt_fbm(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { v += a * lt_noise(p); p *= 2.03; a *= 0.5; } return v; }
 `;
 
-type PatchOpts = { rim?: number; cookie?: boolean; grass?: boolean; water?: boolean };
+const GRADE_GLSL = /* glsl */ `#include <color_fragment>
+  { float gradeL = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+    diffuseColor.rgb = max(mix(vec3(gradeL), diffuseColor.rgb, uGrade.x), 0.0) * uGrade.y; }`;
+type PatchOpts = { rim?: number; cookie?: boolean; grass?: boolean; water?: boolean; grade?: GradeClass };
 /** add rim light, canopy cookie, and optional grass wind / water sparkle to a standard material */
 export function patch<T extends THREE.Material>(mat: T, o: PatchOpts = {}): T {
   const rim = (o.rim ?? 0.5) * (TOON ? 0.45 : 1),
-    cookie = o.cookie ?? true;
+    cookie = o.cookie ?? true,
+    grade = o.grade ?? "world";
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U, { uRim: { value: rim }, uCookieOn: { value: cookie ? 1 : 0 } });
+    if (grade !== "none") sh.uniforms.uGrade = GRADE[grade];
     sh.vertexShader = sh.vertexShader
       .replace(
         "#include <common>",
@@ -85,8 +107,9 @@ export function patch<T extends THREE.Material>(mat: T, o: PatchOpts = {}): T {
     sh.fragmentShader = sh.fragmentShader
       .replace(
         "#include <common>",
-        `#include <common>\nvarying vec3 vWPos;\nuniform float uTime;\nuniform vec3 uRimDir;\nuniform vec3 uRimColor;\nuniform float uRim;\nuniform float uCookieOn;\nuniform float uCloud;\nuniform float uCloudLo;\n${NOISE}`,
+        `#include <common>\nvarying vec3 vWPos;\nuniform float uTime;\nuniform vec3 uRimDir;\nuniform vec3 uRimColor;\nuniform float uRim;\nuniform float uCookieOn;\nuniform float uCloud;\nuniform float uCloudLo;\nuniform vec3 uGrade;\n${NOISE}`,
       )
+      .replace("#include <color_fragment>", grade === "none" ? "#include <color_fragment>" : GRADE_GLSL)
       .replace(
         "#include <opaque_fragment>",
         `
@@ -96,6 +119,7 @@ export function patch<T extends THREE.Material>(mat: T, o: PatchOpts = {}): T {
     vec3 vdir = normalize(vViewPosition);
     float rimF = pow(1.0 - clamp(dot(normal, vdir), 0.0, 1.0), 3.0) * clamp(dot(normal, uRimDir) * 0.8 + 0.2, 0.0, 1.0);
     outgoingLight += uRimColor * rimF * uRim * ck;
+    ${grade === "none" ? "" : "outgoingLight += diffuseColor.rgb * uGrade.z;"}
     ${
       o.water
         ? `float sp = lt_noise(vWPos.xz * 9.0 + vec2(uTime * 0.9, -uTime * 0.6)) * lt_noise(vWPos.xz * 13.0 - vec2(uTime * 0.7, uTime * 0.5));
@@ -105,7 +129,7 @@ export function patch<T extends THREE.Material>(mat: T, o: PatchOpts = {}): T {
 #include <opaque_fragment>`,
       );
   };
-  mat.customProgramCacheKey = () => `lt${rim}${cookie}${o.grass ? "g" : ""}${o.water ? "w" : ""}`;
+  mat.customProgramCacheKey = () => `lt${rim}${cookie}${o.grass ? "g" : ""}${o.water ? "w" : ""}${grade}`;
   return mat;
 }
 

@@ -15,6 +15,7 @@ import {
   ToneMappingEffect,
   ToneMappingMode,
 } from "postprocessing";
+import { N8AOPostPass } from "n8ao";
 import { U } from "./shading";
 import { gpu, PERF_ON } from "../core/perf";
 import { preCull, postCull } from "./cull";
@@ -48,6 +49,20 @@ function toneMap() {
   const m = QS.get("tm") ?? "neutral";
   if (m === "none") return [];
   return [new ToneMappingEffect({ mode: m === "agx" ? ToneMappingMode.AGX : ToneMappingMode.NEUTRAL })];
+}
+/** look v2 prototype (?ao=1): screen-space ambient occlusion between the scene and the effect pass. ?aoi= intensity,
+ *  ?aor= radius (u), ?aof= falloff, ?aoh=0 full resolution, ?aoq= quality mode, ?aot=1 transparency-aware */
+function aoPass(scene: THREE.Scene, camera: THREE.Camera) {
+  const ao = new N8AOPostPass(scene, camera, innerWidth, innerHeight);
+  const c = ao.configuration;
+  c.aoRadius = Number(QS.get("aor") ?? 1.2);
+  c.distanceFalloff = Number(QS.get("aof") ?? 1);
+  c.intensity = Number(QS.get("aoi") ?? 2.5);
+  c.halfRes = QS.get("aoh") !== "0";
+  c.transparencyAware = QS.get("aot") === "1";
+  c.color = new THREE.Color("#" + (QS.get("aoc") ?? "000000"));
+  ao.setQualityMode(QS.get("aoq") ?? "Medium");
+  return ao;
 }
 /** the single post pass: bloom (graphics setting), the tone map, the vignette and SMAA (graphics setting) */
 function effectPass(camera: THREE.Camera, g: GfxSettings) {
@@ -145,6 +160,7 @@ export class Stage {
   /** dynamic resolution (render/dynres.ts). High starts at 1.5 of 2 on a HiDPI screen, as it always did */
   dyn = new DynRes(gfx.dprCap >= 2 && devicePixelRatio >= 2 && DPR_OVERRIDE === null ? 0.75 : 1);
   private shake = new THREE.Vector3();
+  private ao: N8AOPostPass | null = null;
   private fxPass: EffectPass;
   private fxKey = "";
   /** the fixed box (High), and the box this frame */
@@ -178,7 +194,9 @@ export class Stage {
     const el = Number(QS.get("sunel") ?? 42);
     this.sunDir = new THREE.Vector3().setFromSphericalCoords(1, deg(90 - el), deg(Number(QS.get("sunaz") ?? 160)));
     this.setupSunShadow(el);
-    this.hemi = new THREE.HemisphereLight("#a9c4ff", "#4a3e2e", Number(QS.get("fill") ?? 0.9));
+    const sky = "#" + (QS.get("sky") ?? "a9c4ff");
+    const gnd = "#" + (QS.get("gnd") ?? "4a3e2e");
+    this.hemi = new THREE.HemisphereLight(sky, gnd, Number(QS.get("fill") ?? 0.9));
     // warm bounce from the camera side: the sun sits behind the scene (long shadows toward the camera), so every
     // camera-facing wall was lit by the hemisphere alone (~0.3 sRGB; flagged by the structures and house kits).
     // No shadows; Duckov-style soft "plastic" fill rather than a second sun.
@@ -190,6 +208,7 @@ export class Stage {
     this.renderPass = new RenderPass(s, this.camera);
     this.composer.addPass(this.renderPass);
     if (PERF_ON) timeShadowPass(r);
+    if (QS.has("ao")) this.composer.addPass((this.ao = aoPass(s, this.camera)));
     this.fxPass = this.newEffectPass();
     this.composer.addPass(this.fxPass);
     addEventListener("resize", () => this.resize());
@@ -245,6 +264,7 @@ export class Stage {
     if (fog && !s.fog && this.scene.fog) s.fog = (this.scene.fog as THREE.Fog).clone();
     this.scene = s;
     this.renderPass.mainScene = s;
+    if (this.ao) this.ao.scene = s;
   }
   resize() {
     this.renderer.setPixelRatio(this.pixelRatio());

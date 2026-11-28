@@ -267,7 +267,7 @@ function tile(x0: number, z0: number, mat: THREE.Material) {
   return m;
 }
 export function buildTerrain(scene: THREE.Scene) {
-  const mat = groundShader(patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), { rim: 0 }));
+  const mat = groundShader(patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), { rim: 0, grade: "none" }));
   const tiles: THREE.Mesh[] = [];
   // the surface, run out two tiles west and one south of the old -128..128 x -144..144 block (the hills and the sea
   // floor past the playable edge)
