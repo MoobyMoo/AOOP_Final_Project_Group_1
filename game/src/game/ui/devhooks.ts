@@ -197,3 +197,10 @@ export function useUp(type: string) {
 export function deploy() {
   vault.act("deploy");
 }
+import { hurtPlayer } from "../actors/player-hit";
+/** a real bonk-out (captures of the death rule): one blow far past your health from a step away */
+export function bonk() {
+  const me = localPlayer();
+  me.iframes = 0;
+  return hurtPlayer(me, me.pp.clone().setX(me.pp.x + 1), "dev", 99999);
+}
