@@ -46,7 +46,6 @@ import { isGridSrc } from "./loot-move";
 import { unbindQuick } from "./loot-actions";
 import { clickPlace, layerKey, layerPad, lootDebug, openMenuAt, runMenu, showTip, toggleLock } from "./loot-input";
 export { lootDebug };
-import { itemDef as defOf } from "../loot/items";
 
 export type { LootTarget } from "./loot-state";
 export { lootHooks } from "./loot-state";
@@ -346,10 +345,9 @@ function onUp(e: PointerEvent) {
     ghostEnd();
     const dst = k ? parseDst(k) : null,
       ctrl = p.ctrl || e.ctrlKey;
-    // Ctrl onto an empty cell asks how many (Duckov SplitDialogue); rounds still split in half into their reserve
-    if (ctrl && dst && isGridSrc(p.src) && isGridSrc(dst) && !itemAt(dst) && canDrop(p.src, k!)) {
-      if (defOf(itemAt(p.src) ?? "").kind !== "ammo") return openSplit(p.src, dst);
-    }
+    // Ctrl onto an empty cell asks how many (Duckov SplitDialogue)
+    if (ctrl && dst && isGridSrc(p.src) && isGridSrc(dst) && !itemAt(dst) && canDrop(p.src, k!))
+      return openSplit(p.src, dst);
     if (ctrl && dst && isGridSrc(dst) && itemAt(dst)) return void say("Split onto an empty cell", true);
     if (k && canDrop(p.src, k)) drop(p.src, dst!, ctrl);
     else if (k !== (p.el.dataset.src ?? null)) sfx("nope", 0.5);

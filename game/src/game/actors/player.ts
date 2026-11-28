@@ -1,5 +1,6 @@
 // Player controller on Duckov's body mechanisms (combat/weapons.ts header): HP + armor, stamina (sprint, dodge,
 // melee, pain), weight states, timed healing, aim-down-sights. Implements the roll contract and the one cancel rule.
+import { syncReserve } from "../loot/rounds";
 import { slowAt } from "../world/hazards";
 import * as THREE from "three";
 import { G, V, flat, angDiff, activeCaliber, type Enemy } from "../core/state";
@@ -93,6 +94,7 @@ function nearestToRay(hero: Player, maxD: number, maxAng: number, from = hero.pp
   return best;
 }
 export function updatePlayer(hero: Player, dt: number) {
+  syncReserve(hero); // the pack's rounds of each caliber (loot/rounds.ts): the HUD, the trigger and the bot read it
   const i = hero.intent,
     st = G.stage,
     S = PLAYER.stamina;

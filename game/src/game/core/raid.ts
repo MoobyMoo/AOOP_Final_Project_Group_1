@@ -17,6 +17,10 @@ import { buildWorld } from "../world/world";
 import { mulberry32 } from "../loot/tables";
 import { itemDef } from "../loot/items";
 import { countItems, takeUnits, insertStack } from "../loot/stacks";
+import { CALIBERS, DEPLOY_AMMO_STACKS, noRounds, type Caliber } from "../combat/calibers";
+import { gunOf } from "../combat/guns";
+import { syncReserve } from "../loot/rounds";
+import type { SaveV1 } from "../contracts";
 import { startInteractions, updateInteractions, setOnExtract } from "../world/interact";
 import { createRig } from "../actors/rig";
 import { createKingpin } from "../combat/kingpin";
@@ -160,8 +164,8 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   me.useItem = null;
   me.iframes = 0;
   // both guns load from their caliber's loose rounds; the gun in hand gets its model, mag size and attachments
-  me.reserve = { ...G.save.ammo };
-  loadForRaid(me);
+  me.reserve = noRounds(); // the pack's rounds (loot/rounds.ts), counted once the pack is set below
+  me.loaded = [0, 0];
   mountActiveGun(me);
   me.pullAt = -Infinity; // no trigger pull carries over from the last raid's clock (combat/trigger.ts)
   me.fireCd = 0;
@@ -192,12 +196,16 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
       }
     }
   }
+  packGunRounds(me, outbound);
   const raidId = randomId();
   G.save = beginRaid(outbound, raidId, me.pack, me.gear, {
     sessionId: raidId,
     profileId: me.profileId,
     participationId: raidId,
   });
+  loadForRaid(me); // the guns load from the pack once the raid owns it: those rounds are recorded as consumed
+  mountActiveGun(me);
+  syncReserve(me);
   me.discovered = new Set();
   me.area = "";
   me.lockTarget = null;
@@ -290,6 +298,29 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   if (NAV_PROF) navProfReset();
   checkpointInventory(true);
   net?.started();
+}
+/** rounds for your guns come along from the stash (calibers.ts DEPLOY_AMMO_STACKS) while the home pack holds fewer
+ *  and has room */
+function packGunRounds(hero: Player, outbound: SaveV1) {
+  const cals = new Set(outbound.guns.map((gs) => gunOf(gs?.inst)?.caliber).filter((c): c is Caliber => !!c));
+  for (const cal of cals) {
+    const want = DEPLOY_AMMO_STACKS * CALIBERS[cal].maxStack;
+    let need = want - countItems(hero.pack, cal);
+    while (need > 0 && countItems(outbound.reserved, cal) > 0) {
+      const k = Math.min(need, countItems(outbound.reserved, cal), CALIBERS[cal].maxStack);
+      const piece = takeUnits(outbound.reserved, cal, k);
+      let stuck = false;
+      for (const inst of piece) {
+        const rest = insertStack(hero.pack, inst, hero.packSlots);
+        if (rest) {
+          insertStack(outbound.reserved, rest); // no room: it stays home
+          stuck = true;
+        }
+      }
+      if (stuck) break;
+      need -= k;
+    }
+  }
 }
 /** One participant leaves the raid (extracted or bonked): their pack and gear settle into their profile's save, they
  *  stop playing, and their result comes back. Co-op prep: one player finishing does not end the raid for the others;

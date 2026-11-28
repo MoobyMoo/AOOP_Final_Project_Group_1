@@ -121,6 +121,7 @@ export function enterBunker(deploy: (req: DeployRequest) => void, mirror: () => 
   me.gear = { ...G.save.gear };
   me.rig.setGear?.(G.save.gear);
   me.pack = [];
+  me.loaded = [0, 0]; // guns come home unloaded: their rounds are stash stacks now (loot/rounds-home.ts)
   bunkerScene.add(me.rig.root);
   me.rig.root.visible = true;
   me.gun.root.visible = false; // holstered at home (the raid shows it each frame)

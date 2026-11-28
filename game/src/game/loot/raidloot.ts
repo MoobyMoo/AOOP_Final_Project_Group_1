@@ -129,6 +129,8 @@ export function setBotPlanNeeds(hero: Player, needs: Readonly<Record<string, num
 import { bindLootApi } from "./lootables";
 import type { Player } from "../core/state";
 import { localPlayer } from "../core/players";
+import { ammoHooks } from "../core/state";
+import { roundsHooks, setPackRounds } from "./rounds";
 import { lootRun } from "./raidloot-state";
 import { addMark, placeItem } from "./crates";
 import { beginSearch, dropItem, endSearch, fits, giveItem, nearestCrate, sessionOf, transferItem } from "./loot-search";
@@ -136,6 +138,8 @@ import { beginSearch, dropItem, endSearch, fits, giveItem, nearestCrate, session
 /** Hand the loot screen its raid-side calls (searching, giving, moving items). Called once by main.ts at boot, in its
  *  fixed order (it used to run when this module loaded) */
 export function initRaidLoot() {
+  roundsHooks.spill = (hero, inst) => dropItem(hero, inst, hero.pp.clone().setY(hero.pp.y + 1), hero.aimYaw);
+  ammoHooks.set = setPackRounds;
   // the loot screen is this machine's: it acts for the local player
   bindLootApi({
     session: (c) => sessionOf(localPlayer(), c),

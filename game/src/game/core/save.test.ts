@@ -47,6 +47,7 @@ const storage = {
 };
 Object.defineProperty(globalThis, "localStorage", { configurable: true, value: storage });
 
+const bananas = (items: string[]) => items.filter((i) => itemType(i) === "banana");
 {
   const legacyStacks = migrate({
     reserved: Array.from({ length: 17 }, () => "banana"),
@@ -55,11 +56,12 @@ Object.defineProperty(globalThis, "localStorage", { configurable: true, value: s
   save(legacyStacks);
   const merged = load();
   assert(
-    countItems(merged.reserved, "banana") === 17 && merged.reserved.length === 4,
+    // (a new save's starting rounds are a stash stack too now: loot/rounds-home.ts)
+    countItems(merged.reserved, "banana") === 17 && bananas(merged.reserved).length === 4,
     "legacy singles merge without changing quantities",
   );
   assert(
-    merged.reserved.every((inst) => quantity(inst) <= 5),
+    bananas(merged.reserved).every((inst) => quantity(inst) <= 5),
     "legacy migration respects stack limits",
   );
   const units = unitKeys(merged.reserved).sort().join();

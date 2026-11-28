@@ -29,7 +29,7 @@ const near = (a: number, b: number, e = 1e-6) => Math.abs(a - b) < e;
 // ---- defaults
 const ids = ACTIONS.map((a) => a.id);
 ok(new Set(ids).size === ids.length, "action ids are unique");
-// Tab is the pack everywhere, as in Duckov (Moo, 2026-11-28); the vault's job log took J, which Shoot uses only in a raid
+// Tab is the pack everywhere, as in Duckov (Moo, 2026-11-28); the vault's job log took J (Shoot's J is a raid key)
 ok(binding("pack").key === "Tab" && actionDef("pack")?.ctx === "any", "Tab opens the pack in a raid and in the vault");
 ok(actionsOf("Tab").length === 1, "Tab triggers one action");
 ok(bindsTo("KeyJ", "jobs") && actionDef("jobs")?.ctx === "vault", "J opens the job log in the vault");

@@ -7,7 +7,6 @@
 import { G } from "../core/state";
 import { sfx } from "../core/audio";
 import { save } from "../core/save";
-import { itemDef } from "../loot/items";
 import { equipDef } from "../loot/equipment";
 import { fromUnits, insertStack, quantity, splitStack, stackLimit, unitIds } from "../loot/stacks";
 import { itemType } from "../loot/instances";
@@ -102,9 +101,6 @@ export function moveTo(src: GridSrc, dst: GridSrc, qty?: number): boolean {
   if (!inst) return false;
   const why = blocked(src, inst);
   if (why !== null) return deny(why);
-  // rounds still go to their caliber's reserve, whatever cell they are dropped on (the ammunition pouch, until ammo
-  // takes pack cells)
-  if (itemDef(inst).kind === "ammo") return false;
   const from = gridOf(src.z),
     to = gridOf(dst.z),
     n = quantity(inst),

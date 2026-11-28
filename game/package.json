@@ -41,7 +41,8 @@
     "perf": "vite build --outDir /tmp/bv-perf-gate --emptyOutDir && DIST=/tmp/bv-perf-gate BASE=http://bv.localhost node --import ./tools/routed.mjs tools/perfgate.mjs",
     "test:net": "node tools/tstest.mjs src/game/net/net.test.ts --location",
     "test:coop": "node --import ./tools/routed.mjs tools/coop/cooptest.mjs",
-    "test:cells": "node tools/tstest.mjs src/game/loot/cells.test.ts"
+    "test:cells": "node tools/tstest.mjs src/game/loot/cells.test.ts",
+    "test:rounds": "node tools/tstest.mjs src/game/loot/rounds.test.ts --single-file --location"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.3.0",

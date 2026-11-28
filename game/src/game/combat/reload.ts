@@ -1,13 +1,15 @@
 // The reload loop (G1.5 row 20), on Duckov's mechanism from research/duckov-re/POLISH_FINDINGS.md section 12; the
 // numbers and the rules are in combat/weapons.ts (CANCEL RULE, RELOAD).
-// - "mag": one timer for a top-up or an empty gun; when it completes, the whole missing amount moves from the reserve.
+// - "mag": one timer for a top-up or an empty gun; when it completes, the whole missing amount moves from the pack's
+//   stacks of the gun's caliber (loot/rounds.ts: rounds are items until they are in a gun).
 // - "round": one round per perRound seconds; each completed insert is already in the gun, so a cancel keeps it (the
 //   timer and the transfer are separate steps, so an interrupt can never duplicate rounds).
 // State for the HUD: player.reloadT (0..1 overall progress, -1 = not reloading), player.reloadTime (seconds for this
 // reload), player.mag / player.ammo (loaded / reserve). Events: onReload(fn) gets "start" | "round" | "done" | "cancel"
 // | "dry" | "empty". The loop's own state (elapsed, rounds still to insert, the sound set) is hero.reloadLoop
 // (combat/gun-in-hand.ts), so each player reloads on its own clock.
-import { G } from "../core/state";
+import { G, activeCaliber } from "../core/state";
+import { drawRounds } from "../loot/rounds";
 import { gunReload, gunDry } from "../core/audio";
 import type { GunDef } from "./weapons";
 import type { Player } from "../core/state";
@@ -47,9 +49,8 @@ export function updateReload(hero: Player, dt: number) {
     if (k0 < 0.65 && k1 >= 0.65) gunReload(R.snd, "in");
     if (k0 < 0.85 && k1 >= 0.85) gunReload(R.snd, "close");
     if (k1 >= 1) {
-      const n = Math.min(hero.magSize - hero.mag, hero.ammo);
-      hero.mag += n;
-      hero.ammo -= n;
+      const cal = activeCaliber(hero);
+      hero.mag += cal ? drawRounds(hero, cal, hero.magSize - hero.mag) : 0; // from the pack's stacks
       hero.reloadT = -1;
       return;
     }
@@ -57,8 +58,9 @@ export function updateReload(hero: Player, dt: number) {
     const per = T / Math.max(1, R.need);
     while (R.inserted < R.need && R.elapsed >= (R.inserted + 1) * per) {
       if (hero.ammo <= 0 || hero.mag >= hero.magSize) break;
+      const cal = activeCaliber(hero);
+      if (!cal || !drawRounds(hero, cal, 1)) break; // one round from the pack's stacks
       hero.mag++;
-      hero.ammo--;
       R.inserted++;
       gunReload(R.snd, "round");
     }

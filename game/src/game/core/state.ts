@@ -213,9 +213,10 @@ export function createPlayer(id: PlayerId, profileId: ProfileId, local: boolean)
       const c = activeCaliber(this);
       return c ? this.reserve[c] : 0;
     },
+    /** rounds are pack stacks (loot/rounds.ts): a tool setting the count goes through them */
     set ammo(v: number) {
       const c = activeCaliber(this);
-      if (c) this.reserve[c] = v;
+      if (c) ammoHooks.set?.(this as unknown as Player, c, v);
     },
     magSize: 8,
     fireCd: 0,
@@ -289,6 +290,8 @@ export function createPlayer(id: PlayerId, profileId: ProfileId, local: boolean)
   };
 }
 export type Player = ReturnType<typeof createPlayer>;
+/** loot/rounds.ts fills it at boot (main.ts initRaidLoot): the pack's rounds are items, not a number to overwrite */
+export const ammoHooks = { set: null as null | ((hero: Player, cal: Caliber, n: number) => void) };
 export type PlayerLog = Player["log"];
 
 /** the caliber of the gun in this player's active slot (null: empty slot or melee). The guns are the profile's: the

@@ -17,11 +17,9 @@ import { save } from "../core/save";
 import { SLOT_NAME } from "./equipui";
 import { attachmentDef, isAttachment } from "../loot/attachments";
 import { gunOf } from "../combat/guns";
-import { CALIBERS, isCaliber } from "../combat/calibers";
 import { placeGun, freeGunSlot } from "../combat/arsenal";
 import { quantity, splitStack, insertStack, canInsert, mergeStacks } from "../loot/stacks";
 import { itemType } from "../loot/instances";
-import { consumeInstance } from "../core/raid-journal";
 import { usefulConsumable } from "../core/consumables";
 import {
   L,
@@ -35,7 +33,6 @@ import {
   parse,
   same,
   say,
-  stackOf,
   clearThemCells,
   themCells,
   type Entry,
@@ -66,7 +63,6 @@ export function takeFrom(i: number, opts: { half?: boolean; wear?: boolean; quie
   if (home() && (opts.wear || wearsAtOnce(e.item))) return wearFromLocker(e, i);
   if (home()) return takeStack(e, opts) ? took() : false;
   const d = itemDef(e.item);
-  if (d.kind === "ammo") return takeRounds(e, opts.half);
   // "Take and fit"; a plain take packs it (Duckov never fits from a container)
   if (d.kind === "attachment" && opts.wear) return fitFrom({ z: "them", i });
   // Duckov TryPlug: an empty gun slot first
@@ -101,21 +97,6 @@ function wearsAtOnce(inst: string) {
   if (isGun(inst)) return freeGunSlot() >= 0;
   return isAttachment(inst) && fitTarget(inst) >= 0;
 }
-/** rounds go straight into their caliber's reserve (Duckov caliber matching) */
-function takeRounds(e: Entry, half?: boolean) {
-  const me = localPlayer();
-  const n = stackOf(e),
-    k = half && n > 1 ? Math.floor(n / 2) : n,
-    cal = itemType(e.item);
-  if (isCaliber(cal)) me.reserve[cal] += k;
-  const [used, remaining] = splitStack(e.item, k);
-  replaceEntry(e, remaining);
-  consumeInstance(used);
-  sfx("pick");
-  say(`+${k} ${isCaliber(cal) ? CALIBERS[cal].short : "rounds"}`);
-  changed();
-  return true;
-}
 function takeStack(e: Entry, opts: { half?: boolean; quiet?: boolean }) {
   const me = localPlayer();
   const n = quantity(e.item);
@@ -137,10 +118,7 @@ export function takeAllSearched() {
   let n = 0;
   for (let guard = 0; guard < 64; guard++) {
     const list = entries(),
-      i = list.findIndex(
-        (e) =>
-          e.revealed && (itemDef(e.item).kind === "ammo" || canInsert(pack(), splitStack(e.item, 1)[0], me.packSlots)),
-      );
+      i = list.findIndex((e) => e.revealed && canInsert(pack(), splitStack(e.item, 1)[0], me.packSlots));
     if (i < 0) break;
     if (!takeFrom(cellOfEntry(list[i]), { quiet: true })) break;
     n++;
@@ -328,8 +306,8 @@ const toThem = (d: Dst) => d.z === "them" || d.z === "themGrid";
 const toPack = (d: Dst) => d.z === "pack" || d.z === "packGrid";
 export function drop(src: Src, dst: Dst, ctrl: boolean, qty?: number) {
   if (dst.z === "hot") return void bindQuick(src, dst.k);
-  // onto an exact cell of either grid: that cell (ui/loot-move.ts); rounds still go to their reserve
-  if (isGridSrc(src) && isGridSrc(dst) && itemDef(itemAt(src) ?? "").kind !== "ammo")
+  // onto an exact cell of either grid: that cell (ui/loot-move.ts)
+  if (isGridSrc(src) && isGridSrc(dst))
     return void moveTo(src, dst, qty ?? (ctrl ? Math.floor(quantity(itemAt(src)!) / 2) || 1 : undefined));
   if (dst.z === "att") return void fitFrom(src, attOf(dst.s)[0]);
   if (dst.z === "gun") return void (attachmentDef(itemAt(src)) ? fitFrom(src, gk(dst.s)) : gunFrom(src, gk(dst.s)));

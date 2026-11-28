@@ -44,7 +44,6 @@ function cellNow(z: Src["z"], inst: string): Src | null {
 /** the menu's lines for the item in src: only what it can do here and now */
 function actsFor(src: Src, inst: string): Act[] {
   const me = localPlayer(),
-    d = itemDef(inst),
     e = equipDef(inst),
     out: Act[] = [];
   const add = (id: string, label: string) => out.push({ id, label });
@@ -64,7 +63,7 @@ function actsFor(src: Src, inst: string): Act[] {
   } else if (src.z === "them") {
     add("primary", home() ? "To pack" : "Take");
     if ((e && !e.bound) || att || gun) add("wear", att ? "Fit" : gun ? "Equip" : "Wear");
-    if (n > 1 && d.kind !== "ammo" && themCells().some((c) => !c)) add("split", "Split…");
+    if (n > 1 && themCells().some((c) => !c)) add("split", "Split…");
   } else if (src.z === "slot" && !(e?.bound && !home())) add("primary", home() ? "To stash" : "Take off");
   else if (src.z === "gun" && !(gunOf(inst)?.bound && !home())) add("primary", home() ? "To stash" : "To pack");
   else if (src.z === "att") add("primary", "Take off");

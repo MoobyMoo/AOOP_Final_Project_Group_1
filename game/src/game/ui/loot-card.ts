@@ -18,6 +18,7 @@ import { tierOf } from "../loot/tiers";
 import { lockboxOf, oddsRows } from "../loot/lockbox";
 import { itemType } from "../loot/instances";
 import { needsOf } from "../core/needs";
+import { quantity } from "../loot/stacks";
 import { consumableFacts } from "./survival-hud";
 import { shortName } from "../loot/shortnames";
 import { cap, padButton } from "./glyphs";
@@ -75,10 +76,7 @@ function itemCard(src: Src, inst: string) {
   for (const [l, v] of cp.rows) rows.push(row(l, esc(v)));
   rows.push(consumableFacts(itemType(inst), G.save.survival, me.hp, me.maxHp, gearStats(me.gear).heal));
   if (d.kind === "lockbox") rows.push(...lockboxRows(inst));
-  if (d.kind === "ammo" && src.z === "them") {
-    const en = entryAt(src.i);
-    rows.push(row("In stack", `${en ? stackOf(en) : d.stack}`));
-  }
+  if (d.kind === "ammo") rows.push(row("Rounds", `${quantity(inst)}`, { tip: "One cell holds a full stack" }));
   rows.push(...needRows(inst));
   const c = e ? condition(inst) : null;
   if (c !== null) {

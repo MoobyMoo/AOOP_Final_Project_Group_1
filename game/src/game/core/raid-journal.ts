@@ -4,8 +4,8 @@ import { fillHeldRounds } from "../combat/arsenal";
 import { ATT_SLOTS } from "../loot/attachments";
 import { SLOTS } from "../loot/equipment";
 import { instanceId, itemType } from "../loot/instances";
-import { unitKeys } from "../loot/stacks";
 import { localPlayer } from "./players";
+export { consumeInstance } from "./consume";
 import { stepUnchangedRaidCheckpoint } from "./raid-ledger";
 import { commitSave, writeCommittedSave } from "./save";
 import { checkpointRaid } from "./settlement";
@@ -48,17 +48,6 @@ const last: LastSnapshot = {
 /** extra item holders the world lists don't cover (the ?dev test containers in ui/devhooks.ts): their items count as
  *  present */
 export const externalHolders: (() => string[])[] = [];
-
-export function consumeInstance(inst: string) {
-  const active = G.save.activeRaid;
-  if (active) {
-    const consumed = new Set(unitKeys(active.consumed)),
-      units = unitKeys([inst]);
-    if (units.every((unit) => consumed.has(unit))) return;
-    if (units.some((unit) => consumed.has(unit))) throw new Error("Partially consumed stack recorded twice");
-    active.consumed.push(inst);
-  }
-}
 
 /** something a wager can ask about happened this raid ("ko:boss"); saved with the raid checkpoint, so a reload keeps
  *  it */

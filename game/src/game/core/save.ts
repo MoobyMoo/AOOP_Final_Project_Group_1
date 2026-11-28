@@ -10,6 +10,7 @@ import { CALIBER_IDS, noRounds, type Rounds } from "../combat/calibers";
 import { emptyBase, legacyArrivals, legacyBase, sanitizeBase } from "../home/facilities";
 import { itemType, own } from "../loot/instances";
 import { mergeStacks } from "../loot/stacks";
+import { stashRounds } from "../loot/rounds-home";
 import { claimDelivery, identifySave, isLockerItem, settleRaid, validateOwnership } from "./settlement";
 import { freshQuests, grantArrivals, markArrived, qs, sanitizeQuests } from "./quests";
 import { credit, freshEcon, sanitizeEcon } from "./wallet";
@@ -376,6 +377,7 @@ export function load(profile: ProfileId = LOCAL_PROFILE): SaveV1 {
     next = identifySave(migrate(raw === null ? null : JSON.parse(raw), profile));
     // the stash's stacks merge once per load; between loads it keeps the splits made on the storage screen
     next.reserved = mergeStacks(next.reserved);
+    stashRounds(next); // rounds are items: an old save's ammunition pouch becomes stash stacks (loot/rounds-home.ts)
     validateOwnership(next);
   } catch {
     return identifySave(fresh());
@@ -397,6 +399,7 @@ export function load(profile: ProfileId = LOCAL_PROFILE): SaveV1 {
 
 export function commitSave(value: SaveV1, profile: ProfileId = LOCAL_PROFILE): SaveV1 {
   const next = identifySave(value);
+  stashRounds(next); // a loose count at home (a gun's rounds, the ammo machine) becomes stash stacks
   claimDelivery(next);
   validateOwnership(next);
   globalThis.localStorage.setItem(profileKey(profile), JSON.stringify(next));

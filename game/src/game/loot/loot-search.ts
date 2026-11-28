@@ -1,5 +1,6 @@
 // Searching and taking loot in a raid (code-health D, split from loot/raidloot.ts): the nearest container, the search
 // with its reveal times, what goes into the pack (and what it swaps out when full), dropping and picking up.
+import { syncReserve } from "./rounds";
 import * as THREE from "three";
 import { shoreOf } from "../actors/swim";
 import { G, V, flat, type Crate, type Pickup } from "../core/state";
@@ -16,7 +17,7 @@ import { CRATE_LID_OPEN } from "../world/kit_build";
 import { sfx } from "../core/audio";
 import { floatText } from "../../fx";
 import { hud, lootScreen } from "../ui/hudport";
-import { CALIBERS, isCaliber, type Caliber } from "../combat/calibers";
+import { CALIBERS, type Caliber } from "../combat/calibers";
 import { equipFound, freeGunSlot } from "../combat/arsenal";
 import { TIERS, tierAtLeast } from "./tiers";
 import { makeNoise } from "../combat/noise";
@@ -24,7 +25,6 @@ import { releaseModel, throwVelocity, PICK_REACH } from "./ground";
 import type { LootTarget } from "../ui/loot-state";
 import { own, itemType } from "./instances";
 import { insertStack, canInsert, splitStack, quantity } from "./stacks";
-import { consumeInstance } from "../core/raid-journal";
 import { storyExtras } from "../story/raid-items";
 import type { Player } from "../core/state";
 import { makePickup, marks, placeItem } from "./crates";
@@ -316,7 +316,6 @@ const cheapestLoot = (hero: Player) =>
 export function fits(hero: Player, item: string) {
   const d = itemDef(item);
   if (equipDef(item)?.bound) return false;
-  if (d.kind === "ammo") return true;
   if (d.kind === "gun" && freeGunSlot() >= 0) return true; // Duckov TryPlug: an empty gun slot first, then the pack
   return canInsert(hero.pack, splitStack(own(item), 1)[0], hero.packSlots);
 }
@@ -326,15 +325,17 @@ export function giveItem(hero: Player, item: string, n?: number): boolean {
   item = own(item);
   const d = itemDef(item);
   if (equipDef(item)?.bound) return false;
-  // rounds go to their own caliber's reserve (Duckov matches caliber strings; a .45 never loads a rifle)
+  // rounds are pack stacks (loot/rounds.ts): they need a cell, or room on a stack of their caliber
   if (d.kind === "ammo") {
-    const cal = itemType(item),
-      k = n ?? d.stack ?? 8;
-    if (isCaliber(cal)) hero.reserve[cal] += k;
-    consumeInstance(item);
+    if (!canInsert(hero.pack, item, hero.packSlots)) return false;
+    const cal = itemType(item);
+    insertStack(hero.pack, item, hero.packSlots);
+    syncReserve(hero);
     sfx("pick");
-    floatText(`+${k} ${CALIBERS[cal as Caliber]?.short ?? ""} rounds`, hero.pp.clone().setY(2.4), "#ffcf6a", 20);
+    hud.pack();
     hud.ammo();
+    const k = n ?? quantity(item);
+    floatText(`+${k} ${CALIBERS[cal as Caliber]?.short ?? ""} rounds`, hero.pp.clone().setY(2.4), "#ffcf6a", 20);
     return true;
   }
   // a gun goes into the first empty gun slot, empty of rounds; with both full it packs like loot (never swaps the one

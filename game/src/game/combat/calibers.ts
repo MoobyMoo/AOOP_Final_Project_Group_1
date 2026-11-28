@@ -31,5 +31,9 @@ export const isCaliber = (id: string): id is Caliber => Object.hasOwn(CALIBERS, 
 export type Rounds = Record<Caliber, number>;
 export const noRounds = (): Rounds => Object.fromEntries(CALIBER_IDS.map((id) => [id, 0])) as Rounds;
 
+/** rounds come along from the stash when you deploy: up to this many full stacks of each gun's caliber, while the
+ *  home pack holds fewer (core/raid.ts; as heals do), so a player who never packs isn't sent out dry. Ours: Duckov has
+ *  you pack them yourself */
+export const DEPLOY_AMMO_STACKS = 2;
 /** the vault's ammo machine sells .45 in bundles of this many rounds, at LOOT_PRICES.ammo8 (loot/tables.ts) */
 export const AMMO_BUNDLE = { caliber: "ammo45", rounds: 8 } as const satisfies { caliber: Caliber; rounds: number };
