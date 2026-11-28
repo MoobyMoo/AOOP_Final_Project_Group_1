@@ -20,7 +20,8 @@ import { walkable } from "../world/grid-core";
 import { clearance } from "../world/grid-collide";
 import { standHeight } from "../world/terrain-height";
 import { guestSpotNear } from "../net/host";
-import { type Body, cut, isGround, judge, solids } from "./placement-geo";
+import { type Body, clipDepth, cut, isGround, judge, solids } from "./placement-geo";
+import { podExtent } from "../home/pod-send";
 
 /** the station each vault NPC belongs to: its counter, desk or chair (story/vault.ts AT, home/vault-layout.ts) */
 const STATION: Record<string, string> = { fence: "fence", sal: "sal", radio: "radio" };
@@ -175,7 +176,8 @@ export function walkInto() {
   pp.copy(keep);
   return out;
 }
-/** put the hero `d` from an NPC at bearing `a` (radians, 0 = +z) through collide(), facing away: the talk test's start */
+/** put the hero `d` from an NPC at bearing `a` (radians, 0 = +z) through collide(), facing away: the talk test starts
+ *  here */
 export function standBy(id: string, a: number, d: number) {
   const p = vs.placed.find((q) => q.id === id)!;
   pp.set(p.at.x + Math.sin(a) * d, 0, p.at.z + Math.cos(a) * d);
@@ -194,4 +196,40 @@ export function talkVerdict(id: string): Verdict {
   else if (id === "barney" && d < TALK_GAP - 0.05) bad.push(`the hero talks from ${d.toFixed(2)} u, not ${TALK_GAP}`);
   if (off > 0.6) bad.push(`the hero faces ${Math.round(off * 57.3)} deg away from it`);
   return { who: `vault:talk to ${id}`, x: Math.round(pp.x * 100) / 100, z: Math.round(pp.z * 100) / 100, bad };
+}
+
+// ---------------------------------------------------------------- the Banana Express never passes through its pod
+/** one frame of a send (tools/launchcheck.mjs samples every frame): how deep the hero's body goes into the pod's own
+ *  meshes, how high he stands, and how far out and up the motes reach. The pod's meshes are read once per send */
+let podMeshes: THREE.Mesh[] | null = null;
+export function podSample() {
+  const pod = room.pod?.root;
+  if (!pod) return null;
+  podMeshes ??= solids(G.stage.scene, (o) => {
+    for (let q: THREE.Object3D | null = o; q; q = q.parent) if (q === pod) return false;
+    return true;
+  });
+  const body = { who: "hero", x: pp.x, z: pp.z, y: room.lift, yaw: room.face, r: VAULT_BODY_R - 0.05 },
+    clip = clipDepth(body, podMeshes, G.stage.scene),
+    e = podExtent();
+  return {
+    launching: room.launching,
+    clip: Math.round(clip.d * 100) / 100,
+    into: clip.owner,
+    lift: Math.round(room.lift * 100) / 100,
+    shown: localPlayer().rig.root.visible,
+    motesR: Math.round(e.motesR * 100) / 100,
+    motesY: Math.round(e.motesY * 100) / 100,
+  };
+}
+/** the local hero drawn whole: shown, and no material of his still dissolving (after an arrival, after a reset) */
+export function heroWhole() {
+  const root = localPlayer().rig.root;
+  let dis = 0;
+  root.traverse((o) => {
+    const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+    for (const q of Array.isArray(m) ? m : m ? [m] : [])
+      dis = Math.max(dis, (q.userData.dissolve as { uDis: { value: number } } | undefined)?.uDis.value ?? 0);
+  });
+  return { shown: root.visible, dis };
 }

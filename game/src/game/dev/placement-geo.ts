@@ -211,3 +211,13 @@ export function judge(b: Body, meshes: THREE.Mesh[], ground: THREE.Mesh[], root:
   if (near.t < FACE_ROOM) bad.push(`faces ${near.owner} ${near.t.toFixed(2)} u away`);
   return bad;
 }
+/** how deep the body's circle goes into the meshes at its worst cut (negative: clear by that much), and into what */
+export function clipDepth(b: Body, meshes: THREE.Mesh[], root: THREE.Object3D) {
+  let worst = { d: -Infinity, owner: "", h: 0 };
+  for (const h of BODY_CUTS)
+    for (const s of cut(meshes, root, b, b.y + h, b.r + 0.5)) {
+      const d = b.r - segDist(s, b.x, b.z);
+      if (d > worst.d) worst = { d, owner: s.owner, h };
+    }
+  return worst;
+}

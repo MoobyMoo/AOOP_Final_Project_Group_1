@@ -17,6 +17,7 @@ import { startRaid, stepRaid, buildRaidWorld, raidScene, quitRaid, type RaidResu
 import { renderRaid } from "./core/raid-render";
 import { settleDeploy, cancelDeploy, type DeployRequest } from "./core/deployment";
 import { hideCurtain, warmDispatchCrops } from "./home/dispatch";
+import { materialize } from "./actors/dissolve";
 import { initSettings, pauseNav, settingsOpen } from "./ui/settings";
 import { perf } from "./core/perf";
 import { cullStats, checkFrozen } from "./render/cull";
@@ -202,6 +203,8 @@ function goRaid(req: DeployRequest) {
         leaveBunker();
         setRaidDestination(req.destinationId);
         startRaid(onRaidEnd, { entryGroup: req.entryGroup, title: req.name, map: req.map });
+        // the Banana Express sets you down: the reverse of its send (home/pod-send.ts), cosmetic, nothing waits on it
+        materialize(localPlayer().rig.root, raidScene, () => sfx("pop"));
         setMusic("raid");
         settleDeploy();
       } catch (e) {

@@ -38,6 +38,8 @@ export const room = {
   onMirror: (() => {}) as () => void,
   face: 0,
   launching: false,
+  /** the walk into the pod (home/pod-send.ts): the gait's pace while the launch moves the hero, 0 standing */
+  walk: 0,
   lift: 0,
   squish: 1,
   /** the job tracker line under the money chip (story/dialogue.ts trackerHtml), refreshed a few times a second */

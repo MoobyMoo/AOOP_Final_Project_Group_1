@@ -29,7 +29,6 @@ import { STARTERS, SPAWN, centreOf } from "./facilities";
 import { cellsOf, defOf } from "./facilities-place";
 import { closeBuild, buildOpen, stepBuild, confirmAt, buildState } from "./basebuild";
 import { choose, startMove, packSelected } from "./build-hud";
-import { POD_DOOR_OPEN, POD_GAUGE_REST } from "./dispatch";
 import { type DeployRequest } from "../core/deployment";
 import { arrivalPending, markArrived, unlocked } from "../core/quests";
 import { initVault, stepNpcs, openNpc, openQuestLog, setExtras, runStoryQueue, checkWagerWin } from "../story/vault";
@@ -58,6 +57,7 @@ import { closePanel, drawHud, money, openBuildMode, showPanel } from "./vault-pa
 import { VAULT_FILL, VAULT_SUN, atFac, buildRoom, facObj, sync } from "./vault-room";
 import { salShopHtml, stepSupplies } from "./station-shop";
 import { collide, talkStance } from "./vault-walk";
+import { podReset } from "./pod-send";
 bunkerScene.background = new THREE.Color("#1d1a17");
 
 export function enterBunker(deploy: (req: DeployRequest) => void, mirror: () => void, summary?: string) {
@@ -117,10 +117,7 @@ export function enterBunker(deploy: (req: DeployRequest) => void, mirror: () => 
   vel.set(0, 0, 0);
   room.face = 0;
   me.rig.root.position.copy(pp);
-  if (room.pod) {
-    room.pod.door.rotation.y = POD_DOOR_OPEN;
-    room.pod.gauge.rotation.z = POD_GAUGE_REST;
-  }
+  podReset(room.pod); // whole again, door open (a jammed pod's refund comes back here mid-send)
   sync();
   drawHud();
   checkWagerWin(); // a won wager counts for Sal's "A Hedge Is Not a Betrayal" (story/vault.ts)
@@ -136,6 +133,7 @@ export function leaveBunker() {
   tutorialLeaveVault();
   room.squish = 1;
   room.lift = 0;
+  podReset(room.pod); // the raid shares the rig: whole again before its arrival builds it (actors/dissolve.ts)
   me.rig?.root.scale.setScalar(1); // the raid shares the rig: undo the pod's stretch
   // back to the raid's own light (stage.ts SUN and BOUNCE): this used to restore 6 and 1.6, the pre-G1-council fill, so
   // every raid entered from the vault ran brighter-flatter than a raid opened straight from the URL

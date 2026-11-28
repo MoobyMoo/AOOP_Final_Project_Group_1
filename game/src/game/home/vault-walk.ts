@@ -126,10 +126,10 @@ export function renderBunker(dt: number) {
   me.rig.root.scale.set(1 / Math.sqrt(room.squish), room.squish, 1 / Math.sqrt(room.squish));
   me.rig.pose({
     time: G.time,
-    speed: room.launching ? 0 : vel.length(),
+    speed: room.launching ? room.walk : vel.length(),
     moveYaw: room.face,
     faceYaw: room.face,
-    action: !room.launching && vel.lengthSq() > 0.1 ? "run" : "idle",
+    action: (room.launching ? room.walk > 0 : vel.lengthSq() > 0.1) ? "run" : "idle",
     actionT: 0,
     armed: "none",
     flash: 0,
