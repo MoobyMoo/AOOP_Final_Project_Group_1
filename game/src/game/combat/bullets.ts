@@ -13,7 +13,7 @@ import { dropLoot } from "../loot/raidloot";
 import { recordBotCombat } from "../core/bot";
 import type { KingpinFx } from "./gunfx-state";
 import { headCenter } from "./headshot";
-import { damageNumber, hitMarker, clearFeedback } from "./feedback";
+import { damageNumber, glanceNumber, hitMarker, clearFeedback } from "./feedback";
 import { surfaceAt, groundAt } from "./surface";
 import { bossDamage } from "./boss_hooks";
 import { factionHostile, protectFactionHit } from "../ai/factions";
@@ -300,8 +300,8 @@ export function damage(
 ) {
   if (e.down) return;
   if (e.kind === "sleeper" && e.state !== "stunned") {
-    // awake hits plink for zero (advisor 18)
-    floatText("plink", e.p.clone().setY(3.4), "#8a8fa0", 18);
+    // awake hits do nothing (advisor 18): a small grey 0 says so, where a "plink" word used to float
+    glanceNumber(at ?? hitAt.copy(e.p).setY(e.p.y + e.rig.bounds.height * 0.6));
     sfx("hit", 0.4);
     if (e.state === "sleep") hearNoise(e, 3);
     return;
@@ -330,7 +330,6 @@ export function damage(
     e.vel.addScaledVector(dir, by === "briefcase" ? BRIEFCASE.knock : 2.5);
   // bullets bring their own pop (kingpin impactOn)
   if (by !== "pistol") burst(e.p.clone().setY(1.2), by === "briefcase" ? 10 : 5, "#fff3b0", 0.7);
-  if (by === "briefcase") floatText("BONK!", e.p.clone().setY(e.rig.bounds.height + 0.8), "#e8493a", 24);
   if (e.state === "sleep" || e.state === "patrol" || e.state === "return") alertEnemy(e, true);
   if (kill) knockOut(hero, e, by);
 }

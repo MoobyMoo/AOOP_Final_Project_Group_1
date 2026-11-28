@@ -181,7 +181,7 @@ function measureFloater(f: Floater) {
   floaterScratchBox.h = h;
   return floaterScratchBox;
 }
-/** the floaters wear a dark ink stroke, so a dark fill (the old default brown, the lilac "skrrt") would vanish into it:
+/** the floaters wear a dark outline, so a dark fill (the old default brown, the lilac "skrrt") would vanish into it:
  *  lift any dark colour 60% toward white, keeping its hue */
 function inkable(color: string) {
   const m = /^#([0-9a-f]{6})$/i.exec(color);
@@ -199,8 +199,6 @@ export function floatText(text: string, at: THREE.Vector3, color = "#2a1a12", si
   el.className = "floater";
   const word = document.createElement("i");
   word.textContent = text;
-  // a comic tilt each way (mockup "Fight": -7 to +6 deg); cosmetic randomness stays on Math.random (CODE_STANDARDS 6)
-  word.style.setProperty("--tilt", `${(cosmeticRandom() * 12 - 6).toFixed(1)}deg`);
   el.appendChild(word);
   el.style.color = inkable(color);
   el.style.fontSize = size + "px";

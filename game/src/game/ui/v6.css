@@ -1,6 +1,6 @@
 /* Bananaville UI v6, variant A "Duckov-close" (Moo chose A, 2026-11-20; one look, no style setting). The measured spec
    is .lavish/ui-v6/HANDOFF.md and the approved mockup .lavish/ui-v6/index.html: translucent navy-teal panels, darker
-   header strips, banana-yellow accent, Nunito 700-800, DSEG7 for numerals, Lilita One floaters with an ink stroke.
+   header strips, banana-yellow accent, Nunito 700-800, DSEG7 for numerals, Lilita One floaters with a thin outline.
    Sizes are 1920x1080 reference px inside .ui-ref layers (ui/scale.ts). Screens move to these tokens slice by slice
    (.lavish/ui-v6/BUILD_PLAN.md); a screen's old ui3.css rules go when it does. */
 @font-face {
@@ -186,9 +186,10 @@ html.bv-pad .kbonly {
     0 1px 0 rgba(0, 0, 0, 0.45);
 }
 
-/* ---------------------------------------------------------------- the comic layer: floaters (fx.ts) and damage numbers
-   (combat/feedback.ts) in Lilita One with a 7 px ink stroke and a hard drop (mockup "Fight"); ui3.css used to force
-   them into Barlow, which made the gags read like a spreadsheet */
+/* ---------------------------------------------------------------- the floaters (fx.ts): Lilita One words, upright, with
+   a thin dark outline and a soft shadow. They wore a 7 px ink stroke, a hard drop and a comic tilt until the owner
+   asked for hit feedback "cleaner like duckov not too much clutter" (STATUS item 38). The damage numbers and hit
+   markers keep their whole look in combat/feedback.ts */
 .floater {
   position: fixed;
   left: 0;
@@ -199,43 +200,27 @@ html.bv-pad .kbonly {
   z-index: 5;
   font: 400 22px/1 var(--v6-comic);
   letter-spacing: 0.01em;
-  -webkit-text-stroke: 7px #1a1214;
+  -webkit-text-stroke: 3px rgba(26, 18, 20, 0.9);
   paint-order: stroke fill;
-  text-shadow: 0 4px 0 #1a1214;
+  text-shadow: 0 1px 3px rgba(26, 18, 20, 0.45);
 }
 .floater i {
   display: block;
   font-style: normal;
-  transform: rotate(var(--tilt, -6deg));
-  animation: v6-pop 0.26s cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
+  animation: v6-pop 0.18s cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
 }
 @keyframes v6-pop {
   0% {
-    transform: rotate(var(--tilt, -6deg)) scale(0.2);
+    transform: scale(0.7);
+    opacity: 0;
   }
-  32% {
-    transform: rotate(var(--tilt, -6deg)) scale(1.28);
+  60% {
+    transform: scale(1.06);
+    opacity: 1;
   }
-  50% {
-    transform: rotate(var(--tilt, -6deg)) scale(0.93);
-  }
-  66%,
   100% {
-    transform: rotate(var(--tilt, -6deg)) scale(1);
+    transform: scale(1);
   }
-}
-.dmgnum {
-  font-family: var(--v6-comic) !important;
-  font-weight: 400 !important;
-  font-size: 26px !important;
-  color: #fff8ec;
-  -webkit-text-stroke: 6px #1a1214 !important;
-  paint-order: stroke fill;
-  text-shadow: 0 3px 0 #1a1214;
-}
-.dmgnum.crit {
-  color: #ffe14a;
-  font-size: 30px !important;
 }
 @media (prefers-reduced-motion: reduce) {
   .floater i {

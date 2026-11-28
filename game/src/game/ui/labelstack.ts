@@ -50,13 +50,14 @@ export function placeLabel(b: LabelBox, x: number, y: number, dt: number) {
   b.x = x;
   b.y = y;
   const want = need(b);
-  b.lift += (want - b.lift) * Math.min(1, dt * EASE);
-  if (b.lift < want) b.lift = want; // rising to clear is immediate; settling back down is eased
+  // rising to clear is immediate; settling back down is eased, and stops above any older label still in the way (a KO
+  // word used to slide down through the damage number under it)
+  b.lift = want >= b.lift ? want : need(b, b.lift + (want - b.lift) * Math.min(1, dt * EASE));
   return labelFloor.top ? Math.max(labelFloor.top + b.h / 2, y - b.lift) : y - b.lift;
 }
-/** how far up b must sit to clear every older label (as they are drawn now) */
-function need(b: LabelBox) {
-  let lift = 0;
+/** how far up b must sit to clear every older label (as they are drawn now), starting the search `from` px up */
+function need(b: LabelBox, from = 0) {
+  let lift = from;
   for (let pass = 0; pass < 4; pass++) {
     let moved = false;
     for (const o of boxes) {

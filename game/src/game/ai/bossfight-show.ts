@@ -5,7 +5,7 @@ import { G, flat, type Enemy } from "../core/state";
 import { bossGuarded, type BossBrain } from "./boss";
 import { BOSS, BOSS_BARKS, BOSS_HINTS, BOSS_VOICE } from "./bossdata";
 import type { BossBark } from "./bossdata";
-import { floatText, burst } from "../../fx";
+import { burst } from "../../fx";
 import { hud } from "../ui/hudport";
 import type { BossBar } from "../ui/hudboss";
 import * as arena from "./bossarena";
@@ -113,7 +113,7 @@ export function platesAndTaunts(hero: Player, f: Fight, e: Enemy, dt: number) {
     if (f.tinkT <= 0) {
       const y = e.p.y + e.rig.bounds.height * 0.55;
       const at = tmp.set(e.p.x + (cosmeticRandom() - 0.5) * 1.2, y, e.p.z + (cosmeticRandom() - 0.5) * 0.6);
-      floatText("tink", at, "#c9d2dc", 16);
+      burst(at, 3, "#c9d2dc", 0.5);
       f.tinkT = FEEL.tinkEvery;
     }
     f.plated = f.brain.plated;
