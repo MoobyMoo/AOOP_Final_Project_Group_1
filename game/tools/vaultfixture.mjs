@@ -72,3 +72,14 @@ export async function openOnSave(
   await p.goto(`${base}/game.html?${query}`);
   return { p, errs };
 }
+/** the vault is up and nobody is moving in */
+export const vaultReady = (p) =>
+  p.waitForFunction(() => window.__G?.scene === "bunker" && window.__g?.home && !window.__g.home.arriving(), null, {
+    timeout: 120000,
+  });
+/** a new 1280 x 720 page whose errors go into errs */
+export async function errPage(browser, errs) {
+  const p = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  p.on("pageerror", (e) => errs.push(String(e)));
+  return p;
+}

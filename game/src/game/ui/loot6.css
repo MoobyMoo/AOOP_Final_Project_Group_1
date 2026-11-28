@@ -233,6 +233,40 @@
   width: 12px;
   height: 14px;
 }
+/* the quest "!" and have/need (ui/questbadge.ts): top left, the vault's job orange on a dark pill so it reads over
+   every rarity fill; green once you own enough. A pouch cell's lock keeps the corner, the badge steps right */
+.c6 .qn {
+  position: absolute;
+  left: 5px;
+  top: 5px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+  padding: 0 6px 0 2px;
+  border-radius: 10px;
+  background: rgba(20, 14, 8, 0.88);
+  color: #fff;
+  font: 800 16px/20px var(--v6-font);
+  pointer-events: none;
+}
+.c6 .qn b {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ff8a2a;
+  color: #1b1a14;
+  font: 900 13px/1 var(--v6-font);
+}
+.c6 .qn.met {
+  background: rgba(22, 52, 24, 0.92);
+  color: var(--v6-good);
+}
+.c6.pouch .qn {
+  left: 24px;
+}
 .c6 .plan {
   position: absolute;
   right: 8px;

@@ -69,11 +69,6 @@ export const BARKS: Record<NpcId, (Line & { id: string })[]> = {
     },
   ],
   fence: [
-    {
-      id: "fence-wall",
-      when: (s) => !s.base.items.some((i) => i.def === "fence"),
-      text: "Build me a window. I can't fence through a wall.",
-    },
     { id: "fence-goods", when: (s) => s.reserved.length > 0, text: "I smell merchandise. Unrelated: I smell nothing." },
     { id: "fence-rich", when: (s) => s.money >= 400, text: "Have you considered a tax-free vault? Asking for me." },
     { id: "fence-hat", when: (s) => s.stats.extracts >= 1, text: "That hat. Have we... no. Next, please." },

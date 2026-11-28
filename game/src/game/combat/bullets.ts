@@ -50,6 +50,8 @@ type Bullet = {
   owner: Enemy | null;
   /** the player who fired it (a player round); null for an enemy's */
   shooter: Player | null;
+  /** the gun that fired it (a gun id; "" when the shot named none), for the KO record (jobs with a weapon) */
+  gun: string;
   /** a near miss already whizzed past the hero */ flyby?: boolean;
   /** drawn only: a co-op guest's copy of a round the host owns (it stops where it hits and hurts no one) */
   ghost?: boolean;
@@ -70,10 +72,12 @@ export const pool: Bullet[] = Array.from({ length: MAX_BULLETS }, () => ({
   team: "player" as Team,
   owner: null,
   shooter: null,
+  gun: "",
 }));
 export const bulletHooks = {
   hitPlayer: null as null | ((victim: Player, from: THREE.Vector3, damage: number, owner: Enemy | null) => void),
-  /** co-op host (core/net/host.ts): a player's round or swing hurt an enemy, so the guest can show it */
+  /** co-op host (core/net/host.ts): a player's round or swing hurt an enemy, so the guest can show it (on a kill,
+   *  e.ko already says who landed it and how) */
   hitEnemy: null as
     | null
     | ((hero: Player, e: Enemy, n: number, crit: boolean, kill: boolean, armoured: boolean, at: THREE.Vector3) => void),
@@ -174,6 +178,7 @@ export function updateBullets(view: Player, dt: number) {
           b.crit,
           hitAt,
           b.crit && b.head === hit,
+          b.gun,
         );
       fxk(view).impactOn(hitAt, b.d, "enemy", b.crit);
     } else if (victim) {
@@ -287,7 +292,8 @@ export function clearBullets() {
   clearFeedback();
 }
 /** apply damage to an enemy. Player-origin hits (pistol, briefcase) get a damage number, a hit marker and its sound;
- *  crit = the round was classified critical at aim time (headshot.ts); at = where it landed (for the number) */
+ *  crit = the round was classified critical at aim time (headshot.ts); at = where it landed (for the number); head =
+ *  it hit the head; gun = the gun that fired it (the KO record) */
 export function damage(
   hero: Player,
   e: Enemy,
@@ -297,6 +303,7 @@ export function damage(
   crit = false,
   at?: THREE.Vector3,
   head = false,
+  gun = "",
 ) {
   if (e.down) return;
   if (e.kind === "sleeper" && e.state !== "stunned") {
@@ -318,6 +325,7 @@ export function damage(
   e.hitAt = G.raidT;
   const player = by === "pistol" || by === "briefcase",
     kill = e.hp <= 0;
+  if (player && kill) e.ko = { by: hero, weapon: by === "briefcase" ? "briefcase" : gun, head };
   if (player) {
     const where = at ?? hitAt.copy(e.p).setY(e.p.y + e.rig.bounds.height * 0.6);
     damageNumber(n, where, crit);

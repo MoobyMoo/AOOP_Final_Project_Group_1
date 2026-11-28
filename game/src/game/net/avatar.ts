@@ -7,6 +7,7 @@ import { G, type Player, type PlayerId, type ProfileId } from "../core/state";
 import { addRemotePlayer, removePlayer } from "../core/players";
 import type { Gear, MonkeyLook } from "../contracts";
 import { createRig } from "../actors/rig";
+import { materialize } from "../actors/dissolve";
 import { createGunFx } from "../combat/gunfx";
 import { arsenalHooks } from "../combat/arsenal";
 import { gunAt } from "./protocol";
@@ -26,6 +27,7 @@ export function addAvatar(info: PartnerInfo, scene: THREE.Scene, profile: string
   mountGun(p, "kingpin45");
   p.pp = p.rig.root.position; // as for the local hero (core/raid.ts): the body's position is the rig root's
   scene.add(p.rig.root);
+  materialize(p.rig.root, scene); // each player sees the other arrive by the Banana Express (actors/dissolve.ts)
   return p;
 }
 /** put this gun model in the partner's hand (a gun index from the wire) */

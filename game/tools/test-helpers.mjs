@@ -1,4 +1,6 @@
-// Shared helpers for Playwright browser suites (tools/uitest.mjs, tools/questtest.mjs, tools/coop/).
+// Shared helpers for Playwright browser suites (tools/uitest.mjs, tools/questtest.mjs, tools/coop/) and the capture
+// tools.
+import { chromium } from "playwright-core";
 
 const PASS_NOTE = Symbol("passNote");
 
@@ -44,15 +46,156 @@ export function createChecks() {
   };
 }
 
-/** start a fresh save with lookDone and intro finished, then navigate to url in the vault */
-export async function enterFreshVault(p, base, url = `${base}/game.html?dev&notutorial`) {
+/** start a fresh save with lookDone and intro finished (and any other quest state in `quests`, e.g. the tutorial on),
+ *  then navigate to url in the vault */
+export async function enterFreshVault(p, base, url = `${base}/game.html?dev&notutorial`, quests = {}) {
   await p.goto(`${base}/game.html?dev&fresh`);
   await p.waitForFunction(() => window.__G?.save, null, { timeout: 120000 });
-  await p.evaluate(() => {
+  await p.evaluate((quests) => {
     const s = window.__G.save;
-    s.quests.intro = true;
+    Object.assign(s.quests, { intro: true }, quests);
     localStorage.setItem("bv_g1", JSON.stringify({ ...s, lookDone: true }));
-  });
+  }, quests);
   await p.goto(url);
   await p.waitForFunction(() => window.__G?.scene === "bunker" && window.__g?.home, null, { timeout: 120000 });
+}
+
+/** a quiet raid for captures: a fresh save dropped straight into the island with the enemies at peace (?peace), the
+ *  dev handles on and a fixed seed (scale = the screen's device pixel ratio: 2 is a Retina Mac; peace: false keeps
+ *  the bandits and the Foreman, who are not spawned under ?peace). Returns the browser, its context, the page and the
+ *  page errors seen so far */
+export async function openPeaceRaid({ base, width = 1600, height = 900, extra = "", scale = 1, peace = true }) {
+  if (["5318", "5340"].includes(new URL(base).port)) throw new Error("ports 5318 and 5340 are not ours");
+  const browser = await chromium.launch({
+    executablePath: "/usr/bin/chromium",
+    args: ["--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist"],
+  });
+  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => {
+    if (m.type() === "error" && !m.text().includes("404")) errors.push(m.text());
+  });
+  const quiet = peace ? "&peace=1" : "";
+  await page.goto(`${base}/game.html?fresh=1&raid=1${quiet}&dev=1&seed=4242&notutorial=1${extra}`);
+  await page.waitForFunction(() => window.__g?.world?.() && window.__g.level, null, { timeout: 180000 });
+  await page.waitForTimeout(2500);
+  return { browser, ctx, page, errors };
+}
+/** where a ground point (at the hero's chest height) is on the page, in CSS px */
+export function screenOf(page, x, z) {
+  return page.evaluate(
+    ([x, z]) => {
+      const g = window.__g.G;
+      const v = g.pp
+        .clone()
+        .set(x, g.pp.y + 1, z)
+        .project(g.stage.camera);
+      return [(v.x * 0.5 + 0.5) * innerWidth, (0.5 - v.y * 0.5) * innerHeight];
+    },
+    [x, z],
+  );
+}
+/** move the mouse onto a ground point and let the aim and the camera's lead settle */
+export async function aimAt(page, x, z, settle = 900) {
+  const { width, height } = page.viewportSize();
+  for (let pass = 0; pass < 2; pass++) {
+    const [sx, sy] = await screenOf(page, x, z);
+    await page.mouse.move(Math.max(4, Math.min(width - 4, sx)), Math.max(4, Math.min(height - 4, sy)));
+    await page.waitForTimeout(settle / 2);
+  }
+}
+/** a W3C standard-mapping Xbox pad in place of navigator.getGamepads, for p.addInitScript (the suite moves its
+ *  buttons through window.__pad) */
+export const PAD_SHIM = () => {
+  const button = () => ({ pressed: false, touched: false, value: 0 });
+  window.__pad = {
+    id: "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)",
+    index: 0,
+    connected: true,
+    mapping: "standard",
+    axes: [0, 0, 0, 0],
+    buttons: Array.from({ length: 17 }, button),
+    timestamp: 0,
+  };
+  navigator.getGamepads = () => [window.__pad, null, null, null];
+};
+/** set one pad button (standard mapping index) to v (0-1) on a page with PAD_SHIM */
+export const padButtonTo = (p, i, v) =>
+  p.evaluate(
+    ([i, v]) => {
+      const q = window.__pad.buttons[i];
+      q.value = v;
+      q.pressed = v > 0.5;
+      window.__pad.timestamp++;
+    },
+    [i, v],
+  );
+/** press and release one pad button */
+export async function padTap(p, i, ms = 150) {
+  await padButtonTo(p, i, 1);
+  await p.waitForTimeout(ms);
+  await padButtonTo(p, i, 0);
+  await p.waitForTimeout(80);
+}
+/** a page in a fresh, peaceful raid (no enemies, no fauna, no tutorial, dev hooks on); page errors go to errs */
+export async function quietRaid(b, base, errs, { w = 1280, h = 800, init = null } = {}) {
+  const p = await b.newPage({ viewport: { width: w, height: h } });
+  p.on("pageerror", (e) => errs.push(String(e)));
+  if (init) await p.addInitScript(init);
+  await p.goto(`${base}/game.html?fresh&raid&dev&notutorial&peace&nofauna`);
+  await p.waitForFunction(() => window.__ui && window.__G?.scene === "raid", null, { timeout: 90000 });
+  await p.waitForTimeout(1500);
+  return p;
+}
+/** the suite's last lines: no page errors, the tally, the browser closed, the exit code */
+export async function finishSuite(checks, b, errs) {
+  checks.log(!errs.length, "no page errors", errs.slice(0, 3).join(" | "));
+  console.log(`\n${checks.failed ? "FAILED" : "ok"}: ${checks.failed} failed`);
+  await b.close();
+  process.exit(checks.failed ? 1 : 0);
+}
+/** poll fn in the page until it returns something truthy, or ms run out */
+export async function pollPage(p, fn, arg, ms = 3000) {
+  const t = Date.now();
+  while (Date.now() - t < ms) {
+    if (await p.evaluate(fn, arg)) return true;
+    await p.waitForTimeout(40);
+  }
+  return false;
+}
+/** the built game's Chromium (GPU on, as every browser suite runs it) */
+export const launchGame = (chromium) =>
+  chromium.launch({
+    executablePath: "/usr/bin/chromium",
+    args: ["--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist"],
+  });
+/** one named check that fails by throwing (or by returning false or a string: runTask), logged on checks */
+export async function checkStep(checks, name, f) {
+  const r = await runTask(f);
+  checks.log(r.ok, name, r.note);
+}
+/** a suite's opening lines: the origin (BASE), the --shots folder, the browser, the checks, the page-error list and
+ *  a step(name, f) bound to the checks */
+export async function startSuite(chromium) {
+  const argv = process.argv;
+  const checks = createChecks();
+  return {
+    BASE: process.env.BASE ?? "http://bv.localhost",
+    SHOTS: argv.includes("--shots") ? argv[argv.indexOf("--shots") + 1] : null,
+    b: await launchGame(chromium),
+    checks,
+    errs: [],
+    step: (name, f) => checkStep(checks, name, f),
+  };
+}
+/** Esc until the panel matching sel is gone: one step back per press, so a card still talking takes its first Esc to
+ *  jump to the end of its lines (research/ux/KEYBOARD_CONTRACT.md). Looks before each press: Esc with nothing open
+ *  opens the pause menu */
+export async function escUntilGone(p, sel = "#ui > .panel", max = 3) {
+  for (let k = 0; k < max && (await p.locator(sel).count()); k++) {
+    await p.keyboard.press("Escape");
+    await p.waitForTimeout(300);
+  }
 }

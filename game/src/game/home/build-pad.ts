@@ -14,6 +14,7 @@ import { bm } from "./build-state";
 import { cancelPick, render } from "./build-hud";
 import { buildOpen, closeBuild, confirmAt } from "./basebuild";
 import { focusFirst, navStep, pressFocused, registerPadScreen } from "../ui/menunav";
+import { registerBack } from "../ui/backout";
 
 /** one d-pad press moves the placing cursor one cell, along the grid axis nearest the screen direction pressed */
 function nudge(n: PadNav) {
@@ -45,6 +46,7 @@ function cycle(dir: 1 | -1) {
   const plate = bm.ui?.querySelector<HTMLElement>(".bld3-hud");
   if (plate) focusFirst(plate);
 }
+/** Esc and B (ui/backout.ts): drop the piece in hand, else the selection, else leave build mode */
 function back() {
   if (bm.mode === "place" || bm.mode === "move") {
     cancelPick();
@@ -59,7 +61,6 @@ function back() {
 }
 function buildPad(n: PadNav) {
   if (!bm.ui) return;
-  if (n.back) return back();
   if (n.alt) return closeBuild(); // Y is Build: it closes what it opened
   if (bm.mode === "place" || bm.mode === "move") {
     nudge(n);
@@ -77,4 +78,5 @@ function buildPad(n: PadNav) {
 /** hand build mode the pad. Called once by main.ts at boot, in its fixed order */
 export function initBuildPad() {
   registerPadScreen(buildOpen, buildPad);
+  registerBack("build", buildOpen, back);
 }

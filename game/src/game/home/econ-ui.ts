@@ -29,7 +29,8 @@ import { npcReact } from "../story/vault";
 import * as THREE from "three";
 import { fenceRig, coinRoll, wheelRoll, restCoin, coinFace, ballColour, pocketColours } from "./fence-roll";
 import { esc, fmt, forced, host } from "./econ-host";
-import { COIN_SHOT, rolling } from "./econ-roll";
+import { COIN_SHOT, overlayClose, rolling } from "./econ-roll";
+import { registerBack } from "../ui/backout";
 import { don, rerenderDon, rollNow } from "./econ-don";
 import { openBox } from "./econ-fence";
 
@@ -262,6 +263,11 @@ if (typeof location !== "undefined" && new URLSearchParams(location.search).has(
 /** Clicks on any [data-econ] button in the vault go to act(). Called once by main.ts at boot, in its fixed order (it
  *  used to run when this module loaded) */
 export function initEconClicks() {
+  registerBack(
+    "overlay",
+    () => !!overlayClose,
+    () => overlayClose?.(),
+  );
   addEventListener("click", (ev) => {
     const b = (ev.target as HTMLElement | null)?.closest<HTMLElement>("[data-econ]");
     if (!b || (b as HTMLButtonElement).disabled || G.scene !== "bunker") return;

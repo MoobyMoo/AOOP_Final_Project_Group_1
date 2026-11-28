@@ -54,6 +54,7 @@ export function fireGun(shooter: Shooter, gun: ShotGun, aim: ShotAim) {
     b.team = shooter.team;
     b.owner = shooter.owner ?? null;
     b.shooter = shooter.player ?? null;
+    b.gun = gun.id ?? "";
     b.flyby = false;
     b.ghost = shotHooks.ghost;
   }

@@ -42,6 +42,7 @@ import {
 } from "./loot-actions";
 import "./loot6.css";
 import { localPlayer } from "../core/players";
+import { registerBack } from "./backout";
 import { focused, lv, pin, render, renderCard, step } from "./lootview-render";
 
 export type { LootTarget } from "./loot-state";
@@ -84,13 +85,14 @@ export function openLoot(t: LootTarget | null) {
   const themGrid = L.root.querySelector<HTMLElement>(".lv-them .lv-grid");
   if (themGrid) themGrid.scrollTop = 0;
   if (fresh) sfx("ui");
-  // the pad starts on the first item (and shows its card); the mouse and the arrow keys start with nothing pinned
-  if (glyphs.device !== "pad") return;
+  // the focus starts on the first item on any device (the keyboard contract: Enter takes or uses it, the arrows move);
+  // the pad also shows its card, the mouse and the arrow keys start with nothing pinned
   const first =
     L.root.querySelector<HTMLElement>(t ? ".lv-them [data-src]" : ".lv-me .lv-grid [data-src]") ??
     L.root.querySelector<HTMLElement>(".lv-me [data-src]");
   first?.focus({ preventScroll: true });
-  if (first) pin(first);
+  if (first && glyphs.device === "pad") pin(first);
+  lv.focusThem = !!t && !first?.closest(".lv-them"); // nothing found yet: the first find takes the focus (render)
 }
 export function closeLoot() {
   if (!L.root) return;
@@ -174,7 +176,6 @@ export function lootPad(n: PadNav) {
   else if (n.right) step("right");
   if (n.prevTab || n.nextTab) return void menuStep(n.nextTab ? 1 : -1);
   const at = focused();
-  if (n.back) return back(at);
   if (n.confirm) {
     if (L.moving) moveToggle();
     else if (at?.z === "gun" && G.save.guns[at.s === "1" ? 1 : 0]) enterParts(at.s);
@@ -193,7 +194,7 @@ export function lootPad(n: PadNav) {
   const el = document.activeElement as HTMLElement | null;
   if (el?.dataset.src && L.root?.contains(el) && !L.moving) pin(el);
 }
-/** B: put the moving item back, leave a gun's parts row, else close */
+/** Esc and B (ui/backout.ts): put the moving item back, leave a gun's parts row, else close */
 function back(at: Src | null) {
   if (L.moving) {
     L.moving = null;
@@ -334,13 +335,10 @@ const ARROW: Record<string, Dir> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft
 function onKey(e: KeyboardEvent) {
   if (!L.root) return;
   const k = e.key.toLowerCase();
-  if (k === "escape" || (k === "e" && L.target) || (k === "tab" && home())) {
+  // Esc is ui/backout.ts's (lootBack); E closes a container, Tab the stash
+  if ((k === "e" && L.target) || (k === "tab" && home())) {
     e.preventDefault();
     e.stopPropagation();
-    if (k === "escape" && L.moving) {
-      L.moving = null;
-      return render();
-    }
     return closeLoot();
   }
   if (k === "r" && !e.repeat) {
@@ -353,8 +351,17 @@ function onKey(e: KeyboardEvent) {
     return step(ARROW[e.key]);
   }
   const at = focused();
+  // Enter is the pad's A (lootPad): put a carried item down, open a gun's parts, else the cell's own action
   if (e.key === "Enter" && at) {
     e.preventDefault();
+    if (L.moving) return moveToggle();
+    // a gun's parts row shows on its pinned card (the pad's); with none showing, Enter is the gun's own action
+    if (
+      at.z === "gun" &&
+      G.save.guns[at.s === "1" ? 1 : 0] &&
+      L.root?.querySelector(`.lv-card [data-src^="att:${at.s}."]`)
+    )
+      return enterParts(at.s);
     return primary(at);
   }
   // a quick-slot key (3-8) over a heal puts it on that slot (UI v6 phase 3; the HUD's own use waits while open)
@@ -381,6 +388,11 @@ export const lootDebug = () => ({
 /** The menu bar's Pack tab (ui/menubar.ts): in a raid the Tab screen and the loot screen are its first page. Called
  *  once by main.ts at boot, in its fixed order (it used to run when this module loaded) */
 export function initLootView() {
+  registerBack(
+    "loot",
+    () => !!L.root,
+    () => back(focused()),
+  );
   // the menu bar's Pack tab (ui/menubar.ts): in a raid the Tab screen and the loot screen are its first page
   registerMenu("pack", {
     open: () => {

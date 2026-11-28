@@ -124,6 +124,8 @@ const hostNet: RaidNet = {
           kill,
           armoured,
           mine: hero === st.guest?.body,
+          head: kill && !!e.ko?.head,
+          weapon: (kill && e.ko?.weapon) || "",
           x: at.x,
           y: at.y,
           z: at.z,
@@ -229,7 +231,7 @@ function guestShot(body: Player, bytes: Uint8Array) {
   const from = new THREE.Vector3(s.x, s.y, s.z);
   fireGun(
     { team: "player", from, player: body },
-    { damage: s.dmg, pellets: 1, range: s.range, bulletSpeed: s.speed },
+    { id, damage: s.dmg, pellets: 1, range: s.range, bulletSpeed: s.speed },
     { yaws: s.yaws, crit: s.crit, head, critMult: 1 },
   );
   body.fireT = 0;
@@ -265,17 +267,20 @@ function endCoopRaid() {
 }
 /** beside the host's spawn, on walkable ground */
 function guestSpawn() {
-  const me = localPlayer(),
-    facing = lastSpawn?.entry.facing ?? me.moveYaw;
+  const me = localPlayer();
+  return guestSpotNear(me.pp.x, me.pp.z, lastSpawn?.entry.facing ?? me.moveYaw);
+}
+/** the guest's spot beside a host standing at (x, z) (the placement check, dev/placement.ts, tests every entry's) */
+export function guestSpotNear(x: number, z: number, facing: number) {
   for (const [dx, dz] of [
     [1.6, 0],
     [-1.6, 0],
     [0, 1.6],
     [0, -1.6],
   ]) {
-    if (walkable(me.pp.x + dx, me.pp.z + dz)) return { x: me.pp.x + dx, z: me.pp.z + dz, facing };
+    if (walkable(x + dx, z + dz)) return { x: x + dx, z: z + dz, facing };
   }
-  return { x: me.pp.x, z: me.pp.z, facing };
+  return { x, z, facing };
 }
 
 const near: WireEnemy[] = [];

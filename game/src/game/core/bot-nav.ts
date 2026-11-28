@@ -118,6 +118,42 @@ function repairRoute(b: BotState, v: BotObservation, target: Point, reach = 1.1)
   }
   return null;
 }
+function validateRoute(b: BotState, v: BotObservation, points: Point[], target: Point, reach: number): Point[] | null {
+  if (!points.length) return null;
+  let from: Point = v.player;
+  const checked: Point[] = [];
+  for (const point of points) {
+    if (segment(b, v, from, point)) {
+      checked.push(point);
+      from = point;
+    } else {
+      const repaired = repairRoute(b, { ...v, player: { ...v.player, ...from } }, point);
+      if (!repaired) return null;
+      checked.push(...repaired);
+      from = repaired.at(-1) ?? from;
+    }
+  }
+  if (distance(from, target) <= reach) return checked;
+  if (segment(b, v, from, target)) return [...checked, target];
+  const tail = repairRoute(b, { ...v, player: { ...v.player, ...from } }, target, reach);
+  return tail && [...checked, ...tail];
+}
+function bridgeOrigins(player: Point, cells: number): Point[] {
+  const start = { x: Math.floor(player.x) + 0.5, z: Math.floor(player.z) + 0.5 };
+  const origins: Point[] = [];
+  for (let x = -cells; x <= cells; x++)
+    for (let z = -cells; z <= cells; z++) origins.push({ x: start.x + x, z: start.z + z });
+  return origins.sort((left, right) => distance(player, left) - distance(player, right));
+}
+/** Recover only when physics has displaced the bot's centre outside walkable terrain. */
+export function recoveryPosition(
+  point: Point,
+  onLand: (x: number, z: number) => boolean,
+  hasRoom: (x: number, z: number) => boolean,
+): Point | undefined {
+  if (onLand(point.x, point.z)) return;
+  return bridgeOrigins(point, BOT_POLICY.navigation.bridgeCells).find(({ x, z }) => onLand(x, z) && hasRoom(x, z));
+}
 function directRoute(b: BotState, v: BotObservation, target: Point, reach = 1.8): Point[] | null {
   if (distance(v.player, target) <= reach) return [];
   const endpoints: Point[] = [target];
@@ -126,57 +162,47 @@ function directRoute(b: BotState, v: BotObservation, target: Point, reach = 1.8)
     endpoints.push({ x: target.x + Math.cos(angle) * 1.1, z: target.z + Math.sin(angle) * 1.1 });
   }
   const allowed = pathSafety(b, v);
+  const withClearance = (x: number, z: number) => allowed(x, z) && v.walkable(x, z);
+  let origins: Point[] | undefined;
+  type FindPath = (from: Point) => Point[];
+  const bridge = (findPath: FindPath, candidates: Point[]) => {
+    for (const origin of candidates) {
+      if (!withClearance(origin.x, origin.z)) continue;
+      const points = findPath(origin);
+      if (!points.length) continue;
+      const connector = segment(b, v, v.player, origin) ? [origin] : repairRoute(b, v, origin, 0.2);
+      if (!connector) continue;
+      const checked = validateRoute(b, v, [...connector, ...points], target, reach);
+      if (checked) return checked;
+    }
+    return null;
+  };
+  let bridgeWithClearance: FindPath | undefined;
   for (const endpoint of endpoints) {
     if ((endpoint !== target && !v.walkable(endpoint.x, endpoint.z)) || !allowed(endpoint.x, endpoint.z)) continue;
     const findPath = (origin: Point) =>
       v.safePath
         ? v.safePath(origin.x, origin.z, endpoint.x, endpoint.z, allowed)
         : v.path(origin.x, origin.z, endpoint.x, endpoint.z);
-    let points = findPath(v.player);
-    if (!points.length) {
-      const start = { x: Math.floor(v.player.x) + 0.5, z: Math.floor(v.player.z) + 0.5 };
-      const origins: Point[] = [];
-      for (let offsetX = -BOT_POLICY.navigation.bridgeCells; offsetX <= BOT_POLICY.navigation.bridgeCells; offsetX++)
-        for (let offsetZ = -BOT_POLICY.navigation.bridgeCells; offsetZ <= BOT_POLICY.navigation.bridgeCells; offsetZ++)
-          origins.push({ x: start.x + offsetX, z: start.z + offsetZ });
-      origins.sort((left, right) => distance(v.player, left) - distance(v.player, right));
-      for (const origin of origins) {
-        if (!v.walkable(origin.x, origin.z) || !safe(b, v, origin)) continue;
-        const bridged = findPath(origin);
-        if (!bridged.length) continue;
-        const connector = segment(b, v, v.player, origin) ? [origin] : repairRoute(b, v, origin, 0.2);
-        if (connector) {
-          points = [...connector, ...bridged];
-          break;
-        }
-      }
-    }
-    if (!points.length) continue;
-    let from: Point = v.player,
-      valid = true;
-    const checked: Point[] = [];
-    for (const point of points) {
-      if (segment(b, v, from, point)) {
-        checked.push(point);
-        from = point;
-      } else {
-        const repaired = repairRoute(b, { ...v, player: { ...v.player, ...from } }, point);
-        if (!repaired) {
-          valid = false;
-          break;
-        }
-        checked.push(...repaired);
-        from = repaired.at(-1) ?? from;
-      }
-    }
-    if (valid && distance(from, target) <= reach) return checked;
-    if (valid && segment(b, v, from, target)) return [...checked, target];
-    if (valid) {
-      const tail = repairRoute(b, { ...v, player: { ...v.player, ...from } }, target, reach);
-      if (tail) return [...checked, ...tail];
-    }
+    const points = findPath(v.player);
+    const checked = points.length
+      ? validateRoute(b, v, points, target, reach)
+      : bridge(findPath, (origins ??= bridgeOrigins(v.player, BOT_POLICY.navigation.bridgeCells)));
+    if (checked) return checked;
+    const { safePath } = v;
+    if (!points.length || !safePath) continue;
+    // A grid route can run too close to a solid prop for the player. Search around it if local repair failed.
+    const findDetour: FindPath = (origin) => safePath(origin.x, origin.z, endpoint.x, endpoint.z, withClearance);
+    const detour = findDetour(v.player);
+    const checkedDetour = validateRoute(b, v, detour, target, reach);
+    if (checkedDetour) return checkedDetour;
+    // A narrow pocket can cut this cell off on the clearance grid or leave its first waypoint behind a wall.
+    if (!bridgeWithClearance && (!detour.length || !segment(b, v, v.player, detour[0])))
+      bridgeWithClearance = findDetour;
   }
-  return null;
+  return bridgeWithClearance
+    ? bridge(bridgeWithClearance, bridgeOrigins(v.player, BOT_POLICY.navigation.recoveryCells))
+    : null;
 }
 export function route(b: BotState, v: BotObservation, target: Point, reach = 1.8): Point[] | null {
   const direct = directRoute(b, v, target, reach);

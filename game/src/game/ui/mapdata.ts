@@ -56,7 +56,7 @@ export const inDemo = (x: number, z: number) => worldInDemo(x, z);
 export const underClosed = DEMO && !worldInDemo(168, 26);
 
 // ---------------------------------------------------------------- markers
-/** job = the tracked task's area (story/raid.ts, the audit's G7): an "!" and a dashed search circle */
+/** job = an accepted job's area (story/job-marks.ts): an "!" and a dashed search circle; quiet unless it is tracked */
 export type MarkKind = "exit" | "boat" | "link" | "zip" | "lock" | "pin" | "boss" | "danger" | "down" | "job";
 export type Mark = {
   id: string;
@@ -67,6 +67,10 @@ export type Mark = {
   r?: number;
   icon?: number;
   color?: string;
+  /** the short name under the marker (else the label) */
+  name?: string;
+  /** drawn quieter: an accepted job you aren't tracking */
+  quiet?: boolean;
 };
 /** a map marker the player placed (M map, right-click): where, which of the twelve-ish icons, which colour */
 export type Pin = { x: number; z: number; i?: number; c?: string };

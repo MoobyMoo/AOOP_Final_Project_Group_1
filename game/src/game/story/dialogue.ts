@@ -22,8 +22,9 @@ import { countItems } from "../loot/stacks";
 import { NPCS, greetLine } from "./npcs";
 import { portrait } from "./portrait";
 import { guide, planNote, questGuide, recommendedOffer, type GuideCtx, type Guidance } from "./guidance";
+import { taskTags } from "./quest-tags";
 import { paginate } from "./typewriter";
-import { legacyCap } from "../ui/glyphs";
+import { legacyCap, padButton } from "../ui/glyphs";
 import "./talk6.css";
 
 export const esc = (s: string) =>
@@ -59,6 +60,8 @@ export function linesHtml(id: NpcId, lines: readonly string[], o: { you?: string
   const many = pages.length > 1;
   const foot = many
     ? `<span class="npc3-foot"><span class="npc3-more">1/${pages.length} ▸</span>` +
+      // how to go on (the keyboard contract): a click or Enter on a keyboard, A on a pad
+      `<span class="npc3-next"><span class="kbonly">Click / Enter</span>${padButton(0)}</span>` +
       `<button type="button" class="ghost npc3-skip">Skip</button></span>`
     : "";
   const key = esc(o.key ?? pages.join("|").slice(0, 80));
@@ -79,7 +82,7 @@ export function tasksHtml(save: SaveV1, q: QuestDef, items?: readonly string[], 
     const num = p.need > 1 || t.t === "fetch" ? `${p.have}/${p.need}` : "";
     return (
       `<li class="${p.ok ? "ok" : ""}"><i>${p.ok ? "✔" : "◇"}</i>` +
-      `<span>${esc(t.text)}${kbd(t.key)}${inPack}${where}</span><b class="num">${num}</b></li>`
+      `<span>${esc(t.text)}${kbd(t.key)}${inPack}${tagsHtml(taskTags(t))}${where}</span><b class="num">${num}</b></li>`
     );
   });
   return `<ul class="q3-tasks">${rows.join("")}</ul>`;
@@ -103,7 +106,7 @@ function nowHtml(g: Guidance) {
   const where = g.where ? `<span class="where">${esc(g.where)}</span>` : "";
   return (
     `<div class="obj"><i></i><b>${esc(g.action)}${kbd(g.key)}${carried}</b><span class="cnt num">${count}</span>` +
-    `${where}</div>`
+    `${tagsHtml(g.tags)}${where}</div>`
   );
 }
 /** the current task of one job: a tutorial step asks the tutorial (it may be the ride back), any other job its own
@@ -140,16 +143,21 @@ function leadOffer(save: SaveV1, jobs: { q: QuestDef; st: QuestStatus }[]) {
 }
 /** a job on the side card: its title, the task (all of them on an offer, else the current one), the reward, and the one
  *  thing to do with it */
-function jobCard(save: SaveV1, q: QuestDef, st: QuestStatus, o: DialogueOpts, ctx: GuideCtx) {
+/** a job's one primary action (take it, hand it in), or "" */
+function primaryOf(q: QuestDef, st: QuestStatus) {
+  if (st === "available") return `<button class="v6-btn pri" data-a="q:accept:${q.id}">Take the job</button>`;
+  if (st === "ready") return `<button class="v6-btn pri" data-a="q:turnin:${q.id}">Hand it in</button>`;
+  return "";
+}
+/** pinned = the lead card, whose primary sits pinned under the scrolling side panel (dialogueHtml) */
+function jobCard(save: SaveV1, q: QuestDef, st: QuestStatus, o: DialogueOpts, ctx: GuideCtx, pinned = false) {
   const tracked = qs(save).tracked === q.id;
   const action =
-    st === "available"
-      ? `<button class="v6-btn pri" data-a="q:accept:${q.id}">Take the job</button>`
-      : st === "ready"
-        ? `<button class="v6-btn pri" data-a="q:turnin:${q.id}">Hand it in</button>`
-        : tracked
-          ? ""
-          : `<button class="v6-btn" data-a="q:track:${q.id}">Track it</button>`;
+    primaryOf(q, st) && !pinned
+      ? primaryOf(q, st)
+      : primaryOf(q, st) || tracked
+        ? ""
+        : `<button class="v6-btn" data-a="q:track:${q.id}">Track it</button>`;
   const body = st === "available" ? tasksHtml(save, q, o.items, o.pack) : nowHtml(cueFor(save, q, ctx));
   const tag = tracked && st === "active" ? `<small>Tracked</small>` : "";
   return (
@@ -174,10 +182,14 @@ export function dialogueHtml(id: NpcId, save: SaveV1, o: DialogueOpts = {}) {
     ? `<details class="more q3-more"><summary>More work <span class="num">${rest.length}</span></summary>` +
       `${rest.map((j) => jobCard(save, j.q, j.st, o, ctx)).join("")}</details>`
     : "";
+  // the lead job's primary (Take the job, Hand it in) is pinned under the side panel, outside its scroll, so it is
+  // never scrolled away or under the scroll cue (the affordance audit, row 1; Moo's screenshot, 2026-11-28)
+  const act = lead ? primaryOf(lead.q, lead.st) : "";
   const side =
     lead || more || o.extra
-      ? `<div class="v6-panel talk-side"><div class="who"><span class="npc3-face">${face}</span><b>${esc(npc.name)}</b></div>` +
-        `${lead ? jobCard(save, lead.q, lead.st, o, ctx) : ""}${more}${o.extra ? `<div class="xtra">${o.extra}</div>` : ""}</div>`
+      ? `<div class="talk-col"><div class="v6-panel talk-side"><div class="who"><span class="npc3-face">${face}</span>` +
+        `<b>${esc(npc.name)}</b></div>${lead ? jobCard(save, lead.q, lead.st, o, ctx, true) : ""}${more}` +
+        `${o.extra ? `<div class="xtra">${o.extra}</div>` : ""}</div>${act ? `<div class="talk-act">${act}</div>` : ""}</div>`
       : "";
   return (
     `<div class="ui-ref"><div class="talk-sub"><div class="who">${esc(npc.name)}</div>` +
@@ -203,12 +215,18 @@ export function trackerHtml(save: SaveV1, ctx: GuideCtx) {
   const count = g.count ? ` <b class="num">${g.count.have}/${g.count.need}</b>` : "";
   const carried = g.carried ? ` <em>+${g.carried} in pack</em>` : "";
   const where = g.where ? `<small class="q3-where">${esc(g.where)}</small>` : "";
+  const tags = tagsHtml(g.tags);
   const note = g.purpose.startsWith("plan:") ? "" : planNote(save);
   const plan = note ? `<small class="q3-plan">🔧 ${esc(note)}</small>` : "";
   return (
     `<span class="q3-dia">◆</span><span class="q3-t" data-purpose="${esc(g.purpose)}" data-target="${esc(g.target)}">` +
-    `<b>${esc(g.title)}</b><span>${esc(g.action)}${rawKbd(g.key)}${count}${carried}</span>${where}${plan}</span>`
+    `<b>${esc(g.title)}</b><span>${esc(g.action)}${rawKbd(g.key)}${count}${carried}</span>${tags}${where}${plan}</span>`
   );
+}
+/** a task's conditions as pills beside its line (story/quest-tags.ts): the tracker and the job log */
+export function tagsHtml(tags: Guidance["tags"]) {
+  if (!tags?.length) return "";
+  return `<small class="q3-tags">${tags.map((t) => `<i class="q3-tag ${t.k}">${esc(t.text)}</i>`).join("")}</small>`;
 }
 
 /** a note's full text for the item tag (read in the loot or Tab screen), one paragraph per chunk */

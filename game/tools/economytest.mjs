@@ -73,17 +73,28 @@ const count = (list, type) =>
   );
 /** stand in front of a station and press E (the vault opens the nearest station within reach) */
 const useAt = async (x, z) => {
-  // E closes an open panel instead of using the station: wait for the last one to go (a loaded machine is slow to)
+  // whatever is still open goes first: E never closes a conversation (research/ux/KEYBOARD_CONTRACT.md), Esc does, a
+  // step at a time; then wait for the last one to go (a loaded machine is slow to)
+  for (let k = 0; k < 4 && (await G(() => !!document.querySelector(".panel, .ov3"))); k++) {
+    await p.keyboard.press("Escape");
+    await p.waitForTimeout(300);
+  }
   await until(() => !document.querySelector(".panel, .ov3"), null, 5000);
   await G(([a, c]) => window.__g.home.pos.set(a, 0, c), [x, z]);
   await p.waitForTimeout(250);
   await p.keyboard.press("e");
   await p.waitForTimeout(400);
 };
-// UI v6: Esc with nothing open opens the pause menu, so only press it when a panel is up
+// UI v6: Esc with nothing open opens the pause menu, so only press it when a panel is up; one Esc per step back, so a
+// card still talking takes two (the first jumps to the end of its lines: research/ux/KEYBOARD_CONTRACT.md)
 const closePanel = async () => {
-  if (await G(() => !!document.querySelector(".panel, .ov3"))) await p.keyboard.press("Escape");
-  await p.waitForTimeout(300);
+  // the panel that is up now, until it goes: what opens after it (a Performance Review) is the next step's
+  const was = await p.$(".panel, .ov3");
+  for (let k = 0; k < 3 && was && (await was.evaluate((el) => el.isConnected)); k++) {
+    await p.keyboard.press("Escape");
+    await p.waitForTimeout(300);
+  }
+  await was?.dispose();
 };
 
 // ---- setup: Associate (net worth 1,990, reviewed), the Fence's window and Sal's desk, raw bananas and a lockbox

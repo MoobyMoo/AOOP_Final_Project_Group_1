@@ -88,6 +88,14 @@
   stroke-dasharray: 6 5;
   vector-effect: non-scaling-stroke;
 }
+/* an accepted job you aren't tracking (story/job-marks.ts): the same orange, fainter and undashed */
+.mv3-vec .job.quiet,
+.mm3-vec .job.quiet {
+  fill: rgba(255, 138, 42, 0.06);
+  stroke: rgba(255, 138, 42, 0.6);
+  stroke-width: 1.5;
+  stroke-dasharray: none;
+}
 .mv3-vec .danger,
 .mm3-vec .danger {
   fill: rgba(228, 79, 99, 0.12);
@@ -651,6 +659,36 @@
 }
 .mm3 .mk.rim {
   opacity: 0.9;
+}
+/* a job past the minimap's edge: a small orange arrow on the rim side of its "!", pointing the way (--a, minimap.ts) */
+.mm3 .mk.job.rim::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+  border-left: 7px solid #ff8a2a;
+  transform: translate(-50%, -50%) rotate(var(--a, 0rad)) translateX(14px);
+}
+.mm3 .mk.job.quiet,
+.mv3 .mk.job.quiet {
+  opacity: 0.72;
+}
+.mm3 .mk.job.quiet svg {
+  width: 15px;
+  height: 15px;
+}
+.mv3 .mk.job.quiet svg {
+  width: calc(20px * var(--s, 1));
+  height: calc(20px * var(--s, 1));
+}
+/* a job's name under its "!" on the M map, in the "!" orange */
+.mv3 .mk.job span {
+  font: 700 calc(16px * var(--s, 1))/1 var(--mfont);
+  color: #ffc08a;
 }
 .mm3 .mk.rim svg {
   width: 16px;

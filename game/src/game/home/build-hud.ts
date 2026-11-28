@@ -133,7 +133,7 @@ function keysHtml(sel: boolean) {
   const look = `${cap("up")}${cap("left")}${cap("down")}${cap("right")}${cap("move")}`;
   const own = sel ? `<span class="kbonly">${kb("M")}Move</span><span class="kbonly">${kb("X")}Pack up</span>` : "";
   const pick = `<span>${kb("Click")}${padButton(4)}${padButton(5)}Select</span>`;
-  return `${pick}${own}<span>${look}Look around</span><span>${cap("build")}Done</span>`;
+  return `${pick}${own}<span>${look}Look around</span>`;
 }
 /** the focused control's key, so a redraw can give the focus back (the pad would lose its place) */
 function focusKey(): string | null {

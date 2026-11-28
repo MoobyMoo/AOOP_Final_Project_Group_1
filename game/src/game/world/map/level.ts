@@ -178,7 +178,8 @@ export const CAMP_GAPS: { at: Pt; w: number; gate?: boolean; breakId?: string; r
  *  face: "plantation" turns toward the Old Plantation's yard; a number is a yaw */
 export const ENTRIES: { id: string; group: string; x: number; z: number; face: number | "plantation" }[] = [
   { id: "beach-hatch", group: "beach", x: -5.5, z: 97.4, face: Math.PI },
-  { id: "beach-west", group: "beach", x: -24, z: 100.4, face: Math.PI * 0.85 },
+  // nudged 0.7 u off a beach rock: at -24, 100.4 you landed 0.11 u from its collider (tools/placecheck.mjs)
+  { id: "beach-west", group: "beach", x: -23.5, z: 99.9, face: Math.PI * 0.85 },
   { id: "beach-east", group: "beach", x: 14, z: 101.2, face: -Math.PI * 0.85 },
   { id: "cove-picnic", group: "cove", x: -76.4, z: 98.6, face: -Math.PI * 0.6 },
   { id: "cove-arm", group: "cove", x: -81.5, z: 94.2, face: -Math.PI * 0.75 },

@@ -138,18 +138,6 @@ export function stepBuild(dt: number) {
   bm.camFocus.addScaledVector(mv, dt * 10);
   bm.camFocus.x = THREE.MathUtils.clamp(bm.camFocus.x, AREA.minX, AREA.maxX);
   bm.camFocus.z = THREE.MathUtils.clamp(bm.camFocus.z, AREA.minZ, AREA.maxZ);
-  if (i.esc) {
-    if (bm.mode === "place" || bm.mode === "move") {
-      cancelPick();
-      bm.mode = "browse";
-      render();
-      sfx("ui");
-    } else if (bm.selected) {
-      bm.selected = null;
-      render();
-    } else closeBuild();
-    return;
-  }
   const p = aim();
   if (bm.mode === "place" || bm.mode === "move") {
     if (i.reload) {

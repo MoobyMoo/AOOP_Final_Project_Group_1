@@ -27,11 +27,12 @@ const npcFace = (id: NpcId) => {
 import { dialogueHtml, esc } from "./dialogue";
 import { addJobLogRefresh, jobLogHtml, notesLogHtml } from "./joblog";
 import { menuOpened, menuHooks, openPage } from "../ui/menubar";
-import { registerPadClose } from "../ui/menunav";
+import { registerPadRoot } from "../ui/menunav";
 import type { Station } from "../home/bunker-state";
 import { Extras, NpcRig, Placed, VaultApi, vs } from "./vault-cast";
 import { bark, barkById, placeBubble } from "./vault-barks";
 import { WALK_SPEED } from "./vault-arrival";
+import { CAST_SPOTS } from "../home/vault-layout";
 const rigs = new Map<NpcId, NpcRig>();
 /** free-standing NPCs block a circle on the floor (home/bunker.ts collide) */
 export const npcBlockers: { x: number; z: number; r: number }[] = [];
@@ -42,9 +43,9 @@ export const initVault = (a: VaultApi) => {
 
 /** where each NPC stands once they've moved in: behind their station (a local offset in its alcove) */
 const AT: Record<Mover, { fac: string; local: [number, number] }> = {
-  fence: { fac: "fence", local: [0, -0.55] },
+  fence: { fac: "fence", local: [0, -0.62] },
   sal: { fac: "sal", local: [0.1, -0.3] },
-  radio: { fac: "radio", local: [0, -0.45] },
+  radio: { fac: "radio", local: [0, -0.62] },
 };
 const rigOf = (id: NpcId) => {
   let r = rigs.get(id);
@@ -83,8 +84,9 @@ export function syncNpcs(scene: THREE.Scene, facObj: (id: string) => THREE.Objec
   // his armchair corner after (its starter station opens his dialogue)
   const teaching = qs(G.save).tutorial === "on",
     rig = rigOf("barney");
-  const at = teaching ? new THREE.Vector3(2.1, 0, -7.1) : new THREE.Vector3(-14.1, 0, -10.6),
-    yaw = teaching ? -0.7 : 0.55;
+  const spot = teaching ? CAST_SPOTS.teaching : CAST_SPOTS.home,
+    at = new THREE.Vector3(spot.x, 0, spot.z),
+    yaw = spot.yaw;
   rig.root.position.copy(at);
   rig.root.rotation.y = yaw;
   vs.placed.push({ id: "barney", rig, free: teaching, at, yaw });
@@ -125,7 +127,7 @@ export function poseNpcs(time: number, pp: THREE.Vector3) {
     const m = markOf(p.id),
       show = vs.work.has(p.id) || p.id === vs.primary;
     if (show && m.parent !== p.rig.root.parent) p.rig.root.parent?.add(m);
-    poseMark(m, p.rig.sockets.head, show, p.id === vs.primary, time);
+    poseMark(m, p.rig.root, p.rig.sockets.head, show, p.id === vs.primary, time);
   }
   for (const p of vs.placed) {
     if (vs.arrival?.id === p.id && vs.arrival.t < vs.arrival.walk) continue; // walking in (walkPose)
@@ -399,7 +401,7 @@ export function questAct(a: string): boolean {
  *  in the vault: story/raid.ts set a raid one too, but this one, loading later, replaced it (AUDIT.md "Bugs found") */
 export function initVaultStory() {
   // the pad's B closes any vault panel (ui/menunav.ts); the Keeper's raid panel registers its own
-  registerPadClose("#ui > .panel:not(.raid)", () => vs.api?.close());
+  registerPadRoot("#ui > .panel:not(.raid)");
   // the tutorial ended or was skipped: Barney goes back to his armchair
   addEventListener("bv:tutorial", () => vs.api?.refresh());
   addEventListener("bv:tutorial-end", () => vs.api?.refresh());

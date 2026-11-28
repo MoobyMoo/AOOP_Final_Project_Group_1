@@ -22,6 +22,7 @@ import { faunaStats, faunaList } from "../ai/fauna";
 import { groundHeight } from "../world/terrain-height";
 import { CONTAINER_SOCKETS } from "../world/map/grove";
 import { homeApi } from "../home/bunker";
+import { vs } from "../story/vault-cast";
 import { dropItem } from "../loot/loot-search";
 import { placeItem } from "../loot/crates";
 import { levelHooks } from "../dev/levelhooks";
@@ -44,6 +45,12 @@ export function installGameHandle() {
     los,
     collide,
     home: homeApi,
+    /** where every placed body stands and what is wrong with it (dev/placement.ts; tools/placecheck.mjs) */
+    placement: () => import("./placement"),
+    /** each vault NPC's walk blend, 0 = standing (tools/talkpose.mjs) */
+    npcMoves: () => vs.placed.map((n) => (n.rig as unknown as { gait?: { wMove: number } }).gait?.wMove ?? 0),
+    /** where each vault NPC stands (tools/talkpose.mjs: a talk turns the hero to the person, home/vault-walk.ts) */
+    npcAt: () => vs.placed.map((n) => ({ id: n.id, x: n.at.x, z: n.at.z })),
     info: () => ({ calls: G.stage.renderer.info.render.calls, tris: G.stage.renderer.info.render.triangles }),
     // map v3 checks: lint report, world build stats, objects in the current frame (G1-21), teleport, gates
     level: levelHooks,
@@ -104,6 +111,11 @@ export function installGameHandle() {
     boss: bossDebug,
     bossBrain: () => [...bossFights()][0] ?? null,
     head: devHead,
+    /** who knocked this enemy out and with what ("<by the local player>:<weapon>"), for the co-op job credit check */
+    koOf: (id: number) => {
+      const ko = G.enemies.find((e) => e.id === id)?.ko;
+      return ko ? `${ko.by.local}:${ko.weapon}` : null;
+    },
     bossConst: BOSS,
     bossArea: inAttackArea,
     puddles: puddleList,

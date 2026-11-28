@@ -4,14 +4,14 @@
 // path at twice walking speed; screencast frames encoded with the system ffmpeg).
 // DIST=/tmp/bv-build BASE=http://bv.localhost node --import ./tools/routed.mjs tools/levelshots.mjs <outdir> [--quick]
 // --quick: the map and the bake only. Exit 1 on any page error.
-import { chromium } from "playwright-core";
+import { openPeaceRaid } from "./test-helpers.mjs";
+import { castFrames, glide } from "./pageclip.mjs";
 import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 
 const out = process.argv[2] ?? "/tmp/bv-level/shots";
 const quick = process.argv.includes("--quick");
 const base = process.env.BASE ?? "http://127.0.0.1:5356";
-if (["5318", "5340"].includes(new URL(base).port)) throw new Error("ports 5318 and 5340 are not ours");
 mkdirSync(out, { recursive: true });
 /** how fast the route clips travel (u/s): twice the walk, so a 60 s route is a 30 s clip */
 const GLIDE = 9.2;
@@ -29,20 +29,8 @@ const DEAD_ENDS = {
   breach: [-42.6, 25.8],
 };
 
-const browser = await chromium.launch({
-  executablePath: "/usr/bin/chromium",
-  args: ["--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist"],
-});
-const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } });
-const page = await ctx.newPage();
-const errors = [];
-page.on("pageerror", (e) => errors.push(String(e)));
-page.on("console", (m) => {
-  if (m.type() === "error" && !m.text().includes("404")) errors.push(m.text());
-});
-await page.goto(`${base}/game.html?fresh=1&raid=1&peace=1&dev=1&seed=4242&notutorial=1`);
-await page.waitForFunction(() => window.__g?.world?.() && window.__map && window.__g.level, null, { timeout: 120000 });
-await page.waitForTimeout(2500);
+const { browser, ctx, page, errors } = await openPeaceRaid({ base });
+await page.waitForFunction(() => window.__map, null, { timeout: 120000 });
 const shot = (n) => page.screenshot({ path: `${out}/${n}.jpg`, type: "jpeg", quality: 86 });
 const tp = async (x, z, settle = 1400) => {
   await page.evaluate(([x, z]) => window.__g.tp(x, z), [x, z]);
@@ -100,57 +88,9 @@ async function routeLine(D, nodes) {
 }
 async function clip(name, line) {
   const dir = `${out}/frames_${name}`;
-  rmSync(dir, { recursive: true, force: true });
-  mkdirSync(dir, { recursive: true });
-  let n = 0;
-  const cdp = await ctx.newCDPSession(page);
-  cdp.on("Page.screencastFrame", async (f) => {
-    writeFileSync(`${dir}/f${String(n++).padStart(5, "0")}.jpg`, Buffer.from(f.data, "base64"));
-    await cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }).catch(() => {});
-  });
   await tp(line[0][0], line[0][1], 800);
-  await cdp.send("Page.startScreencast", {
-    format: "jpeg",
-    quality: 70,
-    maxWidth: 960,
-    maxHeight: 540,
-    everyNthFrame: 3,
-  });
-  await page.evaluate(
-    ([line, speed]) =>
-      new Promise((done) => {
-        let i = 0;
-        let x = line[0][0];
-        let z = line[0][1];
-        let last = performance.now();
-        const step = (now) => {
-          let left = speed * Math.min(0.05, (now - last) / 1000);
-          last = now;
-          while (left > 0 && i < line.length - 1) {
-            const [tx, tz] = line[i + 1];
-            const d = Math.hypot(tx - x, tz - z);
-            if (d <= left) {
-              x = tx;
-              z = tz;
-              i++;
-              left -= d;
-            } else {
-              x += ((tx - x) * left) / d;
-              z += ((tz - z) * left) / d;
-              left = 0;
-            }
-          }
-          window.__g.tp(x, z);
-          if (i >= line.length - 1) done();
-          else requestAnimationFrame(step);
-        };
-        requestAnimationFrame(step);
-      }),
-    [line, GLIDE],
-  );
-  await page.waitForTimeout(600);
-  await cdp.send("Page.stopScreencast").catch(() => {});
-  await cdp.detach().catch(() => {});
+  const cast = { format: "jpeg", quality: 70, maxWidth: 960, maxHeight: 540, everyNthFrame: 3 };
+  const n = await castFrames({ ctx, page }, dir, cast, 600, () => glide(page, line, GLIDE));
   const args = [
     "-y",
     "-loglevel",

@@ -4,7 +4,7 @@
 // script moves: sticks, triggers, buttons. Checks: device switching (keycaps -> Xbox glyphs), analog movement, no drift
 // at rest, right-stick aim, the light aim assist, fire, reload, dash, a quick slot, the pause screen with the pad,
 // the loot screen's B and Y, and a short raid played with the pad only (a still dummy knocked out with stick aim and
-// the trigger, the nearest crate walked to and looted, then Give up the raid from the pause menu).
+// the trigger, the nearest crate walked to and looted, then Leave the raid from the pause menu).
 // UI v6 phase 3: the vault's station plates, the Fence, the Banana Express and build mode with the pad only (focus
 // ring on at once, every control in the d-pad's reach, B backs out, Y builds; the palm placed with stick, d-pad, X, A);
 // the creator from the mirror (LB and RB categories, the d-pad to every option, A picks, a slider, the right stick
@@ -18,6 +18,7 @@
 import { chromium } from "playwright-core";
 import { FULL_VAULT, openOnSave } from "./vaultfixture.mjs";
 import { startCast } from "./screencast.mjs";
+import { PAD_SHIM, padButtonTo } from "./test-helpers.mjs";
 const BASE = process.env.BASE ?? "http://bv.localhost";
 const SHOTS = process.argv.includes("--shots") ? process.argv[process.argv.indexOf("--shots") + 1] : null;
 const VIDEO = process.argv.includes("--video") ? process.argv[process.argv.indexOf("--video") + 1] : null;
@@ -33,19 +34,7 @@ const log = (ok, what, extra = "") => {
   console.log(`${ok ? "PASS" : "FAIL"}  ${what}${extra ? "  " + extra : ""}`);
 };
 
-const SHIM = () => {
-  const button = () => ({ pressed: false, touched: false, value: 0 });
-  window.__pad = {
-    id: "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)",
-    index: 0,
-    connected: true,
-    mapping: "standard",
-    axes: [0, 0, 0, 0],
-    buttons: Array.from({ length: 17 }, button),
-    timestamp: 0,
-  };
-  navigator.getGamepads = () => [window.__pad, null, null, null];
-};
+const SHIM = PAD_SHIM;
 async function page(query, w = 1280, h = 800) {
   const p = await b.newPage({ viewport: { width: w, height: h } });
   const errs = [];
@@ -77,23 +66,22 @@ const axes = (p, a) =>
     },
     a,
   );
-const btn = (p, i, v) =>
-  G(
-    p,
-    ([i, v]) => {
-      const q = window.__pad.buttons[i];
-      q.value = v;
-      q.pressed = v > 0.5;
-      window.__pad.timestamp++;
-    },
-    [i, v],
-  );
+const btn = padButtonTo;
 const tap = async (p, i, ms = 150) => {
   await btn(p, i, 1);
   await p.waitForTimeout(ms);
   await btn(p, i, 0);
   await p.waitForTimeout(60);
 };
+/** B until the vault panel is gone: one step back each, so a card still talking jumps to its end first
+ *  (ui/backout.ts); true when it closed */
+async function backToClosed(p) {
+  for (let k = 0; k < 2 && (await G(p, () => !!document.querySelector("#ui > .panel"))); k++) {
+    await tap(p, 1);
+    await p.waitForTimeout(250);
+  }
+  return until(p, () => !document.querySelector("#ui > .panel"), null, 1000);
+}
 const capText = (p, sel) => G(p, (s) => document.querySelector(s)?.textContent ?? null, sel);
 const pos = (p) => G(p, () => ({ x: window.__G.pp.x, z: window.__G.pp.z }));
 /** screen-space vector from the hero to the aim point, in px */
@@ -513,19 +501,21 @@ const shot = async (p, name) => {
     await until(p, () => document.querySelector(".panel.npc .npc3-lines")?.dataset.state === "end", null, 1500),
     "Y skips his lines to the end",
   );
-  await tap(p, 0); // A with nothing focused: the card's one thing to do
+  // the keyboard contract: the dialogue opens with its default focused, pinned under his panel (story/dialogue.ts)
   log(
     await G(p, () => document.activeElement?.dataset?.a === "q:accept:sal_payroll"),
-    "A lands on Take the job",
+    "Take the job has the focus from the start",
     await G(p, () => document.activeElement?.textContent ?? ""),
   );
-  await tap(p, 13);
-  const below = await G(p, () => document.activeElement?.textContent ?? "");
   await tap(p, 12);
+  const above = await G(p, () => document.activeElement?.textContent ?? "");
+  await tap(p, 13);
+  for (let k = 0; k < 8 && !(await G(p, () => document.activeElement?.dataset?.a === "q:accept:sal_payroll")); k++)
+    await tap(p, 13); // down scrolls the rest of his panel first, then lands back on the pinned button
   log(
-    !/Take the job/.test(below) && (await G(p, () => document.activeElement?.dataset?.a === "q:accept:sal_payroll")),
+    !/Take the job/.test(above) && (await G(p, () => document.activeElement?.dataset?.a === "q:accept:sal_payroll")),
     "the d-pad moves off it and back",
-    below.slice(0, 30),
+    above.slice(0, 30),
   );
   await shot(p, "pad-talk");
   // the lead's phase-2 review: Sal's panel ran off its bottom. Down past the last button scrolls the rest into view
@@ -534,16 +524,16 @@ const shot = async (p, name) => {
       const s = document.querySelector(".panel.npc .talk-side");
       return { end: s.scrollTop + s.clientHeight >= s.scrollHeight - 2, cue: s.classList.contains("cue") };
     });
+  await tap(p, 12); // up into his panel; down then scrolls it before leaving it
   for (let k = 0; k < 30 && !(await side()).end; k++) await tap(p, 13);
   const end = await side();
   log(end.end && !end.cue, "the d-pad reaches the end of Sal's panel, and the scroll cue goes", JSON.stringify(end));
   for (let k = 0; k < 30 && !(await G(p, () => document.activeElement?.dataset?.a === "q:accept:sal_payroll")); k++) {
-    await tap(p, 12);
+    await tap(p, 13); // the pinned button sits below his panel
   }
   await tap(p, 0);
   log(await until(p, () => window.__G.save.quests.active.includes("sal_payroll"), null, 1500), "A takes the job");
-  await tap(p, 1);
-  log(await until(p, () => !document.querySelector("#ui > .panel"), null, 1000), "B closes the dialogue");
+  log(await backToClosed(p), "B closes the dialogue");
   await p.waitForTimeout(300);
   await tap(p, 8); // View: the job log in the vault
   log(
@@ -613,6 +603,8 @@ const focused = (p) =>
       text: (el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 40),
       ring: cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) >= 2,
       in: el.closest(".st6, .talk-side, .bld3, .creator, .c6-stage")?.className ?? "",
+      // every control spends (a price): the plate itself takes the focus (ui/menunav.ts focusFirst)
+      plate: el.matches(".panel"),
     };
   });
 {
@@ -628,14 +620,22 @@ const focused = (p) =>
   await tap(p, 0);
   log(await until(p, () => !!document.querySelector(".panel.station .st6")), "A opens the workbench plate (v6)");
   const f0 = await focused(p);
-  log(!!f0 && /st6/.test(f0.in) && f0.ring, "the pad's focus shows on the plate at once", JSON.stringify(f0));
+  log(
+    !!f0 && ((/st6/.test(f0.in) && f0.ring) || f0.plate),
+    "the plate takes the focus at once (its first control, or the plate when every control spends)",
+    JSON.stringify(f0),
+  );
   await tap(p, 13);
-  const f1 = await focused(p);
+  let f1 = await focused(p);
+  if (f1?.text === f0?.text) {
+    await tap(p, 12); // the focus opened on the last control: up instead
+    f1 = await focused(p);
+  }
   log(!!f1 && f1.text !== f0?.text && f1.ring, "the d-pad moves the focus", `${f0?.text} -> ${f1?.text}`);
   log(
     await G(p, () => {
-      const b = document.querySelector('.st6-x [data-padbtn="1"]'),
-        k = document.querySelector('.st6-x [data-cap="menu"]');
+      const b = document.querySelector('.back-chip.on [data-padbtn="1"]'),
+        k = document.querySelector('.back-chip.on [data-cap="menu"]');
       return !!b && getComputedStyle(b).display !== "none" && (!k || getComputedStyle(k).display === "none");
     }),
     "Close shows B, not Esc, with the pad",
@@ -650,7 +650,11 @@ const focused = (p) =>
   // the keyboard on the same plate: the arrow keys move the same focus, with its ring
   const k0 = await focused(p);
   await p.keyboard.press("ArrowDown");
-  const k1 = await focused(p);
+  let k1 = await focused(p);
+  if (k1?.text === k0?.text) {
+    await p.keyboard.press("ArrowUp");
+    k1 = await focused(p);
+  }
   log(
     !!k1 && k1.text !== k0?.text && k1.ring && /st6/.test(k1.in),
     "the arrow keys move the focus too",
@@ -669,8 +673,7 @@ const focused = (p) =>
     "every control at the Fence is in the d-pad's reach",
     JSON.stringify(fr),
   );
-  await tap(p, 1);
-  await until(p, () => !document.querySelector("#ui > .panel"), null, 1000);
+  log(await backToClosed(p), "B closes the Fence");
   // the Banana Express: A on a card, the confirm's Launch focused first, right to Back, A goes back, B closes
   log(await standAt(p, "deploy", "Banana Express"), "stand at the pod (setup)");
   await tap(p, 0);
@@ -681,12 +684,15 @@ const focused = (p) =>
   log(er && !er.missed.length && !er.mouseOnly.length, "every destination is in the d-pad's reach", JSON.stringify(er));
   await tap(p, 0);
   log(await until(p, () => !!document.querySelector(".panel.dest.confirm")), "A picks it: the confirm");
+  // the affordance standard (fable/ui-affordance 5.5): a screen never opens on a control that starts a raid, so the
+  // confirm opens on Back and Launch is one press to its left
   const c0 = await focused(p);
-  log(/Launch/.test(c0?.text ?? ""), "Launch has the focus", c0?.text);
-  await tap(p, 15);
+  log(/Back/.test(c0?.text ?? ""), "Back has the focus (never Launch)", c0?.text);
+  await tap(p, 14);
   const c1 = await focused(p);
-  log(/Back/.test(c1?.text ?? ""), "the d-pad reaches Back", c1?.text);
+  log(/Launch/.test(c1?.text ?? ""), "the d-pad reaches Launch", c1?.text);
   await shot(p, "pad-express");
+  await tap(p, 15);
   await tap(p, 0);
   log(
     await until(p, () => !!document.querySelector(".panel.dest:not(.confirm) .dcard")),
@@ -1021,8 +1027,9 @@ async function vaultWalk(p, x, z, label, max = 12000) {
   await until(p, () => !!document.querySelector(".panel.dest .dcard"));
   await tap(p, 0); // Exile Beach has the focus
   await until(p, () => !!document.querySelector(".panel.dest.confirm"));
-  await tap(p, 0); // Launch has the focus
-  log(await until(p, () => window.__G.scene === "raid", null, 30000), "loop: A, A, A: launched to Exile Beach");
+  await tap(p, 14); // the confirm opens on Back: left to Launch
+  await tap(p, 0);
+  log(await until(p, () => window.__G.scene === "raid", null, 30000), "loop: A, A, left, A: launched to Exile Beach");
   await p.waitForTimeout(2500);
   await shot(p, "loop-2-raid");
   const hatch = await G(p, () => window.__g.exits().find((e) => e.id === "hatch"));
@@ -1109,7 +1116,7 @@ async function vaultWalk(p, x, z, label, max = 12000) {
   const reached = !!crate && (await raidWalk(p, crate.x, crate.z, 1.5));
   log(reached, "the left stick walks to the nearest crate", crate ? `${crate.d.toFixed(1)} u away` : "no crate");
   if (reached) await lootHere(p, "");
-  // leave: Start, down to Give up the raid, A twice
+  // leave: Start, down to Leave the raid, A twice
   await tap(p, 9);
   await until(p, () => !!document.querySelector(".pause6"), null, 1000);
   for (let k = 0; k < 4 && !(await G(p, () => document.activeElement?.dataset?.a === "quit")); k++) {
@@ -1119,10 +1126,7 @@ async function vaultWalk(p, x, z, label, max = 12000) {
   await tap(p, 0);
   await p.waitForTimeout(150);
   await tap(p, 0);
-  log(
-    await until(p, () => window.__G.scene === "bunker", null, 20000),
-    "Give up the raid with A, A: home to the vault",
-  );
+  log(await until(p, () => window.__G.scene === "bunker", null, 20000), "Leave the raid with A, A: home to the vault");
   log(!errs.length, "no console errors (pad-only raid)", errs.join(" | "));
   await p.close();
 }

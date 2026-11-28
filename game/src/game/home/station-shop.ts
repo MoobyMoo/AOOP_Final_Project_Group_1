@@ -185,7 +185,7 @@ export function stepSupplies(dt: number): void {
   const me = localPlayer();
   const use = me.useItem;
   if (!use) return;
-  if (me.intent.roll || me.intent.esc) {
+  if (me.intent.roll || me.intent.cancel) {
     me.useItem = null;
     return;
   }

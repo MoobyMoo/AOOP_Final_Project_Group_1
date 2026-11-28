@@ -14,10 +14,17 @@ const box = (w: number, h: number, d: number, color: string, x = 0, y = 0, z = 0
 const glow = (color: string, k = 1.8) =>
   new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), toneMapped: false });
 
+/** the radio desk's 2 x 2 alcove (home/vault-layout.ts): the desk stands this far forward of the alcove's middle, so
+ *  Dial has floor between it and the wall (Moo, 2026-11-28: "they shouldnt be put into the walls"; in a 1-deep alcove
+ *  the desk left 0.31 u for him, and he stood half in the wall) */
+const RADIO_DESK_Z = 0.2;
 /** the radio desk: a scuffed office desk, a big valve radio with dials and a whip antenna, a mic on a stand, a stool */
 export function radioDeskModel(): THREE.Group {
-  const g = new THREE.Group();
-  g.name = "fac_radio";
+  const root = new THREE.Group(),
+    g = new THREE.Group();
+  root.name = "fac_radio";
+  g.position.z = RADIO_DESK_Z;
+  root.add(g);
   box(1.7, 0.08, 0.62, "#7a5434", 0, 0.78, 0.12, g); // top
   for (const x of [-0.78, 0.78]) box(0.08, 0.76, 0.56, "#5e3f26", x, 0.38, 0.12, g);
   box(1.5, 0.5, 0.04, "#6a482c", 0, 0.5, 0.4, g); // modesty panel
@@ -49,13 +56,14 @@ export function radioDeskModel(): THREE.Group {
   mic.position.set(0.48, 1.09, 0.14);
   g.add(mic);
   box(0.26, 0.04, 0.2, "#f3ead6", 0.48, 0.83, -0.04, g); // log pad
+  // his stool, pushed aside: Dial stands at the desk to talk
   const stool = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.06, 14), mat("#8a2f3a"));
-  stool.position.set(0, 0.52, -0.35);
-  g.add(stool);
+  stool.position.set(0.6, 0.52, -0.52);
+  root.add(stool);
   const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 0.5, 6), mat("#2a2a2e"));
-  leg.position.set(0, 0.26, -0.35);
-  g.add(leg);
-  return g;
+  leg.position.set(0.6, 0.26, -0.52);
+  root.add(leg);
+  return root;
 }
 /** the Keeper's camp: a round plank deck on stilts by the mangrove water (story/raid.ts seats it above the water line
  *  and the drawn ground), a woven mat, a low trade table, seed-pod lanterns on poles, a basket of carvings. Everything

@@ -137,17 +137,6 @@
 .panel.v6 :is(.st6, .talk-side) .actions button:first-child:not(.ghost):hover:not(:disabled) {
   background: #fff6cf;
 }
-.panel.v6 .st6 .st6-foot {
-  display: flex;
-  flex: none;
-  justify-content: flex-end;
-  margin: 8px 4px 0;
-}
-.panel.v6 .st6 .st6-x {
-  height: 36px;
-  padding: 0 12px 0 8px;
-  font-size: 15px;
-}
 
 /* the totals line, the three stat tiles, the item grid (Duckov's 90 px cells, as on the loot screen); the grid, the
    totals and the actions also dress the Fence's counter in his side panel */

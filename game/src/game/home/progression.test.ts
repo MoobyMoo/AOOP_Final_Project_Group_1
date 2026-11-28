@@ -39,6 +39,7 @@ import {
   walkBlocked,
 } from "./facilities";
 import { checkPlace, defOf } from "./facilities-place";
+import { movedLine, takeStorageNotice } from "./storage-notice";
 import { feedable } from "./factory";
 import { LINES } from "./lines";
 import { FIRST_ROUTE, ROUTE_UNTIL } from "./route";
@@ -315,5 +316,33 @@ const cash = (s: SaveV1) => s.money; // read through a call: TS would narrow s.m
     "the bot does not keep fetching materials after a stack covers its plan",
   );
 }
-const covered = "start state, arrivals, builds, levels, needs, pacing, route, timeline, stacked materials";
+// no silent loss (vault polish, 2026-11-28): a save with builds on cells that became someone's spot (Barney's spot, the
+// pod's door, Dial's deeper alcove) loads with each in storage and a line saying why, told once
+{
+  const raw = JSON.parse(JSON.stringify(migrate(null))) as SaveV1;
+  raw.base.items = [
+    { uid: 1, def: "plant", x: 2, z: -7, r: 0 },
+    { uid: 2, def: "plant", x: 0, z: -9, r: 0 },
+    { uid: 3, def: "plant", x: 14, z: -11, r: 0 },
+    { uid: 4, def: "plant", x: 4, z: -5, r: 0 },
+  ];
+  raw.base.next = 5;
+  const s = migrate(raw),
+    moved = s.base.moved ?? [];
+  assert(s.base.items.length === 1 && s.base.items[0].uid === 4, "only the palm on a free cell stays built");
+  assert(s.base.tokens.plant === 3, "the three moved palms are in storage");
+  assert(moved.length === 3 && moved.every((m) => !m.seen), "each moved build is recorded, not yet told");
+  const lines = moved.map(movedLine);
+  assert(/Barney needed his spot back\. Your Potted Palm is in storage\./.test(lines[0]), `Barney's line: ${lines[0]}`);
+  assert(/Banana Express needs its door clear/.test(lines[1]), `the pod door's line: ${lines[1]}`);
+  assert(/Dial needed room for his desk/.test(lines[2]), `Dial's line: ${lines[2]}`);
+  const html = takeStorageNotice(s);
+  assert(html.includes("Moved to storage") && (html.match(/<p>/g) ?? []).length === 3, "the notice lists all three");
+  assert(takeStorageNotice(s) === "", "told once");
+  const again = migrate(JSON.parse(JSON.stringify(s)));
+  assert(again.base.moved?.length === 3 && again.base.moved.every((m) => m.seen), "the record survives a reload");
+  assert(again.base.tokens.plant === 3 && !again.base.moved.some((m) => !m.seen), "a reload moves nothing more");
+}
+const covered =
+  "start state, arrivals, builds, levels, needs, pacing, route, timeline, stacked materials, moved to storage";
 console.log(`Progression self-test: PASS (${checks} checks; ${covered})`);

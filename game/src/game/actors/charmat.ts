@@ -148,10 +148,13 @@ export function charMaterial(pal: Float32Array, gloss = false): THREE.MeshStanda
     { rim: 0.6 },
   );
   const inner = m.onBeforeCompile,
-    key = m.customProgramCacheKey();
+    key = m.customProgramCacheKey(),
+    dis = { uDis: { value: 0 }, uDisY: { value: 0 }, uDisH: { value: 2 } };
+  m.userData.dissolve = dis; // actors/dissolve.ts drives it, one set per material, so one rig dissolves alone
   m.onBeforeCompile = (sh, r) => {
     inner.call(m, sh, r);
     sh.uniforms.uPal = { value: pal };
+    Object.assign(sh.uniforms, dis);
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", `#include <common>\nattribute vec2 aRA;\nuniform vec3 uPal[${NREG}];`)
       .replace(
@@ -165,6 +168,28 @@ export function charMaterial(pal: Float32Array, gloss = false): THREE.MeshStanda
       "#include <emissivemap_fragment>",
       "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance = vColor.rgb * (0.26 + totalEmissiveRadiance.r * 1.3) + totalEmissiveRadiance * 0.15;",
     );
+    // the Banana Express's matter transmitter (actors/dissolve.ts; Moo, 2026-11-28: "he should be disintegrated like
+    // the new tech"): uDis 0..1 eats the body from the head down in 10 cm cubes, a hot banana-yellow edge on the front.
+    // uDis 0 skips it all, so every other character draws exactly as before on the same program
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        "#include <common>",
+        "#include <common>\nuniform float uDis;\nuniform float uDisY;\nuniform float uDisH;",
+      )
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+  float disV = 1.0;
+  if (uDis > 0.0) {
+    float cube = fract(sin(dot(floor(vWPos * 10.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+    disV = (1.0 - clamp((vWPos.y - uDisY) / uDisH, 0.0, 1.0)) * 0.75 + cube * 0.25 - uDis * 1.08;
+    if (disV < 0.0) discard;
+  }`,
+      )
+      .replace(
+        "#include <aomap_fragment>",
+        "#include <aomap_fragment>\n  if (uDis > 0.0) totalEmissiveRadiance += vec3(4.5, 3.4, 0.8) * (1.0 - smoothstep(0.0, 0.1, disV));",
+      );
   };
   m.customProgramCacheKey = () => key + "|pal";
   return m;

@@ -30,7 +30,7 @@ import { zfight, assetFaces } from "./glitch/zfight";
 // files and are reached through here
 export { fightStart, fightStop } from "./glitch/fight";
 export { measureNature, sliceNature, fitNature } from "./glitch/nature-probes";
-export { flatFaces, ownerFlats, occlTest, clearSpot, partBox, localProfile, walkInto, assetCut } from "./glitch/probes";
+export { flatFaces, ownerFlats, clearSpot, partBox, localProfile, walkInto, assetCut } from "./glitch/probes";
 import { colliderMismatch } from "./glitch/colliders";
 
 // ---------------------------------------------------------------- run

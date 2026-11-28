@@ -2,7 +2,7 @@
 // Review page for the guns (gun.html). ?gun=<id> picks the gun (combat/guns.ts GUNS; default kingpin45): its GLB when
 // it has landed in public/models/guns/, else its placeholder (combat/gunmodels.ts). Views in the real stage lighting:
 //   ?view=turntable (default)  the gun big, turning (or fixed with &rot=deg)
-//   ?view=gameplay             the Businessman holding it, seen from the game camera (40 u, 55 deg, FOV 24)
+//   ?view=gameplay             the Businessman holding it, seen from the game camera (GAME_CAMERA)
 // Exact frames for capture: &fireT=0.05 and/or &reloadT=0.6 freeze the pose. In the gameplay view the FX are pre-rolled
 // too (&shots=N shots at the real 0.22 s spacing, stopping fireT of an interval after the last one); on the turntable
 // a frozen frame is the bare pose unless &fx=1 (the flash is sized for the game camera and floods a close-up).

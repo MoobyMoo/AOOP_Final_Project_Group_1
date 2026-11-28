@@ -8,7 +8,7 @@
 // raid; the foreman counts as the boss), a note read in the loot or Tab screen. Extraction is credited at home from
 // the settlement record (main.ts storyRaidEnd), so a reload can never credit it twice.
 import * as THREE from "three";
-import { G, flat, type Crate } from "../core/state";
+import { G, flat, type Crate, type Enemy } from "../core/state";
 import { glyphs } from "../core/bindings";
 import { legacyCap } from "../ui/glyphs";
 import { hud } from "../ui/hud";
@@ -17,13 +17,15 @@ import { commitSave } from "../core/save";
 import { sfx } from "../core/audio";
 import { noteFeat } from "../core/raid-journal";
 import { questEvent, questStatus, radioIn, track, trackedQuest, unlocked, wantedItems } from "../core/quests";
+import type { KoEvent } from "../core/quests";
+import { GUNS } from "../combat/guns";
 import { STORY_SOCKETS, inDemo } from "../world/map/grove";
 import { CLEARINGS } from "../world/layout";
 import { own } from "../loot/instances";
 import { mulberry32 } from "../loot/tables";
 import { placeItem } from "../loot/crates";
 import { createSearch } from "../loot/search";
-import { zoneAt } from "../world/grid";
+import { placeAt, zoneAt } from "../world/grid";
 import { block } from "../world/grid-block";
 import { groundHeight, meshHeightMax } from "../world/terrain-height";
 import { isBoss } from "../ai/boss";
@@ -32,12 +34,12 @@ import { npcRig, RADIO_TOASTS } from "./npcs";
 import { keeperCampModel, cellarModel, KEEPER_DECK_R } from "./props";
 import { esc, logRadio, noteTagHtml, trackerHtml } from "./dialogue";
 import { addJobLogRefresh, jobLogHtml, notesLogHtml } from "./joblog";
-import { guide } from "./guidance";
 import { markOf } from "./marks";
-import { questArea } from "./quest-areas";
+import { jobMarks } from "./job-marks";
 import { menuPages, refreshPage } from "../ui/menubar";
 import { toggleMap } from "../ui/mapview";
-import { registerPadClose } from "../ui/menunav";
+import { registerPadRoot } from "../ui/menunav";
+import { registerBack } from "../ui/backout";
 import { tutorialRaidStart, tutorialRaidStep, tutorialRaidEnd } from "./tutorial";
 import { spawned, wanted } from "./raid-items";
 import { BOTTLE_NOTES, CACHE_LABEL, READS_AS } from "../loot/storyitems";
@@ -49,7 +51,9 @@ import { storyRun } from "./raid-state";
 import { TRADES, closePanel, openKeeper, raidCtx } from "./keeper";
 import { clearSpot, readOrHeld, stepPlants } from "./raid-plants";
 import { keeperMark, notify, readNote } from "./raid-notes";
-const koSeen = new Set<number>();
+/** knockouts already counted: by the scan (any KO), and as yours (koMine: the local player landed it) */
+const koSeen = new Set<number>(),
+  koMine = new Set<number>();
 
 /** where this raid was deployed to (main.ts, from the departure request) */
 export const setRaidDestination = (id: string) => {
@@ -61,6 +65,7 @@ export const storyPanelOpen = () => !!storyRun.panel;
 export function storyRaidStart() {
   const me = localPlayer();
   koSeen.clear();
+  koMine.clear();
   spawned.clear();
   storyRun.lastArea = "";
   storyRun.trackT = 0;
@@ -69,7 +74,11 @@ export function storyRaidStart() {
   closePanel();
   storyRun.markT = 0;
   storyRun.stock = Object.fromEntries(TRADES.map((t) => [t.item, t.n]));
-  for (const e of G.enemies) if (e.down) koSeen.add(e.id);
+  for (const e of G.enemies)
+    if (e.down) {
+      koSeen.add(e.id);
+      koMine.add(e.id);
+    }
   // loose notes
   for (const s of STORY_SOCKETS.items)
     if (s.x !== undefined && s.z !== undefined && inDemo(s.x, s.z) && wanted(s.item)) {
@@ -207,15 +216,20 @@ export function storyStep(dt: number) {
     storyRun.lastArea = me.area;
     notify(questEvent(G.save, { t: "visit", area: me.area }));
   }
-  // knockouts (fauna don't count: no job asks for them)
-  for (const e of G.enemies)
+  // knockouts, each counted at most twice: by the scan (any KO, whoever landed it), and once more when it was yours
+  // (e.ko: the weapon and the headshot, for jobs that name them). core/quests.ts keeps the two sets of jobs apart, so
+  // no job counts one KO twice. A co-op guest's own KO record arrives in the host's hit message (net/guest.ts)
+  for (const e of G.enemies) {
     if (e.down && !koSeen.has(e.id)) {
       koSeen.add(e.id);
-      if (!e.fauna) {
-        if (isBoss(e)) noteFeat("ko:boss");
-        notify(questEvent(G.save, { t: "ko", kind: e.kind, boss: isBoss(e) }));
-      }
+      if (isBoss(e)) noteFeat("ko:boss");
+      notify(questEvent(G.save, koEvent(e)));
     }
+    if (e.ko?.by.local && !koMine.has(e.id)) {
+      koMine.add(e.id);
+      notify(questEvent(G.save, koEvent(e, e.ko)));
+    }
+  }
   // the Keeper
   if (storyRun.keeper) keeperMark(dt);
   if (storyRun.keeper) {
@@ -251,6 +265,19 @@ export function storyStep(dt: number) {
   }
   tutorialRaidStep(dt);
   stepPlants();
+}
+/** a knockout as a job event: who it was, where it went down (the nearest named place, so a body that slid or
+ *  chased just past a zone's edge still counts there), and, when it was yours, with what */
+function koEvent(e: Enemy, ko?: Enemy["ko"]): KoEvent {
+  return {
+    t: "ko",
+    kind: e.kind,
+    boss: isBoss(e),
+    fauna: e.fauna,
+    faction: e.armed?.faction,
+    area: placeAt(e.p.x, e.p.z),
+    by: ko && { weapon: ko.weapon, cls: GUNS[ko.weapon]?.cls, head: ko.head },
+  };
 }
 /** Dial's tip for the tracked job a few seconds in, or a short bit of chatter: flavour and task recap, so it waits
  *  for a lull and for any open screen (ui/hud.ts "radio"), and it is kept in the Notes tab's radio log */
@@ -290,24 +317,9 @@ function updateTracker() {
  *  its fixed order (these used to run when the module loaded, so the load order decided who registered first). */
 export function initStoryRaid() {
   const me = localPlayer();
-  // the tracked job's current area on the map and the minimap (the audit's G7: the selected task only, from authored
-  // areas, never every job's; it goes when the task is done or another job is tracked), and the caches you know of
-  extraMarks.push(() => {
-    if (!G.save || G.scene !== "raid") return [];
-    const g = guide(G.save, raidCtx());
-    const area = g.purpose.startsWith("quest:") || g.purpose.startsWith("ready:") ? questArea(g.area) : null;
-    if (!area || !inDemo(area.x, area.z)) return [];
-    return [
-      {
-        id: `job-${g.purpose}`,
-        kind: "job" as const,
-        x: area.x,
-        z: area.z,
-        r: area.r,
-        label: `${g.title}: ${g.action}`,
-      },
-    ];
-  });
+  // every accepted job's current area on the map and the minimap, the tracked one bright (story/job-marks.ts), and
+  // the caches you know of
+  extraMarks.push(() => (G.save && G.scene === "raid" ? jobMarks(G.save, raidCtx(), inDemo) : []));
   extraMarks.push(() =>
     STORY_SOCKETS.caches
       .filter((q) => G.save && unlocked(G.save, `cache:${q.id}`))
@@ -330,17 +342,7 @@ export function initStoryRaid() {
   addJobLogRefresh(() => {
     if (G.scene === "raid") refreshPage();
   });
-  // E or Esc closes the Keeper's panel (capture: the settings plate must not open on the same Esc)
-  addEventListener(
-    "keydown",
-    (e) => {
-      if (!storyRun.panel || e.repeat || (e.key !== "Escape" && e.key.toLowerCase() !== "e")) return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      closePanel();
-    },
-    true,
-  );
+  // the Keeper's panel is a conversation: E turns its pages (story/typewriter.ts), Esc and B close it (ui/backout.ts)
   // the job log's Track and Show on map buttons on the raid's Jobs page; a pick redraws the page
   document.addEventListener("click", (e) => {
     const b = (e.target as HTMLElement | null)?.closest?.<HTMLElement>(
@@ -356,14 +358,16 @@ export function initStoryRaid() {
       toggleMap(); // the map shows the tracked job's search area
     else refreshPage();
   });
-  registerPadClose(".panel.npc.raid", () => closePanel());
+  registerPadRoot(".panel.npc.raid");
+  registerBack("keeper", storyPanelOpen, () => closePanel());
 }
 /** the raid ended: credit an extraction to the jobs that want one (main.ts, with the settlement record) */
 export function storyRaidEnd(record: { id: string; reason: string }) {
   closePanel(false);
   storyRun.keeper = null;
   if (["bonked", "quit", "reload"].includes(record.reason)) return [];
-  const list = questEvent(G.save, { t: "extract", dest: storyRun.dest, raid: record.id });
+  // the settlement's reason is the way out (world/extraction.ts ExitId): jobs that name one check it
+  const list = questEvent(G.save, { t: "extract", dest: storyRun.dest, raid: record.id, via: record.reason });
   if (list.length)
     try {
       G.save = commitSave(G.save);

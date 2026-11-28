@@ -85,6 +85,49 @@
   font: 700 14px/1.25 var(--v6-font);
   color: var(--v6-mute2);
 }
+/* a task's conditions (story/quest-tags.ts): pills under the action, drawn from the task like its count. The weapon and
+   the headshot rule are what you change for the job, so they take the accent; the area is where, so it stays quiet */
+.q3-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 2px 0 1px;
+}
+.q3-tag {
+  padding: 3px 7px 4px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.12);
+  font: 800 13px/1 var(--v6-font);
+  font-style: normal;
+  color: var(--v6-mute);
+  white-space: nowrap;
+}
+.q3-tag.weapon,
+.q3-tag.head {
+  background: rgba(255, 216, 74, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(255, 216, 74, 0.5);
+  color: var(--v6-acc-text);
+}
+.q3-tag.area::before,
+.q3-tag.via::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 5px 1px 0;
+  border-radius: 3px 3px 3px 0;
+  background: currentColor;
+  transform: rotate(-45deg);
+}
+.q3-track.v6-capsule .q3-t > small.q3-tags {
+  order: -1;
+}
+.q3-tasks li small.q3-tags {
+  display: flex;
+}
+.obj .q3-tags {
+  grid-column: 2/4;
+}
 #ui .q3-track.v6-capsule .kc {
   margin: 0 3px;
 }
@@ -272,7 +315,8 @@
 
 /* ---------------------------------------------------------------- Uncle Barney's tutorial (story/tutorial.ts)
    UI v6 "Barney's tip" (mockup): a near-black card with the accent edge, his portrait, who and which step in accent,
-   the step's name, and the one action with its key. In a raid it sits top-centre under the extract countdown */
+   the step's name, and the one action with its key. In a raid it sits top left under the clock, off the play field:
+   top-centre it covered the step's own target (Barney's crate) and collided with the radio (never lost, 2026-11-28) */
 .tut3 {
   position: absolute;
   left: 22px;
@@ -297,14 +341,10 @@
   z-index: 4;
 }
 .tut3.raid {
-  left: 50%;
-  top: 118px;
+  left: 18px;
+  top: 112px;
   bottom: auto;
-  width: 560px;
-  margin-left: -280px;
-}
-.h3:has(.h3-extract.on) .tut3.raid {
-  top: 170px;
+  width: 460px;
 }
 .tut3.on {
   opacity: 1;
@@ -413,4 +453,47 @@
 }
 .q3-track kbd {
   margin-left: 4px;
+}
+
+/* the way to Barney's target when it is off the screen (story/tutorial.ts edgePointer): an orange disc with an arrow
+   turned toward it, the vault's "!" orange, and the thing's name on a dark pill */
+.tut-edge {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin: -22px 0 0 -22px;
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
+}
+.tut-edge.on {
+  opacity: 1;
+}
+.tut-edge i {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #ff8a2a;
+  box-shadow:
+    0 0 0 3px #24201c,
+    0 2px 8px rgba(0, 0, 0, 0.5);
+}
+.tut-edge svg {
+  width: 26px;
+  height: 26px;
+}
+.tut-edge span {
+  padding: 3px 9px;
+  border-radius: 8px;
+  background: rgba(6, 12, 18, 0.82);
+  color: #fff;
+  font: 800 15px/1.2 var(--v6-font, sans-serif);
+  white-space: nowrap;
 }

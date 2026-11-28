@@ -7,7 +7,6 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { KitPiece, MatId } from "../contracts";
 import { kitMaterial, type Builder } from "./kitutil";
 import { U } from "../render/shading";
-import { withCutout } from "../render/cutout";
 
 const PACKS = ["trees", "plants", "rocks", "cave", "giant", "waterfall"] as const;
 type Part = { mat: MatId; geo: THREE.BufferGeometry };
@@ -279,11 +278,7 @@ export function waterfall(): THREE.Object3D {
     return v[0];
   };
   for (const p of get("cliff")) {
-    const base = kitMaterial(p.mat) as THREE.MeshStandardMaterial,
-      mat = base.clone();
-    mat.onBeforeCompile = base.onBeforeCompile;
-    mat.customProgramCacheKey = base.customProgramCacheKey;
-    const m = new THREE.Mesh(p.geo, withCutout(mat));
+    const m = new THREE.Mesh(p.geo, kitMaterial(p.mat));
     m.name = "cliff";
     m.castShadow = m.receiveShadow = true;
     g.add(m);

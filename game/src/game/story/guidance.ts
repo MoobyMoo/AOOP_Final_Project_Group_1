@@ -54,6 +54,7 @@ import {
   type GuideCtx,
   type Guidance,
 } from "./guidance-data";
+import { taskTags } from "./quest-tags";
 import { buildBlocker, buildCue, freeRide, shortName, wayOut, type BuildAsk, type Routes } from "./guidance-build";
 
 export { GIVER, type Guidance, type GuideCtx } from "./guidance-data";
@@ -262,7 +263,7 @@ function tutorialGuide(save: SaveV1, active: QuestDef, ctx: GuideCtx): Cued {
 function taskTarget(t: TaskDef): string {
   if (t.t === "act") return ACT_TARGET[t.act] ?? "self";
   if (t.t === "build") return "station:desk";
-  if (t.t === "extract") return "exit";
+  if (t.t === "extract" && !t.at) return "exit"; // an extract by a given way out points at it (`at`: exit:<id>)
   if (t.t === "ko" && t.kind === "any") return "enemy:tutorial";
   if (t.t === "note" && t.note === "note_barney_welcome") return "item:note_barney_welcome";
   if (t.at) return `area:${t.at}`;
@@ -287,7 +288,13 @@ function questCue(save: SaveV1, q: QuestDef, ctx: GuideCtx): Cued {
   const i = Math.max(0, firstOpen(save, q, items));
   const t = q.tasks[i];
   const p = taskProgress(save, q, i, items);
-  const base = { title: q.title, where: "where" in t ? t.where : undefined, area: t.at };
+  const tags = taskTags(t);
+  const base = {
+    title: q.title,
+    where: "where" in t ? t.where : undefined,
+    area: t.at,
+    tags: tags.length ? tags : undefined,
+  };
   const purpose = `quest:${q.id}:${i}`;
   const count = p.need > 1 || t.t === "fetch" ? { have: p.have, need: p.need } : undefined;
   if (t.t === "fetch" && q.turnIn !== "raid") {
@@ -316,7 +323,14 @@ function questCue(save: SaveV1, q: QuestDef, ctx: GuideCtx): Cued {
   }
   if (t.t === "extract" && home) {
     const to = t.dest ? (DEST_NAMES[t.dest] ?? "the island") : "the island";
-    return { ...base, purpose, action: `Ride the pod to ${to}`, key: "E", target: "station:pod", dest: t.dest };
+    return {
+      ...base,
+      purpose,
+      action: `Ride the Express to ${to}`,
+      key: "E",
+      target: "station:pod",
+      dest: t.dest,
+    };
   }
   if (t.t === "build") {
     const blocker = buildBlocker(ask(save, ctx, q.title, true), { id: t.facility, level: false }, purpose);

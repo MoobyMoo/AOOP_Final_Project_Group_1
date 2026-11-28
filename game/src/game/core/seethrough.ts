@@ -1,11 +1,15 @@
 // Who the see-through keeps visible. The hero always: behind a wall, a tower or a crate he shows as a stippled
 // silhouette (render/silhouette.ts, as in Duckov), and enemy bodies dither where they cover his two capsules (body,
 // gun; seeThroughActor). Plus the two nearest enemies that are attacking you right now (a windup, a charge, a bite, a
-// burst of fire): the world dithers away over their body and the end they attack with (render/cutout.ts screen
+// burst of fire): the world dithers away over their body and the end they attack with (render/capsules.ts screen
 // capsules; G1.5 council fix round, track C). An attacker's capsule fades in and out over FADE s, so a cut never pops.
+// And the threats: the boss, anything telegraphing and anything fighting near the hero get a clearing in the plants
+// like the hero's own (seeThroughFoci), so a crown never hides a wind-up.
 import * as THREE from "three";
 import { G, flat, type Enemy } from "./state";
-import { CAPS, seeThroughActor, type Capsule } from "../render/cutout";
+import { CAPS, FOCI, type Focus } from "../render/cutout";
+import { seeThroughActor, type Capsule } from "../render/capsules";
+import { isBoss } from "../ai/bossrules";
 import { RENDER_ORDER, silhouetteOf, sizeSilhouette } from "../render/silhouette";
 import { localPlayer } from "./players";
 
@@ -24,6 +28,14 @@ const ATTACKING = new Set([
 ]);
 const FADE = 0.12,
   RANGE = 24;
+/** states in which an enemy is in the fight but not striking this moment: it still earns a clearing when it is close */
+const FIGHTING = new Set(["chase", "aim", "kite", "reposition", "recover", "reload", "notice", "roar", "stunned"]);
+/** who gets a clearing like the hero's (lead, 2026-11-28; research/look/boss/FOREMAN_V2.md: at the 45 degree camera
+ *  the yard's crowns covered the Foreman for whole wind-ups). The boss and anything telegraphing within `view` u of
+ *  the hero (the screen reaches 16 u ahead; the rest is the aim lead and a margin), anything fighting within `near`
+ *  u. A clearing eases in over `rise` s and out over `fall` s. Its radius is a share of the hero's that grows with
+ *  the body: `size` = [share at no height, share per u of height, least, most] */
+const THREAT = { view: 26, near: 12, rise: 0.2, fall: 0.45, size: [0.4, 0.12, 0.55, 0.9] } as const;
 const fade = new Map<Enemy, number>();
 const pool: Capsule[] = Array.from({ length: CAPS }, () => ({
   a: new THREE.Vector3(),
@@ -70,7 +82,7 @@ export function seeThroughCapsules(dt: number): Capsule[] {
   gun.floor = body.floor;
   out.push(gun);
   // attackers: fade each in while it attacks, out after; the two nearest that are showing get the slots. Every enemy
-  // body near you also lets the hero show through it (render/cutout.ts seeThroughActor; once per rig)
+  // body near you also lets the hero show through it (render/capsules.ts seeThroughActor; once per rig)
   for (const e of G.enemies) {
     if (!e.rig.root.userData.seeThrough && flat(e.p, me.pp) < 40) {
       seeThroughActor(e.rig.root);
@@ -108,6 +120,50 @@ export function seeThroughCapsules(dt: number): Capsule[] {
     out.push(b, f);
   }
   return out;
+}
+/** the threat in each of the clearing's slots (it keeps its slot while it fades out, so nothing jumps) */
+const held: (Enemy | null)[] = Array.from({ length: FOCI }, () => null);
+const foci: Focus[] = Array.from({ length: FOCI }, () => ({ p: new THREE.Vector3(), size: 1, strength: 0 }));
+const wanted: Enemy[] = [];
+/** how much an enemy needs to be seen right now: 3 the boss, 2 telegraphing, 1 fighting close by, 0 not at all */
+function threat(e: Enemy, hero: THREE.Vector3) {
+  if (!e.active || e.down) return 0;
+  const d = flat(e.p, hero);
+  if (d > THREAT.view) return 0;
+  if (isBoss(e)) return 3;
+  if (ATTACKING.has(e.state)) return 2;
+  return FIGHTING.has(e.state) && d < THREAT.near ? 1 : 0;
+}
+/** the threats the plants clear for, one per slot of render/cutout.ts updateFoci: the FOCI most pressing, then the
+ *  nearest */
+export function seeThroughFoci(dt: number): readonly Focus[] {
+  const hero = localPlayer().pp;
+  wanted.length = 0;
+  for (const e of G.enemies) if (threat(e, hero) > 0) wanted.push(e);
+  wanted.sort((a, b) => threat(b, hero) - threat(a, hero) || flat(a.p, hero) - flat(b.p, hero));
+  wanted.length = Math.min(wanted.length, FOCI);
+  // a wanted threat without a slot takes a free one
+  for (const e of wanted) {
+    if (held.includes(e)) continue;
+    const free = held.indexOf(null);
+    if (free >= 0) held[free] = e;
+  }
+  for (let i = 0; i < FOCI; i++) {
+    const e = held[i];
+    const f = foci[i];
+    if (!e) continue;
+    const on = wanted.includes(e);
+    f.strength = Math.max(0, Math.min(1, f.strength + (on ? dt / THREAT.rise : -dt / THREAT.fall)));
+    if (f.strength <= 0) {
+      held[i] = null;
+      continue;
+    }
+    const h = e.rig.bounds.height;
+    const [base, perU, least, most] = THREAT.size;
+    f.p.set(e.p.x, e.p.y + h * 0.5, e.p.z);
+    f.size = Math.max(least, Math.min(most, base + perU * h));
+  }
+  return foci;
 }
 let silhouette: THREE.SkinnedMesh | null = null;
 const bufferSize = new THREE.Vector2();
@@ -150,8 +206,12 @@ export function updateHeroSilhouette() {
   me.rig.root.traverse(drawAfterWorld);
   sizeSilhouette(G.stage.renderer.getDrawingBufferSize(bufferSize).y);
 }
-/** forget the attackers (a new raid) */
+/** forget the attackers and the threats (a new raid) */
 export function resetSeeThrough() {
   fade.clear();
   heroIn = 0;
+  for (let i = 0; i < FOCI; i++) {
+    held[i] = null;
+    foci[i].strength = 0;
+  }
 }

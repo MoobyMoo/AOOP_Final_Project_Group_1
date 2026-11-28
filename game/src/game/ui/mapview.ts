@@ -39,6 +39,7 @@ import {
 } from "./mapdata";
 import { ICON, TIPS, PIN_GLYPHS, PIN_COLORS, pinSvg, glyphSvg } from "./mapicons";
 import { localPlayer } from "../core/players";
+import { registerBack } from "./backout";
 import { bigMap, imgs, miniMap, pins, planePx, trail } from "./map-common";
 import { ZMAX, matrix, place, setLevel, update } from "./map-draw";
 /** the icon and colour the markers bar has picked (Duckov: selected index 0, white) */
@@ -169,7 +170,7 @@ function open(start?: Level) {
   </section>
   <footer class="mv3-foot">
     <div class="mv3-scale"><i></i><span>25 m</span></div>
-    <div class="mv3-keys"><span><b class="a-kbd">M</b>Close</span><span><b class="a-kbd">Wheel</b>Zoom</span><span><b class="a-kbd">Drag</b>Pan</span><span><b class="a-kbd">Right-click</b>Marker</span><span><b class="a-kbd">L</b>Floor</span></div>
+    <div class="mv3-keys"><span><b class="a-kbd">Wheel</b>Zoom</span><span><b class="a-kbd">Drag</b>Pan</span><span><b class="a-kbd">Right-click</b>Marker</span><span><b class="a-kbd">L</b>Floor</span></div>
   </footer>
   <div class="mv3-tip"><b></b><span></span></div>`;
   document.body.appendChild(bigMap.el);
@@ -297,7 +298,8 @@ function open(start?: Level) {
     }
     const kind = (t.classList.contains("me") ? "me" : t.dataset.kind) as MarkKind | "me",
       k = bigMap.markList.find((q) => bigMap.markEls.get(q.id) === t);
-    const [name, what] = TIPS[kind] ?? ["", ""];
+    const [name, legend] = TIPS[kind] ?? ["", ""];
+    const what = k?.kind === "job" && k.quiet ? "A job you took: track it in Jobs" : legend;
     (tip.querySelector("b") as HTMLElement).textContent = k && kind !== "pin" && kind !== "danger" ? k.label : name;
     (tip.querySelector("span") as HTMLElement).textContent =
       kind === "danger" && k ? `${k.label}: ${what.toLowerCase()}` : what;
@@ -360,6 +362,7 @@ export function waypoint(): { svg: string; label: string; d: number; kind: "pin"
 /** The menu bar's Map tab, and the minimap's cached rect dropped on resize. Called once by main.ts at boot, in its
  *  fixed order (it used to run when this module loaded) */
 export function initMapView() {
+  registerBack("map", mapOpen, toggleMap);
   registerMenu("map", {
     open: () => {
       if (!bigMap.el) open();

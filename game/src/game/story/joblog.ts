@@ -6,6 +6,8 @@
 //          raid), the reward, then the giver's pitch and all steps one click below (G14: the story goes with the job).
 //   Notes  left: notes read, Barney's ledger, hiding places, what Dial said; right: the picked entry's text.
 // Rows are buttons with data-pick; a pick redraws through joblogHooks.refresh (the raid page or the vault panel).
+import { movedLine } from "../home/storage-notice";
+import { defOf } from "../home/facilities-place";
 import type { SaveV1 } from "../contracts";
 import {
   QUESTS,
@@ -21,7 +23,7 @@ import {
 import { NOTES, BARNEY_LEDGER, CACHE_LABEL } from "../loot/storyitems";
 import { portrait } from "./portrait";
 import { GIVER, guide, questGuide, type GuideCtx, type Guidance } from "./guidance";
-import { esc, linesHtml, radioLines, tasksHtml } from "./dialogue";
+import { esc, linesHtml, radioLines, tagsHtml, tasksHtml } from "./dialogue";
 import { paginate } from "./typewriter";
 import { legacyCap } from "../ui/glyphs";
 import "./joblog6.css";
@@ -130,7 +132,11 @@ function stepHtml(g: Guidance, q: QuestDef, o: LogOpts) {
     o.ctx.scene === "raid" && g.area ? `<button class="jpill" data-a="q:map:${q.id}">${PIN}Show on map</button>` : "";
   const where = g.where || map ? `<span class="where">${esc(g.where ?? "")}${map}</span>` : "";
   const key = g.key ? ` ${legacyCap(g.key, o.ctx.scene === "raid" ? "raid" : "vault")}` : "";
-  return `<div class="obj"><i></i><b>${esc(g.action)}${key}${carried}</b><span class="cnt num">${count}</span>${where}</div>`;
+  const tags = tagsHtml(g.tags);
+  return (
+    `<div class="obj"><i></i><b>${esc(g.action)}${key}${carried}</b><span class="cnt num">${count}</span>` +
+    `${tags}${where}</div>`
+  );
 }
 
 // ---------------------------------------------------------------- Notes
@@ -150,6 +156,11 @@ function noteEntries(save: SaveV1): NoteEntry[] {
     out.push({ id: `c:${id}`, group: "Hiding places", title: CACHE_LABEL[id], body: "On your map.", paper: false });
   }
   radioLines().forEach((l, i) => out.push({ id: `r:${i}`, group: "On the radio", title: l, body: l, paper: false }));
+  // builds a load put back in storage (home/storage-notice.ts), newest first
+  [...(save.base.moved ?? [])].reverse().forEach((m, i) => {
+    const name = defOf(m.def)?.name ?? m.def;
+    out.push({ id: `m:${i}`, group: "Moved to storage", title: name, body: movedLine(m), paper: false });
+  });
   return out;
 }
 export function notesLogHtml(save: SaveV1) {

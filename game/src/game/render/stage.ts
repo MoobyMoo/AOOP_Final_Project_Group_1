@@ -1,7 +1,6 @@
 // Renderer, bright-style post, telephoto follow camera, shadow box that follows the focus.
-// Settings come from the L1 look target (research/look FINDINGS; council R3): -30 deg yaw, FOV 24, distance 40, and a
-// 45 deg pitch (Moo, 2026-11-28: "more top down" than Duckov. Duckov's serialized arm is 55 deg and ours matched it,
-// but our open beaches and flat palm crowns read flatter than its pine forests and walls, so we tilt lower),
+// Settings come from the L1 look target (research/look FINDINGS; council R3): the camera's numbers live in
+// render/camera-data.ts GAME_CAMERA (45 deg pitch since Moo's 2026-11-28 playtest, -30 deg yaw, FOV 24, distance 40),
 // warm low sun, cool hemisphere fill, PCF soft shadows, bloom + SMAA only (bright style: no tone-map pass, no AO pass).
 // The graphics presets (render/graphics.ts) set the pixel ratio, shadow map, shadow box and post pass; ?gfx, ?shm,
 // ?dpr, ?post and ?fixdpr still override them for captures and tests.
@@ -25,6 +24,7 @@ import { shadowRadius } from "./shadowfilter";
 import { fitShadowBox } from "./shadowfit";
 import { DynRes, pixelRatioRange } from "./dynres";
 import { ActorWarmup } from "./warmactors";
+import { GAME_CAMERA } from "./camera-data";
 
 const QS = new URLSearchParams(location.search);
 const DPR_OVERRIDE = QS.has("dpr") ? Number(QS.get("dpr")) : null;
@@ -121,7 +121,7 @@ export class Stage {
   private actorWarmup = new ActorWarmup();
   renderer: THREE.WebGLRenderer;
   scene = new THREE.Scene();
-  camera = new THREE.PerspectiveCamera(24, 1, 1, 220);
+  camera = new THREE.PerspectiveCamera(GAME_CAMERA.fov, 1, 1, 220);
   composer: EffectComposer;
   renderPass: RenderPass;
   sun: THREE.DirectionalLight;
@@ -130,17 +130,17 @@ export class Stage {
   sunDir: THREE.Vector3;
   focus = new THREE.Vector3();
   cam = {
-    pitch: deg(Number(QS.get("pitch") ?? 45)),
-    yaw: deg(Number(QS.get("yaw") ?? -30)),
-    dist: Number(QS.get("dist") ?? 40),
+    pitch: deg(Number(QS.get("pitch") ?? GAME_CAMERA.pitch)),
+    yaw: deg(Number(QS.get("yaw") ?? GAME_CAMERA.yaw)),
+    dist: Number(QS.get("dist") ?? GAME_CAMERA.dist),
   };
   post = QS.get("post") !== "0";
   /** camera kick (u, decays) and trauma shake (0..1) — feedback channels, separate from hit-stop */
   kick = new THREE.Vector3();
   trauma = 0;
   /** base FOV (landscape / portrait) times a scale (the raid's ADS zoom); the projection is rebuilt only on a change */
-  fovLand = 24;
-  fovPortrait = 34;
+  fovLand: number = GAME_CAMERA.fov;
+  fovPortrait: number = GAME_CAMERA.fovPortrait;
   fovScale = 1;
   /** dynamic resolution (render/dynres.ts). High starts at 1.5 of 2 on a HiDPI screen, as it always did */
   dyn = new DynRes(gfx.dprCap >= 2 && devicePixelRatio >= 2 && DPR_OVERRIDE === null ? 0.75 : 1);
@@ -254,7 +254,7 @@ export class Stage {
     this.camera.fov = 0;
     this.setFov(this.fovLand, this.fovPortrait, this.fovScale);
   }
-  setFov(land = 24, portrait = 34, scale = 1) {
+  setFov(land: number = GAME_CAMERA.fov, portrait: number = GAME_CAMERA.fovPortrait, scale = 1) {
     this.fovLand = land;
     this.fovPortrait = portrait;
     this.fovScale = scale;

@@ -16,6 +16,8 @@
 // "typing", "done" (page complete, more to come) or "end" (the last page complete). Styles: story.css.
 import { murmur, type Voice } from "../core/audio";
 import { tuneObject } from "../core/tune";
+import { bindsTo } from "../core/bindings";
+import { backOut, registerBack } from "../ui/backout";
 
 /** the reveal speed in graphemes per second (the audit's 30 to start, 15-60 to tune; 0 = instant) */
 export const REVEAL = tuneObject(
@@ -197,9 +199,95 @@ export function speak(voice: Voice, text: string) {
   for (let k = 0; k < Math.min(letters, SPEAK_MAX); k++) setTimeout(() => murmur(voice), k * gap);
 }
 
+/** a finished conversation with nothing to press (no job to take, no reply focused): the press closes it */
+function closeIfDone(e: Event) {
+  const card = document.querySelector<HTMLElement>(".talk-sub .npc3-lines[data-state='end']");
+  const root = card?.closest<HTMLElement>(".panel");
+  if (!card || !root || root.querySelector(".pri")) return;
+  const a = document.activeElement;
+  if (a && a !== document.body && a !== root && a !== card && root.contains(a)) return; // a focused reply takes it
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (e.type === "keydown" && (e as KeyboardEvent).key === " ") spaceTurned = true;
+  backOut();
+}
+/** a Space that turned a page: its keyup is swallowed too (initTypewriter) */
+let spaceTurned = false;
+/** the conversation on screen with more to say (the subtitle card of a vault panel or the Keeper's), or null */
+function talking(): Reveal | null {
+  for (const el of document.querySelectorAll<HTMLElement>(".talk-sub .npc3-lines[data-pages]")) {
+    const r = live.get(el);
+    if (r && el.dataset.state !== "end" && el.getBoundingClientRect().width > 0) return r;
+  }
+  return null;
+}
+/** a click that should turn the page: not on a control or on the side panel (those do their own thing) */
+const onControl = (t: Element | null) =>
+  !!t?.closest?.("button, a, input, select, summary, details, .talk-side, .lv, .mv3, .pause6, .back-chip, .menu-chip");
 /** One click listener for every dialogue card, wherever it is (the vault's panels, the Keeper's panel, the job log in a
- *  raid). Called once by main.ts at boot, in its fixed order (it used to run when this module loaded) */
+ *  raid). Called once by main.ts at boot, in its fixed order (it used to run when this module loaded).
+ *  The keyboard contract (research/ux/KEYBOARD_CONTRACT.md; Moo, 2026-11-28: "pressing left click or enter should go
+ *  next too in dialogue"): while a conversation has more to say, a left click anywhere off the controls, Enter, Space
+ *  and E finish the line, then turn the page, and nothing else hears them (registered before core/input.ts, so the
+ *  game never reads that E as "close" or that Space as a dodge). Esc jumps to the end while pages remain (its back
+ *  step), the next Esc closes; on the last page Esc closes at once (one Esc right after a line, the headline
+ *  complaint). On the last page Enter and Space press the default (Take the job); with no default to press, Enter,
+ *  Space and a click close the conversation, which is the "next" there is. E never closes one (the affordance audit) */
 export function initTypewriter() {
+  registerBack(
+    "talk",
+    () => {
+      const r = talking();
+      return !!r && r.page < r.pages.length - 1;
+    },
+    () => {
+      const r = talking();
+      if (r) skip(r);
+    },
+  );
+  addEventListener(
+    "keydown",
+    (e) => {
+      if (e.repeat || !(e.key === "Enter" || e.key === " " || bindsTo(e.code, "use"))) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
+      const r = talking();
+      if (!r) {
+        if (e.key === "Enter" || e.key === " ") closeIfDone(e);
+        return;
+      }
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.key === " ") spaceTurned = true;
+      press(r);
+    },
+    true,
+  );
+  // a button activates on Space's keyup: a Space spent turning the page must not also press the focused button
+  addEventListener(
+    "keyup",
+    (e) => {
+      if (e.key !== " " || !spaceTurned) return;
+      spaceTurned = false;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    },
+    true,
+  );
+  // a left click off the controls turns the page (capture: before the canvas's own listeners)
+  addEventListener(
+    "pointerdown",
+    (e) => {
+      if (e.button !== 0 || onControl(e.target as Element | null)) return;
+      const r = talking();
+      if (!r) return closeIfDone(e);
+      if (r.el.contains(e.target as Node)) return; // the card itself: its own click listener below
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      press(r);
+    },
+    true,
+  );
   document.addEventListener("click", (e) => {
     const t = e.target as HTMLElement | null;
     const replay = t?.closest?.<HTMLElement>(".npc3-replay");
@@ -215,6 +303,7 @@ export function initTypewriter() {
     if (skipBtn) skip(r);
     else press(r);
   });
+  // a focused card elsewhere (the job log's story so far): Enter or Space turns its pages
   document.addEventListener("keydown", (e) => {
     if (e.repeat || (e.key !== "Enter" && e.key !== " ")) return;
     const card = (e.target as HTMLElement | null)?.closest?.<HTMLElement>(".npc3-lines[data-pages]");

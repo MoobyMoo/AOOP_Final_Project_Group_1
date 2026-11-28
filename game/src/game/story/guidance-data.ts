@@ -1,6 +1,7 @@
 // The shapes and words story/guidance.ts and story/guidance-build.ts share: what a cue is, who the givers are called,
 // where materials turn up, and what each tutorial action points at. Data only.
 import type { NpcId } from "../core/quests";
+import type { TaskTag } from "./quest-tags";
 
 export type Guidance = {
   /** what this cue is for; two cues with the same purpose are one instruction (a tracker line and its pin) */
@@ -15,6 +16,8 @@ export type Guidance = {
   carried?: number;
   /** the place or the kind of container */
   where?: string;
+  /** the task's conditions, drawn beside the action like the count (story/quest-tags.ts) */
+  tags?: TaskTag[];
   /** what the action points at: npc:<id>, station:<id>, area:<at>, exit, item:<type>, crate:barney, enemy:tutorial */
   target: string;
   /** with target station:pod, the departure the cue means (core/deployment.ts DESTINATIONS) */

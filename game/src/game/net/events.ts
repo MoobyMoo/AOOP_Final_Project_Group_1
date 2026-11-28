@@ -1,7 +1,7 @@
 // The co-op events (research/coop/PROTO.md "Wire"): one-off, reliable messages. SHOT (a round fired, either way),
 // HIT (an enemy hurt by a player, host to guest), HURT (the guest hurt, host to guest), and MELEE, HEAL and TELEPORT
 // (a few numbers, guest to host). The message kinds are protocol.ts MSG.
-import { MSG } from "./protocol";
+import { MSG, gunAt, gunIndex } from "./protocol";
 import { Reader, type Writer } from "./wire";
 
 // ---------------------------------------------------------------- events
@@ -63,22 +63,31 @@ export type WireHit = {
   armoured: boolean;
   /** the guest's own round or swing */
   mine: boolean;
+  /** a kill's record (Enemy.ko), for the guest's jobs that name a weapon or a headshot: the last hit was a headshot,
+   *  and the weapon (a gun id or "briefcase"; "" when unknown) */
+  head: boolean;
+  weapon: string;
   x: number;
   y: number;
   z: number;
 };
+/** the weapon byte: a gun's index (protocol.ts gunIndex; 255 = none), or the briefcase */
+const BRIEFCASE_BYTE = 254;
 export function writeHit(w: Writer, h: WireHit) {
-  const f = (h.crit ? 1 : 0) | (h.kill ? 2 : 0) | (h.armoured ? 4 : 0) | (h.mine ? 8 : 0);
-  return w.reset().u8(MSG.HIT).u16(h.enemyId).u16(h.n).u8(f).f32(h.x).f32(h.y).f32(h.z).finish();
+  const f = (h.crit ? 1 : 0) | (h.kill ? 2 : 0) | (h.armoured ? 4 : 0) | (h.mine ? 8 : 0) | (h.head ? 16 : 0);
+  const weapon = h.weapon === "briefcase" ? BRIEFCASE_BYTE : gunIndex(h.weapon);
+  return w.reset().u8(MSG.HIT).u16(h.enemyId).u16(h.n).u8(f).u8(weapon).f32(h.x).f32(h.y).f32(h.z).finish();
 }
 export function readHit(bytes: Uint8Array): WireHit {
   const r = new Reader(bytes);
   r.u8();
   const enemyId = r.u16(),
     n = r.u16(),
-    f = r.u8();
-  const h = { enemyId, n, crit: !!(f & 1), kill: !!(f & 2), armoured: !!(f & 4), mine: !!(f & 8) };
-  const out = { ...h, x: r.f32(), y: r.f32(), z: r.f32() };
+    f = r.u8(),
+    b = r.u8();
+  const weapon = b === BRIEFCASE_BYTE ? "briefcase" : (gunAt(b) ?? "");
+  const h = { enemyId, n, crit: !!(f & 1), kill: !!(f & 2), armoured: !!(f & 4), mine: !!(f & 8), head: !!(f & 16) };
+  const out = { ...h, weapon, x: r.f32(), y: r.f32(), z: r.f32() };
   r.done();
   return out;
 }

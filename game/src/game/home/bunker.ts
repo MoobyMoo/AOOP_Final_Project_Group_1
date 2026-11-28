@@ -10,7 +10,7 @@ import { updateSurvivalHud } from "../ui/survival-hud";
 import { prefs } from "../core/prefs";
 import { bindsTo } from "../core/bindings";
 import { cap, watchCaps } from "../ui/glyphs";
-import { clearCapsules } from "../render/cutout";
+import { clearCapsules } from "../render/capsules";
 import { heroSilhouette } from "../core/seethrough";
 import { restoreSky } from "../world/buildings-live";
 import { SUN, BOUNCE } from "../render/stage";
@@ -25,14 +25,23 @@ import { floatText, burst, initFx, popIn } from "../../fx";
 import { U, CLOUD } from "../render/shading";
 import { PLAYER } from "../combat/weapons";
 import { lootOpen, lootSwallowsInteract } from "../ui/lootview";
+import { registerBack } from "../ui/backout";
 import { STARTERS, SPAWN, centreOf } from "./facilities";
 import { cellsOf, defOf } from "./facilities-place";
 import { closeBuild, buildOpen, stepBuild, confirmAt, buildState } from "./basebuild";
 import { choose, startMove, packSelected } from "./build-hud";
-import { POD_DOOR_OPEN, POD_GAUGE_REST } from "./dispatch";
 import { type DeployRequest } from "../core/deployment";
 import { arrivalPending, markArrived, unlocked } from "../core/quests";
-import { initVault, stepNpcs, openNpc, openQuestLog, setExtras, runStoryQueue, checkWagerWin } from "../story/vault";
+import {
+  initVault,
+  stepNpcs,
+  openNpc,
+  openQuestLog,
+  setExtras,
+  runStoryQueue,
+  checkWagerWin,
+  queueStory,
+} from "../story/vault";
 import { playArrival, stepArrival, finishArrival, arrivalPlaying } from "../story/vault-arrival";
 import { clearBarks } from "../story/vault-barks";
 import { trackerHtml } from "../story/dialogue";
@@ -57,7 +66,9 @@ import { act, open } from "./vault-stations";
 import { closePanel, drawHud, money, openBuildMode, showPanel } from "./vault-panel";
 import { VAULT_FILL, VAULT_SUN, atFac, buildRoom, facObj, sync } from "./vault-room";
 import { salShopHtml, stepSupplies } from "./station-shop";
-import { collide } from "./vault-walk";
+import { collide, talkStance } from "./vault-walk";
+import { podReset } from "./pod-send";
+import { takeStorageNotice } from "./storage-notice";
 bunkerScene.background = new THREE.Color("#1d1a17");
 
 export function enterBunker(deploy: (req: DeployRequest) => void, mirror: () => void, summary?: string) {
@@ -117,13 +128,16 @@ export function enterBunker(deploy: (req: DeployRequest) => void, mirror: () => 
   vel.set(0, 0, 0);
   room.face = 0;
   me.rig.root.position.copy(pp);
-  if (room.pod) {
-    room.pod.door.rotation.y = POD_DOOR_OPEN;
-    room.pod.gauge.rotation.z = POD_GAUGE_REST;
-  }
+  podReset(room.pod); // whole again, door open (a jammed pod's refund comes back here mid-send)
   sync();
   drawHud();
   checkWagerWin(); // a won wager counts for Sal's "A Hedge Is Not a Betrayal" (story/vault.ts)
+  // builds this load put back in storage (home/storage-notice.ts): told once, when nothing else is showing
+  const moved = takeStorageNotice(G.save);
+  if (moved) {
+    save(G.save);
+    queueStory(() => showPanel(moved, "moved"));
+  }
   if (summary) showPanel(summary, "result v6");
 }
 export function leaveBunker() {
@@ -136,6 +150,7 @@ export function leaveBunker() {
   tutorialLeaveVault();
   room.squish = 1;
   room.lift = 0;
+  podReset(room.pod); // the raid shares the rig: whole again before its arrival builds it (actors/dissolve.ts)
   me.rig?.root.scale.setScalar(1); // the raid shares the rig: undo the pod's stretch
   // back to the raid's own light (stage.ts SUN and BOUNCE): this used to restore 6 and 1.6, the pre-G1-council fill, so
   // every raid entered from the vault ran brighter-flatter than a raid opened straight from the URL
@@ -225,6 +240,13 @@ function landStation(id: string) {
 }
 
 export function stepBunker(dt: number) {
+  // the hero walks only on the walking path below; anything else that takes the step (a panel, build mode, the
+  // locker, a story beat, the pod) leaves him standing. Kept, his last stride speed made him run in place under every
+  // dialogue opened mid-walk (Moo, 2026-11-28: "stuck in a running in place animation")
+  if (!stepVault(dt)) vel.set(0, 0, 0);
+}
+/** one vault step; true only when the hero walked (his velocity is live) */
+function stepVault(dt: number): boolean {
   const me = localPlayer();
   watchCaps(document.getElementById("ui")!); // keycaps or pad glyphs, for the device in use
   updateSurvivalHud(
@@ -236,38 +258,51 @@ export function stepBunker(dt: number) {
   const i = me.intent;
   G.time += dt;
   U.uTime.value = G.time;
-  if (room.launching) return;
+  if (room.launching) return false;
   if (buildOpen()) {
     stepBuild(dt);
     tutorialHome(dt, 0, { sprint: false, roll: false }, tutTargets(), true);
-    return;
+    return false;
   }
-  if (lootOpen() || lootSwallowsInteract()) return; // the locker (ui/lootview.ts) owns Esc and E while open
-  if (document.querySelector("#ui > .ov3")) return; // a roll or a lockbox reveal owns the keys (home/econ-ui.ts)
+  if (lootOpen() || lootSwallowsInteract()) return false; // the locker (ui/lootview.ts) owns E while open
+  if (document.querySelector("#ui > .ov3")) return false; // a roll or a lockbox reveal owns the keys (home/econ-ui.ts)
   if (i.jobs) toggleJobLog();
   if (room.panel) {
     stepNpcs(dt, pp, true);
     tutorialHome(dt, 0, { sprint: false, roll: false }, tutTargets(), true);
-    if (i.esc || (i.interact && !G.input.nav.confirm)) {
+    // E shuts a station's plate (its own key); a conversation it never closes, only turns its pages
+    // (story/typewriter.ts): Esc closes it (the affordance audit, row 3)
+    if (i.interact && !G.input.nav.confirm && !room.panel.querySelector(".talk-sub")) {
       closePanel();
       sfx("ui");
     }
-    return;
+    return false;
   } // the pad's A presses the panel's buttons (ui/menunav.ts)
   tutorialCheck(); // pay a finished step first, so Barney's panel opens on the newest lines, not a stale step
   if (barneyPending().length) {
     const lines = barneyPending();
     clearBarneyPending();
+    talkStance("barney");
     openNpc("barney", lines);
-    return;
+    return false;
   } // Barney has something to say (story/tutorial.ts)
-  if (arrivalPlaying()) return stepArrival(dt); // someone is moving in (story/vault.ts)
-  if (i.build && !G.bot) return openBuildMode(); // the pad's Build (the keyboard's B: initBunkerKeys)
+  if (arrivalPlaying()) {
+    stepArrival(dt);
+    return false;
+  } // someone is moving in (story/vault.ts)
+  if (i.build && !G.bot) {
+    openBuildMode();
+    return false;
+  } // the pad's Build (the keyboard's B: initBunkerKeys)
   const due = arrivalPending(G.save);
-  if (due) return startArrival(due);
-  if (panelPlaying()) return; // the panel behind the armchair is opening (story/plants.ts)
-  if (runStoryQueue()) return; // a story beat waiting its turn (story/vault.ts: Dial's last headline)
-  if (maybeReview()) return; // a promotion's Performance Review (home/econ-ui.ts) plays once, when no panel is open
+  if (due) {
+    startArrival(due);
+    return false;
+  }
+  if (panelPlaying()) return false; // the panel behind the armchair is opening (story/plants.ts)
+  if (runStoryQueue()) return false; // a story beat waiting its turn (story/vault.ts: Dial's last headline)
+  // a promotion's Performance Review (home/econ-ui.ts) plays once, when no panel is open
+  if (maybeReview()) return false;
   stepNpcs(dt, pp, false);
   trackerTick(dt);
   const mv = new THREE.Vector3(i.move.x, 0, i.move.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), G.stage.cam.yaw);
@@ -297,8 +332,12 @@ export function stepBunker(dt: number) {
   }
   if (room.near && i.interact) {
     sfx("ui");
+    // he turns to what he opened (the lead, 2026-11-28: "idle, facing the NPC"), as the rig shows him standing
+    room.face = Math.atan2(room.near.x - pp.x, room.near.z - pp.z);
     open(room.near);
+    return false; // talking or at a station from this step on: he stops where he is
   }
+  return true;
 }
 /** the E prompt by a station (a "look" plant is a hover label only) */
 function promptHtml(s: Station) {
@@ -329,6 +368,8 @@ export const homeApi = {
   },
   stations: () => stations.map(({ id, x, z, uid }) => ({ id, x, z, uid })),
   launching: () => room.launching,
+  /** the station whose E prompt shows (tools/talkpose.mjs: he must face what he opened) */
+  near: () => room.near?.id ?? null,
   /** a built facility's scene object (dev checks: tools/factorycheck.mjs reads its named nodes) */
   model: (uid: number) => objects.get(uid) ?? null,
   /** a station's scene object by id: an alcove's once its owner has moved in (the Fence's counter), or a build's */
@@ -356,6 +397,14 @@ export const homeApi = {
  *  to run when this module loaded) */
 export function initBunkerKeys() {
   bindVault({ act, open });
+  registerBack(
+    "panel",
+    () => G.scene === "bunker" && !!room.panel,
+    () => {
+      closePanel();
+      sfx("ui");
+    },
+  );
   // Job log (Tab by default; the raid's Tab screen shows the same log beside your pack). J used to open it too, but J
   // is also Shoot's alternate, so it now belongs to Shoot alone (UI v6 build)
   addEventListener("keydown", (e) => {

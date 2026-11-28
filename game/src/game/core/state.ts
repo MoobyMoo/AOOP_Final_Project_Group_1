@@ -70,6 +70,10 @@ export type Enemy = {
    *  runs no AI and never moves */
   still?: boolean | "knock"; // "knock": also slides from hits (the feel captures show the hit reaction)
   armed?: ArmedEnemy;
+  /** who knocked it out and how, when a player did (combat/bullets.ts knockOut; a co-op guest's own, from the host's
+   *  hit message): the weapon (a gun id or "briefcase") and whether the last hit was a headshot. Jobs with a weapon or
+   *  headshot condition count it for the player who landed it (story/raid.ts) */
+  ko?: { by: Player; weapon: string; head: boolean };
   /** where floating UI over this body anchors (ui/hud.ts health bar, a bark bubble): the top of the body right now, for
    *  a rig whose clips lift the hands over the head or lay it flat (the foreman, ai/bosspose.ts bossTop). Without
    *  it the HUD uses bounds.height */
