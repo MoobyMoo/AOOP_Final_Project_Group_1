@@ -281,3 +281,28 @@ html.bv-pad .kbonly {
 body:has(.back-chip.on) .menu-chip {
   visibility: hidden;
 }
+
+/* the keyboard contract (research/ux/KEYBOARD_CONTRACT.md rule 6): "Enter" beside the focused control of an open
+   screen, as Duckov prints its keys on its prompts (ui/menunav.ts places it; keyboard only, a pad shows A) */
+.enter-tip {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 61;
+  display: none;
+  place-items: center;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--v6-key);
+  color: var(--v6-ink);
+  font: 800 13px/1 var(--v6-font);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+.enter-tip.on {
+  display: inline-grid;
+}
+html.bv-pad .enter-tip {
+  display: none;
+}

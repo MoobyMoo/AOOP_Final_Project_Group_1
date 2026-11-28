@@ -319,7 +319,7 @@ function questCue(save: SaveV1, q: QuestDef, ctx: GuideCtx): Cued {
     return {
       ...base,
       purpose,
-      action: `Ride the Banana Express to ${to}`,
+      action: `Ride the Express to ${to}`,
       key: "E",
       target: "station:pod",
       dest: t.dest,

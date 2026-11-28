@@ -52,7 +52,9 @@ export const focusables = (root: ParentNode) => [...root.querySelectorAll<HTMLEl
 function focusStep(root: HTMLElement, dir: Dir) {
   const list = focusables(root);
   const cur =
-    document.activeElement instanceof HTMLElement && root.contains(document.activeElement)
+    document.activeElement instanceof HTMLElement &&
+    document.activeElement !== root &&
+    root.contains(document.activeElement)
       ? document.activeElement
       : null;
   const next = cur ? nearestInDirection(cur, dir, list) : list[0];
@@ -85,6 +87,7 @@ export function navStep(root: HTMLElement, n: PadNav) {
 }
 /** true when a menu screen took the pad this step */
 export function padMenus(n: PadNav): boolean {
+  placeTip(); // a closed screen takes its focused control with it, with no focusout: the tip follows each step
   for (const o of own) {
     if (!o.open()) continue;
     o.pad(n);
@@ -116,26 +119,68 @@ export function pressFocused(root: HTMLElement): boolean {
   el.click();
   return true;
 }
-/** A: the focused control, else the dialogue line (finish the page, then the next), else focus the first control */
+/** A: the dialogue line while there is more to say (finish the page, then the next: the default is focused from the
+ *  start now, research/ux/KEYBOARD_CONTRACT.md), else the focused control, else focus the first control */
 function confirm(root: HTMLElement) {
-  if (pressFocused(root)) return;
   const lines = root.querySelector<HTMLElement>(".talk-sub .npc3-lines[data-pages]");
   if (lines && lines.dataset.state !== "end") {
     lines.click();
     return;
   }
+  if (pressFocused(root)) return;
   focusFirst(root);
 }
 /** nothing focused yet: the screen's one thing to do (Take the job, Continue), else its first control */
+/** a control that spends money (its label shows a banana price) or starts a raid (Launch): never the one a screen
+ *  opens on, so Enter can't spend by accident (the affordance standard 5.5, fable/ui-affordance) */
+const spends = (el: HTMLElement) => /🍌/.test(el.textContent ?? "") || /^(launch:|deploy:)/.test(el.dataset.a ?? "");
+/** a screen opens on its primary, else (the primary spends) its first control that doesn't spend, else the panel
+ *  itself, where Enter does nothing and the first arrow starts from the top (the keyboard contract, rule 3) */
 export function focusFirst(root: HTMLElement) {
-  const list = focusables(root);
-  (list.find((el) => el.matches(".pri")) ?? list[0])?.focus({ preventScroll: true });
+  const list = focusables(root).filter((el) => !el.matches(".npc3-skip"));
+  const pri = list.find((el) => el.matches(".pri") && !spends(el));
+  const pick = pri ?? list.find((el) => !spends(el));
+  if (pick) return pick.focus({ preventScroll: true });
+  if (!root.hasAttribute("tabindex")) root.tabIndex = -1;
+  root.focus({ preventScroll: true });
 }
 const ARROWS: Record<string, Dir> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
 /** the keyboard on the same screens (UI v6 phase 3): the arrow keys move the focus as the d-pad does, Enter and Space
  *  press the focused button (the browser's own), Esc backs out (ui/backout.ts). The loot screen and the pause screen
  *  keep their own keys; a focused slider or text box keeps its arrows. Called once by main.ts at boot */
+/** "Enter" beside the focused control while a screen is open (the keyboard contract, rule 6): one cap that follows
+ *  the focus, so no button's own layout changes. Off with nothing focused, on the pad, and over the world */
+let tip: HTMLElement | null = null;
+const SCREENS = ".panel, .lv, .pause6, .bld3, .mb3-page";
+function placeTip() {
+  const a = document.activeElement as HTMLElement | null;
+  const on = !!a && a !== document.body && !!a.closest(SCREENS) && a.matches(FOCUSABLE) && a.tagName !== "INPUT";
+  if (!on) {
+    tip?.classList.remove("on");
+    return;
+  }
+  tip ??= Object.assign(document.createElement("span"), { className: "enter-tip", textContent: "Enter" });
+  if (!tip.isConnected) document.body.appendChild(tip);
+  const r = a.getBoundingClientRect();
+  tip.style.transform = `translate(${Math.round(r.right - 24)}px,${Math.round(r.top - 10)}px)`;
+  tip.classList.add("on");
+}
 export function initMenuKeys() {
+  addEventListener("focusin", placeTip);
+  addEventListener("focusout", () => setTimeout(placeTip, 0));
+  addEventListener("scroll", placeTip, true);
+  // Enter with nothing in the screen focused presses its default (the highlighted primary, else its first control);
+  // a focused button takes Enter itself (the browser's own press). A dialogue with more to say took it already
+  // (story/typewriter.ts)
+  addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.repeat || lootOpen() || mapOpen()) return;
+    const root = screen()?.root;
+    if (!root || (document.activeElement instanceof HTMLElement && root.contains(document.activeElement))) return;
+    const d = root.querySelector<HTMLElement>(".pri") ?? focusables(root)[0];
+    if (!d) return;
+    e.preventDefault();
+    d.click();
+  });
   registerBack("page", menuPageOpen, () => {
     closePage();
     sfx("ui");

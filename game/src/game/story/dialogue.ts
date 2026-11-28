@@ -23,7 +23,7 @@ import { NPCS, greetLine } from "./npcs";
 import { portrait } from "./portrait";
 import { guide, planNote, questGuide, recommendedOffer, type GuideCtx, type Guidance } from "./guidance";
 import { paginate } from "./typewriter";
-import { legacyCap } from "../ui/glyphs";
+import { legacyCap, padButton } from "../ui/glyphs";
 import "./talk6.css";
 
 export const esc = (s: string) =>
@@ -59,6 +59,8 @@ export function linesHtml(id: NpcId, lines: readonly string[], o: { you?: string
   const many = pages.length > 1;
   const foot = many
     ? `<span class="npc3-foot"><span class="npc3-more">1/${pages.length} ▸</span>` +
+      // how to go on (the keyboard contract): a click or Enter on a keyboard, A on a pad
+      `<span class="npc3-next"><span class="kbonly">Click / Enter</span>${padButton(0)}</span>` +
       `<button type="button" class="ghost npc3-skip">Skip</button></span>`
     : "";
   const key = esc(o.key ?? pages.join("|").slice(0, 80));
@@ -140,16 +142,21 @@ function leadOffer(save: SaveV1, jobs: { q: QuestDef; st: QuestStatus }[]) {
 }
 /** a job on the side card: its title, the task (all of them on an offer, else the current one), the reward, and the one
  *  thing to do with it */
-function jobCard(save: SaveV1, q: QuestDef, st: QuestStatus, o: DialogueOpts, ctx: GuideCtx) {
+/** a job's one primary action (take it, hand it in), or "" */
+function primaryOf(q: QuestDef, st: QuestStatus) {
+  if (st === "available") return `<button class="v6-btn pri" data-a="q:accept:${q.id}">Take the job</button>`;
+  if (st === "ready") return `<button class="v6-btn pri" data-a="q:turnin:${q.id}">Hand it in</button>`;
+  return "";
+}
+/** pinned = the lead card, whose primary sits pinned under the scrolling side panel (dialogueHtml) */
+function jobCard(save: SaveV1, q: QuestDef, st: QuestStatus, o: DialogueOpts, ctx: GuideCtx, pinned = false) {
   const tracked = qs(save).tracked === q.id;
   const action =
-    st === "available"
-      ? `<button class="v6-btn pri" data-a="q:accept:${q.id}">Take the job</button>`
-      : st === "ready"
-        ? `<button class="v6-btn pri" data-a="q:turnin:${q.id}">Hand it in</button>`
-        : tracked
-          ? ""
-          : `<button class="v6-btn" data-a="q:track:${q.id}">Track it</button>`;
+    primaryOf(q, st) && !pinned
+      ? primaryOf(q, st)
+      : primaryOf(q, st) || tracked
+        ? ""
+        : `<button class="v6-btn" data-a="q:track:${q.id}">Track it</button>`;
   const body = st === "available" ? tasksHtml(save, q, o.items, o.pack) : nowHtml(cueFor(save, q, ctx));
   const tag = tracked && st === "active" ? `<small>Tracked</small>` : "";
   return (
@@ -174,10 +181,14 @@ export function dialogueHtml(id: NpcId, save: SaveV1, o: DialogueOpts = {}) {
     ? `<details class="more q3-more"><summary>More work <span class="num">${rest.length}</span></summary>` +
       `${rest.map((j) => jobCard(save, j.q, j.st, o, ctx)).join("")}</details>`
     : "";
+  // the lead job's primary (Take the job, Hand it in) is pinned under the side panel, outside its scroll, so it is
+  // never scrolled away or under the scroll cue (the affordance audit, row 1; Moo's screenshot, 2026-11-28)
+  const act = lead ? primaryOf(lead.q, lead.st) : "";
   const side =
     lead || more || o.extra
-      ? `<div class="v6-panel talk-side"><div class="who"><span class="npc3-face">${face}</span><b>${esc(npc.name)}</b></div>` +
-        `${lead ? jobCard(save, lead.q, lead.st, o, ctx) : ""}${more}${o.extra ? `<div class="xtra">${o.extra}</div>` : ""}</div>`
+      ? `<div class="talk-col"><div class="v6-panel talk-side"><div class="who"><span class="npc3-face">${face}</span>` +
+        `<b>${esc(npc.name)}</b></div>${lead ? jobCard(save, lead.q, lead.st, o, ctx, true) : ""}${more}` +
+        `${o.extra ? `<div class="xtra">${o.extra}</div>` : ""}</div>${act ? `<div class="talk-act">${act}</div>` : ""}</div>`
       : "";
   return (
     `<div class="ui-ref"><div class="talk-sub"><div class="who">${esc(npc.name)}</div>` +

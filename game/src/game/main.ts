@@ -323,6 +323,8 @@ function frame() {
     if (me.intent.inv && G.scene === "raid") hud.inventory();
     if (hud.invOpen() && G.scene === "raid")
       Object.assign(me.intent, {
+        move: { x: 0, z: 0 }, // he stands while the pack or a container is open (the keyboard contract, rule 5)
+        sprint: false,
         fire: false,
         firePressed: false,
         ads: false,

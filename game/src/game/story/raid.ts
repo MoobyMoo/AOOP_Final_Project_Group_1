@@ -315,17 +315,7 @@ export function initStoryRaid() {
   addJobLogRefresh(() => {
     if (G.scene === "raid") refreshPage();
   });
-  // E closes the Keeper's panel (Esc is its back step, ui/backout.ts)
-  addEventListener(
-    "keydown",
-    (e) => {
-      if (!storyRun.panel || e.repeat || e.key.toLowerCase() !== "e") return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      closePanel();
-    },
-    true,
-  );
+  // the Keeper's panel is a conversation: E turns its pages (story/typewriter.ts), Esc and B close it (ui/backout.ts)
   // the job log's Track and Show on map buttons on the raid's Jobs page; a pick redraws the page
   document.addEventListener("click", (e) => {
     const b = (e.target as HTMLElement | null)?.closest?.<HTMLElement>(

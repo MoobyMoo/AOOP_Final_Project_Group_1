@@ -17,6 +17,7 @@ const BACK_ORDER = [
   "loot", // the loot and Tab screen: a carried item is put back first (ui/lootview.ts)
   "map", // the big map (ui/mapview.ts)
   "page", // the raid's Jobs and Notes pages (ui/menubar.ts)
+  "talk", // a conversation with more to say: jump to its end; the next Esc closes its card (story/typewriter.ts)
   "keeper", // the Keeper's dialogue in a raid (story/raid.ts)
   "panel", // a vault panel: a station plate, a dialogue, the job log, the payout slip (home/bunker.ts)
   "build", // build mode: a piece in hand goes back first (home/build-pad.ts)

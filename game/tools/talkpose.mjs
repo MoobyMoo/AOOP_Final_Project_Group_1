@@ -1,8 +1,10 @@
 // Nobody runs in place while they talk (Moo, 2026-11-28: "sometimes when characters are talking they get stuck in a
-// running in place animation which looks super weird"). For every way a screen takes the step from the walk (talking
-// at a desk mid-stride, the job log, the lockers, build mode, the Keeper in a raid at a sprint), the hero walks, the
-// screen opens while the key is still held, the key is let go, and a second later the rig must be standing: its
-// locomotion blend near zero while its feet stay put. The NPCs in the vault are checked the same way.
+// running in place animation which looks super weird"; again at the Fence's window, 2026-11-28). Every station in the
+// vault, from the table homeApi.stations() lists (the Fence's window, Sal, Barney, Dial, the Express, the lockers,
+// the bench, the shelves, every build...): the hero walks by it with a movement key held, E is pressed without letting
+// go (the real input path), and a second later the rig must stand (its locomotion blend near zero, its feet still),
+// facing what he opened, with the vault's NPCs idle too. Then the job log (Tab) and build mode (B) mid-stride, and the
+// Keeper in a raid at a sprint.
 //   DIST=/tmp/bv-build BASE=http://bv.localhost node --import ./tools/routed.mjs tools/talkpose.mjs
 import { chromium } from "playwright-core";
 import { FULL_VAULT, openOnSave } from "./vaultfixture.mjs";
@@ -42,35 +44,137 @@ async function walkThenOpen(p, name, open, keys = ["KeyW"]) {
   );
 }
 
-// ---------------------------------------------------------------- the vault
-{
-  const { p, errs: e } = await openOnSave(b, BASE, FULL_VAULT, { query: "dev&notutorial" });
-  await p.waitForFunction(() => window.__G?.scene === "bunker" && window.__g?.home, null, { timeout: 120000 });
-  await p.waitForTimeout(1500);
-  const reset = async () => {
-    await p.evaluate(() => window.__g.home.pos.set(0, 0, -4));
+// ---------------------------------------------------------------- the vault: every station, with the real E
+/** what a screen left open: a panel, the locker, build mode (the mirror leaves the vault: not a talk) */
+const opened = (p) =>
+  G(
+    p,
+    () =>
+      !!document.querySelector("#ui > .panel, .lv.v6") ||
+      window.__g.home.build.state().mode !== "off" ||
+      window.__G.scene === "creator",
+  );
+/** stand beside station st where its E prompt shows and no other station is closer (each side in turn); the
+ *  prompt's words, or null */
+async function besides(p, st, all) {
+  for (const [dx, dz] of [
+    [0, 1.6],
+    [1.6, 0],
+    [-1.6, 0],
+    [0, -1.6],
+    [0, 2.3],
+    [2.3, 0],
+    [-2.3, 0],
+  ]) {
+    const x = st.x + dx,
+      z = st.z + dz;
+    const d = (q) => Math.hypot(q.x - x, q.z - z);
+    if (all.some((q) => q !== st && d(q) < d(st))) continue; // its prompt would be another station's
+    await G(p, ([x, z]) => window.__g.home.pos.set(x, 0, z), [x, z]);
+    await p.waitForTimeout(250);
+    const t = await G(p, () => document.querySelector("#hp.on:has([data-cap=use])")?.textContent ?? "");
+    if (t) return t;
+  }
+  return null;
+}
+const Escape = async (p) => {
+  for (let k = 0; k < 3 && (await opened(p)); k++) {
+    await p.keyboard.press("Escape");
     await p.waitForTimeout(200);
-  };
-  const cases = [
-    ["vault, talking to Sal mid-stride", () => G(p, () => window.__g.home.open("sal"))],
-    ["vault, the job log mid-stride", () => p.keyboard.press("Tab")],
-    ["vault, the lockers mid-stride", () => G(p, () => window.__g.home.open("locker"))],
-    ["vault, build mode mid-stride", () => p.keyboard.press("b")],
-  ];
-  for (const [name, open] of cases) {
-    await reset();
-    await walkThenOpen(p, name, open);
-    const moves = await npcs(p);
-    log(
-      moves.every((m) => m < 0.1),
-      `${name}: the vault's NPCs stand too`,
-      moves.map((m) => m.toFixed(2)).join(" "),
+  }
+};
+/** walk (some key that keeps its E prompt up: a radio bark in the prompt slot doesn't count), press E without letting
+ *  go, then stop: the hero must stand, facing what he opened */
+async function walkUpAndTalk(p, st, all) {
+  const at = await besides(p, st, all);
+  if (!at) return { setup: `no E prompt beside ${st.id}` };
+  const home = await G(p, () => window.__g.home.pos.toArray());
+  for (const k of ["KeyW", "KeyA", "KeyS", "KeyD"]) {
+    await G(p, (v) => window.__g.home.pos.set(...v), home);
+    await p.waitForTimeout(120);
+    await p.keyboard.down(k);
+    await p.waitForTimeout(220);
+    const moving = (await hero(p)).move;
+    const prompt = await G(p, () => document.querySelector("#hp.on:has([data-cap=use])")?.textContent ?? "");
+    if (moving < 0.3 || !prompt) {
+      await p.keyboard.up(k);
+      continue;
+    }
+    await p.keyboard.press("KeyE");
+    await p.waitForTimeout(250);
+    await p.keyboard.up(k);
+    // the press can land a step after he walked out of range: then try another way past it
+    let shown = await opened(p);
+    for (let t = 0; t < 10 && !shown; t++) {
+      await p.waitForTimeout(100);
+      shown = await opened(p);
+    }
+    if (!shown) {
+      await Escape(p);
+      continue;
+    }
+    // he must face what he opened: the station whose prompt was up when E landed (homeApi.near keeps it; master
+    // lacks it, then st)
+    const target = (await G(p, () => window.__g.home.near?.())) ?? st.id;
+    await p.waitForTimeout(1000);
+    const a = await hero(p);
+    await p.waitForTimeout(500);
+    const c = await hero(p);
+    const face = await G(
+      p,
+      (s) => {
+        const r = window.__G.rig.root;
+        const want = Math.atan2(s.x - r.position.x, s.z - r.position.z);
+        return Math.abs(Math.atan2(Math.sin(want - r.rotation.y), Math.cos(want - r.rotation.y)));
+      },
+      target === st.id ? st : (all.find((q) => q.id === target) ?? st),
     );
-    await p.reload();
+    return { moving, open: c.move, still: Math.hypot(c.x - a.x, c.z - a.z) < 0.02, face, prompt };
+  }
+  return { setup: `no way to walk by ${st.id} and open it with E (${at})` };
+}
+{
+  const reopen = async () => {
+    const { p, errs: e } = await openOnSave(b, BASE, FULL_VAULT, { query: "dev&notutorial" });
+    e.length = 0;
+    p.on("pageerror", (x) => errs.push(String(x)));
     await p.waitForFunction(() => window.__G?.scene === "bunker" && window.__g?.home, null, { timeout: 120000 });
     await p.waitForTimeout(1200);
+    return p;
+  };
+  let p = await reopen();
+  const stations = (await G(p, () => window.__g.home.stations())).filter((s) => !["look", "mirror"].includes(s.id));
+  for (const st of stations) {
+    const r = await walkUpAndTalk(p, st, stations);
+    const name = `vault, E at ${st.id}${st.uid ? ` (${st.uid})` : ""} mid-stride`;
+    if (r.setup) log(false, `${name}: setup`, r.setup);
+    else {
+      log(
+        r.moving > 0.3 && r.still && r.open < 0.1,
+        `${name}: he stands while it is open`,
+        `blend walking ${r.moving.toFixed(2)}, open ${r.open.toFixed(2)}, still ${r.still}; "${r.prompt}"`,
+      );
+      log(r.face < 0.8, `${name}: he faces it`, `${r.face.toFixed(2)} rad off`);
+      const moves = await npcs(p);
+      log(
+        moves.every((m) => m < 0.1),
+        `${name}: the vault's NPCs stand too`,
+        moves.map((m) => m.toFixed(2)).join(" "),
+      );
+    }
+    await p.close();
+    p = await reopen();
   }
-  errs.push(...e);
+  // the job log and build mode by their keys
+  for (const [name, key] of [
+    ["vault, the job log (Tab) mid-stride", "Tab"],
+    ["vault, build mode (B) mid-stride", "b"],
+  ]) {
+    await G(p, () => window.__g.home.pos.set(0, 0, -4));
+    await walkThenOpen(p, name, () => p.keyboard.press(key));
+    await p.close();
+    p = await reopen();
+  }
   await p.close();
 }
 // ---------------------------------------------------------------- a raid: the Keeper at a sprint

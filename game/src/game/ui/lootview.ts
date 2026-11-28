@@ -85,13 +85,14 @@ export function openLoot(t: LootTarget | null) {
   const themGrid = L.root.querySelector<HTMLElement>(".lv-them .lv-grid");
   if (themGrid) themGrid.scrollTop = 0;
   if (fresh) sfx("ui");
-  // the pad starts on the first item (and shows its card); the mouse and the arrow keys start with nothing pinned
-  if (glyphs.device !== "pad") return;
+  // the focus starts on the first item on any device (the keyboard contract: Enter takes or uses it, the arrows move);
+  // the pad also shows its card, the mouse and the arrow keys start with nothing pinned
   const first =
     L.root.querySelector<HTMLElement>(t ? ".lv-them [data-src]" : ".lv-me .lv-grid [data-src]") ??
     L.root.querySelector<HTMLElement>(".lv-me [data-src]");
   first?.focus({ preventScroll: true });
-  if (first) pin(first);
+  if (first && glyphs.device === "pad") pin(first);
+  lv.focusThem = !!t && !first?.closest(".lv-them"); // nothing found yet: the first find takes the focus (render)
 }
 export function closeLoot() {
   if (!L.root) return;
@@ -350,8 +351,17 @@ function onKey(e: KeyboardEvent) {
     return step(ARROW[e.key]);
   }
   const at = focused();
+  // Enter is the pad's A (lootPad): put a carried item down, open a gun's parts, else the cell's own action
   if (e.key === "Enter" && at) {
     e.preventDefault();
+    if (L.moving) return moveToggle();
+    // a gun's parts row shows on its pinned card (the pad's); with none showing, Enter is the gun's own action
+    if (
+      at.z === "gun" &&
+      G.save.guns[at.s === "1" ? 1 : 0] &&
+      L.root?.querySelector(`.lv-card [data-src^="att:${at.s}."]`)
+    )
+      return enterParts(at.s);
     return primary(at);
   }
   // a quick-slot key (3-8) over a heal puts it on that slot (UI v6 phase 3; the HUD's own use waits while open)

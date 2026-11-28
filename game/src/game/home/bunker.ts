@@ -256,7 +256,9 @@ function stepVault(dt: number): boolean {
   if (room.panel) {
     stepNpcs(dt, pp, true);
     tutorialHome(dt, 0, { sprint: false, roll: false }, tutTargets(), true);
-    if (i.interact && !G.input.nav.confirm) {
+    // E shuts a station's plate (its own key); a conversation it never closes, only turns its pages
+    // (story/typewriter.ts): Esc closes it (the affordance audit, row 3)
+    if (i.interact && !G.input.nav.confirm && !room.panel.querySelector(".talk-sub")) {
       closePanel();
       sfx("ui");
     }
@@ -315,6 +317,8 @@ function stepVault(dt: number): boolean {
   }
   if (room.near && i.interact) {
     sfx("ui");
+    // he turns to what he opened (the lead, 2026-11-28: "idle, facing the NPC"), as the rig shows him standing
+    room.face = Math.atan2(room.near.x - pp.x, room.near.z - pp.z);
     open(room.near);
     return false; // talking or at a station from this step on: he stops where he is
   }
@@ -349,6 +353,8 @@ export const homeApi = {
   },
   stations: () => stations.map(({ id, x, z, uid }) => ({ id, x, z, uid })),
   launching: () => room.launching,
+  /** the station whose E prompt shows (tools/talkpose.mjs: he must face what he opened) */
+  near: () => room.near?.id ?? null,
   /** a built facility's scene object (dev checks: tools/factorycheck.mjs reads its named nodes) */
   model: (uid: number) => objects.get(uid) ?? null,
   /** a station's scene object by id: an alcove's once its owner has moved in (the Fence's counter), or a build's */

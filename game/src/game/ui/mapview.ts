@@ -170,7 +170,7 @@ function open(start?: Level) {
   </section>
   <footer class="mv3-foot">
     <div class="mv3-scale"><i></i><span>25 m</span></div>
-    <div class="mv3-keys"><span><b class="a-kbd">M</b>Close</span><span><b class="a-kbd">Wheel</b>Zoom</span><span><b class="a-kbd">Drag</b>Pan</span><span><b class="a-kbd">Right-click</b>Marker</span><span><b class="a-kbd">L</b>Floor</span></div>
+    <div class="mv3-keys"><span><b class="a-kbd">Wheel</b>Zoom</span><span><b class="a-kbd">Drag</b>Pan</span><span><b class="a-kbd">Right-click</b>Marker</span><span><b class="a-kbd">L</b>Floor</span></div>
   </footer>
   <div class="mv3-tip"><b></b><span></span></div>`;
   document.body.appendChild(bigMap.el);

@@ -4,7 +4,8 @@
 // nothing). Each case opens one screen the way a player does (or through the dev hooks where walking there is not the
 // point), presses Esc, B or Start once with real keys or the shimmed pad, and checks what is left. Between cases the
 // page is reset without Esc (a reload when something is still open). It also walks a new player's first minutes (the
-// creator, the arrival, Barney) and the moments after a raid ends.
+// creator, the arrival, Barney) and the moments after a raid ends. Every open screen must also say how to leave it: the
+// "Close" chip with its key (the pause menu: its Resume button).
 //   DIST=/tmp/bv-build BASE=http://bv.localhost node --import ./tools/routed.mjs tools/esctest.mjs [--only TEXT]
 import { chromium } from "playwright-core";
 import { FULL_VAULT, openOnSave } from "./vaultfixture.mjs";
@@ -76,13 +77,20 @@ async function check(st, name, openIt, how, after) {
     return;
   }
   const before = await onScreen(p);
+  // the never-lost audit: an open screen says how to leave it (the Close chip with its key; the pause menu its Resume)
+  const way = await G(p, () => {
+    const c = document.querySelector(".back-chip.on");
+    if (c && getComputedStyle(c).display !== "none") return `chip:${c.textContent.trim()}`;
+    return document.querySelector(".pause6 [data-a='resume']") ? "resume" : null;
+  });
+  const shown = !before.length || (before[0] === "pause" ? way === "resume" : /^chip:Close/.test(way ?? ""));
   await press(p, how);
   const left = await onScreen(p);
-  const ok = (before.length > 0 || after.join() === "pause") && left.join() === after.join();
+  const ok = (before.length > 0 || after.join() === "pause") && left.join() === after.join() && shown;
   log(
     ok,
     `${name}: ${PRESS[how]} -> ${after.length ? after.join(", ") : "closed"}`,
-    `before [${before}] after [${left}]`,
+    `before [${before}] after [${left}] way out ${way}`,
   );
 }
 const nothing = async () => {};
@@ -131,7 +139,17 @@ const ALL = ["esc", "b", "start"];
     [],
   );
   for (const how of ALL) await check(st, "vault, the workbench plate", stationOpen("bench"), how, []);
-  for (const how of ["esc", "b"]) await check(st, "vault, Sal's dialogue", stationOpen("sal"), how, []);
+  // a card still talking takes its first Esc to jump to the end (story/typewriter.ts): read to the end, then check
+  const talkDone = async (p) => {
+    await p.evaluate(() => document.querySelector(".talk-sub .npc3-skip")?.click());
+    await p.waitForTimeout(150);
+  };
+  const salRead = async (p) => {
+    await stationOpen("sal")(p);
+    await talkDone(p);
+  };
+  for (const how of ["esc", "b"]) await check(st, "vault, Sal's dialogue (read)", salRead, how, []);
+  // (a card still talking: tools/keytest.mjs's dialogue rows check its Esc)
   for (const how of ALL) await check(st, "vault, the lockers", stationOpen("locker"), how, []);
   for (const how of ALL) await check(st, "vault, build mode (B)", key("b"), how, []);
   for (const how of ["esc", "b"])
@@ -213,6 +231,8 @@ const ALL = ["esc", "b", "start"];
   const keeper = async (p) => {
     if (!(await G(p, () => window.__ui.keeper()))) throw new Error("no Keeper on this map");
     await p.waitForTimeout(400);
+    await p.evaluate(() => document.querySelector(".talk-sub .npc3-skip")?.click());
+    await p.waitForTimeout(150);
   };
   for (const how of ALL) await check(st, "raid, the Keeper's dialogue", keeper, how, []);
   await check(st, "raid, a hit-stop", (p) => G(p, () => (window.__g.G.hitStop = 0.4)), "esc", ["pause"]);
@@ -262,8 +282,10 @@ if (want("new player")) {
   await press(p, "esc");
   const home = await pollPage(p, () => window.__G.scene === "bunker", null, 15000);
   log(home, "new player, the arrival: Esc skips to the vault");
-  // Barney speaks first: Esc closes his panel, the next Esc opens the pause menu
+  // Barney speaks first: Esc jumps to the end of what he says, the next closes his panel, the next opens the pause
   const barney = await pollPage(p, () => !!document.querySelector("#ui > .panel"), null, 15000);
+  const talking = await G(p, () => document.querySelector(".talk-sub .npc3-lines")?.dataset.state !== "end");
+  if (talking) await press(p, "esc");
   await press(p, "esc");
   const closed = (await onScreen(p)).length === 0;
   await press(p, "esc");

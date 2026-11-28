@@ -592,6 +592,8 @@ const focused = (p) =>
       text: (el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 40),
       ring: cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) >= 2,
       in: el.closest(".st6, .talk-side, .bld3, .creator, .c6-stage")?.className ?? "",
+      // every control spends (a price): the plate itself takes the focus (ui/menunav.ts focusFirst)
+      plate: el.matches(".panel"),
     };
   });
 {
@@ -607,14 +609,18 @@ const focused = (p) =>
   await tap(p, 0);
   log(await until(p, () => !!document.querySelector(".panel.station .st6")), "A opens the workbench plate (v6)");
   const f0 = await focused(p);
-  log(!!f0 && /st6/.test(f0.in) && f0.ring, "the pad's focus shows on the plate at once", JSON.stringify(f0));
+  log(
+    !!f0 && ((/st6/.test(f0.in) && f0.ring) || f0.plate),
+    "the plate takes the focus at once (its first control, or the plate when every control spends)",
+    JSON.stringify(f0),
+  );
   await tap(p, 13);
   const f1 = await focused(p);
   log(!!f1 && f1.text !== f0?.text && f1.ring, "the d-pad moves the focus", `${f0?.text} -> ${f1?.text}`);
   log(
     await G(p, () => {
-      const b = document.querySelector('.st6-x [data-padbtn="1"]'),
-        k = document.querySelector('.st6-x [data-cap="menu"]');
+      const b = document.querySelector('.back-chip.on [data-padbtn="1"]'),
+        k = document.querySelector('.back-chip.on [data-cap="menu"]');
       return !!b && getComputedStyle(b).display !== "none" && (!k || getComputedStyle(k).display === "none");
     }),
     "Close shows B, not Esc, with the pad",

@@ -157,11 +157,14 @@ export class Input {
       return;
     }
     setDevice("kbm");
+    // Tab and Space belong to the game, except in the pause screen, where they move the focus and press a button; a
+    // key that presses a pause button is the pause screen's only, never the game's too (Space pressed Resume and then
+    // dodged as the raid came back: the keyboard contract, rule 5)
+    const inPause = !!(e.target as Element | null)?.closest?.(".pause6");
+    if (inPause) return;
     if (!this.down.has(e.code)) this.pressed.add(e.code);
     this.down.add(e.code);
-    // Tab and Space belong to the game, except in the pause screen, where they move the focus and press a button
-    const inPause = !!(e.target as Element | null)?.closest?.(".pause6");
-    if ((e.code === "Tab" || e.code === "Space") && !inPause) e.preventDefault();
+    if (e.code === "Tab" || e.code === "Space") e.preventDefault();
   }
   private button(e: MouseEvent, isDown: boolean) {
     const code = "Mouse" + e.button;

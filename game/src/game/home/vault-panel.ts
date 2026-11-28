@@ -18,8 +18,7 @@ import { localPlayer } from "../core/players";
 import { vault } from "./vault-port";
 import { bunkerScene, objects, room, vel } from "./bunker-state";
 import { sync } from "./vault-room";
-import { backCap, cap } from "../ui/glyphs";
-import { glyphs } from "../core/bindings";
+import { cap } from "../ui/glyphs";
 import { focusFirst } from "../ui/menunav";
 
 export function drawHud() {
@@ -52,13 +51,19 @@ export function money() {
   const st = document.querySelector(".home-stash");
   if (st) st.innerHTML = `Stash <b>${stashUsed(G.save)}</b>/${stashCapacity(G.save)}`;
 }
-/** a station plate on UI v6 (phase 3): the dimmed vault, one navy panel centred on the reference layer, and a Close
- *  button that names its key (Esc, or B on a pad) */
+/** a station plate on UI v6 (phase 3): the dimmed vault and one navy panel centred on the reference layer. Its way out
+ *  is the one "Close [Esc]" chip top right (ui/backout.ts; the affordance audit, row 7: the plate's own Close put the
+ *  key on the other side) */
 const stationFrame = (html: string) =>
-  `<div class="scrim"></div><div class="ui-ref"><div class="v6-panel st6"><div class="st6-body">${html}</div>` +
-  `<div class="st6-foot"><button class="v6-btn st6-x" data-close>${backCap()}Close</button></div></div></div>`;
+  `<div class="scrim"></div><div class="ui-ref"><div class="v6-panel st6"><div class="st6-body">${html}</div></div></div>`;
+/** what had the focus before a panel opened: it gets it back when the panel closes (the keyboard contract, rule 3) */
+let focusBack: HTMLElement | null = null;
 export function showPanel(html: string, cls = "") {
   closePanel();
+  focusBack =
+    document.activeElement instanceof HTMLElement && document.activeElement !== document.body
+      ? document.activeElement
+      : null;
   room.panel = document.createElement("div");
   // screens that draw their own v6 layer (dialogue, job log, payout slip) pass "v6"; the rest are station plates
   const own = /\bv6\b/.test(cls);
@@ -78,16 +83,20 @@ export function showPanel(html: string, cls = "") {
   );
   mountDialogue(room.panel); // the giver's lines, a page at a time (story/typewriter.ts)
   mountScrollCues(room.panel); // a side panel taller than the screen says it scrolls (ui/scrollcue.ts)
-  // a plate opened with the pad shows where the pad is at once (a dialogue's A reads the lines first: ui/menunav.ts)
-  if (!own && glyphs.device === "pad") focusFirst(room.panel);
+  // the focus lands on the default at once, on any device, with its ring (research/ux/KEYBOARD_CONTRACT.md rule 3);
+  // a dialogue's A, Enter and click read the lines first (story/typewriter.ts, ui/menunav.ts)
+  focusFirst(room.panel);
 }
 export function closePanel() {
   const part = room.panel?.classList.contains("qlog")
     ? ((room.panel.dataset.part as "jobs" | "notes" | undefined) ?? "jobs")
     : null;
+  const had = !!room.panel;
   room.panel?.remove();
   room.panel = null;
   closeLoot();
+  if (had && focusBack?.isConnected) focusBack.focus({ preventScroll: true });
+  if (had) focusBack = null;
   if (part) menuClosed(part);
 }
 export function openBuildMode() {
@@ -105,6 +114,9 @@ export function openBuildMode() {
       drawHud();
     },
   });
+  // the keyboard contract: the focus lands on build mode's first control (the recommended blueprint)
+  const ui = document.querySelector<HTMLElement>(".bld3");
+  if (ui) focusFirst(ui);
 }
 /** the locker (G1-23): the shared loot screen (ui/lootview.ts) with the locker as the target: what you wear on the
  *  left, stored gear on the right, the leather tag in the middle. Double-click or drag to swap. */
