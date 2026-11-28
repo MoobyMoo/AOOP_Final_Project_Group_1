@@ -13,6 +13,7 @@ import { shortfall } from "../core/needs";
 import { carriedWeight } from "../actors/carry";
 import { carryLimit, condition } from "./equipui";
 import { iconHtml } from "./itemicon";
+import { questBadgeHtml } from "./questbadge";
 import { cap, padButton } from "./glyphs";
 import { quickItem } from "./hudbar";
 import { HEALS } from "../combat/weapons";
@@ -41,6 +42,14 @@ const LOCK_SVG =
   `<svg viewBox="0 0 12 14" aria-hidden="true"><path d="M3 6V4.5a3 3 0 0 1 6 0V6" fill="none" ` +
   `stroke="currentColor" stroke-width="1.8"/><rect x="1.5" y="6" width="9" height="7" rx="1.8" fill="currentColor"/></svg>`;
 
+/** each item type's quest badge this render (ui/questbadge.ts): the panels draw many cells of one type */
+const badges = new Map<string, string>();
+function questBadge(inst: string) {
+  const t = itemType(inst);
+  let b = badges.get(t);
+  if (b === undefined) badges.set(t, (b = questBadgeHtml(inst, localPlayer().pack)));
+  return b;
+}
 /** what your pinned plan still lacks (core/needs.ts), refreshed when the pin, the pack or the stash changes */
 let planShort: Record<string, number> = {};
 let planPin: string | undefined,
@@ -48,6 +57,7 @@ let planPin: string | undefined,
   planStash = -1;
 export function refreshPlan() {
   const me = localPlayer();
+  badges.clear(); // a take, a move or a merge changes what you own: the job counts are redrawn with the panels
   const pin = G.save.base.pin;
   if (pin === planPin && me.pack.length === planPack && G.save.reserved.length === planStash) return;
   planPin = pin;
@@ -76,7 +86,7 @@ function cellHtml(inst: string | undefined, k: string, o: { pouch?: boolean; cou
   const count = units > 1 ? `<span class="ct num">${units}</span>` : "";
   return (
     `<button class="${cls}" style="--rar:var(--rar-${d.rarity})" data-rar="${d.rarity}" data-src="${k}" aria-label="${esc(d.name)}">` +
-    `${iconHtml(inst, 58)}${lock}${plan}${count}${durHtml(inst)}` +
+    `${iconHtml(inst, 58)}${lock}${plan}${questBadge(inst)}${count}${durHtml(inst)}` +
     `<span class="band">${esc(shortName(inst))}</span></button>`
   );
 }
