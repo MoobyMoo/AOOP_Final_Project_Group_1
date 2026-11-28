@@ -6,7 +6,10 @@ area (<name>, <name>~1..3).
   ground  the open-ground window (the frame inside the HUD margins: x 300-1620, y 120-860) with every actor and loot
           pixel and an 8 px margin round them left out
   actors  mean luma / saturation of the hero and the enemies against that ground, and dE: the CIE76 distance between
-          the mean Lab colour of their pixels and the ground's (how far apart they read, value and hue together)
+          the mean Lab colour of their pixels and the ground's (how far apart they read, value and hue together),
+          dC: the same distance in a/b alone (hue and chroma, without the value gap), and Px: the mean distance of
+          each of their pixels from the ground's mean colour (a bright rim and a dark suit both count, where dE's
+          average of the two can land on the ground's own value)
   loot    the same for the loot containers
 Every number but `frame` is averaged over the area's four spots.
   python3 tools/g15/popstats.py <dir> [<dir> ...]
@@ -42,7 +45,9 @@ def spot(path):
     def pop(m):
         inner = ~grow(~m, 1) & m & win
         if inner.sum() < 80: return None
-        return dict(L=L[inner].mean(), S=S[inner].mean(), dE=float(np.linalg.norm(LAB[inner].mean(0) - g["lab"])))
+        d = LAB[inner].mean(0) - g["lab"]
+        px = float(np.linalg.norm(LAB[inner] - g["lab"], axis=-1).mean())
+        return dict(L=L[inner].mean(), S=S[inner].mean(), dE=float(np.linalg.norm(d)), dC=float(np.linalg.norm(d[1:])), px=px)
     return g, pop(actor), pop(loot)
 
 def avg(xs, k):
@@ -50,11 +55,11 @@ def avg(xs, k):
 
 for d in sys.argv[1:]:
     print(f"== {d}")
-    print(f"{'area':22s} {'p50':>4s} {'sat':>5s} {'clip':>5s} | {'grL':>4s} {'grS':>5s} | {'actL':>4s} {'actS':>5s} {'actdE':>6s} | {'lootL':>5s} {'lootS':>5s} {'lootdE':>6s}")
+    print(f"{'area':22s} {'p50':>4s} {'sat':>5s} {'clip':>5s} | {'grL':>4s} {'grS':>5s} | {'actL':>4s} {'actS':>5s} {'actdE':>6s} {'actdC':>6s} {'actPx':>6s} | {'lootL':>5s} {'lootS':>5s} {'lootdE':>6s} {'lootdC':>6s} {'lootPx':>6s}")
     for f in sorted(glob.glob(f"{d}/*.png")):
         b = os.path.basename(f)
         if b.endswith("_mask.png") or "~" in b or not os.path.exists(f[:-4] + "_mask.png"): continue
         fr = lumastats(Image.open(f).convert("RGB"))
         spots = [spot(p) for p in [f] + sorted(glob.glob(f[:-4] + "~*.png")) if not p.endswith("_mask.png")]
         gs, acts, loots = [s[0] for s in spots], [s[1] for s in spots], [s[2] for s in spots]
-        print(f"{b[:-4]:22s} {fr['p50']:4d} {fr['sat']:5.2f} {fr['clip']:5.1%} | {avg(gs, 'L'):4.0f} {avg(gs, 'S'):5.2f} | {avg(acts, 'L'):4.0f} {avg(acts, 'S'):5.2f} {avg(acts, 'dE'):6.1f} | {avg(loots, 'L'):5.0f} {avg(loots, 'S'):5.2f} {avg(loots, 'dE'):6.1f}  ({len(spots)} spots)")
+        print(f"{b[:-4]:22s} {fr['p50']:4d} {fr['sat']:5.2f} {fr['clip']:5.1%} | {avg(gs, 'L'):4.0f} {avg(gs, 'S'):5.2f} | {avg(acts, 'L'):4.0f} {avg(acts, 'S'):5.2f} {avg(acts, 'dE'):6.1f} {avg(acts, 'dC'):6.1f} {avg(acts, 'px'):6.1f} | {avg(loots, 'L'):5.0f} {avg(loots, 'S'):5.2f} {avg(loots, 'dE'):6.1f} {avg(loots, 'dC'):6.1f} {avg(loots, 'px'):6.1f}  ({len(spots)} spots)")

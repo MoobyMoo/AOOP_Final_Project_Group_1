@@ -62,15 +62,16 @@ export function piece(
 /** what tells the two lit kit materials apart, besides foliage being double-sided: their rim light and roughness.
  *  A tall plant's trunk and crown batch as one mesh and carry these per vertex instead (dress-pieces.ts) */
 export const KIT_LOOK = { matte: { rim: 0.35, roughness: 0.85 }, foliage: { rim: 0.55, roughness: 0.8 } } as const;
-let MATS: Record<MatId, THREE.Material> | null = null;
-/** one shared material per MatId (vertex colours; rim + canopy cookie from shading.ts) */
-export function kitMaterial(id: MatId): THREE.Material {
-  MATS ??= {
+type KitMats = Record<MatId, THREE.Material>;
+const MATS: { world?: KitMats; pop?: KitMats } = {};
+function kitMaterials(grade: "world" | "pop"): KitMats {
+  return {
     // withSeeThrough: props, trunks, shrubs and walls dither away where they cover the hero or an attacker
     // (render/cutout.ts)
     matte: withSeeThrough(
       patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: KIT_LOOK.matte.roughness, metalness: 0 }), {
         rim: KIT_LOOK.matte.rim,
+        grade,
       }),
     ),
     foliage: withSeeThrough(
@@ -81,15 +82,29 @@ export function kitMaterial(id: MatId): THREE.Material {
           metalness: 0,
           side: THREE.DoubleSide,
         }),
-        { rim: KIT_LOOK.foliage.rim },
+        { rim: KIT_LOOK.foliage.rim, grade },
       ),
     ),
     emissive: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
   };
-  return MATS[id];
+}
+/** one shared material per MatId (vertex colours; rim + canopy cookie from shading.ts). pop: the loot containers'
+ *  copy, which keeps its colour where the scenery is muted (render/shading.ts GRADE) */
+export function kitMaterial(id: MatId, pop = false): THREE.Material {
+  const grade = pop ? "pop" : "world";
+  return (MATS[grade] ??= kitMaterials(grade))[id];
+}
+const MAT_IDS: MatId[] = ["matte", "foliage"];
+/** switch an object's kit materials to their pop copies (a loot container's moving parts: its lid and latch) */
+export function popMaterials(root: THREE.Object3D) {
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    const id = MAT_IDS.find((m) => mesh.material === kitMaterial(m));
+    if (mesh.isMesh && id) mesh.material = kitMaterial(id, true);
+  });
 }
 /** merge many pieces (already placed in world space) into one mesh per material */
-export function mergePieces(pieces: KitPiece[], shadows = true): THREE.Group {
+export function mergePieces(pieces: KitPiece[], shadows = true, pop = false): THREE.Group {
   const g = new THREE.Group(),
     by = new Map<MatId, THREE.BufferGeometry[]>();
   for (const p of pieces) {
@@ -98,7 +113,7 @@ export function mergePieces(pieces: KitPiece[], shadows = true): THREE.Group {
     by.set(p.mat, l);
   }
   for (const [id, geos] of by) {
-    const m = new THREE.Mesh(mergeGeometries(geos, false)!, kitMaterial(id));
+    const m = new THREE.Mesh(mergeGeometries(geos, false)!, kitMaterial(id, pop));
     m.castShadow = shadows && id !== "emissive";
     m.receiveShadow = id !== "emissive";
     g.add(m);

@@ -13,7 +13,7 @@ import { padButton } from "./glyphs";
 import { glyphs } from "../core/bindings";
 import { save } from "../core/save";
 import { sfx } from "../core/audio";
-import { U } from "../render/shading";
+import { U, popLift } from "../render/shading";
 import { buildRoom } from "../home/vault-room";
 import { localPlayer } from "../core/players";
 
@@ -39,6 +39,7 @@ export function openCreator(done: () => void, scene: THREE.Scene) {
   gear = { ...G.save.gear };
   buildRoom();
   G.scene = "creator";
+  popLift(false);
   G.stage.setScene(scene, false);
   scene.fog = null;
   if (!me.rig.root.parent || me.rig.root.parent !== scene) scene.add(me.rig.root);

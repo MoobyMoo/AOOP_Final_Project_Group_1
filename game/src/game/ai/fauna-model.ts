@@ -7,6 +7,7 @@ import { FAUNA, Model, PlayOpts } from "./fauna-hostile";
 import { clone as skClone } from "three/addons/utils/SkeletonUtils.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { mat, patch } from "../render/shading";
+import { contactBlob } from "../render/contact";
 import { type FaunaId } from "../world/map/wildlife";
 
 // ---------------------------------------------------------------- models: Fable's GLB if present, else stand-ins
@@ -63,6 +64,8 @@ export function animalRig(id: "boar" | "croc", m: Model): Rig {
 }
 
 const PATCHED = new WeakSet<THREE.Material>();
+/** radius (u) of the contact shade under each animal (render/contact.ts) */
+const FAUNA_SHADE: Record<FaunaId, number> = { crab: 0.4, parrot: 0.4, frog: 0.35, boar: 0.9, croc: 1.2 };
 /** Fable's rig for an animal: fauna_<id> is an armature with one skinned mesh, bones <id>_<bone>, clips <id>_<clip> (30
  *  fps). SkeletonUtils.clone per instance so every animal has its own skeleton; the clips bind by bone name. Its
  *  MAT_Fauna takes COLOR_0, so the loader's own material renders it; we only add our rim light (render/shading
@@ -75,6 +78,7 @@ export function fromGlb(id: FaunaId): Model | null {
   body.position.set(0, 0, 0);
   body.rotation.set(0, 0, 0);
   root.add(body);
+  root.add(contactBlob(FAUNA_SHADE[id]));
   // culled like any mesh (a bind-pose sphere grown for the clips' reach), and only the bigger animals cast a shadow:
   // a crab's or a frog's is a speck the shadow pass would still pay for
   body.traverse((o) => {
@@ -91,7 +95,7 @@ export function fromGlb(id: FaunaId): Model | null {
     m.frustumCulled = true;
     for (const mt of Array.isArray(m.material) ? m.material : [m.material])
       if (!PATCHED.has(mt)) {
-        patch(mt, { rim: 0.55 });
+        patch(mt, { rim: 0.55, grade: "pop" });
         PATCHED.add(mt);
       }
   });

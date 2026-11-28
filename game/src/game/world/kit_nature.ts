@@ -201,6 +201,13 @@ export const NATURE = {
   cliff: B("cliff"),
 } satisfies Record<string, Builder>;
 
+/** index a triangle soup so each triangle draws from both sides */
+function bothWindings(g: THREE.BufferGeometry, n: number) {
+  const idx: number[] = [];
+  for (let i = 0; i < n; i += 3) idx.push(i, i + 1, i + 2, i, i + 2, i + 1);
+  g.setIndex(idx);
+  return g;
+}
 /** the grass tuft for buildGrass(): 5-7 tapered blades, both windings, up-facing normals, root-to-tip AO in the colours
  *  (the instance colour = ground colour tints it, so roots blend into the terrain) */
 export function grassTuft(variant = 0): THREE.BufferGeometry {
@@ -214,9 +221,41 @@ export function grassTuft(variant = 0): THREE.BufferGeometry {
   g.setAttribute("position", src.attributes.position.clone());
   g.setAttribute("normal", src.attributes.normal.clone());
   g.setAttribute("color", new THREE.BufferAttribute(col, 3));
-  const idx: number[] = [];
-  for (let i = 0; i < n; i += 3) idx.push(i, i + 1, i + 2, i, i + 2, i + 1);
-  g.setIndex(idx);
+  return bothWindings(g, n);
+}
+
+/** the look v2 tuft (?gtuft=0 brings the kit's back; POLISH_FINDINGS 8: Duckov's grass has no texture and reads as a
+ *  low carpet): 18 thin
+ *  blades in a 0.5 u clump, each a tapered strip of three triangles that leans outward, 0.22 to 0.5 u tall. One
+ *  winding: its material draws both sides (world/dress-grass.ts), half the triangles of an indexed pair. White
+ *  vertex colours: the shader grades root to tip (render/shading.ts GRASS_LOOK) */
+export function grassTuftFine(): THREE.BufferGeometry {
+  const BLADES = 18;
+  const pos: number[] = [];
+  const hash = (i: number, k: number) => Math.abs(Math.sin(i * 12.9898 + k * 78.233) * 43758.5453) % 1;
+  for (let i = 0; i < BLADES; i++) {
+    const a = hash(i, 1) * Math.PI * 2;
+    const r = Math.sqrt(hash(i, 2)) * 0.5;
+    const h = 0.22 + hash(i, 3) * 0.28;
+    const w = 0.03 + hash(i, 4) * 0.02;
+    const lean = 0.06 + hash(i, 5) * 0.14;
+    const face = hash(i, 6) * Math.PI;
+    const [cx, cz] = [Math.cos(a) * r, Math.sin(a) * r];
+    const [ox, oz] = [Math.cos(a) * lean, Math.sin(a) * lean];
+    const [wx, wz] = [Math.cos(face) * w, Math.sin(face) * w];
+    const mid = [cx + ox * 0.4, h * 0.55, cz + oz * 0.4];
+    const l0 = [cx - wx, 0, cz - wz];
+    const r0 = [cx + wx, 0, cz + wz];
+    const l1 = [mid[0] - wx * 0.6, mid[1], mid[2] - wz * 0.6];
+    const r1 = [mid[0] + wx * 0.6, mid[1], mid[2] + wz * 0.6];
+    const tip = [cx + ox, h, cz + oz];
+    pos.push(...l0, ...r0, ...r1, ...l0, ...r1, ...l1, ...l1, ...r1, ...tip);
+  }
+  const n = pos.length / 3;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(Array.from({ length: n }, () => [0, 1, 0]).flat(), 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(1), 3));
   return g;
 }
 

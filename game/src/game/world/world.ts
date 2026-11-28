@@ -18,7 +18,8 @@ import { preloadHouse, houseDef, houseFootprints, buildHouses } from "./building
 import { buildProps } from "./props";
 import { initLightPool } from "./lights";
 import { buildBackdrop } from "./backdrop";
-import { preloadNature, grassTuft, enableFoliageWind } from "./kit_nature";
+import { preloadNature, grassTuft, grassTuftFine, enableFoliageWind } from "./kit_nature";
+import { GRASS_LOOK } from "../render/shading";
 import { preloadBuild } from "./kit-load";
 import { mulberry32 } from "../loot/tables";
 
@@ -57,7 +58,7 @@ export function buildWorld(scene: THREE.Scene, seed = 4242, o: { wind?: boolean 
   const ch = flushChunks(scene);
   const onFloor = (x: number, z: number) =>
     feet.some((f) => Math.abs(x - f.x) < f.hx + 0.5 && Math.abs(z - f.z) < f.hz + 0.5);
-  const grass = buildGrass(scene, rng, grassTuft(), onFloor);
+  const grass = buildGrass(scene, rng, GRASS_LOOK.fine ? grassTuftFine() : grassTuft(), onFloor);
   initLightPool(scene);
   worldStats = {
     seed,

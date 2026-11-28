@@ -106,7 +106,7 @@ export function gunMat(
       p.envMapIntensity = ENV_I;
     }
   }
-  const m = patch(surf(p), { rim: pbr ? 0.55 : 0.9 });
+  const m = patch(surf(p), { rim: pbr ? 0.55 : 0.9, grade: "pop" });
   const base = m.onBeforeCompile,
     key = m.customProgramCacheKey,
     uFade = { value: 1 },

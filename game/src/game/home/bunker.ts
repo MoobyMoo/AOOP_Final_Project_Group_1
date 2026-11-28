@@ -13,7 +13,7 @@ import { cap, watchCaps } from "../ui/glyphs";
 import { clearCapsules } from "../render/capsules";
 import { heroSilhouette } from "../core/seethrough";
 import { restoreSky } from "../world/buildings-live";
-import { SUN, BOUNCE } from "../render/stage";
+import { SUN, BOUNCE, FILL } from "../render/stage";
 import * as THREE from "three";
 import { G } from "../core/state";
 import { sfx, stopFactoryHums } from "../core/audio";
@@ -22,7 +22,7 @@ import { createKingpin } from "../combat/kingpin";
 import { createGunFx } from "../combat/gunfx";
 import { save } from "../core/save";
 import { floatText, burst, initFx, popIn } from "../../fx";
-import { U, CLOUD } from "../render/shading";
+import { U, CLOUD, popLift } from "../render/shading";
 import { PLAYER } from "../combat/weapons";
 import { lootOpen, lootSwallowsInteract } from "../ui/lootview";
 import { registerBack } from "../ui/backout";
@@ -107,6 +107,7 @@ export function enterBunker(deploy: (req: DeployRequest) => void, mirror: () => 
   /* no clouds over a vault */ G.stage.setScene(bunkerScene, false);
   bunkerScene.fog = null;
   initFx(bunkerScene, G.stage.camera);
+  popLift(false);
   G.stage.hemi.intensity = VAULT_FILL;
   G.stage.sun.intensity = VAULT_SUN;
   G.stage.bounce.intensity = 0.5;
@@ -156,7 +157,8 @@ export function leaveBunker() {
   // every raid entered from the vault ran brighter-flatter than a raid opened straight from the URL
   const q = new URLSearchParams(location.search);
   U.uCloud.value = gfx.clouds ? CLOUD : 0; // the graphics preset may turn them off
-  G.stage.hemi.intensity = Number(q.get("fill") ?? 0.9);
+  popLift(true);
+  G.stage.hemi.intensity = Number(q.get("fill") ?? FILL);
   G.stage.sun.intensity = Number(q.get("sun") ?? SUN);
   G.stage.bounce.intensity = Number(q.get("bounce") ?? BOUNCE);
 }

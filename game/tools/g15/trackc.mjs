@@ -25,6 +25,8 @@ const [OUT = "/tmp/bv-trackc", onlyArg = ""] = args;
 const only = onlyArg.split(",").filter(Boolean),
   want = (s) => !only.length || only.includes(s);
 const BASE = process.env.BASE ?? "http://127.0.0.1:5352";
+// more spots for the `ground` part: MORE='[["name",x,z],...]' (look v2 adds the forest: tools/look/lookrun.sh)
+const MORE_SPOTS = JSON.parse(process.env.MORE ?? "[]");
 if (["5318", "5340"].includes(new URL(BASE).port)) throw new Error("that port belongs to another server");
 const W = 1920,
   H = 1080;
@@ -339,6 +341,7 @@ if (want("ground")) {
     ["g05_plantation_yard", 4, 19],
     ["g08_foremans_yard", 1, 43],
     ["g09_mangrove", 44, 63],
+    ...MORE_SPOTS,
   ]) {
     // the council's spot, then three more standing spots 3 u round it (one frame can catch a cloud or a lucky shadow)
     for (const [k, [dx, dz]] of [

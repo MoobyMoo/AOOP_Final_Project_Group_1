@@ -13,6 +13,7 @@
 // (longest side at least 0.42 u) so a 14 cm ammo box still reads from the gameplay camera. Every model is pooled: one
 // merged item mesh, one outline hull and one shade per pickup (3 draw calls), reused when picked up.
 import * as THREE from "three";
+import { CONTACT_K } from "../render/contact";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { G } from "../core/state";
 import { groundHeight, meshHeightMax } from "../world/terrain-height";
@@ -70,8 +71,8 @@ function shadeMaterial() {
   c.width = c.height = 64;
   const x = c.getContext("2d")!,
     g = x.createRadialGradient(32, 32, 2, 32, 32, 31);
-  g.addColorStop(0, "rgba(0,0,0,0.62)");
-  g.addColorStop(0.45, "rgba(0,0,0,0.38)");
+  g.addColorStop(0, `rgba(0,0,0,${Math.min(1, 0.62 * CONTACT_K)})`);
+  g.addColorStop(0.45, `rgba(0,0,0,${Math.min(1, 0.38 * CONTACT_K)})`);
   g.addColorStop(1, "rgba(0,0,0,0)");
   x.fillStyle = g;
   x.fillRect(0, 0, 64, 64);

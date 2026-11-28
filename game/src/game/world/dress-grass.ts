@@ -5,7 +5,7 @@ import { grassColor, turfAt } from "./terrain";
 import { groundHeight } from "./terrain-height";
 import { GROUND_LOOK } from "./terrain-shader";
 import { BOUNDS, UNDER_X } from "./map/outline";
-import { patch } from "../render/shading";
+import { GRASS_LOOK, patch } from "../render/shading";
 import { fbm } from "./noise";
 import { CH } from "./dress-pieces";
 
@@ -26,7 +26,7 @@ export function buildGrass(
   const per = new Map<string, number[][]>();
   const W = BOUNDS.maxX - BOUNDS.minX,
     H = BOUNDS.maxZ - BOUNDS.minZ,
-    samples = Math.round(W * H * 3.4);
+    samples = Math.round(W * H * 3.4 * GRASS_LOOK.dense);
   // Turf runs at full density right up to its edge and a fringe of smaller tufts spills 0.3 to 0.6 u onto the bare
   // ground (Duckov ref_291: a crisp grass edge with tufts over the dirt). One unit of turf mask is 2.4 u of ground.
   const SPILL = 0.24;
@@ -42,7 +42,7 @@ export function buildGrass(
       dens = fbm(x * 0.1 + 3, z * 0.1),
       patchy = fbm(x * 0.037 + 17, z * 0.037 - 5);
     // density varies by patches as well as by clump (G1.5 council, g05)
-    if (!rim && dens < 0.44 + (0.5 - patchy) * 0.16) continue;
+    if (!rim && !GRASS_LOOK.fine && dens < 0.44 + (0.5 - patchy) * 0.16) continue;
     // the fringe thins out as it leaves the turf
     if (rim && rng() > (t < 0.5 ? 0.3 + ((t - 0.5 + SPILL) / SPILL) * 0.5 : 0.92)) continue;
     const edgeK = THREE.MathUtils.smoothstep(d, 0.4, 2.2);
@@ -55,7 +55,11 @@ export function buildGrass(
     const key = `${Math.floor(x / CH)},${Math.floor(z / CH)}`;
     (per.get(key) ?? per.set(key, []).get(key)!).push([x, z, size * (0.6 + edgeK * 0.4)]);
   }
-  const mat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), { rim: 0.25, grass: true });
+  const side = GRASS_LOOK.fine ? THREE.DoubleSide : THREE.FrontSide;
+  const mat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side }), {
+    rim: 0.25,
+    grass: true,
+  });
   const m = new THREE.Matrix4(),
     c = new THREE.Color();
   let total = 0;

@@ -145,7 +145,7 @@ export function charMaterial(pal: Float32Array, gloss = false): THREE.MeshStanda
       emissive: 0xffffff,
       emissiveIntensity: 0,
     }),
-    { rim: 0.6 },
+    { rim: 0.6, grade: "pop" },
   );
   const inner = m.onBeforeCompile,
     key = m.customProgramCacheKey(),

@@ -4,6 +4,7 @@
 // Procedural animation: walk cycle, idle breath, tail sway, head look, hurt flash.
 import * as THREE from "three";
 import { mat } from "../render/shading";
+import { contactBlob } from "../render/contact";
 import { cosmeticRandom } from "../core/rngs";
 
 export type MonkeyStyle = {
@@ -247,12 +248,7 @@ export class Monkey3D {
       (o as THREE.Mesh).name = "ink";
     }
     // soft contact blob under the feet
-    const blob = new THREE.Mesh(
-      new THREE.CircleGeometry(0.55, 24),
-      new THREE.MeshBasicMaterial({ map: blobTex(), transparent: true, depthWrite: false, opacity: 0.55 }),
-    );
-    blob.rotation.x = -Math.PI / 2;
-    blob.position.y = 0.02;
+    const blob = contactBlob(0.55);
     this.root.add(blob);
   }
   setInk(on: boolean) {
@@ -292,18 +288,4 @@ export class Monkey3D {
       }
     }
   }
-}
-let blobT: THREE.Texture | null = null;
-function blobTex() {
-  if (blobT) return blobT;
-  const c = document.createElement("canvas");
-  c.width = c.height = 64;
-  const x = c.getContext("2d")!;
-  const g = x.createRadialGradient(32, 32, 2, 32, 32, 32);
-  g.addColorStop(0, "rgba(20,14,10,0.9)");
-  g.addColorStop(1, "rgba(20,14,10,0)");
-  x.fillStyle = g;
-  x.fillRect(0, 0, 64, 64);
-  blobT = new THREE.CanvasTexture(c);
-  return blobT;
 }
