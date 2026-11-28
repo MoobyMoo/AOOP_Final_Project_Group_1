@@ -16,10 +16,42 @@
 //   8 tier reveal        a Boardroom (q5) find takes 2.3 s to reveal against a Petty (q1) one's 0.55 s (our per-tier
 //                        curve, loot/tiers.ts), and its cell and tag carry the tier colour
 // Also: Ctrl-drag splits an ammo stack, R sorts, Esc and E close, nothing overlaps at 1280x720.
-// node tools/uitest.mjs [--headed]   BASE=http://127.0.0.1:5349 (never 5318 or 5340). Exit code 1 on any failure.
-import { chromium } from "playwright-core";
+// node tools/uitest.mjs [--headed] [--shots DIR] [--self-test]   BASE=http://127.0.0.1:5349 (never 5318 or 5340).
+// Exit code 1 on any failure.
+import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import { pass, runTask } from "./test-helpers.mjs";
+
+if (process.argv.includes("--self-test")) {
+  const cases = [
+    [
+      "throw fails",
+      async () => {
+        throw new Error("boom");
+      },
+      false,
+      "boom",
+    ],
+    ["false fails", async () => false, false, ""],
+    ["bare string fails", async () => "quick slot 3 has no key label", false, "quick slot 3 has no key label"],
+    ["truthy object fails", async () => ({ bad: true }), false, "unexpected return value: [object Object]"],
+    ["true passes", async () => true, true, ""],
+    ["undefined passes", async () => {}, true, ""],
+    ["pass(note) passes with note", async () => pass("aim zoom"), true, "aim zoom"],
+  ];
+  for (const [name, fn, ok, note] of cases) {
+    assert.deepEqual(await runTask(fn), { ok, note }, name);
+  }
+  console.log(`PASS uitest --self-test (${cases.length} cases)`);
+  process.exit(0);
+}
+
+const { chromium } = await import("playwright-core");
+
 const BASE = process.env.BASE ?? "http://127.0.0.1:5349";
 if (["5318", "5340"].includes(new URL(BASE).port)) throw new Error("that port belongs to another server");
+const SHOTS = process.argv.includes("--shots") ? process.argv[process.argv.indexOf("--shots") + 1] : null;
+if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 const SIZES = (process.env.SIZES ?? "1920x1080,1280x720").split(",").map((s) => s.split("x").map(Number));
 const b = await chromium.launch({
   executablePath: "/usr/bin/chromium",
@@ -71,19 +103,22 @@ async function run(w, h) {
   };
   const task = async (name, f) => {
     const t0 = Date.now();
-    let ok = false,
-      note = "";
-    try {
-      const r = await f();
-      ok = r !== false;
-      if (typeof r === "string") note = r;
-    } catch (e) {
-      note = String(e.message ?? e).split("\n")[0];
-    }
+    const { ok, note } = await runTask(f);
     const s = ((Date.now() - t0) / 1000).toFixed(1);
-    results.push({ size: `${w}x${h}`, task: name, ok, s, note });
+    let shotPath = "";
+    if (!ok && SHOTS) {
+      const slug = name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "");
+      shotPath = `${SHOTS}/${w}x${h}-${slug}.png`;
+      await p.screenshot({ path: shotPath }).catch(() => {});
+    }
+    results.push({ size: `${w}x${h}`, task: name, ok, s, note, shot: shotPath });
     if (!ok) failed++;
-    console.log(`${ok ? "PASS" : "FAIL"}  ${w}x${h}  ${name.padEnd(34)} ${s} s ${note}`);
+    console.log(
+      `${ok ? "PASS" : "FAIL"}  ${w}x${h}  ${name.padEnd(34)} ${s} s ${note}${shotPath ? ` [${shotPath}]` : ""}`,
+    );
     await closeAll();
   };
   // Esc with nothing open now opens the settings plate (ui/settings.ts) and pauses the raid, so only press it while the
@@ -108,9 +143,10 @@ async function run(w, h) {
     await p.waitForSelector(".lv");
     await dbl(cell("me", "Banana-Leaf Vest"));
     if (!(await until(() => (window.__G.gear.body ?? "").startsWith("leaf_vest"), null, 4000))) return false;
-    return (
-      (await p.locator('.lv-me [data-src="slot:body"] img[alt="Banana-Leaf Vest"]').count()) === 1 || "slot not redrawn"
-    );
+    if ((await p.locator('.lv-me [data-src="slot:body"] img[alt="Banana-Leaf Vest"]').count()) !== 1) {
+      throw new Error("slot not redrawn");
+    }
+    return true;
   });
 
   // ---- 2 move loot between panels
@@ -183,7 +219,7 @@ async function run(w, h) {
     const a0 = await G(() => window.__G.ammo);
     await drag(cell("them", ".45 Rounds"), '.lv-me [data-drop="pack:0"]', true);
     const a1 = await G(() => window.__G.ammo);
-    if (a1 - a0 !== 4) return `took ${a1 - a0} rounds, expected 4 of 8`;
+    if (a1 - a0 !== 4) throw new Error(`took ${a1 - a0} rounds, expected 4 of 8`);
     await drag(cell("them", "Banana-Leaf Bandage"), '.lv-me [data-drop="pack:0"]', true);
     const quantities = await G(() => {
       const count = (inst) => Number(/~([0-9]+)(?:@|$)/.exec(inst)?.[1] ?? 1);
@@ -194,8 +230,9 @@ async function run(w, h) {
       const source = debug.them.reduce((sum, type, index) => sum + (type === "bandage" ? debug.counts[index] : 0), 0);
       return { pack, source };
     });
-    if (quantities.pack !== 1 || quantities.source !== 2)
-      return `generic split lost units: ${JSON.stringify(quantities)}`;
+    if (quantities.pack !== 1 || quantities.source !== 2) {
+      throw new Error(`generic split lost units: ${JSON.stringify(quantities)}`);
+    }
     const slots = await G(() => {
       const game = window.__G;
       window.__ui.clearPack();
@@ -205,25 +242,29 @@ async function run(w, h) {
       window.__ui.body(["banana~12"]);
       return slots;
     });
-    if (!(await until(() => window.__ui.lootDebug().them.includes("banana"), null, 9000)))
-      return "overflow source never revealed";
-    await drag(cell("them", "Banana Bunch"), '.lv-me [data-src="pack:0"]', true);
-    const overflow = await G(() => {
-      const count = (inst) => Number(/~([0-9]+)(?:@|$)/.exec(inst)?.[1] ?? 1),
-        debug = window.__ui.lootDebug();
-      return {
-        pack: window.__G.pack.reduce((sum, inst) => sum + count(inst), 0),
-        source: debug.them.reduce((sum, type, index) => sum + (type === "banana" ? debug.counts[index] : 0), 0),
-        bounded: debug.counts.every((count) => count <= 5),
-      };
-    });
-    await G((slots) => {
-      window.__G.packSlots = slots;
-    }, slots);
-    return (
-      (overflow.pack === 5 && overflow.source === 11 && overflow.bounded) ||
-      `overflow transfer lost units: ${JSON.stringify(overflow)}`
-    );
+    try {
+      if (!(await until(() => window.__ui.lootDebug().them.includes("banana"), null, 9000))) {
+        throw new Error("overflow source never revealed");
+      }
+      await drag(cell("them", "Banana Bunch"), '.lv-me [data-src="pack:0"]', true);
+      const overflow = await G(() => {
+        const count = (inst) => Number(/~([0-9]+)(?:@|$)/.exec(inst)?.[1] ?? 1),
+          debug = window.__ui.lootDebug();
+        return {
+          pack: window.__G.pack.reduce((sum, inst) => sum + count(inst), 0),
+          source: debug.them.reduce((sum, type, index) => sum + (type === "banana" ? debug.counts[index] : 0), 0),
+          bounded: debug.counts.every((count) => count <= 5),
+        };
+      });
+      if (!(overflow.pack === 5 && overflow.source === 11 && overflow.bounded)) {
+        throw new Error(`overflow transfer lost units: ${JSON.stringify(overflow)}`);
+      }
+      return true;
+    } finally {
+      await G((slots) => {
+        window.__G.packSlots = slots;
+      }, slots);
+    }
   });
 
   // ---- 3 use a heal
@@ -251,7 +292,7 @@ async function run(w, h) {
       window.__G.hp = 50;
     });
     const hint = await p.locator(".h3-quick .h3-q").first().innerText();
-    if (!hint.includes("3")) return "quick slot 3 has no key label";
+    if (!hint.includes("3")) throw new Error("quick slot 3 has no key label");
     await p.keyboard.press("3");
     const used = await until(
       () => window.__G.hp > 50 && !window.__G.pack.some((i) => window.__ui.itemType(i) === "bandage"),
@@ -280,11 +321,12 @@ async function run(w, h) {
     const name = await p.locator(".lv-tagwrap h3").innerText(),
       blurb = await p.locator(".lv-tagwrap .blurb").innerText(),
       worth = await p.locator(".lv-tagwrap .facts").innerText();
-    if (name !== "Brass Compass" || !blurb.length || !/Worth/.test(worth)) return `tag shows "${name}"`;
+    if (name !== "Brass Compass" || !blurb.length || !/Worth/.test(worth)) throw new Error(`tag shows "${name}"`);
     const w = await center(".lv-tagwrap .facts [data-tip]");
     await p.mouse.move(w.x, w.y);
     await p.waitForTimeout(200);
-    return (await p.locator(".tip3.on").count()) === 1 || "no tooltip on the tag";
+    if ((await p.locator(".tip3.on").count()) !== 1) throw new Error("no tooltip on the tag");
+    return true;
   });
 
   // ---- 5 fit a sight from a weapon crate (G1.5 row 36)
@@ -341,7 +383,7 @@ async function run(w, h) {
       throw new Error("double-clicking it in the pack did not fit it");
     await drag('.lv-tagwrap [data-src="att:0.sight"]', ".lv-me .lv-grid");
     if (!(await sightOff())) throw new Error("dragging it off did not remove it");
-    return `aim zoom x${z0.toFixed(2)} -> x${z1.toFixed(2)}; ${lines.replace(/\n/g, ", ")}`;
+    return pass(`aim zoom x${z0.toFixed(2)} -> x${z1.toFixed(2)}; ${lines.replace(/\n/g, ", ")}`);
   });
 
   // ---- 6 swap guns 1/2 (POLISH_FINDINGS 17: keys 1 / 2, the wheel, 0.15 s draw, HUD follows)
@@ -396,7 +438,7 @@ async function run(w, h) {
     if (!(await until(() => window.__G.slot === 1, null, 1500))) throw new Error("the wheel did not cycle");
     if (!/rifle/i.test(cap2) || !/\.45/.test(cap1))
       throw new Error(`ammo block captions: gun 2 "${cap2}", gun 1 "${cap1}"`);
-    return `draw lock seen: ${drawing}; captions "${cap2}" / "${cap1}"`;
+    return pass(`draw lock seen: ${drawing}; captions "${cap2}" / "${cap1}"`);
   });
   // ---- 7 reload uses the right caliber
   await task("7 reload uses the right caliber", async () => {
@@ -440,7 +482,9 @@ async function run(w, h) {
     const a1 = await G(() => ({ ...window.__G.reserve }));
     if (!(a1.ammo45 - a0.ammo45 === 8 && a1.ammo_rifle === a0.ammo_rifle))
       throw new Error(`taking .45 changed ${JSON.stringify(a0)} -> ${JSON.stringify(a1)}`);
-    return `rifle ${have.ammo_rifle} -> ${r.ammo_rifle} into the carbine (30), .45 untouched at ${r.ammo45}; a .45 stack went to .45 only`;
+    return pass(
+      `rifle ${have.ammo_rifle} -> ${r.ammo_rifle} into the carbine (30), .45 untouched at ${r.ammo45}; a .45 stack went to .45 only`,
+    );
   });
   // ---- 8 a high-tier find reveals slower, in its tier colour
   await task("8 tier reveal (q5 2.3 s, slower than q1)", async () => {
@@ -469,7 +513,9 @@ async function run(w, h) {
         getComputedStyle(document.querySelector('.lv-them [data-src="them:1"]')).getPropertyValue("--rar"),
       );
     if (!/Boardroom/.test(rar)) throw new Error(`tag tier line "${rar}"`);
-    return `schedule: q1 ends at ${q1.toFixed(2)} s (incl. the open), q5 takes ${q5.toFixed(2)} s; wall ${wall.map((w) => w.toFixed(2)).join(" / ")} s; tag "${rar}", cell ${col.trim()}`;
+    return pass(
+      `schedule: q1 ends at ${q1.toFixed(2)} s (incl. the open), q5 takes ${q5.toFixed(2)} s; wall ${wall.map((w) => w.toFixed(2)).join(" / ")} s; tag "${rar}", cell ${col.trim()}`,
+    );
   });
 
   // ---- keys and layout
@@ -482,15 +528,19 @@ async function run(w, h) {
     await p.keyboard.press("Tab");
     await p.waitForSelector(".lv");
     await p.keyboard.press("r");
-    if ((await G(() => window.__ui.itemType(window.__G.pack[0]))) !== "golden_banana") return "sort did nothing";
-    if (!(await G(() => window.__G.pack.length === 2 && window.__G.pack.some((inst) => /^banana~3@/.test(inst)))))
-      return "sort failed to merge all three bananas";
-    if ((await G(() => window.__G.reloadT)) >= 0) return "R also reloaded";
+    if ((await G(() => window.__ui.itemType(window.__G.pack[0]))) !== "golden_banana") {
+      throw new Error("sort did nothing");
+    }
+    if (!(await G(() => window.__G.pack.length === 2 && window.__G.pack.some((inst) => /^banana~3@/.test(inst))))) {
+      throw new Error("sort failed to merge all three bananas");
+    }
+    if ((await G(() => window.__G.reloadT)) >= 0) throw new Error("R also reloaded");
     await p.keyboard.press("Escape");
     await G(() => window.__ui.crate("food"));
     await p.waitForSelector(".lv");
     await p.keyboard.press("e");
-    return (await p.locator(".lv").count()) === 0 || "E did not close";
+    if ((await p.locator(".lv").count()) !== 0) throw new Error("E did not close");
+    return true;
   });
   await task("no overlap between panels and the tag", async () => {
     await G(() => window.__ui.body());
@@ -518,7 +568,8 @@ async function run(w, h) {
         k: k.top,
       };
     });
-    return r.ok || JSON.stringify(r);
+    if (!r.ok) throw new Error(JSON.stringify(r));
+    return true;
   });
   if (errs.length) {
     console.log("page errors:", errs.slice(0, 3));
