@@ -3,20 +3,39 @@
 // The state machine is ai/bossbrain.ts; the numbers ai/bossdata.ts.
 import { BOSS, BOSS_POCKETS, type BossAttack, type BossMove, type BossPhase, type BossPoint } from "./bossdata";
 
+/** active = the charge's run or the leap's flight; fetch = walking to a drum for a Spill, his back to you; search =
+ *  he lost you and is looking round where he last had you */
 export type BossState =
-  "patrol" | "notice" | "chase" | "windup" | "active" | "recover" | "stunned" | "roar" | "return" | "down";
+  | "patrol"
+  | "notice"
+  | "chase"
+  | "search"
+  | "fetch"
+  | "windup"
+  | "active"
+  | "recover"
+  | "stunned"
+  | "roar"
+  | "return"
+  | "down";
 export type BossEvent =
   | { type: "phase"; phase: BossPhase }
   | { type: "windup"; attack: BossAttack; yaw: number; target: BossPoint; time: number; combo: boolean }
   | { type: "lock"; attack: "charge"; yaw: number }
   | { type: "attack"; attack: BossAttack; yaw: number; target: BossPoint }
+  /** the leap comes down; wave = the landing throws the pound's wave (phase 3's leapPound) */
+  | { type: "land"; target: BossPoint; wave: boolean }
   | { type: "stun"; kind: "charge" | "stagger" }
   | { type: "skid" }
   | { type: "radio" }
-  | { type: "spill" }
+  /** phase 3: his plates burst off (and the Hired Guns walk) */
+  | { type: "shed" }
+  /** he lost you and starts to search ("?"); the search ran out and he walks home */
+  | { type: "lost" }
+  | { type: "giveUp" }
   | { type: "lastWords" }
   | { type: "down" };
-type DealtKind = "front" | "back" | "head" | "stun" | "melee";
+type DealtKind = "front" | "back" | "head" | "open" | "melee";
 type BossStats = {
   attacks: Record<BossAttack, number>;
   stuns: { charge: number; stagger: number };
@@ -32,7 +51,7 @@ export type BossBrain = {
   spotted: boolean;
   alerted: boolean;
   introduced: boolean;
-  /** he has seen you and the fight is on: he follows you anywhere until one of you is down or you're gone */
+  /** he has seen you and the fight is on: he follows you until he loses you and his search runs out */
   hunting: boolean;
   /** where he last saw or heard you, and how long he has gone without seeing you */
   lastKnown: BossPoint;
@@ -51,9 +70,14 @@ export type BossBrain = {
   sinceHit: number;
   staggerAt: number;
   plated: number;
-  supervise: number;
-  rage: number;
-  tossCd: number;
+  /** recovering from a big move: plates loose, hits count BOSS.openBonus x (ai/bossdata.ts) */
+  open: boolean;
+  /** the chain this move belongs to throws the pound's wave when the leap lands */
+  landWave: boolean;
+  /** a move is under way (from its first wind-up or the drum fetch to its recovery) */
+  busy: boolean;
+  /** the last plan move he started: the pattern never serves the same one twice running */
+  lastMove: BossMove | null;
   stunKind: "charge" | "stagger" | null;
   pendingPhase: BossPhase | 0;
   lastWords: boolean;
@@ -72,16 +96,20 @@ export type BossView = {
   visible: boolean;
   onScreen: boolean;
   alive: boolean;
-  escortsBusy?: boolean;
   /** he and you are both in his yard (bossInYard): the only place his crates and his office are */
   inYard: boolean;
   /** nothing solid stands between him and you for a charge (ai/bosstells.ts laneClear); unset = open (the tests) */
   laneClear?: () => boolean;
+  /** how fast and which way you're moving, u/s (the leap and the crate lead you); unset = standing */
+  targetVel?: BossPoint;
+  /** the nearest molasses drum still standing in his yard within BOSS.drum.reach, or null */
+  drum?: BossPoint | null;
 };
 
 export const distance = (a: BossPoint, b: BossPoint) => Math.hypot(a.x - b.x, a.z - b.z);
 export const yawTo = (from: BossPoint, to: BossPoint) => Math.atan2(to.x - from.x, to.z - from.z);
-const NO_POISE: readonly BossState[] = ["down", "stunned", "roar", "active", "return"];
+const NO_POISE: readonly BossState[] = ["down", "stunned", "roar", "active"];
+const ATTACKS: readonly BossAttack[] = ["swipe", "swipe2", "slam", "charge", "leap", "toss", "drum"];
 const brains = new WeakMap<object, BossBrain>();
 
 /** ai/enemies.ts registers each boss so the damage hook (combat.ts -> bossDamage) can see his state */
@@ -92,11 +120,11 @@ export const brainOf = (enemy: object) => brains.get(enemy);
 
 function freshStats(): BossStats {
   return {
-    attacks: { swipe: 0, slam: 0, charge: 0, toss: 0 },
+    attacks: { swipe: 0, swipe2: 0, slam: 0, charge: 0, leap: 0, toss: 0, drum: 0 },
     stuns: { charge: 0, stagger: 0 },
     phaseAt: [],
     fightT: 0,
-    dealt: { front: 0, back: 0, head: 0, stun: 0, melee: 0 },
+    dealt: { front: 0, back: 0, head: 0, open: 0, melee: 0 },
   };
 }
 export function createBossBrain(home: BossPoint): BossBrain {
@@ -124,9 +152,10 @@ export function createBossBrain(home: BossPoint): BossBrain {
     sinceHit: 99,
     staggerAt: -99,
     plated: 0,
-    supervise: 0,
-    rage: 0,
-    tossCd: 0,
+    open: false,
+    landWave: false,
+    busy: false,
+    lastMove: null,
     stunKind: null,
     pendingPhase: 0,
     lastWords: false,
@@ -145,15 +174,30 @@ export function phaseFor(hp: number, maxHp: number = BOSS.hp): BossPhase {
   if (hp <= maxHp * BOSS.phaseAt[1]) return 3;
   return hp <= maxHp * BOSS.phaseAt[0] ? 2 : 1;
 }
+/** how long he searches where he lost you: BOSS.hunt.search s in his yard, down to searchFar s by farFrom u from
+ *  home (the further he has strayed, the sooner he gives up) */
+export function searchTime(fromHome: number): number {
+  const H = BOSS.hunt;
+  const k = Math.min(1, Math.max(0, (fromHome - BOSS.yard) / (H.farFrom - BOSS.yard)));
+  return H.search + (H.searchFar - H.search) * k;
+}
 /** wind-up length of an attack in a phase (the charge's is its aim plus its lock) */
 export function windupTime(attack: BossAttack, phase: BossPhase, combo = false): number {
   if (attack === "swipe") return BOSS.swipe.windup[phase - 1];
+  if (attack === "swipe2") return BOSS.swipe2.windup;
   if (attack === "slam") return combo ? BOSS.slam.windup[2] : BOSS.slam.windup[phase - 1];
   if (attack === "charge") return BOSS.charge.aim[phase - 1] + BOSS.charge.lock;
-  return BOSS.toss.windup;
+  if (attack === "leap") return BOSS.leap.windup[phase - 1];
+  return attack === "drum" ? BOSS.drum.windup : BOSS.toss.windup;
 }
-/** guarded = taking BOSS.guarded: supervising (phase 2 opening) or raging (phase 3 opening); never while stunned */
-export const bossGuarded = (brain: BossBrain) => brain.state !== "stunned" && (brain.supervise > 0 || brain.rage > 0);
+export const bossAttacks = () => ATTACKS;
+/** open = his plates hang loose and hits count BOSS.openBonus x: stunned, or recovering from a big move */
+export const bossOpen = (brain: BossBrain) => brain.state === "stunned" || (brain.state === "recover" && brain.open);
+/** combat/bullets.ts: a hit on an open foreman shows as a big gold number (the window is in the hit feedback) */
+export function bossOpenHit(enemy: object): boolean {
+  const brain = brains.get(enemy);
+  return !!brain && bossOpen(brain);
+}
 /** the Hired Guns and escorts hold fire while he telegraphs (fairness: one threat to read at a time) */
 export const bossTelegraphing = (brain: BossBrain) => brain.state === "windup" || brain.state === "active";
 /** Duckov's armour rule 2/(A - pen + 2) (BALANCE_RANGES) */
@@ -167,8 +211,8 @@ function frontHit(enemy: Hittable, dir?: ShotDir): boolean {
   const toward = -(dir.x * Math.sin(enemy.face) + dir.z * Math.cos(enemy.face)) / (Math.hypot(dir.x, dir.z) || 1);
   return toward > Math.cos(BOSS.plates.arc);
 }
-/** combat.ts damage hook: plates by angle and penetration, the stun's loose plates, the guard, the phase mark (his HP
- *  holds at the next threshold until the phase change plays), and the stagger meter */
+/** combat.ts damage hook: plates by angle and penetration (none in phase 3: they're off), the open bonus, the phase
+ *  mark (his HP holds at the next threshold until the phase change plays), and the stagger meter */
 export function bossDamage(
   enemy: Hittable,
   damage: number,
@@ -179,25 +223,25 @@ export function bossDamage(
 ): number {
   if (!isBoss(enemy)) return damage;
   const brain = brains.get(enemy);
+  const bare = brain?.phase === 3 && brain.state !== "roar"; // the plates are still coming off during the roar
   let n = damage;
   let kind: DealtKind;
-  if (brain?.state === "stunned") {
-    n *= BOSS.stunBonus;
-    kind = "stun";
+  if (brain && bossOpen(brain)) {
+    n *= BOSS.openBonus;
+    kind = "open";
   } else if (by === "briefcase") {
     n *= 1 - BOSS.plates.briefcase;
     kind = "melee";
   } else if (hit === "head") {
-    n *= plateFactor(BOSS.plates.head, pen);
+    n *= bare ? 1 : plateFactor(BOSS.plates.head, pen);
     kind = "head";
   } else {
     const front = frontHit(enemy, dir);
-    n *= plateFactor(front ? BOSS.plates.front : BOSS.plates.back, pen);
-    kind = front ? "front" : "back";
+    n *= bare ? 1 : plateFactor(front ? BOSS.plates.front : BOSS.plates.back, pen);
+    kind = front && !bare ? "front" : "back";
   }
   if (!brain) return n;
   if (kind === "front") brain.plated++;
-  if (bossGuarded(brain)) n *= BOSS.guarded;
   if (enemy.hp !== undefined && brain.phase < 3) {
     const mark = (enemy.max ?? BOSS.hp) * BOSS.phaseAt[brain.phase - 1];
     n = Math.max(0.0001, Math.min(n, enemy.hp - mark));
@@ -229,15 +273,15 @@ function stun(brain: BossBrain, kind: "charge" | "stagger") {
   brain.queue = [];
   brain.poise = 0;
   brain.locked = false;
+  brain.open = false;
   brain.stats.stuns[kind]++;
   if (kind === "stagger") brain.staggerAt = brain.stats.fightT;
   brain.pending.push({ type: "stun", kind });
 }
-/** ai/bossfight.ts: the charge ran into something solid (it also breaks his phase-3 rage) */
+/** ai/bossfight.ts: the charge ran into something solid */
 export function bossChargeBlocked(brain: BossBrain) {
   if (brain.state !== "active" || brain.attack !== "charge") return;
   stun(brain, "charge");
-  brain.rage = 0;
 }
 
 // ---------------------------------------------------------------- shared helpers
@@ -245,7 +289,7 @@ export function bossChargeBlocked(brain: BossBrain) {
 export function escortMayAttack(brain: BossBrain, index: number, time: number): boolean {
   const mine = Math.floor(time / 2.4) % 2 === index;
   if (brain.state === "down") return mine && time % 2.4 < 0.8;
-  if (!["chase", "recover", "stunned", "roar"].includes(brain.state)) return false;
+  if (!["chase", "search", "fetch", "recover", "stunned", "roar"].includes(brain.state)) return false;
   return mine && time % 2.4 < 1.4;
 }
 export function bossMarker(brain: BossBrain, position: BossPoint) {
@@ -261,7 +305,8 @@ export function bossMarker(brain: BossBrain, position: BossPoint) {
     spotted: brain.spotted,
   };
 }
-/** pure geometry the fight, the bot and the fixtures share: is a point inside an attack's hit area */
+/** pure geometry the fight, the bot and the fixtures share: is a point inside an attack's hit area. `at` is where he
+ *  stands when it lands (for the second swing: after his step in), `target` where a thrown or leaping thing lands */
 export function inAttackArea(
   attack: BossAttack,
   at: BossPoint,
@@ -272,7 +317,10 @@ export function inAttackArea(
 ): boolean {
   if (attack === "slam") return distance(at, p) <= BOSS.slam.radius + pad;
   if (attack === "toss") return distance(target, p) <= BOSS.toss.radius + pad;
-  if (attack === "swipe") return inSwipe(at, yaw, p, pad);
+  if (attack === "drum") return distance(target, p) <= BOSS.drum.radius + pad;
+  if (attack === "leap") return distance(target, p) <= BOSS.leap.radius + pad;
+  if (attack === "swipe") return inSwipe(at, yaw, p, pad, BOSS.swipe.reach, BOSS.swipe.arc);
+  if (attack === "swipe2") return inSwipe(at, yaw, p, pad, BOSS.swipe2.reach, BOSS.swipe2.arc);
   const fx = Math.sin(yaw);
   const fz = Math.cos(yaw);
   const dx = p.x - at.x;
@@ -281,10 +329,25 @@ export function inAttackArea(
   const side = Math.abs(dx * fz - dz * fx);
   return along >= -0.5 && along <= BOSS.charge.length + pad && side <= BOSS.charge.halfWidth + 0.45 + pad;
 }
-function inSwipe(at: BossPoint, yaw: number, p: BossPoint, pad: number) {
+function inSwipe(at: BossPoint, yaw: number, p: BossPoint, pad: number, reach: number, arc: number) {
   const d = distance(at, p);
-  if (d > BOSS.swipe.reach + pad) return false;
+  if (d > reach + pad) return false;
   const a = yawTo(at, p) - yaw;
   const off = Math.atan2(Math.sin(a), Math.cos(a));
-  return d < 0.9 || Math.abs(off) <= BOSS.swipe.arc / 2 + (pad > 0 ? 0.25 : 0);
+  return d < 0.9 || Math.abs(off) <= arc / 2 + (pad > 0 ? 0.25 : 0);
+}
+/** the pound's wave: its front is `r` u from `at` now and a point is in its way if the front has yet to pass it and
+ *  it is inside the wave's reach of where it started (BOSS.slam.radius + wave.reach) */
+export function inWavePath(at: BossPoint, r: number, p: BossPoint, pad = 0): boolean {
+  const d = distance(at, p);
+  return d >= r - pad && d <= BOSS.slam.radius + BOSS.slam.wave.reach + pad;
+}
+/** where the leap comes down or a led crate lands: where you are plus `lead` s of the way you're going, at most
+ *  `max` u ahead */
+export function ledTarget(view: BossView, lead: number, max = Infinity): BossPoint {
+  const v = view.targetVel;
+  if (!v) return { x: view.target.x, z: view.target.z };
+  const ahead = Math.hypot(v.x, v.z) * lead;
+  const k = ahead > max ? (max / ahead) * lead : lead;
+  return { x: view.target.x + v.x * k, z: view.target.z + v.z * k };
 }

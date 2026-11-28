@@ -24,6 +24,16 @@ const state: RigState = {
   blend: 0,
 };
 const chest = new THREE.Vector3();
+/** TEMPORARY while the v2 clips are being authored: old clips standing in for the new ones */
+const STAND_IN: Record<string, string> = {
+  swipe2: "swipe",
+  pound_windup: "windup",
+  pound: "slam",
+  leap_windup: "charge_crouch",
+  leap_air: "charge",
+  leap_land: "slam",
+  drum_lift: "toss_windup",
+};
 
 export function poseBoss(e: Enemy, brain: BossBrain) {
   let anim = anims.get(e);
@@ -36,10 +46,11 @@ export function poseBoss(e: Enemy, brain: BossBrain) {
   state.speed = e.down ? 0 : Math.hypot(e.vel.x, e.vel.z);
   state.moveYaw = e.face;
   state.faceYaw = e.face;
-  state.clip = c.clip;
+  state.clip = c.clip ? (STAND_IN[c.clip] ?? c.clip) : null;
   state.blend = c.blend;
   state.actionT = c.u;
   state.flash = e.flash > 0 ? 1 : 0;
+  e.rig.root.position.y = e.p.y + (lifts.get(e) ?? 0);
   e.rig.pose(state);
   measureTop(e);
   walkieIn(e.rig.sockets.handR, walkieShown(c));
@@ -76,11 +87,17 @@ function measureTop(e: Enemy) {
   (s.body ?? e.rig.root).getWorldPosition(out);
   out.y = y;
 }
+/** how far his drawn body is off the ground (the leap's arc, ai/bossleap.ts); his sim position stays on it */
+const lifts = new Map<Enemy, number>();
+export function setBossLift(e: Enemy, y: number) {
+  lifts.set(e, y);
+}
 /** the clip he played last step (ai/bosstells.ts reads the toss grip from it), or null before his first pose */
 export const bossClipOf = (e: Enemy): BossClip | null => anims.get(e)?.out ?? null;
 /** a new raid */
 export function resetBossPose() {
   anims.clear();
+  lifts.clear();
   tops.clear();
   ledgerDropped.clear();
 }

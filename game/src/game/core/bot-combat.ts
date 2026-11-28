@@ -40,6 +40,7 @@ function dodge(b: BotState, v: BotObservation, input: BotInput, enemy: BotObserv
   return false;
 }
 function bossEscape(b: BotState, v: BotObservation, input: TestBotInput): boolean {
+  if (throughWave(b, v, input)) return true;
   const danger = botBoss.threatsToDodge(b.threatSeen, v.bossThreats ?? [], b.now, b.lag, v.player);
   if (!danger.length) return false;
   const boss = v.enemies.find((enemy) => enemy.boss && !dead(enemy));
@@ -50,7 +51,7 @@ function bossEscape(b: BotState, v: BotObservation, input: TestBotInput): boolea
   if (!way) return false;
   input.move = [way.dx, way.dz];
   const hired = activeHired(b, v);
-  const target = boss?.guarded || hired.length ? sideTarget(b, v, hired) : boss;
+  const target = hired.length && !boss?.open ? sideTarget(b, v, hired) : boss;
   if (target) shootWhileDodging(b, v, input, target);
   if (botBoss.mustRoll(way.d, danger) && canRoll(b, v)) {
     input.roll = true;
@@ -67,7 +68,16 @@ function shootWhileDodging(b: BotState, v: BotObservation, input: BotInput, targ
   b.nextShot = b.now + (v.player.gun?.interval ?? KINGPIN.interval);
   b.weapons.set(target.id, "pistol");
 }
-// a guarded foreman (0.3x) is not worth rounds mid-dodge: the nearest of his crew in sight and in range instead
+/** the pound's wave is on the bot: dash through it (it can't be out-walked). No dash ready: it takes the hit */
+function throughWave(b: BotState, v: BotObservation, input: TestBotInput): boolean {
+  const heading = botBoss.waveDash(v.bossThreats ?? [], v.player);
+  if (!heading || !canRoll(b, v)) return false;
+  input.move = heading;
+  input.roll = true;
+  b.nextRoll = b.now + PLAYER.roll.time + PLAYER.roll.skid + PLAYER.roll.cooldown;
+  return true;
+}
+// mid-dodge his Hired Guns come first unless he is open: the nearest of his crew in sight and in range
 export function activeHired(b: BotState, v: BotObservation) {
   return v.enemies.filter((enemy) => enemy.hiredGun && !enemy.offDuty && !dead(enemy));
 }
@@ -110,15 +120,13 @@ function bossSkill(b: BotState, v: BotObservation) {
   const near = v.enemies.some((enemy) => enemy.boss && !dead(enemy) && distance(v.player, enemy) < BOSS.yard);
   return bossPrepared(b, v) && near;
 }
-// who to shoot: a stunned foreman in reach comes first (the punish window: plates off, hits 1.1x); a guarded one
-// (0.3x) is not worth the rounds while anything else is in sight
+// who to shoot: an open foreman in reach comes first (stunned or recovering from a big move: plates loose, hits
+// count BOSS.openBonus x)
 function pickTarget(b: BotState, v: BotObservation, ready: BotObservation["enemies"], skill: boolean) {
   const sees = (enemy: Point) => v.los(v.player.x, v.player.z, enemy.x, enemy.z);
   const inGun = (enemy: Point) => distance(v.player, enemy) <= gunRange(v);
-  const stunned = skill ? ready.find((c) => c.boss && c.state === "stunned" && inGun(c) && sees(c)) : undefined;
-  if (stunned) return stunned;
-  const othersUp = skill && ready.some((other) => !other.boss && sees(other));
-  return ready.find((c) => sees(c) && !(othersUp && c.guarded));
+  const open = skill ? ready.find((c) => c.boss && c.open && inGun(c) && sees(c)) : undefined;
+  return open ?? ready.find((c) => sees(c));
 }
 // a dry gun against the foreman: no brawling in the open; swing only in his recovery window, else keep away
 function dryGunBoss(
@@ -158,13 +166,7 @@ export function combat(b: BotState, v: BotObservation, input: TestBotInput): boo
         skill,
       )
     : undefined;
-  if (
-    foreman &&
-    (hired.length || foreman.supervising) &&
-    !crewTarget &&
-    !b.extracting &&
-    v.raidT < BOT_POLICY.boss.routeReturnSeconds
-  ) {
+  if (foreman && hired.length && !crewTarget && !b.extracting && v.raidT < BOT_POLICY.boss.routeReturnSeconds) {
     if (breakContact(b, v, input, foreman, hired)) return true;
   }
   const enemy = hired.length ? crewTarget : pickTarget(b, v, ready, skill);
@@ -241,7 +243,7 @@ function reflexDodge(
   }
   return false;
 }
-/** fight the chosen enemy: the boss's guarded circle, the briefcase or the gun */
+/** fight the chosen enemy: the briefcase or the gun */
 function engage(
   b: BotState,
   v: BotObservation,
@@ -262,11 +264,6 @@ function engage(
   input.aim = [enemy.x, enemy.z];
   // his head is bare: the plates take 60% off body shots from the front
   if (skill && enemy.boss) input.aimY = enemy.headY;
-  if (skill && enemy.boss && enemy.guarded) {
-    const move = botBoss.guardedCircle(v.player, enemy, b.now, (to) => segment(b, v, v.player, to));
-    if (move) input.move = move;
-    return !!move;
-  }
   const range = distance(v.player, enemy);
   if (enemy.kind === "sleeper" && enemy.state !== "stunned") return false;
   // the foreman's monkeys are briefcase work for a prepared bot, carefully (the rounds are for him)

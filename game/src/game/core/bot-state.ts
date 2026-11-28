@@ -21,9 +21,8 @@ export type BotObservation = Omit<BotView, "exits" | "enemies" | "crates"> & {
     gunRange?: number;
     /** the foreman's head height (core/botdrive.ts): the bot aims there */
     headY?: number;
-    /** the foreman takes 0.3x damage right now (supervising or raging) */
-    guarded?: boolean;
-    supervising?: boolean;
+    /** the foreman is open right now (stunned, or recovering from a big move): hits count extra */
+    open?: boolean;
     hiredGun?: boolean;
     offDuty?: boolean;
   })[];

@@ -1,12 +1,18 @@
 // Foreman Knucklebark's numbers and words: data only (CODE_STANDARDS 3-4). The brain is ai/boss.ts, the fight in the
 // world ai/bossfight.ts. Sources: research/duckov-re/BOSS_FINDINGS.md (section numbers below) and BALANCE_RANGES
 // "Boss presets". Duckov has no phase engine, stun, poise or ground telegraph in code (BOSS_FINDINGS 1.2, 1.5, 1.8):
-// those mechanics and their numbers are ours, tuned with tools/bossfight.mjs and tools/botrun.mjs. It has no leash or
-// give-up rule either (1.6), and neither do we: once he has seen you he hunts you for the raid (Moo, 2026-11-20).
+// those mechanics and their numbers are ours, tuned with tools/bossfight.mjs and tools/botrun.mjs. The moveset is
+// research/look/boss/FOREMAN_V2.md (Moo, 2026-11-28: "its moveset has to be fun not just charge over at u"). Duckov's
+// code has no leash or give-up rule (1.6), so the hunt is ours too: he chases while he has you, searches where he
+// lost you, then gives up and walks home (Moo, 2026-11-28: "the boss shouldnt just chase u forever"; this replaced
+// the hunt-for-the-raid of 2026-11-20).
 export type BossPoint = { x: number; z: number };
-/** the attacks that hit (each has one telegraph); combo and charge2 are plan entries made of them */
-export type BossAttack = "swipe" | "slam" | "charge" | "toss";
-export type BossMove = BossAttack | "combo" | "charge2";
+/** the attacks that hit (each has one telegraph): swipe2 is the second swing of the backhand, drum the throw that
+ *  ends a Spill */
+export type BossAttack = "swipe" | "swipe2" | "slam" | "charge" | "leap" | "toss" | "drum";
+/** what a plan step asks for: an attack on its own, or a chain made of them (double = swipe, swipe2; triple adds the
+ *  pound; charge2 = two runs; leapPound = a leap whose landing throws the pound's wave; spill = fetch a drum, throw) */
+export type BossMove = "double" | "triple" | "slam" | "charge" | "charge2" | "leap" | "leapPound" | "toss" | "spill";
 export type BossPhase = 1 | 2 | 3;
 type ByPhase = readonly [number, number, number];
 
@@ -14,9 +20,9 @@ export const BOSS = {
   id: "plantation-foreman",
   name: "Foreman Knucklebark",
   title: "Plantation Payroll",
-  /** inside Duckov's boss band (60-2,000, median 350, BOSS_FINDINGS 1.1). 800 keeps the campaign's Kingpin-armed
-   *  prepared bot within its ammo budget (880 failed the prepared-clear gate twice in four campaigns) */
-  hp: 800,
+  /** inside Duckov's boss band (60-2,000, median 350, BOSS_FINDINGS 1.1). Down from 800 (Moo, 2026-11-28: "i dont
+   *  think tankiness should be the fun part"): the fight is his moves and the windows after them, FOREMAN_V2.md */
+  hp: 1000,
   /** Duckov bosses react in 0.2-0.3 s (BOSS_FINDINGS 1.1, POLISH 14) */
   reaction: 0.3,
   sight: 22,
@@ -26,80 +32,116 @@ export const BOSS = {
   /** his yard, u from home (world/map/grove.ts BOSS_ENCOUNTER.radius): the office, the drums and his crates belong to
    *  it. Before he has seen you a noise from outside it doesn't draw him out; after, he follows you anywhere */
   yard: 30,
-  /** the hunt. Out of sight he heads for where he last saw or heard you; recheck s later, or once he gets within
-   *  reach u of that spot, he roughly knows where you went again (Duckov re-paths its trace every 0.15 s and never
-   *  gives up, BOSS_FINDINGS 1.6). Supervising away from his office he follows superviseGap u behind his Hired Guns
-   *  (their distance from you counted up to gunLead u, about a Hired Gun's fighting range) */
-  hunt: { recheck: 3, reach: 2, superviseGap: 10, gunLead: 12 },
-  /** armour on Duckov's rule 2/(A - pen + 2) (BALANCE_RANGES): 3 on his front 140 degrees (0.4 at pen 0, 0.5 at pen 1),
-   *  0.35 on his back, flanks and skull (0.85, none at pen 1). The briefcase takes a flat 30% off anywhere */
-  plates: { front: 3, back: 0.35, head: 0.35, briefcase: 0.3, arc: (70 * Math.PI) / 180 },
-  /** damage taken while guarded: supervising his Hired Guns (phase 2 opening) or raging (phase 3 opening) */
-  guarded: 0.3,
-  /** chase speed per phase, u/s: the bandit's 4.4 x 1.15, then x1.1 enraged (Duckov boss move 1.15-1.5x); the hero
-   *  walks 4.6 and sprints 6.6 */
-  speed: [5.06, 5.06, 5.6] as ByPhase,
+  /** the hunt (Moo, 2026-11-28). He chases while he sees or hears you. Out of sight he walks to where he last had
+   *  you; within `reach` u of it, or after `lose` s if he can't get there, he searches round it: `search` s in his
+   *  yard, shrinking to `searchFar` s by `farFrom` u from home (he gives up sooner the further he has strayed),
+   *  wandering `wander` u round the spot and picking a new place to look every `look` s. Then he gives up and walks
+   *  home. What you took off him stays off: he does not heal */
+  hunt: { reach: 2, lose: 7, search: 14, searchFar: 5, farFrom: 110, wander: 4, look: 2.5 },
+  /** armour on Duckov's rule 2/(A - pen + 2) (BALANCE_RANGES): 4.7 on his front 140 degrees (0.3 at pen 0), 2.4 on
+   *  his back plates and flanks (0.45), 1.6 on his skull (0.55). The briefcase takes a flat 30% off anywhere.
+   *  Outside a window every shot is worth well under half of one inside it (openBonus): the windows are the fight.
+   *  In phase 3 the plates are off: no armour anywhere */
+  plates: { front: 4.7, back: 2.4, head: 1.6, briefcase: 0.3, arc: (70 * Math.PI) / 180 },
+  /** chase speed per phase, u/s: the bandit's 4.4 x 1.15, then x1.12 with the plates off (Duckov boss move
+   *  1.15-1.5x); the hero walks 4.6 and sprints 6.6 */
+  speed: [5.06, 5.06, 5.67] as ByPhase,
   /** HP fractions where phase 2 and 3 start, and his last words */
-  phaseAt: [0.6, 0.25] as const,
+  phaseAt: [0.7, 0.4] as const,
   lastWordsAt: 0.1,
   /** his blows are blunt: armour counts half (Warden's Kevlar 4 acts as 2) */
   blunt: 0.5,
-  /** a stunned foreman's plates hang loose (no plate factor) and every hit counts 1.1x */
-  stunBonus: 1.1,
-  /** the stagger meter: damage fills it (plated hits 30%, the briefcase 2x); full = a stagger. It drains after a quiet
-   *  spell, and he can't be staggered again for staggerLock s */
-  poise: 220,
+  /** open: stunned, staggered, or recovering from a big move (the pound, the leap's landing, the last swing of a
+   *  chain, a missed charge's skid). His plates hang loose (no plate factor) and every hit counts openBonus x. The
+   *  windows are where the fight is won; shots into his plates while he walks at you are the worst use of a round */
+  openBonus: 1.5,
+  /** the stagger meter: damage fills it (plated hits 30%, the briefcase 2x); full = a stagger, which cancels the move
+   *  he was winding up. It drains after a quiet spell, and he can't be staggered again for staggerLock s. 130 (was
+   *  220, which never filled in 16 measured fights) */
+  poise: 130,
   poiseDrain: 12,
   poiseDelay: 2.5,
   staggerTime: 2.0,
   staggerLock: 6,
-  /** a charge that ends in something solid */
-  chargeStun: 2.8,
-  /** the phase change: roar, radio (phase 2) or the drum smash (phase 3); no attacks during it. His HP holds at each
-   *  phase mark until the change plays. 7 s (was 6.5) and superviseAfterHired 7 (was 5) put the skilled fixture's
-   *  fastest clears back over 60 s by pacing, not HP (lead, G1.5 boss pass) */
-  roarTime: 7,
+  /** a charge that ends in something solid (was 2.8: one bait was worth a quarter of his HP) */
+  chargeStun: 2.0,
+  /** the phase change: the radio call (phase 2) or the roar that bursts his plates off (phase 3); no attacks during
+   *  it. His HP holds at each phase mark until the change plays */
+  roarTime: 4,
   /** the first sighting: a stomp-and-bark intro before the first attack */
-  introTime: 5,
-  /** phase 2 opens with him supervising from his end of the yard: a crate every superviseToss s, guarded, until his
-   *  Hired Guns are down (then superviseAfterHired s more) or supervise s pass */
-  supervise: 18,
-  superviseToss: 2.6,
-  superviseAfterHired: 7,
-  /** phase 3 opens in a rage: guarded until a charge thunks into something solid, or rage s */
-  rage: 18,
-  /** wind-ups (s) are reaction + a step at least (BOSS_FINDINGS 2.1); they grew 0.1 s where a ground decal used to help
-   *  (the owner's call against ground telegraphs, BOSS_FINDINGS 1.8) */
-  swipe: { windup: [0.6, 0.55, 0.45] as ByPhase, reach: 3.0, arc: 2.1, damage: 26, recover: 0.75, start: 2.7 },
-  slam: { windup: [1.1, 1.05, 0.9] as ByPhase, radius: 4.2, damage: 40, recover: 1.6, start: 3.3 },
+  introTime: 3.5,
+  /** wind-ups (s) are reaction + a step at least (BOSS_FINDINGS 2.1) */
+  swipe: { windup: [0.6, 0.55, 0.5] as ByPhase, reach: 3.0, arc: 2.1, damage: 28, recover: 0.9, start: 2.7 },
+  /** the second swing: a forehand back across with a full step in (he travels `step` u during its wind-up), so
+   *  backing off the first swing walks into this one */
+  swipe2: { windup: 0.45, step: 1.6, reach: 3.2, arc: 2.1, damage: 28, recover: 0.9 },
+  /** the pound: `radius` u round his fists, then (wave.delay s later: the ground heaves first, so a player who just
+   *  stepped out of the ring has a beat to answer) a wall of dust rolls outward from there to wave.reach at
+   *  wave.speed. It starts from as far as `start` u: the wave is for a player circling at mid range */
+  slam: {
+    windup: [1.0, 0.95, 0.85] as ByPhase,
+    radius: 4.2,
+    damage: 46,
+    recover: 1.5,
+    start: 8,
+    wave: { delay: 0.25, speed: 9, reach: 10, damage: 26, width: 0.9 },
+  },
   charge: {
-    aim: [0.75, 0.65, 0.55] as ByPhase,
+    aim: [0.7, 0.65, 0.55] as ByPhase,
     lock: 0.45,
     speed: 13,
     length: 15,
     halfWidth: 0.9,
-    damage: 36,
+    damage: 44,
     recover: 1.1,
-    min: 4.5,
+    min: 5,
     max: 16,
   },
-  toss: { windup: 0.75, flight: 1.05, radius: 2.1, damage: 30, recover: 0.7, min: 5, max: 18 },
-  comboGap: 0.25,
-  /** chasing this long without reaching you, he closes the gap his way */
-  chaseGive: 2.6,
+  /** the leap: he tracks you through the crouch, then lands `flight` s later where you were when he left the ground
+   *  plus `lead` s of the way you were going (a player who keeps their heading is under him; turn and you're clear) */
+  leap: {
+    windup: [0.75, 0.7, 0.6] as ByPhase,
+    flight: 0.9,
+    lead: 0.45,
+    radius: 3.4,
+    damage: 44,
+    recover: 1.3,
+    min: 6,
+    max: 15,
+    height: 4.5,
+  },
+  /** the crate: from phase 2 it lands `lead` s ahead of the way you're going (at most leadMax u) */
+  toss: { windup: 0.75, flight: 1.05, radius: 2.1, damage: 28, recover: 0.7, min: 5, max: 18, lead: 1.2, leadMax: 5 },
+  /** Spill: he walks to a standing drum within `reach` u (at fetchPace x his speed, giving up after fetchMax s),
+   *  lifts it and throws it; where it lands a molasses puddle stays for the fight */
+  drum: {
+    reach: 14,
+    grab: 2.4,
+    fetchPace: 1.15,
+    fetchMax: 5,
+    windup: 0.9,
+    flight: 1.1,
+    radius: 2.4,
+    damage: 24,
+    recover: 0.8,
+    min: 4,
+    max: 18,
+  },
+  comboGap: 0.1,
+  /** the breath between one move's recovery and the next move's wind-up */
+  breath: 0.25,
   /** you hide out of sight (but on screen) this long: he lobs a crate over the cover */
   flushAfter: 4,
-  /** a chase that starts nothing this long forces an attack (no dead zones) */
-  stallAfter: 4,
   /** the radio call: two Basic-tier Hired Guns walk in after `delay` s; each fires in a `window` s slot of every
-   *  `cycle` s, at `damage` x the Hired Guns preset; they follow his hunt and leave when the contract runs out, he
-   *  falls or you're down */
+   *  `cycle` s, at `damage` x the Hired Guns preset; they follow his hunt and leave when the contract runs out, his
+   *  plates come off (phase 3), he falls or you're down */
   hired: { delay: 4, contract: 35, hp: 70, gun: "pocket_change", window: 1.2, cycle: 3, damage: 0.6 },
-  /** the learnable patterns: worked through in order and looped (a step he can't do from where you stand is skipped) */
+  /** the learnable patterns: worked through in order and looped. A step that doesn't fit where you stand (out of its
+   *  range, no clear lane, no drum, away from his yard) is passed over for the next that does */
   plans: {
-    1: ["swipe", "charge", "swipe", "slam"],
-    2: ["toss", "swipe", "charge", "slam", "toss", "charge"],
-    3: ["charge2", "combo", "toss", "combo", "charge"],
+    1: ["double", "charge", "slam", "leap"],
+    2: ["toss", "leap", "double", "spill", "charge", "slam"],
+    3: ["leapPound", "triple", "charge2"],
   } as Record<BossPhase, readonly BossMove[]>,
   progressionItem: "plantation_seal",
 } as const;
@@ -113,23 +155,24 @@ export const BOSS_POCKETS = {
   partChance: 0.5,
 };
 
-/** the tells on his body (no ground marks): pose targets at the end of a wind-up (scale y, scale xz, lean in rad;
- *  positive leans in), how often dust kicks up, and how long before the hit the glint pops. The swipe, the toss and
- *  the charge's crouch carry their read in Fable's clips (ai/bossanim.ts), so no code push goes on top of them (it
- *  doubled the twist and tipped his feet into the ground); the pound still rears on the old windup clip and the run
- *  on the old charge loop, so those keep theirs */
+/** the tells on his body (no ground marks): Fable's clips carry each wind-up's read (ai/bossanim.ts), so the only
+ *  code push left is the lean on the old charge run loop. Around them: how often dust kicks up, how long before the
+ *  hit the glint pops, and each wind-up's sound */
 export const BOSS_TELLS = {
-  pose: {
-    slam: { sy: 0.16, sxz: -0.06, lean: -0.1 },
-    swipe: { sy: 0, sxz: 0, lean: 0 },
-    toss: { sy: 0, sxz: 0, lean: 0 },
-    charge: { sy: 0, sxz: 0, lean: 0 },
-    active: { sy: -0.12, sxz: 0.05, lean: 0.22 },
-  },
+  /** scale y, scale xz, lean in rad (positive leans in) while he runs */
+  run: { sy: -0.12, sxz: 0.05, lean: 0.22 },
   poseBlend: 18,
-  dustEvery: { charge: 0.11, slam: 0.14 },
+  dustEvery: { charge: 0.11, slam: 0.14, leap: 0.16 },
   glintBefore: 0.22,
-  sfx: { swipe: ["grunt", 0.9], slam: ["windup", 1], charge: ["roar", 0.6], toss: ["whirr", 1] },
+  sfx: {
+    swipe: ["grunt", 0.9],
+    swipe2: ["grunt", 0.7],
+    slam: ["windup", 1],
+    charge: ["roar", 0.6],
+    leap: ["windup", 0.8],
+    toss: ["whirr", 1],
+    drum: ["whirr", 0.8],
+  },
 } as const;
 
 /** his barks (STORY_BIBLE: "a bellow that gets quieter the more trouble he is in"): phase 1 shouts in capitals,
@@ -138,10 +181,14 @@ export const BOSS_TELLS = {
 export const BOSS_BARKS = {
   intro: ["WHO SIGNED YOU IN?!", "OFF MY YARD!"],
   hunt: ["NO CLOCKING OUT!"],
+  lost: ["Where'd you go?"],
+  giveUp: ["Back to work."],
   swipe: ["DOCKED!"],
   slam: ["AUDIT!"],
   charge: ["YOU'RE FIRED!"],
   toss: ["SIGN FOR THIS!"],
+  leap: ["INSPECTION!"],
+  spill: ["MIND THE STEP!"],
   combo: ["DOUBLE SHIFT!"],
   stunCharge: ["...who put that THERE."],
   stagger: ["Ow. Noted."],
@@ -174,10 +221,9 @@ export const HIRED_LINES = {
 } as const;
 
 /** the fight's on-screen words beyond the bar (Duckov shows the name and the HP bar and almost nothing else): one
- *  short hint in phase 1 if your shots keep glancing, the KO banner. Phases 2 and 3 say it with the bar's status line
- *  and his body */
+ *  short hint in phase 1 if your shots keep glancing, the KO banner. The rest is the bar's status line and his body */
 export const BOSS_HINTS = {
-  plates: "Plates glance. Aim for his head.",
+  plates: "Plates glance. Wait for an opening.",
   koTitle: "Foreman bonked!",
   koSub: "Search him.",
 } as const;

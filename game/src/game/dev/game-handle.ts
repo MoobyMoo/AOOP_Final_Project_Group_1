@@ -27,7 +27,7 @@ import { dropItem } from "../loot/loot-search";
 import { placeItem } from "../loot/crates";
 import { levelHooks } from "../dev/levelhooks";
 import { setBot } from "../core/botdrive";
-import { bossFights } from "../ai/bossfight";
+import { bossFights, bossThreats } from "../ai/bossfight";
 import { bossDebug } from "../ai/bossfight-show";
 import { BOSS, inAttackArea } from "../ai/boss";
 import { headCenter } from "../combat/headshot";
@@ -118,6 +118,7 @@ export function installGameHandle() {
     },
     bossConst: BOSS,
     bossArea: inAttackArea,
+    bossThreats: () => bossThreats(localPlayer()),
     puddles: puddleList,
     setBot,
   };

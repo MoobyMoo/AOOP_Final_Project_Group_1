@@ -76,27 +76,3 @@ export function wedged(u: Unstick, at: BossPoint, goal: BossPoint, dt: number): 
   u.t = 0;
   return true;
 }
-
-/** how far from you he supervises out of his yard (phase 2's opening): `gap` u behind his Hired Guns, whose middle
- *  stands `guns` u from you (0 when none are up, or when he has lost sight of you and walks to where you were). He
- *  walks to it along his own line and keeps walking as you leave; he used to stand 10 u off and read as "he stopped"
- *  (Fable's hunt review 2026-11-20). `guns` is capped at `lead` so a straggling gun never parks him */
-export function superviseRange(gap: number, guns: number, lead: number) {
-  return gap + Math.min(Math.max(0, guns), lead);
-}
-/** the point `range` u from you on his side (written into `out`) */
-export function superviseSpot(hero: BossPoint, at: BossPoint, range: number, out: BossPoint) {
-  let dx = at.x - hero.x;
-  let dz = at.z - hero.z;
-  const n = Math.hypot(dx, dz);
-  if (n < 1e-3) {
-    dx = 0;
-    dz = 1;
-  } else {
-    dx /= n;
-    dz /= n;
-  }
-  out.x = hero.x + dx * range;
-  out.z = hero.z + dz * range;
-  return out;
-}

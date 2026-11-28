@@ -1,8 +1,11 @@
-// The boss's HUD pieces on the UI v6 raid HUD: the boss bar (top centre) with its status line, his bark bubble, and
-// his face on the screen edge while he hunts you off screen. ai/bossfight.ts feeds them through hud.boss() and
-// hud.bark(); styles in hud6.css. Positions are 1920x1080 reference px inside the .ui-ref layer (ui/scale.ts).
-// The status line, the edge badge, the edge-pinned bark and the floater floor are Fable's hunt and wiring review
-// fixes 5, 6 and 11 (2026-11-20, research/look/boss/fixes/NOTES.md), ported from the pre-v6 HUD.
+// The boss's HUD pieces on the UI v6 raid HUD: the boss bar (top centre), his bark bubble, and his face on the screen
+// edge while he hunts you off screen. ai/bossfight.ts feeds them through hud.boss() and hud.bark(); styles in
+// hud6.css. Positions are 1920x1080 reference px inside the .ui-ref layer (ui/scale.ts).
+// The bar is his name and one health bar (Moo, 2026-11-28: "this bar gives too much information like we prefer a clean
+// sleek design"; Duckov has one generic bar with a trailing ghost and a hurt blink, BOSS_FINDINGS 1.7). His stagger
+// and his openings are shown on his body and in the hit feedback, never as a meter or a label here.
+// The edge badge, the edge-pinned bark and the floater floor are Fable's hunt and wiring review fixes 6 and 11
+// (2026-11-20, research/look/boss/fixes/NOTES.md), ported from the pre-v6 HUD.
 import * as THREE from "three";
 import { labelFloor } from "./labelstack";
 import { toRef } from "./scale";
@@ -12,34 +15,20 @@ import { toRef } from "./scale";
 type BossBody = { p: THREE.Vector3; down: boolean; top?: (out: THREE.Vector3) => THREE.Vector3 };
 export type BossBar = {
   name: string;
-  title: string;
   hp: number;
   max: number;
   phase: number;
-  stagger: number;
-  stunned: boolean;
   down: boolean;
+  /** HP fractions where his phases turn: two hairline notches on the bar */
   marks: readonly number[];
-  guarded?: boolean;
-  guardWhy?: "hired" | "rage";
   /** who the bar is for (his edge badge and pinned bark follow him) and whether he is hunting you */
   enemy?: BossBody | null;
   hunting?: boolean;
 };
-/** the boss bar's markup: name and title, three phase pips, HP with a lag ghost and two phase marks, the stagger
- *  meter with the status line under it, and the KO stamp */
+/** the boss bar's markup: his name, and one bar with the trailing ghost of the damage just taken and two notches */
 const BOSS_BAR_HTML =
-  `<div class="hd"><b class="nm"></b><span class="tt"></span>` +
-  `<span class="pips"><i></i><i></i><i></i></span></div>` +
-  `<div class="bar"><i class="lag"></i><i class="fill"></i><u class="mk"></u><u class="mk"></u></div>` +
-  `<div class="stg"><i></i></div><span class="st"></span><em class="stamp">Bonked</em>`;
-/** what the status line says: the counter to his current state. It carries phases 2 and 3's teaching */
-const BOSS_STATUS = {
-  stagger: "Stagger",
-  stunned: "Stunned · plates off",
-  hired: "Guarded · Hired Guns first",
-  rage: "Raging · bait him into a wall",
-};
+  `<b class="nm"></b>` +
+  `<div class="bar"><i class="lag"></i><i class="fill"></i><u class="mk"></u><u class="mk"></u></div>`;
 /** his face for the edge badge (no words): the dark gorilla head with the yellow brows */
 const BOSS_FACE =
   `<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="#2a2233" stroke="#ffd84a"` +
@@ -61,7 +50,7 @@ const LABEL_GAP = 6;
 
 const els = { bar: null as HTMLElement | null, bark: null as HTMLElement | null, edge: null as HTMLElement | null };
 /** what the bar last showed (compared field by field, so an unchanged frame allocates nothing) */
-const shown = { on: false, name: "", hp: -1, max: 0, phase: 0, stagger: -1, stunned: false, down: false, guard: "" };
+const shown = { on: false, name: "", hp: -1, max: 0, phase: 0, down: false };
 /** the bar last fed (null when hidden): the edge badge and the generic arrows read who it is for */
 let fed: BossBar | null = null;
 const bark = { t: 0, at: null as (() => THREE.Vector3) | null, w: 0, h: 0 };
@@ -71,6 +60,8 @@ const barBox = { bottom: 0, width: 0 };
 const KEEP_OUT = [".mm3", ".q3-track.raid"];
 const keepOut = KEEP_OUT.map(() => ({ l: 0, t: 0, r: 0, b: 0 }));
 let edgeKey = "";
+/** a banner is on screen: no callouts (bossHud.update) */
+let quiet = false;
 const scr = { x: 0, y: 0, on: false, behind: false };
 const edgeAt = { x: 0, y: 0, ang: 0 };
 /** the raid camera, handed over by hud.ts at build */
@@ -91,46 +82,30 @@ const setText = (el: HTMLElement, t: string) => {
   if (el.textContent !== t) el.textContent = t;
 };
 
-function statusText(b: BossBar) {
-  if (b.stunned) return BOSS_STATUS.stunned;
-  if (!b.guarded) return BOSS_STATUS.stagger;
-  return b.guardWhy === "rage" ? BOSS_STATUS.rage : BOSS_STATUS.hired;
-}
 function barChanged(b: BossBar | null) {
   const s = shown;
-  const guard = b ? statusText(b) : "";
   const same = b
     ? s.on &&
       s.name === b.name &&
       s.hp === Math.ceil(b.hp) &&
       s.max === b.max &&
       s.phase === b.phase &&
-      Math.abs(s.stagger - b.stagger) < 0.005 &&
-      s.stunned === b.stunned &&
-      s.down === b.down &&
-      s.guard === guard
+      s.down === b.down
     : !s.on;
   if (same) return false;
   s.on = !!b;
   if (!b) return true;
   s.name = b.name;
-  s.hp = Math.ceil(b.hp);
   s.max = b.max;
   s.phase = b.phase;
-  s.stagger = b.stagger;
-  s.stunned = b.stunned;
   s.down = b.down;
-  s.guard = guard;
   return true;
 }
 function drawBar(el: HTMLElement, b: BossBar) {
   setText(el.querySelector(".nm") as HTMLElement, b.name);
-  setText(el.querySelector(".tt") as HTMLElement, b.title);
   el.classList.remove("p1", "p2", "p3");
   el.classList.add(`p${b.phase}`);
-  el.classList.toggle("stun", b.stunned);
   el.classList.toggle("down", b.down);
-  el.classList.toggle("guard", !!b.guarded);
   const width = `${(Math.max(0, Math.min(1, b.hp / b.max)) * 100).toFixed(2)}%`;
   (el.querySelector(".fill") as HTMLElement).style.width = width;
   (el.querySelector(".lag") as HTMLElement).style.width = width;
@@ -138,25 +113,15 @@ function drawBar(el: HTMLElement, b: BossBar) {
     m.style.left = `${(b.marks[i] * 100).toFixed(1)}%`;
     m.classList.toggle("past", b.phase > i + 1);
   });
-  el.querySelectorAll<HTMLElement>(".pips i").forEach((p, i) => {
-    p.classList.toggle("on", i < b.phase);
-    p.classList.toggle("now", i === b.phase - 1);
-  });
-  (el.querySelector(".stg i") as HTMLElement).style.width = `${(Math.min(1, b.stagger) * 100).toFixed(1)}%`;
-  statusLine(el, b);
+  hurtBlink(el, Math.ceil(b.hp));
 }
-/** the status line reads at a glance: 18 px at full brightness, steel while his Hired Guns guard him, red while he
- *  rages, one short pulse when it changes (Fable's hunt review: 13 px dim grey was nearly unreadable) */
-function statusLine(el: HTMLElement, b: BossBar) {
-  const span = el.querySelector(".st") as HTMLElement;
-  const text = statusText(b);
-  el.classList.toggle("rage", !!b.guarded && b.guardWhy === "rage" && !b.stunned);
-  if (span.textContent === text) return;
-  const first = !span.textContent;
-  span.textContent = text;
-  if (first) return;
-  if (span.classList.contains("say")) span.classList.toggle("alt");
-  else span.classList.add("say");
+/** the bar blinks once when he is hurt (Duckov's hurt blink): the two classes take turns so the animation restarts */
+function hurtBlink(el: HTMLElement, hp: number) {
+  const hurt = shown.hp >= 0 && hp < shown.hp;
+  shown.hp = hp;
+  if (!hurt) return;
+  if (el.classList.contains("hit")) el.classList.toggle("alt");
+  else el.classList.add("hit");
 }
 function measureKeepOut() {
   KEEP_OUT.forEach((sel, i) => {
@@ -208,17 +173,17 @@ function edgePin(p: typeof scr, w: number, h: number): [number, number] {
 }
 /** the bubble rides over the speaker's head until it times out; off screen it pins to the edge toward him */
 function followBark(el: HTMLElement, dt: number) {
-  bark.t -= dt;
   if (bark.t <= 0 || !bark.at) {
-    el.classList.remove("on", "edge");
+    if (el.classList.contains("on")) el.classList.remove("on", "edge");
     return;
   }
+  bark.t -= dt;
   const p = project(bark.at());
   let x = p.x;
   let y = p.y;
   el.classList.toggle("edge", !p.on);
   if (!p.on) [x, y] = edgePin(p, bark.w, bark.h);
-  // near the top of the frame his bubble stays under the boss bar (it covered his name and the status line)
+  // near the top of the frame his bubble stays under the boss bar (it covered his name)
   else if (barBox.bottom) y = Math.max(y, barBox.bottom + BARK_TAIL + EDGE.gap + bark.h);
   el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;
 }
@@ -250,6 +215,8 @@ export const bossHud = {
     els.edge = make("h3-bossedge", `<i class="ptr"></i>${BOSS_FACE}`);
     shown.on = false;
     shown.name = "";
+    shown.hp = -1;
+    quiet = false;
     fed = null;
     bark.t = 0;
     bark.at = null;
@@ -277,7 +244,7 @@ export const bossHud = {
   /** a short line in a speech bubble over a speaker; at() gives the anchor each frame */
   bark(t: string, at: () => THREE.Vector3) {
     const el = els.bark;
-    if (!el) return;
+    if (!el || quiet) return;
     el.textContent = t;
     el.classList.remove("on", "edge");
     bark.w = el.offsetWidth; // (this read restarts the pop-in; the edge pin uses the size, read once per line)
@@ -286,8 +253,13 @@ export const bossHud = {
     bark.t = BARK_SECONDS;
     bark.at = at;
   },
-  update(dt: number) {
-    if (bark.t > 0 && els.bark) followBark(els.bark, dt);
+  /** `banner`: a UI banner is up (the KO card, "Bonked!", an extraction). A callout never shares the screen with
+   *  one: the bubble goes and no new one starts until it has cleared (Moo's playtest, 2026-11-28: "AUDIT!" sat on
+   *  top of the Bonked banner) */
+  update(dt: number, banner = false) {
+    quiet = banner;
+    if (quiet) bark.t = 0;
+    if (els.bark) followBark(els.bark, dt);
     if (els.edge) followEdge(els.edge);
   },
   /** his own badge shows him while he hunts: the generic off-screen arrow skips him */

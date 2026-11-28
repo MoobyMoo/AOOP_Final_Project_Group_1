@@ -33,7 +33,7 @@ import { betterEquipment, equipFromLocker, equipFromPack, repair, sellEquip } fr
 import { build, canBuild, has, togglePin, type FacilityId } from "../home/facilities";
 import { defOf, findSpot } from "../home/facilities-place";
 import { save } from "./save";
-import { isBoss, brainOf, bossGuarded } from "../ai/boss";
+import { isBoss, brainOf, bossOpen } from "../ai/boss";
 import { playerGap } from "../ai/enemies";
 import { isHired } from "../ai/bosshired";
 import { bossThreats, hiredLeaving } from "../ai/bossfight";
@@ -69,11 +69,11 @@ function botEnemy(e: Enemy) {
     ...(boss ? bossExtras(e) : {}),
   };
 }
-/** the foreman's head height (the bot aims there: the plates cover his body) and whether he is guarded */
+/** the foreman's head height (the bot aims there: the plates cover his body) and whether he is open */
 function bossExtras(e: Enemy) {
   headCenter(e, headTmp);
   const brain = brainOf(e);
-  return { headY: headTmp.y, guarded: !!brain && bossGuarded(brain), supervising: !!brain && brain.supervise > 0 };
+  return { headY: headTmp.y, open: !!brain && bossOpen(brain) };
 }
 
 type Bot = { tick(v: BotObservation, dt: number): TestBotInput; events: object[] };

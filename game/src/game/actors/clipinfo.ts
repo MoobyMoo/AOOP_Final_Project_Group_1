@@ -46,6 +46,14 @@ export const CLIP_INFO: Record<string, { dur: number; loop?: boolean }> = {
   stun_thunk: { dur: 0.4 },
   stagger: { dur: 2.0 },
   defeat_boss: { dur: 1.2 },
+  // the foreman's v2 moves (Fable, research/look/boss/FOREMAN_V2.md, strips in research/look/boss/clips/)
+  swipe2: { dur: 0.767 },
+  pound_windup: { dur: 1.0 },
+  pound: { dur: 1.7 },
+  leap_windup: { dur: 0.767 },
+  leap_air: { dur: 0.9 },
+  leap_land: { dur: 1.3 },
+  drum_lift: { dur: 0.9 },
 };
 
 /** the beats inside the foreman's clips that gameplay lines up with (clip time 0..1, tools/blender/README.md) */
@@ -57,6 +65,10 @@ export const BOSS_BEATS = {
   /** toss_windup: the fists close on the crate on the ground, then it is overhead */
   tossGrip: 0.3,
   tossOverhead: 0.8,
+  /** swipe2: the forehand crosses his centre line (0.45 s in: the second swing's wind-up) */
+  swipe2Contact: 0.587,
+  /** pound: both fists meet the ground (0.2 s in) */
+  poundContact: 0.118,
   /** charge_crouch: the pawing loop runs from here to the end (frames 14 to 23) */
   crouchLoop: 0.609,
   /** radio: the walkie-talkie comes out of the plates and is tucked back */

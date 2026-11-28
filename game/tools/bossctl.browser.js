@@ -1,8 +1,9 @@
 // The scripted players for the foreman fixtures (tools/bossfight.mjs, tools/bossshots.mjs, tools/bossquest.mjs), loaded
-// into the page with addScriptTag. They read what a player can read (the telegraph state through window.__g.boss and
-// window.__g.bossArea, the same geometry the game uses) after a 0.25 s reaction lag, and drive the real input path.
-//   skilled  - reads telegraphs, walks or dashes out of the area, baits charges into props, punishes stuns, clears the
-//              escorts and Hired Guns, heals in safe windows, aims for heads with human tracking lag and wobble
+// into the page with addScriptTag. They read what a player can read (the game's threat feed, window.__g.bossThreats,
+// and window.__g.bossArea, the same geometry the game uses) after a 0.25 s reaction lag, and drive the real input path.
+//   skilled  - reads telegraphs, walks or dashes out of the area, dashes through the pound's wave, baits charges into
+//              props, shoots him first whenever he is open, clears the escorts and Hired Guns otherwise, heals in
+//              safe windows, aims for heads with human tracking lag and wobble
 //   facetank - stands its ground, sprays centre mass, never dodges, heals under 35%
 //   strafer  - circles him at 7 u and shoots his head the whole time; never reads a tell, never dashes, heals under
 //              50%. The lazy answer the moveset has to beat (Moo, 2026-11-28: "way too ez ... just charge over at u")
@@ -10,7 +11,6 @@
 window.__makeBossCtl = (kind) => {
   const g = window.__g,
     G = g.G,
-    B = g.bossConst,
     area = g.bossArea,
     LAG = 0.25;
   const STATIC_BAIT = [
@@ -24,9 +24,7 @@ window.__makeBossCtl = (kind) => {
   const aimHist = [],
     wob = { x: 0, z: 0 };
   let blind = 0;
-  let seenKey = "",
-    seenAt = 0,
-    tick = 0,
+  let tick = 0,
     nextMelee = 0,
     lastHeal = -9,
     stats = { dodges: 0, dashes: 0, heals: 0, melee: 0, hitsTaken: 0 },
@@ -39,30 +37,23 @@ window.__makeBossCtl = (kind) => {
       if (!g.walkable(a.x + ((b.x - a.x) * i) / n, a.z + ((b.z - a.z) * i) / n)) return false;
     return true;
   };
-  function threats(b, reacted) {
-    const list = [];
-    if (b && reacted && b.state === "windup") {
-      const at = b.attack === "slam" ? b.target : { x: b.x, z: b.z };
-      const left =
-        b.attack === "charge"
-          ? b.timer + Math.max(0, dist(b, G.pp) - 1.5) / B.charge.speed
-          : b.attack === "toss"
-            ? b.timer + B.toss.flight
-            : b.timer;
-      if (b.attack !== "charge" || b.locked) list.push({ attack: b.attack, at, yaw: b.yaw, target: b.target, left });
+  /** the game's own threat feed (ai/bossfight.ts bossThreats, the list the test bot reads), each tell usable once
+   *  the player has watched it for LAG s */
+  const firstSeen = new Map();
+  function threats() {
+    const list = g.bossThreats();
+    const live = new Set();
+    for (const t of list) {
+      t.key = `${t.attack}:${t.target.x.toFixed(1)}:${t.target.z.toFixed(1)}`;
+      live.add(t.key);
+      if (!firstSeen.has(t.key)) firstSeen.set(t.key, G.raidT);
     }
-    if (b && b.state === "active")
-      list.push({
-        attack: "charge",
-        at: { x: b.x, z: b.z },
-        yaw: b.yaw,
-        target: b.target,
-        left: Math.max(0.05, (dist(b, G.pp) - 1.5) / B.charge.speed),
-      });
-    for (const f of b?.flying ?? []) list.push({ attack: "toss", at: f, yaw: 0, target: f, left: f.t });
-    return list;
+    for (const k of firstSeen.keys()) if (!live.has(k)) firstSeen.delete(k);
+    return list.filter((t) => G.raidT - firstSeen.get(t.key) >= LAG);
   }
-  const hit = (t, p, pad) => area(t.attack, t.at, t.yaw, t.target, p, pad);
+  /** a wave has no area to walk out of: the answer is a dash through it (below) */
+  const hit = (t, p, pad) => t.attack !== "wave" && area(t.attack, t.at, t.yaw, t.target, p, pad);
+  const WAVE_DASH = 0.16;
   /** the strafer's circle: round him at ORBIT u, turning back when the way ahead is blocked */
   const ORBIT = kind === "kiter" ? 10 : 7;
   let spin = 1,
@@ -98,20 +89,14 @@ window.__makeBossCtl = (kind) => {
       if (G.hp < lastHp) stats.hitsTaken++;
       lastHp = G.hp;
       if (!b || b.state === "down") return input;
-      const key = b.state === "windup" ? b.attack + b.phase + JSON.stringify(b.stats.attacks) : "";
-      if (key !== seenKey) {
-        seenKey = key;
-        seenAt = G.raidT;
-      }
-      const reacted = G.raidT - seenAt >= LAG;
       const foes = G.enemies.filter((e) => !e.down && e.active && e.id !== b.id);
       const escorts = foes.filter((e) => e.group === "plantation-boss");
-      const hired = foes.filter((e) => e.tag === "foreman-hired");
+      const hired = b.hiredLeaving ? [] : foes.filter((e) => e.tag === "foreman-hired"); // off the clock: let them go
       const dBoss = dist(me, b);
       // ---- target: a stunned or recovering foreman first, then escorts, then the Hired Guns, then him
       let target = { x: b.x, z: b.z },
         targetIsBoss = true;
-      if (kind === "skilled" && (b.guarded || !["stunned", "recover", "roar"].includes(b.state))) {
+      if (kind === "skilled" && !b.open && !["stunned", "roar"].includes(b.state)) {
         const side = [...escorts, ...hired]
           .filter((e) => dist(me, e.p) < 14 && g.los(me.x, me.z, e.p.x, e.p.z))
           .sort((l, r) => dist(me, l.p) - dist(me, r.p))[0];
@@ -145,8 +130,16 @@ window.__makeBossCtl = (kind) => {
       // ---- dodge
       let moving = false;
       if (kind === "skilled") {
-        const ts = threats(b, reacted).filter((t) => hit(t, me, 0.35));
-        if (ts.length) {
+        const seen = threats();
+        const wave = seen.find((t) => t.attack === "wave" && t.left <= WAVE_DASH);
+        const ts = seen.filter((t) => hit(t, me, 0.35));
+        if (wave && G.rollCd <= 0 && G.rollT < 0 && G.stamina >= 10) {
+          const d = dist(me, wave.at) || 1;
+          input.move = [(wave.at.x - me.x) / d, (wave.at.z - me.z) / d];
+          input.roll = true;
+          moving = true;
+          stats.dashes++;
+        } else if (ts.length) {
           const t = ts.sort((l, r) => l.left - r.left)[0];
           let best = null;
           for (let i = 0; i < 24; i++) {
@@ -184,17 +177,6 @@ window.__makeBossCtl = (kind) => {
         } /* stands its ground */ else if (kind === "strafer" || kind === "kiter") {
           input.move = orbit(me, b, dBoss);
           input.sprint = crowded(dBoss);
-        } else if (b.guarded && b.phase === 2 && [...escorts, ...hired].length) {
-          // he's supervising, guarded: go and deal with his help (close to 8 u of the nearest, keep moving so the
-          // pistols miss)
-          const near = [...escorts, ...hired].sort((l, r) => dist(me, l.p) - dist(me, r.p))[0],
-            dn = dist(me, near.p);
-          if (dn > 8 || !g.los(me.x, me.z, near.p.x, near.p.z))
-            input.move = [(near.p.x - me.x) / dn, (near.p.z - me.z) / dn];
-          else {
-            const s = Math.sin(G.raidT * 1.3) > 0 ? 1 : -1;
-            input.move = [(-(near.p.z - me.z) / dn) * s, ((near.p.x - me.x) / dn) * s];
-          }
         } else if (b.state === "stunned" && dBoss < 4.5 && targetIsBoss) {
           if (dBoss > 2.2) input.move = [(b.x - me.x) / dBoss, (b.z - me.z) / dBoss];
         } else {
@@ -235,10 +217,9 @@ window.__makeBossCtl = (kind) => {
       } else if (
         G.mag > 0 &&
         g.los(me.x, me.z, target.x, target.z) &&
-        dist(me, target) < (kind === "skilled" ? 14 : 18) &&
-        !(kind === "skilled" && targetIsBoss && b.guarded)
+        dist(me, target) < (kind === "skilled" ? 14 : 18)
       )
-        input.fire = tick % 2 === 0; // the skilled player holds fire on a guarded foreman and past SMG range
+        input.fire = tick % 2 === 0; // the skilled player holds fire past SMG range
       if (G.mag === 0 && G.reloadT < 0 && G.ammo > 0) input.reload = true;
       // ---- heal in a safe window
       const safe = kind === "facetank" || (!["windup", "active"].includes(b.state) && !(b.flying ?? []).length);

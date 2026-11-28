@@ -4,7 +4,7 @@
 // runs straight along its locked line until something solid stops him (any of his front probes, not just the centre).
 import * as THREE from "three";
 import { flat, type Enemy } from "../core/state";
-import { bossChargeBlocked, inAttackArea, windupTime, type BossBrain } from "./boss";
+import { bossChargeBlocked, inAttackArea, type BossBrain } from "./boss";
 import { BOSS, BOSS_TELLS, type BossPoint } from "./bossdata";
 import { walkable } from "../world/grid-core";
 import { sfx } from "../core/audio";
@@ -16,6 +16,7 @@ import { bossClipOf } from "./bosspose";
 import { BOSS_BEATS } from "../actors/clipinfo";
 import type { Player } from "../core/state";
 import { cosmeticRandom } from "../core/rngs";
+import { smooth } from "../actors/rig-load";
 
 export type TellState = { tellT: number; glinted: boolean };
 export type ChargeState = { from: BossPoint | null; stall: number; hit: boolean };
@@ -24,44 +25,37 @@ const tmp = new THREE.Vector3();
 
 export function tells(t: TellState, brain: BossBrain, yard: arena.Arena, e: Enemy, dt: number) {
   const winding = brain.state === "windup";
-  if (!(winding && brain.attack === "toss")) arena.dropHeld(yard);
-  let pose: { sy: number; sxz: number; lean: number } | null = null;
-  let k = 0;
+  const lifting = winding && (brain.attack === "toss" || brain.attack === "drum");
+  if (!lifting) arena.dropHeld(yard);
   if (winding) {
-    const progress = Math.min(1, 1 - brain.timer / Math.max(0.01, windupTime(brain.attack, brain.phase)));
-    k = progress * progress * (3 - 2 * progress);
-    pose = BOSS_TELLS.pose[brain.attack];
     windupDust(t, brain, e, dt);
-    if (!t.glinted && brain.attack !== "charge" && brain.timer <= BOSS_TELLS.glintBefore) {
+    if (!t.glinted && !TRACKED.includes(brain.attack) && brain.timer <= BOSS_TELLS.glintBefore) {
       t.glinted = true;
       glint(e);
     }
-    if (brain.attack === "toss") holdTossCrate(yard, e);
-  } else if (brain.state === "active") {
-    pose = BOSS_TELLS.pose.active;
-    k = 1;
+    if (lifting) holdPayload(yard, e);
   }
-  posePush(e, pose, k, dt);
+  posePush(e, brain.state === "active" && brain.attack === "charge" ? BOSS_TELLS.run : null, dt);
 }
-/** the crate waits on the ground until his fists close on it (toss_windup), then rides between them to the release */
-function holdTossCrate(yard: arena.Arena, e: Enemy) {
+/** the charge glints at its lock and the leap's tell is him leaving the ground: neither gets the pre-hit glint */
+const TRACKED: readonly string[] = ["charge", "leap"];
+/** the crate or drum waits on the ground until his fists close on it (the lift clip), then rides between them to
+ *  the release */
+function holdPayload(yard: arena.Arena, e: Enemy) {
   const c = bossClipOf(e);
   const u = c?.u ?? 0;
-  const grip = c?.clip === "toss" ? 1 : c?.clip === "toss_windup" ? smooth(BOSS_BEATS.tossGrip, GRIP_CLOSED, u) : 0;
+  const lift = c?.clip === "toss_windup" || c?.clip === "drum_lift";
+  const grip = c?.clip === "toss" ? 1 : lift ? smooth(BOSS_BEATS.tossGrip, GRIP_CLOSED, u) : 0;
   e.rig.root.updateMatrixWorld(true);
   e.rig.sockets.handL.getWorldPosition(tmp);
   e.rig.sockets.handR.getWorldPosition(hands);
   hands.add(tmp).multiplyScalar(0.5);
-  arena.holdCrate(yard, e, grip, hands);
+  arena.holdUp(yard, e, grip, hands);
 }
-/** toss_windup: the fists are shut on the crate by here (tools/blender/README.md: they close at 0.3 to 0.4) */
+/** toss_windup and drum_lift: the fists are shut on it by here (tools/blender/README.md: they close at 0.3 to 0.4) */
 const GRIP_CLOSED = 0.4;
 const hands = new THREE.Vector3();
-const smooth = (a: number, b: number, x: number) => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
-/** knuckles digging in before a charge (dirt thrown back), a dust swirl round his feet before a pound */
+/** knuckles digging in before a charge (dirt thrown back), a dust swirl round his feet before a pound or a leap */
 function windupDust(t: TellState, brain: BossBrain, e: Enemy, dt: number) {
   t.tellT -= dt;
   if (t.tellT > 0) return;
@@ -69,19 +63,19 @@ function windupDust(t: TellState, brain: BossBrain, e: Enemy, dt: number) {
     t.tellT = BOSS_TELLS.dustEvery.charge;
     dust(e.p, 4, Math.sin(brain.lockedYaw) * 1.6, Math.cos(brain.lockedYaw) * 1.6);
     if (cosmeticRandom() < 0.5) sfx("impactDirt", 0.35);
-  } else if (brain.attack === "slam") {
-    t.tellT = BOSS_TELLS.dustEvery.slam;
+  } else if (brain.attack === "slam" || brain.attack === "leap") {
+    t.tellT = BOSS_TELLS.dustEvery[brain.attack];
     const a = cosmeticRandom() * Math.PI * 2;
     dust(tmp.set(e.p.x + Math.cos(a) * 1.3, e.p.y, e.p.z + Math.sin(a) * 1.3), 2);
   }
 }
-/** squash, stretch and lean on top of the clip, eased toward the wind-up's pose (and back when it's over) */
-function posePush(e: Enemy, pose: { sy: number; sxz: number; lean: number } | null, k: number, dt: number) {
+/** squash, stretch and lean on top of the old run loop, eased in (and back out when the run is over) */
+function posePush(e: Enemy, pose: { sy: number; sxz: number; lean: number } | null, dt: number) {
   const root = e.rig.root;
   root.rotation.order = "YXZ";
-  const sy = 1 + (pose ? pose.sy * k : 0);
-  const sxz = 1 + (pose ? pose.sxz * k : 0);
-  const lean = pose ? pose.lean * k : 0;
+  const sy = 1 + (pose ? pose.sy : 0);
+  const sxz = 1 + (pose ? pose.sxz : 0);
+  const lean = pose ? pose.lean : 0;
   const blend = Math.min(1, dt * BOSS_TELLS.poseBlend);
   root.scale.x += (sxz - root.scale.x) * blend;
   root.scale.y += (sy - root.scale.y) * blend;
@@ -108,9 +102,13 @@ export function charge(
   e.vel.set(0, 0, 0);
   const nx = e.p.x + fx * step;
   const nz = e.p.z + fz * step;
-  const hit = arena.breakableAt(yard, nx + fx * reach, nz + fz * reach);
+  let hit = arena.breakableAt(yard, nx + fx * reach, nz + fz * reach);
+  if (hit && hit.kind !== "drum") {
+    arena.breakProp(yard, hit); // his own crates and sandbags don't stop him: he ploughs through and they're gone
+    hit = null;
+  }
   if (hit || frontBlocked(nx, nz, fx, fz, reach) || stalled(run, e, fx, fz, step)) {
-    if (hit && (hit.kind !== "sandbag" || brain.phase >= 2)) arena.breakProp(yard, hit);
+    if (hit) arena.breakProp(yard, hit);
     bossChargeBlocked(brain);
     burst(tmp.set(nx + fx * reach, e.p.y + 1.8, nz + fz * reach), 16, "#ffd84a", 1.2);
   } else {
@@ -144,7 +142,9 @@ export function bodyLane(yard: arena.Arena | null, from: BossPoint, to: BossPoin
   for (let s = LANE_STEP; s + reach < d - stop; s += LANE_STEP) {
     const nx = from.x + fx * s;
     const nz = from.z + fz * s;
-    if (yard && arena.breakableAt(yard, nx + fx * reach, nz + fz * reach)) return false;
+    const prop = yard && arena.breakableAt(yard, nx + fx * reach, nz + fz * reach, LANE_PROP);
+    if (prop && prop.kind === "drum") return false;
+    if (prop) continue; // a crate or a sandbag run: he goes through it (charge)
     for (const o of LANE_PROBES) {
       if (!walkable(nx + fx * reach + fz * o * reach, nz + fz * reach - fx * o * reach)) return false;
     }
@@ -156,6 +156,8 @@ export function bodyLane(yard: arena.Arena | null, from: BossPoint, to: BossPoin
 const LANE_PROBES = [0, -0.5, 0.5, -1, 1] as const;
 /** the sweep's step (u, under a run's per-frame step at 60 fps) and how short of your middle it stops (your body) */
 const LANE_STEP = 0.2;
+/** a breakable this much wider than itself still counts as what the sweep is touching (its blocker circles) */
+const LANE_PROP = 1.2;
 const LANE_STOP = 0.4;
 /** his whole front, not just the centreline: a stack that clips a shoulder stops him too */
 function frontBlocked(nx: number, nz: number, fx: number, fz: number, reach: number): boolean {

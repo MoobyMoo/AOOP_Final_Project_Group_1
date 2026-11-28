@@ -31,7 +31,7 @@ import { bossNav, stepDown, updateBoss, updateEscort } from "./foreman-body";
 export function bossMarkers() {
   return [...bossBrains].map(([enemy, brain]) => bossMarker(brain, enemy.p));
 }
-const FIGHTING: readonly string[] = ["notice", "chase", "windup", "active", "recover", "stunned", "roar"];
+const FIGHTING: readonly string[] = ["notice", "chase", "fetch", "windup", "active", "recover", "stunned", "roar"];
 /** boss fight state for the music (core/music.ts): 'fight' while an awake boss is alerted or on the attack, 'down'
  *  once beaten */
 export function bossFight(): "none" | "fight" | "down" {
@@ -51,9 +51,12 @@ export function bossPhase(): number {
 function windCue(e: Enemy) {
   threatCue(e, ENEMY.sleeper.aim * 0.5);
 }
-/** the boss whose hunt is on (he and his crew stay awake however far you run), or null */
+/** the boss who is away on a hunt (he and his crew stay awake however far you run: chasing, searching where he
+ *  lost you, or walking home after giving up), or null */
 function huntingBoss(): Enemy | null {
-  for (const [e, brain] of bossBrains) if (brain.hunting && !e.down) return e;
+  for (const [e, brain] of bossBrains) {
+    if (!e.down && (brain.hunting || brain.state === "search" || brain.state === "return")) return e;
+  }
   return null;
 }
 const huntsWith = (e: Enemy, boss: Enemy | null) =>
@@ -62,7 +65,7 @@ const liveEnemies: Enemy[] = [];
 /** bodies don't pass through each other or the hero: overlapping pairs are pushed apart along the line between them */
 function separate() {
   liveEnemies.length = 0;
-  for (const e of G.enemies) if (e.active && !e.down) liveEnemies.push(e);
+  for (const e of G.enemies) if (e.active && !e.down && !e.aloft) liveEnemies.push(e);
   const live = liveEnemies;
   for (let i = 0; i < live.length; i++) {
     const a = live[i],
@@ -265,6 +268,8 @@ export function updateEnemies(dt: number) {
         e.state === "kite" ||
         e.state === "return" ||
         e.state === "patrol" ||
+        e.state === "search" ||
+        e.state === "fetch" ||
         (e.armed && ["reposition", "reload"].includes(e.state))
         ? 1
         : Math.exp(-dt * 8),

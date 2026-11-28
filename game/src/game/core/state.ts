@@ -32,6 +32,8 @@ export type Enemy = {
   id: number;
   kind: "wild" | "bandit" | "brute" | "sleeper";
   rig: Rig;
+  /** in the air (the foreman's leap, ai/bossleap.ts): passes over bodies and props until it lands */
+  aloft?: boolean;
   p: THREE.Vector3;
   vel: THREE.Vector3;
   face: number;

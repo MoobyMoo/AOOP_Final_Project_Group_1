@@ -22,40 +22,44 @@ export const sharedAlerts = new Map<Enemy, { delay: number; at: THREE.Vector3 }>
 // "!" on a yellow bubble = noticed you. A red spiky burst with claw marks = the hit is coming (wind-up).
 const CUE_CENTER = new THREE.Vector2(-0.42, 0.18),
   CUE_Y = 0.35;
-const markTex = cueCanvas((x) => {
-  x.fillStyle = "#ffd84a";
-  x.strokeStyle = "#2a1a12";
-  x.lineWidth = 9;
-  x.beginPath();
-  x.moveTo(12, 118);
-  x.lineTo(34, 78);
-  x.lineTo(58, 98);
-  x.closePath();
-  x.stroke();
-  x.fill(); // the tail points at the head
-  x.beginPath();
-  x.arc(70, 56, 44, 0, 7);
-  x.stroke();
-  x.fill();
-  x.beginPath();
-  x.moveTo(34, 78);
-  x.lineTo(58, 98);
-  x.lineTo(60, 80);
-  x.closePath();
-  x.fill(); // hide the outline where the tail joins
-  x.fillStyle = "#2a1a12";
-  x.font = "bold 72px Trebuchet MS";
-  x.textAlign = "center";
-  x.textBaseline = "middle";
-  x.fillText("!", 70, 60);
-});
-export function mark(e: Enemy) {
+/** the bubble with its glyph: yellow "!" = noticed you, pale "?" = lost you and looking (the foreman's search) */
+const bubble = (glyph: string, fill: string) =>
+  cueCanvas((x) => {
+    x.fillStyle = fill;
+    x.strokeStyle = "#2a1a12";
+    x.lineWidth = 9;
+    x.beginPath();
+    x.moveTo(12, 118);
+    x.lineTo(34, 78);
+    x.lineTo(58, 98);
+    x.closePath();
+    x.stroke();
+    x.fill(); // the tail points at the head
+    x.beginPath();
+    x.arc(70, 56, 44, 0, 7);
+    x.stroke();
+    x.fill();
+    x.beginPath();
+    x.moveTo(34, 78);
+    x.lineTo(58, 98);
+    x.lineTo(60, 80);
+    x.closePath();
+    x.fill(); // hide the outline where the tail joins
+    x.fillStyle = "#2a1a12";
+    x.font = "bold 72px Trebuchet MS";
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    x.fillText(glyph, 70, 60);
+  });
+const MARKS = { "!": bubble("!", "#ffd84a"), "?": bubble("?", "#e8eef4") };
+export function mark(e: Enemy, glyph: keyof typeof MARKS = "!") {
   if (!e.alertMark) {
-    e.alertMark = new THREE.Sprite(new THREE.SpriteMaterial({ map: markTex, depthTest: false }));
+    e.alertMark = new THREE.Sprite(new THREE.SpriteMaterial({ map: MARKS[glyph], depthTest: false }));
     e.alertMark.renderOrder = 21;
     e.alertMark.center.copy(CUE_CENTER);
     e.rig.root.add(e.alertMark);
   }
+  e.alertMark.material.map = MARKS[glyph];
   e.alertMark.position.set(0, e.rig.bounds.height + CUE_Y, 0);
   e.alertMark.scale.setScalar(0.01);
   e.alertMark.visible = true;
