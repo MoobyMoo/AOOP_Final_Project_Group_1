@@ -342,7 +342,7 @@ function follow(brain: BossBrain, view: BossView, events: BossEvent[]) {
 /** a move is over: its recovery (open after a big one), and the pattern moves on */
 function settle(brain: BossBrain, attack: BossAttack) {
   brain.state = "recover";
-  brain.timer = BOSS[attack].recover;
+  brain.timer = BOSS[attack].recover * BOSS.recoverScale[brain.phase - 1];
   brain.open = OPENS.includes(attack);
   finishMove(brain);
 }

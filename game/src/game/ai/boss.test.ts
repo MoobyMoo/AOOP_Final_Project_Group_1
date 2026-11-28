@@ -148,7 +148,8 @@ for (let i = 0; i < 10 && st(reg) !== "stunned"; i++) bossDamage(enemy, 20, "bod
 check(st(reg) === "stunned" && reg.stunKind === "stagger", "enough damage staggers him");
 // ---- open: stunned, or recovering from a big move. Plates loose, every hit counts BOSS.openBonus x
 plateBrain.state = "stunned";
-check(bossOpen(plateBrain) && shot("body", -1) === 100 * BOSS.openBonus, `a stunned foreman takes ${BOSS.openBonus}x`);
+check(bossOpen(plateBrain) && shot("body", -1) === 100 * BOSS.stunBonus, "a stunned foreman's plates hang loose");
+check(BOSS.stunBonus >= 1 && BOSS.stunBonus <= BOSS.openBonus, "a stun is worth no more a shot than a recovery");
 plateBrain.state = "recover";
 plateBrain.staggerAt = 0; // (inside the stagger lock: these shots measure plates, not the meter)
 plateBrain.open = true;

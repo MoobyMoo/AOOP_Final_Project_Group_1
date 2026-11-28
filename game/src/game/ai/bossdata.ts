@@ -49,7 +49,7 @@ export const BOSS = {
    *  1.15-1.5x); the hero walks 4.6 and sprints 6.6 */
   speed: [5.06, 5.06, 5.67] as ByPhase,
   /** HP fractions where phase 2 and 3 start, and his last words */
-  phaseAt: [0.7, 0.4] as const,
+  phaseAt: [0.7, 0.45] as const,
   lastWordsAt: 0.1,
   /** his blows are blunt: armour counts half (Warden's Kevlar 4 acts as 2) */
   blunt: 0.5,
@@ -57,6 +57,11 @@ export const BOSS = {
    *  chain, a missed charge's skid). His plates hang loose (no plate factor) and every hit counts openBonus x. The
    *  windows are where the fight is won; shots into his plates while he walks at you are the worst use of a round */
   openBonus: 1.5,
+  /** stunned (a charge into something solid, a stagger) his plates hang loose and that is all: every hit lands in
+   *  full, with no bonus on top. A stun is the longest window he gives; at openBonus one bait was worth 29% of his HP */
+  stunBonus: 1,
+  /** his recoveries per phase: with his plates off he gets back up faster (phase 3 is a race, not a rest) */
+  recoverScale: [1, 1, 0.8] as ByPhase,
   /** the stagger meter: damage fills it (plated hits 30%, the briefcase 2x); full = a stagger, which cancels the move
    *  he was winding up. It drains after a quiet spell, and he can't be staggered again for staggerLock s. 130 (was
    *  220, which never filled in 16 measured fights) */

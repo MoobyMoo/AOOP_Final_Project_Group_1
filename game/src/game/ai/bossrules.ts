@@ -230,7 +230,7 @@ export function bossDamage(
   let n = damage;
   let kind: DealtKind;
   if (brain && bossOpen(brain)) {
-    n *= BOSS.openBonus;
+    n *= brain.state === "stunned" ? BOSS.stunBonus : BOSS.openBonus;
     kind = "open";
   } else if (by === "briefcase") {
     n *= 1 - BOSS.plates.briefcase;
