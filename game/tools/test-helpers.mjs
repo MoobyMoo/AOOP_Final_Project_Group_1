@@ -141,3 +141,12 @@ export async function startSuite(chromium) {
     step: (name, f) => checkStep(checks, name, f),
   };
 }
+/** Esc until the panel matching sel is gone: one step back per press, so a card still talking takes its first Esc to
+ *  jump to the end of its lines (research/ux/KEYBOARD_CONTRACT.md). Looks before each press: Esc with nothing open
+ *  opens the pause menu */
+export async function escUntilGone(p, sel = "#ui > .panel", max = 3) {
+  for (let k = 0; k < max && (await p.locator(sel).count()); k++) {
+    await p.keyboard.press("Escape");
+    await p.waitForTimeout(300);
+  }
+}

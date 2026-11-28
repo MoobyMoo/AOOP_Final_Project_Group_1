@@ -10,7 +10,7 @@
 //   unlock   E at the pod: the plantation card is open now; pick it, Launch: the fare is paid once, you land inland
 // node tools/questtest.mjs [--shots DIR] [--headed]   BASE=http://127.0.0.1:5358 (never 5318 or 5340). Exit 1 on failure.
 import { chromium } from "playwright-core";
-import { enterFreshVault } from "./test-helpers.mjs";
+import { enterFreshVault, escUntilGone } from "./test-helpers.mjs";
 const BASE = process.env.BASE ?? "http://127.0.0.1:5358";
 if (["5318", "5340"].includes(new URL(BASE).port)) throw new Error("that port belongs to another server");
 const SHOTS = process.argv.includes("--shots") ? process.argv[process.argv.indexOf("--shots") + 1] : null;
@@ -67,13 +67,7 @@ await p.waitForTimeout(600);
 // ---- talk to Sal and take his first job
 const sal = await G(() => window.__g.home.stations().find((s) => s.id === "sal"));
 log(!!sal && sal.x > 9, "Sal is at his desk in his alcove east of the round door", JSON.stringify(sal));
-/** Esc until the vault panel is gone: a line still typing takes its first Esc to finish (the keyboard contract) */
-async function closeTalk() {
-  for (let k = 0; k < 3 && (await p.locator("#ui > .panel").count()); k++) {
-    await p.keyboard.press("Escape");
-    await p.waitForTimeout(250);
-  }
-}
+const closeTalk = () => escUntilGone(p);
 await standBy(sal.x, sal.z + 1.2);
 log(
   await until(() => /Smuggler Sal/.test(document.getElementById("hp")?.textContent ?? ""), null, 2000),
