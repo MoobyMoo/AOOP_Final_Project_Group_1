@@ -7,7 +7,8 @@ import { SWAMP_POOLS, POOL_BED } from "./map/swamp-pools";
 import { FAUNA_SPAWNS } from "./map/wildlife";
 import { ROADS } from "./map/road-paint";
 import { PLACED } from "./map/grove";
-import { POOL_EDGE_DEPTH, poolLand } from "./swamp";
+import { SHOAL_MAX, poolLand } from "./swamp";
+import { SWIM } from "../actors/swim-data";
 import { SWIM_DEPTH } from "./terrain";
 import { waterDepth } from "./terrain-height";
 import { initGrid, waterCell } from "./grid";
@@ -23,7 +24,8 @@ function check(ok: boolean, what: string) {
 const prefabs = manifest.groups.prefab.assets;
 initGrid((p) => JSON.parse(prefabs[p.k.slice(9) as keyof typeof prefabs].def) as BuildingDef);
 
-check(POOL_EDGE_DEPTH > SWIM_DEPTH, `the swim water's edge (${POOL_EDGE_DEPTH} u) is past where swimming starts`);
+check(SHOAL_MAX < SWIM_DEPTH - SWIM.swimHold, `the band (${SHOAL_MAX} u) is shallower than where swimming stops`);
+check(POOL_BED.deep >= SWIM_DEPTH + 0.5, `the pools' middles (${POOL_BED.deep} u) are plainly swim-deep`);
 const boards = ROADS.filter((r) => r.ground === "plank");
 for (const p of SWAMP_POOLS) {
   // the deep middle (away from any plank): swim water. Sampled every 1 u over the pool
@@ -51,7 +53,10 @@ for (const p of SWAMP_POOLS) {
     const z = p.z + Math.sin((a * Math.PI) / 8) * q;
     if (!walkable(x, z)) continue; // the forest's wobble takes a bite out of some rims
     band++;
-    check(waterDepth(x, z) < SWIM_DEPTH, `${p.id}: the band at (${x.toFixed(1)}, ${z.toFixed(1)}) wades`);
+    // (the height field is bilinear on a 1 u lattice: next to the water's shelving edge a band point reads a little
+    // deeper than SHOAL_MAX, still under where a swimmer stops swimming)
+    const release = SWIM_DEPTH - SWIM.swimHold;
+    check(waterDepth(x, z) < release, `${p.id}: the band at (${x.toFixed(1)}, ${z.toFixed(1)}) wades`);
   }
   check(band >= 6, `${p.id}: a wading band you can walk round (${band}/16 points)`);
 }

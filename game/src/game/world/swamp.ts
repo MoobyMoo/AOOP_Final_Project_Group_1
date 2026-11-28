@@ -10,11 +10,11 @@ import { segDist } from "./map/types";
 
 /** the swamp's water level (the mangrove zone's plane, world/terrain.ts draws it) */
 export const SWAMP_WATER = ZONES.find((z) => z.id === "mangrove")?.water ?? -0.16;
-/** the bed's depth at the wading band's inner edge: just past where swimming starts (world/terrain.ts SWIM_DEPTH,
- *  0.66; world/swamp.test.ts holds them together) */
-export const POOL_EDGE_DEPTH = 0.72;
-/** the deepest a shoal by a road gets: under swimming depth, so you wade beside the planks */
-const SHOAL_MAX = 0.58;
+/** the deepest the wading band or a shoal by a road gets: under the depth where a swimmer stops swimming
+ *  (world/terrain.ts SWIM_DEPTH less actors/swim-data.ts SWIM.swimHold), so stepping onto the band you wade at once.
+ *  Past the band the bed shelves on down from this depth, through the swim line within a metre (as the sea's shelf
+ *  does: you wade into the water's edge, then swim), to POOL_BED.deep (world/swamp.test.ts holds the margins) */
+export const SHOAL_MAX = 0.5;
 /** the roads that pass near a pool (the planks and the paths round the swamp) */
 const NEAR = ROADS.filter((r) => r.pts.some(([x, z]) => SWAMP_POOLS.some((p) => Math.hypot(x - p.x, z - p.z) < 40)));
 /** distance from a point to the nearest road's edge (u, < 0 on the road) */
@@ -36,12 +36,10 @@ export function poolDepth(x: number, z: number) {
     const q = Math.hypot(x - p.x, z - p.z);
     if (q >= p.r) continue;
     const inner = p.r - POOL_BED.wade;
-    // the band shelves from 0.3 u to just under swimming depth; the bed drops past it at the hole's edge
+    // the band shelves from 0.3 u to SHOAL_MAX; inside it the bed falls on to the deep middle
     const band = 0.3 + (SHOAL_MAX - 0.3) * (1 - sstep(q, inner, p.r));
     let depth =
-      q < inner
-        ? POOL_EDGE_DEPTH + (POOL_BED.deep - POOL_EDGE_DEPTH) * (1 - sstep(q, inner - POOL_BED.fall, inner))
-        : band;
+      q < inner ? SHOAL_MAX + (POOL_BED.deep - SHOAL_MAX) * (1 - sstep(q, inner - POOL_BED.fall, inner)) : band;
     const re = roadEdge(x, z);
     if (re < POOL_BED.roadFull) depth = Math.min(depth, SHOAL_MAX) * sstep(re, 0.3, POOL_BED.roadClear);
     best = Math.max(best, depth);
@@ -55,14 +53,16 @@ function rimBlend(x: number, z: number) {
   return k;
 }
 /** the ground under a pool, from the authored height h. The deep middle is never shallower than its profile; the
- *  wading band and the shoals by the planks are exactly it (the swamp's own dip runs swim-deep in places), eased
- *  into the ground outside the rim */
+ *  wading band follows it, eased into the ground outside the rim, and nowhere walkable is deeper than SHOAL_MAX (the
+ *  swamp's own dip runs swim-deep in places) */
 export function poolBed(x: number, z: number, h: number) {
+  if (!inPool(x, z)) return h;
   const depth = poolDepth(x, z);
-  if (depth <= 0) return h;
   const bed = SWAMP_WATER - depth;
-  if (depth >= POOL_EDGE_DEPTH) return Math.min(h, bed);
-  return h + (bed - h) * rimBlend(x, z);
+  if (depth > SHOAL_MAX) return Math.min(h, bed);
+  // the band, and the shoals by the roads: never deeper than SHOAL_MAX, whatever the swamp's own dip
+  const shaped = depth > 0 ? h + (bed - h) * rimBlend(x, z) : h;
+  return Math.max(shaped, SWAMP_WATER - SHOAL_MAX);
 }
 /** is (x, z) inside a pool's clearing (where its water counts for wading and swimming)? */
 export function inPool(x: number, z: number) {
