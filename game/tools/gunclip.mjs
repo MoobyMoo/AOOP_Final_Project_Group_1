@@ -15,6 +15,7 @@
 // the gun away, so those have no state here. Enemies pose through the same rig and hold (ai/enemy-pose.ts).
 import fs from "node:fs";
 import { holdGun, launch, openRaid } from "./raidpage.mjs";
+import { READY_STATES } from "./gunstates.mjs";
 const arg = (k) => (process.argv.includes(k) ? process.argv[process.argv.indexOf(k) + 1] : null);
 const OUT = arg("--out") ?? "/tmp/bv-gunclip";
 const ONLY = arg("--only")?.split(",") ?? null;
@@ -27,25 +28,7 @@ fs.mkdirSync(OUT, { recursive: true });
 const TOLERANCE = 0.04;
 /** the gun arm: the right forearm and upper arm (every monkey is right-handed) */
 const GUN_ARM = /^(forearm|upperarm)_R$/;
-const PI = Math.PI;
-const STATES = {
-  idle: {},
-  walk: { speed: 2.3 },
-  run: { speed: 4.6 },
-  strafe_left: { speed: 3.5, moveVsAim: PI / 2 },
-  strafe_right: { speed: 3.5, moveVsAim: -PI / 2 },
-  backpedal: { speed: 3.5, moveVsAim: PI },
-  fire_kick: { fire: 0.12 },
-  fire_recover: { fire: 0.4 },
-  fire_running: { fire: 0.12, speed: 4.6 },
-  reload_start: { reload: 0.15 },
-  reload_mid: { reload: 0.45 },
-  reload_late: { reload: 0.75 },
-  reload_running: { reload: 0.45, speed: 4.6 },
-  hurt: { hurt: 0.3 },
-  dash_start: { roll: 0.2, speed: 8 },
-  dash_mid: { roll: 0.55, speed: 8 },
-};
+const STATES = READY_STATES;
 const b = await launch();
 const errs = [];
 const p = await openRaid(b, errs, { w: 1280, h: 800, hide: [".toast3", ".h3"] });
