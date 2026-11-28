@@ -1,11 +1,40 @@
-// Shared helpers for Playwright browser suites (tools/questtest.mjs, tools/coop/).
+// Shared helpers for Playwright browser suites (tools/uitest.mjs, tools/questtest.mjs, tools/coop/).
 
-/** pass/fail check logger with a running failure count */
+const PASS_NOTE = Symbol("passNote");
+
+/** mark an informational pass note so bare returned strings are unambiguously failures */
+export function pass(note = "") {
+  return { [PASS_NOTE]: true, note: String(note) };
+}
+
+/** run one async task callback: true, undefined or pass(note) pass; false, throws, strings and other values fail */
+export async function runTask(f) {
+  try {
+    const result = await f();
+    if (result === true || result === undefined) return { ok: true, note: "" };
+    if (result && typeof result === "object" && result[PASS_NOTE] === true) {
+      return { ok: true, note: result.note };
+    }
+    if (result === false) return { ok: false, note: "" };
+    if (typeof result === "string") return { ok: false, note: result };
+    return { ok: false, note: `unexpected return value: ${String(result)}` };
+  } catch (error) {
+    return { ok: false, note: String(error?.message ?? error).split("\n")[0] };
+  }
+}
+
+/** pass/fail check logger with a running failure count; only strict true passes */
 export function createChecks() {
   let failed = 0;
   const log = (ok, name, note = "") => {
-    if (!ok) failed++;
-    console.log(`${ok ? "PASS" : "FAIL"}  ${name}${note ? "  " + note : ""}`);
+    const passed = ok === true;
+    let extra = note;
+    if (!passed && ok) {
+      const detail = typeof ok === "string" ? `string ${JSON.stringify(ok)}` : typeof ok;
+      extra = `${extra ? extra + " " : ""}(non-boolean ok: ${detail})`;
+    }
+    if (!passed) failed++;
+    console.log(`${passed ? "PASS" : "FAIL"}  ${name}${extra ? "  " + extra : ""}`);
   };
   return {
     log,
