@@ -6,11 +6,13 @@ import { CALIBER_IDS } from "../combat/calibers";
 import { PLAYER } from "../combat/weapons";
 import { itemDef } from "../loot/items";
 import { SLOTS, equipDef, gearStats } from "../loot/equipment";
+import { packList } from "../loot/pack-cells";
 
 /** kg carried: the pack, worn gear, both guns with their parts, and every round (0.02 kg each, loaded or loose) */
 export function carriedWeight(hero: Player) {
   let w = 0;
-  for (let i = 0; i < hero.pack.length; i++) w += itemDef(hero.pack[i]).weight ?? 1;
+  const pack = packList(hero); // the home pack in the vault
+  for (let i = 0; i < pack.length; i++) w += itemDef(pack[i]).weight ?? 1;
   for (let i = 0; i < SLOTS.length; i++) w += equipDef(hero.gear[SLOTS[i]])?.weight ?? 0;
   for (let i = 0; i < G.save.guns.length; i++) {
     const gs = G.save.guns[i];

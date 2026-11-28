@@ -51,7 +51,7 @@ export function ownedItems(save: SaveV1): string[] {
           ...Object.values(save.activeRaid.gear).filter((inst): inst is string => !!inst),
           ...save.activeRaid.world,
         ]
-      : Object.values(save.gear).filter((inst): inst is string => !!inst)),
+      : [...(save.pack ?? []), ...Object.values(save.gear).filter((inst): inst is string => !!inst)]),
   ];
 }
 export function identifySave(save: SaveV1): SaveV1 {
@@ -70,7 +70,10 @@ export function identifySave(save: SaveV1): SaveV1 {
       for (const slot of ATT_SLOTS) if (gs.atts[slot]) gs.atts[slot] = own(gs.atts[slot]!);
     }
   next.locker = next.locker.map(own);
-  next.reserved = mergeStacks(next.reserved.map(own));
+  if (next.pack) next.pack = next.pack.map(own); // never merged: the player's own stacks and splits stay as they are
+  // the stash keeps the stacks you split by hand (the storage screen, ui/loot-move.ts); a loaded save merges them once
+  // (core/save.ts load)
+  next.reserved = next.reserved.map(own);
   if (next.delivery) next.delivery = mergeStacks(next.delivery.map(own));
   if (next.satchel) next.satchel.items = mergeStacks(next.satchel.items.map(own));
   for (const line of Object.values(next.econ?.lines ?? {})) line.tray = mergeStacks(line.tray.map(own));
@@ -331,7 +334,7 @@ export function payQuest(
       const i = pack.findIndex((inst) => itemType(inst) === type);
       return i >= 0 ? takeUnits(pack, type, 1)[0] : null;
     }
-    for (const list of [next.reserved, next.locker, next.delivery ?? []]) {
+    for (const list of [next.reserved, next.locker, next.delivery ?? [], next.pack ?? []]) {
       const i = list.findIndex((inst) => itemType(inst) === type && !equipDef(inst)?.bound);
       if (i >= 0) return takeUnits(list, type, 1)[0];
     }

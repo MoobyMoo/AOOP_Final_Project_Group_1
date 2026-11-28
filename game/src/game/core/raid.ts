@@ -29,6 +29,7 @@ import { spawnEnemies } from "../ai/enemy-spawn";
 import { spawnFauna, updateFauna, setFaunaNoise } from "../ai/fauna";
 import { updatePickups, packValue } from "../loot/raidloot";
 import { updateLoot, sortPack } from "../loot/loot-search";
+import { pouchFirst } from "../loot/pack-cells";
 import { setupCrates, placeItem } from "../loot/crates";
 import { updatePlayer } from "../actors/player";
 import { resetWalls } from "../combat/combat";
@@ -172,15 +173,24 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   me.skidT = 0;
   me.zipping = null;
   me.pouchSlots = 2;
-  me.pack = [];
   me.equipping = null;
   me.equipmentEvents = [];
   refreshEquipment(me);
-  // heals bought at home come along (up to 3)
+  // the home pack goes out with you, in the cells you packed it in (loot/pack-cells.ts)
   const outbound = structuredClone(G.save);
+  me.pack = outbound.pack ?? [];
+  outbound.pack = [];
+  // heals bought at home come along, up to 3 heals in all
+  const heals = () => MED_HEALS.reduce((n, h) => n + countItems(me.pack, h), 0);
   for (const h of MED_HEALS) {
-    while (countItems(me.pack) < 3 && outbound.reserved.some((inst) => itemType(inst) === h))
-      insertStack(me.pack, takeUnits(outbound.reserved, h, 1)[0]);
+    while (heals() < 3 && outbound.reserved.some((inst) => itemType(inst) === h)) {
+      const one = takeUnits(outbound.reserved, h, 1)[0],
+        rest = insertStack(me.pack, one, me.packSlots);
+      if (rest) {
+        insertStack(outbound.reserved, rest); // no room: it stays home
+        break;
+      }
+    }
   }
   const raidId = randomId();
   G.save = beginRaid(outbound, raidId, me.pack, me.gear, {
@@ -291,9 +301,13 @@ function finishParticipant(
   reason: string = how,
 ): RaidResult | null {
   if (!G.save.activeRaid) return null;
-  sortPack(hero);
+  // a bonk-out keeps what sits in the cheek pouch cells (the lock icons); the test bot sorts first, as the pack used
+  // to sort itself on every pickup
+  if (G.bot) sortPack(hero);
+  const pouch = pouchFirst(hero);
+  hero.pack = pouch.pack;
   checkpointInventory(true);
-  const next = settleRaid(G.save, reason, hero.pouchSlots, bonus);
+  const next = settleRaid(G.save, reason, pouch.kept, bonus);
   const record = next.settlements!.at(-1)!;
   G.save = commitSave(next, hero.profileId);
   hero.alive = false;

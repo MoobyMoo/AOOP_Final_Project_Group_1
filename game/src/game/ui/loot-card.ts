@@ -24,7 +24,7 @@ import { cap, padButton } from "./glyphs";
 import {
   L,
   attOf,
-  entries,
+  entryAt,
   esc,
   gear,
   gk,
@@ -76,7 +76,7 @@ function itemCard(src: Src, inst: string) {
   rows.push(consumableFacts(itemType(inst), G.save.survival, me.hp, me.maxHp, gearStats(me.gear).heal));
   if (d.kind === "lockbox") rows.push(...lockboxRows(inst));
   if (d.kind === "ammo" && src.z === "them") {
-    const en = entries()[src.i];
+    const en = entryAt(src.i);
     rows.push(row("In stack", `${en ? stackOf(en) : d.stack}`));
   }
   rows.push(...needRows(inst));
@@ -87,6 +87,8 @@ function itemCard(src: Src, inst: string) {
   }
   const worn = e && src.z !== "slot" ? gear()[e.slot] : null;
   if (worn && worn !== inst) rows.push(row("Wearing", esc(shortName(worn)), { cls: "" }));
+  if (src.z === "pack" && me.locked.has(src.i))
+    rows.push(row("Locked", "Sort and Store all skip it", { cls: "", tip: "L over the cell unlocks it" }));
   if (src.z === "pack" && src.i < me.pouchSlots)
     rows.push(row("Pouch", "Kept if bonked", { cls: "", tip: "Cheek pouch" }));
   if (me.lootCtx?.orderNeeds?.includes(itemType(inst))) rows.push(row("Order", "Sal wants it", { cls: "" }));
@@ -125,7 +127,7 @@ function lockboxRows(inst: string) {
 /** a row per plan or job that needs this item, with what you own (stash and pack) */
 function needRows(inst: string): string[] {
   const me = localPlayer();
-  const n = needsOf(G.save, inst, me.pack);
+  const n = needsOf(G.save, inst, home() ? [] : me.pack);
   return n.needs
     .filter((q) => q.source !== "line")
     .map((q) => {
@@ -142,21 +144,19 @@ function actsFor(src: Src, inst: string) {
     heal = !!HEALS[itemType(inst)],
     t = L.target;
   const out: string[] = [];
+  const en = src.z === "them" ? entryAt(src.i) : undefined;
   if (src.z === "them") {
-    if (home()) out.push(act("primary", att ? "Fit" : gunOf(inst) ? "Equip" : "Wear"));
-    else {
-      out.push(act("primary", "Take"));
-      if ((e && !e.bound) || att) out.push(act("wear", att ? "Fit" : "Wear"));
-      else if ((entries()[src.i] ? stackOf(entries()[src.i]) : 0) > 1) out.push(act("half", "Take half"));
-    }
+    out.push(act("primary", home() ? "To pack" : "Take"));
+    if ((e && !e.bound) || att) out.push(act("wear", att ? "Fit" : "Wear"));
+    else if ((en ? stackOf(en) : 0) > 1) out.push(act("half", "Take half"));
   } else if (src.z === "pack") {
-    const prim = t ? "Leave here" : e ? "Wear" : att ? "Fit" : heal ? "Use" : "";
+    const prim = t ? (home() ? "Store" : "Leave here") : e ? "Wear" : att ? "Fit" : heal ? "Use" : "";
     if (prim) out.push(act("primary", prim));
     if (t && (e || att)) out.push(act("wear", att ? "Fit" : "Wear"));
-    else if (t && heal) out.push(act("use", "Use"));
-    out.push(act("drop", "Drop"));
-  } else if (src.z === "slot" && !(e?.bound && !home())) out.push(act("primary", home() ? "To locker" : "Take off"));
-  if (!home() || src.z === "them") out.push(MOVE);
+    else if (t && heal && !home()) out.push(act("use", "Use"));
+    if (!home()) out.push(act("drop", "Drop"));
+  } else if (src.z === "slot" && !(e?.bound && !home())) out.push(act("primary", home() ? "To stash" : "Take off"));
+  out.push(MOVE);
   return out.join("");
 }
 function caseCard() {
@@ -167,7 +167,7 @@ function caseCard() {
   return shell("common", body);
 }
 function noteCard(src: Src, inst: string) {
-  if (src === L.sel && (src.z !== "them" || entries()[src.i]?.revealed)) lootHooks.read(inst);
+  if (src === L.sel && (src.z !== "them" || entryAt(src.i)?.revealed)) lootHooks.read(inst);
   const acts = src.z === "pack" ? act("drop", "Drop") : src.z === "them" && !home() ? act("primary", "Take") : "";
   return (
     `<div class="lv-card note" style="--rar:var(--rar-${itemDef(inst).rarity})">` +
@@ -216,11 +216,16 @@ function gunActs(src: Src, inst: string, k: number) {
   const def = gunOf(inst)!;
   if (src.z === "gun") {
     if (def.bound && !home()) return PARTS;
-    const label = home() ? (def.bound ? "On the rack" : "To locker") : L.target ? "Leave here" : "To pack";
-    return PARTS + act("primary", label, false) + (home() ? "" : MOVE);
+    const label = home() ? (def.bound ? "On the rack" : "To stash") : L.target ? "Leave here" : "To pack";
+    return PARTS + act("primary", label, false) + MOVE;
   }
-  if (src.z === "pack") return act("primary", L.target ? "Leave here" : "Equip") + act("drop", "Drop") + MOVE;
-  if (src.z === "them") return act("primary", home() ? "Equip" : "Take") + (home() ? "" : act("wear", "Equip")) + MOVE;
+  if (src.z === "pack")
+    return (
+      act("primary", L.target ? (home() ? "Store" : "Leave here") : "Equip") +
+      (home() ? act("wear", "Equip") : act("drop", "Drop")) +
+      MOVE
+    );
+  if (src.z === "them") return act("primary", home() ? "To pack" : "Take") + act("wear", "Equip") + MOVE;
   return k >= 0 ? MOVE : "";
 }
 /** gun k's attachment slots (G1.5 row 36): drop a part here, double-click or drag it off to remove it */
@@ -258,7 +263,7 @@ export function cardKey() {
   const me = localPlayer();
   const src = L.sel ?? L.hover,
     inst = itemAt(src),
-    en = src?.z === "them" ? entries()[src.i] : undefined;
+    en = src?.z === "them" ? entryAt(src.i) : undefined;
   const k = src ? key(src) + (src === L.sel ? "!" : "") : "";
   const worn = src?.z === "slot" || src?.z === "pack" ? Object.values(gear() ?? {}).join() : "";
   return [
@@ -273,5 +278,6 @@ export function cardKey() {
     me.loaded.join(),
     L.moving ? key(L.moving) : "",
     isKingpin(inst) ? 1 : 0,
+    [...me.locked].join(),
   ].join("|");
 }

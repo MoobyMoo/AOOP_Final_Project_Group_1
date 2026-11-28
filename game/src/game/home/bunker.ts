@@ -24,7 +24,7 @@ import { save } from "../core/save";
 import { floatText, burst, initFx, popIn } from "../../fx";
 import { U, CLOUD, popLift } from "../render/shading";
 import { PLAYER } from "../combat/weapons";
-import { lootOpen, lootSwallowsInteract } from "../ui/lootview";
+import { closeLoot, lootHooks, lootOpen, lootSwallowsInteract } from "../ui/lootview";
 import { registerBack } from "../ui/backout";
 import { STARTERS, SPAWN, centreOf } from "./facilities";
 import { cellsOf, defOf } from "./facilities-place";
@@ -63,7 +63,7 @@ import { localPlayer } from "../core/players";
 import { bindVault } from "./vault-port";
 import { Station, alcoveObjs, bunkerScene, objects, pp, room, stations, vel, camShot } from "./bunker-state";
 import { act, open } from "./vault-stations";
-import { closePanel, drawHud, money, openBuildMode, showPanel } from "./vault-panel";
+import { closePanel, drawHud, money, openBuildMode, openStash, showPanel } from "./vault-panel";
 import { VAULT_FILL, VAULT_SUN, atFac, buildRoom, facObj, sync } from "./vault-room";
 import { salShopHtml, stepSupplies } from "./station-shop";
 import { collide, talkStance } from "./vault-walk";
@@ -182,6 +182,13 @@ function trackerTick(dt: number) {
   el.style.display = html ? "" : "none";
 }
 /** Tab, or the pad's View (stepBunker): the job log opens, or closes if it is open. False when it can't now */
+/** Tab in the vault: the storage screen (your pack beside the stash) opens, or closes; a job log open gives way */
+function togglePack() {
+  if (G.bot || room.launching || buildOpen()) return;
+  if (lootOpen()) return closeLoot();
+  if (room.panel && !room.panel.classList.contains("qlog")) return;
+  openStash();
+}
 function toggleJobLog() {
   if (G.scene !== "bunker" || G.bot || room.launching || buildOpen() || lootOpen()) return false;
   if (arrivalPlaying()) return false; // the job log waits for a move-in scene
@@ -266,7 +273,8 @@ function stepVault(dt: number): boolean {
     tutorialHome(dt, 0, { sprint: false, roll: false }, tutTargets(), true);
     return false;
   }
-  if (lootOpen() || lootSwallowsInteract()) return false; // the locker (ui/lootview.ts) owns E while open
+  if (i.inv && !arrivalPlaying()) togglePack(); // Tab: the pack and the stash, as Tab opens the pack in a raid
+  if (lootOpen() || lootSwallowsInteract()) return false; // the storage screen (ui/lootview.ts) owns E while open
   if (document.querySelector("#ui > .ov3")) return false; // a roll or a lockbox reveal owns the keys (home/econ-ui.ts)
   if (i.jobs) toggleJobLog();
   if (room.panel) {
@@ -407,8 +415,8 @@ export function initBunkerKeys() {
       sfx("ui");
     },
   );
-  // Job log (Tab by default; the raid's Tab screen shows the same log beside your pack). J used to open it too, but J
-  // is also Shoot's alternate, so it now belongs to Shoot alone (UI v6 build)
+  lootHooks.homePack = openStash;
+  // Job log (J in the vault, core/bindings-data.ts: Tab is the pack everywhere, as in Duckov; Shoot's J is a raid key)
   addEventListener("keydown", (e) => {
     if (!bindsTo(e.code, "jobs") || e.repeat) return;
     if (toggleJobLog()) e.preventDefault();

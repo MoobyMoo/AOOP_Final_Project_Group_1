@@ -237,6 +237,10 @@ export function createPlayer(id: PlayerId, profileId: ProfileId, local: boolean)
     pack: [] as string[],
     packSlots: PACK_CAPACITY.baseSlots as number,
     pouchSlots: 2,
+    /** which cell of the pack each item sits in (loot/cells.ts; loot/pack-cells.ts keeps it in step with the pack) */
+    cells: [] as (string | null)[],
+    /** pack cells the player locked: Sort and Store all leave them alone (Duckov's hover + L) */
+    locked: new Set<number>(),
     gear: null as unknown as Gear,
     equipping: null as null | { inst: string; slot: keyof Gear; source: "pack" | "worn"; t: number; time: number },
     equipmentEvents: [] as {

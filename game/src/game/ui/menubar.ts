@@ -49,7 +49,7 @@ const TABS: Record<MenuTab, { name: string; icon: string }> = {
 
 let bar: HTMLDivElement | null = null,
   active: MenuTab | null = null;
-const tabsHere = (): MenuTab[] => (G.scene === "raid" ? ["pack", "jobs", "map", "notes"] : ["jobs", "notes"]);
+const tabsHere = (): MenuTab[] => (G.scene === "raid" ? ["pack", "jobs", "map", "notes"] : ["pack", "jobs", "notes"]);
 
 export function registerMenu(tab: MenuTab, s: Screen) {
   screens[tab] = s;

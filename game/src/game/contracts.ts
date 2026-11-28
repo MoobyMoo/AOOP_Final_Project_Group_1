@@ -360,6 +360,10 @@ export type SaveV1 = {
   look: MonkeyLook;
   lookDone: boolean;
   gear: Gear;
+  /** the home pack (Moo, 2026-11-28: the backpack works in the vault too): what you packed at home for the next raid.
+   *  It goes out with you (core/raid.ts) and is empty while a raid owns the loadout; extraction still stashes the
+   *  haul. Absent on older saves (= empty) */
+  pack?: string[];
   locker: string[]; // gear = worn instances; locker = equipment and gun attachments kept at home (instances / ids)
   // pack dropped on a bonk-out: recoverable once next raid (Duckov corpse rule)
   satchel: { items: string[]; x: number; z: number } | null;

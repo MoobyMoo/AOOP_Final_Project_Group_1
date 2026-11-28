@@ -1,7 +1,17 @@
 // The action map and the stick maths (npm run test:input): defaults, the J fix, conflicts by scene, Swap, Reset,
 // what gets saved, and the radial dead zone (no drift at rest, direction kept, full tilt reaches 1).
 import { ACTIONS } from "./bindings-data";
-import { actionsOf, binding, bindsTo, conflictFor, isDefault, resetBinds, setBind, swapBind } from "./bindings";
+import {
+  actionsOf,
+  binding,
+  bindsTo,
+  actionDef,
+  conflictFor,
+  isDefault,
+  resetBinds,
+  setBind,
+  swapBind,
+} from "./bindings";
 import { prefs } from "./prefs";
 import { padKind, radialStick, type Stick } from "./gamepad";
 
@@ -19,13 +29,11 @@ const near = (a: number, b: number, e = 1e-6) => Math.abs(a - b) < e;
 // ---- defaults
 const ids = ACTIONS.map((a) => a.id);
 ok(new Set(ids).size === ids.length, "action ids are unique");
-ok(bindsTo("KeyJ", "fire") && !bindsTo("KeyJ", "jobs"), "J is Shoot's alternate only (the job log moved off J)");
-ok(actionsOf("KeyJ").length === 1, "J triggers one action");
-ok(
-  binding("jobs").key === "Tab" && binding("pack").key === "Tab",
-  "Tab opens the pack in a raid and the job log in the vault",
-);
-ok(conflictFor("jobs", "key", "Tab") === null, "pack (raid) and job log (vault) never clash");
+// Tab is the pack everywhere, as in Duckov (Moo, 2026-11-28); the vault's job log took J, which Shoot uses only in a raid
+ok(binding("pack").key === "Tab" && actionDef("pack")?.ctx === "any", "Tab opens the pack in a raid and in the vault");
+ok(actionsOf("Tab").length === 1, "Tab triggers one action");
+ok(bindsTo("KeyJ", "jobs") && actionDef("jobs")?.ctx === "vault", "J opens the job log in the vault");
+ok(conflictFor("jobs", "key", "KeyJ") === null, "Shoot's J (raid) and the job log's J (vault) never clash");
 // no two actions share a key or button in an overlapping scene by default
 for (const a of ACTIONS) {
   for (const slot of ["key", "alt", "pad"] as const) {

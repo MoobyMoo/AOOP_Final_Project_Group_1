@@ -7,7 +7,9 @@ import { glyphs } from "../core/bindings";
 import { refreshCaps } from "./glyphs";
 import { toRef } from "./scale";
 import { nearestInDirection, type Dir } from "./spatialnav";
-import { L, entries, home, key, parse, popped, same, type Src } from "./loot-state";
+import { L, entries, home, key, parse, popped, same, themCells, type Src } from "./loot-state";
+import { packCells } from "../loot/pack-cells";
+import { stashCapacity } from "../home/facilities";
 import { hotbarHtml, hotbarKey, leftHtml, refreshPlan, themParts } from "./loot-html";
 import { cardHtml, cardKey } from "./loot-card";
 import { localPlayer } from "../core/players";
@@ -29,6 +31,8 @@ export const lv = {
   /** a container opened while still searching: the focus waits on your side and moves to its first find once one is
    *  revealed (the keyboard contract: focus lands somewhere sensible) */
   focusThem: false,
+  /** a click on the picked item puts it down after the double-click window (ui/lootview.ts onUp) */
+  unpick: 0 as ReturnType<typeof setTimeout> | 0,
 };
 // ---------------------------------------------------------------- render (only on change)
 function sigs() {
@@ -39,13 +43,15 @@ function sigs() {
     (L.sel && L.sel.z !== "them" ? key(L.sel) : "") + "/" + (L.moving && L.moving.z !== "them" ? key(L.moving) : "");
   const themMark = (L.sel?.z === "them" ? key(L.sel) : "") + "/" + (L.moving?.z === "them" ? key(L.moving) : "");
   const left = [
-    home() ? G.save.money : me.pack.join(","),
+    G.save.money,
+    packCells(me).join(","),
+    [...me.locked].join(),
     Object.values(g ?? {}).join(","),
     JSON.stringify(G.save.guns),
     q ? q.slot : "",
     me.slot,
     me.packSlots,
-    home() ? 0 : carriedWeight(me).toFixed(1),
+    carriedWeight(me).toFixed(1),
     leftMark,
   ].join("|");
   const them = L.target
@@ -53,6 +59,9 @@ function sigs() {
         .map((e) => e.item + (e.revealed ? "+" : "?"))
         .join(",") +
       "|" +
+      themCells().join(",") +
+      "|" +
+      (L.target.kind === "stash" ? stashCapacity(G.save) : "") +
       themMark
     : "";
   return { left, them };
@@ -94,6 +103,8 @@ export function render() {
     root.querySelector<HTMLElement>(".lv-hotwrap")!.innerHTML = home() ? "" : hotbarHtml();
   }
   renderCard();
+  // a mouse pick waiting for its cell: the empty cells and quick slots light under the pointer (ui/loot6.css)
+  root.classList.toggle("picking", !!L.sel && glyphs.device !== "pad" && L.sel.z !== "fixed");
   if (glyphs.version !== lv.capsAt) {
     lv.capsAt = glyphs.version;
     refreshCaps(root);

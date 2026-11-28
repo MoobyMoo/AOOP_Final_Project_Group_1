@@ -9,6 +9,7 @@ import { GUNS, gunOf } from "../combat/guns";
 import { CALIBER_IDS, noRounds, type Rounds } from "../combat/calibers";
 import { emptyBase, legacyArrivals, legacyBase, sanitizeBase } from "../home/facilities";
 import { itemType, own } from "../loot/instances";
+import { mergeStacks } from "../loot/stacks";
 import { claimDelivery, identifySave, isLockerItem, settleRaid, validateOwnership } from "./settlement";
 import { freshQuests, grantArrivals, markArrived, qs, sanitizeQuests } from "./quests";
 import { credit, freshEcon, sanitizeEcon } from "./wallet";
@@ -260,6 +261,7 @@ export function migrate(value: unknown, profile: ProfileId = LOCAL_PROFILE): Sav
         : {}),
       ...(Array.isArray(raw.settlements) ? { settlements: migrateSettlements(raw.settlements, profile) } : {}),
       ...(Array.isArray(raw.delivery) ? { delivery: loot(raw.delivery) } : {}),
+      ...(Array.isArray(raw.pack) ? { pack: loot(raw.pack) } : {}),
       ...(typeof object(raw.deployReceipt).id === "string" && integer(object(raw.deployReceipt).paid, -1) >= 0
         ? {
             deployReceipt: {
@@ -369,6 +371,8 @@ export function load(profile: ProfileId = LOCAL_PROFILE): SaveV1 {
   try {
     raw = globalThis.localStorage.getItem(profileKey(profile));
     next = identifySave(migrate(raw === null ? null : JSON.parse(raw), profile));
+    // the stash's stacks merge once per load; between loads it keeps the splits made on the storage screen
+    next.reserved = mergeStacks(next.reserved);
     validateOwnership(next);
   } catch {
     return identifySave(fresh());

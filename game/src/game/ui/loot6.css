@@ -772,3 +772,106 @@
     transition: none;
   }
 }
+/* INVENTORY_WEAPONS_PARITY B fixes 4-6, 12 (ui/lootview.ts, ui/loot-menu.ts). While an item is picked with the mouse
+   (.picking), the empty cells and quick slots are where a click puts it: they light and take the pointer */
+.lv.picking .c6.empty,
+.lv.picking .c6.hot {
+  cursor: pointer;
+}
+.lv.picking .c6.empty:hover::before,
+.lv.picking .c6.hot:hover::before {
+  background: #465a5d;
+  box-shadow: inset 0 0 0 2px var(--v6-acc-pale);
+}
+/* a cell the player locked (L): Sort and Store all leave it; the pouch's lock colour, a solid ring */
+.c6.locked::before {
+  box-shadow: inset 0 0 0 2px rgba(255, 216, 74, 0.7);
+}
+/* the item menu (a right-click, the pad's LT) and the quantity dialog: small dark plates above the screen */
+.lv-menu,
+.lv-split {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 6;
+  min-width: 200px;
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--v6-tip);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  font-family: var(--v6-font);
+}
+.lv-menu-t {
+  margin: 2px 6px 8px;
+  color: var(--v6-mute);
+  font: 700 14px/1.2 var(--v6-font);
+}
+.lv-menu button {
+  display: block;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: #fff;
+  text-align: left;
+  font: 800 16px/1 var(--v6-font);
+  cursor: pointer;
+}
+.lv-menu button:hover,
+.lv-menu button:focus-visible {
+  background: rgba(255, 255, 255, 0.14);
+  outline: 0;
+}
+.lv-menu button:focus-visible {
+  box-shadow: inset 0 0 0 2px #fff;
+}
+.lv-split {
+  left: 50%;
+  top: 46%;
+  width: 360px;
+  translate: -50% -50%;
+  padding: 14px 16px;
+}
+.lv-split .row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 6px 0 14px;
+  font: 800 20px/1 var(--v6-font);
+}
+.lv-split input[type="range"] {
+  flex: 1;
+  accent-color: var(--v6-acc);
+  cursor: pointer;
+}
+.lv-split .acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.lv-split button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font: 800 15px/1 var(--v6-font);
+  cursor: pointer;
+}
+.lv-split button.pri {
+  background: var(--v6-acc-pale);
+  color: var(--v6-ink);
+}
+.lv-split button:hover {
+  filter: brightness(1.12);
+}
+.lv-split button:focus-visible {
+  outline: var(--v6-ring);
+  outline-offset: var(--v6-ring-gap);
+}

@@ -1,5 +1,6 @@
 // The hero takes a hit (code-health C: out of actors/player.ts, so the enemies, the boss and the animals can hurt the
 // hero without importing the whole controller, which imports combat, which imports them: an import cycle).
+import { packCells } from "../loot/pack-cells";
 import type * as THREE from "three";
 import { G, type Enemy, simRandom } from "../core/state";
 import { PLAYER, FEEL } from "../combat/weapons";
@@ -51,8 +52,15 @@ export function hurtPlayer(
   // what the hit looks and sounds like is for the player it hit: on this machine, or on a co-op guest's (core/net)
   if (hero.local) hurtFeedback(hero, n, away, src, n < Math.round(raw));
   else playerHooks.remoteHurt?.(hero, n, from, src, n < Math.round(raw));
-  if (steal && hero.local && hero.pack.length > hero.pouchSlots) {
-    const loose = hero.pack.splice(hero.pouchSlots, 1)[0];
+  // a thief takes the first item outside the cheek pouch cells (loot/pack-cells.ts)
+  const loose =
+    steal && hero.local
+      ? packCells(hero)
+          .slice(hero.pouchSlots)
+          .find((inst) => !!inst)
+      : null;
+  if (steal && loose) {
+    hero.pack.splice(hero.pack.indexOf(loose), 1);
     steal.stolen.push(loose);
     hud.toast(`A bandit snatched your ${itemDef(loose).name}! Bonk him to get it back`);
     hud.pack();

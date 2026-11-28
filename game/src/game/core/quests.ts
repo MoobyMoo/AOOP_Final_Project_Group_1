@@ -124,7 +124,12 @@ export type QuestStatus = "locked" | "available" | "active" | "ready" | "done";
 const need = (t: TaskDef) => ("n" in t ? t.n : 1);
 export const taskKey = (quest: string, i: number) => `${quest}/${i}`;
 /** what you own at home that a fetch task can count (the stash, the locker and anything waiting in delivery) */
-export const homeItems = (save: SaveV1) => [...save.reserved, ...save.locker, ...(save.delivery ?? [])];
+export const homeItems = (save: SaveV1) => [
+  ...save.reserved,
+  ...save.locker,
+  ...(save.delivery ?? []),
+  ...(save.pack ?? []),
+];
 export const unlocked = (save: SaveV1, key: string) =>
   qs(save).unlocks.includes(key) || (key === "flag:salMovedIn" && save.salMovedIn);
 export function isBuilt(save: SaveV1, facility: string) {

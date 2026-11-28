@@ -15,7 +15,7 @@ import { tutorialAct } from "../story/tutorial";
 import { panelReady, playPanel } from "../story/plants";
 import { Station, room, camShot } from "./bunker-state";
 import { sync } from "./vault-room";
-import { closePanel, drawHud, money, openBuildMode, openLocker, showPanel } from "./vault-panel";
+import { closePanel, drawHud, money, openBuildMode, openStash, showPanel } from "./vault-panel";
 import { foodAction, shopAct } from "./station-shop";
 import { benchAct, benchHtml } from "./station-bench";
 import { fenceAct, sellHtml } from "./station-fence";
@@ -30,7 +30,7 @@ export function open(s: Station) {
   if (npc) talkStance(npc); // face whoever you talk to, a step back if you stand in them (home/vault-walk.ts)
   if (s.id === "deploy") return showPanel(destinationsHtml(sv, crewHtml()), "dest");
   if (s.id === "blueprints") return openBuildMode();
-  if (s.id === "locker") return openLocker();
+  if (s.id === "locker") return openStash();
   if (s.id === "trophies")
     return showPanel(`${head("Trophy wall", `${sv.raids} raids`)}${sv.trophies.length ? `<div class="grid">${sv.trophies.map(cell).join("")}</div>` : `<p class="dim">Nothing yet. Bring home something legendary.</p>`}
     <div class="stats" style="margin-top:12px"><div class="stat"><b>${sv.stats.extracts}</b><span>made it home</span></div><div class="stat"><b>${sv.stats.bonkOuts}</b><span>bonked</span></div><div class="stat"><b>🍌 ${sv.stats.best}</b><span>best haul</span></div></div>`);

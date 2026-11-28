@@ -1,24 +1,19 @@
-// The shared loot / inventory screen in UI v6 (mockup scenes Pack and Loot; Duckov's LootView, POLISH_FINDINGS 9):
-// your Equipment and Backpack on the left (x60, 480 wide), the container on the right under its big title (x1380),
-// the item card beside whatever is hovered or pinned, the hotbar strip at the bottom. Tab opens it without a target;
-// the menu bar's Pack tab is this screen. The bunker locker uses it too.
-// - A target opens with a per-item search reveal (loot/search.ts): the cell being searched shows a ring, the rest stay
-//   dark until revealed, and searching only advances while the screen is open. Unknown items can't be taken.
-// - Mouse: double-click does the obvious thing, drag moves (Ctrl splits), a click pins the card with its buttons.
-// - Pad (lootPad, each sim step): the d-pad or left stick moves focus across cells; A the obvious thing, X picks the
-//   item
-//   up to move it (A puts it down, B cancels), Y takes all or sorts, LT the card's second action, RT drops, B or View
-//   closes, LB and RB switch menu tabs. Keys: arrows move, Enter is A, R sorts, E or Esc close.
-// World API: openLoot({ name, items, search }) where items is the live list of what is inside and search is
-// loot/search.ts createSearch(items) (or bodySearch(enemy)), or null when everything is already known.
-// Split by responsibility: loot-state.ts (shared state), loot-actions.ts (moves), loot-html.ts (panels),
-// loot-card.ts (the item card), spatialnav.ts (focus by direction). Styles: loot6.css.
+// The shared loot / inventory screen in UI v6 (Duckov's LootView, POLISH_FINDINGS 9; INVENTORY_WEAPONS_PARITY B): your
+// Equipment and Backpack on the left, the target on the right (a container, a body, or the vault's stash), the item
+// card beside what is hovered or picked, the hotbar strip at the bottom. Tab opens it in a raid and in the vault.
+// - Cells are positions (loot/cells.ts): an item stays where you put it, a used one leaves a hole, only Sort repacks.
+// - Mouse: a click picks an item, a click on an empty cell, a matching stack or a slot puts it there; a drag does the
+//   same (onto a stack it merges, onto another item they swap); Ctrl onto an empty cell asks how many; double-click or
+//   hover + F does the obvious thing; right-click opens the item menu; L over a pack cell locks it.
+// - Pad (lootPad): the d-pad moves focus; A the obvious thing, X picks up and puts down, LT the item menu, RT drops,
+//   Y takes all or sorts, LB and RB switch tabs. Keys: arrows, Enter is A, R sorts. Esc and B close one layer at once.
+// Split: loot-state.ts (state, cells), loot-actions.ts and loot-move.ts (moves), loot-input.ts and loot-menu.ts (the
+// newer inputs and the menu and dialog), loot-html.ts and loot-card.ts (drawing). Styles: loot6.css.
 import { menuOpened, menuClosed, menuStep, registerMenu } from "./menubar";
 import { G } from "../core/state";
 import { itemDef } from "../loot/items";
 import { advanceSearch } from "../loot/search";
 import { tierAtLeast } from "../loot/tiers";
-import { itemType } from "../loot/instances";
 import { quantity } from "../loot/stacks";
 import { sfx } from "../core/audio";
 import { sting } from "../core/music";
@@ -27,8 +22,10 @@ import { QUICK_ACTIONS } from "../core/bindings-data";
 import type { PadNav } from "../core/input";
 import { iconHtml } from "./itemicon";
 import { type Dir } from "./spatialnav";
-import { L, entries, home, itemAt, key, parse, popped, same, type LootTarget, type Src } from "./loot-state";
+import { L, home, itemAt, lootHooks, parse, popped, same, say, type LootTarget, type Src } from "./loot-state";
 import {
+  sortStash,
+  storeAll,
   bindQuick,
   canDrop,
   drop,
@@ -44,6 +41,11 @@ import "./loot6.css";
 import { localPlayer } from "../core/players";
 import { registerBack } from "./backout";
 import { focused, lv, pin, render, renderCard, step } from "./lootview-render";
+import { closeLayers, closeSplit, menuOpen, openMenu, openSplit, splitOpen, closeMenu } from "./loot-menu";
+import { isGridSrc } from "./loot-move";
+import { clickPlace, layerKey, layerPad, lootDebug, openMenuAt, runMenu, showTip, toggleLock } from "./loot-input";
+export { lootDebug };
+import { itemDef as defOf } from "../loot/items";
 
 export type { LootTarget } from "./loot-state";
 export { lootHooks } from "./loot-state";
@@ -63,7 +65,7 @@ export function openLoot(t: LootTarget | null) {
   L.sel = L.hover = L.moving = null;
   lv.sigLeft = lv.sigThem = lv.sigHot = lv.tagKey = "";
   lv.capsAt = -1;
-  if (G.scene === "raid") menuOpened("pack"); // the bar across the top; closes the map or a Jobs or Notes page
+  if (G.scene === "raid" || G.scene === "bunker") menuOpened("pack"); // the bar across the top; closes a Jobs page
   if (!L.root) {
     const root = document.createElement("div");
     root.className = "lv v6 opening";
@@ -97,6 +99,7 @@ export function openLoot(t: LootTarget | null) {
 export function closeLoot() {
   if (!L.root) return;
   const t = L.target;
+  closeLayers();
   L.root.remove();
   L.root = null;
   L.target = null;
@@ -110,11 +113,12 @@ export function closeLoot() {
   sfx("ui");
   menuClosed("pack");
 }
-/** Tab: toggle the screen without a target (or close whatever is open) */
+/** Tab: toggle the screen without a target (or close whatever is open); in the vault it is the storage screen */
 export function toggleInventory(open = !L.root) {
-  if (open && !L.root) openLoot(null);
+  if (open && !L.root) openPackScreen();
   else if (!open || L.root) closeLoot();
 }
+const openPackScreen = () => (home() && lootHooks.homePack ? lootHooks.homePack() : openLoot(null));
 
 /** per frame while open (hud.update in the raid): search reveal, the ring, range, external changes */
 export function updateLoot(dt: number) {
@@ -170,6 +174,7 @@ function moveToggle() {
 /** the pad on this screen, each sim step (hud.padLoot) */
 export function lootPad(n: PadNav) {
   if (!L.root) return;
+  if (layerPad(n)) return;
   if (n.up) step("up");
   else if (n.down) step("down");
   else if (n.left) step("left");
@@ -186,7 +191,7 @@ export function lootPad(n: PadNav) {
     if (L.target && !home()) takeAllSearched();
     else sortMine();
   }
-  if (n.second && at) cardButton(':not([data-act="primary"]):not([data-act="drop"])');
+  if (n.second && at) openMenuAt(at);
   if (n.drop && at) cardButton('[data-act="drop"]');
   // with the pad the card always describes the focused cell (a move or a take can leave nothing pinned); on mouse/kbm a
   // pointerdown focuses the dragged cell and must not hijack L.sel or rewrite the container panel mid-drag
@@ -194,8 +199,15 @@ export function lootPad(n: PadNav) {
   const el = document.activeElement as HTMLElement | null;
   if (el?.dataset.src && L.root?.contains(el) && !L.moving) pin(el);
 }
-/** Esc and B (ui/backout.ts): put the moving item back, leave a gun's parts row, else close */
+/** Esc and B (ui/backout.ts): close the menu or the dialog, put the moving item back, drop a mouse pick, leave a gun's
+ *  parts row, else close */
 function back(at: Src | null) {
+  if (splitOpen()) return closeSplit();
+  if (menuOpen()) return closeMenu();
+  if (L.sel && glyphs.device !== "pad") {
+    L.sel = null;
+    return render();
+  }
   if (L.moving) {
     L.moving = null;
     return render();
@@ -233,8 +245,19 @@ function dropKeyAt(x: number, y: number): string | null {
 function wire(r: HTMLDivElement) {
   r.addEventListener("pointerdown", (e) => {
     const el = (e.target as HTMLElement).closest<HTMLElement>("[data-src]");
+    if (e.button === 2) e.stopPropagation(); // the right button is the menu here, never Aim
     if (e.button !== 0) return;
+    if (menuOpen()) closeMenu();
     if (!el) {
+      // click-to-place (Duckov ItemDisplay click, C/Duckov.UI/ItemDisplay.cs:523-553): the picked item goes to the
+      // empty cell or quick slot clicked; anywhere else just drops the pick
+      const hole = (e.target as HTMLElement).closest<HTMLElement>("[data-drop]")?.dataset.drop;
+      if (L.sel && hole && !hole.endsWith("Grid") && canDrop(L.sel, hole)) {
+        const from = L.sel;
+        L.sel = null;
+        drop(from, parseDst(hole)!, false);
+        return;
+      }
       if (!(e.target as HTMLElement).closest(".lv-card,button")) {
         L.sel = null;
         render();
@@ -246,10 +269,19 @@ function wire(r: HTMLDivElement) {
   addEventListener("pointermove", onMove);
   addEventListener("pointerup", onUp);
   r.addEventListener("dblclick", (e) => {
+    clearTimeout(lv.unpick);
     const el = (e.target as HTMLElement).closest<HTMLElement>("[data-src]");
     if (el) primary(parse(el.dataset.src)!);
   });
   r.addEventListener("click", onClick);
+  r.addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const el = (e.target as HTMLElement).closest<HTMLElement>("[data-src]");
+    const src = el ? parse(el.dataset.src) : null;
+    if (src && openMenu(src, e.clientX, e.clientY, runMenu)) L.sel = src;
+    render();
+  });
   r.addEventListener("mouseover", (e) => {
     const t = e.target as HTMLElement,
       cell = t.closest<HTMLElement>("[data-src]");
@@ -272,7 +304,9 @@ function onClick(e: MouseEvent) {
   const a = b.dataset.act!,
     src = L.sel ?? L.hover;
   if (a === "sort") return sortMine();
+  if (a === "sortthem") return sortStash();
   if (a === "takeall") return takeAllSearched();
+  if (a === "storeall") return storeAll();
   if (a[0] === "x") return void L.target?.actions?.[+a.slice(1)]?.run();
   if (!src) return;
   if (a === "primary") primary(src);
@@ -305,38 +339,41 @@ function onUp(e: PointerEvent) {
   if (lv.ghost) {
     const k = dropKeyAt(e.clientX, e.clientY);
     ghostEnd();
-    if (k && canDrop(p.src, k)) drop(p.src, parseDst(k)!, p.ctrl || e.ctrlKey);
+    const dst = k ? parseDst(k) : null,
+      ctrl = p.ctrl || e.ctrlKey;
+    // Ctrl onto an empty cell asks how many (Duckov SplitDialogue); rounds still split in half into their reserve
+    if (ctrl && dst && isGridSrc(p.src) && isGridSrc(dst) && !itemAt(dst) && canDrop(p.src, k!)) {
+      if (defOf(itemAt(p.src) ?? "").kind !== "ammo") return openSplit(p.src, dst);
+    }
+    if (ctrl && dst && isGridSrc(dst) && itemAt(dst)) return void say("Split onto an empty cell", true);
+    if (k && canDrop(p.src, k)) drop(p.src, dst!, ctrl);
     else if (k !== (p.el.dataset.src ?? null)) sfx("nope", 0.5);
     return;
   }
   if (e.button !== 0) return;
   if (p.ctrl && p.src.z === "them" && quantity(itemAt(p.src) ?? "") > 1) return void takeFrom(p.src.i, { half: true });
-  L.sel = p.src;
-  render();
-}
-function showTip(el: HTMLElement | null) {
-  if (!el) return void lv.tipEl?.classList.remove("on");
-  if (!lv.tipEl) {
-    lv.tipEl = document.createElement("div");
-    lv.tipEl.className = "tip3 v6";
-    lv.tipEl.setAttribute("role", "tooltip");
-    document.body.appendChild(lv.tipEl);
+  if (clickPlace(p.src)) return;
+  // a second click on the picked item puts it down where it was, once Duckov's 0.3 s double-click window has passed
+  // (C/Duckov.UI/ItemDisplay.cs:523-552): a double-click's cell must still be there for its second click
+  clearTimeout(lv.unpick);
+  if (!same(L.sel, p.src)) {
+    L.sel = p.src;
+    return render();
   }
-  lv.tipEl.textContent = el.dataset.tip!;
-  lv.tipEl.classList.add("on");
-  const r = el.getBoundingClientRect(),
-    tw = lv.tipEl.offsetWidth,
-    th = lv.tipEl.offsetHeight;
-  const x = Math.max(8, Math.min(innerWidth - tw - 8, r.left + r.width / 2 - tw / 2));
-  lv.tipEl.style.left = x + "px";
-  lv.tipEl.style.top = (r.top - th - 8 < 8 ? r.bottom + 8 : r.top - th - 8) + "px";
+  lv.unpick = setTimeout(() => {
+    if (!same(L.sel, p.src)) return;
+    L.sel = null;
+    render();
+  }, 300);
 }
 const ARROW: Record<string, Dir> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
 function onKey(e: KeyboardEvent) {
   if (!L.root) return;
   const k = e.key.toLowerCase();
-  // Esc is ui/backout.ts's (lootBack); E closes a container, Tab the stash
-  if ((k === "e" && L.target) || (k === "tab" && home())) {
+  if (layerKey(e)) return;
+  // Esc is ui/backout.ts's (back, one layer at a time); E closes a container. Tab is the pack key everywhere: the
+  // game's own Tab (main.ts in a raid, home/bunker.ts in the vault) toggles it
+  if (k === "e" && L.target) {
     e.preventDefault();
     e.stopPropagation();
     return closeLoot();
@@ -349,6 +386,17 @@ function onKey(e: KeyboardEvent) {
     e.preventDefault();
     e.stopPropagation();
     return step(ARROW[e.key]);
+  }
+  // hover + F: the quick transfer, the same as a double-click (Duckov InventoryEntry, hover + F); L locks the cell
+  const over = L.hover ?? L.sel;
+  if (k === "f" && over && !e.repeat) {
+    e.preventDefault();
+    e.stopPropagation();
+    return primary(over);
+  }
+  if (k === "l" && over?.z === "pack" && !e.repeat) {
+    e.stopPropagation();
+    return toggleLock(over.i);
   }
   const at = focused();
   // Enter is the pad's A (lootPad): put a carried item down, open a gun's parts, else the cell's own action
@@ -365,26 +413,12 @@ function onKey(e: KeyboardEvent) {
     return primary(at);
   }
   // a quick-slot key (3-8) over a heal puts it on that slot (UI v6 phase 3; the HUD's own use waits while open)
-  const slot = QUICK_ACTIONS.findIndex((id) => bindsTo(e.code, id)),
-    over = L.hover ?? L.sel;
+  const slot = QUICK_ACTIONS.findIndex((id) => bindsTo(e.code, id));
   if (slot >= 0 && over && !e.repeat && !home()) {
     e.stopPropagation();
     return bindQuick(over, slot);
   }
 }
-/** for tests: what the screen shows, by panel; `them` lists item types (instances carry "@id") */
-export const lootDebug = () => ({
-  open: !!L.root,
-  target: L.target?.name ?? null,
-  them: entries().map((e) => (e.revealed ? itemType(e.item) : "?")),
-  counts: entries().map((e) => (e.revealed ? quantity(e.item) : 0)),
-  revealAt: L.target?.search?.slots.map((q) => q.revealAt) ?? [],
-  sel: L.sel ? key(L.sel) : null,
-  moving: L.moving ? key(L.moving) : null,
-  focus: (document.activeElement as HTMLElement | null)?.dataset?.src ?? null,
-  guns: G.save.guns.map((g) => g && { inst: g.inst, atts: { ...g.atts } }),
-});
-
 /** The menu bar's Pack tab (ui/menubar.ts): in a raid the Tab screen and the loot screen are its first page. Called
  *  once by main.ts at boot, in its fixed order (it used to run when this module loaded) */
 export function initLootView() {
@@ -396,7 +430,7 @@ export function initLootView() {
   // the menu bar's Pack tab (ui/menubar.ts): in a raid the Tab screen and the loot screen are its first page
   registerMenu("pack", {
     open: () => {
-      if (!L.root) openLoot(null);
+      if (!L.root) openPackScreen();
     },
     close: closeLoot,
     isOpen: () => !!L.root,

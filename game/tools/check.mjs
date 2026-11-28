@@ -25,6 +25,7 @@ const selfTests = Object.keys(scripts)
 // the browser suites named in CODE_STANDARDS.md safety net item 2, served from the build through tools/routed.mjs
 const BROWSER_SUITES = [
   "uitest",
+  "invtest",
   "basetest",
   "questtest",
   "storyshots",

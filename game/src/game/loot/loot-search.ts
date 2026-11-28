@@ -23,25 +23,24 @@ import { makeNoise } from "../combat/noise";
 import { releaseModel, throwVelocity, PICK_REACH } from "./ground";
 import type { LootTarget } from "../ui/loot-state";
 import { own, itemType } from "./instances";
-import { mergeStacks, insertStack, canInsert, unitKeys, splitStack, quantity } from "./stacks";
+import { insertStack, canInsert, splitStack, quantity } from "./stacks";
 import { consumeInstance } from "../core/raid-journal";
 import { storyExtras } from "../story/raid-items";
 import type { Player } from "../core/state";
 import { makePickup, marks, placeItem } from "./crates";
+import { sortPack, worth } from "./pack-cells";
 
 /** tier colours (loot/tiers.ts): the float text, item icons' rims, ground beams */
 const RAR_COLOR: Record<string, string> = Object.fromEntries(Object.values(TIERS).map((t) => [t.key, t.color]));
 /** a generic crate's opening delay by tier (the old whole-crate search times, now just the lid) */
 const OPEN: Record<string, number> = { wood: 0.5, green: 0.9, gold: 1.4 };
-export const worth = (id: string) => {
-  const d = itemDef(id);
-  return d.kind === "key" ? 999 : d.value;
-};
-export const sortPack = (hero: Player) => {
-  const using = hero.useItem ? new Set(unitKeys([hero.useItem.id])) : null;
-  hero.pack = mergeStacks(hero.pack).sort((a, b) => worth(b) - worth(a));
-  if (hero.useItem && using)
-    hero.useItem.id = hero.pack.find((inst) => unitKeys([inst]).some((unit) => using.has(unit))) ?? hero.useItem.id;
+// the pack's order and Sort live with its cells (loot/pack-cells.ts); re-exported for the old callers
+export { sortPack, worth };
+/** a pickup no longer reshuffles the pack (Duckov keeps positions until an explicit Sort, INVENTORY_WEAPONS_PARITY B
+ *  fix 12). The test bot still presses Sort after each pickup, as the pack used to sort itself, so its gates stay
+ *  comparable */
+const botSorts = (hero: Player) => {
+  if (G.bot) sortPack(hero);
 };
 // ---------------------------------------------------------------- search sessions (one per lootable, kept all raid)
 /** the lootable's search, created on first open: a container rolls its pool once, a crate its tier table, a body is
@@ -360,14 +359,14 @@ export function giveItem(hero: Player, item: string, n?: number): boolean {
   if (isEquip(item)) {
     const result = collectEquipment(hero, item);
     if (result !== "full") {
-      sortPack(hero);
+      botSorts(hero);
       sfx("pick");
       hud.pack();
       return true;
     }
   }
   insertStack(hero.pack, item, hero.packSlots);
-  sortPack(hero);
+  botSorts(hero);
   sfx("pick");
   hud.pack();
   floatText(`${d.icon} ${d.name}`, hero.pp.clone().setY(2.4), RAR_COLOR[d.rarity], 20);
@@ -395,7 +394,7 @@ function collect(hero: Player, p: Pickup): boolean {
       hero.pack.push(p.item);
       const equipment = equipDef(p.item);
       if (equipment && !hero.gear[equipment.slot]) equipFromPack(hero, hero.pack.length - 1);
-      sortPack(hero);
+      botSorts(hero);
       hero.log.swaps++;
       sfx("pick");
       hud.pack();

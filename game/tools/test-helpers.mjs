@@ -199,3 +199,42 @@ export async function escUntilGone(p, sel = "#ui > .panel", max = 3) {
     await p.waitForTimeout(300);
   }
 }
+
+/** the mouse and polling helpers a page suite drives the game with (tools/uitest.mjs, tools/invtest.mjs): evaluate in
+ *  the page, a selector's centre, click, double-click, hover, drag (Ctrl held for a split) and poll until true */
+export function pageTools(p, { wait = 6000 } = {}) {
+  const G = (fn, arg) => p.evaluate(fn, arg);
+  const center = async (sel) => {
+    const box = await p.locator(sel).first().boundingBox();
+    if (!box) throw new Error("not on screen: " + sel);
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+  const at = (how) => async (sel, o) => {
+    const c = await center(sel);
+    await p.mouse[how](c.x, c.y, o);
+  };
+  const hover = async (sel) => {
+    const c = await center(sel);
+    await p.mouse.move(c.x, c.y, { steps: 4 });
+  };
+  const drag = async (from, to, ctrl = false) => {
+    const a = await center(from),
+      z = await center(to);
+    if (ctrl) await p.keyboard.down("Control");
+    await p.mouse.move(a.x, a.y);
+    await p.mouse.down();
+    await p.mouse.move(a.x + 12, a.y + 8, { steps: 3 });
+    await p.mouse.move(z.x, z.y, { steps: 12 });
+    await p.mouse.up();
+    if (ctrl) await p.keyboard.up("Control");
+  };
+  const until = async (fn, arg, ms = wait) => {
+    const t = Date.now();
+    while (Date.now() - t < ms) {
+      if (await G(fn, arg)) return true;
+      await p.waitForTimeout(50);
+    }
+    return false;
+  };
+  return { G, center, click: at("click"), dbl: at("dblclick"), hover, drag, until };
+}

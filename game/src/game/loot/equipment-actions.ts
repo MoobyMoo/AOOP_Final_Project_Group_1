@@ -118,7 +118,12 @@ export function updateEquipment(hero: Player, dt: number) {
   if (action.source === "pack") hero.pack.splice(index, 1);
   if (old) {
     if (equipDef(old)?.bound) returnBound(old);
-    else hero.pack.push(old);
+    else {
+      hero.pack.push(old);
+      // the piece taken off takes the cell of the one put on (Duckov swaps them in place)
+      const cell = hero.cells.indexOf(action.inst);
+      if (cell >= 0 && action.source === "pack") hero.cells[cell] = old;
+    }
   }
   hero.gear = { ...hero.gear, [action.slot]: action.source === "pack" ? action.inst : null };
   hero.equipping = null;
