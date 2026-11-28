@@ -105,9 +105,10 @@ for (const [id, { states: got }] of Object.entries(facts)) {
       if (f.pitch < 10) say(`carried with the muzzle at pitch ${f.pitch.toFixed(0)}`);
       if (long && f.offHand > OFF_HAND) say(`off hand ${f.offHand.toFixed(2)} u off the carried gun`);
     }
-    // a round fired out of a carry starts where it would from the aimed gun
+    // a round fired out of a carry starts where it would from the aimed gun (not asked of a dash: it throws the
+    // whole body forward, and a round's start has always gone with the body)
     const rest = got[/sprint$|sprint_start/.test(name) ? "run" : "idle"]?.toward;
-    if (name in BUSY_STATES && rest?.origin && far(f.origin, rest.origin) > ORIGIN)
+    if (name in BUSY_STATES && !/dash/.test(name) && rest?.origin && far(f.origin, rest.origin) > ORIGIN)
       say(`a shot would start ${far(f.origin, rest.origin).toFixed(2)} u from the aimed muzzle`);
   }
 }

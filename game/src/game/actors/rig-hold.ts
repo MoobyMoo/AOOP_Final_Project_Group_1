@@ -31,7 +31,7 @@ export const LONG_HOLD = {
   offElbowOut: 0.8,
   cradle: 0.035,
   foreMin: 0.25,
-  stretch: 1.15,
+  stretch: 1.2,
 };
 /** PISTOL HOLD: the "aim" clip brings a pistol up beside the cheek, and a monkey's head is wide enough that the gun's
  *  rear sat inside it (tools/gunclip.mjs). Both hands move together from where the clip puts them, by this much in
@@ -196,6 +196,7 @@ export class GunHold {
         .addScaledVector(IKV.a.set(Math.sin(aimYaw), 0, Math.cos(aimYaw)), P.fwd * ws)
         .addScaledVector(UP, -P.drop * ws)
         .addScaledVector(Rt, P.out * ws);
+    if (this.offAim > 0) this.withinReach(this.arms[1].getWorldPosition(IKV.u));
     for (const side of [1, 0]) {
       const target = this.tips[side].getWorldPosition(IKV.g).add(move),
         pole = IKV.p.copy(Rt).multiplyScalar(side ? LONG_HOLD.elbowOut : -LONG_HOLD.elbowOut);
@@ -219,12 +220,25 @@ export class GunHold {
     const ws = this.body.getWorldScale(IKV.s).x,
       gs = H.scale * ws;
     // ready: the butt behind the right shoulder; the grip ahead of it by the stock's reach, below it by the bore height
-    const grip = this.arms[1]
-      .getWorldPosition(IKV.g)
-      .addScaledVector(F, L.butt * ws + H.reach * gs)
-      .addScaledVector(UP, -(L.drop * ws + H.bore * gs))
-      .addScaledVector(Rt, -L.inward * ws);
-    this.readyGrip.copy(grip);
+    const sh = this.arms[1].getWorldPosition(IKV.v),
+      grip = IKV.g
+        .copy(sh)
+        .addScaledVector(F, L.butt * ws + H.reach * gs)
+        .addScaledVector(UP, -(L.drop * ws + H.bore * gs))
+        .addScaledVector(Rt, -L.inward * ws);
+    // the same grip from where the shoulder is when the chest is fully bladed, which a carry undoes
+    const pivot = this.chest.getWorldPosition(IKV.a);
+    this.readyGrip
+      .copy(grip)
+      .sub(sh)
+      .add(
+        IKV.u
+          .copy(sh)
+          .sub(pivot)
+          .applyAxisAngle(UP, -L.blade * w * ck)
+          .add(pivot),
+      );
+    this.withinReach(IKV.u);
     if (ck > 0) {
       const dk = this.dashK,
         a = C.at,
@@ -271,6 +285,16 @@ export class GunHold {
       w * (1 - this.dashK), // through a dash the off arm is the dash clip's
       L.stretch,
     );
+  }
+  /** pull `readyGrip` in to what the gun arm reaches from `shoulder`, as the IK would: the aimed grip is where the
+   *  hand gets to, not where it is sent */
+  private withinReach(shoulder: THREE.Vector3) {
+    const elbow = this.arms[3].getWorldPosition(IKV.E),
+      reach =
+        this.arms[1].getWorldPosition(IKV.A).distanceTo(elbow) + elbow.distanceTo(this.tips[1].getWorldPosition(IKV.T)),
+      to = IKV.tt.copy(this.readyGrip).sub(shoulder),
+      far = to.length();
+    if (far > reach) this.readyGrip.copy(shoulder).addScaledVector(to, reach / far);
   }
   /** the off hand's place: `along` is the support point from the grip (world). Pulled back toward the grip, no
    *  further than LONG_HOLD.foreMin of the way, until the left arm reaches it, so the hand is on the gun and not in
