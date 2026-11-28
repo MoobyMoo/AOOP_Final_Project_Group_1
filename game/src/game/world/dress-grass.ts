@@ -55,7 +55,11 @@ export function buildGrass(
     const key = `${Math.floor(x / CH)},${Math.floor(z / CH)}`;
     (per.get(key) ?? per.set(key, []).get(key)!).push([x, z, size * (0.6 + edgeK * 0.4)]);
   }
-  const mat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), { rim: 0.25, grass: true });
+  const side = GRASS_LOOK.fine ? THREE.DoubleSide : THREE.FrontSide;
+  const mat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side }), {
+    rim: 0.25,
+    grass: true,
+  });
   const m = new THREE.Matrix4(),
     c = new THREE.Color();
   let total = 0;

@@ -224,8 +224,10 @@ export function grassTuft(variant = 0): THREE.BufferGeometry {
   return bothWindings(g, n);
 }
 
-/** the look v2 tuft (?gtuft=1; POLISH_FINDINGS 8: Duckov's grass has no texture and reads as a low carpet): 18 thin
- *  blades in a 0.5 u clump, each a tapered strip of three triangles that leans outward, 0.22 to 0.5 u tall. White
+/** the look v2 tuft (?gtuft=0 brings the kit's back; POLISH_FINDINGS 8: Duckov's grass has no texture and reads as a
+ *  low carpet): 18 thin
+ *  blades in a 0.5 u clump, each a tapered strip of three triangles that leans outward, 0.22 to 0.5 u tall. One
+ *  winding: its material draws both sides (world/dress-grass.ts), half the triangles of an indexed pair. White
  *  vertex colours: the shader grades root to tip (render/shading.ts GRASS_LOOK) */
 export function grassTuftFine(): THREE.BufferGeometry {
   const BLADES = 18;
@@ -254,7 +256,7 @@ export function grassTuftFine(): THREE.BufferGeometry {
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute("normal", new THREE.Float32BufferAttribute(Array.from({ length: n }, () => [0, 1, 0]).flat(), 3));
   g.setAttribute("color", new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(1), 3));
-  return bothWindings(g, n);
+  return g;
 }
 
 // ---- waterfall: cliff (kit materials + hero cutout) with an animated water sheet and foam. No textures: the streaks

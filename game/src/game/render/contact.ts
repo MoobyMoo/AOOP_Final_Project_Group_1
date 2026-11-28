@@ -1,12 +1,10 @@
 // The soft contact shade under characters, animals and ground loot (FINDINGS must-have "Ground Contact Shadows").
-// Look v2: ?blob= scales its firmness; with the flag set, animals get one too (they had none).
+// Look v2: 1.6x the L1 firmness (?blob= overrides), and animals have one too.
 import * as THREE from "three";
 
 const QS = new URLSearchParams(location.search);
 /** firmness of every contact shade (1 = as authored) */
-export const CONTACT_K = Number(QS.get("blob") ?? 1);
-/** look v2 extras that the flag turns on: a shade under animals */
-export const CONTACT_EXTRAS = QS.has("blob");
+export const CONTACT_K = Number(QS.get("blob") ?? 1.6);
 
 let blobT: THREE.Texture | null = null;
 function blobTex() {

@@ -22,10 +22,11 @@ function lowChunkMeshes(chunk: THREE.Object3D, out: THREE.Mesh[]) {
 }
 
 const grassMeshes: THREE.InstancedMesh[] = [];
-/** look v2 (?gfall=near,far in u; the dense thin grass costs most where the whole view is turf): chunks draw every
+/** look v2 (?gfall=near,far in u, 6 to 18 by default; the dense thin grass costs most where the whole view is
+ *  turf): chunks draw every
  *  tuft within `near` of the view's focus and thin to FALLOFF_MIN of them at `far`. The tufts are in random order, so
  *  a shorter count thins evenly. Called per frame by core/raid-render.ts; no allocation */
-const FALLOFF = (new URLSearchParams(location.search).get("gfall") ?? "").split(",").map(Number);
+const FALLOFF = (new URLSearchParams(location.search).get("gfall") ?? "6,18").split(",").map(Number);
 const FALLOFF_MIN = 0.35;
 export const GRASS_FALLOFF_ON = FALLOFF.length === 2;
 export function grassFalloff(x: number, z: number) {

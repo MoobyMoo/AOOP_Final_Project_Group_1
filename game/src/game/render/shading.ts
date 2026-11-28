@@ -38,7 +38,9 @@ const CLOUD_LO = Number(QS.get("cloudlo") ?? 0.46);
  *  sea), "pop" is what must read first (characters, fauna, loot, guns, loot containers). The ground has its own pair
  *  (world/terrain-shader.ts GROUND_LOOK). x = saturation, y = value, z = self-fill: a share of the albedo added as
  *  light, so a character's camera side (the sun sits behind the scene) holds its colour while the world's shade goes
- *  deep; w = a scale on the rim light. ?wsat ?wval ?psat ?pval ?pfill ?prim override them. */
+ *  deep; w = a scale on the rim light. ?wsat ?wval ?psat ?pval ?pfill ?prim override them.
+ *  The approved values (research/look/look_v2/NOTES.md "The hybrid"): scenery 0.62 saturation and 0.82 value; pop 1.2
+ *  saturation, 1.15 value, 0.22 self-fill, rim x1.8. */
 const colorOf = (key: string, fallback: string) => new THREE.Color("#" + (QS.get(key) ?? fallback));
 const gradeOf = (k: string, sat: number, val: number, fill: number, rim: number) =>
   new THREE.Vector4(
@@ -48,34 +50,34 @@ const gradeOf = (k: string, sat: number, val: number, fill: number, rim: number)
     Number(QS.get(k + "rim") ?? rim),
   );
 const GRADE = {
-  world: { value: gradeOf("w", 1, 1, 0, 1) },
-  pop: { value: gradeOf("p", 1, 1, 0, 1) },
+  world: { value: gradeOf("w", 0.62, 0.82, 0, 1) },
+  pop: { value: gradeOf("p", 1.2, 1.15, 0.22, 1.8) },
 };
 /** the pop class's edge light (POLISH_FINDINGS 8: Duckov's characters carry an edge-light shader, power near 3): a
  *  glow on every silhouette edge, whatever the sun's side, so the hero, enemies, fauna and loot part from a dark
- *  ground by light. 0 = off: ?pedge= strength, ?pedgec= colour */
-const EDGE = { k: { value: Number(QS.get("pedge") ?? 0) }, color: { value: colorOf("pedgec", "ffe9c2") } };
+ *  ground by light. ?pedge= strength (0 = off), ?pedgec= colour */
+const EDGE = { k: { value: Number(QS.get("pedge") ?? 0.9) }, color: { value: colorOf("pedgec", "ffd09a") } };
 /** Look v2 grass (Moo, 2026-11-28: "how duckov does grass ... still seems a lot better"; POLISH_FINDINGS 8: Duckov's
  *  TerrainGrass shader has a root colour and two upper colours, a wind highlight and character influence). Each blade
  *  grades from `root` at the ground to `tip`; `tipB` replaces the tip colour in drifting patches; `gust` is how much a
  *  passing gust lightens the tips; `wind` scales the sway; enemies and ground loot push the blades as the hero
  *  does (xyz, and the reach in w)
- *  (core/raid-render.ts fills `pushers`). Neutral by default: ?groot ?gtip ?gtipb (hex) ?ggust ?gwind ?gpush=1
- *  ?gtuft=1 ?gdense=. */
+ *  (core/raid-render.ts fills `pushers`). Overrides: ?groot ?gtip ?gtipb (hex) ?ggust ?gwind ?gpush=0 ?gtuft=0
+ *  ?gdense=. */
 export const GRASS_LOOK = {
-  root: { value: colorOf("groot", "ffffff") },
+  root: { value: colorOf("groot", "5c7848") },
   tip: { value: colorOf("gtip", "ffffff") },
-  tipB: { value: colorOf("gtipb", QS.get("gtip") ?? "ffffff") },
-  gust: { value: Number(QS.get("ggust") ?? 0) },
-  wind: { value: Number(QS.get("gwind") ?? 1) },
+  tipB: { value: colorOf("gtipb", "d6ffae") },
+  gust: { value: Number(QS.get("ggust") ?? 0.35) },
+  wind: { value: Number(QS.get("gwind") ?? 1.6) },
   pushers: { value: Array.from({ length: 10 }, () => new THREE.Vector4(1e6, 0, 1e6, 1)) },
-  pushOn: QS.get("gpush") === "1",
+  pushOn: QS.get("gpush") !== "0",
   /** how far the blades lie down round the hero and each pusher (0 = they only lean): ?gpart= */
-  part: { value: Number(QS.get("gpart") ?? 0) },
+  part: { value: Number(QS.get("gpart") ?? 1) },
   /** the thin-bladed tuft (world/kit_nature.ts grassTuftFine) instead of the kit's, and how many times the tufts:
-   *  ?gtuft=1 ?gdense= */
-  fine: QS.get("gtuft") === "1",
-  dense: Number(QS.get("gdense") ?? 1),
+   *  ?gtuft=0 ?gdense= */
+  fine: QS.get("gtuft") !== "0",
+  dense: Number(QS.get("gdense") ?? 2),
 };
 type GradeClass = keyof typeof GRADE | "none";
 export const U = {
@@ -168,6 +170,13 @@ export function patch<T extends THREE.Material>(mat: T, o: PatchOpts = {}): T {
       )
       .replace("#include <color_fragment>", grade === "none" ? "#include <color_fragment>" : GRADE_GLSL)
       .replace("#include <color_fragment>", o.grass ? GRASS_GLSL : "#include <color_fragment>")
+      // a blade's back face keeps its up-facing normal (the thin tuft draws both sides of one winding)
+      .replace(
+        "#include <normal_fragment_begin>",
+        o.grass
+          ? "#include <normal_fragment_begin>\n  normal = normalize(vNormal);"
+          : "#include <normal_fragment_begin>",
+      )
       .replace(
         "#include <opaque_fragment>",
         `
@@ -176,7 +185,8 @@ export function patch<T extends THREE.Material>(mat: T, o: PatchOpts = {}): T {
     outgoingLight = (reflectedLight.directDiffuse + reflectedLight.directSpecular) * ck + reflectedLight.indirectDiffuse + reflectedLight.indirectSpecular + totalEmissiveRadiance;
     vec3 vdir = normalize(vViewPosition);
     float rimF = pow(1.0 - clamp(dot(normal, vdir), 0.0, 1.0), 3.0) * clamp(dot(normal, uRimDir) * 0.8 + 0.2, 0.0, 1.0);
-    outgoingLight += uRimColor * rimF * uRim * ck${grade === "none" ? "" : " * uGrade.w"};
+    ${grade === "none" ? "" : "rimF *= uGrade.w;"}
+    outgoingLight += uRimColor * rimF * uRim * ck;
     ${grade === "none" ? "" : "outgoingLight += diffuseColor.rgb * uGrade.z;"}
     ${grade === "pop" ? "outgoingLight += uEdgeColor * pow(1.0 - clamp(dot(normal, vdir), 0.0, 1.0), 3.0) * uEdge;" : ""}
     ${

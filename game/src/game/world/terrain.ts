@@ -43,7 +43,7 @@ const G2 = {
  *  the road's read here, not in the zone colours). Per-channel multiplier; ?road=r,g,b overrides. */
 const ROAD_LOOK = {
   tint: new THREE.Color(
-    ...((new URLSearchParams(location.search).get("road") ?? "1,1,1").split(",").map(Number) as [
+    ...((new URLSearchParams(location.search).get("road") ?? "1.2,1.12,0.98").split(",").map(Number) as [
       number,
       number,
       number,

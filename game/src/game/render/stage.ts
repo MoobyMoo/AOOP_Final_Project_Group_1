@@ -1,7 +1,12 @@
-// Renderer, bright-style post, telephoto follow camera, shadow box that follows the focus.
+// Renderer, post, telephoto follow camera, shadow box that follows the focus.
 // Settings come from the L1 look target (research/look FINDINGS; council R3): the camera's numbers live in
 // render/camera-data.ts GAME_CAMERA (45 deg pitch since Moo's 2026-11-28 playtest, -30 deg yaw, FOV 24, distance 40),
-// warm low sun, cool hemisphere fill, PCF soft shadows, bloom + SMAA only (bright style: no tone-map pass, no AO pass).
+// warm low sun, cool hemisphere fill, PCF soft shadows, bloom + SMAA and the Neutral highlight roll-off.
+// Look v2 (Moo, 2026-11-28: "maybe our game is too vibrant ... duckov has better textures better lighting"; this
+// reverses L1's "bright style"): muted scenery and ground, deeper cool shade (FILL 0.9 -> 0.62, BOUNCE 0.75 -> 0.45),
+// colour and an edge light kept for characters, animals and loot (render/shading.ts GRADE and EDGE; the ground's values
+// are world/terrain-shader.ts GROUND_LOOK). Sheets and measurements: research/look/look_v2/NOTES.md. Screen-space AO
+// (render/ao.ts) stays off: +53% GPU time on High against a 10% budget; ?ao=1 to look at it.
 // The graphics presets (render/graphics.ts) set the pixel ratio, shadow map, shadow box and post pass; ?gfx, ?shm,
 // ?dpr, ?post and ?fixdpr still override them for captures and tests.
 import * as THREE from "three";
@@ -34,11 +39,12 @@ const DPR_OVERRIDE = QS.has("dpr") ? Number(QS.get("dpr")) : null;
  *  Ground tune (after track C): the canopy cookie that track C replaced with clouds had been taking about a quarter off
  *  the direct sun on average, so without it the open ground read milky (Palm Edge p50 106 -> 137). Sun 6.3 -> 5.2 and
  *  the bounce 1.1 -> 0.75 put the light back near master's average and give actors and props a firmer shaded side;
- *  world/terrain.ts GROUND_LOOK does the rest on the ground itself. */
-export const SUN = 5.2;
-export const BOUNCE = 0.75;
+ *  world/terrain.ts GROUND_LOOK does the rest on the ground itself.
+ *  Look v2: sun 5.2 -> 5.0 and the bounce 0.75 -> 0.45, with the sky fill below, for deeper shade. */
+export const SUN = 5.0;
+export const BOUNCE = 0.45;
 /** the sky fill (?fill= overrides); the vault and the intro restore the raid to it */
-export const FILL = 0.9;
+export const FILL = 0.62;
 /** the fixed shadow box's half width (u); its half height is sized for the sun's elevation (constructor) */
 const BOX_HALF = 24;
 const SUN_BACK = 45;
@@ -178,11 +184,11 @@ export class Stage {
     const s = this.scene;
     s.background = new THREE.Color(haze);
     s.fog = new THREE.Fog(haze, 52, 110);
-    this.sun = new THREE.DirectionalLight("#" + (QS.get("suncol") ?? "ffe0b0"), Number(QS.get("sun") ?? SUN));
+    this.sun = new THREE.DirectionalLight("#" + (QS.get("suncol") ?? "ffe6c6"), Number(QS.get("sun") ?? SUN));
     const el = Number(QS.get("sunel") ?? 42);
     this.sunDir = new THREE.Vector3().setFromSphericalCoords(1, deg(90 - el), deg(Number(QS.get("sunaz") ?? 160)));
     this.setupSunShadow(el);
-    const sky = "#" + (QS.get("sky") ?? "a9c4ff");
+    const sky = "#" + (QS.get("sky") ?? "9fb8ff");
     const gnd = "#" + (QS.get("gnd") ?? "4a3e2e");
     this.hemi = new THREE.HemisphereLight(sky, gnd, Number(QS.get("fill") ?? FILL));
     // warm bounce from the camera side: the sun sits behind the scene (long shadows toward the camera), so every

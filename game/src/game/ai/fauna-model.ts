@@ -7,7 +7,7 @@ import { FAUNA, Model, PlayOpts } from "./fauna-hostile";
 import { clone as skClone } from "three/addons/utils/SkeletonUtils.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { mat, patch } from "../render/shading";
-import { CONTACT_EXTRAS, contactBlob } from "../render/contact";
+import { contactBlob } from "../render/contact";
 import { type FaunaId } from "../world/map/wildlife";
 
 // ---------------------------------------------------------------- models: Fable's GLB if present, else stand-ins
@@ -78,7 +78,7 @@ export function fromGlb(id: FaunaId): Model | null {
   body.position.set(0, 0, 0);
   body.rotation.set(0, 0, 0);
   root.add(body);
-  if (CONTACT_EXTRAS) root.add(contactBlob(FAUNA_SHADE[id]));
+  root.add(contactBlob(FAUNA_SHADE[id]));
   // culled like any mesh (a bind-pose sphere grown for the clips' reach), and only the bigger animals cast a shadow:
   // a crab's or a frog's is a speck the shadow pass would still pay for
   body.traverse((o) => {

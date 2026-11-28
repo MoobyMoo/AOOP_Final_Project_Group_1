@@ -13,25 +13,29 @@ const GQ = new URLSearchParams(location.search);
 // lower sun); and the turf leans a touch greener (less red and blue) so deeper grass stays a sunlit green, not olive.
 const tintOf = (key: string, fallback: string) =>
   new THREE.Vector3(...((GQ.get(key) ?? fallback).split(",").map(Number) as [number, number, number]));
+// Look v2 (Moo, 2026-11-28: "maybe our game is too vibrant"; research/look/look_v2/NOTES.md): a value per ground type.
+// Turf goes dark and green (the hero and loot part from it by their edge light), beach sand stays bright and loses
+// its orange for a neutral beige, dirt keeps a mid value and drops to 0.6 saturation. Measured on seven areas: the
+// hero's per-pixel separation from the ground stays at 36 or more.
 export const GROUND_LOOK = {
-  sat: { value: Number(GQ.get("gsat") ?? 0.9) },
-  tsat: { value: Number(GQ.get("tsat") ?? 0.92) },
+  sat: { value: Number(GQ.get("gsat") ?? 0.6) },
+  tsat: { value: Number(GQ.get("tsat") ?? 0.78) },
   swirl: { value: Number(GQ.get("swirl") ?? 0.65) },
   /** linear value of bare ground, sand and turf (1 = the authored colours): ?gval= ?sval= ?tval= */
-  val: { value: Number(GQ.get("gval") ?? 0.82) },
-  sval: { value: Number(GQ.get("sval") ?? 1.08) },
-  tval: { value: Number(GQ.get("tval") ?? 0.8) },
+  val: { value: Number(GQ.get("gval") ?? 0.74) },
+  sval: { value: Number(GQ.get("sval") ?? 0.95) },
+  tval: { value: Number(GQ.get("tval") ?? 0.56) },
   /** per-channel tints on bare ground (dirt, roads, stone) and on sand: ?gtint=r,g,b ?stint=r,g,b */
-  gtint: { value: tintOf("gtint", "1,1,1") },
-  stint: { value: tintOf("stint", "1,1,1") },
+  gtint: { value: tintOf("gtint", "0.97,1,1.06") },
+  stint: { value: tintOf("stint", "0.95,1,1.1") },
   /** surface relief from the detail layers (look v2; POLISH_FINDINGS 7: each Duckov terrain layer binds a normal map):
    *  the slope of the detail height tilts the normal, so ripples, grit and cobble joints catch the sun. 0 = off:
    *  ?gbump= */
-  bump: { value: Number(GQ.get("gbump") ?? 0) },
+  bump: { value: Number(GQ.get("gbump") ?? 4) },
   /** a per-channel tint on the turf (and the tufts): ?ttint=r,g,b */
   ttint: {
     value: new THREE.Vector3(
-      ...((GQ.get("ttint") ?? "0.88,1,0.88").split(",").map(Number) as [number, number, number]),
+      ...((GQ.get("ttint") ?? "0.68,1,0.62").split(",").map(Number) as [number, number, number]),
     ),
   },
 };
