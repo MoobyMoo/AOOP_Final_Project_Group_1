@@ -171,6 +171,12 @@ async function selfTest() {
   await bundle.close();
   const botModule = await import(`data:text/javascript;base64,${Buffer.from(output[0].code).toString("base64")}`);
   const { createBot } = botModule;
+  const navBundle = await rolldown({ input: "src/game/core/bot-nav.ts" });
+  const navOutput = await navBundle.generate({ format: "esm" });
+  await navBundle.close();
+  const { recoveryPosition } = await import(
+    `data:text/javascript;base64,${Buffer.from(navOutput.output[0].code).toString("base64")}`
+  );
   const policyBundle = await rolldown({ input: "src/game/core/bot-policy.ts" });
   const policyOutput = await policyBundle.generate({ format: "esm" });
   await policyBundle.close();
@@ -1518,6 +1524,23 @@ async function selfTest() {
         const input = bot.tick(view, 1 / 60);
         assert.ok(input.move[1] > 0.9, "walk out through the open side before heading for the hatch");
         assert.ok(bot.events.some((event) => event.goal === "exit:hatch"));
+      },
+    ],
+    [
+      "seed 17 returns to clear terrain after the Foreman pushes the bot outside the outline",
+      () => {
+        const pushed = { x: -24.548057425, z: 42.0229375 };
+        const foreman = { x: -23.02020123, z: 41.49960162 };
+        const onLand = (x) => x >= -23.5;
+        const hasRoom = (x, z) => onLand(x) && Math.hypot(x - foreman.x, z - foreman.z) >= 1.6;
+        const restored = recoveryPosition(pushed, onLand, hasRoom);
+        assert.deepEqual(restored, { x: -23.5, z: 43.5 }, "skip nearer cells that overlap the Foreman");
+        assert.equal(recoveryPosition(restored, onLand, hasRoom), undefined, "stay put on walkable terrain");
+        assert.equal(
+          recoveryPosition(pushed, onLand, () => false),
+          undefined,
+          "stay local when no cell is safe",
+        );
       },
     ],
     [

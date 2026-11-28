@@ -145,6 +145,15 @@ function bridgeOrigins(player: Point, cells: number): Point[] {
     for (let z = -cells; z <= cells; z++) origins.push({ x: start.x + x, z: start.z + z });
   return origins.sort((left, right) => distance(player, left) - distance(player, right));
 }
+/** Recover only when physics has displaced the bot's centre outside walkable terrain. */
+export function recoveryPosition(
+  point: Point,
+  onLand: (x: number, z: number) => boolean,
+  hasRoom: (x: number, z: number) => boolean,
+): Point | undefined {
+  if (onLand(point.x, point.z)) return;
+  return bridgeOrigins(point, BOT_POLICY.navigation.bridgeCells).find(({ x, z }) => hasRoom(x, z));
+}
 function directRoute(b: BotState, v: BotObservation, target: Point, reach = 1.8): Point[] | null {
   if (distance(v.player, target) <= reach) return [];
   const endpoints: Point[] = [target];
