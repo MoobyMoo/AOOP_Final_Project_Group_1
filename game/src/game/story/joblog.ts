@@ -6,6 +6,8 @@
 //          raid), the reward, then the giver's pitch and all steps one click below (G14: the story goes with the job).
 //   Notes  left: notes read, Barney's ledger, hiding places, what Dial said; right: the picked entry's text.
 // Rows are buttons with data-pick; a pick redraws through joblogHooks.refresh (the raid page or the vault panel).
+import { movedLine } from "../home/storage-notice";
+import { defOf } from "../home/facilities-place";
 import type { SaveV1 } from "../contracts";
 import {
   QUESTS,
@@ -150,6 +152,11 @@ function noteEntries(save: SaveV1): NoteEntry[] {
     out.push({ id: `c:${id}`, group: "Hiding places", title: CACHE_LABEL[id], body: "On your map.", paper: false });
   }
   radioLines().forEach((l, i) => out.push({ id: `r:${i}`, group: "On the radio", title: l, body: l, paper: false }));
+  // builds a load put back in storage (home/storage-notice.ts), newest first
+  [...(save.base.moved ?? [])].reverse().forEach((m, i) => {
+    const name = defOf(m.def)?.name ?? m.def;
+    out.push({ id: `m:${i}`, group: "Moved to storage", title: name, body: movedLine(m), paper: false });
+  });
   return out;
 }
 export function notesLogHtml(save: SaveV1) {

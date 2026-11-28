@@ -32,6 +32,8 @@ const BROWSER_SUITES = [
   "plantcheck",
   "glitchcheck",
   "economytest",
+  "placecheck",
+  "launchcheck",
 ];
 const suiteArgs = { glitchcheck: ["--out", join(RUN, "glitch"), "--no-crops"] };
 

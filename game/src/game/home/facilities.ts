@@ -296,6 +296,18 @@ function sanitizeLevels(value: unknown, out: BaseLayout) {
     if (c) out.levels![id] = c;
   }
 }
+/** the saved list of builds moved to storage: known facilities only, the last MOVED_KEEP */
+const MOVED_KEEP = 20;
+function sanitizeMoved(v: unknown): NonNullable<BaseLayout["moved"]> {
+  if (!Array.isArray(v)) return [];
+  const out: NonNullable<BaseLayout["moved"]> = [];
+  for (const m of v) {
+    const o = record(m);
+    if (typeof o.def !== "string" || !defOf(o.def)) continue;
+    out.push({ def: o.def, why: typeof o.why === "string" ? o.why.slice(0, 120) : "", seen: o.seen === true });
+  }
+  return out.slice(-MOVED_KEEP);
+}
 const validPin = (v: unknown) => typeof v === "string" && !!defOf(v.startsWith("lv:") ? v.slice(3) : v);
 /** validate a saved layout. Anything unknown is dropped (an old Fence's window, Sal's desk or radio desk is an arrival
  *  now: legacyArrivals); anything that no longer fits (overlap, an alcove, out of bounds, over its cap) goes back into
@@ -309,6 +321,7 @@ export function sanitizeBase(value: unknown): BaseLayout {
   }
   sanitizeLevels(raw.levels, out);
   if (validPin(raw.pin)) out.pin = raw.pin as string;
+  const moved = sanitizeMoved(raw.moved);
   const uids = new Set<number>();
   let next = int(raw.next, 1, 1e9) ?? 1;
   for (const it of Array.isArray(raw.items) ? raw.items : []) {
@@ -321,10 +334,13 @@ export function sanitizeBase(value: unknown): BaseLayout {
     let uid = int(o.uid, 1, 1e9);
     if (uid === null || uids.has(uid)) uid = null;
     const placed = x !== null && z !== null && r !== null;
-    const room = placed && builtCount(out, def.id) < def.maxCount;
-    const fits = room && checkPlace(out, def, x, z, r).cells.every((c) => c.ok);
+    const room = placed && builtCount(out, def.id) < def.maxCount,
+      check = room ? checkPlace(out, def, x, z, r) : null,
+      fits = !!check && check.cells.every((c) => c.ok);
     if (!fits) {
       out.tokens[def.id] = (out.tokens[def.id] ?? 0) + 1;
+      // say so: a cell that became someone's spot (Moo, 2026-11-28 vault polish) or a build that no longer fits
+      if (placed) moved.push({ def: def.id, why: check?.reason ?? "", seen: false });
       continue;
     }
     if (uid === null) uid = Math.max(next, ...uids, 0) + 1;
@@ -333,5 +349,6 @@ export function sanitizeBase(value: unknown): BaseLayout {
     out.items.push({ uid, def: def.id, x: x!, z: z!, r: r as Item["r"] });
   }
   out.next = next;
+  if (moved.length) out.moved = moved.slice(-MOVED_KEEP); // absent when nothing ever moved: loads stay byte-stable
   return out;
 }

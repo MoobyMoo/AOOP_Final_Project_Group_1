@@ -265,17 +265,20 @@ function endCoopRaid() {
 }
 /** beside the host's spawn, on walkable ground */
 function guestSpawn() {
-  const me = localPlayer(),
-    facing = lastSpawn?.entry.facing ?? me.moveYaw;
+  const me = localPlayer();
+  return guestSpotNear(me.pp.x, me.pp.z, lastSpawn?.entry.facing ?? me.moveYaw);
+}
+/** the guest's spot beside a host standing at (x, z) (the placement check, dev/placement.ts, tests every entry's) */
+export function guestSpotNear(x: number, z: number, facing: number) {
   for (const [dx, dz] of [
     [1.6, 0],
     [-1.6, 0],
     [0, 1.6],
     [0, -1.6],
   ]) {
-    if (walkable(me.pp.x + dx, me.pp.z + dz)) return { x: me.pp.x + dx, z: me.pp.z + dz, facing };
+    if (walkable(x + dx, z + dz)) return { x: x + dx, z: z + dz, facing };
   }
-  return { x: me.pp.x, z: me.pp.z, facing };
+  return { x, z, facing };
 }
 
 const near: WireEnemy[] = [];

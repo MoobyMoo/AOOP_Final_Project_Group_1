@@ -46,15 +46,16 @@ export function createChecks() {
   };
 }
 
-/** start a fresh save with lookDone and intro finished, then navigate to url in the vault */
-export async function enterFreshVault(p, base, url = `${base}/game.html?dev&notutorial`) {
+/** start a fresh save with lookDone and intro finished (and any other quest state in `quests`, e.g. the tutorial on),
+ *  then navigate to url in the vault */
+export async function enterFreshVault(p, base, url = `${base}/game.html?dev&notutorial`, quests = {}) {
   await p.goto(`${base}/game.html?dev&fresh`);
   await p.waitForFunction(() => window.__G?.save, null, { timeout: 120000 });
-  await p.evaluate(() => {
+  await p.evaluate((quests) => {
     const s = window.__G.save;
-    s.quests.intro = true;
+    Object.assign(s.quests, { intro: true }, quests);
     localStorage.setItem("bv_g1", JSON.stringify({ ...s, lookDone: true }));
-  });
+  }, quests);
   await p.goto(url);
   await p.waitForFunction(() => window.__G?.scene === "bunker" && window.__g?.home, null, { timeout: 120000 });
 }
@@ -104,4 +105,11 @@ export async function aimAt(page, x, z, settle = 900) {
     await page.mouse.move(Math.max(4, Math.min(width - 4, sx)), Math.max(4, Math.min(height - 4, sy)));
     await page.waitForTimeout(settle / 2);
   }
+}
+/** the end of a browser suite: page errors are a failure, then the summary line and the exit code */
+export async function finishSuite(name, checks, errs, browser) {
+  checks.log(errs.length === 0, "no page errors", errs.slice(0, 3).join(" | "));
+  await browser.close();
+  console.log(checks.failed ? `${name}: ${checks.failed} failed` : `${name}: all passed`);
+  process.exit(checks.failed ? 1 : 0);
 }

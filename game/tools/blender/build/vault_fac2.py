@@ -15,48 +15,47 @@ def crate_c(g, at, s=0.6, h=None, rz=0.0, pal=WOOD, icon=False):
 
 # ---------------------------------------------------------------- the Fence's teller window (4 x 2)
 def fence(name, seed):
-    """a teller's booth: a mahogany counter with a green marble top, a brass grille, and behind it the Fence: a hat, a
-    shadow and two eyes. Scales (a banana against coins), the bell (its own node), a WE BUY board, a red runner."""
+    """a teller's booth: a mahogany counter with a green marble top, a brass grille across the middle of the top, and
+    room behind it for the Fence himself (story/vault.ts stands his rig there, 0.62 in from the front line of the back
+    wall). Scales (a banana against coins), the bell (its own node), a WE BUY board, a red runner.
+    Moo, 2026-11-28 ("they shouldnt be put into the walls"): the booth used to be a solid block with a painted Fence
+    (a hat, a shadow and two eyes) in it, and the grille 0.57 from the wall, so the real Fence stood inside the block
+    with the grille through his face. Now the booth is open floor and the grille stands GY from the centre line."""
+    GY = 0.0                                                                                            # the grille's line
     a = F(name, seed, 4, 2, glow=2.0, tall=True)
     g, b, em = a.mesh(), a.mesh("gloss"), a.mesh("emissive")
     g.box(3.7, 1.74, 0.02, (0, -0.05, 0), col=LEATHER, b=0.0, jit=0.02)                               # the runner
     g.paint_line([(-1.72, -0.74), (1.72, -0.74), (1.72, 0.74), (-1.72, 0.74)], 0.05, TOP(0, -0.05, 0.02), BRASS_D, closed=True, lift=0.004)
-    # the booth
-    g.box(3.8, 0.5, 1.0, (0, 0.7, 0.01), col=MAHOG[2], b=0.03, grad=(0.86, 1.04))
+    # the booth: two posts from the floor to the header; the header stays at the back so the play camera sees the
+    # Fence under it
     for sx in (-1, 1):
-        g.box(0.56, 0.5, 1.24, (sx * 1.62, 0.7, 1.0), col=MAHOG[0], b=0.03)
+        g.box(0.56, 0.5, 2.23, (sx * 1.62, 0.7, 0.01), col=MAHOG[0], b=0.03)
         g.box(0.36, 0.03, 0.9, (sx * 1.62, 0.445, 1.16), col=shade(MAHOG[0], 1.12), b=0.012)
     g.box(3.9, 0.56, 0.22, (0, 0.7, 2.22), col=MAHOG_D, b=0.04)
-    g.box(2.72, 0.3, 1.26, (0, 0.78, 0.98), col="#17120f", b=0.0, jit=0)                              # the dark behind the grille
-    # the Fence
-    g.box(1.0, 0.12, 0.46, (0.42, 0.57, 1.02), col="#2a2220", b=0.05, jit=0)
-    g.ball(0.36, (0.42, 0.57, 1.58), col="#2a2220", n=9, m=5, s=(1, 0.3, 1.0), jit=0)
-    g.lathe([(0.46, 0.0), (0.46, 0.03), (0.3, 0.05), (0.27, 0.22), (0.2, 0.26), (0.0, 0.26)], (0.42, 0.57, 1.8), col="#3a302c", n=10, s=(1, 0.32, 1), jit=0, smooth=50)
-    for sx in (-1, 1):
-        em.ball(0.05, (0.42 + sx * 0.13, 0.46, 1.62), col="#fff1a8", n=6, m=3, jit=0)
-    # the grille: brass bars, an arch to pass things through
+    # the grille: brass bars, an arch to pass things through, a rail at the top and at the counter
     for k in range(9):
         x = -1.2 + k * 0.3
         low = 1.62 if k in (1, 2) else 1.04
-        b.pole((x, 0.44, low), (x, 0.44, 2.22), 0.026, BRASS, n=5, b=0)
-    b.tube([(-0.75 + cos(radians(t)) * 0.3, 0.44, 1.36 + sin(radians(t)) * 0.3) for t in (180, 150, 120, 90, 60, 30, 0)], 0.03, BRASS_L, n=5, jit=0.02)
+        b.pole((x, GY, low), (x, GY, 2.22), 0.026, BRASS, n=5, b=0)
+    b.tube([(-0.75 + cos(radians(t)) * 0.3, GY, 1.36 + sin(radians(t)) * 0.3) for t in (180, 150, 120, 90, 60, 30, 0)], 0.03, BRASS_L, n=5, jit=0.02)
     for x in (-1.05, -0.45):
-        b.pole((x, 0.44, 1.04), (x, 0.44, 1.36), 0.03, BRASS_L, n=5, b=0)
-    b.box(2.76, 0.07, 0.07, (0, 0.44, 1.02), col=BRASS_D, b=0.015)
-    # WE BUY: a banana for a coin
+        b.pole((x, GY, 1.04), (x, GY, 1.36), 0.03, BRASS_L, n=5, b=0)
+    b.box(2.76, 0.07, 0.07, (0, GY, 1.02), col=BRASS_D, b=0.015)
+    b.box(2.76, 0.07, 0.07, (0, GY, 2.2), col=BRASS_D, b=0.015)
+    # WE BUY: a banana for a coin, on the header's face (behind and over the Fence's head, so it never hides his face)
     g.box(2.1, 0.035, 0.19, (0, 0.415, 2.235), col=CREAM, b=0.012, jit=0.02)
     M = FRONT(0, 0.396, 2.33)
     g.paint_text("WE BUY", 0.11, M @ T(-0.42, -0.055, 0), MAHOG_D, w=0.024)
     icon_banana(g, M @ T(0.32, -0.085, 0), 0.19, BANANA_D)
     icon_arrow(g, M @ T(0.56, 0, 0), 0.16, MAHOG_D)
     g.paint_poly(circle(0.065, 10, cx=0.8), M, GOLD_D, lift=0.004)
-    # the counter
-    g.box(3.7, 0.84, 0.98, (0, 0.0, 0.02), col=MAHOG[1], b=0.035, grad=(0.86, 1.04))
+    # the counter: its body stops short of the Fence's knees, the marble top overhangs it at the back
+    g.box(3.7, 0.6, 0.98, (0, -0.12, 0.02), col=MAHOG[1], b=0.035, grad=(0.86, 1.04))
     for k in range(4):
         g.box(0.74, 0.03, 0.6, (-1.32 + k * 0.88, -0.425, 0.2), col=shade(MAHOG[1], 1.12), b=0.02, jit=0.04)
-    g.box(3.82, 0.98, 0.07, (0, -0.02, 1.0), col=MARBLE_G, b=0.025)
+    g.box(3.82, 0.77, 0.07, (0, -0.125, 1.0), col=MARBLE_G, b=0.025)
     b.box(3.84, 0.03, 0.05, (0, -0.44, 0.955), col=BRASS_D, b=0.0)
-    b.lathe([(0.0, 0.0), (0.17, 0.01), (0.2, 0.03), (0.17, 0.04)], (-0.75, 0.22, 1.07), col=BRASS, n=10, cap1=False)     # pass tray
+    b.lathe([(0.0, 0.0), (0.17, 0.01), (0.2, 0.03), (0.17, 0.04)], (-0.75, GY, 1.07), col=BRASS, n=10, cap1=False)     # pass tray
     # scales: a banana against a stack of coins (the banana wins)
     sx0 = -1.42
     b.cyl(0.15, 0.05, (sx0, -0.1, 1.07), col=BRASS_D, n=8, b=0.012)

@@ -391,6 +391,9 @@ export type BaseLayout = {
   levels?: Record<string, number>;
   /** the one pinned plan ("bench" to build, "lv:bench" its next level): its missing materials get the wrench badge */
   pin?: string;
+  /** builds a load had to put back in storage (their cell is someone's now, or they no longer fit): the facility and
+   *  why. `seen` once the vault has told you (home/storage-notice.ts); kept for the Notes log either way */
+  moved?: { def: string; why: string; seen: boolean }[];
 };
 // core/save.ts exports: load(): SaveV1; save(s: SaveV1): void (called only at home); reset(): SaveV1; migrate(raw:
 // unknown): SaveV1

@@ -105,7 +105,9 @@ export const STARTERS: Starter[] = [
   },
 ];
 /** the alcoves the cast move into (PROGRESSION.md section 5): fixed spots on the back wall, reserved from the start.
- *  The Fence by Barney (both old exiles), Sal and Dial side by side east of the round door (cousins) */
+ *  The Fence by Barney (both old exiles), Sal and Dial side by side east of the round door (cousins). Each is two cells
+ *  deep: the counter in front, floor behind it for whoever serves there (story/vault.ts stands them 0.62 u in from the
+ *  wall line; tools/placecheck.mjs keeps them clear of it) */
 export type Alcove = {
   id: AlcoveId;
   npc: NpcId;
@@ -139,12 +141,23 @@ export const ALCOVES: Alcove[] = [
     x: 14,
     z: -12,
     w: 2,
-    d: 1,
+    d: 2,
     r: 0,
     station: "radio",
     label: "Dial, the Radio Operator",
   },
 ];
+/** where Uncle Barney stands, free of any station (story/vault.ts): by the pod's landing spot while he teaches you (he
+ *  met you at the bottom of the hatch), beside his armchair after. Build mode keeps both cells free (home/
+ *  facilities-place.ts), so nobody builds a palm onto him (Moo, 2026-11-28: characters "stand on places that make
+ *  sense") */
+export const CAST_SPOTS = {
+  teaching: { x: 2.1, z: -7.1, yaw: -0.7 },
+  home: { x: -14.1, z: -10.6, yaw: 0.55 },
+} as const;
+/** the cell in front of the Banana Express's door: the hero walks in across it when he launches (home/pod-send.ts), so
+ *  build mode keeps it free */
+export const POD_DOOR_CELL = { x: 0, z: -9 } as const;
 /** home crafting (SYSTEMS_PORT H03: immediate craft, inputs from the stash). out "ammo" adds n rounds. lv = the station
  *  level at which this recipe takes over; replaces = the recipe it improves */
 export type Recipe = {

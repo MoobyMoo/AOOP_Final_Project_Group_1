@@ -67,13 +67,13 @@
     },
     "fac_fence": {
       "pass": true,
-      "tris": 2021,
+      "tris": 1713,
       "errors": [],
       "warnings": [
         "fac_fence__gloss: duplicate verts=2 loose verts=0",
-        "hidden back-to-back faces: fac_fence__matte (44 pairs) - delete to save tris",
-        "hidden back-to-back faces: fac_fence__gloss<->fac_fence__matte (17 pairs) - delete to save tris",
-        "hidden back-to-back faces: bell<->fac_fence__matte (14 pairs) - delete to save tris",
+        "hidden back-to-back faces: fac_fence__matte (40 pairs) - delete to save tris",
+        "hidden back-to-back faces: bell<->fac_fence__matte (12 pairs) - delete to save tris",
+        "hidden back-to-back faces: fac_fence__gloss<->fac_fence__matte (8 pairs) - delete to save tris",
         "hidden back-to-back faces: fac_fence__emissive<->fac_fence__matte (2 pairs) - delete to save tris"
       ],
       "ground_z": 0.0

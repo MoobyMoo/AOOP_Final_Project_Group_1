@@ -1,7 +1,8 @@
-// The vault's way out (G1.5 row 33): the Banana Express, a big brass office mail tube that fires a monkey up to the
+// The vault's way out (G1.5 row 33): the Banana Express, a big brass office mail tube that sends a monkey up to the
 // island, and the departures board beside it. E at either opens the destination view; an entry opens a confirm step
-// with the fare; Launch pays once (core/deployment.ts), waits 0.5 s like Duckov's MapSelectionView, plays the pod
-// (step in, squash, whoosh up the pipe), then the loading curtain covers the raid build.
+// with the fare; Launch pays once (core/deployment.ts), waits 0.5 s like Duckov's MapSelectionView, plays the send
+// (home/pod-send.ts: in through the door, sealed, scanned, dissolved into motes drawn up the tube), then the loading
+// curtain covers the raid build.
 // The models are the vault kit's vault_pod and vault_board (home/vaultkit.ts); if the kit is missing, plain blockouts.
 import * as THREE from "three";
 import type { SaveV1 } from "../contracts";
@@ -33,6 +34,8 @@ export type Pod = {
 };
 export const POD_DOOR_OPEN = -1.9,
   POD_GAUGE_REST = 1.9;
+/** where the hero stands to be sent: the middle of the pod's pad (the pod is 3 x 3 cells at x -1, z -12), y its top */
+export const POD_PAD = { x: 0, z: -11, y: 0.4 };
 const lampMat = () => {
   const m = new THREE.MeshBasicMaterial({ color: new THREE.Color("#7dff8a").multiplyScalar(2.2), toneMapped: false });
   m.name = "lamp_emit";

@@ -24,6 +24,7 @@ export function keeperMark(dt: number) {
   }
   poseMark(
     markOf("keeper"),
+    storyRun.keeper!.rig.root,
     storyRun.keeper!.rig.sockets.head,
     storyRun.keeperWork || storyRun.keeperPrimary,
     storyRun.keeperPrimary,
