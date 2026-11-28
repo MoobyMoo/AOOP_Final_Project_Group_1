@@ -10,15 +10,21 @@ export type VaultPort = {
   act(a: string): void;
   /** open a station's panel (again) */
   open(s: Station): void;
+  /** do what the vault's Pack, Jobs or Build key does (the HUD's chips are buttons: a click is the key) */
+  key(id: VaultKey): void;
 };
+/** the vault's own keys that have a chip on its HUD */
+export type VaultKey = "pack" | "jobs" | "build";
 
 export const vault: VaultPort = {
   act: () => {},
   open: () => {},
+  key: () => {},
 };
 
 /** called once at boot by home/bunker.ts initBunkerKeys */
 export function bindVault(port: VaultPort) {
   vault.act = port.act;
   vault.open = port.open;
+  vault.key = port.key;
 }

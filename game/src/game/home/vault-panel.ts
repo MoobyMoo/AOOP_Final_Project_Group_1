@@ -15,7 +15,7 @@ import { menuClosed } from "../ui/menubar";
 import { mountDialogue } from "../story/typewriter";
 import { titleChipHtml, marketBoardHtml } from "./econ-ui";
 import { localPlayer } from "../core/players";
-import { vault } from "./vault-port";
+import { vault, type VaultKey } from "./vault-port";
 import { bunkerScene, objects, room, vel } from "./bunker-state";
 import { sync } from "./vault-room";
 import { cap } from "../ui/glyphs";
@@ -33,13 +33,21 @@ export function drawHud() {
   const right =
     `<div class="home-right"><div class="home-supplies"><div class="survival-hud">${survivalHtml()}</div>` +
     `<button class="v6-btn" data-supplies>Prepare supplies</button></div></div>`;
-  // no key list (phase 1's rule): walking and Use show on the prompt; Jobs and Build have no place to be found else
-  const hint =
-    `<div class="home-hint"><span>${cap("pack")}Pack</span><span>${cap("jobs")}Jobs</span>` +
-    `<span>${cap("build")}Build</span></div>`;
+  // no key list (phase 1's rule): walking and Use show on the prompt; Pack, Jobs and Build have no place to be found else.
+  // They are buttons, the word then its key like the Menu chip beside the money: a chip that names an action does it
+  // on a click too (research/ux/AFFORDANCE_AUDIT.md 5.6; they used to look like that chip and do nothing)
+  const chip = (id: VaultKey, name: string) =>
+    `<button type="button" data-vkey="${id}" tabindex="-1">${name}${cap(id)}</button>`;
+  const hint = `<div class="home-hint">${chip("pack", "Pack")}${chip("jobs", "Jobs")}${chip("build", "Build")}</div>`;
   ui.innerHTML =
     `<div class="ui-ref v6 home6">${top}<div class="hud-prompt" id="hp"></div>${marketBoardHtml()}${right}${hint}` +
     `</div>`;
+  for (const b of ui.querySelectorAll<HTMLButtonElement>("[data-vkey]")) {
+    b.onclick = () => {
+      b.blur(); // the chip never keeps the focus: Space and Enter stay the game's keys
+      vault.key(b.dataset.vkey as VaultKey);
+    };
+  }
   ui.querySelector("[data-supplies]")?.addEventListener("click", () => {
     showPanel(suppliesHtml(G.save, !!me.useItem), "supplies");
   });

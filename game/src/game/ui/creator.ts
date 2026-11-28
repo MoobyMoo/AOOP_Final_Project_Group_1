@@ -30,12 +30,15 @@ let goal = FRONT,
   lastX = 0,
   lastT = 0;
 let look: MonkeyLook, gear: Gear;
+/** the look he walked up to the mirror with: "Discard changes" puts it back */
+let before: MonkeyLook;
 const P = new URLSearchParams(location.search);
 
 export function openCreator(done: () => void, scene: THREE.Scene) {
   const me = localPlayer();
   onDone = done;
   look = structuredClone(G.save.look);
+  before = structuredClone(G.save.look);
   gear = { ...G.save.gear };
   buildRoom();
   G.scene = "creator";
@@ -123,7 +126,11 @@ function onClick(e: MouseEvent) {
   else if (d.rand) look = randomLook(cosmeticRandom);
   else if (d.reset) look = structuredClone(DEFAULT_LOOK);
   else if (d.go) return finish();
-  else if (d.view) return frontView();
+  else if (d.discard) {
+    look = structuredClone(before);
+    apply();
+    return finish();
+  } else if (d.view) return frontView();
   else if (d.copy) return copyCode();
   else if (d.paste) return void pasteCode();
   else if (d.k && d.v !== undefined) {

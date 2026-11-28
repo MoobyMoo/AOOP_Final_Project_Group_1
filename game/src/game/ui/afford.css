@@ -1,0 +1,169 @@
+/* The affordance standard (research/ux/AFFORDANCE_AUDIT.md section 5; Moo, 2026-11-28: "what to click where to click
+   what is clickable"). One place for what every control shares: the cursor, the hover, the pressed look, the disabled
+   look and the smallest size a hand can hit. Loaded last (styles.ts), so a screen's own stylesheet still decides its
+   colours and layout and these rules decide how it answers the pointer. Before this, 61 of 62 kinds of button had no
+   pressed look and 25 had no hover.
+   The pack and loot screen (.lv) is left out: its cells are picked up and dragged, and that screen has its own
+   owner. Sizes are 1920x1080 reference px, as in v6.css. */
+
+/* ---------------------------------------------------------------- the cursor: a hand if a click does something */
+:where(#ui, .v6, .mv3, .creator, .bld3) :is(button, summary):where(:not(:disabled, .lv *)) {
+  cursor: pointer;
+}
+:is(#ui, .v6, .mv3, .creator, .bld3) button:disabled {
+  cursor: default;
+}
+
+/* ---------------------------------------------------------------- hover: every live control lightens
+   :where() keeps this at zero specificity, so a control that already has a hover colour of its own keeps it and
+   gains the lift; one that had none gets the lift alone. */
+@media (hover: hover) {
+  :where(#ui, .v6, .mv3, .creator, .bld3) :is(button, summary):where(:not(:disabled, .lv *)):hover {
+    filter: brightness(1.14);
+  }
+  /* a list row that is not the chosen one (the vault's job log had no hover; the raid's did) */
+  :is(#ui, .v6) .jrow:not(.on):hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
+}
+
+/* ---------------------------------------------------------------- pressed: darker, pushed in
+   The button does not move: a control that shifts under the pointer can lose the click at its edge. The creator's
+   big confirm keeps its own press (ui/creator6.css). */
+:is(#ui, .v6, .mv3, .creator, .bld3) :is(button, summary):not(:disabled, .lv *, .go):active {
+  filter: brightness(0.82) !important;
+  box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.32) !important;
+  transition: none;
+}
+
+/* ---------------------------------------------------------------- disabled: plainly off
+   A disabled primary gives up its bright fill, so it cannot be mistaken for the thing to press. */
+:is(#ui, .v6, .creator, .bld3) .v6-btn.pri:disabled {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  box-shadow: none;
+}
+
+/* ---------------------------------------------------------------- one corner on buttons, 32 px to hit
+   Duckov's smallest text button, Sort, is about 106x32 at 1080p (research/duckov-footage/frames/INDEX.md). */
+.panel.v6 :is(.talk-side, .st6) button.act,
+.bpin {
+  border-radius: 10px;
+}
+.bpin {
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+.pause6 .kb,
+.pause6 .ctabs button {
+  height: 32px;
+}
+.pause6 .ctabs button {
+  line-height: 32px;
+}
+/* the map's marker tools scale with the window (--s); they stop shrinking at a size a pointer can hit */
+.mv3-mk-icons button {
+  width: max(32px, calc(46px * var(--s, 1)));
+  height: max(32px, calc(46px * var(--s, 1)));
+  border-radius: 8px;
+}
+.mv3-mk-cols button {
+  width: max(26px, calc(30px * var(--s, 1)));
+  height: max(26px, calc(30px * var(--s, 1)));
+}
+
+/* ---------------------------------------------------------------- one primary per screen
+   The Banana Express: the card is the choice and Launch, on the next step, is the primary. "Pick" inside the card
+   is a quiet tag, not a second bright button. */
+.dcard .dgo {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+/* the creator's confirm is the primary (pale yellow); the accent yellow means "chosen" (v6.css) */
+.creator .go {
+  background: var(--v6-acc-pale);
+  box-shadow:
+    0 6px 0 #b9a868,
+    0 0 18px rgba(255, 241, 184, 0.4);
+}
+.creator .go:hover {
+  background: #fff6cf;
+}
+.creator .go:active {
+  box-shadow:
+    0 3px 0 #b9a868,
+    0 0 18px rgba(255, 241, 184, 0.4);
+}
+/* leaving the mirror without keeping the changes, beside Done (Duckov pairs Confirm with Give Up) */
+.creator .cdiscard {
+  position: absolute;
+  right: 190px;
+  bottom: 52px;
+  height: 44px;
+  padding: 0 18px;
+  background: var(--v6-cap);
+  font-size: 17px;
+}
+
+/* ---------------------------------------------------------------- destructive: coral words, coral fill once armed */
+.pause6 .sfoot button[data-reset] {
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--v6-coral);
+  box-shadow: none;
+}
+.pause6 .sfoot button[data-reset].armed {
+  background: var(--v6-coral);
+  color: #1b1a14;
+}
+
+/* ---------------------------------------------------------------- hints are not buttons
+   A chip that does something is a capsule of its own (the vault's Jobs and Build, below). A legend only tells you a
+   key: its hints share one quiet strip, keycap first, with no capsule each, so they do not read as a row of buttons. */
+.bld3-keys {
+  gap: 4px;
+  padding: 0 8px;
+  border-radius: 10px;
+  background: var(--v6-cap);
+}
+.bld3-keys > span {
+  padding: 0 8px 0 4px;
+  background: none;
+  color: var(--v6-mute);
+  font-weight: 700;
+}
+.creator .c-stage .hint > span {
+  padding: 0;
+  background: none;
+  color: #fff;
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.9),
+    0 0 10px rgba(0, 0, 0, 0.6);
+}
+/* the vault's Jobs and Build chips are buttons: the word, then its key (Duckov's "Controls [O]") */
+.home6 .home-hint > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 7px 0 13px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--v6-cap);
+  color: #fff;
+  font: 800 16px/1 var(--v6-font);
+  pointer-events: auto;
+}
+
+#ui:has(> .panel, .lv, .bld3) .home6 .home-hint > button {
+  pointer-events: none;
+}
+
+/* ---------------------------------------------------------------- Sal's book: the stakes say what they are */
+.wg3-st .wg3-verb {
+  align-self: center;
+  margin-right: 4px;
+  font: 800 14px/1 var(--v6-font);
+  font-style: normal;
+  color: var(--v6-mute2);
+}

@@ -29,6 +29,9 @@ const st = {
   slot: null as Slot | null,
   conflict: null as (Conflict & { code: string }) | null,
   msg: "",
+  /** Reset was clicked once: the next click on it resets. A destructive button takes two steps
+   *  (research/ux/AFFORDANCE_AUDIT.md 5.1) */
+  armed: false,
 };
 let host: HTMLElement | null = null;
 
@@ -128,7 +131,7 @@ function html() {
   return (
     `<div class="ctabs" role="tablist" aria-label="Device">${tabs}</div><div class="cols">${cols}</div>` +
     `<div class="sfoot"><span class="msg" role="status" aria-live="polite">${st.msg || HINT[st.tab]}</span>` +
-    `<button type="button" data-reset>${reset}</button></div>`
+    `<button type="button" data-reset class="${st.armed ? "armed" : ""}">${st.armed ? "Sure? Reset" : reset}</button></div>`
   );
 }
 
@@ -144,6 +147,7 @@ function stopListening() {
 }
 /** a slot was picked: the next input goes to it */
 function listen(id: string, slot: Slot) {
+  st.armed = false;
   st.act = id;
   st.slot = slot;
   st.conflict = null;
@@ -246,6 +250,7 @@ function wire() {
       stopListening();
       st.conflict = null;
       st.msg = "";
+      st.armed = false;
       st.tab = b.dataset.ctab as Tab;
       render(`[data-ctab="${st.tab}"]`);
       sfx("ui");
@@ -262,6 +267,14 @@ function wire() {
   h.querySelector("[data-reset]")?.addEventListener("click", () => {
     stopListening();
     st.conflict = null;
+    if (!st.armed) {
+      st.armed = true;
+      st.msg = st.tab === "pad" ? "Click again to put every button back." : "Click again to put every key back.";
+      render("[data-reset]");
+      sfx("ui");
+      return;
+    }
+    st.armed = false;
     resetBinds(st.tab);
     st.msg = st.tab === "pad" ? "Every button is back to its default." : "Every key is back to its default.";
     render("[data-reset]");

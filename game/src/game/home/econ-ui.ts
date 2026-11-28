@@ -76,7 +76,7 @@ export function wagerRowsHtml() {
   )
     .map(
       (d) =>
-        `<div class="row"><b>${esc(d.text)}</b><small>Pays ${d.odds}×</small><span class="wg3-st">${STAKES.map((s) => `<button class="act${w?.id === d.id && w.stake === s ? " on" : ""}" data-econ="wager:${d.id}:${s}" ${sv.money < s || w?.state === "riding" ? "disabled" : ""}>🍌 ${s}</button>`).join("")}</span></div>`,
+        `<div class="row"><b>${esc(d.text)}</b><small>Pays ${d.odds}×</small><span class="wg3-st"><i class="wg3-verb">Bet</i>${STAKES.map((s) => `<button class="act${w?.id === d.id && w.stake === s ? " on" : ""}" data-econ="wager:${d.id}:${s}" aria-label="Bet ${s} bananas" ${sv.money < s || w?.state === "riding" ? "disabled" : ""}>🍌 ${s}</button>`).join("")}</span></div>`,
     )
     .join("")}</div>`;
 }

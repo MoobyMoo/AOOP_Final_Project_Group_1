@@ -20,10 +20,11 @@ import { stations } from "./bunker-state";
 import { atFac, facObj, refreshFixtures } from "./vault-room";
 import { closePanel, money } from "./vault-panel";
 import { PRICES } from "./station-shop";
+import { payLabel } from "../ui/paylabel";
 
 function repairRow() {
   const bill = Math.ceil(repairBill(G.save.gear, G.save.locker) * repairFactor(G.save));
-  return `<div class="row"><b>Patch up your gear</b><small>${bill ? "Repairs every worn and stored piece to full condition" : "All your gear is in top shape"}</small>${bill ? `<button class="act" data-a="repairAll" ${G.save.money < bill ? "disabled" : ""}>🍌 ${bill}</button>` : `<em class="act">Done</em>`}</div>`;
+  return `<div class="row"><b>Patch up your gear</b><small>${bill ? "Repairs every worn and stored piece to full condition" : "All your gear is in top shape"}</small>${bill ? `<button class="act" data-a="repairAll" ${G.save.money < bill ? "disabled" : ""}>${payLabel("Repair", bill)}</button>` : `<em class="act">Done</em>`}</div>`;
 }
 /** one upgrade row at the workbench: what it does and its price, or Done */
 function upgradeRow(k: "mag" | "pack" | "heart", name: string, desc: string) {
@@ -31,7 +32,7 @@ function upgradeRow(k: "mag" | "pack" | "heart", name: string, desc: string) {
   const pay =
     c === undefined
       ? `<em class="act">Done</em>`
-      : `<button class="act" data-a="up:${k}" ${G.save.money < c ? "disabled" : ""}>🍌 ${c}</button>`;
+      : `<button class="act" data-a="up:${k}" ${G.save.money < c ? "disabled" : ""}>${payLabel("Buy", c)}</button>`;
   return `<div class="row"><b>${name}</b><small>${desc}</small>${pay}</div>`;
 }
 const hasExtMag = () =>

@@ -17,6 +17,7 @@ import {
 } from "./facilities";
 import { keptBack, marketBoardHtml } from "./econ-ui";
 import { matsHtml } from "./econ-line";
+import { payLabel } from "../ui/paylabel";
 
 /** a station's next paid level: what it does and its bill (bananas and materials, have/need), paid at once, no timer.
  *  Pin it to badge its missing materials in raids */
@@ -29,7 +30,7 @@ export function levelRowHtml(sv: SaveV1, id: FacilityId) {
     why = can.ok ? "" : `. ${can.reason}`;
   const pinText = pinned ? "Pinned 🔧" : "Pin";
   const pin = `<button class="act ghost" data-a="pin:${key}" aria-pressed="${pinned}">${pinText}</button>`;
-  const pay = `<button class="act" data-a="facup:${id}" ${can.ok ? "" : "disabled"}>🍌 ${next.cost}</button>`;
+  const pay = `<button class="act" data-a="facup:${id}" ${can.ok ? "" : "disabled"}>${payLabel("Upgrade", next.cost)}</button>`;
   const what = `<small>${next.does}${why}${matsHtml(next.mats)}</small>`;
   const acts = `<span class="lvact">${pin}${pay}</span>`;
   return `<div class="row lvl3"><b>Level ${levelOf(sv, id) + 1}</b>${what}${acts}</div>`;

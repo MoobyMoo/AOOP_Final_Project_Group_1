@@ -325,10 +325,13 @@ export function creatorHtml(L: MonkeyLook, tab: Tab, first: boolean) {
             ? suitTab(L)
             : shareTab(L);
   const go = first ? "Let's get to business" : "Done";
+  // from the mirror there is a look to go back to: leaving without the changes sits beside Done (Duckov pairs its
+  // Confirm with a Give Up; research/duckov-footage/frames/INDEX.md, character-creator)
+  const discard = first ? "" : `<button class="v6-btn cdiscard" data-discard="1">Discard changes</button>`;
   return (
     `<div class="ui-ref v6"><div class="v6-panel cats">${list}<div class="cfoot">` +
     `<button class="v6-btn reset" data-reset="1">Reset</button></div></div>` +
     `<div class="v6-panel cbody"><div class="cscroll">${body}</div></div>` +
-    `<button class="go" data-go="1">${go}</button></div>`
+    `${discard}<button class="go" data-go="1">${go}</button></div>`
   );
 }

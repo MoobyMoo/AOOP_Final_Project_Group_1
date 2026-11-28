@@ -30,3 +30,5 @@ import "@fontsource/nunito/700.css";
 import "@fontsource/nunito/800.css";
 import "./ui/pause.css";
 import "./story/story.css";
+// last: how every control answers the pointer (research/ux/AFFORDANCE_AUDIT.md section 5)
+import "./ui/afford.css";

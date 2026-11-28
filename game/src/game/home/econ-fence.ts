@@ -15,6 +15,7 @@ import { canOpen, isLockbox, lockboxOf, oddsRows, openLockbox } from "../loot/lo
 import { marketPrice } from "../loot/market";
 import { draw, esc, host, reduced } from "./econ-host";
 import { closeKeys, overlay } from "./econ-roll";
+import { payLabel } from "../ui/paylabel";
 
 // ---------------------------------------------------------------- the Fence: lockboxes and today's prices
 /** What “Sell everything” takes. Ammo, keys, lockboxes and what jobs or pinned plans need stay in the stash. */
@@ -49,7 +50,7 @@ export function lockboxRowsHtml() {
     .map((inst) => {
       const box = lockboxOf(itemType(inst))!,
         can = canOpen(sv, inst);
-      return `<div class="row lb3"><b>${iconHtml(inst, 26)} ${esc(box.name)}</b><small>${oddsTableHtml(box.id)}</small><button class="act" data-econ="box:${inst}" ${can.ok ? "" : "disabled"} title="${esc(can.reason)}">Open · 🍌 ${box.fee}</button></div>`;
+      return `<div class="row lb3"><b>${iconHtml(inst, 26)} ${esc(box.name)}</b><small>${oddsTableHtml(box.id)}</small><button class="act" data-econ="box:${inst}" ${can.ok ? "" : "disabled"} title="${esc(can.reason)}">${payLabel("Open", box.fee)}</button></div>`;
     })
     .join("")}</div>`;
 }

@@ -128,6 +128,14 @@ log(
 // Reset to defaults
 await p.keyboard.press("Escape");
 await until(() => !!document.querySelector(".pause6 [data-reset]"));
+// Reset is destructive, so it takes two clicks (research/ux/AFFORDANCE_AUDIT.md 5.1): the first only arms it
+await p.click(".pause6 [data-reset]");
+log(
+  (await G(() => document.querySelector(".pause6 [data-reset]")?.classList.contains("armed"))) &&
+    (await G(() => document.querySelector('[data-rebind="reload"][data-slot="key"]')?.textContent !== "R")),
+  "the first click on Reset only arms it",
+  await msg(),
+);
 await p.click(".pause6 [data-reset]");
 log(
   /back to its default/.test(await msg()) &&
@@ -177,6 +185,7 @@ log(
   JSON.stringify(stick),
 );
 await p.click(".pause6 [data-stick-reset]");
+await p.click(".pause6 [data-reset]");
 await p.click(".pause6 [data-reset]");
 log(
   await G(() => {

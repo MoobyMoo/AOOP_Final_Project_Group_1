@@ -22,6 +22,7 @@ import { vault } from "./vault-port";
 import { stations } from "./bunker-state";
 import { atFac } from "./vault-room";
 import { closePanel, money } from "./vault-panel";
+import { payLabel } from "../ui/paylabel";
 
 /** the Fence's counter: what you can sell at today's prices, what a job or your pinned plan kept back (the pain
  *  research: no silent sale of needed materials, DUCKOV_PLAYER_PAIN.md F1), lockboxes and spare gear. UI v6 phase 3:
@@ -46,7 +47,7 @@ function gearSaleHtml() {
   return `<h4>Spare gear</h4><div class="rows">${rows
     .map(({ inst, i }) => {
       const d = itemDef(inst);
-      return `<div class="row"><b>${iconHtml(inst, 26)} ${d.name}</b><small>${detailsLine(inst)}</small><button class="act" data-a="sellGear:${i}">🍌 ${d.value}</button></div>`;
+      return `<div class="row"><b>${iconHtml(inst, 26)} ${d.name}</b><small>${detailsLine(inst)}</small><button class="act" data-a="sellGear:${i}">${payLabel("Sell", d.value)}</button></div>`;
     })
     .join("")}</div>`;
 }

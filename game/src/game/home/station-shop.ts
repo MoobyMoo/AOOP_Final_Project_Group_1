@@ -23,6 +23,7 @@ import { stations, room } from "./bunker-state";
 import { atFac } from "./vault-room";
 import { money, showPanel } from "./vault-panel";
 import { iconHtml } from "../ui/itemicon";
+import { payLabel } from "../ui/paylabel";
 
 // prices from Sol's economy sim (loot/tables.ts PRICES; gate: a median first raid buys one upgrade, all three take 4
 // raids)
@@ -173,13 +174,13 @@ export function salShopHtml() {
         (type) =>
           `<div class="row"><b>${itemDef(type).name}</b>` +
           `<small>${food(type)}</small>` +
-          `<button class="act" data-a="food:buy:${type}">🍌 ${FOODS[type].price}</button></div>`,
+          `<button class="act" data-a="food:buy:${type}">${payLabel("Buy", FOODS[type].price)}</button></div>`,
       )
       .join("")}
-    <div class="row"><b>8 rounds of .45</b><small>You have ${roundsAtHome(sv, "ammo45")}</small><button class="act" data-a="buyAmmo">🍌 ${PRICES.ammo8}</button></div>
-    <div class="row"><b>Banana-leaf bandage</b><small>Heals 15, quick</small><button class="act" data-a="buyBandage">🍌 ${PRICES.bandage}</button></div>
-    <div class="row"><b>Banana smoothie</b><small>Heals 40, slow</small><button class="act" data-a="buySmoothie">🍌 ${PRICES.smoothie}</button></div>
-    ${STOCK.map((r) => (unlocked(sv, r.key) ? `<div class="row"><b>${iconHtml(r.item, 26)} ${r.name}</b><small>${r.small}</small><button class="act" data-a="buyStock:${r.item}">🍌 ${r.price}</button></div>` : "")).join("")}</div>
+    <div class="row"><b>8 rounds of .45</b><small>You have ${roundsAtHome(sv, "ammo45")}</small><button class="act" data-a="buyAmmo">${payLabel("Buy", PRICES.ammo8)}</button></div>
+    <div class="row"><b>Banana-leaf bandage</b><small>Heals 15, quick</small><button class="act" data-a="buyBandage">${payLabel("Buy", PRICES.bandage)}</button></div>
+    <div class="row"><b>Banana smoothie</b><small>Heals 40, slow</small><button class="act" data-a="buySmoothie">${payLabel("Buy", PRICES.smoothie)}</button></div>
+    ${STOCK.map((r) => (unlocked(sv, r.key) ? `<div class="row"><b>${iconHtml(r.item, 26)} ${r.name}</b><small>${r.small}</small><button class="act" data-a="buyStock:${r.item}">${payLabel("Buy", r.price)}</button></div>` : "")).join("")}</div>
     ${STOCK.some((r) => !unlocked(sv, r.key)) ? `<div class="dim" style="margin-top:8px">More stock after jobs</div>` : ""}`;
 }
 export function stepSupplies(dt: number): void {
