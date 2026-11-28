@@ -3,7 +3,7 @@
 // bowler with orange band, dark shades, dark suit, orange tie. Chibi proportions: the head is ~45% of height.
 // Procedural animation: walk cycle, idle breath, tail sway, head look, hurt flash.
 import * as THREE from "three";
-import { mat } from "../render/shading";
+import { CONTACT_K, mat } from "../render/shading";
 import { cosmeticRandom } from "../core/rngs";
 
 export type MonkeyStyle = {
@@ -249,7 +249,12 @@ export class Monkey3D {
     // soft contact blob under the feet
     const blob = new THREE.Mesh(
       new THREE.CircleGeometry(0.55, 24),
-      new THREE.MeshBasicMaterial({ map: blobTex(), transparent: true, depthWrite: false, opacity: 0.55 }),
+      new THREE.MeshBasicMaterial({
+        map: blobTex(),
+        transparent: true,
+        depthWrite: false,
+        opacity: Math.min(1, 0.55 * CONTACT_K),
+      }),
     );
     blob.rotation.x = -Math.PI / 2;
     blob.position.y = 0.02;

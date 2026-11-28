@@ -37,6 +37,8 @@ const DPR_OVERRIDE = QS.has("dpr") ? Number(QS.get("dpr")) : null;
  *  world/terrain.ts GROUND_LOOK does the rest on the ground itself. */
 export const SUN = 5.2;
 export const BOUNCE = 0.75;
+/** the sky fill (?fill= overrides); the vault and the intro restore the raid to it */
+export const FILL = 0.9;
 /** the fixed shadow box's half width (u); its half height is sized for the sun's elevation (constructor) */
 const BOX_HALF = 24;
 const SUN_BACK = 45;
@@ -182,7 +184,7 @@ export class Stage {
     this.setupSunShadow(el);
     const sky = "#" + (QS.get("sky") ?? "a9c4ff");
     const gnd = "#" + (QS.get("gnd") ?? "4a3e2e");
-    this.hemi = new THREE.HemisphereLight(sky, gnd, Number(QS.get("fill") ?? 0.9));
+    this.hemi = new THREE.HemisphereLight(sky, gnd, Number(QS.get("fill") ?? FILL));
     // warm bounce from the camera side: the sun sits behind the scene (long shadows toward the camera), so every
     // camera-facing wall was lit by the hemisphere alone (~0.3 sRGB; flagged by the structures and house kits).
     // No shadows; Duckov-style soft "plastic" fill rather than a second sun.

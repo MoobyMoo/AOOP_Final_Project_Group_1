@@ -13,7 +13,7 @@ import { cap, watchCaps } from "../ui/glyphs";
 import { clearCapsules } from "../render/capsules";
 import { heroSilhouette } from "../core/seethrough";
 import { restoreSky } from "../world/buildings-live";
-import { SUN, BOUNCE } from "../render/stage";
+import { SUN, BOUNCE, FILL } from "../render/stage";
 import * as THREE from "three";
 import { G } from "../core/state";
 import { sfx, stopFactoryHums } from "../core/audio";
@@ -156,7 +156,7 @@ export function leaveBunker() {
   // every raid entered from the vault ran brighter-flatter than a raid opened straight from the URL
   const q = new URLSearchParams(location.search);
   U.uCloud.value = gfx.clouds ? CLOUD : 0; // the graphics preset may turn them off
-  G.stage.hemi.intensity = Number(q.get("fill") ?? 0.9);
+  G.stage.hemi.intensity = Number(q.get("fill") ?? FILL);
   G.stage.sun.intensity = Number(q.get("sun") ?? SUN);
   G.stage.bounce.intensity = Number(q.get("bounce") ?? BOUNCE);
 }

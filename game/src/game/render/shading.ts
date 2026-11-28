@@ -39,6 +39,7 @@ const CLOUD_LO = Number(QS.get("cloudlo") ?? 0.46);
  *  (world/terrain-shader.ts GROUND_LOOK). x = saturation, y = value, z = self-fill: a share of the albedo added as
  *  light, so a character's camera side (the sun sits behind the scene) holds its colour while the world's shade goes
  *  deep; w = a scale on the rim light. ?wsat ?wval ?psat ?pval ?pfill ?prim override them. */
+const colorOf = (key: string, fallback: string) => new THREE.Color("#" + (QS.get(key) ?? fallback));
 const gradeOf = (k: string, sat: number, val: number, fill: number, rim: number) =>
   new THREE.Vector4(
     Number(QS.get(k + "sat") ?? sat),
@@ -50,12 +51,18 @@ const GRADE = {
   world: { value: gradeOf("w", 1, 1, 0, 1) },
   pop: { value: gradeOf("p", 1, 1, 0, 1) },
 };
-const colorOf = (key: string, fallback: string) => new THREE.Color("#" + (QS.get(key) ?? fallback));
+/** the pop class's edge light (POLISH_FINDINGS 8: Duckov's characters carry an edge-light shader, power near 3): a
+ *  glow on every silhouette edge, whatever the sun's side, so the hero, enemies, fauna and loot part from a dark
+ *  ground by light. 0 = off: ?pedge= strength, ?pedgec= colour */
+const EDGE = { k: { value: Number(QS.get("pedge") ?? 0) }, color: { value: colorOf("pedgec", "ffe9c2") } };
+/** firmness of the contact shade under characters (actors/monkey3d.ts) and ground loot: ?blob= */
+export const CONTACT_K = Number(QS.get("blob") ?? 1);
 /** Look v2 grass (Moo, 2026-11-28: "how duckov does grass ... still seems a lot better"; POLISH_FINDINGS 8: Duckov's
  *  TerrainGrass shader has a root colour and two upper colours, a wind highlight and character influence). Each blade
  *  grades from `root` at the ground to `tip`; `tipB` replaces the tip colour in drifting patches; `gust` is how much a
  *  passing gust lightens the tips; `wind` scales the sway; up to four enemies push the blades as the hero does
- *  (core/raid-render.ts fills `pushers`). Neutral by default: ?groot ?gtip ?gtipb (hex) ?ggust ?gwind ?gpush=1. */
+ *  (core/raid-render.ts fills `pushers`). Neutral by default: ?groot ?gtip ?gtipb (hex) ?ggust ?gwind ?gpush=1
+ *  ?gtuft=1 ?gdense=. */
 export const GRASS_LOOK = {
   root: { value: colorOf("groot", "ffffff") },
   tip: { value: colorOf("gtip", "ffffff") },
@@ -64,6 +71,10 @@ export const GRASS_LOOK = {
   wind: { value: Number(QS.get("gwind") ?? 1) },
   pushers: { value: [0, 1, 2, 3].map(() => new THREE.Vector3(1e6, 0, 1e6)) },
   pushOn: QS.get("gpush") === "1",
+  /** the thin-bladed tuft (world/kit_nature.ts grassTuftFine) instead of the kit's, and how many times the tufts:
+   *  ?gtuft=1 ?gdense= */
+  fine: QS.get("gtuft") === "1",
+  dense: Number(QS.get("gdense") ?? 1),
 };
 type GradeClass = keyof typeof GRADE | "none";
 export const U = {
@@ -102,6 +113,7 @@ export function patch<T extends THREE.Material>(mat: T, o: PatchOpts = {}): T {
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U, { uRim: { value: rim }, uCookieOn: { value: cookie ? 1 : 0 } });
     if (grade !== "none") sh.uniforms.uGrade = GRADE[grade];
+    if (grade === "pop") Object.assign(sh.uniforms, { uEdge: EDGE.k, uEdgeColor: EDGE.color });
     sh.vertexShader = sh.vertexShader
       .replace(
         "#include <common>",
@@ -148,7 +160,7 @@ export function patch<T extends THREE.Material>(mat: T, o: PatchOpts = {}): T {
     sh.fragmentShader = sh.fragmentShader
       .replace(
         "#include <common>",
-        `#include <common>\nvarying vec3 vWPos;\nuniform float uTime;\nuniform vec3 uRimDir;\nuniform vec3 uRimColor;\nuniform float uRim;\nuniform float uCookieOn;\nuniform float uCloud;\nuniform float uCloudLo;\nuniform vec4 uGrade;\n${o.grass ? GRASS_PARS : ""}${NOISE}`,
+        `#include <common>\nvarying vec3 vWPos;\nuniform float uTime;\nuniform vec3 uRimDir;\nuniform vec3 uRimColor;\nuniform float uRim;\nuniform float uCookieOn;\nuniform float uCloud;\nuniform float uCloudLo;\nuniform vec4 uGrade;\nuniform float uEdge;\nuniform vec3 uEdgeColor;\n${o.grass ? GRASS_PARS : ""}${NOISE}`,
       )
       .replace("#include <color_fragment>", grade === "none" ? "#include <color_fragment>" : GRADE_GLSL)
       .replace("#include <color_fragment>", o.grass ? GRASS_GLSL : "#include <color_fragment>")
@@ -162,6 +174,7 @@ export function patch<T extends THREE.Material>(mat: T, o: PatchOpts = {}): T {
     float rimF = pow(1.0 - clamp(dot(normal, vdir), 0.0, 1.0), 3.0) * clamp(dot(normal, uRimDir) * 0.8 + 0.2, 0.0, 1.0);
     outgoingLight += uRimColor * rimF * uRim * ck${grade === "none" ? "" : " * uGrade.w"};
     ${grade === "none" ? "" : "outgoingLight += diffuseColor.rgb * uGrade.z;"}
+    ${grade === "pop" ? "outgoingLight += uEdgeColor * pow(1.0 - clamp(dot(normal, vdir), 0.0, 1.0), 3.0) * uEdge;" : ""}
     ${
       o.water
         ? `float sp = lt_noise(vWPos.xz * 9.0 + vec2(uTime * 0.9, -uTime * 0.6)) * lt_noise(vWPos.xz * 13.0 - vec2(uTime * 0.7, uTime * 0.5));
