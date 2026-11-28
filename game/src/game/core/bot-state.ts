@@ -23,6 +23,8 @@ export type BotObservation = Omit<BotView, "exits" | "enemies" | "crates"> & {
     headY?: number;
     /** the foreman is open right now (stunned, or recovering from a big move): hits count extra */
     open?: boolean;
+    /** seconds until an open foreman is up again (his stun or his recovery running out) */
+    wakeIn?: number;
     hiredGun?: boolean;
     offDuty?: boolean;
   })[];

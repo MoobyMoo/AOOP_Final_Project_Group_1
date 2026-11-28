@@ -905,6 +905,50 @@ async function selfTest() {
       },
     ],
     [
+      "between his moves the prepared bot shoots from range: it backs off a foreman who has come close",
+      () => {
+        const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
+        const view = preparedView();
+        view.enemies = [foreman(view, 4, { hp: 800, state: "chase" })];
+        const close = bot.tick(view, 0.3);
+        assert.ok(close.move[0] < -0.5, "backs away from him");
+        assert.ok(close.fire, "and keeps shooting");
+        view.enemies = [foreman(view, 8, { hp: 800, state: "chase" })];
+        assert.ok(Math.hypot(...createBot({ greed: 0.8, reactionLag: 0, seed: 1 }).tick(view, 0.3).move) < 0.1);
+      },
+    ],
+    [
+      "an open foreman is hit until just before he is up, then left at a sprint",
+      () => {
+        const view = preparedView();
+        view.player.stamina = 100;
+        view.enemies = [foreman(view, 3, { hp: 800, state: "recover", open: true, wakeIn: 1.2 })];
+        const during = createBot({ greed: 0.8, reactionLag: 0, seed: 1 }).tick(view, 0.3);
+        assert.ok(!(during.move[0] < -0.5), "stays on him while the window is open");
+        view.enemies = [foreman(view, 3, { hp: 800, state: "recover", open: true, wakeIn: 0.3 })];
+        const leaving = createBot({ greed: 0.8, reactionLag: 0, seed: 1 }).tick(view, 0.3);
+        assert.ok(leaving.move[0] < -0.5 && leaving.sprint);
+        assert.notEqual(leaving.fire, true);
+      },
+    ],
+    [
+      "a swing is answered at a sprint with the gun down, and the dash is kept when a sprint is enough",
+      () => {
+        const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
+        const view = preparedView();
+        view.player.stamina = 100;
+        const boss = foreman(view, 2.8, { hp: 800, state: "windup", windup: true });
+        view.enemies = [boss];
+        const at = { x: boss.x, z: boss.z };
+        const yaw = Math.atan2(view.player.x - boss.x, view.player.z - boss.z);
+        view.bossThreats = [{ attack: "swipe", at, yaw, target: at, left: 0.6 }];
+        const input = bot.tick(view, 0.3);
+        assert.ok(Math.hypot(...input.move) > 0.5 && input.sprint);
+        assert.notEqual(input.fire, true);
+        assert.notEqual(input.roll, true);
+      },
+    ],
+    [
       "the pound's wave: no walking out of it, a dash straight through when its front is on the bot",
       () => {
         const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });

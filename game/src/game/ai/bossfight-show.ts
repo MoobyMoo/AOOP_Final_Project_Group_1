@@ -112,8 +112,8 @@ function barkAnchor(e: Enemy) {
   barkAt.y += FEEL.barkAbove;
   return barkAt;
 }
-/** front body hits glance (a silver "tink", throttled; one hint after a dozen, once his bar is up); a run of misses
- *  earns a taunt */
+/** front body hits glance (three silver sparks, throttled; one hint after a dozen, once his bar is up); a run of
+ *  misses earns a taunt */
 export function platesAndTaunts(hero: Player, f: Fight, e: Enemy, dt: number) {
   f.tinkT -= dt;
   if (f.brain.plated > f.plated) {

@@ -160,7 +160,7 @@ function homeward(brain: BossBrain, view: BossView): boolean {
   const yard = BOSS.yard;
   const strayed = distance(view.target, brain.home) > yard || distance(view.position, brain.home) > yard;
   if (view.alive && (brain.hunting || !strayed)) return false;
-  if (view.alive && brain.spotted && sees(view)) {
+  if (view.alive && brain.spotted && senses(view)) {
     brain.hunting = true;
     brain.state = "notice";
     brain.timer = BOSS.reaction;
@@ -172,6 +172,8 @@ function homeward(brain: BossBrain, view: BossView): boolean {
   return true;
 }
 const sees = (view: BossView) => view.visible && distance(view.position, view.target) <= BOSS.sight;
+/** he has you: in sight, or so close he needs no sight of you (BOSS.hunt.sense) */
+const senses = (view: BossView) => sees(view) || distance(view.position, view.target) <= BOSS.hunt.sense;
 function goHome(brain: BossBrain) {
   brain.state = "return";
   brain.timer = 0;
@@ -184,7 +186,7 @@ function goHome(brain: BossBrain) {
 /** in sight he knows where you are. Out of it he only knows where he last saw or heard you (ai/senses.ts hearNoise
  *  moves it): he walks there, and at it, or BOSS.hunt.lose s later if he can't reach it, he starts to search */
 function track(brain: BossBrain, view: BossView, dt: number, events: BossEvent[]) {
-  if (view.visible) {
+  if (view.visible || distance(view.position, view.target) <= BOSS.hunt.sense) {
     brain.unseenT = 0;
     brain.lastKnown.x = view.target.x;
     brain.lastKnown.z = view.target.z;
@@ -202,7 +204,7 @@ function track(brain: BossBrain, view: BossView, dt: number, events: BossEvent[]
 /** looking round where he lost you (ai/foreman-body.ts wanders him round brain.target). Seeing you, or a noise that
  *  moves his last-known spot, puts him back on you; when the time runs out he gives up and walks home */
 function search(brain: BossBrain, view: BossView, events: BossEvent[]) {
-  if (sees(view)) {
+  if (senses(view)) {
     brain.state = "notice";
     brain.timer = BOSS.reaction;
     return;
@@ -265,7 +267,7 @@ function notice(brain: BossBrain) {
 }
 /** walking home inside his yard: seeing you starts it again (no second intro); at home he is back on his post */
 function goingHome(brain: BossBrain, view: BossView) {
-  if (view.alive && brain.spotted && sees(view)) {
+  if (view.alive && brain.spotted && senses(view)) {
     brain.hunting = true;
     brain.state = "notice";
     brain.timer = BOSS.reaction;
@@ -337,6 +339,7 @@ function follow(brain: BossBrain, view: BossView, events: BossEvent[]) {
   brain.lockedYaw = yawTo(view.position, brain.target);
   if (brain.attack !== "charge" || brain.timer > BOSS.charge.lock) return;
   brain.locked = true;
+  brain.lockedAt = { x: view.target.x, z: view.target.z };
   events.push({ type: "lock", attack: "charge", yaw: brain.lockedYaw });
 }
 /** a move is over: its recovery (open after a big one), and the pattern moves on */

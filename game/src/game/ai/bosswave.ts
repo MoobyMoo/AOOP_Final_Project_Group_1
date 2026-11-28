@@ -12,13 +12,14 @@ import { hurtPlayer } from "../actors/player-hit";
 import { dust } from "./telegraph";
 import { cosmeticRandom } from "../core/rngs";
 
-/** the look: clods round the ring, their size (u), how high they hop, how the wall swells and dies over its run, and
- *  how often loose dust is kicked up behind it */
+/** the look: clods round the ring, their size (u), how high they hop, how far the wall has risen (a share of its
+ *  size) by the time it sets off, how it swells and dies over its run, and how often loose dust is kicked up */
 const LOOK = {
   clods: 52,
   size: 0.46,
   hop: 0.5,
   swell: 0.12,
+  rise: 0.6,
   fade: 0.72,
   jitter: 0.5,
   dustEvery: 0.035,
@@ -119,7 +120,10 @@ function touches(w: Wave, hero: Player) {
  *  its run; none where something solid stands between the pound and that stretch of the ring */
 function draw(w: Wave, dt: number) {
   const run = (w.r - BOSS.slam.radius) / W.reach;
-  const size = LOOK.size * Math.min(1, run / LOOK.swell) * (1 - Math.max(0, run - LOOK.fade) / (1 - LOOK.fade));
+  // before it sets off the wall heaves up out of the ground where it stands (it is already the thing, not a mark)
+  const rise =
+    w.wait > 0 ? LOOK.rise * (1 - w.wait / W.delay) : LOOK.rise + (1 - LOOK.rise) * Math.min(1, run / LOOK.swell);
+  const size = LOOK.size * rise * (1 - Math.max(0, run - LOOK.fade) / (1 - LOOK.fade));
   for (let i = 0; i < LOOK.clods; i++) {
     const wob = Math.sin(w.seed + i * 12.9898) * 43758.5453;
     const n = wob - Math.floor(wob);

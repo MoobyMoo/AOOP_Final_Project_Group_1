@@ -22,6 +22,7 @@ import {
   registerBoss,
   bossChargeBlocked,
   bossChargeBrakes,
+  chargeBaited,
   inAttackArea,
   windupTime,
   phaseFor,
@@ -163,12 +164,43 @@ check(st(reg) === "stunned" && reg.stunKind === "stagger", "enough damage stagge
   check(total > cap - 1 && total < cap + 0.01, `a stun takes at most ${BOSS.stunCap * 100}% of his HP off him`);
   check(cb.timer <= 0.25 && cb.pending.filter((e) => e.type === "shrug").length === 1, "then it ends early, once");
   check(BOSS.stunCap <= 0.18, "inside FOREMAN_V2's 18% row");
+  check(cb.stats.stunMax <= cap + 0.01 && cb.stats.stunMax > cap - 1, "and the fight's stats record the worst stun");
   const again = createBossBrain({ x: 0, z: 0 });
   again.stunTaken = 500;
   again.state = "active";
   again.attack = "charge";
   bossChargeBlocked(again);
   check(again.stunTaken === 0, "each stun starts its count again");
+}
+// ---- bait is measured from where you stood when the lane locked, not from the led point he aims at
+{
+  const b = createBossBrain({ x: 0, z: 0 });
+  b.state = "chase";
+  b.chaseT = 1;
+  b.step = 1;
+  b.move = "charge";
+  run(b, view({ target: { x: 0, z: 9 }, targetVel: { x: 4.6, z: 0 } }), BOSS.charge.aim[0] + 0.02);
+  check(b.locked && b.lockedAt.x === 0 && b.lockedAt.z === 9 && b.target.x > 2, "the lock remembers where you stood");
+  check(chargeBaited(b, { x: 0, z: 9 + BOSS.charge.bait - 0.1 }), "something solid right behind you is bait");
+  check(!chargeBaited(b, { x: b.target.x, z: 9 + BOSS.charge.bait + 1 }), "clutter out along your path is not");
+  check(BOSS.charge.bait <= 3, "bait is close: you have to stand in front of it");
+}
+// ---- any stun starts the stagger lock: no stagger straight out of a thunk
+{
+  const lk = createBossBrain({ x: 0, z: 0 });
+  const body = { tag: BOSS.id, face: 0, hp: BOSS.hp, max: BOSS.hp };
+  registerBoss(body, lk);
+  lk.state = "active";
+  lk.attack = "charge";
+  lk.stats.fightT = 30;
+  bossChargeBlocked(lk);
+  lk.state = "chase";
+  lk.stats.fightT = 30 + BOSS.staggerLock - 0.5;
+  for (let i = 0; i < 30; i++) bossDamage(body, 20, "body", "briefcase");
+  check(st(lk) === "chase", "inside the lock a thunked foreman can't be staggered");
+  lk.stats.fightT = 30 + BOSS.staggerLock + 0.1;
+  for (let i = 0; i < 30 && st(lk) !== "stunned"; i++) bossDamage(body, 20, "body", "briefcase");
+  check(st(lk) === "stunned" && lk.stunKind === "stagger", "after it he can");
 }
 // ---- something solid in his way that was no bait: he brakes into a skid instead of stunning himself
 {
@@ -179,7 +211,7 @@ check(st(reg) === "stunned" && reg.stunKind === "stagger", "enough damage stagge
   bossChargeBrakes(br);
   const ev = stepBoss(br, view({ target: { x: 0, z: 9 } }), 0.01);
   check(st(br) === "recover" && br.open && ev.some((e) => e.type === "skid"), "a skid, his back to you, no stun");
-  check(br.stats.stuns.charge === 0, "and no stun counted");
+  check(br.stats.stuns.charge === 0 && br.stats.brakes === 1, "and no stun counted");
 }
 // ---- open: stunned, or recovering from a big move. Plates loose, every hit counts BOSS.openBonus x
 plateBrain.state = "stunned";
@@ -581,6 +613,25 @@ check(
   back.spotted = true;
   stepBoss(back, view({ position: { x: 0, z: 60 }, target: { x: 0, z: 66 }, inYard: false }), 0.01);
   check(st(back) === "notice" && back.hunting, "seen on his way home, he turns on you (!)");
+}
+// within BOSS.hunt.sense he needs no sight of you: he never loses a player hiding behind one crate beside him
+{
+  const nearby = createBossBrain({ x: 0, z: 0 });
+  nearby.state = "chase";
+  nearby.introduced = true;
+  nearby.hunting = true;
+  nearby.spotted = true;
+  const hidden = view({ target: { x: 0, z: BOSS.hunt.sense - 0.5 }, visible: false });
+  const ev = run(nearby, hidden, BOSS.hunt.lose + BOSS.hunt.search + 2);
+  check(st(nearby) === "chase" && !ev.some((e) => e.type === "lost"), "a player that close is never lost");
+  check(!ev.some((e) => e.type === "windup" && e.attack !== "toss"), "but only the crate comes without sight of you");
+  const looking = createBossBrain({ x: 0, z: 0 });
+  looking.state = "search";
+  looking.timer = 5;
+  looking.hunting = true;
+  looking.spotted = true;
+  stepBoss(looking, hidden, 0.01);
+  check(st(looking) === "notice", "searching, he finds a player who comes that close (!)");
 }
 check(searchTime(0) === BOSS.hunt.search && searchTime(BOSS.yard) === BOSS.hunt.search, "in his yard: the full search");
 check(searchTime(BOSS.hunt.farFrom) === BOSS.hunt.searchFar, "far from home he gives up sooner");

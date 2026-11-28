@@ -134,6 +134,9 @@ async function runOne(browser, { kind, seed, gun, video }) {
       phaseAt: b?.stats.phaseAt.map((t) => +t.toFixed(1)),
       attacks: b?.stats.attacks,
       stuns: b?.stats.stuns,
+      // the most one stun cost him, as a share of his max HP, and charges that braked short of clutter
+      stunMax: b ? +(b.stats.stunMax / b.max).toFixed(3) : null,
+      brakes: b?.stats.brakes,
       dealt: Object.fromEntries(Object.entries(b?.stats.dealt ?? {}).map(([k, v]) => [k, Math.round(v)])),
       shots: G.log.shots,
       hurt: Math.round(G.log.hurt),

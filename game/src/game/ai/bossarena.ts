@@ -178,6 +178,16 @@ export function flattenAround(arena: Arena, at: BossPoint, reach: number) {
     if (b.kind !== "drum" && Math.hypot(b.x - at.x, b.z - at.z) < reach + b.r) breakProp(arena, b);
   }
 }
+/** his own thrown crates never stop him: one his body is up against as he walks goes to splinters (he was boxed in
+ *  by them on his way home and stood there for two minutes; they also hid a hero 2.6 u away from him) */
+export function shoulderThrough(arena: Arena, at: BossPoint, reach: number) {
+  for (let i = arena.breakables.length - 1; i >= 0; i--) {
+    const b = arena.breakables[i];
+    if (b.kind === "crate" && Math.hypot(b.x - at.x, b.z - at.z) < reach + b.r + SHOULDER) breakProp(arena, b);
+  }
+}
+/** how near his body comes to a crate's edge before it gives (u) */
+const SHOULDER = 0.3;
 /** what his charge runs into at (x, z): a breakable within reach, or null */
 export function breakableAt(arena: Arena, x: number, z: number, pad = 0.35): Breakable | null {
   for (const b of arena.breakables) if (Math.hypot(b.x - x, b.z - z) < b.r + pad) return b;

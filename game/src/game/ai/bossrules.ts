@@ -41,6 +41,9 @@ type DealtKind = "front" | "back" | "head" | "open" | "melee";
 type BossStats = {
   attacks: Record<BossAttack, number>;
   stuns: { charge: number; stagger: number };
+  /** the most HP one stun has cost him so far (BOSS.stunCap bounds it), and charges that braked short of clutter */
+  stunMax: number;
+  brakes: number;
   phaseAt: number[];
   fightT: number;
   dealt: Record<DealtKind, number>;
@@ -67,6 +70,8 @@ export type BossBrain = {
   lockedYaw: number;
   target: BossPoint;
   locked: boolean;
+  /** where you actually stood when the charge's lane locked (the lane itself points at brain.target, led) */
+  lockedAt: BossPoint;
   chaseT: number;
   poise: number;
   sinceHit: number;
@@ -128,6 +133,8 @@ function freshStats(): BossStats {
   return {
     attacks: { swipe: 0, swipe2: 0, slam: 0, charge: 0, leap: 0, toss: 0, drum: 0 },
     stuns: { charge: 0, stagger: 0 },
+    stunMax: 0,
+    brakes: 0,
     phaseAt: [],
     fightT: 0,
     dealt: { front: 0, back: 0, head: 0, open: 0, melee: 0 },
@@ -153,6 +160,7 @@ export function createBossBrain(home: BossPoint): BossBrain {
     lockedYaw: 0,
     target: { ...home },
     locked: false,
+    lockedAt: { ...home },
     chaseT: 0,
     poise: 0,
     sinceHit: 99,
@@ -264,6 +272,7 @@ function cappedStun(brain: BossBrain, n: number, maxHp: number): number {
   const left = Math.max(0, maxHp * BOSS.stunCap - brain.stunTaken);
   const dealt = Math.min(n, left);
   brain.stunTaken += dealt;
+  brain.stats.stunMax = Math.max(brain.stats.stunMax, brain.stunTaken);
   if (dealt < n || dealt === left) {
     if (brain.timer > STUN_SHRUG) {
       brain.timer = STUN_SHRUG;
@@ -300,7 +309,7 @@ function stun(brain: BossBrain, kind: "charge" | "stagger") {
   brain.open = false;
   brain.stunTaken = 0;
   brain.stats.stuns[kind]++;
-  if (kind === "stagger") brain.staggerAt = brain.stats.fightT;
+  brain.staggerAt = brain.stats.fightT; // any stun starts the stagger lock: no stagger straight out of a thunk
   brain.pending.push({ type: "stun", kind });
 }
 /** ai/bosstells.ts: the charge ran into the solid thing you stood in front of (bait) */
@@ -310,8 +319,14 @@ export function bossChargeBlocked(brain: BossBrain) {
 }
 /** ai/bosstells.ts: something solid ahead that was no bait: he sees it coming and the run ends here in a skid */
 export function bossChargeBrakes(brain: BossBrain) {
-  if (brain.state === "active" && brain.attack === "charge") brain.timer = 0;
+  if (brain.state !== "active" || brain.attack !== "charge") return;
+  brain.timer = 0;
+  brain.stats.brakes++;
 }
+/** what his charge is about to run into at `impact` is bait: it stands within BOSS.charge.bait u of where you stood
+ *  when the lane locked */
+export const chargeBaited = (brain: BossBrain, impact: BossPoint) =>
+  distance(impact, brain.lockedAt) <= BOSS.charge.bait;
 
 // ---------------------------------------------------------------- shared helpers
 /** escort slots: never while he winds up or lands a hit; otherwise the two take turns, 1.4 s of every 2.4 s */

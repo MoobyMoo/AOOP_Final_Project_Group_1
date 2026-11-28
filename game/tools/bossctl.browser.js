@@ -45,7 +45,7 @@ window.__makeBossCtl = (kind) => {
     const list = g.bossThreats();
     const live = new Set();
     for (const t of list) {
-      t.key = `${t.attack}:${t.target.x.toFixed(1)}:${t.target.z.toFixed(1)}`;
+      t.key ??= `${t.attack}:${t.target.x.toFixed(1)}:${t.target.z.toFixed(1)}`;
       live.add(t.key);
       if (!firstSeen.has(t.key)) firstSeen.set(t.key, G.raidT);
     }
@@ -54,7 +54,7 @@ window.__makeBossCtl = (kind) => {
   }
   /** a wave has no area to walk out of: the answer is a dash through it (below) */
   const hit = (t, p, pad) => t.attack !== "wave" && area(t.attack, t.at, t.yaw, t.target, p, pad);
-  const WAVE_DASH = 0.16;
+  const WAVE_DASH = 0.3;
   /** the last LEAVE_STUN s of a stun are for getting BACK_TO u away from him, not for one more swing */
   const LEAVE_STUN = 0.7;
   const BACK_TO = 5.5;

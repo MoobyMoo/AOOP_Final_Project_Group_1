@@ -52,8 +52,11 @@ function bossEscape(b: BotState, v: BotObservation, input: TestBotInput): boolea
   input.move = [way.dx, way.dz];
   const hired = activeHired(b, v);
   const target = hired.length && !boss?.open ? sideTarget(b, v, hired) : boss;
-  if (target) shootWhileDodging(b, v, input, target);
-  if (botBoss.mustRoll(way.d, danger) && canRoll(b, v)) {
+  // a swing or the pound: leave at a sprint with the gun down, and keep the dash for the wave if a sprint is enough
+  const urgent = botBoss.urgentTell(danger);
+  const pace = urgent ? PLAYER.sprint * botBoss.BOT_BOSS.urgent.sprintShare : undefined;
+  if (target && !urgent) shootWhileDodging(b, v, input, target);
+  if (botBoss.mustRoll(way.d, danger, pace) && canRoll(b, v)) {
     input.roll = true;
     b.nextRoll = b.now + PLAYER.roll.time + PLAYER.roll.skid + PLAYER.roll.cooldown;
   }
@@ -286,11 +289,36 @@ function engage(
   const stunPunish = skill && enemy.boss && enemy.state === "stunned" && range < swingWithin;
   const dry = v.player.ammo + v.player.mag === 0;
   if (skill && enemy.boss && dry && !stunPunish) return dryGunBoss(b, v, input, enemy, range);
+  if (skill && enemy.boss && bossSpacing(b, v, input, enemy, range, skill)) return true;
   const inReach = range <= BRIEFCASE.reach + 0.3;
   const wantsMelee = ((!skill || !enemy.hiredGun) && (inReach || meleeWindow || recklessBoss || stunPunish)) || dry;
   const melee = wantsMelee && (v.player.stamina ?? PLAYER.stamina.max) >= 4;
   if (melee) return meleeStep(b, v, input, enemy, range);
   return shootStep(b, v, input, enemy, range, skill);
+}
+/** the foreman between his moves: shoot from BOT_BOSS.spacing.keepOff u, backing off as he comes; and out of an
+ *  open foreman's reach just before he is up (the window is for hitting him, its last moment for leaving) */
+function bossSpacing(
+  b: BotState,
+  v: BotObservation,
+  input: TestBotInput,
+  boss: BotObservation["enemies"][number],
+  range: number,
+  skill: boolean,
+): boolean {
+  const S = botBoss.BOT_BOSS.spacing;
+  const waking = boss.open && (boss.wakeIn ?? 0) < S.leaveAt;
+  if (boss.open && !waking) return false;
+  const clear = (to: Point) => segment(b, v, v.player, to);
+  const move = botBoss.keepRange(v.player, boss, clear, waking ? S.leaveTo : S.keepOff);
+  if (!move) return false;
+  shootStep(b, v, input, boss, range, skill);
+  input.move = move;
+  if (waking) {
+    input.fire = false;
+    sprintAway(b, v, input);
+  }
+  return true;
 }
 /** swing when in reach, else close in along a clear route; false when there is no way in */
 function meleeStep(

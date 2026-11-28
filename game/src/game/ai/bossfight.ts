@@ -58,7 +58,7 @@ export function initBossFight(boss: Enemy, brain: BossBrain) {
     yard: arena.spawnArena(),
     crew: newCrew(),
     tell: { tellT: 0, glinted: false },
-    run: { from: null, stall: 0, hit: false, bait: null },
+    run: { from: null, stall: 0, hit: false },
     leap: newLeap(),
     plated: 0,
     tinkT: 0,
@@ -121,6 +121,7 @@ export function bossFrame(hero: Player, e: Enemy, events: readonly BossEvent[], 
   platesAndTaunts(hero, f, e, dt);
   tells(f.tell, f.brain, f.yard, e, dt);
   const b = f.brain;
+  if (WALKING.includes(b.state)) arena.shoulderThrough(f.yard, e.p, e.rig.bounds.radius * 0.8);
   if (b.state === "active" && b.attack === "leap") leapFly(f.leap, b, e);
   else if (f.leap.up) leapEnds(f.leap, e); // cut short in the air (you went down mid-flight): he is on the ground
   if (b.state !== "active" || b.attack !== "charge") resetCharge(f.run);
@@ -153,6 +154,8 @@ function crew(hero: Player, f: Fight, e: Enemy, dt: number, nav: BossNav) {
   f.solo = true;
   bark(f, e, "myself");
 }
+/** the states he walks in (his own crates give way to him then) */
+const WALKING: readonly string[] = ["chase", "search", "fetch", "return"];
 function onEvent(hero: Player, f: Fight, e: Enemy, ev: BossEvent, nav: BossNav) {
   if (ev.type === "windup") windupStarts(f, e, ev.attack, ev.combo);
   else if (ev.type === "lock") {
@@ -323,6 +326,9 @@ export type BossThreat = {
   target: BossPoint;
   left: number;
   r?: number;
+  /** one tell across the frames it is listed under two shapes (the forehand, announced by the backhand before its
+   *  own wind-up starts): a reader's reaction lag counts from when it first saw this key */
+  key?: string;
 };
 /** every danger area right now (a wind-up once its area is fixed, the charge while he runs, the leap once he is in
  *  the air, each crate or drum in flight, each wave still rolling toward the hero). core/botdrive.ts hands these to
@@ -334,8 +340,10 @@ export function bossThreats(hero: Player): BossThreat[] {
     const here = { x: e.p.x, z: e.p.z };
     const runIn = Math.max(0, flat(e.p, hero.pp) - 1.5) / BOSS.charge.speed;
     const target = { ...b.target };
-    if (b.state === "windup" && b.locked)
+    if (b.state === "windup" && b.locked && b.attack !== "swipe2")
       out.push({ attack: b.attack, at: standAt(e, b), yaw: b.lockedYaw, target, left: hitIn(b, runIn) });
+    const second = forehandDue(e, b, hero);
+    if (second) out.push(second);
     if (b.state === "active") {
       const left = b.attack === "leap" ? b.timer : Math.max(0.05, runIn);
       out.push({ attack: b.attack, at: here, yaw: b.lockedYaw, target, left });
@@ -366,6 +374,22 @@ function waveDue(e: Enemy, b: BossBrain) {
   if (!pound && !leap) return null;
   const at = leap ? b.target : e.p;
   return { x: at.x, z: at.z, r: BOSS.slam.radius, wait: b.timer + BOSS.slam.wave.delay };
+}
+/** the Backhand Double's second swing, listed from the moment the first winds up: the backhand never comes alone,
+ *  and "DOUBLE SHIFT!" says so. It will re-aim at where you are and step in, so until its own wind-up starts the
+ *  area is his reach from a step toward you now */
+function forehandDue(e: Enemy, b: BossBrain, hero: Player): BossThreat | null {
+  const key = `swipe2#${b.stats.attacks.swipe2}`;
+  const S = BOSS.swipe2;
+  if (b.state === "windup" && b.attack === "swipe2") {
+    return { attack: "swipe2", at: standAt(e, b), yaw: b.lockedYaw, target: { ...b.target }, left: b.timer, key };
+  }
+  const coming = b.queue[0] === "swipe2" && (b.state === "windup" || b.state === "recover");
+  if (!coming) return null;
+  const yaw = Math.atan2(hero.pp.x - e.p.x, hero.pp.z - e.p.z);
+  const at = { x: e.p.x + Math.sin(yaw) * S.step, z: e.p.z + Math.cos(yaw) * S.step };
+  const wait = b.state === "windup" ? b.timer + BOSS.comboGap : b.timer;
+  return { attack: "swipe2", at, yaw, target: { x: hero.pp.x, z: hero.pp.z }, left: wait + S.windup, key };
 }
 /** seconds until a locked wind-up lands on the hero */
 function hitIn(b: BossBrain, runIn: number) {

@@ -73,7 +73,8 @@ function botEnemy(e: Enemy) {
 function bossExtras(e: Enemy) {
   headCenter(e, headTmp);
   const brain = brainOf(e);
-  return { headY: headTmp.y, open: !!brain && bossOpen(brain) };
+  const open = !!brain && bossOpen(brain);
+  return { headY: headTmp.y, open, wakeIn: open ? brain!.timer : undefined };
 }
 
 type Bot = { tick(v: BotObservation, dt: number): TestBotInput; events: object[] };

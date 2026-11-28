@@ -44,40 +44,51 @@ export async function runBossMatrix() {
         { timeout: 90000 },
       );
       await installFixtureLedger(page);
-      await page.evaluate((mode) => {
-        const { G, tp, walkable, los } = window.__g;
-        const boss = G.enemies.find((enemy) => enemy.tag === "plantation-foreman");
-        for (const enemy of G.enemies) if (enemy.group !== "plantation-boss") enemy.rig.root.removeFromParent();
-        G.enemies = G.enemies.filter((enemy) => enemy.group === "plantation-boss");
-        const radius = mode === "avoid" ? 26 : 12;
-        const start = Array.from({ length: 32 }, (_, index) => ({
-          x: boss.home.x + Math.sin((index * Math.PI) / 16) * radius,
-          z: boss.home.z + Math.cos((index * Math.PI) / 16) * radius,
-        })).find((point) => walkable(point.x, point.z) && los(point.x, point.z, boss.p.x, boss.p.z));
-        if (!start) throw new Error("No valid arena fixture start");
-        tp(start.x, start.z);
-        G.hp = G.maxHp = mode === "prepared" ? 125 : 100;
-        // G1.5 boss pass: an 800 HP plated foreman; prepared means bringing about 150 rounds (was 88 for the 450 HP
-        // one). The greedy kit is unchanged
-        G.ammo = mode === "prepared" ? 140 : 16;
-        if (mode === "prepared") window.__gunStats.fit("att_mag_ext");
-        else window.__gunStats.unfit("mag");
-        G.mag = G.magSize;
-        G.gear =
-          mode === "prepared"
-            ? { head: "warden_helmet", face: "shades", body: "warden_vest", back: "satchel", ears: null }
-            : { head: "bowler", face: "shades", body: "suit", back: "satchel", ears: null };
-        G.pack = mode === "prepared" ? ["smoothie", "smoothie", "smoothie"] : [];
-        G.stamina = 100;
-        window.FixtureLedger.begin(G);
-        boss.face = Math.atan2(G.pp.x - boss.p.x, G.pp.z - boss.p.z);
-        window.__bossFixture = {
-          startT: G.raidT,
-          bossId: boss.id,
-          maxBossHp: boss.max,
-          start: { x: G.pp.x, z: G.pp.z },
-        };
-      }, mode);
+      await page.evaluate(
+        ([mode, kit]) => {
+          const { G, tp, walkable, los } = window.__g;
+          const boss = G.enemies.find((enemy) => enemy.tag === "plantation-foreman");
+          for (const enemy of G.enemies) if (enemy.group !== "plantation-boss") enemy.rig.root.removeFromParent();
+          G.enemies = G.enemies.filter((enemy) => enemy.group === "plantation-boss");
+          const radius = mode === "avoid" ? 26 : 12;
+          const start = Array.from({ length: 32 }, (_, index) => ({
+            x: boss.home.x + Math.sin((index * Math.PI) / 16) * radius,
+            z: boss.home.z + Math.cos((index * Math.PI) / 16) * radius,
+          })).find((point) => walkable(point.x, point.z) && los(point.x, point.z, boss.p.x, boss.p.z));
+          if (!start) throw new Error("No valid arena fixture start");
+          tp(start.x, start.z);
+          // BOSS_KIT=campaign: the kit the campaign's prepared bot really arrives with (100 HP, a hardhat and a peel
+          // jacket, about 210 rounds, two smoothies; G1_PACING boss-detour events), not this fixture's Warden set
+          const campaign = mode === "prepared" && kit === "campaign";
+          G.hp = G.maxHp = mode === "prepared" && !campaign ? 125 : 100;
+          // G1.5 boss pass: an 800 HP plated foreman; prepared means bringing about 150 rounds (was 88 for the 450 HP
+          // one). The greedy kit is unchanged
+          G.ammo = campaign ? 210 : mode === "prepared" ? 140 : 16;
+          if (mode === "prepared") window.__gunStats.fit("att_mag_ext");
+          else window.__gunStats.unfit("mag");
+          G.mag = G.magSize;
+          G.gear = campaign
+            ? { head: "hardhat", face: "shades", body: "peel_jacket", back: "satchel", ears: null }
+            : mode === "prepared"
+              ? { head: "warden_helmet", face: "shades", body: "warden_vest", back: "satchel", ears: null }
+              : { head: "bowler", face: "shades", body: "suit", back: "satchel", ears: null };
+          G.pack = campaign
+            ? ["smoothie", "smoothie"]
+            : mode === "prepared"
+              ? ["smoothie", "smoothie", "smoothie"]
+              : [];
+          G.stamina = 100;
+          window.FixtureLedger.begin(G);
+          boss.face = Math.atan2(G.pp.x - boss.p.x, G.pp.z - boss.p.z);
+          window.__bossFixture = {
+            startT: G.raidT,
+            bossId: boss.id,
+            maxBossHp: boss.max,
+            start: { x: G.pp.x, z: G.pp.z },
+          };
+        },
+        [mode, process.env.BOSS_KIT ?? ""],
+      );
       await page.waitForFunction(
         () => {
           const game = window.__g.G,
@@ -107,6 +118,7 @@ export async function runBossMatrix() {
             (event) => event.type === "boss-engaged" && event.enemyId === fixture.bossId,
           ),
           shots: game.log.shots,
+          damageBy: game.factionLog.damage,
           escortsDown: game.enemies.filter((enemy) => enemy.group === "plantation-boss" && enemy !== boss && enemy.down)
             .length,
           start: fixture.start,
