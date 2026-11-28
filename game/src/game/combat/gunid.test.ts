@@ -9,6 +9,9 @@
 // GUNID_TABLE=1 prints the per-pair list for TABLE.md.
 import { GUNS, GUN_IDS, type GunDef } from "./guns";
 import { kitOf } from "../core/audio-guns";
+import { ITEMS } from "../loot/items";
+import { hasIcon } from "../ui/icons";
+import { iconId } from "../ui/itemicon";
 
 const SAME_CLASS = 4,
   ANY_PAIR = 3;
@@ -124,6 +127,10 @@ for (let i = 0; i < GUN_IDS.length; i++)
     if (table && same)
       lines.push(`- **${a.name} vs ${b.name}** (${d.length}/7): ${d.map((x) => `${x.group}: ${x.what}`).join("; ")}`);
   }
+// 4. every gun item shows its rendered icon, never the emoji fallback (Moo, 2026-11-29: a wild monkey's Kingpin
+//    dropped as "kingpin45" and showed the 🔫 emoji, a green water pistol, instead of the Kingpin)
+for (const [id, d] of Object.entries(ITEMS))
+  if (d.kind === "gun") ok(hasIcon(iconId(id)), `gun item ${id} has no rendered icon (iconId -> ${iconId(id)})`);
 if (table) console.log(lines.join("\n"));
 console.log(`${failed ? "FAIL" : "PASS"} gunid: ${passed} passed, ${failed} failed`);
 if (failed) throw new Error(`${failed} gun identity checks failed`);
