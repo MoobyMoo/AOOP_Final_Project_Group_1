@@ -1509,12 +1509,12 @@ async function selfTest() {
       () => {
         const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 3 });
         const view = observation();
-        const hatch = { id: "hatch", x: 12, z: 3, open: true };
+        const hatch = { id: "hatch", x: 12, z: 6, open: true };
         view.raidT = 250;
         view.crates = [];
         view.exits = [hatch];
-        view.walkable = (x, z) => z >= 2 || (x >= 0 && x <= 0.6 && z >= 0);
-        view.safePath = (fromX, fromZ) => (fromZ >= 2 ? [hatch] : [{ x: 0, z: -2 }, hatch]);
+        view.walkable = (x, z) => z >= 5.5 || (x >= 0 && x <= 0.6 && z >= 0);
+        view.safePath = (fromX, fromZ) => (fromZ >= 5.5 ? [hatch] : [{ x: 0, z: -2 }, hatch]);
         const input = bot.tick(view, 1 / 60);
         assert.ok(input.move[1] > 0.9, "walk out through the open side before heading for the hatch");
         assert.ok(bot.events.some((event) => event.goal === "exit:hatch"));

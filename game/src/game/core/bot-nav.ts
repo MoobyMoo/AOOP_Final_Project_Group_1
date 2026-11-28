@@ -138,10 +138,9 @@ function validateRoute(b: BotState, v: BotObservation, points: Point[], target: 
   const tail = repairRoute(b, { ...v, player: { ...v.player, ...from } }, target, reach);
   return tail && [...checked, ...tail];
 }
-function bridgeOrigins(player: Point): Point[] {
+function bridgeOrigins(player: Point, cells: number): Point[] {
   const start = { x: Math.floor(player.x) + 0.5, z: Math.floor(player.z) + 0.5 };
   const origins: Point[] = [];
-  const cells = BOT_POLICY.navigation.bridgeCells;
   for (let x = -cells; x <= cells; x++)
     for (let z = -cells; z <= cells; z++) origins.push({ x: start.x + x, z: start.z + z });
   return origins.sort((left, right) => distance(player, left) - distance(player, right));
@@ -157,8 +156,8 @@ function directRoute(b: BotState, v: BotObservation, target: Point, reach = 1.8)
   const withClearance = (x: number, z: number) => allowed(x, z) && v.walkable(x, z);
   let origins: Point[] | undefined;
   type FindPath = (from: Point) => Point[];
-  const bridge = (findPath: FindPath) => {
-    for (const origin of (origins ??= bridgeOrigins(v.player))) {
+  const bridge = (findPath: FindPath, candidates: Point[]) => {
+    for (const origin of candidates) {
       if (!withClearance(origin.x, origin.z)) continue;
       const points = findPath(origin);
       if (!points.length) continue;
@@ -177,7 +176,9 @@ function directRoute(b: BotState, v: BotObservation, target: Point, reach = 1.8)
         ? v.safePath(origin.x, origin.z, endpoint.x, endpoint.z, allowed)
         : v.path(origin.x, origin.z, endpoint.x, endpoint.z);
     const points = findPath(v.player);
-    const checked = points.length ? validateRoute(b, v, points, target, reach) : bridge(findPath);
+    const checked = points.length
+      ? validateRoute(b, v, points, target, reach)
+      : bridge(findPath, (origins ??= bridgeOrigins(v.player, BOT_POLICY.navigation.bridgeCells)));
     if (checked) return checked;
     const { safePath } = v;
     if (!points.length || !safePath) continue;
@@ -189,7 +190,9 @@ function directRoute(b: BotState, v: BotObservation, target: Point, reach = 1.8)
     // The coarse grid starts inside a cell, so even a clearance-aware route can turn through a wall on its first leg.
     if (!bridgeWithClearance && detour.length && !segment(b, v, v.player, detour[0])) bridgeWithClearance = findDetour;
   }
-  return bridgeWithClearance ? bridge(bridgeWithClearance) : null;
+  return bridgeWithClearance
+    ? bridge(bridgeWithClearance, bridgeOrigins(v.player, BOT_POLICY.navigation.recoveryCells))
+    : null;
 }
 export function route(b: BotState, v: BotObservation, target: Point, reach = 1.8): Point[] | null {
   const direct = directRoute(b, v, target, reach);

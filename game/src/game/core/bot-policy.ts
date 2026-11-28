@@ -28,7 +28,7 @@ export const BOT_POLICY = {
     routeReturnSeconds: 240,
   },
   melee: { approachRange: 9, mobileWildRange: 8, stamina: 20 },
-  navigation: { repairStep: 0.125, repairNodes: 6000, bridgeCells: 3 },
+  navigation: { repairStep: 0.125, repairNodes: 6000, bridgeCells: 3, recoveryCells: 6 },
 } as const;
 type SupplyStock = { rounds: number; healing: number; money: number; freeSlots: number };
 type SupplyPrices = { ammo8: number; smoothie: number };
