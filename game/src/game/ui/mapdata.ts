@@ -5,6 +5,7 @@ import { ROUTE_LOCKS, BOSS_ARENA, DEMO, DEMO_BORDER, inDemo as worldInDemo, port
 import { CLEARINGS, PORTALS, ZIPLINES, UNDER_X } from "../world/layout";
 import { exitStatus } from "../world/props";
 import { exits } from "../world/props-live";
+import { EXIT_SITES } from "../world/map/exit-sites";
 import { type Pt } from "../world/map/types";
 import { bossMarkers } from "../ai/enemies";
 import type { MapFrame } from "./mapshape";
@@ -74,8 +75,9 @@ export type Mark = {
 };
 /** a map marker the player placed (M map, right-click): where, which of the twelve-ish icons, which colour */
 export type Pin = { x: number; z: number; i?: number; c?: string };
+/** the one-off exits' names; the hatch and the return tubes are named in world/map/exit-sites.ts */
 const EXIT_NAMES: Record<string, string> = {
-  hatch: "Hatch home",
+  ...Object.fromEntries(EXIT_SITES.map((s) => [s.id, s.name])),
   raft: "Raft",
   tunnel: "Smuggler Tunnel",
   boat: "Cove boat",

@@ -6,7 +6,7 @@ import { tierAtLeast } from "../loot/tiers";
 import { ATT_SLOTS, attachmentDef, isAttachment } from "../loot/attachments";
 import { gunOf } from "../combat/guns";
 import { CALIBER_IDS, noRounds } from "../combat/calibers";
-import { EXIT_DEFS, exitCondition, exitCosts, type ExitId } from "../world/extraction";
+import { EXIT_DEFS, exitCondition, exitCosts, type ExitKind } from "../world/extraction";
 import { stashCapacity, stashUsed } from "../home/facilities";
 import { homeItems, qs, questOf, questStatus, type QuestPayout } from "./quests";
 import { credit } from "./wallet";
@@ -202,7 +202,7 @@ export function settleRaid(save: SaveV1, reason: string, pouchSlots: number, bon
   validateOwnership(save);
   const next = structuredClone(save),
     bonked = ["bonked", "quit", "reload"].includes(reason);
-  const definition = EXIT_DEFS[reason as ExitId];
+  const definition = EXIT_DEFS[reason as ExitKind];
   if (!bonked && (!definition || !exitCondition(definition, active.pack, active.elapsed, save.fixtures).open))
     throw new Error("Extraction conditions are not met");
   const costs = bonked ? [] : exitCosts(definition, active.pack);

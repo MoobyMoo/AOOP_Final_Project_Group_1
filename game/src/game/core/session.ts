@@ -20,8 +20,13 @@ export function setSessionMode(mode: "solo" | "coop") {
 export type RaidNet = {
   /** this machine shows the host's world instead of running the AI (the guest) */
   guest: boolean;
-  /** the seed, spawn set and spawn point the host chose (the guest's raid start), else null */
-  entry(): { seed: number; spawnSet: number; at: { x: number; z: number; facing: number } | null } | null;
+  /** the seed, spawn set, spawn point and open exits the host chose (the guest's raid start), else null */
+  entry(): {
+    seed: number;
+    spawnSet: number;
+    at: { x: number; z: number; facing: number } | null;
+    exits: string[] | null;
+  } | null;
   /** the raid is built on this machine */
   started(): void;
   /** a player this machine does not control: the host steps a guest's body, the guest moves the host's */

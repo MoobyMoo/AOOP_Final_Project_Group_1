@@ -59,6 +59,8 @@ export type RaidStart = {
   dest: string;
   at: { x: number; z: number; facing: number };
   roster: Roster;
+  /** the exit sites the host opened (world/exit-pick.ts): the guest never draws its own */
+  exits: string[];
 };
 
 const w = new Writer();
@@ -119,7 +121,7 @@ const guestNet: RaidNet = {
   guest: true,
   entry() {
     const p = st.pending;
-    return p ? { seed: p.seed, spawnSet: p.spawnSet, at: p.at } : null;
+    return p ? { seed: p.seed, spawnSet: p.spawnSet, at: p.at, exits: p.exits } : null;
   },
   started() {
     const start = st.pending;

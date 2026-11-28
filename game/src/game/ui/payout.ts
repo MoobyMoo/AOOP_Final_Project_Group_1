@@ -39,6 +39,7 @@ const ENDINGS: Record<string, string> = {
   tunnel: "Home by the tunnel",
   boat: "Rowed home",
   hatch: "Home safe",
+  tube: "Expressed home",
 };
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const TIME =
@@ -54,7 +55,7 @@ const CRATE =
 
 export function payoutSlip(p: PayoutInfo) {
   const bad = p.how === "bonked";
-  const homeBy = ["raft", "tunnel", "boat"].includes(p.how) ? p.how : "hatch";
+  const homeBy = ["raft", "tunnel", "boat", "tube"].includes(p.how) ? p.how : "hatch";
   const title = ENDINGS[bad ? (p.cause === "sea" ? "sea" : "bonked") : homeBy];
   const mmss = `${Math.floor(p.raidT / 60)}:${String(Math.floor(p.raidT % 60)).padStart(2, "0")}`;
   const stats =

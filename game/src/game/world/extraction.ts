@@ -3,14 +3,20 @@ import { itemType } from "../loot/instances";
 /** seconds you stand in an exit ring before you leave (the hatch's "count to five" in core/quest-data.ts and the
  *  ring note in loot/storyitems.ts; tools/rulescheck.mjs checks those words) */
 const DWELL_SECONDS = 5;
-/** the raid's ways out; EXIT_DEFS below has the rules of each */
-export type ExitId = "hatch" | "raft" | "tunnel" | "boat";
+/** the kinds of way out; EXIT_DEFS below has the rules of each. A placed exit (world/props-live.ts Exit) has its own
+ *  site id as well: the return tubes share one kind (world/map/exit-sites.ts) */
+export type ExitKind = "hatch" | "raft" | "tunnel" | "boat" | "tube";
 type ExitRequirement =
   | { kind: "item"; item: string; consume: boolean }
   | { kind: "boss"; flag: string }
   | { kind: "timed"; from: number; until: number };
-export type ExitDef = { id: ExitId; dwellSeconds: number; requirements: ExitRequirement[]; interruptOnDamage: boolean };
-export const EXIT_DEFS: Record<ExitId, ExitDef> = {
+export type ExitDef = {
+  id: ExitKind;
+  dwellSeconds: number;
+  requirements: ExitRequirement[];
+  interruptOnDamage: boolean;
+};
+export const EXIT_DEFS: Record<ExitKind, ExitDef> = {
   hatch: { id: "hatch", dwellSeconds: DWELL_SECONDS, requirements: [], interruptOnDamage: false },
   boat: {
     id: "boat",
@@ -20,6 +26,8 @@ export const EXIT_DEFS: Record<ExitId, ExitDef> = {
   },
   raft: { id: "raft", dwellSeconds: DWELL_SECONDS, requirements: [], interruptOnDamage: false },
   tunnel: { id: "tunnel", dwellSeconds: DWELL_SECONDS, requirements: [], interruptOnDamage: false },
+  // a Banana Express return tube: free, like the hatch (Duckov's generated exits ask nothing either)
+  tube: { id: "tube", dwellSeconds: DWELL_SECONDS, requirements: [], interruptOnDamage: false },
 };
 export function exitCondition(
   def: ExitDef,

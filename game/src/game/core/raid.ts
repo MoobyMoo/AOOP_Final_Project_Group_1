@@ -1,7 +1,7 @@
 // The raid scene: builds Banana Grove once, starts/steps/ends a raid. Fixed-step sim (advisor 31).
 import { resetCameraBeat } from "../render/camerabeat";
 import * as THREE from "three";
-import type { ExitId } from "../world/extraction";
+import type { ExitKind } from "../world/extraction";
 import { resetHeroSwim } from "../actors/swimhero";
 import { resetStickAim } from "../actors/stickaim";
 import { G, freshLog, type Player, type PlayerLog } from "./state";
@@ -10,7 +10,8 @@ import { resetRaidColliders } from "../world/grid";
 import { walkable } from "../world/grid-core";
 import { START } from "../world/layout";
 import { DEMO } from "../world/map/grove";
-import { resetProps } from "../world/props-live";
+import { openExits, resetProps } from "../world/props-live";
+import { chooseRaidExits } from "../world/exit-pick";
 import { resetHouses } from "../world/buildings-live";
 import { buildWorld } from "../world/world";
 import { mulberry32 } from "../loot/tables";
@@ -85,7 +86,7 @@ export function buildRaidWorld() {
 export type RaidResult = {
   raidId: string;
   inventory: ReturnType<typeof inventoryFill>;
-  how: ExitId | "bonked";
+  how: ExitKind | "bonked";
   kept: string[];
   lost: string[];
   bonus: number;
@@ -239,6 +240,8 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
     }
   }
   me.pp.y = standHeight(me.pp.x, me.pp.z);
+  // this raid's ways out, drawn from where you landed and fixed until the raid ends (world/exit-pick.ts)
+  openExits(chooseRaidExits({ host: hostEntry?.exits ?? null, tutorial: G.tutorialRaid, seed: G.seed, from: me.pp }));
   setupCrates();
   placeItem(own("oar"), START.x + 3, START.z + 3);
   for (const c of raidScene.children) if (!before.has(c)) c.userData.perRaid = true;

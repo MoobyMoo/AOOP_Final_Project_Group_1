@@ -33,6 +33,7 @@
     "test:gunid": "node tools/tstest.mjs src/game/combat/gunid.test.ts",
     "test:boss": "node tools/tstest.mjs src/game/ai/boss.test.ts --location",
     "test:nav": "node tools/tstest.mjs src/game/world/grid-path.test.ts --single-file --location",
+    "test:exits": "node tools/tstest.mjs src/game/world/exit-pick.test.ts --single-file --location",
     "test:perf": "node tools/tstest.mjs src/game/render/perf.test.ts --single-file --location",
     "test:tune": "node tools/tstest.mjs src/game/core/tune.test.ts",
     "test:rng": "node tools/tstest.mjs src/game/core/rngs.test.ts",

@@ -308,14 +308,32 @@ try {
   // ---- leaving: the host extracts first and keeps hosting; the guest plays on, then extracts too
   const raidEnd = { t: Date.now(), host: (await debug(host)).traffic, guest: (await debug(guest)).traffic };
   const packs = {};
-  const toHatch = async (p) => {
+  // the raid's ways out are drawn per raid (world/exit-pick.ts): the guest must have exactly the host's open ones
+  const openIds = (p) =>
+    p.evaluate(() =>
+      window.__g
+        .exits()
+        .filter((e) => e.open)
+        .map((e) => e.id)
+        .join(),
+    );
+  const hostOpen = await openIds(host);
+  const guestOpen = await openIds(guest);
+  log(
+    hostOpen === guestOpen && hostOpen.length > 0,
+    "the guest has the host's open exits",
+    `${hostOpen} / ${guestOpen}`,
+  );
+  const toExit = async (p) => {
     packs[p.label] = await p.evaluate(() => window.__G.pack.length);
-    const ex = await p.evaluate(() => window.__g.exits().find((e) => e.id === "hatch"));
+    const ex = await p.evaluate(() =>
+      window.__g.exits().find((e) => e.open && (e.kind === "hatch" || e.kind === "tube")),
+    );
     await tp(p, ex.x + 8, ex.z - 4);
     await p.waitForTimeout(500);
     await tp(p, ex.x, ex.z);
   };
-  await toHatch(host);
+  await toExit(host);
   log(
     await until(host, () => !window.__G.alive && window.__g.G.save.settlements?.length === 1, null, 20000),
     "the host extracts: its save settles",
@@ -359,13 +377,13 @@ try {
       "and plays on: it walks, its island runs itself again",
       `${awake} enemies awake`,
     );
-    await toHatch(guest);
+    await toExit(guest);
     log(
       await until(guest, () => window.__G.scene === "bunker", null, 20000),
       "the guest extracts on its own and comes home",
     );
   } else {
-    await toHatch(guest);
+    await toExit(guest);
     log(await until(guest, () => window.__G.scene === "bunker", null, 20000), "the guest extracts and comes home");
     log(await until(host, () => window.__G.scene === "bunker", null, 10000), "and then the host comes home too");
   }
@@ -376,7 +394,7 @@ try {
       return { raids: sv.raids, reason: last?.reason, kept: last?.kept?.length ?? 0, active: !!sv.activeRaid };
     });
     log(
-      s.raids === 1 && s.reason === "hatch" && s.kept >= packs[p.label] && !s.active,
+      s.raids === 1 && ["hatch", "tube"].includes(s.reason) && s.kept >= packs[p.label] && !s.active,
       `the ${p.label}'s own save settled the extraction`,
       JSON.stringify(s),
     );

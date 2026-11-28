@@ -191,13 +191,13 @@ log(
 );
 await shot("q05-tracker-carrying");
 
-// ---- extract at the hatch
+// ---- extract at a free exit this raid opened (the hatch or a return tube, world/exit-pick.ts)
 {
-  const ex = await G(() => window.__g.exits().find((e) => e.id === "hatch"));
+  const ex = await G(() => window.__g.exits().find((e) => e.open && (e.kind === "hatch" || e.kind === "tube")));
   await G(([x, z]) => window.__g.tp(x + 10, z - 4), [ex.x, ex.z]);
   await p.waitForTimeout(400);
   await G(([x, z]) => window.__g.tp(x, z), [ex.x, ex.z]);
-  log(await until(() => window.__G.scene === "bunker", null, 15000), "extracted at the hatch and came home");
+  log(await until(() => window.__G.scene === "bunker", null, 15000), "extracted at an open exit and came home");
   await p.waitForTimeout(900);
   await shot("q06-payout");
   const q = await quests();

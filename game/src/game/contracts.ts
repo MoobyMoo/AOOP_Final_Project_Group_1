@@ -427,7 +427,7 @@ export type BotView = {
   crates: { id: number; x: number; z: number; tier: CrateTier; opened: boolean }[];
   pickups: { id: number; x: number; z: number; item: string }[];
   // tunnel opens once the grotto rubble is broken
-  exits: { id: import("./world/extraction").ExitId; x: number; z: number; open?: boolean }[];
+  exits: { id: string; kind: import("./world/extraction").ExitKind; x: number; z: number; open?: boolean }[];
   stations: { id: "sell" | "bench" | "orders" | "ladder" | "mirror" | "sal"; x: number; z: number }[];
   walkable(x: number, z: number): boolean;
   path(fx: number, fz: number, tx: number, tz: number): { x: number; z: number }[];

@@ -15,7 +15,7 @@ export const FIRST_JOBS: QuestDef[] = [
     offer: [
       "New fish! Sal. Smuggler, fixer, notary. Mostly smuggler.",
       "The pod needs maps. Search the foreman's guard hut, up the beach road. Coat pocket, if I know guards.",
-      "Grab the map. Grab anything else. Get home down the hatch. Bring it to me.",
+      "Grab the map. Grab anything else. Get home by any open exit. Bring it to me.",
     ],
     progress: "Guard hut, coat on the wall, map in the coat. Guards are predictable. That's why they're guards.",
     done: [
@@ -54,7 +54,7 @@ export const FIRST_JOBS: QuestDef[] = [
       "Then build yourself some shelves. Bigger hauls need somewhere to live.",
       "I don't store other people's loot. Liability.",
     ],
-    progress: "Pod, plantation road, hatch, shelves. In that order. Write it on your hand.",
+    progress: "Pod, plantation road, home, shelves. In that order. Write it on your hand.",
     done: ["Shelves! You're practically a warehouse. I'm moved. Emotionally."],
     tasks: [
       { t: "extract", dest: "plantation", n: 1, text: "Come home from the Old Plantation Road" },
