@@ -15,7 +15,7 @@ const WHO: [RegExp, string][] = [
   [/Sal/, "Sal needed his desk clear."],
 ];
 /** the opening of a moved build's line: whose spot it was, or that it no longer fit */
-export function movedWhy(m: Moved) {
+function movedWhy(m: Moved) {
   for (const [re, line] of WHO) if (re.test(m.why)) return line;
   return "It no longer fit where it stood.";
 }
