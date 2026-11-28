@@ -17,6 +17,9 @@ import { objects, pp, room, vel, camShot } from "./bunker-state";
 /** the hero's body in the vault: how close walking lets it come to a blocked cell, and the circle the placement check
  *  (dev/placement.ts) keeps every body in the vault clear by */
 export const VAULT_BODY_R = 0.35;
+/** talking to someone who stands free (Barney): centre to centre, the hero steps back to this when he is closer
+ *  (Moo, 2026-11-28: the hero stood inside Barney through the dialogue) */
+export const TALK_GAP = 1.0;
 /** keep the player out of occupied cells and inside the vault floor */
 export function collide() {
   const R = VAULT_BODY_R;

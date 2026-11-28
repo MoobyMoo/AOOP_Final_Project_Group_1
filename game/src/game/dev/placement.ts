@@ -10,10 +10,10 @@ import { vs } from "../story/vault-cast";
 import { storyRun } from "../story/raid-state";
 import { SPAWN } from "../home/catalog";
 import { POD_PAD } from "../home/dispatch";
-import { room } from "../home/bunker-state";
+import { pp, room } from "../home/bunker-state";
 import { facObj } from "../home/vault-room";
 import { checkPlace, defOf } from "../home/facilities-place";
-import { VAULT_BODY_R } from "../home/vault-walk";
+import { TALK_GAP, VAULT_BODY_R, collide } from "../home/vault-walk";
 import { ENTRY_POINTS } from "../core/deployment";
 import { PLAYER } from "../combat/weapons";
 import { walkable } from "../world/grid-core";
@@ -136,4 +136,62 @@ export function outlineAt(x: number, z: number, h: number, reach = 1) {
   return cut(solids(G.stage.scene, castSkip()), G.stage.scene, { who: "", x, z, y: 0, yaw: 0, r: 0 }, h, reach).map(
     (s) => `${s.owner} ${r(s.x0)},${r(s.z0)} -> ${r(s.x1)},${r(s.z1)}`,
   );
+}
+
+// ---------------------------------------------------------------- bodies never inside each other (Moo's Barney shot)
+/** the station E opens for each vault NPC (home/vault-stations.ts open) */
+const TALK_STATION: Record<string, string> = { fence: "sell", sal: "sal", radio: "radio", barney: "barney" };
+/** two bodies' centres no closer than this: the hero's circle and the NPC's, less a hair */
+const APART = 2 * VAULT_BODY_R - 0.02;
+/** walk the hero straight at each vault NPC from 16 directions at walking pace, through the vault's own collide();
+ *  the closest the two centres came and where from. The hero is put back after */
+export function walkInto() {
+  const keep = pp.clone(),
+    out: Verdict[] = [];
+  for (const p of vs.placed) {
+    let worst = { d: Infinity, from: "" };
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2,
+        dx = Math.sin(a),
+        dz = Math.cos(a);
+      pp.set(p.at.x + dx * 2.4, 0, p.at.z + dz * 2.4);
+      collide();
+      if (Math.hypot(pp.x - p.at.x, pp.z - p.at.z) < 1.6) continue; // the start is behind a wall or a counter
+      for (let f = 0; f < 120; f++) {
+        const tx = p.at.x - pp.x,
+          tz = p.at.z - pp.z,
+          l = Math.hypot(tx, tz) || 1;
+        pp.x += (tx / l) * PLAYER.speed * (1 / 60);
+        pp.z += (tz / l) * PLAYER.speed * (1 / 60);
+        collide();
+        const d = Math.hypot(pp.x - p.at.x, pp.z - p.at.z);
+        if (d < worst.d) worst = { d, from: `${Math.round(a * 57.3)} deg` };
+      }
+    }
+    const bad =
+      worst.d < APART ? [`the hero walked ${(APART - worst.d).toFixed(2)} u into it (from ${worst.from})`] : [];
+    out.push({ who: `vault:${p.id}`, x: p.at.x, z: p.at.z, bad });
+  }
+  pp.copy(keep);
+  return out;
+}
+/** put the hero `d` from an NPC at bearing `a` (radians, 0 = +z) through collide(), facing away: the talk test's start */
+export function standBy(id: string, a: number, d: number) {
+  const p = vs.placed.find((q) => q.id === id)!;
+  pp.set(p.at.x + Math.sin(a) * d, 0, p.at.z + Math.cos(a) * d);
+  collide();
+  room.face = a;
+  return TALK_STATION[id] ?? "talk";
+}
+/** once a talk has opened: the two a talking distance apart, the hero turned to face the NPC */
+export function talkVerdict(id: string): Verdict {
+  const p = vs.placed.find((q) => q.id === id)!,
+    d = Math.hypot(pp.x - p.at.x, pp.z - p.at.z),
+    want = Math.atan2(p.at.x - pp.x, p.at.z - pp.z),
+    off = Math.abs(Math.atan2(Math.sin(want - room.face), Math.cos(want - room.face))),
+    bad: string[] = [];
+  if (d < APART) bad.push(`the hero stands ${(APART - d).toFixed(2)} u inside it`);
+  else if (id === "barney" && d < TALK_GAP - 0.05) bad.push(`the hero talks from ${d.toFixed(2)} u, not ${TALK_GAP}`);
+  if (off > 0.6) bad.push(`the hero faces ${Math.round(off * 57.3)} deg away from it`);
+  return { who: `vault:talk to ${id}`, x: Math.round(pp.x * 100) / 100, z: Math.round(pp.z * 100) / 100, bad };
 }

@@ -23,6 +23,27 @@ async function judgeAll(p, scene) {
   }
   return list.length;
 }
+/** the hero walks straight into each NPC, then talks to each from beside it, facing away (Moo's Barney shot: the
+ *  hero stood inside Barney through the whole dialogue) */
+async function bodiesApart(p, scene, talks) {
+  for (const v of await p.evaluate(() => window.__g.placement().then((m) => m.walkInto()))) {
+    const r = await runTask(() => (v.bad.length ? v.bad.join("; ") : pass()));
+    checks.log(r.ok, `${scene} walk into ${v.who}`, r.note);
+  }
+  for (const [id, bearing, d] of talks) {
+    const station = await p.evaluate(
+      ([id, a, d]) => window.__g.placement().then((m) => m.standBy(id, a, d)),
+      [id, bearing, d],
+    );
+    await p.evaluate((s) => window.__g.home.open(s), station);
+    await p.waitForTimeout(700);
+    const v = await p.evaluate((id) => window.__g.placement().then((m) => m.talkVerdict(id)), id);
+    const r = await runTask(() => (v.bad.length ? v.bad.join("; ") : pass(`${v.x}, ${v.z}`)));
+    checks.log(r.ok, `${scene} ${v.who} from ${bearing} rad`, r.note);
+    await p.keyboard.press("Escape");
+    await p.waitForTimeout(400);
+  }
+}
 const vaultReady = (p) =>
   p.waitForFunction(() => window.__G?.scene === "bunker" && window.__g?.home && !window.__g.home.arriving(), null, {
     timeout: 120000,
@@ -34,6 +55,14 @@ const vaultReady = (p) =>
   await vaultReady(p);
   await p.waitForTimeout(1200);
   checks.log((await judgeAll(p, "full vault")) >= 6, "full vault: the census found the cast and the hero's spots");
+  await bodiesApart(p, "full vault", [
+    ["barney", 0, 0.75],
+    ["barney", 1.6, 0.75],
+    ["barney", -0.9, 0.75],
+    ["fence", 0, 1.5],
+    ["sal", 0, 1.4],
+    ["radio", 0, 1.4],
+  ]);
   errs.push(...e);
   await p.close();
 }
@@ -55,6 +84,10 @@ const vaultReady = (p) =>
   const teaching = await p.evaluate(() => window.__g.home.stations().some((s) => s.id === "talk"));
   checks.log(teaching, "tutorial vault: Barney is teaching (free-standing)");
   await judgeAll(p, "tutorial vault");
+  await bodiesApart(p, "tutorial vault", [
+    ["barney", 0, 0.75],
+    ["barney", 2.4, 0.75],
+  ]);
   await p.close();
 }
 // 3. a raid: the Keeper, every entry point and the guest's spot beside each
