@@ -8,7 +8,13 @@
 //              dodges, heals under 35%
 // Both get the same prepared kit: 125 HP (one heart upgrade), the guard helmet and plate (mid-tier armour),
 // 3 smoothies and a mid-tier gun (Cash Flow, 330 rounds). The players themselves: tools/bossctl.browser.js.
-//   node tools/bossfight.mjs smoke|skilled|facetank|matrix [runs] [gun] BASE must be a free systems port 5352-5359
+// The lazy players (strafer, kiter: tools/bossctl.browser.js) are the answers the moveset has to beat.
+// `callouts` stands an idle hero in front of him until they are bonked and fails if one of his callouts ever shares
+// the screen with a UI banner, or starts after the bonk (Moo's playtest, 2026-11-28: "AUDIT!" over the Bonked banner).
+// Every row carries `still`: the longest the player stood on one spot (s). A skilled row over STILL_MAX fails the
+// run: a thrown crate or a molasses puddle must never pin a player (FOREMAN_V2.md, the lead's trap check).
+//   node tools/bossfight.mjs smoke|skilled|facetank|strafer|kiter|matrix|callouts [runs] [gun]
+//   BASE must be a free systems port 5352-5359
 //   (never 5318 or 5340). Writes BOSS_OUT (default /tmp/bv-bossfight). TEXTLOG=1 records every bark, toast and banner
 //   the fight puts on screen (row.text: [raid s, kind, text]). CAST=1 records each fight at real speed through
 //   tools/screencast.mjs (the system ffmpeg) to BOSS_OUT/<kind>-<seed>.webm.
@@ -23,6 +29,8 @@ const port = Number(new URL(base).port);
 assert.ok(port >= 5352 && port <= 5359, "boss fixtures use a systems port 5352-5359");
 const out = process.env.BOSS_OUT ?? "/tmp/bv-bossfight";
 const [mode = "smoke", runsArg = "10", gunArg = "cash_flow"] = process.argv.slice(2);
+/** a skilled player standing on one spot longer than this (s) is pinned: the run fails */
+const STILL_MAX = 8;
 /** PITCH=45 sets the camera (he only starts a wind-up on screen, so the camera is part of the fight) */
 const PITCH = process.env.PITCH ? `&pitch=${process.env.PITCH}` : "";
 await mkdir(out, { recursive: true });
@@ -45,7 +53,7 @@ async function runOne(browser, { kind, seed, gun, video }) {
   const caster = cast ? await startCast(context, page) : null;
   await page.evaluate((kind) => {
     const g = window.__g;
-    if (kind !== "idle") {
+    if (kind !== "idle" && kind !== "callouts") {
       const ctl = window.__makeBossCtl(kind);
       window.__ctl = ctl;
       g.setBot({
@@ -61,8 +69,9 @@ async function runOne(browser, { kind, seed, gun, video }) {
       });
     } else g.setBot({ events: [], tick: () => ({ move: [0, 0] }) });
   }, kind);
-  const limit = kind === "idle" ? 30 : 240;
+  const limit = kind === "idle" ? 30 : kind === "callouts" ? 90 : 240;
   if (process.env.TEXTLOG === "1") await page.evaluate(logText);
+  await page.evaluate(watchCallouts);
   if (process.env.TIMELINE === "1") await page.evaluate(logTimeline);
   await page.evaluate(() => {
     window.__trace = [];
@@ -84,6 +93,11 @@ async function runOne(browser, { kind, seed, gun, video }) {
           window.__g.los(b.x, b.z, G.pp.x, G.pp.z) ? "los" : "blind",
         ]);
         if (window.__trace.length > 40) window.__trace.shift();
+        // standing on one spot: under half a unit from where this spell began
+        const s = (window.__still ??= { x: G.pp.x, z: G.pp.z, since: G.raidT, worst: 0 });
+        if (Math.hypot(G.pp.x - s.x, G.pp.z - s.z) > 0.5 || !G.alive)
+          Object.assign(s, { x: G.pp.x, z: G.pp.z, since: G.raidT });
+        s.worst = Math.max(s.worst, G.raidT - s.since);
       }
     }, 1000);
   });
@@ -91,8 +105,11 @@ async function runOne(browser, { kind, seed, gun, video }) {
     (limit) => {
       const { G } = window.__g,
         b = window.__g.boss();
+      // (the bonk's banner comes up a moment after the bonk: the callouts check watches a few seconds more)
+      if (!G.alive) window.__bonkedAt ??= performance.now();
+      const bonked = !!window.__bonkedAt && performance.now() - window.__bonkedAt > 4000;
       return (
-        !G.alive || !b || (b.state === "down" && G.raidT - b.koAt > 2) || G.raidT - window.__bossFixture.start > limit
+        bonked || !b || (b.state === "down" && G.raidT - b.koAt > 2) || G.raidT - window.__bossFixture.start > limit
       );
     },
     limit,
@@ -104,7 +121,7 @@ async function runOne(browser, { kind, seed, gun, video }) {
       f = window.__bossFixture;
     return {
       won: b?.state === "down",
-      bonked: !G.alive,
+      bonked: !!window.__bonkedAt,
       fightT: +(b?.fightT ?? 0).toFixed(1),
       raidT: +(G.raidT - f.start).toFixed(1),
       hp: Math.round(G.hp),
@@ -125,6 +142,8 @@ async function runOne(browser, { kind, seed, gun, video }) {
       props: b?.props?.map((p) => p.kind),
       trace: b?.state === "down" ? undefined : window.__trace.slice(-12),
       text: window.__text,
+      still: +(window.__still?.worst ?? 0).toFixed(1),
+      callouts: window.__callouts,
       timeline: window.__timeline,
     };
   });
@@ -134,6 +153,22 @@ async function runOne(browser, { kind, seed, gun, video }) {
   return { kind, seed, gun, ...row, errors };
 }
 
+/** in the page: his callouts against the UI banners. overlap = samples with a bark bubble and a banner both up;
+ *  afterBonk = barks that started once the player was down */
+function watchCallouts() {
+  const c = (window.__callouts = { barks: 0, overlap: 0, afterBonk: 0 });
+  let was = false;
+  setInterval(() => {
+    const bark = !!document.querySelector(".h3-bark.on");
+    const banner = !!document.querySelector(".h3-banner.on");
+    if (bark && banner) c.overlap++;
+    if (bark && !was) {
+      c.barks++;
+      if (!window.__g.G.alive) c.afterBonk++;
+    }
+    was = bark;
+  }, 30);
+}
 /** in the page: each new bark, toast or banner text, with the raid time it appeared */
 function logText() {
   window.__text = [];
@@ -211,8 +246,26 @@ for (const kind of new Set(rows.map((r) => r.kind))) {
     stunsPerWin: wins.length
       ? +(wins.reduce((s, x) => s + x.stuns.charge + x.stuns.stagger, 0) / wins.length).toFixed(1)
       : null,
+    still: Math.max(...r.map((x) => x.still)),
+    callouts: {
+      barks: r.reduce((n, x) => n + x.callouts.barks, 0),
+      overBanner: r.reduce((n, x) => n + x.callouts.overlap, 0),
+      afterBonk: r.reduce((n, x) => n + x.callouts.afterBonk, 0),
+    },
     errors: r.flatMap((x) => x.errors),
   };
 }
+const failed = [];
+for (const [kind, sum] of Object.entries(summary)) {
+  if (sum.errors.length) failed.push(`${kind}: page errors`);
+  if (sum.callouts.overBanner || sum.callouts.afterBonk)
+    failed.push(`${kind}: a callout over a banner or after the bonk`);
+  if (kind === "skilled" && sum.still > STILL_MAX) failed.push(`skilled stood still ${sum.still} s (pinned?)`);
+  if (kind === "callouts" && !sum.callouts.barks) failed.push("callouts: he never spoke, so nothing was checked");
+}
 console.log(JSON.stringify(summary, null, 2));
 await writeFile(`${out}/${mode}-${gunArg}.json`, JSON.stringify({ base, mode, gun: gunArg, summary, rows }, null, 2));
+if (failed.length) {
+  console.log(`FAIL: ${failed.join("; ")}`);
+  process.exit(1);
+}
