@@ -84,8 +84,13 @@ try {
     window.__ui.home();
   });
   const home = await state();
-  assert.equal(home.energy, 50, "arrival floor is exactly 50");
-  assert.equal(home.water, 68, "arrival does not refill above the floor");
+  assert.equal(home.energy, 100, "home fills energy (Moo, 2026-11-28)");
+  assert.equal(home.water, 100, "home fills water (Moo, 2026-11-28)");
+  // the vault's food use still has to work for a meter below full (a save from before this rule, a co-op guest)
+  await page.evaluate(() => {
+    window.__G.save.survival.energy = 50;
+    window.__G.save.survival.water = 68;
+  });
   const owned = await page.evaluate(() => {
     const inst = window.__ui.own("coconut~2");
     window.__G.save.reserved.push(inst);
@@ -143,7 +148,9 @@ try {
   assert.deepEqual(sale, { kept: 2, sold: 3 }, "Fence sells only surplus units above the pinned material bill");
   await page.screenshot({ path: "/tmp/bv-survival-home.png" });
   assert.equal(errors.length, 0, errors.join("\n"));
-  console.log("PASS survival UI: rings, preview, interruption, partial stack use, settings, floor and vault prep");
+  console.log(
+    "PASS survival UI: rings, preview, interruption, partial stack use, settings, home refill and vault prep",
+  );
 } finally {
   await browser.close();
 }
