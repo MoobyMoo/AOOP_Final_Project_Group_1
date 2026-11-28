@@ -136,9 +136,13 @@ try {
       await boot(fixture);
       await page.waitForFunction(
         () => {
-          return Array.from(document.querySelectorAll(".q3-t[data-purpose], .tut3.on[data-purpose]")).some(
-            (element) => element.getBoundingClientRect().width > 0,
-          );
+          // shown, not just laid out: the tutorial card fades in over 0.22 s after a panel closes (story.css .tut3)
+          const shown = (element) => {
+            if (!element.getBoundingClientRect().width) return false;
+            for (let e = element; e; e = e.parentElement) if (Number(getComputedStyle(e).opacity) < 0.9) return false;
+            return true;
+          };
+          return Array.from(document.querySelectorAll(".q3-t[data-purpose], .tut3.on[data-purpose]")).some(shown);
         },
         null,
         { timeout: 6000 },
