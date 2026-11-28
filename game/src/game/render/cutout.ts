@@ -21,13 +21,17 @@
 //         trunk was cut. Each plant carries aObj = its base x, z, its top y and its base y (dress-pieces.ts).
 //    Nothing switches per plant: how tall it is and how far behind the target it stands are soft weights, so a plant
 //    never pops in or out as the hero or the cursor moves.
+//    THREATS get the same clearing (lead, 2026-11-28, from research/look/boss/FOREMAN_V2.md: at 45 degrees the yard's
+//    crowns covered the Foreman for whole wind-ups, and a telegraph you can't see is an unfair hit). Up to FOCI enemies
+//    are extra targets of the one pass, each with a radius for its size and a strength that eases in and out
+//    (core/seethrough.ts picks them: the boss always, anything telegraphing, anything fighting near the hero).
 //  - STRUCTURES (walls, towers, crates, cliffs, landmarks) are never cut: Duckov leaves them whole and draws the
 //    hidden hero as a stippled silhouette (render/silhouette.ts). They carry no aObj and take the plain kit material.
 //  - ATTACKER CAPSULES (ours, G1.5 council fix round, track C; no Duckov counterpart found in the footage): every kit
-//    material dithers away where it covers a projected capsule round an enemy that is attacking, nearer the camera
-//    than the actor there. Margin 16 px at 1080p, fading in and out over 0.12 s. Plants fade there instead of
-//    dithering. The hero's own two capsules are not cut out of the world (they read as a hero-shaped hole,
-//    05_behind_wall); enemy bodies still dither over them.
+//    material but the plants' dithers away where it covers a projected capsule round an enemy that is attacking,
+//    nearer the camera than the actor there. Margin 16 px at 1080p, fading in and out over 0.12 s. Plants take the
+//    threats' clearing instead. The hero's own two capsules are not cut out of the world (they read as a hero-shaped
+//    hole, 05_behind_wall); enemy bodies still dither over them.
 //  - The shadow pass and collision are untouched (a cut tree keeps its shadow, as in Duckov).
 import * as THREE from "three";
 
@@ -64,6 +68,10 @@ export const CUT = {
   uClearPx: { value: new THREE.Vector2(1, 2) }, // rim radii, drawing-buffer px
   uHeroW: { value: new THREE.Vector3(0, -999, 0) },
   uAimW: { value: new THREE.Vector3(0, -999, 0) }, // targets in world space
+  // the threats' clearings: Px = (buffer x, buffer y, radius as a share of the hero's, strength 0..1); W = the
+  // threat's chest in world space. Strength 0 = slot unused
+  uFocusPx: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) },
+  uFocusW: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, -999, 0, 0)) },
   // screen capsules (drawing-buffer px): P = (ax, ay, bx, by); R = (radius, margin, view depth at a, view depth at b);
   // X = (strength 0..1, lowest world y that may be cut, -, -). Strength 0 = slot unused
   uCapP: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },
@@ -72,6 +80,8 @@ export const CUT = {
   uCamFwd: { value: new THREE.Vector3(0, -1, 0) },
 };
 export const CAPS = 6;
+/** how many threats can hold a clearing at once (the uFocus arrays' length) */
+export const FOCI = 4;
 /** aObj is stored as Int16: x and z at 1/50 u, the top and the base height at 1/500 u (dress-pieces.ts writes it) */
 export const OBJ_SCALE = [50, 50, 500, 500] as const;
 /** interleaved gradient noise in [0, 1): used by the building fade */
@@ -126,6 +136,14 @@ vec4 cut_plant(vec4 obj) {
   vec3 base = vec3(obj.x, obj.w + ${CHEST.toFixed(2)}, obj.y);
   vec4 clip = projectionMatrix * viewMatrix * vec4(base, 1.0);
   vec2 px = (clip.xy / max(clip.w, 1e-3) * 0.5 + 0.5) * uBufPx;
+  // the threats: each one's weight for this plant, and how much they cut the whole plant by its base
+  vFocusPlant = 0.0;
+  for (int i = 0; i < 4; i++) {
+    float w = uFocusPx[i].w > 0.0 ? uFocusPx[i].w * cut_weight(uFocusW[i].xyz, base, obj.z) : 0.0;
+    vFocus[i] = w;
+    vec2 rim = uClearPx * uFocusPx[i].z;
+    vFocusPlant = max(vFocusPlant, w * (1.0 - smoothstep(rim.x, rim.y, distance(px, uFocusPx[i].xy))));
+  }
   return vec4(distance(px, uHeroPx), distance(px, uAimPx), cut_weight(uHeroW, base, obj.z), cut_weight(uAimW, base, obj.z));
 }`;
 const CUTGLSL = /* glsl */ `
@@ -136,8 +154,14 @@ float cut_clear(vec2 frag, float y) {
   float dAim = min(distance(frag, uAimPx), vPlant.y);
   float cutHero = vPlant.z * (1.0 - smoothstep(uClearPx.x, uClearPx.y, dHero));
   float cutAim = vPlant.w * (1.0 - smoothstep(uClearPx.x, uClearPx.y, dAim));
+  float cutFocus = vFocusPlant;
+  for (int i = 0; i < 4; i++) {
+    if (vFocus[i] <= 0.0) continue;
+    vec2 rim = uClearPx * uFocusPx[i].z;
+    cutFocus = max(cutFocus, vFocus[i] * (1.0 - smoothstep(rim.x, rim.y, distance(frag, uFocusPx[i].xy))));
+  }
   float low = 1.0 - clamp((y - (uFeetY + ${START_ABOVE_FEET.toFixed(2)})) / ${HEIGHT_FADE.toFixed(2)}, 0.0, 1.0);
-  return max(1.0 - max(cutHero, cutAim), low * low);
+  return max(1.0 - max(max(cutHero, cutAim), cutFocus), low * low);
 }`;
 // guarded: whatever order the patches stack in (another wrapper, such as the foliage wind, can sit between them), each
 // declaration and the capsule test land once
@@ -173,66 +197,6 @@ export function withSeeThrough<T extends THREE.Material>(m: T): T {
   m.customProgramCacheKey = () => (key ? key() : "") + "cap2";
   return m;
 }
-// An enemy standing between the camera and the hero (the foreman in a close fight, c05) hid him the same way a crate
-// did. Enemy bodies take the hero's two capsules only (never an attacker's: it would cut itself), at a lighter dither
-// than props (a quarter of the pixels stay), so the threat keeps its body and the hero shows through. Skinned meshes
-// only: the world position is taken after skinning, and held guns (which may share a material with the hero's) are left
-// alone.
-const HCAPGLSL = /* glsl */ `
-#ifndef CUT_HCAPS
-#define CUT_HCAPS
-uniform float uCutOn; uniform vec4 uCapP[6]; uniform vec4 uCapR[6]; uniform vec4 uCapX[6]; uniform vec3 uCamFwd;
-varying vec3 vCutW;
-float cut_hordered(vec2 frag) {
-  int x = int(mod(floor(frag.x), 4.0)), y = int(mod(floor(frag.y), 4.0)), i = y * 4 + x;
-  float m[16] = float[16](1.,9.,3.,11., 13.,5.,15.,7., 4.,12.,2.,10., 16.,8.,14.,6.);
-  return m[i] / 16.0;
-}
-float cut_hcaps(vec2 frag, vec3 w) {
-  float cov = 1.0, dF = dot(w - cameraPosition, uCamFwd);
-  for (int i = 0; i < 2; i++) {
-    float s = uCapX[i].x; if (s <= 0.0) continue;
-    vec2 a = uCapP[i].xy, ab = uCapP[i].zw - a;
-    float t = clamp(dot(frag - a, ab) / max(dot(ab, ab), 1e-3), 0.0, 1.0), d = length(frag - a - ab * t);
-    float r = uCapR[i].x, m = uCapR[i].y;
-    if (d > r + m || dF > mix(uCapR[i].z, uCapR[i].w, t) - 0.35) continue;
-    cov = min(cov, 1.0 - (1.0 - smoothstep(r, r + m, d)) * s * 0.75);
-  }
-  return cov;
-}
-#endif`;
-const ACTOR_MARK = "hcap";
-/** an enemy's skinned body and gear: dithered where it covers the hero (see above). Safe to call again */
-export function seeThroughActor(root: THREE.Object3D) {
-  root.traverse((o) => {
-    const mesh = o as THREE.SkinnedMesh;
-    if (!mesh.isSkinnedMesh) return;
-    for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
-      if (m.userData[ACTOR_MARK]) continue;
-      m.userData[ACTOR_MARK] = true;
-      const prev = m.onBeforeCompile.bind(m),
-        key = m.customProgramCacheKey?.bind(m);
-      m.onBeforeCompile = (sh, r) => {
-        prev(sh, r);
-        Object.assign(sh.uniforms, CUT);
-        sh.vertexShader = sh.vertexShader
-          .replace("#include <common>", "#include <common>\nvarying vec3 vCutW;")
-          .replace(
-            "#include <skinning_vertex>",
-            "#include <skinning_vertex>\n  vCutW = (modelMatrix * vec4(transformed, 1.0)).xyz;",
-          );
-        sh.fragmentShader = sh.fragmentShader
-          .replace("#include <common>", `#include <common>\n${HCAPGLSL}`)
-          .replace(
-            "void main() {",
-            "void main() {\n  if (uCutOn > 0.5) { float hc = cut_hcaps(gl_FragCoord.xy, vCutW); if (hc < 1.0 && hc < cut_hordered(gl_FragCoord.xy)) discard; }",
-          );
-      };
-      m.customProgramCacheKey = () => (key ? key() : "") + "hcap1";
-      m.needsUpdate = true;
-    }
-  });
-}
 /** a tall plant's material: wrap an already-patched material's onBeforeCompile with the clearing. `ghost` picks the
  *  layer (see 1 at the top). Both layers set a custom blend, a no-op on the solid one, because that is what keeps
  *  three from compiling them as two programs (its OPAQUE define follows the blend mode, not the layer) */
@@ -251,8 +215,11 @@ export function withCutout<T extends THREE.Material>(m: T, ghost = false): T {
 attribute vec4 aObj;
 attribute vec2 aKit;
 varying vec4 vPlant;
+varying vec4 vFocus;
+varying float vFocusPlant;
 varying vec2 vKit;
-uniform vec2 uHeroPx; uniform vec2 uAimPx; uniform vec2 uBufPx; uniform vec3 uHeroW; uniform vec3 uAimW;${VW_DECL}
+uniform vec2 uHeroPx; uniform vec2 uAimPx; uniform vec2 uBufPx; uniform vec2 uClearPx;
+uniform vec3 uHeroW; uniform vec3 uAimW; uniform vec4 uFocusPx[4]; uniform vec4 uFocusW[4];${VW_DECL}
 ${PLANT_VERT}`,
       )
       .replace(
@@ -268,7 +235,10 @@ ${PLANT_VERT}`,
         `#define CUT_PLANT
 #include <common>
 uniform vec2 uHeroPx; uniform vec2 uAimPx; uniform vec2 uClearPx; uniform float uFeetY; uniform float uGhost;
+uniform vec4 uFocusPx[4];
 varying vec4 vPlant;
+varying vec4 vFocus;
+varying float vFocusPlant;
 varying vec2 vKit;
 ${CAPGLSL}
 ${CUTGLSL}`,
@@ -277,7 +247,7 @@ ${CUTGLSL}`,
         "void main() {",
         `void main() {
   float cutAlpha = 1.0;
-  if (uCutOn > 0.5) cutAlpha = min(cut_clear(gl_FragCoord.xy, vCutW.y), cut_caps(gl_FragCoord.xy, vCutW));
+  if (uCutOn > 0.5) cutAlpha = cut_clear(gl_FragCoord.xy, vCutW.y);
   bool cutSolid = cutAlpha >= ${ALPHA_SOLID.toFixed(3)};
   if (uGhost > 0.5 ? (cutSolid || cutAlpha < ${ALPHA_MIN.toFixed(2)}) : !cutSolid) discard;`,
       )
@@ -291,7 +261,7 @@ ${CUTGLSL}`,
   };
   f.caps = true;
   m.onBeforeCompile = f;
-  m.customProgramCacheKey = () => (key ? key() : "") + "cut9";
+  m.customProgramCacheKey = () => (key ? key() : "") + "cut10";
   m.blending = THREE.CustomBlending;
   m.blendSrc = ghost ? THREE.SrcAlphaFactor : THREE.OneFactor;
   m.blendDst = ghost ? THREE.OneMinusSrcAlphaFactor : THREE.ZeroFactor;
@@ -341,6 +311,7 @@ function onBuffer(x: number, y: number, z: number, out: THREE.Vector2) {
   const ny = (e[1] * x + e[5] * y + e[9] * z + e[13]) / w;
   return out.set((nx * 0.5 + 0.5) * size.x, (ny * 0.5 + 0.5) * size.y);
 }
+type XY = { x: number; y: number };
 /** a plant piece as the ghost layer knows it: the plant's base, the piece's top (as in aObj) and its box */
 export type PlantBounds = { x: number; y: number; z: number; top: number; min: THREE.Vector3; max: THREE.Vector3 };
 const basePx = new THREE.Vector2(),
@@ -364,15 +335,15 @@ const toBox = (x: number, y: number) =>
   Math.hypot(Math.max(lowPx.x - x, 0, x - highPx.x), Math.max(lowPx.y - y, 0, y - highPx.y));
 /** can one target (its world point and its place on the buffer) fade a plant: the CPU's reading of cut_weight and
  *  cut_clear, erring toward yes */
-function targetFades(T: THREE.Vector3, px: THREE.Vector2, plant: PlantBounds, cam: THREE.Vector3) {
+function targetFades(T: THREE.Vector3 | THREE.Vector4, px: XY, plant: PlantBounds, cam: THREE.Vector3, size = 1) {
   if (T.y < -500 || plant.top < T.y + TALLER[0]) return false;
   const cx = T.x - cam.x,
     cz = T.z - cam.z,
     len = Math.max(1e-3, Math.hypot(cx, cz));
   const behind = ((plant.x - cam.x) * cx + (plant.z - cam.z) * cz) / len - len;
   if (behind > CLEAR_BEHIND + CLEAR_BEHIND_FADE) return false;
-  const out = CUT.uClearPx.value.y;
-  return basePx.distanceTo(px) < out || toBox(px.x, px.y) < out;
+  const out = CUT.uClearPx.value.y * size;
+  return Math.hypot(basePx.x - px.x, basePx.y - px.y) < out || toBox(px.x, px.y) < out;
 }
 /** may the see-through fade any part of this plant this frame (after updateCutout and updateCapsules). Errs toward
  *  yes: a plant listed for nothing costs its triangles once more, one not listed leaves a hole in a crown */
@@ -382,68 +353,27 @@ export function plantMayFade(cam: THREE.Vector3, plant: PlantBounds): boolean {
   boxOnBuffer(plant);
   if (targetFades(CUT.uHeroW.value, CUT.uHeroPx.value, plant, cam)) return true;
   if (targetFades(CUT.uAimW.value, CUT.uAimPx.value, plant, cam)) return true;
-  // an attacker's capsule (slots 2 and up: cut_caps)
-  for (let i = 2; i < CAPS; i++) {
-    if (CUT.uCapX.value[i].x <= 0) continue;
-    const P = CUT.uCapP.value[i],
-      R = CUT.uCapR.value[i];
-    const reach = Math.hypot(P.z - P.x, P.w - P.y) / 2 + R.x + R.y;
-    if (toBox((P.x + P.z) / 2, (P.y + P.w) / 2) < reach) return true;
+  for (let i = 0; i < FOCI; i++) {
+    const px = CUT.uFocusPx.value[i];
+    if (px.w > 0 && targetFades(CUT.uFocusW.value[i], px, plant, cam, px.z)) return true;
   }
   return false;
 }
-/** one actor capsule in world space: a segment a-b, a radius (u), a strength 0..1 and the lowest world y it may cut */
-export type Capsule = { a: THREE.Vector3; b: THREE.Vector3; r: number; s: number; floor: number };
-/** screen margin round each capsule at 1080p (the judges' 12-20 px) */
-const CAP_MARGIN_PX = 16;
-const ca = new THREE.Vector3(),
-  cb = new THREE.Vector3(),
-  m0 = new THREE.Vector3(),
-  m1 = new THREE.Vector3(),
-  fwd = new THREE.Vector3(),
-  right = new THREE.Vector3(),
-  cv = new THREE.Vector3();
-// A/B: the see-through without actor capsules
-const NOCAP = typeof location !== "undefined" && /[?&]nocap\b/.test(location.search);
-/** call once per frame (after the camera moved) with up to CAPS capsules; the rest of the slots are cleared */
-export function updateCapsules(cam: THREE.PerspectiveCamera, renderer: THREE.WebGLRenderer, caps: Capsule[]) {
-  if (NOCAP) {
-    clearCapsules();
-    return;
-  }
-  renderer.getDrawingBufferSize(size);
-  cam.updateMatrixWorld();
-  cam.getWorldDirection(fwd);
-  CUT.uCamFwd.value.copy(fwd);
-  right.setFromMatrixColumn(cam.matrixWorld, 0);
-  const px = (p: THREE.Vector3, out: THREE.Vector3) => {
-    cv.copy(p).project(cam);
-    return out.set((cv.x * 0.5 + 0.5) * size.x, (cv.y * 0.5 + 0.5) * size.y, 0);
-  };
-  const margin = (CAP_MARGIN_PX * size.y) / 1080;
-  for (let i = 0; i < CAPS; i++) {
-    const c = caps[i],
-      X = CUT.uCapX.value[i];
-    if (!c || c.s <= 0) {
-      X.set(0, 0, 0, 0);
+/** a threat that gets a clearing like the hero's: its chest in world space, the clearing's radius as a share of the
+ *  hero's, and a strength 0..1 (eased by the caller, so a clearing never pops). null = an empty slot */
+export type Focus = { p: THREE.Vector3; size: number; strength: number };
+/** call once per frame, after updateCutout, with one entry per slot (FOCI of them) */
+export function updateFoci(list: readonly (Focus | null)[]) {
+  for (let i = 0; i < FOCI; i++) {
+    const f = list[i];
+    const px = CUT.uFocusPx.value[i];
+    if (!f || f.strength <= 0) {
+      px.set(-9999, -9999, 1, 0);
+      CUT.uFocusW.value[i].set(0, -999, 0, 0);
       continue;
     }
-    px(c.a, ca);
-    px(c.b, cb);
-    // the radius in px: the capsule's middle and a point c.r to the camera's right of it
-    px(m1.copy(c.a).add(c.b).multiplyScalar(0.5), m0);
-    px(m1.copy(c.a).add(c.b).multiplyScalar(0.5).addScaledVector(right, c.r), m1);
-    CUT.uCapP.value[i].set(ca.x, ca.y, cb.x, cb.y);
-    CUT.uCapR.value[i].set(
-      Math.hypot(m1.x - m0.x, m1.y - m0.y),
-      margin,
-      fwd.dot(cv.copy(c.a).sub(cam.position)),
-      fwd.dot(cv.copy(c.b).sub(cam.position)),
-    );
-    X.set(c.s, c.floor, 0, 0);
+    onBuffer(f.p.x, f.p.y, f.p.z, basePx);
+    px.set(basePx.x, basePx.y, f.size, f.strength);
+    CUT.uFocusW.value[i].set(f.p.x, f.p.y, f.p.z, 0);
   }
-}
-/** no capsules (the vault, map bakes): every slot off */
-export function clearCapsules() {
-  for (const X of CUT.uCapX.value) X.set(0, 0, 0, 0);
 }

@@ -60,9 +60,10 @@ export async function enterFreshVault(p, base, url = `${base}/game.html?dev&notu
 }
 
 /** a quiet raid for captures: a fresh save dropped straight into the island with the enemies at peace (?peace), the
- *  dev handles on and a fixed seed (scale = the screen's device pixel ratio: 2 is a Retina Mac). Returns the browser,
- *  its context, the page and the page errors seen so far */
-export async function openPeaceRaid({ base, width = 1600, height = 900, extra = "", scale = 1 }) {
+ *  dev handles on and a fixed seed (scale = the screen's device pixel ratio: 2 is a Retina Mac; peace: false keeps
+ *  the bandits and the Foreman, who are not spawned under ?peace). Returns the browser, its context, the page and the
+ *  page errors seen so far */
+export async function openPeaceRaid({ base, width = 1600, height = 900, extra = "", scale = 1, peace = true }) {
   if (["5318", "5340"].includes(new URL(base).port)) throw new Error("ports 5318 and 5340 are not ours");
   const browser = await chromium.launch({
     executablePath: "/usr/bin/chromium",
@@ -75,7 +76,8 @@ export async function openPeaceRaid({ base, width = 1600, height = 900, extra = 
   page.on("console", (m) => {
     if (m.type() === "error" && !m.text().includes("404")) errors.push(m.text());
   });
-  await page.goto(`${base}/game.html?fresh=1&raid=1&peace=1&dev=1&seed=4242&notutorial=1${extra}`);
+  const quiet = peace ? "&peace=1" : "";
+  await page.goto(`${base}/game.html?fresh=1&raid=1${quiet}&dev=1&seed=4242&notutorial=1${extra}`);
   await page.waitForFunction(() => window.__g?.world?.() && window.__g.level, null, { timeout: 180000 });
   await page.waitForTimeout(2500);
   return { browser, ctx, page, errors };

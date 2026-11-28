@@ -10,7 +10,7 @@ import { updateSurvivalHud } from "../ui/survival-hud";
 import { prefs } from "../core/prefs";
 import { bindsTo } from "../core/bindings";
 import { cap, watchCaps } from "../ui/glyphs";
-import { clearCapsules } from "../render/cutout";
+import { clearCapsules } from "../render/capsules";
 import { heroSilhouette } from "../core/seethrough";
 import { restoreSky } from "../world/buildings-live";
 import { SUN, BOUNCE } from "../render/stage";
