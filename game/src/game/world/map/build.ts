@@ -69,9 +69,11 @@ export function outcrop(pts: Pt[], rng: Rng, scale = 1.6, beach = false): Placed
 }
 
 /** tree-line spacing: a trunk every trunkStep u, undergrowth between, a ragged band bandW wide */
-const TREE_LINE = { trunkStep: 1.6, bandW: 2.6, palmChance: 0.35, solid: 0.8 };
-/** a tree line: trunks shoulder to shoulder with solid undergrowth (a soft funnel: shots stop at the trunks, you walk
- *  round). The band wanders across bandW so it never reads as a hedge */
+const TREE_LINE = { trunkStep: 1.6, bandW: 2.6, palmChance: 0.35 };
+/** a tree line: trunks shoulder to shoulder with undergrowth between (shots stop at the trunks). The undergrowth is
+ *  dressing and never blocks (Moo, 2026-11-28: "bushes like these shouldnt be blocking only trees rocks etc"): where a
+ *  line must seal, tighten trunkStep or put rocks in the gaps. The band wanders across bandW so it never reads as a
+ *  hedge */
 export function treeLine(pts: Pt[], rng: Rng): Placed[] {
   const out: Placed[] = [];
   for (let i = 0; i < pts.length - 1; i++) {
@@ -93,7 +95,6 @@ export function treeLine(pts: Pt[], rng: Rng): Placed[] {
           z,
           yaw: between(rng, 0, 6.28),
           s: between(rng, 1.1, 1.45),
-          o: { solid: TREE_LINE.solid },
         });
       }
     }

@@ -138,7 +138,8 @@ export const CREEK = {
     { id: "creek-bridge", x: -57.5, z: 99.4, r: 2.4, kind: "bridge" },
   ],
 };
-/** tree lines: trunks and solid undergrowth placed by grove.ts (shots stop, you walk round) */
+/** tree lines: trunks with undergrowth between, placed by grove.ts (shots stop at the trunks; the undergrowth is
+ *  dressing) */
 export const TREE_LINES: { id: string; pts: Pt[]; seal: boolean }[] = [];
 /** rock mounds the terrain lifts (walkable slopes) */
 /** flat: the share of the radius that stays a level top (props stand there), the rise is the ring outside it */
