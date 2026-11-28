@@ -61,12 +61,13 @@ async function boot(fixture) {
     await document.fonts.ready;
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
   });
-  // The vault consumes Escape on a sim tick. A second press after dismissal opens Settings.
-  for (let attempt = 0; attempt < 6; attempt++) {
+  // One Esc per step back (ui/backout.ts): a card still talking takes its first Esc to jump to the end of its lines,
+  // the next closes it. A press after the last panel is gone would open the pause menu, so look before each press.
+  for (let attempt = 0; attempt < 8; attempt++) {
     const panel = await page.$("#ui > .panel, .lv, .set3");
     if (!panel) break;
     await page.keyboard.press("Escape");
-    await panel.waitForElementState("hidden", { timeout: 5000 });
+    await panel.waitForElementState("hidden", { timeout: 1500 }).catch(() => undefined);
     await panel.dispose();
   }
 }
