@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { G } from "../core/state";
 import { sfx } from "../core/audio";
 import { floatText } from "../../fx";
-import { SEA_Y } from "../world/terrain-height";
+import { waterSurface } from "../world/terrain-height";
 import { createSwimEvents, resetSwim, updateSwim, drownTint, type SwimEvents } from "./swim";
 import { ring, bubbles, setTint, updateSwimFx } from "./swimfx";
 import type { Player } from "../core/state";
@@ -45,7 +45,7 @@ function recordDrown(hero: Player, n: number) {
 function glub(hero: Player) {
   bubbles(G.stage.scene, hero.pp.x, hero.pp.z, 5);
   sfx("impactWater", 0.45);
-  glubAt.set(hero.pp.x, SEA_Y + 1.6, hero.pp.z);
+  glubAt.set(hero.pp.x, waterSurface(hero.pp.x, hero.pp.z) + 1.6, hero.pp.z);
   floatText("glub", glubAt, "#d6f4ff", 18, (cosmeticRandom() - 0.5) * 30);
 }
 /** a wading step: a plop and a quiet splash instead of sand, and a small ring */

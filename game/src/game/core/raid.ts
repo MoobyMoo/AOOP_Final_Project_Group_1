@@ -6,6 +6,7 @@ import { resetHeroSwim } from "../actors/swimhero";
 import { resetStickAim } from "../actors/stickaim";
 import { G, freshLog, type Player, type PlayerLog } from "./state";
 import { groundHeight, standHeight } from "../world/terrain-height";
+import { inPool } from "../world/swamp";
 import { resetRaidColliders } from "../world/grid";
 import { walkable } from "../world/grid-core";
 import { START } from "../world/layout";
@@ -93,7 +94,7 @@ export type RaidResult = {
   raidT: number;
   log: PlayerLog;
   /** what bonked you, when it was not a fight: "sea" (drowned, actors/swim.ts) */
-  cause?: "sea";
+  cause?: "sea" | "swamp";
 };
 let onEnd: (r: RaidResult) => void = () => {};
 /** how this raid was entered (core/deployment.ts): the entry group picks the spawn, the title is the arrival banner */
@@ -316,7 +317,8 @@ function finishParticipant(
           };
   const inventory = inventoryFill(hero.pack, hero.packSlots, next);
   hero.pack = [];
-  const cause = how === "bonked" && hero.swim.lost ? "sea" : undefined;
+  // drowned: out at sea, or in a mangrove pool (world/swamp.ts)
+  const cause = how === "bonked" && hero.swim.lost ? (inPool(hero.pp.x, hero.pp.z) ? "swamp" : "sea") : undefined;
   return { raidId: record.id, inventory, how, kept, lost, bonus, raidT: G.raidT, log: hero.log, cause };
 }
 /** the raid is over on this machine: back to the vault with the local player's result (a co-op host who held its end

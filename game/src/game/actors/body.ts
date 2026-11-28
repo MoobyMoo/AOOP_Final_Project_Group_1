@@ -10,7 +10,7 @@ import * as THREE from "three";
 import { G, angDiff, type Player } from "../core/state";
 import { PLAYER } from "../combat/weapons";
 import { collide } from "../world/grid-collide";
-import { standHeight } from "../world/terrain-height";
+import { standHeight, waterSurface } from "../world/terrain-height";
 import { makeNoise } from "../combat/noise";
 import { canBeAt, createSwimEvents, swimY, updateSwim } from "./swim";
 
@@ -31,7 +31,7 @@ function moveBy(hero: Player, d: THREE.Vector3) {
   hero.pp.x = tmp.x;
   hero.pp.z = tmp.z;
   collide(hero.pp, PLAYER.radius, !G.bot);
-  hero.pp.y = swimY(hero.swim, standHeight(hero.pp.x, hero.pp.z));
+  hero.pp.y = swimY(hero.swim, standHeight(hero.pp.x, hero.pp.z), waterSurface(hero.pp.x, hero.pp.z));
 }
 /** one step of a dash in progress (the ROLL CONTRACT in combat/weapons.ts); false when not dashing */
 export function rollMotion(hero: Player, dt: number): boolean {

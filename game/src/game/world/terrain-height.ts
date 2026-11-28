@@ -262,6 +262,8 @@ export function ensureSea() {
   sea = mask;
   return sea;
 }
+/** the surface of the water a swimmer is in at a point: a mangrove pool's (the swamp's plane), else the sea's */
+export const waterSurface = (x: number, z: number) => (inPool(x, z) ? SWAMP_WATER : SEA_Y);
 /** how deep the sea, the river, Banana Creek or a mangrove pool is over a point (0 where there is none) */
 export function waterDepth(x: number, z: number) {
   if (inPool(x, z)) return Math.max(0, SWAMP_WATER - terrainHeight(x, z));

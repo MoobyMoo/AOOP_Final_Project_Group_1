@@ -7,10 +7,10 @@ import { SWAMP_POOLS, POOL_BED } from "./map/swamp-pools";
 import { FAUNA_SPAWNS } from "./map/wildlife";
 import { ROADS } from "./map/road-paint";
 import { PLACED } from "./map/grove";
-import { SHOAL_MAX, poolLand } from "./swamp";
+import { SHOAL_MAX, SWAMP_WATER, poolLand } from "./swamp";
 import { SWIM } from "../actors/swim-data";
 import { SWIM_DEPTH } from "./terrain";
-import { waterDepth } from "./terrain-height";
+import { waterDepth, waterSurface } from "./terrain-height";
 import { initGrid, waterCell } from "./grid";
 import { walkable } from "./grid-core";
 import { path } from "./grid-path";
@@ -44,6 +44,7 @@ for (const p of SWAMP_POOLS) {
     check(waterCell(x, z), `${p.id} (${x}, ${z}): the deep middle is a water cell`);
     check(canBeAt(x, z, false), `${p.id}: the player can be in it`);
     check(!canBeAt(x, z, true), `${p.id}: the bot never swims it`);
+    check(waterSurface(x, z) === SWAMP_WATER, `${p.id}: a swimmer floats on the pool's surface, not the sea's`);
   }
   // the wading band just inside the rim: walkable, shallower than swimming
   let band = 0;
