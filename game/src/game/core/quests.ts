@@ -260,12 +260,46 @@ export const wantsNote = (save: SaveV1, note: string) =>
   );
 
 // ---------------------------------------------------------------- events (raid and home)
+/** a knockout. kind = the enemy's kind; fauna = the animal (boar, croc); faction = an armed enemy's (wild, hired);
+ *  area = the map area it went down in. by = the local player landed it, with this weapon (a gun id or "briefcase",
+ *  and the gun's class) and with or without a headshot (story/raid.ts sends each KO once without `by`, and once more
+ *  with it when it was yours) */
+export type KoEvent = {
+  t: "ko";
+  kind: string;
+  boss: boolean;
+  fauna?: string;
+  faction?: string;
+  area?: string;
+  by?: { weapon: string; cls?: string; head: boolean };
+};
 export type QuestEvent =
-  | { t: "ko"; kind: string; boss: boolean }
+  | KoEvent
   | { t: "visit"; area: string }
   | { t: "note"; note: string }
-  | { t: "extract"; dest: string; raid: string }
+  | { t: "extract"; dest: string; raid: string; via?: string }
   | { t: "act"; act: string };
+type KoTask = Extract<TaskDef, { t: "ko" }>;
+/** does this KO's enemy fit the task's kind (quest-types.ts KoKind) */
+function koKind(t: KoTask, ev: KoEvent) {
+  if (ev.fauna) return t.kind === "fauna" || t.kind === ev.fauna;
+  if (t.kind === "any") return true;
+  if (t.kind === "boss" || ev.boss) return t.kind === "boss" && ev.boss;
+  if (t.kind === "gunner") return !!ev.faction;
+  if (t.kind === "hired") return ev.faction === "hired";
+  return t.kind === ev.kind;
+}
+/** a task with a weapon or headshot condition counts only your own KOs, and the others only the scan's: one KO
+ *  never counts twice */
+const wantsYours = (t: TaskDef) => t.t === "ko" && (!!t.weapon || !!t.headshot);
+function koHit(t: KoTask, ev: KoEvent) {
+  if (wantsYours(t) !== !!ev.by || !koKind(t, ev)) return false;
+  if (t.area && t.area !== ev.area) return false;
+  const by = ev.by;
+  if (!by) return true;
+  if (t.weapon && t.weapon !== by.weapon && t.weapon !== by.cls) return false;
+  return !t.headshot || (t.headshot === "required") === by.head;
+}
 /** a task that moved: what to tell the player (U01 notice) */
 export type QuestNotice = { quest: string; title: string; text: string; have: number; need: number; ready: boolean };
 /** credit an event to every active job that wants it (Duckov: tasks listen only while their quest is active). Returns
@@ -285,13 +319,11 @@ export function questEvent(save: SaveV1, ev: QuestEvent): QuestNotice[] {
         before = taskProgress(save, q, i);
       if (before.ok) return;
       const hit =
-        (ev.t === "ko" &&
-          t.t === "ko" &&
-          (t.kind === "any" || (t.kind === "boss" ? ev.boss : !ev.boss && t.kind === ev.kind))) ||
+        (ev.t === "ko" && t.t === "ko" && koHit(t, ev)) ||
         (ev.t === "act" && t.t === "act" && t.act === ev.act) ||
         (ev.t === "visit" && t.t === "visit" && t.area === ev.area) ||
         (ev.t === "note" && t.t === "note" && t.note === ev.note) ||
-        (ev.t === "extract" && t.t === "extract" && (!t.dest || t.dest === ev.dest));
+        (ev.t === "extract" && t.t === "extract" && (!t.dest || t.dest === ev.dest) && (!t.via || t.via === ev.via));
       if (!hit) return;
       s.progress[k] = Math.min(need(t), (s.progress[k] ?? 0) + 1);
       const now = taskProgress(save, q, i);
@@ -309,9 +341,11 @@ export function questEvent(save: SaveV1, ev: QuestEvent): QuestNotice[] {
 }
 const REWARD_NAMES: Record<string, string> = {
   cove_flare: "Cove Signal Flare",
+  firstaid: "Jungle First-Aid Kit",
   keeper_carving: "Keeper Seed Carving",
   plank: "Planks",
   printing_plate: "Printing Plate (for the Coupon Press)",
+  sunset_mango: "Sunset Mangoes",
 };
 /** the job's rewards in plain words (dialogue, quest log) */
 export function rewardText(r: RewardDef): string {

@@ -1,7 +1,16 @@
 // The shape of a job: its tasks, rewards and the giver's lines (core/quest-data.ts lists them; the text contract is
 // in its header). Types only (split from quest-data.ts, code-health D).
 export type NpcId = "sal" | "fence" | "radio" | "keeper" | "barney";
-export type KoKind = "wild" | "bandit" | "brute" | "boss" | "any";
+/** who a KO task wants (the demo's roster: ai/encounters.ts demoSpawns, world/map/wildlife.ts FAUNA_SPAWNS). any = any
+ *  monkey or gorilla, the boss included, never an animal; wild / bandit / brute = that kind (bandit counts the Hired
+ *  Guns, who are bandits on contract); boss = the foreman; hired = a Hired Gun; gunner = any armed enemy (an armed wild
+ *  monkey or a Hired Gun); boar / croc = that animal; fauna = either */
+export type KoKind = "any" | "wild" | "bandit" | "brute" | "boss" | "hired" | "gunner" | "boar" | "croc" | "fauna";
+/** a KO task's qualifiers, each its own field (Duckov QuestTask_KillCount: weapon, requireHeadShot / withoutHeadShot,
+ *  enemy type, scene). weapon: a gun id (combat/guns.ts GUNS), a gun class (GunClass: "pistol", "smg"...) or
+ *  "briefcase". A weapon or headshot condition counts only KOs the local player landed; kind and area alone count any
+ *  KO, as the shipped jobs always have */
+type KoQualifiers = { weapon?: string; headshot?: "required" | "forbidden"; area?: string };
 type TaskText = {
   /** the action, verb first, at most 8 words */
   text: string;
@@ -12,9 +21,12 @@ type TaskText = {
 };
 export type TaskDef =
   | (TaskText & { t: "fetch"; item: string; n: number; noun: string; where?: string })
-  | (TaskText & { t: "extract"; dest?: string; n: number })
+  /** via: the way out (world/extraction.ts ExitId; the demo has the hatch and the cove boat) */
+  | (TaskText & { t: "extract"; dest?: string; via?: string; n: number })
   | (TaskText & { t: "visit"; area: string })
-  | (TaskText & { t: "ko"; kind: KoKind; n: number; where?: string })
+  /** `where` is the hint text (the text contract); `area` is the map area the KO must happen in (a zone id, as
+   *  visit's) */
+  | (TaskText & KoQualifiers & { t: "ko"; kind: KoKind; n: number; where?: string })
   | (TaskText & { t: "note"; note: string; where?: string })
   | (TaskText & { t: "build"; facility: string })
   /** a tutorial action, detected where it happens (story/tutorial.ts): walk, sprint, dash, deploy, open, take, reload,

@@ -154,10 +154,17 @@ const w = new Writer();
     shot.dmg === 18 && shot.crit && shot.head === 9 && shot.yaws.length === 2 && near(shot.yaws[1], -0.2),
     "a shot",
   );
-  const hit = readHit(
-    writeHit(w, { enemyId: 5, n: 12, crit: false, kill: true, armoured: true, mine: true, x: 1, y: 2, z: 3 }),
-  );
-  check(hit.kill && hit.mine && hit.armoured && !hit.crit && hit.n === 12, "a hit");
+  const at = { x: 1, y: 2, z: 3 };
+  const hitOf = (weapon: string, head: boolean) =>
+    readHit(
+      writeHit(w, { enemyId: 5, n: 12, crit: false, kill: true, armoured: true, mine: true, head, weapon, ...at }),
+    );
+  const hit = hitOf("kingpin45", true);
+  check(hit.kill && hit.mine && hit.armoured && !hit.crit && hit.n === 12 && hit.z === 3, "a hit");
+  // a guest's KO record crosses with the hit (jobs with a weapon or headshot condition, story/raid.ts)
+  check(hit.head && hit.weapon === "kingpin45", "a hit carries the KO's headshot and gun");
+  check(hitOf("briefcase", false).weapon === "briefcase" && !hitOf("briefcase", false).head, "and the briefcase");
+  check(hitOf("", false).weapon === "", "and no weapon");
   const hurt = readHurt(writeHurt(w, { n: 9, fromX: 3, fromZ: 4, armoured: false, src: "bandit gun" }));
   check(hurt.n === 9 && hurt.src === "bandit gun" && hurt.fromZ === 4, "a hurt");
   const nums = readNumbers(writeNumbers(w, MSG.HEAL, [3, 25]));
