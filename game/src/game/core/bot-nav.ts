@@ -138,6 +138,14 @@ function validateRoute(b: BotState, v: BotObservation, points: Point[], target: 
   const tail = repairRoute(b, { ...v, player: { ...v.player, ...from } }, target, reach);
   return tail && [...checked, ...tail];
 }
+function bridgeOrigins(player: Point): Point[] {
+  const start = { x: Math.floor(player.x) + 0.5, z: Math.floor(player.z) + 0.5 };
+  const origins: Point[] = [];
+  const cells = BOT_POLICY.navigation.bridgeCells;
+  for (let x = -cells; x <= cells; x++)
+    for (let z = -cells; z <= cells; z++) origins.push({ x: start.x + x, z: start.z + z });
+  return origins.sort((left, right) => distance(player, left) - distance(player, right));
+}
 function directRoute(b: BotState, v: BotObservation, target: Point, reach = 1.8): Point[] | null {
   if (distance(v.player, target) <= reach) return [];
   const endpoints: Point[] = [target];
@@ -146,46 +154,42 @@ function directRoute(b: BotState, v: BotObservation, target: Point, reach = 1.8)
     endpoints.push({ x: target.x + Math.cos(angle) * 1.1, z: target.z + Math.sin(angle) * 1.1 });
   }
   const allowed = pathSafety(b, v);
+  const withClearance = (x: number, z: number) => allowed(x, z) && v.walkable(x, z);
+  let origins: Point[] | undefined;
+  type FindPath = (from: Point) => Point[];
+  const bridge = (findPath: FindPath) => {
+    for (const origin of (origins ??= bridgeOrigins(v.player))) {
+      if (!withClearance(origin.x, origin.z)) continue;
+      const points = findPath(origin);
+      if (!points.length) continue;
+      const connector = segment(b, v, v.player, origin) ? [origin] : repairRoute(b, v, origin, 0.2);
+      if (!connector) continue;
+      const checked = validateRoute(b, v, [...connector, ...points], target, reach);
+      if (checked) return checked;
+    }
+    return null;
+  };
+  let bridgeWithClearance: FindPath | undefined;
   for (const endpoint of endpoints) {
     if ((endpoint !== target && !v.walkable(endpoint.x, endpoint.z)) || !allowed(endpoint.x, endpoint.z)) continue;
     const findPath = (origin: Point) =>
       v.safePath
         ? v.safePath(origin.x, origin.z, endpoint.x, endpoint.z, allowed)
         : v.path(origin.x, origin.z, endpoint.x, endpoint.z);
-    let points = findPath(v.player);
-    if (!points.length) {
-      const start = { x: Math.floor(v.player.x) + 0.5, z: Math.floor(v.player.z) + 0.5 };
-      const origins: Point[] = [];
-      for (let offsetX = -BOT_POLICY.navigation.bridgeCells; offsetX <= BOT_POLICY.navigation.bridgeCells; offsetX++)
-        for (let offsetZ = -BOT_POLICY.navigation.bridgeCells; offsetZ <= BOT_POLICY.navigation.bridgeCells; offsetZ++)
-          origins.push({ x: start.x + offsetX, z: start.z + offsetZ });
-      origins.sort((left, right) => distance(v.player, left) - distance(v.player, right));
-      for (const origin of origins) {
-        if (!v.walkable(origin.x, origin.z) || !safe(b, v, origin)) continue;
-        const bridged = findPath(origin);
-        if (!bridged.length) continue;
-        const connector = segment(b, v, v.player, origin) ? [origin] : repairRoute(b, v, origin, 0.2);
-        if (connector) {
-          points = [...connector, ...bridged];
-          break;
-        }
-      }
-    }
-    const checked = validateRoute(b, v, points, target, reach);
+    const points = findPath(v.player);
+    const checked = points.length ? validateRoute(b, v, points, target, reach) : bridge(findPath);
     if (checked) return checked;
-    if (!points.length || !v.safePath) continue;
+    const { safePath } = v;
+    if (!points.length || !safePath) continue;
     // A grid route can run too close to a solid prop for the player. Search around it if local repair failed.
-    const detour = v.safePath(
-      v.player.x,
-      v.player.z,
-      endpoint.x,
-      endpoint.z,
-      (x, z) => allowed(x, z) && v.walkable(x, z),
-    );
+    const findDetour: FindPath = (origin) => safePath(origin.x, origin.z, endpoint.x, endpoint.z, withClearance);
+    const detour = findDetour(v.player);
     const checkedDetour = validateRoute(b, v, detour, target, reach);
     if (checkedDetour) return checkedDetour;
+    // The coarse grid starts inside a cell, so even a clearance-aware route can turn through a wall on its first leg.
+    if (!bridgeWithClearance && detour.length && !segment(b, v, v.player, detour[0])) bridgeWithClearance = findDetour;
   }
-  return null;
+  return bridgeWithClearance ? bridge(bridgeWithClearance) : null;
 }
 export function route(b: BotState, v: BotObservation, target: Point, reach = 1.8): Point[] | null {
   const direct = directRoute(b, v, target, reach);
