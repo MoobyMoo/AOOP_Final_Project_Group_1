@@ -41,7 +41,7 @@ export function bossAnimChecks(check: Check) {
     swipe: { wind: "swipe_windup", strike: "swipe", beat: BOSS_BEATS.swipeContact },
     slam: { wind: "pound_windup", strike: "pound", beat: BOSS_BEATS.poundContact },
     toss: { wind: "toss_windup", strike: "toss", beat: BOSS_BEATS.tossRelease },
-    drum: { wind: "drum_lift", strike: "toss", beat: BOSS_BEATS.tossRelease },
+    drum: { wind: "toss_windup", strike: "toss", beat: BOSS_BEATS.tossRelease },
   } as const;
   for (const attack of ["swipe", "slam", "toss", "drum"] as const) {
     for (const phase of [1, 2, 3] as const) {

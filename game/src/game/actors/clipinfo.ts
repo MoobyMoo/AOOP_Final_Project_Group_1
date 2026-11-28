@@ -53,7 +53,6 @@ export const CLIP_INFO: Record<string, { dur: number; loop?: boolean }> = {
   leap_windup: { dur: 0.767 },
   leap_air: { dur: 0.9 },
   leap_land: { dur: 1.3 },
-  drum_lift: { dur: 0.9 },
 };
 
 /** the beats inside the foreman's clips that gameplay lines up with (clip time 0..1, tools/blender/README.md) */

@@ -60,7 +60,7 @@ const STRIKE = {
   swipe2: { windup: null, strike: "swipe2", lead: STRIKE_LEAD.swipe2 },
   slam: { windup: "pound_windup", strike: "pound", lead: STRIKE_LEAD.slam },
   toss: { windup: "toss_windup", strike: "toss", lead: STRIKE_LEAD.toss },
-  drum: { windup: "drum_lift", strike: "toss", lead: STRIKE_LEAD.toss },
+  drum: { windup: "toss_windup", strike: "toss", lead: STRIKE_LEAD.toss },
 } as const;
 type Struck = keyof typeof STRIKE;
 const struck = (attack: BossAttack): attack is Struck => attack in STRIKE;

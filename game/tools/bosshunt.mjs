@@ -1,15 +1,14 @@
-// The foreman's hunt, end to end in the built game (Moo, 2026-11-20: "bosses should chase u down completely not
-// stop!"). The hero starts the fight in his yard, then sprints with the real keys along the walkable route to a far
-// spot (or through the cove cave into the grotto, or out into the sea) and waits. Pass: he never goes home, never
-// stalls (no headway for STALL s while hunting and far off), and reaches the hero within CATCH u. The hero is kept
-// topped up so the run measures the chase, not a fight; every other enemy is removed.
+// The foreman's hunt, end to end in the built game (Moo, 2026-11-28: "the boss shouldnt just chase u forever"). The
+// hero starts the fight in his yard, then sprints with the real keys along the walkable route to a far spot (or
+// through the cove cave into the grotto, or out into the sea) and waits out of his sight. Pass: he comes after the
+// hero, loses them, searches where he last had them ("search"), gives up, walks home and is back on his post, never
+// standing still on the way, and with the HP he had when he lost them (he does not heal). The hero is kept topped
+// up so the run measures the hunt, not a fight; every other enemy is removed.
 //   node tools/bosshunt.mjs [--base http://127.0.0.1:5354] [--out /tmp/bv-hunt] [--runs west,east,grotto,sea]
 //                           [--ts 2] [--video] [--frames] [--linger s] (--video: screencast.mjs + system ffmpeg)
-// Runs: west, east, grotto and sea by default; also p2, yard and rim (below).
-// p2 starts him at 55% HP: the hero leaves as the phase-2 roar starts, so the radio call goes out in the yard and his
-// supervising walk away from it (BOSS.hunt.superviseGap behind his Hired Guns) is what's judged. While the hero
-// is moving he must never stand still, supervising or not (Fable's hunt review 2026-11-20: "he stopped").
-// --linger s: after he catches up the hero stands there s more game seconds (a fight with a standing hero), and
+// Runs: west, east, grotto and sea by default; also walk, yard and rim (below).
+// walk: the hero WALKS west, so he keeps up, and then stands out there for --linger s (default 40): a fight away from
+// his yard. Pass: at least four of his attacks land out there (the kit away from the yard, FOREMAN_V2.md).
 // "yard" is a run that never leaves his yard. Each run reports his charge stuns per minute of fighting in and out of
 // the yard (an unprompted stun is a charge into something between him and a hero who never baited it).
 // Writes <out>/hunt.json (and <out>/<run>/ frames or video). Never port 5318 or 5340. Exit 1 when a run fails.
@@ -28,11 +27,12 @@ const base = arg("base", process.env.BASE ?? "http://127.0.0.1:5354");
 if (["5318", "5340"].includes(new URL(base).port)) throw new Error("ports 5318 and 5340 are not ours");
 const out = arg("out", "/tmp/bv-hunt");
 const ts = Number(arg("ts", flag("video") ? 1 : 2));
-/** the checks: no headway this many game seconds while hunting and further than FAR u is a stall; he must get
- *  within CATCH u of the waiting hero within `wait` game seconds of the hero's arrival */
+/** the checks: no headway this many game seconds while he chases or walks home, further than FAR u from the hero, is
+ *  a stall; he must be back on his post within `wait` game seconds of the hero's arrival; HOME u counts as home */
 const STALL = 5;
 const FAR = 7;
-const CATCH = 8;
+const HOME = 3;
+const HOME_AT = [1, 48.5];
 /** u in a second: under it he is standing (he walks 5 u/s), over it the hero is on the move */
 const WINDOW_MOVE = 0.6;
 /** each run: the spots the hero runs through (world x, z), the extra thing it does, how long it waits at the end */
@@ -42,14 +42,14 @@ const RUNS = {
       [-24, 74],
       [-84, 98],
     ],
-    wait: 45,
+    wait: 120,
   },
   east: {
     via: [
       [30, 40],
       [70, 62],
     ],
-    wait: 45,
+    wait: 120,
   },
   grotto: {
     via: [
@@ -58,7 +58,7 @@ const RUNS = {
     ],
     portal: true,
     after: [[150, 52]],
-    wait: 60,
+    wait: 140,
   },
   sea: {
     via: [
@@ -70,21 +70,22 @@ const RUNS = {
       [22, 121],
     ],
     after: [[20, 106]],
-    wait: 45,
+    wait: 120,
   },
-  p2: {
-    hp: 0.55,
+  walk: {
     via: [
       [-24, 74],
-      [-84, 98],
+      [-50, 86],
     ],
-    wait: 45,
+    walk: true,
+    fight: true,
+    wait: 0,
   },
   yard: { via: [], wait: 0, stay: true },
   // the yard's rim (25.7 u from his home: still "in his yard" for BOSS.yard = 30), where the 12-gate matrix found him
   // walking in place into a block his body catches on for 650 s (seed 11, raid 3). He is put on that spot once the
   // hero is there
-  rim: { via: [[-24.6, 50.5]], bossAt: [-1.9, 56.6], wait: 45, inYard: true },
+  rim: { via: [[-24.6, 50.5]], bossAt: [-1.9, 56.6], wait: 0, stay: true },
 };
 const LINGER = Number(arg("linger", 0));
 /** the keys held down right now */
@@ -121,17 +122,13 @@ async function runOne(name, run) {
   );
   // the raid ledger accepts the removed enemies' kit (tools/bosskit.mjs does the same)
   await installFixtureLedger(page);
-  await page.evaluate((hp) => {
+  await page.evaluate(() => {
     const g = window.__g;
     const G = g.G;
     for (const e of G.enemies) if (e.group !== "plantation-boss") e.rig.root.removeFromParent();
     G.enemies = G.enemies.filter((e) => e.group === "plantation-boss");
     window.FixtureLedger.begin(G);
     g.tp(1, 36);
-    if (hp) {
-      const boss = G.enemies.find((e) => e.tag === "plantation-foreman");
-      boss.hp = boss.max * hp;
-    }
     setInterval(() => {
       G.hp = G.maxHp;
     }, 100);
@@ -144,7 +141,8 @@ async function runOne(name, run) {
         t: +G.raidT.toFixed(2),
         state: b.state,
         hunting: !!brain?.hunting,
-        supervise: brain?.supervise > 0,
+        hp: Math.round(b.hp),
+        attacks: Object.values(b.stats.attacks).reduce((sum, n) => sum + n, 0),
         x: +b.x.toFixed(2),
         z: +b.z.toFixed(2),
         hx: +G.pp.x.toFixed(2),
@@ -160,25 +158,16 @@ async function runOne(name, run) {
         ).toFixed(1),
       });
     }, 100);
-  }, run.hp ?? 0);
+  });
   const cast = flag("video") ? await startCast(context, page) : null;
   // he sees you, roars, comes: wait until the fight is on (his intro roar over)
-  if (!run.hp) {
-    await page.waitForFunction(
-      () => window.__huntTrace.some((p) => p.hunting && p.state !== "roar" && p.state !== "notice"),
-      null,
-      { timeout: 120000, polling: 200 },
-    );
-  } else {
-    // the hero leaves as his phase-2 roar starts: the radio call goes out in the yard, his Hired Guns walk in behind,
-    // and his whole supervising spell is spent following you away from it
-    await page.waitForFunction(() => window.__huntTrace.some((p) => p.phase === 2), null, {
-      timeout: 120000,
-      polling: 200,
-    });
-  }
+  await page.waitForFunction(
+    () => window.__huntTrace.some((p) => p.hunting && p.state !== "roar" && p.state !== "notice"),
+    null,
+    { timeout: 120000, polling: 200 },
+  );
   const frames = flag("frames") ? { n: 0, dir } : null;
-  for (const spot of run.via) await runTo(page, spot, frames);
+  for (const spot of run.via) await runTo(page, spot, frames, false, !run.walk);
   if (run.bossAt) {
     await keys(page, new Set());
     await page.evaluate(([x, z]) => {
@@ -193,19 +182,23 @@ async function runOne(name, run) {
   for (const spot of run.after ?? []) await runTo(page, spot, frames);
   await keys(page, new Set());
   const arrived = await page.evaluate(() => window.__g.G.raidT);
-  await page.waitForFunction(
-    ([catchAt, wait, from]) => {
-      const { G } = window.__g;
-      const b = window.__g.boss();
-      return Math.hypot(b.x - G.pp.x, b.z - G.pp.z) < catchAt || G.raidT - from > wait;
-    },
-    [CATCH, run.wait, arrived],
-    { timeout: (run.wait * 1000) / ts + 120000, polling: 250 },
-  );
-  if (LINGER > 0 || run.stay) {
+  // the hero waits: until he has given up and is back on his post, or the wait runs out
+  if (run.wait > 0) {
+    await page.waitForFunction(
+      ([wait, from]) => {
+        const { G } = window.__g;
+        const p = window.__huntTrace.at(-1);
+        return (p.state === "patrol" && window.__huntTrace.some((q) => q.state === "search")) || G.raidT - from > wait;
+      },
+      [run.wait, arrived],
+      { timeout: (run.wait * 1000) / ts + 120000, polling: 250 },
+    );
+  }
+  if (LINGER > 0 || run.stay || run.fight) {
+    const stay = LINGER || (run.fight ? 40 : 60);
     const from = await page.evaluate(() => window.__g.G.raidT);
-    await page.waitForFunction(([from, s]) => window.__g.G.raidT - from > s, [from, LINGER || 60], {
-      timeout: ((LINGER || 60) * 1000) / ts + 120000,
+    await page.waitForFunction(([from, s]) => window.__g.G.raidT - from > s, [from, stay], {
+      timeout: (stay * 1000) / ts + 120000,
       polling: 500,
     });
   }
@@ -220,8 +213,8 @@ async function runOne(name, run) {
   return judge(name, trace, arrived, errors, run);
 }
 
-/** sprint along the walkable route to a spot with the real keys (Shift held), re-planning every second */
-async function runTo(page, spot, frames, swim = false) {
+/** along the walkable route to a spot with the real keys (Shift held to sprint), re-planning every second */
+async function runTo(page, spot, frames, swim = false, sprint = true) {
   const [tx, tz] = spot;
   let route = [];
   let planned = -1;
@@ -234,7 +227,7 @@ async function runTo(page, spot, frames, swim = false) {
     }
     while (route.length && Math.hypot(route[0].x - s.x, route[0].z - s.z) < 1) route.shift();
     const next = route[0] ?? { x: tx, z: tz };
-    await steer(page, next.x - s.x, next.z - s.z, !swim);
+    await steer(page, next.x - s.x, next.z - s.z, sprint && !swim);
     if (frames && tick % 12 === 0) await shot(page, frames);
     await page.waitForTimeout(80);
   }
@@ -282,7 +275,8 @@ async function shot(page, frames) {
   await page.screenshot({ path: `${frames.dir}/f${String(frames.n++).padStart(3, "0")}.jpg`, quality: 80 });
 }
 
-/** the verdict: never home, never stalled while hunting and far off, caught up at the end */
+/** the verdict: he came after the hero, lost them, searched, gave up and is home with the HP he left with, never
+ *  standing still while he chased or walked home. A `fight` run instead needs his attacks to land away from the yard */
 function judge(name, all, arrived, errors, run) {
   const trace = all.slice(
     Math.max(
@@ -290,8 +284,7 @@ function judge(name, all, arrived, errors, run) {
       all.findIndex((p) => p.hunting),
     ),
   ); // from the moment he has seen you
-  const went = trace.filter((p) => p.state === "return" || p.state === "patrol").length;
-  const hunting = trace.every((p) => p.hunting);
+  const fromHome = (p) => Math.hypot(p.x - HOME_AT[0], p.z - HOME_AT[1]);
   let stall = 0;
   let worst = 0;
   for (let i = 1; i < trace.length; i++) {
@@ -299,36 +292,45 @@ function judge(name, all, arrived, errors, run) {
     const q = trace[i - 1];
     const far = Math.hypot(p.x - p.hx, p.z - p.hz) > FAR;
     // over the last second (a 100 ms step's jitter from the crowd push reads as motion): he moved under WINDOW_MOVE
-    // u = standing; the hero moved more = leaving, and supervising is no excuse then
+    // u = standing
     const w = trace[Math.max(0, i - 10)];
     const moving = Math.hypot(p.x - w.x, p.z - w.z) > WINDOW_MOVE;
-    const leaving = Math.hypot(p.hx - w.hx, p.hz - w.hz) > WINDOW_MOVE;
-    stall = p.state === "chase" && (!p.supervise || leaving) && far && !moving ? stall + (p.t - q.t) : 0;
+    const walking = p.state === "chase" || (p.state === "return" && fromHome(p) > HOME);
+    stall = walking && far && !moving ? stall + (p.t - q.t) : 0;
     worst = Math.max(worst, stall);
   }
   const last = trace[trace.length - 1];
-  const gaps = trace.filter((p) => p.t >= arrived).map((p) => Math.hypot(p.x - p.hx, p.z - p.hz));
-  const gap = Math.min(...gaps);
-  const caught = gap < CATCH + 0.5; // (the in-page wait stops at CATCH; the 100 ms samples lag it)
-  const leftYard = trace.some((p) => Math.hypot(p.x - 1, p.z - 48.5) > 30);
+  const lostAt = trace.findIndex((p) => p.state === "search");
+  const gaveUp = lostAt >= 0 ? trace.findIndex((p, i) => i > lostAt && p.state === "return") : -1;
+  const searched = lostAt >= 0 && gaveUp > lostAt ? trace[gaveUp].t - trace[lostAt].t : 0;
+  const home = gaveUp >= 0 && (last.state === "patrol" || last.state === "return") && fromHome(last) < HOME;
+  const healed = lostAt >= 0 ? last.hp - trace[lostAt].hp : 0;
+  const leftYard = trace.some((p) => fromHome(p) > 30);
   const step = (p, i) => (i ? Math.hypot(p.x - trace[i - 1].x, p.z - trace[i - 1].z) : 0);
   const travelled = trace.reduce((sum, p, i) => sum + (step(p, i) < 5 ? step(p, i) : 0), 0); // (not the cave hop)
   const yard = stunRate(trace, true);
   const away = stunRate(trace, false);
-  // (the hero out)
-  const p2away = trace.filter((p) => p.supervise && Math.hypot(p.hx - 1, p.hz - 48.5) > 30).length / 10;
-  const pass = run.stay
-    ? !errors.length
-    : !went && hunting && worst < STALL && caught && (leftYard || run.inYard) && !errors.length;
-  const tail = last.t - arrived;
+  const awayAttacks = attacksAway(trace);
+  const clean = !errors.length && worst < STALL;
+  const pass = run.stay ? !errors.length : run.fight ? clean && awayAttacks >= 4 : clean && home && healed <= 0;
   const summary =
-    `boss walked ${travelled.toFixed(0)} u, left the yard ${leftYard}, home ${went} samples, ` +
-    `longest stall ${worst.toFixed(1)} s, ${caught ? "caught up" : "did not catch up"} ` +
-    `(${gap.toFixed(1)} u, ${tail.toFixed(1)} s after the hero stopped); charge stuns ${yard.stuns} in ` +
+    `boss walked ${travelled.toFixed(0)} u, left the yard ${leftYard}, ` +
+    (run.fight
+      ? `${awayAttacks} attacks away from his yard, `
+      : `searched ${searched.toFixed(1)} s, ${home ? "back on his post" : `NOT home (${last.state})`}, healed ${healed}, `) +
+    `longest stall ${worst.toFixed(1)} s; charge stuns ${yard.stuns} in ` +
     `${yard.min.toFixed(2)} min in the yard, ${away.stuns} in ${away.min.toFixed(2)} min away` +
-    (run.hp ? `; supervising with the hero out of the yard ${p2away.toFixed(1)} s` : "") +
     (errors.length ? `; page errors: ${errors.slice(0, 3).join(" | ")}` : "");
-  return { name, pass, summary, travelled, worst, gap, caught, yard, away, errors, trace: all };
+  return { name, pass, summary, travelled, worst, searched, home, healed, awayAttacks, yard, away, errors, trace: all };
+}
+/** how many of his attacks landed while he stood outside his yard */
+function attacksAway(trace) {
+  let n = 0;
+  for (let i = 1; i < trace.length; i++) {
+    if (Math.hypot(trace[i].x - HOME_AT[0], trace[i].z - HOME_AT[1]) > 30)
+      n += Math.max(0, trace[i].attacks - trace[i - 1].attacks);
+  }
+  return n;
 }
 /** his charge stuns and fighting minutes, in his yard (the hero's side counts: the fight is where he is) or away */
 function stunRate(trace, inYard) {

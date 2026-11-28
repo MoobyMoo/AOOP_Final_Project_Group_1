@@ -24,16 +24,6 @@ const state: RigState = {
   blend: 0,
 };
 const chest = new THREE.Vector3();
-/** TEMPORARY while the v2 clips are being authored: old clips standing in for the new ones */
-const STAND_IN: Record<string, string> = {
-  swipe2: "swipe",
-  pound_windup: "windup",
-  pound: "slam",
-  leap_windup: "charge_crouch",
-  leap_air: "charge",
-  leap_land: "slam",
-  drum_lift: "toss_windup",
-};
 
 export function poseBoss(e: Enemy, brain: BossBrain) {
   let anim = anims.get(e);
@@ -46,7 +36,7 @@ export function poseBoss(e: Enemy, brain: BossBrain) {
   state.speed = e.down ? 0 : Math.hypot(e.vel.x, e.vel.z);
   state.moveYaw = e.face;
   state.faceYaw = e.face;
-  state.clip = c.clip ? (STAND_IN[c.clip] ?? c.clip) : null;
+  state.clip = c.clip;
   state.blend = c.blend;
   state.actionT = c.u;
   state.flash = e.flash > 0 ? 1 : 0;

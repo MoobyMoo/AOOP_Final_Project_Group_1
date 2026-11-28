@@ -6,7 +6,8 @@ import { installFixtureLedger } from "./botfixture.mjs";
 /** the scripted players' browser script (window.__makeBossCtl); pass to page.addScriptTag({ path }) */
 export const CONTROLLER_PATH = new URL("./bossctl.browser.js", import.meta.url).pathname;
 
-export async function setup(page, { gun, kind }) {
+/** `alone`: his two monkeys are removed too (tools/bossmoves.mjs: one move, nothing else on screen) */
+export async function setup(page, { gun, kind, alone = false }) {
   await page.waitForFunction(
     () =>
       window.__g?.G.scene === "raid" && window.__ui && window.__g.G.enemies.some((e) => e.tag === "plantation-foreman"),
@@ -15,11 +16,12 @@ export async function setup(page, { gun, kind }) {
   );
   await installFixtureLedger(page);
   await page.evaluate(
-    ({ gun, kind }) => {
+    ({ gun, kind, alone }) => {
       const { G, tp, walkable, los } = window.__g;
       const boss = G.enemies.find((e) => e.tag === "plantation-foreman");
-      for (const e of G.enemies) if (e.group !== "plantation-boss") e.rig.root.removeFromParent();
-      G.enemies = G.enemies.filter((e) => e.group === "plantation-boss");
+      const keep = (e) => (alone ? e === boss : e.group === "plantation-boss");
+      for (const e of G.enemies) if (!keep(e)) e.rig.root.removeFromParent();
+      G.enemies = G.enemies.filter(keep);
       const start = Array.from({ length: 32 }, (_, i) => ({
         x: boss.home.x + Math.sin((i * Math.PI) / 16) * 13,
         z: boss.home.z + Math.cos((i * Math.PI) / 16) * 13,
@@ -34,7 +36,7 @@ export async function setup(page, { gun, kind }) {
       if (gun !== "kingpin45") window.__ui.gun2(gun);
       window.__bossFixture = { start: G.raidT, kind, gun };
     },
-    { gun, kind },
+    { gun, kind, alone },
   );
   if (gun !== "kingpin45") {
     await page.evaluate((gun) => {

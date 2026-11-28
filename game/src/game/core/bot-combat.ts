@@ -169,7 +169,9 @@ export function combat(b: BotState, v: BotObservation, input: TestBotInput): boo
   if (foreman && hired.length && !crewTarget && !b.extracting && v.raidT < BOT_POLICY.boss.routeReturnSeconds) {
     if (breakContact(b, v, input, foreman, hired)) return true;
   }
-  const enemy = hired.length ? crewTarget : pickTarget(b, v, ready, skill);
+  // an open foreman is worth more than his Hired Guns for as long as the window lasts
+  const open = skill ? ready.find((c) => c.boss && c.open && v.los(v.player.x, v.player.z, c.x, c.z)) : undefined;
+  const enemy = open ?? (hired.length ? crewTarget : pickTarget(b, v, ready, skill));
   if (!enemy || v.player.rolling) return false;
   return engage(b, v, input, enemy, skill);
 }

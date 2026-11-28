@@ -268,7 +268,6 @@ function platesOff(f: Fight, e: Enemy) {
   const chest = tmp.set(e.p.x, e.p.y + e.rig.bounds.height * 0.6, e.p.z);
   burst(chest, 30, "#c9d2dc", 2.4, 2.2);
   burst(chest, 12, "#ffd84a", 1.8, 1.8);
-  floatText("CLANG!", chest.setY(chest.y + 1.6), "#c9d2dc", 26);
 }
 function knockedOut(hero: Player, f: Fight, e: Enemy) {
   arena.clearCrates(f.yard);

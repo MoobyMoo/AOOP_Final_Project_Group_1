@@ -15,15 +15,15 @@ import { cosmeticRandom } from "../core/rngs";
 /** the look: clods round the ring, their size (u), how high they hop, how the wall swells and dies over its run, and
  *  how often loose dust is kicked up behind it */
 const LOOK = {
-  clods: 34,
-  size: 0.62,
-  hop: 0.55,
+  clods: 52,
+  size: 0.46,
+  hop: 0.5,
   swell: 0.12,
   fade: 0.72,
   jitter: 0.5,
-  dustEvery: 0.07,
-  color: "#c9a46a",
-  dark: "#8a6a44",
+  dustEvery: 0.035,
+  color: "#d8c49a",
+  dark: "#b39a6c",
 } as const;
 const W = BOSS.slam.wave;
 

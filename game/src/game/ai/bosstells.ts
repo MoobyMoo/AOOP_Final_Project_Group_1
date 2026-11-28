@@ -44,15 +44,14 @@ const TRACKED: readonly string[] = ["charge", "leap"];
 function holdPayload(yard: arena.Arena, e: Enemy) {
   const c = bossClipOf(e);
   const u = c?.u ?? 0;
-  const lift = c?.clip === "toss_windup" || c?.clip === "drum_lift";
-  const grip = c?.clip === "toss" ? 1 : lift ? smooth(BOSS_BEATS.tossGrip, GRIP_CLOSED, u) : 0;
+  const grip = c?.clip === "toss" ? 1 : c?.clip === "toss_windup" ? smooth(BOSS_BEATS.tossGrip, GRIP_CLOSED, u) : 0;
   e.rig.root.updateMatrixWorld(true);
   e.rig.sockets.handL.getWorldPosition(tmp);
   e.rig.sockets.handR.getWorldPosition(hands);
   hands.add(tmp).multiplyScalar(0.5);
   arena.holdUp(yard, e, grip, hands);
 }
-/** toss_windup and drum_lift: the fists are shut on it by here (tools/blender/README.md: they close at 0.3 to 0.4) */
+/** toss_windup (the crate's lift and the drum's): the fists are shut on it by here (tools/blender/README.md: they close at 0.3 to 0.4) */
 const GRIP_CLOSED = 0.4;
 const hands = new THREE.Vector3();
 /** knuckles digging in before a charge (dirt thrown back), a dust swirl round his feet before a pound or a leap */
