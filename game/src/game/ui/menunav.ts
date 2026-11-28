@@ -170,9 +170,15 @@ function placeTip() {
   }
   tip ??= Object.assign(document.createElement("span"), { className: "enter-tip", textContent: "Enter" });
   if (!tip.isConnected) document.body.appendChild(tip);
+  // beside the control, never over its words; above its right end where the screen's edge is too close
   const r = a.getBoundingClientRect();
-  tip.style.transform = `translate(${Math.round(r.right - 24)}px,${Math.round(r.top - 10)}px)`;
   tip.classList.add("on");
+  const w = tip.offsetWidth,
+    h = tip.offsetHeight;
+  const beside = r.right + 8 + w <= innerWidth - 4;
+  const x = beside ? r.right + 8 : r.right - w;
+  const y = beside ? r.top + (r.height - h) / 2 : r.top - h - 6;
+  tip.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
 }
 export function initMenuKeys() {
   addEventListener("focusin", placeTip);
