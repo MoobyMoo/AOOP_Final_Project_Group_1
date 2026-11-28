@@ -9,7 +9,7 @@ import { UNDER_X, RIVER_Z } from "./map/outline";
 import { type Ground } from "./map/types";
 import { roadDist } from "./grid";
 import { poolDepth } from "./swamp";
-import { CREEK_WET_HALF, creekRibbon } from "./creekbed";
+import { CREEK_SKIN, CREEK_WET_HALF, creekRibbon } from "./creekbed";
 import { LEVEL_PALETTE } from "./level-palette";
 import { edgeDist } from "./grid-outline";
 import { fbm } from "./noise";
@@ -358,7 +358,7 @@ export function creekWaterMesh(): THREE.Mesh | null {
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     const nx = -(b[1] - a[1]) / l;
     const nz = (b[0] - a[0]) / l;
-    const y = r.levels[i] + 0.005;
+    const y = r.levels[i] + CREEK_SKIN;
     pos.set([r.pts[i][0] + nx * half, y, r.pts[i][1] + nz * half], i * 6);
     pos.set([r.pts[i][0] - nx * half, y, r.pts[i][1] - nz * half], i * 6 + 3);
   }
@@ -386,5 +386,6 @@ export function creekWaterMesh(): THREE.Mesh | null {
   );
   m.receiveShadow = true;
   m.name = "water";
+  m.userData.creek = true; // glitch.ts tests only the bed this ribbon covers, at its level
   return m;
 }

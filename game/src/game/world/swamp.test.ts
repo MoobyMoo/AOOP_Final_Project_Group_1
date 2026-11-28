@@ -1,8 +1,7 @@
 // The mangrove pools (npm run test:swamp): the deep middles are swim water the player can enter and nothing else
 // paths through, the wading band and the planks over and beside them stay walkable and shallow, the crocs lurk on
 // the band, and the boardwalks still join everything a pool sits between.
-import type { BuildingDef } from "../contracts";
-import manifest from "../../../public/models/build/manifest.json";
+import { check, initTestGrid, tally } from "./test-kit";
 import { SWAMP_POOLS, POOL_BED } from "./map/swamp-pools";
 import { FAUNA_SPAWNS } from "./map/wildlife";
 import { ROADS } from "./map/road-paint";
@@ -11,18 +10,12 @@ import { SHOAL_MAX, SWAMP_WATER, poolLand } from "./swamp";
 import { SWIM } from "../actors/swim-data";
 import { SWIM_DEPTH } from "./terrain";
 import { waterDepth, waterSurface } from "./terrain-height";
-import { initGrid, waterCell } from "./grid";
+import { waterCell } from "./grid";
 import { walkable } from "./grid-core";
 import { path } from "./grid-path";
 import { canBeAt, waterAt } from "../actors/swim";
 
-let passed = 0;
-function check(ok: boolean, what: string) {
-  if (!ok) throw new Error(`FAIL ${what}`);
-  passed++;
-}
-const prefabs = manifest.groups.prefab.assets;
-initGrid((p) => JSON.parse(prefabs[p.k.slice(9) as keyof typeof prefabs].def) as BuildingDef);
+initTestGrid();
 
 check(SHOAL_MAX < SWIM_DEPTH - SWIM.swimHold, `the band (${SHOAL_MAX} u) is shallower than where swimming stops`);
 check(POOL_BED.deep >= SWIM_DEPTH + 0.5, `the pools' middles (${POOL_BED.deep} u) are plainly swim-deep`);
@@ -91,4 +84,4 @@ for (const r of swampBoards) {
     `${r.id}'s end is reachable on foot from the boardwalk's start`,
   );
 }
-console.log(`swamp: ${passed} checks passed`);
+console.log(`swamp: ${tally.passed} checks passed`);

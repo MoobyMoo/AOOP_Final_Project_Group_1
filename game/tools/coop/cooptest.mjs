@@ -10,7 +10,7 @@
 import { chromium } from "playwright-core";
 import { createSignal } from "../net/signal-core.mjs";
 import { startCast } from "../screencast.mjs";
-import { createChecks } from "../test-helpers.mjs";
+import { createChecks, stepIntoOpenExit } from "../test-helpers.mjs";
 import { newPlayer, openExpress, until } from "./vault.mjs";
 
 const BASE = process.env.BASE ?? "http://bv.localhost";
@@ -313,10 +313,7 @@ try {
   log((await openIds(host)) === (await openIds(guest)), "the guest has the host's open exits", await openIds(host));
   const toExit = async (p) => {
     packs[p.label] = await p.evaluate(() => window.__G.pack.length);
-    const ex = await p.evaluate(() => window.__g.exits().find((e) => e.open && /hatch|tube/.test(e.kind)));
-    await tp(p, ex.x + 8, ex.z - 4);
-    await p.waitForTimeout(500);
-    await tp(p, ex.x, ex.z);
+    await stepIntoOpenExit(p, (x, z) => tp(p, x, z));
   };
   await toExit(host);
   log(

@@ -5,6 +5,7 @@
 // the shader programs compiled after the raid's warm-up (each a first-time compile hitch).
 import { readFile } from "node:fs/promises";
 import { quantile, hitches, SPIKE_MS } from "./stats.mjs";
+import { stepIntoOpenExit } from "../test-helpers.mjs";
 
 const VAULT_MS = 3000;
 const ARRIVE_MS = 3000;
@@ -109,10 +110,7 @@ async function firstFight(page) {
 }
 async function extract(page) {
   await mark(page, "extract");
-  const ex = await page.evaluate(() => window.__g.exits().find((e) => e.open && /hatch|tube/.test(e.kind)));
-  await page.evaluate(([x, z]) => window.__g.tp(x + 10, z - 4), [ex.x, ex.z]);
-  await page.waitForTimeout(400);
-  await page.evaluate(([x, z]) => window.__g.tp(x, z), [ex.x, ex.z]);
+  await stepIntoOpenExit(page);
   await page.waitForFunction(() => window.__G.scene === "bunker", null, { timeout: 30000 });
 }
 

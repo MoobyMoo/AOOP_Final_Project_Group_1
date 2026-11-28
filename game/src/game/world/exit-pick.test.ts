@@ -1,23 +1,16 @@
 // The raid's random ways out (npm run test:exits): Duckov's draw over our sites, seeded and fixed per raid, the
 // tutorial's near hatch, the co-op host's list winning on the guest, and every site reachable from every landing.
-import type { BuildingDef } from "../contracts";
-import manifest from "../../../public/models/build/manifest.json";
+import { check, initTestGrid, tally } from "./test-kit";
 import { ENTRIES } from "./map/level";
 import { EXIT_ROLL, EXIT_SITES } from "./map/exit-sites";
 import { chooseRaidExits, pickExitSites } from "./exit-pick";
 import { MSG, decodeJson, encodeJson } from "../net/protocol";
-import { initGrid } from "./grid";
 import { walkable } from "./grid-core";
 import { path } from "./grid-path";
 import { mulberry32 } from "../loot/tables";
 import { lintReport } from "./grid-lint";
 import { CONTAINER_SOCKETS, CRATES } from "./map/grove";
 
-let passed = 0;
-function check(ok: boolean, what: string) {
-  if (!ok) throw new Error(`FAIL ${what}`);
-  passed++;
-}
 const SEEDS = Array.from({ length: 400 }, (_, i) => (Math.imul(i + 1, 2654435761) + 13) >>> 0);
 const ids = new Set(EXIT_SITES.map((s) => s.id));
 const dist = (id: string, from: { x: number; z: number }) => {
@@ -66,8 +59,7 @@ for (const seed of SEEDS.slice(0, 50)) {
   check(guest.join() === hostExits.join(), "the guest opens exactly the host's exits");
 }
 // every site stands on open ground and is reachable from every landing with the doors and walls shut
-const prefabs = manifest.groups.prefab.assets;
-initGrid((p) => JSON.parse(prefabs[p.k.slice(9) as keyof typeof prefabs].def) as BuildingDef);
+initTestGrid();
 for (const s of EXIT_SITES) {
   check(walkable(s.at[0], s.at[1]), `${s.id} stands on walkable ground`);
   for (const e of ENTRIES)
@@ -79,4 +71,4 @@ check(!lint.length, `the grid lint finds every site reachable on a fresh raid: $
 for (const s of EXIT_SITES)
   for (const c of [...CRATES, ...CONTAINER_SOCKETS])
     check(Math.hypot(c.x - s.at[0], c.z - s.at[1]) >= 3, `${s.id} stands 3 u+ from the crate at ${c.x}, ${c.z}`);
-console.log(`exit-pick: ${passed} checks passed`);
+console.log(`exit-pick: ${tally.passed} checks passed`);

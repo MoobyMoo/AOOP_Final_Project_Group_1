@@ -10,7 +10,7 @@
 //   unlock   E at the pod: the plantation card is open now; pick it, Launch: the fare is paid once, you land inland
 // node tools/questtest.mjs [--shots DIR] [--headed]   BASE=http://127.0.0.1:5358 (never 5318 or 5340). Exit 1 on failure.
 import { chromium } from "playwright-core";
-import { enterFreshVault, escUntilGone } from "./test-helpers.mjs";
+import { enterFreshVault, escUntilGone, stepIntoOpenExit } from "./test-helpers.mjs";
 const BASE = process.env.BASE ?? "http://127.0.0.1:5358";
 if (["5318", "5340"].includes(new URL(BASE).port)) throw new Error("that port belongs to another server");
 const SHOTS = process.argv.includes("--shots") ? process.argv[process.argv.indexOf("--shots") + 1] : null;
@@ -193,10 +193,7 @@ await shot("q05-tracker-carrying");
 
 // ---- extract at a free exit this raid opened (the hatch or a return tube, world/exit-pick.ts)
 {
-  const ex = await G(() => window.__g.exits().find((e) => e.open && (e.kind === "hatch" || e.kind === "tube")));
-  await G(([x, z]) => window.__g.tp(x + 10, z - 4), [ex.x, ex.z]);
-  await p.waitForTimeout(400);
-  await G(([x, z]) => window.__g.tp(x, z), [ex.x, ex.z]);
+  await stepIntoOpenExit(p);
   log(await until(() => window.__G.scene === "bunker", null, 15000), "extracted at an open exit and came home");
   await p.waitForTimeout(900);
   await shot("q06-payout");

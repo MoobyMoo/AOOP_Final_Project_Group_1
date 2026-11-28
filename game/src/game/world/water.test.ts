@@ -3,9 +3,7 @@
 // that the game treats as water (the swim system wades or swims it, or a shot or a step splashes there) must lie
 // under a drawn water surface: the sea, the creek's ribbon, the swamp's plane (over its zone's box), the waterfall
 // pool's disc, or a mangrove pool (under the swamp's plane).
-import type { BuildingDef } from "../contracts";
-import manifest from "../../../public/models/build/manifest.json";
-import { initGrid } from "./grid";
+import { check, initTestGrid, tally } from "./test-kit";
 import { walkable } from "./grid-core";
 import { seaAt, terrainHeight, waterAt, POOL_Y } from "./terrain-height";
 import { WET, POOLS, inBB } from "./terrain-zones";
@@ -16,13 +14,7 @@ import { inPool } from "./swamp";
 import { inSlice } from "./forest";
 import { waterAt as swimWater } from "../actors/swim";
 
-let passed = 0;
-function check(ok: boolean, what: string) {
-  if (!ok) throw new Error(`FAIL ${what}`);
-  passed++;
-}
-const prefabs = manifest.groups.prefab.assets;
-initGrid((p) => JSON.parse(prefabs[p.k.slice(9) as keyof typeof prefabs].def) as BuildingDef);
+initTestGrid();
 terrainHeight(0, 0); // builds the height field, and with it the creek's levels
 
 // the creek's drawn ribbon reaches as far as its water counts (terrain.ts creekWater draws CREEK_WET_HALF + 0.3)
@@ -62,4 +54,4 @@ check(
   `every wet walkable cell lies under drawn water (${wet} wet cells): ${bare.slice(0, 12).join("; ")}`,
 );
 check(CREEK_WET_HALF > 1, "the creek's wet band is wider than a hairline");
-console.log(`water: ${passed} checks passed; ${wet} wet walkable cells, all under drawn water`);
+console.log(`water: ${tally.passed} checks passed; ${wet} wet walkable cells, all under drawn water`);
