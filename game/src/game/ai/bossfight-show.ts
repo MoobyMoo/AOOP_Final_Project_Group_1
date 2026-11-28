@@ -15,7 +15,7 @@ import { bossTop } from "./bosspose";
 import type { Player } from "../core/state";
 import { cosmeticRandom } from "../core/rngs";
 
-/** feedback timings: the plate "tink" throttle and hint, the miss taunt, the KO beat (bark spacing: BOSS_VOICE).
+/** feedback timings: the plate glance's throttle and hint, the miss taunt, the KO beat (bark spacing: BOSS_VOICE).
  *  platedHintBar: the hint waits this long after the boss bar is up (it used to show ~4 s before the bar and the
  *  intro bark, Fable's hunt review 2026-11-20). barkAbove: the bubble's tail over the top of his body (bossTop).
  *  ko.aimShare: the KO beat frames the hero-foreman line this far toward him, so his fall is in the middle of the

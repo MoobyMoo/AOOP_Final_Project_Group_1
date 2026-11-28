@@ -3,16 +3,19 @@
 // 1920x1080. Each scene calls the game's own damage() on a still dummy in quarter-speed time, then saves a crop while
 // the marker is up (_a, 0.06 s of game time in), a crop with the number at rest (_b, 0.3 s in) and the whole frame
 // (_full). The frames wait on the raid clock, not the wall clock, so a busy machine still catches the same moment.
-//   DIST=/tmp/bv-build BASE=http://bv.localhost node --import ./tools/routed.mjs tools/hitshots.mjs <outdir>
+// "burst" is ten hits a tenth of a second apart, caught just after the last one. Sizes: 720, 1080, 1440.
+//   DIST=/tmp/bv-build BASE=http://bv.localhost node --import ./tools/routed.mjs tools/hitshots.mjs <outdir> \
+//     [sizes, e.g. 720,1080] [scenes, e.g. burst,head]
 import fs from "node:fs";
 import { launch, openRaid } from "./raidpage.mjs";
-const OUT = process.argv[2];
+const [OUT, sizes = "720,1080", only = ""] = process.argv.slice(2);
 if (!OUT) throw new Error("usage: hitshots.mjs <outdir>");
 fs.mkdirSync(OUT, { recursive: true });
 const SIZES = [
   [1280, 720, "720"],
   [1920, 1080, "1080"],
-];
+  [2560, 1440, "1440"],
+].filter((q) => sizes.split(",").includes(q[2]));
 /** scene -> what the dummy has left, and the hit it takes */
 const SCENES = {
   body: { hp: 400, n: 23, by: "pistol", crit: false },
@@ -21,7 +24,9 @@ const SCENES = {
   critkill: { hp: 10, n: 41, by: "pistol", crit: true },
   briefcase: { hp: 400, n: 18, by: "briefcase", crit: false },
   glance: { hp: 400, n: 23, by: "pistol", crit: false, sleeper: true },
+  burst: { hp: 4000, n: 20, by: "pistol", crit: false, burst: 10 },
 };
+const wanted = Object.entries(SCENES).filter(([name]) => !only || only.split(",").includes(name));
 /** the crop at 720p; it grows with the frame */
 const CROP = { w: 560, h: 380 };
 /** game seconds after the hit for the two crops */
@@ -46,18 +51,23 @@ const STAGE = (sc) => {
     .project(g.stage.camera);
   return { x: (chest.x * 0.5 + 0.5) * innerWidth, y: (-chest.y * 0.5 + 0.5) * innerHeight };
 };
-const HIT = (sc) => {
+/** the scene's hit; a burst is that many hits 0.1 s of game time apart (every third a crit), timed from the last */
+const HIT = async (sc) => {
   const g = window.__G,
     e = g.enemies.find((k) => k.id === window.__hitDummy);
-  const at = e.p.clone().setY(e.p.y + (sc.crit ? 1.7 : 1));
   const dir = e.p.clone().sub(g.pp).setY(0).normalize();
-  window.__combat.damage(e, sc.n, sc.by, dir, sc.crit, at, sc.crit);
-  window.__hitT = g.raidT;
+  for (let i = 0; i < (sc.burst ?? 1); i++) {
+    const crit = sc.burst ? i % 3 === 2 : sc.crit;
+    const at = e.p.clone().setY(e.p.y + (crit ? 1.7 : 1));
+    window.__combat.damage(e, sc.n + i, sc.by, dir, crit, at, crit);
+    window.__hitT = g.raidT;
+    while (sc.burst && i < sc.burst - 1 && g.raidT < window.__hitT + 0.1) await new Promise(requestAnimationFrame);
+  }
 };
 const reached = (p, t) => p.waitForFunction((t) => window.__G.raidT >= window.__hitT + t, t, { polling: "raf" });
 
 for (const [w, h, tag] of SIZES) {
-  for (const [name, sc] of Object.entries(SCENES)) {
+  for (const [name, sc] of wanted) {
     const p = await openRaid(b, errs, { query: "at=-20,100&ts=0.25", w, h });
     await p.evaluate(() => document.fonts.ready);
     await p.waitForTimeout(2500); // the area banner has gone
@@ -82,7 +92,7 @@ for (const [w, h, tag] of SIZES) {
   }
 }
 await b.close();
-console.log(`${Object.keys(SCENES).length * SIZES.length} scenes -> ${OUT}`);
+console.log(`${wanted.length * SIZES.length} scenes -> ${OUT}`);
 if (errs.length) {
   console.log("page errors:", errs.slice(0, 5));
   process.exit(1);

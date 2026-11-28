@@ -4,6 +4,9 @@
 // clutter"; it used to be Lilita One in a 6 px ink stroke, with crits on a coral starburst):
 // - one number per hit, never merged; it starts 2 u above the hit, launches up at 6 u/s (+-10 deg) against gravity
 //   -10, lives 0.9 s, pops from 1.87x to 1x over the first 0.15 s and fades over the last 0.45 s.
+// - numbers do not stack against each other (the label stack's "loose" boxes): a burst is a spray, as in Duckov.
+// - numbers and markers are sized in 1080p pixels and grow with the UI scale above 1080p (ui/scale.ts), so they are
+//   not specks at 1440p and 4K; below 1080p they keep their size, where the HUD's 0.75x would thin the hairlines out.
 // - a number is white Nunito with a hairline dark outline. A crit is 1.2x the size and banana gold, with a small gold
 //   diamond beside it (our glyph). A hit that did nothing (the awake Sleeper) is a small grey 0.
 // - markers at the crosshair: hit, crit, kill, crit kill, each with its own look and its own sound ("hit", "hitCrit",
@@ -17,6 +20,7 @@ import { cosmeticRandom } from "../core/rngs";
 import { sfx } from "../core/audio";
 import { claimLabel, newLabelBox, placeLabel, releaseLabel, type LabelBox } from "../ui/labelstack";
 import { localPlayer } from "../core/players";
+import { uiScale } from "../ui/scale";
 
 export type HitKind = "hit" | "crit" | "kill" | "critKill";
 const LIFE = 0.9,
@@ -31,15 +35,17 @@ const LIFE = 0.9,
   N = 24;
 /** the launch cone's half angle, in radians (section 3: +-10 deg in X and Z) */
 const SPREAD = (10 * Math.PI) / 180;
-const INK = "rgba(22,15,19,.88)";
+const INK = "rgba(22,15,19,.92)";
+/** numbers and markers grow with the HUD above 1080p and never shrink under their 1080p size */
+const feedbackScale = () => Math.max(1, uiScale());
 
 const CSS = `
 .dmgnum{position:fixed;left:0;top:0;pointer-events:none;z-index:6;font:800 ${BASE_PX}px/1 "Nunito",system-ui,sans-serif;
-  color:#fff;-webkit-text-stroke:3px ${INK};paint-order:stroke fill;text-shadow:0 1px 3px rgba(22,15,19,.4);
-  white-space:nowrap;will-change:transform,opacity;display:none}
+  font-size:calc(${BASE_PX}px * max(1, var(--s, 1)));color:#fff;-webkit-text-stroke:.14em ${INK};paint-order:stroke fill;
+  text-shadow:0 0 .12em rgba(22,15,19,.5),0 .05em .18em rgba(22,15,19,.55);white-space:nowrap;will-change:transform,opacity;display:none}
 .dmgnum.crit{color:#ffd84a}
 .dmgnum.crit::before{content:"";position:absolute;right:100%;top:50%;width:.32em;height:.32em;margin:-.16em .24em 0 0;
-  transform:rotate(45deg);background:#ffd84a;box-shadow:0 0 0 1.25px ${INK}}
+  transform:rotate(45deg);background:#ffd84a;box-shadow:0 0 0 .06em ${INK}}
 .dmgnum.glance{color:#d5dae1}
 .hitmark{position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;z-index:7;opacity:0}
 .hitmark i{position:absolute;left:-1px;top:-10px;width:2px;height:6px;border-radius:1px;background:#fff;
@@ -100,7 +106,7 @@ function build() {
       v: new THREE.Vector3(),
       size: 1,
       live: false,
-      box: newLabelBox(),
+      box: newLabelBox(true),
       w: 0,
       h: 0,
     });
@@ -135,7 +141,7 @@ function launch(text: string, at: THREE.Vector3, look: NumLook, ax: number, az: 
   (k.el.firstChild as HTMLElement).textContent = text;
   k.el.style.display = "block";
   proj.copy(k.p).project(G.stage.camera);
-  const px = BASE_PX * k.size;
+  const px = BASE_PX * k.size * feedbackScale();
   const wide = text.length * GLYPH_W + (look === "crit" ? CRIT_GLYPH * 2 : 0);
   k.w = wide * px + OUTLINE;
   k.h = px + OUTLINE;
@@ -193,7 +199,7 @@ function placeMark() {
   if (!mark) return;
   const d = DUR[markKind],
     k = markT / d,
-    s = SCALE[markKind];
+    s = SCALE[markKind] * feedbackScale();
   if (k >= 1) {
     if (mark.style.opacity !== "0") mark.style.opacity = "0";
     return;

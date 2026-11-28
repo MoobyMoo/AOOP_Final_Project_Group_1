@@ -36,4 +36,25 @@ const WORD = { x: 640, y0: 477, w: 106, h: 24, speed: 30 };
   releaseLabel(word);
 }
 
-console.log("PASS labels: 3 passed, 0 failed");
+// ---- a burst is a spray, not a tower (the lead's review of item 38): ten numbers born at one point on consecutive
+// frames stay within two number heights of each other, and a word born after them still clears every one
+{
+  const H = 29,
+    at = { x: 640, y: 400 };
+  const burst = Array.from({ length: 10 }, () => newLabelBox(true));
+  const ys: number[] = [];
+  for (const b of burst) {
+    claimLabel(b, at.x, at.y, NUM.w, H);
+    for (const o of burst) if (o.live) ys[burst.indexOf(o)] = placeLabel(o, at.x, at.y, STEP);
+  }
+  const spread = Math.max(...ys) - Math.min(...ys);
+  must(spread <= 2 * H, `ten quick numbers spread ${spread.toFixed(0)} px, more than two number heights (${2 * H} px)`);
+  const word = newLabelBox();
+  claimLabel(word, at.x, at.y, WORD.w, WORD.h);
+  const wordY = placeLabel(word, at.x, at.y, STEP);
+  const clear = ys.every((y) => Math.abs(y - wordY) >= (H + WORD.h) / 2);
+  must(clear, "a word born on a burst of numbers clears all of them");
+  for (const b of [...burst, word]) releaseLabel(b);
+}
+
+console.log("PASS labels: 5 passed, 0 failed");

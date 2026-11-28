@@ -8,8 +8,9 @@
 //               bottom-bar piece on screen, nothing overlapping, a keycap under every slot
 //   3 cost      a still raid for one second: no DOM writes in the HUD's reference layer (a MutationObserver)
 //   4 captures  raid calm, fight, Barney's tip and the Controls panel at the three sizes (with --shots DIR)
-//   5 labels    a floater and damage numbers born at one point stack clear of each other (phase 1 review: "WHOOPS!"
-//               printed over "23"); the reload shows one indicator, the tag over the ammo pill
+//   5 labels    a floater and damage numbers born at one point: the word clears every number (phase 1 review:
+//               "WHOOPS!" printed over "23"). Numbers may overlap each other, as in Duckov (item 38). The reload
+//               shows one indicator, the tag over the ammo pill
 //   6 vault     the vault HUD at the three sizes with a job tracked: the tracker, the rings and Prepare supplies, the
 //               chips and the market board never overlap (the owner's master capture had the tracker over the rings)
 //   DIST=/tmp/bv-build BASE=http://bv.localhost node --import ./tools/routed.mjs tools/hudcheck.mjs [--shots DIR]
@@ -275,14 +276,15 @@ const LABELS = async () => {
     .filter((e) => getComputedStyle(e.closest(".floater, .dmgnum")).display !== "none")
     .map((e) => {
       const r = e.getBoundingClientRect();
-      return { t: e.textContent, l: r.left, r: r.right, t0: r.top, b: r.bottom };
+      return { t: e.textContent, word: e.matches(".floater i"), l: r.left, r: r.right, t0: r.top, b: r.bottom };
     });
   const hits = [];
   for (let i = 0; i < boxes.length; i++)
     for (let j = i + 1; j < boxes.length; j++) {
       const a = boxes[i],
         c = boxes[j];
-      if (a.l < c.r - 1 && c.l < a.r - 1 && a.t0 < c.b - 1 && c.t0 < a.b - 1) hits.push(`${a.t}/${c.t}`);
+      const crossed = a.l < c.r - 1 && c.l < a.r - 1 && a.t0 < c.b - 1 && c.t0 < a.b - 1;
+      if (crossed && (a.word || c.word)) hits.push(`${a.t}/${c.t}`);
     }
   return { n: boxes.length, hits };
 };

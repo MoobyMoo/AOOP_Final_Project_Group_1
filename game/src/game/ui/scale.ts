@@ -18,6 +18,8 @@ function apply() {
   r.setProperty("--rh", (innerHeight / s).toFixed(1) + "px");
   document.documentElement.classList.toggle("ui-short", innerHeight / s < 1040);
 }
+/** the scale now: screen px per reference px */
+export const uiScale = () => s;
 /** screen px -> reference px inside a .ui-ref layer */
 export const toRef = (v: number) => v / s;
 
