@@ -49,6 +49,7 @@ async function runOne(browser, { kind, seed, gun, video }) {
     `${base}/game.html?fresh=1&raid=1&bot=1&dev&ts=${ts}&post=${video || cast ? 1 : 0}&dpr=1&fixdpr=1&seed=${seed}&notutorial${PITCH}`,
   );
   await setup(page, { gun, kind });
+  if (process.env.LAG) await page.evaluate((lag) => (window.__bossLag = lag), Number(process.env.LAG));
   await page.addScriptTag({ path: CONTROLLER_PATH });
   const caster = cast ? await startCast(context, page) : null;
   await page.evaluate((kind) => {

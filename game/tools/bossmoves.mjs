@@ -7,8 +7,7 @@
 import assert from "node:assert/strict";
 import { mkdir, rm } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
-import { chromium } from "playwright-core";
-import { setup } from "./bosskit.mjs";
+import { launch, standingFight } from "./bosskit.mjs";
 
 const base = process.env.BASE ?? "http://127.0.0.1:5355";
 assert.ok(Number(new URL(base).port) >= 5352 && Number(new URL(base).port) <= 5359, "systems port 5352-5359");
@@ -29,26 +28,15 @@ const MOVES = {
   triple: { phase: 3, step: 1, range: 2.4, at: [0.3, 0.52, 0.95, 1.5, 1.95, 2.6] },
 };
 
-const browser = await chromium.launch({
-  executablePath: "/usr/bin/chromium",
-  args: ["--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist"],
-});
+const browser = await launch();
 const errors = [];
 for (const [name, move] of Object.entries(MOVES)) {
   if (only && !only.includes(name)) continue;
   const dir = `/tmp/bv-bossmoves-${name}`;
   await rm(dir, { recursive: true, force: true });
   await mkdir(dir, { recursive: true });
-  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
-  const page = await context.newPage();
+  const { context, page } = await standingFight(browser, base, { alone: true });
   page.on("pageerror", (e) => errors.push(`${name}: ${e}`));
-  await page.goto(`${base}/game.html?fresh=1&raid=1&bot=1&dev&ts=1&post=1&dpr=1&fixdpr=1&seed=3&notutorial`);
-  await setup(page, { gun: "cash_flow", kind: "idle", alone: true });
-  await page.evaluate(() => {
-    const g = window.__g;
-    g.setBot({ events: [], tick: () => ({ move: [0, 0] }) });
-    setInterval(() => (g.G.hp = g.G.maxHp), 100); // the hero stands there so the move plays to its end
-  });
   const until = (fn, arg, s = 30) =>
     page.waitForFunction(fn, arg, { timeout: s * 1000, polling: 16 }).catch(async (e) => {
       const b = await page.evaluate(() => JSON.stringify(window.__g.boss()));

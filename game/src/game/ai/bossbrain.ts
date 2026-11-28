@@ -290,8 +290,11 @@ function chase(brain: BossBrain, view: BossView, d: number, dt: number, events: 
     return;
   }
   if (!view.visible || !view.onScreen || brain.chaseT < BOSS.breath) return;
-  const move = pickMove(brain, view, d);
-  if (move) beginMove(brain, move, view, events);
+  const move = brain.forced ?? pickMove(brain, view, d);
+  if (!move || (move === "spill" && !view.drum)) return;
+  if (brain.forced) brain.substitute = true; // a capture tool's order: the pattern stays where it was
+  brain.forced = null;
+  beginMove(brain, move, view, events);
 }
 /** Spill: walking to the drum (ai/foreman-body.ts walks him to brain.target), his back to you. At it, he lifts and
  *  throws; if it is gone or he can't get there in time he drops the idea */

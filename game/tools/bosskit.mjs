@@ -1,6 +1,28 @@
 // Shared by tools/bossfight.mjs (win-rate fixtures) and tools/bossshots.mjs (captures): the scripted players and the
 // isolated-yard setup. See bossfight.mjs for what each player does.
+import { chromium } from "playwright-core";
 import { installFixtureLedger } from "./botfixture.mjs";
+
+/** the capture tools' browser: the system Chromium on the GPU */
+export const launch = () =>
+  chromium.launch({
+    executablePath: "/usr/bin/chromium",
+    args: ["--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist"],
+  });
+/** a page in his yard at real speed with post-processing on, the hero standing still and kept topped up so whatever
+ *  is being captured plays to its end (tools/bossmoves.mjs, tools/bossbar.mjs). `alone`: without his two monkeys */
+export async function standingFight(browser, base, { width = 1280, height = 720, alone = false } = {}) {
+  const context = await browser.newContext({ viewport: { width, height } });
+  const page = await context.newPage();
+  await page.goto(`${base}/game.html?fresh=1&raid=1&bot=1&dev&ts=1&post=1&dpr=1&fixdpr=1&seed=3&notutorial`);
+  await setup(page, { gun: "cash_flow", kind: "idle", alone });
+  await page.evaluate(() => {
+    const g = window.__g;
+    g.setBot({ events: [], tick: () => ({ move: [0, 0] }) });
+    setInterval(() => (g.G.hp = g.G.maxHp), 100);
+  });
+  return { context, page };
+}
 
 /** the in-page controllers; installed as a string so they run against the live game objects */
 /** the scripted players' browser script (window.__makeBossCtl); pass to page.addScriptTag({ path }) */

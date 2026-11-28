@@ -78,6 +78,8 @@ export type BossBrain = {
   busy: boolean;
   /** the last plan move he started: the pattern never serves the same one twice running */
   lastMove: BossMove | null;
+  /** a capture tool's order for his next move, whatever the pattern says (tools/wiredshots.mjs); never set in play */
+  forced: BossMove | null;
   stunKind: "charge" | "stagger" | null;
   pendingPhase: BossPhase | 0;
   lastWords: boolean;
@@ -156,6 +158,7 @@ export function createBossBrain(home: BossPoint): BossBrain {
     landWave: false,
     busy: false,
     lastMove: null,
+    forced: null,
     stunKind: null,
     pendingPhase: 0,
     lastWords: false,

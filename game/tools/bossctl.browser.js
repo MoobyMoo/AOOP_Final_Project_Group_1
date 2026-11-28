@@ -12,7 +12,8 @@ window.__makeBossCtl = (kind) => {
   const g = window.__g,
     G = g.G,
     area = g.bossArea,
-    LAG = 0.25;
+    // the reaction lag (s): 0.25 is a sharp player; tools/bossfight.mjs LAG=0.4 asks how an ordinary one fares
+    LAG = window.__bossLag ?? 0.25;
   const STATIC_BAIT = [
     [-8, 46.6],
     [9.6, 53.4],

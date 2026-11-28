@@ -79,15 +79,15 @@ export const BOSS = {
    *  stepped out of the ring has a beat to answer) a wall of dust rolls outward from there to wave.reach at
    *  wave.speed. It starts from as far as `start` u: the wave is for a player circling at mid range */
   slam: {
-    windup: [1.0, 0.95, 0.85] as ByPhase,
+    windup: [1.0, 0.9, 0.75] as ByPhase,
     radius: 4.2,
     damage: 46,
     recover: 1.5,
     start: 8,
-    wave: { delay: 0.25, speed: 9, reach: 10, damage: 26, width: 0.9 },
+    wave: { delay: 0.25, speed: 10, reach: 10, damage: 26, width: 0.9 },
   },
   charge: {
-    aim: [0.7, 0.65, 0.55] as ByPhase,
+    aim: [0.7, 0.6, 0.5] as ByPhase,
     lock: 0.45,
     speed: 13,
     length: 15,
@@ -100,10 +100,10 @@ export const BOSS = {
   /** the leap: he tracks you through the crouch, then lands `flight` s later where you were when he left the ground
    *  plus `lead` s of the way you were going (a player who keeps their heading is under him; turn and you're clear) */
   leap: {
-    windup: [0.75, 0.7, 0.6] as ByPhase,
+    windup: [0.75, 0.65, 0.55] as ByPhase,
     flight: 0.9,
-    lead: 0.45,
-    radius: 3.4,
+    lead: 0.55,
+    radius: 3.6,
     damage: 44,
     recover: 1.3,
     min: 6,
@@ -129,7 +129,7 @@ export const BOSS = {
   },
   comboGap: 0.1,
   /** the breath between one move's recovery and the next move's wind-up */
-  breath: 0.25,
+  breath: 0.2,
   /** you hide out of sight (but on screen) this long: he lobs a crate over the cover */
   flushAfter: 4,
   /** the radio call: two Basic-tier Hired Guns walk in after `delay` s; each fires in a `window` s slot of every

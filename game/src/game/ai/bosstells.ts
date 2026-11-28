@@ -51,7 +51,8 @@ function holdPayload(yard: arena.Arena, e: Enemy) {
   hands.add(tmp).multiplyScalar(0.5);
   arena.holdUp(yard, e, grip, hands);
 }
-/** toss_windup (the crate's lift and the drum's): the fists are shut on it by here (tools/blender/README.md: they close at 0.3 to 0.4) */
+/** toss_windup (the crate's lift and the drum's): the fists are shut on it by here (tools/blender/README.md: they
+ *  close at 0.3 to 0.4) */
 const GRIP_CLOSED = 0.4;
 const hands = new THREE.Vector3();
 /** knuckles digging in before a charge (dirt thrown back), a dust swirl round his feet before a pound or a leap */

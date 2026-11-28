@@ -229,6 +229,18 @@ async function selfTest() {
     boss: true,
     ...fields,
   });
+  /** one of his Hired Guns, 12 u to the bot's side */
+  const contractedGun = (state) => ({
+    id: 10,
+    x: 0,
+    z: 12,
+    hp: 75,
+    kind: "bandit",
+    state,
+    armed: true,
+    elite: true,
+    hiredGun: true,
+  });
   /** the bot moves at some point in `ticks` steps of 0.3 s */
   const movesWithin = (bot, view, ticks) => {
     let moved = false;
@@ -871,10 +883,7 @@ async function selfTest() {
       () => {
         const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
         const view = preparedView();
-        view.enemies = [
-          foreman(view, 7, { hp: PHASE2_HP, state: "chase" }),
-          { id: 10, x: 0, z: 12, hp: 75, kind: "bandit", state: "patrol", armed: true, elite: true, hiredGun: true },
-        ];
+        view.enemies = [foreman(view, 7, { hp: PHASE2_HP, state: "chase" }), contractedGun("patrol")];
         const input = bot.tick(view, 0.3);
         assert.ok(input.fire);
         assert.deepEqual(input.aim, [0, 12]);
@@ -889,10 +898,7 @@ async function selfTest() {
       () => {
         const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
         const view = preparedView();
-        view.enemies = [
-          foreman(view, 7, { hp: PHASE2_HP, state: "recover", open: true }),
-          { id: 10, x: 0, z: 12, hp: 75, kind: "bandit", state: "aim", armed: true, elite: true, hiredGun: true },
-        ];
+        view.enemies = [foreman(view, 7, { hp: PHASE2_HP, state: "recover", open: true }), contractedGun("aim")];
         const input = bot.tick(view, 0.3);
         assert.ok(input.fire);
         assert.deepEqual(input.aim, [view.enemies[0].x, view.enemies[0].z]);
