@@ -137,18 +137,13 @@ function gear(value: unknown, legacy: boolean): Gear {
 }
 /** G1.5 row 36: the old one-off "extended_mag" item is the magazine attachment now */
 const renamed = (inst: string) => (inst === "extended_mag" ? "att_mag_ext" : inst);
-/** the locker: equipment instances, gun attachment ids and guns off the slots (never the bound Kingpin: it is
- *  boundWeapons) */
+/** the locker: equipment instances, gun attachment ids and guns off the slots (a Kingpin too, since it is unbound) */
 const instances = (value: unknown): string[] =>
   Array.isArray(value)
     ? value.flatMap((raw) => {
         const inst = typeof raw === "string" ? renamed(raw) : null,
           parsed = inst ? parseInst(inst) : null;
-        return parsed
-          ? [fmtInst(inst!, parsed.dur)]
-          : inst && (isAttachment(inst) || (gunOf(inst) && !/^kingpin(@|$)/.test(inst)))
-            ? [inst]
-            : [];
+        return parsed ? [fmtInst(inst!, parsed.dur)] : inst && (isAttachment(inst) || gunOf(inst)) ? [inst] : [];
       })
     : [];
 /** per-caliber loose rounds. A save from before calibers holds one .45 count (number) */
@@ -159,8 +154,8 @@ function rounds(value: unknown, fallback: Rounds): Rounds {
   return Object.fromEntries(CALIBER_IDS.map((c) => [c, integer(raw[c], 0)])) as Rounds;
 }
 /** the two gun slots. A save from before gun slots has the Kingpin's attachments in "gun": they stay on the Kingpin,
- *  which goes into gun 1. Unknown guns are dropped; the Kingpin is never duplicated; attachments are re-checked
- *  against the gun's own slots (one that no longer fits goes to the locker) */
+ *  which goes into gun 1. Unknown guns are dropped; a bare "kingpin" is the old bound one's instance; attachments are
+ *  re-checked against the gun's own slots (one that no longer fits goes to the locker) */
 function guns(raw: RecordValue, kingpinInst: string, locker: string[]): GunSlots {
   const out: GunSlots = [null, null];
   if (!Object.hasOwn(raw, "guns")) {
@@ -168,19 +163,15 @@ function guns(raw: RecordValue, kingpinInst: string, locker: string[]): GunSlots
     return out;
   }
   const list = Array.isArray(raw.guns) ? raw.guns : [];
-  let haveKingpin = false;
   for (const k of [0, 1] as const) {
     const slot = object(list[k]),
       inst = typeof slot.inst === "string" ? slot.inst : null,
       def = gunOf(inst);
     if (!inst || !def) continue;
-    const isKingpin = def.id === "kingpin45";
-    if (isKingpin && haveKingpin) continue;
-    haveKingpin ||= isKingpin;
     const atts = sanitizeGun(slot.atts, def.slots),
       all = sanitizeGun(slot.atts);
     for (const [s2, a] of Object.entries(all)) if (a && !atts[s2 as keyof typeof atts]) locker.push(a);
-    out[k] = { inst: isKingpin ? kingpinInst : inst, atts };
+    out[k] = { inst: inst === "kingpin" ? kingpinInst : inst, atts };
   }
   return out;
 }
@@ -190,12 +181,9 @@ const loot = (value: unknown): string[] =>
         if (typeof raw !== "string" || !raw) return [];
         const inst = renamed(raw),
           parsed = parseInst(inst);
-        // the bound Kingpin ("kingpin@uuid") lives in boundWeapons / a gun slot, never as loose loot
         return parsed
           ? [fmtInst(inst, parsed.dur)]
-          : Object.hasOwn(ITEMS, itemType(inst)) &&
-              ITEMS[itemType(inst)].kind !== "wear" &&
-              itemType(inst) !== "kingpin"
+          : Object.hasOwn(ITEMS, itemType(inst)) && ITEMS[itemType(inst)].kind !== "wear"
             ? [inst]
             : [];
       })
@@ -240,6 +228,9 @@ export function migrate(value: unknown, profile: ProfileId = LOCAL_PROFILE): Sav
         typeof bound.kingpin === "string" && /^kingpin(@|$)/.test(bound.kingpin) ? bound.kingpin : "kingpin";
     const slots = guns(raw, kingpinInst, locker),
       fixtures = strings(raw.fixtures);
+    // the Kingpin is no longer bound (2026-11-29 death rule): one on the rack (in no slot) goes to the locker as an
+    // ordinary owned gun, so an old save keeps it
+    if (kingpinInst !== "kingpin" && !slots.some((gs) => gs?.inst === kingpinInst)) locker.push(kingpinInst);
     if (
       !Object.hasOwn(raw, "gun") &&
       !Object.hasOwn(raw, "guns") &&
@@ -328,13 +319,8 @@ export function migrate(value: unknown, profile: ProfileId = LOCAL_PROFILE): Sav
       }),
       // Progression v0.2 (core/wallet.ts): validated, or started for a save from before it (net worth = what it holds)
       econ: sanitizeEcon(raw.econ, { money, items: loot }),
-      ...(typeof object(raw.boundWeapons).kingpin === "string" && typeof object(raw.boundWeapons).briefcase === "string"
-        ? {
-            boundWeapons: {
-              kingpin: object(raw.boundWeapons).kingpin as string,
-              briefcase: object(raw.boundWeapons).briefcase as string,
-            },
-          }
+      ...(typeof object(raw.boundWeapons).briefcase === "string"
+        ? { boundWeapons: { briefcase: object(raw.boundWeapons).briefcase as string } }
         : {}),
     };
     if (out.quests) migrateQuestLedgerKeys(out.quests.ledger, profile);

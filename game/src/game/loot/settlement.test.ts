@@ -25,6 +25,19 @@ function assert(ok: unknown, message: string): asserts ok {
   if (!ok) throw new Error(message);
 }
 const ids = (items: string[]) => unitKeys(items).sort().join(",");
+/** the raid's hero, idle (no reload, swing, dash, heal or gear change under way), carrying this pack */
+function readyHero(pack: string[]) {
+  G.scene = "raid";
+  Object.assign(localPlayer(), {
+    alive: true,
+    reloadT: -1,
+    meleeT: -1,
+    rollT: -1,
+    useItem: null,
+    equipping: null,
+    pack,
+  });
+}
 const nonAmmo = (items: string[]) => items.filter((inst) => itemDef(inst).kind !== "ammo");
 const data = new Map<string, string>();
 const storage = {
@@ -240,14 +253,7 @@ for (let seed = 1; seed <= 150; seed++) {
   const minted: string[] = [...startRounds],
     pick = <T>(list: T[]) => list[Math.floor(random() * list.length)];
   G.save = current;
-  G.scene = "raid";
-  localPlayer().alive = true;
-  localPlayer().reloadT = -1;
-  localPlayer().meleeT = -1;
-  localPlayer().rollT = -1;
-  localPlayer().useItem = null;
-  localPlayer().equipping = null;
-  localPlayer().pack = pack; // the reload draws from it and unloading returns to it (loot/rounds.ts)
+  readyHero(pack); // the reload draws from it and unloading returns to it (loot/rounds.ts)
   localPlayer().packSlots = 8;
   localPlayer().loaded = [0, 0];
   localPlayer().slot = current.guns[0] ? 0 : 1;
@@ -303,7 +309,7 @@ for (let seed = 1; seed <= 150; seed++) {
     if (choice === 8) {
       const k = pick([0, 1] as const),
         gs = G.save.guns[k];
-      if (gs && gs.inst !== G.save.boundWeapons?.kingpin) {
+      if (gs) {
         const n = Object.values(gs.atts).filter(Boolean).length;
         if (pack.length + 1 + n <= 8) {
           const out = takeGun(localPlayer(), k)!;
@@ -386,30 +392,26 @@ for (let seed = 1; seed <= 150; seed++) {
       record.rounds.before[c] === record.rounds.after[c] + record.rounds.spent[c] + record.rounds.abandoned[c],
       `round ledger seed ${seed} ${c}`,
     );
-  const kingpin = current.boundWeapons!.kingpin,
-    slotted = current.activeRaid!.guns ?? current.guns;
+  const slotted = current.activeRaid!.guns ?? current.guns;
   const fittedParts = slotted.flatMap((gs) =>
     gs ? Object.values(gs.atts).filter((inst): inst is string => !!inst) : [],
   );
-  const unboundGuns = slotted.flatMap((gs) => (gs && gs.inst !== kingpin ? [gs.inst] : []));
+  const slottedGuns = slotted.flatMap((gs) => (gs ? [gs.inst] : []));
   if (reason === "hatch")
     assert(
       fittedParts.every((inst) => result.guns.some((gs) => gs && Object.values(gs.atts).includes(inst))) &&
-        unboundGuns.every((inst) => result.guns.some((gs) => gs?.inst === inst)),
+        slottedGuns.every((inst) => result.guns.some((gs) => gs?.inst === inst)),
       `extraction keeps guns in their slots with their parts, seed ${seed}`,
     );
   else {
+    // Duckov's "die, lose everything" (2026-11-29): every gun, the Kingpin too, and every part go to the body
     assert(
-      [...fittedParts, ...unboundGuns].every((inst) => result.satchel?.items.includes(inst)),
-      `bonk: unbound guns and every part go to the satchel, seed ${seed}`,
+      [...fittedParts, ...slottedGuns].every((inst) => result.satchel?.items.includes(inst)),
+      `bonk: every gun and part go to the satchel, seed ${seed}`,
     );
     assert(
-      result.guns.every((gs) => !gs || (gs.inst === kingpin && Object.values(gs.atts).every((a) => !a))),
-      `bonk: only the bare Kingpin stays slotted, seed ${seed}`,
-    );
-    assert(
-      result.guns.some((gs) => gs?.inst === kingpin),
-      `bonk: the Kingpin is in a slot afterwards, seed ${seed}`,
+      result.guns.every((gs) => !gs),
+      `bonk: both gun slots are empty afterwards, seed ${seed}`,
     );
   }
   assert(
@@ -438,14 +440,7 @@ for (let seed = 1; seed <= 150; seed++) {
   // the rounds ride in the pack as stacks (loot/rounds.ts)
   const rounds = [own("ammo45~5"), own("ammo_rifle~40"), own("ammo_shell~7")];
   G.save = beginRaid(home, "calibers", rounds, home.gear);
-  G.scene = "raid";
-  localPlayer().alive = true;
-  localPlayer().reloadT = -1;
-  localPlayer().meleeT = -1;
-  localPlayer().rollT = -1;
-  localPlayer().useItem = null;
-  localPlayer().equipping = null;
-  localPlayer().pack = [...rounds];
+  readyHero([...rounds]);
   localPlayer().packSlots = 10;
   syncReserve(localPlayer());
   localPlayer().loaded = [0, 0];
@@ -512,22 +507,32 @@ for (let seed = 1; seed <= 150; seed++) {
   home.guns[0]!.atts.sight = sight;
   home.guns[1] = { inst: carbine, atts: { sight: null, muzzle: null, mag: null, laser: null, grip, stock: null } };
   const dead = settleRaid(beginRaid(home, "two-gun-death", [], home.gear), "bonked", 2);
+  const kingpin = home.guns[0]!.inst;
   assert(
-    [carbine, grip, sight].every((i) => dead.satchel?.items.includes(i)) &&
-      dead.guns[0]?.inst === home.boundWeapons!.kingpin &&
-      !dead.guns[0]!.atts.sight &&
+    [carbine, grip, sight, kingpin].every((i) => dead.satchel?.items.includes(i)) &&
+      dead.guns[0] === null &&
       dead.guns[1] === null,
-    "bonk-out: unbound guns and all attachments to the satchel, the Kingpin bound",
+    "bonk-out: both guns, the Kingpin too, and all attachments to the satchel (Duckov: die, lose everything)",
   );
-  const racked = commitSave(migrate(null));
-  racked.guns = [
-    null,
-    { inst: own("peel_sprayer"), atts: { sight: null, muzzle: null, mag: null, laser: null, grip: null, stock: null } },
-  ];
-  const back = settleRaid(beginRaid(racked, "racked-death", [], racked.gear), "bonked", 2);
+  assert(!dead.boundWeapons || !("kingpin" in dead.boundWeapons), "the Kingpin is no longer a bound weapon");
+  // an old save's bound Kingpin on the rack (in no slot) becomes an ordinary owned gun in the locker
+  const oldRack = migrate({
+    boundWeapons: { kingpin: "kingpin@oldrack", briefcase: "briefcase@oldcase" },
+    guns: [null, { inst: "peel_sprayer", atts: {} }],
+  });
   assert(
-    back.guns[0]?.inst === racked.boundWeapons!.kingpin && back.guns[1] === null,
-    "with the Kingpin on the rack, a bonk-out hands it back into gun 1",
+    oldRack.locker.includes("kingpin@oldrack") && !("kingpin" in (oldRack.boundWeapons ?? {})),
+    "migration: a racked bound Kingpin lands in the locker, unbound",
+  );
+  const oldSlot = commitSave(
+    migrate({
+      boundWeapons: { kingpin: "kingpin@oldslot", briefcase: "briefcase@c2" },
+      guns: [{ inst: "kingpin@oldslot", atts: {} }, null],
+    }),
+  );
+  assert(
+    oldSlot.guns[0]?.inst === "kingpin@oldslot" && !oldSlot.locker.includes("kingpin@oldslot"),
+    "migration: a slotted bound Kingpin stays in its slot, the same instance, once",
   );
   const kept = settleRaid(beginRaid(home, "two-gun-extract", [], home.gear), "hatch", 2);
   assert(
@@ -575,7 +580,7 @@ const attachmentDeath = settleRaid(
   2,
 );
 assert(
-  attachmentDeath.satchel?.items.includes(magazine!) && !attachmentDeath.guns[0]!.atts.mag,
+  attachmentDeath.satchel?.items.includes(magazine!) && !attachmentDeath.guns[0]?.atts.mag,
   "bonk detaches magazine into recoverable satchel even with an empty pack",
 );
 const attachmentRetry = beginRaid(attachmentDeath, "attachment-recovery", [], attachmentDeath.gear);
@@ -583,7 +588,8 @@ const attachmentRecovered = settleRaid(
   checkpointRaid(
     { ...attachmentRetry, satchel: null },
     {
-      pack: [magazine!],
+      // the whole satchel comes back: the magazine, and the Kingpin a bonk-out now loses too
+      pack: [...(attachmentRetry.satchel?.items ?? [])],
       guns: attachmentRetry.guns,
       gear: attachmentRetry.gear,
       world: [],
@@ -618,7 +624,7 @@ const reloadGun = beginRaid(attachmentSave, "fitted-reload", [], attachmentSave.
 commitSave(reloadGun);
 const reloadedGun = load();
 assert(
-  !reloadedGun.guns[0]!.atts.mag && reloadedGun.satchel?.items.includes(attachmentSave.guns[0]!.atts.mag!),
+  !reloadedGun.guns[0]?.atts.mag && reloadedGun.satchel?.items.includes(attachmentSave.guns[0]!.atts.mag!),
   "reload detaches the same fitted attachment into a single satchel",
 );
 const settled = settleRaid(full, "hatch", 2);
@@ -626,8 +632,13 @@ assert(ids(ownedItems(settled)) === ids(ownedItems(full)), "full home storage ke
 const recovery = beginRaid(settled, "reload", [own("banana"), own("banana"), own("coconut")], settled.gear);
 commitSave(recovery);
 const recovered = load();
+const settledGuns = settled.guns.flatMap((gs) => (gs ? [gs.inst] : []));
 assert(
-  !recovered.activeRaid && recovered.satchel?.items.length === 1,
+  // the two bananas sat in the pouch cells; the coconut and every slotted gun (the Kingpin too) lie in the satchel
+  !recovered.activeRaid &&
+    recovered.satchel?.items.filter((i) => itemType(i) === "coconut").length === 1 &&
+    settledGuns.every((g) => recovered.satchel!.items.includes(g)) &&
+    recovered.satchel.items.length === 1 + settledGuns.length,
   "forced reload bonks latest checkpoint and preserves corpse",
 );
 assert(JSON.stringify(load()) === JSON.stringify(recovered), "reloading recovered settlement cannot repeat it");
@@ -887,10 +898,12 @@ assert(advanceExit(EXIT_DEFS.hatch, 2, 1, { inside: true, alive: false, open: tr
     bonked.money === home.money - 20 && !bonked.deployReceipt && !bonked.activeRaid,
     "reload after entering raid settles kit without refunding completed travel",
   );
+  const homeKingpin = home.guns.find((gs) => gs && itemType(gs.inst) === "kingpin")?.inst;
   assert(
-    bonked.boundWeapons?.kingpin === home.boundWeapons?.kingpin &&
-      !bonked.satchel?.items.includes(home.boundWeapons!.kingpin),
-    "Kingpin identity stays bound through reload and bonk-out",
+    !!homeKingpin &&
+      !!bonked.satchel?.items.includes(homeKingpin) &&
+      !bonked.guns.some((gs) => gs?.inst === homeKingpin),
+    "a reload mid-raid is a bonk-out: the Kingpin goes to the satchel with the rest, same identity",
   );
   const stable = storage.getItem("bv_g1"),
     candidate = structuredClone(home);

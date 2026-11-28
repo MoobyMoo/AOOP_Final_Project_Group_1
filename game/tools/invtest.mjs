@@ -43,9 +43,11 @@ const task = async (name, f) => {
     if (SHOTS) await p.screenshot({ path: `${SHOTS}/${name.replace(/[^a-z0-9]+/gi, "-")}.png` }).catch(() => {});
   }
   console.log(`${ok ? "PASS" : "FAIL"}  ${name.padEnd(46)} ${((Date.now() - t0) / 1000).toFixed(1)} s ${note}`);
-  for (let k = 0; k < 4 && (await p.locator(".lv").count()); k++) {
+  // one layer per Esc (the menu, a pick, the screen): until the screen is gone, never past it (Esc with nothing open
+  // opens the pause menu)
+  for (let k = 0; k < 8 && (await p.locator(".lv").count()); k++) {
     await p.keyboard.press("Escape");
-    await p.waitForTimeout(150);
+    await p.waitForTimeout(250);
   }
 };
 const cell = (z, i) => `.lv [data-src="${z}:${i}"], .lv [data-drop="${z}:${i}"]`;
@@ -135,7 +137,7 @@ await p.waitForTimeout(1500);
 await task("cell (2): drag into an exact empty cell", async () => {
   await seedPack(["brass_compass", "golden_banana", "coconut"]);
   await p.keyboard.press("Tab");
-  await p.waitForSelector(".lv");
+  await p.waitForSelector(".lv .lv-me .lv-grid [data-src], .lv .lv-me .lv-grid [data-drop]");
   await drag(cell("pack", 0), cell("pack", 7));
   let d = await dbg();
   if (d.packCells[7] !== "brass_compass~1" || d.packCells[0] !== null) return `cells ${JSON.stringify(d.packCells)}`;
@@ -164,7 +166,7 @@ await task("cell (2): container item into an exact pack hole", async () => {
 await task("merge (3): onto the chosen stack, rest stays", async () => {
   await seedPack(["plank~4", "brass_compass", "plank~3"]);
   await p.keyboard.press("Tab");
-  await p.waitForSelector(".lv");
+  await p.waitForSelector(".lv .lv-me .lv-grid [data-src], .lv .lv-me .lv-grid [data-drop]");
   await drag(cell("pack", 0), cell("pack", 2));
   const d = await dbg();
   if (d.packCells[2] !== "plank~5" || d.packCells[0] !== "plank~2") return `cells ${JSON.stringify(d.packCells)}`;
@@ -174,7 +176,7 @@ await task("merge (3): onto the chosen stack, rest stays", async () => {
 await task("click (4): click, then click an empty cell", async () => {
   await seedPack(["brass_compass", "golden_banana"]);
   await p.keyboard.press("Tab");
-  await p.waitForSelector(".lv");
+  await p.waitForSelector(".lv .lv-me .lv-grid [data-src], .lv .lv-me .lv-grid [data-drop]");
   await click(cell("pack", 1));
   await click(cell("pack", 8));
   let d = await dbg();
@@ -192,7 +194,7 @@ await task("click (4): click, then click an empty cell", async () => {
 await task("split (5): Ctrl-drag asks how many", async () => {
   await seedPack(["plank~5"]);
   await p.keyboard.press("Tab");
-  await p.waitForSelector(".lv");
+  await p.waitForSelector(".lv .lv-me .lv-grid [data-src], .lv .lv-me .lv-grid [data-drop]");
   await drag(cell("pack", 0), cell("pack", 3), true);
   if (!(await p.locator(".lv-split").count())) return "no quantity dialog";
   const v = await p.locator(".lv-split input[type=range]").inputValue();
@@ -214,7 +216,7 @@ await task("menu (6): right-click shows only what it can do", async () => {
     window.__G.hp = 20; // a heal is useful
   });
   await p.keyboard.press("Tab");
-  await p.waitForSelector(".lv");
+  await p.waitForSelector(".lv .lv-me .lv-grid [data-src], .lv .lv-me .lv-grid [data-drop]");
   await click(cell("pack", 0), { button: "right" });
   if (!(await p.locator(".lv-menu").count())) return "no item menu";
   const acts = await p.locator(".lv-menu button[data-menu]").evaluateAll((bs) => bs.map((x) => x.dataset.menu));
@@ -254,7 +256,7 @@ await task("bind (8): the chosen stack first, then its kind; clear; saved", asyn
     window.__G.hp = 10;
   });
   await p.keyboard.press("Tab");
-  await p.waitForSelector(".lv");
+  await p.waitForSelector(".lv .lv-me .lv-grid [data-src], .lv .lv-me .lv-grid [data-drop]");
   await drag(cell("pack", 1), '.lv [data-drop="hot:1"]');
   await p.keyboard.press("Tab");
   await until(() => !window.__ui.lootDebug().open);
@@ -282,7 +284,7 @@ await task("bind (8): the chosen stack first, then its kind; clear; saved", asyn
   // right-click clears it
   await seedPack(["bandage"]);
   await p.keyboard.press("Tab");
-  await p.waitForSelector(".lv");
+  await p.waitForSelector(".lv .lv-me .lv-grid [data-src], .lv .lv-me .lv-grid [data-drop]");
   await click('.lv [data-drop="hot:1"]', { button: "right" });
   if (await G(() => window.__G.save.quick?.[1])) return "right-click did not clear the slot";
   return true;
@@ -291,7 +293,7 @@ await task("bind (8): the chosen stack first, then its kind; clear; saved", asyn
 await task("lock (12): Sort keeps a locked cell; pickups don't reshuffle", async () => {
   await seedPack(["coconut", "brass_compass", "golden_banana"]);
   await p.keyboard.press("Tab");
-  await p.waitForSelector(".lv");
+  await p.waitForSelector(".lv .lv-me .lv-grid [data-src], .lv .lv-me .lv-grid [data-drop]");
   await hover(cell("pack", 0));
   await p.keyboard.press("l");
   await p.keyboard.press("r");
@@ -310,7 +312,7 @@ await task("lock (12): Sort keeps a locked cell; pickups don't reshuffle", async
 await task("count (13): a stackable one shows 1; empty box no (0/0)", async () => {
   await seedPack(["bandage"]);
   await p.keyboard.press("Tab");
-  await p.waitForSelector(".lv");
+  await p.waitForSelector(".lv .lv-me .lv-grid [data-src], .lv .lv-me .lv-grid [data-drop]");
   const ct = await p
     .locator(`.lv [data-src="pack:0"] .ct`)
     .innerText()
@@ -324,6 +326,39 @@ await task("count (13): a stackable one shows 1; empty box no (0/0)", async () =
   await p.mouse.dblclick(...Object.values(await center(cell("them", d.themCells.findIndex(Boolean)))));
   const title = await p.locator(".lv-them .lv-title").innerText();
   if (title.includes("0/0")) return `title ${title}`;
+  return true;
+});
+
+await task("ammo: a pickup is a pack stack; reload empties it; the last round clears the cell", async () => {
+  await seedPack(["brass_compass"]);
+  await G(() => window.__ui.give("ammo45~8"));
+  let d = await dbg();
+  if (!d.packCells.includes("ammo45~8")) return `the rounds did not land in the pack: ${JSON.stringify(d.packCells)}`;
+  // three rounds, an empty Kingpin: R takes all three out of the pack
+  await seedPack(["ammo45~3"]);
+  await G(() => {
+    const g = window.__g.G;
+    g.players[0].loaded[g.players[0].slot] = 0;
+    window.__arsenal.switchTo?.(0);
+  });
+  await p.keyboard.press("r");
+  const done = await until(() => window.__G.mag === 3 && !window.__ui.lootDebug().packCells.some(Boolean), null, 6000);
+  if (!done) return `after R: mag ${await G(() => window.__G.mag)}, pack ${JSON.stringify((await dbg()).packCells)}`;
+  return true;
+});
+
+await task("starter case beside the arrival: a Kingpin and .45", async () => {
+  const c = await G(() => {
+    const g = window.__g.G,
+      me = g.players[0];
+    const s = g.crates.find((q) => q.fixed === "starter");
+    return s && { d: Math.hypot(s.x - me.pp.x, s.z - me.pp.z), items: s.items, type: s.type };
+  });
+  if (!c) return "no starter case";
+  if (c.type !== "weapon") return `case type ${c.type}`;
+  if (!c.items.some((i) => i.startsWith("kingpin")) || !c.items.some((i) => i.startsWith("ammo45")))
+    return `contents ${c.items}`;
+  if (c.d > 6) return `it stands ${c.d.toFixed(1)} u from you`;
   return true;
 });
 

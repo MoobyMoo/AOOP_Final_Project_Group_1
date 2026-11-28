@@ -350,7 +350,9 @@ export type SaveV1 = {
   settlements?: Settlement[];
   delivery?: string[];
   deployReceipt?: { id: string; paid: number };
-  boundWeapons?: { kingpin: string; briefcase: string };
+  /** the briefcase, the melee you always have. An older save's `kingpin` here migrates to an ordinary owned Kingpin
+   *  (core/settlement.ts identifySave; the 2026-11-29 death rule: a bonk-out loses the Kingpin too) */
+  boundWeapons?: { briefcase: string };
   v: 3;
   createdAt: string;
   raids: number;
@@ -419,6 +421,8 @@ export type BotView = {
     rolling: boolean;
     packFree: number;
     packValue: number;
+    /** both gun slots empty (core/botdrive.ts) */
+    unarmed?: boolean;
   };
   enemies: {
     id: number;
@@ -430,7 +434,8 @@ export type BotView = {
     windup: boolean;
     awake: boolean;
   }[];
-  crates: { id: number; x: number; z: number; tier: CrateTier; opened: boolean }[];
+  /** starter: the starter case beside the arrival (loot/crates.ts STARTER_CASE) */
+  crates: { id: number; x: number; z: number; tier: CrateTier; opened: boolean; starter?: boolean }[];
   pickups: { id: number; x: number; z: number; item: string }[];
   // tunnel opens once the grotto rubble is broken
   exits: { id: import("./world/extraction").ExitId; x: number; z: number; open?: boolean }[];

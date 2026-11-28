@@ -118,11 +118,10 @@ try {
   );
   const seeds = await Promise.all([host, guest].map((p) => p.evaluate(() => window.__g.G.seed)));
   log(seeds[0] === seeds[1], "one island: the guest raids on the host's seed", String(seeds));
-  const crates = await Promise.all(
-    [host, guest].map((p) =>
-      p.evaluate(() => window.__G.crates.map((c) => `${c.id}:${c.x.toFixed(1)},${c.z.toFixed(1)}`).join(";")),
-    ),
-  );
+  // the starter case is each one's own, where each arrives (loot/crates.ts); the rest stand the same on both
+  const shared = () =>
+    window.__G.crates.flatMap((c) => (c.fixed === "starter" ? [] : [`${c.id}:${c.x},${c.z}`])).join();
+  const crates = await Promise.all([host, guest].map((p) => p.evaluate(shared)));
   log(crates[0] === crates[1], "the crates stand in the same places on both");
   {
     const ids = await Promise.all(

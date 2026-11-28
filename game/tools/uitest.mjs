@@ -188,9 +188,13 @@ async function run(w, h) {
     await until(() => !window.__ui.lootDebug().them.includes("?"), null, 15000);
     const a0 = await G(() => window.__G.ammo);
     await drag(cell("them", ".45 Rounds"), '.lv-me [data-drop="pack:0"]', true);
+    // rounds are pack stacks (loot/rounds.ts): Ctrl onto an empty cell asks how many like any stack; Enter takes half
+    await p.waitForSelector(".lv-split");
+    await p.keyboard.press("Enter");
+    await p.waitForTimeout(150);
     const a1 = await G(() => window.__G.ammo);
     if (a1 - a0 !== 4) throw new Error(`took ${a1 - a0} rounds, expected 4 of 8`);
-    await drag(cell("them", "Banana-Leaf Bandage"), '.lv-me [data-drop="pack:0"]', true);
+    await drag(cell("them", "Banana-Leaf Bandage"), '.lv-me [data-drop="pack:1"]', true);
     // Ctrl onto an empty cell asks how many (Duckov SplitDialogue); Enter takes the default, half
     await p.waitForSelector(".lv-split");
     await p.keyboard.press("Enter");

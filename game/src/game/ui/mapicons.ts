@@ -59,6 +59,11 @@ export const ICON: Record<MarkKind | "me", string> = {
     `<circle cx="16" cy="16" r="13" fill="#ff8a2a" stroke="#24201c" stroke-width="2.6"/><path d="M16 8.6v9.4" stroke="#fff8ec" stroke-width="3.6" stroke-linecap="round"/><circle cx="16" cy="22.6" r="2.2" fill="#fff8ec"/>`,
     26,
   ),
+  // where you were bonked out last raid: your gear lies there (Duckov's tomb marker), a gold satchel with a strap
+  body: svg(
+    `<circle cx="16" cy="16" r="13" fill="#2a2310" stroke="#ffd84a" stroke-width="2.6"/><rect x="9" y="13" width="14" height="10" rx="2.4" fill="#ffd84a"/><path d="M12 13v-2.2a4 4 0 0 1 8 0V13" fill="none" stroke="#ffd84a" stroke-width="2.4"/>`,
+    28,
+  ),
   down: svg(
     `<circle cx="16" cy="16" r="12" fill="${INK}" stroke="#7d7883" stroke-width="2.5"/><path d="M11 11l10 10M21 11 11 21" stroke="#b3a993" stroke-width="3" stroke-linecap="round"/>`,
     24,
@@ -82,6 +87,7 @@ export const TIPS: Record<MarkKind | "me", [string, string]> = {
   boss: ["Boss sighted", "Last seen here, and moving"],
   job: ["Your tracked job", "Your tracked job: somewhere in this circle"],
   down: ["Boss bonked", "Taken care of"],
+  body: ["Your lost gear", "Where you were bonked out: everything you lost lies here, this raid only"],
   pin: ["Your marker", "Right-click it to take it off the map"],
 };
 

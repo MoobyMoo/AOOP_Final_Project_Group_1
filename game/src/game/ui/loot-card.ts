@@ -2,6 +2,7 @@
 // its weight, a one-line blurb, a white kind pill, then label-left value-right rows. A pinned card (clicked, or focused
 // with the pad or keys) adds its actions as buttons, each with its pad glyph while a pad is in use. A gun's card holds
 // its attachment slots (Duckov shows a gun's slots in its details); a lore note's card is the paper itself.
+import { roundsAtHome } from "../loot/rounds-home";
 import { jobLabel } from "./questbadge";
 import { G } from "../core/state";
 import { itemDef } from "../loot/items";
@@ -22,21 +23,7 @@ import { quantity } from "../loot/stacks";
 import { consumableFacts } from "./survival-hud";
 import { shortName } from "../loot/shortnames";
 import { cap, padButton } from "./glyphs";
-import {
-  L,
-  attOf,
-  entryAt,
-  esc,
-  gear,
-  gk,
-  home,
-  isKingpin,
-  itemAt,
-  key,
-  lootHooks,
-  stackOf,
-  type Src,
-} from "./loot-state";
+import { L, attOf, entryAt, esc, gear, gk, home, itemAt, key, lootHooks, stackOf, type Src } from "./loot-state";
 import type { AttSlot } from "../contracts";
 import { localPlayer } from "../core/players";
 
@@ -180,7 +167,7 @@ function roundsOf(k: 0 | 1) {
   const me = localPlayer();
   const def = gunOf(G.save.guns[k]?.inst);
   if (!def) return null;
-  return { loaded: me.loaded[k], reserve: (home() ? G.save.ammo : me.reserve)[def.caliber] };
+  return { loaded: me.loaded[k], reserve: home() ? roundsAtHome(G.save, def.caliber) : me.reserve[def.caliber] };
 }
 /** a gun's card: its numbers (with fitted parts), and, when it sits in a gun slot, that slot's attachment row */
 function gunCard(src: Src, at: Src) {
@@ -275,7 +262,6 @@ export function cardKey() {
     JSON.stringify(G.save.guns),
     me.loaded.join(),
     L.moving ? key(L.moving) : "",
-    isKingpin(inst) ? 1 : 0,
     [...me.locked].join(),
   ].join("|");
 }

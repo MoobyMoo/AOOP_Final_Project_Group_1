@@ -57,7 +57,7 @@ export const underClosed = DEMO && !worldInDemo(168, 26);
 
 // ---------------------------------------------------------------- markers
 /** job = an accepted job's area (story/job-marks.ts): an "!" and a dashed search circle; quiet unless it is tracked */
-export type MarkKind = "exit" | "boat" | "link" | "zip" | "lock" | "pin" | "boss" | "danger" | "down" | "job";
+export type MarkKind = "exit" | "boat" | "link" | "zip" | "lock" | "pin" | "boss" | "danger" | "down" | "job" | "body";
 export type Mark = {
   id: string;
   kind: MarkKind;

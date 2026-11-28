@@ -484,8 +484,8 @@ log(
   await G(() => !!window.__G.stage.scene.getObjectByName("plant_newspaper")?.parent),
   "his newspaper lies on his desk",
 );
-await p.keyboard.press("Tab");
-await p.waitForSelector(".panel.qlog"); // the job log: Tab (J is Shoot's alternate only)
+await p.keyboard.press("j");
+await p.waitForSelector(".panel.qlog"); // the job log: J in the vault (Tab is the pack everywhere)
 await p.click('.mb3 button[data-tab="notes"]').catch(() => {});
 await p.waitForTimeout(300);
 log(/Barney's ledger/.test(await p.locator(".panel.qlog").innerText()), "his ledger of island tips is in Notes");

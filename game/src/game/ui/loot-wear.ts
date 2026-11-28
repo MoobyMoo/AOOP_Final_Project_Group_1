@@ -8,7 +8,7 @@ import { save } from "../core/save";
 import { isAttachment } from "../loot/attachments";
 import { unfit } from "../combat/gunstats";
 import { takeGun } from "../combat/arsenal";
-import { L, attOf, gear, home, isKingpin, itemAt, pack, say, type Entry, type Src } from "./loot-state";
+import { L, attOf, gear, home, itemAt, pack, say, type Entry, type Src } from "./loot-state";
 import { localPlayer } from "../core/players";
 import { changed, fitFrom, gunFrom, isGun, packFull, packRoom, putBack } from "./loot-fit";
 
@@ -135,24 +135,13 @@ export function gunOut(k: 0 | 1, where: "pack" | "them"): boolean {
   const gs = G.save.guns[k];
   if (!gs) return false;
   const n = Object.values(gs.atts).filter(Boolean).length;
-  if (isKingpin(gs.inst)) {
-    if (!home()) {
-      say("The Kingpin stays with you", true);
-      return false;
-    }
-    if (!G.save.guns[k === 0 ? 1 : 0]) {
-      say("Keep one gun in a slot", true);
-      return false;
-    }
-  }
   if (!home() && where === "pack" && !packRoom(1 + n)) {
     say("No room in your pack", true);
     return false;
   }
   const out = takeGun(me, k)!;
   if (home()) {
-    if (!isKingpin(out.inst)) G.save.locker.push(out.inst);
-    G.save.locker.push(...out.atts);
+    G.save.locker.push(out.inst, ...out.atts);
     save(G.save);
   } else if (where === "them" && L.target) {
     putBack(out.inst);

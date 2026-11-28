@@ -1,5 +1,6 @@
 // Bot hook: builds a BotView from game state, asks the bot (Sol's core/bot.ts once merged; a tiny built-in driver
 // until then) for a BotInput, and turns it into an Intent. Also drives the home loop through the bunker API.
+import { roundsAtHome } from "../loot/rounds-home";
 import { countItems } from "../loot/stacks";
 import { G, type Enemy, type Player } from "./state";
 import type { Intent } from "./input";
@@ -160,6 +161,8 @@ function view(): BotObservation {
     player: {
       x: me.pp.x,
       z: me.pp.z,
+      // both gun slots empty (a bonk-out lost them): the starter case comes first (core/bot-loot.ts)
+      unarmed: !G.save.guns[0] && !G.save.guns[1],
       hearts: Math.ceil(me.hp / 34),
       maxHearts: Math.ceil(me.maxHp / 34),
       hp: me.hp,
@@ -194,6 +197,7 @@ function view(): BotObservation {
           z: c.z,
           tier: c.tier,
           opened: c.opened,
+          starter: c.fixed === "starter",
           type: containerType(c),
           area: area === "wreck" ? "beach" : ["palms", "westbend"].includes(area) ? "checkpoint" : area,
         };
@@ -313,7 +317,7 @@ export function botTick(dt: number): Intent {
           bot?.events.push({ type: "equipment-repaired", t: G.time, slot, cost: before - G.save.money });
       }
       const stock = {
-        rounds: G.save.ammo.ammo45,
+        rounds: roundsAtHome(G.save, "ammo45"), // stash stacks now (loot/rounds-home.ts)
         healing: G.save.reserved.reduce((sum, inst) => sum + healingValue(inst), 0),
         money: G.save.money,
         freeSlots: Math.max(0, me.packSlots - G.save.reserved.length),

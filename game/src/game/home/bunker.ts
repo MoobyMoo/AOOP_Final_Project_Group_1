@@ -79,6 +79,7 @@ export function enterBunker(deploy: (req: DeployRequest) => void, mirror: () => 
   room.onDeploy = deploy;
   room.onMirror = mirror;
   room.launching = false;
+  room.prepacked = false;
   room.lift = 0;
   room.squish = 1;
   buildRoom();
@@ -182,13 +183,12 @@ function trackerTick(dt: number) {
   if (el.innerHTML !== html) el.innerHTML = html;
   el.style.display = html ? "" : "none";
 }
-/** Tab, or the pad's View (stepBunker): the job log opens, or closes if it is open. False when it can't now */
+/** J (initBunkerKeys): the job log opens, or closes if it is open. False when it can't now */
 /** Tab in the vault: the storage screen (your pack beside the stash) opens, or closes; a job log open gives way */
 function togglePack() {
   if (G.bot || room.launching || buildOpen()) return;
   if (lootOpen()) return closeLoot();
-  if (room.panel && !room.panel.classList.contains("qlog")) return;
-  openStash();
+  openStash(); // a plate or the job log open gives way (openStash closes it), as Tab opens the pack from anywhere
 }
 function toggleJobLog() {
   if (G.scene !== "bunker" || G.bot || room.launching || buildOpen() || lootOpen()) return false;

@@ -56,6 +56,14 @@ export function addMark(c: Crate, at: THREE.Vector3, color: string) {
   G.stage.scene.add(m);
   marks.push({ c, m, y: at.y });
 }
+/** a typed container's readability mark at its model's mark point (a stand-in without one: over its top) */
+function markContainer(c: Crate, b: ReturnType<typeof containerKit>, type: ContainerType) {
+  c.obj.updateMatrixWorld(true);
+  const at = (b.parts.mark ?? b.parts.root).getWorldPosition(new THREE.Vector3());
+  at.y += 0.25;
+  if (!b.parts.mark) at.y = new THREE.Box3().setFromObject(c.obj).max.y + 0.35;
+  addMark(c, at, TYPE_COLOR[type]);
+}
 export function setupCrates() {
   for (const c of G.crates) if (c.kind !== "body") c.obj.removeFromParent();
   G.crates = [];
@@ -128,11 +136,7 @@ export function setupCrates() {
       r,
     };
     G.crates.push(c);
-    obj.updateMatrixWorld(true);
-    const at = (b.parts.mark ?? b.parts.root).getWorldPosition(new THREE.Vector3());
-    at.y += 0.25;
-    if (!b.parts.mark) at.y = box.max.y + 0.35; // a stand-in without a mark point: over its top
-    addMark(c, at, TYPE_COLOR[s.type]);
+    markContainer(c, b, s.type);
   }
   looseItems();
   // your satchel from the last bonk-out: recoverable once (Duckov corpse rule, CODE_FINDINGS 4.2)
@@ -152,12 +156,46 @@ export function setupCrates() {
       search: 0,
       items: [...sat.items],
       kind: "crate",
-      label: "your satchel",
+      label: "your lost gear",
       r: 0.4,
     };
     G.crates.push(c);
     addMark(c, new THREE.Vector3(sat.x, groundHeight(sat.x, sat.z) + 1.0, sat.z), "#ffd84a");
   }
+}
+/** the starter case (Moo, 2026-11-29: "at the outside of the hatch always have a weapon box"): every raid a weapon case
+ *  stands beside where you arrive, with a plain Kingpin and a stack of .45, so a monkey bonked out of every gun is
+ *  never sent out unarmed (Duckov Ground Zero's fixed Starter surface: a TT-33 and rusty ammo at 100%,
+ *  INVENTORY_WEAPONS_PARITY.md A). Both are worth nothing at the Fence, so it is not a farm */
+const STARTER_CASE = { gun: "kingpin", rounds: 16 } as const;
+/** set the starter case down at (x, z), its lid facing yaw (core/raid.ts, beside the arrival point) */
+export function placeStarterCase(x: number, z: number, yaw: number) {
+  const b = containerKit("weapon"),
+    obj = mergePieces(b.pieces);
+  obj.add(b.parts.root);
+  obj.userData.lid = b.parts.lid;
+  obj.position.set(x, groundHeight(x, z), z);
+  obj.rotation.y = yaw;
+  G.stage.scene.add(obj);
+  block(x, z, 0.6, true);
+  const c: Crate = {
+    id: lootRun.nid++,
+    x,
+    z,
+    tier: "green",
+    fixed: "starter",
+    obj,
+    opened: false,
+    search: 0,
+    items: [own(STARTER_CASE.gun), own(`ammo45~${STARTER_CASE.rounds}`)],
+    kind: "container",
+    type: "weapon",
+    label: "the starter case",
+    note: "A Kingpin and rounds, every raid",
+    r: 0.6,
+  };
+  G.crates.push(c);
+  markContainer(c, b, "weapon");
 }
 // ---------------------------------------------------------------- ground items
 export function makePickup(item: string, x: number, y: number, z: number, n?: number): Pickup {

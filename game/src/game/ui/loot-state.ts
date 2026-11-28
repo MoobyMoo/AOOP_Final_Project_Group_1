@@ -82,7 +82,6 @@ export const attOf = (s: string): [0 | 1, AttSlot] => {
   const [k, slot] = s.split(".");
   return [gk(k), slot as AttSlot];
 };
-export const isKingpin = (inst: string | null | undefined) => !!inst && inst === G.save.boundWeapons?.kingpin;
 
 /** what the target holds, as a compact list (taken search slots drop out); themCells says which cell each sits in */
 export function entries(): Entry[] {

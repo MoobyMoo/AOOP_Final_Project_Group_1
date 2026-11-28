@@ -34,6 +34,9 @@ export const room = {
   shades: null as THREE.Mesh | null,
   // ---------------------------------------------------------------- the home visit
   panel: null as HTMLDivElement | null,
+  /** this visit's pack for the next raid was made (home/prepack.ts at the Express's confirm): once, so what you take
+   *  back out stays out */
+  prepacked: false,
   onDeploy: (() => {}) as (req: DeployRequest) => void,
   onMirror: (() => {}) as () => void,
   face: 0,

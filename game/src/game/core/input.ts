@@ -37,7 +37,7 @@ export type Intent = {
   quick: number;
   /** cancel the timed action (reload, heal, putting gear on) */
   cancel: boolean;
-  /** the vault's job log from the pad (the keyboard's Tab is a keydown listener in home/bunker.ts) */
+  /** the vault's job log from the pad when bound (the keyboard's J is a keydown listener in home/bunker.ts) */
   jobs?: boolean;
   /** the vault's build mode from the pad (the keyboard's B is a keydown listener in home/bunker.ts) */
   build?: boolean;

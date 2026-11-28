@@ -1,6 +1,9 @@
 // Bananaville G1 entry. Scene flow: creator (first launch) → bunker → raid → bunker (summary). Fixed-step sim (1/60),
 // render per frame. ?bot=1 lets the pacing bot play; ?ts=N speeds time up; ?fresh=1 starts a new save; ?raid=1 skips
 // home.
+import { prepackForRaid } from "./home/prepack";
+import { CLEARINGS } from "./world/layout";
+import { placeAt } from "./world/grid";
 import "./styles"; // first: it fixes the order of every stylesheet
 import { preloadBuild } from "./world/kit-load";
 import * as THREE from "three";
@@ -227,6 +230,8 @@ function goRaid(req: DeployRequest) {
     }),
   );
 }
+/** the named place around a point (the area banner's names, ui/hud-frame.ts): where your lost gear lies */
+const placeName = (x: number, z: number) => CLEARINGS.find((c) => c.id === placeAt(x, z))?.name;
 function onRaidEnd(r: RaidResult) {
   const me = localPlayer();
   const sv = G.save,
@@ -253,6 +258,13 @@ function onRaidEnd(r: RaidResult) {
     crates: r.log.crates,
     kept,
     lost: countItems(r.lost),
+    lostItems: r.lost,
+    lostAt: sv.satchel ? placeName(sv.satchel.x, sv.satchel.z) : undefined,
+    // Barney, once: the first bonk-out (Duckov's death debrief, research/duckov-re/TUTORIAL_FINDINGS.md Heart7)
+    debrief:
+      r.how === "bonked" && sv.stats.bonkOuts === 1
+        ? "Everything you carried is lying where you dropped. Go fetch it next trip. Get bonked again first and it's gone."
+        : undefined,
     value,
     bonus,
     delivery: countItems(sv.delivery ?? []),
@@ -425,6 +437,7 @@ const arrive = () => ((!qs(G.save).intro && !G.bot) || QS.has("intro") ? playInt
 if (QS.has("raid")) {
   G.save.lookDone = true;
   setRaidDestination("beach");
+  prepackForRaid(G.save); // straight into a raid (?raid): pack as the Express's launch would (home/prepack.ts)
   startRaid(onRaidEnd);
   setMusic("raid");
 } else if (!G.save.lookDone) openCreator(() => arrive(), bunkerScene);

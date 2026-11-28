@@ -18,7 +18,7 @@ import { cap, padButton } from "./glyphs";
 import { quickItem } from "./hudbar";
 import { HEALS } from "../combat/weapons";
 import { QUICK_ACTIONS } from "../core/bindings-data";
-import { L, entries, esc, gear, home, isKingpin, key, pack, popped, stackOf, themCells } from "./loot-state";
+import { L, entries, esc, gear, home, key, pack, popped, stackOf, themCells } from "./loot-state";
 import { packCells } from "../loot/pack-cells";
 import { stackLimit } from "../loot/stacks";
 import { stashCapacity, stashUsed } from "../home/facilities";
@@ -41,6 +41,7 @@ const CASE_SVG =
   `<rect x="6" y="15" width="36" height="25" rx="5" fill="#9a5a2e"/><rect x="6" y="15" width="36" height="9" rx="4" ` +
   `fill="#b8703c"/><path d="M18 15v-4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v4" fill="none" stroke="#5e3418" ` +
   `stroke-width="3"/><rect x="21" y="21" width="6" height="6" rx="1.5" fill="#f2c14e"/></svg>`;
+const POUCH_TIP = "Cheek pouch: what you put here comes home even if you get bonked out";
 const LOCK_SVG =
   `<svg viewBox="0 0 12 14" aria-hidden="true"><path d="M3 6V4.5a3 3 0 0 1 6 0V6" fill="none" ` +
   `stroke="currentColor" stroke-width="1.8"/><rect x="1.5" y="6" width="9" height="7" rx="1.8" fill="currentColor"/></svg>`;
@@ -50,7 +51,8 @@ const badges = new Map<string, string>();
 function questBadge(inst: string) {
   const t = itemType(inst);
   let b = badges.get(t);
-  if (b === undefined) badges.set(t, (b = questBadgeHtml(inst, localPlayer().pack)));
+  // at home the home pack is already counted with the stash (core/quests.ts homeItems)
+  if (b === undefined) badges.set(t, (b = questBadgeHtml(inst, home() ? [] : localPlayer().pack)));
   return b;
 }
 /** what your pinned plan still lacks (core/needs.ts), refreshed when the pin, the pack or the stash changes */
@@ -92,14 +94,17 @@ function cellHtml(
     .filter(Boolean)
     .join(" ");
   const lock = o.pouch || o.locked ? `<span class="lock">${LOCK_SVG}</span>` : "";
-  if (!inst) return `<div class="${cls} empty" data-drop="${k}" tabindex="-1">${lock}</div>`;
+  // the cheek pouch (the first two cells): what sits here survives a bonk-out (lead, 2026-11-28: marked, with a tip)
+  const tip = o.pouch ? ` data-tip="${POUCH_TIP}"` : "";
+  if (!inst) return `<div class="${cls} empty" data-drop="${k}" tabindex="-1"${tip}>${lock}</div>`;
   const d = itemDef(inst),
     units = o.count ?? quantity(inst);
   const plan = planShort[itemType(inst)] ? `<span class="plan" aria-label="Needed for your plan">🔧</span>` : "";
   // any stackable item shows its count, one included (Duckov ItemDisplay, C/Duckov.UI/ItemDisplay.cs:341-350)
   const count = units > 1 || stackLimit(inst) > 1 ? `<span class="ct num">${units}</span>` : "";
   return (
-    `<button class="${cls}" style="--rar:var(--rar-${d.rarity})" data-rar="${d.rarity}" data-src="${k}" aria-label="${esc(d.name)}">` +
+    `<button class="${cls}" style="--rar:var(--rar-${d.rarity})" data-rar="${d.rarity}" data-src="${k}"${tip} ` +
+    `aria-label="${esc(d.name)}">` +
     `${iconHtml(inst, 58)}${lock}${plan}${questBadge(inst)}${count}${durHtml(inst)}` +
     `<span class="band">${esc(shortName(inst))}</span></button>`
   );
@@ -125,7 +130,7 @@ function eqHtml(src: string, label: string) {
   const d = inst ? itemDef(inst) : null;
   const name = z === "fixed" ? "Briefcase" : inst ? shortName(inst) : "";
   const busy = z === "slot" && me.equipping?.slot === s ? " busy" : "";
-  const kept = (z === "gun" && isKingpin(inst)) || (inst && equipDef(inst)?.bound) ? " kept" : "";
+  const kept = inst && equipDef(inst)?.bound ? " kept" : "";
   const cls = `c6 eq${inst || z === "fixed" ? "" : " none"}${isSel(src) ? " sel" : ""}${busy}${kept}`;
   const rar = d ? ` style="--rar:var(--rar-${d.rarity})" data-rar="${d.rarity}"` : "";
   const aria = z === "fixed" ? "Briefcase" : inst ? d!.name : label;

@@ -20,6 +20,11 @@ export type PayoutInfo = {
   crates: number;
   kept: string[];
   lost: number;
+  /** what a bonk-out left where you fell (DESIGN "Getting bonked out"), and the place's name */
+  lostItems?: string[];
+  lostAt?: string;
+  /** Barney's one line the first time you are bonked out (Duckov's death debrief, TUTORIAL_FINDINGS Heart7) */
+  debrief?: string;
   value: number;
   bonus: number;
   delivery?: number;
@@ -64,9 +69,16 @@ export function payoutSlip(p: PayoutInfo) {
     ? `<div class="v6-strip">Haul<small class="num">${p.kept.length}</small></div><div class="rows">${rowsHtml(p.kept)}</div>`
     : `<div class="v6-strip">Haul</div><p class="none">Nothing came home</p>`;
   const total = `<div class="total"><span>Value</span><b class="num">🍌 ${p.value + p.bonus}</b></div>`;
+  // a bonk-out: what you lost, and where it lies (the map marks it next raid)
+  const lost = p.lostItems?.length
+    ? `<div class="v6-strip lost">Left where you fell${p.lostAt ? ` · ${esc(p.lostAt)}` : ""}` +
+      `<small class="num">${p.lostItems.length}</small></div><div class="rows lost">${rowsHtml(p.lostItems)}</div>` +
+      `<p class="lostnote">It waits there for your next raid, marked on the map. Bonked again first, it's gone.</p>`
+    : "";
+  const debrief = p.debrief ? `<p class="debrief"><b>Barney</b> ${esc(p.debrief)}</p>` : "";
   const notes = [
     p.bonus ? `Raft bonus 🍌 ${p.bonus}, paid now` : "",
-    p.lost ? `${p.lost} item${p.lost > 1 ? "s" : ""} in your satchel where you fell` : "",
+    p.lost && !p.lostItems?.length ? `${p.lost} item${p.lost > 1 ? "s" : ""} in your satchel where you fell` : "",
     p.delivery ? `${p.delivery} item${p.delivery > 1 ? "s" : ""} in delivery: free stash space` : "",
   ]
     .filter(Boolean)
@@ -75,7 +87,8 @@ export function payoutSlip(p: PayoutInfo) {
   const next = p.closing ? `<p class="next">${esc(p.closing)}</p>` : "";
   return (
     `<div class="scrim"></div><div class="ui-ref"><div class="v6-panel slip slip6 ${bad ? "bad" : "ok"}">` +
-    `<h2 class="how">${esc(title)}</h2>${stats}${haul}${total}${notes ? `<div class="notes">${notes}</div>` : ""}` +
+    `<h2 class="how">${esc(title)}</h2>${stats}${haul}${total}${lost}${debrief}` +
+    `${notes ? `<div class="notes">${notes}</div>` : ""}` +
     `${p.extra ? `<div class="extra">${p.extra}</div>` : ""}${p.jobs ? `<div class="jobs">${p.jobs}</div>` : ""}${next}` +
     `<div class="btnrow"><button class="v6-btn pri" data-close>${padButton(0)}Continue</button></div></div></div>`
   );

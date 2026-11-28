@@ -276,11 +276,11 @@ await p.waitForTimeout(200);
 await p.keyboard.press("e");
 log(
   await until(
-    () => !!document.querySelector(".lv") && /Locker/.test(document.querySelector(".lv")?.textContent ?? ""),
+    () => !!document.querySelector(".lv") && /Stash/.test(document.querySelector(".lv")?.textContent ?? ""),
     null,
     3000,
   ),
-  "E at the locker opens the locker screen",
+  "E at the locker opens the storage screen (pack beside the stash)",
 );
 await shot("07b-locker");
 await p.keyboard.press("Escape");

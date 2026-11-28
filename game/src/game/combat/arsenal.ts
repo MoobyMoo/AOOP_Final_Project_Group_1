@@ -86,7 +86,7 @@ export function equipFound(hero: Player, inst: string): -1 | 0 | 1 {
   return free;
 }
 /** unload slot k: its rounds go back to the pack as a stack (loot/rounds.ts); returns the rounds moved */
-export function unloadSlot(hero: Player, k: 0 | 1): number {
+function unloadSlot(hero: Player, k: 0 | 1): number {
   const def = gunDefOf(G.save.guns[k]?.inst),
     n = hero.loaded[k];
   hero.loaded[k] = 0;

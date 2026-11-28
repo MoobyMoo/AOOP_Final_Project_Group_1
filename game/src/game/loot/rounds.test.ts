@@ -1,11 +1,13 @@
 // Rounds are items (loot/rounds.ts, loot/rounds-home.ts): the home count becomes stash stacks with every round kept, a
 // reload consumes pack units into the gun, unloading returns exactly that many, and every raid settles balanced.
 export {};
-const data = new Map<string, string>();
-Object.defineProperty(globalThis, "localStorage", {
-  configurable: true,
-  value: { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) },
-});
+// the save writes to a localStorage that only lives for this test
+class MemoryStorage extends Map<string, string> {
+  getItem = (key: string) => this.get(key) ?? null;
+  setItem = (key: string, value: string) => void this.set(key, value);
+}
+const data = new MemoryStorage();
+Object.defineProperty(globalThis, "localStorage", { configurable: true, value: data });
 const { migrate, commitSave, load } = await import("../core/save");
 const { beginRaid, checkpointRaid, settleRaid } = await import("../core/settlement");
 const { G } = await import("../core/state");

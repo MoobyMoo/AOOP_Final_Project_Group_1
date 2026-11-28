@@ -320,6 +320,12 @@ export function initStoryRaid() {
   // every accepted job's current area on the map and the minimap, the tracked one bright (story/job-marks.ts), and
   // the caches you know of
   extraMarks.push(() => (G.save && G.scene === "raid" ? jobMarks(G.save, raidCtx(), inDemo) : []));
+  // your lost gear from the last bonk-out, until you have taken it all (DESIGN "Getting bonked out"; Duckov's tomb)
+  extraMarks.push(() =>
+    G.crates
+      .filter((c) => c.fixed === "satchel" && !(c.session ? c.session.slots.every((q) => q.taken) : !c.items?.length))
+      .map((c) => ({ id: `body-${c.id}`, kind: "body" as const, x: c.x, z: c.z, label: "Your lost gear" })),
+  );
   extraMarks.push(() =>
     STORY_SOCKETS.caches
       .filter((q) => G.save && unlocked(G.save, `cache:${q.id}`))

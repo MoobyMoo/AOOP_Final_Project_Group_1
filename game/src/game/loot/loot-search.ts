@@ -1,5 +1,6 @@
 // Searching and taking loot in a raid (code-health D, split from loot/raidloot.ts): the nearest container, the search
 // with its reveal times, what goes into the pack (and what it swaps out when full), dropping and picking up.
+import { gunOf } from "../combat/guns";
 import { syncReserve } from "./rounds";
 import * as THREE from "three";
 import { shoreOf } from "../actors/swim";
@@ -17,14 +18,14 @@ import { CRATE_LID_OPEN } from "../world/kit_build";
 import { sfx } from "../core/audio";
 import { floatText } from "../../fx";
 import { hud, lootScreen } from "../ui/hudport";
-import { CALIBERS, type Caliber } from "../combat/calibers";
+import { CALIBERS, DEPLOY_AMMO_STACKS, isCaliber, type Caliber } from "../combat/calibers";
 import { equipFound, freeGunSlot } from "../combat/arsenal";
 import { TIERS, tierAtLeast } from "./tiers";
 import { makeNoise } from "../combat/noise";
 import { releaseModel, throwVelocity, PICK_REACH } from "./ground";
 import type { LootTarget } from "../ui/loot-state";
 import { own, itemType } from "./instances";
-import { insertStack, canInsert, splitStack, quantity } from "./stacks";
+import { insertStack, canInsert, splitStack, quantity, countItems } from "./stacks";
 import { storyExtras } from "../story/raid-items";
 import type { Player } from "../core/state";
 import { makePickup, marks, placeItem } from "./crates";
@@ -52,7 +53,7 @@ export function sessionOf(hero: Player, c: Crate): SearchSession | null {
   else {
     const ctx = hero.lootCtx as LootContext;
     let items: string[];
-    if (c.fixed === "satchel") items = [...(c.items ?? [])];
+    if (c.fixed === "satchel" || c.fixed === "starter") items = [...(c.items ?? [])];
     else if (c.kind === "container" && c.type) items = rollContainer(c.type, G.rng, ctx);
     else {
       ctx.fixed = c.fixed as LootContext["fixed"];
@@ -307,9 +308,19 @@ export function dropItem(hero: Player, item: string, from: THREE.Vector3, aim: n
   return p;
 }
 function priority(hero: Player, item: string) {
-  if (!G.bot) return worth(item);
+  const ammo = gunAmmoBonus(hero, item);
+  if (!G.bot) return worth(item) + ammo;
   const base = hero.botHealingReserve > 0 ? lootPriority(item, hero.pack, hero.botHealingReserve) : worth(item);
-  return base + planBonus(item, hero.pack, hero.botPlanNeeds);
+  return base + planBonus(item, hero.pack, hero.botPlanNeeds) + ammo;
+}
+/** rounds for a slotted gun outrank loot (they are worth nothing at the Fence but everything in a fight) while the pack
+ *  holds fewer than the deploy amount of that caliber, so a full pack never tosses the gun's last rounds for a trinket
+ *  (the 1000 matches the protected heal in loot/bot-priority.ts) */
+function gunAmmoBonus(hero: Player, item: string) {
+  const cal = itemType(item);
+  if (!isCaliber(cal) || !G.save.guns.some((g) => gunOf(g?.inst)?.caliber === cal)) return 0;
+  const held = countItems(hero.pack, cal) - (hero.pack.includes(item) ? quantity(item) : 0);
+  return held < DEPLOY_AMMO_STACKS * CALIBERS[cal].maxStack ? 1000 : 0;
 }
 const cheapestLoot = (hero: Player) =>
   hero.pack.reduce((cheapest, item) => (priority(hero, item) < priority(hero, cheapest) ? item : cheapest));

@@ -325,8 +325,15 @@
 .c6.none::before {
   background: rgba(53, 66, 68, 0.55);
 }
+/* the cheek pouch (the first two pack cells): kept on a bonk-out, so it reads apart from the rest of the pack, a warm
+   tint and a gold ring under the lock glyph (lead, 2026-11-28) */
 .c6.pouch::before {
-  box-shadow: inset 0 0 0 1.5px rgba(255, 216, 74, 0.45);
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 216, 74, 0.75),
+    inset 0 0 0 60px rgba(255, 216, 74, 0.12);
+}
+.c6.pouch.empty::before {
+  background: rgba(255, 216, 74, 0.12);
 }
 /* not searched yet: Duckov's dark cell, striped while it waits its turn; the one being searched carries the ring */
 .c6.unk::before {

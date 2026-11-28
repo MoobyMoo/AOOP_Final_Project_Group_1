@@ -11,13 +11,13 @@ import { worth } from "../loot/pack-cells";
 import { equipDef, isEquip } from "../loot/equipment";
 import { collectEquipment, equipFromPack } from "../loot/equipment-actions";
 import { HEALS } from "../combat/weapons";
-import { cancelReload } from "../combat/reload";
+import { cancelReload, startReload } from "../combat/reload";
 import { sfx } from "../core/audio";
 import { save } from "../core/save";
 import { SLOT_NAME } from "./equipui";
 import { attachmentDef, isAttachment } from "../loot/attachments";
 import { gunOf } from "../combat/guns";
-import { placeGun, freeGunSlot } from "../combat/arsenal";
+import { freeGunSlot, switchTo } from "../combat/arsenal";
 import { quantity, splitStack, insertStack, canInsert, mergeStacks } from "../loot/stacks";
 import { itemType } from "../loot/instances";
 import { usefulConsumable } from "../core/consumables";
@@ -203,18 +203,6 @@ export function useHeal(id: string): boolean {
   changed();
   return true;
 }
-/** home: an empty gun slot takes the Kingpin back off the rack */
-function kingpinBack(k: 0 | 1): boolean {
-  const me = localPlayer();
-  const kp = G.save.boundWeapons?.kingpin;
-  if (!home() || !kp || G.save.guns[k] || G.save.guns.some((g) => g?.inst === kp)) return false;
-  placeGun(me, k, kp);
-  save(G.save);
-  sfx("ui");
-  changed();
-  return true;
-}
-
 // ---------------------------------------------------------------- the pack
 function dropFromPack(i: number) {
   const me = localPlayer();
@@ -271,7 +259,7 @@ export function primary(src: Src) {
   if (src.z === "fixed") return;
   if (src.z === "gun") {
     const k = gk(src.s);
-    if (!G.save.guns[k]) return void kingpinBack(k);
+    if (!G.save.guns[k]) return;
     return void gunOut(k, L.target ? "them" : "pack");
   }
   if (src.z === "att") return void unfitTo(src.s, "pack");
@@ -310,6 +298,7 @@ export function drop(src: Src, dst: Dst, ctrl: boolean, qty?: number) {
   if (isGridSrc(src) && isGridSrc(dst))
     return void moveTo(src, dst, qty ?? (ctrl ? Math.floor(quantity(itemAt(src)!) / 2) || 1 : undefined));
   if (dst.z === "att") return void fitFrom(src, attOf(dst.s)[0]);
+  if (dst.z === "gun" && ammoFor(src, gk(dst.s))) return void reloadFrom(gk(dst.s));
   if (dst.z === "gun") return void (attachmentDef(itemAt(src)) ? fitFrom(src, gk(dst.s)) : gunFrom(src, gk(dst.s)));
   if (src.z === "att") return void unfitTo(src.s, toThem(dst) ? "them" : "pack");
   if (src.z === "gun") return void gunOut(gk(src.s), toThem(dst) ? "them" : "pack");
@@ -351,6 +340,7 @@ export function canDrop(src: Src, k: string): boolean {
     const inst = itemAt(src),
       g = gk(dst.s);
     if (attachmentDef(inst)) return src.z !== "att" && fitTarget(inst!, g) >= 0;
+    if (ammoFor(src, g)) return true;
     return isGun(inst) && (src.z === "pack" || src.z === "them" || src.z === "gun");
   }
   if (dst.z === "fixed") return false;
@@ -364,6 +354,24 @@ export function canDrop(src: Src, k: string): boolean {
   if (toThem(dst)) return !!L.target && (src.z === "pack" || (src.z === "slot" && home()));
   if (toPack(dst)) return src.z === "them" || src.z === "pack" || (src.z === "slot" && !home());
   return false;
+}
+/** rounds from the pack for gun k's caliber, in a raid (a drop onto the gun reloads it: Duckov SlotDisplay) */
+function ammoFor(src: Src, k: 0 | 1) {
+  const inst = itemAt(src);
+  return (
+    !home() &&
+    src.z === "pack" &&
+    !!inst &&
+    itemDef(inst).kind === "ammo" &&
+    gunOf(G.save.guns[k]?.inst)?.caliber === itemType(inst)
+  );
+}
+/** ammo dropped on gun k: that gun is drawn if it isn't in hand, and it reloads from the pack */
+function reloadFrom(k: 0 | 1) {
+  const me = localPlayer();
+  if (me.slot !== k && !switchTo(me, k)) return void say("Can't switch guns now", true);
+  if (!startReload(me, me.hand.def)) return void say(me.mag >= me.magSize ? "Already full" : "Can't reload now", true);
+  say("Reloading");
 }
 /** take quick slot k's binding off */
 export function unbindQuick(k: number) {

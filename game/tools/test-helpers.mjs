@@ -205,6 +205,12 @@ export async function escUntilGone(p, sel = "#ui > .panel", max = 3) {
 export function pageTools(p, { wait = 6000 } = {}) {
   const G = (fn, arg) => p.evaluate(fn, arg);
   const center = async (sel) => {
+    // wait for it to be shown first: a screen opened by a key appears on the game's next step
+    await p
+      .locator(sel)
+      .first()
+      .waitFor({ state: "visible", timeout: 3000 })
+      .catch(() => {});
     const box = await p.locator(sel).first().boundingBox();
     if (!box) throw new Error("not on screen: " + sel);
     return { x: box.x + box.width / 2, y: box.y + box.height / 2 };

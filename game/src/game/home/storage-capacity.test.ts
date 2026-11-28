@@ -40,5 +40,10 @@ const home = identifySave(migrate(null));
 const raid = beginRaid(home, "large-pack-pouch", loot, home.gear);
 const bonked = settleRaid(raid, "bonked", 2);
 check(bonked.settlements!.at(-1)!.kept.length === 2, "a bigger backpack still protects only two pouch slots");
-check(bonked.satchel?.items.length === 25, "the remaining bigger-pack haul goes to the recoverable satchel");
+// the 25 oars outside the pouch, plus the Kingpin: a bonk-out now loses the guns too (2026-11-29 death rule)
+check(
+  bonked.satchel?.items.filter((i) => i.startsWith("oar")).length === 25 &&
+    bonked.satchel.items.length === 25 + home.guns.filter(Boolean).length,
+  "the remaining bigger-pack haul goes to the recoverable satchel, with the guns",
+);
 console.log(`Storage capacity self-test: PASS (${checks} checks)`);

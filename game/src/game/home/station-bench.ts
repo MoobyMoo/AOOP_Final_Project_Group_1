@@ -1,5 +1,6 @@
 // The workbench (code-health D, split from home/bunker.ts): the three upgrades (the Extended Mag is an attachment it
 // builds), repairs and its level row.
+import { gunOf } from "../combat/guns";
 import { refreshGun } from "../combat/gunstats";
 import { itemType, own } from "../loot/instances";
 import * as THREE from "three";
@@ -61,7 +62,7 @@ export function benchAct(a: string): boolean {
     }
     sv.upgrades[k]++;
     if (k === "mag") {
-      const kp = sv.guns.find((g) => g && g.inst === sv.boundWeapons?.kingpin);
+      const kp = sv.guns.find((g) => g && gunOf(g.inst)?.id === "kingpin45");
       if (kp && !kp.atts.mag) kp.atts.mag = own("att_mag_ext");
       else sv.locker.push(own("att_mag_ext"));
       refreshGun(me);

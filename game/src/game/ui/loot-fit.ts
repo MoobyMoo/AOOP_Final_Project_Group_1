@@ -17,7 +17,6 @@ import {
   entryAt,
   gk,
   home,
-  isKingpin,
   itemAt,
   lootHooks,
   pack,
@@ -189,8 +188,7 @@ export function gunFrom(src: Src, on?: 0 | 1): boolean {
   placeGun(me, k, inst);
   if (out) {
     if (home()) {
-      if (!isKingpin(out.inst)) G.save.locker.push(out.inst);
-      G.save.locker.push(...out.atts);
+      G.save.locker.push(out.inst, ...out.atts);
     } else if (src.z === "them" && L.target) {
       putBack(out.inst);
       out.atts.forEach(putBack);
@@ -214,10 +212,6 @@ function swapGuns(src: Extract<Src, { z: "gun" }>, on?: 0 | 1) {
 }
 /** can the gun in a slot make way for one coming from src */
 function roomToSwap(old: { inst: string; atts: Record<string, string | null> }, src: Src) {
-  if (isKingpin(old.inst) && !home()) {
-    say("The Kingpin stays with you", true);
-    return false;
-  }
   const n = Object.values(old.atts).filter(Boolean).length;
   if (!home() && src.z === "them" && !L.target && !packRoom(1 + n)) {
     say("No room for the swapped gun", true);

@@ -1,6 +1,7 @@
 // Sal's shop (code-health D, split from home/bunker.ts): his rows under his jobs (food, ammo, heals, and stock that
 // grows with jobs), buying, and the vault's supplies (eating and drinking before a raid). PRICES are the economy sim's
 // (loot/tables.ts PRICES; gate: a median first raid buys one upgrade, all three take 4 raids).
+import { roundsAtHome } from "../loot/rounds-home";
 import { suppliesHtml, buyFood } from "./supplies";
 import { usefulConsumable, completeUse } from "../core/consumables";
 import { FOODS } from "../core/survival-data";
@@ -175,7 +176,7 @@ export function salShopHtml() {
           `<button class="act" data-a="food:buy:${type}">🍌 ${FOODS[type].price}</button></div>`,
       )
       .join("")}
-    <div class="row"><b>8 rounds of .45</b><small>You have ${sv.ammo.ammo45}</small><button class="act" data-a="buyAmmo">🍌 ${PRICES.ammo8}</button></div>
+    <div class="row"><b>8 rounds of .45</b><small>You have ${roundsAtHome(sv, "ammo45")}</small><button class="act" data-a="buyAmmo">🍌 ${PRICES.ammo8}</button></div>
     <div class="row"><b>Banana-leaf bandage</b><small>Heals 15, quick</small><button class="act" data-a="buyBandage">🍌 ${PRICES.bandage}</button></div>
     <div class="row"><b>Banana smoothie</b><small>Heals 40, slow</small><button class="act" data-a="buySmoothie">🍌 ${PRICES.smoothie}</button></div>
     ${STOCK.map((r) => (unlocked(sv, r.key) ? `<div class="row"><b>${iconHtml(r.item, 26)} ${r.name}</b><small>${r.small}</small><button class="act" data-a="buyStock:${r.item}">🍌 ${r.price}</button></div>` : "")).join("")}</div>

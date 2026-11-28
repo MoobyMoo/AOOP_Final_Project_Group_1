@@ -113,7 +113,18 @@ export function chooseLootGoal(b: BotState, v: BotObservation, plan: RaidPlan, i
   const bodies: Goal[] = incidentalBodies
     ? (v.bodies ?? []).filter((body) => distance(v.player, body) <= 6).map((body) => ({ ...body, kind: "body" }))
     : [];
+  // no gun (a bonk-out lost both): the starter case beside the arrival arms it again before anything else
+  const arm = v.player.unarmed
+    ? choose(
+        b,
+        v,
+        v.crates
+          .filter((crate) => !crate.opened && crate.starter)
+          .map((crate) => ({ ...crate, kind: "crate" as const })),
+      )
+    : undefined;
   const selected =
+    arm ??
     choose(b, v, pickups) ??
     choose(b, v, bodies) ??
     (boss

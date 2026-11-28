@@ -1,5 +1,6 @@
 // The vault's makers and plans (code-health D, split from home/bunker.ts): the first-aid kiosk's and the ammo press's
 // recipes, a station's next level paid at its plate, and pinning a plan.
+import { roundsAtHome } from "../loot/rounds-home";
 import { countItems } from "../loot/stacks";
 import { G } from "../core/state";
 import { sfx } from "../core/audio";
@@ -51,7 +52,7 @@ export function craftHtml(at: "med" | "press") {
     return `${head("First-aid kiosk", `${lv} · ${stashUsed(sv)}/${stashCapacity(sv)} stash`)}${quote}${list}${foot}`;
   }
   const quote = `<p class="quote">"Insert spring. Pull lever. Count to eight."</p>`;
-  const carry = `You carry ${sv.ammo.ammo45} rounds of .45 into the next raid.`;
+  const carry = `You have ${roundsAtHome(sv, "ammo45")} rounds of .45 at home (stash and pack).`;
   const foot = `<p class="dim" style="margin-top:10px">${carry}</p>`;
   return `${head("Coin-op ammo press", `${lv} · ${powered(sv) ? "powered" : "no power"}`)}${quote}${list}${foot}`;
 }

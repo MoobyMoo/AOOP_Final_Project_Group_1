@@ -16,16 +16,13 @@ import { resetHouses } from "../world/buildings-live";
 import { buildWorld } from "../world/world";
 import { mulberry32 } from "../loot/tables";
 import { itemDef } from "../loot/items";
-import { countItems, takeUnits, insertStack } from "../loot/stacks";
-import { CALIBERS, DEPLOY_AMMO_STACKS, noRounds, type Caliber } from "../combat/calibers";
-import { gunOf } from "../combat/guns";
+import { noRounds } from "../combat/calibers";
 import { syncReserve } from "../loot/rounds";
-import type { SaveV1 } from "../contracts";
 import { startInteractions, updateInteractions, setOnExtract } from "../world/interact";
 import { createRig } from "../actors/rig";
 import { createKingpin } from "../combat/kingpin";
 import { createGunFx } from "../combat/gunfx";
-import { HEART_HP, MED_HEALS, PLAYER } from "../combat/weapons";
+import { HEART_HP, PLAYER } from "../combat/weapons";
 import { resetHandling } from "../combat/handling";
 import { loadForRaid, mountActiveGun } from "../combat/arsenal";
 import { updateEnemies } from "../ai/enemies";
@@ -34,7 +31,7 @@ import { spawnFauna, updateFauna, setFaunaNoise } from "../ai/fauna";
 import { updatePickups, packValue } from "../loot/raidloot";
 import { updateLoot, sortPack } from "../loot/loot-search";
 import { pouchFirst } from "../loot/pack-cells";
-import { setupCrates, placeItem } from "../loot/crates";
+import { setupCrates, placeItem, placeStarterCase } from "../loot/crates";
 import { updatePlayer } from "../actors/player";
 import { resetWalls } from "../combat/combat";
 import { updateBullets, clearBullets } from "../combat/bullets";
@@ -57,7 +54,7 @@ import { pickEntry, type SpawnPick } from "./deployment";
 import { commitSave } from "./save";
 import { beginRaid, settleRaid } from "./settlement";
 import { checkpointInventory } from "./raid-journal";
-import { itemType, own, randomId } from "../loot/instances";
+import { own, randomId } from "../loot/instances";
 import { storyRaidStart, storyStep } from "../story/raid";
 import { tutorialRaid } from "./quests";
 import { startVisitors, updateVisitors } from "../ai/raid-events";
@@ -180,23 +177,11 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   me.equipping = null;
   me.equipmentEvents = [];
   refreshEquipment(me);
-  // the home pack goes out with you, in the cells you packed it in (loot/pack-cells.ts)
+  // the home pack goes out with you, in the cells you packed it in (loot/pack-cells.ts); what it holds was packed
+  // where you could see it (home/prepack.ts at the Express's confirm step), so nothing is added here
   const outbound = structuredClone(G.save);
   me.pack = outbound.pack ?? [];
   outbound.pack = [];
-  // heals bought at home come along, up to 3 heals in all
-  const heals = () => MED_HEALS.reduce((n, h) => n + countItems(me.pack, h), 0);
-  for (const h of MED_HEALS) {
-    while (heals() < 3 && outbound.reserved.some((inst) => itemType(inst) === h)) {
-      const one = takeUnits(outbound.reserved, h, 1)[0],
-        rest = insertStack(me.pack, one, me.packSlots);
-      if (rest) {
-        insertStack(outbound.reserved, rest); // no room: it stays home
-        break;
-      }
-    }
-  }
-  packGunRounds(me, outbound);
   const raidId = randomId();
   G.save = beginRaid(outbound, raidId, me.pack, me.gear, {
     sessionId: raidId,
@@ -261,6 +246,7 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   me.pp.y = standHeight(me.pp.x, me.pp.z);
   setupCrates();
   placeItem(own("oar"), START.x + 3, START.z + 3);
+  starterCase(me.pp.x, me.pp.z, me.moveYaw);
   for (const c of raidScene.children) if (!before.has(c)) c.userData.perRaid = true;
   resetHandling(me);
   resetHeroSwim(me);
@@ -299,27 +285,20 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   checkpointInventory(true);
   net?.started();
 }
-/** rounds for your guns come along from the stash (calibers.ts DEPLOY_AMMO_STACKS) while the home pack holds fewer
- *  and has room */
-function packGunRounds(hero: Player, outbound: SaveV1) {
-  const cals = new Set(outbound.guns.map((gs) => gunOf(gs?.inst)?.caliber).filter((c): c is Caliber => !!c));
-  for (const cal of cals) {
-    const want = DEPLOY_AMMO_STACKS * CALIBERS[cal].maxStack;
-    let need = want - countItems(hero.pack, cal);
-    while (need > 0 && countItems(outbound.reserved, cal) > 0) {
-      const k = Math.min(need, countItems(outbound.reserved, cal), CALIBERS[cal].maxStack);
-      const piece = takeUnits(outbound.reserved, cal, k);
-      let stuck = false;
-      for (const inst of piece) {
-        const rest = insertStack(hero.pack, inst, hero.packSlots);
-        if (rest) {
-          insertStack(outbound.reserved, rest); // no room: it stays home
-          stuck = true;
-        }
-      }
-      if (stuck) break;
-      need -= k;
-    }
+/** the starter case (loot/crates.ts STARTER_CASE) beside where you arrive: placed at the raid's START point (the
+ *  arrival, which readable-raid's random exits may move away from the hatch), the first open spot a couple of steps
+ *  ahead and to the side, so it is the first thing you see and never on top of you */
+function starterCase(x: number, z: number, yaw: number) {
+  for (const [ahead, side] of [
+    [2.4, 1.4],
+    [2.4, -1.4],
+    [1.2, 2.4],
+    [1.2, -2.4],
+    [3.4, 0],
+  ]) {
+    const cx = x + Math.sin(yaw) * ahead + Math.cos(yaw) * side,
+      cz = z + Math.cos(yaw) * ahead - Math.sin(yaw) * side;
+    if (walkable(cx, cz)) return placeStarterCase(cx, cz, yaw + Math.PI);
   }
 }
 /** One participant leaves the raid (extracted or bonked): their pack and gear settle into their profile's save, they
