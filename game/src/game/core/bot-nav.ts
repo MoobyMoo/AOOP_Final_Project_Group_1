@@ -196,8 +196,9 @@ function directRoute(b: BotState, v: BotObservation, target: Point, reach = 1.8)
     const detour = findDetour(v.player);
     const checkedDetour = validateRoute(b, v, detour, target, reach);
     if (checkedDetour) return checkedDetour;
-    // The coarse grid starts inside a cell, so even a clearance-aware route can turn through a wall on its first leg.
-    if (!bridgeWithClearance && detour.length && !segment(b, v, v.player, detour[0])) bridgeWithClearance = findDetour;
+    // A narrow pocket can cut this cell off on the clearance grid or leave its first waypoint behind a wall.
+    if (!bridgeWithClearance && (!detour.length || !segment(b, v, v.player, detour[0])))
+      bridgeWithClearance = findDetour;
   }
   return bridgeWithClearance
     ? bridge(bridgeWithClearance, bridgeOrigins(v.player, BOT_POLICY.navigation.recoveryCells))

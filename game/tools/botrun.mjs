@@ -1503,19 +1503,25 @@ async function selfTest() {
       },
     ],
     [
-      "bridge to an alternate origin when the grid route starts on the wrong side of a narrow exit",
+      "bridge to an alternate origin when the current grid cell has no usable clearance route",
       () => {
-        const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 3 });
         const view = observation();
         const hatch = { id: "hatch", x: 12, z: 6, open: true };
+        const blocked = { x: 0, z: -2 };
         view.raidT = 250;
         view.crates = [];
         view.exits = [hatch];
         view.walkable = (x, z) => z >= 5.5 || (x >= 0 && x <= 0.6 && z >= 0);
-        view.safePath = (fromX, fromZ) => (fromZ >= 5.5 ? [hatch] : [{ x: 0, z: -2 }, hatch]);
-        const input = bot.tick(view, 1 / 60);
-        assert.ok(input.move[1] > 0.9, "walk out through the open side before heading for the hatch");
-        assert.ok(bot.events.some((event) => event.goal === "exit:hatch"));
+        for (const hasDetour of [true, false]) {
+          const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 16 });
+          view.safePath = (_fromX, fromZ, _toX, _toZ, allow) => {
+            if (fromZ >= 5.5) return [hatch];
+            return hasDetour || allow(blocked.x, blocked.z) ? [blocked, hatch] : [];
+          };
+          const input = bot.tick(view, 1 / 60);
+          assert.ok(input.move[1] > 0.9, "walk to a grid cell that can reach the hatch");
+          assert.ok(bot.events.some((event) => event.goal === "exit:hatch"));
+        }
       },
     ],
     [
