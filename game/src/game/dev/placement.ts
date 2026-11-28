@@ -17,7 +17,7 @@ import { TALK_GAP, VAULT_BODY_R, collide } from "../home/vault-walk";
 import { ENTRY_POINTS } from "../core/deployment";
 import { PLAYER } from "../combat/weapons";
 import { walkable } from "../world/grid-core";
-import { clearance } from "../world/grid-collide";
+import { clearance, collide as worldCollide } from "../world/grid-collide";
 import { standHeight } from "../world/terrain-height";
 import { guestSpotNear } from "../net/host";
 import { type Body, clipDepth, isGround, judge, solids } from "./placement-geo";
@@ -126,38 +126,56 @@ export function report(): Verdict[] {
 // ---------------------------------------------------------------- bodies never inside each other (Moo's Barney shot)
 /** the station E opens for each vault NPC (home/vault-stations.ts open) */
 const TALK_STATION: Record<string, string> = { fence: "sell", sal: "sal", radio: "radio", barney: "barney" };
-/** two bodies' centres no closer than this: the hero's circle and the NPC's, less a hair */
+/** two bodies' centres no closer than this in the vault: the hero's circle and the NPC's, less a hair */
 const APART = 2 * VAULT_BODY_R - 0.02;
-/** walk the hero straight at each vault NPC from 16 directions at walking pace, through the vault's own collide();
- *  the closest the two centres came and where from. The hero is put back after */
-export function walkInto() {
-  const keep = pp.clone(),
-    out: Verdict[] = [];
-  for (const p of vs.placed) {
-    let worst = { d: Infinity, from: "" };
-    for (let k = 0; k < 16; k++) {
-      const a = (k / 16) * Math.PI * 2,
-        dx = Math.sin(a),
-        dz = Math.cos(a);
-      pp.set(p.at.x + dx * 2.4, 0, p.at.z + dz * 2.4);
-      collide();
-      if (Math.hypot(pp.x - p.at.x, pp.z - p.at.z) < 1.6) continue; // the start is behind a wall or a counter
-      for (let f = 0; f < 120; f++) {
-        const tx = p.at.x - pp.x,
-          tz = p.at.z - pp.z,
-          l = Math.hypot(tx, tz) || 1;
-        pp.x += (tx / l) * PLAYER.speed * (1 / 60);
-        pp.z += (tz / l) * PLAYER.speed * (1 / 60);
-        collide();
-        const d = Math.hypot(pp.x - p.at.x, pp.z - p.at.z);
-        if (d < worst.d) worst = { d, from: `${Math.round(a * 57.3)} deg` };
-      }
+/** one walker: where it stands, its body's radius, and the game's own push-out for it (the vault's or the raid's) */
+type Walker = { p: { x: number; z: number }; r: number; push: () => void };
+/** the closest the walker's centre comes to (x, z) walking straight at it from 16 directions at walking pace, through
+ *  the game's own collision, and the bearing it came from. Starts that collide() moves away are behind a wall */
+function closest(w: Walker, x: number, z: number) {
+  let worst = { d: Infinity, from: "" };
+  for (let k = 0; k < 16; k++) {
+    const a = (k / 16) * Math.PI * 2;
+    w.p.x = x + Math.sin(a) * 2.8;
+    w.p.z = z + Math.cos(a) * 2.8;
+    w.push();
+    if (Math.hypot(w.p.x - x, w.p.z - z) < 2.0) continue;
+    for (let f = 0; f < 140; f++) {
+      const tx = x - w.p.x,
+        tz = z - w.p.z,
+        l = Math.hypot(tx, tz) || 1;
+      w.p.x += (tx / l) * PLAYER.speed * (1 / 60);
+      w.p.z += (tz / l) * PLAYER.speed * (1 / 60);
+      w.push();
+      const d = Math.hypot(w.p.x - x, w.p.z - z);
+      if (d < worst.d) worst = { d, from: `${Math.round(a * 57.3)} deg` };
     }
-    const bad =
-      worst.d < APART ? [`the hero walked ${(APART - worst.d).toFixed(2)} u into it (from ${worst.from})`] : [];
-    out.push({ who: `vault:${p.id}`, x: p.at.x, z: p.at.z, bad });
   }
-  pp.copy(keep);
+  return worst;
+}
+/** walk the hero straight into every NPC of the scene: the vault's cast through the vault's collide(), the raid's
+ *  Grove Keeper through the raid's. The two bodies must stay apart. The hero is put back after */
+export function walkInto() {
+  const out: Verdict[] = [],
+    me = localPlayer();
+  const raid = G.scene !== "bunker",
+    keep = (raid ? me.pp : pp).clone(),
+    w: Walker = raid
+      ? { p: me.pp, r: PLAYER.radius, push: () => worldCollide(me.pp, PLAYER.radius, true) }
+      : { p: pp, r: VAULT_BODY_R, push: collide };
+  const npcs = raid
+    ? storyRun.keeper
+      ? [{ id: "the Grove Keeper", x: storyRun.keeper.x, z: storyRun.keeper.z }]
+      : []
+    : vs.placed.map((q) => ({ id: q.id as string, x: q.at.x, z: q.at.z }));
+  for (const n of npcs) {
+    const worst = closest(w, n.x, n.z),
+      apart = w.r + VAULT_BODY_R - 0.02;
+    const bad =
+      worst.d < apart ? [`the hero walked ${(apart - worst.d).toFixed(2)} u into it (from ${worst.from})`] : [];
+    out.push({ who: `${raid ? "raid" : "vault"}:${n.id}`, x: n.x, z: n.z, bad });
+  }
+  (raid ? me.pp : pp).copy(keep);
   return out;
 }
 /** put the hero `d` from an NPC at bearing `a` (radians, 0 = +z) through collide(), facing away: the talk test starts

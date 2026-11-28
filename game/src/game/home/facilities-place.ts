@@ -2,7 +2,7 @@
 // takes, the reserved walkways and alcoves, reachability from the spawn, and the first free spot.
 import type { BaseLayout } from "../contracts";
 import { AREA, CATALOG, SPAWN, type FacilityDef } from "./catalog";
-import { ALCOVES, CAST_SPOTS, STARTERS, type AlcoveId, type StationId } from "./vault-layout";
+import { ALCOVES, CAST_SPOTS, POD_DOOR_CELL, STARTERS, type AlcoveId, type StationId } from "./vault-layout";
 
 export const defOf = (id: string) => CATALOG.find((d) => d.id === id);
 // ---------------------------------------------------------------- grid geometry
@@ -61,10 +61,11 @@ export function things(base: BaseLayout, skip?: number): Thing[] {
 }
 const RESERVED = "reserved:";
 /** cell -> the name of what stands there, for placement (an alcove counts whether or not anyone has moved in yet, and
- *  so do Uncle Barney's two spots) */
+ *  so do Uncle Barney's two spots and the cell in front of the pod's door) */
 function occupancy(base: BaseLayout, skip?: number) {
   const occ = new Map<string, string>();
   for (const s of Object.values(CAST_SPOTS)) occ.set(key(Math.round(s.x), Math.round(s.z)), RESERVED + "Uncle Barney");
+  occ.set(key(POD_DOOR_CELL.x, POD_DOOR_CELL.z), RESERVED + "the Banana Express's door");
   for (const t of things(base, skip)) {
     const name = t.alcove ? RESERVED + t.name : t.name;
     for (const [cx, cz] of cellsOf(t.def, t.x, t.z, t.r)) occ.set(key(cx, cz), name);

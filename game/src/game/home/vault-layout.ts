@@ -155,6 +155,9 @@ export const CAST_SPOTS = {
   teaching: { x: 2.1, z: -7.1, yaw: -0.7 },
   home: { x: -14.1, z: -10.6, yaw: 0.55 },
 } as const;
+/** the cell in front of the Banana Express's door: the hero walks in across it when he launches (home/pod-send.ts), so
+ *  build mode keeps it free */
+export const POD_DOOR_CELL = { x: 0, z: -9 } as const;
 /** home crafting (SYSTEMS_PORT H03: immediate craft, inputs from the stash). out "ammo" adds n rounds. lv = the station
  *  level at which this recipe takes over; replaces = the recipe it improves */
 export type Recipe = {

@@ -100,9 +100,9 @@ function walkTo(x: number, z: number, next: () => void) {
     d / WALK,
     (k) => {
       pp.lerpVectors(from, to, k);
-      // a hop up onto the plinth just before his body reaches its rim
+      // a step up onto the plinth: up as his front crosses its rim, on it once his centre is 0.1 past the edge
       const r = Math.hypot(pp.x - POD_PAD.x, pp.z - POD_PAD.z) - VAULT_BODY_R;
-      room.lift = POD_PAD.y * (1 - THREE.MathUtils.smoothstep(r, PLINTH_R + 0.02, PLINTH_R + 0.5));
+      room.lift = POD_PAD.y * (1 - THREE.MathUtils.smoothstep(r, PLINTH_R - 0.25, PLINTH_R + 0.15));
     },
     () => {
       room.walk = 0;

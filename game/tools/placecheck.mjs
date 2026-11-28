@@ -83,6 +83,7 @@ async function bodiesApart(p, scene, talks) {
   await p.waitForFunction(() => window.__g?.G?.scene === "raid" && window.__ui, null, { timeout: 120000 });
   await p.waitForTimeout(1500);
   checks.log((await judgeAll(p, "raid")) >= 3, "raid: the census found the Keeper and the entry points");
+  await bodiesApart(p, "raid", []);
   await p.close();
 }
 await finishSuite("placecheck", checks, errs, b);
