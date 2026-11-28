@@ -41,7 +41,11 @@ export const BOSS = {
    *  wandering `wander` u round the spot and picking a new place to look every `look` s. Then he gives up and walks
    *  home. What you took off him stays off: he does not heal. Within `sense` u he knows where you are with no line
    *  of sight (a skilled fixture stood 2.6 u from him behind one of his own crates while he searched, gave up and
-   *  went home); his attacks still wait for sight of you */
+   *  went home); his attacks still wait for sight of you. Away from his yard his patience is one budget (`lose` plus
+   *  the search time for how far he has strayed): every second without sight of you spends it, seeing you again
+   *  does not refill it, and when it is gone he turns for home the moment you are out of sight. Only his yard
+   *  refills it. Without that a player ducking in and out of cover 26 u past his yard held him for 6.7 minutes
+   *  (Moo, 2026-11-29: "foreman still chase u for ever... which we dont want") */
   hunt: { reach: 2, lose: 7, search: 14, searchFar: 5, farFrom: 110, wander: 4, look: 2.5, sense: 4 },
   /** armour on Duckov's rule 2/(A - pen + 2) (BALANCE_RANGES): 4.7 on his front 140 degrees (0.3 at pen 0), 2.4 on
    *  his back plates and flanks (0.45), 1.6 on his skull (0.55). The briefcase takes a flat 30% off anywhere.
@@ -156,8 +160,11 @@ export const BOSS = {
   comboGap: 0.1,
   /** the breath between one move's recovery and the next move's wind-up */
   breath: 0.2,
-  /** you hide out of sight (but on screen) this long: he lobs a crate over the cover */
+  /** you hide out of sight (but on screen) this long: in his yard a crate comes over the cover first (phases 1 and
+   *  2), and then he comes over it himself with a leap, from as close as `flushMin` u. Crates alone left him wedged
+   *  behind a prop for two minutes, lobbing 34 of them at a player 4.6 u away */
   flushAfter: 4,
+  flushMin: 3,
   /** the radio call: two Basic-tier Hired Guns walk in after `delay` s; each fires in a `window` s slot of every
    *  `cycle` s, at `damage` x the Hired Guns preset; they follow his hunt and leave when the contract runs out, his
    *  plates come off (phase 3), he falls or you're down */

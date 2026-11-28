@@ -624,7 +624,10 @@ check(
   const hidden = view({ target: { x: 0, z: BOSS.hunt.sense - 0.5 }, visible: false });
   const ev = run(nearby, hidden, BOSS.hunt.lose + BOSS.hunt.search + 2);
   check(st(nearby) === "chase" && !ev.some((e) => e.type === "lost"), "a player that close is never lost");
-  check(!ev.some((e) => e.type === "windup" && e.attack !== "toss"), "but only the crate comes without sight of you");
+  check(
+    ev.every((e) => e.type !== "windup" || e.attack === "toss" || e.attack === "leap"),
+    "but without sight of you only the flush comes: a crate, or him over the cover",
+  );
   const looking = createBossBrain({ x: 0, z: 0 });
   looking.state = "search";
   looking.timer = 5;
@@ -632,6 +635,35 @@ check(
   looking.spotted = true;
   stepBoss(looking, hidden, 0.01);
   check(st(looking) === "notice", "searching, he finds a player who comes that close (!)");
+}
+// away from his yard his patience is one budget: hiding spends it, seeing you again does not refill it (a player
+// ducking in and out of cover 26 u past his yard held him for 6.7 minutes; Moo: "still chase u for ever")
+{
+  const p = createBossBrain({ x: 0, z: 0 });
+  p.state = "chase";
+  p.introduced = true;
+  p.hunting = true;
+  p.spotted = true;
+  const at = { x: 0, z: 56 };
+  const seen = view({ position: at, target: { x: 0, z: 64 }, inYard: false });
+  const unseen = view({ position: at, target: { x: 0, z: 64 }, inYard: false, visible: false, onScreen: false });
+  const budget = BOSS.hunt.lose + searchTime(56);
+  let gaveUp = false;
+  let hidden = 0;
+  for (let i = 0; i < 400 && !gaveUp; i++) {
+    gaveUp = run(p, unseen, 1).some((e) => e.type === "giveUp"); // a second out of sight
+    hidden++;
+    if (!gaveUp) run(p, seen, 0.2); // then a glimpse of you
+  }
+  check(gaveUp && hidden <= Math.ceil(budget) + 1, `he gives up after ${Math.ceil(budget)} s of hiding in all`);
+  check(st(p) === "return" && !p.hunting, "and turns for home");
+  const home = createBossBrain({ x: 0, z: 0 });
+  home.state = "chase";
+  home.hunting = true;
+  home.spotted = true;
+  home.lostT = 99;
+  stepBoss(home, view({ target: { x: 0, z: 9 } }), 0.01);
+  check(home.lostT === 0 && st(home) !== "return", "his yard refills it");
 }
 check(searchTime(0) === BOSS.hunt.search && searchTime(BOSS.yard) === BOSS.hunt.search, "in his yard: the full search");
 check(searchTime(BOSS.hunt.farFrom) === BOSS.hunt.searchFar, "far from home he gives up sooner");
@@ -699,11 +731,25 @@ const hiding = createBossBrain({ x: 0, z: 0 });
 hiding.state = "chase";
 hiding.introduced = true;
 hiding.hunting = true;
+hiding.lastKnown = { x: 0, z: 9 }; // (he saw you go behind it)
 const behindCover = view({ target: { x: 0, z: 9 }, visible: false, inYard: false });
-check(
-  !run(hiding, behindCover, BOSS.flushAfter + 1).some((e) => e.type === "windup"),
-  "hiding outside the yard brings no crate over the cover, and nothing starts without sight of you",
-);
+{
+  const out = run(hiding, behindCover, BOSS.flushAfter + 1).filter((e) => e.type === "windup");
+  check(
+    out.length === 1 && out[0].type === "windup" && out[0].attack === "leap",
+    "hiding outside the yard: he vaults it",
+  );
+  const unseen = createBossBrain({ x: 0, z: 0 });
+  unseen.state = "chase";
+  unseen.introduced = true;
+  unseen.hunting = true;
+  unseen.lastKnown = { x: 0, z: 9 };
+  const offScreen = view({ target: { x: 0, z: 9 }, visible: false, onScreen: false, inYard: false });
+  check(
+    !run(unseen, offScreen, BOSS.flushAfter + 2).some((e) => e.type === "windup"),
+    "off screen nothing starts, the leap included",
+  );
+}
 const flushed = createBossBrain({ x: 0, z: 0 });
 flushed.state = "chase";
 flushed.introduced = true;
@@ -717,6 +763,22 @@ check(
   ),
   "hiding in his yard (on screen): a crate over the cover",
 );
+{
+  const hide = view({ target: { x: 0, z: 9 }, visible: false });
+  const next = run(flushed, hide, BOSS.toss.windup + BOSS.toss.recover + BOSS.flushAfter + 0.5).filter(
+    (e) => e.type === "windup",
+  );
+  check(next.length === 1 && next[0].type === "windup" && next[0].attack === "leap", "then he comes over it himself");
+  const bare = createBossBrain({ x: 0, z: 0 });
+  bare.state = "chase";
+  bare.introduced = true;
+  bare.hunting = true;
+  bare.phase = 3;
+  const first = run(bare, view({ target: { x: 0, z: 4 }, visible: false }), BOSS.flushAfter + 0.2).find(
+    (e) => e.type === "windup",
+  );
+  check(first?.type === "windup" && first.attack === "leap", "phase 3 has no crates: the leap, from as close as 4 u");
+}
 // the grotto: he follows you through the cave mouth you took (world/map/grove.ts PORTALS)
 const cave = PORTALS.find((p) => p.id === "cove-cave")!;
 const into = portalFor({ x: -80, z: 90 }, { x: 150, z: 60 }, () => true);

@@ -61,6 +61,8 @@ export type BossBrain = {
   /** where he last saw or heard you, and how long he has gone without seeing you */
   lastKnown: BossPoint;
   unseenT: number;
+  /** seconds without sight of you spent away from his yard on this hunt (BOSS.hunt: his patience out there) */
+  lostT: number;
   /** the plan step, the move it is on, the attack winding up or landing, what is left of a combo */
   step: number;
   move: BossMove;
@@ -85,6 +87,8 @@ export type BossBrain = {
   busy: boolean;
   /** the last plan move he started: the pattern never serves the same one twice running */
   lastMove: BossMove | null;
+  /** the last thing that flushed you out of hiding was a crate (the next is his leap over the cover) */
+  flushedCrate: boolean;
   /** a capture tool's order for his next move, whatever the pattern says (tools/wiredshots.mjs); never set in play */
   forced: BossMove | null;
   stunKind: "charge" | "stagger" | null;
@@ -152,6 +156,7 @@ export function createBossBrain(home: BossPoint): BossBrain {
     hunting: false,
     lastKnown: { ...home },
     unseenT: 0,
+    lostT: 0,
     step: 0,
     move: BOSS.plans[1][0],
     attack: "swipe",
@@ -170,6 +175,7 @@ export function createBossBrain(home: BossPoint): BossBrain {
     landWave: false,
     busy: false,
     lastMove: null,
+    flushedCrate: false,
     forced: null,
     stunKind: null,
     stunTaken: 0,

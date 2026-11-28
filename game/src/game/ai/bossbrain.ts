@@ -183,9 +183,11 @@ function goHome(brain: BossBrain) {
   brain.busy = false;
   brain.poise = 0;
 }
-/** in sight he knows where you are. Out of it he only knows where he last saw or heard you (ai/senses.ts hearNoise
- *  moves it): he walks there, and at it, or BOSS.hunt.lose s later if he can't reach it, he starts to search */
+/** in sight (or within BOSS.hunt.sense) he knows where you are. Out of it he only knows where he last saw or heard
+ *  you (ai/senses.ts hearNoise moves it): he walks there, and at it, or BOSS.hunt.lose s later if he can't reach it,
+ *  he starts to search. Away from his yard every second without you spends his patience, and at its end he gives up */
 function track(brain: BossBrain, view: BossView, dt: number, events: BossEvent[]) {
+  if (view.inYard) brain.lostT = 0;
   if (view.visible || distance(view.position, view.target) <= BOSS.hunt.sense) {
     brain.unseenT = 0;
     brain.lastKnown.x = view.target.x;
@@ -193,13 +195,28 @@ function track(brain: BossBrain, view: BossView, dt: number, events: BossEvent[]
     return;
   }
   brain.unseenT += dt;
-  if (brain.state !== "chase" || !brain.hunting) return;
+  if (!brain.hunting) return;
+  if (!view.inYard) brain.lostT += dt; // whatever he is doing: a leap over your cover is not sight of you
+  if (brain.state !== "chase" && brain.state !== "search") return;
+  if (brain.lostT >= BOSS.hunt.lose + searchTime(distance(view.position, brain.home))) {
+    giveUp(brain, events);
+    return;
+  }
+  if (brain.state !== "chase") return;
+  // hiding in his yard where the screen still shows him, inside his leap: that is the flush's business, not a search
+  if (view.inYard && view.onScreen && distance(view.position, view.target) <= BOSS.leap.max) return;
   const there = distance(view.position, brain.lastKnown) < BOSS.hunt.reach;
   if (!there && brain.unseenT < BOSS.hunt.lose) return;
   brain.state = "search";
   brain.timer = searchTime(distance(view.position, brain.home));
   brain.target = { x: brain.lastKnown.x, z: brain.lastKnown.z };
   events.push({ type: "lost" });
+}
+function giveUp(brain: BossBrain, events: BossEvent[]) {
+  brain.hunting = false;
+  brain.alerted = false;
+  goHome(brain);
+  events.push({ type: "giveUp" });
 }
 /** looking round where he lost you (ai/foreman-body.ts wanders him round brain.target). Seeing you, or a noise that
  *  moves his last-known spot, puts him back on you; when the time runs out he gives up and walks home */
@@ -215,11 +232,7 @@ function search(brain: BossBrain, view: BossView, events: BossEvent[]) {
     brain.unseenT = 0;
     return;
   }
-  if (brain.timer > 0) return;
-  brain.hunting = false;
-  brain.alerted = false;
-  goHome(brain);
-  events.push({ type: "giveUp" });
+  if (brain.timer <= 0) giveUp(brain, events);
 }
 function tick(brain: BossBrain, dt: number) {
   brain.timer = Math.max(0, brain.timer - dt);
@@ -286,17 +299,23 @@ function roar(brain: BossBrain) {
  *  monkeys (they wait on him, escortMayAttack): the old hold left him walking at you for seconds at a time */
 function chase(brain: BossBrain, view: BossView, d: number, dt: number, events: BossEvent[]) {
   brain.chaseT += dt;
-  const hidden = !view.visible && view.onScreen && view.inYard;
-  if (hidden && brain.chaseT > BOSS.flushAfter && between(d, { min: 3, max: BOSS.toss.max })) {
-    offPlan(brain, "toss", view, events); // you've hidden a while: a crate over the cover
-    return;
-  }
+  if (!view.visible && view.onScreen && brain.chaseT > BOSS.flushAfter && flush(brain, view, d, events)) return;
+  if (view.visible) brain.flushedCrate = false;
   if (!view.visible || !view.onScreen || brain.chaseT < BOSS.breath) return;
   const move = brain.forced ?? pickMove(brain, view, d);
   if (!move || (move === "spill" && !view.drum)) return;
   if (brain.forced) brain.substitute = true; // a capture tool's order: the pattern stays where it was
   brain.forced = null;
   beginMove(brain, move, view, events);
+}
+/** you've hidden a while where the screen still shows him: a crate over the cover (his yard, phases 1 and 2), then
+ *  he vaults it. The leap is the one move that starts without sight of you: its tell is his own body, on screen */
+function flush(brain: BossBrain, view: BossView, d: number, events: BossEvent[]): boolean {
+  const crate = view.inYard && brain.phase < 3 && !brain.flushedCrate && between(d, BOSS.toss);
+  if (!crate && !between(d, { min: BOSS.flushMin, max: BOSS.leap.max })) return false;
+  brain.flushedCrate = crate;
+  offPlan(brain, crate ? "toss" : "leap", view, events);
+  return true;
 }
 /** Spill: walking to the drum (ai/foreman-body.ts walks him to brain.target), his back to you. At it, he lifts and
  *  throws; if it is gone or he can't get there in time he drops the idea */
