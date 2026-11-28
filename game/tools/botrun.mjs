@@ -1524,9 +1524,9 @@ async function selfTest() {
         const pushed = { x: -24.548057425, z: 42.0229375 };
         const foreman = { x: -23.02020123, z: 41.49960162 };
         const onLand = (x) => x >= -23.5;
-        const hasRoom = (x, z) => onLand(x) && Math.hypot(x - foreman.x, z - foreman.z) >= 1.6;
+        const hasRoom = (x, z) => Math.hypot(x - foreman.x, z - foreman.z) >= 1.6;
         const restored = recoveryPosition(pushed, onLand, hasRoom);
-        assert.deepEqual(restored, { x: -23.5, z: 43.5 }, "skip nearer cells that overlap the Foreman");
+        assert.deepEqual(restored, { x: -23.5, z: 43.5 }, "skip nearer cells off terrain or overlapping the Foreman");
         assert.equal(recoveryPosition(restored, onLand, hasRoom), undefined, "stay put on walkable terrain");
         assert.equal(
           recoveryPosition(pushed, onLand, () => false),

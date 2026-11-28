@@ -152,7 +152,7 @@ export function recoveryPosition(
   hasRoom: (x: number, z: number) => boolean,
 ): Point | undefined {
   if (onLand(point.x, point.z)) return;
-  return bridgeOrigins(point, BOT_POLICY.navigation.bridgeCells).find(({ x, z }) => hasRoom(x, z));
+  return bridgeOrigins(point, BOT_POLICY.navigation.bridgeCells).find(({ x, z }) => onLand(x, z) && hasRoom(x, z));
 }
 function directRoute(b: BotState, v: BotObservation, target: Point, reach = 1.8): Point[] | null {
   if (distance(v.player, target) <= reach) return [];
