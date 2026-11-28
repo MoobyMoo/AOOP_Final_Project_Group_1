@@ -32,6 +32,13 @@ const BROWSER_SUITES = [
   "plantcheck",
   "glitchcheck",
   "economytest",
+  // never lost (Moo, 2026-11-28): Esc always backs out, nobody runs in place while talking, [X] Cancel, the quest
+  // badge's have/need, every accepted job's "!" on the map
+  "esctest",
+  "talkpose",
+  "canceltest",
+  "questbadge",
+  "jobmarks",
 ];
 const suiteArgs = { glitchcheck: ["--out", join(RUN, "glitch"), "--no-crops"] };
 
