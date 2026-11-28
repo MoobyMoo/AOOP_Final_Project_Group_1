@@ -104,12 +104,12 @@ export const stackOf = (e: Entry) => quantity(e.item);
 const themStore = new WeakMap<object, { sig: string; cells: Cells }>();
 const STASH = {};
 const themKey = (t: LootTarget): object => (t.kind === "stash" ? STASH : (t.search ?? t.items));
-/** a container's grid: whole rows of five, at least one row, as tall as its last used cell */
+/** a container's grid: whole rows of five, as tall as its last used cell, always with a free cell to drop into */
 function gridSize(t: LootTarget, prev: Cells, count: number) {
   if (t.kind === "stash") return Math.max(stashCapacity(G.save), count);
   let last = -1;
   for (let i = 0; i < prev.length; i++) if (prev[i]) last = i;
-  return Math.max(5, Math.ceil(Math.max(count, last + 1) / 5) * 5);
+  return Math.max(5, Math.ceil(Math.max(count + 1, last + 1) / 5) * 5);
 }
 /** the target's cells, up to date with what it holds */
 export function themCells(): Cells {

@@ -78,7 +78,7 @@ export function openMenu(src: Src, x: number, y: number, run: (act: string, src:
   const acts = actsFor(src, inst);
   if (!acts.length) return false;
   const el = document.createElement("div");
-  el.className = "lv-menu v6-panel";
+  el.className = "lv-menu";
   el.setAttribute("role", "menu");
   el.innerHTML =
     `<p class="lv-menu-t">${esc(itemDef(inst).name)}</p>` +
@@ -126,7 +126,7 @@ export function openSplit(src: GridSrc, dst: GridSrc) {
   if (n < 2) return void moveTo(src, dst);
   const half = Math.max(1, Math.floor(n / 2));
   const el = document.createElement("div");
-  el.className = "lv-split v6-panel";
+  el.className = "lv-split";
   el.setAttribute("role", "dialog");
   el.setAttribute("aria-label", "How many");
   el.innerHTML =

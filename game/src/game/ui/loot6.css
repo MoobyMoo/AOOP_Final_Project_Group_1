@@ -40,9 +40,6 @@
   font: 800 24px/40px var(--v6-font);
   white-space: nowrap;
 }
-.lv.home .lv-money {
-  display: none;
-}
 .lv-me {
   position: absolute;
   left: 60px;
@@ -874,4 +871,13 @@
 .lv-split button:focus-visible {
   outline: var(--v6-ring);
   outline-offset: var(--v6-ring-gap);
+}
+/* the card waits behind the quantity dialog; the vault's own HUD (title, chips, market board) steps back while the
+   storage screen is up, so nothing shows through under the stash's title */
+.lv:has(.lv-split) .lv-tagwrap {
+  visibility: hidden;
+}
+#ui:has(> .lv.home) > .home6,
+#ui:has(> .lv.home) > .npc3-bark {
+  visibility: hidden;
 }
