@@ -1,7 +1,8 @@
 // Hit-feedback stills for a before/after pair (STATUS item 38, "cleaner like Duckov"): a body-shot number, a headshot
 // number, the kill and crit-kill markers, a briefcase hit and a sleeper's zero-damage glance, at 1280x720 and
 // 1920x1080. Each scene calls the game's own damage() on a still dummy in quarter-speed time, then saves a crop while
-// the marker is up (_a), a crop with the number at rest (_b) and the whole frame (_full).
+// the marker is up (_a, 0.06 s of game time in), a crop with the number at rest (_b, 0.3 s in) and the whole frame
+// (_full). The frames wait on the raid clock, not the wall clock, so a busy machine still catches the same moment.
 //   DIST=/tmp/bv-build BASE=http://bv.localhost node --import ./tools/routed.mjs tools/hitshots.mjs <outdir>
 import fs from "node:fs";
 import { launch, openRaid } from "./raidpage.mjs";
@@ -21,7 +22,10 @@ const SCENES = {
   briefcase: { hp: 400, n: 18, by: "briefcase", crit: false },
   glance: { hp: 400, n: 23, by: "pistol", crit: false, sleeper: true },
 };
+/** the crop at 720p; it grows with the frame */
 const CROP = { w: 560, h: 380 };
+/** game seconds after the hit for the two crops */
+const AT = { marker: 0.06, rest: 0.3 };
 const b = await launch();
 const errs = [];
 
@@ -48,7 +52,9 @@ const HIT = (sc) => {
   const at = e.p.clone().setY(e.p.y + (sc.crit ? 1.7 : 1));
   const dir = e.p.clone().sub(g.pp).setY(0).normalize();
   window.__combat.damage(e, sc.n, sc.by, dir, sc.crit, at, sc.crit);
+  window.__hitT = g.raidT;
 };
+const reached = (p, t) => p.waitForFunction((t) => window.__G.raidT >= window.__hitT + t, t, { polling: "raf" });
 
 for (const [w, h, tag] of SIZES) {
   for (const [name, sc] of Object.entries(SCENES)) {
@@ -58,17 +64,19 @@ for (const [w, h, tag] of SIZES) {
     const c = await p.evaluate(STAGE, sc);
     await p.mouse.move(c.x, c.y);
     await p.waitForTimeout(600);
+    const cw = (CROP.w * h) / 720,
+      ch = (CROP.h * h) / 720;
     const clip = {
-      x: Math.max(0, Math.min(w - CROP.w, c.x - CROP.w / 2)),
-      y: Math.max(0, Math.min(h - CROP.h, c.y - CROP.h * 0.62)),
-      width: CROP.w,
-      height: CROP.h,
+      x: Math.max(0, Math.min(w - cw, c.x - cw / 2)),
+      y: Math.max(0, Math.min(h - ch, c.y - ch * 0.62)),
+      width: cw,
+      height: ch,
     };
     await p.evaluate(HIT, sc);
-    await p.waitForTimeout(260); // about 0.07 s of game time: the marker is up, the number is still popping
+    await reached(p, AT.marker);
     await p.screenshot({ path: `${OUT}/${tag}_${name}_a.png`, clip });
     await p.screenshot({ path: `${OUT}/${tag}_${name}_full.png` });
-    await p.waitForTimeout(700); // about 0.3 s in: the number at rest, a kill word up
+    await reached(p, AT.rest);
     await p.screenshot({ path: `${OUT}/${tag}_${name}_b.png`, clip });
     await p.close();
   }
