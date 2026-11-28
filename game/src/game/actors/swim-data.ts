@@ -18,6 +18,9 @@
 export const SWIM = {
   /** water deeper than this slows you: ankle-deep is still beach */
   wade: 0.14,
+  /** a swimmer keeps swimming until the water is this much shallower than the swim line, so bobbing on the line can't
+   *  flip swim and wade every step and replay the dive and its splash (Moo, 2026-11-28). Entering is unchanged */
+  swimHold: 0.12,
   /** speed multipliers: wading, paddling, sprint-paddling (of the walk speed) */
   wadeMul: 0.7,
   swimMul: 0.5,
@@ -42,6 +45,7 @@ export const SWIM = {
 /** tuning-panel ranges for SWIM (core/tune.ts) */
 export const SWIM_RANGES = {
   wade: { min: 0, max: 0.6, step: 0.01, label: "wading starts at depth (u)" },
+  swimHold: { min: 0, max: 0.4, step: 0.01, label: "keep swimming below the swim line by (u)" },
   wadeMul: { min: 0.3, max: 1, step: 0.01, label: "wading speed (x walk)" },
   swimMul: { min: 0.2, max: 1, step: 0.01, label: "paddle speed (x walk)" },
   sprintSwimMul: { min: 0.2, max: 1.2, step: 0.01, label: "sprint-paddle speed (x walk)" },

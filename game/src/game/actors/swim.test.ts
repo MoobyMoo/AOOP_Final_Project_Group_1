@@ -19,6 +19,7 @@ import { edgeDist } from "../world/grid-outline";
 import { walkable } from "../world/grid-core";
 import { SEA_Y } from "../world/terrain-height";
 import { SEA_Z } from "../world/map/outline";
+import { SWIM_DEPTH } from "../world/terrain";
 
 const SHELF_Z = SEA_Z + 1.5;
 const DEEP_Z = SEA_Z + 6.5;
@@ -131,5 +132,28 @@ check(swimY({ ...createSwimState(), state: "swim" }, -2) === SEA_Y - SWIM.float,
 {
   const q = shoreOf(2, 118.5);
   check(walkable(q.x, q.z) && edgeDist(q.x, q.z) > 0, "an item dropped in the sea washes up on land");
+}
+// Moo, 2026-11-28: "when we get into certain places it keeps replaying the same animation with a lot of splashes".
+// Idling at the swim line must not flip swim <-> wade every step (each flip replays the dive, its splash and the float)
+{
+  let edge = SHELF_Z;
+  while (edge < DEEP_Z && waterAt(2, edge).depth <= SWIM_DEPTH) edge += 0.01;
+  check(edge < DEEP_Z, "the bay has a swim line between the shelf and the drop");
+  const a = swimmer(2, edge + 0.02);
+  const s = createSwimState();
+  const ev = createSwimEvents();
+  let entries = 0,
+    exits = 0;
+  for (let i = 0; i < 240; i++) {
+    a.pp.z = edge + (i % 2 ? 0.03 : -0.03); // bobbing on the line, 4 s
+    updateSwim(a, s, 1 / 60, false, true, ev);
+    if (ev.entered) entries++;
+    if (ev.left) exits++;
+  }
+  check(entries <= 1 && exits === 0, `the swim line doesn't flicker (entered ${entries}x, left ${exits}x)`);
+  // and a real climb out still ends the swim
+  a.pp.z = SHELF_Z;
+  updateSwim(a, s, 1 / 60, false, true, ev);
+  check(s.state === "wade" && ev.left, "walking up onto the shelf leaves the water");
 }
 console.log(`Swim self-test: PASS (${checks} checks; wade, swim, drain, drown, recover, rip, ship, bot, per-swimmer)`);
