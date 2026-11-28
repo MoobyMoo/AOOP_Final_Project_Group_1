@@ -55,6 +55,9 @@ window.__makeBossCtl = (kind) => {
   /** a wave has no area to walk out of: the answer is a dash through it (below) */
   const hit = (t, p, pad) => t.attack !== "wave" && area(t.attack, t.at, t.yaw, t.target, p, pad);
   const WAVE_DASH = 0.16;
+  /** the last LEAVE_STUN s of a stun are for getting BACK_TO u away from him, not for one more swing */
+  const LEAVE_STUN = 0.7;
+  const BACK_TO = 5.5;
   /** the strafer's circle: round him at ORBIT u, turning back when the way ahead is blocked */
   const ORBIT = kind === "kiter" ? 10 : 7;
   let spin = 1,
@@ -178,8 +181,12 @@ window.__makeBossCtl = (kind) => {
         } /* stands its ground */ else if (kind === "strafer" || kind === "kiter") {
           input.move = orbit(me, b, dBoss);
           input.sprint = crowded(dBoss);
-        } else if (b.state === "stunned" && dBoss < 4.5 && targetIsBoss) {
+        } else if (b.state === "stunned" && dBoss < 4.5 && targetIsBoss && b.timer > LEAVE_STUN) {
           if (dBoss > 2.2) input.move = [(b.x - me.x) / dBoss, (b.z - me.z) / dBoss];
+        } else if (b.state === "stunned" && dBoss < BACK_TO) {
+          // he is about to wake: out of his reach before he does (his backhand and pound are both in arm's length)
+          input.move = [-(b.x - me.x) / dBoss, -(b.z - me.z) / dBoss];
+          input.sprint = true;
         } else {
           const anchors = [...STATIC_BAIT.map(([x, z]) => ({ x, z })), ...(b.props ?? [])].filter(
             (p) => dist(p, b) > 7 && dist(p, b) < 15,
@@ -211,7 +218,8 @@ window.__makeBossCtl = (kind) => {
         }
       }
       // ---- attack: briefcase on a stunned foreman in reach, else the gun (semi-auto taps every other tick)
-      if (kind === "skilled" && b.state === "stunned" && dBoss < 2.6 && G.raidT >= nextMelee && G.stamina >= 8) {
+      const swinging = b.state === "stunned" && b.timer > LEAVE_STUN && dBoss < 2.6;
+      if (kind === "skilled" && swinging && G.raidT >= nextMelee && G.stamina >= 8) {
         input.melee = true;
         nextMelee = G.raidT + 0.46;
         stats.melee++;

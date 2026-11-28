@@ -58,7 +58,8 @@ export const BOSS = {
    *  windows are where the fight is won; shots into his plates while he walks at you are the worst use of a round */
   openBonus: 1.5,
   /** stunned (a charge into something solid, a stagger) his plates hang loose and that is all: every hit lands in
-   *  full, with no bonus on top. A stun is the longest window he gives; at openBonus one bait was worth 29% of his HP */
+   *  full, with no bonus on top. A stun is the longest window he gives; at openBonus one bait was worth 29% of his
+   *  HP */
   stunBonus: 1,
   /** his recoveries per phase: with his plates off he gets back up faster (phase 3 is a race, not a rest) */
   recoverScale: [1, 1, 0.8] as ByPhase,
