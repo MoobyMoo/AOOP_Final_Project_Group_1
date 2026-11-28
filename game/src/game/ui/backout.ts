@@ -6,7 +6,9 @@
 // Each screen registers its one back step in its init function; BACK_ORDER, below, is the stacking order (topmost
 // first) and its only home. This module imports no screen, so any screen can register without an import cycle.
 import type { PadNav } from "../core/input";
-import { cap } from "./glyphs";
+import { G } from "../core/state";
+import { glyphs } from "../core/bindings";
+import { backCap, cap, refreshCaps } from "./glyphs";
 
 const BACK_ORDER = [
   "pause", // the pause menu (ui/settings.ts): a rebind listening is cancelled first
@@ -57,6 +59,32 @@ function openPause() {
 export const menuChipHtml = () =>
   `<button type="button" class="menu-chip" data-pause aria-label="Menu">Menu${cap("menu")}</button>`;
 
+/** while a screen is open, the corner says what Esc does now: "Close" with Esc (or B on a pad), in the Menu chip's
+ *  place (the never-lost audit: the vault's dialogue, job log and slip, and the raid's pack, crates and map, showed no
+ *  way out of their own, and the Menu chip behind them promised the menu). A click backs out too. The pause menu, the
+ *  arrival and the creator have their own (Resume, a click, Done) */
+let chip: HTMLButtonElement | null = null,
+  chipCaps = -1;
+function syncBackChip() {
+  const top = topScreen();
+  const on = !!top && top !== "pause" && top !== "intro" && top !== "creator";
+  if (!chip) {
+    if (!on) return;
+    chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "back-chip v6";
+    chip.innerHTML = `<span>Close</span>${backCap()}`;
+    chip.onclick = () => backOut();
+    document.body.appendChild(chip);
+  }
+  if (chip.classList.contains("on") !== on) chip.classList.toggle("on", on);
+  chip.classList.toggle("raid", G.scene === "raid");
+  if (glyphs.version !== chipCaps) {
+    chipCaps = glyphs.version;
+    refreshCaps(chip);
+  }
+}
+
 /** the keyboard's Esc. Registered before core/input.ts's listener (main.ts's init block), so a press spent here
  *  never reaches the game as a key (stopImmediatePropagation): one press does one thing. A focused text box doesn't
  *  hide it, unlike the game's other keys */
@@ -78,6 +106,7 @@ export function initBackOut() {
 /** the pad's B and Start, each sim step (main.ts), before any screen reads the pad. True when the press was spent;
  *  B and Start are then cleared from the nav so no screen reads them again this step */
 export function padBack(n: PadNav): boolean {
+  syncBackChip();
   if (!n.back && !n.menu) return false;
   if (!backOut() && !(n.menu && openPause())) return false;
   n.back = n.menu = false;

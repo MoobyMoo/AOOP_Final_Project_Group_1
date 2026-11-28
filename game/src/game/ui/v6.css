@@ -249,3 +249,35 @@ html.bv-pad .kbonly {
 .menu-chip:focus-visible {
   background: rgba(6, 12, 18, 0.82);
 }
+
+/* the way out of an open screen (ui/backout.ts syncBackChip): "Close" and Esc (B on a pad), top right where the Menu
+   chip sits, which steps aside while it shows. In a raid it keeps clear of the minimap, as the Menu chip does */
+.back-chip {
+  position: fixed;
+  top: calc(16px * var(--s, 1));
+  right: calc(16px * var(--s, 1));
+  z-index: 60;
+  display: none;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 7px 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(6, 12, 18, 0.82);
+  color: #f9f9fc;
+  font: 800 16px/1 var(--v6-font);
+  cursor: pointer;
+  transform: scale(var(--s, 1));
+  transform-origin: 100% 0;
+}
+.back-chip.raid {
+  top: calc(20px * var(--s, 1));
+  right: calc(226px * var(--s, 1));
+}
+.back-chip.on {
+  display: inline-flex;
+}
+body:has(.back-chip.on) .menu-chip {
+  visibility: hidden;
+}
