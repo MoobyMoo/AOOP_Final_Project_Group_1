@@ -26,11 +26,12 @@ def fence(name, seed):
     g, b, em = a.mesh(), a.mesh("gloss"), a.mesh("emissive")
     g.box(3.7, 1.74, 0.02, (0, -0.05, 0), col=LEATHER, b=0.0, jit=0.02)                               # the runner
     g.paint_line([(-1.72, -0.74), (1.72, -0.74), (1.72, 0.74), (-1.72, 0.74)], 0.05, TOP(0, -0.05, 0.02), BRASS_D, closed=True, lift=0.004)
-    # the booth: two posts from the floor to the header, the header over the Fence's head
+    # the booth: two posts from the floor to the header; the header stays at the back so the play camera sees the
+    # Fence under it
     for sx in (-1, 1):
         g.box(0.56, 0.5, 2.23, (sx * 1.62, 0.7, 0.01), col=MAHOG[0], b=0.03)
         g.box(0.36, 0.03, 0.9, (sx * 1.62, 0.445, 1.16), col=shade(MAHOG[0], 1.12), b=0.012)
-    g.box(3.9, 0.98 - (GY - 0.04), 0.22, (0, (0.98 + GY - 0.04) / 2, 2.22), col=MAHOG_D, b=0.04)
+    g.box(3.9, 0.56, 0.22, (0, 0.7, 2.22), col=MAHOG_D, b=0.04)
     # the grille: brass bars, an arch to pass things through, a rail at the top and at the counter
     for k in range(9):
         x = -1.2 + k * 0.3
@@ -40,9 +41,10 @@ def fence(name, seed):
     for x in (-1.05, -0.45):
         b.pole((x, GY, 1.04), (x, GY, 1.36), 0.03, BRASS_L, n=5, b=0)
     b.box(2.76, 0.07, 0.07, (0, GY, 1.02), col=BRASS_D, b=0.015)
-    # WE BUY: a banana for a coin
-    g.box(2.1, 0.035, 0.19, (0, GY - 0.045, 2.235), col=CREAM, b=0.012, jit=0.02)
-    M = FRONT(0, GY - 0.064, 2.33)
+    b.box(2.76, 0.07, 0.07, (0, GY, 2.2), col=BRASS_D, b=0.015)
+    # WE BUY: a banana for a coin, on the header's face (behind and over the Fence's head, so it never hides his face)
+    g.box(2.1, 0.035, 0.19, (0, 0.415, 2.235), col=CREAM, b=0.012, jit=0.02)
+    M = FRONT(0, 0.396, 2.33)
     g.paint_text("WE BUY", 0.11, M @ T(-0.42, -0.055, 0), MAHOG_D, w=0.024)
     icon_banana(g, M @ T(0.32, -0.085, 0), 0.19, BANANA_D)
     icon_arrow(g, M @ T(0.56, 0, 0), 0.16, MAHOG_D)
