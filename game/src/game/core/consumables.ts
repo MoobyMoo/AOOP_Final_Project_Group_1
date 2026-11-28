@@ -32,6 +32,20 @@ export function completeUse(
   restoreSurvival(state, type);
   return { ...preview, used, hp: Math.min(maxHp, hp + preview.healed) };
 }
+/** what a finished use says over your head: whole numbers, only the meters that moved. The meters drain continuously,
+ *  so the raw amounts are fractional (Moo, 2026-11-28: "+12.659999999999997 energy") */
+export function useResultText(r: { healed: number; energy: number; water: number }): string {
+  const parts: [number, string][] = [
+    [r.healed, "HP"],
+    [r.energy, "energy"],
+    [r.water, "water"],
+  ];
+  return parts
+    .map(([n, label]) => [Math.round(n), label] as const)
+    .filter(([n]) => n > 0)
+    .map(([n, label]) => `+${n} ${label}`)
+    .join(" ");
+}
 export function preparationFood(state: SurvivalState, inRaid = false): string | null {
   const threshold = inRaid ? SURVIVAL.botUseBelow : SURVIVAL.botPrepareBelow;
   if (state.energy >= threshold && state.water >= threshold) return null;

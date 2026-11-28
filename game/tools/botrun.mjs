@@ -1091,6 +1091,27 @@ async function selfTest() {
       },
     ],
     [
+      "dodge a Foreman crate when the only clear heading enters a patrolling gun's avoidance radius",
+      () => {
+        const bot = createBot({ greed: 0.8, reactionLag: 0.25, seed: 3 });
+        const view = preparedView();
+        view.crates = [];
+        view.exits = [];
+        view.los = () => false;
+        view.walkable = (x, z) => x <= 0 && Math.abs(z) < 0.5;
+        view.player.shotNoise = 20;
+        view.enemies = [
+          foreman(view, 16.5, { hp: PHASE2_HP, state: "recover" }),
+          { id: 10, x: -24.65, z: 0, hp: 150, kind: "bandit", state: "patrol", armed: true, elite: true },
+        ];
+        view.bossThreats = [{ attack: "toss", at: { x: 0, z: 0 }, yaw: 0, target: { x: 0, z: 0 }, left: 0.35 }];
+        assert.deepEqual(bot.tick(view, 0.3).move, [0, 0], "wait for reaction lag");
+        const input = bot.tick(view, 0.3);
+        assert.ok(input.move[0] < -0.9 && input.roll, "roll through the open corridor before the crate lands");
+        assert.notEqual(input.fire, true);
+      },
+    ],
+    [
       "a prepared bot dodging a guarded foreman spends no rounds on him (G1.5 boss pass ammo leak)",
       () => {
         const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
@@ -2000,7 +2021,7 @@ Local run date: ${new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Taipe
 | --- | --- | --- |
 ${gates.map((gate) => `| ${gate.name} | ${gate.pass ? "PASS" : "FAIL"} | ${gate.measured} |`).join("\n")}
 
-The length gate includes bonk-outs in the original 18-raid pacing cohort. Human seconds = (raid seconds − observed search seconds) ×1.33 + observed search seconds + items taken ×0.75 + loot sessions opened ×1.5. Shared search sessions already implement Duckov's quality schedule (1, 1, 1, 1, 1.5, 2, 1 seconds); their elapsed time is not counted twice. Take time (0.75 seconds/item) and open/close time (1.5 seconds/session) are explicit assumptions, not measured human behavior. The useful-find gate follows the shipped \`isUseful\` / \`LootContext.usefulFound\` definition: a useful item was generated, not necessarily collected or brought home. This is not evidence of a delivery guarantee. The prepared clear rate uses all ${pool.attempts} prepared attempts over ${preparedSeeds.length} fresh-save seeds. Its approximate 95% Student t interval treats campaigns as independent because consecutive raids share a save. Campaigns added for this estimate also undergo the ledger and softlock checks. Post-processing was off as requested; FPS, asset quality, council scores and human feel were not evaluated.
+The length gate includes bonk-outs in the original 18-raid pacing cohort. Human seconds = (raid seconds − observed search seconds) ×1.33 + observed search seconds + items taken ×0.75 + loot sessions opened ×1.5. Shared search sessions already apply the per-quality reveal schedule (TIER_REVEAL in src/game/loot/tiers.ts); their elapsed time is not counted twice. Take time (0.75 seconds/item) and open/close time (1.5 seconds/session) are explicit assumptions, not measured human behavior. The useful-find gate follows the shipped \`isUseful\` / \`LootContext.usefulFound\` definition: a useful item was generated, not necessarily collected or brought home. This is not evidence of a delivery guarantee. The prepared clear rate uses all ${pool.attempts} prepared attempts over ${preparedSeeds.length} fresh-save seeds. Its approximate 95% Student t interval treats campaigns as independent because consecutive raids share a save. Campaigns added for this estimate also undergo the ledger and softlock checks. Post-processing was off as requested; FPS, asset quality, council scores and human feel were not evaluated.
 
 Campaign boss-engaging high-greed bonks: ${bossBonks}/${bossHigh.length}; all high-greed bonks: ${bonks}/${high.length}. Prepared-route coverage requires an observed prepared detour followed by real engagement. Unprepared stress-route coverage requires an observed unprepared detour followed by real engagement. A route request alone is not coverage. Stress bots deliberately commit to briefcase range without preparation after their area tour; ordinary bots retain preparation checks and their original boss tactics. All identity and ammunition ledger assertions run unchanged for every cohort.
 

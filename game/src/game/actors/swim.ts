@@ -131,7 +131,8 @@ export function updateSwim(b: Swimmer, s: SwimState, dt: number, sprinting: bool
   clearEvents(ev);
   const w = waterAt(b.pp.x, b.pp.z);
   const was = s.state;
-  s.state = w.state;
+  // hysteresis: in the water you keep swimming until it's clearly shallower (SWIM.swimHold), so the line can't flicker
+  s.state = was === "swim" && w.state === "wade" && w.depth > SWIM_DEPTH - SWIM.swimHold ? "swim" : w.state;
   s.depth = w.depth;
   s.out = w.out;
   ev.entered = s.state === "swim" && was !== "swim";

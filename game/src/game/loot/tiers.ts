@@ -1,7 +1,7 @@
 // ITEM TIERS: Duckov's item quality, our names and colours (Moo 2026-11-15: "guns, armor etc like Duckov can have
 // rarity"). Mechanism: research/duckov-re/POLISH_FINDINGS.md 17 "Item quality". Seven levels, index = Duckov quality
 // 0..6. Pure data: safe in saves, the loot sim and node tests.
-//   reveal  Duckov's search time per quality (QUALITY_SEARCH_SECONDS, loot/containers.ts): 1, 1, 1, 1, 1.5, 2, 1 s
+//   reveal  search seconds per quality (TIER_REVEAL, read by loot/containers.ts): 0.35 (q0) up to 3.2 (q6), ours
 //   colour  one colour per level; the loot cell, the tag stripe, the HUD gun card rim and the ground beam all use it
 //   drops   containers weigh pool entries by tier (loot/containers.ts qualityWeights, L01)
 //   value   tier sets a gun's or armour piece's price band (TIER_VALUE)
@@ -29,9 +29,11 @@ export const tierOf = (r: Rarity | undefined): TierDef => TIERS[r ?? "common"] ?
 export const tierQuality = (r: Rarity | undefined): number => tierOf(r).q;
 export const tierColor = (r: Rarity | undefined): string => tierOf(r).color;
 export const tierAtLeast = (r: Rarity | undefined, min: Rarity): boolean => tierQuality(r) >= TIERS[min].q;
-/** Duckov's per-quality search reveal (GameplayDataSettings looting.inspectingTimes), seconds, indexed by quality
- *  0..6 */
-export const TIER_REVEAL = [1, 1, 1, 1, 1.5, 2, 1] as const;
+/** search reveal per quality 0..6, seconds: OUR tuning (Moo, 2026-11-28: looting time depends on rarity, as in Duckov).
+ *  Duckov reads its curve from GameplayDataSettings looting.inspectingTimes, which the export doesn't contain
+ *  (research/duckov-re/CODE_FINDINGS.md 8.3), so these aren't its numbers. Each tier is slower than the one below, so a
+ *  slow reveal tells you something good is coming */
+export const TIER_REVEAL = [0.35, 0.55, 0.8, 1.1, 1.6, 2.3, 3.2] as const;
 /** Duckov's map bonus: a draw from U[(1 - 1/Q) W, W] over the cumulative weights in tier order cuts the low end instead
  *  of multiplying rare weights (RandomContainer.cs:34). Q = 1 is no bonus. Returns the index picked. */
 export function truncatedPick(weights: readonly number[], q: number, u: number): number {

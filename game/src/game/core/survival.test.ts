@@ -12,7 +12,7 @@ import {
 } from "./survival";
 import { own } from "../loot/instances";
 import { countItems } from "../loot/stacks";
-import { completeUse, usefulConsumable, preparationFood, foodForDeficit } from "./consumables";
+import { completeUse, usefulConsumable, preparationFood, foodForDeficit, useResultText } from "./consumables";
 import { FOODS } from "./survival-data";
 
 let checks = 0;
@@ -99,6 +99,17 @@ check(!usefulConsumable("banana", freshSurvival(), 100, 100), "full meters canno
 const medical = [own("smoothie")];
 const healed = completeUse(medical, medical[0], diner, 95, 100, 1.5);
 check(healed?.healed === 5 && healed.wastedHeal === 55, "heal preview respects gear modifier and cap");
+// Moo, 2026-11-28: eating showed numbers like "+12.659999999999997 energy"; the meters drain continuously, so what a
+// bite restores is fractional. The text shows whole numbers and only what changed
+const peckish = freshSurvival();
+peckish.energy = 87.34;
+peckish.water = 99.71;
+const snack = [own("banana")];
+const bite = completeUse(snack, snack[0], peckish, 100, 100, 1)!;
+const said = useResultText(bite);
+check(!/\d\.\d/.test(said), `use text has no decimals: ${said}`);
+check(said === "+13 energy", `use text shows only what changed: ${said}`);
+check(useResultText({ healed: 20, energy: 0, water: 0.2 }) === "+20 HP", "a sliver of water stays quiet");
 console.log(`Survival integration self-test: PASS (${checks} checks)`);
 check(preparationFood(freshSurvival()) === null, "bots do not prepare when full");
 const bot = freshSurvival();

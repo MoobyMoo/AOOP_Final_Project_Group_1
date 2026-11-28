@@ -75,8 +75,15 @@ for (const type of Object.keys(CONTAINERS) as (keyof typeof CONTAINERS)[]) {
     check(context.ammoFound - before >= 40, "ammo tin floor recurs after previous supply");
   }
 }
-check(JSON.stringify([0, 1, 2, 3, 4, 5, 6].map(searchSeconds)) === "[1,1,1,1,1.5,2,1]", "quality reveal schedule");
-check(searchSeconds(-10) === 1 && searchSeconds(100) === 1 && searchSeconds(5.8) === 2, "quality indices clamp");
+// Moo, 2026-11-28: "the time looting depends on the rarity of the loot like on duckov": every tier slower than the one
+// below, so a slow reveal means a good item
+const schedule = [0, 1, 2, 3, 4, 5, 6].map(searchSeconds);
+check(JSON.stringify(schedule) === "[0.35,0.55,0.8,1.1,1.6,2.3,3.2]", "quality reveal schedule");
+check(
+  schedule.every((s, i) => i === 0 || s > schedule[i - 1]),
+  "each tier reveals slower than the tier below",
+);
+check(searchSeconds(-10) === 0.35 && searchSeconds(100) === 3.2 && searchSeconds(5.8) === 2.3, "quality indices clamp");
 check(demoContainerType({ x: 1, z: 45, in: "barn" }) === "parts", "barn contains parts");
 const search = createSearch(["banana", "banana", "golden_banana"]);
 check(take(search, 0) === null && takeAll(search).length === 0, "hidden contents cannot be taken");
