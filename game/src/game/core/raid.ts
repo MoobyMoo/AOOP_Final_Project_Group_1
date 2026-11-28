@@ -1,4 +1,5 @@
 // The raid scene: builds Banana Grove once, starts/steps/ends a raid. Fixed-step sim (advisor 31).
+import { popLift } from "../render/shading";
 import { resetCameraBeat } from "../render/camerabeat";
 import * as THREE from "three";
 import type { ExitId } from "../world/extraction";
@@ -73,6 +74,7 @@ export function buildRaidWorld() {
   if (built) return;
   built = true;
   const scn = G.stage.scene;
+  popLift(true);
   G.stage.setScene(raidScene);
   const st = buildWorld(raidScene, WORLD_SEED, { wind: QS.get("wind") !== "0" });
   // render/cull.ts: the merged chunks, grass, terrain, decals and water never move; render/gfxworld.ts: presets

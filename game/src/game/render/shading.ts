@@ -56,7 +56,19 @@ const GRADE = {
 /** the pop class's edge light (POLISH_FINDINGS 8: Duckov's characters carry an edge-light shader, power near 3): a
  *  glow on every silhouette edge, whatever the sun's side, so the hero, enemies, fauna and loot part from a dark
  *  ground by light. ?pedge= strength (0 = off), ?pedgec= colour */
-const EDGE = { k: { value: Number(QS.get("pedge") ?? 0.9) }, color: { value: colorOf("pedgec", "ffd09a") } };
+const EDGE_K = Number(QS.get("pedge") ?? 0.9);
+const EDGE = { k: { value: 0 }, color: { value: colorOf("pedgec", "ffd09a") } };
+const POP_RAID = GRADE.pop.value.clone();
+const POP_PLAIN = new THREE.Vector4(1, 1, 0, 1);
+GRADE.pop.value.copy(POP_PLAIN);
+/** the pop class's lift and edge light are tuned against the raid's dark ground and deep shade. In the even light of
+ *  the vault and the character creator they wash a character out, so they start off: the raid turns them on
+ *  (core/raid.ts, and wherever the raid's light is restored: home/bunker.ts, story/intro.ts), the vault and the
+ *  creator turn them off (home/bunker.ts, ui/creator.ts) */
+export function popLift(on: boolean) {
+  GRADE.pop.value.copy(on ? POP_RAID : POP_PLAIN);
+  EDGE.k.value = on ? EDGE_K : 0;
+}
 /** Look v2 grass (Moo, 2026-11-28: "how duckov does grass ... still seems a lot better"; POLISH_FINDINGS 8: Duckov's
  *  TerrainGrass shader has a root colour and two upper colours, a wind highlight and character influence). Each blade
  *  grades from `root` at the ground to `tip`; `tipB` replaces the tip colour in drifting patches; `gust` is how much a

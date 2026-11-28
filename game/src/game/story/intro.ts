@@ -3,6 +3,7 @@
 // the first visit to the vault. About 14 s, five captions; Esc or a click skips it. Runs in the raid scene (built at
 // boot) with no enemies or crates in it: only the world, the wrecked ferry and the Businessman.
 import { SUN, BOUNCE, FILL } from "../render/stage";
+import { popLift } from "../render/shading";
 import * as THREE from "three";
 import { G } from "../core/state";
 import { save } from "../core/save";
@@ -153,6 +154,7 @@ export function playIntro(done: () => void) {
     } else if (fog instanceof THREE.FogExp2 && kept) fog.density = kept[0];
   };
   const QS = new URLSearchParams(location.search);
+  popLift(true);
   G.stage.hemi.intensity = Number(QS.get("fill") ?? FILL);
   G.stage.sun.intensity = Number(QS.get("sun") ?? SUN);
   G.stage.bounce.intensity = Number(QS.get("bounce") ?? BOUNCE); // stage.ts's raid light
