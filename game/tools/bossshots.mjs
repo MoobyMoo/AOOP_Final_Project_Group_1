@@ -3,7 +3,7 @@
 // seconds the capture sets his HP just above a phase threshold or queues the move it wants (stated in each file name's
 // scene; the fight logic itself is untouched). Video: Chrome's screencast frames (CDP), encoded to VP9 webm with the
 // system ffmpeg at their real timestamps (Playwright's recorder needs its own ffmpeg build).
-//   BASE=http://127.0.0.1:535x node tools/bossshots.mjs [outDir]
+//   BASE=http://127.0.0.1:535x node tools/bossshots.mjs [outDir]   SCENES=a,b picks scenes; PITCH=45 sets the camera
 import assert from "node:assert/strict";
 import { mkdir, writeFile, rm } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
@@ -20,6 +20,7 @@ const browser = await chromium.launch({
 });
 
 const ONLY = process.env.SCENES?.split(",");
+const PITCH = process.env.PITCH ? `&pitch=${process.env.PITCH}` : "";
 async function scene(name, script) {
   if (ONLY && !ONLY.includes(name)) return;
   const dir = `/tmp/bv-bossshots-${name}`;
@@ -37,7 +38,7 @@ async function scene(name, script) {
     await cdp.send("Page.screencastFrameAck", { sessionId }).catch(() => {});
   });
   page.on("pageerror", (e) => errors.push(String(e)));
-  await page.goto(`${base}/game.html?fresh=1&raid=1&bot=1&dev&ts=1&post=1&dpr=1&fixdpr=1&seed=3&notutorial`);
+  await page.goto(`${base}/game.html?fresh=1&raid=1&bot=1&dev&ts=1&post=1&dpr=1&fixdpr=1&seed=3&notutorial${PITCH}`);
   await setup(page, { gun: "cash_flow", kind: "skilled" });
   await page.addScriptTag({ path: CONTROLLER_PATH });
   await cdp.send("Page.startScreencast", { format: "jpeg", quality: 82, maxWidth: 1280, maxHeight: 720 });

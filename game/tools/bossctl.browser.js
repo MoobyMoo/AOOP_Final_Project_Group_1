@@ -4,6 +4,9 @@
 //   skilled  - reads telegraphs, walks or dashes out of the area, baits charges into props, punishes stuns, clears the
 //              escorts and Hired Guns, heals in safe windows, aims for heads with human tracking lag and wobble
 //   facetank - stands its ground, sprays centre mass, never dodges, heals under 35%
+//   strafer  - circles him at 7 u and shoots his head the whole time; never reads a tell, never dashes, heals under
+//              50%. The lazy answer the moveset has to beat (Moo, 2026-11-28: "way too ez ... just charge over at u")
+//   kiter    - the same from 10 u out, backing away as he comes: the other lazy answer
 window.__makeBossCtl = (kind) => {
   const g = window.__g,
     G = g.G,
@@ -60,6 +63,30 @@ window.__makeBossCtl = (kind) => {
     return list;
   }
   const hit = (t, p, pad) => area(t.attack, t.at, t.yaw, t.target, p, pad);
+  /** the strafer's circle: round him at ORBIT u, turning back when the way ahead is blocked */
+  const ORBIT = kind === "kiter" ? 10 : 7;
+  let spin = 1,
+    spinAt = 0;
+  function orbit(me, b, d) {
+    const ax = (me.x - b.x) / (d || 1),
+      az = (me.z - b.z) / (d || 1),
+      pull = (ORBIT - d) * 0.5;
+    const heading = (s) => {
+      const x = -az * s + ax * pull,
+        z = ax * s + az * pull,
+        l = Math.hypot(x, z) || 1;
+      return [x / l, z / l];
+    };
+    let h = heading(spin);
+    if (!g.walkable(me.x + h[0] * 1.5, me.z + h[1] * 1.5) && G.raidT - spinAt > 0.5) {
+      spin = -spin;
+      spinAt = G.raidT;
+      h = heading(spin);
+    }
+    return h;
+  }
+  /** he walks faster than the hero walks: a lazy player still sprints off when he gets inside 60% of the circle */
+  const crowded = (d) => d < ORBIT * 0.6;
   return {
     events: [],
     stats,
@@ -103,7 +130,7 @@ window.__makeBossCtl = (kind) => {
       }
       input.aim = [aimHist[0].x + wob.x, aimHist[0].z + wob.z];
       // the skilled player aims for heads (the foreman's is bare); the face-tank sprays centre mass
-      if (kind === "skilled") {
+      if (kind !== "facetank") {
         const who = targetIsBoss
           ? G.enemies.find((e) => e.id === b.id)
           : G.enemies.find((e) => Math.hypot(e.p.x - target.x, e.p.z - target.z) < 0.01);
@@ -154,7 +181,10 @@ window.__makeBossCtl = (kind) => {
       if (!moving) {
         if (kind === "facetank") {
           if (dBoss > 9 || !g.los(me.x, me.z, b.x, b.z)) input.move = [(b.x - me.x) / dBoss, (b.z - me.z) / dBoss];
-        } /* stands its ground */ else if (b.guarded && b.phase === 2 && [...escorts, ...hired].length) {
+        } /* stands its ground */ else if (kind === "strafer" || kind === "kiter") {
+          input.move = orbit(me, b, dBoss);
+          input.sprint = crowded(dBoss);
+        } else if (b.guarded && b.phase === 2 && [...escorts, ...hired].length) {
           // he's supervising, guarded: go and deal with his help (close to 8 u of the nearest, keep moving so the
           // pistols miss)
           const near = [...escorts, ...hired].sort((l, r) => dist(me, l.p) - dist(me, r.p))[0],

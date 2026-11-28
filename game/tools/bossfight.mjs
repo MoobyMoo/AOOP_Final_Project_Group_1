@@ -23,6 +23,8 @@ const port = Number(new URL(base).port);
 assert.ok(port >= 5352 && port <= 5359, "boss fixtures use a systems port 5352-5359");
 const out = process.env.BOSS_OUT ?? "/tmp/bv-bossfight";
 const [mode = "smoke", runsArg = "10", gunArg = "cash_flow"] = process.argv.slice(2);
+/** PITCH=45 sets the camera (he only starts a wind-up on screen, so the camera is part of the fight) */
+const PITCH = process.env.PITCH ? `&pitch=${process.env.PITCH}` : "";
 await mkdir(out, { recursive: true });
 
 async function runOne(browser, { kind, seed, gun, video }) {
@@ -36,7 +38,7 @@ async function runOne(browser, { kind, seed, gun, video }) {
   const cast = process.env.CAST === "1";
   const ts = video || cast ? 1 : 4;
   await page.goto(
-    `${base}/game.html?fresh=1&raid=1&bot=1&dev&ts=${ts}&post=${video || cast ? 1 : 0}&dpr=1&fixdpr=1&seed=${seed}&notutorial`,
+    `${base}/game.html?fresh=1&raid=1&bot=1&dev&ts=${ts}&post=${video || cast ? 1 : 0}&dpr=1&fixdpr=1&seed=${seed}&notutorial${PITCH}`,
   );
   await setup(page, { gun, kind });
   await page.addScriptTag({ path: CONTROLLER_PATH });
@@ -61,6 +63,7 @@ async function runOne(browser, { kind, seed, gun, video }) {
   }, kind);
   const limit = kind === "idle" ? 30 : 240;
   if (process.env.TEXTLOG === "1") await page.evaluate(logText);
+  if (process.env.TIMELINE === "1") await page.evaluate(logTimeline);
   await page.evaluate(() => {
     window.__trace = [];
     setInterval(() => {
@@ -122,6 +125,7 @@ async function runOne(browser, { kind, seed, gun, video }) {
       props: b?.props?.map((p) => p.kind),
       trace: b?.state === "down" ? undefined : window.__trace.slice(-12),
       text: window.__text,
+      timeline: window.__timeline,
     };
   });
   if (kind === "idle") await page.screenshot({ path: `${out}/smoke-${seed}.jpg`, quality: 85 });
@@ -146,6 +150,33 @@ function logText() {
       seen[kind] = text;
     }
   }, 100);
+}
+
+/** in the page: every change of his state or attack, and every hit you take, with the fight second it happened
+ *  (row.timeline: [s, state, attack, distance, your HP, his HP]). TIMELINE=1 */
+function logTimeline() {
+  window.__timeline = [];
+  let last = "";
+  let lastHp = window.__g.G.hp;
+  const { G } = window.__g;
+  const note = (b, what) =>
+    window.__timeline.push([
+      +(G.raidT - window.__bossFixture.start).toFixed(2),
+      what,
+      b.state === "windup" || b.state === "active" ? b.attack : "",
+      +Math.hypot(b.x - G.pp.x, b.z - G.pp.z).toFixed(1),
+      Math.round(G.hp),
+      Math.round(b.hp),
+    ]);
+  setInterval(() => {
+    const b = window.__g.boss();
+    if (!b) return;
+    const key = b.state + (b.state === "windup" || b.state === "active" ? b.attack : "");
+    if (key !== last) note(b, b.state);
+    last = key;
+    if (G.hp < lastHp - 0.5) note(b, "HIT -" + Math.round(lastHp - G.hp));
+    lastHp = G.hp;
+  }, 16);
 }
 
 const browser = await chromium.launch({
