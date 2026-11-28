@@ -9,6 +9,14 @@
 // node tools/storyshots.mjs --shots DIR [--headed]   BASE=http://127.0.0.1:5358 (never 5318 or 5340). Exit 1 on failure.
 import { chromium } from "playwright-core";
 import { dialogueText } from "./dialogue-test.mjs";
+/** Esc until the panel is gone: one step back per press, so a card still talking takes its first Esc to jump to the
+ *  end of its lines (research/ux/KEYBOARD_CONTRACT.md) */
+async function closeTalk() {
+  for (let k = 0; k < 3 && (await p.locator("#ui > .panel").count()); k++) {
+    await p.keyboard.press("Escape");
+    await p.waitForTimeout(300);
+  }
+}
 const BASE = process.env.BASE ?? "http://127.0.0.1:5359";
 if (["5318", "5340"].includes(new URL(BASE).port)) throw new Error("that port belongs to another server");
 const SHOTS = process.argv.includes("--shots") ? process.argv[process.argv.indexOf("--shots") + 1] : null;
@@ -164,8 +172,7 @@ log(
   log(heard, "Dial's chatter carries the Elonkey Muskey headline");
   if (heard) await shot("s06c-radio-elonkey");
 }
-await p.keyboard.press("Escape");
-await p.waitForTimeout(300);
+await closeTalk();
 await at("sal");
 await p.keyboard.press("e");
 await p.waitForSelector(".panel.npc");
@@ -177,8 +184,7 @@ await p.waitForSelector(".panel.npc");
   );
 }
 await shot("s07-sal-dialogue-shop");
-await p.keyboard.press("Escape");
-await p.waitForTimeout(300);
+await closeTalk();
 await at("sell");
 await p.keyboard.press("e");
 await p.waitForSelector(".panel");
@@ -187,8 +193,7 @@ await p.waitForSelector(".panel");
   log(/The Fence/.test(text) && /Sell for/.test(text), "the Fence's window: his line over the counter");
 }
 await shot("s08-fence-dialogue");
-await p.keyboard.press("Escape");
-await p.waitForTimeout(300);
+await closeTalk();
 await p.keyboard.press("Tab");
 await p.waitForSelector(".panel.qlog");
 {
@@ -272,8 +277,7 @@ await p.waitForTimeout(300);
 await G(() => {
   window.__G.pack.push("honey_pot@hp1", "honey_pot@hp2");
 });
-await p.keyboard.press("Escape");
-await p.waitForTimeout(300);
+await closeTalk();
 await p.keyboard.press("e");
 await p.waitForSelector(".panel.npc.raid");
 log(
@@ -299,8 +303,7 @@ await p.waitForTimeout(500);
   );
 }
 await shot("s12-keeper-done");
-await p.keyboard.press("Escape");
-await p.waitForTimeout(300);
+await closeTalk();
 // a lore note in the pack, read in the Tab screen
 await G(() => {
   window.__G.pack.push("note_pirate_iou@n1");
@@ -502,8 +505,7 @@ await shot("b09-bottlepost-ready");
   );
   await shot("b10-bottlepost-done");
 }
-await p.keyboard.press("Escape");
-await p.waitForTimeout(400);
+await closeTalk();
 log(
   await G(() => !!window.__G.stage.scene.getObjectByName("plant_bottle_rack")),
   "the bottle rack is in Barney's corner",
