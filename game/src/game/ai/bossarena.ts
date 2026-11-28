@@ -178,9 +178,10 @@ export function flattenAround(arena: Arena, at: BossPoint, reach: number) {
     if (b.kind !== "drum" && Math.hypot(b.x - at.x, b.z - at.z) < reach + b.r) breakProp(arena, b);
   }
 }
-/** his own thrown crates never stop him (and with `drums`, a molasses drum he is pinned against bursts: he stood
- *  pinned between a drum and the yard's crate stack, 4 u from a player, through whole fights): one his body is up against as he walks goes to splinters (he was boxed in
- *  by them on his way home and stood there for two minutes; they also hid a hero 2.6 u away from him) */
+/** his own thrown crates never stop him: one his body is up against as he walks goes to splinters (he was boxed in
+ *  by them on his way home and stood there for two minutes; they also hid a hero 2.6 u away from him). With `drums`
+ *  a molasses drum he is pinned against bursts too: he stood pinned between a drum and the yard's crate stack, 4 u
+ *  from a player, through whole fights */
 export function shoulderThrough(arena: Arena, at: BossPoint, reach: number, drums = false) {
   for (let i = arena.breakables.length - 1; i >= 0; i--) {
     const b = arena.breakables[i];
