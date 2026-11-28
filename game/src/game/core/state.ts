@@ -180,6 +180,10 @@ export function createPlayer(id: PlayerId, profileId: ProfileId, local: boolean)
     moveYaw: 0,
     aimYaw: 0,
     aimPoint: new THREE.Vector3(),
+    /** set by the pose when the gun in hand is off the aim (carried, canted by a reload): where its muzzle would be
+     *  on the aim, in the world. A shot fired in that moment leaves from there (combat/combat.ts shoot), so a carry
+     *  never moves where rounds start. null = the gun is on the aim; its own muzzle is the origin, as always. */
+    aimedMuzzle: null as THREE.Vector3 | null,
     hp: 100,
     maxHp: 100,
     stamina: 100,

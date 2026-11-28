@@ -2,9 +2,10 @@
 //   DIST=/tmp/bv-build BASE=http://bv.localhost node --import ./tools/routed.mjs tools/gunclip.mjs [--out DIR]
 //   [--only id,id] [--shots] [--state name] [--json FILE] [--first-hold]
 // Moo 2026-11-21: "we gotta make sure when the player models hold the guns they dont phase thru the player".
-// For each of the 16 guns the player is given it the real way (ui/devhooks.ts gun2), then held in each state below
-// through the real render pass, and the posed gun is measured against the posed body (dev/holdclip.ts: points
-// sampled over the gun, tested against the skinned rig and what it wears; the gripping hands are left out).
+// For each of the 16 guns the player is given it the real way (ui/devhooks.ts gun2), then held in each state of
+// tools/gunstates.mjs through the real render pass, and the posed gun is measured against the posed body
+// (dev/holdclip.ts: points sampled over the gun, tested against the skinned rig and what it wears; the gripping
+// hands are left out).
 // A state FAILS when the gun is more than TOLERANCE under the surface of a part. The arm whose hand is on the grip
 // is reported but does not fail (GUN_ARM): a gun's tail lies along the wrist and forearm that hold it, and a sleeve is
 // only 0.16 wide, so that contact is the hold itself. Exits 1 on any failure.
@@ -15,7 +16,7 @@
 // the gun away, so those have no state here. Enemies pose through the same rig and hold (ai/enemy-pose.ts).
 import fs from "node:fs";
 import { holdGun, launch, openRaid } from "./raidpage.mjs";
-import { READY_STATES } from "./gunstates.mjs";
+import { BUSY_STATES, READY_STATES } from "./gunstates.mjs";
 const arg = (k) => (process.argv.includes(k) ? process.argv[process.argv.indexOf(k) + 1] : null);
 const OUT = arg("--out") ?? "/tmp/bv-gunclip";
 const ONLY = arg("--only")?.split(",") ?? null;
@@ -28,13 +29,15 @@ fs.mkdirSync(OUT, { recursive: true });
 const TOLERANCE = 0.04;
 /** the gun arm: the right forearm and upper arm (every monkey is right-handed) */
 const GUN_ARM = /^(forearm|upperarm)_R$/;
-const STATES = READY_STATES;
+const STATES = { ...READY_STATES, ...BUSY_STATES };
 const b = await launch();
 const errs = [];
 const p = await openRaid(b, errs, { w: 1280, h: 800, hide: [".toast3", ".h3"] });
 if (process.argv.includes("--first-hold"))
   await p.evaluate(() => {
-    Object.assign(window.__ui.LONG_HOLD, { butt: 0.02, inward: 0.05, elbowOut: 0.6 });
+    const first = { butt: 0.02, inward: 0.05, elbowOut: 0.6, drop: 0.06, blade: 0.42 };
+    // and none of what the 2026-11-28 hold added: the off hand's reach up the fore-end, its stretch and its cradle
+    Object.assign(window.__ui.LONG_HOLD, first, { foreMin: 1, stretch: 1, cradle: 0, offElbowOut: -0.6 });
     Object.assign(window.__ui.PISTOL_HOLD, { fwd: 0, drop: 0, out: 0 });
   });
 const ids = (await p.evaluate(() => Object.keys(window.__arsenal.defs()))).filter((i) => !ONLY || ONLY.includes(i));

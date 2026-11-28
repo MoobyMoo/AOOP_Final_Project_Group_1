@@ -13,10 +13,14 @@ export type HoldFacts = {
   /** degrees between the gun's barrel and the aim, on the ground plane; and the barrel's pitch (up is positive) */
   yawOff: number;
   pitch: number;
-  /** the off hand's distance from the gun's support point, world units (-1: a one-hand gun) */
+  /** the off hand's distance from the gun, world units: from its place on the fore-end, anywhere between the grip
+   *  and the support point (-1: a one-hand gun) */
   offHand: number;
   /** the muzzle from the hero's feet: along the aim, to the aim's right, up */
   muzzle: [number, number, number];
+  /** where a round fired now would start, the same way: the muzzle, or its place on the aim while the gun is
+   *  carried (core/raid-render.ts aimedMuzzle) */
+  origin: [number, number, number];
   /** where the hero's chest is on the canvas, in canvas pixels */
   at: [number, number];
 };
@@ -27,11 +31,24 @@ const A = new THREE.Vector3(),
   Q = new THREE.Quaternion();
 const DEG = 180 / Math.PI;
 
-/** hold the state (frames: how long the eased layers get to settle; a short hold shows a transition mid-way), leave
- *  its last frame drawn, and report the hold */
-export function holdShot(state: HoldState = {}, frames?: number): HoldFacts {
+const D = new THREE.Vector3();
+/** a point from the hero's feet, in the aim's frame: along the aim, to its right, up */
+const inAim = (v: THREE.Vector3, fx: number, fz: number): [number, number, number] => [
+  v.x * fx + v.z * fz,
+  -v.x * fz + v.z * fx,
+  v.y,
+];
+/** how far a hand is from the gun's fore-end: the stretch from the grip to the support point */
+function foreEndGap(hand: THREE.Vector3, grip: THREE.Vector3, support: THREE.Object3D) {
+  const along = support.getWorldPosition(D).sub(grip),
+    k = Math.max(0, Math.min(1, hand.clone().sub(grip).dot(along) / along.lengthSq()));
+  return grip.addScaledVector(along, k).distanceTo(hand);
+}
+
+/** hold the state, leave its last frame drawn, and report the hold */
+export function holdShot(state: HoldState = {}): HoldFacts {
   const me = localPlayer(),
-    leave = enterHold(state, frames),
+    leave = enterHold(state),
     gun = me.gun;
   me.rig.root.updateMatrixWorld(true);
   const barrel = A.set(0, 0, 1).applyQuaternion(gun.root.getWorldQuaternion(Q)),
@@ -43,12 +60,13 @@ export function holdShot(state: HoldState = {}, frames?: number): HoldFacts {
   const pitch = Math.asin(Math.max(-1, Math.min(1, barrel.y))) * DEG;
   const m = gun.muzzle.getWorldPosition(B).sub(me.pp),
     held = gun.root.visible && gun.hold === "two" && !!gun.support,
-    hand = held ? me.rig.sockets.handL.getWorldPosition(A).distanceTo(gun.support!.getWorldPosition(C)) : -1;
+    hand = held ? foreEndGap(me.rig.sockets.handL.getWorldPosition(A), gun.root.getWorldPosition(C), gun.support!) : -1;
   const facts: HoldFacts = {
     yawOff: off * DEG,
     pitch,
     offHand: hand,
-    muzzle: [m.x * fx + m.z * fz, -m.x * fz + m.z * fx, m.y],
+    muzzle: inAim(m, fx, fz),
+    origin: me.aimedMuzzle ? inAim(B.copy(me.aimedMuzzle).sub(me.pp), fx, fz) : inAim(m, fx, fz),
     at: [0, 0],
   };
   const canvas = G.stage.renderer.domElement,

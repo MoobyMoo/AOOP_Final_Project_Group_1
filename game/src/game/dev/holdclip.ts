@@ -52,6 +52,10 @@ export type HoldState = {
   search?: boolean;
   use?: number;
   draw?: number;
+  /** frames the state is held before it is looked at, when fewer than the settle time: a change caught part-way;
+   *  and the settled state it is come to from (a sprint, a dash), when the way between the two is the point */
+  frames?: number;
+  from?: HoldState;
 };
 export type ClipResult = {
   /** gun points tested and how many were under the body's surface */
@@ -254,7 +258,7 @@ function measureClip(rig: THREE.Object3D, gun: THREE.Object3D, hands: THREE.Obje
 const BEING_SEARCHED = {} as NonNullable<Player["searching"]>;
 /** put the local player in a held state through the real fields, run `settle` frames of the real render pass, and
  *  hand back what puts its fields back (tools/gunclip.mjs measures in between, tools/gunhold.mjs takes a picture) */
-export function enterHold(state: HoldState, settle = SETTLE) {
+export function enterHold(state: HoldState) {
   const me = localPlayer(),
     keep = {
       fireT: me.fireT,
@@ -271,6 +275,7 @@ export function enterHold(state: HoldState, settle = SETTLE) {
       vel: me.vel.clone(),
       aimPoint: me.aimPoint.clone(),
     };
+  if (state.from) enterHold({ ...state.from, aim: state.aim });
   const speed = state.speed ?? 0;
   me.fireT = state.fire ?? 1;
   me.reloadT = state.reload ?? -1;
@@ -287,7 +292,7 @@ export function enterHold(state: HoldState, settle = SETTLE) {
   }
   me.moveYaw = me.aimYaw + (state.moveVsAim ?? 0);
   me.vel.set(Math.sin(me.moveYaw) * speed, 0, Math.cos(me.moveYaw) * speed);
-  for (let i = 0; i < settle; i++) holdFrame();
+  for (let i = 0; i < (state.frames ?? SETTLE); i++) holdFrame();
   return () => {
     Object.assign(me, { ...keep, vel: me.vel.copy(keep.vel), aimPoint: me.aimPoint.copy(keep.aimPoint) });
   };

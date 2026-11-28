@@ -83,7 +83,8 @@ export function updateLaser() {
       for (const o of [beam, glow!, core!]) scene.add(o);
     } else build(scene);
   }
-  const on = !!emit && me.gun.root.visible && me.alive && G.scene === "raid";
+  // off while the gun is carried: the beam leaves the gun, and a carried gun points at the sky
+  const on = !!emit && me.gun.root.visible && me.alive && G.scene === "raid" && (me.rig.offAim ?? 0) < 0.5;
   beam!.visible = glow!.visible = core!.visible = on;
   if (!on) return;
   emit!.getWorldPosition(from);

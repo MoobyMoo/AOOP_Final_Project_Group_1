@@ -137,7 +137,7 @@ export function give(id: string) {
 // ---- the held gun against the body that holds it (tools/gunclip.mjs)
 export { holdClip } from "../dev/holdclip";
 export { holdShot } from "../dev/holdshot";
-export { LONG_HOLD, PISTOL_HOLD } from "../actors/rig-hold";
+export { CARRY, LONG_HOLD, PISTOL_HOLD } from "../actors/rig-hold";
 // ---- floating labels (tools/hudcheck.mjs): a floater and a damage number at the same point must not overlap
 export { floatText } from "../../fx";
 export { damageNumber } from "../combat/feedback";

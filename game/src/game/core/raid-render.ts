@@ -1,4 +1,6 @@
 // Per-frame raid rendering, hero/gun pose, and camera follow (split from core/raid.ts, code-health D).
+import { KICK_BY_CLASS } from "../actors/rig-tune";
+import { drawing } from "../combat/arsenal";
 import * as THREE from "three";
 import type { SwimStroke } from "../contracts";
 import { beatAim, beatAiming, beatFov } from "../render/camerabeat";
@@ -182,6 +184,9 @@ function poseHero(me: Player, dt: number) {
   const faceYaw = action === "roll" || swimming ? me.moveYaw : me.aimYaw;
   const flash = me.iframes > 0.25 ? 1 : 0;
   const hold = long && !swimming ? HOLD : null;
+  // the gun is carried, not aimed, whenever it cannot fire for more than a moment (Duckov drops the hand's aim sync
+  // while running and refuses the trigger: CharacterModel.SyncRightHandRotation, CharacterMainControl.Trigger)
+  const busy = me.sprinting || !!me.searching || !!me.useItem || !!me.equipping || drawing(me);
   const speed = me.vel.length();
   me.rig.pose({
     time: G.time,
@@ -193,19 +198,34 @@ function poseHero(me: Player, dt: number) {
     armed,
     flash,
     hold,
+    stance: busy ? "carry" : "ready",
+    kick: KICK_BY_CLASS[me.hand.arm.cls],
     swim: swimming ? 1 : 0,
     stroke: swimming ? strokeFor(me, speed) : undefined,
   });
-  // level the gun in the hand and point it along the aim (the socket's own rotation follows the arm pose)
+  // level the gun in the hand and point it along the aim, or wherever the hold has it (the carry, a reload's cant);
+  // the socket's own rotation follows the arm pose
   me.rig.root.updateMatrixWorld(true);
   me.rig.sockets.handR.getWorldQuaternion(sockQ);
-  me.gun.root.quaternion.copy(sockQ.invert()).multiply(yawQ.setFromAxisAngle(UPV, me.aimYaw));
+  const turn = me.rig.aimGun ? me.rig.aimGun(yawQ, me.aimYaw) : yawQ.setFromAxisAngle(UPV, me.aimYaw);
+  me.gun.root.quaternion.copy(sockQ.invert()).multiply(turn);
+  me.aimedMuzzle = aimedMuzzle(me);
   me.gun.root.visible = me.meleeT < 0 && me.alive && me.hand.stats.armed && !swimming;
   me.gun.root.scale.setScalar(GUN_SCALE);
   me.gun.pose({ fireT: Math.min(1, me.fireT), reloadT: me.reloadT });
   updateDashFx(me, dt); // after the pose: the afterimages copy it
   if (me.local) updateLaser(); // the laser attachment's beam and dot follow the posed gun
   me.fx.update(dt);
+}
+const muzzleAt = new THREE.Vector3(),
+  aimedAt = new THREE.Vector3();
+/** where the muzzle would be with the gun level on the aim, while the hold has it somewhere else; null on the aim */
+function aimedMuzzle(me: Player) {
+  const rig = me.rig;
+  if (!rig.offAim || !rig.readyGrip) return null;
+  me.gun.root.updateMatrixWorld(true);
+  const local = me.gun.root.worldToLocal(me.gun.muzzle.getWorldPosition(muzzleAt)).multiplyScalar(GUN_SCALE);
+  return aimedAt.copy(local).applyAxisAngle(UPV, me.aimYaw).add(rig.readyGrip);
 }
 /** the camera follows `view` (the local player, or the co-op partner it watches); me: whose gun sets the ADS push */
 function placeCamera(me: Player, view: Player, dt: number) {
