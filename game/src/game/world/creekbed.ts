@@ -1,6 +1,7 @@
 // Banana Creek's bed (research/look/level/DEMO_LEVEL_DESIGN.md §6; the lead: wadeable everywhere, never deep, with a
-// ford and a plank bridge). terrain.ts carves it into the height field and asks it for the water's level; creek.ts
-// draws the water. The level follows the natural ground down from the spring and never rises downstream, so the
+// ford and a plank bridge). terrain.ts carves it into the height field, asks it for the water's level and draws the
+// water from creekRibbon() (the drawing went missing once: you waded and splashed through what looked like grass,
+// Moo's item 51; world/water.test.ts now fails on any wet ground with no water drawn over it). The level follows the natural ground down from the spring and never rises downstream, so the
 // water always flows to the sea. Depth at the centre is CREEK.depth (0.42 u): over the wading depth (0.14), under the
 // swim depth (0.66), so the swim system wades you across at 0.7x and never floats you.
 import { CREEK } from "./map/level";
@@ -13,6 +14,9 @@ const WOBBLE = { u: 0.6, seed: 11 };
 const CREEK_LINE: Pt[] = spline(CREEK.pts, SAMPLE_STEP, WOBBLE.u, WOBBLE.seed);
 const HALF = CREEK.w / 2;
 const REACH = HALF + CREEK.bank;
+/** how far from the line the water counts (creekLevel): the bed, and the first of the bank, where the 1 u height
+ *  field's smoothing dips under the level. The drawn water covers all of it */
+export const CREEK_WET_HALF = HALF + 0.6;
 /** how many samples either side the level is smoothed over, and the natural-ground probe offsets across the bed */
 const SMOOTH = 4;
 const PROBE = [-HALF, 0, HALF];
@@ -96,6 +100,10 @@ export function creekCarve(x: number, z: number, h: number) {
 }
 /** the water's level over a point in the bed, or null away from the creek */
 export function creekLevel(x: number, z: number): number | null {
-  if (!levels || !nearest(x, z) || near.d > HALF + 0.6) return null;
+  if (!levels || !nearest(x, z) || near.d > CREEK_WET_HALF) return null;
   return levels[near.i];
+}
+/** the water's centreline and its level at each sample, for drawing (terrain.ts); null before the levels are set */
+export function creekRibbon(): { pts: Pt[]; levels: Float32Array } | null {
+  return levels ? { pts: CREEK_LINE, levels } : null;
 }

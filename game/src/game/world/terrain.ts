@@ -9,6 +9,7 @@ import { UNDER_X, RIVER_Z } from "./map/outline";
 import { type Ground } from "./map/types";
 import { roadDist } from "./grid";
 import { poolDepth } from "./swamp";
+import { CREEK_WET_HALF, creekRibbon } from "./creekbed";
 import { LEVEL_PALETTE } from "./level-palette";
 import { edgeDist } from "./grid-outline";
 import { fbm } from "./noise";
@@ -309,6 +310,8 @@ export function buildTerrain(scene: THREE.Scene) {
     const b = w.bb;
     water(b[1] - b[0], b[3] - b[2], (b[0] + b[1]) / 2, w.z.water!, (b[2] + b[3]) / 2, "#4c8f84", 0.78, 0.95);
   }
+  const creek = creekWaterMesh();
+  if (creek) scene.add(creek);
   for (const p of POOLS) {
     // the waterfall pool: a disc that sits in the dip the terrain cut for it
     const r = Number(p.o?.r ?? 6) + 1.2,
@@ -327,4 +330,61 @@ export function buildTerrain(scene: THREE.Scene) {
     scene.add(m);
   }
   return { tiles };
+}
+/** Banana Creek's water: a ribbon along its line at its level, as wide as the band where it counts as water
+ *  (creekbed.ts CREEK_WET_HALF, plus a margin); the banks above the level hide its edges. world/water.test.ts checks
+ *  it covers every wet cell */
+export function creekWaterMesh(): THREE.Mesh | null {
+  const ribbon = creekRibbon();
+  if (!ribbon) return null;
+  const half = CREEK_WET_HALF + 0.3;
+  // the wet band rounds off past each end of the line: run the water on past both ends by the band's width
+  const end = (i: number, j: number): [number, number] => {
+    const [ax, az] = ribbon.pts[i];
+    const [bx, bz] = ribbon.pts[j];
+    const l = Math.hypot(ax - bx, az - bz) || 1;
+    return [ax + ((ax - bx) / l) * half, az + ((az - bz) / l) * half];
+  };
+  const last = ribbon.pts.length - 1;
+  const r = {
+    pts: [end(0, 1), ...ribbon.pts, end(last, last - 1)],
+    levels: [ribbon.levels[0], ...ribbon.levels, ribbon.levels[last]],
+  };
+  const n = r.pts.length;
+  const pos = new Float32Array(n * 2 * 3);
+  for (let i = 0; i < n; i++) {
+    const a = r.pts[Math.max(0, i - 1)];
+    const b = r.pts[Math.min(n - 1, i + 1)];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const nx = -(b[1] - a[1]) / l;
+    const nz = (b[0] - a[0]) / l;
+    const y = r.levels[i] + 0.005;
+    pos.set([r.pts[i][0] + nx * half, y, r.pts[i][1] + nz * half], i * 6);
+    pos.set([r.pts[i][0] - nx * half, y, r.pts[i][1] - nz * half], i * 6 + 3);
+  }
+  const index: number[] = [];
+  // wound so the water faces up (world/water.test.ts checks its normal)
+  for (let i = 0; i < n - 1; i++) index.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(
+    g,
+    patch(
+      new THREE.MeshStandardMaterial({
+        color: LEVEL_PALETTE.creekWater,
+        roughness: 0.9,
+        transparent: true,
+        opacity: 0.82,
+      }),
+      {
+        rim: 0,
+        water: true,
+      },
+    ),
+  );
+  m.receiveShadow = true;
+  m.name = "water";
+  return m;
 }

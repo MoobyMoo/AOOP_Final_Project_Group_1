@@ -12,6 +12,8 @@ export const LEVEL_PALETTE = {
   /** the forest floor along a wall's foot: turf, then bare loam */
   forestTurf: "#5e7d3e",
   forestLoam: "#6f6748",
+  /** Banana Creek's water (world/terrain.ts creekWaterMesh) */
+  creekWater: "#3a8a96",
   /** the kit trees and undergrowth of a forest wall's edge (world/forestedge.ts, dress-edges.ts): their baked foliage
    *  colour times this, so they sit with the canopy behind them instead of reading lime against it */
   wallTreeShade: 0.72,
