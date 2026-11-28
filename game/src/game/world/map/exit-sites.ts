@@ -10,8 +10,9 @@
 // which keep their own rules (world/extraction.ts).
 //
 // Ours: the hatch and six Banana Express return tubes (the vault's brass mail tube has mouths all over the island;
-// each raid only some have pressure). 2..3 of the seven open per raid, like Duckov's 2..3 map. Each sits on a road
-// node, so a re-laid road carries its tube with it, and most are dead ends the tube now pays off.
+// each raid only some have pressure). 2..3 of the seven open per raid, like Duckov's 2..3 map. Two tubes sit on a road
+// node (a re-laid road carries them with it); the others are fixed points a few steps off a road's end, clear of the
+// crates and landmarks there (test:exits checks every site is reachable from every landing and clear of crates).
 import type { Pt } from "./types";
 import { NODES } from "./roads";
 import { HATCH } from "./grove-data";

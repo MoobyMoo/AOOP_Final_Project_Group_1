@@ -22,6 +22,8 @@ import { mergePieces } from "./kitutil";
 import type { Player } from "../core/state";
 
 export let onExtract: (kind: ExitKind, bonus: number) => void = () => {};
+/** the hatch's prompt on a raid whose draw left it shut (world/exit-pick.ts) */
+const HATCH_SHUT = "Hatch shut this raid · M shows the open exits";
 /** what the countdown says while you stand in each kind of exit */
 const EXIT_LABELS: Record<ExitKind, string> = {
   hatch: "🏠 Hatch home",
@@ -98,6 +100,8 @@ export function updateInteractions(hero: Player, dt: number) {
     if (!state.open) {
       e.fill.scale.setScalar(0.01);
       if (e.open && distance < 4) hud.prompt(`${e.id === "boat" ? "Cove boat" : "Exit"} · ${state.reason}`);
+      // the hatch stands where it always does: when this raid's draw shut it, say so and where to look instead
+      else if (!e.open && e.kind === "hatch" && distance < 4) hud.prompt(HATCH_SHUT);
       continue;
     }
     if (distance > 8) e.armed = true;

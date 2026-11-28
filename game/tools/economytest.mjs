@@ -236,7 +236,7 @@ const extract = async (n) => {
   await G((k) => {
     for (let i = 0; i < k; i++) window.__G.pack.push(`golden_banana@${crypto.randomUUID()}`);
   }, n); // setup: the haul
-  const ex = await G(() => window.__g.exits().find((e) => e.id === "hatch"));
+  const ex = await G(() => window.__g.exits().find((e) => e.open && /hatch|tube/.test(e.kind)));
   await G(([x, z]) => window.__g.tp(x + 10, z - 4), [ex.x, ex.z]);
   await p.waitForTimeout(400);
   await G(([x, z]) => window.__g.tp(x, z), [ex.x, ex.z]);

@@ -330,13 +330,13 @@ await shot("09-confirm-beach");
 await p.waitForTimeout(1500);
 await shot("11-arrived-beach");
 
-// ---- extract at the hatch and come home
+// ---- extract at an exit this raid opened (the hatch or a return tube, world/exit-pick.ts) and come home
 {
-  const ex = await G(() => window.__g.exits().find((e) => e.id === "hatch"));
+  const ex = await G(() => window.__g.exits().find((e) => e.open && /hatch|tube/.test(e.kind)));
   await G(([x, z]) => window.__g.tp(x + 10, z - 4), [ex.x, ex.z]);
   await p.waitForTimeout(400);
   await G(([x, z]) => window.__g.tp(x, z), [ex.x, ex.z]);
-  log(await until(() => window.__G.scene === "bunker", null, 15000), "extracted at the hatch and came home");
+  log(await until(() => window.__G.scene === "bunker", null, 15000), "extracted at an open exit and came home");
   await p.waitForTimeout(800);
   const s = await save();
   log(s.extracts === 1, "one successful return counted", `extracts ${s.extracts}`);

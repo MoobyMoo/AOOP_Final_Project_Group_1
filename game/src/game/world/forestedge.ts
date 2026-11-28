@@ -11,12 +11,14 @@ import { placeEdgePiece } from "./dress";
 import { mulberry32 } from "../loot/tables";
 import { LEVEL_PALETTE } from "./level-palette";
 
-/** step along the edge (cells of the forest raster), how far inside the edge a piece stands (u), and the mixes */
+/** step along the edge (cells of the forest raster), how far inside the edge a piece stands (u), and the mixes. The
+ *  trunks are the far tree (about 1,000 triangles against the full tree's 2,400: the canopy above them is the instanced
+ *  crowns), so a solid wall stays inside the perf gate's triangle budget */
 const FRONT = {
   spacing: 0.85,
   inset: 0.7,
-  low: ["tree", "fern", "palm", "fern", "treefar", "rockl", "fern", "palm"],
-  tall: ["tree", "palm", "fern", "treefar", "rockl", "palm", "tree", "fern"],
+  low: ["treefar", "fern", "palm", "fern", "treefar", "rockl", "fern", "fern"],
+  tall: ["treefar", "palm", "fern", "treefar", "rockl", "fern", "treefar", "fern"],
 };
 /** step from a point along the distance field's gradient to FRONT.inset inside the real (wobbled) edge, or null */
 function onEdge(x: number, z: number): [number, number] | null {

@@ -229,7 +229,9 @@ function tutorialGuide(save: SaveV1, active: QuestDef, ctx: GuideCtx): Cued {
       bench?.t === "build"
         ? buildBlocker(ask(save, ctx, step.title, true), { id: bench.facility, level: false }, `tutorial:${step.id}`)
         : null;
-    const ring = "Stand in the hatch ring";
+    // a vault lesson caught out on an ordinary raid: its open exits are drawn per raid (world/exit-pick.ts), so the
+    // hatch may be shut; the tracker's arrow points at the nearest open one
+    const ring = "Stand in an exit ring";
     return short ?? { purpose: `tutorial:${step.id}`, title: step.title, action: ring, target: "exit" };
   }
   if (step.id === "barney_sell" && ctx.sellable === 0) {

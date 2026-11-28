@@ -167,8 +167,9 @@ function capture(scene: THREE.Scene, f: MapFrame, w: number, h: number): HTMLCan
       o.visible = false;
     }
   });
+  // (and a return tube's mouth and smoke: which exits are open is the raid's, never the baked map's)
   for (const e of exits)
-    for (const o of [e.ring, e.fill])
+    for (const o of e.tube ? [e.ring, e.fill, e.tube.marker, e.tube.smoke] : [e.ring, e.fill])
       if (o.visible) {
         hidden.push(o);
         o.visible = false;

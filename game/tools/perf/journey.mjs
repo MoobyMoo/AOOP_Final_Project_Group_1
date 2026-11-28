@@ -109,7 +109,7 @@ async function firstFight(page) {
 }
 async function extract(page) {
   await mark(page, "extract");
-  const ex = await page.evaluate(() => window.__g.exits().find((e) => e.id === "hatch"));
+  const ex = await page.evaluate(() => window.__g.exits().find((e) => e.open && /hatch|tube/.test(e.kind)));
   await page.evaluate(([x, z]) => window.__g.tp(x + 10, z - 4), [ex.x, ex.z]);
   await page.waitForTimeout(400);
   await page.evaluate(([x, z]) => window.__g.tp(x, z), [ex.x, ex.z]);
