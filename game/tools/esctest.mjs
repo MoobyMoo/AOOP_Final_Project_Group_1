@@ -177,7 +177,9 @@ const ALL = ["esc", "b", "start"];
   for (const how of ["esc", "b"]) {
     const name = `vault, the mirror: ${PRESS[how]} twice leaves`;
     if (!want(name)) continue;
-    const p = await reset(st);
+    // a fresh page: the dev slip above re-enters the vault with a no-op mirror callback (ui/devhooks.ts slip)
+    await st.p?.close();
+    const p = (st.p = await st.reopen());
     await stationOpen("mirror")(p);
     const ready = () => window.__G.scene === "creator" && !!document.querySelector(".creator .cats");
     const open = (await pollPage(p, ready, null, 8000)) && (await onScreen(p)).join() === "creator";

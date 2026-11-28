@@ -52,10 +52,9 @@ export function initSettings(h: typeof hooks) {
   hooks = h;
   registerPauseOpener(canOpen, openSettings);
   // one step back: a rebind that is listening is cancelled, else the pause screen closes. The pad's B while
-  // listening is the new binding (core/input.ts capture), never a back step
+  // listening is the new binding: main.ts skips the pad's back step while core/input.ts is capturing
   registerBack("pause", settingsOpen, () => {
-    if (controlsListening() || cancelListening()) return;
-    closeSettings();
+    if (!cancelListening()) closeSettings();
   });
 }
 

@@ -42,7 +42,7 @@ export const BARNEY_CHAIN: QuestDef[] = [
     ],
     progress: "The tube. E. Exile Beach. Launch. Keep your arms in.",
     done: ["Up you go. Mind your head on the pipe."],
-    tasks: [{ t: "act", act: "deploy", n: 1, text: "Ride the pod to Exile Beach", key: "E" }],
+    tasks: [{ t: "act", act: "deploy", n: 1, text: "Ride the Banana Express to Exile Beach", key: "E" }],
     rewards: [],
   },
   {

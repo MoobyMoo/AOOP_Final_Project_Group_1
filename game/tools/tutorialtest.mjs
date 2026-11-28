@@ -137,6 +137,27 @@ log(
   "the arrow hangs over the pod",
 );
 await shot("t03-pod-arrow");
+// never lost (2026-11-28): from the far side of the vault the pod is above the top of the screen at the 45° camera; a
+// pointer at the screen's edge names it and turns toward it
+await G(() => window.__g.home.pos.set(-8, 0, 4));
+log(
+  await until(() => {
+    const e = document.querySelector(".tut-edge.on");
+    return !!e && /Banana Express/.test(e.textContent ?? "") && e.getBoundingClientRect().top < innerHeight / 3;
+  }),
+  "from across the vault, a pointer at the top edge leads to the Banana Express",
+);
+await shot("t03b-pod-edge");
+await G(() => window.__g.home.pos.set(0, 0, -6));
+log(
+  await until(() => {
+    const a = window.__G.stage.scene.getObjectByName("tut_arrow");
+    if (!a?.visible) return false;
+    const v = a.position.clone().project(window.__G.stage.camera);
+    return Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.95 && !document.querySelector(".tut-edge.on");
+  }),
+  "near the pod, the arrow over it is on screen and the edge pointer steps away",
+);
 await G(() => window.__g.home.pos.set(0, 0, -8.2));
 await p.waitForTimeout(150);
 await p.keyboard.down("w");
