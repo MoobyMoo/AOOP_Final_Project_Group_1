@@ -1,10 +1,11 @@
-import { CONTAINERS, rollContainer, searchSeconds, demoContainerType } from "./containers";
+import { CONTAINERS, rollContainer, searchSeconds, demoContainerType, stackLoot } from "./containers";
 import { createSearch, advanceSearch, take, takeAll, estimateHumanRaid } from "./search";
 import { bodyContents, bodySearch, seedEnemyInventory } from "./bodies";
 import { mulberry32, type LootContext } from "./tables";
 import { ITEMS, isUseful } from "./items";
 import { demoRaidLoot } from "./demo-economy";
-import { instanceBody, itemType, instanceId } from "./instances";
+import { instanceBody, itemType, instanceId, own } from "./instances";
+import { quantity, unitKeys } from "./stacks";
 import { healingValue, lootPriority } from "./bot-priority";
 
 let checks = 0;
@@ -163,4 +164,24 @@ check(
   bodyContents(gunner).filter((item) => itemType(item) === "ammo45").length === 1,
   "spent loot reserve is not restored at death",
 );
+// Moo, 2026-11-28 (an ammo tin showing five ".45 Ammo 8" cells): one kind of item in a crate is one stack, up to its
+// stack limit, with every unit's identity kept
+{
+  const rolled = ["ammo45", "ammo45", "ammo45", "ammo45", "ammo_sniper", "ammo_rifle", "ammo45"].map(own);
+  const stacked = stackLoot(rolled);
+  const of = (type: string) => stacked.filter((inst) => itemType(inst) === type);
+  check(of("ammo45").length === 1 && quantity(of("ammo45")[0]) === 40, "five .45 pickups are one stack of 40");
+  check(stacked.length === 3, `the tin shows three cells, not seven: ${stacked.length}`);
+  check(
+    JSON.stringify(unitKeys(stacked).sort()) === JSON.stringify(unitKeys(rolled).sort()),
+    "stacking keeps every unit's identity (the settlement ledger)",
+  );
+  const many = stackLoot(Array.from({ length: 6 }, () => own("ammo45")));
+  check(
+    many.length === 2 && quantity(many[0]) === 40 && quantity(many[1]) === 8,
+    "past the limit it opens a new stack",
+  );
+  const guns = stackLoot([own("kingpin45"), own("kingpin45")]);
+  check(guns.length === 2, "unstackable items stay one per cell");
+}
 console.log(`Loot/search: ${checks} checks passed`);

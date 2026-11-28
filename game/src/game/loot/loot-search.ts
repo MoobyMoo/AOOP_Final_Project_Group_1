@@ -6,7 +6,7 @@ import { G, V, flat, type Crate, type Pickup } from "../core/state";
 import { rollCrate, type LootContext } from "./tables";
 import { itemDef, isUseful } from "./items";
 import { bodyName, bodySearch } from "./bodies";
-import { CONTAINERS, rollContainer, type ContainerType } from "./containers";
+import { CONTAINERS, rollContainer, stackLoot, type ContainerType } from "./containers";
 import { createSearch, advanceSearch, take, type SearchSession } from "./search";
 import { lootPriority, planBonus } from "./bot-priority";
 import { equipDef, gearStats, isEquip } from "./equipment";
@@ -65,7 +65,7 @@ export function sessionOf(hero: Player, c: Crate): SearchSession | null {
       ctx.fixed = undefined;
       ctx.containerType = undefined;
     }
-    items = items.map(own);
+    items = stackLoot(items.map(own));
     // a lore note or a job item hidden in this one (story/raid.ts)
     if (c.kind === "container" && c.socket) items.push(...storyExtras(c.socket));
     c.items = items;

@@ -2,6 +2,7 @@ import type { RaidLootCtx, Rarity } from "../contracts";
 import { tierQuality, truncatedPick, TIER_REVEAL } from "./tiers";
 import { isUseful, itemDef } from "./items";
 import { attachmentPool, attachmentShare } from "./attachments";
+import { mergeStacks } from "./stacks";
 
 export type ContainerType =
   | "weapon"
@@ -247,6 +248,12 @@ export function searchSeconds(quality: number): number {
 /** an item's Duckov quality = its tier index (loot/tiers.ts) */
 export function itemQuality(inst: string): number {
   return tierQuality(itemDef(inst).rarity);
+}
+/** a crate's contents as the player sees them: one kind of item is one stack up to its stack limit (Moo, 2026-11-28:
+ *  an ammo tin showed five ".45 Ammo 8" cells), every unit's identity kept for the settlement ledger. Takes owned
+ *  instances (loot/instances.ts own) */
+export function stackLoot(items: readonly string[]): string[] {
+  return mergeStacks(items);
 }
 export function rollContainer(type: ContainerType, rng: () => number, context?: RaidLootCtx): string[] {
   const definition = CONTAINERS[type];
