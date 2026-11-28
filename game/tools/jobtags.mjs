@@ -3,7 +3,8 @@
 // every KO is real input:
 //   tags     the tracker draws the tracked job's conditions as tags beside the task (Briefcase)
 //   case     V on a Peel Gang bandit: Briefcase Diplomacy counts it, and Gang Frequencies counts it once (the scan)
-//   kingpin  a click with the Kingpin on a Hired Gun at the office: Undercut (any pistol) counts it
+//   kingpin  a click with the Kingpin on a Hired Gun at the office: Undercut (any pistol) counts it, Clean Signal not
+//   head     the cursor on the other one's head: Clean Signal (headshot, a gunner, at the plantation) counts it
 //   croc     V on the mangrove croc: The Old Snapper (no headshot, in the mangrove) counts it
 //   tags     tracking Clean Signal draws its headshot rule and its area (Headshot, Old Plantation)
 // node tools/jobtags.mjs [--shots DIR]   BASE=http://127.0.0.1:5358 (never 5318 or 5340). Exit 1 on failure.
@@ -96,17 +97,20 @@ async function lineUp(pick, at, gap = 1.1) {
   await page.waitForTimeout(1500); // the camera eases after the jump: let it settle before the cursor goes on it
   return id;
 }
-/** aim at the enemy's feet (the aim point is on the ground) and land `blow` until it is down, a few tries */
-async function knockOut(id, blow) {
+/** aim at the enemy's feet (the aim point is on the ground) or, with `head`, on its head target (combat/headshot.ts),
+ *  and land `blow` until it is down, a few tries */
+async function knockOut(id, blow, head = false) {
   for (let k = 0; k < 6; k++) {
-    const sp = await inPage((id) => {
-      const { G } = window.__g;
-      const v = G.enemies
-        .find((q) => q.id === id)
-        .p.clone()
-        .project(G.stage.camera);
-      return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight };
-    }, id);
+    const sp = await inPage(
+      ([id, head]) => {
+        const { G } = window.__g;
+        const e = G.enemies.find((q) => q.id === id);
+        const at = head ? window.__g.head(e) : e.p;
+        const v = e.p.clone().set(at.x, at.y, at.z).project(G.stage.camera);
+        return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight };
+      },
+      [id, head],
+    );
     await page.mouse.move(sp.x, sp.y);
     await page.waitForTimeout(150);
     await blow();
@@ -121,10 +125,10 @@ const fire = async () => {
   await page.mouse.up();
 };
 /** one KO step: line the enemy up, knock it out with `blow`, and return the job progress after it */
-async function koStep(what, pick, blow, at, gap) {
+async function koStep(what, pick, blow, at, gap, head) {
   const id = await lineUp(pick, at, gap);
   log(id >= 0, `${what}: one to line up`);
-  log(id >= 0 && (await knockOut(id, blow)), `${what}: knocked out`);
+  log(id >= 0 && (await knockOut(id, blow, head)), `${what}: knocked out`);
   return progress();
 }
 
@@ -140,6 +144,24 @@ async function koStep(what, pick, blow, at, gap) {
   const now = await koStep("a Hired Gun", (e) => e.armed?.faction === "hired", fire, null, 3);
   log(now["sal_undercut/0"] === 1, "Undercut counts a pistol KO on a Hired Gun", JSON.stringify(now));
   log(now["sal_briefcase/0"] === 1, "and Briefcase Diplomacy does not");
+  log(!now["radio_clean/0"], "a body shot is not a headshot: Clean Signal waits");
+}
+// ---- a headshot with the Kingpin on the other office Hired Gun (an armed monkey at the plantation, indoors)
+{
+  const now = await koStep(
+    "the other Hired Gun, in the head",
+    (e) => e.armed?.faction === "hired",
+    fire,
+    null,
+    3,
+    true,
+  );
+  log(
+    now["radio_clean/0"] === 1,
+    "Clean Signal counts a headshot KO on a gunner at the plantation",
+    JSON.stringify(now),
+  );
+  log(now["sal_undercut/0"] === 2, "and Undercut counts it too (any pistol on a Hired Gun)");
 }
 // ---- the briefcase on the croc, on the mangrove boardwalk
 {
