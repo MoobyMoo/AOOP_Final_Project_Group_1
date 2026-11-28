@@ -26,6 +26,7 @@ const selfTests = Object.keys(scripts)
 const BROWSER_SUITES = [
   "uitest",
   "invtest",
+  "affordtest",
   "basetest",
   "questtest",
   "storyshots",
