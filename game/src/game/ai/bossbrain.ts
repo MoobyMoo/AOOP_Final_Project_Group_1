@@ -103,9 +103,37 @@ function pickMove(brain: BossBrain, view: BossView, d: number): BossMove | null 
     brain.step += i;
     return move;
   }
-  if (repeat < 0) return null;
+  // only a repeat fits (or nothing): a plain move of another kind first, so no stretch of the fight is one move
+  const other = outOfPattern(brain, view, d);
+  if (other && FAMILY[other] !== FAMILY[brain.lastMove ?? "spill"]) return other;
+  if (repeat < 0) return other;
   brain.step += repeat;
   return plan[brain.step % plan.length];
+}
+/** moves that read as the same thing to the player */
+const FAMILY: Record<BossMove, string> = {
+  double: "swing",
+  triple: "swing",
+  slam: "pound",
+  charge: "charge",
+  charge2: "charge",
+  leap: "leap",
+  leapPound: "leap",
+  toss: "crate",
+  spill: "drum",
+};
+/** a plain move from outside the pattern, of another kind than his last where one fits. He comes to you with a
+ *  leap, from as close as BOSS.flushMin u (which also gets him off whatever he is wedged on), or pounds. It serves
+ *  when nothing in the phase's pattern reaches you (phase 3 between his swing and his charge: he stood 4 u from a
+ *  player for 200 s) and when the pattern would only repeat itself (leap after leap at mid range, 95 pounds running
+ *  from a spot he couldn't leave) */
+function outOfPattern(brain: BossBrain, view: BossView, d: number): BossMove | null {
+  const last = FAMILY[brain.lastMove ?? "spill"];
+  const leap = between(d, { min: BOSS.flushMin, max: BOSS.leap.max });
+  const pound = fits("slam", view, d);
+  if (leap && last !== "leap") return "leap";
+  if (pound && last !== "pound") return "slam";
+  return leap ? "leap" : pound ? "slam" : null;
 }
 
 // ---------------------------------------------------------------- the step
@@ -304,7 +332,8 @@ function chase(brain: BossBrain, view: BossView, d: number, dt: number, events: 
   if (!view.visible || !view.onScreen || brain.chaseT < BOSS.breath) return;
   const move = brain.forced ?? pickMove(brain, view, d);
   if (!move || (move === "spill" && !view.drum)) return;
-  if (brain.forced) brain.substitute = true; // a capture tool's order: the pattern stays where it was
+  // a capture tool's order, or a move from outside the pattern: the pattern stays where it was
+  if (brain.forced || !BOSS.plans[brain.phase].includes(move)) brain.substitute = true;
   brain.forced = null;
   beginMove(brain, move, view, events);
 }

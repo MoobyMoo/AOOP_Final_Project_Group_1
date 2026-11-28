@@ -17,26 +17,34 @@ import { setBossLift } from "./bosspose";
 
 export type LeapState = { fromX: number; fromZ: number; up: boolean };
 export const newLeap = (): LeapState => ({ fromX: 0, fromZ: 0, up: false });
-/** the landing is walked back toward the take-off in steps this long until it is open ground (u) */
-const BACK_STEP = 0.5;
 const tmp = new THREE.Vector3();
 
-/** he leaves the ground: the landing (brain.target) is pulled back along his line to open ground if it isn't */
+/** he leaves the ground. The landing (brain.target) is moved to the open ground nearest it if it isn't open (rings
+ *  out to LAND.reach u): pulled back along his line only, it could come all the way back to where he stood, and he
+ *  leapt on the spot 33 times at a player behind a crate stack */
 export function leapOff(l: LeapState, brain: BossBrain, e: Enemy) {
   l.fromX = e.p.x;
   l.fromZ = e.p.z;
   l.up = true;
   e.aloft = true;
-  const dx = brain.target.x - e.p.x;
-  const dz = brain.target.z - e.p.z;
-  const d = Math.hypot(dx, dz);
-  let back = 0;
-  while (back < d && !walkable(brain.target.x - (dx / d) * back, brain.target.z - (dz / d) * back)) back += BACK_STEP;
-  const k = d > 0 ? Math.min(1, back / d) : 0;
-  brain.target.x -= dx * k;
-  brain.target.z -= dz * k;
+  openGround(brain.target);
   sfx("throw", 0.9);
   for (let i = 0; i < 3; i++) dust(e.p, 4, Math.sin(e.face + i - 1) * 1.4, Math.cos(e.face + i - 1) * 1.4);
+}
+const LAND = { reach: 3, step: 0.5, dirs: 12 } as const;
+function openGround(at: { x: number; z: number }) {
+  if (walkable(at.x, at.z)) return;
+  for (let r = LAND.step; r <= LAND.reach; r += LAND.step) {
+    for (let i = 0; i < LAND.dirs; i++) {
+      const a = (i * Math.PI * 2) / LAND.dirs;
+      const x = at.x + Math.sin(a) * r;
+      const z = at.z + Math.cos(a) * r;
+      if (!walkable(x, z)) continue;
+      at.x = x;
+      at.z = z;
+      return;
+    }
+  }
 }
 /** in the air: his ground point slides to the landing and his body rides an arc over it */
 export function leapFly(l: LeapState, brain: BossBrain, e: Enemy) {

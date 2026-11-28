@@ -489,14 +489,62 @@ check(
   run(late, withDrum({ x: 0, z: 0 }), BOSS.drum.fetchMax + 0.1);
   check(st(late) !== "fetch", "a drum he can't reach in time: he drops the idea");
 }
-// ---- no dead zones: whatever range you hold inside his reach, the next move starts within a breath
-for (const range of [2, 4, 7, 10, 14]) {
-  const dz = createBossBrain({ x: 0, z: 0 });
-  dz.state = "chase";
-  dz.introduced = true;
+// ---- no dead zones: whatever range you hold inside his reach, in every phase, with a lane or without, the next
+// move starts within a breath, and goes on starting (phase 3 had nothing between 2.7 and 5 u: he stood 200 s)
+for (const phase of [1, 2, 3] as const)
+  for (const range of [2, 3.5, 4, 5.5, 7, 10, 14])
+    for (const lane of [true, false]) {
+      const dz = createBossBrain({ x: 0, z: 0 });
+      dz.state = "chase";
+      dz.introduced = true;
+      dz.phase = phase;
+      const v = view({
+        hp: phase === 3 ? 100 : phase === 2 ? 500 : BOSS.hp,
+        target: { x: 0, z: range },
+        laneClear: () => lane,
+      });
+      const started = run(dz, v, 20).filter((e) => e.type === "windup").length;
+      check(
+        started >= 6,
+        `phase ${phase} at ${range} u (lane ${lane}): he keeps attacking (${started} wind-ups in 20 s)`,
+      );
+    }
+// ---- held at 4 u in phase 3 (between his swing and his charge) he alternates a leap and a pound, never pound
+// after pound: 95 pounds in one fight from a spot he couldn't leave gave the player no gap to reload in
+{
+  const held = createBossBrain({ x: 0, z: 0 });
+  held.state = "chase";
+  held.introduced = true;
+  held.phase = 3;
+  const seq: string[] = [];
+  for (let tick = 0; tick < 3000; tick++) {
+    const was = held.busy;
+    stepBoss(held, view({ hp: 100, target: { x: 0, z: 4 } }), 0.01);
+    if (held.busy && !was && held.lastMove) seq.push(held.lastMove);
+  }
+  check(seq.length >= 6 && seq.includes("leap") && seq.includes("slam"), `he comes to you (${seq.join(" ")})`);
   check(
-    run(dz, view({ target: { x: 0, z: range } }), BOSS.breath + 0.1).some((e) => e.type === "windup"),
-    `at ${range} u a move starts within a breath`,
+    seq.every((m, i) => i === 0 || m !== seq[i - 1]),
+    "and never the same move twice running",
+  );
+}
+// ---- phase 3 at mid range with no lane for the charge: the pattern alone would be leap-pound after leap-pound.
+// A pound goes between them
+{
+  const mid = createBossBrain({ x: 0, z: 0 });
+  mid.state = "chase";
+  mid.introduced = true;
+  mid.phase = 3;
+  const seq: string[] = [];
+  for (let tick = 0; tick < 3000; tick++) {
+    const was = mid.busy;
+    stepBoss(mid, view({ hp: 100, target: { x: 0, z: 6.5 }, laneClear: () => false }), 0.01);
+    if (mid.busy && !was && mid.lastMove) seq.push(mid.lastMove);
+  }
+  check(seq.includes("leapPound") && seq.includes("slam"), `leaps and pounds (${seq.join(" ")})`);
+  check(
+    seq.every((m, i) => i === 0 || m !== seq[i - 1]),
+    "never the same one twice running",
   );
 }
 // ---- the pattern never serves the same move twice running, whatever range you hold

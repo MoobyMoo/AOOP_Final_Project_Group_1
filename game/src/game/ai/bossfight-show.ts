@@ -29,6 +29,9 @@ export const FEEL = {
   missTauntAfter: 6,
   barShowRange: 26,
   barAfterKo: 4,
+  /** his chase has made under pinMove u of headway for pinAfter s: he is pinned, and a drum he is against bursts */
+  pinAfter: 1.5,
+  pinMove: 0.6,
   /** gold sparks off his plates while he is open, one puff every this many s */
   openSparkEvery: 0.18,
   /** the roar's arms fly wide this long into the phase-3 beat (roar clip, t 0.68 of 2.2 s): the plates burst off */
@@ -64,6 +67,8 @@ export type Fight = {
   koAt: number;
   stars: THREE.Group | null;
   fume: number;
+  /** pinned: where he was when his walk last made headway, and for how long it has made none (s) */
+  pin: { x: number; z: number; t: number };
   /** the open sparks' timer, and which third of the stagger meter was last shown on his body */
   sparkT: number;
   reel: number;

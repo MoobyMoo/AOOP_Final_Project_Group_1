@@ -80,6 +80,7 @@ export function initBossFight(boss: Enemy, brain: BossBrain) {
     fume: 0,
     sparkT: 0,
     reel: 0,
+    pin: { x: boss.p.x, z: boss.p.z, t: 0 },
   });
 }
 /** fairness: Hired Guns on his contract fire in their slots only, and never while he telegraphs or charges */
@@ -121,7 +122,7 @@ export function bossFrame(hero: Player, e: Enemy, events: readonly BossEvent[], 
   platesAndTaunts(hero, f, e, dt);
   tells(f.tell, f.brain, f.yard, e, dt);
   const b = f.brain;
-  if (WALKING.includes(b.state)) arena.shoulderThrough(f.yard, e.p, e.rig.bounds.radius * 0.8);
+  if (WALKING.includes(b.state)) arena.shoulderThrough(f.yard, e.p, e.rig.bounds.radius * 0.8, pinned(f, e, dt));
   if (b.state === "active" && b.attack === "leap") leapFly(f.leap, b, e);
   else if (f.leap.up) leapEnds(f.leap, e); // cut short in the air (you went down mid-flight): he is on the ground
   if (b.state !== "active" || b.attack !== "charge") resetCharge(f.run);
@@ -153,6 +154,20 @@ function crew(hero: Player, f: Fight, e: Enemy, dt: number, nav: BossNav) {
   if (!bothDown || f.solo) return;
   f.solo = true;
   bark(f, e, "myself");
+}
+/** walking and making no headway for FEEL.pinAfter s (true on the frame that runs out; the count starts again) */
+function pinned(f: Fight, e: Enemy, dt: number): boolean {
+  const p = f.pin;
+  if (Math.hypot(e.p.x - p.x, e.p.z - p.z) > FEEL.pinMove) {
+    p.x = e.p.x;
+    p.z = e.p.z;
+    p.t = 0;
+    return false;
+  }
+  p.t += dt;
+  if (p.t < FEEL.pinAfter) return false;
+  p.t = 0;
+  return true;
 }
 /** the states he walks in (his own crates give way to him then) */
 const WALKING: readonly string[] = ["chase", "search", "fetch", "return"];

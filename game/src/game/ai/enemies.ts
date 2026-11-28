@@ -258,7 +258,9 @@ export function updateEnemies(dt: number) {
           sleeper(hero, e, dt, d);
           break;
       }
-    if (e.kind !== "sleeper" || e.state !== "charge") {
+    // (in the air, the foreman's leap, a body goes over what stands in its way: pushed out of props every frame he
+    // came down where he took off, and "leapt" on the spot 33 times at a player behind a crate stack)
+    if ((e.kind !== "sleeper" || e.state !== "charge") && !e.aloft) {
       moveStep(e, dt, true);
       collide(e.p, e.rig.bounds.radius * 0.8);
     }
