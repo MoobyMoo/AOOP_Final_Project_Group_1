@@ -43,7 +43,10 @@ function bossEscape(b: BotState, v: BotObservation, input: TestBotInput): boolea
   const danger = botBoss.threatsToDodge(b.threatSeen, v.bossThreats ?? [], b.now, b.lag, v.player);
   if (!danger.length) return false;
   const boss = v.enemies.find((enemy) => enemy.boss && !dead(enemy));
-  const way = botBoss.escapeHeading(v.player, danger, boss, (to) => segment(b, v, v.player, to));
+  // If every safer heading is blocked, take any walkable way out of the incoming hit.
+  const way =
+    botBoss.escapeHeading(v.player, danger, boss, (to) => segment(b, v, v.player, to)) ??
+    botBoss.escapeHeading(v.player, danger, boss, (to) => segment(b, v, v.player, to, false));
   if (!way) return false;
   input.move = [way.dx, way.dz];
   const hired = activeHired(b, v);

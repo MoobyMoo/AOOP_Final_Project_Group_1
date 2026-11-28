@@ -1091,6 +1091,27 @@ async function selfTest() {
       },
     ],
     [
+      "dodge a Foreman crate when the only clear heading enters a patrolling gun's avoidance radius",
+      () => {
+        const bot = createBot({ greed: 0.8, reactionLag: 0.25, seed: 3 });
+        const view = preparedView();
+        view.crates = [];
+        view.exits = [];
+        view.los = () => false;
+        view.walkable = (x, z) => x <= 0 && Math.abs(z) < 0.5;
+        view.player.shotNoise = 20;
+        view.enemies = [
+          foreman(view, 16.5, { hp: PHASE2_HP, state: "recover" }),
+          { id: 10, x: -24.65, z: 0, hp: 150, kind: "bandit", state: "patrol", armed: true, elite: true },
+        ];
+        view.bossThreats = [{ attack: "toss", at: { x: 0, z: 0 }, yaw: 0, target: { x: 0, z: 0 }, left: 0.35 }];
+        assert.deepEqual(bot.tick(view, 0.3).move, [0, 0], "wait for reaction lag");
+        const input = bot.tick(view, 0.3);
+        assert.ok(input.move[0] < -0.9 && input.roll, "roll through the open corridor before the crate lands");
+        assert.notEqual(input.fire, true);
+      },
+    ],
+    [
       "a prepared bot dodging a guarded foreman spends no rounds on him (G1.5 boss pass ammo leak)",
       () => {
         const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });

@@ -42,13 +42,13 @@ function pathSafety(b: BotState, v: BotObservation) {
 export function safe(b: BotState, v: BotObservation, point: Point) {
   return pathSafety(b, v)(point.x, point.z);
 }
-export function segment(b: BotState, v: BotObservation, from: Point, to: Point): boolean {
+export function segment(b: BotState, v: BotObservation, from: Point, to: Point, avoidHazards = true): boolean {
   if (v.portals?.some((portal) => distance(from, portal) < 0.1 && distance(to, portal.to) < 0.1)) return true;
   const steps = Math.max(1, Math.ceil(distance(from, to) / 0.4));
-  const allowed = pathSafety(b, v);
+  const allowed = avoidHazards && pathSafety(b, v);
   for (let index = 1; index <= steps; index++) {
     const point = { x: from.x + ((to.x - from.x) * index) / steps, z: from.z + ((to.z - from.z) * index) / steps };
-    if (!v.walkable(point.x, point.z) || !allowed(point.x, point.z)) return false;
+    if (!v.walkable(point.x, point.z) || (allowed && !allowed(point.x, point.z))) return false;
   }
   return true;
 }
