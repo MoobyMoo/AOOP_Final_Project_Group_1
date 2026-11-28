@@ -10,7 +10,7 @@ import { needsOf } from "../core/needs";
 import { questOf } from "../core/quests";
 import { GIVER } from "../story/guidance-data";
 
-export type JobNeed = { have: number; need: number; jobs: string[] };
+type JobNeed = { have: number; need: number; jobs: string[] };
 /** a job as the badge and the card name it: "Dial: Flare Parts" */
 export function jobLabel(id: string, title: string) {
   const giver = questOf(id)?.giver;
@@ -18,7 +18,7 @@ export function jobLabel(id: string, title: string) {
 }
 
 /** what accepted jobs want of this item, or null when none does. jobs: "Dial: Flare Parts" per job */
-export function jobNeed(inst: string, pack: readonly string[]): JobNeed | null {
+function jobNeed(inst: string, pack: readonly string[]): JobNeed | null {
   const n = needsOf(G.save, inst, pack);
   const quests = n.needs.filter((q) => q.source === "quest");
   if (!quests.length) return null;

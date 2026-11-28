@@ -18,7 +18,8 @@ export function iconHtml(item: string, size = 40) {
 /** a display-only item cell in the loot screen's v6 look (ui/loot6.css .c6, its quality fill from data-rar, as
  *  lead/rarity-fill draws it: no stripe): the
  *  vault's plates show items this way (the Fence's counter, the trophy wall), so there is one cell rule, not two.
- *  corner = a small line top right (a price), count = the stack's count pill, badge = the quest "!" (ui/questbadge.ts) */
+ *  corner = a small line top right (a price), count = the stack's count pill, badge = the quest "!"
+ *  (ui/questbadge.ts) */
 export function itemCellHtml(
   inst: string,
   o: { corner?: string; count?: number; cls?: string; title?: string; badge?: string } = {},

@@ -122,3 +122,22 @@ export const launchGame = (chromium) =>
     executablePath: "/usr/bin/chromium",
     args: ["--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist"],
   });
+/** one named check that fails by throwing (or by returning false or a string: runTask), logged on checks */
+export async function checkStep(checks, name, f) {
+  const r = await runTask(f);
+  checks.log(r.ok, name, r.note);
+}
+/** a suite's opening lines: the origin (BASE), the --shots folder, the browser, the checks, the page-error list and
+ *  a step(name, f) bound to the checks */
+export async function startSuite(chromium) {
+  const argv = process.argv;
+  const checks = createChecks();
+  return {
+    BASE: process.env.BASE ?? "http://bv.localhost",
+    SHOTS: argv.includes("--shots") ? argv[argv.indexOf("--shots") + 1] : null,
+    b: await launchGame(chromium),
+    checks,
+    errs: [],
+    step: (name, f) => checkStep(checks, name, f),
+  };
+}

@@ -6,22 +6,9 @@
 // --shots DIR.
 //   DIST=/tmp/bv-build BASE=http://bv.localhost node --import ./tools/routed.mjs tools/jobmarks.mjs [--shots DIR]
 import { chromium } from "playwright-core";
-import { createChecks, finishSuite, launchGame, quietRaid } from "./test-helpers.mjs";
+import { finishSuite, quietRaid, startSuite } from "./test-helpers.mjs";
 
-const BASE = process.env.BASE ?? "http://bv.localhost";
-const SHOTS = process.argv.includes("--shots") ? process.argv[process.argv.indexOf("--shots") + 1] : null;
-const b = await launchGame(chromium);
-const checks = createChecks();
-const errs = [];
-
-async function step(name, f) {
-  try {
-    await f();
-    checks.log(true, name);
-  } catch (e) {
-    checks.log(false, name, String(e.message ?? e));
-  }
-}
+const { BASE, SHOTS, b, checks, errs, step } = await startSuite(chromium);
 
 for (const [w, h] of [
   [1920, 1080],
@@ -92,7 +79,7 @@ for (const [w, h] of [
     const rim = mini.filter((k) => k.rim);
     if (rim.some((k) => !k.arrow)) throw new Error(`a rim "!" has no arrow ${JSON.stringify(mini)}`);
   });
-  if (SHOTS) await p.screenshot({ path: `${SHOTS}/jobmarks-hud-${h}p.png` });
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/jobmarks-hud-${h}p.${h > 720 ? "jpg" : "png"}` });
   await p.close();
 }
 await finishSuite(checks, b, errs);

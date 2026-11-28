@@ -1,8 +1,8 @@
 // The pause screen (UI v6, mockup scene "Pause: Controls"): Esc or the controller's Start opens it in a raid or the
 // vault when nothing else is open (ui/backout.ts: the topmost screen takes Esc first). The raid pauses while it's
 // open.
-// Left, the menu: Resume, Settings, Controls, and in a raid Leave the raid, which says in one line what leaving costs and
-// counts as a bonk-out after a second press (quitting must never be a free extract: the pouch and your own kit come
+// Left, the menu: Resume, Settings, Controls, and in a raid Leave the raid, which says in one line what leaving costs
+// and counts as a bonk-out after a second press (quitting must never be a free extract: the pouch and your own kit come
 // home, the rest stays; core/settlement.ts). The vault has no Quit: the game has no title screen yet (the demo
 // wrapper's needs are in research/ux/never-lost/NOTES.md). Right, Settings in tabs: Controls
 // (ui/controls-panel.ts), Graphics (ui/settings_gfx.ts), Audio (the four buses, core/audio.ts) and Interface.

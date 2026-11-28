@@ -6,25 +6,13 @@
 // 3.1). Every miss throws. A capture at 720p goes to --shots DIR.
 //   DIST=/tmp/bv-build BASE=http://bv.localhost node --import ./tools/routed.mjs tools/questbadge.mjs [--shots DIR]
 import { chromium } from "playwright-core";
-import { createChecks, finishSuite, launchGame, quietRaid } from "./test-helpers.mjs";
+import { finishSuite, quietRaid, startSuite } from "./test-helpers.mjs";
 
-const BASE = process.env.BASE ?? "http://bv.localhost";
-const SHOTS = process.argv.includes("--shots") ? process.argv[process.argv.indexOf("--shots") + 1] : null;
-const b = await launchGame(chromium);
-const checks = createChecks();
-const errs = [];
+const { BASE, SHOTS, b, checks, errs, step } = await startSuite(chromium);
 const p = await quietRaid(b, BASE, errs, { h: 720 });
 const G = (fn, arg) => p.evaluate(fn, arg);
 const JOB = "radio_flare";
 
-async function step(name, f) {
-  try {
-    await f();
-    checks.log(true, name);
-  } catch (e) {
-    checks.log(false, name, String(e.message ?? e));
-  }
-}
 /** the badge on the first pack cell holding this item type: its text and whether it is done */
 const badgeOf = (type) =>
   G((type) => {
