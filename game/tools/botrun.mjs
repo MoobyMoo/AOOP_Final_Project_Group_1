@@ -27,6 +27,17 @@ assert.ok(Number.isSafeInteger(campaignWallMs) && campaignWallMs > 0, "positive 
 /** the foreman at his phase-2 mark: the self-test fixtures that open phase 2 */
 const PHASE2_HP = BOSS.hp * BOSS.phaseAt[0];
 
+async function importSource(input) {
+  const { rolldown } = await import("rolldown");
+  const bundle = await rolldown({ input });
+  try {
+    const { output } = await bundle.generate({ format: "esm" });
+    return import(`data:text/javascript;base64,${Buffer.from(output[0].code).toString("base64")}`);
+  } finally {
+    await bundle.close();
+  }
+}
+
 function settlementLedger(record) {
   const identities = (inst) => {
     const [body, id] = inst.split("@"),
@@ -165,29 +176,10 @@ async function selfTest() {
   assert.throws(() => buildEntry('<script src="/assets/game-stale.js"></script>'));
   assert.throws(() => buildEntry('<script type="module" src="/assets/../game.js"></script>'));
   console.log("PASS identify the entry from HTML rather than stale asset files");
-  const { rolldown } = await import("rolldown");
-  const bundle = await rolldown({ input: "src/game/core/bot.ts" });
-  const { output } = await bundle.generate({ format: "esm" });
-  await bundle.close();
-  const botModule = await import(`data:text/javascript;base64,${Buffer.from(output[0].code).toString("base64")}`);
-  const { createBot } = botModule;
-  const navBundle = await rolldown({ input: "src/game/core/bot-nav.ts" });
-  const navOutput = await navBundle.generate({ format: "esm" });
-  await navBundle.close();
-  const { recoveryPosition } = await import(
-    `data:text/javascript;base64,${Buffer.from(navOutput.output[0].code).toString("base64")}`
-  );
-  const policyBundle = await rolldown({ input: "src/game/core/bot-policy.ts" });
-  const policyOutput = await policyBundle.generate({ format: "esm" });
-  await policyBundle.close();
-  const policy = `data:text/javascript;base64,${Buffer.from(policyOutput.output[0].code).toString("base64")}`;
-  const { preparedResupply, botResupply } = await import(policy);
-  const weaponBundle = await rolldown({ input: "src/game/combat/weapons.ts" });
-  const weaponOutput = await weaponBundle.generate({ format: "esm" });
-  await weaponBundle.close();
-  const { aimRang } = await import(
-    `data:text/javascript;base64,${Buffer.from(weaponOutput.output[0].code).toString("base64")}`
-  );
+  const { createBot } = await importSource("src/game/core/bot.ts");
+  const { recoveryPosition } = await importSource("src/game/core/bot-nav.ts");
+  const { preparedResupply, botResupply } = await importSource("src/game/core/bot-policy.ts");
+  const { aimRang } = await importSource("src/game/combat/weapons.ts");
   const observation = () => ({
     t: 0,
     scene: "raid",
@@ -1825,19 +1817,8 @@ async function runCampaign(browser, { raids, ts, greed, seed, lag = 0.25, bossRo
 }
 
 async function writeReport() {
-  const { rolldown } = await import("rolldown");
-  const timingBundle = await rolldown({ input: "src/game/loot/search.ts" });
-  const timingOutput = await timingBundle.generate({ format: "esm" });
-  await timingBundle.close();
-  const { estimateHumanRaid } = await import(
-    `data:text/javascript;base64,${Buffer.from(timingOutput.output[0].code).toString("base64")}`
-  );
-  const policyBundle = await rolldown({ input: "src/game/core/bot-policy.ts" });
-  const policyOutput = await policyBundle.generate({ format: "esm" });
-  await policyBundle.close();
-  const { BOT_POLICY: botPolicy } = await import(
-    `data:text/javascript;base64,${Buffer.from(policyOutput.output[0].code).toString("base64")}`
-  );
+  const { estimateHumanRaid } = await importSource("src/game/loot/search.ts");
+  const { BOT_POLICY: botPolicy } = await importSource("src/game/core/bot-policy.ts");
   const bossPolicy = botPolicy.boss;
   const files = matrix.map(campaignFile);
   const campaigns = await Promise.all(
