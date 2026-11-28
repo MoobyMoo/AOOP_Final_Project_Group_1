@@ -20,8 +20,9 @@ import { objects, pp, room, vel, camShot } from "./bunker-state";
  *  (dev/placement.ts) keeps every body in the vault clear by */
 export const VAULT_BODY_R = 0.35;
 /** talking to someone who stands free (Barney): centre to centre, the hero steps back to this when he is closer
- *  (Moo, 2026-11-28: the hero stood inside Barney through the dialogue) */
-export const TALK_GAP = 1.0;
+ *  (Moo, 2026-11-28: the hero stood inside Barney through the dialogue; at 1.0 the two still overlapped on screen from
+ *  the play camera) */
+export const TALK_GAP = 1.25;
 /** push the hero out of every free-standing NPC's circle (story/vault.ts npcBlockers); true if it moved him */
 function outOfNpcs(R: number) {
   let moved = false;
