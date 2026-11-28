@@ -94,6 +94,15 @@ export function kitMaterial(id: MatId, pop = false): THREE.Material {
   const grade = pop ? "pop" : "world";
   return (MATS[grade] ??= kitMaterials(grade))[id];
 }
+const MAT_IDS: MatId[] = ["matte", "foliage"];
+/** switch an object's kit materials to their pop copies (a loot container's moving parts: its lid and latch) */
+export function popMaterials(root: THREE.Object3D) {
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    const id = MAT_IDS.find((m) => mesh.material === kitMaterial(m));
+    if (mesh.isMesh && id) mesh.material = kitMaterial(id, true);
+  });
+}
 /** merge many pieces (already placed in world space) into one mesh per material */
 export function mergePieces(pieces: KitPiece[], shadows = true, pop = false): THREE.Group {
   const g = new THREE.Group(),

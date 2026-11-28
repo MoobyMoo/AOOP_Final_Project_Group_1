@@ -12,7 +12,7 @@ import { groundHeight } from "../world/terrain-height";
 import { block } from "../world/grid-block";
 import { crate as crateKit, container as containerKit, satchel as satchelKit } from "../world/kit_build";
 import * as K from "../world/kit_build";
-import { mergePieces } from "../world/kitutil";
+import { mergePieces, popMaterials } from "../world/kitutil";
 import { popIn } from "../../fx";
 import { takeModel, releaseModel, hullResolution } from "./ground";
 import { own, withCount } from "./instances";
@@ -74,6 +74,7 @@ export function setupCrates() {
   ) => {
     const obj = mergePieces(b.pieces, true, true);
     obj.add(b.parts.root);
+    popMaterials(obj);
     obj.userData.lid = b.parts.lid;
     const host = s.in ? PLACED.find((p) => p.id === s.in) : undefined;
     obj.position.set(s.x, groundHeight(s.x, s.z) + (s.y ?? 0), s.z);

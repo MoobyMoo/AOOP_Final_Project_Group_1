@@ -15,7 +15,6 @@ import {
   ToneMappingEffect,
   ToneMappingMode,
 } from "postprocessing";
-import { N8AOPostPass } from "n8ao";
 import { U } from "./shading";
 import { gpu, PERF_ON } from "../core/perf";
 import { preCull, postCull } from "./cull";
@@ -26,6 +25,7 @@ import { fitShadowBox } from "./shadowfit";
 import { DynRes, pixelRatioRange } from "./dynres";
 import { ActorWarmup } from "./warmactors";
 import { GAME_CAMERA } from "./camera-data";
+import { aoPass, type AoPass } from "./ao";
 
 const QS = new URLSearchParams(location.search);
 const DPR_OVERRIDE = QS.has("dpr") ? Number(QS.get("dpr")) : null;
@@ -49,20 +49,6 @@ function toneMap() {
   const m = QS.get("tm") ?? "neutral";
   if (m === "none") return [];
   return [new ToneMappingEffect({ mode: m === "agx" ? ToneMappingMode.AGX : ToneMappingMode.NEUTRAL })];
-}
-/** look v2 prototype (?ao=1): screen-space ambient occlusion between the scene and the effect pass. ?aoi= intensity,
- *  ?aor= radius (u), ?aof= falloff, ?aoh=0 full resolution, ?aoq= quality mode, ?aot=1 transparency-aware */
-function aoPass(scene: THREE.Scene, camera: THREE.Camera) {
-  const ao = new N8AOPostPass(scene, camera, innerWidth, innerHeight);
-  const c = ao.configuration;
-  c.aoRadius = Number(QS.get("aor") ?? 1.2);
-  c.distanceFalloff = Number(QS.get("aof") ?? 1);
-  c.intensity = Number(QS.get("aoi") ?? 2.5);
-  c.halfRes = QS.get("aoh") !== "0";
-  c.transparencyAware = QS.get("aot") === "1";
-  c.color = new THREE.Color("#" + (QS.get("aoc") ?? "000000"));
-  ao.setQualityMode(QS.get("aoq") ?? "Medium");
-  return ao;
 }
 /** the single post pass: bloom (graphics setting), the tone map, the vignette and SMAA (graphics setting) */
 function effectPass(camera: THREE.Camera, g: GfxSettings) {
@@ -160,7 +146,7 @@ export class Stage {
   /** dynamic resolution (render/dynres.ts). High starts at 1.5 of 2 on a HiDPI screen, as it always did */
   dyn = new DynRes(gfx.dprCap >= 2 && devicePixelRatio >= 2 && DPR_OVERRIDE === null ? 0.75 : 1);
   private shake = new THREE.Vector3();
-  private ao: N8AOPostPass | null = null;
+  private ao: AoPass | null = null;
   private fxPass: EffectPass;
   private fxKey = "";
   /** the fixed box (High), and the box this frame */

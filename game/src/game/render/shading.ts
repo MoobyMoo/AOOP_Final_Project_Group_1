@@ -38,18 +38,19 @@ const CLOUD_LO = Number(QS.get("cloudlo") ?? 0.46);
  *  sea), "pop" is what must read first (characters, fauna, loot, guns, loot containers). The ground has its own pair
  *  (world/terrain-shader.ts GROUND_LOOK). x = saturation, y = value, z = self-fill: a share of the albedo added as
  *  light, so a character's camera side (the sun sits behind the scene) holds its colour while the world's shade goes
- *  deep. ?wsat ?wval ?psat ?pval ?pfill override them. */
-const gradeOf = (k: string, sat: number, val: number, fill: number) =>
-  new THREE.Vector3(
+ *  deep; w = a scale on the rim light. ?wsat ?wval ?psat ?pval ?pfill ?prim override them. */
+const gradeOf = (k: string, sat: number, val: number, fill: number, rim: number) =>
+  new THREE.Vector4(
     Number(QS.get(k + "sat") ?? sat),
     Number(QS.get(k + "val") ?? val),
     Number(QS.get(k + "fill") ?? fill),
+    Number(QS.get(k + "rim") ?? rim),
   );
-export const GRADE = {
-  world: { value: gradeOf("w", 1, 1, 0) },
-  pop: { value: gradeOf("p", 1, 1, 0) },
+const GRADE = {
+  world: { value: gradeOf("w", 1, 1, 0, 1) },
+  pop: { value: gradeOf("p", 1, 1, 0, 1) },
 };
-export type GradeClass = keyof typeof GRADE | "none";
+type GradeClass = keyof typeof GRADE | "none";
 export const U = {
   uTime: { value: 0 },
   uCloud: { value: CLOUD },
@@ -107,7 +108,7 @@ export function patch<T extends THREE.Material>(mat: T, o: PatchOpts = {}): T {
     sh.fragmentShader = sh.fragmentShader
       .replace(
         "#include <common>",
-        `#include <common>\nvarying vec3 vWPos;\nuniform float uTime;\nuniform vec3 uRimDir;\nuniform vec3 uRimColor;\nuniform float uRim;\nuniform float uCookieOn;\nuniform float uCloud;\nuniform float uCloudLo;\nuniform vec3 uGrade;\n${NOISE}`,
+        `#include <common>\nvarying vec3 vWPos;\nuniform float uTime;\nuniform vec3 uRimDir;\nuniform vec3 uRimColor;\nuniform float uRim;\nuniform float uCookieOn;\nuniform float uCloud;\nuniform float uCloudLo;\nuniform vec4 uGrade;\n${NOISE}`,
       )
       .replace("#include <color_fragment>", grade === "none" ? "#include <color_fragment>" : GRADE_GLSL)
       .replace(
@@ -118,7 +119,7 @@ export function patch<T extends THREE.Material>(mat: T, o: PatchOpts = {}): T {
     outgoingLight = (reflectedLight.directDiffuse + reflectedLight.directSpecular) * ck + reflectedLight.indirectDiffuse + reflectedLight.indirectSpecular + totalEmissiveRadiance;
     vec3 vdir = normalize(vViewPosition);
     float rimF = pow(1.0 - clamp(dot(normal, vdir), 0.0, 1.0), 3.0) * clamp(dot(normal, uRimDir) * 0.8 + 0.2, 0.0, 1.0);
-    outgoingLight += uRimColor * rimF * uRim * ck;
+    outgoingLight += uRimColor * rimF * uRim * ck${grade === "none" ? "" : " * uGrade.w"};
     ${grade === "none" ? "" : "outgoingLight += diffuseColor.rgb * uGrade.z;"}
     ${
       o.water

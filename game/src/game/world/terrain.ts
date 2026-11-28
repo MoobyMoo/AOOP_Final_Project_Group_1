@@ -38,6 +38,18 @@ const G2 = {
   rockD: new THREE.Color("#7f7466"),
   deep: new THREE.Color("#5f8f86"),
 };
+/** The road slot (look v2): a road's dirt or sand is painted this much lighter and warmer than the same ground off the
+ *  road, so on the muted ground the path stays the lightest, warmest surface (opus/readable-raid builds on it: change
+ *  the road's read here, not in the zone colours). Per-channel multiplier; ?road=r,g,b overrides. */
+const ROAD_LOOK = {
+  tint: new THREE.Color(
+    ...((new URLSearchParams(location.search).get("road") ?? "1,1,1").split(",").map(Number) as [
+      number,
+      number,
+      number,
+    ]),
+  ),
+};
 // later = on top: first-listed zones win
 const PAINT = [...ZONES]
   .reverse()
@@ -132,6 +144,7 @@ function sampleGround(x: number, z: number, bare: THREE.Color, grass: THREE.Colo
     tmp.copy(GROUND_C[gr]);
     if (gr === "dirt") tmp.lerp(G2.dirtD, m);
     if (gr === "plank") tmp.multiplyScalar(0.8);
+    else tmp.multiply(ROAD_LOOK.tint);
     bare.lerp(tmp, kc);
     fine += (FINE[gr] - fine) * kc;
     ls += ((SANDY[gr] ?? 0) - ls) * kc;
@@ -267,7 +280,9 @@ function tile(x0: number, z0: number, mat: THREE.Material) {
   return m;
 }
 export function buildTerrain(scene: THREE.Scene) {
-  const mat = groundShader(patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), { rim: 0, grade: "none" }));
+  const mat = groundShader(
+    patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), { rim: 0, grade: "none" }),
+  );
   const tiles: THREE.Mesh[] = [];
   // the surface, run out two tiles west and one south of the old -128..128 x -144..144 block (the hills and the sea
   // floor past the playable edge)

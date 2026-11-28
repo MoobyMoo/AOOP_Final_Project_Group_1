@@ -11,6 +11,8 @@ const GQ = new URLSearchParams(location.search);
 // (bare ground) and 0.92 (turf); bare ground and turf a little deeper in value so the open areas sit back near master's
 // p50 (Palm Edge 115, the yard 136; master 104-107, 127-133) while sand holds the beach (sval lifts it against the
 // lower sun); and the turf leans a touch greener (less red and blue) so deeper grass stays a sunlit green, not olive.
+const tintOf = (key: string, fallback: string) =>
+  new THREE.Vector3(...((GQ.get(key) ?? fallback).split(",").map(Number) as [number, number, number]));
 export const GROUND_LOOK = {
   sat: { value: Number(GQ.get("gsat") ?? 0.9) },
   tsat: { value: Number(GQ.get("tsat") ?? 0.92) },
@@ -19,6 +21,9 @@ export const GROUND_LOOK = {
   val: { value: Number(GQ.get("gval") ?? 0.82) },
   sval: { value: Number(GQ.get("sval") ?? 1.08) },
   tval: { value: Number(GQ.get("tval") ?? 0.8) },
+  /** per-channel tints on bare ground (dirt, roads, stone) and on sand: ?gtint=r,g,b ?stint=r,g,b */
+  gtint: { value: tintOf("gtint", "1,1,1") },
+  stint: { value: tintOf("stint", "1,1,1") },
   /** a per-channel tint on the turf (and the tufts): ?ttint=r,g,b */
   ttint: {
     value: new THREE.Vector3(
@@ -78,7 +83,7 @@ const GROUND_GLSL = /* glsl */ `
     // with loot and actors), sand its own value. Luminance-kept desaturation, then a value scale
     // (the values are for the sunlit surface: the grotto's floor keeps its own, lit by its pools)
     float surf = 1.0 - step(120.0, vWPos.x);
-    bare = mix(vec3(dot(bare, vec3(0.2126, 0.7152, 0.0722))), bare, uGroundSat) * mix(1.0, mix(uGroundVal, uSandVal, vLayer.x), surf);
+    bare = mix(vec3(dot(bare, vec3(0.2126, 0.7152, 0.0722))), bare, uGroundSat) * mix(vec3(1.0), mix(uGroundVal * uGroundTint, uSandVal * uSandTint, vLayer.x), surf);
     turf = mix(vec3(dot(turf, vec3(0.2126, 0.7152, 0.0722))), turf, uTurfSat) * mix(vec3(1.0), uTurfVal * uTurfTint, surf);
     diffuseColor.rgb *= mix(bare, turf, gk); }
 `;
@@ -97,6 +102,8 @@ export function groundShader<T extends THREE.Material>(mat: T): T {
       uSandVal: GROUND_LOOK.sval,
       uTurfVal: GROUND_LOOK.tval,
       uTurfTint: GROUND_LOOK.ttint,
+      uGroundTint: GROUND_LOOK.gtint,
+      uSandTint: GROUND_LOOK.stint,
     });
     sh.vertexShader = sh.vertexShader
       .replace(
@@ -110,7 +117,7 @@ export function groundShader<T extends THREE.Material>(mat: T): T {
     sh.fragmentShader = sh.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nvarying vec3 vGrass;\nvarying vec3 vMask;\nvarying vec2 vLayer;\nuniform sampler2D uDetail;\nuniform vec4 uDetailMean;\nuniform float uGroundSat;\nuniform float uTurfSat;\nuniform float uSandSwirl;\nuniform float uGroundVal;\nuniform float uSandVal;\nuniform float uTurfVal;\nuniform vec3 uTurfTint;\nfloat gndMot = 0.0;",
+        "#include <common>\nvarying vec3 vGrass;\nvarying vec3 vMask;\nvarying vec2 vLayer;\nuniform sampler2D uDetail;\nuniform vec4 uDetailMean;\nuniform float uGroundSat;\nuniform float uTurfSat;\nuniform float uSandSwirl;\nuniform float uGroundVal;\nuniform float uSandVal;\nuniform float uTurfVal;\nuniform vec3 uTurfTint;\nuniform vec3 uGroundTint;\nuniform vec3 uSandTint;\nfloat gndMot = 0.0;",
       )
       .replace("#include <color_fragment>", GROUND_GLSL)
       // after the lighting (shading.ts leaves one opaque_fragment include behind its own block): the mottling swings
@@ -121,6 +128,6 @@ export function groundShader<T extends THREE.Material>(mat: T): T {
         "  { float gndLum = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)); float gndB = smoothstep(0.35, 1.3, gndLum); outgoingLight *= 1.0 + min(gndMot, 0.0) * mix(0.75, 2.9, gndB) + max(gndMot, 0.0) * mix(0.75, 0.15, gndB); }\n#include <opaque_fragment>",
       );
   };
-  mat.customProgramCacheKey = () => "ground6";
+  mat.customProgramCacheKey = () => "ground7";
   return mat;
 }
