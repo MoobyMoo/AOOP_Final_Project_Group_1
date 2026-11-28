@@ -7,7 +7,7 @@ import { CALIBERS } from "../combat/calibers";
 import { PLAYER, BRIEFCASE, HEALS } from "../combat/weapons";
 import { itemType } from "../loot/instances";
 import { consumeInstance } from "../core/raid-journal";
-import { completeUse, usefulConsumable } from "../core/consumables";
+import { completeUse, usefulConsumable, useResultText } from "../core/consumables";
 import { tickSurvival, survivalRecovery, survivalMovement, survivalWarning, survivalDamage } from "../core/survival";
 import { updateHandling, kickedNdc } from "../combat/handling";
 import { tuneObject } from "../core/tune";
@@ -267,12 +267,8 @@ export function updatePlayer(hero: Player, dt: number) {
         consumeInstance(result.used);
         sfx("heal");
         burst(hero.pp.clone().setY(1.5), 12, "#ff9ec4", 0.6);
-        floatText(
-          `+${result.healed} HP +${result.energy} energy +${result.water} water`,
-          hero.pp.clone().setY(2.6),
-          "#6ad16a",
-          24,
-        );
+        const said = useResultText(result);
+        if (said) floatText(said, hero.pp.clone().setY(2.6), "#6ad16a", 24);
       }
       hero.useItem = null;
       hud.use(null);
