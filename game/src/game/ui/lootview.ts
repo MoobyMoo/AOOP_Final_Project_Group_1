@@ -43,6 +43,7 @@ import { registerBack } from "./backout";
 import { focused, lv, pin, render, renderCard, step } from "./lootview-render";
 import { closeLayers, closeSplit, menuOpen, openMenu, openSplit, splitOpen, closeMenu } from "./loot-menu";
 import { isGridSrc } from "./loot-move";
+import { unbindQuick } from "./loot-actions";
 import { clickPlace, layerKey, layerPad, lootDebug, openMenuAt, runMenu, showTip, toggleLock } from "./loot-input";
 export { lootDebug };
 import { itemDef as defOf } from "../loot/items";
@@ -280,6 +281,8 @@ function wire(r: HTMLDivElement) {
     e.stopPropagation();
     const el = (e.target as HTMLElement).closest<HTMLElement>("[data-src]");
     const src = el ? parse(el.dataset.src) : null;
+    const hot = (e.target as HTMLElement).closest<HTMLElement>('[data-drop^="hot:"]')?.dataset.drop;
+    if (hot) return void unbindQuick(+hot.slice(4)); // a right-click takes a quick slot's binding off
     if (src && openMenu(src, e.clientX, e.clientY, runMenu)) L.sel = src;
     render();
   });

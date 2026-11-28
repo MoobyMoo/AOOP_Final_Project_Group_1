@@ -262,6 +262,9 @@ export function migrate(value: unknown, profile: ProfileId = LOCAL_PROFILE): Sav
       ...(Array.isArray(raw.settlements) ? { settlements: migrateSettlements(raw.settlements, profile) } : {}),
       ...(Array.isArray(raw.delivery) ? { delivery: loot(raw.delivery) } : {}),
       ...(Array.isArray(raw.pack) ? { pack: loot(raw.pack) } : {}),
+      ...(Array.isArray(raw.quick)
+        ? { quick: raw.quick.slice(0, 6).map((q: unknown) => (typeof q === "string" ? q : "")) }
+        : {}),
       ...(typeof object(raw.deployReceipt).id === "string" && integer(object(raw.deployReceipt).paid, -1) >= 0
         ? {
             deployReceipt: {

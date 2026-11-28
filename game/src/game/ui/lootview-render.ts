@@ -39,9 +39,6 @@ function sigs() {
   const me = localPlayer();
   const g = home() ? G.save.gear : me.gear,
     q = me.equipping;
-  const leftMark =
-    (L.sel && L.sel.z !== "them" ? key(L.sel) : "") + "/" + (L.moving && L.moving.z !== "them" ? key(L.moving) : "");
-  const themMark = (L.sel?.z === "them" ? key(L.sel) : "") + "/" + (L.moving?.z === "them" ? key(L.moving) : "");
   const left = [
     G.save.money,
     packCells(me).join(","),
@@ -52,7 +49,6 @@ function sigs() {
     me.slot,
     me.packSlots,
     carriedWeight(me).toFixed(1),
-    leftMark,
   ].join("|");
   const them = L.target
     ? entries()
@@ -61,8 +57,7 @@ function sigs() {
       "|" +
       themCells().join(",") +
       "|" +
-      (L.target.kind === "stash" ? stashCapacity(G.save) : "") +
-      themMark
+      (L.target.kind === "stash" ? stashCapacity(G.save) : "")
     : "";
   return { left, them };
 }
@@ -102,6 +97,7 @@ export function render() {
     lv.sigHot = hot;
     root.querySelector<HTMLElement>(".lv-hotwrap")!.innerHTML = home() ? "" : hotbarHtml();
   }
+  markPicked(root);
   renderCard();
   // a mouse pick waiting for its cell: the empty cells and quick slots light under the pointer (ui/loot6.css)
   root.classList.toggle("picking", !!L.sel && glyphs.device !== "pad" && L.sel.z !== "fixed");
@@ -116,6 +112,17 @@ export function render() {
       lv.focusThem = false;
       first.focus({ preventScroll: true });
     }
+  }
+}
+/** the picked (sel) and lifted (the pad's Move) cells, marked in place: a click never rebuilds the panels, so the
+ *  second click of a double-click lands on the same cell as the first */
+function markPicked(root: HTMLElement) {
+  const sel = L.sel ? key(L.sel) : "",
+    lift = L.moving ? key(L.moving) : "";
+  for (const el of root.querySelectorAll<HTMLElement>(".lv-me [data-src], .lv-them [data-src], .lv-card [data-src]")) {
+    const k = el.dataset.src!;
+    el.classList.toggle("sel", k === sel || k === lift);
+    el.classList.toggle("lift", k === lift);
   }
 }
 export function renderCard() {

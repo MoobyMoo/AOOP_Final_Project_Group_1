@@ -42,7 +42,7 @@ import {
   type Src,
 } from "./loot-state";
 import { localPlayer } from "../core/players";
-import { setQuick } from "./hudbar";
+import { clearQuick, setQuick } from "./quickslots";
 import { hud } from "./hudport";
 import { changed, fitFrom, fitTarget, gunFrom, isGun, packFull, putBack, removeEntry, replaceEntry } from "./loot-fit";
 import { gunOut, takeOff, unfitTo, wearFromLocker, wearFromPack } from "./loot-wear";
@@ -387,11 +387,19 @@ export function canDrop(src: Src, k: string): boolean {
   if (toPack(dst)) return src.z === "them" || src.z === "pack" || (src.z === "slot" && !home());
   return false;
 }
+/** take quick slot k's binding off */
+export function unbindQuick(k: number) {
+  clearQuick(k);
+  hud.pack();
+  sfx("ui", 0.5);
+  L.render();
+}
 /** put the heal at src on quick slot k (0-5 = slots 3-8) */
 export function bindQuick(src: Src, k: number) {
   if (!bindable(src)) return void say("Only heals go on a quick slot", true);
-  const id = itemType(itemAt(src)!);
-  setQuick(k, id);
+  const inst = itemAt(src)!,
+    id = itemType(inst);
+  setQuick(k, inst);
   hud.pack(); // the HUD's quick bar redraws on a pack change only
   sfx("pick", 0.6);
   say(`${itemDef(id).name} on ${k + 3}`);

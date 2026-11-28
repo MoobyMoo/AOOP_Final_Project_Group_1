@@ -227,7 +227,7 @@ export function hotbarHtml() {
       : "";
     const r = item ? itemDef(item).rarity : null;
     const rar = r ? ` style="--rar:var(--rar-${r})" data-rar="${r}"` : "";
-    const tag = item ? esc(itemDef(item).name) : `Quick slot ${k + 3}`;
+    const tag = item ? `${esc(itemDef(item).name)}, right-click to clear` : `Quick slot ${k + 3}`;
     return (
       `<div class="hb"><div class="c6 hot${item && !n ? " none" : ""}${takes ? " drop-ok" : ""}"${rar}` +
       ` data-drop="hot:${k}" tabindex="-1" aria-label="${tag}">${body}</div>${cap(id)}</div>`

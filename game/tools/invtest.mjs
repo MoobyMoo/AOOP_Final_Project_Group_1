@@ -248,6 +248,46 @@ await task("quick (7): hover + F takes like a double-click", async () => {
   return true;
 });
 
+await task("bind (8): the chosen stack first, then its kind; clear; saved", async () => {
+  await seedPack(["bandage", "bandage~3"]);
+  await G(() => {
+    window.__G.hp = 10;
+  });
+  await p.keyboard.press("Tab");
+  await p.waitForSelector(".lv");
+  await drag(cell("pack", 1), '.lv [data-drop="hot:1"]');
+  await p.keyboard.press("Tab");
+  await until(() => !window.__ui.lootDebug().open);
+  await p.keyboard.press("4");
+  if (!(await until(() => window.__ui.lootDebug().packCells[1] === "bandage~2", null, 6000)))
+    return `slot 4 did not use the bound stack: ${JSON.stringify((await dbg()).packCells)}`;
+  if ((await dbg()).packCells[0] !== "bandage~1") return "the other stack was touched";
+  const saved = await G(() => window.__G.save.quick?.[1] ?? "");
+  if (!saved.startsWith("bandage|")) return `binding not saved: "${saved}"`;
+  // the bound stack used up: the other stack of its kind takes over
+  for (const left of ["bandage~1", null]) {
+    await p.keyboard.press("4");
+    const used = await until((want) => window.__ui.lootDebug().packCells[1] === want, left, 6000);
+    if (!used) return `the bound stack was not used up: ${JSON.stringify((await dbg()).packCells)}`;
+    await until(() => !window.__G.useItem, null, 3000);
+    await G(() => {
+      window.__G.hp = 10;
+    });
+  }
+  await p.waitForTimeout(100);
+  await p.keyboard.press("4");
+  if (!(await until(() => window.__ui.lootDebug().packCells[0] === null, null, 6000))) return "no fallback to its kind";
+  // empty: the slot shows nothing, no 0
+  if (await p.locator(".h3-quick .h3-q").nth(1).locator(".n").count()) return "an empty slot still shows a count";
+  // right-click clears it
+  await seedPack(["bandage"]);
+  await p.keyboard.press("Tab");
+  await p.waitForSelector(".lv");
+  await click('.lv [data-drop="hot:1"]', { button: "right" });
+  if (await G(() => window.__G.save.quick?.[1])) return "right-click did not clear the slot";
+  return true;
+});
+
 await task("lock (12): Sort keeps a locked cell; pickups don't reshuffle", async () => {
   await seedPack(["coconut", "brass_compass", "golden_banana"]);
   await p.keyboard.press("Tab");

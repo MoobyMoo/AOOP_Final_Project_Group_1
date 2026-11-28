@@ -360,6 +360,8 @@ export type SaveV1 = {
   look: MonkeyLook;
   lookDone: boolean;
   gear: Gear;
+  /** quick slots 3-8 (ui/quickslots.ts): "type|unit" for the bound stack, "" for an empty slot. Absent = none yet */
+  quick?: string[];
   /** the home pack (Moo, 2026-11-28: the backpack works in the vault too): what you packed at home for the next raid.
    *  It goes out with you (core/raid.ts) and is empty while a raid owns the loadout; extraction still stashes the
    *  haul. Absent on older saves (= empty) */

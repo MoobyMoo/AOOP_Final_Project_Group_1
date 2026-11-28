@@ -6,7 +6,6 @@ import { G } from "../core/state";
 import { itemDef } from "../loot/items";
 import { countItems } from "../loot/stacks";
 import { itemType } from "../loot/instances";
-import { HEALS } from "../combat/weapons";
 import { gunOf } from "../combat/guns";
 import { CALIBERS } from "../combat/calibers";
 import { carriedWeight } from "../actors/carry";
@@ -16,6 +15,8 @@ import { shortName } from "../loot/shortnames";
 import { cap } from "./glyphs";
 import { QUICK_ACTIONS } from "../core/bindings-data";
 import { localPlayer } from "../core/players";
+import { autoBind, loadQuick, quickItem } from "./quickslots";
+export { quickItem };
 
 const HEART =
   `<svg class="heart" viewBox="0 0 24 24" aria-hidden="true">` +
@@ -41,9 +42,6 @@ export type BarEls = {
   ammo: HTMLElement;
 };
 const shown = { hp: "", load: "", g0: "-", g1: "-", slot: -1, quick: "", ammo: "", left: "", reload: "" };
-/** quick slots 3-8: each heal type you pick up takes the first free slot and keeps it for the raid (Duckov binds items
- *  to quick slots; ours bind themselves so a first-time player never has to) */
-let quick: (string | null)[] = [null, null, null, null, null, null];
 
 const hpText = (v: number, max: number) => `<b class="seg7 num">${v}</b><i>/</i><b class="seg7 num">${max}</b>`;
 /** ".45 Rounds" -> ".45 rounds", the mockup's tag case */
@@ -54,7 +52,7 @@ export function buildBar(add: (cls: string, html: string) => HTMLElement): BarEl
   shown.hp = shown.load = shown.quick = shown.ammo = shown.left = shown.reload = "";
   shown.g0 = shown.g1 = "-";
   shown.slot = -1;
-  quick = [null, null, null, null, null, null];
+  loadQuick();
   const hp = add(
     "h3-hp",
     `${HEART}<div class="hpb"><i class="lag"></i><span class="t"></span>` +
@@ -167,31 +165,6 @@ export function drawAmmo(el: BarEls) {
   el.ammo.querySelector(".r")!.textContent = String(me.ammo).padStart(2, "0");
 }
 
-function bindQuick() {
-  const me = localPlayer();
-  for (let k = 0; k < quick.length; k++) quickItem(k);
-  for (const id of Object.keys(HEALS)) {
-    if (quick.includes(id) || !me.pack.some((inst) => itemType(inst) === id)) continue;
-    const k = quick.indexOf(null);
-    if (k >= 0) quick[k] = id;
-  }
-}
-/** the heal type in a quick slot (0-5 = slots 3-8). A used-up stack leaves its slot instead of staying as a greyed 0
- *  (Moo, 2026-11-28); the next one picked up is bound again by bindQuick */
-export function quickItem(k: number): string | null {
-  const id = quick[k] ?? null;
-  if (id && !localPlayer().pack.some((inst) => itemType(inst) === id)) quick[k] = null;
-  return quick[k] ?? null;
-}
-/** UI v6 phase 3: bind a heal type to quick slot k (0-5) by hand (the Tab and loot screens: drag it onto the slot,
- *  the pad's Move onto it, or a quick-slot key over it). If it sat in another slot, the two swap. Duckov binds by hand
- *  too; ours still fills free slots by itself, so a first-time player never has to */
-export function setQuick(k: number, id: string) {
-  const was = quick.indexOf(id);
-  if (was >= 0) quick[was] = quick[k];
-  quick[k] = id;
-}
-
 /** the reload's progress on the ammo tag (0..1), written only when the shown hundredth changes */
 export function drawReload(el: BarEls, k: number) {
   const v = k.toFixed(2);
@@ -203,7 +176,8 @@ export function drawReload(el: BarEls, k: number) {
 /** quick slots 3-8: icon, count, name band; the key stays under each */
 export function drawQuick(el: BarEls) {
   const me = localPlayer();
-  bindQuick();
+  autoBind();
+  const quick = QUICK_ACTIONS.map((_, k) => quickItem(k));
   const using = me.useItem ? itemType(me.useItem.id) : "";
   const key = quick.map((id) => (id ? `${id}:${countItems(me.pack, id)}` : "")).join(",") + "|" + using;
   if (key === shown.quick) return;
