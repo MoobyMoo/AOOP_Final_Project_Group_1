@@ -50,6 +50,21 @@ const GRADE = {
   world: { value: gradeOf("w", 1, 1, 0, 1) },
   pop: { value: gradeOf("p", 1, 1, 0, 1) },
 };
+const colorOf = (key: string, fallback: string) => new THREE.Color("#" + (QS.get(key) ?? fallback));
+/** Look v2 grass (Moo, 2026-11-28: "how duckov does grass ... still seems a lot better"; POLISH_FINDINGS 8: Duckov's
+ *  TerrainGrass shader has a root colour and two upper colours, a wind highlight and character influence). Each blade
+ *  grades from `root` at the ground to `tip`; `tipB` replaces the tip colour in drifting patches; `gust` is how much a
+ *  passing gust lightens the tips; `wind` scales the sway; up to four enemies push the blades as the hero does
+ *  (core/raid-render.ts fills `pushers`). Neutral by default: ?groot ?gtip ?gtipb (hex) ?ggust ?gwind ?gpush=1. */
+export const GRASS_LOOK = {
+  root: { value: colorOf("groot", "ffffff") },
+  tip: { value: colorOf("gtip", "ffffff") },
+  tipB: { value: colorOf("gtipb", QS.get("gtip") ?? "ffffff") },
+  gust: { value: Number(QS.get("ggust") ?? 0) },
+  wind: { value: Number(QS.get("gwind") ?? 1) },
+  pushers: { value: [0, 1, 2, 3].map(() => new THREE.Vector3(1e6, 0, 1e6)) },
+  pushOn: QS.get("gpush") === "1",
+};
 type GradeClass = keyof typeof GRADE | "none";
 export const U = {
   uTime: { value: 0 },
@@ -70,6 +85,14 @@ float lt_fbm(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { v +
 const GRADE_GLSL = /* glsl */ `#include <color_fragment>
   { float gradeL = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
     diffuseColor.rgb = max(mix(vec3(gradeL), diffuseColor.rgb, uGrade.x), 0.0) * uGrade.y; }`;
+/** grass blades (GRASS_LOOK): root to tip, the second tip colour in 9 m patches, a gust band that lightens the tips */
+const GRASS_GLSL = /* glsl */ `#include <color_fragment>
+  { vec3 gTip = mix(uGrassTip, uGrassTipB, smoothstep(0.4, 0.6, lt_noise(vWPos.xz * 0.11 + 7.0)));
+    diffuseColor.rgb *= mix(uGrassRoot, gTip, smoothstep(0.0, 0.85, vGrassH));
+    float gGust = smoothstep(0.5, 0.85, lt_noise(vWPos.xz * 0.06 + vec2(uTime * 0.42, uTime * 0.23)));
+    diffuseColor.rgb *= 1.0 + uGrassGust * gGust * vGrassH; }`;
+const GRASS_PARS =
+  "varying float vGrassH;\nuniform vec3 uGrassRoot;\nuniform vec3 uGrassTip;\nuniform vec3 uGrassTipB;\nuniform float uGrassGust;\n";
 type PatchOpts = { rim?: number; cookie?: boolean; grass?: boolean; water?: boolean; grade?: GradeClass };
 /** add rim light, canopy cookie, and optional grass wind / water sparkle to a standard material */
 export function patch<T extends THREE.Material>(mat: T, o: PatchOpts = {}): T {
@@ -94,23 +117,41 @@ export function patch<T extends THREE.Material>(mat: T, o: PatchOpts = {}): T {
     vWPos = (modelMatrix * wp).xyz; }`,
       );
     if (o.grass) {
+      Object.assign(sh.uniforms, {
+        uGrassRoot: GRASS_LOOK.root,
+        uGrassTip: GRASS_LOOK.tip,
+        uGrassTipB: GRASS_LOOK.tipB,
+        uGrassGust: GRASS_LOOK.gust,
+        uGrassWind: GRASS_LOOK.wind,
+        uPushers: GRASS_LOOK.pushers,
+      });
+      sh.vertexShader = sh.vertexShader.replace(
+        "#include <common>",
+        "#include <common>\nvarying float vGrassH;\nuniform float uGrassWind;\nuniform vec3 uPushers[4];",
+      );
       sh.vertexShader = sh.vertexShader.replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
   { vec3 ip = vec3(instanceMatrix[3][0], 0.0, instanceMatrix[3][2]);
     float h = clamp(position.y / 0.9, 0.0, 1.0); h *= h;
-    float w = sin(uTime * 1.7 + ip.x * 0.31 + ip.z * 0.23) * 0.13 + sin(uTime * 3.3 + ip.x * 1.7) * 0.04;
+    vGrassH = clamp(position.y / 0.55, 0.0, 1.0);
+    float w = (sin(uTime * 1.7 + ip.x * 0.31 + ip.z * 0.23) * 0.13 + sin(uTime * 3.3 + ip.x * 1.7) * 0.04) * uGrassWind;
     vec2 away = ip.xz - uPlayer.xz; float d = length(away);
     vec2 push = d > 0.001 ? normalize(away) * smoothstep(1.5, 0.2, d) * 0.55 : vec2(0.0);
+    for (int i = 0; i < 4; i++) {
+      vec2 off = ip.xz - uPushers[i].xz; float od = length(off);
+      if (od > 0.001 && od < 1.5) push += normalize(off) * smoothstep(1.5, 0.2, od) * 0.55;
+    }
     transformed.x += (w * 0.8 + push.x) * h; transformed.z += (w * 0.5 + push.y) * h; transformed.y -= length(push) * h * 0.35; }`,
       );
     }
     sh.fragmentShader = sh.fragmentShader
       .replace(
         "#include <common>",
-        `#include <common>\nvarying vec3 vWPos;\nuniform float uTime;\nuniform vec3 uRimDir;\nuniform vec3 uRimColor;\nuniform float uRim;\nuniform float uCookieOn;\nuniform float uCloud;\nuniform float uCloudLo;\nuniform vec4 uGrade;\n${NOISE}`,
+        `#include <common>\nvarying vec3 vWPos;\nuniform float uTime;\nuniform vec3 uRimDir;\nuniform vec3 uRimColor;\nuniform float uRim;\nuniform float uCookieOn;\nuniform float uCloud;\nuniform float uCloudLo;\nuniform vec4 uGrade;\n${o.grass ? GRASS_PARS : ""}${NOISE}`,
       )
       .replace("#include <color_fragment>", grade === "none" ? "#include <color_fragment>" : GRADE_GLSL)
+      .replace("#include <color_fragment>", o.grass ? GRASS_GLSL : "#include <color_fragment>")
       .replace(
         "#include <opaque_fragment>",
         `

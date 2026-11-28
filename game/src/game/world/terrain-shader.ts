@@ -24,6 +24,10 @@ export const GROUND_LOOK = {
   /** per-channel tints on bare ground (dirt, roads, stone) and on sand: ?gtint=r,g,b ?stint=r,g,b */
   gtint: { value: tintOf("gtint", "1,1,1") },
   stint: { value: tintOf("stint", "1,1,1") },
+  /** surface relief from the detail layers (look v2; POLISH_FINDINGS 7: each Duckov terrain layer binds a normal map):
+   *  the slope of the detail height tilts the normal, so ripples, grit and cobble joints catch the sun. 0 = off:
+   *  ?gbump= */
+  bump: { value: Number(GQ.get("gbump") ?? 0) },
   /** a per-channel tint on the turf (and the tufts): ?ttint=r,g,b */
   ttint: {
     value: new THREE.Vector3(
@@ -77,6 +81,15 @@ const GROUND_GLSL = /* glsl */ `
     float macro = smoothstep(0.25, 0.75, lt_noise(wp * 0.031 + 71.0) * 0.65 + lt_noise(wp * 0.067 + 13.0) * 0.35);
     float det = (dt.r * 0.85 + dt2.r * 0.35) * vLayer.x * uSandSwirl * mix(0.35, 1.25, macro) + (dt.g + dt2.g * 0.4) * wd + (dt.a + dt2.a * 0.3) * vLayer.y;
     bare *= 1.0 + det * 1.1 * (0.35 + 0.65 * vMask.z);
+    if (uGroundBump > 0.0) {
+      // the same layer mix one texel (0.8 cm) along x and z: the detail height's slope, bare ground and turf alike
+      vec4 lw = vec4(vLayer.x * uSandSwirl * (1.0 - gk), wd * (1.0 - gk), gk, vLayer.y * (1.0 - gk));
+      vec2 uv = wp * 0.25;
+      float h0 = dot(dt + uDetailMean, lw);
+      float hx = dot(texture2D(uDetail, uv + vec2(1.0 / 512.0, 0.0)), lw);
+      float hz = dot(texture2D(uDetail, uv + vec2(0.0, 1.0 / 512.0)), lw);
+      gndSlope = vec2(hx - h0, hz - h0) * uGroundBump;
+    }
     bare *= 1.0 + (macro - 0.5) * 0.06 * vLayer.x;
     vec3 turf = vGrass * (0.95 + 0.1 * smoothstep(0.35, 0.65, lt_noise(wp * 0.31 + 11.0))) * (1.0 + (dt.b * 0.85 + dt2.b * 0.3));
     // ground only: bare ground and turf each take their own saturation and value (G1.5 council: the ground competed
@@ -102,6 +115,7 @@ export function groundShader<T extends THREE.Material>(mat: T): T {
       uSandVal: GROUND_LOOK.sval,
       uTurfVal: GROUND_LOOK.tval,
       uTurfTint: GROUND_LOOK.ttint,
+      uGroundBump: GROUND_LOOK.bump,
       uGroundTint: GROUND_LOOK.gtint,
       uSandTint: GROUND_LOOK.stint,
     });
@@ -117,9 +131,13 @@ export function groundShader<T extends THREE.Material>(mat: T): T {
     sh.fragmentShader = sh.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nvarying vec3 vGrass;\nvarying vec3 vMask;\nvarying vec2 vLayer;\nuniform sampler2D uDetail;\nuniform vec4 uDetailMean;\nuniform float uGroundSat;\nuniform float uTurfSat;\nuniform float uSandSwirl;\nuniform float uGroundVal;\nuniform float uSandVal;\nuniform float uTurfVal;\nuniform vec3 uTurfTint;\nuniform vec3 uGroundTint;\nuniform vec3 uSandTint;\nfloat gndMot = 0.0;",
+        "#include <common>\nvarying vec3 vGrass;\nvarying vec3 vMask;\nvarying vec2 vLayer;\nuniform sampler2D uDetail;\nuniform vec4 uDetailMean;\nuniform float uGroundSat;\nuniform float uTurfSat;\nuniform float uSandSwirl;\nuniform float uGroundVal;\nuniform float uSandVal;\nuniform float uTurfVal;\nuniform vec3 uTurfTint;\nuniform vec3 uGroundTint;\nuniform vec3 uSandTint;\nfloat gndMot = 0.0;\nuniform float uGroundBump;\nvec2 gndSlope = vec2(0.0);",
       )
       .replace("#include <color_fragment>", GROUND_GLSL)
+      .replace(
+        "#include <normal_fragment_maps>",
+        "#include <normal_fragment_maps>\n  normal = normalize(normal - (viewMatrix * vec4(gndSlope.x, 0.0, gndSlope.y, 0.0)).xyz);",
+      )
       // after the lighting (shading.ts leaves one opaque_fragment include behind its own block): the mottling swings
       // wider the brighter the pixel, so it lands near 8 percent of displayed value in sun and in shade alike. In sun
       // only the dark half grows: the light half would push lit dirt back into clipping
@@ -128,6 +146,6 @@ export function groundShader<T extends THREE.Material>(mat: T): T {
         "  { float gndLum = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)); float gndB = smoothstep(0.35, 1.3, gndLum); outgoingLight *= 1.0 + min(gndMot, 0.0) * mix(0.75, 2.9, gndB) + max(gndMot, 0.0) * mix(0.75, 0.15, gndB); }\n#include <opaque_fragment>",
       );
   };
-  mat.customProgramCacheKey = () => "ground7";
+  mat.customProgramCacheKey = () => "ground8";
   return mat;
 }

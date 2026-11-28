@@ -16,7 +16,7 @@ import { updateRangFx } from "../combat/rangfx";
 import { updateDashFx } from "../actors/dash";
 import { hud } from "../ui/hud";
 import { updateFx } from "../../fx";
-import { U } from "../render/shading";
+import { GRASS_LOOK, U } from "../render/shading";
 import { updateCutout, updateFoci } from "../render/cutout";
 import { updateCapsules } from "../render/capsules";
 import { GAME_CAMERA } from "../render/camera-data";
@@ -107,7 +107,22 @@ export function renderRaid(dt: number) {
   updateLightPool(dt, me.pp);
   U.uTime.value = G.time;
   U.uPlayer.value.copy(me.pp);
+  if (GRASS_LOOK.pushOn) grassPushers(me);
   placeCamera(me, raidHooks.net?.viewTarget() ?? me, dt);
+}
+/** look v2: the grass bends away from the enemies too (Duckov's grass takes a character influence). The four standing
+ *  enemies nearest the camera's player within GRASS_PUSH_RANGE go to the grass shader; unused slots park far away */
+const GRASS_PUSH_RANGE = 26;
+function grassPushers(me: Player) {
+  const slots = GRASS_LOOK.pushers.value;
+  let used = 0;
+  for (const e of G.enemies) {
+    if (used >= slots.length) break;
+    if (e.down || Math.abs(e.p.x - me.pp.x) > GRASS_PUSH_RANGE || Math.abs(e.p.z - me.pp.z) > GRASS_PUSH_RANGE)
+      continue;
+    slots[used++].copy(e.p);
+  }
+  for (; used < slots.length; used++) slots[used].set(1e6, 0, 1e6);
 }
 /** one player's rig, gun and gun effects for this frame */
 function poseHero(me: Player, dt: number) {
