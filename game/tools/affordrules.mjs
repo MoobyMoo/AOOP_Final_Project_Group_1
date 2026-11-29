@@ -1,6 +1,7 @@
 // The affordance standard as rules a machine can check (research/ux/AFFORDANCE_AUDIT.md section 5).
-// tools/affordance.mjs gathers the facts (every control's cursor, size and state changes, per screen) and, with --assert, hands them to
-// judge() here and fails on any finding. A rule's exceptions are listed beside it with the reason.
+// tools/affordance.mjs gathers the facts (every control's cursor, size and state changes, per screen) and, with
+// --assert, hands them to judge() here and fails on any finding. A rule's exceptions are listed beside it with the
+// reason.
 //   1 a live button has a hand cursor, a hover change and a pressed change
 //   2 a text button is at least 32 px on its short side at 1080p
 //   3 a hint is not drawn as a button: a keycap outside a button does not sit in a capsule of its own
