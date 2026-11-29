@@ -10,7 +10,7 @@
 //   unlock   E at the pod: the plantation card is open now; pick it, Launch: the fare is paid once, you land inland
 // node tools/questtest.mjs [--shots DIR] [--headed]   BASE=http://127.0.0.1:5358 (never 5318 or 5340). Exit 1 on failure.
 import { chromium } from "playwright-core";
-import { enterFreshVault, escUntilGone } from "./test-helpers.mjs";
+import { enterFreshVault, escUntilGone, readOn, talkClick } from "./test-helpers.mjs";
 const BASE = process.env.BASE ?? "http://127.0.0.1:5358";
 if (["5318", "5340"].includes(new URL(BASE).port)) throw new Error("that port belongs to another server");
 const SHOTS = process.argv.includes("--shots") ? process.argv[process.argv.indexOf("--shots") + 1] : null;
@@ -75,12 +75,13 @@ log(
 );
 await p.keyboard.press("e");
 await p.waitForSelector(".panel.npc");
+await readOn(p); // his lines first: the offer is not on screen until they are read (the one-box dialogue)
 log(
   /Scout the Plantation Road/.test(await p.locator(".panel.npc").innerText()),
   'Sal offers "Scout the Plantation Road"',
 );
 await shot("q01-sal-offer");
-await p.click('button[data-a="q:accept:sal_roadmap"]');
+await talkClick(p, 'button[data-a="q:accept:sal_roadmap"]');
 await p.waitForTimeout(300);
 {
   const q = await quests();
@@ -219,7 +220,7 @@ log((await p.locator('button[data-a="q:turnin:sal_roadmap"]').count()) === 1, "S
 await shot("q07-sal-ready");
 {
   const before = await quests();
-  await p.click('button[data-a="q:turnin:sal_roadmap"]');
+  await talkClick(p, 'button[data-a="q:turnin:sal_roadmap"]');
   await p.waitForTimeout(400);
   const after = await quests();
   log(

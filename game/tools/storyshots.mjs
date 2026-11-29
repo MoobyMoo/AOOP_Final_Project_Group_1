@@ -9,7 +9,7 @@
 // node tools/storyshots.mjs --shots DIR [--headed]   BASE=http://127.0.0.1:5358 (never 5318 or 5340). Exit 1 on failure.
 import { chromium } from "playwright-core";
 import { dialogueText } from "./dialogue-test.mjs";
-import { escUntilGone } from "./test-helpers.mjs";
+import { escUntilGone, readOn, talkClick } from "./test-helpers.mjs";
 const closeTalk = () => escUntilGone(p);
 const BASE = process.env.BASE ?? "http://127.0.0.1:5359";
 if (["5318", "5340"].includes(new URL(BASE).port)) throw new Error("that port belongs to another server");
@@ -139,6 +139,7 @@ log(await until(() => !!document.querySelector(".npc3-bark"), null, 2000), "the 
 await shot("s05-bark", 100);
 await p.keyboard.press("e");
 await p.waitForSelector(".panel.npc");
+await readOn(p); // his lines first: the offer is not on screen until they are read (the one-box dialogue)
 {
   const t = await p.locator(".panel.npc").innerText();
   log(
@@ -148,7 +149,7 @@ await p.waitForSelector(".panel.npc");
   );
 }
 await shot("s06-radio-dialogue");
-await p.click('button[data-a="npc:chatter"]');
+await talkClick(p, 'button[data-a="npc:chatter"]');
 await p.waitForTimeout(300);
 await shot("s06b-radio-chatter");
 log(
@@ -159,7 +160,7 @@ log(
 {
   let heard = false;
   for (let index = 0; index < 20 && !heard; index++) {
-    await p.click('button[data-a="npc:chatter"]');
+    await talkClick(p, 'button[data-a="npc:chatter"]');
     const headline = "Elonkey Muskey's rocket has landed in the sea again. He calls it 'a water-based Moon'.";
     heard = (await dialogueText(p)).includes(headline);
   }
@@ -171,7 +172,7 @@ await at("sal");
 await p.keyboard.press("e");
 await p.waitForSelector(".panel.npc");
 {
-  const t = await p.locator(".panel.npc").innerText();
+  const t = await dialogueText(p);
   log(
     /Foreman's Payroll/.test(t) && /Sal's shop/.test(t) && /first-aid/i.test(t) && !/Hard hat/.test(t),
     "Sal: the boss job on, his shop with first-aid kits (job-unlocked), no hard hats yet",
@@ -248,18 +249,18 @@ log(
 await p.keyboard.press("e");
 await p.waitForSelector(".panel.npc.raid");
 {
-  const t = await p.locator(".panel.npc.raid").innerText();
+  const t = await dialogueText(p, ".panel.npc.raid");
   log(
     /Keeper Wren/.test(t) && /Seed Lanterns/.test(t) && /Trades/.test(t),
     "the Keeper's dialogue: their job and their trades",
   );
 }
 await shot("s11-keeper-dialogue");
-await p.click('button[data-a="q:accept:keeper_lanterns"]');
+await talkClick(p, 'button[data-a="q:accept:keeper_lanterns"]');
 await p.waitForTimeout(300);
 {
   const m0 = await G(() => window.__G.save.money);
-  await p.click('button[data-a="trade:bandage"]');
+  await talkClick(p, 'button[data-a="trade:bandage"]');
   await p.waitForTimeout(300);
   log(
     (await G(() => window.__G.save.money)) === m0 - 10 &&
@@ -278,7 +279,7 @@ log(
   (await p.locator('button[data-a="q:turnin:keeper_lanterns"]').count()) === 1,
   "with two honey pots in the pack the Keeper's job is ready",
 );
-await p.click('button[data-a="q:turnin:keeper_lanterns"]');
+await talkClick(p, 'button[data-a="q:turnin:keeper_lanterns"]');
 await p.waitForTimeout(500);
 {
   const r = await G(() => ({
@@ -482,7 +483,7 @@ await p.waitForSelector(".panel.npc");
   log(/Bottle Post/.test(text) && /nowhere to post it/.test(text), "Barney offers Bottle Post");
 }
 await shot("b08-bottlepost-offer");
-await p.click('button[data-a="q:accept:barney_bottles"]');
+await talkClick(p, 'button[data-a="q:accept:barney_bottles"]');
 await p.waitForTimeout(300);
 log(
   (await p.locator('button[data-a="q:turnin:barney_bottles"]').count()) === 1,
@@ -491,7 +492,7 @@ log(
 await shot("b09-bottlepost-ready");
 {
   const m0 = await G(() => window.__G.save.money);
-  await p.click('button[data-a="q:turnin:barney_bottles"]');
+  await talkClick(p, 'button[data-a="q:turnin:barney_bottles"]');
   await p.waitForTimeout(400);
   log(
     (await G(() => window.__G.save.money)) === m0 + 20 && /I've a backlog/.test(await dialogueText(p)),
@@ -524,8 +525,7 @@ await G(() => {
 });
 await go("sell");
 await p.keyboard.press("e");
-await p.waitForSelector('button[data-a="sellAll"]');
-await p.click('button[data-a="sellAll"]');
+await talkClick(p, 'button[data-a="sellAll"]');
 log(
   await until(() => !!document.querySelector(".tick3"), null, 1500),
   "a sale over 100 ticks (a check mark by the bananas, a quarter of a second)",
@@ -614,18 +614,19 @@ await p.waitForSelector(".panel.npc");
   log(/Follow the Crate/.test(text) && /never had a crate/.test(text), "Dial offers Follow the Crate");
 }
 await shot("b14-crate-offer");
-await p.click('button[data-a="q:accept:dial_crate"]');
+await talkClick(p, 'button[data-a="q:accept:dial_crate"]');
 await p.waitForTimeout(300);
 await closeAll();
 await go3("sal");
 await p.keyboard.press("e");
 await p.waitForSelector(".panel.npc");
+await readOn(p); // his pitch first: the offer follows the lines (the one-box dialogue)
 log(
   /A Hedge Is Not a Betrayal/.test(await p.locator(".panel.npc").innerText()),
   "Sal offers A Hedge Is Not a Betrayal",
 );
 await shot("b15-hedge-offer");
-await p.click('button[data-a="q:accept:sal_hedge"]');
+await talkClick(p, 'button[data-a="q:accept:sal_hedge"]');
 await p.waitForTimeout(300);
 await closeAll();
 await G(() => {
@@ -744,7 +745,7 @@ await shot("b19-panel-before", 100);
     `stash ${cap0}`,
   );
   log((await p.locator('button[data-a="say:barney-whose"]').count()) === 1, "you can ask whose it is");
-  await p.click('button[data-a="say:barney-whose"]');
+  await talkClick(p, 'button[data-a="say:barney-whose"]');
   await p.waitForTimeout(300);
   const reply = await dialogueText(p);
   log(/Senior Manager/.test(reply) && /Whose is it/.test(reply), '"Ask me when you\'re a Senior Manager."');
@@ -799,7 +800,7 @@ log(
 );
 {
   const m0 = await G(() => window.__G.save.money);
-  await p.click('button[data-a="q:turnin:sal_hedge"]');
+  await talkClick(p, 'button[data-a="q:turnin:sal_hedge"]');
   await p.waitForTimeout(400);
   const text = await dialogueText(p);
   log(

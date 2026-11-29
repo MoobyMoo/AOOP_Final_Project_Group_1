@@ -37,7 +37,7 @@ const inScene = (scene, sel) =>
 await p.click('[data-vkey="jobs"]');
 await p.waitForTimeout(700);
 log(await G(() => !!document.querySelector("#ui > .panel.qlog")), "a click on the Jobs chip opens the job log");
-log(await G(() => document.activeElement === document.body), "the chip does not keep the focus");
+log(await G(() => !document.activeElement?.matches("[data-vkey]")), "the chip does not keep the focus");
 await p.keyboard.press("Escape");
 await p.waitForTimeout(600);
 await p.click('[data-vkey="build"]');
@@ -66,12 +66,11 @@ await p.click('.creator [data-preset="1"]');
 await p.waitForTimeout(500);
 await p.click(".creator [data-go]");
 log((await inScene("bunker")) && (await look()) !== before, "Done keeps the change");
-// the pad: B from the categories still goes to Done, not to the new button beside it
+// the pad: B from the categories still goes to Done, not to the new button beside it (the next B would leave)
 await toMirror();
 await tap(12);
 await tap(1);
-await tap(1);
-log(await G(() => document.activeElement?.matches("[data-go]") ?? false), "pad: B, B puts the focus on Done");
+log(await G(() => document.activeElement?.matches("[data-go]") ?? false), "pad: B puts the focus on Done");
 await tap(0);
 log(await inScene("bunker"), "pad: A on Done goes back to the vault");
 

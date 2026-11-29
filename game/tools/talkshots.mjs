@@ -34,31 +34,45 @@ const toEnd = async (p) => {
     await lineDone(p);
   }
 };
-/** one conversation: the first line, the last line's moment, "Not now" if the build has it, then taking the job */
-async function talk(p, name, accept) {
+/** the last line read: on to what waits behind it (the offer, the counter), on a build that stages the talk */
+const onward = async (p) => {
+  const waits = await p.evaluate(() => {
+    const r = document.querySelector("#ui > .panel .talk6");
+    return !!r && r.dataset.talk !== "end" && (r.dataset.offer === "1" || r.dataset.side === "1");
+  });
+  if (!waits) return false;
+  await p.keyboard.press("Enter");
+  await p.waitForTimeout(300);
+  return true;
+};
+/** one conversation: the first line, the last line, what follows it, "Not now", then taking the job */
+async function talk(p, name, again) {
   await p.waitForSelector("#ui > .panel.npc", { timeout: 20000 });
   await lineDone(p);
   await shot(p, `${name}-1-first-line`, 900);
   await toEnd(p);
-  await shot(p, `${name}-2-lines-over`, 900);
+  await shot(p, `${name}-2-last-line`, 900);
+  if (await onward(p)) await shot(p, `${name}-3-offer`, 800);
   const later = p.locator("[data-talk-later]:visible").first();
   if (await later.count()) {
     await later.click();
-    await shot(p, `${name}-3-not-now`, 700);
+    await shot(p, `${name}-4-not-now`, 700);
   }
-  if (!accept) return;
+  if (!again) return;
   // walk up again: the offer comes back
   await p.keyboard.press("Escape");
-  await p.waitForTimeout(700);
-  await accept();
+  await p.waitForTimeout(900);
+  await again();
   await p.waitForSelector("#ui > .panel.npc", { timeout: 20000 });
   await toEnd(p);
+  await onward(p);
   const take = p.locator('[data-a^="q:accept:"]:visible').first();
   if (!(await take.count())) return;
   await take.click();
   await p.waitForTimeout(400);
   await lineDone(p);
-  await shot(p, `${name}-4-taken`, 900);
+  await shot(p, `${name}-5-taken`, 900);
+  if (await onward(p)) await shot(p, `${name}-6-after`, 800);
 }
 const openAt = (p, id) => p.evaluate((i) => window.__g.home.open(i), id);
 const vault = async (save) => {

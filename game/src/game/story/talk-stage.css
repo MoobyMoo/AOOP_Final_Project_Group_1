@@ -36,7 +36,8 @@
   white-space: nowrap;
 }
 /* a finished line says so: a small arrow at the box's bottom right, as Duckov's does */
-.talk6 .talk-sub .npc3-lines[data-state="done"]::after {
+.talk6 .talk-sub .npc3-lines[data-state="done"]::after,
+.talk6[data-talk="lines"]:is([data-offer="1"], [data-side="1"]) .talk-sub .npc3-lines[data-state="end"]::after {
   content: "▼";
   position: absolute;
   right: 22px;
@@ -137,4 +138,18 @@ body:has(#ui > .panel.npc.raid) :is(.h3, #hud, .mm3, .menu-chip) {
 .talk6 .talk-side::after {
   bottom: 0;
   margin: -72px -6px 0;
+}
+
+/* a giver with nothing new to say: the line is a quote on their counter */
+.talk6 .talk-hello {
+  margin: 0 6px 10px;
+  font: 700 17px/1.35 var(--v6-font);
+  font-style: italic;
+  color: var(--v6-mute);
+}
+.talk6 .talk-hello::before {
+  content: "\201C";
+}
+.talk6 .talk-hello::after {
+  content: "\201D";
 }

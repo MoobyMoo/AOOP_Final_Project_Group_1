@@ -244,3 +244,34 @@ export function pageTools(p, { wait = 6000 } = {}) {
   };
   return { G, center, click: at("click"), dbl: at("dblclick"), hover, drag, until };
 }
+/** Read a conversation through to what waits behind its lines (the job on offer, or the giver's counter). A talk
+ *  shows one thing at a time (story/dialogue.ts): the offer and the shop are not on screen until the lines are read.
+ *  Enter turns each page and then the stage, as a player would (story/typewriter.ts) */
+export async function readOn(p) {
+  const where = () =>
+    p.evaluate(() => {
+      const root = document.querySelector("#ui > .panel .talk6");
+      if (!root) return "none";
+      const lines = root.querySelector(".talk-sub .npc3-lines");
+      const behind = root.dataset.offer === "1" || root.dataset.side === "1";
+      if (root.dataset.talk === "end" || (lines?.dataset.state === "end" && !behind)) return "there";
+      return "reading";
+    });
+  for (let k = 0; k < 20 && (await where()) === "reading"; k++) {
+    await p.keyboard.press("Enter");
+    await p.waitForTimeout(220);
+  }
+}
+/** Click a button inside a conversation as a player gets to it: read the lines through (readOn), and if the button
+ *  is on the giver's counter behind an offer, put the offer off with "Not now" first */
+export async function talkClick(p, sel) {
+  const btn = p.locator(sel).first();
+  await btn.waitFor({ state: "attached", timeout: 8000 }); // the panel is up (its button may still be behind the lines)
+  await readOn(p);
+  const later = p.locator("#ui > .panel [data-talk-later]").first();
+  if (!(await btn.isVisible()) && (await later.isVisible())) {
+    await later.click();
+    await p.waitForTimeout(200);
+  }
+  await btn.click();
+}

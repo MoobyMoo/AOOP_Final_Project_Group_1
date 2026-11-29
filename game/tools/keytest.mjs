@@ -16,7 +16,7 @@
 //   DIST=/tmp/bv-build BASE=http://bv.localhost node --import ./tools/routed.mjs tools/keytest.mjs [--only TEXT]
 import { chromium } from "playwright-core";
 import { FULL_VAULT, openOnSave } from "./vaultfixture.mjs";
-import { finishSuite, pollPage, quietRaid, startSuite } from "./test-helpers.mjs";
+import { finishSuite, pollPage, quietRaid, startSuite, readOn } from "./test-helpers.mjs";
 
 const { BASE, b, checks, errs, step } = await startSuite(chromium);
 const ONLY = process.argv.includes("--only") ? process.argv[process.argv.indexOf("--only") + 1] : null;
@@ -341,6 +341,7 @@ if (!ONLY || "dialogue".includes(ONLY)) {
     ]) {
       const { p: r } = await talker(w, h);
       await run(`${w}x${h}: "Take the job" is pinned, whole and uncovered`, async () => {
+        await readOn(r); // the offer follows the lines (the one-box dialogue): read them, then look at its button
         const v = await G(r, () => {
           const btn = document.querySelector(".panel [data-a^='q:accept:']");
           if (!btn) return null;
@@ -353,7 +354,7 @@ if (!ONLY || "dialogue".includes(ONLY)) {
           ];
           const clear = pts.every(([x, y]) => btn.contains(document.elementFromPoint(x, y)));
           const inView = b.top >= 0 && b.left >= 0 && b.bottom <= innerHeight && b.right <= innerWidth;
-          const scroller = btn.closest(".talk-side");
+          const scroller = btn.closest(".talk-side, .talk-card");
           return { clear, inView, inScroll: !!scroller };
         });
         if (!v) fail("no Take the job button");
@@ -364,10 +365,7 @@ if (!ONLY || "dialogue".includes(ONLY)) {
         const job = await G(r, () =>
           document.querySelector(".panel [data-a^='q:accept:']")?.dataset.a.slice("q:accept:".length),
         );
-        for (let k = 0; k < 12 && (await talk(r))?.state !== "end"; k++) {
-          await r.keyboard.press("Enter");
-          await r.waitForTimeout(150);
-        }
+        await readOn(r); // Enter turns each page, then brings the offer up with Take the job focused
         await r.keyboard.press("Enter");
         await r.waitForTimeout(400);
         const active = await G(r, () => window.__G.save.quests.active);

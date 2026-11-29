@@ -199,15 +199,21 @@ export function dialogueHtml(id: NpcId, save: SaveV1, o: DialogueOpts = {}) {
   const status = lead && !offer ? jobCard(save, lead.q, lead.st, o, ctx, true) : "";
   const counter = more || o.extra;
   const side = counter
-    ? `<div class="talk-col"><div class="v6-panel talk-side">${who}${offer ? "" : replies}${status}${more}` +
+    ? `<div class="talk-col"><div class="v6-panel talk-side">${who}<!--hello-->${offer ? "" : replies}${status}${more}` +
       `${o.extra ? `<div class="xtra">${o.extra}</div>` : ""}</div></div>`
     : "";
   const put = offer && laterFor === offer.q.id;
+  // Nothing new to say (a greeting, "how's the job going") and a counter to show: the counter is up at once, the
+  // line a quote on it. Duckov has no talk at all then (its Trade prompt opens the shop); a pitch, a thanks or a
+  // story beat is what holds the stage.
+  const plain = !o.lines && !offer && !!side;
+  const hello = plain ? `<p class="talk-hello">${esc(lines.join(" "))}</p>` : "";
   return (
-    `<div class="ui-ref talk6" data-talk="lines" data-offer="${offer && !put ? 1 : 0}" data-side="${side ? 1 : 0}">` +
+    `<div class="ui-ref talk6" data-talk="${plain ? "end" : "lines"}" data-plain="${plain ? 1 : 0}" ` +
+    `data-offer="${offer && !put ? 1 : 0}" data-side="${side ? 1 : 0}">` +
     `<div class="talk-sub"><div class="who">${esc(npc.name)}</div>${linesHtml(id, lines, { you: o.you })}` +
     `${offer || side ? "" : replies}${status && !side ? `<div class="talk-now">${status}</div>` : ""}</div>` +
-    `${offerHtml}${side}</div>`
+    `${offerHtml}${side.replace("<!--hello-->", hello)}</div>`
   );
 }
 /** the offer the player put off with "Not now" in this conversation: it stays put off through a redraw (a purchase at

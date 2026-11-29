@@ -131,7 +131,9 @@ export function pressFocused(root: HTMLElement): boolean {
  *  start now, research/ux/KEYBOARD_CONTRACT.md), else the focused control, else focus the first control */
 function confirm(root: HTMLElement) {
   const lines = root.querySelector<HTMLElement>(".talk-sub .npc3-lines[data-pages]");
-  if (lines && lines.dataset.state !== "end") {
+  // while the lines are the stage (the last one waits for a press before the offer or the counter: typewriter.ts)
+  const reading = lines?.closest<HTMLElement>(".talk6")?.dataset.talk === "lines" && lines.dataset.state === "end";
+  if (lines && (lines.dataset.state !== "end" || reading)) {
     lines.click();
     return;
   }
