@@ -53,9 +53,9 @@ export async function setup(page, { gun, kind, alone = false }) {
       G.stamina = 100;
       // mid-tier armour (body 2, head 2)
       G.gear = { head: "guard_helmet", face: "shades", body: "guard_plate", back: "satchel", ears: null };
-      G.pack = ["smoothie", "smoothie", "smoothie"];
+      G.pack = ["smoothie~3"];
       window.FixtureLedger.begin(G);
-      if (gun !== "kingpin45") window.__ui.gun2(gun);
+      if (gun !== "kingpin45" && !window.__ui.gun2(gun)) throw new Error("Fixture gun did not fit");
       window.__bossFixture = { start: G.raidT, kind, gun };
     },
     { gun, kind, alone },
@@ -73,7 +73,7 @@ export async function setup(page, { gun, kind, alone = false }) {
           coconut_cracker: "ammo_shell",
           golden_parachute: "ammo45",
         }[gun] ?? "ammo45";
-      ui.rounds(cal, 330); // eleven 30-round magazines
+      if (!ui.rounds(cal, 330)) throw new Error("Fixture needs space for 330 rounds");
       window.__swap = true;
       void G; // the controller presses 2 on its first tick
     }, gun);

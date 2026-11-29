@@ -61,9 +61,6 @@ export async function runBossMatrix() {
           // jacket, about 210 rounds, two smoothies; G1_PACING boss-detour events), not this fixture's Warden set
           const campaign = mode === "prepared" && kit === "campaign";
           G.hp = G.maxHp = mode === "prepared" && !campaign ? 125 : 100;
-          // G1.5 boss pass: an 800 HP plated foreman; prepared means bringing about 150 rounds (was 88 for the 450 HP
-          // one). The greedy kit is unchanged
-          G.ammo = campaign ? 210 : mode === "prepared" ? 140 : 16;
           if (mode === "prepared") window.__gunStats.fit("att_mag_ext");
           else window.__gunStats.unfit("mag");
           G.mag = G.magSize;
@@ -72,13 +69,11 @@ export async function runBossMatrix() {
             : mode === "prepared"
               ? { head: "warden_helmet", face: "shades", body: "warden_vest", back: "satchel", ears: null }
               : { head: "bowler", face: "shades", body: "suit", back: "satchel", ears: null };
-          G.pack = campaign
-            ? ["smoothie", "smoothie"]
-            : mode === "prepared"
-              ? ["smoothie", "smoothie", "smoothie"]
-              : [];
+          G.pack = campaign ? ["smoothie~2"] : mode === "prepared" ? ["smoothie~3"] : [];
           G.stamina = 100;
           window.FixtureLedger.begin(G);
+          const reserve = campaign ? 210 : mode === "prepared" ? 140 : 16;
+          if (!window.__ui.rounds("ammo45", reserve)) throw new Error("Fixture ammo did not fit");
           boss.face = Math.atan2(G.pp.x - boss.p.x, G.pp.z - boss.p.z);
           window.__bossFixture = {
             startT: G.raidT,
