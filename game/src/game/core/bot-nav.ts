@@ -162,7 +162,17 @@ function directRoute(b: BotState, v: BotObservation, target: Point, reach = 1.8)
     endpoints.push({ x: target.x + Math.cos(angle) * 1.1, z: target.z + Math.sin(angle) * 1.1 });
   }
   const allowed = pathSafety(b, v);
-  const withClearance = (x: number, z: number) => allowed(x, z) && v.walkable(x, z);
+  // The search tries nearby starts and targets against the same collision geometry.
+  const clearance = new Map<number, Map<number, boolean>>();
+  const withClearance = (x: number, z: number) => {
+    let column = clearance.get(x);
+    if (!column) clearance.set(x, (column = new Map()));
+    const cached = column.get(z);
+    if (cached !== undefined) return cached;
+    const clear = allowed(x, z) && v.walkable(x, z);
+    column.set(z, clear);
+    return clear;
+  };
   let origins: Point[] | undefined;
   type FindPath = (from: Point) => Point[];
   const bridge = (findPath: FindPath, candidates: Point[]) => {

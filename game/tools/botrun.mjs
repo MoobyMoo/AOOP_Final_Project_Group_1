@@ -177,7 +177,8 @@ async function selfTest() {
   assert.throws(() => buildEntry('<script type="module" src="/assets/../game.js"></script>'));
   console.log("PASS identify the entry from HTML rather than stale asset files");
   const { createBot } = await importSource("src/game/core/bot.ts");
-  const { recoveryPosition } = await importSource("src/game/core/bot-nav.ts");
+  const { recoveryPosition, route } = await importSource("src/game/core/bot-nav.ts");
+  const { createBotState } = await importSource("src/game/core/bot-state.ts");
   const { preparedResupply, botResupply } = await importSource("src/game/core/bot-policy.ts");
   const { aimRang } = await importSource("src/game/combat/weapons.ts");
   const observation = () => ({
@@ -1522,6 +1523,33 @@ async function selfTest() {
           assert.ok(input.move[1] > 0.9, "walk to a grid cell that can reach the hatch");
           assert.ok(bot.events.some((event) => event.goal === "exit:hatch"));
         }
+      },
+    ],
+    [
+      "clearance searches from neighboring cells reuse collision checks",
+      () => {
+        const view = observation();
+        const exit = { x: 12, z: 6 };
+        const blocked = { x: 0, z: -2 };
+        const probes = [0, 0];
+        let checkingCell = false;
+        view.walkable = (x, z) => {
+          if (checkingCell && x === 5.5 && z === 6.5) probes[0]++;
+          if (checkingCell && x === 5.5 && z === 3.5) probes[1]++;
+          return z >= 5.5 || (x >= 0 && x <= 0.6 && z >= 0);
+        };
+        view.safePath = (_fromX, fromZ, _toX, _toZ, allow) => {
+          checkingCell = true;
+          allow(5.5, 6.5);
+          allow(5.5, 3.5);
+          checkingCell = false;
+          if (fromZ >= 5.5) return [exit];
+          return allow(blocked.x, blocked.z) ? [blocked, exit] : [];
+        };
+        const bot = createBotState({ greed: 0.8, reactionLag: 0, seed: 6 });
+        const points = route(bot, view, exit);
+        assert.ok(points?.length && points[0].z > 0, "the bridge still leads to the exit");
+        assert.deepEqual(probes, [1, 1], "collision checked once for each clear or blocked cell");
       },
     ],
     [
