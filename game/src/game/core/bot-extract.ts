@@ -2,7 +2,7 @@
 // exit it heads for (code-health D, split from core/bot.ts).
 import type { BotInput } from "../contracts";
 import { BOT_POLICY } from "./bot-policy";
-import { BotObservation, BotState, Goal, dead, distance, setGoal } from "./bot-state";
+import { BotObservation, BotState, Goal, dead, distance, log, setGoal } from "./bot-state";
 import { choose, walk } from "./bot-nav";
 import { bossReachable, midFight } from "./bot-goals";
 
@@ -41,11 +41,15 @@ export function raidPlan(b: BotState, v: BotObservation, input: BotInput): RaidP
   if (lootedEnough || late || spent) b.extracting = true;
   return { opened, doors, remainingEscort, fighting };
 }
+/** a free way home that opened this raid: the hatch or a return tube (world/map/exit-sites.ts), whichever is
+ *  nearest */
+const freeHome = (exit: { kind: string }) => exit.kind === "hatch" || exit.kind === "tube";
 /** head for the way out this bot prefers (breaking the tunnel rubble or arming an exit first); true when it
  * already walked this tick */
 export function headForExit(b: BotState, v: BotObservation, input: BotInput, doors: Goal[]): boolean {
   // the demo slice (G1.5-13) shuts the raft and the tunnel: the greedy bot rows the cove boat home, and the middle
-  // bot takes it every other raid, so a campaign tests both of the slice's exits
+  // bot takes it every other raid, so a campaign tests both kinds of the slice's exits. The rest go home by the
+  // nearest free exit this raid opened
   const raftOpen = v.exits.some((exit) => exit.id === "raft" && exit.open !== false),
     raidNo = v.raidId ?? v.raids;
   const slice = !raftOpen && v.exits.some((exit) => exit.id === "boat" && exit.open !== false);
@@ -58,7 +62,7 @@ export function headForExit(b: BotState, v: BotObservation, input: BotInput, doo
           : "raft"
       : slice && b.greed >= 0.45 && raidNo % 2 === 1
         ? "boat"
-        : "hatch";
+        : "home";
   const tunnel = v.exits.find((exit) => exit.id === "tunnel");
   if (preferred === "tunnel" && tunnel?.open === false) {
     const rubble = v.gates?.find((gate) => gate.id === "grotto-rubble" && !gate.open);
@@ -78,12 +82,21 @@ export function headForExit(b: BotState, v: BotObservation, input: BotInput, doo
     }
   }
   const exits: Goal[] = v.exits.filter((exit) => exit.open !== false).map((exit) => ({ ...exit, kind: "exit" }));
-  const exit =
+  const pick = () =>
     choose(
       b,
       v,
-      exits.filter((exit) => exit.id === preferred),
+      exits.filter((exit) => (preferred === "home" ? freeHome(exit) : exit.id === preferred)),
     ) ?? choose(b, v, exits);
+  let exit = pick();
+  // every way home this raid opened lies past a hazard it would rather go round (a hired gun's patrol filling a
+  // corridor): a player would run it, so the bot does too, for the rest of the raid
+  if (!exit && exits.length && !b.reckless) {
+    b.reckless = true;
+    b.blocked.clear();
+    log(b, v, "reckless-exit", { exits: exits.map((candidate) => candidate.id) });
+    exit = pick();
+  }
   if (exit && v.exitArmed?.[exit.id] === false) {
     const arming: Goal[] = Array.from({ length: 8 }, (_, index) => ({
       kind: "arm",

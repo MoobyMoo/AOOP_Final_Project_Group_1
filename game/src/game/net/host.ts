@@ -18,6 +18,7 @@ import { gunShot } from "../core/audio";
 import { acousticAt } from "../combat/acoustics";
 import { GUNS } from "../combat/guns";
 import { walkable } from "../world/grid-core";
+import { openExitIds } from "../world/props-live";
 import { hud } from "../ui/hudport";
 import type { KingpinFx } from "../combat/gunfx-state";
 import { Writer } from "./wire";
@@ -138,6 +139,7 @@ const hostNet: RaidNet = {
       encodeJson(MSG.RAID, {
         seed: G.seed,
         spawnSet: lastSpawnSet,
+        exits: openExitIds(),
         dest: storyRun.dest,
         at,
         roster: G.enemies.map((e) => [e.id, e.fauna ?? e.kind, e.p.x, e.p.z]),

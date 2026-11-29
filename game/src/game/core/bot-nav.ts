@@ -9,6 +9,7 @@ import { BotObservation, BotState, Goal, Point, dead, distance, goalKey, setGoal
 import { bossAllowed } from "./bot-goals";
 // An A* search probes thousands of cells against one observation. Capture its exclusions once.
 function pathSafety(b: BotState, v: BotObservation) {
+  if (b.reckless) return () => true;
   const hazards: { enemy: Point; radius: number; from: number }[] = [];
   for (const boar of v.boars ?? []) {
     hazards.push({ enemy: boar, radius: boar.notice, from: distance(v.player, boar) });
@@ -305,7 +306,13 @@ export function walk(b: BotState, v: BotObservation, input: BotInput, interact =
     input.interact = interact;
     return;
   }
-  if (b.now - b.pathAt > 1.5 || b.waypoint >= b.waypoints.length) {
+  const next = b.waypoints[b.waypoint];
+  // Losing sight of a boar can briefly reopen the short path and turn the bot back before it rounds the detour.
+  const expired = b.now - b.pathAt > 1.5;
+  // A portal still invalidates the route so the other mouth cannot send the bot straight back.
+  if (expired && Number.isFinite(b.pathAt) && b.goal.kind === "exit" && next && segment(b, v, v.player, next))
+    b.pathAt = b.now;
+  if (!next || b.now - b.pathAt > 1.5) {
     const points = route(b, v, b.goal, reach);
     b.pathAt = b.now;
     if (points === null) {

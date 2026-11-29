@@ -725,7 +725,12 @@ async function gateNextVisible() {
  *  needing a trunk, brush or rock drawn within 2.2 u (otherwise the edge stops you with nothing to see) */
 async function gateEdgeDressing() {
   const F = C.F;
-  const objs = await C.L("objects");
+  // only what looks solid counts (Moo, 2026-11-28: "bushes like these shouldnt be blocking only trees rocks etc"):
+  // the forest's wall row of trunks and rocks, trees, rocks, logs, walls, fences, buildings and big props; never a
+  // bush, a fern or a big leaf
+  const SOLID =
+    /^(forest-wall|tree|treefar|palm|palmlean|mangrove|giant|rockl|rockm|boulders|log|stump|roots|caverock|wall:|building:|fence|gate|pillar|ruin|statue|lighthouse|ferry|beacon_tower|water_tower|sos_mast|crate|barrel|sandbags|tent|watchtower|lean_to|sack_pile|rubble|tractor|vat|zip)/;
+  const objs = (await C.L("objects")).filter(([, , k]) => SOLID.test(String(k)));
   const grid = new Map();
   for (const [x, z, k] of objs) {
     const key = `${Math.floor(x / 4)},${Math.floor(z / 4)}`;
@@ -764,9 +769,9 @@ async function gateEdgeDressing() {
   });
   C.gate(
     "N1",
-    "every forest edge you can walk up to is visibly dressed (no invisible wall)",
+    "every forest edge you can walk up to is visibly blocked by something solid (no invisible wall, no blocking bush)",
     !bare.length,
-    `${edge - bare.length}/${edge} edge points with brush, trees or rock within 2.2 u`,
+    `${edge - bare.length}/${edge} edge points with a trunk, rock, log, wall or building within 2.2 u`,
     bare.slice(0, 60),
   );
 }
@@ -813,7 +818,7 @@ async function gateRealInput() {
     [-38, 30, "between the camp and the saucer"],
     [44, 12, "south of the colony road"],
     [-37, 44, "between the Saucer Path and the Lookout Road"],
-    [20, 52, "east of the yard"],
+    [19, 48, "east of the yard"],
   ];
   const rows = [];
   let fails = 0;

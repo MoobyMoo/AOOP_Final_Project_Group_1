@@ -120,9 +120,10 @@ export function swimSpeed(s: SwimState, sprinting: boolean) {
   if (s.state === "swim") return sprinting ? SWIM.sprintSwimMul : SWIM.swimMul;
   return s.state === "wade" ? SWIM.wadeMul : 1;
 }
-/** a swimmer's height: on the bottom while wading, floating while swimming */
-export function swimY(s: SwimState, ground: number) {
-  return s.state === "swim" ? Math.max(ground, SEA_Y - SWIM.float) : ground;
+/** a swimmer's height: on the bottom while wading, floating while swimming (on the sea's surface, or a mangrove
+ *  pool's: world/terrain-height.ts waterSurface) */
+export function swimY(s: SwimState, ground: number, surface = SEA_Y) {
+  return s.state === "swim" ? Math.max(ground, surface - SWIM.float) : ground;
 }
 
 // ---------------------------------------------------------------- one step

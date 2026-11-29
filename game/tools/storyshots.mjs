@@ -9,7 +9,7 @@
 // node tools/storyshots.mjs --shots DIR [--headed]   BASE=http://127.0.0.1:5358 (never 5318 or 5340). Exit 1 on failure.
 import { chromium } from "playwright-core";
 import { dialogueText } from "./dialogue-test.mjs";
-import { escUntilGone } from "./test-helpers.mjs";
+import { escUntilGone, stepIntoOpenExit } from "./test-helpers.mjs";
 const closeTalk = () => escUntilGone(p);
 const BASE = process.env.BASE ?? "http://127.0.0.1:5359";
 if (["5318", "5340"].includes(new URL(BASE).port)) throw new Error("that port belongs to another server");
@@ -697,10 +697,7 @@ log(
 );
 log(await readTab("The Warden's Crate", "c/o The Vault", "b17-crate-label"), "clicking the crate reads its label");
 {
-  const ex = await G(() => window.__g.exits().find((e) => e.id === "hatch"));
-  await G(([x, z]) => window.__g.tp(x + 10, z - 4), [ex.x, ex.z]);
-  await p.waitForTimeout(400);
-  await G(([x, z]) => window.__g.tp(x, z), [ex.x, ex.z]);
+  await stepIntoOpenExit(p);
 }
 log(await until(() => window.__G.scene === "bunker", null, 20000), "home with the crate");
 await p.waitForTimeout(700);

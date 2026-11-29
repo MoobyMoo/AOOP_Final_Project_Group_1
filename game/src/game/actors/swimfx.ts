@@ -2,7 +2,7 @@
 // Cosmetic only, so its randomness is Math.random (CODE_STANDARDS 6). One small pool, kept across raids: a ring or a
 // bubble is a mesh that is shown, scaled and hidden again, so nothing is allocated per frame once the pool is warm.
 import * as THREE from "three";
-import { SEA_Y } from "../world/terrain-height";
+import { waterSurface } from "../world/terrain-height";
 import { cosmeticRandom } from "../core/rngs";
 
 type Particle = { m: THREE.Mesh; t: number; life: number; r0: number; r1: number; vy: number; bubble: boolean };
@@ -44,7 +44,7 @@ export function ring(scene: THREE.Scene, x: number, z: number, r1: number, life:
   p.life = life;
   p.r0 = 0.25;
   p.r1 = r1 * 2.2;
-  p.m.position.set(x, SEA_Y + 0.02, z);
+  p.m.position.set(x, waterSurface(x, z) + 0.02, z);
 }
 
 /** n bubbles rising round (x, z) */
@@ -55,7 +55,7 @@ export function bubbles(scene: THREE.Scene, x: number, z: number, n: number) {
     p.life = 0.7 + cosmeticRandom() * 0.5;
     p.vy = 0.8 + cosmeticRandom() * 0.8;
     p.r0 = 0.6 + cosmeticRandom() * 1.2;
-    p.m.position.set(x + (cosmeticRandom() - 0.5) * 0.7, SEA_Y + 0.1, z + (cosmeticRandom() - 0.5) * 0.7);
+    p.m.position.set(x + (cosmeticRandom() - 0.5) * 0.7, waterSurface(x, z) + 0.1, z + (cosmeticRandom() - 0.5) * 0.7);
   }
 }
 

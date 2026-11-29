@@ -327,7 +327,14 @@ function clampFocus() {
 
 /** the HUD's waypoint table (Duckov's bottom-right map/waypoint distance): your newest marker on this floor, else the
  *  nearest open extract. Distances in metres (1 u = 1 m) */
-export function waypoint(): { svg: string; label: string; d: number; kind: "pin" | "exit" } | null {
+export function waypoint(): {
+  svg: string;
+  label: string;
+  d: number;
+  kind: "pin" | "exit";
+  x?: number;
+  z?: number;
+} | null {
   const me = localPlayer();
   const l = levelOf(me.pp.x);
   for (let i = pins.length - 1; i >= 0; i--) {
@@ -356,7 +363,7 @@ export function waypoint(): { svg: string; label: string; d: number; kind: "pin"
         best = k;
       }
     }
-  return best ? { svg: ICON[best.kind], label: best.label, d: bd, kind: "exit" } : null;
+  return best ? { svg: ICON[best.kind], label: best.label, d: bd, kind: "exit", x: best.x, z: best.z } : null;
 }
 
 /** The menu bar's Map tab, and the minimap's cached rect dropped on resize. Called once by main.ts at boot, in its

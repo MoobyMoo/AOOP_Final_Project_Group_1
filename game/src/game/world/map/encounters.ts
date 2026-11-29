@@ -128,13 +128,13 @@ export const ENCOUNTERS: EncounterDef[] = [
   ),
   enc(
     "mangrove",
-    "swamp monkeys on the boardwalk",
+    "swamp monkeys on the boardwalk (the pools between are swim water: map/swamp-pools.ts)",
     [
       [47, 58.6],
       [37.5, 56.6],
       [64, 46],
-      [68.4, 60.6],
-      [61.6, 64.2],
+      [65.8, 55.4],
+      [57.4, 58.2],
     ],
     1,
     2,

@@ -84,7 +84,7 @@ export function installGameHandle() {
     pathLength,
     houses,
     svg: () => blockoutSvg(scattered),
-    exits: () => exits.map((e) => ({ id: e.id, x: e.x, z: e.z, ...exitStatus(e) })),
+    exits: () => exits.map((e) => ({ id: e.id, kind: e.kind, x: e.x, z: e.z, ...exitStatus(e) })),
     spawn: () => lastSpawn,
     // the sea (tools/swimtest.mjs): where the hero is in the water and what it is doing to him
     canBe: (x: number, z: number) => canBeAt(x, z, G.bot),

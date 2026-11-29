@@ -14,7 +14,7 @@ export type PayoutInfo = {
   raid: number;
   how: "bonked" | "raft" | "tunnel" | string;
   /** what bonked you, when it was not a fight */
-  cause?: "sea";
+  cause?: "sea" | "swamp";
   raidT: number;
   kills: number;
   crates: number;
@@ -39,11 +39,13 @@ export type PayoutInfo = {
 /** the slip's title by how the raid ended ("sea": drowned, actors/swim.ts) */
 const ENDINGS: Record<string, string> = {
   sea: "Swept out to sea",
+  swamp: "Sank in the mangrove",
   bonked: "A temporary liquidity event",
   raft: "Rafted home",
   tunnel: "Home by the tunnel",
   boat: "Rowed home",
   hatch: "Home safe",
+  tube: "Expressed home",
 };
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const TIME =
@@ -59,8 +61,8 @@ const CRATE =
 
 export function payoutSlip(p: PayoutInfo) {
   const bad = p.how === "bonked";
-  const homeBy = ["raft", "tunnel", "boat"].includes(p.how) ? p.how : "hatch";
-  const title = ENDINGS[bad ? (p.cause === "sea" ? "sea" : "bonked") : homeBy];
+  const homeBy = ["raft", "tunnel", "boat", "tube"].includes(p.how) ? p.how : "hatch";
+  const title = ENDINGS[bad ? (p.cause ?? "bonked") : homeBy];
   const mmss = `${Math.floor(p.raidT / 60)}:${String(Math.floor(p.raidT % 60)).padStart(2, "0")}`;
   const stats =
     `<div class="nums"><span>${TIME}<b class="num">${mmss}</b></span><span>${BONK}<b class="num">${p.kills}</b>` +

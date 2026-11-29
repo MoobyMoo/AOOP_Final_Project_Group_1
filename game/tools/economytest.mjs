@@ -17,6 +17,7 @@
 import { FULL_VAULT, openOnSave, vaultReady } from "./vaultfixture.mjs";
 import { preparedBotLoadout } from "./bot-deploycheck.mjs";
 import { chromium } from "playwright-core";
+import { stepIntoOpenExit } from "./test-helpers.mjs";
 const BASE = process.env.BASE ?? "http://127.0.0.1:5358";
 if (["5318", "5340"].includes(new URL(BASE).port)) throw new Error("that port belongs to another server");
 const SHOTS = process.argv.includes("--shots") ? process.argv[process.argv.indexOf("--shots") + 1] : null;
@@ -238,10 +239,7 @@ const extract = async (n) => {
   await G((k) => {
     for (let i = 0; i < k; i++) window.__G.pack.push(`golden_banana@${crypto.randomUUID()}`);
   }, n); // setup: the haul
-  const ex = await G(() => window.__g.exits().find((e) => e.id === "hatch"));
-  await G(([x, z]) => window.__g.tp(x + 10, z - 4), [ex.x, ex.z]);
-  await p.waitForTimeout(400);
-  await G(([x, z]) => window.__g.tp(x, z), [ex.x, ex.z]);
+  await stepIntoOpenExit(p);
   return until(() => window.__G.scene === "bunker" && !!document.querySelector(".panel.result .slip"), null, 20000);
 };
 /** roll Double or Nothing on the open slip with a forced draw, and check the counter shows exactly the rolled result:

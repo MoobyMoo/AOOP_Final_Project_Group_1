@@ -10,6 +10,7 @@ import { isEdge, isNature } from "./kinds";
 import { G } from "../../core/state";
 import { meshHeightMax, seaAt } from "../../world/terrain-height";
 import { localPlayer } from "../../core/players";
+import { CREEK_SKIN, creekLevel } from "../../world/creekbed";
 
 /** every GLB-backed asset on its own: duplicated or coplanar overlapping faces inside the model */
 export function assetFaces() {
@@ -309,15 +310,22 @@ export function zfight(list: Own[], scene: THREE.Scene) {
     const m = o as THREE.Mesh;
     if (!m.isMesh || m.name !== "water") return;
     const b = new THREE.Box3().setFromObject(m);
-    const wy = b.max.y;
-    // the sea mesh covers only its flooded cells, not its whole box (world/sea.ts)
+    // the sea mesh covers only its flooded cells, not its whole box (world/sea.ts); the creek's ribbon only its bed,
+    // at a level that falls along it (world/terrain.ts creekWaterMesh)
     const sea = !!m.userData.sea;
+    const creek = !!m.userData.creek;
+    let wy = b.max.y;
     let band = 0;
     let x0 = 0;
     let z0 = 0;
     for (let z = Math.max(b.min.z, -144); z < Math.min(b.max.z, 144); z += 0.5) {
       for (let x = Math.max(b.min.x, -128); x < Math.min(b.max.x, 224); x += 0.5) {
         if (sea && !seaAt(x, z)) continue;
+        if (creek) {
+          const level = creekLevel(x, z);
+          if (level === null) continue;
+          wy = level + CREEK_SKIN;
+        }
         const h = meshH(x, z);
         if (Math.abs(h - wy) >= 0.01) continue;
         const slope = Math.hypot(meshH(x + 0.4, z) - meshH(x - 0.4, z), meshH(x, z + 0.4) - meshH(x, z - 0.4));

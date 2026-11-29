@@ -244,3 +244,12 @@ export function pageTools(p, { wait = 6000 } = {}) {
   };
   return { G, center, click: at("click"), dbl: at("dblclick"), hover, drag, until };
 }
+
+/** walk into an exit this raid opened (the hatch or a return tube; world/exit-pick.ts draws them per raid): stand
+ *  off it, then step on, so the exit sees you arrive. tp moves the page's player (a co-op guest has its own) */
+export async function stepIntoOpenExit(p, tp = (x, z) => p.evaluate(([a, b]) => window.__g.tp(a, b), [x, z])) {
+  const ex = await p.evaluate(() => window.__g.exits().find((e) => e.open && /hatch|tube/.test(e.kind)));
+  await tp(ex.x + 10, ex.z - 4);
+  await p.waitForTimeout(400);
+  await tp(ex.x, ex.z);
+}

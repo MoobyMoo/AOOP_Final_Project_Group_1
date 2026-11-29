@@ -3,12 +3,12 @@
 // world/map/grove.ts calls these in order (split from it, code-health D). The place calls draw from the map's seeded
 // stream (grove-kit.ts rnd) in this order: keep it.
 import type { Placed } from "../../contracts";
-import type { Pt } from "./types";
+import { segDist, type Pt } from "./types";
 import { pinVariant } from "./colliders";
 import { plugGaps } from "./seal";
 import { NODES, EDGES } from "./roads";
 import { TREE_LINES } from "./level";
-import { OUTCROPS } from "./level-forest";
+import { FOREST_BANDS, OUTCROPS } from "./level-forest";
 import { outcrop, treeLine, planks, stream, clearRoads } from "./build";
 import { sitePieces } from "./sites";
 import { OVER } from "./outline";
@@ -57,6 +57,15 @@ export const DEMO_BORDER: Pt[] = [
   [103.5, 14.4],
 ];
 
+/** under one of the beach's palm groves (map/level-forest.ts): the dune line's rocks there are deep inside the
+ *  forest now, sunk in its berm with nothing to show (level pass 3) */
+function underGrove(x: number, z: number) {
+  return FOREST_BANDS.some(
+    (b) =>
+      b.id.startsWith("beach-grove") &&
+      b.pts.slice(1).some((q, i) => segDist(x, z, b.pts[i][0], b.pts[i][1], q[0], q[1]) < b.w / 2 + 1),
+  );
+}
 export function placeLevelPass() {
   /** worn footpaths (ground decals, dress.ts): where feet go every day. Drawn darker and patchy on the dirt */
   // ================================================================ the level pass
@@ -67,7 +76,11 @@ export function placeLevelPass() {
   {
     const lr = stream(160451);
     for (const o of OUTCROPS)
-      P.push(...outcrop(o.pts, lr, o.id === "ferry-spur" ? 1.4 : 1.55, o.id.startsWith("dune")));
+      P.push(
+        ...outcrop(o.pts, lr, o.id === "ferry-spur" ? 1.4 : 1.55, o.id.startsWith("dune")).filter(
+          (q) => !underGrove(q.x, q.z),
+        ),
+      );
     for (const t of TREE_LINES) P.push(...treeLine(t.pts, lr));
     P.push(...sitePieces());
     for (const e of EDGES.filter((q) => q.id === "keeper-spur" || q.id === "rootwalk")) {

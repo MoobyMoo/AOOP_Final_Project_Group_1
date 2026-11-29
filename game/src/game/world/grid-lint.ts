@@ -18,6 +18,7 @@ import {
 } from "./map/grove";
 import { ROADS } from "./map/road-paint";
 import { ENCOUNTERS } from "./map/encounters";
+import { EXIT_SITES } from "./map/exit-sites";
 import {
   Gate,
   MOVE,
@@ -61,7 +62,8 @@ export function lintReport(o: { exact?: boolean } = {}): LintReport {
   set((g) => g.kind === "door" && !g.locked);
   let reach = flood(START.x, START.z);
   if (!walkable(START.x, START.z)) errors.push("the start point is not on open ground");
-  if (!reach(POI.hatch.x, POI.hatch.z)) errors.push("hatch unreachable from the start");
+  // every site a raid can open (world/map/exit-sites.ts), with the doors as a fresh raid has them
+  for (const s of EXIT_SITES) if (!reach(s.at[0], s.at[1])) errors.push(`exit site ${s.id} unreachable from the start`);
   if (DEMO) {
     if (!reach(POI.coveBoat.x, POI.coveBoat.z)) errors.push("cove boat unreachable on a fresh raid");
   } else if (!reach(POI.raft.x, POI.raft.z)) errors.push("raft unreachable on a fresh raid");
@@ -95,7 +97,7 @@ export function lintReport(o: { exact?: boolean } = {}): LintReport {
   const all: Pnt[] = [
     ["raft", POI.raft.x, POI.raft.z, 0],
     ["tunnelExit", POI.tunnelExit.x, POI.tunnelExit.z, 0],
-    ["hatch", POI.hatch.x, POI.hatch.z, 0],
+    ...EXIT_SITES.map((s) => [s.id, s.at[0], s.at[1], 0] as Pnt),
     ["coveBoat", POI.coveBoat.x, POI.coveBoat.z, 0],
     ...CRATES.map((c, i) => [`crate${i}(${c.x},${c.z})`, c.x, c.z, 2] as Pnt),
     ...CONTAINER_SOCKETS.map((c) => [`${c.type}:${c.id}(${c.x},${c.z})`, c.x, c.z, 2] as Pnt),

@@ -136,12 +136,13 @@ function instance(p: Part, sx: number, sy: number, v: number, w: number): THREE.
   }
   return g;
 }
-/** build one piece of `type` at scale `s`; variant picked with the seeded rng (or forced) */
+/** build one piece of `type` at scale `s`; variant picked with the seeded rng (or forced). shade: a value multiplier on
+ *  the foliage only (the forest wall's trees, world/level-palette.ts) */
 export function naturePiece(
   type: string,
   rng: () => number,
   s = 1,
-  o: { variant?: number; plain?: boolean } = {},
+  o: { variant?: number; plain?: boolean; shade?: number } = {},
 ): KitPiece[] {
   const vs = LIB.get(type);
   if (!vs) throw new Error(`nature kit: no piece "${type}" (await preloadNature() first)`);
@@ -152,7 +153,13 @@ export function naturePiece(
   const v = 1 + (rng() * 2 - 1) * 0.07 * (m.tint ?? 0) * k,
     w = (rng() * 2 - 1) * 0.05 * (m.tint ?? 0) * k;
   return parts.map((p) => ({
-    geo: instance(p, s, sy, p.mat === "emissive" ? 1 : v, p.mat === "foliage" ? w : w * 0.4),
+    geo: instance(
+      p,
+      s,
+      sy,
+      p.mat === "emissive" ? 1 : p.mat === "foliage" ? v * (o.shade ?? 1) : v,
+      p.mat === "foliage" ? w : w * 0.4,
+    ),
     mat: p.mat,
     footprint: m.r * s,
     blocksMove: !!m.move,

@@ -8,6 +8,7 @@ import { polySigned, segDist, type EdgeKind } from "./map/types";
 import { roadDist } from "./grid";
 import { initCreekLevels, creekCarve, creekLevel } from "./creekbed";
 import { MOUNDS } from "./map/level";
+import { SWAMP_WATER, inPool, poolBed } from "./swamp";
 import { fbm } from "./noise";
 import {
   FLAT,
@@ -60,9 +61,12 @@ function rawHeight(x: number, z: number, carve = true) {
     h = h * (1 - k) + m.h * k;
   }
   if (carve) h = creekCarve(x, z, h);
+  // a pool's deep middle is a river-edged hole in the outline (world/swamp.ts): its bed is the pool's, not a river's
+  if (kind === "river" && inPool(x, z)) return poolBed(x, z, h);
   if (kind === "coast" || kind === "river") return shoreHeight(x, z, d, kind, h);
-  if (d > 0) return h + bandRise(x, z) * (1 - flat);
-  return h + edgeRise(x, z, -d, kind);
+  // the mangrove pools' beds cut last, under any berm (world/swamp.ts; the planks' causeways keep their shoal)
+  if (d > 0) return poolBed(x, z, h + bandRise(x, z) * (1 - flat));
+  return poolBed(x, z, h + edgeRise(x, z, -d, kind));
 }
 /** sand heaped against the foot of the pier ramp */
 function pierBerm(x: number, z: number) {
@@ -258,8 +262,11 @@ export function ensureSea() {
   sea = mask;
   return sea;
 }
-/** how deep the sea, the river or Banana Creek is over a point (0 where there is none) */
+/** the surface of the water a swimmer is in at a point: a mangrove pool's (the swamp's plane), else the sea's */
+export const waterSurface = (x: number, z: number) => (inPool(x, z) ? SWAMP_WATER : SEA_Y);
+/** how deep the sea, the river, Banana Creek or a mangrove pool is over a point (0 where there is none) */
 export function waterDepth(x: number, z: number) {
+  if (inPool(x, z)) return Math.max(0, SWAMP_WATER - terrainHeight(x, z));
   if (!(z < RIVER_WATER_Z || seaAt(x, z))) {
     const creek = creekLevel(x, z);
     return creek === null ? 0 : Math.max(0, creek - terrainHeight(x, z));

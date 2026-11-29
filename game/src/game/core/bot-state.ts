@@ -2,7 +2,7 @@
 // Split from bot.ts (code-health D): the bot's closure became the BotState object, and its steps became modules.
 import { mulberry32 } from "../loot/tables";
 import type { BotInput, BotView, SaveV1 } from "../contracts";
-import type { ExitId } from "../world/extraction";
+import type { ExitKind } from "../world/extraction";
 import { ENEMY, KINGPIN } from "../combat/weapons";
 import * as botBoss from "./botboss";
 import type { ContainerType } from "../loot/containers";
@@ -36,7 +36,7 @@ export type BotObservation = Omit<BotView, "exits" | "enemies" | "crates"> & {
   demo?: boolean;
   bossRoute?: "prepared" | "unprepared";
   lootTiming?: LootTiming;
-  exits: { id: ExitId; x: number; z: number; open?: boolean }[];
+  exits: { id: string; kind: ExitKind; x: number; z: number; open?: boolean }[];
   portals?: (Point & { id: string; to: Point })[];
   gates?: (Point & { id: string; open: boolean; breakable: boolean; usable: boolean; nx: number; nz: number })[];
   safePath?: (fx: number, fz: number, tx: number, tz: number, allow: (x: number, z: number) => boolean) => Point[];
@@ -65,7 +65,7 @@ export type BotObservation = Omit<BotView, "exits" | "enemies" | "crates"> & {
   extracting?: boolean;
   exitArmed?: Record<string, boolean | undefined>;
   upgrades?: SaveV1["upgrades"];
-  outcome?: { type: "extract"; exit: ExitId; value: number; raidT: number } | { type: "bonk-out"; raidT?: number };
+  outcome?: { type: "extract"; exit: ExitKind; value: number; raidT: number } | { type: "bonk-out"; raidT?: number };
   combatEvents?: {
     serial: number;
     type: "shot" | "kill";
@@ -153,6 +153,8 @@ export interface BotState {
   threatSeen: Map<string, number>;
   bossTactics: boolean;
   breakUntil: number | undefined;
+  /** this raid's way home is only open past a hazard it would rather avoid: it routes through (core/bot-extract.ts) */
+  reckless: boolean;
 }
 export function log(b: BotState, v: BotObservation, type: string, fields: object = {}) {
   b.events.push({ type, t: v.t, raidT: v.raidT, raid: v.raidId ?? v.raids, ...fields });
@@ -213,5 +215,6 @@ export function createBotState(opts: { greed: number; reactionLag: number; seed:
     threatSeen: new Map(),
     bossTactics: false,
     breakUntil: undefined,
+    reckless: false,
   };
 }

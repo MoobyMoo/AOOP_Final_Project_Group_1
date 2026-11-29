@@ -8,6 +8,9 @@ import { ZONES } from "./map/zones";
 import { UNDER_X, RIVER_Z } from "./map/outline";
 import { type Ground } from "./map/types";
 import { roadDist } from "./grid";
+import { poolDepth } from "./swamp";
+import { CREEK_SKIN, CREEK_WET_HALF, creekRibbon } from "./creekbed";
+import { LEVEL_PALETTE } from "./level-palette";
 import { edgeDist } from "./grid-outline";
 import { fbm } from "./noise";
 import { patch } from "../render/shading";
@@ -18,25 +21,26 @@ import { POOLS, WARP, WET, bbox, inBB, info, landDist, rinfo, sstep, warpOf, zon
 const GROUND_C: Record<Ground | "jungle" | "wet" | "rock", THREE.Color> = {
   grass: new THREE.Color("#86a64e"),
   sand: new THREE.Color("#dcc08a"),
-  dirt: new THREE.Color("#ceb47f"),
+  dirt: new THREE.Color(LEVEL_PALETTE.road),
   stone: new THREE.Color("#c4ab84"),
   cave: new THREE.Color("#6f6458"),
   plank: new THREE.Color("#b08f62"),
   mud: new THREE.Color("#7c7f58"),
-  jungle: new THREE.Color("#5e7d3e"),
+  jungle: new THREE.Color(LEVEL_PALETTE.forestTurf),
   wet: new THREE.Color("#b89c6a"),
   rock: new THREE.Color("#9d8f7a"),
 };
 const G2 = {
   yard: new THREE.Color("#63803f"),
-  loam: new THREE.Color("#6f6748"),
+  loam: new THREE.Color(LEVEL_PALETTE.forestLoam),
   grassDry: new THREE.Color("#9aa85c"),
   grassMoist: new THREE.Color("#6f8a48"),
   worn: new THREE.Color("#a99262"),
-  dirtD: new THREE.Color("#bba06c"),
+  dirtD: new THREE.Color(LEVEL_PALETTE.roadWorn),
   caveL: new THREE.Color("#7d7062"),
   rockD: new THREE.Color("#7f7466"),
   deep: new THREE.Color("#5f8f86"),
+  track: new THREE.Color(LEVEL_PALETTE.roadOnSand),
 };
 /** The road slot (look v2): a road's dirt or sand is painted this much lighter and warmer than the same ground off the
  *  road, so on the muted ground the path stays the lightest, warmest surface (opus/readable-raid builds on it: change
@@ -140,9 +144,9 @@ function sampleGround(x: number, z: number, bare: THREE.Color, grass: THREE.Colo
   if (road && rd < 2.4) {
     const sd = -(rd + wob * 0.2),
       gr = road.ground,
-      kc = sstep(sd, -1.5, 0.1) * (gr === "sand" ? 0.6 : 1);
+      kc = sstep(sd, -0.55, 0.1) * (gr === "sand" ? 0.6 : 1);
     tmp.copy(GROUND_C[gr]);
-    if (gr === "dirt") tmp.lerp(G2.dirtD, m);
+    if (gr === "dirt") tmp.lerp(G2.dirtD, m).lerp(G2.track, sstep(ls, 0.3, 0.7) * 0.85);
     if (gr === "plank") tmp.multiplyScalar(0.8);
     else tmp.multiply(ROAD_LOOK.tint);
     bare.lerp(tmp, kc);
@@ -169,6 +173,13 @@ function sampleGround(x: number, z: number, bare: THREE.Color, grass: THREE.Colo
       grass.lerp(GROUND_C.jungle, k);
       bare.lerp(G2.loam, k);
     }
+  }
+  // a mangrove pool's bed darkens as it deepens, so the swim water reads deep through the swamp's plane
+  // (world/swamp.ts; like the sea's drop-off above)
+  const pd = poolDepth(x, z);
+  if (pd > 0) {
+    bare.lerp(G2.deep, sstep(pd, 0.3, 0.8) * 0.6).multiplyScalar(1 - sstep(pd, 0.55, 1.2) * 0.6);
+    g = Math.min(g, 1 - sstep(pd, 0.2, 0.45));
   }
   o.shore = coastDist(x, z, d);
   o.g = g;
@@ -314,6 +325,8 @@ export function buildTerrain(scene: THREE.Scene) {
     const b = w.bb;
     water(b[1] - b[0], b[3] - b[2], (b[0] + b[1]) / 2, w.z.water!, (b[2] + b[3]) / 2, "#4c8f84", 0.78, 0.95);
   }
+  const creek = creekWaterMesh();
+  if (creek) scene.add(creek);
   for (const p of POOLS) {
     // the waterfall pool: a disc that sits in the dip the terrain cut for it
     const r = Number(p.o?.r ?? 6) + 1.2,
@@ -332,4 +345,62 @@ export function buildTerrain(scene: THREE.Scene) {
     scene.add(m);
   }
   return { tiles };
+}
+/** Banana Creek's water: a ribbon along its line at its level, as wide as the band where it counts as water
+ *  (creekbed.ts CREEK_WET_HALF, plus a margin); the banks above the level hide its edges. world/water.test.ts checks
+ *  it covers every wet cell */
+export function creekWaterMesh(): THREE.Mesh | null {
+  const ribbon = creekRibbon();
+  if (!ribbon) return null;
+  const half = CREEK_WET_HALF + 0.3;
+  // the wet band rounds off past each end of the line: run the water on past both ends by the band's width
+  const end = (i: number, j: number): [number, number] => {
+    const [ax, az] = ribbon.pts[i];
+    const [bx, bz] = ribbon.pts[j];
+    const l = Math.hypot(ax - bx, az - bz) || 1;
+    return [ax + ((ax - bx) / l) * half, az + ((az - bz) / l) * half];
+  };
+  const last = ribbon.pts.length - 1;
+  const r = {
+    pts: [end(0, 1), ...ribbon.pts, end(last, last - 1)],
+    levels: [ribbon.levels[0], ...ribbon.levels, ribbon.levels[last]],
+  };
+  const n = r.pts.length;
+  const pos = new Float32Array(n * 2 * 3);
+  for (let i = 0; i < n; i++) {
+    const a = r.pts[Math.max(0, i - 1)];
+    const b = r.pts[Math.min(n - 1, i + 1)];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const nx = -(b[1] - a[1]) / l;
+    const nz = (b[0] - a[0]) / l;
+    const y = r.levels[i] + CREEK_SKIN;
+    pos.set([r.pts[i][0] + nx * half, y, r.pts[i][1] + nz * half], i * 6);
+    pos.set([r.pts[i][0] - nx * half, y, r.pts[i][1] - nz * half], i * 6 + 3);
+  }
+  const index: number[] = [];
+  // wound so the water faces up (world/water.test.ts checks its normal)
+  for (let i = 0; i < n - 1; i++) index.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(
+    g,
+    patch(
+      new THREE.MeshStandardMaterial({
+        color: LEVEL_PALETTE.creekWater,
+        roughness: 0.9,
+        transparent: true,
+        opacity: 0.82,
+      }),
+      {
+        rim: 0,
+        water: true,
+      },
+    ),
+  );
+  m.receiveShadow = true;
+  m.name = "water";
+  m.userData.creek = true; // glitch.ts tests only the bed this ribbon covers, at its level
+  return m;
 }

@@ -1,6 +1,6 @@
 // Interactive and animated props of the raid map, built from the structures kit (kit_build.ts): breakable wall
-// sections with debris, the vine door, exits (hatch, raft, tunnel), portals into the grotto, the zipline, readable
-// easter eggs, and the small motions that make set pieces alive (flames, flags, the hatch periscope).
+// sections with debris, the vine door, the exits (hatch, return tubes, raft, tunnel, boat), portals into the grotto,
+// readable easter eggs, and the small motions that make set pieces alive (flames, flags, the hatch periscope).
 // Built once with the world; resetProps() puts every per-raid state back at the start of a raid.
 import * as THREE from "three";
 import { G, V } from "../core/state";
@@ -27,12 +27,14 @@ import { mergePieces } from "./kitutil";
 import * as K from "./kit_build";
 import { EXIT_DEFS, exitCondition } from "./extraction";
 import { buildStoryProps } from "./storyprops";
+import { EXIT_SITES } from "./map/exit-sites";
+import { buildBeacon, buildTube } from "./exit-tubes";
 import { localPlayer } from "../core/players";
 import { Chunk, Exit, exits, flags, flames, live, pullLever, walls } from "./props-live";
 const yawOf = (a: number[], b: number[]) => Math.atan2(b[0] - a[0], b[1] - a[1]);
 export function exitStatus(exit: Exit) {
   const me = localPlayer();
-  exit.definition = EXIT_DEFS[exit.id];
+  exit.definition = EXIT_DEFS[exit.kind];
   exit.condition = exitCondition(exit.definition, me.pack, G.raidT, G.save.fixtures);
   return { open: exit.open && exit.condition.open, reason: exit.open ? exit.condition.reason : "route closed" };
 }
@@ -110,23 +112,38 @@ export function buildProps(scene: THREE.Scene) {
     scene.add(r, f);
     return [r, f] as const;
   };
-  {
-    const [r, f] = ring(POI.hatch.x, POI.hatch.z, "#ffe066");
-    exits.push({ id: "hatch", x: POI.hatch.x, z: POI.hatch.z, ring: r, fill: f, bonus: 0, open: true });
+  // the sites a raid draws its ways out from (world/map/exit-sites.ts): the hatch's yellow ring, and each return
+  // tube's green ring round its brass mouth and smoke. All shut until openExits() picks this raid's (core/raid.ts)
+  for (const s of EXIT_SITES) {
+    const [x, z] = s.at;
+    const [r, f] = ring(x, z, s.kind === "hatch" ? "#ffe066" : "#7fe08c");
+    const exit: Exit = { id: s.id, kind: s.kind, x, z, ring: r, fill: f, bonus: 0, open: false };
+    r.visible = f.visible = false;
+    if (s.kind === "tube") {
+      exit.tube = buildTube(x, groundHeight(x, z), z);
+      exit.tube.marker.visible = exit.tube.smoke.visible = false;
+      scene.add(exit.tube.marker, exit.tube.smoke);
+    }
+    exit.beacon = buildBeacon(x, groundHeight(x, z), z, s.kind === "hatch" ? "#ffe066" : "#7fe08c");
+    exit.beacon.visible = false;
+    scene.add(exit.beacon);
+    exits.push(exit);
   }
   {
     const [r, f] = ring(POI.raft.x, POI.raft.z, "#7fd4ff");
-    exits.push({ id: "raft", x: POI.raft.x, z: POI.raft.z, ring: r, fill: f, bonus: 0.3, open: true });
+    exits.push({ id: "raft", kind: "raft", x: POI.raft.x, z: POI.raft.z, ring: r, fill: f, bonus: 0.3, open: true });
   }
   {
     const [r, f] = ring(POI.tunnelExit.x, POI.tunnelExit.z, "#c9a0ff");
-    exits.push({ id: "tunnel", x: POI.tunnelExit.x, z: POI.tunnelExit.z, ring: r, fill: f, bonus: 0, open: false });
+    const t = POI.tunnelExit;
+    exits.push({ id: "tunnel", kind: "tunnel", x: t.x, z: t.z, ring: r, fill: f, bonus: 0, open: false });
   }
   // the cove boat (G1.5-13): the slice's second way home, the same ring and countdown as the others. The smugglers'
   // rowboat (the house kit's boat) lies at the waterline beside the ring
   {
     const [r, f] = ring(POI.coveBoat.x, POI.coveBoat.z, "#9fe6c8");
-    exits.push({ id: "boat", x: POI.coveBoat.x, z: POI.coveBoat.z, ring: r, fill: f, bonus: 0, open: true });
+    const b = POI.coveBoat;
+    exits.push({ id: "boat", kind: "boat", x: b.x, z: b.z, ring: r, fill: f, bonus: 0, open: true });
     try {
       const b = houseModule("boat"),
         q = COVE_BOAT.boat,

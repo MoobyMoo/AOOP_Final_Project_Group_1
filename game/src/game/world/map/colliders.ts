@@ -37,7 +37,7 @@ const S = (ax: number, az: number, bx: number, bz: number, thick: number, shot =
   low: !shot,
 });
 
-/** nature kit: type -> [radius, move, shot]. Understory (bush, fern, big leaves...) is walk-through unless o.solid.
+/** nature kit: type -> [radius, move, shot]. Understory (bush, fern, big leaves...) is always walk-through.
  *  Radii are the meshes' own outline cut 0.15 u up (G1.5-12 glitch hunt, src/game/dev/glitch.ts fitNature): the old
  *  rockm 0.8 / rockl 1.2 / boulders 1.8 / caverock 0.85 / stalagmite 0.6 / crystal 0.45 stood 0.3 to 1 u clear of the
  *  rock (an invisible wall all round it), mangrove 1.1 let you walk into its roots. Types in NATURE_V use those
@@ -324,7 +324,8 @@ const BUILD: Record<string, Collider[]> = {
     C(0.35, true, false, 2.2, 0.85),
     C(0.5, true, false, -3.3, 2.45),
   ],
-  tractor: [B(3.0, 3.6, true)],
+  // body and wheels as meshed (x -1.38..1.73, z -1.3..1.4); 3 x 3.6 ran 0.4 u past both ends (level pass 3)
+  tractor: [B(3.1, 2.9, true, 0.17, 0.05)],
   lemon_stand: [B(1.5, 0.9, false, 0.35, 0.1)],
   // traversal
   zip_tower: [C(1.5)],
@@ -395,7 +396,7 @@ export function collidersFor(k: string, o: Record<string, unknown> = {}): Collid
   if (k === "gate" && o.open) return [...BUILD.gate, S(-1.17, 0.12, -1.17, 2.2, 0.34, false)];
   const n = NATURE[k];
   if (n) return [{ t: "circle", x: 0, z: 0, r: n[0], move: n[1], shot: n[2], low: n[1] && !n[2] }];
-  if (OPEN_NATURE.has(k)) return o.solid ? [C(Number(o.solid === true ? 0.75 : o.solid), true, false)] : [];
+  if (OPEN_NATURE.has(k)) return [];
   if (BUILD[k]) return BUILD[k];
   if (OPEN_BUILD.has(k)) return [];
   return null;

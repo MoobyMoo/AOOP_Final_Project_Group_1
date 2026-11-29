@@ -1,6 +1,7 @@
 // Glitch check 9, the coast (organic coast pass, 2026-11-16): walkable sea and dry holes along the shore.
 import { SWIM_DEPTH } from "../../world/terrain";
-import { SEA_Y, groundHeight, waterDepth, seaAt, terrainHeight } from "../../world/terrain-height";
+import { SEA_Y, groundHeight, waterAt, waterDepth, seaAt, terrainHeight } from "../../world/terrain-height";
+import { inPool } from "../../world/swamp";
 import { edgeDist } from "../../world/grid-outline";
 import { walkable } from "../../world/grid-core";
 import { r2, add } from "./core";
@@ -62,7 +63,8 @@ function deepSockets() {
   for (const [what, x, z] of socketPoints()) {
     if (x > UNDER_X) continue;
     // measured from what you stand on there: a pier deck over the river (the raft's ring) is dry footing
-    const depth = waterDepth(x, z) > 0 ? SEA_Y - groundHeight(x, z) : 0;
+    // (a mangrove pool's water is the swamp's, not the sea's: world/swamp.ts)
+    const depth = waterDepth(x, z) <= 0 ? 0 : inPool(x, z) ? waterDepth(x, z) : SEA_Y - groundHeight(x, z);
     if (depth <= SWIM_DEPTH) continue;
     const why = `${what} sits in deep water (${r2(depth)} u): it can only be reached swimming`;
     add("coast", "bug", x, z, "socket", why, depth);
@@ -80,7 +82,8 @@ export function coast() {
       const wet = z < S.riverZ || seaAt(x, z);
       if (d > 0 && wet) wadeCheck(x, z);
       const t = terrainHeight(x, z);
-      if (!wet && t < SEA_Y - COAST_LIMIT.hole) holeCount(holes, x, z, t);
+      // the swamp's pools and shallows have their own water over them (world/swamp.ts): not a hole
+      if (!wet && !waterAt(x, z) && t < SEA_Y - COAST_LIMIT.hole) holeCount(holes, x, z, t);
     }
   }
   for (const [, c] of holes) {

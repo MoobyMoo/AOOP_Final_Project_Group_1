@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { G, V, flat, simRandom } from "../core/state";
 import { exitStatus, portalMarks, reads, zipAnchors } from "./props";
 import { exits } from "./props-live";
-import { advanceExit, EXIT_DEFS, type ExitId } from "./extraction";
+import { advanceExit, EXIT_DEFS, type ExitKind } from "./extraction";
 import { areaAt } from "./grid";
 import { block } from "./grid-block";
 import { doorNear } from "./grid-query";
@@ -21,7 +21,17 @@ import * as K from "./kit_build";
 import { mergePieces } from "./kitutil";
 import type { Player } from "../core/state";
 
-export let onExtract: (id: ExitId, bonus: number) => void = () => {};
+export let onExtract: (kind: ExitKind, bonus: number) => void = () => {};
+/** the hatch's prompt on a raid whose draw left it shut (world/exit-pick.ts) */
+const HATCH_SHUT = "Hatch shut this raid · M shows the open exits";
+/** what the countdown says while you stand in each kind of exit */
+const EXIT_LABELS: Record<ExitKind, string> = {
+  hatch: "🏠 Hatch home",
+  tube: "🟢 Express tube home",
+  raft: "🛶 Raft home, +30% bonus",
+  tunnel: "🕳️ Smuggler Tunnel home",
+  boat: "🚣 Row the cove boat home",
+};
 export const setOnExtract = (f: typeof onExtract) => {
   onExtract = f;
 };
@@ -38,6 +48,10 @@ export const supplyDropIn = () => (drop && !drop.done ? drop.t - G.raidT : null)
 export const supplyDropArea = () => drop?.at.area ?? "";
 
 export function startInteractions(hero: Player) {
+  // the place you land in is already known: the raid's arrival banner names it and this raid's ways out
+  // (core/raid.ts); its own discovery banner on the first frame used to replace that one
+  hero.area = areaAt(hero.pp.x, hero.pp.z);
+  if (hero.area) hero.discovered.add(hero.area);
   hero.interact.lastHp = hero.hp;
   hero.extract = { id: "", t: 0 };
   hero.interact.fading = false;
@@ -90,6 +104,8 @@ export function updateInteractions(hero: Player, dt: number) {
     if (!state.open) {
       e.fill.scale.setScalar(0.01);
       if (e.open && distance < 4) hud.prompt(`${e.id === "boat" ? "Cove boat" : "Exit"} · ${state.reason}`);
+      // the hatch stands where it always does: when this raid's draw shut it, say so and where to look instead
+      else if (!e.open && e.kind === "hatch" && distance < 4) hud.prompt(HATCH_SHUT);
       continue;
     }
     if (distance > 8) e.armed = true;
@@ -98,7 +114,7 @@ export function updateInteractions(hero: Player, dt: number) {
   }
   if (inEx && !hero.zipping) {
     if (hero.extract.id !== inEx.id) hero.extract = { id: inEx.id, t: 0 };
-    const definition = EXIT_DEFS[inEx.id],
+    const definition = EXIT_DEFS[inEx.kind],
       duration = definition.dwellSeconds,
       before = hero.extract.t;
     hero.extract.t = advanceExit(definition, before, dt, {
@@ -109,22 +125,15 @@ export function updateInteractions(hero: Player, dt: number) {
     });
     if (Math.floor(before) !== Math.floor(hero.extract.t)) sfx("tick");
     inEx.fill.scale.setScalar(Math.max(0.01, hero.extract.t / duration));
-    const label =
-      inEx.id === "raft"
-        ? "🛶 Raft home, +30% bonus"
-        : inEx.id === "tunnel"
-          ? "🕳️ Smuggler Tunnel home"
-          : inEx.id === "boat"
-            ? "🚣 Row the cove boat home"
-            : "🏠 Hatch home";
+    const label = EXIT_LABELS[inEx.kind];
     hud.extract(label, Math.max(0.02, hero.extract.t / duration), Math.max(0, duration - hero.extract.t));
     if (hero.extract.t >= duration) {
       sfx("extract");
       hud.extract("", 0);
       const b = inEx.bonus,
-        id = inEx.id;
+        kind = inEx.kind;
       hero.alive = false;
-      fadeTo(hero, () => onExtract(id, b));
+      fadeTo(hero, () => onExtract(kind, b));
     }
   } else {
     if (hero.extract.id) {

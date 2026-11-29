@@ -10,6 +10,7 @@ import { placeAt } from "../world/grid";
 import { drainEquipmentEvents, heardEnemies } from "../loot/equipment-actions";
 import { drawTime } from "../combat/arsenal";
 import { waypoint } from "./mapview";
+import { GAME_CAMERA } from "../render/camera-data";
 import { toRef } from "./scale";
 import { bossHud } from "./hudboss";
 import { currentScatter, restScatter } from "../combat/handling";
@@ -88,6 +89,16 @@ const WP_ICON =
   `<circle cx="20" cy="20" r="17" fill="none" stroke="#b6f2a8" ` +
   `stroke-width="3"/><path d="M20 28V13M13.5 19.5L20 13l6.5 6.5" fill="none" stroke="#b6f2a8" stroke-width="3.2" ` +
   `stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+/** which way an exit lies on screen, in degrees clockwise from straight up: the camera looks along
+ *  -(sin yaw, cos yaw) (render/stage.ts sets its arm from GAME_CAMERA.yaw) */
+function exitBearing(fromX: number, fromZ: number, toX: number, toZ: number) {
+  const yaw = (GAME_CAMERA.yaw * Math.PI) / 180;
+  const dx = toX - fromX;
+  const dz = toZ - fromZ;
+  const up = -dx * Math.sin(yaw) - dz * Math.cos(yaw);
+  const right = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+  return (Math.atan2(right, up) * 180) / Math.PI;
+}
 export function hudUpdate(dt: number) {
   const you = localPlayer();
   if (!hs.E.cross) return;
@@ -132,12 +143,16 @@ export function hudUpdate(dt: number) {
   if ((hs.wpT -= dt) <= 0) {
     hs.wpT = 0.25;
     const w = waypoint(),
-      k = w ? `${w.svg}|${w.label}|${Math.round(w.d)}` : "";
+      turn = w?.kind === "exit" && w.x !== undefined ? exitBearing(you.pp.x, you.pp.z, w.x, w.z!) : 0,
+      k = w ? `${w.svg}|${w.label}|${Math.round(w.d)}|${Math.round(turn)}` : "";
     if (k !== hs.lastWp) {
       hs.lastWp = k;
       hs.E.wp.style.display = w ? "" : "none";
       if (w) {
-        (hs.E.wp.querySelector(".ic") as HTMLElement).innerHTML = w.kind === "exit" ? WP_ICON : w.svg;
+        const ic = hs.E.wp.querySelector(".ic") as HTMLElement;
+        ic.innerHTML = w.kind === "exit" ? WP_ICON : w.svg;
+        // the exit's arrow points at it on screen (Moo, 2026-11-29: "i still dont see actual extraction points")
+        ic.style.transform = w.kind === "exit" ? `rotate(${turn}deg)` : "";
         hs.E.wp.classList.toggle("pin", w.kind === "pin");
         set(hs.E.wp.querySelector("small") as HTMLElement, w.label);
         set(hs.E.wp.querySelector("b") as HTMLElement, `${String(Math.round(w.d)).padStart(2, "0")} m`);

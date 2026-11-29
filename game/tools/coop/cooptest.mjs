@@ -11,7 +11,7 @@
 import { chromium } from "playwright-core";
 import { createSignal } from "../net/signal-core.mjs";
 import { startCast } from "../screencast.mjs";
-import { createChecks } from "../test-helpers.mjs";
+import { createChecks, stepIntoOpenExit } from "../test-helpers.mjs";
 import { guestBonk } from "./guest-bonk.mjs";
 import { logTraffic } from "./traffic.mjs";
 import { newPlayer, openExpress, pos, tp, until } from "./vault.mjs";
@@ -313,14 +313,14 @@ async function run() {
   // ---- leaving: the host extracts first and keeps hosting; the guest plays on, then extracts too
   const raidEnd = { t: Date.now(), host: (await debug(host)).traffic, guest: (await debug(guest)).traffic };
   const packs = {};
-  const toHatch = async (p) => {
+  // the raid's ways out are drawn per raid (world/exit-pick.ts): the guest must have exactly the host's open ones
+  const openIds = (p) => p.evaluate(() => String(window.__g.exits().flatMap((e) => (e.open ? [e.id] : []))));
+  log((await openIds(host)) === (await openIds(guest)), "the guest has the host's open exits", await openIds(host));
+  const toExit = async (p) => {
     packs[p.label] = await p.evaluate(() => window.__G.pack.length);
-    const ex = await p.evaluate(() => window.__g.exits().find((e) => e.id === "hatch"));
-    await tp(p, ex.x + 8, ex.z - 4);
-    await p.waitForTimeout(500);
-    await tp(p, ex.x, ex.z);
+    await stepIntoOpenExit(p, (x, z) => tp(p, x, z));
   };
-  await toHatch(host);
+  await toExit(host);
   log(
     await until(host, () => !window.__G.alive && window.__g.G.save.settlements?.length === 1, null, 20000),
     "the host extracts: its save settles",
@@ -364,13 +364,13 @@ async function run() {
       "and plays on: it walks, its island runs itself again",
       `${awake} enemies awake`,
     );
-    await toHatch(guest);
+    await toExit(guest);
     log(
       await until(guest, () => window.__G.scene === "bunker", null, 20000),
       "the guest extracts on its own and comes home",
     );
   } else {
-    await toHatch(guest);
+    await toExit(guest);
     log(await until(guest, () => window.__G.scene === "bunker", null, 20000), "the guest extracts and comes home");
     log(await until(host, () => window.__G.scene === "bunker", null, 10000), "and then the host comes home too");
   }
@@ -381,7 +381,7 @@ async function run() {
       return { raids: sv.raids, reason: last?.reason, kept: last?.kept?.length ?? 0, active: !!sv.activeRaid };
     });
     log(
-      s.raids === 1 && s.reason === "hatch" && s.kept >= packs[p.label] && !s.active,
+      s.raids === 1 && ["hatch", "tube"].includes(s.reason) && s.kept >= packs[p.label] && !s.active,
       `the ${p.label}'s own save settled the extraction`,
       JSON.stringify(s),
     );

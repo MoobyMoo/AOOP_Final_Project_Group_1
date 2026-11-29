@@ -207,7 +207,7 @@ function view(): BotObservation {
       .filter((crate) => crate.kind === "body" && !crate.opened)
       .map((crate) => ({ id: crate.id, x: crate.x, z: crate.z })),
     pickups: G.pickups.map((p) => ({ id: p.id, x: p.p.x, z: p.p.z, item: p.item })),
-    exits: exits.map((e) => ({ id: e.id, x: e.x, z: e.z, ...exitStatus(e) })),
+    exits: exits.map((e) => ({ id: e.id, kind: e.kind, x: e.x, z: e.z, ...exitStatus(e) })),
     portals: portalMarks
       .filter((portal) => !portal.id.startsWith("zip-"))
       .map((portal) => ({ id: portal.id, x: portal.x, z: portal.z, to: portal.to })),

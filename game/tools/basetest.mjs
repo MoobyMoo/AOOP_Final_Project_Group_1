@@ -15,6 +15,7 @@
 //            with the job's unlock granted through ?dev, double-click Launch: the 20 banana fare is paid once
 // node tools/basetest.mjs [--shots DIR]   BASE=http://127.0.0.1:5357 (never 5318 or 5340). Exit code 1 on any failure.
 import { chromium } from "playwright-core";
+import { stepIntoOpenExit } from "./test-helpers.mjs";
 const BASE = process.env.BASE ?? "http://127.0.0.1:5357";
 if (["5318", "5340"].includes(new URL(BASE).port)) throw new Error("that port belongs to another server");
 const SHOTS = process.argv.includes("--shots") ? process.argv[process.argv.indexOf("--shots") + 1] : null;
@@ -330,13 +331,10 @@ await shot("09-confirm-beach");
 await p.waitForTimeout(1500);
 await shot("11-arrived-beach");
 
-// ---- extract at the hatch and come home
+// ---- extract at an exit this raid opened (the hatch or a return tube, world/exit-pick.ts) and come home
 {
-  const ex = await G(() => window.__g.exits().find((e) => e.id === "hatch"));
-  await G(([x, z]) => window.__g.tp(x + 10, z - 4), [ex.x, ex.z]);
-  await p.waitForTimeout(400);
-  await G(([x, z]) => window.__g.tp(x, z), [ex.x, ex.z]);
-  log(await until(() => window.__G.scene === "bunker", null, 15000), "extracted at the hatch and came home");
+  await stepIntoOpenExit(p);
+  log(await until(() => window.__G.scene === "bunker", null, 15000), "extracted at an open exit and came home");
   await p.waitForTimeout(800);
   const s = await save();
   log(s.extracts === 1, "one successful return counted", `extracts ${s.extracts}`);

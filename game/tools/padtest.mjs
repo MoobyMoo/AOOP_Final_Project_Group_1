@@ -955,7 +955,7 @@ async function padTo(p, sel, max = 30) {
 // ============================================================== phase 3: the gamepad-only proof
 // One full loop with the pad and nothing else: the vault (walk to the mirror), the creator (new glasses, Done), the
 // Banana Express (walk to the pod, pick Exile Beach, Launch), the raid (a crate looted, a still dummy knocked out with
-// stick aim and the trigger, a heal from quick slot 3, walk back to the hatch and stand in it), and home: the payout
+// stick aim and the trigger, a heal from quick slot 3, walk to an open exit and stand in it), and home: the payout
 // slip continued with A. Setup only: the save, the dummy, and a scratch so the heal has something to heal.
 /** hold the left stick toward a vault point until the prompt names the station (or we're there) */
 async function vaultWalk(p, x, z, label, max = 12000) {
@@ -1032,7 +1032,12 @@ async function vaultWalk(p, x, z, label, max = 12000) {
   log(await until(p, () => window.__G.scene === "raid", null, 30000), "loop: A, A, left, A: launched to Exile Beach");
   await p.waitForTimeout(2500);
   await shot(p, "loop-2-raid");
-  const hatch = await G(p, () => window.__g.exits().find((e) => e.id === "hatch"));
+  // the nearest way home this raid opened (the hatch or a return tube: world/exit-pick.ts draws them per raid)
+  const hatch = await G(p, () => {
+    const me = window.__G.pp;
+    const open = window.__g.exits().filter((e) => e.open && /hatch|tube/.test(e.kind));
+    return open.sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0];
+  });
   // loot: the nearest crate
   const crate = await nearestCrate(p);
   log(!!crate && (await raidWalk(p, crate.x, crate.z, 1.4)), "loop: the stick walks to the nearest crate");
@@ -1062,9 +1067,9 @@ async function vaultWalk(p, x, z, label, max = 12000) {
   const hp0 = await G(p, () => window.__G.hp);
   await tap(p, 14);
   log(await until(p, (h) => window.__G.hp > h, hp0, 6000), "loop: the d-pad's left uses quick slot 3: healed");
-  // extract: back to the hatch, stand in it
-  log(await raidWalk(p, hatch.x, hatch.z, 0.8, 40000), "loop: the stick walks back to the hatch");
-  log(await until(p, () => window.__G.scene === "bunker", null, 25000), "loop: standing in the hatch: home");
+  // extract: to the nearest open exit, stand in it
+  log(await raidWalk(p, hatch.x, hatch.z, 0.8, 70000), "loop: the stick walks to an open exit");
+  log(await until(p, () => window.__G.scene === "bunker", null, 25000), "loop: standing in the exit: home");
   log(await until(p, () => !!document.querySelector(".panel.result"), null, 5000), "loop: the payout slip");
   await p.waitForTimeout(1500); // the arrival's fade
   await shot(p, "loop-4-slip");

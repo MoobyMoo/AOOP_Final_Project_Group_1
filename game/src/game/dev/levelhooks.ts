@@ -140,8 +140,9 @@ function roll(seed: number, x: number, z: number) {
   return rollEncounters(mulberry32(seed >>> 0), { x, z }).flatMap((r) => r.spawns.map((s) => [s.x, s.z]));
 }
 const ray = new THREE.Raycaster();
-/** grass tufts, ground decals and animals (a parrot flying past) never hide a landmark or a road mouth */
-const SEE_THROUGH = /grass|decal|parrot|crab|frog|boar|croc/i;
+/** grass tufts, ground decals, animals (a parrot flying past) and an open exit's see-through light column
+ *  (world/exit-tubes.ts buildBeacon) never hide a landmark or a road mouth */
+const SEE_THROUGH = /grass|decal|parrot|crab|frog|boar|croc|exit-beacon/i;
 const ndc = new THREE.Vector3();
 /** can the gameplay camera see a point (on screen, nothing in front of it)? the camera must already be placed */
 function sees(x: number, y: number, z: number) {

@@ -11,7 +11,8 @@ import { dynamicDecals } from "./decals";
 import { breakDoorVisual } from "./buildings-live";
 import * as K from "./kit_build";
 import { burst } from "../../fx";
-import { type ExitDef, type ExitId } from "./extraction";
+import { type ExitDef, type ExitKind } from "./extraction";
+import { stepTube, type Tube } from "./exit-tubes";
 import { localPlayer } from "../core/players";
 import { cosmeticRandom } from "../core/rngs";
 
@@ -26,7 +27,9 @@ export type Chunk = {
 type BreakWall = { id: string; parts: Record<string, THREE.Object3D>; chunks: Chunk[]; t: number; mid: THREE.Vector3 };
 export const walls = new Map<string, BreakWall>();
 export type Exit = {
-  id: ExitId;
+  /** the site: unique on the map (the hatch, "tube-gull", the boat...) */
+  id: string;
+  kind: ExitKind;
   x: number;
   z: number;
   ring: THREE.Mesh;
@@ -35,6 +38,10 @@ export type Exit = {
   open: boolean;
   armed?: boolean;
   definition?: ExitDef;
+  /** a return tube's mouth and smoke (world/exit-tubes.ts), shown while it is open */
+  tube?: Tube;
+  /** a drawn site's light column (world/exit-tubes.ts buildBeacon), shown while it is open */
+  beacon?: THREE.Mesh;
   condition?: { open: boolean; reason: string };
 };
 export const exits: Exit[] = [];
@@ -101,6 +108,20 @@ export function resetProps() {
   live.leverT = -1;
   if (live.lever) live.lever.rotation.x = 0;
 }
+/** this raid's ways out (world/exit-pick.ts chooseRaidExits, core/raid.ts): the drawn sites open and show, every other
+ *  site is shut and hidden, as if it were not there. The boat, the raft and the tunnel keep their own rules */
+export function openExits(ids: readonly string[]) {
+  for (const e of exits) {
+    if (e.kind !== "hatch" && e.kind !== "tube") continue;
+    e.open = ids.includes(e.id);
+    e.ring.visible = e.fill.visible = e.open;
+    if (e.tube) e.tube.marker.visible = e.tube.smoke.visible = e.open;
+    if (e.beacon) e.beacon.visible = e.open;
+  }
+}
+/** the sites open this raid (the co-op host sends them to its guest, net/host.ts) */
+export const openExitIds = () =>
+  exits.filter((e) => (e.kind === "hatch" || e.kind === "tube") && e.open).map((e) => e.id);
 /** a breakable wall (or a boarded door) just gave way */
 export function breakWallVisual(id: string) {
   const me = localPlayer();
@@ -202,6 +223,7 @@ export function updateProps(dt: number) {
     f.scale.set(1 + (k - 1) * 0.5, k, 1 + (k - 1) * 0.5);
   }
   for (let i = 0; i < flags.length; i++) flags[i].rotation.y = Math.sin(t * 1.7 + i * 1.3) * 0.25;
+  for (const e of exits) if (e.tube && e.open) stepTube(e.tube, t);
   if (live.scope) live.scope.rotation.y = Math.atan2(me.pp.x - POI.hatch.x, me.pp.z - POI.hatch.z);
   if (live.hatchLid) {
     const want = me.extract.id === "hatch" && me.extract.t > 0.1 ? -1.9 : 0;
