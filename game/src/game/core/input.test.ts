@@ -34,6 +34,10 @@ ok(binding("pack").key === "Tab" && actionDef("pack")?.ctx === "any", "Tab opens
 ok(actionsOf("Tab").length === 1, "Tab triggers one action");
 ok(bindsTo("KeyJ", "jobs") && actionDef("jobs")?.ctx === "vault", "J opens the job log in the vault");
 ok(conflictFor("jobs", "key", "KeyJ") === null, "Shoot's J (raid) and the job log's J (vault) never clash");
+ok(
+  binding("jobs").pad === "b8" && binding("pack").pad === "b8" && conflictFor("jobs", "pad", "b8") === null,
+  "View opens Jobs in the vault and the Pack in a raid without a binding conflict",
+);
 // no two actions share a key or button in an overlapping scene by default
 for (const a of ACTIONS) {
   for (const slot of ["key", "alt", "pad"] as const) {

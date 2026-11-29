@@ -121,7 +121,7 @@ G.input = new Input(G.stage.renderer.domElement);
 if (QS.has("fresh")) localStorage.removeItem(profileKey());
 G.save = load();
 G.bot = QS.has("bot");
-localPlayer().intent = G.input.read(0);
+localPlayer().intent = G.input.read(0, G.scene === "bunker");
 // test only (tools/botrun.mjs sanity runs): a fresh bot save starts with this gun in gun 1 and 90 rounds of its
 // caliber, the Kingpin in gun 2, so the bot fires, reloads and switches a new gun from its first raid. Home-side,
 // before any raid
@@ -144,7 +144,7 @@ if (G.bot) {
   (window as unknown as { __bot: unknown }).__bot = bot;
 }
 // the local player's commands: the bot's, or this machine's keyboard, mouse and pad
-setCommandSource(localPlayer(), G.bot ? botTick : (dt) => G.input.read(dt));
+setCommandSource(localPlayer(), G.bot ? botTick : (dt) => G.input.read(dt, G.scene === "bunker"));
 localPlayer().bot = G.bot;
 if (QS.has("dev"))
   Object.assign(window as unknown as object, {

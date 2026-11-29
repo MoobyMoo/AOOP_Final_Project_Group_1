@@ -11,14 +11,14 @@
 // turns him, Y front view, B backs out to Done; the kit is saved and the bound kit keeps its slots).
 // UI v6 phase 2, every new screen with the pad only: the Tab screen (focus by d-pad with its card, X move, RT drop,
 // A wear, A into a gun's parts and B out, LB and RB through Jobs and Map), the loot screen (A takes the focused item),
-// the vault's dialogue (Y skips, the d-pad reaches Take the job, A takes it, B closes), the vault's job log (View,
+// the vault's dialogue (A advances, Y skips, d-pad across the offer, A takes it, B closes), the job log (View,
 // RB to Notes, B) and the payout slip (A, A).
 //   DIST=/tmp/bv-build BASE=http://bv.localhost node --import ./tools/routed.mjs tools/padtest.mjs [--shots DIR]
 //   [--video DIR] (the gamepad-only loop, recorded)
 import { chromium } from "playwright-core";
 import { FULL_VAULT, openOnSave } from "./vaultfixture.mjs";
 import { startCast } from "./screencast.mjs";
-import { PAD_SHIM, padButtonTo } from "./test-helpers.mjs";
+import { PAD_SHIM, padButtonTo, readOn } from "./test-helpers.mjs";
 const BASE = process.env.BASE ?? "http://bv.localhost";
 const SHOTS = process.argv.includes("--shots") ? process.argv[process.argv.indexOf("--shots") + 1] : null;
 const VIDEO = process.argv.includes("--video") ? process.argv[process.argv.indexOf("--video") + 1] : null;
@@ -400,9 +400,11 @@ const shot = async (p, name) => {
   log((await dbg()).moving === "pack:1", "X picks the item up to move it");
   await tap(p, 14);
   await tap(p, 0); // left, A: put it down there
+  const swapped = (await dbg()).packCells;
   log(
-    await until(p, () => window.__ui.itemType(window.__G.pack[0] ?? "") === "brass_compass", null, 1000),
-    "A puts it down: the compass moved to the first slot",
+    swapped[0] === "brass_compass~1" && swapped[1] === "leaf_vest~1",
+    "A puts it down: the compass and vest swap pouch cells",
+    JSON.stringify(swapped.slice(0, 2)),
   );
   const n0 = await G(p, () => window.__G.pack.length);
   await tap(p, 7); // RT on the focused compass: drop
@@ -415,11 +417,17 @@ const shot = async (p, name) => {
     ),
     "RT drops the focused item",
   );
-  await tap(p, 0); // A on the vest (now first): wear it
+  // The empty first cell loses focus. Reopen the pack to focus the first occupied cell, still the second pouch cell.
+  await tap(p, 1);
+  await tap(p, 8);
+  log((await dbg()).sel === "pack:1" && (await card()) === "Banana-Leaf Vest", "reopening focuses the swapped vest");
+  await tap(p, 0);
   log(await until(p, () => (window.__G.gear.body ?? "").startsWith("leaf_vest"), null, 4000), "A wears the vest");
-  await tap(p, 12);
-  await tap(p, 12); // up, up: from the pack into the equipment row, Gun 1
-  log((await dbg()).sel === "gun:0", "the d-pad climbs into the equipment row", String((await dbg()).sel));
+  log(
+    await padTo(p, '.lv-me [data-src="gun:0"]'),
+    "the d-pad climbs into the equipment row",
+    String((await dbg()).sel),
+  );
   await tap(p, 0);
   log(
     await until(p, async () => (window.__ui.lootDebug().focus ?? "").startsWith("att:0."), null, 800),
@@ -492,43 +500,46 @@ const shot = async (p, name) => {
   await G(p, ([x, z]) => window.__g.home.pos.set(x, 0, z + 1.6), [sal.x, sal.z]); // setup: stand at his desk
   await p.waitForTimeout(400);
   await tap(p, 0);
+  const offer = p.locator('.talk-offer button[data-a="q:accept:sal_payroll"]');
+  const lines = p.locator(".panel.npc .talk-sub .npc3-lines");
+  log((await lines.isVisible()) && !(await offer.isVisible()), "A talks to Sal: the lines appear before the offer");
+  const firstPage = await lines.getAttribute("data-page");
+  for (let k = 0; k < 2 && (await lines.getAttribute("data-page")) === firstPage; k++) {
+    await tap(p, 0);
+    await p.waitForTimeout(140);
+  }
   log(
-    await until(p, () => !!document.querySelector(".panel.npc .talk-sub"), null, 2000),
-    "A talks to Sal: the subtitle and his card",
+    (await lines.getAttribute("data-page")) === String(Number(firstPage) + 1) && !(await offer.isVisible()),
+    "A advances to the next line without taking the job",
   );
   await tap(p, 3); // Y: skip to the last page
   log(
     await until(p, () => document.querySelector(".panel.npc .npc3-lines")?.dataset.state === "end", null, 1500),
     "Y skips his lines to the end",
   );
-  // the keyboard contract: the dialogue opens with its default focused, pinned under his panel (story/dialogue.ts)
+  const acceptFocused = () => G(p, () => document.activeElement?.dataset?.a === "q:accept:sal_payroll");
+  await readOn(p, () => tap(p, 0));
   log(
-    await G(p, () => document.activeElement?.dataset?.a === "q:accept:sal_payroll"),
-    "Take the job has the focus from the start",
+    (await offer.isVisible()) && (await acceptFocused()),
+    "A opens the offer and Take the job has focus",
     await G(p, () => document.activeElement?.textContent ?? ""),
   );
-  await tap(p, 12);
-  const above = await G(p, () => document.activeElement?.textContent ?? "");
-  await tap(p, 13);
-  for (let k = 0; k < 8 && !(await G(p, () => document.activeElement?.dataset?.a === "q:accept:sal_payroll")); k++)
-    await tap(p, 13); // down scrolls the rest of his panel first, then lands back on the pinned button
-  log(
-    !/Take the job/.test(above) && (await G(p, () => document.activeElement?.dataset?.a === "q:accept:sal_payroll")),
-    "the d-pad moves off it and back",
-    above.slice(0, 30),
-  );
+  await tap(p, 14);
+  const later = await G(p, () => document.activeElement?.hasAttribute("data-talk-later"));
+  await tap(p, 15);
+  log(later && (await acceptFocused()), "the d-pad moves to Not now and back to Take the job");
   await shot(p, "pad-talk");
-  // the lead's phase-2 review: Sal's panel ran off its bottom. Down past the last button scrolls the rest into view
+  // The visible offer card keeps its accept row outside the scroll area.
   const side = () =>
     G(p, () => {
-      const s = document.querySelector(".panel.npc .talk-side");
+      const s = document.querySelector(".panel.npc .talk-offer .talk-card");
       return { end: s.scrollTop + s.clientHeight >= s.scrollHeight - 2, cue: s.classList.contains("cue") };
     });
   await tap(p, 12); // up into his panel; down then scrolls it before leaving it
   for (let k = 0; k < 30 && !(await side()).end; k++) await tap(p, 13);
   const end = await side();
   log(end.end && !end.cue, "the d-pad reaches the end of Sal's panel, and the scroll cue goes", JSON.stringify(end));
-  for (let k = 0; k < 30 && !(await G(p, () => document.activeElement?.dataset?.a === "q:accept:sal_payroll")); k++) {
+  for (let k = 0; k < 30 && !(await acceptFocused()); k++) {
     await tap(p, 13); // the pinned button sits below his panel
   }
   await tap(p, 0);
@@ -539,7 +550,9 @@ const shot = async (p, name) => {
   log(
     await until(
       p,
-      () => /Foreman's Payroll/.test(document.querySelector(".panel.qlog")?.textContent ?? ""),
+      () =>
+        /Foreman's Payroll/.test(document.querySelector('.panel.qlog[data-part="jobs"]')?.textContent ?? "") &&
+        !document.querySelector(".lv"),
       null,
       1500,
     ),
@@ -554,6 +567,10 @@ const shot = async (p, name) => {
   log(await G(p, () => !!document.activeElement?.closest(".jlog6")), "the d-pad focuses a note");
   await tap(p, 1);
   log(await until(p, () => !document.querySelector("#ui > .panel"), null, 1000), "B closes the log");
+  await tap(p, 8);
+  await tap(p, 4);
+  log(await until(p, () => !!document.querySelector(".lv"), null, 1000), "LB from the vault's job log opens the pack");
+  await tap(p, 1);
   await G(p, () => window.__ui.slip(false));
   await until(p, () => !!document.querySelector(".panel.result .slip6"), null, 2000);
   await tap(p, 0);

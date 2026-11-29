@@ -203,10 +203,13 @@ export class Input {
   /** was the action pressed since the last read */
   hit(id: string) {
     const b = binding(id);
-    const p = this.pressed;
-    return (!!b.key && p.has(b.key)) || (!!b.alt && p.has(b.alt)) || this.pad.hit(buttonIndex(b.pad));
+    return this.keyHit(b) || this.pad.hit(buttonIndex(b.pad));
   }
-  read(dt: number): Intent {
+  private keyHit(b: ReturnType<typeof binding>) {
+    const p = this.pressed;
+    return (!!b.key && p.has(b.key)) || (!!b.alt && p.has(b.alt));
+  }
+  read(dt: number, vault = false): Intent {
     this.t += dt;
     const st = prefs.stick;
     this.pad.poll(st.deadL, st.deadR);
@@ -249,14 +252,14 @@ export class Input {
       reload: this.hit("reload"),
       heal: this.hit("heal"),
       map: this.hit("map"),
-      inv: this.hit("pack"),
+      inv: vault ? this.keyHit(binding("pack")) : this.hit("pack"),
       mini: this.hit("mini"),
       swap1: this.hit("gun1"),
       swap2: this.hit("gun2"),
       wheel: this.hit("swap") ? 1 : 0,
       quick,
       cancel: this.hit("cancel"),
-      jobs: this.pad.hit(buttonIndex(binding("jobs").pad)),
+      jobs: vault && this.pad.hit(buttonIndex(binding("jobs").pad)),
       build: this.pad.hit(buttonIndex(binding("build").pad)),
     };
     if (usingPad) {

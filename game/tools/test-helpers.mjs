@@ -255,8 +255,8 @@ export async function stepIntoOpenExit(p, tp = (x, z) => p.evaluate(([a, b]) => 
 }
 /** Read a conversation through to what waits behind its lines (the job on offer, or the giver's counter). A talk
  *  shows one thing at a time (story/dialogue.ts): the offer and the shop are not on screen until the lines are read.
- *  Enter turns each page and then the stage, as a player would (story/typewriter.ts) */
-export async function readOn(p) {
+ *  Enter or the pad's A turns each page and then the stage, as a player would (story/typewriter.ts) */
+export async function readOn(p, advance = () => p.keyboard.press("Enter")) {
   const where = () =>
     p.evaluate(() => {
       const root = document.querySelector("#ui > .panel .talk6");
@@ -267,7 +267,7 @@ export async function readOn(p) {
       return "reading";
     });
   for (let k = 0; k < 20 && (await where()) === "reading"; k++) {
-    await p.keyboard.press("Enter");
+    await advance();
     await p.waitForTimeout(220);
   }
 }

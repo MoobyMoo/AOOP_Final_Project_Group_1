@@ -39,7 +39,7 @@ export function drawHud() {
   // They are buttons, the word then its key like the Menu chip beside the money: a chip that names an action does it
   // on a click too (research/ux/AFFORDANCE_AUDIT.md 5.6; they used to look like that chip and do nothing)
   const chip = (id: VaultKey, name: string) =>
-    `<button type="button" data-vkey="${id}" tabindex="-1">${name}${cap(id)}</button>`;
+    `<button type="button" data-vkey="${id}" tabindex="-1">${name}${cap(id, id === "pack" ? "kbonly" : "")}</button>`;
   const hint = `<div class="home-hint">${chip("pack", "Pack")}${chip("jobs", "Jobs")}${chip("build", "Build")}</div>`;
   ui.innerHTML =
     `<div class="ui-ref v6 home6">${top}<div class="hud-prompt" id="hp"></div>${marketBoardHtml()}${right}${hint}` +
