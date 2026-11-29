@@ -68,6 +68,10 @@ export class GorillaRig extends CharRig {
     setRegion(p, "skin2", "#8a8496");
     this.setParts(["body", "face", "boss_plates"]);
   }
+  /** phase 3 (ai/bossfight.ts platesOff): the armour is gone, the bare body is what you shoot */
+  shedPlates() {
+    this.setParts(["body", "face"]);
+  }
   private fumeK = -1;
   private prevClip: string | null = null;
   /** eyes shut: asleep and dizzy all the way, the KOs as he goes over */

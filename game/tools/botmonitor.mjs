@@ -37,7 +37,7 @@ export function installCampaignMonitor() {
         down: boss.down,
         phase: debug?.phase,
         state: debug?.state,
-        guarded: debug?.guarded,
+        open: debug?.open,
         fightT: debug?.fightT,
         hiredActive: game.enemies.filter((enemy) => enemy.tag === "foreman-hired" && !enemy.down).length,
         escortsDown: game.enemies.filter((enemy) => enemy.group === "plantation-boss" && enemy !== boss && enemy.down)

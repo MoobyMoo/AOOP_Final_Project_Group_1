@@ -40,6 +40,7 @@ export function poseBoss(e: Enemy, brain: BossBrain) {
   state.blend = c.blend;
   state.actionT = c.u;
   state.flash = e.flash > 0 ? 1 : 0;
+  e.rig.root.position.y = e.p.y + (lifts.get(e) ?? 0);
   e.rig.pose(state);
   measureTop(e);
   walkieIn(e.rig.sockets.handR, walkieShown(c));
@@ -76,11 +77,17 @@ function measureTop(e: Enemy) {
   (s.body ?? e.rig.root).getWorldPosition(out);
   out.y = y;
 }
+/** how far his drawn body is off the ground (the leap's arc, ai/bossleap.ts); his sim position stays on it */
+const lifts = new Map<Enemy, number>();
+export function setBossLift(e: Enemy, y: number) {
+  lifts.set(e, y);
+}
 /** the clip he played last step (ai/bosstells.ts reads the toss grip from it), or null before his first pose */
 export const bossClipOf = (e: Enemy): BossClip | null => anims.get(e)?.out ?? null;
 /** a new raid */
 export function resetBossPose() {
   anims.clear();
+  lifts.clear();
   tops.clear();
   ledgerDropped.clear();
 }

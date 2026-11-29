@@ -1,13 +1,23 @@
 // The test bot's foreman tactics (G1.5 boss pass; core/bot.ts calls these): read his tells after the bot's reaction
-// lag and step out of the attack's area, circle him while he is guarded, keep a dry gun out of his reach, and only
+// lag and step out of the attack's area, dash through the pound's wave, keep a dry gun out of his reach, and only
 // brawl with his monkeys when it's safe. The bot reads the telegraph state (ai/bossfight.ts bossThreats), never the
 // visuals, as the lead asked when the ground decals went (BOSS_FINDINGS 1.8). Pure helpers: no bot state lives here.
 import { inAttackArea, type BossAttack } from "../ai/boss";
 import { PLAYER } from "../combat/weapons";
 
 type Point = { x: number; z: number };
-/** one live tell: the attack, where he stands and faces, where it lands, and seconds until it does */
-export type BossThreat = { attack: BossAttack; at: Point; yaw: number; target: Point; left: number };
+/** one live tell: the attack, where he stands and faces, where it lands, and seconds until it does. A wave (the
+ *  pound's wall of dust) carries how far its front has come from `at` */
+export type BossThreat = {
+  attack: BossAttack | "wave";
+  at: Point;
+  yaw: number;
+  target: Point;
+  left: number;
+  r?: number;
+  /** the feed's own name for a tell it lists under two shapes (ai/bossfight.ts forehandDue) */
+  key?: string;
+};
 
 /** the bot's foreman numbers. Reaction comes from the bot's own lag (Duckov's 0.2-0.3 s, BOSS_FINDINGS 1.4) */
 export const BOT_BOSS = {
@@ -26,17 +36,20 @@ export const BOT_BOSS = {
     walkShare: 0.6,
     rollSlack: 0.08,
   },
-  guarded: {
-    /** further than this, or heading home: get on with the raid */
-    ignoreFrom: 14,
-    /** back straight off inside backOff u, otherwise orbit at orbit u (bait his charge), pulling in or out by pull */
-    backOff: 5,
-    orbit: 7,
-    pull: 0.3,
-    /** the orbit direction flips every flipEvery s; a step lookAhead u out must be clear or it turns back */
-    flipEvery: 2.5,
-    lookAhead: 1.5,
-  },
+  /** the pound's wave can't be out-walked: dash at it once its front is this close (s). Dashing into it the front
+   *  passes in under 0.25 s from here, inside the dash's 0.34 s of protection; a narrower window (0.16) was missed
+   *  between two bot ticks at the gates' 4x speed (the wave was 35% of the campaign bot's damage) */
+  wave: { dashAt: 0.3 },
+  /** between his moves the bot keeps `keepOff` u off him (his backhand starts at 2.7 u; a bot that stood and shot
+   *  took 35 to 40% of its damage from swipes), stepping back along a way `lookAhead` u clear, or round him when
+   *  its back is to something. An open foreman is left `leaveAt` s before he is up, to `leaveTo` u */
+  spacing: { keepOff: 6.5, lookAhead: 2, leaveAt: 0.6, leaveTo: 5.5 },
+  /** the attacks whose answer is to be somewhere else at once: the bot sprints from these and holds its fire, and
+   *  dashes only if even a sprint (at `sprintShare` of full speed, for the turn) would be too late. That keeps the
+   *  dash for the pound's wave, which nothing else answers */
+  urgent: { attacks: ["swipe", "swipe2", "slam"] as readonly string[], sprintShare: 0.85 },
+  /** looking for cover: the short probe when the long one finds nothing */
+  cover: { lookAhead: 1.5 },
   breakContact: { reach: 14, seconds: 1.5 },
   /** his monkeys: briefcase work only within reach u, rooted after a throw, the bot above minHealth, no tell up */
   escort: { reach: 4, minHealth: 0.6 },
@@ -53,8 +66,21 @@ const live = new Set<string>();
 const danger: BossThreat[] = [];
 
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
-const keyOf = (t: BossThreat) => `${t.attack}:${t.target.x.toFixed(1)}:${t.target.z.toFixed(1)}`;
-const inArea = (t: BossThreat, p: Point, pad: number) => inAttackArea(t.attack, t.at, t.yaw, t.target, p, pad);
+const keyOf = (t: BossThreat) => t.key ?? `${t.attack}:${t.target.x.toFixed(1)}:${t.target.z.toFixed(1)}`;
+/** a wave has no area to walk out of (waveDash answers it); every other tell has one */
+const inArea = (t: BossThreat, p: Point, pad: number) =>
+  t.attack !== "wave" && inAttackArea(t.attack, t.at, t.yaw, t.target, p, pad);
+
+/** the pound's wave is about to reach the bot: the heading to dash (straight at where it started, through the wall),
+ *  or null when no wave is due. The feed only lists a wave while the bot is in its way (ai/bossfight.ts bossThreats) */
+export function waveDash(list: readonly BossThreat[], me: Point): [number, number] | null {
+  for (const t of list) {
+    if (t.attack !== "wave" || t.left > BOT_BOSS.wave.dashAt) continue;
+    const d = distance(me, t.at) || 1;
+    return [(t.at.x - me.x) / d, (t.at.z - me.z) / d];
+  }
+  return null;
+}
 
 /** the tells the bot has watched for at least `lag` s that cover where it stands. `seen` keeps first-seen times
  *  across frames; the returned list is reused, so read it before the next call */
@@ -118,36 +144,39 @@ function covered(x: number, z: number, threats: readonly BossThreat[]) {
   return false;
 }
 
-/** walking `d` u out at the bot's careful pace would not beat the soonest landing: dash (its i-frames cover it) */
-export function mustRoll(d: number, threats: readonly BossThreat[]) {
+/** going `d` u out at `speed` (the bot's careful walk unless told) would not beat the soonest landing: dash (its
+ *  i-frames cover it) */
+export function mustRoll(d: number, threats: readonly BossThreat[], speed = PLAYER.speed * E.walkShare) {
   let soonest = Infinity;
   for (const t of threats) soonest = Math.min(soonest, t.left);
-  return d / (PLAYER.speed * E.walkShare) > soonest - E.rollSlack;
+  return d / speed > soonest - E.rollSlack;
 }
-
-/** a guarded foreman (0.3x damage): hold fire and keep moving. Back off inside backOff, else orbit him; the move, or
- *  null when he is far off or heading home */
-export function guardedCircle(
+/** one of these tells is answered by being somewhere else at once (BOT_BOSS.urgent) */
+export const urgentTell = (threats: readonly BossThreat[]) =>
+  threats.some((t) => BOT_BOSS.urgent.attacks.includes(t.attack));
+/** stepping off him to `keepOff` u: straight back if that way is clear, else round him to either side; null when
+ *  the bot is already far enough or boxed in */
+export function keepRange(
   me: Point,
-  boss: Point & { state: string },
-  now: number,
+  boss: Point,
   clear: (to: Point) => boolean,
+  keepOff: number = BOT_BOSS.spacing.keepOff,
 ): [number, number] | null {
-  const g = BOT_BOSS.guarded;
   const d = distance(me, boss);
-  if (d >= g.ignoreFrom || boss.state === "return" || boss.state === "patrol") return null;
-  const ax = (me.x - boss.x) / (d || 1);
-  const az = (me.z - boss.z) / (d || 1);
-  const spin = Math.floor(now / g.flipEvery) % 2 ? 1 : -1;
-  const pull = (g.orbit - d) * g.pull;
-  const wx = d < g.backOff ? ax : -az * spin + ax * pull;
-  const wz = d < g.backOff ? az : ax * spin + az * pull;
-  const l = Math.hypot(wx, wz) || 1;
-  probe.x = me.x + (wx / l) * g.lookAhead;
-  probe.z = me.z + (wz / l) * g.lookAhead;
-  if (clear(probe)) return [wx / l, wz / l];
-  return coverHeading(me, boss, [], clear, () => true);
+  if (d >= keepOff || d === 0) return null;
+  const ax = (me.x - boss.x) / d;
+  const az = (me.z - boss.z) / d;
+  for (const turn of SPACING_TURNS) {
+    const dx = ax * Math.cos(turn) - az * Math.sin(turn);
+    const dz = az * Math.cos(turn) + ax * Math.sin(turn);
+    probe.x = me.x + dx * BOT_BOSS.spacing.lookAhead;
+    probe.z = me.z + dz * BOT_BOSS.spacing.lookAhead;
+    if (clear(probe)) return [dx, dz];
+  }
+  return null;
 }
+/** straight back, then 50 and 90 degrees to either side */
+const SPACING_TURNS = [0, 0.87, -0.87, 1.57, -1.57] as const;
 
 /** Prefer a clear flank that breaks sight to the most guns and opens space from the Foreman. */
 export function coverHeading(
@@ -160,7 +189,7 @@ export function coverHeading(
   const current = distance(me, boss);
   let best = -Infinity;
   let heading: [number, number] | null = null;
-  for (const reach of [E.reach, BOT_BOSS.guarded.lookAhead]) {
+  for (const reach of [E.reach, BOT_BOSS.cover.lookAhead]) {
     for (let i = 0; i < E.headings; i++) {
       const angle = (i * Math.PI * 2) / E.headings;
       const dx = Math.cos(angle);

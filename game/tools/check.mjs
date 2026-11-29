@@ -46,8 +46,13 @@ const BROWSER_SUITES = [
   "keytest",
   "jobtags",
   "bodymark",
+  "bossfight",
 ];
-const suiteArgs = { glitchcheck: ["--out", join(RUN, "glitch"), "--no-crops"] };
+// bossfight: one "callouts" run (no boss callout over a UI banner, none after the bonk)
+const suiteArgs = {
+  glitchcheck: ["--out", join(RUN, "glitch"), "--no-crops"],
+  bossfight: ["callouts", "1"],
+};
 
 const STATIC = [
   ["tsc", "npx", ["tsc", "--noEmit"]],

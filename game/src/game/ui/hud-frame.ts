@@ -162,7 +162,7 @@ export function hudUpdate(dt: number) {
   hs.toastT -= dt;
   hs.bannerT -= dt;
   hs.promptT -= dt;
-  bossHud.update(dt);
+  bossHud.update(dt, !!hs.E.banner?.classList.contains("on"));
   if (hs.held && performance.now() - hs.held.t0 > RADIO_HOLD)
     hs.held = null; // still in the Notes tab's radio log
   else if (hs.held && !combatLive() && !screenUp()) {

@@ -1,6 +1,6 @@
 // The foreman's yard during his fight (ai/bossfight.ts runs it): the per-raid props he can break (two sandbag runs,
-// three molasses drums, the crates he throws), the crate he hoists for a toss and the crates in flight with their soft
-// shadows. Static scenery can't break, so the breakable props are per-raid meshes with per-raid blockers
+// three molasses drums, the crates he throws), the crate or drum he lifts for a throw and what is in flight with its
+// soft shadow. Static scenery can't break, so the breakable props are per-raid meshes with per-raid blockers
 // (world/grid.ts block/unblock). Positions: world/map/grove.ts BOSS_PROPS.
 import * as THREE from "three";
 import { G, V, flat, type Enemy } from "../core/state";
@@ -45,8 +45,21 @@ export type Breakable = {
   r: number;
   puddle?: { x: number; z: number; r: number };
 };
-type Flying = { obj: THREE.Object3D; shadow: THREE.Mesh; from: THREE.Vector3; to: BossPoint; t: number };
-export type Arena = { breakables: Breakable[]; flying: Flying[]; held: THREE.Object3D | null };
+type Payload = "crate" | "drum";
+/** what he is lifting: `rest` is where it sat before his fists closed on it; `from` the standing drum it was */
+type Held = { obj: THREE.Object3D; kind: Payload; rest: THREE.Vector3; from: Breakable | null };
+type Flying = {
+  obj: THREE.Object3D;
+  kind: Payload;
+  shadow: THREE.Mesh;
+  from: THREE.Vector3;
+  to: BossPoint;
+  t: number;
+};
+export type Arena = { breakables: Breakable[]; flying: Flying[]; held: Held | null };
+const flightOf = (kind: Payload) => (kind === "drum" ? BOSS.drum.flight : BOSS.toss.flight);
+/** seconds until a thing in flight lands */
+export const flightLeft = (c: { kind: Payload; t: number }) => Math.max(0, flightOf(c.kind) - c.t);
 
 const shadowTex = makeShadowTexture();
 const shadowGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -146,11 +159,17 @@ function leaveRemains(b: Breakable) {
     shatterCrate(b.x, b.z, b.obj.rotation.y);
   }
 }
-/** the phase-3 smash: every drum left bursts */
-export function burstDrums(arena: Arena) {
-  for (let i = arena.breakables.length - 1; i >= 0; i--) {
-    if (arena.breakables[i].kind === "drum") breakProp(arena, arena.breakables[i]);
+/** the standing drum nearest `at` within `reach` u, or null (Spill, ai/bossbrain.ts fetch) */
+export function nearestDrum(arena: Arena, at: BossPoint, reach: number): Breakable | null {
+  let best: Breakable | null = null;
+  let near = reach;
+  for (const b of arena.breakables) {
+    const d = Math.hypot(b.x - at.x, b.z - at.z);
+    if (b.kind !== "drum" || d > near) continue;
+    near = d;
+    best = b;
   }
+  return best;
 }
 /** his pound flattens sandbags and crates within reach (phase 2 on: the arena wears down) */
 export function flattenAround(arena: Arena, at: BossPoint, reach: number) {
@@ -159,58 +178,88 @@ export function flattenAround(arena: Arena, at: BossPoint, reach: number) {
     if (b.kind !== "drum" && Math.hypot(b.x - at.x, b.z - at.z) < reach + b.r) breakProp(arena, b);
   }
 }
+/** his own thrown crates never stop him: one his body is up against as he walks goes to splinters (he was boxed in
+ *  by them on his way home and stood there for two minutes; they also hid a hero 2.6 u away from him). With `drums`
+ *  a molasses drum he is pinned against bursts too: he stood pinned between a drum and the yard's crate stack, 4 u
+ *  from a player, through whole fights */
+export function shoulderThrough(arena: Arena, at: BossPoint, reach: number, drums = false) {
+  for (let i = arena.breakables.length - 1; i >= 0; i--) {
+    const b = arena.breakables[i];
+    const gives = b.kind === "crate" || (drums && b.kind === "drum");
+    if (gives && Math.hypot(b.x - at.x, b.z - at.z) < reach + b.r + SHOULDER) breakProp(arena, b);
+  }
+}
+/** how near his body comes to a crate's edge before it gives (u) */
+const SHOULDER = 0.3;
 /** what his charge runs into at (x, z): a breakable within reach, or null */
-export function breakableAt(arena: Arena, x: number, z: number): Breakable | null {
-  for (const b of arena.breakables) if (Math.hypot(b.x - x, b.z - z) < b.r + 0.35) return b;
+export function breakableAt(arena: Arena, x: number, z: number, pad = 0.35): Breakable | null {
+  for (const b of arena.breakables) if (Math.hypot(b.x - x, b.z - z) < b.r + pad) return b;
   return null;
 }
 
-// ---------------------------------------------------------------- crates
+// ---------------------------------------------------------------- what he lifts and throws
 /** the toss tell: a crate pops up on the ground in front of him for him to grab (toss_windup's grip point), then
  *  rides between his fists until it flies */
 export function hoistCrate(arena: Arena, e: Enemy) {
   if (arena.held) return;
-  arena.held = crateProp();
-  arena.held.scale.setScalar(0.01);
-  placeOnGround(arena.held, e);
-}
-/** grip 0..1: how far his fists have closed on it (0 = it waits on the ground); hands = the point between them */
-export function holdCrate(arena: Arena, e: Enemy, grip: number, hands: THREE.Vector3) {
-  const c = arena.held;
-  if (!c) return;
-  c.scale.setScalar(Math.min(1, c.scale.x + ARENA.popIn));
-  placeOnGround(c, e);
-  if (grip > 0) c.position.lerp(hands, grip);
-  c.rotation.set(0, e.face, 0);
-}
-function placeOnGround(c: THREE.Object3D, e: Enemy) {
+  const obj = crateProp();
+  obj.scale.setScalar(0.01);
   const x = e.p.x + Math.sin(e.face) * ARENA.grabAhead;
   const z = e.p.z + Math.cos(e.face) * ARENA.grabAhead;
-  c.position.set(x, crateRestY(standHeight(x, z)), z);
+  obj.position.set(x, crateRestY(standHeight(x, z)), z);
+  arena.held = { obj, kind: "crate", rest: obj.position.clone(), from: null };
 }
+/** Spill: the standing drum at `at` comes off the ground into his arms (its blocker goes with it) */
+export function hoistDrum(arena: Arena, at: BossPoint): boolean {
+  const drum = nearestDrum(arena, at, 0.5);
+  if (arena.held || !drum) return false;
+  arena.breakables.splice(arena.breakables.indexOf(drum), 1);
+  for (const k of drum.blockers) unblock(k);
+  drum.blockers.length = 0;
+  arena.held = { obj: drum.obj, kind: "drum", rest: drum.obj.position.clone(), from: drum };
+  return true;
+}
+/** grip 0..1: how far his fists have closed on it (0 = it waits on the ground); hands = the point between them */
+export function holdUp(arena: Arena, e: Enemy, grip: number, hands: THREE.Vector3) {
+  const h = arena.held;
+  if (!h) return;
+  if (h.kind === "crate") h.obj.scale.setScalar(Math.min(1, h.obj.scale.x + ARENA.popIn));
+  h.obj.position.copy(h.rest);
+  if (grip > 0) h.obj.position.lerp(hands, grip);
+  if (h.kind === "crate") h.obj.rotation.set(0, e.face, 0);
+}
+/** he let go without throwing (a stagger, a phase change): the crate is gone, a drum is back where it stood */
 export function dropHeld(arena: Arena) {
-  if (!arena.held) return;
-  arena.held.removeFromParent();
+  const h = arena.held;
+  if (!h) return;
   arena.held = null;
+  if (!h.from) {
+    h.obj.removeFromParent();
+    return;
+  }
+  h.obj.position.copy(h.rest);
+  h.from.blockers.push(block(h.from.x, h.from.z, ARENA.drumRadius, true, true, "boss-prop"));
+  arena.breakables.push(h.from);
 }
-/** the crate he has been holding overhead flies at where you stood when he grabbed it */
-export function throwCrate(arena: Arena, e: Enemy, target: BossPoint) {
-  const obj = arena.held ?? crateProp();
+/** what he has been holding overhead flies at the spot its wind-up fixed */
+export function throwHeld(arena: Arena, e: Enemy, target: BossPoint) {
+  const h = arena.held;
+  const obj = h?.obj ?? crateProp();
   arena.held = null;
   const overhead = obj.position.y > e.p.y + 1;
   const hand = V(Math.sin(e.face) * 0.8, Math.cos(e.face) * 0.8, 2.6);
   const from = overhead ? obj.position.clone() : e.p.clone().add(hand);
   obj.position.copy(from);
-  arena.flying.push({ obj, shadow: makeShadow(), from, to: { ...target }, t: 0 });
+  arena.flying.push({ obj, kind: h?.kind ?? "crate", shadow: makeShadow(), from, to: { ...target }, t: 0 });
   sfx("throw");
 }
-/** crates in flight; returns true when one landed on you */
+/** crates and drums in flight; returns true when one landed on you */
 export function updateFlying(hero: Player, arena: Arena, dt: number): boolean {
   let hit = false;
   for (let i = arena.flying.length - 1; i >= 0; i--) {
     const c = arena.flying[i];
     c.t += dt;
-    const k = Math.min(1, c.t / BOSS.toss.flight);
+    const k = Math.min(1, c.t / flightOf(c.kind));
     const ground = standHeight(c.to.x, c.to.z);
     const x = c.from.x + (c.to.x - c.from.x) * k;
     const z = c.from.z + (c.to.z - c.from.z) * k;
@@ -219,7 +268,7 @@ export function updateFlying(hero: Player, arena: Arena, dt: number): boolean {
     c.obj.position.set(x, y, z);
     c.obj.rotation.x += dt * ARENA.tumble.x;
     c.obj.rotation.z += dt * ARENA.tumble.z;
-    // its own soft shadow, under the crate as it flies: darker and tighter as it comes down
+    // its own soft shadow, under it as it flies: darker and tighter as it comes down
     const h = y - rest;
     c.shadow.position.set(x, ground + 0.05, z);
     c.shadow.scale.setScalar(1.2 + h * 0.18);
@@ -227,7 +276,7 @@ export function updateFlying(hero: Player, arena: Arena, dt: number): boolean {
     if (k < 1) continue;
     arena.flying.splice(i, 1);
     dropShadow(c.shadow);
-    if (crateLands(hero, arena, c)) hit = true;
+    if (c.kind === "drum" ? drumLands(hero, c) : crateLands(hero, arena, c)) hit = true;
   }
   return hit;
 }
@@ -245,6 +294,24 @@ function crateLands(hero: Player, arena: Arena, c: Flying): boolean {
   burst(V(at.x, at.z, at.y + 0.6), 12, ARENA.bits.crate.color, 1.2);
   return hit;
 }
+/** the drum bursts where it lands: its wreck, a splash, and a molasses puddle that stays for the fight. Molasses
+ *  slows and never blocks, and the dash crosses it at full length, so a puddle can't trap anyone (the fixtures hold
+ *  that: tools/bossfight.mjs "still") */
+function drumLands(hero: Player, c: Flying): boolean {
+  const ground = standHeight(c.to.x, c.to.z);
+  const at = scratch.set(c.to.x, ground, c.to.z);
+  c.obj.position.set(at.x, ground, at.z);
+  c.obj.rotation.set(0, c.obj.rotation.y, 0);
+  remains("molasses_drum_burst", c.obj);
+  const bits = ARENA.bits.drum;
+  burst(V(at.x, at.z, ground + 0.6), bits.n, bits.color, bits.power, bits.power);
+  floatText(bits.word, V(at.x, at.z, ground + 2), bits.wordColor, bits.wordSize);
+  sfx("slam");
+  G.stage.trauma = Math.min(1, G.stage.trauma + 0.3);
+  addPuddle(at.x, at.z, BOSS.drum.radius);
+  const inRing = flat(at, hero.pp) <= BOSS.drum.radius;
+  return inRing && hurtPlayer(hero, at, "foreman drum", BOSS.drum.damage, undefined, BOSS.blunt) > 0;
+}
 /** it stays where it landed (new cover, new bait for his charge) when the yard rules allow (ai/bossyard.ts) */
 function keepCrate(hero: Player, arena: Arena, c: Flying, at: THREE.Vector3): boolean {
   let standing = 0;
@@ -258,7 +325,7 @@ function keepCrate(hero: Player, arena: Arena, c: Flying, at: THREE.Vector3): bo
   arena.breakables.push({ kind: "crate", obj, blockers: [blocker], x: at.x, z: at.z, r });
   return true;
 }
-/** a phase change or the KO clears the air: no crate in flight, none held */
+/** a phase change or the KO clears the air: nothing in flight, nothing held */
 export function clearCrates(arena: Arena) {
   dropHeld(arena);
   for (const c of arena.flying) {

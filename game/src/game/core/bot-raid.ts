@@ -3,7 +3,6 @@
 import type { BotInput } from "../contracts";
 import { HEALS, PLAYER } from "../combat/weapons";
 import { canReload } from "../combat/trigger";
-import { BOSS } from "../ai/boss";
 import { BOT_POLICY } from "./bot-policy";
 import { BotObservation, BotState, dead, distance, gunRange } from "./bot-state";
 import { segment, walk } from "./bot-nav";
@@ -38,10 +37,7 @@ function healOrReload(b: BotState, v: BotObservation, input: BotInput): boolean 
         v.los(v.player.x, v.player.z, enemy.x, enemy.z),
     )
     .sort((left, right) => distance(v.player, left) - distance(v.player, right))[0];
-  const opening =
-    tactical &&
-    (activeHired(b, v).length > 0 ||
-      v.enemies.some((enemy) => enemy.supervising && distance(v.player, enemy) < BOSS.yard));
+  const opening = tactical && activeHired(b, v).length > 0;
   const healingFraction = opening
     ? 1 - HEALS.smoothie.heal / (v.player.maxHp ?? PLAYER.hp)
     : tactical

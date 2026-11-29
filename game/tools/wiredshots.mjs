@@ -173,8 +173,8 @@ const force = (page, move, d) =>
       f.brain.state = "chase";
       f.brain.chaseT = 0;
       f.brain.queue = [];
-      f.brain.move = move;
-      f.brain.substitute = true;
+      f.brain.busy = false;
+      f.brain.forced = { swipe: "double", combo: "triple" }[move] ?? move;
     },
     [move, d],
   );
@@ -243,8 +243,7 @@ await scene("stuns", BOSS_URL, async (ctx) => {
     tp(-6.4, 47.2);
     window.__hold = true;
     fight.brain.state = "chase";
-    fight.brain.move = "charge";
-    fight.brain.substitute = true;
+    fight.brain.forced = "charge";
   });
   await until(() => window.__g.boss()?.locked, null, 20);
   await release(page);
@@ -282,7 +281,6 @@ await scene("p2", BOSS_URL, async (ctx) => {
   }
   await until(() => window.__g.boss()?.hired.length > 0, null, 10);
   await wait(1.5);
-  await page.evaluate(() => (window.__g.bossBrain()[1].brain.supervise = 0));
   await move(ctx, "toss", 8, null, null);
   await wait(0.6);
   await shot("p2-crate-landed");
@@ -304,8 +302,7 @@ await scene("p2", BOSS_URL, async (ctx) => {
       window.__hold = true;
       f.brain.state = "chase";
       f.brain.chaseT = 0;
-      f.brain.move = "charge";
-      f.brain.substitute = true;
+      f.brain.forced = "charge";
       return true;
     }, kind);
     if (!ok) continue;
@@ -324,7 +321,6 @@ await scene("p3", BOSS_URL, async (ctx) => {
     const [e, f] = window.__g.bossBrain();
     const B = window.__g.bossConst;
     f.brain.phase = 2;
-    f.brain.supervise = 0;
     e.hp = B.hp * B.phaseAt[1] + 4;
   });
   await rec(true);

@@ -6,10 +6,8 @@ import { ENEMY } from "../combat/weapons";
 import { los } from "../world/grid";
 import { sfx } from "../core/audio";
 import { BOSS, stepBoss, escortMayAttack, bossInYard, type BossBrain, type BossView } from "./boss";
-import { bossFrame, bossLaneClear, hiredLeaving, type BossNav } from "./bossfight";
-import { isHired } from "./bosshired";
-import { superviseRange, superviseSpot } from "./bosshunt";
-import { BOSS_PROPS } from "../world/map/grove";
+import { bossDrum, bossFrame, bossLaneClear, type BossNav } from "./bossfight";
+import { walkable } from "../world/grid-core";
 import { alertEnemy, bossBrains, mark } from "./senses";
 import { targetFor } from "../core/players";
 import type { Player } from "../core/state";
@@ -30,15 +28,12 @@ const bossView: BossView = {
   alive: true,
   inYard: true,
   laneClear: () => !viewBoss || bossLaneClear(targetFor(viewBoss.p), viewBoss),
+  targetVel: V(0, 0),
+  drum: null,
 };
 /** facing decides what his plates cover (ai/bossrules.ts plateFactor): he turns at most this fast while he squares
  *  up to you, so you can still circle him */
 const BOSS_TURN = 5;
-/** he walks to his office at this share of his speed while he supervises the Hired Guns; away from the yard he stops
- *  within SUPERVISE_HOLD u of his supervising spot (ai/bosshunt.ts superviseSpot) */
-const SUPERVISE_PACE = 0.8;
-const SUPERVISE_HOLD = 1.5;
-const superviseScr = { spot: { x: 0, z: 0 }, guns: { x: 0, z: 0 } };
 export function updateBoss(hero: Player, e: Enemy, dt: number) {
   const brain = bossBrains.get(e)!;
   const before = brain.state;
@@ -52,8 +47,9 @@ export function updateBoss(hero: Player, e: Enemy, dt: number) {
     hero.alive && !hero.zipping && flat(e.p, hero.pp) <= BOSS.sight && los(e.p.x, e.p.z, hero.pp.x, hero.pp.z);
   v.onScreen = attackVisible(e, hero);
   v.alive = hero.alive;
-  v.escortsBusy = escortsBusy(e);
   v.inYard = bossInYard(brain, e.p) && bossInYard(brain, hero.pp);
+  v.targetVel = hero.vel;
+  v.drum = v.inYard ? bossDrum(e) : null;
   const events = stepBoss(brain, v, dt);
   e.state = brain.state;
   e.t = brain.timer;
@@ -74,44 +70,17 @@ export function stepDown(hero: Player, e: Enemy, brain: BossBrain, dt: number) {
   v.visible = false;
   v.onScreen = false;
   v.alive = hero.alive;
-  v.escortsBusy = false;
   v.inYard = bossInYard(brain, e.p);
+  v.drum = null;
   return stepBoss(brain, v, dt);
 }
-/** one of his monkeys is mid-throw (he holds his own attacks so the area never stacks: ai/bossrules.ts) */
-function escortsBusy(e: Enemy) {
-  for (const ally of G.enemies) {
-    if (ally === e || ally.group !== e.group || ally.down) continue;
-    if (ally.state === "windup" || ally.state === "throwing" || ally.rang) return true;
-  }
-  return false;
-}
-/** out of his yard he walks to where he last saw or heard you (brain.lastKnown: never idle, ai/bossbrain.ts track);
- *  supervising, to his office in the yard, or BOSS.hunt.superviseGap u behind his Hired Guns away from it */
+/** between moves he closes on you: in his yard straight at you, out on the hunt to where he last saw or heard you
+ *  (brain.lastKnown: never idle, ai/bossbrain.ts track). Fetching a drum he walks to it with his back to you, and the
+ *  second swing of the backhand carries him a step in */
 function bossWalk(hero: Player, e: Enemy, brain: BossBrain, dt: number) {
   const speed = BOSS.speed[brain.phase - 1];
   const face0 = e.face;
-  const office = BOSS_PROPS.office;
-  if (brain.state === "chase" && brain.supervise > 0 && bossView.inYard) {
-    if (flat(e.p, office) > 0.8) goTo(e, office.x, office.z, speed * SUPERVISE_PACE, dt);
-    else e.vel.set(0, 0, 0);
-    e.face = face0;
-  } else if (brain.state === "chase" && brain.supervise > 0) {
-    // out of his yard he follows BOSS.hunt.superviseGap u behind his Hired Guns: never standing while you leave, and
-    // never backing off as you come at him
-    // (out of sight he walks right up to where he last saw you, so his tracking catches up: ai/bossbrain.ts track)
-    const lastKnown = brain.lastKnown;
-    const guns = hiredMiddle();
-    const seen = brain.unseenT === 0;
-    const toGuns = guns && seen ? Math.hypot(guns.x - lastKnown.x, guns.z - lastKnown.z) : 0;
-    const range = seen ? superviseRange(BOSS.hunt.superviseGap, toGuns, BOSS.hunt.gunLead) : 0;
-    const spot = superviseSpot(lastKnown, e.p, range, superviseScr.spot);
-    if (flat(e.p, lastKnown) > range + SUPERVISE_HOLD) huntGo(e, spot.x, spot.z, speed, dt);
-    else e.vel.set(0, 0, 0);
-    e.face = face0;
-  } else if (brain.state === "chase") {
-    // in his yard he closes on you as the tuned fight always had him (tools/bossfight.mjs); out on the hunt he trails
-    // where he last saw or heard you
+  if (brain.state === "chase") {
     if (bossView.inYard) {
       goTo(e, hero.pp.x, hero.pp.z, speed, dt);
       // the yard reaches 30 u, so the hero can stand on its rim while he walks into a block the 1 u nav grid lets
@@ -119,26 +88,39 @@ function bossWalk(hero: Player, e: Enemy, brain: BossBrain, dt: number) {
       unwedge(e, hero.pp, dt);
     } else huntGo(e, brain.lastKnown.x, brain.lastKnown.z, speed, dt);
     e.face = face0; // goTo faces the way he walks; he faces you instead (bossFacing)
-  } else if (brain.state === "return") huntGo(e, e.home.x, e.home.z, speed, dt);
+  } else if (brain.state === "fetch") goTo(e, brain.target.x, brain.target.z, speed * BOSS.drum.fetchPace, dt);
+  else if (brain.state === "search") lookAround(e, brain, speed * SEARCH_PACE, dt);
+  else if (brain.state === "return") huntGo(e, e.home.x, e.home.z, speed, dt);
+  else {
+    e.vel.set(0, 0, 0);
+    if (brain.state === "windup" && brain.attack === "swipe2") stepIn(hero, e, brain, dt);
+  }
+}
+/** searching: he walks from one spot to the next round where he lost you, a new one every BOSS.hunt.look s (the
+ *  golden angle spreads them round the circle) */
+function lookAround(e: Enemy, brain: BossBrain, speed: number, dt: number) {
+  const a = Math.floor(brain.timer / BOSS.hunt.look) * 2.4;
+  const x = brain.target.x + Math.sin(a) * BOSS.hunt.wander;
+  const z = brain.target.z + Math.cos(a) * BOSS.hunt.wander;
+  if (flat(e.p, { x, z }) > 0.8) huntGo(e, x, z, speed, dt);
   else e.vel.set(0, 0, 0);
 }
-/** the middle of the Hired Guns still on his contract, or null when none are up */
-function hiredMiddle() {
-  const m = superviseScr.guns;
-  let n = 0;
-  m.x = 0;
-  m.z = 0;
-  for (const h of G.enemies) {
-    if (!isHired(h) || h.down || hiredLeaving(h)) continue;
-    m.x += h.p.x;
-    m.z += h.p.z;
-    n++;
-  }
-  if (!n) return null;
-  m.x /= n;
-  m.z /= n;
-  return m;
+/** he searches at this share of his chase speed */
+const SEARCH_PACE = 0.6;
+/** the forehand's step: BOSS.swipe2.step u along the swing's line over its wind-up, stopping short of you and of
+ *  anything solid */
+function stepIn(hero: Player, e: Enemy, brain: BossBrain, dt: number) {
+  const pace = (BOSS.swipe2.step / BOSS.swipe2.windup) * dt;
+  const x = e.p.x + Math.sin(brain.lockedYaw) * pace;
+  const z = e.p.z + Math.cos(brain.lockedYaw) * pace;
+  const reach = e.rig.bounds.radius;
+  const ahead = walkable(x + Math.sin(brain.lockedYaw) * reach, z + Math.cos(brain.lockedYaw) * reach);
+  if (!ahead || Math.hypot(hero.pp.x - x, hero.pp.z - z) < reach + STEP_SHORT) return;
+  e.p.x = x;
+  e.p.z = z;
 }
+/** the step in stops this far short of your middle, past his own radius (your body is 0.4 u, ai/enemies.ts) */
+const STEP_SHORT = 0.7;
 /** he squares up to you while he chases, roars or notices you, and stays committed to the locked direction from
  *  wind-up to recovery */
 function bossFacing(hero: Player, e: Enemy, brain: BossBrain, dt: number) {
@@ -146,6 +128,8 @@ function bossFacing(hero: Player, e: Enemy, brain: BossBrain, dt: number) {
     e.face = brain.lockedYaw;
     return;
   }
+  // fetching he faces the drum he is walking to (goTo): his back is yours. Searching he faces where he looks
+  if (brain.state === "fetch" || brain.state === "search") return;
   const squaring = brain.state === "chase" || brain.state === "roar" || brain.state === "notice";
   if (!squaring || !hero.alive) return;
   const want = Math.atan2(hero.pp.x - e.p.x, hero.pp.z - e.p.z);
