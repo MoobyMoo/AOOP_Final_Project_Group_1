@@ -52,10 +52,10 @@ function bossEscape(b: BotState, v: BotObservation, input: TestBotInput): boolea
   const target = hired.length && !boss?.open ? sideTarget(b, v, hired) : boss;
   // a swing or the pound: leave at a sprint with the gun down, and keep the dash for the wave if a sprint is enough
   const urgent = botBoss.urgentTell(danger);
+  if (target && !urgent && canShootForeman(target)) shootWhileDodging(b, v, input, target);
   let pace: number | undefined;
   if (v.player.usingItem) pace = PLAYER.speed * (1 - HEALS.smoothie.slow);
-  else if ((urgent || v.player.reloading) && canSprint(v)) pace = PLAYER.sprint * botBoss.BOT_BOSS.urgent.sprintShare;
-  if (target && !urgent && canShootForeman(target)) shootWhileDodging(b, v, input, target);
+  else if (!input.fire && canSprint(v)) pace = PLAYER.sprint * botBoss.BOT_BOSS.urgent.sprintShare;
   if (botBoss.mustRoll(way.d, danger, pace) && canRoll(b, v)) {
     input.roll = true;
     b.nextRoll = b.now + PLAYER.roll.time + PLAYER.roll.skid + PLAYER.roll.cooldown;
@@ -87,7 +87,7 @@ export function activeHired(b: BotState, v: BotObservation) {
 }
 function canSprint(v: BotObservation) {
   const { sprintStart, roll } = PLAYER.stamina;
-  return !v.player.rolling && (v.player.stamina ?? 0) >= Math.max(sprintStart, roll);
+  return !v.player.rolling && !v.player.usingItem && (v.player.stamina ?? 0) >= Math.max(sprintStart, roll);
 }
 export function sprintAway(v: BotObservation, input: TestBotInput) {
   if (canSprint(v)) input.sprint = true;
@@ -338,7 +338,7 @@ function bossSpacing(
   if (!move) return false;
   if (!waking) shootStep(b, v, input, boss, range, true);
   input.move = move;
-  if (!input.fire) sprintAway(v, input);
+  if (!input.fire && (waking || range <= BOSS.swipe.reach)) sprintAway(v, input);
   return true;
 }
 /** swing when in reach, else close in along a clear route; false when there is no way in */

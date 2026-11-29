@@ -1047,6 +1047,30 @@ async function selfTest() {
       },
     ],
     [
+      "keep enough stamina for a dash while spacing a closed Foreman",
+      () => {
+        const view = preparedView();
+        view.player.stamina = 23;
+        view.enemies = [foreman(view, 4, { hp: BOSS.hp, state: "chase" })];
+        const input = createBot({ greed: 0.8, reactionLag: 0, seed: 16 }).tick(view, 1 / 60);
+        assert.ok(input.move[0] < -0.5);
+        assert.notEqual(input.sprint, true);
+      },
+    ],
+    [
+      "sprint out of a leap without spending a dash when the plates are closed",
+      () => {
+        const view = preparedView();
+        view.player.stamina = 100;
+        const boss = foreman(view, 6, { hp: BOSS.hp, state: "active" });
+        view.enemies = [boss];
+        view.bossThreats = [{ attack: "leap", at: boss, yaw: 0, target: view.player, left: 0.9 }];
+        const input = createBot({ greed: 0.8, reactionLag: 0, seed: 16 }).tick(view, 1 / 60);
+        assert.ok(input.sprint);
+        assert.notEqual(input.roll, true);
+      },
+    ],
+    [
       "a ready smoothie yields to an imminent wave, then starts in the radio break",
       () => {
         const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 16 });
