@@ -85,6 +85,8 @@ export type BossBrain = {
   open: boolean;
   /** the chain this move belongs to throws the pound's wave when the leap lands */
   landWave: boolean;
+  /** fight time of the last move that throws a wave (BOSS.slam.wave.gap spaces them in phase 3) */
+  waveAt: number;
   /** a move is under way (from its first wind-up or the drum fetch to its recovery) */
   busy: boolean;
   /** the last plan move he started: the pattern never serves the same one twice running */
@@ -176,6 +178,7 @@ export function createBossBrain(home: BossPoint): BossBrain {
     plated: 0,
     open: false,
     landWave: false,
+    waveAt: -99,
     busy: false,
     lastMove: null,
     flushedCrate: false,
@@ -226,7 +229,9 @@ export function bossOpenHit(enemy: object): boolean {
   return !!brain && bossOpen(brain);
 }
 /** the Hired Guns and escorts hold fire while he telegraphs (fairness: one threat to read at a time) */
-export const bossTelegraphing = (brain: BossBrain) => brain.state === "windup" || brain.state === "active";
+const bossTelegraphing = (brain: BossBrain) => brain.state === "windup" || brain.state === "active";
+/** his staff hold their fire: he is telegraphing, or he is open */
+export const staffHold = (brain: BossBrain) => bossTelegraphing(brain) || bossOpen(brain);
 /** Duckov's armour rule 2/(A - pen + 2) (BALANCE_RANGES) */
 const plateFactor = (armor: number, pen = 0) => 2 / (Math.max(0, armor - pen) + 2);
 
@@ -341,11 +346,13 @@ export const chargeBaited = (brain: BossBrain, impact: BossPoint) =>
   distance(impact, brain.lockedAt) <= BOSS.charge.bait;
 
 // ---------------------------------------------------------------- shared helpers
-/** escort slots: never while he winds up or lands a hit; otherwise the two take turns, 1.4 s of every 2.4 s */
+/** escort slots: never while he winds up or lands a hit, and never while he is open (the window is the player's:
+ *  with him on the attack over half the fight, his staff in every gap left no moment that was only his opening, and
+ *  boomerangs and Hired Guns did half the campaign bot's damage); otherwise the two take turns, 1.4 s of every 2.4 s */
 export function escortMayAttack(brain: BossBrain, index: number, time: number): boolean {
   const mine = Math.floor(time / 2.4) % 2 === index;
   if (brain.state === "down") return mine && time % 2.4 < 0.8;
-  if (!["chase", "search", "fetch", "recover", "stunned", "roar"].includes(brain.state)) return false;
+  if (!["chase", "search", "fetch", "recover", "roar"].includes(brain.state) || bossOpen(brain)) return false;
   return mine && time % 2.4 < 1.4;
 }
 export function bossMarker(brain: BossBrain, position: BossPoint) {

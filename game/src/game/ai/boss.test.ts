@@ -23,6 +23,7 @@ import {
   registerBoss,
   bossChargeBlocked,
   bossChargeBrakes,
+  staffHold,
   chargeBaited,
   inAttackArea,
   windupTime,
@@ -448,6 +449,36 @@ check(
   check(
     both.some((e) => e.type === "land" && e.wave),
     "phase 3's leap-pound throws the wave where he lands",
+  );
+}
+// ---- phase 3 spaces his waves: a leap-pound inside BOSS.slam.wave.gap of the last wave comes down as a plain leap,
+// and after a leap the wall rises long enough for the dash that got you out from under him to be back
+{
+  const W = BOSS.slam.wave;
+  const ready = PLAYER.roll.time + PLAYER.roll.cooldown; // a dash pressed as he lands is back this much later
+  check(W.landDelay + 0.1 >= ready - 0.05, `the rise after a leap (${W.landDelay} s) covers a dash's ${ready} s`);
+  check(W.landDelay > W.delay && W.gap >= 4, "longer than after a pound; a wave at most every few seconds");
+  const g = createBossBrain({ x: 0, z: 0 });
+  g.state = "chase";
+  g.chaseT = 1;
+  g.phase = 3;
+  g.move = "leapPound";
+  g.stats.fightT = 50;
+  g.waveAt = 48; // a pound two seconds ago
+  const flown = run(g, view({ hp: 100, target: { x: 0, z: 10 } }), windupTime("leap", 3) + BOSS.leap.flight + 0.05);
+  const down = flown.find((e) => e.type === "land");
+  check(down?.type === "land" && !down.wave, "a leap-pound two seconds after a wave lands without one");
+  const h = createBossBrain({ x: 0, z: 0 });
+  h.state = "chase";
+  h.chaseT = 1;
+  h.phase = 3;
+  h.move = "leapPound";
+  h.stats.fightT = 50;
+  h.waveAt = 50 - W.gap - 0.1;
+  const later = run(h, view({ hp: 100, target: { x: 0, z: 10 } }), windupTime("leap", 3) + BOSS.leap.flight + 0.05);
+  check(
+    later.some((e) => e.type === "land" && e.wave),
+    "past the gap it throws the wave",
   );
 }
 // ---- Spill: he turns his back and walks to a standing drum, lifts it and throws it ahead of you
@@ -884,6 +915,22 @@ for (const line of [
   check(words(line) <= 4, `the Hired Guns keep it short: ${line}`);
 check(BOSS_VOICE.gap >= 6 && BOSS_VOICE.gap <= 8, "he speaks at most once every 6-8 s");
 check(BOSS_VOICE.override.join() === "radio,overtime,ko", "only the phase changes and the KO cut in");
+// ---- his staff hold while he is open: the window is the player's
+{
+  const o = createBossBrain({ x: 0, z: 0 });
+  o.state = "recover";
+  o.open = true;
+  let any = false;
+  for (let tick = 0; tick < 100; tick++) any ||= escortMayAttack(o, 0, tick / 10) || escortMayAttack(o, 1, tick / 10);
+  check(!any && staffHold(o), "no boomerang and no Hired Gun round while he recovers open");
+  o.state = "stunned";
+  for (let tick = 0; tick < 100; tick++) any ||= escortMayAttack(o, 0, tick / 10) || escortMayAttack(o, 1, tick / 10);
+  check(!any && staffHold(o), "nor while he is stunned");
+  o.state = "recover";
+  o.open = false;
+  for (let tick = 0; tick < 100; tick++) any ||= escortMayAttack(o, 0, tick / 10) || escortMayAttack(o, 1, tick / 10);
+  check(any && !staffHold(o), "a small move's recovery is theirs again");
+}
 // ---- escort slots never overlap
 const owners = new Set<number>();
 downed.state = "chase";

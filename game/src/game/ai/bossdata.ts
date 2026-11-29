@@ -108,14 +108,18 @@ export const BOSS = {
   /** the pound: `radius` u round his fists, then a wall of dust rolls outward from there to wave.reach at
    *  wave.speed. The wall rises in place for wave.delay s first: a player who dashed out of the ring (or out from
    *  under a leap-pound) has the dash back by the time it reaches them. At 0.25 s dodging the first hit guaranteed
-   *  the second. It starts from as far as `start` u: the wave is for a player circling at mid range */
+   *  the second. Thrown by a leap's landing (phase 3) it rises for wave.landDelay s: he came down on top of you, and
+   *  the dash that got you out from under him has to be back. In phase 3 he throws one at most every wave.gap s: a
+   *  leap-pound inside that is a plain leap, and he picks another move over a pound (with every move a wave, the
+   *  wave was 12 of the campaign bot's 21 phase-3 deaths, 8 of them with rounds still loaded). It starts from as
+   *  far as `start` u: the wave is for a player circling at mid range */
   slam: {
     windup: [1.0, 0.9, 0.75] as ByPhase,
     radius: 4.2,
     damage: 46,
     recover: 1.5,
     start: 8,
-    wave: { delay: 0.5, speed: 10, reach: 10, damage: 26, width: 0.9 },
+    wave: { delay: 0.5, landDelay: 0.8, gap: 5, speed: 10, reach: 10, damage: 26, width: 0.9 },
   },
   /** the charge runs to where you stood at the lock plus `past` u (at most `length`): a stun takes something solid
    *  right behind you (real bait). Running the full length every time, a miss ended in yard clutter and stunned him
@@ -150,7 +154,7 @@ export const BOSS = {
     recover: 1.3,
     min: 6,
     max: 15,
-    height: 4.5,
+    height: 3.2,
   },
   /** the crate: from phase 2 it lands `lead` s ahead of the way you're going (at most leadMax u) */
   toss: { windup: 0.75, flight: 1.05, radius: 2.1, damage: 28, recover: 0.7, min: 5, max: 18, lead: 1.2, leadMax: 5 },

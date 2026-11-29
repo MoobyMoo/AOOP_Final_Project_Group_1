@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- standalone hunt fixture: its runs, the keyboard driver and the judge in one file */
 // The foreman's hunt, end to end in the built game (Moo, 2026-11-28: "the boss shouldnt just chase u forever"). The
 // hero starts the fight in his yard, then sprints with the real keys along the walkable route to a far spot (or
 // through the cove cave into the grotto, or out into the sea) and waits out of his sight. Pass: he comes after the
@@ -7,8 +8,10 @@
 //   node tools/bosshunt.mjs [--base http://127.0.0.1:5354] [--out /tmp/bv-hunt] [--runs west,east,grotto,sea]
 //                           [--ts 2] [--video] [--frames] [--linger s] (--video: screencast.mjs + system ffmpeg)
 // Runs: west, east, grotto, sea, break and duck by default; also walk, yard and rim (below).
-// walk: the hero WALKS west, so he keeps up, and then stands out there for --linger s (default 40): a fight away from
-// his yard. Pass: at least four of his attacks land out there (the kit away from the yard, FOREMAN_V2.md).
+// walk: the hero WALKS west, so he keeps up, and then stands out there in plain sight. Pass: he comes out of his yard
+// after the hero, and within AWAY_MAX s of leaving it he has given up and turned for home (his patience out there
+// runs down in contact too), and he gets there with the HP he left with. How many attacks he lands out there is
+// reported, not judged: it used to need four, which his patience now cuts short by design.
 // break (Moo, 2026-11-29: "foreman still chase u for ever... which we dont want"): the hero runs to about 27 u
 // outside his yard and ducks out of his sight there (the nearest spot he has no line to, again each time he comes
 // round). Pass: within GIVE_UP s of the hero first slipping his sight he has given up and turned for home, and he
@@ -41,6 +44,10 @@ const HOME_AT = [1, 48.5];
  *  seconds. His patience 26 u past the yard is about 18 s (BOSS.hunt.lose 7 s plus the search time for that far),
  *  spent at full rate out of sight and at half rate in contact, so 36 s at the very most, plus the move he is in */
 const GIVE_UP = 45;
+/** walk: from his first step outside the yard to turning for home, at most this many game seconds. In contact his
+ *  patience drains at half rate (BOSS.hunt.seenRate): about 36 s at 26 u past the rim, plus the walk out there and
+ *  the move he is in */
+const AWAY_MAX = 60;
 /** hide(): how far the hero looks for a spot out of his sight (u), and how long it keeps at it (game s) */
 const HIDE = { reach: 12, limit: 90 };
 /** u in a second: under it he is standing (he walks 5 u/s), over it the hero is on the move */
@@ -107,7 +114,7 @@ const RUNS = {
     ],
     walk: true,
     fight: true,
-    wait: 0,
+    wait: 150,
   },
   yard: { via: [], wait: 0, stay: true },
   // the yard's rim (25.7 u from his home: still "in his yard" for BOSS.yard = 30), where the 12-gate matrix found him
@@ -228,8 +235,8 @@ async function runOne(name, run) {
       { timeout: (run.wait * 1000) / ts + 120000, polling: 250 },
     );
   }
-  if (LINGER > 0 || run.stay || run.fight) {
-    const stay = LINGER || (run.fight ? 40 : 60);
+  if (LINGER > 0 || run.stay) {
+    const stay = LINGER || 60;
     const from = await page.evaluate(() => window.__g.G.raidT);
     await page.waitForFunction(([from, s]) => window.__g.G.raidT - from > s, [from, stay], {
       timeout: (stay * 1000) / ts + 120000,
@@ -360,7 +367,8 @@ async function shot(page, frames) {
 }
 
 /** the verdict: he came after the hero, lost them, searched, gave up and is home with the HP he left with, never
- *  standing still while he chased or walked home. A `fight` run instead needs his attacks to land away from the yard */
+ *  standing still while he chased or walked home. A `fight` run (walk) is judged on him coming out and going home in
+ *  bounded time */
 function judge(name, all, arrived, errors, run) {
   const trace = all.slice(
     Math.max(
@@ -400,12 +408,16 @@ function judge(name, all, arrived, errors, run) {
   const quit = hid ? trace.find((p) => p.t >= hid.t && p.state === "return") : null;
   const gaveUpIn = hid && quit ? quit.t - hid.t : Infinity;
   const lostAtU = hid ? Math.max(0, fromHome({ x: hid.hx, z: hid.hz }) - 30) : 0;
+  // walk: from his first sample outside the yard to turning for home
+  const out = trace.find((p) => fromHome(p) > 30);
+  const turned = out ? trace.find((p) => p.t >= out.t && p.state === "return") : null;
+  const awayFor = out && turned ? turned.t - out.t : Infinity;
   const clean = !errors.length && worst < STALL;
   const done = clean && home && healed <= 0;
   const pass = run.stay
     ? !errors.length
     : run.fight
-      ? clean && awayAttacks >= 4
+      ? done && leftYard && awayFor <= AWAY_MAX
       : run.hide
         ? done && gaveUpIn <= GIVE_UP
         : done;
@@ -414,7 +426,8 @@ function judge(name, all, arrived, errors, run) {
     (run.stay
       ? "stayed in his yard, "
       : run.fight
-        ? `${awayAttacks} attacks away from his yard, `
+        ? `${awayAttacks} attacks away from his yard, turned for home ${awayFor.toFixed(1)} s after leaving it, ` +
+          `${home ? "back on his post" : `NOT home (${last.state})`}, healed ${healed}, `
         : `searched ${searched.toFixed(1)} s, ${home ? "back on his post" : `NOT home (${last.state})`}, healed ${healed}, `) +
     (run.hide
       ? `lost the hero ${lostAtU.toFixed(0)} u outside his yard and gave up ${gaveUpIn.toFixed(1)} s later, `
@@ -422,7 +435,7 @@ function judge(name, all, arrived, errors, run) {
     `longest stall ${worst.toFixed(1)} s; charge stuns ${yard.stuns} in ` +
     `${yard.min.toFixed(2)} min in the yard, ${away.stuns} in ${away.min.toFixed(2)} min away` +
     (errors.length ? `; page errors: ${errors.slice(0, 3).join(" | ")}` : "");
-  const facts = { travelled, worst, searched, home, healed, awayAttacks, gaveUpIn, lostAtU, yard, away };
+  const facts = { travelled, worst, searched, home, healed, awayAttacks, awayFor, gaveUpIn, lostAtU, yard, away };
   return { name, pass, summary, ...facts, errors, trace: all };
 }
 /** how many of his attacks landed while he stood outside his yard */

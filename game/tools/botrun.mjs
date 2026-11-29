@@ -975,6 +975,30 @@ async function selfTest() {
       },
     ],
     [
+      "the leap is read from his crouch: the bot is moving at a sprint before he leaves the ground, dash unspent",
+      () => {
+        const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
+        const view = preparedView();
+        view.player.stamina = 100;
+        const boss = foreman(view, 9, { hp: 800, state: "windup", windup: true });
+        view.enemies = [boss];
+        const under = { x: view.player.x, z: view.player.z };
+        const crouch = {
+          attack: "leap",
+          at: { x: boss.x, z: boss.z },
+          yaw: 0,
+          target: under,
+          left: 1.4,
+          key: "leap#0",
+        };
+        view.bossThreats = [crouch];
+        const input = bot.tick(view, 0.3);
+        assert.ok(Math.hypot(...input.move) > 0.5 && input.sprint, "on the move");
+        assert.notEqual(input.roll, true);
+        assert.notEqual(input.fire, true);
+      },
+    ],
+    [
       "the pound's wave: no walking out of it, a dash straight through when its front is on the bot",
       () => {
         const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });

@@ -47,7 +47,7 @@ export const BOT_BOSS = {
   /** the attacks whose answer is to be somewhere else at once: the bot sprints from these and holds its fire, and
    *  dashes only if even a sprint (at `sprintShare` of full speed, for the turn) would be too late. That keeps the
    *  dash for the pound's wave, which nothing else answers */
-  urgent: { attacks: ["swipe", "swipe2", "slam"] as readonly string[], sprintShare: 0.85 },
+  urgent: { attacks: ["swipe", "swipe2", "slam", "leap"] as readonly string[], sprintShare: 0.85 },
   /** looking for cover: the short probe when the long one finds nothing */
   cover: { lookAhead: 1.5 },
   breakContact: { reach: 14, seconds: 1.5 },

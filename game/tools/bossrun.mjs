@@ -27,7 +27,8 @@ export async function runBossMatrix() {
     const runs = [];
     for (const mode of only ? [only] : ["avoid", "greedy", "prepared"]) {
       const count = mode === "avoid" ? 3 : only ? seeds : 10;
-      for (let seed = 1; seed <= count; seed++) runs.push([mode, seed]);
+      const from = only ? Number(process.env.BOSS_SEED_FROM ?? 1) : 1;
+      for (let seed = from; seed < from + count; seed++) runs.push([mode, seed]);
     }
     for (const [mode, seed] of runs) {
       const context = await browser.newContext({ viewport: { width: 960, height: 540 } });
@@ -50,8 +51,17 @@ export async function runBossMatrix() {
         ([mode, kit]) => {
           const { G, tp, walkable, los } = window.__g;
           const boss = G.enemies.find((enemy) => enemy.tag === "plantation-foreman");
-          for (const enemy of G.enemies) if (enemy.group !== "plantation-boss") enemy.rig.root.removeFromParent();
-          G.enemies = G.enemies.filter((enemy) => enemy.group === "plantation-boss");
+          // BOSS_KIT=raid: the campaign kit, and the fight as the campaign has it: the gunmen who live within
+          // NEIGHBOURS u of his yard stay and join in (not the boars: 3% of the campaign's damage), and the bot
+          // arrives a little hurt. The 19-seed campaign lost to his staff and the neighbours as much as to him
+          // (fatal-hits.txt, 2026-11-29). In this mode read `defeated` (he is down), not `cleared` (everyone is)
+          const raid = mode === "prepared" && kit === "raid";
+          const NEIGHBOURS = 55;
+          const stays = (enemy) =>
+            enemy.group === "plantation-boss" ||
+            (raid && !enemy.fauna && Math.hypot(enemy.p.x - boss.home.x, enemy.p.z - boss.home.z) < NEIGHBOURS);
+          for (const enemy of G.enemies) if (!stays(enemy)) enemy.rig.root.removeFromParent();
+          G.enemies = G.enemies.filter(stays);
           const radius = mode === "avoid" ? 26 : 12;
           const start = Array.from({ length: 32 }, (_, index) => ({
             x: boss.home.x + Math.sin((index * Math.PI) / 16) * radius,
@@ -61,8 +71,9 @@ export async function runBossMatrix() {
           tp(start.x, start.z);
           // BOSS_KIT=campaign: the kit the campaign's prepared bot really arrives with (100 HP, a hardhat and a peel
           // jacket, about 210 rounds, two smoothies; G1_PACING boss-detour events), not this fixture's Warden set
-          const campaign = mode === "prepared" && kit === "campaign";
+          const campaign = raid || (mode === "prepared" && kit === "campaign");
           G.hp = G.maxHp = mode === "prepared" && !campaign ? 125 : 100;
+          if (raid) G.hp = 88;
           if (mode === "prepared") window.__gunStats.fit("att_mag_ext");
           else window.__gunStats.unfit("mag");
           G.mag = G.magSize;
@@ -116,6 +127,10 @@ export async function runBossMatrix() {
           ),
           shots: game.log.shots,
           damageBy: game.factionLog.damage,
+          deathCause: game.factionLog.deathCause ?? null,
+          phase: window.__g.boss()?.phase ?? null,
+          mag: game.mag,
+          reserve: game.ammo,
           escortsDown: game.enemies.filter((enemy) => enemy.group === "plantation-boss" && enemy !== boss && enemy.down)
             .length,
           start: fixture.start,

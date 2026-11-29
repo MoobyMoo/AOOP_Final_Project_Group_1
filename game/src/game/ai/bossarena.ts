@@ -98,6 +98,16 @@ export function arenaWarmKit(): THREE.Object3D[] {
   shadowSpare.push(m);
   return [m];
 }
+/** his own soft shadow under a leap (ai/bossleap.ts): the pooled blob the crates in flight use, `size` u across at
+ *  `strength` 0..1; giveShadow hands it back */
+export function groundShadow(m: THREE.Mesh | null, x: number, z: number, size: number, strength: number): THREE.Mesh {
+  const shadow = m ?? makeShadow();
+  shadow.position.set(x, standHeight(x, z) + 0.05, z);
+  shadow.scale.setScalar(size);
+  (shadow.material as THREE.MeshBasicMaterial).opacity = strength;
+  return shadow;
+}
+export const giveShadow = (m: THREE.Mesh) => dropShadow(m);
 function dropShadow(m: THREE.Mesh) {
   m.removeFromParent();
   shadowSpare.push(m);

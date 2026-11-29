@@ -1,8 +1,8 @@
 // Surprise Inspection, the foreman's leap (ai/bossfight.ts runs it; the brain's side is ai/bossbrain.ts). Only his
 // drawn body leaves the ground (ai/bosspose.ts lifts it): his place in the sim slides along the ground under it from
 // where he took off to where he comes down, so nothing off the ground plane is simulated. While he is up he passes
-// over bodies and props (Enemy.aloft, ai/enemies.ts separate). His own shadow travels with him: that is the tell of
-// where he lands, and nothing is drawn on the ground for it (the lead's condition on FOREMAN_V2.md).
+// over bodies and props (Enemy.aloft, ai/enemies.ts separate). His own soft shadow travels under him, the same blob a
+// crate in flight has: it is where he is, not a mark of where he will be (the lead's condition on FOREMAN_V2.md).
 import * as THREE from "three";
 import { G, flat, type Enemy, type Player } from "../core/state";
 import { BOSS } from "./bossdata";
@@ -14,9 +14,13 @@ import { burst } from "../../fx";
 import { hurtPlayer } from "../actors/player-hit";
 import { dust } from "./telegraph";
 import { setBossLift } from "./bosspose";
+import { giveShadow, groundShadow } from "./bossarena";
 
-export type LeapState = { fromX: number; fromZ: number; up: boolean };
-export const newLeap = (): LeapState => ({ fromX: 0, fromZ: 0, up: false });
+export type LeapState = { fromX: number; fromZ: number; up: boolean; shadow: THREE.Mesh | null };
+export const newLeap = (): LeapState => ({ fromX: 0, fromZ: 0, up: false, shadow: null });
+/** his shadow on the ground under the leap: SHADOW.wide u across and faint at the top of the arc, down to SHADOW.tight
+ *  and dark as he comes in. With his body up off the top of a 45 degree screen it is what says where he is */
+const SHADOW = { wide: 5.2, tight: 3.2, faint: 0.35, dark: 0.8 } as const;
 const tmp = new THREE.Vector3();
 
 /** he leaves the ground. The landing (brain.target) is moved to the open ground nearest it if it isn't open (rings
@@ -27,13 +31,18 @@ export function leapOff(l: LeapState, brain: BossBrain, e: Enemy) {
   l.fromZ = e.p.z;
   l.up = true;
   e.aloft = true;
-  openGround(brain.target);
+  if (!openGround(brain.target)) {
+    // nowhere to come down near you (you're out in the water): he lands where he took off. He leapt into the sea
+    // after a swimming hero and stood in it for two minutes, with no way home
+    brain.target.x = e.p.x;
+    brain.target.z = e.p.z;
+  }
   sfx("throw", 0.9);
   for (let i = 0; i < 3; i++) dust(e.p, 4, Math.sin(e.face + i - 1) * 1.4, Math.cos(e.face + i - 1) * 1.4);
 }
 const LAND = { reach: 3, step: 0.5, dirs: 12 } as const;
-function openGround(at: { x: number; z: number }) {
-  if (walkable(at.x, at.z)) return;
+function openGround(at: { x: number; z: number }): boolean {
+  if (walkable(at.x, at.z)) return true;
   for (let r = LAND.step; r <= LAND.reach; r += LAND.step) {
     for (let i = 0; i < LAND.dirs; i++) {
       const a = (i * Math.PI * 2) / LAND.dirs;
@@ -42,9 +51,10 @@ function openGround(at: { x: number; z: number }) {
       if (!walkable(x, z)) continue;
       at.x = x;
       at.z = z;
-      return;
+      return true;
     }
   }
+  return false;
 }
 /** in the air: his ground point slides to the landing and his body rides an arc over it */
 export function leapFly(l: LeapState, brain: BossBrain, e: Enemy) {
@@ -54,7 +64,10 @@ export function leapFly(l: LeapState, brain: BossBrain, e: Enemy) {
   e.p.y = standHeight(e.p.x, e.p.z);
   e.vel.set(0, 0, 0);
   e.face = brain.lockedYaw;
-  setBossLift(e, 4 * BOSS.leap.height * k * (1 - k));
+  const up = 4 * k * (1 - k);
+  setBossLift(e, BOSS.leap.height * up);
+  const size = SHADOW.tight + (SHADOW.wide - SHADOW.tight) * up;
+  l.shadow = groundShadow(l.shadow, e.p.x, e.p.z, size, SHADOW.dark - (SHADOW.dark - SHADOW.faint) * up);
 }
 /** he comes down on his fists; true when it caught the hero */
 export function leapLands(hero: Player, l: LeapState, brain: BossBrain, e: Enemy): boolean {
@@ -79,4 +92,6 @@ export function leapEnds(l: LeapState, e: Enemy) {
   l.up = false;
   e.aloft = false;
   setBossLift(e, 0);
+  if (l.shadow) giveShadow(l.shadow);
+  l.shadow = null;
 }

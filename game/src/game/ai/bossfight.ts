@@ -11,7 +11,7 @@
 //    walks home (Moo, 2026-11-28). The Hired Guns' contract runs out, and voids when he falls or goes home
 import * as THREE from "three";
 import { G, flat, type Enemy } from "../core/state";
-import { bossInYard, bossTelegraphing, inAttackArea, type BossBrain, type BossEvent } from "./boss";
+import { bossInYard, inAttackArea, staffHold, type BossBrain, type BossEvent } from "./boss";
 import { clearWaves, startWave, updateWaves, waveList, waveReach, waveWarmKit } from "./bosswave";
 import { leapEnds, leapFly, leapLands, leapOff, newLeap } from "./bossleap";
 import { BOSS, BOSS_HINTS, BOSS_TELLS } from "./bossdata";
@@ -83,11 +83,12 @@ export function initBossFight(boss: Enemy, brain: BossBrain) {
     pin: { x: boss.p.x, z: boss.p.z, t: 0 },
   });
 }
-/** fairness: Hired Guns on his contract fire in their slots only, and never while he telegraphs or charges */
+/** fairness: Hired Guns on his contract fire in their slots only, never while he telegraphs or charges, and never
+ *  while he is open */
 function mayShoot(e: Enemy) {
   if (!isHired(e)) return true;
   if (!inFiringSlot(e.id, G.raidT)) return false;
-  for (const f of fights.values()) if (bossTelegraphing(f.brain)) return false;
+  for (const f of fights.values()) if (staffHold(f.brain)) return false;
   return true;
 }
 /** a charge at you from where he stands would reach you (nothing solid between; ai/bosstells.ts laneClear) */
@@ -273,7 +274,7 @@ function poundLands(f: Fight, e: Enemy) {
 /** the leap comes down (phase 3's leap-pound throws the wave from where he lands) */
 function touchdown(hero: Player, f: Fight, e: Enemy, wave: boolean) {
   if (leapLands(hero, f.leap, f.brain, e)) bark(f, e, "hurt");
-  if (wave) startWave(e.p.x, e.p.z);
+  if (wave) startWave(e.p.x, e.p.z, BOSS.slam.wave.landDelay);
 }
 function phaseShift(f: Fight, e: Enemy, phase: number) {
   G.stage.trauma = Math.min(1, G.stage.trauma + 0.55);
@@ -359,9 +360,25 @@ export function bossThreats(hero: Player): BossThreat[] {
       out.push({ attack: b.attack, at: standAt(e, b), yaw: b.lockedYaw, target, left: hitIn(b, runIn) });
     const second = forehandDue(e, b, hero);
     if (second) out.push(second);
+    // the leap is one tell from his crouch to his landing: through the crouch its area is round you (it follows
+    // you until he leaves the ground), then round the spot he took off for
+    const leapKey = `leap#${b.stats.attacks.leap}`;
+    if (b.state === "windup" && b.attack === "leap") {
+      const under = { x: hero.pp.x, z: hero.pp.z };
+      out.push({
+        attack: "leap",
+        at: here,
+        yaw: b.lockedYaw,
+        target: under,
+        left: b.timer + BOSS.leap.flight,
+        key: leapKey,
+      });
+    }
     if (b.state === "active") {
-      const left = b.attack === "leap" ? b.timer : Math.max(0.05, runIn);
-      out.push({ attack: b.attack, at: here, yaw: b.lockedYaw, target, left });
+      const leap = b.attack === "leap";
+      const left = leap ? b.timer : Math.max(0.05, runIn);
+      const key = leap ? `leap#${b.stats.attacks.leap - 1}` : undefined;
+      out.push({ attack: b.attack, at: here, yaw: b.lockedYaw, target, left, key });
     }
     for (const c of f.yard.flying) {
       const attack = c.kind === "drum" ? "drum" : "toss";
@@ -388,7 +405,8 @@ function waveDue(e: Enemy, b: BossBrain) {
   const leap = b.state === "active" && b.attack === "leap" && b.landWave;
   if (!pound && !leap) return null;
   const at = leap ? b.target : e.p;
-  return { x: at.x, z: at.z, r: BOSS.slam.radius, wait: b.timer + BOSS.slam.wave.delay };
+  const delay = leap ? BOSS.slam.wave.landDelay : BOSS.slam.wave.delay;
+  return { x: at.x, z: at.z, r: BOSS.slam.radius, wait: b.timer + delay };
 }
 /** the Backhand Double's second swing, listed from the moment the first winds up: the backhand never comes alone,
  *  and "DOUBLE SHIFT!" says so. It will re-aim at where you are and step in, so until its own wind-up starts the

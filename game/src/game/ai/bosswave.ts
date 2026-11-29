@@ -9,22 +9,28 @@ import { BOSS, type BossPoint } from "./bossdata";
 import { los } from "../world/grid";
 import { standHeight } from "../world/terrain-height";
 import { hurtPlayer } from "../actors/player-hit";
-import { dust } from "./telegraph";
+import { burst } from "../../fx";
+import { sfx } from "../core/audio";
 import { cosmeticRandom } from "../core/rngs";
 
 /** the look: clods round the ring, their size (u), how high they hop, how far the wall has risen (a share of its
  *  size) by the time it sets off, how it swells and dies over its run, and how often loose dust is kicked up */
 const LOOK = {
-  clods: 52,
-  size: 0.46,
+  clods: 64,
+  size: 0.52,
   hop: 0.5,
   swell: 0.12,
-  rise: 0.6,
+  rise: 0.85,
   fade: 0.72,
   jitter: 0.5,
   dustEvery: 0.035,
-  color: "#d8c49a",
-  dark: "#b39a6c",
+  /** puffs of pale dust round the ring as it starts to rise */
+  kick: 18,
+  // dark turned earth with pale dust on its crest: it has to read on the yard's tan sand and on grass alike (tan
+  // clods on tan sand were lost in the look-v2 lighting, most of all while the wall was still rising)
+  color: "#6b4a2e",
+  dark: "#4a321e",
+  crest: "#f1e4c4",
 } as const;
 const W = BOSS.slam.wave;
 
@@ -32,8 +38,9 @@ type Wave = {
   x: number;
   z: number;
   r: number;
-  /** seconds before it sets off (BOSS.slam.wave.delay) */
+  /** seconds before it sets off, out of `delay` (BOSS.slam.wave.delay, or landDelay after a leap) */
   wait: number;
+  delay: number;
   done: boolean;
   mesh: THREE.InstancedMesh;
   dustT: number;
@@ -42,7 +49,7 @@ type Wave = {
 const waves: Wave[] = [];
 const spare: THREE.InstancedMesh[] = [];
 const clodGeo = new THREE.IcosahedronGeometry(1, 0);
-const clodMat = new THREE.MeshLambertMaterial({ color: LOOK.color, flatShading: true });
+const clodMat = new THREE.MeshLambertMaterial({ color: "#ffffff", flatShading: true });
 const m4 = new THREE.Matrix4();
 const pos = new THREE.Vector3();
 const quat = new THREE.Quaternion();
@@ -56,7 +63,9 @@ function newMesh() {
   mesh.castShadow = true;
   mesh.frustumCulled = false;
   mesh.name = "pound-wave";
-  for (let i = 0; i < LOOK.clods; i++) mesh.setColorAt(i, tint.set(i % 3 ? LOOK.color : LOOK.dark));
+  for (let i = 0; i < LOOK.clods; i++) {
+    mesh.setColorAt(i, tint.set(i % 4 === 0 ? LOOK.crest : i % 3 ? LOOK.color : LOOK.dark));
+  }
   return mesh;
 }
 /** stage.warm's stand-in (core/raid.ts): the clod material compiles behind the curtain; it joins the pool after */
@@ -65,12 +74,20 @@ export function waveWarmKit(): THREE.Object3D[] {
   spare.push(mesh);
   return [mesh];
 }
-/** the pound has landed at (x, z): the wall starts at the edge of its ring */
-export function startWave(x: number, z: number) {
+/** the pound (or a leap-pound's landing: `delay` is then BOSS.slam.wave.landDelay) has landed at (x, z): the wall
+ *  heaves up at the edge of its ring, with a kick of pale dust all round it and a rumble, then rolls */
+export function startWave(x: number, z: number, delay: number = W.delay) {
   const mesh = spare.pop() ?? newMesh();
   G.stage.scene.add(mesh);
   const seed = cosmeticRandom() * 100;
-  waves.push({ x, z, r: BOSS.slam.radius, wait: W.delay, done: false, mesh, dustT: 0, seed });
+  waves.push({ x, z, r: BOSS.slam.radius, wait: delay, delay, done: false, mesh, dustT: 0, seed });
+  sfx("impactDirt", 0.9);
+  for (let i = 0; i < LOOK.kick; i++) {
+    const a = (i / LOOK.kick) * Math.PI * 2;
+    const px = x + Math.sin(a) * BOSS.slam.radius;
+    const pz = z + Math.cos(a) * BOSS.slam.radius;
+    if (los(x, z, px, pz)) burst(pos.set(px, standHeight(px, pz) + 0.3, pz), 3, LOOK.crest, 0.9, 1.3);
+  }
 }
 /** a new raid, a phase change or the KO: no wave left rolling */
 export function clearWaves() {
@@ -116,13 +133,17 @@ function touches(w: Wave, hero: Player) {
   if (d < BOSS.slam.radius || d > w.r + W.width / 2 || d < w.r - W.width) return false;
   return los(w.x, w.z, hero.pp.x, hero.pp.z);
 }
+/** up fast, then holding: most of the wall is out of the ground in the first third of its rise */
+const riseEase = (k: number) => 1 - (1 - Math.min(1, k)) ** 3;
 /** the clods: round the ring, hopping and tumbling outward, swelling as the wall sets off and dying away at the end of
  *  its run; none where something solid stands between the pound and that stretch of the ring */
 function draw(w: Wave, dt: number) {
   const run = (w.r - BOSS.slam.radius) / W.reach;
   // before it sets off the wall heaves up out of the ground where it stands (it is already the thing, not a mark)
   const rise =
-    w.wait > 0 ? LOOK.rise * (1 - w.wait / W.delay) : LOOK.rise + (1 - LOOK.rise) * Math.min(1, run / LOOK.swell);
+    w.wait > 0
+      ? LOOK.rise * riseEase(1 - w.wait / w.delay)
+      : LOOK.rise + (1 - LOOK.rise) * Math.min(1, run / LOOK.swell);
   const size = LOOK.size * rise * (1 - Math.max(0, run - LOOK.fade) / (1 - LOOK.fade));
   for (let i = 0; i < LOOK.clods; i++) {
     const wob = Math.sin(w.seed + i * 12.9898) * 43758.5453;
@@ -146,5 +167,5 @@ function draw(w: Wave, dt: number) {
   const a = cosmeticRandom() * Math.PI * 2;
   const x = w.x + Math.sin(a) * (w.r - 0.6);
   const z = w.z + Math.cos(a) * (w.r - 0.6);
-  if (los(w.x, w.z, x, z)) dust(pos.set(x, standHeight(x, z), z), 3);
+  if (los(w.x, w.z, x, z)) burst(pos.set(x, standHeight(x, z) + 0.4, z), 2, LOOK.crest, 0.7, 1.1);
 }
