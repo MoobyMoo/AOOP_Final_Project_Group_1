@@ -30,7 +30,7 @@ export function bodyPath(ax: number, az: number, bx: number, bz: number, nodes: 
     const origin = ci(ax, az);
     if (origin < 0 || isUnder(ax) !== isUnder(bx)) return route;
     const starts = [];
-    const reach = 3,
+    const reach = 4 + Math.ceil(radius),
       c0 = origin % GW,
       r0 = (origin / GW) | 0;
     // The first clear grid centre can sit past every immediately adjacent one.

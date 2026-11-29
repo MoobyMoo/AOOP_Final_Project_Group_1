@@ -47,9 +47,9 @@ const HIDE = { reach: 12, limit: 90 };
 const WINDOW_MOVE = 0.6;
 /** each run: the spots the hero runs through (world x, z), the extra thing it does, how long it waits at the end */
 const RUNS = {
-  // The walking hunt wedged returning between the sack pile and the tree line here.
   "return-gap": { via: [], wait: 30, returning: { hero: [-48.81, 90.04], boss: [-41.06, 92.11] } },
   "return-pocket": { via: [], wait: 30, returning: { hero: [-45.52, 71.5], boss: [-44.01, 70.93] } },
+  "return-pocket-west": { via: [], wait: 30, returning: { hero: [-46.47, 70.35], boss: [-44.41, 70.98] } },
   west: {
     via: [
       [-24, 74],
@@ -65,10 +65,7 @@ const RUNS = {
     wait: 120,
   },
   grotto: {
-    via: [
-      [-60, 88],
-      [-93.6, 91],
-    ],
+    via: [[-60, 88]],
     portal: true,
     after: [[150, 52]],
     wait: 140,
@@ -85,7 +82,6 @@ const RUNS = {
     after: [[20, 106]],
     wait: 120,
   },
-  // (-52, 66) is on the west run's own route, 56 u from his home: 26 u past the yard's 30 u rim
   break: {
     via: [
       [-24, 74],
@@ -95,7 +91,6 @@ const RUNS = {
     wait: 120,
   },
   // the same with the hero WALKING there, so he arrives on the hero's heels and the hiding starts under his nose
-  // (the case that held him 6.7 minutes before his patience away from the yard became one budget)
   duck: {
     via: [
       [-24, 74],
@@ -222,7 +217,6 @@ async function runOne(name, run) {
   await keys(page, new Set());
   const arrived = await page.evaluate(() => window.__g.G.raidT);
   if (run.hide) await hide(page, frames);
-  // the hero waits: until he has given up and is back on his post, or the wait runs out
   if (run.wait > 0) {
     await page.waitForFunction(
       ([wait, from]) => {
@@ -402,7 +396,6 @@ function judge(name, all, arrived, errors, run) {
   const yard = stunRate(trace, true);
   const away = stunRate(trace, false);
   const awayAttacks = attacksAway(trace);
-  // break: from the hero first slipping his sight after arriving out there, to him turning for home
   const hid = trace.find((p) => p.t >= arrived && !p.seen);
   const quit = hid ? trace.find((p) => p.t >= hid.t && p.state === "return") : null;
   const gaveUpIn = hid && quit ? quit.t - hid.t : Infinity;
