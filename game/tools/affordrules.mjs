@@ -1,5 +1,5 @@
-// The affordance standard as rules a machine can check (research/ux/AFFORDANCE_AUDIT.md section 5). tools/affordance.mjs
-// gathers the facts (every control's cursor, size and state changes, per screen) and, with --assert, hands them to
+// The affordance standard as rules a machine can check (research/ux/AFFORDANCE_AUDIT.md section 5).
+// tools/affordance.mjs gathers the facts (every control's cursor, size and state changes, per screen) and, with --assert, hands them to
 // judge() here and fails on any finding. A rule's exceptions are listed beside it with the reason.
 //   1 a live button has a hand cursor, a hover change and a pressed change
 //   2 a text button is at least 32 px on its short side at 1080p
@@ -9,7 +9,8 @@
 /** in the page: every keycap hint that sits alone in a capsule of its own and is not a button (rule 3) */
 export const hintCapsules = () => {
   // prompts beside a thing in the world and a timed action's Cancel are Duckov's own pills ("[F] Lift", "[R] Cancel"):
-  // they are the one place a hint keeps a capsule. The tutorial card and the intro's skip line are sentences, not chips.
+  // they are the one place a hint keeps a capsule. The tutorial card and the intro's skip line are sentences, not
+  // chips.
   // A HUD slot's key sits on a small cap under the slot, as in Duckov's bar (.h3-slot, .h3-q).
   const ALLOWED =
     ".hud-prompt, #hp, .h3-prompt, .h3-act, .tut3, .intro3, .h3-slot, .h3-q, .h3-ammo, .lv, .pause6, .mv3";
