@@ -290,3 +290,21 @@ export async function talkClick(p, sel) {
   if (!(await btn.isVisible())) await toCounter(p);
   await btn.click();
 }
+
+/** what is open, topmost first; runs in the page: p.evaluate(screensOpen, keeper). keeper = name the Keeper's raid
+ *  talk "keeper" instead of a plain "panel" (esctest; affordance.mjs counts it as a panel) */
+export function screensOpen(keeper) {
+  const q = (s) => !!document.querySelector(s);
+  const out = [];
+  if (q(".pause6")) out.push("pause");
+  if (q("#ui > .ov3")) out.push("overlay");
+  if (q(".lv.v6")) out.push("loot");
+  if (q(".mv3")) out.push("map");
+  if (q(".mb3-page")) out.push("page");
+  if (keeper && q(".panel.npc.raid")) out.push("keeper");
+  else if (q("#ui > .panel")) out.push("panel");
+  const bm = window.__g?.home?.build?.state?.();
+  if (window.__G?.scene === "bunker" && bm && bm.mode !== "off") out.push(`build:${bm.mode}`);
+  if (window.__G?.scene === "creator") out.push("creator");
+  return out;
+}

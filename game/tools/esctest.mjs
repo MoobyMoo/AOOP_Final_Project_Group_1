@@ -9,7 +9,16 @@
 //   DIST=/tmp/bv-build BASE=http://bv.localhost node --import ./tools/routed.mjs tools/esctest.mjs [--only TEXT]
 import { chromium } from "playwright-core";
 import { FULL_VAULT, openOnSave } from "./vaultfixture.mjs";
-import { PAD_SHIM, createChecks, launchGame, padTap, pollPage, finishSuite, quietRaid } from "./test-helpers.mjs";
+import {
+  PAD_SHIM,
+  createChecks,
+  launchGame,
+  padTap,
+  pollPage,
+  finishSuite,
+  quietRaid,
+  screensOpen,
+} from "./test-helpers.mjs";
 
 const BASE = process.env.BASE ?? "http://bv.localhost";
 const ONLY = process.argv.includes("--only") ? process.argv[process.argv.indexOf("--only") + 1] : null;
@@ -23,22 +32,7 @@ const errs = [];
 const want = (name) => !ONLY || name.includes(ONLY);
 
 /** what is on screen, topmost first */
-const onScreen = (p) =>
-  G(p, () => {
-    const q = (s) => !!document.querySelector(s);
-    const out = [];
-    if (q(".pause6")) out.push("pause");
-    if (q("#ui > .ov3")) out.push("overlay");
-    if (q(".lv.v6")) out.push("loot");
-    if (q(".mv3")) out.push("map");
-    if (q(".mb3-page")) out.push("page");
-    if (q(".panel.npc.raid")) out.push("keeper");
-    else if (q("#ui > .panel")) out.push("panel");
-    const bm = window.__g?.home?.build?.state?.();
-    if (window.__G?.scene === "bunker" && bm && bm.mode !== "off") out.push(`build:${bm.mode}`);
-    if (window.__G?.scene === "creator") out.push("creator");
-    return out;
-  });
+const onScreen = (p) => G(p, screensOpen, true);
 
 function track(p) {
   p.on("pageerror", (e) => errs.push(String(e)));

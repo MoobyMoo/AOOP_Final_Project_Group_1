@@ -11,7 +11,7 @@ import { vs } from "../story/vault-cast";
 import { camShot, pp, room } from "./bunker-state";
 
 /** the talk shot: how close, how steep, how far toward the speaker, and the eases in and out (seconds) */
-export const TALK_SHOT = tuneObject(
+const TALK_SHOT = tuneObject(
   "talkshot",
   { dist: 19, pitch: 40, toSpeaker: 0.7, inS: 0.4, outS: 0.3 },
   {

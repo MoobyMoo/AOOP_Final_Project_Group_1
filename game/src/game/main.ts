@@ -153,8 +153,7 @@ if (QS.has("dev"))
     __music: musicState,
     __sfx: { sfx, stepOn, gunShot, factoryHum, gunReload, sfxAt, sting },
   }); // captures and debugging only
-addEventListener("pointerdown", unlockAudio);
-addEventListener("keydown", unlockAudio);
+for (const kind of ["pointerdown", "keydown"]) addEventListener(kind, unlockAudio);
 // the pause screen (ui/settings.ts): Esc or Start with nothing open (ui/backout.ts), never while the pod is leaving;
 // quitting a raid from it is a bonk-out (core/raid.ts quitRaid)
 initSettings({ busy: () => homeApi.launching(), quit: () => quitRaid() });
@@ -162,8 +161,7 @@ initSettings({ busy: () => homeApi.launching(), quit: () => quitRaid() });
 // world + rig up front (the map snapshot needs the raid scene built); the gun model is a GLB, loaded before anything
 // asks for it
 await preloadGunModels(); // the Kingpin's GLB, every gun's GLB that has landed, placeholders for the rest
-arsenalHooks.createView = createGunView;
-arsenalHooks.changed = () => hud.ammo();
+Object.assign(arsenalHooks, { createView: createGunView, changed: () => hud.ammo() });
 groundHooks.gunModel = gunPickupModel;
 // structures kit (bunker room, raid structures)
 await preloadBuild().catch((e) => console.warn("build kit missing, bunker uses the blockout", e));

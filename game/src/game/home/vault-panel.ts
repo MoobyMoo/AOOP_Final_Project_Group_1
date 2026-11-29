@@ -29,11 +29,13 @@ export function drawHud() {
     `<span class="home-chips">${titleChipHtml()}<span class="home-stash num" title="Stash slots used">Stash ` +
     `<b>${stashUsed(G.save)}</b>/${stashCapacity(G.save)}</span><span class="home-money num">🍌 <b>${G.save.money}</b>` +
     `</span>${menuChipHtml()}</span>`;
-  const top = `<div class="home-top"><div class="place"><b>The Vault</b><span>Under Exile Beach</span></div>${chips}</div>`;
+  const place = `<div class="place"><b>The Vault</b><span>Under Exile Beach</span></div>`;
+  const top = `<div class="home-top">${place}${chips}</div>`;
   const right =
     `<div class="home-right"><div class="home-supplies"><div class="survival-hud">${survivalHtml()}</div>` +
     `<button class="v6-btn" data-supplies>Prepare supplies</button></div></div>`;
-  // no key list (phase 1's rule): walking and Use show on the prompt; Pack, Jobs and Build have no place to be found else.
+  // no key list (phase 1's rule): walking and Use show on the prompt; Pack, Jobs and Build have no place to be
+  // found else.
   // They are buttons, the word then its key like the Menu chip beside the money: a chip that names an action does it
   // on a click too (research/ux/AFFORDANCE_AUDIT.md 5.6; they used to look like that chip and do nothing)
   const chip = (id: VaultKey, name: string) =>

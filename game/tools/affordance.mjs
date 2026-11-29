@@ -11,6 +11,7 @@ import { chromium } from "playwright-core";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { FULL_VAULT, openOnSave } from "./vaultfixture.mjs";
 import { hintCapsules, judge, primaries } from "./affordrules.mjs";
+import { screensOpen } from "./test-helpers.mjs";
 
 const BASE = process.env.BASE ?? "http://bv.localhost";
 const argAt = (flag) => (process.argv.includes(flag) ? process.argv[process.argv.indexOf(flag) + 1] : null);
@@ -313,21 +314,7 @@ async function census(p, scene) {
 
 // ------------------------------------------------------------------------------------------------ the scenes
 /** what is open, topmost first (tools/esctest.mjs onScreen, plus the creator and the build screen by their roots) */
-const onScreen = (p) =>
-  G(p, () => {
-    const q = (s) => !!document.querySelector(s);
-    const out = [];
-    if (q(".pause6")) out.push("pause");
-    if (q("#ui > .ov3")) out.push("overlay");
-    if (q(".lv.v6")) out.push("loot");
-    if (q(".mv3")) out.push("map");
-    if (q(".mb3-page")) out.push("page");
-    if (q("#ui > .panel")) out.push("panel");
-    const bm = window.__g?.home?.build?.state?.();
-    if (window.__G?.scene === "bunker" && bm && bm.mode !== "off") out.push(`build:${bm.mode}`);
-    if (window.__G?.scene === "creator") out.push("creator");
-    return out;
-  });
+const onScreen = (p) => G(p, screensOpen, false);
 /** capture and census one screen, then try a click outside it and Esc (unless the scene says to leave it alone) */
 /** what a key press could change: what is open, the money, the jobs taken, the dialogue's page, the loot selection */
 const stateNow = (p) =>
