@@ -61,6 +61,7 @@ import { panelReady, panelPlaying } from "../story/plants";
 import { gfx } from "../render/graphics";
 import { localPlayer } from "../core/players";
 import { bindVault, type VaultKey } from "./vault-port";
+import { talkShot } from "./talk-shot";
 import { Station, alcoveObjs, bunkerScene, objects, pp, room, stations, vel, camShot } from "./bunker-state";
 import { act, open } from "./vault-stations";
 import { closePanel, drawHud, money, openBuildMode, openStash, showPanel } from "./vault-panel";
@@ -293,6 +294,7 @@ function stepVault(dt: number): boolean {
   if (barneyPending().length) {
     const lines = barneyPending();
     clearBarneyPending();
+    talkShot("barney");
     talkStance("barney");
     openNpc("barney", lines);
     return false;

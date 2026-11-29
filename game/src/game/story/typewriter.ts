@@ -95,12 +95,28 @@ const remembered = new Map<string, number>();
 const keyOf = (el: HTMLElement) => `${el.dataset.voice ?? ""}|${el.dataset.key ?? ""}`;
 
 function setState(r: Reveal, state: "typing" | "done" | "end") {
+  const was = r.el.dataset.state;
   r.el.dataset.state = state;
+  stage(r.el, state === "end", was !== "end");
   r.el.dataset.page = String(r.page + 1);
   const more = r.el.querySelector<HTMLElement>(".npc3-more");
   if (more)
     more.textContent = state === "end" ? `${r.pages.length}/${r.pages.length}` : `${r.page + 1}/${r.pages.length} ▸`;
 }
+/** A conversation shows one thing at a time (story/dialogue.ts dialogueHtml): the lines, then the offer or the giver's
+ *  counter. The lines' end turns the stage; the focus goes to what just appeared (Take the job), so Enter takes it */
+function stage(lines: HTMLElement, end: boolean, turned: boolean) {
+  const root = lines.closest<HTMLElement>(".talk6");
+  if (!root || !lines.closest(".talk-sub")) return;
+  root.dataset.talk = end ? "end" : "lines";
+  if (end && turned) queueMicrotask(() => stageHooks.shown?.(root));
+}
+/** what the stage's turn asks of the menus (ui/menunav.ts focusFirst; set at boot, so this module imports no menu) */
+export const stageHooks = {
+  shown: null as null | ((root: HTMLElement) => void),
+  /** an offer was put off with "Not now" (story/dialogue.ts putOffOffer) */
+  later: null as null | ((quest: string | null) => void),
+};
 /** draw the page with `shown` graphemes visible; the rest keeps its space (no reflow while it types) */
 function paint(r: Reveal) {
   const p = r.pages[r.page];
@@ -199,6 +215,15 @@ export function speak(voice: Voice, text: string) {
   for (let k = 0; k < Math.min(letters, SPEAK_MAX); k++) setTimeout(() => murmur(voice), k * gap);
 }
 
+/** "Not now" on an offer: the giver's counter if they have one (the shop, other work), else the talk is over */
+function putOff(btn: HTMLElement) {
+  const root = btn.closest<HTMLElement>(".talk6");
+  if (!root) return;
+  stageHooks.later?.(btn.dataset.talkLater || null);
+  if (root.dataset.side !== "1") return void backOut();
+  root.dataset.offer = "0";
+  stageHooks.shown?.(root);
+}
 /** a finished conversation with nothing to press (no job to take, no reply focused): the press closes it */
 function closeIfDone(e: Event) {
   const card = document.querySelector<HTMLElement>(".talk-sub .npc3-lines[data-state='end']");
@@ -296,6 +321,8 @@ export function initTypewriter() {
       if (host) mountDialogue(host, true);
       return;
     }
+    const later = t?.closest?.<HTMLElement>("[data-talk-later]");
+    if (later) return putOff(later);
     const skipBtn = t?.closest?.<HTMLElement>(".npc3-skip");
     const card = t?.closest?.<HTMLElement>(".npc3-lines[data-pages]");
     const r = card ? live.get(card) : undefined;

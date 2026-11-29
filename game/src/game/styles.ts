@@ -30,5 +30,7 @@ import "@fontsource/nunito/700.css";
 import "@fontsource/nunito/800.css";
 import "./ui/pause.css";
 import "./story/story.css";
+// a conversation one thing at a time (after talk6.css and story.css, whose layout it restages)
+import "./story/talk-stage.css";
 // last: how every control answers the pointer (research/ux/AFFORDANCE_AUDIT.md section 5)
 import "./ui/afford.css";

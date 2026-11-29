@@ -182,19 +182,39 @@ export function dialogueHtml(id: NpcId, save: SaveV1, o: DialogueOpts = {}) {
     ? `<details class="more q3-more"><summary>More work <span class="num">${rest.length}</span></summary>` +
       `${rest.map((j) => jobCard(save, j.q, j.st, o, ctx)).join("")}</details>`
     : "";
-  // the lead job's primary (Take the job, Hand it in) is pinned under the side panel, outside its scroll, so it is
-  // never scrolled away or under the scroll cue (the affordance audit, row 1; Moo's screenshot, 2026-11-28)
+  // One thing on screen at a time, as Duckov talks (research/ux/AFFORDANCE_AUDIT.md 6.3; Moo, 2026-11-28: "how duckov
+  // does ... dialogue ... still seems a lot better than us"): the lines first, alone in the box; then the job on offer
+  // as one card with its buttons pinned under it; then, if this giver has more (a shop, a stash, other work), their
+  // counter. The stage is the lines' state (story/typewriter.ts sets data-talk); story/talk-stage.css shows one of the
+  // three. Before this the card, the shop and the lines were all up from the first frame.
   const act = lead ? primaryOf(lead.q, lead.st) : "";
-  const side =
-    lead || more || o.extra
-      ? `<div class="talk-col"><div class="v6-panel talk-side"><div class="who"><span class="npc3-face">${face}</span>` +
-        `<b>${esc(npc.name)}</b></div>${lead ? jobCard(save, lead.q, lead.st, o, ctx, true) : ""}${more}` +
-        `${o.extra ? `<div class="xtra">${o.extra}</div>` : ""}</div>${act ? `<div class="talk-act">${act}</div>` : ""}</div>`
-      : "";
+  const offer = lead && act ? lead : null;
+  const who = `<div class="who"><span class="npc3-face">${face}</span><b>${esc(npc.name)}</b></div>`;
+  const replies = o.foot ? `<div class="replies">${o.foot}</div>` : "";
+  const later = `<button type="button" class="v6-btn" data-talk-later="${offer?.q.id ?? ""}">Not now</button>`;
+  const offerHtml = offer
+    ? `<div class="talk-offer"><div class="v6-panel talk-side talk-card">${who}${jobCard(save, offer.q, offer.st, o, ctx, true)}` +
+      `</div><div class="talk-act">${replies}${later}${act}</div></div>`
+    : "";
+  const status = lead && !offer ? jobCard(save, lead.q, lead.st, o, ctx, true) : "";
+  const counter = more || o.extra;
+  const side = counter
+    ? `<div class="talk-col"><div class="v6-panel talk-side">${who}${offer ? "" : replies}${status}${more}` +
+      `${o.extra ? `<div class="xtra">${o.extra}</div>` : ""}</div></div>`
+    : "";
+  const put = offer && laterFor === offer.q.id;
   return (
-    `<div class="ui-ref"><div class="talk-sub"><div class="who">${esc(npc.name)}</div>` +
-    `${linesHtml(id, lines, { you: o.you })}${o.foot ? `<div class="replies">${o.foot}</div>` : ""}</div>${side}</div>`
+    `<div class="ui-ref talk6" data-talk="lines" data-offer="${offer && !put ? 1 : 0}" data-side="${side ? 1 : 0}">` +
+    `<div class="talk-sub"><div class="who">${esc(npc.name)}</div>${linesHtml(id, lines, { you: o.you })}` +
+    `${offer || side ? "" : replies}${status && !side ? `<div class="talk-now">${status}</div>` : ""}</div>` +
+    `${offerHtml}${side}</div>`
   );
+}
+/** the offer the player put off with "Not now" in this conversation: it stays put off through a redraw (a purchase at
+ *  the counter redraws the panel) and comes back the next time they walk up */
+let laterFor: string | null = null;
+export function putOffOffer(id: string | null) {
+  laterFor = id;
 }
 
 /** what Dial said on the radio in this session's raids, newest first: radio story is deferred, never deleted (G12) */
