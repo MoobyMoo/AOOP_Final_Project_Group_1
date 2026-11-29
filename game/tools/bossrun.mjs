@@ -35,11 +35,13 @@ export async function runBossMatrix() {
       const errors = [];
       page.on("pageerror", (error) => errors.push(String(error)));
       await page.goto(
-        `${base}/game.html?fresh=1&raid=1&bot=1&ts=8&post=0&dpr=1&fixdpr=1&greed=${mode === "avoid" ? 0.3 : 0.8}&lag=0.25&seed=${seed}`,
+        `${base}/game.html?fresh=1&raid=1&bot=1&dev&ts=8&post=0&dpr=1&fixdpr=1&greed=${mode === "avoid" ? 0.3 : 0.8}&lag=0.25&seed=${seed}`,
       );
       await page.waitForFunction(
         () =>
-          window.__g?.G.scene === "raid" && window.__g.G.enemies.some((enemy) => enemy.tag === "plantation-foreman"),
+          window.__g?.G.scene === "raid" &&
+          window.__ui &&
+          window.__g.G.enemies.some((enemy) => enemy.tag === "plantation-foreman"),
         null,
         { timeout: 90000 },
       );
