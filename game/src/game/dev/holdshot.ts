@@ -66,7 +66,7 @@ export function holdShot(state: HoldState = {}): HoldFacts {
     pitch,
     offHand: hand,
     muzzle: inAim(m, fx, fz),
-    origin: me.aimedMuzzle ? inAim(B.copy(me.aimedMuzzle).sub(me.pp), fx, fz) : inAim(m, fx, fz),
+    origin: me.aimedMuzzle.active ? inAim(B.copy(me.aimedMuzzle.position).sub(me.pp), fx, fz) : inAim(m, fx, fz),
     at: [0, 0],
   };
   const canvas = G.stage.renderer.domElement,

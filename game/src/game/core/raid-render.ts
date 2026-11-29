@@ -209,7 +209,7 @@ function poseHero(me: Player, dt: number) {
   me.rig.sockets.handR.getWorldQuaternion(sockQ);
   const turn = me.rig.aimGun ? me.rig.aimGun(yawQ, me.aimYaw) : yawQ.setFromAxisAngle(UPV, me.aimYaw);
   me.gun.root.quaternion.copy(sockQ.invert()).multiply(turn);
-  me.aimedMuzzle = aimedMuzzle(me);
+  updateAimedMuzzle(me);
   me.gun.root.visible = me.meleeT < 0 && me.alive && me.hand.stats.armed && !swimming;
   me.gun.root.scale.setScalar(GUN_SCALE);
   me.gun.pose({ fireT: Math.min(1, me.fireT), reloadT: me.reloadT });
@@ -217,15 +217,16 @@ function poseHero(me: Player, dt: number) {
   if (me.local) updateLaser(); // the laser attachment's beam and dot follow the posed gun
   me.fx.update(dt);
 }
-const muzzleAt = new THREE.Vector3(),
-  aimedAt = new THREE.Vector3();
-/** where the muzzle would be with the gun level on the aim, while the hold has it somewhere else; null on the aim */
-function aimedMuzzle(me: Player) {
-  const rig = me.rig;
-  if (!rig.offAim || !rig.readyGrip) return null;
+const muzzleAt = new THREE.Vector3();
+/** Where this player's muzzle would be with the gun level on the aim, while the hold has it somewhere else. */
+function updateAimedMuzzle(me: Player) {
+  const { offAim, readyGrip } = me.rig;
+  const muzzle = me.aimedMuzzle;
+  muzzle.active = !!offAim && !!readyGrip;
+  if (!offAim || !readyGrip) return;
   me.gun.root.updateMatrixWorld(true);
   const local = me.gun.root.worldToLocal(me.gun.muzzle.getWorldPosition(muzzleAt)).multiplyScalar(GUN_SCALE);
-  return aimedAt.copy(local).applyAxisAngle(UPV, me.aimYaw).add(rig.readyGrip);
+  muzzle.position.copy(local).applyAxisAngle(UPV, me.aimYaw).add(readyGrip);
 }
 /** the camera follows `view` (the local player, or the co-op partner it watches); me: whose gun sets the ADS push */
 function placeCamera(me: Player, view: Player, dt: number) {

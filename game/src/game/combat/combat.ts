@@ -100,7 +100,7 @@ export function shoot(hero: Player) {
   hero.gun.pose({ fireT: 0, reloadT: -1 });
   hero.gun.root.updateMatrixWorld(true);
   // a gun still on its way back from the carry fires from where its muzzle is on the aim (core/raid-render.ts)
-  if (hero.aimedMuzzle) to.copy(hero.aimedMuzzle);
+  if (hero.aimedMuzzle.active) to.copy(hero.aimedMuzzle.position);
   else hero.gun.muzzle.getWorldPosition(to);
   {
     const ax = target ? target.p.x : hero.aimPoint.x,

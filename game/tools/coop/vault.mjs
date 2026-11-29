@@ -37,3 +37,9 @@ export async function openExpress(p) {
     throw e;
   }
 }
+
+export const tp = (p, x, z) =>
+  p.label === "guest"
+    ? p.evaluate(([a, b]) => window.__coop.debug().teleport(a, b), [x, z])
+    : p.evaluate(([a, b]) => window.__g.tp(a, b), [x, z]);
+export const pos = (p) => p.evaluate(() => ({ x: window.__G.pp.x, z: window.__G.pp.z }));
