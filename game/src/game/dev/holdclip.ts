@@ -10,7 +10,7 @@
 // Each body triangle is named by the bone that moves it most, so a result says which part the gun went into. The
 // hands that grip the gun, and the wrists behind them, are left out: a hand is meant to wrap the grip.
 import * as THREE from "three";
-import { G } from "../core/state";
+import { G, type Player } from "../core/state";
 import { localPlayer } from "../core/players";
 import { renderRaid } from "../core/raid-render";
 
@@ -45,6 +45,17 @@ export type HoldState = {
   reload?: number;
   hurt?: number;
   roll?: number;
+  /** sprinting (the carry), and the aim's world yaw when the picture needs one (else the cursor's) */
+  sprint?: boolean;
+  aim?: number;
+  /** a crate's loot screen is open; a heal is this far through (0-1); the gun was drawn this many seconds ago */
+  search?: boolean;
+  use?: number;
+  draw?: number;
+  /** frames the state is held before it is looked at, when fewer than the settle time: a change caught part-way;
+   *  and the settled state it is come to from (a sprint, a dash), when the way between the two is the point */
+  frames?: number;
+  from?: HoldState;
 };
 export type ClipResult = {
   /** gun points tested and how many were under the body's surface */
@@ -243,8 +254,11 @@ function measureClip(rig: THREE.Object3D, gun: THREE.Object3D, hands: THREE.Obje
   return res;
 }
 
-/** hold the local player in a state through the real render pass and measure the gun against the body */
-export function holdClip(state: HoldState = {}): ClipResult {
+/** stands for the crate whose loot screen is open: the pose only asks whether there is one */
+const BEING_SEARCHED = {} as NonNullable<Player["searching"]>;
+/** put the local player in a held state through the real fields, run `settle` frames of the real render pass, and
+ *  hand back what puts its fields back (tools/gunclip.mjs measures in between, tools/gunhold.mjs takes a picture) */
+export function enterHold(state: HoldState) {
   const me = localPlayer(),
     keep = {
       fireT: me.fireT,
@@ -253,28 +267,52 @@ export function holdClip(state: HoldState = {}): ClipResult {
       rollT: me.rollT,
       meleeT: me.meleeT,
       moveYaw: me.moveYaw,
+      aimYaw: me.aimYaw,
+      sprinting: me.sprinting,
+      searching: me.searching,
+      useItem: me.useItem,
+      drawT: me.drawT,
       vel: me.vel.clone(),
+      aimPoint: me.aimPoint.clone(),
     };
+  if (state.from) enterHold({ ...state.from, aim: state.aim });
   const speed = state.speed ?? 0;
   me.fireT = state.fire ?? 1;
   me.reloadT = state.reload ?? -1;
   me.hurtT = state.hurt ?? -1;
   me.rollT = state.roll ?? -1;
   me.meleeT = -1;
+  me.sprinting = !!state.sprint;
+  if (state.search) me.searching = BEING_SEARCHED;
+  if (state.use !== undefined) me.useItem = { id: "bandage", t: state.use, time: 1 };
+  if (state.draw !== undefined) me.drawT = state.draw;
+  if (state.aim !== undefined) {
+    me.aimYaw = state.aim;
+    me.aimPoint.set(me.pp.x + Math.sin(state.aim) * 6, me.pp.y + 1, me.pp.z + Math.cos(state.aim) * 6);
+  }
   me.moveYaw = me.aimYaw + (state.moveVsAim ?? 0);
   me.vel.set(Math.sin(me.moveYaw) * speed, 0, Math.cos(me.moveYaw) * speed);
-  const frame = () => {
-    G.time += STEP;
-    renderRaid(STEP);
+  for (let i = 0; i < (state.frames ?? SETTLE); i++) holdFrame();
+  return () => {
+    Object.assign(me, { ...keep, vel: me.vel.copy(keep.vel), aimPoint: me.aimPoint.copy(keep.aimPoint) });
   };
-  for (let i = 0; i < SETTLE; i++) frame();
-  const hands = [me.rig.sockets.handR, me.rig.sockets.handL];
+}
+function holdFrame() {
+  G.time += STEP;
+  renderRaid(STEP);
+}
+
+/** hold the local player in a state through the real render pass and measure the gun against the body */
+export function holdClip(state: HoldState = {}): ClipResult {
+  const me = localPlayer(),
+    leave = enterHold(state),
+    hands = [me.rig.sockets.handR, me.rig.sockets.handL];
   let worst = measureClip(me.rig.root, me.gun.root, hands);
-  for (let i = 1; speed > 0 && i < PHASES; i++) {
-    for (let k = 0; k < 9; k++) frame();
+  for (let i = 1; (state.speed ?? 0) > 0 && i < PHASES; i++) {
+    for (let k = 0; k < 9; k++) holdFrame();
     const next = measureClip(me.rig.root, me.gun.root, hands);
     if (next.depth > worst.depth) worst = next;
   }
-  Object.assign(me, { ...keep, vel: me.vel.copy(keep.vel) });
+  leave();
   return worst;
 }

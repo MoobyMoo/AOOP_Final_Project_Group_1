@@ -167,6 +167,7 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   me.pullAt = -Infinity; // no trigger pull carries over from the last raid's clock (combat/trigger.ts)
   me.fireCd = 0;
   me.fireT = 1;
+  me.aimedMuzzle.active = false;
   me.reloadT = -1;
   me.meleeT = -1;
   me.rollT = -1;

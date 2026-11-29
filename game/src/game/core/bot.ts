@@ -238,7 +238,9 @@ function watchdog(b: BotState, v: BotObservation, input: BotInput) {
   b.pathAt = -Infinity;
   b.progressAt = b.now;
   if (attempts > 1) {
-    b.blocked.set(key, b.now + 20);
+    // Extraction may have only one reachable goal. Retry it before the stationary deadline.
+    const retryDelay = b.goal.kind === "exit" || b.goal.kind === "arm" ? 4 : 20;
+    b.blocked.set(key, b.now + retryDelay);
     setGoal(b, undefined, v.player);
   }
   input.move = [0, 0];

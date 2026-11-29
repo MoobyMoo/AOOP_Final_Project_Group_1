@@ -34,8 +34,9 @@ import { GorillaRig } from "./rig-gorilla";
 import { Q, UP, XA, ZA, wrap } from "./rig-math";
 import { MonkeyWear } from "./rig-wear";
 import { MonkeyGait } from "./rig-gait";
-import { HeadSteady, LONG_HOLD, LongGunHold } from "./rig-hold";
-import { RIG_TUNE } from "./rig-tune";
+import { GunHold } from "./rig-hold";
+import { HeadSteady } from "./rig-head";
+import { KICK_PLAIN, RIG_TUNE } from "./rig-tune";
 
 /** actions the rigs can play beyond the contract's RigAction (report: contracts.ts lacks these) */
 export type RigActionX = RigAction | "use" | "cheer";
@@ -64,7 +65,7 @@ const TW_MAX = 1.3; // the gun arm can lead or trail the body by up to ~75 deg
 class MonkeyRig extends CharRig {
   private wear: MonkeyWear;
   private gait: MonkeyGait;
-  private hold: LongGunHold;
+  private hold: GunHold;
   private steady: HeadSteady;
   private hand = new Layer(0.12, 0.14);
   private aimMask: Float32Array;
@@ -122,7 +123,7 @@ class MonkeyRig extends CharRig {
       spec,
     );
     this.gait = new MonkeyGait(model.clips, this.nb, this.seed);
-    this.hold = new LongGunHold(this.root, this.body, this.chest, this.neck, this.arms, tips);
+    this.hold = new GunHold(this.root, this.body, this.chest, this.neck, this.arms, tips);
     this.steady = new HeadSteady(this.head, this.body);
     this.scale = spec?.scale ?? 1;
     this.body.scale.setScalar(this.scale);
@@ -150,6 +151,15 @@ class MonkeyRig extends CharRig {
   }
   knockOff(slot: WearSlot): THREE.Object3D | null {
     return this.wear.knockOff(slot);
+  }
+  aimGun(out: THREE.Quaternion, aimYaw: number) {
+    return this.hold.aimGun(out, aimYaw);
+  }
+  get offAim() {
+    return this.hold.offAim;
+  }
+  get readyGrip() {
+    return this.hold.readyGrip;
   }
   pose(s: RigState) {
     const nb = this.nb,
@@ -273,18 +283,22 @@ class MonkeyRig extends CharRig {
       this.arms[3].quaternion.multiply(Q.setFromAxisAngle(XA, -0.3 * k));
     }
     this.steady.step(this.full.weight, dt, snap);
-    this.longK = snap ? (long ? 1 : 0) : this.longK + ((long ? 1 : 0) - this.longK) * (1 - Math.exp(-dt * 14));
-    if (this.longK > 0.002 && s.hold) {
-      const keep = Math.max(free, dashing ? LONG_HOLD.dashKeep : 0);
-      this.hold.apply(s, this.aimYaw, act === "reload" ? clamp(s.actionT, 0, 1) : -1, this.longK * keep);
-    }
-    if (s.armed === "pistol" && !long) this.hold.pistol(this.aimYaw, this.aimK * free);
-    // recoil: fast out, slower recover (Duckov: back 20/s, recover 8/s); moves the gun socket, a little of it reaches
-    // the chest
-    const hr = this.sockets.handR,
-      ft = act === "fire" ? s.actionT * CLIP_INFO.fire.dur : -1,
+    // recoil: fast out, slower recover (Duckov: back 20/s, recover 8/s). The shooter rocks back from the waist by the
+    // gun's weight of kick, before the hold, so the arms and the gun go back with the shoulders and the gun stays level
+    const ft = act === "fire" ? s.actionT * CLIP_INFO.fire.dur : -1,
       T = RIG_TUNE,
       kick = ft < 0 ? 0 : ft < T.kickOut ? ft / T.kickOut : Math.exp(-(ft - T.kickOut) * T.kickRecover);
+    if (kick > 0) this.spine.quaternion.multiply(Q.setFromAxisAngle(XA, -T.kickRock * kick * (s.kick ?? KICK_PLAIN)));
+    this.longK = snap ? (long ? 1 : 0) : this.longK + ((long ? 1 : 0) - this.longK) * (1 - Math.exp(-dt * 14));
+    // the hold: a dash is a full-body clip that throws both arms back (a long gun went through the head), so the gun
+    // is carried through it, as it is whenever the game says the gun is off the aim (RigState.stance)
+    const holdW = long ? this.longK * Math.max(free, dashing ? 1 : 0) : this.aimK * free,
+      reload = act === "reload" ? clamp(s.actionT, 0, 1) : -1;
+    this.hold.step(s.stance === "carry", dashing, long, reload, this.yaw, holdW, dt, snap);
+    if (long && holdW > 0.002) this.hold.apply(s, this.aimYaw, this.yaw, holdW, T.kickBack * kick);
+    if (s.armed === "pistol" && !long) this.hold.pistol(this.aimYaw, holdW);
+    // recoil: the gun socket goes back, a little of it reaches the chest
+    const hr = this.sockets.handR;
     hr.position.z = -T.kickBack * kick;
     hr.rotation.x = -T.kickPitch * kick;
     if (kick > 0) this.chest.quaternion.multiply(Q.setFromAxisAngle(XA, -T.kickChest * kick));

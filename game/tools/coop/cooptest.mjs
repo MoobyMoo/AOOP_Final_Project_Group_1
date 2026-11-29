@@ -14,7 +14,8 @@ import { startCast } from "../screencast.mjs";
 import { createChecks } from "../test-helpers.mjs";
 import { guestBonk } from "./guest-bonk.mjs";
 import { logTraffic } from "./traffic.mjs";
-import { newPlayer, openExpress, until } from "./vault.mjs";
+import { newPlayer, openExpress, pos, tp, until } from "./vault.mjs";
+import { checkCarriedMuzzle } from "./carried-muzzle.mjs";
 
 const BASE = process.env.BASE ?? "http://bv.localhost";
 if (["5318", "5340"].includes(new URL(BASE).port)) throw new Error("that port belongs to another server");
@@ -62,11 +63,6 @@ const shot = async (p, name) => {
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/${name}.png` });
 };
 const debug = (p) => p.evaluate(() => JSON.parse(JSON.stringify({ ...window.__coop.debug(), teleport: undefined })));
-const tp = (p, x, z) =>
-  p.label === "guest"
-    ? p.evaluate(([a, b]) => window.__coop.debug().teleport(a, b), [x, z])
-    : p.evaluate(([a, b]) => window.__g.tp(a, b), [x, z]);
-const pos = (p) => p.evaluate(() => ({ x: window.__G.pp.x, z: window.__G.pp.z }));
 const partnerPos = (p) =>
   p.evaluate(() => {
     const q = window.__g.G.players.find((x) => !x.local);
@@ -143,6 +139,8 @@ async function run() {
     await shot(guest, "guest-bonk");
     return;
   }
+
+  await checkCarriedMuzzle(host, guest, log);
 
   // ---- movement: the guest walks; the host's copy of the body follows
   const g0 = await pos(guest);

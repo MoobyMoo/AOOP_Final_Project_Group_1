@@ -119,7 +119,8 @@ export function poseRig(e: Enemy, dt: number) {
   if (view && !e.down) {
     r.root.updateMatrixWorld(true);
     const socket = r.sockets.handR.getWorldQuaternion(poseScr.socket);
-    view.root.quaternion.copy(socket.invert()).multiply(poseScr.turn.setFromAxisAngle(UP, e.face));
+    const turn = r.aimGun ? r.aimGun(poseScr.turn, e.face) : poseScr.turn.setFromAxisAngle(UP, e.face);
+    view.root.quaternion.copy(socket.invert()).multiply(turn);
     view.root.scale.setScalar(0.7);
   }
   void dt;

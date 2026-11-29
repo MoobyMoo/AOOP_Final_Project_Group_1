@@ -114,6 +114,11 @@ export type RigState = {
   /** the long-gun hold (armed "long"): the off hand's point on the gun (gun space), how far the stock reaches behind
    *  the grip and the bore's height above it (gun units), and the gun's scale in the hand */
   hold?: { support: THREE.Vector3; reach: number; bore: number; scale: number } | null;
+  /** where a held gun is: "ready" (the default) = on the aim, two hands on a long gun; "carry" = across the chest,
+   *  muzzle up, for when it cannot fire (sprinting, a loot screen, a heal, the moment after a swap) */
+  stance?: "ready" | "carry";
+  /** how hard the gun in hand rocks the shooter back on a shot, against a rifle (actors/rig-tune.ts KICK_BY_CLASS) */
+  kick?: number;
   /** 0..1: swimming in deep water (actors/swim.ts); `stroke` picks the loop (Fable's swim clips in monkey.glb):
    *  treading water, the dog paddle, the sprint crawl, or flailing while drowning */
   swim?: number;
@@ -136,6 +141,13 @@ export interface Rig {
   }; // monkeys also expose face/body/ears (G1-23); body armor is skinned, the body socket is for rigid extras
   bounds: { radius: number; height: number };
   pose(s: RigState): void;
+  /** monkeys: the held gun's orientation in the world after pose(): level along aimYaw when the hold is ready,
+   *  turned toward the carry or canted by a reload otherwise (actors/rig-hold.ts). The gun's view takes it. */
+  aimGun?(out: THREE.Quaternion, aimYaw: number): THREE.Quaternion;
+  /** monkeys: 0..1, how far the held gun is off the aim after pose() (0 = level along it) */
+  readonly offAim?: number;
+  /** monkeys: while offAim is above 0, where the grip would be with the gun on the aim (world) */
+  readonly readyGrip?: THREE.Vector3;
   setLook?(look: MonkeyLook): void; // monkeys: rebuild the changed parts live (creator)
   fume?(k: number): void; // the Plantation boss enraged (phase 3): 0..1 blends a redder, angrier face
   dressBoss?(): void; // gorillas: the Plantation boss look (bigger, armor plates, head left bare: headshots count)

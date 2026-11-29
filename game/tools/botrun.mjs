@@ -1548,6 +1548,26 @@ async function selfTest() {
       },
     ],
     [
+      "retry a dropped hatch before the stationary monitor fires",
+      () => {
+        const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 19 });
+        const view = observation();
+        view.raidT = 316;
+        view.crates = [];
+        view.exits = [{ id: "hatch", x: 12, z: 0, open: true }];
+        view.walkable = () => true;
+        view.path = (_fromX, _fromZ, toX, toZ) => [{ x: toX, z: toZ }];
+        assert.ok(bot.tick(view, 1 / 60).move[0] > 0);
+        for (let tick = 0; tick < 10; tick++) {
+          bot.tick(view, 1);
+          if (bot.events.some((event) => event.type === "stuck" && event.action === "drop")) break;
+        }
+        assert.ok(bot.events.some((event) => event.type === "stuck" && event.action === "drop"));
+        assert.deepEqual(bot.tick(view, 1).move, [0, 0], "give other exits a chance before retrying");
+        assert.ok(bot.tick(view, 4).move[0] > 0, "resume toward the only exit after a short cooldown");
+      },
+    ],
+    [
       "clearance searches from neighboring cells reuse collision checks",
       () => {
         const view = observation();
