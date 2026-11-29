@@ -4,7 +4,8 @@
 import * as THREE from "three";
 import { G, V, flat, type Enemy, simRandom } from "../core/state";
 import { portalOpen } from "../world/map/grove";
-import { bodyPath, bodyWalk, path as findPath, pathLength, straightWalk } from "../world/grid-path";
+import { path as findPath, pathLength, straightWalk } from "../world/grid-path";
+import { bodyPath, bodyWalk } from "../world/grid-body";
 import { NAV_PROF, navProfReplan } from "../world/nav-prof";
 import { walkable, gates, PAD } from "../world/grid-core";
 import { openDoorForEnemy } from "../world/buildings";

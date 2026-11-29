@@ -3,7 +3,6 @@
 // connected-component pruning to keep per-search work allocation-free while returning node-for-node identical paths.
 import { UNDER_X } from "./map/outline";
 import { DC, DR, GH, GW, MOVE, blockedAt, ci, cx, cz, navState, passCache, syncPassCache } from "./grid-core";
-import { clearance } from "./grid-collide";
 import { NAV_PROF, navProfPath } from "./nav-prof";
 
 export const cornerBlock = new Uint8Array((GW + 1) * (GH + 1));
@@ -230,9 +229,10 @@ export function path(
   tz: number,
   maxNodes = 60000,
   allow?: (x: number, z: number) => boolean,
-  clearLeg?: ClearLeg,
+  body?: { walk: ClearLeg; starts?: { cell: number; cost: number }[] },
 ): { x: number; z: number }[] {
   const t0 = NAV_PROF ? performance.now() : 0;
+  const clearLeg = body?.walk;
   let blockedGoal = false;
   if (isUnder(fx) !== isUnder(tx)) {
     if (NAV_PROF) navProfPath(0, performance.now() - t0, false, true, false);
@@ -295,9 +295,23 @@ export function path(
   stamp[s] = gen;
   gScore[s] = 0;
   came[s] = -1;
-  heapPush(sdx + sdz - 0.586 * (sdx < sdz ? sdx : sdz), s);
+  let found = false;
+  if (body?.starts) {
+    settled[s] = gen;
+    for (const { cell, cost } of body.starts) {
+      came[cell] = s;
+      if (cell === g) {
+        found = true;
+        break;
+      }
+      stamp[cell] = gen;
+      gScore[cell] = cost;
+      const dx = Math.abs((cell % GW) - gc),
+        dz = Math.abs(((cell / GW) | 0) - gr);
+      heapPush(cost + dx + dz - 0.586 * Math.min(dx, dz), cell);
+    }
+  } else heapPush(sdx + sdz - 0.586 * (sdx < sdz ? sdx : sdz), s);
   let n = 0,
-    found = false,
     probedShort = false,
     probedFull = false;
   while (heapSize && n < maxNodes && !found) {
@@ -392,33 +406,6 @@ export function straightWalk(
     if (idx < 0 || !passCache[idx] || blockedAt(idx, x, z, MOVE) || (allow && !allow(x, z))) return false;
   }
   return true;
-}
-/** Sample the whole leg against the same solid props, doors, crates and ground used by body collision. */
-export function bodyWalk(ax: number, az: number, bx: number, bz: number, radius: number) {
-  if (isUnder(ax) !== isUnder(bx)) return false;
-  const dx = bx - ax,
-    dz = bz - az;
-  const count = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.2));
-  // A body pushed against two colliders can start slightly in contact. The first steps must ease it out.
-  const contact = Math.max(radius - 0.06, clearance(ax, az, true, radius));
-  for (let i = 1; i <= count; i++) {
-    const x = ax + (dx * i) / count,
-      z = az + (dz * i) / count;
-    const needed = i <= 2 && i < count ? contact : radius;
-    if (ci(x, z) < 0 || clearance(x, z, true, needed) < needed - 1e-6) return false;
-  }
-  return true;
-}
-
-/** Radius-aware navigation on the same grid, with room for the wide body's turns at cell centres. */
-export function bodyPath(ax: number, az: number, bx: number, bz: number, nodes: number, radius: number) {
-  const stand = radius + 0.08;
-  const footprint = (x: number, z: number) => clearance(x, z, true, stand) >= stand;
-  const leg: ClearLeg = (fx, fz, tx, tz) => bodyWalk(fx, fz, tx, tz, radius);
-  const route = path(ax, az, bx, bz, nodes, footprint, leg);
-  const end = route.at(-1);
-  if (end && Math.hypot(end.x - bx, end.z - bz) > 0.15 && leg(end.x, end.z, bx, bz)) route.push({ x: bx, z: bz });
-  return route;
 }
 export function pathLength(pts: { x: number; z: number }[], fx: number, fz: number) {
   let l = 0,

@@ -49,6 +49,7 @@ const WINDOW_MOVE = 0.6;
 const RUNS = {
   // The walking hunt wedged returning between the sack pile and the tree line here.
   "return-gap": { via: [], wait: 30, returning: { hero: [-48.81, 90.04], boss: [-41.06, 92.11] } },
+  "return-pocket": { via: [], wait: 30, returning: { hero: [-45.52, 71.5], boss: [-44.01, 70.93] } },
   west: {
     via: [
       [-24, 74],
@@ -66,7 +67,7 @@ const RUNS = {
   grotto: {
     via: [
       [-60, 88],
-      [-92.6, 91.4],
+      [-93.6, 91],
     ],
     portal: true,
     after: [[150, 52]],
@@ -198,7 +199,6 @@ async function runOne(name, run) {
     }, 100);
   }, run.returning);
   const cast = flag("video") ? await startCast(context, page) : null;
-  // he sees you, roars, comes: wait until the fight is on (his intro roar over)
   if (!run.returning)
     await page.waitForFunction(
       () => window.__huntTrace.some((p) => p.hunting && p.state !== "roar" && p.state !== "notice"),
@@ -255,7 +255,6 @@ async function runOne(name, run) {
 
 /** along the walkable route to a spot with the real keys (Shift held to sprint), re-planning every second */
 async function runTo(page, spot, frames, swim = false, sprint = true) {
-  // (the nearest open ground to the spot asked for, so a waypoint on a rock is still a place to stand)
   const [tx, tz] = swim
     ? spot
     : await page.evaluate(([x, z]) => {
@@ -353,8 +352,9 @@ async function keys(page, want) {
 }
 /** at the cove cave's mouth: E takes it, as a player would */
 async function usePortal(page) {
-  await keys(page, new Set());
   for (let i = 0; i < 10; i++) {
+    await runTo(page, [-93.6, 91], null);
+    await keys(page, new Set());
     await page.keyboard.press("e");
     await page.waitForTimeout(600);
     if (await page.evaluate(() => window.__g.G.pp.x > 120)) return;
@@ -386,7 +386,7 @@ function judge(name, all, arrived, errors, run) {
     const w = trace[Math.max(0, i - 10)];
     const moving = Math.hypot(p.x - w.x, p.z - w.z) > WINDOW_MOVE;
     const walking = p.state === "chase" || (p.state === "return" && fromHome(p) > HOME);
-    stall = walking && far && !moving ? stall + (p.t - q.t) : 0;
+    stall = walking && (far || p.state === "return") && !moving ? stall + (p.t - q.t) : 0;
     worst = Math.max(worst, stall);
   }
   const last = trace[trace.length - 1];
