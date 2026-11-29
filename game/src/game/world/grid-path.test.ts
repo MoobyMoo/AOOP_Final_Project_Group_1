@@ -5,6 +5,7 @@ import manifest from "../../../public/models/build/manifest.json";
 import { mulberry32 } from "../loot/tables";
 import { initGrid, resetRaidColliders, setGate } from "./grid";
 import { block, unblock } from "./grid-block";
+import { bodyPath, bodyWalk } from "./grid-body";
 import { DC, DR, GH, GW, OPEN, cells, ci, cx, cz, gates, passable, walkable } from "./grid-core";
 import { cornerBlock, isUnder, path, straightWalk } from "./grid-path";
 
@@ -177,6 +178,25 @@ function refPath(
 // ---------------------------------------------------------------- Test harness on the real map grid
 const prefabs = manifest.groups.prefab.assets;
 initGrid((placed) => JSON.parse(prefabs[placed.k.slice(9) as keyof typeof prefabs].def) as BuildingDef);
+
+// The Foreman landed between the tree lines on the grotto hunt and stood in return for 117 seconds.
+for (const start of [
+  { x: -21.09, z: 51.63 },
+  { x: -22.87, z: 51 },
+]) {
+  const radius = 0.972;
+  const home = { x: 1, z: 48.5 };
+  const route = bodyPath(start.x, start.z, home.x, home.z, 60000, radius);
+  const end = route.at(-1);
+  if (end?.x !== home.x || end.z !== home.z)
+    throw new Error(`wide body could not return home from (${start.x}, ${start.z})`);
+  let from = start;
+  for (const to of route) {
+    if (!bodyWalk(from.x, from.z, to.x, to.z, radius))
+      throw new Error(`wide body could not clear the leg from (${from.x}, ${from.z}) to (${to.x}, ${to.z})`);
+    from = to;
+  }
+}
 
 const openSurface: { x: number; z: number }[] = [],
   blockedSurface: { x: number; z: number }[] = [],
