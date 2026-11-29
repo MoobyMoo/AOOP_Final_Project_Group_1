@@ -1,5 +1,4 @@
-// The test bot's fighting: which threats it has reacted to, the reflex dodge, the foreman's tells, picking a
-// target, and the briefcase or the gun (code-health D, split from core/bot.ts).
+// Threat reaction, Foreman tells, target selection, and the bot's gun and briefcase actions.
 import type { BotInput } from "../contracts";
 import { BRIEFCASE, ENEMY, HEALS, KINGPIN, PLAYER } from "../combat/weapons";
 import { canReload } from "../combat/trigger";
@@ -44,7 +43,6 @@ function bossEscape(b: BotState, v: BotObservation, input: TestBotInput): boolea
   const danger = botBoss.threatsToDodge(b.threatSeen, v.bossThreats ?? [], b.now, b.lag, v.player);
   if (!danger.length) return false;
   const boss = v.enemies.find((enemy) => enemy.boss && !dead(enemy));
-  // If every safer heading is blocked, take any walkable way out of the incoming hit.
   const way =
     botBoss.escapeHeading(v.player, danger, boss, (to) => segment(b, v, v.player, to)) ??
     botBoss.escapeHeading(v.player, danger, boss, (to) => segment(b, v, v.player, to, false));
@@ -84,7 +82,6 @@ function throughWave(b: BotState, v: BotObservation, input: TestBotInput): boole
   b.nextRoll = b.now + PLAYER.roll.time + PLAYER.roll.skid + PLAYER.roll.cooldown;
   return true;
 }
-// mid-dodge his Hired Guns come first unless he is open: the nearest of his crew in sight and in range
 export function activeHired(b: BotState, v: BotObservation) {
   return v.enemies.filter((enemy) => enemy.hiredGun && !enemy.offDuty && !dead(enemy));
 }

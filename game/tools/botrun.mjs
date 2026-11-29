@@ -160,6 +160,7 @@ async function selfTest() {
       ],
       "record actual damage and phase at the hit",
     );
+    assert.deepEqual(structuredClone(game.factionLog.damage), { "foreman swipe": 35 });
     game.raidT = 12;
     enemy.hp = 120;
     game.log.shots++;

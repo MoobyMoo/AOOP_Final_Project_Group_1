@@ -8,6 +8,37 @@ export function installCampaignMonitor() {
     stalled = false;
   let health = new Map(),
     shots = 0;
+  function watchForemanHits(game, raid) {
+    const damage = game.factionLog?.damage;
+    if (!damage) return;
+    const sources = ["swipe", "slam", "charge", "leap", "crate", "drum", "wave"].map((move) => `foreman ${move}`);
+    for (const source of [...sources, "hired gun", "wild gun", "boomerang", "swipe"]) {
+      let previous = damage[source];
+      Object.defineProperty(damage, source, {
+        configurable: true,
+        enumerable: previous !== undefined,
+        get: () => previous,
+        // Sample the move and phase at the damage write. The raid summary can see a later phase.
+        set(total) {
+          const brain = window.__g.bossBrain?.()?.[1]?.brain;
+          monitor.hits.push({
+            raid,
+            t: game.raidT,
+            source,
+            move: source === "foreman swipe" ? brain?.attack : undefined,
+            phase: brain?.phase,
+            damage: total - (previous ?? 0),
+            hp: game.hp,
+            mag: game.mag,
+            reserve: game.ammo,
+            reloading: game.reloadT >= 0,
+          });
+          if (previous === undefined) Object.defineProperty(damage, source, { enumerable: true });
+          previous = total;
+        },
+      });
+    }
+  }
   setInterval(() => {
     const game = window.__g?.G;
     if (!game) return;
@@ -25,28 +56,7 @@ export function installCampaignMonitor() {
       health = new Map();
       shots = 0;
       monitor.starts.push({ raid, seed: game.seed, hp: game.hp, upgrades: { ...game.save.upgrades } });
-      if (game.factionLog?.damage) {
-        // Read the move and phase at the damage write. Polling can see the following move or phase.
-        game.factionLog.damage = new Proxy(game.factionLog.damage, {
-          set(totals, source, total) {
-            const brain = window.__g.bossBrain?.()?.[1]?.brain;
-            monitor.hits.push({
-              raid,
-              t: game.raidT,
-              source,
-              move: source === "foreman swipe" ? brain?.attack : undefined,
-              phase: brain?.phase,
-              damage: total - (totals[source] ?? 0),
-              hp: game.hp,
-              mag: game.mag,
-              reserve: game.ammo,
-              reloading: game.reloadT >= 0,
-            });
-            totals[source] = total;
-            return true;
-          },
-        });
-      }
+      watchForemanHits(game, raid);
     }
     const { x, z } = game.pp,
       extracting = game.extract.t > 0;

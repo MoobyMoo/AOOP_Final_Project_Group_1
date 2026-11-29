@@ -19,7 +19,6 @@ import { standHeight } from "../world/terrain-height";
 import { DEMO } from "../world/map/grove";
 import { PLAYER, HEALS, MED_HEALS } from "../combat/weapons";
 import { foodForDeficit, preparationFood, nextConsumable } from "./consumables";
-import { cancelReload } from "../combat/reload";
 import { healingValue } from "../loot/bot-priority";
 import { exitStatus, portalMarks } from "../world/props";
 import { exits } from "../world/props-live";
@@ -282,7 +281,6 @@ export function botTick(dt: number): Intent {
     const food = foodForDeficit(me.pack, G.save.survival, true);
     if (food) {
       me.useItem = { id: food, t: 0, time: HEALS[itemType(food)].time };
-      cancelReload(me);
       bot?.events.push({ type: "food-used", raid: G.save.raids, item: itemType(food) });
     }
   }
