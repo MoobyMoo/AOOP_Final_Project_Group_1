@@ -9,6 +9,7 @@ import { drawing } from "../combat/arsenal";
 import type { BotObservation, TestBotInput } from "./bot-state";
 import { botTelemetry } from "./bot";
 import { BOT_POLICY, botResupply } from "./bot-policy";
+import { packPreparedAmmo } from "./bot-deploy";
 import { recoveryPosition } from "./bot-nav";
 import { los, areaAt, state as gridState } from "../world/grid";
 import { collide } from "../world/grid-collide";
@@ -336,6 +337,10 @@ export function botTick(dt: number): Intent {
       }
       botPlan(); // pinned before the first raid too, so the plan's materials are worth carrying from the start
       setBotPlanNeeds(localPlayer(), shortfall(G.save, ["plan"]));
+      if (routeProfile === "prepared") {
+        homeApi.act("dest:beach");
+        packPreparedAmmo(me);
+      }
       deploying = true;
       homeApi.act("deploy");
     } else if (b.interact && !homeApi.panelOpen()) {

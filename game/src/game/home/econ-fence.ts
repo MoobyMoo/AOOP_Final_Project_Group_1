@@ -17,12 +17,11 @@ import { draw, esc, host, reduced } from "./econ-host";
 import { closeKeys, overlay } from "./econ-roll";
 
 // ---------------------------------------------------------------- the Fence: lockboxes and today's prices
-/** what "Sell everything" takes: not keys or lockboxes, and not what an accepted job or your pinned plan still counts
- *  on (core/needs.ts; DUCKOV_PLAYER_PAIN.md F1: a sale never silently eats reserved materials) */
+/** What “Sell everything” takes. Ammo, keys, lockboxes and what jobs or pinned plans need stay in the stash. */
 export function sellable(sv = G.save) {
   return availableFor(sv, ["quest", "plan"], sv.reserved).filter((i) => {
     const k = itemDef(i).kind;
-    return k !== "key" && k !== "lockbox";
+    return k !== "ammo" && k !== "key" && k !== "lockbox";
   });
 }
 export function fenceCell(inst: string) {
