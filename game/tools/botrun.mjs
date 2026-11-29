@@ -910,11 +910,11 @@ async function selfTest() {
       () => {
         const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
         const view = preparedView();
-        view.enemies = [foreman(view, 4, { hp: 800, state: "chase" })];
+        view.enemies = [foreman(view, 4, { hp: BOSS.hp, state: "chase" })];
         const close = bot.tick(view, 0.3);
         assert.ok(close.move[0] < -0.5, "backs away from him");
         assert.ok(close.fire, "and keeps shooting");
-        view.enemies = [foreman(view, 8, { hp: 800, state: "chase" })];
+        view.enemies = [foreman(view, 8, { hp: BOSS.hp, state: "chase" })];
         assert.ok(Math.hypot(...createBot({ greed: 0.8, reactionLag: 0, seed: 1 }).tick(view, 0.3).move) < 0.1);
       },
     ],
@@ -923,10 +923,10 @@ async function selfTest() {
       () => {
         const view = preparedView();
         view.player.stamina = 100;
-        view.enemies = [foreman(view, 3, { hp: 800, state: "recover", open: true, wakeIn: 1.2 })];
+        view.enemies = [foreman(view, 3, { hp: BOSS.hp, state: "recover", open: true, wakeIn: 1.2 })];
         const during = createBot({ greed: 0.8, reactionLag: 0, seed: 1 }).tick(view, 0.3);
         assert.ok(!(during.move[0] < -0.5), "stays on him while the window is open");
-        view.enemies = [foreman(view, 3, { hp: 800, state: "recover", open: true, wakeIn: 0.3 })];
+        view.enemies = [foreman(view, 3, { hp: BOSS.hp, state: "recover", open: true, wakeIn: 0.3 })];
         const leaving = createBot({ greed: 0.8, reactionLag: 0, seed: 1 }).tick(view, 0.3);
         assert.ok(leaving.move[0] < -0.5 && leaving.sprint);
         assert.notEqual(leaving.fire, true);
@@ -938,7 +938,7 @@ async function selfTest() {
         const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
         const view = preparedView();
         view.player.stamina = 100;
-        const boss = foreman(view, 2.8, { hp: 800, state: "windup", windup: true });
+        const boss = foreman(view, 2.8, { hp: BOSS.hp, state: "windup", windup: true });
         view.enemies = [boss];
         const at = { x: boss.x, z: boss.z };
         const yaw = Math.atan2(view.player.x - boss.x, view.player.z - boss.z);
@@ -1084,7 +1084,7 @@ async function selfTest() {
         view.player.stamina = 100;
         const px = view.player.x,
           pz = view.player.z;
-        view.enemies = [foreman(view, 12, { hp: 900, state: "windup", windup: true })];
+        view.enemies = [foreman(view, 12, { hp: BOSS.hp, state: "windup", windup: true })];
         const charge = (dz) => ({
           attack: "charge",
           at: { x: px + 12, z: pz + dz },

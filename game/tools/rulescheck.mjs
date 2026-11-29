@@ -72,7 +72,8 @@ check(
 );
 
 // ---- 2. boss HP: ai/bossdata.ts BOSS.hp. The bot's self-test fixtures read it (tools/botrun.mjs)
-for (const file of copiesOf(/\bhp: (450|800)\b/, code, "src/game/ai/bossdata.ts"))
+const bossHpCopy = new RegExp(`\\bhp: (450|800|${D.BOSS.hp})\\b`);
+for (const file of copiesOf(bossHpCopy, code, "src/game/ai/bossdata.ts"))
   check(false, "boss hp", `${file} types out an old or current boss HP; read BOSS.hp (ai/bossdata.ts)`);
 
 // ---- 3. the gun roster: combat/guns.ts GUNS, and KIT_GUN_IDS for the kit-built models
