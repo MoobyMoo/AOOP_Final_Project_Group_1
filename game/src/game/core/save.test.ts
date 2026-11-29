@@ -47,6 +47,7 @@ const storage = {
 };
 Object.defineProperty(globalThis, "localStorage", { configurable: true, value: storage });
 
+const bananas = (items: string[]) => items.filter((i) => itemType(i) === "banana");
 {
   const legacyStacks = migrate({
     reserved: Array.from({ length: 17 }, () => "banana"),
@@ -55,11 +56,12 @@ Object.defineProperty(globalThis, "localStorage", { configurable: true, value: s
   save(legacyStacks);
   const merged = load();
   assert(
-    countItems(merged.reserved, "banana") === 17 && merged.reserved.length === 4,
+    // (a new save's starting rounds are a stash stack too now: loot/rounds-home.ts)
+    countItems(merged.reserved, "banana") === 17 && bananas(merged.reserved).length === 4,
     "legacy singles merge without changing quantities",
   );
   assert(
-    merged.reserved.every((inst) => quantity(inst) <= 5),
+    bananas(merged.reserved).every((inst) => quantity(inst) <= 5),
     "legacy migration respects stack limits",
   );
   const units = unitKeys(merged.reserved).sort().join();
@@ -430,7 +432,11 @@ assert(reset().v === SAVE_VERSION, "Node without storage resets");
       { inst: "kingpin@b", atts: {} },
     ],
   });
-  assert(dupes.guns[1] === null && itemType(dupes.guns[0]!.inst) === "kingpin", "two Kingpins collapse to one");
+  // the Kingpin is an ordinary gun since the 2026-11-29 death rule: two are two guns (the starter case hands out more)
+  assert(
+    dupes.guns[0]!.inst === "kingpin@a" && dupes.guns[1]!.inst === "kingpin@b",
+    "two Kingpins are two guns, each kept in its slot",
+  );
   const junk = migrate({ v: 1, guns: [{ inst: "laser_cannon@z", atts: {} }, "nope"] });
   assert(junk.guns[0] === null && junk.guns[1] === null, "unknown guns are dropped");
   const rack = migrate({
@@ -442,8 +448,8 @@ assert(reset().v === SAVE_VERSION, "Node without storage resets");
     rack.guns[0] === null &&
       rack.guns[1]!.inst === "peel_sprayer@p1" &&
       rack.locker.includes("long_ledger@l1") &&
-      !rack.locker.some((i) => itemType(i) === "kingpin"),
-    "the Kingpin can be on the rack; guns keep in the locker; a Kingpin never lands in the locker",
+      rack.locker.includes("kingpin@nope"),
+    "guns keep in the locker, a Kingpin too now that it is unbound",
   );
   equal(migrate(two), two, "the slot migration is idempotent");
   // tiers (loot/tiers.ts): the stored items keep their identities; their tier comes from the table, so an old

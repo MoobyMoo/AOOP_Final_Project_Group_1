@@ -10,19 +10,26 @@ import { gunOf } from "../combat/guns";
 import { placeGun, takeGun, swapSlots, freeGunSlot } from "../combat/arsenal";
 import { insertStack, unitKeys } from "../loot/stacks";
 import { checkpointInventory } from "../core/raid-journal";
-import { L, attOf, entries, gk, home, isKingpin, itemAt, lootHooks, say, type Entry, type Src } from "./loot-state";
+import { isLockerItem } from "../core/settlement";
+import {
+  L,
+  attOf,
+  entryAt,
+  gk,
+  home,
+  itemAt,
+  lootHooks,
+  pack,
+  packFull,
+  packRoom,
+  say,
+  type Entry,
+  type Src,
+} from "./loot-state";
 import { localPlayer } from "../core/players";
 
+export { packFull, packRoom };
 export const isGun = (inst: string | null | undefined) => !!gunOf(inst);
-export const packFull = () => {
-  const me = localPlayer();
-  return me.pack.length >= me.packSlots;
-};
-/** room in the pack for n more items */
-export const packRoom = (n: number) => {
-  const me = localPlayer();
-  return me.pack.length + n <= me.packSlots;
-};
 export function changed() {
   const me = localPlayer();
   if (me.useItem && !me.pack.includes(me.useItem.id)) {
@@ -33,17 +40,40 @@ export function changed() {
   lootHooks.changed();
   L.render();
 }
+/** the stash's list that holds inst (the target's items are a copy of both at home) */
+const stashOf = (inst: string) => (G.save.locker.includes(inst) ? G.save.locker : G.save.reserved);
 export function removeEntry(e: Entry) {
   const t = L.target;
   if (!t) return;
+  if (t.kind === "stash") {
+    const list = stashOf(e.item);
+    list.splice(list.indexOf(e.item), 1);
+    return;
+  }
   if (e.slot && t.search) take(t.search, e.idx);
   const k = e.slot ? t.items.indexOf(e.item) : e.idx;
   if (k >= 0) t.items.splice(k, 1);
 }
-/** put an item into the open container (raid) */
+/** what's left of a target's stack after part of it was taken (null: all of it) */
+export function replaceEntry(e: Entry, rest: string | null) {
+  if (!rest) return removeEntry(e);
+  if (L.target?.kind === "stash") {
+    const list = stashOf(e.item);
+    list[list.indexOf(e.item)] = rest;
+    return;
+  }
+  const index = L.target!.items.indexOf(e.item);
+  if (index >= 0) L.target!.items[index] = rest;
+  if (e.slot) e.slot.item = rest;
+}
+/** put an item into the open container (raid) or the stash (home) */
 export function putBack(inst: string) {
   const t = L.target;
   if (!t) return;
+  if (t.kind === "stash") {
+    insertStack(isLockerItem(inst) ? G.save.locker : G.save.reserved, inst);
+    return;
+  }
   if (!t.search) {
     insertStack(t.items, inst);
     return;
@@ -88,7 +118,7 @@ export function fitFrom(src: Src, on?: 0 | 1): boolean {
     return false;
   }
   if (src.z === "them") {
-    const e = entries()[src.i];
+    const e = entryAt(src.i);
     if (!e || !e.revealed) {
       say("Still searching", true);
       return false;
@@ -97,14 +127,18 @@ export function fitFrom(src: Src, on?: 0 | 1): boolean {
     const r = fit(me, id, k);
     if (r.ok && r.old) {
       if (home()) G.save.locker.push(r.old);
-      else if (!packFull()) me.pack.push(r.old);
+      else if (!packFull()) pack().push(r.old);
       else putBack(r.old);
     }
   } else if (src.z === "pack") {
     if (me.equipping?.inst === id) return false;
-    me.pack.splice(src.i, 1);
+    const at = pack().indexOf(id);
+    pack().splice(at, 1);
     const r = fit(me, id, k);
-    if (r.ok && r.old) me.pack.splice(src.i, 0, r.old); // swap in place
+    if (r.ok && r.old) {
+      pack().splice(at, 0, r.old); // swap in place: the old part takes the new one's cell
+      me.cells[src.i] = r.old;
+    }
   } else if (src.z === "att") {
     // from one gun to the other
     const [from, slot] = attOf(src.s);
@@ -138,7 +172,7 @@ export function gunFrom(src: Src, on?: 0 | 1): boolean {
     return false;
   }
   if (src.z === "them") {
-    const e = entries()[src.i];
+    const e = entryAt(src.i);
     if (!e || !e.revealed) {
       say("Still searching", true);
       return false;
@@ -147,24 +181,18 @@ export function gunFrom(src: Src, on?: 0 | 1): boolean {
   const old = G.save.guns[k];
   if (old && !roomToSwap(old, src)) return false;
   // take the incoming gun from where it was
-  if (src.z === "pack") me.pack.splice(src.i, 1);
-  else if (src.z === "them") {
-    removeEntry(entries()[src.i]!);
-    if (home()) {
-      const j = G.save.locker.indexOf(inst);
-      if (j >= 0) G.save.locker.splice(j, 1);
-    }
-  } else return false;
+  if (src.z === "pack") pack().splice(pack().indexOf(inst), 1);
+  else if (src.z === "them") removeEntry(entryAt(src.i)!);
+  else return false;
   const out = old ? takeGun(me, k) : null;
   placeGun(me, k, inst);
   if (out) {
     if (home()) {
-      if (!isKingpin(out.inst)) G.save.locker.push(out.inst);
-      G.save.locker.push(...out.atts);
+      G.save.locker.push(out.inst, ...out.atts);
     } else if (src.z === "them" && L.target) {
       putBack(out.inst);
       out.atts.forEach(putBack);
-    } else me.pack.push(out.inst, ...out.atts);
+    } else pack().push(out.inst, ...out.atts);
   }
   if (home()) save(G.save);
   sfx("rare", 0.6);
@@ -184,10 +212,6 @@ function swapGuns(src: Extract<Src, { z: "gun" }>, on?: 0 | 1) {
 }
 /** can the gun in a slot make way for one coming from src */
 function roomToSwap(old: { inst: string; atts: Record<string, string | null> }, src: Src) {
-  if (isKingpin(old.inst) && !home()) {
-    say("The Kingpin stays with you", true);
-    return false;
-  }
   const n = Object.values(old.atts).filter(Boolean).length;
   if (!home() && src.z === "them" && !L.target && !packRoom(1 + n)) {
     say("No room for the swapped gun", true);

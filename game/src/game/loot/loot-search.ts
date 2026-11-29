@@ -1,5 +1,7 @@
 // Searching and taking loot in a raid (code-health D, split from loot/raidloot.ts): the nearest container, the search
 // with its reveal times, what goes into the pack (and what it swaps out when full), dropping and picking up.
+import { gunOf } from "../combat/guns";
+import { syncReserve } from "./rounds";
 import * as THREE from "three";
 import { shoreOf } from "../actors/swim";
 import { G, V, flat, type Crate, type Pickup } from "../core/state";
@@ -16,32 +18,30 @@ import { CRATE_LID_OPEN } from "../world/kit_build";
 import { sfx } from "../core/audio";
 import { floatText } from "../../fx";
 import { hud, lootScreen } from "../ui/hudport";
-import { CALIBERS, isCaliber, type Caliber } from "../combat/calibers";
+import { AMMO_BUNDLE, CALIBERS, DEPLOY_AMMO_STACKS, isCaliber, type Caliber } from "../combat/calibers";
 import { equipFound, freeGunSlot } from "../combat/arsenal";
 import { TIERS, tierAtLeast } from "./tiers";
 import { makeNoise } from "../combat/noise";
 import { releaseModel, throwVelocity, PICK_REACH } from "./ground";
 import type { LootTarget } from "../ui/loot-state";
 import { own, itemType } from "./instances";
-import { mergeStacks, insertStack, canInsert, unitKeys, splitStack, quantity } from "./stacks";
-import { consumeInstance } from "../core/raid-journal";
+import { insertStack, canInsert, splitStack, quantity, countItems } from "./stacks";
 import { storyExtras } from "../story/raid-items";
 import type { Player } from "../core/state";
 import { makePickup, marks, placeItem } from "./crates";
+import { sortPack, worth } from "./pack-cells";
 
 /** tier colours (loot/tiers.ts): the float text, item icons' rims, ground beams */
 const RAR_COLOR: Record<string, string> = Object.fromEntries(Object.values(TIERS).map((t) => [t.key, t.color]));
 /** a generic crate's opening delay by tier (the old whole-crate search times, now just the lid) */
 const OPEN: Record<string, number> = { wood: 0.5, green: 0.9, gold: 1.4 };
-export const worth = (id: string) => {
-  const d = itemDef(id);
-  return d.kind === "key" ? 999 : d.value;
-};
-export const sortPack = (hero: Player) => {
-  const using = hero.useItem ? new Set(unitKeys([hero.useItem.id])) : null;
-  hero.pack = mergeStacks(hero.pack).sort((a, b) => worth(b) - worth(a));
-  if (hero.useItem && using)
-    hero.useItem.id = hero.pack.find((inst) => unitKeys([inst]).some((unit) => using.has(unit))) ?? hero.useItem.id;
+// the pack's order and Sort live with its cells (loot/pack-cells.ts); re-exported for the old callers
+export { sortPack, worth };
+/** a pickup no longer reshuffles the pack (Duckov keeps positions until an explicit Sort, INVENTORY_WEAPONS_PARITY B
+ *  fix 12). The test bot still presses Sort after each pickup, as the pack used to sort itself, so its gates stay
+ *  comparable */
+const botSorts = (hero: Player) => {
+  if (G.bot) sortPack(hero);
 };
 // ---------------------------------------------------------------- search sessions (one per lootable, kept all raid)
 /** the lootable's search, created on first open: a container rolls its pool once, a crate its tier table, a body is
@@ -53,7 +53,7 @@ export function sessionOf(hero: Player, c: Crate): SearchSession | null {
   else {
     const ctx = hero.lootCtx as LootContext;
     let items: string[];
-    if (c.fixed === "satchel") items = [...(c.items ?? [])];
+    if (c.fixed === "satchel" || c.fixed === "starter") items = [...(c.items ?? [])];
     else if (c.kind === "container" && c.type) items = rollContainer(c.type, G.rng, ctx);
     else {
       ctx.fixed = c.fixed as LootContext["fixed"];
@@ -308,16 +308,25 @@ export function dropItem(hero: Player, item: string, from: THREE.Vector3, aim: n
   return p;
 }
 function priority(hero: Player, item: string) {
-  if (!G.bot) return worth(item);
+  const ammo = gunAmmoBonus(hero, item);
+  if (!G.bot) return worth(item) + ammo;
   const base = hero.botHealingReserve > 0 ? lootPriority(item, hero.pack, hero.botHealingReserve) : worth(item);
-  return base + planBonus(item, hero.pack, hero.botPlanNeeds);
+  return base + planBonus(item, hero.pack, hero.botPlanNeeds) + ammo;
+}
+/** Rounds for a slotted gun outrank sale loot while dropping a stack would leave the gun short. */
+function gunAmmoBonus(hero: Player, item: string) {
+  const cal = itemType(item);
+  if (!isCaliber(cal) || !G.save.guns.some((g) => gunOf(g?.inst)?.caliber === cal)) return 0;
+  const held = countItems(hero.pack, cal) - (hero.pack.includes(item) ? quantity(item) : 0);
+  const deployReserve = DEPLOY_AMMO_STACKS * CALIBERS[cal].maxStack;
+  const botReserve = G.bot && cal === AMMO_BUNDLE.caliber ? hero.botAmmoReserve : 0;
+  return held < Math.max(deployReserve, botReserve) ? 1000 : 0;
 }
 const cheapestLoot = (hero: Player) =>
   hero.pack.reduce((cheapest, item) => (priority(hero, item) < priority(hero, cheapest) ? item : cheapest));
 export function fits(hero: Player, item: string) {
   const d = itemDef(item);
   if (equipDef(item)?.bound) return false;
-  if (d.kind === "ammo") return true;
   if (d.kind === "gun" && freeGunSlot() >= 0) return true; // Duckov TryPlug: an empty gun slot first, then the pack
   return canInsert(hero.pack, splitStack(own(item), 1)[0], hero.packSlots);
 }
@@ -327,15 +336,17 @@ export function giveItem(hero: Player, item: string, n?: number): boolean {
   item = own(item);
   const d = itemDef(item);
   if (equipDef(item)?.bound) return false;
-  // rounds go to their own caliber's reserve (Duckov matches caliber strings; a .45 never loads a rifle)
+  // rounds are pack stacks (loot/rounds.ts): they need a cell, or room on a stack of their caliber
   if (d.kind === "ammo") {
-    const cal = itemType(item),
-      k = n ?? d.stack ?? 8;
-    if (isCaliber(cal)) hero.reserve[cal] += k;
-    consumeInstance(item);
+    if (!canInsert(hero.pack, item, hero.packSlots)) return false;
+    const cal = itemType(item);
+    insertStack(hero.pack, item, hero.packSlots);
+    syncReserve(hero);
     sfx("pick");
-    floatText(`+${k} ${CALIBERS[cal as Caliber]?.short ?? ""} rounds`, hero.pp.clone().setY(2.4), "#ffcf6a", 20);
+    hud.pack();
     hud.ammo();
+    const k = n ?? quantity(item);
+    floatText(`+${k} ${CALIBERS[cal as Caliber]?.short ?? ""} rounds`, hero.pp.clone().setY(2.4), "#ffcf6a", 20);
     return true;
   }
   // a gun goes into the first empty gun slot, empty of rounds; with both full it packs like loot (never swaps the one
@@ -360,14 +371,14 @@ export function giveItem(hero: Player, item: string, n?: number): boolean {
   if (isEquip(item)) {
     const result = collectEquipment(hero, item);
     if (result !== "full") {
-      sortPack(hero);
+      botSorts(hero);
       sfx("pick");
       hud.pack();
       return true;
     }
   }
   insertStack(hero.pack, item, hero.packSlots);
-  sortPack(hero);
+  botSorts(hero);
   sfx("pick");
   hud.pack();
   floatText(`${d.icon} ${d.name}`, hero.pp.clone().setY(2.4), RAR_COLOR[d.rarity], 20);
@@ -395,7 +406,7 @@ function collect(hero: Player, p: Pickup): boolean {
       hero.pack.push(p.item);
       const equipment = equipDef(p.item);
       if (equipment && !hero.gear[equipment.slot]) equipFromPack(hero, hero.pack.length - 1);
-      sortPack(hero);
+      botSorts(hero);
       hero.log.swaps++;
       sfx("pick");
       hud.pack();

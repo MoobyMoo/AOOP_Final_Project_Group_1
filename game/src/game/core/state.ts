@@ -213,9 +213,10 @@ export function createPlayer(id: PlayerId, profileId: ProfileId, local: boolean)
       const c = activeCaliber(this);
       return c ? this.reserve[c] : 0;
     },
+    /** rounds are pack stacks (loot/rounds.ts): a tool setting the count goes through them */
     set ammo(v: number) {
       const c = activeCaliber(this);
-      if (c) this.reserve[c] = v;
+      if (c) ammoHooks.set?.(this as unknown as Player, c, v);
     },
     magSize: 8,
     fireCd: 0,
@@ -237,6 +238,10 @@ export function createPlayer(id: PlayerId, profileId: ProfileId, local: boolean)
     pack: [] as string[],
     packSlots: PACK_CAPACITY.baseSlots as number,
     pouchSlots: 2,
+    /** which cell of the pack each item sits in (loot/cells.ts; loot/pack-cells.ts keeps it in step with the pack) */
+    cells: [] as (string | null)[],
+    /** pack cells the player locked: Sort and Store all leave them alone (Duckov's hover + L) */
+    locked: new Set<number>(),
     gear: null as unknown as Gear,
     equipping: null as null | { inst: string; slot: keyof Gear; source: "pack" | "worn"; t: number; time: number },
     equipmentEvents: [] as {
@@ -281,10 +286,13 @@ export function createPlayer(id: PlayerId, profileId: ProfileId, local: boolean)
     /** the pacing bot's healing reserve and what its pinned plan still needs this raid (core/needs.ts; set at
      *  deploy) */
     botHealingReserve: 0,
+    botAmmoReserve: 0,
     botPlanNeeds: {} as Readonly<Record<string, number>>,
   };
 }
 export type Player = ReturnType<typeof createPlayer>;
+/** loot/rounds.ts fills it at boot (main.ts initRaidLoot): the pack's rounds are items, not a number to overwrite */
+export const ammoHooks = { set: null as null | ((hero: Player, cal: Caliber, n: number) => void) };
 export type PlayerLog = Player["log"];
 
 /** the caliber of the gun in this player's active slot (null: empty slot or melee). The guns are the profile's: the

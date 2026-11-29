@@ -29,11 +29,11 @@ export { asRounds };
 
 /** ammo = every round held per caliber (loose reserve + loaded in both guns); rounds / spentRounds = the per-caliber
  *  ledger (Duckov caliber matching: a .45 found never becomes a rifle round) */
-/** the items held in gun slots: each unbound gun and every fitted attachment (the bound Kingpin is in boundWeapons) */
-function slotItems(save: SaveV1, guns: GunSlots | undefined): string[] {
-  const bound = new Set(Object.values(save.boundWeapons ?? {}));
+/** the items held in gun slots: each gun and every fitted attachment (the Kingpin is an ordinary gun since
+ *  2026-11-29: Duckov's "die, lose everything", DESIGN "Getting bonked out") */
+function slotItems(guns: GunSlots | undefined): string[] {
   return (guns ?? [null, null]).flatMap((gs) =>
-    gs ? [...(bound.has(gs.inst) ? [] : [gs.inst]), ...Object.values(gs.atts).filter((a): a is string => !!a)] : [],
+    gs ? [gs.inst, ...Object.values(gs.atts).filter((a): a is string => !!a)] : [],
   );
 }
 export function ownedItems(save: SaveV1): string[] {
@@ -44,33 +44,35 @@ export function ownedItems(save: SaveV1): string[] {
     ...(save.delivery ?? []),
     ...(save.satchel?.items ?? []),
     ...trayItems(save),
-    ...slotItems(save, save.activeRaid?.guns ?? save.guns),
+    ...slotItems(save.activeRaid?.guns ?? save.guns),
     ...(save.activeRaid
       ? [
           ...save.activeRaid.pack,
           ...Object.values(save.activeRaid.gear).filter((inst): inst is string => !!inst),
           ...save.activeRaid.world,
         ]
-      : Object.values(save.gear).filter((inst): inst is string => !!inst)),
+      : [...(save.pack ?? []), ...Object.values(save.gear).filter((inst): inst is string => !!inst)]),
   ];
 }
 export function identifySave(save: SaveV1): SaveV1 {
   const next = structuredClone(save);
-  next.boundWeapons = {
-    kingpin: own(next.boundWeapons?.kingpin ?? "kingpin"),
-    briefcase: own(next.boundWeapons?.briefcase ?? "briefcase"),
-  };
+  // the briefcase is the one bound weapon left. An older save's bound Kingpin becomes an ordinary owned Kingpin: in
+  // its gun slot if it sits there, else (on the rack) in the locker, so nothing is lost (2026-11-29 death rule)
+  const oldKingpin = (save.boundWeapons as { kingpin?: string } | undefined)?.kingpin;
+  next.boundWeapons = { briefcase: own(next.boundWeapons?.briefcase ?? "briefcase") };
   for (const slot of SLOTS) if (next.gear[slot]) next.gear[slot] = own(next.gear[slot]!);
   for (const gs of next.guns)
     if (gs) {
-      gs.inst =
-        gs.inst === next.boundWeapons.kingpin || itemType(gs.inst) === "kingpin"
-          ? next.boundWeapons.kingpin
-          : own(gs.inst);
+      gs.inst = oldKingpin && itemType(gs.inst) === "kingpin" && !instanceId(gs.inst) ? oldKingpin : own(gs.inst);
       for (const slot of ATT_SLOTS) if (gs.atts[slot]) gs.atts[slot] = own(gs.atts[slot]!);
     }
+  const slotted = [...next.guns, ...(next.activeRaid?.guns ?? [])].some((gs) => gs?.inst === oldKingpin);
+  if (oldKingpin && !slotted && !ownedItems(next).includes(oldKingpin)) next.locker.push(oldKingpin);
   next.locker = next.locker.map(own);
-  next.reserved = mergeStacks(next.reserved.map(own));
+  if (next.pack) next.pack = next.pack.map(own); // never merged: the player's own stacks and splits stay as they are
+  // the stash keeps the stacks you split by hand (the storage screen, ui/loot-move.ts); a loaded save merges them once
+  // (core/save.ts load)
+  next.reserved = next.reserved.map(own);
   if (next.delivery) next.delivery = mergeStacks(next.delivery.map(own));
   if (next.satchel) next.satchel.items = mergeStacks(next.satchel.items.map(own));
   for (const line of Object.values(next.econ?.lines ?? {})) line.tray = mergeStacks(line.tray.map(own));
@@ -79,7 +81,6 @@ export function identifySave(save: SaveV1): SaveV1 {
 }
 /** what goes to the locker (gear, attachments and guns) rather than the reserved shelf */
 export const isLockerItem = (inst: string) => !!(equipDef(inst) || isAttachment(inst) || gunOf(inst));
-const EMPTY_ATTS = { sight: null, muzzle: null, mag: null, laser: null, grip: null, stock: null };
 export function claimDelivery(save: SaveV1) {
   for (let index = 0; index < (save.delivery?.length ?? 0); index++) {
     const inst = save.delivery![index],
@@ -212,20 +213,14 @@ export function settleRaid(save: SaveV1, reason: string, pouchSlots: number, bon
   next.gear = { ...active.gear };
   next.guns = structuredClone(active.guns ?? save.guns);
   if (bonked) {
-    // Duckov's stakes (brief row 39): every unbound gun and every attachment, the Kingpin's too, go to the satchel; the
-    // bound Kingpin stays in its slot. With both slots empty after that, the Kingpin comes off the rack into gun 1
-    const kingpin = next.boundWeapons?.kingpin;
+    // Duckov's "die, lose everything" (Moo, 2026-11-29; DESIGN "Getting bonked out"): both guns, the Kingpin too, and
+    // every attachment go to the body where you fell; the starter case at the next raid's start arms you again
     for (const k of [0, 1] as const) {
       const gs = next.guns[k];
       if (!gs) continue;
-      lost.push(...Object.values(gs.atts).filter((inst): inst is string => !!inst));
-      if (gs.inst === kingpin) next.guns[k] = { inst: gs.inst, atts: { ...EMPTY_ATTS } };
-      else {
-        lost.push(gs.inst);
-        next.guns[k] = null;
-      }
+      lost.push(gs.inst, ...Object.values(gs.atts).filter((inst): inst is string => !!inst));
+      next.guns[k] = null;
     }
-    if (!next.guns[0] && !next.guns[1] && kingpin) next.guns[0] = { inst: kingpin, atts: { ...EMPTY_ATTS } };
     abandoned.push(...(next.satchel?.items ?? []));
     for (const slot of SLOTS) {
       const inst = next.gear[slot];
@@ -331,7 +326,7 @@ export function payQuest(
       const i = pack.findIndex((inst) => itemType(inst) === type);
       return i >= 0 ? takeUnits(pack, type, 1)[0] : null;
     }
-    for (const list of [next.reserved, next.locker, next.delivery ?? []]) {
+    for (const list of [next.reserved, next.locker, next.delivery ?? [], next.pack ?? []]) {
       const i = list.findIndex((inst) => itemType(inst) === type && !equipDef(inst)?.bound);
       if (i >= 0) return takeUnits(list, type, 1)[0];
     }

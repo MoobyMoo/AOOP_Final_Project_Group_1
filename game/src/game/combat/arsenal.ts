@@ -10,8 +10,8 @@
 //    A switch cancels the reload and loses its progress; single-round inserts already done stay in the gun.
 //  - each gun keeps its own loaded rounds (Duckov stores them on the gun item): player.loaded[slot].
 //  - pickup fills the first empty gun slot (1, then 2), then the pack; it never swaps the gun in hand.
-// Guns at home are unloaded: their rounds go back to the caliber's loose reserve (save.ammo), so the settlement
-// ledger only ever counts loose rounds per caliber plus what is loaded in the two slots.
+// Rounds are pack stacks (loot/rounds.ts); a gun's loaded rounds are a count. A gun leaving its slot unloads into the
+// pack, and guns come home unloaded: their rounds become stash stacks (loot/rounds-home.ts).
 import { G } from "../core/state";
 import { GUNS, gunId } from "./guns";
 import { CALIBER_IDS, noRounds, type Caliber } from "./calibers";
@@ -20,6 +20,7 @@ import { refreshGun, gunDefOf } from "./gunstats";
 import { resetHandling } from "./handling";
 import { EMPTY_GUN } from "../loot/attachments";
 import { sfx } from "../core/audio";
+import { drawRounds, returnRounds } from "../loot/rounds";
 import type { GunSlot, GunView } from "../contracts";
 import type { Player } from "../core/state";
 
@@ -84,17 +85,13 @@ export function equipFound(hero: Player, inst: string): -1 | 0 | 1 {
   placeGun(hero, free, inst);
   return free;
 }
-/** unload slot k into the loose reserve of its caliber; returns the rounds moved */
+/** unload slot k: its rounds go back to the pack as a stack (loot/rounds.ts); returns the rounds moved */
 function unloadSlot(hero: Player, k: 0 | 1): number {
   const def = gunDefOf(G.save.guns[k]?.inst),
     n = hero.loaded[k];
-  if (!def || n <= 0) {
-    hero.loaded[k] = 0;
-    return 0;
-  }
-  hero.reserve[def.caliber] += n;
   hero.loaded[k] = 0;
-  return n;
+  if (!def || n <= 0) return 0;
+  return returnRounds(hero, def.caliber, n);
 }
 /** take the gun out of slot k (the caller puts the gun and the returned attachments somewhere). Its rounds go to the
  *  reserve, its attachments come off with it (ours: a gun outside a slot carries no parts; Duckov keeps them on) */
@@ -135,7 +132,7 @@ export function swapSlots(hero: Player) {
   mountActiveGun(hero);
   arsenalHooks.changed?.();
 }
-/** raid start: load each gun from its caliber's reserve (the home stash is loose rounds) */
+/** raid start, once the raid owns the loadout (core/raid.ts): load each gun from the pack's stacks of its caliber */
 export function loadForRaid(hero: Player) {
   for (const k of [0, 1] as const) {
     hero.loaded[k] = 0;
@@ -143,21 +140,16 @@ export function loadForRaid(hero: Player) {
     if (!def) continue;
     hero.slot = k;
     refreshGun(hero); // the slot's real capacity with its attachments
-    const n = Math.min(hero.magSize, hero.reserve[def.caliber]);
-    hero.loaded[k] = n;
-    hero.reserve[def.caliber] -= n;
+    hero.loaded[k] = drawRounds(hero, def.caliber, hero.magSize);
   }
   hero.slot = G.save.guns[0] ? 0 : G.save.guns[1] ? 1 : 0;
   hero.drawT = 9;
   hero.burstLeft = 0;
 }
-/** every round the player holds, per caliber: loose reserve plus loaded (the settlement checkpoint) */
+/** the rounds held as a count, per caliber: only what is loaded in the two guns (the pack's rounds are items, which
+ *  the settlement checkpoint counts with the pack) */
 export function fillHeldRounds(hero: Player, out: Record<Caliber, number>): Record<Caliber, number> {
-  const r = hero.reserve;
-  for (let i = 0; i < CALIBER_IDS.length; i++) {
-    const c = CALIBER_IDS[i];
-    out[c] = r[c];
-  }
+  for (let i = 0; i < CALIBER_IDS.length; i++) out[CALIBER_IDS[i]] = 0;
   for (let k = 0; k < 2; k++) {
     const def = gunDefOf(G.save.guns[k]?.inst);
     if (def) out[def.caliber] += hero.loaded[k];

@@ -4,6 +4,7 @@
 // (home/pod-send.ts: in through the door, sealed, scanned, dissolved into motes drawn up the tube), then the loading
 // curtain covers the raid build.
 // The models are the vault kit's vault_pod and vault_board (home/vaultkit.ts); if the kit is missing, plain blockouts.
+import { cap } from "../ui/glyphs";
 import * as THREE from "three";
 import type { SaveV1 } from "../contracts";
 import { mat } from "../render/shading";
@@ -211,7 +212,8 @@ export function destinationsHtml(save: SaveV1, crew = "") {
   }).join("");
   return `<header><h2>Banana Express</h2><small class="num">🍌 ${save.money}</small></header><p class="quote">"Keep your arms inside the tube."</p><div class="dest3">${cards}</div>${crew}`;
 }
-export function confirmHtml(id: string, save: SaveV1) {
+/** packed: what home/prepack.ts just put in your pack for this raid ("80 .45 rounds"); Tab takes any of it out */
+export function confirmHtml(id: string, save: SaveV1, packed: string[] = []) {
   const d = destOf(id)!,
     img = crop(id),
     left = save.money - d.cost;
@@ -219,6 +221,7 @@ export function confirmHtml(id: string, save: SaveV1) {
     <div class="dconf">${img ? `<img src="${img}" alt="">` : ""}<div><b>${d.name}</b><p>${d.blurb}</p></div></div>
     <div class="total"><span>Fare</span><b class="num">${fare(d.cost)}</b></div>
     <p class="dim">${d.cost ? `Paid once when you press Launch. You'll have 🍌 ${left} left.` : "No fare on this route."}</p>
+    ${packed.length ? `<p class="packed">Packed for you: ${packed.join(", ")}. ${cap("pack")}to change your pack.</p>` : ""}
     <div class="actions"><button data-a="launch:${d.id}" class="launch">Launch</button><button class="ghost" data-a="dests">Back</button></div>`;
 }
 

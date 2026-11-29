@@ -6,7 +6,8 @@
 // (damage, pellets, noise, range, crit), reload.ts (mag and reload via hand.def).
 // Fitting and removing are instant in the loot screen (Duckov's slot drag), never during a reload, and keep every
 // round: a smaller magazine hands its extra rounds back to the reserve.
-import { G } from "../core/state";
+import { G, activeCaliber } from "../core/state";
+import { returnRounds } from "../loot/rounds";
 import { GUNS, gunOf, type GunDef as ArmDef } from "./guns";
 import { applyMods, attachmentDef, gunMods, EMPTY_GUN, type GunStat } from "../loot/attachments";
 import { onTune, tuneObject } from "../core/tune";
@@ -111,8 +112,10 @@ export function refreshGun(hero: Player) {
   if (G.save) {
     hero.magSize = GUN.mag;
     if (G.scene === "raid" && hero.mag > hero.magSize) {
-      hero.ammo += hero.mag - hero.magSize;
+      const extra = hero.mag - hero.magSize,
+        cal = activeCaliber(hero);
       hero.mag = hero.magSize;
+      if (cal) returnRounds(hero, cal, extra); // a smaller magazine: the rounds that no longer fit go to the pack
     }
     // the extended mag is its own piece hanging under the standard magazine (attachments.glb), so the old longer-mag
     // geometry stays off: both at once would overlap

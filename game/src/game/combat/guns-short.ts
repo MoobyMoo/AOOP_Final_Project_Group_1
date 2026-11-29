@@ -119,7 +119,6 @@ export const SHORT_GUNS: Record<string, GunDef> = {
     value: 0,
     weight: 0.9,
     slots: "hand",
-    bound: true,
     // identity: the reference. Its handling is untouched (the bot gates and the boss clears are tuned on it); a heavy
     // .45 thump a shade under the take's pitch
     kick: 1,

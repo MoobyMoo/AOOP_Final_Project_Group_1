@@ -20,7 +20,7 @@
 // Exit code 1 on any failure.
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
-import { pass, runTask } from "./test-helpers.mjs";
+import { pageTools, pass, runTask } from "./test-helpers.mjs";
 
 if (process.argv.includes("--self-test")) {
   const cases = [
@@ -68,39 +68,7 @@ async function run(w, h) {
   await p.goto(`${BASE}/game.html?raid&dev&fresh`);
   await p.waitForFunction(() => window.__ui && window.__G?.scene === "raid", null, { timeout: 90000 });
   await p.waitForTimeout(1500);
-  const G = (fn, arg) => p.evaluate(fn, arg);
-  const center = async (sel) => {
-    const bb = await p.locator(sel).first().boundingBox();
-    if (!bb) throw new Error("not on screen: " + sel);
-    return { x: bb.x + bb.width / 2, y: bb.y + bb.height / 2 };
-  };
-  const dbl = async (sel) => {
-    const c = await center(sel);
-    await p.mouse.dblclick(c.x, c.y);
-  };
-  const click = async (sel) => {
-    const c = await center(sel);
-    await p.mouse.click(c.x, c.y);
-  };
-  const drag = async (from, to, ctrl = false) => {
-    const a = await center(from),
-      z = await center(to);
-    if (ctrl) await p.keyboard.down("Control");
-    await p.mouse.move(a.x, a.y);
-    await p.mouse.down();
-    await p.mouse.move(a.x + 12, a.y + 8, { steps: 3 });
-    await p.mouse.move(z.x, z.y, { steps: 12 });
-    await p.mouse.up();
-    if (ctrl) await p.keyboard.up("Control");
-  };
-  const until = async (fn, arg, ms = 6000) => {
-    const t = Date.now();
-    while (Date.now() - t < ms) {
-      if (await G(fn, arg)) return true;
-      await p.waitForTimeout(50);
-    }
-    return false;
-  };
+  const { G, center, click, dbl, drag, until } = pageTools(p);
   const task = async (name, f) => {
     const t0 = Date.now();
     const { ok, note } = await runTask(f);
@@ -167,7 +135,9 @@ async function run(w, h) {
         .filter((inst) => window.__ui.itemType(inst) === "bandage")
         .reduce((sum, inst) => sum + Number(/~([0-9]+)@/.exec(inst)?.[1] ?? 1), 0),
     );
-    await drag(cell("them", "Banana-Leaf Bandage"), '.lv-me [data-drop="pack:' + before + '"]');
+    // Duckov's drop onto a matching stack fills that stack (INVENTORY_WEAPONS_PARITY B fix 3); an empty cell would
+    // take it as its own stack there
+    await drag(cell("them", "Banana-Leaf Bandage"), cell("me", "Banana-Leaf Bandage"));
     if (
       !(await until(
         (n) =>
@@ -218,9 +188,16 @@ async function run(w, h) {
     await until(() => !window.__ui.lootDebug().them.includes("?"), null, 15000);
     const a0 = await G(() => window.__G.ammo);
     await drag(cell("them", ".45 Rounds"), '.lv-me [data-drop="pack:0"]', true);
+    // rounds are pack stacks (loot/rounds.ts): Ctrl onto an empty cell asks how many like any stack; Enter takes half
+    await p.waitForSelector(".lv-split");
+    await p.keyboard.press("Enter");
+    await p.waitForTimeout(150);
     const a1 = await G(() => window.__G.ammo);
     if (a1 - a0 !== 4) throw new Error(`took ${a1 - a0} rounds, expected 4 of 8`);
-    await drag(cell("them", "Banana-Leaf Bandage"), '.lv-me [data-drop="pack:0"]', true);
+    await drag(cell("them", "Banana-Leaf Bandage"), '.lv-me [data-drop="pack:1"]', true);
+    // Ctrl onto an empty cell asks how many (Duckov SplitDialogue); Enter takes the default, half
+    await p.waitForSelector(".lv-split");
+    await p.keyboard.press("Enter");
     const quantities = await G(() => {
       const count = (inst) => Number(/~([0-9]+)(?:@|$)/.exec(inst)?.[1] ?? 1);
       const pack = window.__G.pack
@@ -246,7 +223,9 @@ async function run(w, h) {
       if (!(await until(() => window.__ui.lootDebug().them.includes("banana"), null, 9000))) {
         throw new Error("overflow source never revealed");
       }
-      await drag(cell("them", "Banana Bunch"), '.lv-me [data-src="pack:0"]', true);
+      // onto the pack's stack: it fills to its cap and the rest stays, cut back to the cap (Duckov denies Ctrl onto an
+      // occupied cell, so this is a plain drop)
+      await drag(cell("them", "Banana Bunch"), '.lv-me [data-src="pack:0"]');
       const overflow = await G(() => {
         const count = (inst) => Number(/~([0-9]+)(?:@|$)/.exec(inst)?.[1] ?? 1),
           debug = window.__ui.lootDebug();

@@ -188,13 +188,13 @@ await p.waitForSelector(".panel");
 }
 await shot("s08-fence-dialogue");
 await closeTalk();
-await p.keyboard.press("Tab");
+await p.keyboard.press("j");
 await p.waitForSelector(".panel.qlog");
 {
   const t = await p.locator(".panel.qlog").innerText();
   log(
     /Foreman's Payroll/.test(t) && (await p.locator('.mb3 button[data-tab="jobs"].on').count()) === 1,
-    "Tab: the job log, the menu bar's Jobs tab lit",
+    "J: the job log, the menu bar's Jobs tab lit",
   );
 }
 // the menu bar (UI v4): the notes are the bar's Notes tab
@@ -211,9 +211,9 @@ await p.waitForSelector('.panel.qlog[data-part="notes"]');
 }
 await p.click(".jlog6 [data-pick] >> nth=1");
 await shot("s09-job-log");
-await p.keyboard.press("Tab");
+await p.keyboard.press("j");
 await p.waitForTimeout(300);
-log(!(await p.locator(".panel.qlog").count()), "Tab closes the job log");
+log(!(await p.locator(".panel.qlog").count()), "J closes the job log");
 
 // ---------------------------------------------------------------- the raid: the Grove Keeper, a note
 await boot(
@@ -561,6 +561,8 @@ await boot({
   money: 120,
   raids: 6,
   reserved: ["note_sal_receipt"],
+  // rounds are stash stacks now (loot/rounds-home.ts): a count here is stashed on load and packed for the raid
+  ammo: { ammo45: 24 },
   base: {
     v: 1,
     next: 4,
@@ -763,7 +765,7 @@ log(
 await shot("b23-headline");
 await p.keyboard.press("Escape");
 await p.waitForTimeout(300);
-await p.keyboard.press("Tab");
+await p.keyboard.press("j");
 await p.waitForSelector(".panel.qlog");
 await p.click('.mb3 button[data-tab="notes"]').catch(() => {});
 await p.waitForTimeout(300);

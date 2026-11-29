@@ -16,12 +16,13 @@ import { resetHouses } from "../world/buildings-live";
 import { buildWorld } from "../world/world";
 import { mulberry32 } from "../loot/tables";
 import { itemDef } from "../loot/items";
-import { countItems, takeUnits, insertStack } from "../loot/stacks";
+import { noRounds } from "../combat/calibers";
+import { syncReserve } from "../loot/rounds";
 import { startInteractions, updateInteractions, setOnExtract } from "../world/interact";
 import { createRig } from "../actors/rig";
 import { createKingpin } from "../combat/kingpin";
 import { createGunFx } from "../combat/gunfx";
-import { HEART_HP, MED_HEALS, PLAYER } from "../combat/weapons";
+import { HEART_HP, PLAYER } from "../combat/weapons";
 import { resetHandling } from "../combat/handling";
 import { loadForRaid, mountActiveGun } from "../combat/arsenal";
 import { updateEnemies } from "../ai/enemies";
@@ -29,7 +30,8 @@ import { spawnEnemies } from "../ai/enemy-spawn";
 import { spawnFauna, updateFauna, setFaunaNoise } from "../ai/fauna";
 import { updatePickups, packValue } from "../loot/raidloot";
 import { updateLoot, sortPack } from "../loot/loot-search";
-import { setupCrates, placeItem } from "../loot/crates";
+import { pouchFirst } from "../loot/pack-cells";
+import { setupCrates, placeItem, placeStarterCase } from "../loot/crates";
 import { updatePlayer } from "../actors/player";
 import { resetWalls } from "../combat/combat";
 import { updateBullets, clearBullets } from "../combat/bullets";
@@ -52,7 +54,7 @@ import { pickEntry, type SpawnPick } from "./deployment";
 import { commitSave } from "./save";
 import { beginRaid, settleRaid } from "./settlement";
 import { checkpointInventory } from "./raid-journal";
-import { itemType, own, randomId } from "../loot/instances";
+import { own, randomId } from "../loot/instances";
 import { storyRaidStart, storyStep } from "../story/raid";
 import { tutorialRaid } from "./quests";
 import { startVisitors, updateVisitors } from "../ai/raid-events";
@@ -159,8 +161,8 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   me.useItem = null;
   me.iframes = 0;
   // both guns load from their caliber's loose rounds; the gun in hand gets its model, mag size and attachments
-  me.reserve = { ...G.save.ammo };
-  loadForRaid(me);
+  me.reserve = noRounds(); // the pack's rounds (loot/rounds.ts), counted once the pack is set below
+  me.loaded = [0, 0];
   mountActiveGun(me);
   me.pullAt = -Infinity; // no trigger pull carries over from the last raid's clock (combat/trigger.ts)
   me.fireCd = 0;
@@ -172,22 +174,23 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   me.skidT = 0;
   me.zipping = null;
   me.pouchSlots = 2;
-  me.pack = [];
   me.equipping = null;
   me.equipmentEvents = [];
   refreshEquipment(me);
-  // heals bought at home come along (up to 3)
+  // the home pack goes out with you, in the cells you packed it in (loot/pack-cells.ts); what it holds was packed
+  // where you could see it (home/prepack.ts at the Express's confirm step), so nothing is added here
   const outbound = structuredClone(G.save);
-  for (const h of MED_HEALS) {
-    while (countItems(me.pack) < 3 && outbound.reserved.some((inst) => itemType(inst) === h))
-      insertStack(me.pack, takeUnits(outbound.reserved, h, 1)[0]);
-  }
+  me.pack = outbound.pack ?? [];
+  outbound.pack = [];
   const raidId = randomId();
   G.save = beginRaid(outbound, raidId, me.pack, me.gear, {
     sessionId: raidId,
     profileId: me.profileId,
     participationId: raidId,
   });
+  loadForRaid(me); // the guns load from the pack once the raid owns it: those rounds are recorded as consumed
+  mountActiveGun(me);
+  syncReserve(me);
   me.discovered = new Set();
   me.area = "";
   me.lockTarget = null;
@@ -243,6 +246,7 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   me.pp.y = standHeight(me.pp.x, me.pp.z);
   setupCrates();
   placeItem(own("oar"), START.x + 3, START.z + 3);
+  starterCase(me.pp.x, me.pp.z, me.moveYaw);
   for (const c of raidScene.children) if (!before.has(c)) c.userData.perRaid = true;
   resetHandling(me);
   resetHeroSwim(me);
@@ -281,6 +285,22 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   checkpointInventory(true);
   net?.started();
 }
+/** the starter case (loot/crates.ts STARTER_CASE) beside where you arrive: placed at the raid's START point (the
+ *  arrival, which readable-raid's random exits may move away from the hatch), the first open spot a couple of steps
+ *  ahead and to the side, so it is the first thing you see and never on top of you */
+function starterCase(x: number, z: number, yaw: number) {
+  for (const [ahead, side] of [
+    [2.4, 1.4],
+    [2.4, -1.4],
+    [1.2, 2.4],
+    [1.2, -2.4],
+    [3.4, 0],
+  ]) {
+    const cx = x + Math.sin(yaw) * ahead + Math.cos(yaw) * side,
+      cz = z + Math.cos(yaw) * ahead - Math.sin(yaw) * side;
+    if (walkable(cx, cz)) return placeStarterCase(cx, cz, yaw + Math.PI);
+  }
+}
 /** One participant leaves the raid (extracted or bonked): their pack and gear settle into their profile's save, they
  *  stop playing, and their result comes back. Co-op prep: one player finishing does not end the raid for the others;
  *  finishRaid does that. Solo calls both, in the order they always ran */
@@ -291,9 +311,13 @@ function finishParticipant(
   reason: string = how,
 ): RaidResult | null {
   if (!G.save.activeRaid) return null;
-  sortPack(hero);
+  // a bonk-out keeps what sits in the cheek pouch cells (the lock icons); the test bot sorts first, as the pack used
+  // to sort itself on every pickup
+  if (G.bot) sortPack(hero);
+  const pouch = pouchFirst(hero);
+  hero.pack = pouch.pack;
   checkpointInventory(true);
-  const next = settleRaid(G.save, reason, hero.pouchSlots, bonus);
+  const next = settleRaid(G.save, reason, pouch.kept, bonus);
   const record = next.settlements!.at(-1)!;
   G.save = commitSave(next, hero.profileId);
   hero.alive = false;

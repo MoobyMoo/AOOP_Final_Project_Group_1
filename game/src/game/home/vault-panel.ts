@@ -34,7 +34,9 @@ export function drawHud() {
     `<div class="home-right"><div class="home-supplies"><div class="survival-hud">${survivalHtml()}</div>` +
     `<button class="v6-btn" data-supplies>Prepare supplies</button></div></div>`;
   // no key list (phase 1's rule): walking and Use show on the prompt; Jobs and Build have no place to be found else
-  const hint = `<div class="home-hint"><span>${cap("jobs")}Jobs</span><span>${cap("build")}Build</span></div>`;
+  const hint =
+    `<div class="home-hint"><span>${cap("pack")}Pack</span><span>${cap("jobs")}Jobs</span>` +
+    `<span>${cap("build")}Build</span></div>`;
   ui.innerHTML =
     `<div class="ui-ref v6 home6">${top}<div class="hud-prompt" id="hp"></div>${marketBoardHtml()}${right}${hint}` +
     `</div>`;
@@ -118,9 +120,10 @@ export function openBuildMode() {
   const ui = document.querySelector<HTMLElement>(".bld3");
   if (ui) focusFirst(ui);
 }
-/** the locker (G1-23): the shared loot screen (ui/lootview.ts) with the locker as the target: what you wear on the
- *  left, stored gear on the right, the leather tag in the middle. Double-click or drag to swap. */
-export function openLocker() {
+/** the storage screen (Duckov's LootView on a storage box, INVENTORY_WEAPONS_PARITY B fix 10): your equipment and
+ *  home pack on the left, the stash (the reserved shelf and the locker as one grid) on the right, the item card
+ *  between. Tab opens it anywhere in the vault, as it opens the pack in a raid; the locker opens it too. */
+export function openStash() {
   closePanel();
   // your look changes at the Dressing Mirror, a build (PROGRESSION.md section 3)
   const look = {
@@ -131,6 +134,6 @@ export function openLocker() {
     },
   };
   const actions = has(G.save, "mirror") ? [look] : [];
-  const sub = "Found gear comes home here";
-  openLoot({ name: "Locker", items: G.save.locker, search: null, kind: "locker", sub, actions });
+  const sub = "What you bring home lands here";
+  openLoot({ name: "Stash", items: [], search: null, kind: "stash", sub, actions });
 }

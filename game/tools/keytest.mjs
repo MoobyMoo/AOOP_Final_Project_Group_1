@@ -6,7 +6,7 @@
 //   prompt    the default shows "Enter" and the corner shows "Close [Esc]" (the pause menu: its Resume)
 //   enter     Enter presses that default
 //   esc       Esc closes the screen, one layer: nothing behind it opens
-//   toggle    the screen's own key shuts it (Tab, M, B, E)
+//   toggle    the screen's own key shuts it (Tab, J, M, B, E)
 //   leak      W held, R and a click on the world while it is open move nothing, reload nothing, fire nothing
 // The dialogue rows check the advance: a click anywhere, Enter, Space and E finish a line, then turn the page; the
 // hint "Click / Enter" is on the card; Esc skips to the end, the next Esc closes; on the last page Enter takes the job;
@@ -218,7 +218,7 @@ const key = (k) => async (p) => {
 };
 const ROWS = [
   { name: "vault: pause menu", scene: "vault", open: key("Escape"), root: ".pause6", unsafe: /Leave/ },
-  { name: "vault: job log", scene: "vault", open: key("Tab"), root: "#ui > .panel", toggle: "Tab" },
+  { name: "vault: job log", scene: "vault", open: key("j"), root: "#ui > .panel", toggle: "j" },
   { name: "vault: workbench", scene: "vault", open: station("bench"), root: "#ui > .panel", toggle: "e" },
   { name: "vault: Banana Express", scene: "vault", open: station("deploy"), root: "#ui > .panel", toggle: "e" },
   {

@@ -181,6 +181,7 @@ assert(
 {
   // the hard rule: no inputs, no output, however many raids
   let s = home();
+  const startStash = JSON.stringify(s.reserved); // a new save's starting rounds, already a stash stack
   place(s, "generator", 6, 8);
   place(s, "press", 9, 8);
   LINES.forEach((l, i) => {
@@ -192,7 +193,9 @@ assert(
     for (const l of LINES) collectLine(s, l.id, claimDelivery);
   }
   assert(
-    LINES.every((l) => lineState(s, l.id).tray.length === 0) && s.money === 0 && !s.reserved.length,
+    LINES.every((l) => lineState(s, l.id).tray.length === 0) &&
+      s.money === 0 &&
+      JSON.stringify(s.reserved) === startStash,
     "zero raided inputs make nothing",
   );
 }

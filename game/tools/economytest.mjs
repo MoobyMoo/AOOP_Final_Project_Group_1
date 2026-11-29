@@ -14,6 +14,8 @@
 //   wheel      two more raids: red/black on the Fence's wheel (forced win + loss); ball lands on the rolled colour
 //   reduced    reduced motion on, a forced coin that lands on its edge: no easing or spin, the result pose at once
 // node tools/economytest.mjs [--shots DIR] [--headed]   BASE=http://127.0.0.1:5358 (never 5318/5340). Exit 1 on fail.
+import { FULL_VAULT, openOnSave, vaultReady } from "./vaultfixture.mjs";
+import { preparedBotLoadout } from "./bot-deploycheck.mjs";
 import { chromium } from "playwright-core";
 const BASE = process.env.BASE ?? "http://127.0.0.1:5358";
 if (["5318", "5340"].includes(new URL(BASE).port)) throw new Error("that port belongs to another server");
@@ -518,6 +520,50 @@ await raidAndSlip(1, "reduced motion");
     reducedMotion: true,
   });
   log(g && !g.won && g.landed === "edge", "coin loss: it landed on its edge");
+}
+
+// A migrated ammo pouch is now stash stock. Sell All must still sell only the loot.
+{
+  const { p: fence, errs: fenceErrors } = await openOnSave(b, BASE, {
+    ...FULL_VAULT,
+    reserved: ["brass_compass", "honey_pot"],
+    ammo: { ammo45: 16 },
+  });
+  await vaultReady(fence);
+  const state = () =>
+    fence.evaluate(() => {
+      const { reserved, ammo, money } = window.__G.save;
+      return { reserved, ammo: ammo.ammo45, money };
+    });
+  const before = await state();
+  await fence.evaluate(() => window.__g.home.open("sell"));
+  await fence.locator('[data-a="sellAll"]').click();
+  const after = await state();
+  const rounds = (save) => count(save.reserved, "ammo45") + save.ammo;
+  log(
+    rounds(before) === 16 && rounds(after) === 16,
+    "Sell All keeps stashed .45 rounds",
+    `${rounds(before)} → ${rounds(after)}`,
+  );
+  log(
+    count(after.reserved, "brass_compass") === 0 &&
+      count(after.reserved, "honey_pot") === 0 &&
+      after.money > before.money,
+    "Sell All still sells the spare loot",
+  );
+  errs.push(...fenceErrors);
+  await fence.close();
+}
+
+{
+  const { rounds, packedBefore, packedAfter, opened, errors } = await preparedBotLoadout(b, BASE);
+  log(rounds === 168, "the prepared bot deploys with its shopped .45 reserve", `${rounds}/168 rounds`);
+  log(
+    opened && packedBefore === 200 && packedAfter === packedBefore,
+    "a prepared bot keeps its ammo when a full pack makes it choose",
+    `${packedBefore} → ${packedAfter} rounds`,
+  );
+  errs.push(...errors);
 }
 
 if (errs.length) {

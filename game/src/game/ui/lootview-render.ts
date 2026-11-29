@@ -7,7 +7,9 @@ import { glyphs } from "../core/bindings";
 import { refreshCaps } from "./glyphs";
 import { toRef } from "./scale";
 import { nearestInDirection, type Dir } from "./spatialnav";
-import { L, entries, home, key, parse, popped, same, type Src } from "./loot-state";
+import { L, entries, home, key, parse, popped, same, themCells, type Src } from "./loot-state";
+import { packCells } from "../loot/pack-cells";
+import { stashCapacity } from "../home/facilities";
 import { hotbarHtml, hotbarKey, leftHtml, refreshPlan, themParts } from "./loot-html";
 import { cardHtml, cardKey } from "./loot-card";
 import { localPlayer } from "../core/players";
@@ -29,31 +31,33 @@ export const lv = {
   /** a container opened while still searching: the focus waits on your side and moves to its first find once one is
    *  revealed (the keyboard contract: focus lands somewhere sensible) */
   focusThem: false,
+  /** a click on the picked item puts it down after the double-click window (ui/lootview.ts onUp) */
+  unpick: 0 as ReturnType<typeof setTimeout> | 0,
 };
 // ---------------------------------------------------------------- render (only on change)
 function sigs() {
   const me = localPlayer();
   const g = home() ? G.save.gear : me.gear,
     q = me.equipping;
-  const leftMark =
-    (L.sel && L.sel.z !== "them" ? key(L.sel) : "") + "/" + (L.moving && L.moving.z !== "them" ? key(L.moving) : "");
-  const themMark = (L.sel?.z === "them" ? key(L.sel) : "") + "/" + (L.moving?.z === "them" ? key(L.moving) : "");
   const left = [
-    home() ? G.save.money : me.pack.join(","),
+    G.save.money,
+    packCells(me).join(","),
+    [...me.locked].join(),
     Object.values(g ?? {}).join(","),
     JSON.stringify(G.save.guns),
     q ? q.slot : "",
     me.slot,
     me.packSlots,
-    home() ? 0 : carriedWeight(me).toFixed(1),
-    leftMark,
+    carriedWeight(me).toFixed(1),
   ].join("|");
   const them = L.target
     ? entries()
         .map((e) => e.item + (e.revealed ? "+" : "?"))
         .join(",") +
       "|" +
-      themMark
+      themCells().join(",") +
+      "|" +
+      (L.target.kind === "stash" ? stashCapacity(G.save) : "")
     : "";
   return { left, them };
 }
@@ -93,7 +97,10 @@ export function render() {
     lv.sigHot = hot;
     root.querySelector<HTMLElement>(".lv-hotwrap")!.innerHTML = home() ? "" : hotbarHtml();
   }
+  markPicked(root);
   renderCard();
+  // a mouse pick waiting for its cell: the empty cells and quick slots light under the pointer (ui/loot6.css)
+  root.classList.toggle("picking", !!L.sel && glyphs.device !== "pad" && L.sel.z !== "fixed");
   if (glyphs.version !== lv.capsAt) {
     lv.capsAt = glyphs.version;
     refreshCaps(root);
@@ -105,6 +112,17 @@ export function render() {
       lv.focusThem = false;
       first.focus({ preventScroll: true });
     }
+  }
+}
+/** the picked (sel) and lifted (the pad's Move) cells, marked in place: a click never rebuilds the panels, so the
+ *  second click of a double-click lands on the same cell as the first */
+function markPicked(root: HTMLElement) {
+  const sel = L.sel ? key(L.sel) : "",
+    lift = L.moving ? key(L.moving) : "";
+  for (const el of root.querySelectorAll<HTMLElement>(".lv-me [data-src], .lv-them [data-src], .lv-card [data-src]")) {
+    const k = el.dataset.src!;
+    el.classList.toggle("sel", k === sel || k === lift);
+    el.classList.toggle("lift", k === lift);
   }
 }
 export function renderCard() {

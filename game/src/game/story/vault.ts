@@ -312,7 +312,7 @@ export function checkWagerWin() {
   questEvent(G.save, { t: "act", act: "wagerwin" });
   save(G.save);
 }
-/** the job log (Tab by default): the menu bar's Jobs or Notes page, as a vault plate */
+/** the job log (J in the vault; also the menu bar's Jobs tab beside the pack): its Jobs or Notes page, as a plate */
 export function openQuestLog(part: "jobs" | "notes" = "jobs") {
   const ctx = { scene: "home" as const, pack: [], sellable: 1 };
   const body = part === "jobs" ? jobLogHtml(G.save, { ctx }) : notesLogHtml(G.save);

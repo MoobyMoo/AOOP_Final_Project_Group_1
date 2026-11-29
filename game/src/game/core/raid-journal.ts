@@ -3,9 +3,9 @@ import { CALIBER_IDS, noRounds, type Rounds } from "../combat/calibers";
 import { fillHeldRounds } from "../combat/arsenal";
 import { ATT_SLOTS } from "../loot/attachments";
 import { SLOTS } from "../loot/equipment";
-import { instanceId, itemType } from "../loot/instances";
-import { unitKeys } from "../loot/stacks";
+import { instanceId } from "../loot/instances";
 import { localPlayer } from "./players";
+export { consumeInstance } from "./consume";
 import { stepUnchangedRaidCheckpoint } from "./raid-ledger";
 import { commitSave, writeCommittedSave } from "./save";
 import { checkpointRaid } from "./settlement";
@@ -48,17 +48,6 @@ const last: LastSnapshot = {
 /** extra item holders the world lists don't cover (the ?dev test containers in ui/devhooks.ts): their items count as
  *  present */
 export const externalHolders: (() => string[])[] = [];
-
-export function consumeInstance(inst: string) {
-  const active = G.save.activeRaid;
-  if (active) {
-    const consumed = new Set(unitKeys(active.consumed)),
-      units = unitKeys([inst]);
-    if (units.every((unit) => consumed.has(unit))) return;
-    if (units.some((unit) => consumed.has(unit))) throw new Error("Partially consumed stack recorded twice");
-    active.consumed.push(inst);
-  }
-}
 
 /** something a wager can ask about happened this raid ("ko:boss"); saved with the raid checkpoint, so a reload keeps
  *  it */
@@ -183,13 +172,11 @@ function worldAndSatchelUnchanged(): boolean {
   return wi === prevLen;
 }
 
-function gunsIdentified(guns: GunSlots, kingpin: string | undefined) {
+function gunsIdentified(guns: GunSlots) {
   for (let k = 0; k < 2; k++) {
     const gs = guns[k];
     if (!gs) continue;
-    if (itemType(gs.inst) === "kingpin") {
-      if (gs.inst !== kingpin) return false;
-    } else if (!instanceId(gs.inst)) return false;
+    if (!instanceId(gs.inst)) return false;
     for (let i = 0; i < ATT_SLOTS.length; i++) {
       const att = gs.atts[ATT_SLOTS[i]];
       if (att && !instanceId(att)) return false;
@@ -325,7 +312,7 @@ export function checkpointInventory(force = false) {
     // against the committed (already merged) satchel, not the last raw one: commitSave merges partial stacks, so a raw
     // satchel that still differs from it must take the full commit (review of neon/perf-fight)
     sameSatchel(satchel, G.save.satchel) &&
-    gunsIdentified(G.save.guns, G.save.boundWeapons?.kingpin);
+    gunsIdentified(G.save.guns);
   G.save = skipIdentify ? writeCommittedSave(next) : commitSave(next);
   recordLast(
     active.id,

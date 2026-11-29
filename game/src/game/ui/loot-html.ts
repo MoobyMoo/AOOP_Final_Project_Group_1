@@ -18,7 +18,10 @@ import { cap, padButton } from "./glyphs";
 import { quickItem } from "./hudbar";
 import { HEALS } from "../combat/weapons";
 import { QUICK_ACTIONS } from "../core/bindings-data";
-import { L, entries, esc, gear, home, isKingpin, key, popped, stackOf } from "./loot-state";
+import { L, entries, esc, gear, home, key, pack, popped, stackOf, themCells } from "./loot-state";
+import { packCells } from "../loot/pack-cells";
+import { stackLimit } from "../loot/stacks";
+import { stashCapacity, stashUsed } from "../home/facilities";
 import type { WearSlot } from "../contracts";
 import { localPlayer } from "../core/players";
 
@@ -38,6 +41,7 @@ const CASE_SVG =
   `<rect x="6" y="15" width="36" height="25" rx="5" fill="#9a5a2e"/><rect x="6" y="15" width="36" height="9" rx="4" ` +
   `fill="#b8703c"/><path d="M18 15v-4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v4" fill="none" stroke="#5e3418" ` +
   `stroke-width="3"/><rect x="21" y="21" width="6" height="6" rx="1.5" fill="#f2c14e"/></svg>`;
+const POUCH_TIP = "Cheek pouch: what you put here comes home even if you get bonked out";
 const LOCK_SVG =
   `<svg viewBox="0 0 12 14" aria-hidden="true"><path d="M3 6V4.5a3 3 0 0 1 6 0V6" fill="none" ` +
   `stroke="currentColor" stroke-width="1.8"/><rect x="1.5" y="6" width="9" height="7" rx="1.8" fill="currentColor"/></svg>`;
@@ -47,7 +51,8 @@ const badges = new Map<string, string>();
 function questBadge(inst: string) {
   const t = itemType(inst);
   let b = badges.get(t);
-  if (b === undefined) badges.set(t, (b = questBadgeHtml(inst, localPlayer().pack)));
+  // at home the home pack is already counted with the stash (core/quests.ts homeItems)
+  if (b === undefined) badges.set(t, (b = questBadgeHtml(inst, home() ? [] : localPlayer().pack)));
   return b;
 }
 /** what your pinned plan still lacks (core/needs.ts), refreshed when the pin, the pack or the stash changes */
@@ -59,11 +64,11 @@ export function refreshPlan() {
   const me = localPlayer();
   badges.clear(); // a take, a move or a merge changes what you own: the job counts are redrawn with the panels
   const pin = G.save.base.pin;
-  if (pin === planPin && me.pack.length === planPack && G.save.reserved.length === planStash) return;
+  if (pin === planPin && pack().length === planPack && G.save.reserved.length === planStash) return;
   planPin = pin;
-  planPack = me.pack.length;
+  planPack = pack().length;
   planStash = G.save.reserved.length;
-  planShort = shortfall(G.save, ["plan"], me.pack);
+  planShort = shortfall(G.save, ["plan"], home() ? [] : me.pack); // the home pack already counts as yours at home
 }
 
 const isSel = (k: string) => (L.sel && key(L.sel) === k) || (L.moving && key(L.moving) === k);
@@ -74,18 +79,32 @@ function durHtml(inst: string) {
   return `<span class="dur ${band}"><i style="width:${Math.max(4, c * 100).toFixed(0)}%"></i></span>`;
 }
 /** one item cell (or an empty one, a drop target) */
-function cellHtml(inst: string | undefined, k: string, o: { pouch?: boolean; count?: number } = {}) {
-  const cls = ["c6", o.pouch ? "pouch" : "", isSel(k) ? "sel" : "", L.moving && key(L.moving) === k ? "lift" : ""]
+function cellHtml(
+  inst: string | null | undefined,
+  k: string,
+  o: { pouch?: boolean; count?: number; locked?: boolean } = {},
+) {
+  const cls = [
+    "c6",
+    o.pouch ? "pouch" : "",
+    o.locked ? "locked" : "",
+    isSel(k) ? "sel" : "",
+    L.moving && key(L.moving) === k ? "lift" : "",
+  ]
     .filter(Boolean)
     .join(" ");
-  const lock = o.pouch ? `<span class="lock">${LOCK_SVG}</span>` : "";
-  if (!inst) return `<div class="${cls} empty" data-drop="${k}" tabindex="-1">${lock}</div>`;
+  const lock = o.pouch || o.locked ? `<span class="lock">${LOCK_SVG}</span>` : "";
+  // the cheek pouch (the first two cells): what sits here survives a bonk-out (lead, 2026-11-28: marked, with a tip)
+  const tip = o.pouch ? ` data-tip="${POUCH_TIP}"` : "";
+  if (!inst) return `<div class="${cls} empty" data-drop="${k}" tabindex="-1"${tip}>${lock}</div>`;
   const d = itemDef(inst),
     units = o.count ?? quantity(inst);
   const plan = planShort[itemType(inst)] ? `<span class="plan" aria-label="Needed for your plan">🔧</span>` : "";
-  const count = units > 1 ? `<span class="ct num">${units}</span>` : "";
+  // any stackable item shows its count, one included (Duckov ItemDisplay, C/Duckov.UI/ItemDisplay.cs:341-350)
+  const count = units > 1 || stackLimit(inst) > 1 ? `<span class="ct num">${units}</span>` : "";
   return (
-    `<button class="${cls}" style="--rar:var(--rar-${d.rarity})" data-rar="${d.rarity}" data-src="${k}" aria-label="${esc(d.name)}">` +
+    `<button class="${cls}" style="--rar:var(--rar-${d.rarity})" data-rar="${d.rarity}" data-src="${k}"${tip} ` +
+    `aria-label="${esc(d.name)}">` +
     `${iconHtml(inst, 58)}${lock}${plan}${questBadge(inst)}${count}${durHtml(inst)}` +
     `<span class="band">${esc(shortName(inst))}</span></button>`
   );
@@ -111,7 +130,7 @@ function eqHtml(src: string, label: string) {
   const d = inst ? itemDef(inst) : null;
   const name = z === "fixed" ? "Briefcase" : inst ? shortName(inst) : "";
   const busy = z === "slot" && me.equipping?.slot === s ? " busy" : "";
-  const kept = (z === "gun" && isKingpin(inst)) || (inst && equipDef(inst)?.bound) ? " kept" : "";
+  const kept = inst && equipDef(inst)?.bound ? " kept" : "";
   const cls = `c6 eq${inst || z === "fixed" ? "" : " none"}${isSel(src) ? " sel" : ""}${busy}${kept}`;
   const rar = d ? ` style="--rar:var(--rar-${d.rarity})" data-rar="${d.rarity}"` : "";
   const aria = z === "fixed" ? "Briefcase" : inst ? d!.name : label;
@@ -134,16 +153,17 @@ function weightHtml() {
     `${Math.min(100, r * 100).toFixed(1)}%"></i></span><span class="num">${w.toFixed(1)}/${lim} kg</span></div>`
   );
 }
-/** the left panel: Equipment, then the Backpack (the locker at home shows only the equipment) */
+/** the left panel: Equipment, then the Backpack by cell (the raid pack, or the home pack in the vault) */
 export function leftHtml() {
   const me = localPlayer();
   const eq = `<div class="v6-strip">Equipment</div><div class="lv-eq">${EQ.map((e) => eqHtml(e.src, e.label)).join("")}</div>`;
-  if (home()) return eq;
+  const grid = packCells(me);
   let cells = "";
-  for (let i = 0; i < me.packSlots; i++) cells += cellHtml(me.pack[i], "pack:" + i, { pouch: i < me.pouchSlots });
-  const sort = `<button class="lv-pill" data-act="sort">${padButton(3)}Sort</button>`;
+  for (let i = 0; i < Math.max(me.packSlots, grid.length); i++)
+    cells += cellHtml(grid[i], "pack:" + i, { pouch: i < me.pouchSlots, locked: me.locked.has(i) });
+  const sort = `<button class="lv-pill" data-act="sort">${L.target && !home() ? "" : padButton(3)}Sort</button>`;
   return (
-    `${eq}<div class="v6-strip lv-sect">Backpack <span class="num">(${me.pack.length}/${me.packSlots})</span>${sort}</div>` +
+    `${eq}<div class="v6-strip lv-sect">Backpack <span class="num">(${pack().length}/${me.packSlots})</span>${sort}</div>` +
     `<div class="lv-grid" data-drop="packGrid">${cells}</div>${weightHtml()}`
   );
 }
@@ -152,32 +172,42 @@ export function themParts() {
   const t = L.target;
   if (!t) return { title: "", strip: "", cells: "" };
   const list = entries(),
+    grid = themCells(),
+    byItem = new Map(list.map((e) => [e.item, e])),
     shown = list.filter((e) => e.revealed).length,
     searching = list.length - shown;
-  const n = Math.max(5, Math.ceil(list.length / 5) * 5);
-  const scanAt = list.findIndex((q) => !q.revealed);
+  const scanItem = list.find((q) => !q.revealed)?.item;
   let cells = "";
-  for (let i = 0; i < n; i++) {
-    const e = list[i],
+  for (let i = 0; i < grid.length; i++) {
+    const e = grid[i] ? byItem.get(grid[i]!) : undefined,
       k = "them:" + i;
     if (!e) cells += `<div class="c6 empty" data-drop="${k}" tabindex="-1"></div>`;
-    else if (!e.revealed) cells += unknownHtml(i === scanAt);
+    else if (!e.revealed) cells += unknownHtml(e.item === scanItem);
     else {
       const c = cellHtml(e.item, k, { count: stackOf(e) || undefined });
       cells += e.slot && popped.has(e.slot) ? c.replace('class="c6', 'class="c6 pop') : c;
     }
   }
-  const take = home()
-    ? ""
+  const stash = t.kind === "stash";
+  const take = stash
+    ? `<button class="lv-pill" data-act="storeall">Store all</button>`
     : `<button class="lv-pill" data-act="takeall" ${shown ? "" : "disabled"}>` + `${padButton(3)}Take all</button>`;
-  const sort = home() ? `<button class="lv-pill" data-act="sort">${padButton(3)}Sort</button>` : "";
+  const sort = stash ? `<button class="lv-pill" data-act="sortthem">Sort</button>` : "";
   const extra = (t.actions ?? [])
     .map((a, i) => `<button class="lv-pill" data-act="x${i}">${esc(a.label)}</button>`)
     .join("");
-  const state = home() ? "Locker" : searching ? "Searching…" : list.length ? "Loot" : "Empty";
-  const count = home() ? `${list.length}` : `${shown}/${list.length}`;
+  // the header says what is there: used/capacity for the stash, found/total while a search runs, the count after
+  // (never a placeholder "(0/0)" on an empty box)
+  const state = stash ? "Storage" : searching ? "Searching…" : list.length ? "Loot" : "Empty";
+  const count = stash
+    ? `${stashUsed(G.save)}/${stashCapacity(G.save)}`
+    : searching
+      ? `${shown}/${list.length}`
+      : list.length
+        ? `${list.length}`
+        : "";
   return {
-    title: `${esc(t.name)} <small class="num">(${count})</small>`,
+    title: `${esc(t.name)}${count ? ` <small class="num">(${count})</small>` : ""}`,
     strip: `${state}${take}${sort}${extra}`,
     cells,
   };
@@ -193,7 +223,7 @@ function unknownHtml(scan: boolean) {
 export function hotbarHtml() {
   const me = localPlayer();
   // a heal picked up with the pad's Move: every slot shows it takes it
-  const takes = L.moving?.z === "pack" && !!HEALS[itemType(me.pack[L.moving.i] ?? "")];
+  const takes = L.moving?.z === "pack" && !!HEALS[itemType(packCells(me)[L.moving.i] ?? "")];
   const cells = QUICK_ACTIONS.map((id, k) => {
     const item = quickItem(k),
       n = item ? countItems(me.pack, item) : 0;
@@ -202,7 +232,7 @@ export function hotbarHtml() {
       : "";
     const r = item ? itemDef(item).rarity : null;
     const rar = r ? ` style="--rar:var(--rar-${r})" data-rar="${r}"` : "";
-    const tag = item ? esc(itemDef(item).name) : `Quick slot ${k + 3}`;
+    const tag = item ? `${esc(itemDef(item).name)}, right-click to clear` : `Quick slot ${k + 3}`;
     return (
       `<div class="hb"><div class="c6 hot${item && !n ? " none" : ""}${takes ? " drop-ok" : ""}"${rar}` +
       ` data-drop="hot:${k}" tabindex="-1" aria-label="${tag}">${body}</div>${cap(id)}</div>`

@@ -1,11 +1,11 @@
 // The menu tab bar in UI v6 (mockup scenes Pack, Loot and Jobs; HANDOFF "Tabs"; the Duckov frames: a row of white glyph
 // icons centred across the top of every full-screen menu, about 90 apart, the open one in a 60 px accent circle with a
-// dark glyph, a 1 px hairline under the row).
-// Tab is "your menu" in a raid and in the vault (BUILD_PLAN, accepted 2026-11-20): Pack, Jobs, Map and Notes in a raid;
-// Jobs and Notes in the vault. Every menu screen reports itself here when it opens or closes; opening one closes the
-// others, so the bar switches screens in place. LB and RB step through the tabs (menuStep). The weight lives on the
-// Pack panel's bar only (the owner's "no duplicated information"; the mockup also printed it under the tab).
-// The raid's Jobs and Notes pages live here too (their HTML comes from story/raid.ts).
+// dark glyph, a 1 px hairline under the row). Tab is "your menu" in a raid and in the vault (BUILD_PLAN, accepted
+// 2026-11-20; it opens on the Pack in both since 2026-11-28): Pack, Jobs, Map and Notes in a raid; Pack, Jobs and Notes
+// in the vault. Every menu screen reports itself here when it opens or closes; opening one closes the others, so the
+// bar switches screens in place. LB and RB step through the tabs (menuStep). The weight lives on the Pack panel's bar
+// only (the owner's "no duplicated information"; the mockup also printed it under the tab). The raid's Jobs and Notes
+// pages live here too (their HTML comes from story/raid.ts).
 import { G } from "../core/state";
 import { sfx } from "../core/audio";
 import { padButton } from "./glyphs";
@@ -49,7 +49,7 @@ const TABS: Record<MenuTab, { name: string; icon: string }> = {
 
 let bar: HTMLDivElement | null = null,
   active: MenuTab | null = null;
-const tabsHere = (): MenuTab[] => (G.scene === "raid" ? ["pack", "jobs", "map", "notes"] : ["jobs", "notes"]);
+const tabsHere = (): MenuTab[] => (G.scene === "raid" ? ["pack", "jobs", "map", "notes"] : ["pack", "jobs", "notes"]);
 
 export function registerMenu(tab: MenuTab, s: Screen) {
   screens[tab] = s;

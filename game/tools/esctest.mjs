@@ -126,7 +126,8 @@ const ALL = ["esc", "b", "start"];
     "esc",
     [],
   );
-  for (const how of ALL) await check(st, "vault, the job log (Tab)", key("Tab"), how, []);
+  // the job log is J in the vault (Tab is the pack everywhere, as in Duckov: lead, 2026-11-28)
+  for (const how of ALL) await check(st, "vault, the job log (J)", key("j"), how, []);
   await check(
     st,
     "vault, the Notes tab",

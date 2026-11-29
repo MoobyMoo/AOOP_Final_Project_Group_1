@@ -3,7 +3,10 @@
 // so WASD stays WASD on any layout) or "Mouse0".."Mouse4"; buttons are the W3C standard gamepad mapping, "b0".."b16".
 // Keyboard defaults are DESIGN 12's Duckov-style PC set (LMB fire, RMB aim, Space dash, Shift sprint, V melee, E/F
 // interact, R reload, Q heal, M map) plus the J/K/L keyboard-only cluster for trackpads (DESIGN 4). The job log moved
-// from J to Tab (UI v6 build, STATUS 2026-11-20): J was also Shoot's alternate, so one key meant two things.
+// from J to Tab (UI v6 build, STATUS 2026-11-20), and back to J in the vault (2026-11-28) when Tab became the pack
+// everywhere, as in Duckov (Moo: "the backpack isnt accessible in the bunker... the controls are different then
+// duckov"). Shoot's J alternate is a raid key, so the vault's J means one thing; the menu bar's Jobs tab is a click
+// or LB/RB away from the pack too.
 // Controller defaults are twin-stick: left stick move, right stick aim (both fixed), triggers aim and fire.
 export type Ctx = "any" | "raid" | "vault";
 export type Group = "Movement" | "Combat" | "Inventory" | "Interface";
@@ -54,7 +57,7 @@ export const ACTIONS: readonly ActionDef[] = [
   a("cancel", "Cancel an action", "Combat", "raid", "KeyX", null, "b13"),
   a("kbaim", "Aim with keys", "Combat", "raid", "KeyT", null, null, { kbOnly: true }),
   a("use", "Interact", "Inventory", "any", "KeyE", "KeyF", "b0"),
-  a("pack", "Open pack", "Inventory", "raid", "Tab", null, "b8"),
+  a("pack", "Open pack", "Inventory", "any", "Tab", null, "b8"),
   a("q3", "Quick slot 3", "Inventory", "raid", "Digit3", null, "b14"),
   a("q4", "Quick slot 4", "Inventory", "raid", "Digit4", null, "b15"),
   a("q5", "Quick slot 5", "Inventory", "raid", "Digit5", null, null),
@@ -63,7 +66,7 @@ export const ACTIONS: readonly ActionDef[] = [
   a("q8", "Quick slot 8", "Inventory", "raid", "Digit8", null, null),
   a("map", "Map", "Interface", "raid", "KeyM", null, "b12"),
   a("mini", "Minimap", "Interface", "raid", "KeyN", null, "b11"),
-  a("jobs", "Job log", "Interface", "vault", "Tab", null, "b8"),
+  a("jobs", "Job log", "Interface", "vault", "KeyJ", null, null),
   a("build", "Build", "Interface", "vault", "KeyB", null, "b3"),
   a("menu", "Menu", "Interface", "any", "Escape", null, "b9", { lock: true }),
 ];

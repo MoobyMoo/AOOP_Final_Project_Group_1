@@ -31,6 +31,7 @@ import type { Intent } from "../core/input";
 import { itemType } from "../loot/instances";
 import { cap, legacyCap } from "./glyphs";
 import { buildBar, quickItem } from "./hudbar";
+import { quickStack } from "./quickslots";
 import { closeLoot, lootHooks, lootOpen, lootSwallowsInteract, toggleInventory, useHeal } from "./lootview";
 
 export { closeLoot };
@@ -73,7 +74,7 @@ const keyed = (t: string) => {
 function quickUse(k: number) {
   const me = localPlayer();
   const id = quickItem(k);
-  if (!id || useHeal(id) || lootOpen()) return;
+  if (!id || useHeal(quickStack(k) ?? id) || lootOpen()) return;
   if (!me.pack.some((inst) => itemType(inst) === id)) hudToast(`No ${itemDef(id).name} left`);
   else if (me.hp >= me.maxHp) hudToast("You're already at full health");
 }

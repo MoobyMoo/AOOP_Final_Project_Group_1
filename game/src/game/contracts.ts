@@ -350,7 +350,9 @@ export type SaveV1 = {
   settlements?: Settlement[];
   delivery?: string[];
   deployReceipt?: { id: string; paid: number };
-  boundWeapons?: { kingpin: string; briefcase: string };
+  /** the briefcase, the melee you always have. An older save's `kingpin` here migrates to an ordinary owned Kingpin
+   *  (core/settlement.ts identifySave; the 2026-11-29 death rule: a bonk-out loses the Kingpin too) */
+  boundWeapons?: { briefcase: string };
   v: 3;
   createdAt: string;
   raids: number;
@@ -360,6 +362,12 @@ export type SaveV1 = {
   look: MonkeyLook;
   lookDone: boolean;
   gear: Gear;
+  /** quick slots 3-8 (ui/quickslots.ts): "type|unit" for the bound stack, "" for an empty slot. Absent = none yet */
+  quick?: string[];
+  /** the home pack (Moo, 2026-11-28: the backpack works in the vault too): what you packed at home for the next raid.
+   *  It goes out with you (core/raid.ts) and is empty while a raid owns the loadout; extraction still stashes the
+   *  haul. Absent on older saves (= empty) */
+  pack?: string[];
   locker: string[]; // gear = worn instances; locker = equipment and gun attachments kept at home (instances / ids)
   // pack dropped on a bonk-out: recoverable once next raid (Duckov corpse rule)
   satchel: { items: string[]; x: number; z: number } | null;
@@ -413,6 +421,8 @@ export type BotView = {
     rolling: boolean;
     packFree: number;
     packValue: number;
+    /** both gun slots empty (core/botdrive.ts) */
+    unarmed?: boolean;
   };
   enemies: {
     id: number;
@@ -424,7 +434,8 @@ export type BotView = {
     windup: boolean;
     awake: boolean;
   }[];
-  crates: { id: number; x: number; z: number; tier: CrateTier; opened: boolean }[];
+  /** starter: the starter case beside the arrival (loot/crates.ts STARTER_CASE) */
+  crates: { id: number; x: number; z: number; tier: CrateTier; opened: boolean; starter?: boolean }[];
   pickups: { id: number; x: number; z: number; item: string }[];
   // tunnel opens once the grotto rubble is broken
   exits: { id: import("./world/extraction").ExitId; x: number; z: number; open?: boolean }[];

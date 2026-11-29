@@ -1,10 +1,11 @@
-// Optional side jobs with conditions (Moo, 2026-11-28: "using what weapon on what enemies sometimes... doing some
-// stuff others"): Duckov's kill tasks name a weapon, a headshot rule, an enemy type and a scene (research/duckov-re/
+// Optional side jobs with conditions (Moo, 2026-11-28: "using what weapon on what enemies sometimes... doing some stuff
+// others"): Duckov's kill tasks name a weapon, a headshot rule, an enemy type and a scene (research/duckov-re/
 // FINDINGS.md 4.5: of 124 kill tasks, 51 name a weapon, 20 need headshots, 110 an enemy type, 91 a scene). Rows of
 // core/quest-data.ts QUESTS, after the story's; the text contract is in its header, the qualifiers in quest-types.ts.
-// Weapons are ones every player can get: the briefcase and the Kingpin are bound (never lost), and the Peel Sprayer
-// is in Sal's shop once Gang Frequencies is done. Ways out are the two the demo opens (the hatch, the cove boat; the
-// oar lies by the hatch every raid, core/raid.ts). Rewards sit with the other side jobs (🍌 15-60).
+// Weapons are ones every player can get: the briefcase (never lost), the Kingpin (the starter case at the hatch has one
+// every raid), and the Peel Sprayer is in Sal's shop once Gang Frequencies is done. Ways out are the two the demo opens
+// (the hatch, the cove boat; the oar lies by the hatch every raid, core/raid.ts). Rewards sit with the other side jobs
+// (🍌 15-60).
 import type { QuestDef } from "./quest-types";
 
 export const SIDE_JOBS: QuestDef[] = [

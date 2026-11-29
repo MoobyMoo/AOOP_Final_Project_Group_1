@@ -103,9 +103,9 @@ export const BARNEY_CHAIN: QuestDef[] = [
     brief: "Open the map, find the hatch, and stand in its ring to get home.",
     offer: [
       "Now the important part. Getting home with it.",
-      // the bonk rules, one fact a page (DUCKOV_PLAYER_PAIN.md #5; the audit's rewrite 1: no loss rule removed)
-      "Bonked? Your suit, Kingpin and two cheek-pouch slots come home.",
-      "Fetch the satchel where you fell. It holds everything else.",
+      // the bonk rules, one fact a page (DUCKOV_PLAYER_PAIN.md #5; the 2026-11-29 death rule: Duckov's lose-everything)
+      "Bonked? Only your briefcase and the two cheek-pouch cells come home.",
+      "Everything else lies where you fell, guns too. Go fetch it next trip.",
       "Get bonked again before collecting it, and that old satchel's gone.",
     ],
     progress: "M for the map. The hatch ring is home. Stand in it and count to five.",

@@ -16,7 +16,7 @@ const DIST = join(RUN, "dist");
 mkdirSync(join(RUN, "logs"));
 
 // package.json test scripts that need the build, so they run in the browser lane after it
-const BROWSER_SCRIPTS = ["test:nextstep", "test:coop"];
+const BROWSER_SCRIPTS = ["test:nextstep", "test:coop", "test:coop:bonk"];
 const scripts = JSON.parse(readFileSync("package.json", "utf8")).scripts;
 const selfTests = Object.keys(scripts)
   .filter((name) => /^test:/.test(name) || ["sim", "textcheck"].includes(name))
@@ -25,6 +25,7 @@ const selfTests = Object.keys(scripts)
 // the browser suites named in CODE_STANDARDS.md safety net item 2, served from the build through tools/routed.mjs
 const BROWSER_SUITES = [
   "uitest",
+  "invtest",
   "basetest",
   "questtest",
   "storyshots",

@@ -184,3 +184,23 @@ export function padReach(sel: string) {
   );
   return { total: all.length, missed: all.filter((e) => !seen.has(e)).map(label), mouseOnly: mouseOnly.map(label) };
 }
+
+// ---- the inventory suite (tools/invtest.mjs)
+import { vault } from "../home/vault-port";
+/** use up the first stack of a type the way the game does (one unit at a time into the raid ledger) */
+export function useUp(type: string) {
+  const me = localPlayer(),
+    i = me.pack.findIndex((inst) => itemType(inst) === type);
+  if (i >= 0) consumeInstance(me.pack.splice(i, 1)[0]);
+}
+/** the vault's launch pad, straight to the beach (as the pacing bot does) */
+export function deploy() {
+  vault.act("deploy");
+}
+import { hurtPlayer } from "../actors/player-hit";
+/** a real bonk-out (captures of the death rule): one blow far past your health from a step away */
+export function bonk() {
+  const me = localPlayer();
+  me.iframes = 0;
+  return hurtPlayer(me, me.pp.clone().setX(me.pp.x + 1), "dev", 99999);
+}

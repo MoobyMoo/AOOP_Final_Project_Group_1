@@ -5,12 +5,15 @@
 // its own. 0 page errors on either page.
 //   DIST=/tmp/bv-build BASE=http://bv.localhost node --import ./tools/routed.mjs tools/coop/cooptest.mjs
 //   [--netsim 150,5]   the bad network: 150 ms round trip, 5% loss, on both sides (net/conditioner.ts)
+//   [--guest-bonk]    the host stays in the raid while the guest settles a bonk-out
 //   [--shots DIR] [--video DIR] [--headed]   captures; the numbers print as one JSON line at the end
 // The signalling mailbox (tools/net/signal-core.mjs) answers the game's /signal requests inside this process.
 import { chromium } from "playwright-core";
 import { createSignal } from "../net/signal-core.mjs";
 import { startCast } from "../screencast.mjs";
 import { createChecks } from "../test-helpers.mjs";
+import { guestBonk } from "./guest-bonk.mjs";
+import { logTraffic } from "./traffic.mjs";
 import { newPlayer, openExpress, until } from "./vault.mjs";
 
 const BASE = process.env.BASE ?? "http://bv.localhost";
@@ -73,7 +76,7 @@ const partnerPos = (p) =>
 const host = await page("host"),
   guest = await page("guest");
 const t0 = Date.now();
-try {
+async function run() {
   // ---- Host and Join
   await newPlayer(host, BASE, extra);
   await openExpress(host);
@@ -118,11 +121,10 @@ try {
   );
   const seeds = await Promise.all([host, guest].map((p) => p.evaluate(() => window.__g.G.seed)));
   log(seeds[0] === seeds[1], "one island: the guest raids on the host's seed", String(seeds));
-  const crates = await Promise.all(
-    [host, guest].map((p) =>
-      p.evaluate(() => window.__G.crates.map((c) => `${c.id}:${c.x.toFixed(1)},${c.z.toFixed(1)}`).join(";")),
-    ),
-  );
+  // the starter case is each one's own, where each arrives (loot/crates.ts); the rest stand the same on both
+  const shared = () =>
+    window.__G.crates.flatMap((c) => (c.fixed === "starter" ? [] : [`${c.id}:${c.x},${c.z}`])).join();
+  const crates = await Promise.all([host, guest].map((p) => p.evaluate(shared)));
   log(crates[0] === crates[1], "the crates stand in the same places on both");
   {
     const ids = await Promise.all(
@@ -136,6 +138,11 @@ try {
   await host.waitForTimeout(1500);
   await shot(host, "c04-host-raid");
   await shot(guest, "c05-guest-raid");
+  if (process.argv.includes("--guest-bonk")) {
+    await guestBonk(host, guest, log);
+    await shot(guest, "guest-bonk");
+    return;
+  }
 
   // ---- movement: the guest walks; the host's copy of the body follows
   const g0 = await pos(guest);
@@ -384,39 +391,11 @@ try {
   await shot(guest, "c09-guest-payout");
   if (!HOST_QUITS) await shot(host, "c10-host-payout");
 
-  // ---- the numbers
-  const secs = (Date.now() - t0) / 1000,
-    raidSecs = (raidEnd.t - raidStart.t) / 1000;
-  /** KiB/s one side sent during the raid (application payload; DTLS, SCTP, UDP and IP headers come on top) */
-  const rate = (side) =>
-    raidEnd[side] && raidStart[side]
-      ? +((raidEnd[side].sentBytes - raidStart[side].sentBytes) / 1024 / raidSecs).toFixed(2)
-      : null;
-  const pps = (side) =>
-    raidEnd[side] ? +((raidEnd[side].sentPackets - raidStart[side].sentPackets) / raidSecs).toFixed(1) : null;
   const [hd, gd] = await Promise.all([HOST_QUITS ? { host: {}, traffic: null } : debug(host), debug(guest)]);
-  const g = gd.guest;
-  const numbers = {
-    netsim: NETSIM ?? "none",
-    seconds: Math.round(secs),
-    corrections: g.corrections,
-    rubberBands: g.rubberBands,
-    checks: g.checks,
-    meanErr: +(g.errSum / Math.max(1, g.checks)).toFixed(4),
-    maxErr: +g.errMax.toFixed(3),
-    replays: g.replays,
-    snapshots: g.snapshots,
-    hostMissedCommands: hd.host.missed,
-    hostCatchUps: hd.host.caughtUp,
-    unknownEnemies: g.unknownEnemies,
-    rosterUnmatched: g.rosterUnmatched,
-    raidSeconds: Math.round(raidSecs),
-    hostToGuestKiBs: rate("host"),
-    guestToHostKiBs: rate("guest"),
-    hostPacketsPerS: pps("host"),
-    guestPacketsPerS: pps("guest"),
-  };
-  console.log("NUMBERS " + JSON.stringify(numbers));
+  logTraffic({ seconds: (Date.now() - t0) / 1000, raidStart, raidEnd, hd, gd, netsim: NETSIM });
+}
+try {
+  await run();
 } catch (e) {
   log(false, "the run finished", String(e?.stack ?? e));
 } finally {

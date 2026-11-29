@@ -5,9 +5,10 @@
 import { randomId } from "../loot/instances";
 import { G, V } from "../core/state";
 import { sfx } from "../core/audio";
-import { commitSave } from "../core/save";
+import { commitSave, save } from "../core/save";
 import { floatText } from "../../fx";
 import { destinationsHtml, confirmHtml, showCurtain } from "./dispatch";
+import { prepackForRaid } from "./prepack";
 import { podSend } from "./pod-send";
 import { deploy, destOf, type DeployRequest } from "../core/deployment";
 import { localPlayer } from "../core/players";
@@ -62,7 +63,13 @@ function launch(id: string, instant = false): boolean {
   return true;
 }
 /** a co-op guest boards when its host launches (net/coop.ts): the pod and the fare as usual; false if it can't go */
-export const followLaunch = (id: string) => launch(id);
+/** a co-op guest rides along on the host's launch (net/coop-ui.ts): it has no confirm step of its own, so it packs here
+ *  (home/prepack.ts), unless it already packed at its own confirm this visit */
+export const followLaunch = (id: string) => {
+  if (!room.prepacked) prepackForRaid(G.save);
+  room.prepacked = true;
+  return launch(id);
+};
 /** the send (home/pod-send.ts), then the curtain; onDeploy (main.ts) builds the raid behind it */
 function podSequence(req: DeployRequest) {
   podSend(room.pod!, () => {
@@ -74,11 +81,14 @@ function podSequence(req: DeployRequest) {
  *  its confirm, the launch */
 export function launchAct(a: string): boolean {
   const sv = G.save;
+  // an instant launch (the pacing bot, old callers) has no confirm step: it packs here
   if (a === "deploy") {
+    prepackForRaid(sv);
     launch("beach", true);
     return true;
   }
   if (a.startsWith("deploy:")) {
+    prepackForRaid(sv);
     launch(a.slice(7), true);
     return true;
   }
@@ -89,7 +99,11 @@ export function launchAct(a: string): boolean {
   if (coopAct(a)) return true;
   if (a.startsWith("dest:")) {
     sfx("ui");
-    showPanel(confirmHtml(a.slice(5), sv), "dest confirm");
+    // into the home pack now, where you can see it (home/prepack.ts); once a visit, so what you take out stays out
+    const packed = room.prepacked ? [] : prepackForRaid(sv);
+    room.prepacked = true;
+    save(sv);
+    showPanel(confirmHtml(a.slice(5), sv, packed), "dest confirm");
     return true;
   }
   if (a.startsWith("launch:")) {

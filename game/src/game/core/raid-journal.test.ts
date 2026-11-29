@@ -2,6 +2,7 @@
 // core/save.ts): replays a full 60 Hz raid (movement, shots, reloads, crate sessions, pickups, satchel, stack splits,
 // gear/attachment swaps, feats, settlement) and asserts every localStorage write is byte-for-byte identical to the
 // pre-optimization reference implementation.
+import { drawRounds } from "../loot/rounds";
 import type { Gear, GunSlots, RaidCheckpoint, SaveV1 } from "../contracts";
 import { CALIBER_IDS, isCaliber, noRounds, type Rounds } from "../combat/calibers";
 import { heldRounds } from "../combat/arsenal";
@@ -150,6 +151,7 @@ const fixedItems = {
   crateLoot1: own("banana"),
   crateLoot2: own("bandage~2"),
   crateAmmo: own("ammo45"),
+  packAmmo: own("ammo45~32"),
   groundMag: own("att_mag_ext"),
   groundArmor: own("guard_plate"),
   enemyCarry: own("brass_compass"),
@@ -159,21 +161,28 @@ const fixedItems = {
 
 const baseHome = identifySave(migrate(null));
 baseHome.satchel = { items: [fixedItems.satchelLoot], x: 12, z: -8 };
-baseHome.ammo.ammo45 = 32;
-baseHome.ammo.ammo_rifle = 10;
+// rounds are pack stacks (loot/rounds.ts): the raid starts with none as a count and loads the gun from the pack
+baseHome.ammo = noRounds();
 
+// new identities come from a counter reset for each replay: settling now stashes the guns' rounds as fresh stacks
+// (loot/rounds-home.ts), and the two replays must differ only in the checkpoint code under test
+let idSeq = 0;
+Object.defineProperty(globalThis.crypto, "randomUUID", {
+  configurable: true,
+  value: () => `00000000-0000-4000-8000-${String(++idSeq).padStart(12, "0")}`,
+});
 function replayRaid(runCheckpoint: (force?: boolean) => void) {
+  idSeq = 0;
   store.clear();
   writes = [];
   refSig = "";
   const me = localPlayer();
-  const started = beginRaid(structuredClone(baseHome), "perf-replay-1", [], baseHome.gear);
+  const started = beginRaid(structuredClone(baseHome), "perf-replay-1", [fixedItems.packAmmo], baseHome.gear);
   G.save = commitSave(started);
   writes = []; // compare raid checkpoints only
   me.pack = [...G.save.activeRaid!.pack];
   me.gear = { ...G.save.activeRaid!.gear };
-  me.reserve = { ...G.save.ammo, ammo45: 24 };
-  me.loaded = [8, 0];
+  me.loaded = [drawRounds(me, "ammo45", 8), 0];
   me.pp.set(0, 0, 0);
   G.raidT = 0;
   G.pickups = [
@@ -217,11 +226,8 @@ function replayRaid(runCheckpoint: (force?: boolean) => void) {
 
     // Fire 3 shots during the first 2 seconds (tests ammo fast path)
     if (step === 35 || step === 70 || step === 105) me.loaded[0]--;
-    // Reload at step 130 (moves from reserve to loaded -> total heldRounds unchanged!)
-    if (step === 130) {
-      me.reserve.ammo45 -= 3;
-      me.loaded[0] += 3;
-    }
+    // Reload at step 130 (rounds move from the pack's stack into the gun: the rounds held are unchanged)
+    if (step === 130) me.loaded[0] += drawRounds(me, "ammo45", 3);
     // Open crate session at step 160 and loot banana + bandage stack at step 180
     if (step === 160) {
       G.crates[1].session = {

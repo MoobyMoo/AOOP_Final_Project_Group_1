@@ -47,7 +47,7 @@ const BLURB: Record<string, string> = {
   plantation_seal: "The workshop seal from the Old Plantation.",
   spring: "A coiled spring. Useful for repairs.",
   plank: "A sturdy plank. Heavy for what it is worth.",
-  kingpin: "Your pistol. It never leaves your hand.",
+  kingpin: "A sturdy .45 pistol. Lose it and the case outside the hatch has another.",
   briefcase: "Your briefcase. Swing it with V when the gun runs dry.",
 };
 
