@@ -286,6 +286,7 @@ export function createPlayer(id: PlayerId, profileId: ProfileId, local: boolean)
     /** the pacing bot's healing reserve and what its pinned plan still needs this raid (core/needs.ts; set at
      *  deploy) */
     botHealingReserve: 0,
+    botAmmoReserve: 0,
     botPlanNeeds: {} as Readonly<Record<string, number>>,
   };
 }

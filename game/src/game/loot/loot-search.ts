@@ -18,7 +18,7 @@ import { CRATE_LID_OPEN } from "../world/kit_build";
 import { sfx } from "../core/audio";
 import { floatText } from "../../fx";
 import { hud, lootScreen } from "../ui/hudport";
-import { CALIBERS, DEPLOY_AMMO_STACKS, isCaliber, type Caliber } from "../combat/calibers";
+import { AMMO_BUNDLE, CALIBERS, DEPLOY_AMMO_STACKS, isCaliber, type Caliber } from "../combat/calibers";
 import { equipFound, freeGunSlot } from "../combat/arsenal";
 import { TIERS, tierAtLeast } from "./tiers";
 import { makeNoise } from "../combat/noise";
@@ -313,14 +313,14 @@ function priority(hero: Player, item: string) {
   const base = hero.botHealingReserve > 0 ? lootPriority(item, hero.pack, hero.botHealingReserve) : worth(item);
   return base + planBonus(item, hero.pack, hero.botPlanNeeds) + ammo;
 }
-/** rounds for a slotted gun outrank loot (they are worth nothing at the Fence but everything in a fight) while the pack
- *  holds fewer than the deploy amount of that caliber, so a full pack never tosses the gun's last rounds for a trinket
- *  (the 1000 matches the protected heal in loot/bot-priority.ts) */
+/** Rounds for a slotted gun outrank sale loot while dropping a stack would leave the gun short. */
 function gunAmmoBonus(hero: Player, item: string) {
   const cal = itemType(item);
   if (!isCaliber(cal) || !G.save.guns.some((g) => gunOf(g?.inst)?.caliber === cal)) return 0;
   const held = countItems(hero.pack, cal) - (hero.pack.includes(item) ? quantity(item) : 0);
-  return held < DEPLOY_AMMO_STACKS * CALIBERS[cal].maxStack ? 1000 : 0;
+  const deployReserve = DEPLOY_AMMO_STACKS * CALIBERS[cal].maxStack;
+  const botReserve = G.bot && cal === AMMO_BUNDLE.caliber ? hero.botAmmoReserve : 0;
+  return held < Math.max(deployReserve, botReserve) ? 1000 : 0;
 }
 const cheapestLoot = (hero: Player) =>
   hero.pack.reduce((cheapest, item) => (priority(hero, item) < priority(hero, cheapest) ? item : cheapest));

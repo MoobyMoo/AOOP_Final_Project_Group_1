@@ -265,6 +265,7 @@ export function botTick(dt: number): Intent {
   if (G.scene === "raid") recoverFromTerrain(me);
   const healingReserve = routeProfile === "prepared" ? BOT_POLICY.boss.healing : BOT_POLICY.supplies.ordinaryHealing;
   setBotHealingReserve(me, routeProfile === "unprepared" ? 0 : healingReserve);
+  me.botAmmoReserve = routeProfile === "prepared" ? BOT_POLICY.boss.resupplyAmmo : 0;
   const v = view();
   const preparing = G.scene === "bunker" && !deploying && prepareBotSupplies();
   const b: ReturnType<Bot["tick"]> = bot && !preparing ? bot.tick(v, dt) : { move: [0, 0] };

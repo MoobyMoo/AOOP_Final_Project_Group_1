@@ -556,8 +556,13 @@ await raidAndSlip(1, "reduced motion");
 }
 
 {
-  const { rounds, errors } = await preparedBotLoadout(b, BASE);
+  const { rounds, packedBefore, packedAfter, opened, errors } = await preparedBotLoadout(b, BASE);
   log(rounds === 168, "the prepared bot deploys with its shopped .45 reserve", `${rounds}/168 rounds`);
+  log(
+    opened && packedBefore === 200 && packedAfter === packedBefore,
+    "a prepared bot keeps its ammo when a full pack makes it choose",
+    `${packedBefore} → ${packedAfter} rounds`,
+  );
   errs.push(...errors);
 }
 
