@@ -272,10 +272,11 @@ export function choose(b: BotState, v: BotObservation, candidates: Goal[]): Goal
     );
   for (const { candidate, bound } of ordered) {
     if (bound > bestLength) break;
-    if ((b.blocked.get(goalKey(candidate)) ?? 0) > b.now) continue;
+    const key = goalKey(candidate);
+    if (Math.max(b.blocked.get(key) ?? 0, b.exitRetryAt.get(key) ?? 0) > b.now) continue;
     const points = route(b, v, candidate, candidate.kind === "pickup" ? 0.8 : 1.8);
     if (points === null) {
-      b.blocked.set(goalKey(candidate), b.now + 10);
+      b.blocked.set(key, b.now + 10);
       continue;
     }
     let from: Point = v.player,

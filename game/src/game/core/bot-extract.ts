@@ -2,7 +2,7 @@
 // exit it heads for (code-health D, split from core/bot.ts).
 import type { BotInput } from "../contracts";
 import { BOT_POLICY } from "./bot-policy";
-import { BotObservation, BotState, Goal, dead, distance, log, setGoal } from "./bot-state";
+import { BotObservation, BotState, Goal, dead, distance, goalKey, log, setGoal } from "./bot-state";
 import { choose, walk } from "./bot-nav";
 import { bossReachable, midFight } from "./bot-goals";
 
@@ -81,7 +81,10 @@ export function headForExit(b: BotState, v: BotObservation, input: BotInput, doo
       }
     }
   }
-  const exits: Goal[] = v.exits.filter((exit) => exit.open !== false).map((exit) => ({ ...exit, kind: "exit" }));
+  const exits: Goal[] = v.exits
+    .filter((exit) => exit.open !== false)
+    .map((exit) => ({ ...exit, kind: "exit" as const }))
+    .filter((exit) => (b.exitRetryAt.get(goalKey(exit)) ?? 0) <= b.now);
   const pick = () =>
     choose(
       b,

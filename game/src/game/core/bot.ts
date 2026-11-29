@@ -105,6 +105,7 @@ function observe(b: BotState, v: BotObservation) {
     b.weapons.clear();
     b.failures.clear();
     b.blocked.clear();
+    b.exitRetryAt.clear();
     b.combatSeen.clear();
     b.engagedBosses.clear();
     b.bossTactics = false;
@@ -240,8 +241,8 @@ function watchdog(b: BotState, v: BotObservation, input: BotInput) {
   b.progressAt = b.now;
   if (attempts > 1) {
     // Extraction may have only one reachable goal. Retry it before the stationary deadline.
-    const retryDelay = b.goal.kind === "exit" || b.goal.kind === "arm" ? 4 : 20;
-    b.blocked.set(key, b.now + retryDelay);
+    if (b.goal.kind === "exit" || b.goal.kind === "arm") b.exitRetryAt.set(key, b.now + 4);
+    else b.blocked.set(key, b.now + 20);
     setGoal(b, undefined, v.player);
   }
   input.move = [0, 0];

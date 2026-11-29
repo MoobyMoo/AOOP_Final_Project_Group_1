@@ -120,6 +120,7 @@ export interface BotState {
   threats: Map<number, { seen: number; windup: number | null }>;
   weapons: Map<number, Weapon>;
   blocked: Map<string, number>;
+  exitRetryAt: Map<string, number>;
   failures: Map<string, number>;
   combatSeen: Set<number>;
   engagedBosses: Set<number>;
@@ -190,6 +191,7 @@ export function createBotState(opts: { greed: number; reactionLag: number; seed:
     threats: new Map(),
     weapons: new Map(),
     blocked: new Map(),
+    exitRetryAt: new Map(),
     failures: new Map(),
     combatSeen: new Set(),
     engagedBosses: new Set(),
