@@ -3,6 +3,7 @@
 // connected-component pruning to keep per-search work allocation-free while returning node-for-node identical paths.
 import { UNDER_X } from "./map/outline";
 import { DC, DR, GH, GW, MOVE, blockedAt, ci, cx, cz, navState, passCache, syncPassCache } from "./grid-core";
+import { clearance } from "./grid-collide";
 import { NAV_PROF, navProfPath } from "./nav-prof";
 
 export const cornerBlock = new Uint8Array((GW + 1) * (GH + 1));
@@ -219,6 +220,8 @@ function probeDisconnected(s: number, g: number, limit: number): boolean {
   return false;
 }
 
+type ClearLeg = (ax: number, az: number, bx: number, bz: number) => boolean;
+
 /** shortest walkable route as waypoints (cell centres, string-pulled). Open doors are passable, closed ones are not */
 export function path(
   fx: number,
@@ -227,6 +230,7 @@ export function path(
   tz: number,
   maxNodes = 60000,
   allow?: (x: number, z: number) => boolean,
+  clearLeg?: ClearLeg,
 ): { x: number; z: number }[] {
   const t0 = NAV_PROF ? performance.now() : 0;
   let blockedGoal = false;
@@ -241,7 +245,7 @@ export function path(
     return [];
   }
   syncPassCache();
-  if (!passCache[g]) {
+  if (!passCache[g] || (clearLeg && allow?.(cx(g % GW), cz((g / GW) | 0)) === false)) {
     blockedGoal = true;
     // a blocked goal (a crate, a tree): aim for the nearest open cell within 3 u
     let best = -1,
@@ -257,7 +261,7 @@ export function path(
         const c = gc0 + dc;
         if (c < 0 || c >= GW) continue;
         const idx = rBase + c;
-        if (!passCache[idx]) continue;
+        if (!passCache[idx] || (clearLeg && allow?.(cx(c), cz(r)) === false)) continue;
         const d = Math.hypot(cx(c) - tx, rz);
         if (d <= 3.2 && d < bd) {
           bd = d;
@@ -272,6 +276,7 @@ export function path(
     g = best;
   }
   if (s === g) {
+    if (clearLeg && clearLeg(fx, fz, cx(g % GW), cz((g / GW) | 0))) return [{ x: cx(g % GW), z: cz((g / GW) | 0) }];
     if (NAV_PROF) navProfPath(0, performance.now() - t0, blockedGoal, false, false);
     return [];
   }
@@ -319,6 +324,7 @@ export function path(
       const nc = c + DC[d],
         nr = r + DR[d];
       if (allow && !allow(cx(nc), cz(nr))) continue;
+      if (clearLeg && !clearLeg(cur === s ? fx : cx(c), cur === s ? fz : cz(r), cx(nc), cz(nr))) continue;
       const ng = gcur + (d >= 4 ? 1.414 : 1);
       if (stamp[ni] !== gen || ng < gScore[ni]) {
         stamp[ni] = gen;
@@ -356,7 +362,7 @@ export function path(
       const nextCell = rawPath[j - 1],
         nx = cx(nextCell % GW),
         nz = cz((nextCell / GW) | 0);
-      if (!straightWalk(ax, az, nx, nz, allow)) {
+      if (!(clearLeg ? clearLeg(ax, az, nx, nz) : straightWalk(ax, az, nx, nz, allow))) {
         simp.push({ x: px, z: pz });
         ax = px;
         az = pz;
@@ -386,6 +392,33 @@ export function straightWalk(
     if (idx < 0 || !passCache[idx] || blockedAt(idx, x, z, MOVE) || (allow && !allow(x, z))) return false;
   }
   return true;
+}
+/** Sample the whole leg against the same solid props, doors, crates and ground used by body collision. */
+export function bodyWalk(ax: number, az: number, bx: number, bz: number, radius: number) {
+  if (isUnder(ax) !== isUnder(bx)) return false;
+  const dx = bx - ax,
+    dz = bz - az;
+  const count = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.2));
+  // A body pushed against two colliders can start slightly in contact. The first steps must ease it out.
+  const contact = Math.max(radius - 0.06, clearance(ax, az, true, radius));
+  for (let i = 1; i <= count; i++) {
+    const x = ax + (dx * i) / count,
+      z = az + (dz * i) / count;
+    const needed = i <= 2 && i < count ? contact : radius;
+    if (ci(x, z) < 0 || clearance(x, z, true, needed) < needed - 1e-6) return false;
+  }
+  return true;
+}
+
+/** Radius-aware navigation on the same grid, with room for the wide body's turns at cell centres. */
+export function bodyPath(ax: number, az: number, bx: number, bz: number, nodes: number, radius: number) {
+  const stand = radius + 0.08;
+  const footprint = (x: number, z: number) => clearance(x, z, true, stand) >= stand;
+  const leg: ClearLeg = (fx, fz, tx, tz) => bodyWalk(fx, fz, tx, tz, radius);
+  const route = path(ax, az, bx, bz, nodes, footprint, leg);
+  const end = route.at(-1);
+  if (end && Math.hypot(end.x - bx, end.z - bz) > 0.15 && leg(end.x, end.z, bx, bz)) route.push({ x: bx, z: bz });
+  return route;
 }
 export function pathLength(pts: { x: number; z: number }[], fx: number, fz: number) {
   let l = 0,

@@ -47,6 +47,8 @@ const HIDE = { reach: 12, limit: 90 };
 const WINDOW_MOVE = 0.6;
 /** each run: the spots the hero runs through (world x, z), the extra thing it does, how long it waits at the end */
 const RUNS = {
+  // The walking hunt wedged returning between the sack pile and the tree line here.
+  "return-gap": { via: [], wait: 30, returning: { hero: [-48.81, 90.04], boss: [-41.06, 92.11] } },
   west: {
     via: [
       [-24, 74],
@@ -152,13 +154,18 @@ async function runOne(name, run) {
   );
   // the raid ledger accepts the removed enemies' kit (tools/bosskit.mjs does the same)
   await installFixtureLedger(page);
-  await page.evaluate(() => {
+  await page.evaluate((returning) => {
     const g = window.__g;
     const G = g.G;
     for (const e of G.enemies) if (e.group !== "plantation-boss") e.rig.root.removeFromParent();
     G.enemies = G.enemies.filter((e) => e.group === "plantation-boss");
     window.FixtureLedger.begin(G);
-    g.tp(1, 36);
+    g.tp(...(returning?.hero ?? [1, 36]));
+    if (returning) {
+      const [e, { brain }] = g.bossBrain();
+      e.p.set(returning.boss[0], e.p.y, returning.boss[1]);
+      Object.assign(brain, { state: "return", spotted: true });
+    }
     setInterval(() => {
       G.hp = G.maxHp;
     }, 100);
@@ -189,14 +196,15 @@ async function runOne(name, run) {
         ).toFixed(1),
       });
     }, 100);
-  });
+  }, run.returning);
   const cast = flag("video") ? await startCast(context, page) : null;
   // he sees you, roars, comes: wait until the fight is on (his intro roar over)
-  await page.waitForFunction(
-    () => window.__huntTrace.some((p) => p.hunting && p.state !== "roar" && p.state !== "notice"),
-    null,
-    { timeout: 120000, polling: 200 },
-  );
+  if (!run.returning)
+    await page.waitForFunction(
+      () => window.__huntTrace.some((p) => p.hunting && p.state !== "roar" && p.state !== "notice"),
+      null,
+      { timeout: 120000, polling: 200 },
+    );
   const frames = flag("frames") ? { n: 0, dir } : null;
   for (const spot of run.via) await runTo(page, spot, frames, false, !run.walk);
   if (run.bossAt) {
@@ -220,7 +228,7 @@ async function runOne(name, run) {
       ([wait, from]) => {
         const { G } = window.__g;
         const p = window.__huntTrace.at(-1);
-        return (p.state === "patrol" && window.__huntTrace.some((q) => q.state === "return")) || G.raidT - from > wait;
+        return (p?.state === "patrol" && window.__huntTrace.some((q) => q.state === "return")) || G.raidT - from > wait;
       },
       [run.wait, arrived],
       { timeout: (run.wait * 1000) / ts + 120000, polling: 250 },

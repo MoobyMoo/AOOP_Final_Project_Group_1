@@ -4,9 +4,9 @@
 import * as THREE from "three";
 import { G, V, flat, type Enemy, simRandom } from "../core/state";
 import { portalOpen } from "../world/map/grove";
-import { path as findPath, pathLength, straightWalk } from "../world/grid-path";
+import { bodyPath, bodyWalk, path as findPath, pathLength, straightWalk } from "../world/grid-path";
 import { NAV_PROF, navProfReplan } from "../world/nav-prof";
-import { walkable, gates } from "../world/grid-core";
+import { walkable, gates, PAD } from "../world/grid-core";
 import { openDoorForEnemy } from "../world/buildings";
 import { bodyLane } from "./bosstells";
 import { landNear, newUnstick, portalFor, wedged, type Unstick } from "./bosshunt";
@@ -46,14 +46,18 @@ export function goTo(e: Enemy, tx: number, tz: number, speed: number, dt: number
         e.repath = 0;
       }
     }
+  const radius = e.rig.bounds.radius * 0.8;
+  const wide = radius > PAD;
   e.repath -= dt;
-  if (e.repath <= 0 || !e.path.length) {
+  if (e.repath <= 0 || (!wide && !e.path.length)) {
     e.repath = (far ? HUNT_NAV.repath : 0.45) + simRandom() * 0.2;
     const nodes = far ? HUNT_NAV.nodes : 6000;
     const ex = e.p.x,
       ez = e.p.z;
-    const isStraight = straightWalk(ex, ez, tx, tz);
-    e.path = isStraight ? [{ x: tx, z: tz }] : findPath(ex, ez, tx, tz, nodes);
+    const plan = (x: number, z: number, limit: number) =>
+      wide ? bodyPath(ex, ez, x, z, limit, radius) : findPath(ex, ez, x, z, limit);
+    const isStraight = wide ? bodyWalk(ex, ez, tx, tz, radius) : straightWalk(ex, ez, tx, tz);
+    e.path = isStraight ? [{ x: tx, z: tz }] : plan(tx, tz, nodes);
     let pocketEntry = false,
       pocketCalls = 0,
       doorEntry = false,
@@ -63,6 +67,7 @@ export function goTo(e: Enemy, tx: number, tz: number, speed: number, dt: number
     // bot softlock). Aim at an open spot beside the target that has a clear straight walk to it instead.
     const end = e.path[e.path.length - 1];
     if (
+      !wide &&
       e.state !== "patrol" &&
       e.state !== "return" &&
       Math.hypot(ex - tx, ez - tz) > 1.0 &&
@@ -103,7 +108,7 @@ export function goTo(e: Enemy, tx: number, tz: number, speed: number, dt: number
           const minApproach = Math.max(0, Math.hypot(x - ex, z - ez) - 3.25);
           if (minApproach + doorToTarget >= best + 1e-9) continue;
           doorCalls++;
-          const approach = findPath(ex, ez, x, z, 6000);
+          const approach = plan(x, z, 6000);
           const cost = pathLength(approach, ex, ez) + doorToTarget;
           if (approach.length && cost < best) {
             best = cost;
@@ -120,8 +125,10 @@ export function goTo(e: Enemy, tx: number, tz: number, speed: number, dt: number
     return;
   }
   const d = Math.hypot(w.x - e.p.x, w.z - e.p.z);
-  if (d < 0.5) {
+  const next = e.path[1];
+  if (d < 0.5 && (!wide || !next || d < 0.16 || bodyWalk(e.p.x, e.p.z, next.x, next.z, radius))) {
     e.path.shift();
+    if (wide && next) e.vel.set(0, 0, 0);
     return;
   }
   const want = scr.want.set(((w.x - e.p.x) / d) * speed, 0, ((w.z - e.p.z) / d) * speed);
@@ -163,7 +170,9 @@ export function unwedge(e: Enemy, goal: { x: number; z: number }, dt: number) {
   if (!u) unsticks.set(e, (u = newUnstick()));
   if (!wedged(u, e.p, goal, dt)) return;
   const next = e.path[0];
-  if (next && !onScreen(e.p) && walkable(next.x, next.z)) {
+  const radius = e.rig.bounds.radius * 0.8;
+  const clear = next && (radius > PAD ? bodyWalk(next.x, next.z, next.x, next.z, radius) : walkable(next.x, next.z));
+  if (next && clear && !onScreen(e.p)) {
     // never seen to jump: only off screen
     e.p.x = next.x;
     e.p.z = next.z;
