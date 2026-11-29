@@ -88,7 +88,19 @@ function render() {
   el.querySelectorAll<HTMLElement>("i[data-k], b[data-k], button[data-k]").forEach((b) => b.onclick = () => { set(b.dataset.k!, b.dataset.v!); sfx("ui"); render(); });
   el.querySelectorAll<HTMLInputElement>("input[type=color]").forEach((b) => b.oninput = () => { set(b.dataset.k!, b.value); });
   el.querySelectorAll<HTMLInputElement>("input[type=range]").forEach((b) => b.oninput = () => { set(b.dataset.k!, Number(b.value)); (b.nextElementSibling as HTMLElement).textContent = Number(b.value).toFixed(2); });
-  el.querySelector<HTMLElement>("[data-copy]")?.addEventListener("click", () => { navigator.clipboard?.writeText(encodeLook(look)).catch(() => {}); (el!.querySelector(".msg") as HTMLElement).textContent = "Copied!"; });
+  el.querySelector<HTMLElement>("[data-copy]")?.addEventListener("click", async () => {
+    const code = el!.querySelector<HTMLTextAreaElement>("textarea")!;
+    const msg = el!.querySelector<HTMLElement>(".msg")!;
+    msg.textContent = "Copying…";
+    try {
+      await navigator.clipboard.writeText(code.value);
+      if (msg.isConnected) msg.textContent = "Copied!";
+    } catch {
+      if (!msg.isConnected) return;
+      code.focus(); code.select();
+      msg.textContent = "Copy the selected code with your keyboard.";
+    }
+  });
   el.querySelector<HTMLElement>("[data-paste]")?.addEventListener("click", () => { const v = (el!.querySelector(".paste") as HTMLInputElement).value, l = decodeLook(v); const m = el!.querySelector(".msg") as HTMLElement; if (!l) { m.textContent = "That code didn't work. Nothing changed."; sfx("nope"); return; } look = l; apply(); sfx("pop"); render(); });
   el.querySelector<HTMLElement>("[data-reset]")!.onclick = () => { look = structuredClone(lookExt(look).gender === "female" ? FEMALE_LOOK : DEFAULT_LOOK); apply(); render(); };
   el.querySelector<HTMLElement>("[data-go]")!.onclick = finish;
