@@ -1031,21 +1031,24 @@ async function selfTest() {
         assert.ok(input.move[0] < -0.5, "make room while reloading");
       },
     ],
-    [
-      "sprint out of a crate tell when a dash would only cancel a safe reload",
+    ...[
+      ["sprint out of a crate tell while reloading", "toss", 0.7],
+      ["sprint out of a leap while the plates are closed", "leap", 0.9],
+    ].map(([name, attack, left]) => [
+      name,
       () => {
         const view = preparedView();
-        view.player.mag = 0;
-        view.player.reloading = true;
         view.player.stamina = 100;
-        const boss = foreman(view, 8, { hp: PHASE2_HP, state: "windup" });
+        view.player.reloading = attack === "toss";
+        if (view.player.reloading) view.player.mag = 0;
+        const boss = foreman(view, 8, { hp: PHASE2_HP, state: attack === "toss" ? "windup" : "active" });
         view.enemies = [boss];
-        view.bossThreats = [{ attack: "toss", at: boss, yaw: 0, target: view.player, left: 0.7 }];
+        view.bossThreats = [{ attack, at: boss, yaw: 0, target: view.player, left }];
         const input = createBot({ greed: 0.8, reactionLag: 0, seed: 16 }).tick(view, 1 / 60);
         assert.ok(input.sprint);
         assert.notEqual(input.roll, true);
       },
-    ],
+    ]),
     [
       "keep enough stamina for a dash while spacing a closed Foreman",
       () => {
@@ -1055,19 +1058,6 @@ async function selfTest() {
         const input = createBot({ greed: 0.8, reactionLag: 0, seed: 16 }).tick(view, 1 / 60);
         assert.ok(input.move[0] < -0.5);
         assert.notEqual(input.sprint, true);
-      },
-    ],
-    [
-      "sprint out of a leap without spending a dash when the plates are closed",
-      () => {
-        const view = preparedView();
-        view.player.stamina = 100;
-        const boss = foreman(view, 6, { hp: BOSS.hp, state: "active" });
-        view.enemies = [boss];
-        view.bossThreats = [{ attack: "leap", at: boss, yaw: 0, target: view.player, left: 0.9 }];
-        const input = createBot({ greed: 0.8, reactionLag: 0, seed: 16 }).tick(view, 1 / 60);
-        assert.ok(input.sprint);
-        assert.notEqual(input.roll, true);
       },
     ],
     [

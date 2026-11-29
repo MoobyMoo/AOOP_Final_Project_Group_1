@@ -10,7 +10,9 @@ import { BotObservation, BotState, Point, TestBotInput, dead, distance, dodgeRea
 import { route, segment } from "./bot-nav";
 import { bossPrepared } from "./bot-goals";
 
-function dodge(b: BotState, v: BotObservation, input: BotInput, enemy: BotObservation["enemies"][number]): boolean {
+type CombatEnemy = BotObservation["enemies"][number];
+
+function dodge(b: BotState, v: BotObservation, input: BotInput, enemy: CombatEnemy): boolean {
   if (
     v.player.rolling ||
     (v.player.stamina ?? PLAYER.stamina.max) < PLAYER.stamina.roll ||
@@ -63,7 +65,7 @@ function bossEscape(b: BotState, v: BotObservation, input: TestBotInput): boolea
   if (!input.roll && !input.fire) sprintAway(v, input);
   return true;
 }
-function shootWhileDodging(b: BotState, v: BotObservation, input: BotInput, target: BotObservation["enemies"][number]) {
+function shootWhileDodging(b: BotState, v: BotObservation, input: BotInput, target: CombatEnemy) {
   input.aim = [target.x, target.z];
   input.aimY = target.headY;
   const me = v.player;
@@ -104,7 +106,7 @@ function breakContact(b: BotState, v: BotObservation, input: TestBotInput, boss:
   return true;
 }
 function sideTarget(b: BotState, v: BotObservation, hired: BotObservation["enemies"]) {
-  let best: BotObservation["enemies"][number] | undefined;
+  let best: CombatEnemy | undefined;
   for (const enemy of hired.length ? hired : v.enemies) {
     if (enemy.boss || enemy.offDuty || dead(enemy) || distance(v.player, enemy) > gunRange(v)) continue;
     if (!v.los(v.player.x, v.player.z, enemy.x, enemy.z)) continue;
@@ -139,7 +141,7 @@ export function foremanUnderPressure(b: BotState, v: BotObservation) {
       distance(v.player, enemy) <= gunRange(v),
   );
 }
-function canShootForeman(enemy: BotObservation["enemies"][number]) {
+function canShootForeman(enemy: CombatEnemy) {
   return !enemy.boss || enemy.open || (enemy.phase === 3 && enemy.state !== "roar");
 }
 // who to shoot: an open foreman in reach comes first (stunned or recovering from a big move: plates loose, hits
@@ -151,13 +153,7 @@ function pickTarget(b: BotState, v: BotObservation, ready: BotObservation["enemi
   return open ?? ready.find((c) => sees(c));
 }
 // a dry gun against the foreman: no brawling in the open; swing only in his recovery window, else keep away
-function dryGunBoss(
-  b: BotState,
-  v: BotObservation,
-  input: BotInput,
-  boss: BotObservation["enemies"][number],
-  range: number,
-) {
+function dryGunBoss(b: BotState, v: BotObservation, input: BotInput, boss: CombatEnemy, range: number) {
   if (boss.state !== "recover" || range >= botBoss.BOT_BOSS.dryGun.swingWithin) {
     if (b.extracting && b.goal?.kind === "exit" && b.failures.has(`exit:${b.goal.id}`)) return false;
     const away = botBoss.keepRange(
@@ -273,13 +269,7 @@ function reflexDodge(
   return false;
 }
 /** fight the chosen enemy: the briefcase or the gun */
-function engage(
-  b: BotState,
-  v: BotObservation,
-  input: TestBotInput,
-  enemy: BotObservation["enemies"][number],
-  skill: boolean,
-): boolean {
+function engage(b: BotState, v: BotObservation, input: TestBotInput, enemy: CombatEnemy, skill: boolean): boolean {
   const encounterBoss = enemy.boss
     ? enemy
     : enemy.escort && b.goal?.kind === "boss"
@@ -323,13 +313,7 @@ function engage(
 }
 /** the foreman between his moves: shoot from BOT_BOSS.spacing.keepOff u, backing off as he comes; and out of an
  *  open foreman's reach just before he is up (the window is for hitting him, its last moment for leaving) */
-function bossSpacing(
-  b: BotState,
-  v: BotObservation,
-  input: TestBotInput,
-  boss: BotObservation["enemies"][number],
-  range: number,
-): boolean {
+function bossSpacing(b: BotState, v: BotObservation, input: TestBotInput, boss: CombatEnemy, range: number): boolean {
   const S = botBoss.BOT_BOSS.spacing;
   const waking = boss.open && (boss.wakeIn ?? 0) < S.leaveAt;
   if (boss.open && !waking) return false;
@@ -342,13 +326,7 @@ function bossSpacing(
   return true;
 }
 /** swing when in reach, else close in along a clear route; false when there is no way in */
-function meleeStep(
-  b: BotState,
-  v: BotObservation,
-  input: TestBotInput,
-  enemy: BotObservation["enemies"][number],
-  range: number,
-): boolean {
+function meleeStep(b: BotState, v: BotObservation, input: TestBotInput, enemy: CombatEnemy, range: number): boolean {
   if (range <= BRIEFCASE.reach + 0.3 && b.now >= b.nextMelee) {
     input.melee = true;
     b.nextMelee = b.now + BRIEFCASE.cycle;
@@ -370,7 +348,7 @@ function shootStep(
   b: BotState,
   v: BotObservation,
   input: TestBotInput,
-  enemy: BotObservation["enemies"][number],
+  enemy: CombatEnemy,
   range: number,
   skill: boolean,
 ): boolean {
