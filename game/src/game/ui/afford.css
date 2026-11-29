@@ -3,11 +3,10 @@
    look and the smallest size a hand can hit. Loaded last (styles.ts), so a screen's own stylesheet still decides its
    colours and layout and these rules decide how it answers the pointer. Before this, 61 of 62 kinds of button had no
    pressed look and 25 had no hover.
-   The pack and loot screen (.lv) is left out: its cells are picked up and dragged, and that screen has its own
-   owner. Sizes are 1920x1080 reference px, as in v6.css. */
+   Sizes are 1920x1080 reference px, as in v6.css. */
 
 /* ---------------------------------------------------------------- the cursor: a hand if a click does something */
-:where(#ui, .v6, .mv3, .creator, .bld3) :is(button, summary):where(:not(:disabled, .lv *)) {
+:where(#ui, .v6, .mv3, .creator, .bld3) :is(button, summary):where(:not(:disabled)) {
   cursor: pointer;
 }
 :is(#ui, .v6, .mv3, .creator, .bld3) button:disabled {
@@ -18,8 +17,13 @@
    :where() keeps this at zero specificity, so a control that already has a hover colour of its own keeps it and
    gains the lift; one that had none gets the lift alone. */
 @media (hover: hover) {
-  :where(#ui, .v6, .mv3, .creator, .bld3) :is(button, summary):where(:not(:disabled, .lv *)):hover {
+  :where(#ui, .v6, .mv3, .creator, .bld3) :is(button, summary):where(:not(:disabled)):hover,
+  :where(.back-chip, .menu-chip):hover {
     filter: brightness(1.14);
+  }
+  /* the Close chip had no hover of its own, so it read as a label; a lift alone is lost on its near-black fill */
+  .back-chip:hover {
+    background: rgba(40, 52, 62, 0.92);
   }
   /* a list row that is not the chosen one (the vault's job log had no hover; the raid's did) */
   :is(#ui, .v6) .jrow:not(.on):hover {
@@ -30,7 +34,8 @@
 /* ---------------------------------------------------------------- pressed: darker, pushed in
    The button does not move: a control that shifts under the pointer can lose the click at its edge. The creator's
    big confirm keeps its own press (ui/creator6.css). */
-:is(#ui, .v6, .mv3, .creator, .bld3) :is(button, summary):not(:disabled, .lv *, .go):active {
+:is(#ui, .v6, .mv3, .creator, .bld3) :is(button, summary):not(:disabled, .go):active,
+:is(.back-chip, .menu-chip):active {
   filter: brightness(0.82) !important;
   box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.32) !important;
   transition: none;
@@ -47,7 +52,12 @@
 /* ---------------------------------------------------------------- one corner on buttons, 32 px to hit
    Duckov's smallest text button, Sort, is about 106x32 at 1080p (research/duckov-footage/frames/INDEX.md). */
 .panel.v6 :is(.talk-side, .st6) button.act,
-.bpin {
+.bpin,
+.lv-pill,
+.lv-act,
+.npc3-skip,
+.pause6 .pmenu button,
+.pause6 .sfoot button {
   border-radius: 10px;
 }
 .bpin {
@@ -166,4 +176,26 @@
   font: 800 14px/1 var(--v6-font);
   font-style: normal;
   color: var(--v6-mute2);
+}
+
+/* ---------------------------------------------------------------- the menu tabs name the one you are on
+   The row is icons only (Duckov's is too); the chosen tab's name sits under it, so the icons teach themselves. */
+.mb3-row button.on::after {
+  content: attr(aria-label);
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 16px);
+  transform: translateX(-50%);
+  padding: 3px 10px;
+  border-radius: 8px;
+  background: var(--v6-cap);
+  color: #fff;
+  font: 800 15px/1.2 var(--v6-font);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ---------------------------------------------------------------- why a button is off, beside it */
+.panel.v6 .st6 .row small .why {
+  color: #ffa3a2;
 }

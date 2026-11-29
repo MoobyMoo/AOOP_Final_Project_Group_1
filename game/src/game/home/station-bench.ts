@@ -33,7 +33,10 @@ function upgradeRow(k: "mag" | "pack" | "heart", name: string, desc: string) {
     c === undefined
       ? `<em class="act">Done</em>`
       : `<button class="act" data-a="up:${k}" ${G.save.money < c ? "disabled" : ""}>${payLabel("Buy", c)}</button>`;
-  return `<div class="row"><b>${name}</b><small>${desc}</small>${pay}</div>`;
+  // a greyed Buy says why, on its own row: the price is on the button and the shortfall is here
+  const short =
+    c !== undefined && G.save.money < c ? ` <span class="why">You need 🍌 ${c - G.save.money} more.</span>` : "";
+  return `<div class="row"><b>${name}</b><small>${desc}${short}</small>${pay}</div>`;
 }
 const hasExtMag = () =>
   G.save.guns.some((g) => g?.atts.mag && itemType(g.atts.mag) === "att_mag_ext") ||

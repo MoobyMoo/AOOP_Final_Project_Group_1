@@ -10,6 +10,7 @@
 import { chromium } from "playwright-core";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { FULL_VAULT, openOnSave } from "./vaultfixture.mjs";
+import { hintCapsules, judge, primaries } from "./affordrules.mjs";
 
 const BASE = process.env.BASE ?? "http://bv.localhost";
 const argAt = (flag) => (process.argv.includes(flag) ? process.argv[process.argv.indexOf(flag) + 1] : null);
@@ -17,6 +18,7 @@ const OUT = argAt("--out") ?? "/tmp/bv-affordance";
 const [W, H] = (argAt("--size") ?? "1280x720").split("x").map(Number);
 const ONLY = argAt("--only");
 const CENSUS = !process.argv.includes("--no-census");
+const ASSERT = process.argv.includes("--assert");
 const SHOTS = `${OUT}/${W}x${H}`;
 mkdirSync(SHOTS, { recursive: true });
 
@@ -28,6 +30,8 @@ const errs = [];
 const missing = new Set();
 const rows = [];
 const looks = [];
+const hints = {};
+const prims = {};
 const screens = [];
 const failures = [];
 const wait = (p, ms) => p.waitForTimeout(ms);
@@ -135,6 +139,8 @@ const collect = () => {
       reachable: reach(el, r),
       keys: caps(el).concat(lab && lab !== el ? caps(lab) : []),
       focused: document.activeElement === el,
+      // really under the pointer now: forcing :hover on it shows no change, so the hover rule skips it
+      underPointer: el.matches(":hover"),
     });
   };
   for (const el of document.querySelectorAll(CONTROL)) add(el, "semantic");
@@ -229,6 +235,8 @@ async function census(p, scene) {
   await cdp.send("DOM.enable");
   await cdp.send("CSS.enable");
   const off = await p.addStyleTag({ content: "*,*::before,*::after{transition:none!important}" });
+  hints[scene] = await G(p, hintCapsules);
+  prims[scene] = await G(p, primaries);
   const found = await G(p, collect);
   const { root } = await cdp.send("DOM.getDocument", { depth: 0 });
   const ids = new Map();
@@ -541,9 +549,10 @@ if (!ONLY || /vault|station|build|pause|slip|jobs|express/.test(ONLY)) {
     await clickIf(p, "[data-supplies]");
     return (await onScreen(p)).length > 0;
   });
-  await scene(p, "jobs-log", key("Tab"), { enter: true });
+  await scene(p, "vault-pack", key("Tab", 800), { enter: true });
+  await scene(p, "jobs-log", key("j"), { enter: true });
   await scene(p, "jobs-notes", async () => {
-    await key("Tab")(p);
+    await key("j")(p);
     return clickIf(p, '.mb3 [data-tab="notes"]');
   });
   await scene(p, "build-browse", key("b", 900));
@@ -784,3 +793,15 @@ if (failures.length) console.log("not reached:\n  " + failures.join("\n  "));
 if (errs.length) console.log("page errors:", errs.slice(0, 5));
 if (missing.size) console.log("404s:", [...missing].slice(0, 10));
 await b.close();
+if (ASSERT) {
+  // tools/affordrules.mjs: the standard's checkable rules over what this run saw
+  const live = (v) => v === true || v === "true";
+  const facts = rows.map((r) => ({ ...r, reachable: live(r.reachable), disabled: live(r.disabled) }));
+  const findings = judge({ rows: facts, hints, prims, height: H });
+  for (const f of findings) console.log(`FAIL  ${f}`);
+  const unreached = failures.filter((f) => !f.startsWith("station-look"));
+  for (const f of unreached) console.log(`FAIL  screen not reached: ${f}`);
+  const bad = findings.length + unreached.length + errs.length;
+  console.log(bad ? `\nFAILED: ${bad} failed` : `\nok: the standard holds on ${screens.length} screens`);
+  process.exit(bad ? 1 : 0);
+}
