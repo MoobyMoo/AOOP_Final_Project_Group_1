@@ -60,7 +60,8 @@ import {
 import { panelReady, panelPlaying } from "../story/plants";
 import { gfx } from "../render/graphics";
 import { localPlayer } from "../core/players";
-import { bindVault } from "./vault-port";
+import { bindVault, type VaultKey } from "./vault-port";
+import { talkShot } from "./talk-shot";
 import { Station, alcoveObjs, bunkerScene, objects, pp, room, stations, vel, camShot } from "./bunker-state";
 import { act, open } from "./vault-stations";
 import { closePanel, drawHud, money, openBuildMode, openStash, showPanel } from "./vault-panel";
@@ -293,6 +294,7 @@ function stepVault(dt: number): boolean {
   if (barneyPending().length) {
     const lines = barneyPending();
     clearBarneyPending();
+    talkShot("barney");
     talkStance("barney");
     openNpc("barney", lines);
     return false;
@@ -407,7 +409,7 @@ export const homeApi = {
 /** The vault's own keys: the job log and build mode (B). Called once by main.ts at boot, in its fixed order (it used
  *  to run when this module loaded) */
 export function initBunkerKeys() {
-  bindVault({ act, open });
+  bindVault({ act, open, key: vaultKey });
   registerBack(
     "panel",
     () => G.scene === "bunker" && !!room.panel,
@@ -423,9 +425,19 @@ export function initBunkerKeys() {
     if (toggleJobLog()) e.preventDefault();
   });
   addEventListener("keydown", (e) => {
-    if (!bindsTo(e.code, "build") || e.repeat || G.scene !== "bunker" || G.bot || room.launching) return;
-    if (arrivalPlaying()) return; // someone is moving in: build mode waits for the scene (it would freeze it)
-    if (buildOpen()) closeBuild();
-    else if (!room.panel && !lootOpen()) openBuildMode();
+    if (bindsTo(e.code, "build") && !e.repeat) toggleBuild();
   });
+}
+/** a click on one of the HUD's chips does what its key does (home/vault-port.ts) */
+function vaultKey(id: VaultKey) {
+  if (id === "pack") togglePack();
+  else if (id === "jobs") toggleJobLog();
+  else toggleBuild();
+}
+/** B, or a click on the HUD's Build chip: build mode opens, or closes if it is open */
+function toggleBuild() {
+  if (G.scene !== "bunker" || G.bot || room.launching) return;
+  if (arrivalPlaying()) return; // someone is moving in: build mode waits for the scene (it would freeze it)
+  if (buildOpen()) closeBuild();
+  else if (!room.panel && !lootOpen()) openBuildMode();
 }

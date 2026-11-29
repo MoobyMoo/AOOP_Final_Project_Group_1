@@ -96,11 +96,45 @@ const keyOf = (el: HTMLElement) => `${el.dataset.voice ?? ""}|${el.dataset.key ?
 
 function setState(r: Reveal, state: "typing" | "done" | "end") {
   r.el.dataset.state = state;
+  stage(r.el, state === "end");
   r.el.dataset.page = String(r.page + 1);
   const more = r.el.querySelector<HTMLElement>(".npc3-more");
   if (more)
     more.textContent = state === "end" ? `${r.pages.length}/${r.pages.length}` : `${r.page + 1}/${r.pages.length} ▸`;
 }
+/** A conversation shows one thing at a time (story/dialogue.ts dialogueHtml): the lines, then the offer or the giver's
+ *  counter. The last line stays until the player presses on (it used to be replaced the moment it finished typing);
+ *  lines already read through turn at once, so a redraw after a purchase keeps the counter up and a second visit
+ *  with the same greeting goes straight to it */
+const readThrough = new Set<string>();
+/** the conversation's root if these are its lines and something waits behind them (an offer, a counter) */
+function waiting(lines: HTMLElement): HTMLElement | null {
+  const root = lines.closest<HTMLElement>(".talk6");
+  if (!root || !lines.closest(".talk-sub")) return null;
+  return root.dataset.talk !== "end" && (root.dataset.offer === "1" || root.dataset.side === "1") ? root : null;
+}
+function stage(lines: HTMLElement, end: boolean) {
+  const root = lines.closest<HTMLElement>(".talk6");
+  if (!root || !lines.closest(".talk-sub")) return;
+  if (root.dataset.plain === "1") return void (root.dataset.talk = "end"); // a greeting: the counter is up at once
+  const behind = root.dataset.offer === "1" || root.dataset.side === "1";
+  if (end && behind && readThrough.has(keyOf(lines))) return turn(lines);
+  root.dataset.talk = end && !behind ? "end" : "lines";
+}
+/** the lines are read: show what waits behind them, with the focus on it, so Enter takes the job */
+function turn(lines: HTMLElement) {
+  const root = lines.closest<HTMLElement>(".talk6");
+  if (!root) return;
+  readThrough.add(keyOf(lines));
+  root.dataset.talk = "end";
+  queueMicrotask(() => stageHooks.shown?.(root));
+}
+/** what the stage's turn asks of the menus (ui/menunav.ts focusFirst; set at boot, so this module imports no menu) */
+export const stageHooks = {
+  shown: null as null | ((root: HTMLElement) => void),
+  /** an offer was put off with "Not now" (story/dialogue.ts putOffOffer) */
+  later: null as null | ((quest: string | null) => void),
+};
 /** draw the page with `shown` graphemes visible; the rest keeps its space (no reflow while it types) */
 function paint(r: Reveal) {
   const p = r.pages[r.page];
@@ -155,7 +189,11 @@ function press(r: Reveal) {
     r.lockUntil = now + ADVANCE_LOCK;
     return;
   }
-  if (now < r.lockUntil || r.page >= r.pages.length - 1) return;
+  if (now < r.lockUntil) return;
+  if (r.page >= r.pages.length - 1) {
+    if (waiting(r.el)) turn(r.el); // the last line, read: on to the offer or the counter
+    return;
+  }
   showPage(r, r.page + 1, instant());
 }
 const instant = () => REVEAL.cps <= 0 || reducedMotion();
@@ -181,7 +219,7 @@ export function mountDialogue(root: ParentNode, fresh = false) {
     live.set(el, r);
     const seen = fresh ? undefined : remembered.get(keyOf(el));
     if (seen !== undefined && seen < pages.length) showPage(r, seen, true);
-    else showPage(r, 0, instant());
+    else showPage(r, 0, instant() || el.closest<HTMLElement>(".talk6")?.dataset.plain === "1");
   }
 }
 /** skip to the last page, complete (the card's Skip) */
@@ -199,6 +237,15 @@ export function speak(voice: Voice, text: string) {
   for (let k = 0; k < Math.min(letters, SPEAK_MAX); k++) setTimeout(() => murmur(voice), k * gap);
 }
 
+/** "Not now" on an offer: the giver's counter if they have one (the shop, other work), else the talk is over */
+function putOff(btn: HTMLElement) {
+  const root = btn.closest<HTMLElement>(".talk6");
+  if (!root) return;
+  stageHooks.later?.(btn.dataset.talkLater || null);
+  if (root.dataset.side !== "1") return void backOut();
+  root.dataset.offer = "0";
+  stageHooks.shown?.(root);
+}
 /** a finished conversation with nothing to press (no job to take, no reply focused): the press closes it */
 function closeIfDone(e: Event) {
   const card = document.querySelector<HTMLElement>(".talk-sub .npc3-lines[data-state='end']");
@@ -217,7 +264,8 @@ let spaceTurned = false;
 function talking(): Reveal | null {
   for (const el of document.querySelectorAll<HTMLElement>(".talk-sub .npc3-lines[data-pages]")) {
     const r = live.get(el);
-    if (r && el.dataset.state !== "end" && el.getBoundingClientRect().width > 0) return r;
+    if (!r || el.getBoundingClientRect().width <= 0) continue;
+    if (el.dataset.state !== "end" || waiting(el)) return r;
   }
   return null;
 }
@@ -296,6 +344,8 @@ export function initTypewriter() {
       if (host) mountDialogue(host, true);
       return;
     }
+    const later = t?.closest?.<HTMLElement>("[data-talk-later]");
+    if (later) return putOff(later);
     const skipBtn = t?.closest?.<HTMLElement>(".npc3-skip");
     const card = t?.closest?.<HTMLElement>(".npc3-lines[data-pages]");
     const r = card ? live.get(card) : undefined;

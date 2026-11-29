@@ -17,7 +17,7 @@
 import { FULL_VAULT, openOnSave, vaultReady } from "./vaultfixture.mjs";
 import { preparedBotLoadout } from "./bot-deploycheck.mjs";
 import { chromium } from "playwright-core";
-import { stepIntoOpenExit } from "./test-helpers.mjs";
+import { stepIntoOpenExit, talkClick, toCounter } from "./test-helpers.mjs";
 const BASE = process.env.BASE ?? "http://127.0.0.1:5358";
 if (["5318", "5340"].includes(new URL(BASE).port)) throw new Error("that port belongs to another server");
 const SHOTS = process.argv.includes("--shots") ? process.argv[process.argv.indexOf("--shots") + 1] : null;
@@ -203,7 +203,7 @@ log(
   "E at Sal's desk shows his book",
 );
 await shot("04-sal-book");
-await p.click('[data-econ="wager:haul300:50"]');
+await talkClick(p, '[data-econ="wager:haul300:50"]'); // Sal's book is on his counter, after his lines
 await p.waitForTimeout(400);
 {
   const e = await econ();
@@ -435,7 +435,7 @@ log(
   "the Fence's window lists the sealed lockbox with its printed odds",
 );
 log(
-  /Premium.*%.*Executive.*%/s.test(await p.locator(".panel .lb3 .odds3").innerText()),
+  /Premium.*%.*Executive.*%/s.test(await (await toCounter(p), p.locator(".panel .lb3 .odds3").innerText())),
   "the odds table is printed on the row",
 );
 await shot("13-fence-lockbox");
@@ -535,7 +535,7 @@ await raidAndSlip(1, "reduced motion");
     });
   const before = await state();
   await fence.evaluate(() => window.__g.home.open("sell"));
-  await fence.locator('[data-a="sellAll"]').click();
+  await talkClick(fence, '#ui > .panel [data-a="sellAll"]');
   const after = await state();
   const rounds = (save) => count(save.reserved, "ammo45") + save.ammo;
   log(

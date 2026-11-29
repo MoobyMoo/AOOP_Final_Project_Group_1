@@ -26,6 +26,8 @@ const selfTests = Object.keys(scripts)
 const BROWSER_SUITES = [
   "uitest",
   "invtest",
+  "affordtest",
+  "affordance",
   "basetest",
   "questtest",
   "storyshots",
@@ -47,7 +49,11 @@ const BROWSER_SUITES = [
   "jobtags",
   "bodymark",
 ];
-const suiteArgs = { glitchcheck: ["--out", join(RUN, "glitch"), "--no-crops"] };
+const suiteArgs = {
+  glitchcheck: ["--out", join(RUN, "glitch"), "--no-crops"],
+  // the affordance standard on every screen (tools/affordrules.mjs)
+  affordance: ["--assert", "--out", join(RUN, "affordance")],
+};
 
 const STATIC = [
   ["tsc", "npx", ["tsc", "--noEmit"]],

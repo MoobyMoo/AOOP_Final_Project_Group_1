@@ -27,7 +27,7 @@ function crewBody(): string {
   switch (coop.state) {
     case "idle":
       return `${head}<p>Host a crew and send your friend the link, or join theirs.</p>${actions(
-        `<button data-a="coop:host">Host a crew</button>`,
+        `<button class="ghost" data-a="coop:host">Host a crew</button>`,
         `<button class="ghost" data-a="coop:joinform">Join with a code</button>`,
       )}`;
     case "joinform":

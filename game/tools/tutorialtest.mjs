@@ -17,6 +17,7 @@
 // node tools/tutorialtest.mjs [--shots DIR] [--headed]   BASE=http://127.0.0.1:5358 (never 5318 or 5340). Exit 1 on failure.
 import { chromium } from "playwright-core";
 import { dialogueText } from "./dialogue-test.mjs";
+import { readOn } from "./test-helpers.mjs";
 const BASE = process.env.BASE ?? "http://127.0.0.1:5358";
 if (["5318", "5340"].includes(new URL(BASE).port)) throw new Error("that port belongs to another server");
 const SHOTS = process.argv.includes("--shots") ? process.argv[process.argv.indexOf("--shots") + 1] : null;
@@ -496,6 +497,7 @@ await G(([x, z]) => window.__g.home.pos.set(x, 0, z + 1.2), [sal.x, sal.z]);
 await p.waitForTimeout(300);
 await p.keyboard.press("e");
 await p.waitForSelector(".panel.npc");
+await readOn(p); // his lines first: the offer is not on screen until they are read (the one-box dialogue)
 log(
   /Scout the Plantation Road/.test(await p.locator(".panel.npc").innerText()) &&
     (await p.locator('button[data-a="q:accept:sal_roadmap"]').count()) === 1,

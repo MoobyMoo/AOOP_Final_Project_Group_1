@@ -21,6 +21,7 @@ import { mountScrollCues } from "../ui/scrollcue";
 import { focusFirst } from "../ui/menunav";
 import { localPlayer } from "../core/players";
 import { storyRun } from "./raid-state";
+import { payLabel } from "../ui/paylabel";
 
 /** the Keeper's trades this raid (bananas from your wallet; what you buy goes into your pack) */
 export const TRADES = [
@@ -59,7 +60,7 @@ function keeperExtra() {
   )
     .map((t) => {
       const left = storyRun.stock[t.item] ?? 0;
-      return `<div class="row"><b>${esc(t.name)}</b><small>${esc(t.small)}${left ? ` · ${left} left` : " · gone for now"}</small><button class="act" data-a="trade:${t.item}" ${left && G.save.money >= t.price ? "" : "disabled"}>🍌 ${t.price}</button></div>`;
+      return `<div class="row"><b>${esc(t.name)}</b><small>${esc(t.small)}${left ? ` · ${left} left` : " · gone for now"}</small><button class="act" data-a="trade:${t.item}" ${left && G.save.money >= t.price ? "" : "disabled"}>${payLabel("Buy", t.price)}</button></div>`;
     })
     .join("")}</div>`;
 }

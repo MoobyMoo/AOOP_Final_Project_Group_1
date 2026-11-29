@@ -16,7 +16,7 @@
 //   DIST=/tmp/bv-build BASE=http://bv.localhost node --import ./tools/routed.mjs tools/keytest.mjs [--only TEXT]
 import { chromium } from "playwright-core";
 import { FULL_VAULT, openOnSave } from "./vaultfixture.mjs";
-import { finishSuite, pollPage, quietRaid, startSuite } from "./test-helpers.mjs";
+import { finishSuite, pollPage, quietRaid, startSuite, readOn } from "./test-helpers.mjs";
 
 const { BASE, b, checks, errs, step } = await startSuite(chromium);
 const ONLY = process.argv.includes("--only") ? process.argv[process.argv.indexOf("--only") + 1] : null;
@@ -168,8 +168,13 @@ async function row(r) {
         return;
       }
       await clickSpy(page);
+      // a conversation's default is to read on: Enter turns the line, then the stage (the one-box dialogue)
       const state = () =>
-        G(page, () => JSON.stringify([window.__G.save, window.__G.pack, document.activeElement?.dataset?.src]));
+        G(page, () => {
+          const lines = document.querySelector("#ui > .panel .talk-sub .npc3-lines");
+          const talk = [lines?.dataset.page, lines?.dataset.state, lines?.closest(".talk6")?.dataset.talk];
+          return JSON.stringify([window.__G.save, window.__G.pack, document.activeElement?.dataset?.src, talk]);
+        });
       const s0 = await state();
       await page.keyboard.press("Enter");
       await page.waitForTimeout(300);
@@ -341,6 +346,7 @@ if (!ONLY || "dialogue".includes(ONLY)) {
     ]) {
       const { p: r } = await talker(w, h);
       await run(`${w}x${h}: "Take the job" is pinned, whole and uncovered`, async () => {
+        await readOn(r); // the offer follows the lines (the one-box dialogue): read them, then look at its button
         const v = await G(r, () => {
           const btn = document.querySelector(".panel [data-a^='q:accept:']");
           if (!btn) return null;
@@ -348,12 +354,14 @@ if (!ONLY || "dialogue".includes(ONLY)) {
           // on screen whole, and the topmost thing at its centre and its corners (nothing over it, no fade on it)
           const pts = [
             [b.left + b.width / 2, b.top + b.height / 2],
-            [b.left + 3, b.top + 3],
-            [b.right - 3, b.bottom - 3],
+            // 5 px in: inside the button's 10 px rounded corner at every UI scale (3 px in fell outside the curve at
+            // 1080p, where it hit the row behind the button, not something over it)
+            [b.left + 5, b.top + 5],
+            [b.right - 5, b.bottom - 5],
           ];
           const clear = pts.every(([x, y]) => btn.contains(document.elementFromPoint(x, y)));
           const inView = b.top >= 0 && b.left >= 0 && b.bottom <= innerHeight && b.right <= innerWidth;
-          const scroller = btn.closest(".talk-side");
+          const scroller = btn.closest(".talk-side, .talk-card");
           return { clear, inView, inScroll: !!scroller };
         });
         if (!v) fail("no Take the job button");
@@ -364,10 +372,7 @@ if (!ONLY || "dialogue".includes(ONLY)) {
         const job = await G(r, () =>
           document.querySelector(".panel [data-a^='q:accept:']")?.dataset.a.slice("q:accept:".length),
         );
-        for (let k = 0; k < 12 && (await talk(r))?.state !== "end"; k++) {
-          await r.keyboard.press("Enter");
-          await r.waitForTimeout(150);
-        }
+        await readOn(r); // Enter turns each page, then brings the offer up with Take the job focused
         await r.keyboard.press("Enter");
         await r.waitForTimeout(400);
         const active = await G(r, () => window.__G.save.quests.active);

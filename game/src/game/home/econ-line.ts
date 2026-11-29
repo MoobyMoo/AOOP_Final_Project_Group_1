@@ -19,6 +19,7 @@ import {
   type LineId,
 } from "./factory";
 import { esc } from "./econ-host";
+import { payLabel } from "../ui/paylabel";
 
 /** a material bill against the stash, one chip per material: icon, name, have/need (short ones marked). Data only; the
  *  look is econ.css .mats3 (research/look/vault/PROGRESSION.md: show have/need clearly) */
@@ -103,7 +104,7 @@ function tierRowHtml(id: LineId, st: ReturnType<typeof lineState>, up: ReturnTyp
   if (st.tier >= 3) return done;
   const rate = lineRate({ tier: st.tier + 1, staff: st.staff }),
     why = up.ok ? "" : `. ${esc(up.reason)}`;
-  const pay = `<button class="act" data-econ="line:up:${id}" ${up.ok ? "" : "disabled"}>🍌 ${up.cost}</button>`;
+  const pay = `<button class="act" data-econ="line:up:${id}" ${up.ok ? "" : "disabled"}>${payLabel("Upgrade", up.cost)}</button>`;
   const what = `<small>${rate} batches per raid${why}${matsHtml(up.mats)}</small>`;
   return `<div class="row"><b>Upgrade to tier ${st.tier + 1}</b>${what}${pay}</div>`;
 }

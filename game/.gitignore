@@ -39,3 +39,6 @@ research/refs/duckov-seethrough/
 /research/duckov-footage/frames/inventory-loot/
 /research/duckov-footage/frames/m-map/
 /research/duckov-footage/frames/reload/
+
+# third-party footage stills: local research only (research/duckov-footage/frames/INDEX.md lists them)
+research/duckov-footage/frames/dialogue/

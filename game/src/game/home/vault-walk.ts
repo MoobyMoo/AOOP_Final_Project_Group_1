@@ -15,6 +15,8 @@ import type { NpcId } from "../core/quests";
 import { isLine, lineState } from "./factory";
 import { localPlayer } from "../core/players";
 import { objects, pp, room, vel, camShot } from "./bunker-state";
+import { stepTalkShot } from "./talk-shot";
+import { putOffOffer } from "../story/dialogue";
 
 /** the hero's body in the vault: how close walking lets it come to a blocked cell, and the circle the placement check
  *  (dev/placement.ts) keeps every body in the vault clear by */
@@ -146,6 +148,7 @@ export function renderBunker(dt: number) {
     placeBuildCamera(dt);
     return;
   }
+  if (stepTalkShot()) putOffOffer(null); // the talk is over: an offer put off comes back next time
   const f = (room.launching ? new THREE.Vector3(0, 0, -9.5) : pp.clone()).setY(0.5).add(V(0, -1.2)),
     d = G.stage.cam.dist,
     pitch = G.stage.cam.pitch,

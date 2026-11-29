@@ -23,10 +23,14 @@ import { craftAct, craftHtml, payLevel, pinAct } from "./station-craft";
 import { launchAct } from "./vault-launch";
 import { crewHtml } from "../net/coop-ui";
 import { talkStance } from "./vault-walk";
-const cell = (i: string) => itemCellHtml(i, { corner: String(itemDef(i).value) });
+import { talkShot } from "./talk-shot";
+// the trophy says what it is on hover: it looks like a pack cell, and a cell that answers nothing reads as broken
+const cell = (i: string) =>
+  itemCellHtml(i, { corner: String(itemDef(i).value), title: `${itemDef(i).name}: a trophy you brought home` });
 export function open(s: Station) {
   const sv = G.save,
     npc = s.npc ?? (s.id === "barney" ? "barney" : null);
+  if (npc) talkShot(npc);
   if (npc) talkStance(npc); // face whoever you talk to, a step back if you stand in them (home/vault-walk.ts)
   if (s.id === "deploy") return showPanel(destinationsHtml(sv, crewHtml()), "dest");
   if (s.id === "blueprints") return openBuildMode();

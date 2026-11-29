@@ -1,0 +1,155 @@
+/* A conversation, one thing at a time (research/ux/AFFORDANCE_AUDIT.md 6.3, after Duckov: research/duckov-footage/
+   frames/INDEX.md section 6). story/dialogue.ts draws three parts and story/typewriter.ts sets data-talk on .talk6:
+     lines   the box alone, bottom centre, the speaker's name on a pill on its top edge
+     end     the job on offer as one centred card with its buttons pinned under it (data-offer="1"),
+             else the giver's counter (their shop, stash or other work: data-side="1"), else the last line stays
+   The HUD steps aside for the whole talk; the Close chip stays, because every screen says how to leave. Sizes are
+   1920x1080 reference px. The look is ours (the dark v6 capsule); the flow is Duckov's. */
+
+/* ---------------------------------------------------------------- which part shows */
+.talk6[data-talk="lines"] :is(.talk-offer, .talk-col),
+.talk6[data-talk="end"][data-offer="1"] :is(.talk-col, .talk-sub),
+.talk6[data-talk="end"][data-offer="0"] .talk-offer,
+.talk6[data-talk="end"][data-offer="0"][data-side="1"] .talk-sub {
+  display: none;
+}
+
+/* ---------------------------------------------------------------- the box */
+.talk6 .talk-sub {
+  bottom: 96px;
+  width: 900px;
+  margin-left: -450px;
+  padding: 30px 32px 16px;
+  background: rgba(6, 10, 14, 0.82);
+}
+/* the speaker's name: a pill centred on the box's top edge (Duckov's orange pill; ours is the accent) */
+.talk6 .talk-sub > .who {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translate(-50%, -50%);
+  padding: 7px 18px;
+  border-radius: 16px;
+  background: var(--v6-acc);
+  color: var(--v6-ink);
+  font: 800 19px/1 var(--v6-font);
+  white-space: nowrap;
+}
+/* a finished line says so: a small arrow at the box's bottom right, as Duckov's does */
+.talk6 .talk-sub .npc3-lines[data-state="done"]::after,
+.talk6[data-talk="lines"]:is([data-offer="1"], [data-side="1"]) .talk-sub .npc3-lines[data-state="end"]::after {
+  content: "▼";
+  position: absolute;
+  right: 22px;
+  bottom: 14px;
+  font-size: 16px;
+  color: var(--v6-acc-text);
+  animation: talk-more 0.9s ease-in-out infinite;
+}
+@keyframes talk-more {
+  50% {
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .talk6 .talk-sub .npc3-lines[data-state="done"]::after {
+    animation: none;
+  }
+}
+/* an active job's status under the last line, when this giver has no counter to show it on */
+.talk6 .talk-now {
+  margin-top: 12px;
+  text-align: left;
+}
+
+/* ---------------------------------------------------------------- the offer: one card, its buttons pinned */
+.talk6 .talk-offer {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 640px;
+  max-height: calc(var(--rh) * 0.72);
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+/* the card is a side panel in its looks (story/talk6.css styles the job rows by .talk-side), placed by the offer */
+.talk6 .talk-offer > .talk-card {
+  position: relative;
+  right: auto;
+  top: auto;
+  width: auto;
+  max-height: none;
+  flex: 0 1 auto;
+  min-height: 0;
+}
+.talk6 .talk-side > .who b {
+  font: 800 26px/1 var(--v6-font);
+}
+.talk6 .talk-offer .talk-act {
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.talk6 .talk-offer .talk-act .replies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-right: auto;
+}
+.talk6 .talk-offer .talk-act .v6-btn {
+  height: 48px;
+  padding: 0 24px;
+}
+.talk6 .talk-offer .talk-act .v6-btn:not(.pri) {
+  background: rgba(6, 12, 18, 0.82);
+}
+
+/* ---------------------------------------------------------------- the giver's counter: a plate in the middle */
+.talk6[data-talk="end"] .talk-col {
+  left: 50%;
+  right: auto;
+  top: 50%;
+  width: 600px;
+  max-height: calc(var(--rh) * 0.76);
+  transform: translate(-50%, -50%);
+}
+.talk6 .talk-side .replies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 4px 10px;
+}
+
+/* ---------------------------------------------------------------- the HUD steps aside while anyone talks */
+#ui:has(> .panel.npc) .home6 > :not(.hud-prompt),
+#ui:has(> .panel.npc) .q3-track,
+body:has(#ui > .panel.npc.raid) :is(.h3, #hud, .mm3, .menu-chip) {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s;
+}
+
+/* the "more below" fade (story/talk6.css) is a sticky last child pulled 6 px past the panel's padding; on a plate that
+   sizes to its content that made the plate 6 px too short for itself, so the fade rose over the last row (the Fence's
+   Sell button) with nothing below it. Here the fade stays inside the plate. */
+.talk6 .talk-side::after {
+  bottom: 0;
+  margin: -72px -6px 0;
+}
+
+/* a giver with nothing new to say: the line is a quote on their counter */
+.talk6 .talk-hello {
+  margin: 0 6px 10px;
+  font: 700 17px/1.35 var(--v6-font);
+  font-style: italic;
+  color: var(--v6-mute);
+}
+.talk6 .talk-hello::before {
+  content: "\201C";
+}
+.talk6 .talk-hello::after {
+  content: "\201D";
+}
