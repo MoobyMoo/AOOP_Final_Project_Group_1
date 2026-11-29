@@ -12,7 +12,12 @@ import { graphics, GRAPHICS_PRESETS, saveGraphics } from "../render/graphics";
 const LS = "bv_settings";
 /** player preferences outside the audio buses */
 export const prefs = (() => { try { const raw = JSON.parse(localStorage.getItem(LS) ?? "{}"); return { controls: raw?.controls === true, mapAssist: raw?.mapAssist === true }; } catch { return { controls: false, mapAssist: false }; } })();
-const savePrefs = () => localStorage.setItem(LS, JSON.stringify(prefs));
+const savePrefs = () => {
+  let saved = false;
+  try { localStorage.setItem(LS, JSON.stringify(prefs)); saved = true; } catch { /* preferences still apply in memory */ }
+  const status = el?.querySelector("[data-pref-status]");
+  if (status) status.textContent = saved ? "Applied · Saved on this browser" : "Applied for this session";
+};
 const BRK = `<i class="brk tl"></i><i class="brk tr"></i><i class="brk bl"></i><i class="brk br"></i>`;
 const BUSES: [keyof typeof VOLUME, string][] = [["master", "Master"], ["sfx", "Effects"], ["ui", "Interface"], ["music", "Music"]];
 
@@ -55,6 +60,7 @@ export function openSettings() {
     <h4>Screen</h4>
     <div class="rows"><div class="srow"><b>Show controls</b><small>Keep the key list on screen in a raid</small><button class="tgl" data-a="controls" aria-pressed="${prefs.controls}">${prefs.controls ? "On" : "Off"}</button></div></div>
     <div class="rows"><label class="srow"><b>Map guidance</b><small>Click a destination on the map for a direction hint</small><input type="checkbox" data-pref="mapAssist" aria-label="Map guidance" ${prefs.mapAssist ? "checked" : ""}></label></div>
+    <p class="dim" data-pref-status role="status"></p>
     <h4>Graphics</h4><div class="rows graphics-options">
       <label class="srow"><b>Quality</b><small>Low is recommended for slower devices</small><select aria-label="Graphics quality" data-graphics="quality">${["low", "medium", "high", "custom"].map(k => `<option value="${k}" ${graphics.quality === k ? "selected" : ""}>${k[0].toUpperCase() + k.slice(1)}</option>`).join("")}</select></label>
       <label class="srow"><b>Resolution</b><small>Lower values improve performance</small><select aria-label="Resolution scale" data-graphics="scale">${[0.5, 0.75, 1, 1.25].map(n => `<option value="${n}" ${graphics.scale === n ? "selected" : ""}>${n * 100}%</option>`).join("")}</select></label>
