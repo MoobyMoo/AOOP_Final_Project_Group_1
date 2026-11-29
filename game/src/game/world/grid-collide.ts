@@ -21,14 +21,14 @@ import {
   navState,
 } from "./grid-core";
 
-/** how far a point is from the nearest solid thing (colliders, crates, the outline), up to 3 u: socket placement
- *  checks */
-export function clearance(x: number, z: number, crates = true) {
-  let d = 3;
+/** Distance to the nearest active collider, crate or edge of the walkable ground, capped at the query distance. */
+export function clearance(x: number, z: number, crates = true, limit = 3) {
+  let d = limit;
+  const reach = Math.ceil(limit);
   const c0 = Math.floor(x - BOUNDS.minX),
     r0 = Math.floor(z - BOUNDS.minZ);
-  for (let dr = -3; dr <= 3; dr++)
-    for (let dc = -3; dc <= 3; dc++) {
+  for (let dr = -reach; dr <= reach; dr++)
+    for (let dc = -reach; dc <= reach; dc++) {
       const c = c0 + dc,
         r = r0 + dr;
       if (c < 0 || r < 0 || c >= GW || r >= GH) continue;

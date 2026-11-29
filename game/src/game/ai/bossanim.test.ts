@@ -3,7 +3,7 @@
 // hit, stuns and the roar fit their windows, and nothing jumps between frames.
 import { BOSS } from "./bossdata";
 import { createBossBrain, stepBoss, windupTime, type BossBrain, type BossEvent } from "./boss";
-import { BOSS_ANIM, bossClip, bossDownClip, newBossAnim, walkieShown, ledgerOut, STRIKE_LEAD } from "./bossanim";
+import { bossClip, bossDownClip, newBossAnim, walkieShown, ledgerOut, STRIKE_LEAD } from "./bossanim";
 import type { BossClip } from "./bossanim";
 import { CLIP_INFO, BOSS_BEATS } from "../actors/clipinfo";
 
@@ -35,45 +35,81 @@ function smooth(frames: BossClip[], check: Check, what: string) {
 }
 
 export function bossAnimChecks(check: Check) {
-  // every wind-up: its clip from the first frame, the strike's contact on the hit, in every phase
-  for (const attack of ["swipe", "toss"] as const) {
+  // every wind-up made of a wind-up clip and a strike: its clip from the first frame, the strike's contact on the
+  // hit, in every phase
+  const STRUCK = {
+    swipe: { wind: "swipe_windup", strike: "swipe", beat: BOSS_BEATS.swipeContact },
+    slam: { wind: "pound_windup", strike: "pound", beat: BOSS_BEATS.poundContact },
+    toss: { wind: "toss_windup", strike: "toss", beat: BOSS_BEATS.tossRelease },
+    drum: { wind: "toss_windup", strike: "toss", beat: BOSS_BEATS.tossRelease },
+  } as const;
+  for (const attack of ["swipe", "slam", "toss", "drum"] as const) {
     for (const phase of [1, 2, 3] as const) {
       const brain: Brain = { state: "windup", timer: 0, attack, phase, stunKind: null };
       const anim = newBossAnim();
       const total = windupTime(attack, phase);
       const frames = runState(brain, anim, total);
-      const windClip = attack === "swipe" ? "swipe_windup" : "toss_windup";
-      check(frames[0].clip === windClip && frames[0].u === 0, `${attack} p${phase}: the wind-up clip opens the tell`);
+      const { wind, strike, beat } = STRUCK[attack];
+      const lead = STRIKE_LEAD[attack === "drum" ? "toss" : attack];
+      check(frames[0].clip === wind && frames[0].u === 0, `${attack} p${phase}: the wind-up clip opens the tell`);
       check(
         frames.every((f) => f.clip !== null),
         `${attack} p${phase}: a clip on every frame of the wind-up`,
       );
-      const shown = frames.filter((f) => f.clip === windClip).length * DT;
-      check(shown >= total - STRIKE_LEAD[attack] - DT * 1.5, `${attack} p${phase}: the wind-up pose holds to the lead`);
-      check(CLIP_INFO[windClip].dur / (total - STRIKE_LEAD[attack]) <= 2, `${attack} p${phase}: under 2x speed`);
+      const shown = frames.filter((f) => f.clip === wind).length * DT;
+      check(shown >= total - lead - DT * 1.5, `${attack} p${phase}: the wind-up pose holds to the lead`);
+      check(CLIP_INFO[wind].dur / (total - lead) <= 2, `${attack} p${phase}: under 2x speed`);
       // the hit: the brain leaves the wind-up; the strike plays on through the recovery
       brain.state = "recover";
       const after = runState(brain, anim, BOSS[attack].recover);
-      const strike = attack === "swipe" ? "swipe" : "toss";
-      const beat = attack === "swipe" ? BOSS_BEATS.swipeContact : BOSS_BEATS.tossRelease;
       check(after[0].clip === strike && near(after[0].u, beat, 0.03), `${attack} p${phase}: contact on the hit frame`);
-      check(after.at(-1)!.clip === null, `${attack} p${phase}: back to the walk by the end of the recovery`);
+      // the pound's recovery IS its clip (fists stuck, then pulled free): the window shows on his body to its end
+      if (attack === "slam")
+        check(after.at(-1)!.clip === "pound" && after.at(-1)!.u > 0.9, "the pound: stuck to the end");
+      else check(after.at(-1)!.clip === null, `${attack} p${phase}: back to the walk by the end of the recovery`);
       smooth([...frames, ...after], check, `${attack} p${phase}`);
     }
   }
-  // the pound keeps the old rear and never reaches the slam clip's one-frame hand flip (u 0.53)
+  check(
+    near(CLIP_INFO.pound.dur - STRIKE_LEAD.slam, BOSS.slam.recover, 0.05),
+    "the pound clip after its contact is as long as the pound's recovery (the stuck fists are the window)",
+  );
+  // the Backhand Double: the forehand has no wind-up clip. It starts as the backhand ends and its contact is the hit
   {
-    const brain: Brain = { state: "windup", timer: 0, attack: "slam", phase: 1, stunKind: null };
+    const brain: Brain = { state: "windup", timer: 0, attack: "swipe2", phase: 1, stunKind: null };
     const anim = newBossAnim();
-    const frames = runState(brain, anim, windupTime("slam", 1));
+    const frames = runState(brain, anim, BOSS.swipe2.windup);
+    check(frames[0].clip === "swipe2" && frames[0].u < 0.05, "the forehand opens on its first frame");
+    check(near(STRIKE_LEAD.swipe2, BOSS.swipe2.windup, 0.02), "its contact is timed to its wind-up");
     brain.state = "recover";
-    frames.push(...runState(brain, anim, BOSS.slam.recover));
-    check(
-      frames.every((f) => f.clip !== "slam" || f.u >= 0.6),
-      "the pound's follow-through skips the hand flip",
-    );
-    check(frames.some((f) => f.clip === "windup") && frames.some((f) => f.clip === "slam"), "the pound plays");
+    const after = runState(brain, anim, BOSS.swipe2.recover);
+    check(after[0].clip === "swipe2" && near(after[0].u, BOSS_BEATS.swipe2Contact, 0.03), "contact on the hit frame");
+    check(after.at(-1)!.clip === null, "back to the walk by the end of its recovery");
+    smooth([...frames, ...after], check, "swipe2");
   }
+  // the leap: the crouch over the wind-up, one arc over the flight, the landing through the recovery
+  for (const phase of [1, 2, 3] as const) {
+    const brain: Brain = { state: "windup", timer: 0, attack: "leap", phase, stunKind: null };
+    const anim = newBossAnim();
+    const crouch = runState(brain, anim, windupTime("leap", phase));
+    check(
+      crouch.every((f) => f.clip === "leap_windup") && crouch[0].u === 0 && crouch.at(-1)!.u > 0.9,
+      `leap p${phase}: the crouch fills the wind-up`,
+    );
+    brain.state = "active";
+    const air = runState(brain, anim, BOSS.leap.flight);
+    check(
+      air.every((f) => f.clip === "leap_air") && air[0].u < 0.05 && air.at(-1)!.u > 0.95,
+      `leap p${phase}: one arc over the flight`,
+    );
+    brain.state = "recover";
+    const land = runState(brain, anim, BOSS.leap.recover);
+    check(land[0].clip === "leap_land" && land[0].u < 0.05, `leap p${phase}: the landing on the frame he comes down`);
+    check(land.at(-1)!.clip === "leap_land", `leap p${phase}: down on his fists for the whole window`);
+    smooth([...crouch, ...air, ...land], check, `leap p${phase}`);
+  }
+  check(near(CLIP_INFO.leap_air.dur, BOSS.leap.flight, 1e-6), "the air clip is as long as the flight");
+  check(near(CLIP_INFO.leap_land.dur, BOSS.leap.recover, 1e-6), "the landing clip is as long as its recovery");
   // the charge: down on all fours through aim and lock, the run, then the skid when it meets nothing
   {
     const brain: Brain = { state: "windup", timer: 0, attack: "charge", phase: 1, stunKind: null };
@@ -124,31 +160,11 @@ export function bossAnimChecks(check: Check) {
     const anim = newBossAnim();
     const frames = runState(brain, anim, total);
     check(frames[0].clip === "roar", `phase ${phase}: he roars`);
-    if (phase !== 3) check(frames.at(-1)!.clip === null, `phase ${phase}: and is back on his feet before he attacks`);
+    check(frames.at(-1)!.clip === null, `phase ${phase}: and is back on his feet before he attacks`);
+    // phase 3: the arms are flung wide (the roar clip's 0.68) when the plates burst off, and still wide just after
     if (phase === 3) {
-      // no idle after the drum burst: he paws in the crouch loop from the roar's release to the end of the window,
-      // then the charge picks the loop up where it is (no drop from standing again)
-      const after = frames.filter((f, i) => i * DT >= BOSS_ANIM.roar.rageRelease + CLIP_INFO.charge_crouch.dur);
-      check(
-        after.length > 0 && after.every((f) => f.clip === "charge_crouch" && f.u >= BOSS_BEATS.crouchLoop - 1e-6),
-        "phase 3: he paws in the crouch loop to the end of the roar",
-      );
-      const last = frames.at(-1)!;
-      brain.state = "chase";
-      const chase = runState(brain, anim, 0, DT);
-      brain.state = "windup";
-      brain.attack = "charge";
-      const aim = runState(brain, anim, windupTime("charge", 3));
-      const joined = [last, ...chase, ...aim];
-      check(
-        joined.every((f) => f.clip === "charge_crouch"),
-        "phase 3: from the roar to the charge, still crouched",
-      );
-      check(
-        aim.every((f) => f.u >= BOSS_BEATS.crouchLoop - 1e-6),
-        "phase 3: the charge's aim never stands him up",
-      );
-      smooth(joined, check, "roar p3 into the charge");
+      const at = Math.round(1.5 / DT);
+      check(frames[at].clip === "roar" && frames[at].u >= 0.68, "phase 3: arms wide as the plates come off");
     }
     const radio = frames.filter((f) => f.clip === "radio");
     check(phase === 2 ? radio.length * DT >= CLIP_INFO.radio.dur - DT * 2 : radio.length === 0, `phase ${phase} radio`);

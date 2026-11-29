@@ -151,6 +151,7 @@ export interface Rig {
   setLook?(look: MonkeyLook): void; // monkeys: rebuild the changed parts live (creator)
   fume?(k: number): void; // the Plantation boss enraged (phase 3): 0..1 blends a redder, angrier face
   dressBoss?(): void; // gorillas: the Plantation boss look (bigger, armor plates, head left bare: headshots count)
+  shedPlates?(): void; // the Plantation boss in phase 3: his plates burst off (no shot glances after)
   setGear?(gear: Gear): void; // monkeys: swap wearables on the head/face/back sockets
   // detach a wearable (world space) for the hit gag; gameplay animates it and re-attaches via setGear
   knockOff?(slot: WearSlot): THREE.Object3D | null;

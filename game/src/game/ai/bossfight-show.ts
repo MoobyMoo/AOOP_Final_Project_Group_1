@@ -2,7 +2,7 @@
 // the fume, the plates and his taunts, his barks, and the ?dev readout.
 import * as THREE from "three";
 import { G, flat, type Enemy } from "../core/state";
-import { bossGuarded, type BossBrain } from "./boss";
+import { bossOpen, type BossBrain } from "./boss";
 import { BOSS, BOSS_BARKS, BOSS_HINTS, BOSS_VOICE } from "./bossdata";
 import type { BossBark } from "./bossdata";
 import { burst } from "../../fx";
@@ -10,10 +10,12 @@ import { hud } from "../ui/hudport";
 import type { BossBar } from "../ui/hudboss";
 import * as arena from "./bossarena";
 import { type ChargeState, type TellState } from "./bosstells";
+import { type LeapState } from "./bossleap";
 import { type Crew } from "./bosshired";
 import { bossTop } from "./bosspose";
 import type { Player } from "../core/state";
 import { cosmeticRandom } from "../core/rngs";
+import { targetFor } from "../core/players";
 
 /** feedback timings: the plate glance's throttle and hint, the miss taunt, the KO beat (bark spacing: BOSS_VOICE).
  *  platedHintBar: the hint waits this long after the boss bar is up (it used to show ~4 s before the bar and the
@@ -27,7 +29,13 @@ export const FEEL = {
   missTauntAfter: 6,
   barShowRange: 26,
   barAfterKo: 4,
-  spillDelay: 1.0,
+  /** his chase has made under pinMove u of headway for pinAfter s: he is pinned, and a drum he is against bursts */
+  pinAfter: 1.5,
+  pinMove: 0.6,
+  /** gold sparks off his plates while he is open, one puff every this many s */
+  openSparkEvery: 0.18,
+  /** the roar's arms fly wide this long into the phase-3 beat (roar clip, t 0.68 of 2.2 s): the plates burst off */
+  shedDelay: 1.5,
   barkAbove: 0.5,
   ko: { beatDepth: 0.18, beatSeconds: 1.6, trauma: 0.7, aimShare: 0.8 },
 } as const;
@@ -37,6 +45,7 @@ export type Fight = {
   crew: Crew;
   tell: TellState;
   run: ChargeState;
+  leap: LeapState;
   plated: number;
   tinkT: number;
   platedHint: boolean;
@@ -51,27 +60,29 @@ export type Fight = {
   startedAt: number;
   koCardAt: number;
   lastLine: string;
-  spillAt: number;
+  shedAt: number;
   radioAt: number;
+  /** both Hired Guns are down (he says so once) */
+  solo: boolean;
   koAt: number;
   stars: THREE.Group | null;
   fume: number;
+  /** pinned: where he was when his walk last made headway, and for how long it has made none (s) */
+  pin: { x: number; z: number; t: number };
+  /** the open sparks' timer, and which third of the stagger meter was last shown on his body */
+  sparkT: number;
+  reel: number;
 };
 export const fights = new Map<Enemy, Fight>();
 /** scratch values the per-frame paths reuse (CODE_STANDARDS 7) */
 export const tmp = new THREE.Vector3();
 const bar: BossBar = {
   name: BOSS.name,
-  title: BOSS.title,
   hp: 0,
   max: 1,
   phase: 1,
-  stagger: 0,
-  stunned: false,
   down: false,
   marks: BOSS.phaseAt,
-  guarded: false,
-  guardWhy: "hired",
   enemy: null,
   hunting: false,
 };
@@ -85,6 +96,7 @@ function voice(text: string, phase: number) {
  *  row: the list's next line instead, or silence when it has no other ("MISSED A SPOT!" twice running, Fable's hunt
  *  review 2026-11-20) */
 export function bark(f: Fight, e: Enemy, key: BossBark) {
+  if (!targetFor(e.p).alive) return; // you're bonked: he has nothing more to say to you
   const override = BOSS_VOICE.override.includes(key);
   if (f.barkCd > 0 && !override) return;
   const list: readonly string[] = BOSS_BARKS[key];
@@ -105,8 +117,8 @@ function barkAnchor(e: Enemy) {
   barkAt.y += FEEL.barkAbove;
   return barkAt;
 }
-/** front body hits glance (a silver "tink", throttled; one hint after a dozen, once his bar is up); a run of misses
- *  earns a taunt, but not while he is guarded: then your shots belong on his Hired Guns (Fable's hunt review) */
+/** front body hits glance (three silver sparks, throttled; one hint after a dozen, once his bar is up); a run of
+ *  misses earns a taunt */
 export function platesAndTaunts(hero: Player, f: Fight, e: Enemy, dt: number) {
   f.tinkT -= dt;
   if (f.brain.plated > f.plated) {
@@ -124,7 +136,7 @@ export function platesAndTaunts(hero: Player, f: Fight, e: Enemy, dt: number) {
     f.platedHint = true;
     hud.toast(BOSS_HINTS.plates);
   }
-  if (e.hp < f.lastHp || bossGuarded(f.brain)) {
+  if (e.hp < f.lastHp) {
     f.lastHp = e.hp;
     f.shotsAtLastHit = hero.log.shots;
   }
@@ -133,7 +145,9 @@ export function platesAndTaunts(hero: Player, f: Fight, e: Enemy, dt: number) {
   f.taunts++;
   bark(f, e, "miss");
 }
-/** stars over his head while stunned; in phase 3 he fumes (a redder face, puffs of steam) */
+/** his state on his body, not on the bar (Moo, 2026-11-28: a clean bar): stars over his head while stunned, gold
+ *  sparks off his loose plates while he is open, a rattle of steel bits as the stagger meter passes each third, and in
+ *  phase 3 he fumes (a redder face, puffs of steam) */
 export function starsAndFume(f: Fight, e: Enemy, dt: number) {
   if (f.brain.state === "stunned") {
     f.stars ??= makeStars(e);
@@ -141,11 +155,31 @@ export function starsAndFume(f: Fight, e: Enemy, dt: number) {
     f.stars.position.y = e.rig.bounds.height + 0.25;
     f.stars.rotation.y += dt * 5;
   } else if (f.stars) f.stars.visible = false;
+  openSparks(f, e, dt);
+  reeling(f, e);
   const goal = f.brain.phase === 3 && f.brain.state !== "down" ? 1 : 0;
   f.fume += (goal - f.fume) * Math.min(1, dt * 2);
   e.rig.fume?.(f.fume);
   if (f.fume <= 0.5 || cosmeticRandom() >= dt * 3) return;
   burst(tmp.set(e.p.x, e.p.y + e.rig.bounds.height + 0.1, e.p.z), 2, "#f4f0ea", 0.5, 0.9);
+}
+function openSparks(f: Fight, e: Enemy, dt: number) {
+  f.sparkT -= dt;
+  if (!bossOpen(f.brain) || f.sparkT > 0) return;
+  f.sparkT = FEEL.openSparkEvery;
+  const a = cosmeticRandom() * Math.PI * 2;
+  const y = e.p.y + e.rig.bounds.height * (0.45 + cosmeticRandom() * 0.3);
+  burst(tmp.set(e.p.x + Math.cos(a) * 0.9, y, e.p.z + Math.sin(a) * 0.9), 3, "#ffd84a", 0.8, 0.9);
+}
+/** the stagger meter on his body: each third it fills knocks steel bits off his plates and he flinches white; the
+ *  stagger itself is the STAGGERED! pop and the clip (ai/bossfight.ts stunned) */
+function reeling(f: Fight, e: Enemy) {
+  const third = Math.min(2, Math.floor((f.brain.poise / BOSS.poise) * 3));
+  if (third > f.reel) {
+    e.flash = Math.max(e.flash, 0.12);
+    burst(tmp.set(e.p.x, e.p.y + e.rig.bounds.height * 0.6, e.p.z), 6 + third * 6, "#c9d2dc", 1.2, 1.3);
+  }
+  f.reel = third;
 }
 /** his stun stars: one shared geometry and material for the whole session */
 export const STUN_STAR = {
@@ -166,8 +200,8 @@ function makeStars(e: Enemy) {
 /** the boss bar: shown once the fight is on (and a few seconds after the KO); one object reused every frame */
 export function feedBar(hero: Player, f: Fight, e: Enemy) {
   const b = f.brain;
-  const fighting =
-    f.started && b.state !== "patrol" && (b.state !== "return" || flat(e.p, hero.pp) < FEEL.barShowRange);
+  const away = b.state === "patrol" || b.state === "search" || b.state === "return";
+  const fighting = f.started && !away && flat(e.p, hero.pp) < FEEL.barShowRange;
   const justDown = f.koAt > 0 && G.raidT - f.koAt < FEEL.barAfterKo;
   if (!fighting && !justDown) {
     hud.boss(null);
@@ -176,11 +210,7 @@ export function feedBar(hero: Player, f: Fight, e: Enemy) {
   bar.hp = Math.max(0, e.hp);
   bar.max = e.max;
   bar.phase = b.phase;
-  bar.stagger = b.state === "stunned" ? 1 : b.poise / BOSS.poise;
-  bar.stunned = b.state === "stunned";
   bar.down = b.state === "down";
-  bar.guarded = bossGuarded(b);
-  bar.guardWhy = b.rage > 0 ? "rage" : "hired";
   bar.enemy = e;
   bar.hunting = b.hunting && !bar.down;
   hud.boss(bar);
@@ -204,13 +234,13 @@ export function bossDebug() {
       target: b.target,
       queue: [...b.queue],
       poise: b.poise,
-      guarded: bossGuarded(b),
-      rage: b.rage > 0,
+      open: bossOpen(b),
       stats: structuredClone(b.stats),
       fightT: b.stats.fightT,
-      flying: f.yard.flying.map((c) => ({ x: c.to.x, z: c.to.z, t: BOSS.toss.flight - c.t })),
+      flying: f.yard.flying.map((c) => ({ x: c.to.x, z: c.to.z, t: arena.flightLeft(c), kind: c.kind })),
       props: f.yard.breakables.map((p) => ({ kind: p.kind, x: p.x, z: p.z, r: p.r })),
       hired: f.crew.hired.map((h) => ({ id: h.id, x: h.p.x, z: h.p.z, hp: h.hp, down: h.down })),
+      hiredLeaving: f.crew.leaving,
       hireAt: f.crew.hireAt,
       koAt: f.koAt,
     };

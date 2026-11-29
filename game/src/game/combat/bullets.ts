@@ -15,7 +15,7 @@ import type { KingpinFx } from "./gunfx-state";
 import { headCenter } from "./headshot";
 import { damageNumber, glanceNumber, hitMarker, clearFeedback } from "./feedback";
 import { surfaceAt, groundAt } from "./surface";
-import { bossDamage } from "./boss_hooks";
+import { bossDamage, bossOpenHit } from "./boss_hooks";
 import { factionHostile, protectFactionHit } from "../ai/factions";
 import type { Player } from "../core/state";
 import { targetablePlayers } from "../core/players";
@@ -314,6 +314,7 @@ export function damage(
     return;
   }
   const raw = n;
+  const open = bossOpenHit(e); // read before the hit: a stagger it causes belongs to the next one
   if (e.armed?.faction === "hired" && e.gear) n = protectFactionHit(e.gear, n, head);
   n = Math.max(
     1,
@@ -328,7 +329,7 @@ export function damage(
   if (player && kill) e.ko = { by: hero, weapon: by === "briefcase" ? "briefcase" : gun, head };
   if (player) {
     const where = at ?? hitAt.copy(e.p).setY(e.p.y + e.rig.bounds.height * 0.6);
-    damageNumber(n, where, crit);
+    damageNumber(n, where, crit || open);
     // the hit marker is the shooter's: a co-op guest's comes from the host (core/net)
     if (hero.local) hitMarker(kill ? (crit ? "critKill" : "kill") : crit ? "crit" : "hit", undefined, armoured);
     bulletHooks.hitEnemy?.(hero, e, n, crit, kill, armoured, where);

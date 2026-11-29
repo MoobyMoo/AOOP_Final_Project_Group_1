@@ -15,10 +15,13 @@ run monkey clip_check.py --clean dash --ground dash --spikes swim,swimIdle,swimD
 echo "== gorilla clips"
 # the boss's fight clips (gorilla_anim.py): which pose each starts and ends on is the contract the game cuts on
 run gorilla clip_check.py \
-  --oneshot swipe_windup,swipe,skid,toss_windup,toss,roar,stun_thunk,defeat_boss --clean radio,stagger --subloop charge_crouch:14 \
-  --chain "windup=swipe_windup,swipe_windup>swipe,windup=charge_crouch,windup=toss_windup,toss_windup>toss,windup=roar,windup=radio,radio>windup,stun_thunk>stunned,windup=stagger,stagger>windup,windup=defeat_boss"
+  --oneshot swipe_windup,swipe,skid,toss_windup,toss,roar,stun_thunk,defeat_boss,swipe2,pound_windup,pound,leap_windup,leap_air,leap_land \
+  --clean radio,stagger --subloop charge_crouch:14 \
+  --chain "windup=swipe_windup,swipe_windup>swipe,windup=charge_crouch,windup=toss_windup,toss_windup>toss,windup=roar,windup=radio,radio>windup,stun_thunk>stunned,windup=stagger,stagger>windup,windup=defeat_boss,swipe>swipe2,windup=pound_windup,pound_windup>pound,pound>windup,windup=leap_windup,leap_windup>leap_air,leap_air>leap_land,leap_land>windup"
 echo "== boss helmet clearance"
-run gorilla clear_check.py --skip sleep
+# pound, leap_air and leap_land bow his head between his arms by design (fists in the ground); the helmet is not worn
+# in the fight (rig-gorilla.ts dressBoss leaves it off), so they are printed, not gated, like the Sleeper's sleep
+run gorilla clear_check.py --skip sleep,pound,leap_air,leap_land
 if [ -n "${BASE:-}" ]; then
   for m in monkey gorilla; do
     echo "== $m.glb against $BASE"

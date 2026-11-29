@@ -127,10 +127,13 @@ async function selfTest() {
       extract: { t: 0 },
       enemies: [enemy],
       log: { shots: 0, crates: 0 },
+      factionLog: { damage: {} },
+      hp: 100,
       raidT: 0,
     };
     let sample;
-    const window = { __g: { G: game, home: { panelOpen: () => false } } };
+    const brain = { phase: 2, attack: "swipe2" };
+    const window = { __g: { G: game, home: { panelOpen: () => false }, bossBrain: () => [enemy, { brain }] } };
     runInNewContext(`(${installCampaignMonitor.toString()})()`, {
       window,
       setInterval: (callback) => {
@@ -138,6 +141,26 @@ async function selfTest() {
       },
     });
     sample();
+    game.hp = 80;
+    game.factionLog.damage["foreman swipe"] = 20;
+    brain.phase = 3;
+    brain.attack = "swipe";
+    game.hp = 65;
+    game.factionLog.damage["foreman swipe"] = 35;
+    assert.deepEqual(
+      JSON.parse(JSON.stringify(window.__botMonitor.hits)).map(({ damage, phase, move, hp }) => [
+        damage,
+        phase,
+        move,
+        hp,
+      ]),
+      [
+        [20, 2, "swipe2", 80],
+        [15, 3, "swipe", 65],
+      ],
+      "record actual damage and phase at the hit",
+    );
+    assert.deepEqual(structuredClone(game.factionLog.damage), { "foreman swipe": 35 });
     game.raidT = 12;
     enemy.hp = 120;
     game.log.shots++;
@@ -229,6 +252,18 @@ async function selfTest() {
     kind: "brute",
     boss: true,
     ...fields,
+  });
+  /** one of his Hired Guns, 12 u to the bot's side */
+  const contractedGun = (state) => ({
+    id: 10,
+    x: 0,
+    z: 12,
+    hp: 75,
+    kind: "bandit",
+    state,
+    armed: true,
+    elite: true,
+    hiredGun: true,
   });
   /** the bot moves at some point in `ticks` steps of 0.3 s */
   const movesWithin = (bot, view, ticks) => {
@@ -742,7 +777,7 @@ async function selfTest() {
           view.player.healing = profile === "prepared" ? 80 : 0;
           view.walkable = () => true;
           view.path = (fx, fz, tx, tz) => [{ x: tx, z: tz }];
-          view.enemies = [{ id: 99, x: 8, z: 0, hp: BOSS.hp, kind: "brute", state: "recover", boss: true }];
+          view.enemies = [{ id: 99, x: 8, z: 0, hp: BOSS.hp, kind: "brute", state: "recover", boss: true, open: true }];
           const input = bot.tick(view, 0.3);
           assert.equal(!!input.fire, profile !== "unprepared");
           assert.equal(input.move[0] > 0, profile === "unprepared");
@@ -868,59 +903,205 @@ async function selfTest() {
       },
     ],
     [
-      "phase two targets the contracted gun even while it is patrolling",
+      "phase two targets the contracted gun even while it is patrolling, and him once it walks off",
       () => {
         const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
         const view = preparedView();
-        view.enemies = [
-          foreman(view, 7, { hp: PHASE2_HP, state: "chase", guarded: true, supervising: true }),
-          { id: 10, x: 0, z: 12, hp: 75, kind: "bandit", state: "patrol", armed: true, elite: true, hiredGun: true },
-        ];
+        view.enemies = [foreman(view, 7, { hp: PHASE2_HP, state: "chase" }), contractedGun("patrol")];
         const input = bot.tick(view, 0.3);
         assert.ok(input.fire);
         assert.deepEqual(input.aim, [0, 12]);
         assert.notEqual(input.sprint, true);
         view.enemies[1].offDuty = true;
         view.enemies[1].state = "return";
-        assert.notEqual(bot.tick(view, 0.3).fire, true);
+        assert.deepEqual(bot.tick(view, 0.3).aim, [view.enemies[0].x, view.enemies[0].z]);
       },
     ],
     [
-      "phase two breaks off toward cover with stamina left for a roll",
-      () => {
-        for (const stamina of [100, 10]) {
-          const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
-          const view = preparedView();
-          view.player.stamina = stamina;
-          view.enemies = [foreman(view, 4, { hp: PHASE2_HP, state: "chase", guarded: true, supervising: true })];
-          view.los = (x) => x >= -2;
-          const input = bot.tick(view, 0.3);
-          assert.ok(input.move[0] < 0);
-          assert.equal(!!input.sprint, stamina === 100);
-          assert.notEqual(input.fire, true);
-        }
-      },
-    ],
-    [
-      "a committed prepared bot resumes the phase-two approach after breaking contact",
+      "an open foreman comes before his Hired Gun (the window is where the damage is)",
       () => {
         const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
         const view = preparedView();
-        view.crates = [];
+        view.enemies = [foreman(view, 7, { hp: PHASE2_HP, state: "recover", open: true }), contractedGun("aim")];
+        const input = bot.tick(view, 0.3);
+        assert.ok(input.fire);
+        assert.deepEqual(input.aim, [view.enemies[0].x, view.enemies[0].z]);
+      },
+    ],
+    [
+      "the prepared bot backs off without firing into closed plates, then shoots when they open",
+      () => {
+        const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
+        const view = preparedView();
+        view.enemies = [foreman(view, 4, { hp: BOSS.hp, state: "chase" })];
+        const close = bot.tick(view, 0.3);
+        assert.ok(close.move[0] < -0.5, "backs away from him");
+        assert.notEqual(close.fire, true, "save the rounds for the opening");
+        view.enemies = [foreman(view, 4, { hp: BOSS.hp, state: "recover", open: true, wakeIn: 1.2 })];
+        assert.ok(bot.tick(view, 0.3).fire, "use the opening");
+        view.enemies = [foreman(view, 8, { hp: BOSS.hp, state: "chase" })];
+        assert.ok(Math.hypot(...createBot({ greed: 0.8, reactionLag: 0, seed: 1 }).tick(view, 0.3).move) < 0.1);
+      },
+    ],
+    [
+      "an open foreman is hit until just before he is up, then left at a sprint",
+      () => {
+        const view = preparedView();
         view.player.stamina = 100;
-        const boss = foreman(view, 7, { hp: PHASE2_HP + 20, state: "recover" });
+        view.enemies = [foreman(view, 3, { hp: BOSS.hp, state: "recover", open: true, wakeIn: 1.2 })];
+        const during = createBot({ greed: 0.8, reactionLag: 0, seed: 1 }).tick(view, 0.3);
+        assert.ok(!(during.move[0] < -0.5), "stays on him while the window is open");
+        view.enemies = [foreman(view, 3, { hp: BOSS.hp, state: "recover", open: true, wakeIn: 0.3 })];
+        const leaving = createBot({ greed: 0.8, reactionLag: 0, seed: 1 }).tick(view, 0.3);
+        assert.ok(leaving.move[0] < -0.5 && leaving.sprint);
+        assert.notEqual(leaving.fire, true);
+      },
+    ],
+    [
+      "a swing is answered at a sprint with the gun down, and the dash is kept when a sprint is enough",
+      () => {
+        const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
+        const view = preparedView();
+        view.player.stamina = 100;
+        const boss = foreman(view, 2.8, { hp: BOSS.hp, state: "windup", windup: true });
         view.enemies = [boss];
-        assert.ok(bot.tick(view, 0.3).fire);
-        Object.assign(boss, { hp: PHASE2_HP, guarded: true, supervising: true });
-        const opening = bot.tick(view, 0.3);
-        assert.ok(opening.sprint && opening.move[0] < 0);
-        for (let step = 0; step < 15; step++) bot.tick(view, 0.3);
-        boss.x = 24;
-        view.player.healing = 40;
-        const reacquire = bot.tick(view, 0.3);
-        assert.ok(reacquire.move[0] > 0);
-        assert.notEqual(reacquire.sprint, true);
-        assert.notEqual(reacquire.fire, true);
+        const at = { x: boss.x, z: boss.z };
+        const yaw = Math.atan2(view.player.x - boss.x, view.player.z - boss.z);
+        view.bossThreats = [{ attack: "swipe", at, yaw, target: at, left: 0.6 }];
+        const input = bot.tick(view, 0.3);
+        assert.ok(Math.hypot(...input.move) > 0.5 && input.sprint);
+        assert.notEqual(input.fire, true);
+        assert.notEqual(input.roll, true);
+      },
+    ],
+    [
+      "the leap is read from his crouch: the bot is moving at a sprint before he leaves the ground, dash unspent",
+      () => {
+        const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
+        const view = preparedView();
+        view.player.stamina = 100;
+        const boss = foreman(view, 9, { hp: 800, state: "windup", windup: true });
+        view.enemies = [boss];
+        const under = { x: view.player.x, z: view.player.z };
+        const crouch = {
+          attack: "leap",
+          at: { x: boss.x, z: boss.z },
+          yaw: 0,
+          target: under,
+          left: 1.4,
+          key: "leap#0",
+        };
+        view.bossThreats = [crouch];
+        const input = bot.tick(view, 0.3);
+        assert.ok(Math.hypot(...input.move) > 0.5 && input.sprint, "on the move");
+        assert.notEqual(input.roll, true);
+        assert.notEqual(input.fire, true);
+      },
+    ],
+    [
+      "the pound's wave: no walking out of it, a dash straight through when its front is on the bot",
+      () => {
+        const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
+        const view = preparedView();
+        view.player.stamina = 100;
+        const boss = foreman(view, 8, { hp: PHASE2_HP, state: "recover" });
+        view.enemies = [boss];
+        const wave = (left) => ({ attack: "wave", at: { x: boss.x, z: boss.z }, yaw: 0, target: boss, left, r: 4.2 });
+        view.bossThreats = [wave(0.6)];
+        assert.notEqual(bot.tick(view, 0.3).roll, true);
+        view.bossThreats = [wave(0.1)];
+        const input = bot.tick(view, 0.3);
+        assert.ok(input.roll);
+        assert.ok(input.move[0] > 0.9);
+      },
+    ],
+    [
+      "the prepared bot keeps shooting in phase three after the plates are gone",
+      () => {
+        const view = preparedView();
+        view.enemies = [foreman(view, 8, { hp: 200, state: "chase", phase: 3 })];
+        assert.ok(createBot({ greed: 0.8, reactionLag: 0, seed: 1 }).tick(view, 0.3).fire);
+      },
+    ],
+    [
+      "a nearly empty magazine is topped up in the Foreman's radio break",
+      () => {
+        const view = preparedView();
+        view.player.mag = 2;
+        view.enemies = [foreman(view, 8, { hp: PHASE2_HP, state: "roar", wakeIn: 3 })];
+        const input = createBot({ greed: 0.8, reactionLag: 0, seed: 1 }).tick(view, 0.3);
+        assert.ok(input.reload, "start while there is time to finish");
+        assert.notEqual(input.fire, true);
+      },
+    ],
+    [
+      "a dry campaign gun waits for a tell to pass before reloading on the move",
+      () => {
+        const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 16 });
+        const view = preparedView();
+        view.player.mag = 0;
+        view.player.ammo = 153;
+        view.player.stamina = 100;
+        const boss = foreman(view, 4, { hp: PHASE2_HP, state: "windup" });
+        view.enemies = [boss];
+        view.bossThreats = [{ attack: "wave", at: boss, yaw: 0, target: boss, left: 0.35 }];
+        assert.notEqual(bot.tick(view, 1 / 60).reload, true, "the wave would cancel it");
+        view.bossThreats = [];
+        boss.state = "recover";
+        boss.open = true;
+        boss.wakeIn = 1.8;
+        const input = bot.tick(view, 1 / 60);
+        assert.ok(input.reload, "use the recovery to reload");
+        assert.ok(input.move[0] < -0.5, "make room while reloading");
+      },
+    ],
+    ...[
+      ["sprint out of a crate tell while reloading", "toss", 0.7],
+      ["sprint out of a leap while the plates are closed", "leap", 0.9],
+    ].map(([name, attack, left]) => [
+      name,
+      () => {
+        const view = preparedView();
+        view.player.stamina = 100;
+        view.player.reloading = attack === "toss";
+        if (view.player.reloading) view.player.mag = 0;
+        const boss = foreman(view, 8, { hp: PHASE2_HP, state: attack === "toss" ? "windup" : "active" });
+        view.enemies = [boss];
+        view.bossThreats = [{ attack, at: boss, yaw: 0, target: view.player, left }];
+        const input = createBot({ greed: 0.8, reactionLag: 0, seed: 16 }).tick(view, 1 / 60);
+        assert.ok(input.sprint);
+        assert.notEqual(input.roll, true);
+      },
+    ]),
+    [
+      "keep enough stamina for a dash while spacing a closed Foreman",
+      () => {
+        const view = preparedView();
+        view.player.stamina = 23;
+        view.enemies = [foreman(view, 4, { hp: BOSS.hp, state: "chase" })];
+        const input = createBot({ greed: 0.8, reactionLag: 0, seed: 16 }).tick(view, 1 / 60);
+        assert.ok(input.move[0] < -0.5);
+        assert.notEqual(input.sprint, true);
+      },
+    ],
+    [
+      "a ready smoothie yields to an imminent wave, then starts in the radio break",
+      () => {
+        const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 16 });
+        const view = preparedView();
+        view.player.hp = 32;
+        view.player.smoothies = 1;
+        view.player.stamina = 100;
+        const boss = foreman(view, 8, { hp: PHASE2_HP, state: "recover" });
+        view.enemies = [boss];
+        view.bossThreats = [{ attack: "wave", at: boss, yaw: 0, target: boss, left: 0.1 }];
+        const dodge = bot.tick(view, 1 / 60);
+        assert.ok(dodge.roll, "move through the wave before reaching for a heal");
+        assert.notEqual(dodge.heal, true);
+        view.bossThreats = [];
+        boss.state = "roar";
+        boss.wakeIn = 3;
+        assert.ok(bot.tick(view, 0.6).heal, "take the heal during the break");
       },
     ],
     [
@@ -929,23 +1110,13 @@ async function selfTest() {
         const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
         const view = preparedView();
         view.crates = [];
-        view.enemies = [foreman(view, 12, { hp: PHASE2_HP, state: "chase", guarded: true })];
+        view.enemies = [foreman(view, 12, { hp: PHASE2_HP, state: "chase" })];
         view.los = () => false;
         view.walkable = (x) => x < 1;
         view.path = () => [];
         for (let step = 0; step < 5; step++) bot.tick(view, 0.3);
         const approaches = bot.events.filter((event) => event.type === "route-goal" && event.goal === "boss:9");
         assert.equal(approaches.length, 1);
-      },
-    ],
-    [
-      "a blocked orbit finds a clear heading instead of pushing into the other wall",
-      () => {
-        const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
-        const view = preparedView();
-        view.enemies = [foreman(view, 4, { hp: PHASE2_HP, state: "chase", guarded: true })];
-        view.walkable = (x, z) => Math.abs(z) >= Math.abs(x);
-        assert.ok(Math.abs(bot.tick(view, 0.3).move[1]) > 0.5);
       },
     ],
     [
@@ -1017,30 +1188,65 @@ async function selfTest() {
       },
     ],
     [
-      "a guarded foreman far off or walking home never freezes the bot (G1.5 boss pass softlock)",
+      "a foreman far off or walking home never freezes the bot (G1.5 boss pass softlock)",
       () => {
         const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
         const view = preparedView();
-        view.enemies = [foreman(view, 20, { hp: 300, state: "chase", guarded: true })];
+        view.enemies = [foreman(view, 20, { hp: 300, state: "chase" })];
         view.crates = [];
         view.raidT = 300;
         assert.ok(movesWithin(bot, view, 20));
       },
     ],
     [
-      "the bot keeps moving while a raging foreman is guarded close by (G1.5 boss pass softlock)",
+      "the bot keeps moving when the Foreman closes in between attacks",
       () => {
         const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
         const view = preparedView();
-        view.enemies = [foreman(view, 4.3, { hp: 220, state: "chase", guarded: true })];
+        view.enemies = [foreman(view, 4.3, { hp: 220, state: "chase", open: false })];
         let still = 0;
         for (let i = 0; i < 40; i++) {
           view.t = i * 0.3;
           const input = bot.tick(view, 0.3);
           if (Math.hypot(...input.move) < 0.1) still++;
-          assert.notEqual(input.fire, true);
         }
         assert.ok(still < 5);
+      },
+    ],
+    [
+      "sidestep the Foreman when the direct retreat is blocked",
+      () => {
+        for (const opening of [1.5, 0.25]) {
+          const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 14 });
+          const view = preparedView();
+          view.enemies = [foreman(view, 1.6, { hp: 480, state: "roar", open: false })];
+          // The longer corridor runs through the Foreman. A short sidestep reaches the opening.
+          view.walkable = (x, z) => (x >= 0 && Math.abs(z) < 1e-6) || (Math.abs(x) < 1e-6 && z >= -opening && z <= 0);
+          const input = bot.tick(view, 1 / 60);
+          assert.ok(input.move[1] < -0.99, `use the ${opening} u side opening instead of walking through the Foreman`);
+        }
+      },
+    ],
+    [
+      "stay on the exit route with a dry gun when the Foreman is outside the melee opening",
+      () => {
+        const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 15 });
+        const view = preparedView();
+        view.raidT = 300;
+        view.crates = [];
+        view.exits = [{ id: "hatch", x: 0, z: 10, open: true }];
+        assert.ok(bot.tick(view, 1 / 60).move[1] > 0.99, "start extracting");
+
+        view.player.ammo = 0;
+        view.player.mag = 0;
+        view.enemies = [foreman(view, 4.2, { hp: 270, state: "chase" })];
+        assert.ok(bot.tick(view, 1 / 60).move[0] < -0.99, "normally back off from the Foreman");
+        bot.tick(view, 4.1);
+        assert.ok(bot.events.some((event) => event.type === "stuck" && event.goal === "exit:hatch"));
+        const input = bot.tick(view, 1 / 60);
+        assert.ok(input.move[1] > 0.99, "follow the repathed exit instead of repeating the retreat");
+        view.player.z += 0.1;
+        assert.ok(bot.tick(view, 1 / 60).move[1] > 0.99, "keep following that exit on the next tick");
       },
     ],
     [
@@ -1067,7 +1273,7 @@ async function selfTest() {
         view.player.stamina = 100;
         const px = view.player.x,
           pz = view.player.z;
-        view.enemies = [foreman(view, 12, { hp: 900, state: "windup", windup: true })];
+        view.enemies = [foreman(view, 12, { hp: BOSS.hp, state: "windup", windup: true })];
         const charge = (dz) => ({
           attack: "charge",
           at: { x: px + 12, z: pz + dz },
@@ -1111,36 +1317,19 @@ async function selfTest() {
       },
     ],
     [
-      "a prepared bot dodging a guarded foreman spends no rounds on him (G1.5 boss pass ammo leak)",
+      "mid-dodge the bot shoots his Hired Gun, not his plates",
       () => {
         const bot = createBot({ greed: 0.8, reactionLag: 0, seed: 1 });
         const view = preparedView();
         view.player.stamina = 100;
         const px = view.player.x,
           pz = view.player.z;
-        view.enemies = [foreman(view, 6, { hp: 300, state: "windup", windup: true, guarded: true })];
+        const gun = { id: 10, x: px - 8, z: pz, hp: 70, kind: "bandit", state: "aim", armed: true, gunRange: 20 };
+        view.enemies = [foreman(view, 6, { hp: 300, state: "windup", windup: true }), { ...gun, hiredGun: true }];
         const toss = { attack: "toss", at: { x: px + 6, z: pz }, yaw: 0, target: { x: px, z: pz }, left: 0.6 };
         view.bossThreats = [toss];
-        let fired = false;
-        for (let i = 0; i < 6; i++) {
-          view.t = i * 0.3;
-          const input = bot.tick(view, 0.3);
-          assert.ok(Math.hypot(...input.move) > 0.1);
-          if (input.fire) fired = true;
-        }
-        assert.equal(fired, false);
-        view.enemies.push({
-          id: 10,
-          x: px - 8,
-          z: pz,
-          hp: 70,
-          kind: "bandit",
-          state: "aim",
-          armed: true,
-          gunRange: 20,
-        });
-        view.t = 3;
         const input = bot.tick(view, 0.3);
+        assert.ok(Math.hypot(...input.move) > 0.1);
         assert.ok(input.fire);
         assert.deepEqual(input.aim, [px - 8, pz]);
       },

@@ -47,7 +47,6 @@ try {
         const [e, f] = window.__g.bossBrain();
         e.hp = 30;
         f.brain.phase = 3;
-        f.brain.rage = 0;
       },
       { job, done },
     );

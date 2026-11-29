@@ -21,9 +21,11 @@ export type BotObservation = Omit<BotView, "exits" | "enemies" | "crates"> & {
     gunRange?: number;
     /** the foreman's head height (core/botdrive.ts): the bot aims there */
     headY?: number;
-    /** the foreman takes 0.3x damage right now (supervising or raging) */
-    guarded?: boolean;
-    supervising?: boolean;
+    /** the foreman is open right now (stunned, or recovering from a big move): hits count extra */
+    open?: boolean;
+    /** seconds until an open foreman is up again (his stun or his recovery running out) */
+    wakeIn?: number;
+    phase?: 1 | 2 | 3;
     hiredGun?: boolean;
     offDuty?: boolean;
   })[];
@@ -48,6 +50,7 @@ export type BotObservation = Omit<BotView, "exits" | "enemies" | "crates"> & {
     maxHp?: number;
     stamina?: number;
     usingItem?: boolean;
+    healItem?: { heal: number; time: number };
     shotNoise?: number;
     /** the gun in hand (combat/gunstats.ts GUN) and the other slot (combat/arsenal.ts): the bot fires at the gun's
      *  own interval and range, and draws the other gun when the one in hand is dry */
@@ -56,6 +59,7 @@ export type BotObservation = Omit<BotView, "exits" | "enemies" | "crates"> & {
       interval: number;
       range: number;
       drawing: boolean;
+      reloadSeconds?: number;
       other: { slot: 0 | 1; rounds: number } | null;
     };
   };

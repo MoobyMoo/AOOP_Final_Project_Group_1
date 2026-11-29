@@ -91,7 +91,10 @@ def ease_start(fn, d=0.06):
 
 
 # frames per clip (30 fps). 0.35 s and 0.75 s do not fall on a frame: they round up (11 and 23 frames)
-FRAMES = dict(swipe_windup=18, swipe=11, charge_crouch=23, skid=15, toss_windup=23, toss=9, roar=66, radio=36, stun_thunk=12, stagger=60, defeat_boss=36)
+FRAMES = dict(swipe_windup=18, swipe=11, charge_crouch=23, skid=15, toss_windup=23, toss=9, roar=66, radio=36, stun_thunk=12, stagger=60, defeat_boss=36,
+              swipe2=23, pound_windup=30, pound=51, leap_windup=23, leap_air=27, leap_land=39)
+SWIPE2_HIT = 0.587                                     # swipe2: the forehand crosses his centre line (0.45 s in: its whole wind-up)
+POUND_HIT = 0.118                                      # pound: the fists meet the ground (0.2 s in)
 LOOP_FRAMES = 9                                        # charge_crouch: the pawing loop, 0.3 s
 CROUCH_LOOP0 = FRAMES["charge_crouch"] - LOOP_FRAMES   # its first frame (14)
 ON_CHEST = ("chest", 1.0)
@@ -370,6 +373,96 @@ def boss_clips(B):
             sp["foot_%s_carry" % s] = ("hips", k)
         return sp
 
+    # ============================================================ the v2 moves (research/look/boss/FOREMAN_V2.md)
+    # ------------------------------------------------------------ swipe2: the same arm comes back as a forehand, his right to his left, with a step in
+    # starts on swipe's last frame (wound to his right, the right arm thrown out). It loads further out, then the whole
+    # body unwinds the other way behind a low hook that crosses his centre at SWIPE2_HIT and ends wound to his left
+    t1 = through(0.96)
+    load = {**through(1.3), "hips": hp(-0.28, -0.04, -0.22), "hand_R": (-2.0, 0.25, 1.55), "hand_R_dir": (-1, -0.4, 0.1), "elbow_R": (-0.5, -0.9, 0.6),
+            "foot_R": (-0.6, -0.28, 0.44), "foot_R_rot": (18, -10), "hand_L": (0.92, 0.86, 0.5)}
+    hit2 = {"hips": hp(0.04, 0.44, -0.26), "hips_rot": (12, 3, 0), "spine": (8, 4, 0), "chest": (8, 6, 0), "neck": (-6, -6, 0), "head": (-8, -8, 0),
+            "shoulder_R": (6, 26), "shoulder_L": (0, -10),
+            "hand_R": (0.1, 2.3, 1.1), "hand_R_dir": (0.7, 0.7, -0.1), "hand_R_up": (0, 0.2, 1), "elbow_R": (-0.8, 0.2, 0.6),
+            "hand_L": (1.25, 0.2, 0.62), "foot_R": (-0.5, 0.32, 0.16), "foot_R_rot": (0, -6), "foot_L": (0.6, -0.95, 0.26), "foot_L_rot": (22, 10)}
+    wrap = {**cocked(0.95), "hips": hp(0.24, 0.3, -0.14), "foot_R": (-0.5, 0.32, 0.16), "foot_L": (0.6, -0.82, 0.16), "hand_R": (1.0, 1.2, 1.9)}
+    settle2 = {**cocked(0.7), "hips": hp(0.16, 0.24, -0.08), "foot_R": (-0.5, 0.26, 0.16), "foot_L": (0.6, -0.72, 0.16), "hand_R": (0.84, 1.15, 1.95)}
+    swipe2_keys = spline([(0.0, t1), (0.3, load), (SWIPE2_HIT, hit2), (0.76, wrap), (1.0, settle2)], B)
+
+    def swipe2(t):
+        sp = swipe2_keys(t)
+        sp["hand_R_carry"] = ON_CHEST
+        return sp
+
+    # ------------------------------------------------------------ pound: reared tall with both fists over the head, then both into the ground, stuck
+    # from above the swipe is a diagonal bar (a twist, one arm across); this is one tall narrow line, symmetrical
+    def tall(k, back=0.0):
+        """reared up with the fists together overhead; back = how far behind the head they are drawn"""
+        up = upright(1.05 * k)
+        return {**up, "hips": hp(0, 0.1 * k, 0.1 * k), "neck": (4 - 14 * back, 0, 0), "head": (6 - 20 * back, 0, 0),
+                "shoulder_L": (34 * k, -6), "shoulder_R": (34 * k, -6),
+                "hand_L": (0.3, 0.35 - 0.55 * back, 3.75), "hand_R": (-0.3, 0.35 - 0.55 * back, 3.75),
+                "hand_L_dir": (-0.2, -0.1 - 0.3 * back, 1), "hand_R_dir": (0.2, -0.1 - 0.3 * back, 1), "hand_L_up": (0, 1, 0), "hand_R_up": (0, 1, 0),
+                "elbow_L": (1, -0.2, 0.3), "elbow_R": (-1, -0.2, 0.3)}
+
+    dip = {"hips": hp(0, 0.05, -0.3), "hips_rot": (14, 0, 0), "spine": (8, 0, 0), "chest": (8, 0, 0), "head": (6, 0, 0),
+           "hand_L": (0.36, 1.25, 0.8), "hand_R": (-0.36, 1.25, 0.8), "hand_L_dir": (-0.4, 0.6, -0.4), "hand_R_dir": (0.4, 0.6, -0.4), **feet()}
+    p0 = tall(1.03, 0.85)
+    pound_windup = spline([(0.0, stance), (0.22, dip), (0.6, tall(1.0, 0.3)), (0.8, tall(1.08, 1.0)), (1.0, p0)], B)
+    smash = {"hips": hp(0, 0.4, -0.5), "hips_rot": (34, 0, 0), "spine": (12, 0, 0), "chest": (12, 0, 0), "neck": (10, 0, 0), "head": (16, 0, 0),
+             "shoulder_L": (10, 20), "shoulder_R": (10, 20),
+             "hand_L": (0.62, 1.85, 0.22), "hand_R": (-0.62, 1.85, 0.22), "hand_L_dir": (-0.1, 0.4, -1), "hand_R_dir": (0.1, 0.4, -1),
+             "elbow_L": (1, -0.3, 0.4), "elbow_R": (-1, -0.3, 0.4), **feet(0.1, 0, 0.1, 0)}
+
+    def stuck(pull, shake=0.0):
+        """fists planted in the ground, the body hauling back and up against them; shake = the head and hips thrown to a side"""
+        return {**smash, "hips": hp(0.05 * shake, 0.4 - 0.42 * pull, -0.5 + 0.34 * pull), "hips_rot": (34 - 22 * pull, 0, 3 * shake),
+                "spine": (12 - 9 * pull, 0, 0), "chest": (12 - 9 * pull, 0, 0), "neck": (10 - 6 * pull, 8 * shake, 0), "head": (16 - 12 * pull, 14 * shake, 0),
+                "shoulder_L": (10 + 16 * pull, 20), "shoulder_R": (10 + 16 * pull, 20)}
+
+    free = {**upright(0.55), "hips": hp(0, -0.2, 0.05), "hand_L": (1.2, 0.9, 2.0), "hand_R": (-1.2, 0.9, 2.0), "hand_L_dir": (0.5, 0.5, 0.7), "hand_R_dir": (-0.5, 0.5, 0.7)}
+    pound = spline([(0.0, p0), (0.04, mix(B, p0, smash, 0.05)), (0.08, mix(B, p0, smash, 0.5)), (POUND_HIT, smash), (0.17, stuck(-0.12)), (0.25, stuck(0.1)), (0.36, stuck(0.75, 1)), (0.46, stuck(0.15, -0.4)),
+                    (0.57, stuck(0.85, -1)), (0.66, stuck(0.2, 0.3)), (0.76, stuck(1.0)), (0.84, free), (1.0, stance)], B)
+
+    # ------------------------------------------------------------ leap: sits back on his haunches with the arms swung behind and the face UP, flies as a ball, lands on his fists
+    # the charge drops him on all fours with the head DOWN; the leap coils him back with the head tipped up at where he is going
+    def coil(k):
+        return {"hips": hp(0, -0.38 * k, -0.42 * k), "hips_rot": (-24 * k, 0, 0), "spine": (-6 * k, 0, 0), "chest": (-8 * k, 0, 0), "neck": (-10 * k, 0, 0), "head": (-18 * k, 0, 0),
+                "shoulder_L": (-10 * k, -16 * k), "shoulder_R": (-10 * k, -16 * k),
+                "hand_L": _lerp((WR[0], WR[1], WR[2]), (1.3, -0.85, 1.0), k), "hand_R": _lerp((-WR[0], WR[1], WR[2]), (-1.3, -0.85, 1.0), k),
+                "hand_L_dir": _lerp(B["hand_L_dir"], (0.2, -1, -0.2), k), "hand_R_dir": _lerp(B["hand_R_dir"], (-0.2, -1, -0.2), k),
+                "elbow_L": (1, -0.6, 0.6), "elbow_R": (-1, -0.6, 0.6),
+                "foot_L": (0.62, -0.3, 0.16), "foot_R": (-0.62, -0.3, 0.16), "knee_L": (0.8, 1, 0.5), "knee_R": (-0.8, 1, 0.5)}
+
+    lean_in = {"hips": hp(0, 0.12, -0.05), "hips_rot": (8, 0, 0), "head": (6, 0, 0), **hands(), **feet()}
+    c1 = coil(1.04)
+    leap_windup = spline([(0.0, stance), (0.18, lean_in), (0.66, coil(1.0)), (0.85, coil(1.1)), (1.0, c1)], B)
+    launch = {"hips": hp(0, 0.3, 0.25), "hips_rot": (-6, 0, 0), "spine": (-6, 0, 0), "chest": (-8, 0, 0), "neck": (-6, 0, 0), "head": (-10, 0, 0),
+              "shoulder_L": (20, 0), "shoulder_R": (20, 0), "hand_L": (0.9, 1.3, 2.6), "hand_R": (-0.9, 1.3, 2.6),
+              "hand_L_dir": (0, 0.6, 0.8), "hand_R_dir": (0, 0.6, 0.8), "elbow_L": (1, -0.3, 0.2), "elbow_R": (-1, -0.3, 0.2),
+              "foot_L": (0.52, -0.72, 0.3), "foot_R": (-0.52, -0.72, 0.3), "foot_L_rot": (40, 6), "foot_R_rot": (40, -6),
+              "knee_L": (0.8, 1, 0.5), "knee_R": (-0.8, 1, 0.5)}
+
+    def tuck(k):
+        """the ball at the top of the arc: knees up, fists together over the head; k above 1 arches the back further"""
+        return {"hips": hp(0, 0.1, 0.2), "hips_rot": (24 - 14 * (k - 1) * 4, 0, 0), "spine": (10, 0, 0), "chest": (10 - 8 * (k - 1) * 4, 0, 0), "neck": (-10, 0, 0), "head": (-14, 0, 0),
+                "shoulder_L": (34, -6), "shoulder_R": (34, -6), "hand_L": (0.42, 0.75 - 0.6 * (k - 1), 3.7), "hand_R": (-0.42, 0.75 - 0.6 * (k - 1), 3.7),
+                "hand_L_dir": (-0.2, -0.1, 1), "hand_R_dir": (0.2, -0.1, 1), "hand_L_up": (0, 1, 0), "hand_R_up": (0, 1, 0),
+                "elbow_L": (1, -0.2, 0.3), "elbow_R": (-1, -0.2, 0.3),
+                "foot_L": (0.62, 0.35, 0.75), "foot_R": (-0.62, 0.35, 0.75), "knee_L": (0.9, 1, 0.6), "knee_R": (-0.9, 1, 0.6)}
+
+    dive = {**smash, "hips": hp(0, 0.3, -0.1), "hips_rot": (40, 0, 0), "hand_L": (0.62, 1.8, 0.9), "hand_R": (-0.62, 1.8, 0.9),
+            "foot_L": (0.56, -0.5, 0.2), "foot_R": (-0.56, -0.5, 0.2)}
+    leap_air = spline([(0.0, c1), (0.05, mix(B, c1, launch, 0.08)), (0.16, launch), (0.48, tuck(1.0)), (0.7, tuck(1.2)), (0.86, mix(B, tuck(1.2), dive, 0.5)), (1.0, dive)], B)
+
+    def bowed(k, sway=0.0):
+        """down on his fists after the landing, head hanging; k = how far he has pushed himself back up"""
+        return {**smash, "hips": hp(0.04 * sway, 0.4 - 0.3 * k, -0.5 + 0.3 * k), "hips_rot": (34 - 18 * k, 0, 3 * sway), "spine": (12 - 6 * k, 0, 0), "chest": (12 - 6 * k, 0, 0),
+                "neck": (14 - 8 * k, 8 * sway, 0), "head": (24 - 14 * k, 14 * sway, 0)}
+
+    leap_land = spline([(0.0, dive), (0.03, mix(B, dive, smash, 0.15)), (0.07, smash), (0.12, bowed(-0.15)), (0.2, bowed(0.12)), (0.36, bowed(0.0)), (0.46, bowed(0.1, 1)), (0.54, bowed(0.1, -1)),
+                        (0.62, bowed(0.14, 0.3)), (0.8, {**free, "hand_L": (1.1, 0.95, 1.2), "hand_R": (-1.1, 0.95, 1.2)}), (1.0, stance)], B)
+
     fns = dict(swipe_windup=ease_start(swipe_windup), swipe=swipe, charge_crouch=charge_crouch, skid=skid, toss_windup=ease_start(toss_windup), toss=toss,
-               roar=ease_start(roar, 0.03), radio=radio, stun_thunk=stun_thunk, stagger=stagger, defeat_boss=ease_start(defeat_boss))
+               roar=ease_start(roar, 0.03), radio=radio, stun_thunk=stun_thunk, stagger=stagger, defeat_boss=ease_start(defeat_boss),
+               swipe2=swipe2, pound_windup=ease_start(pound_windup), pound=pound, leap_windup=ease_start(leap_windup), leap_air=leap_air, leap_land=leap_land)
     return {n: (FRAMES[n], False, fn, "arm") for n, fn in fns.items()}

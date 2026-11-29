@@ -14,6 +14,9 @@ export function usefulConsumable(type: string, state: SurvivalState, hp: number,
   const preview = consumablePreview(type, state, hp, maxHp);
   return preview.energy + preview.water + preview.healed > 0;
 }
+export function nextConsumable(pack: string[], state: SurvivalState, hp: number, maxHp: number) {
+  return pack.find((item) => usefulConsumable(itemType(item), state, hp, maxHp));
+}
 export function completeUse(
   inventory: string[],
   inst: string,

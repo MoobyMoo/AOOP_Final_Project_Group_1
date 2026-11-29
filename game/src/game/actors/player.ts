@@ -8,7 +8,7 @@ import { CALIBERS } from "../combat/calibers";
 import { PLAYER, BRIEFCASE, HEALS } from "../combat/weapons";
 import { itemType } from "../loot/instances";
 import { consumeInstance } from "../core/raid-journal";
-import { completeUse, usefulConsumable, useResultText } from "../core/consumables";
+import { completeUse, nextConsumable, useResultText } from "../core/consumables";
 import { tickSurvival, survivalRecovery, survivalMovement, survivalWarning, survivalDamage } from "../core/survival";
 import { updateHandling, kickedNdc } from "../combat/handling";
 import { tuneObject } from "../core/tune";
@@ -279,7 +279,7 @@ export function updatePlayer(hero: Player, dt: number) {
     }
   } else if (i.heal && !hero.equipping && swimming) hud.toast(SWIM_TEXT.noHeal);
   else if (i.heal && !hero.equipping) {
-    const id = hero.pack.find((inst) => usefulConsumable(itemType(inst), G.save.survival, hero.hp, hero.maxHp));
+    const id = nextConsumable(hero.pack, G.save.survival, hero.hp, hero.maxHp);
     if (!id) hud.toast("No useful food, drink or medicine in your pack");
     else {
       hero.useItem = { id, t: 0, time: HEALS[itemType(id)].time };

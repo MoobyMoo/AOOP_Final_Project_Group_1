@@ -219,6 +219,8 @@ function probeDisconnected(s: number, g: number, limit: number): boolean {
   return false;
 }
 
+type ClearLeg = (ax: number, az: number, bx: number, bz: number) => boolean;
+
 /** shortest walkable route as waypoints (cell centres, string-pulled). Open doors are passable, closed ones are not */
 export function path(
   fx: number,
@@ -227,8 +229,10 @@ export function path(
   tz: number,
   maxNodes = 60000,
   allow?: (x: number, z: number) => boolean,
+  body?: { walk: ClearLeg; starts?: { cell: number; cost: number }[] },
 ): { x: number; z: number }[] {
   const t0 = NAV_PROF ? performance.now() : 0;
+  const clearLeg = body?.walk;
   let blockedGoal = false;
   if (isUnder(fx) !== isUnder(tx)) {
     if (NAV_PROF) navProfPath(0, performance.now() - t0, false, true, false);
@@ -241,7 +245,7 @@ export function path(
     return [];
   }
   syncPassCache();
-  if (!passCache[g]) {
+  if (!passCache[g] || (clearLeg && allow?.(cx(g % GW), cz((g / GW) | 0)) === false)) {
     blockedGoal = true;
     // a blocked goal (a crate, a tree): aim for the nearest open cell within 3 u
     let best = -1,
@@ -257,7 +261,7 @@ export function path(
         const c = gc0 + dc;
         if (c < 0 || c >= GW) continue;
         const idx = rBase + c;
-        if (!passCache[idx]) continue;
+        if (!passCache[idx] || (clearLeg && allow?.(cx(c), cz(r)) === false)) continue;
         const d = Math.hypot(cx(c) - tx, rz);
         if (d <= 3.2 && d < bd) {
           bd = d;
@@ -272,6 +276,7 @@ export function path(
     g = best;
   }
   if (s === g) {
+    if (clearLeg && clearLeg(fx, fz, cx(g % GW), cz((g / GW) | 0))) return [{ x: cx(g % GW), z: cz((g / GW) | 0) }];
     if (NAV_PROF) navProfPath(0, performance.now() - t0, blockedGoal, false, false);
     return [];
   }
@@ -290,9 +295,23 @@ export function path(
   stamp[s] = gen;
   gScore[s] = 0;
   came[s] = -1;
-  heapPush(sdx + sdz - 0.586 * (sdx < sdz ? sdx : sdz), s);
+  let found = false;
+  if (body?.starts) {
+    settled[s] = gen;
+    for (const { cell, cost } of body.starts) {
+      came[cell] = s;
+      if (cell === g) {
+        found = true;
+        break;
+      }
+      stamp[cell] = gen;
+      gScore[cell] = cost;
+      const dx = Math.abs((cell % GW) - gc),
+        dz = Math.abs(((cell / GW) | 0) - gr);
+      heapPush(cost + dx + dz - 0.586 * Math.min(dx, dz), cell);
+    }
+  } else heapPush(sdx + sdz - 0.586 * (sdx < sdz ? sdx : sdz), s);
   let n = 0,
-    found = false,
     probedShort = false,
     probedFull = false;
   while (heapSize && n < maxNodes && !found) {
@@ -319,6 +338,7 @@ export function path(
       const nc = c + DC[d],
         nr = r + DR[d];
       if (allow && !allow(cx(nc), cz(nr))) continue;
+      if (clearLeg && !clearLeg(cur === s ? fx : cx(c), cur === s ? fz : cz(r), cx(nc), cz(nr))) continue;
       const ng = gcur + (d >= 4 ? 1.414 : 1);
       if (stamp[ni] !== gen || ng < gScore[ni]) {
         stamp[ni] = gen;
@@ -356,7 +376,7 @@ export function path(
       const nextCell = rawPath[j - 1],
         nx = cx(nextCell % GW),
         nz = cz((nextCell / GW) | 0);
-      if (!straightWalk(ax, az, nx, nz, allow)) {
+      if (!(clearLeg ? clearLeg(ax, az, nx, nz) : straightWalk(ax, az, nx, nz, allow))) {
         simp.push({ x: px, z: pz });
         ax = px;
         az = pz;

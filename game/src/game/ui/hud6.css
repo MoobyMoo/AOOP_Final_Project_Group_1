@@ -659,13 +659,13 @@
 .h3-extract.on {
   display: block;
 }
-/* the boss bar (bottom at 109 with its status line) takes the top centre: the countdown and a toast step under it,
-   since the Foreman follows you to the exit */
+/* the boss bar (bottom at 45) takes the top centre: the countdown and a toast step under it, since the Foreman can
+   follow you to the exit */
 .h3:has(.h3-boss.on) .h3-extract {
-  top: 117px;
+  top: 56px;
 }
 .h3:has(.h3-boss.on):has(.h3-extract.on) .h3-toast {
-  top: 205px;
+  top: 144px;
 }
 .h3-extract .l {
   font: 800 16px/1 var(--v6-font);
@@ -699,15 +699,15 @@
   color: rgba(249, 249, 252, 0.8);
 }
 
-/* ------------------------------------------------ the boss bar (ai/bossfight.ts), top centre */
+/* ------------------------------------------------ the boss bar (ai/bossfight.ts), top centre
+   His name and one bar, nothing else (Moo, 2026-11-28: "we prefer a clean sleek design"; Duckov's is one generic bar,
+   BOSS_FINDINGS 1.7): a gradient fill, the trailing ghost of the damage just taken, a blink when he is hurt and two
+   hairline notches where his phases turn. No card behind it: the text carries its own shadow */
 .h3 .h3-boss {
   position: absolute;
   left: 50%;
-  top: 8px;
-  width: 640px;
-  padding: 8px 14px 10px;
-  border-radius: 12px;
-  background: var(--v6-panel);
+  top: 14px;
+  width: 520px;
   transform: translateX(-50%) translateY(-8px);
   opacity: 0;
   transition:
@@ -718,51 +718,27 @@
   opacity: 1;
   transform: translateX(-50%);
 }
-.h3-boss .hd {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  margin-bottom: 6px;
+.h3-boss.down {
+  opacity: 0;
+  transition: opacity 1.2s 1.5s;
 }
 .h3-boss .nm {
-  font: 900 24px/1 var(--v6-font);
+  display: block;
+  margin-bottom: 5px;
+  text-align: center;
+  font: 800 17px/1 var(--v6-font);
+  letter-spacing: 0.02em;
   white-space: nowrap;
-}
-.h3-boss .tt {
-  font: 800 15px/1 var(--v6-font);
-  color: var(--v6-acc-text);
-  white-space: nowrap;
-}
-.h3-boss .pips {
-  margin-left: auto;
-  display: flex;
-  gap: 6px;
-}
-.h3-boss .pips i {
-  width: 11px;
-  height: 11px;
-  transform: rotate(45deg);
-  border: 1.5px solid var(--v6-mute2);
-  border-radius: 2px;
-}
-.h3-boss .pips i.on {
-  background: var(--v6-mute2);
-}
-.h3-boss .pips i.now {
-  background: var(--v6-acc);
-  border-color: var(--v6-acc);
-  box-shadow: 0 0 8px rgba(255, 216, 74, 0.8);
-}
-.h3-boss.p3 .pips i.now {
-  background: var(--v6-coral);
-  border-color: var(--v6-coral);
-  box-shadow: 0 0 10px var(--v6-coral);
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.85),
+    0 0 8px rgba(0, 0, 0, 0.5);
 }
 .h3-boss .bar {
   position: relative;
-  height: 16px;
-  border-radius: 8px;
-  background: #530613;
+  height: 9px;
+  border-radius: 5px;
+  background: rgba(20, 12, 16, 0.72);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
   overflow: hidden;
 }
 .h3-boss .bar i {
@@ -772,131 +748,40 @@
   bottom: 0;
 }
 .h3-boss .lag {
-  background: rgba(255, 221, 210, 0.5);
+  background: rgba(255, 236, 228, 0.72);
   transition: width 0.5s 0.3s;
 }
 .h3-boss .fill {
-  background: var(--v6-coral);
-  transition:
-    width 0.12s,
-    background 0.6s;
+  background: linear-gradient(180deg, #ff9a86, var(--v6-coral));
+  transition: width 0.12s;
 }
-.h3-boss.p2 .fill {
-  background: #ffb066;
+.h3-boss.hit .fill {
+  animation: v6-boss-hit 0.16s ease-out;
 }
-.h3-boss.p3 .fill {
-  background: #ff6b6b;
-  animation: v6-pulse 0.9s ease-in-out infinite;
+.h3-boss.hit:where(.alt) .fill {
+  animation-name: v6-boss-hit-b;
 }
-@keyframes v6-pulse {
-  50% {
-    filter: brightness(1.3);
+@keyframes v6-boss-hit {
+  0% {
+    filter: brightness(1.9);
+  }
+}
+@keyframes v6-boss-hit-b {
+  0% {
+    filter: brightness(1.9);
   }
 }
 .h3-boss .mk {
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 3px;
-  margin-left: -1.5px;
-  background: #fff;
+  width: 2px;
+  margin-left: -1px;
+  background: rgba(255, 255, 255, 0.55);
   text-decoration: none;
 }
 .h3-boss .mk.past {
-  background: rgba(255, 255, 255, 0.35);
-}
-.h3-boss .stg {
-  position: relative;
-  margin-top: 6px;
-  height: 6px;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.14);
-}
-.h3-boss .stg i {
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  border-radius: 3px;
-  background: #9fb0b5;
-  transition: width 0.15s;
-}
-.h3-boss.stun .stg i {
-  background: var(--v6-acc);
-  animation: v6-pulse 0.35s ease-in-out infinite;
-}
-/* the status line under the stagger meter teaches phases 2 and 3, so it reads at a glance: 18 px at full brightness,
-   steel while guarded, red while raging, one pulse when it changes (ui/hudboss.ts statusLine; Fable's hunt review
-   2026-11-20: the 13 px dim line was nearly unreadable) */
-.h3-boss .st {
-  display: block;
-  margin-top: 5px;
-  text-align: right;
-  font: 800 18px/1.1 var(--v6-font);
-  color: var(--v6-text);
-  white-space: nowrap;
-  transform-origin: right center;
-}
-.h3-boss.stun .st {
-  color: var(--v6-acc-text);
-}
-.h3-boss.guard .st {
-  color: #c6d4e2;
-}
-.h3-boss.rage .st {
-  color: var(--v6-coral);
-}
-.h3-boss .st.say {
-  animation: v6-boss-say 0.45s ease-out;
-}
-.h3-boss .st.say:where(.alt) {
-  animation-name: v6-boss-say-b;
-}
-@keyframes v6-boss-say {
-  0% {
-    transform: scale(1.18);
-    filter: brightness(1.6);
-  }
-  100% {
-    transform: none;
-    filter: none;
-  }
-}
-@keyframes v6-boss-say-b {
-  0% {
-    transform: scale(1.18);
-    filter: brightness(1.6);
-  }
-  100% {
-    transform: none;
-    filter: none;
-  }
-}
-.h3-boss.guard .bar {
-  box-shadow: inset 0 0 0 2px #9fb0b5;
-}
-.h3-boss.guard .fill {
-  filter: saturate(0.35) brightness(0.85);
-}
-.h3-boss .stamp {
-  position: absolute;
-  right: 22px;
-  top: 20px;
-  padding: 2px 10px;
-  border: 3px solid var(--v6-acc);
-  border-radius: 8px;
-  font: 900 30px/1 var(--v6-font);
-  font-style: normal;
-  color: var(--v6-acc);
-  transform: rotate(-8deg) scale(1.6);
-  opacity: 0;
-  transition:
-    opacity 0.2s,
-    transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
-}
-.h3-boss.down .stamp {
-  opacity: 1;
-  transform: rotate(-8deg) scale(1);
+  background: rgba(255, 255, 255, 0.22);
 }
 .h3 .h3-bark {
   position: absolute;
@@ -1282,8 +1167,7 @@ body:has(.lv) .mm3 {
 @media (prefers-reduced-motion: reduce) {
   .h3-hp.low .hpb,
   .h3-ammo.empty .kc,
-  .h3-boss.p3 .fill,
-  .h3-boss .st.say,
+  .h3-boss.hit .fill,
   .h3-bossedge.on {
     animation: none;
   }
