@@ -53,8 +53,9 @@ export function conflictFor(id: string, slot: Slot, code: string): Conflict | nu
   const me = DEF.get(id);
   if (!me) return null;
   const slots: Slot[] = slot === "pad" ? ["pad"] : ["key", "alt"];
+  const context = (d: ActionDef) => (slot === "pad" ? (d.padCtx ?? d.ctx) : d.ctx);
   for (const d of ACTIONS) {
-    if (d.id === id || !overlap(d.ctx, me.ctx)) continue;
+    if (d.id === id || !overlap(context(d), context(me))) continue;
     for (const s of slots) if (binding(d.id)[s] === code) return { id: d.id, slot: s };
   }
   return null;
