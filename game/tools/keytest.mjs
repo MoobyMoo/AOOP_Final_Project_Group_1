@@ -168,8 +168,13 @@ async function row(r) {
         return;
       }
       await clickSpy(page);
+      // a conversation's default is to read on: Enter turns the line, then the stage (the one-box dialogue)
       const state = () =>
-        G(page, () => JSON.stringify([window.__G.save, window.__G.pack, document.activeElement?.dataset?.src]));
+        G(page, () => {
+          const lines = document.querySelector("#ui > .panel .talk-sub .npc3-lines");
+          const talk = [lines?.dataset.page, lines?.dataset.state, lines?.closest(".talk6")?.dataset.talk];
+          return JSON.stringify([window.__G.save, window.__G.pack, document.activeElement?.dataset?.src, talk]);
+        });
       const s0 = await state();
       await page.keyboard.press("Enter");
       await page.waitForTimeout(300);
@@ -349,8 +354,10 @@ if (!ONLY || "dialogue".includes(ONLY)) {
           // on screen whole, and the topmost thing at its centre and its corners (nothing over it, no fade on it)
           const pts = [
             [b.left + b.width / 2, b.top + b.height / 2],
-            [b.left + 3, b.top + 3],
-            [b.right - 3, b.bottom - 3],
+            // 5 px in: inside the button's 10 px rounded corner at every UI scale (3 px in fell outside the curve at
+            // 1080p, where it hit the row behind the button, not something over it)
+            [b.left + 5, b.top + 5],
+            [b.right - 5, b.bottom - 5],
           ];
           const clear = pts.every(([x, y]) => btn.contains(document.elementFromPoint(x, y)));
           const inView = b.top >= 0 && b.left >= 0 && b.bottom <= innerHeight && b.right <= innerWidth;

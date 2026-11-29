@@ -262,16 +262,22 @@ export async function readOn(p) {
     await p.waitForTimeout(220);
   }
 }
+/** Get to a giver's counter (their shop, book or stash) as a player does: read the lines through, and put an offer
+ *  off with "Not now" if one is up */
+export async function toCounter(p) {
+  await readOn(p);
+  const later = p.locator("#ui > .panel [data-talk-later]").first();
+  if (await later.isVisible()) {
+    await later.click();
+    await p.waitForTimeout(200);
+  }
+}
 /** Click a button inside a conversation as a player gets to it: read the lines through (readOn), and if the button
- *  is on the giver's counter behind an offer, put the offer off with "Not now" first */
+ *  is on the giver's counter behind an offer, put the offer off first */
 export async function talkClick(p, sel) {
   const btn = p.locator(sel).first();
   await btn.waitFor({ state: "attached", timeout: 8000 }); // the panel is up (its button may still be behind the lines)
   await readOn(p);
-  const later = p.locator("#ui > .panel [data-talk-later]").first();
-  if (!(await btn.isVisible()) && (await later.isVisible())) {
-    await later.click();
-    await p.waitForTimeout(200);
-  }
+  if (!(await btn.isVisible())) await toCounter(p);
   await btn.click();
 }
