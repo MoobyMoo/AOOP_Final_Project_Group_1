@@ -154,7 +154,7 @@ export function recoveryPosition(
   if (onLand(point.x, point.z)) return;
   return bridgeOrigins(point, BOT_POLICY.navigation.bridgeCells).find(({ x, z }) => onLand(x, z) && hasRoom(x, z));
 }
-function directRoute(b: BotState, v: BotObservation, target: Point, reach = 1.8): Point[] | null {
+function directRoute(b: BotState, v: BotObservation, target: Point, reach = 1.8, allowNearby = true): Point[] | null {
   if (distance(v.player, target) <= reach) return [];
   const endpoints: Point[] = [target];
   for (let index = 0; index < 8; index++) {
@@ -210,9 +210,23 @@ function directRoute(b: BotState, v: BotObservation, target: Point, reach = 1.8)
     if (!bridgeWithClearance && (!detour.length || !segment(b, v, v.player, detour[0])))
       bridgeWithClearance = findDetour;
   }
-  return bridgeWithClearance
-    ? bridge(bridgeWithClearance, bridgeOrigins(v.player, BOT_POLICY.navigation.recoveryCells))
-    : null;
+  if (!bridgeWithClearance) return null;
+  const fromCell = bridge(bridgeWithClearance, bridgeOrigins(v.player, BOT_POLICY.navigation.recoveryCells));
+  if (fromCell || !b.extracting || !allowNearby) return fromCell;
+
+  // The exact position can be clear even though its grid cell has no route. Try a real step into the next cell.
+  const step = 2 * BOT_POLICY.navigation.repairStep;
+  const cellX = Math.floor(v.player.x);
+  const cellZ = Math.floor(v.player.z);
+  for (let direction = 0; direction < 8; direction++) {
+    const angle = (direction * Math.PI) / 4;
+    const origin = { x: v.player.x + Math.cos(angle) * step, z: v.player.z + Math.sin(angle) * step };
+    if (Math.floor(origin.x) === cellX && Math.floor(origin.z) === cellZ) continue;
+    if (!segment(b, v, v.player, origin)) continue;
+    const points = directRoute(b, { ...v, player: { ...v.player, ...origin } }, target, reach, false);
+    if (points) return [origin, ...points];
+  }
+  return null;
 }
 export function route(b: BotState, v: BotObservation, target: Point, reach = 1.8): Point[] | null {
   const direct = directRoute(b, v, target, reach);

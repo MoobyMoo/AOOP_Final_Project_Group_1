@@ -1526,6 +1526,28 @@ async function selfTest() {
       },
     ],
     [
+      "step out of a sub-cell pocket when both exit routes fail from the current point",
+      () => {
+        const view = observation();
+        view.player = { ...view.player, x: 0.1, z: 0.02 };
+        const start = { x: view.player.x, z: view.player.z };
+        const pinch = { x: 2.5, z: 0.5 };
+        const hatch = { x: start.x, z: -10 };
+        view.walkable = (x, z) => x >= 0 && x <= 0.3 && z > -12 && z < 1;
+        view.safePath = (_x, z, toX, toZ, allow) => {
+          if (!allow(pinch.x, pinch.z)) return [];
+          return z < -0.15 ? [{ x: toX, z: toZ }] : [pinch, hatch];
+        };
+        const bot = createBotState({ greed: 0.8, reactionLag: 0, seed: 7 });
+        bot.extracting = true;
+
+        const points = route(bot, view, hatch, 1.3);
+        assert.ok(points?.length, "a legal nudge can connect to the hatch route");
+        assert.ok(points[0].z < start.z && Math.hypot(points[0].x - start.x, points[0].z - start.z) <= 0.25);
+        assert.deepEqual(points.at(-1), hatch);
+      },
+    ],
+    [
       "clearance searches from neighboring cells reuse collision checks",
       () => {
         const view = observation();
