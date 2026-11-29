@@ -1005,8 +1005,11 @@ check(botBoss.waveDash([wave(0.5)], me) === null, "too early to dash");
 const through = botBoss.waveDash([wave(botBoss.BOT_BOSS.wave.dashAt)], me);
 check(through !== null && through[0] === 1 && through[1] === 0, "then straight at where it started");
 check(botBoss.BOT_BOSS.wave.dashAt < PLAYER.roll.time, "the dash's protection outlasts the front's pass");
-check(botBoss.dryGunRetreat(me, { x: 7, z: 0 }, () => true) === null, "a dry gun far enough off stays put");
-const back = botBoss.dryGunRetreat(me, { x: 3, z: 0 }, () => true);
+check(
+  botBoss.keepRange(me, { x: 7, z: 0 }, () => true, botBoss.BOT_BOSS.dryGun.keepOff) === null,
+  "a dry gun far enough off stays put",
+);
+const back = botBoss.keepRange(me, { x: 3, z: 0 }, () => true, botBoss.BOT_BOSS.dryGun.keepOff);
 check(back !== null && back[0] < 0, "a dry gun backs away from him");
 const monkey = { x: 2, z: 0, state: "rooted" };
 check(botBoss.escortMeleeSafe({ ...me, hp: 90, maxHp: 100 }, monkey, 0), "a rooted monkey is briefcase work");

@@ -2,7 +2,7 @@
 // lag and step out of the attack's area, dash through the pound's wave, keep a dry gun out of his reach, and only
 // brawl with his monkeys when it's safe. The bot reads the telegraph state (ai/bossfight.ts bossThreats), never the
 // visuals, as the lead asked when the ground decals went (BOSS_FINDINGS 1.8). Pure helpers: no bot state lives here.
-import { inAttackArea, type BossAttack } from "../ai/boss";
+import { BOSS, inAttackArea, type BossAttack } from "../ai/boss";
 import { PLAYER } from "../combat/weapons";
 
 type Point = { x: number; z: number };
@@ -54,7 +54,7 @@ export const BOT_BOSS = {
   /** his monkeys: briefcase work only within reach u, rooted after a throw, the bot above minHealth, no tell up */
   escort: { reach: 4, minHealth: 0.6 },
   /** a dry gun: swing only within swingWithin u of a stunned or recovering foreman, else keep keepOff u away */
-  dryGun: { swingWithin: 4, keepOff: 6, lookAhead: 2 },
+  dryGun: { swingWithin: 4, keepOff: 6 },
   /** a prepared bot finishes a fight it started while he is within near u and it is above minHealth with rounds */
   midFight: { near: 20, minHealth: 0.4 },
 } as const;
@@ -166,17 +166,19 @@ export function keepRange(
   if (d >= keepOff || d === 0) return null;
   const ax = (me.x - boss.x) / d;
   const az = (me.z - boss.z) / d;
-  for (const turn of SPACING_TURNS) {
-    const dx = ax * Math.cos(turn) - az * Math.sin(turn);
-    const dz = az * Math.cos(turn) + ax * Math.sin(turn);
-    probe.x = me.x + dx * BOT_BOSS.spacing.lookAhead;
-    probe.z = me.z + dz * BOT_BOSS.spacing.lookAhead;
-    if (clear(probe)) return [dx, dz];
+  for (const step of [BOT_BOSS.spacing.lookAhead, 1, 0.25]) {
+    for (const turn of SPACING_TURNS) {
+      const dx = ax * Math.cos(turn) - az * Math.sin(turn);
+      const dz = az * Math.cos(turn) + ax * Math.sin(turn);
+      probe.x = me.x + dx * step;
+      probe.z = me.z + dz * step;
+      if (clear(probe)) return [dx, dz];
+    }
   }
   return null;
 }
 /** straight back, then 50 and 90 degrees to either side */
-const SPACING_TURNS = [0, 0.87, -0.87, 1.57, -1.57] as const;
+const SPACING_TURNS = [0, 0.87, -0.87, Math.PI / 2, -Math.PI / 2] as const;
 
 /** Prefer a clear flank that breaks sight to the most guns and opens space from the Foreman. */
 export function coverHeading(
@@ -208,16 +210,18 @@ export function coverHeading(
   return heading;
 }
 
-/** a dry gun backing off him: the move away, or null when it is already keepOff away or the way back is blocked */
-export function dryGunRetreat(me: Point, boss: Point, clear: (to: Point) => boolean): [number, number] | null {
-  const g = BOT_BOSS.dryGun;
-  const d = distance(me, boss);
-  if (d >= g.keepOff) return null;
-  const ax = (me.x - boss.x) / d;
-  const az = (me.z - boss.z) / d;
-  probe.x = me.x + ax * g.lookAhead;
-  probe.z = me.z + az * g.lookAhead;
-  return clear(probe) ? [ax, az] : null;
+/** Time to work with before a live tell reaches this spot or the Foreman closes to swinging range. */
+export function serviceWindow(
+  me: Point,
+  boss: Point & { phase?: 1 | 2 | 3; wakeIn?: number },
+  threats: readonly BossThreat[],
+) {
+  const phase = (boss.phase ?? 1) - 1;
+  const closeIn = Math.max(0, distance(me, boss) - BOSS.swipe.start) / BOSS.speed[phase];
+  let seconds = (boss.wakeIn ?? 0) + closeIn + BOSS.swipe.windup[phase];
+  for (const tell of threats)
+    if (tell.attack === "wave" || inArea(tell, me, E.pad)) seconds = Math.min(seconds, tell.left);
+  return seconds;
 }
 
 type Health = { hp?: number; maxHp?: number };

@@ -1,5 +1,5 @@
 export function installCampaignMonitor() {
-  const monitor = (window.__botMonitor = { samples: [], softlocks: [], scenes: [], starts: [], bosses: {} });
+  const monitor = (window.__botMonitor = { samples: [], softlocks: [], scenes: [], starts: [], bosses: {}, hits: [] });
   let raid = -1,
     anchor,
     progressAt = 0,
@@ -25,6 +25,28 @@ export function installCampaignMonitor() {
       health = new Map();
       shots = 0;
       monitor.starts.push({ raid, seed: game.seed, hp: game.hp, upgrades: { ...game.save.upgrades } });
+      if (game.factionLog?.damage) {
+        // Read the move and phase at the damage write. Polling can see the following move or phase.
+        game.factionLog.damage = new Proxy(game.factionLog.damage, {
+          set(totals, source, total) {
+            const brain = window.__g.bossBrain?.()?.[1]?.brain;
+            monitor.hits.push({
+              raid,
+              t: game.raidT,
+              source,
+              move: source === "foreman swipe" ? brain?.attack : undefined,
+              phase: brain?.phase,
+              damage: total - (totals[source] ?? 0),
+              hp: game.hp,
+              mag: game.mag,
+              reserve: game.ammo,
+              reloading: game.reloadT >= 0,
+            });
+            totals[source] = total;
+            return true;
+          },
+        });
+      }
     }
     const { x, z } = game.pp,
       extracting = game.extract.t > 0;

@@ -1,18 +1,21 @@
 // The test bot's raid step: reload and heal, doors, the fight, then loot or the way out (code-health D, split
 // from core/bot.ts).
 import type { BotInput } from "../contracts";
-import { HEALS, PLAYER } from "../combat/weapons";
+import { HEALS, KINGPIN, PLAYER } from "../combat/weapons";
 import { canReload } from "../combat/trigger";
 import { BOT_POLICY } from "./bot-policy";
-import { BotObservation, BotState, dead, distance, gunRange } from "./bot-state";
+import { BotObservation, BotState, TestBotInput, dead, distance, gunRange } from "./bot-state";
 import { segment, walk } from "./bot-nav";
 import { bossPrepared } from "./bot-goals";
-import { activeHired, combat } from "./bot-combat";
+import { activeHired, combat, evadeForeman, foremanUnderPressure, sprintAway } from "./bot-combat";
+import { coverHeading, keepRange, serviceWindow } from "./botboss";
 import { headForExit, raidPlan } from "./bot-extract";
 import { chooseLootGoal, gateWork, refreshGoal } from "./bot-loot";
-export function raid(b: BotState, v: BotObservation, input: BotInput) {
+export function raid(b: BotState, v: BotObservation, input: TestBotInput) {
   if (b.ended) return;
-  if (healOrReload(b, v, input)) return;
+  if (evadeForeman(b, v, input)) return;
+  const boss = foremanUnderPressure(b, v);
+  if (boss ? serviceInFight(b, v, input, boss) : healOrReload(b, v, input)) return;
   if (gateWork(b, v, input)) return;
   if (combat(b, v, input)) return;
   if (v.searching) return;
@@ -24,6 +27,38 @@ export function raid(b: BotState, v: BotObservation, input: BotInput) {
   if (b.extracting && b.goal?.kind !== "exit" && b.goal?.kind !== "arm" && headForExit(b, v, input, plan.doors)) return;
   walk(b, v, input);
   afterWalk(v, input);
+}
+/** Reload on the move between attacks. Take medicine once there is time to finish the slower action. */
+function serviceInFight(b: BotState, v: BotObservation, input: TestBotInput, boss: BotObservation["enemies"][number]) {
+  const me = v.player;
+  if (me.rolling) return true;
+  const { heal, time } = me.healItem ?? HEALS.smoothie;
+  const hp = me.hp ?? PLAYER.hp;
+  const needsHeal = heal > 0 && b.smoothies > 0 && b.now >= b.nextHeal && (me.maxHp ?? PLAYER.hp) - hp >= heal;
+  const mayReload = canReload({ reloading: me.reloading, usingItem: !!me.usingItem, reserve: me.ammo });
+  const needsReload = mayReload && (me.mag === 0 || (me.mag <= 2 && !boss.open));
+  const window = serviceWindow(me, boss, v.bossThreats ?? []);
+  const clear = (to: { x: number; z: number }) => segment(b, v, me, to);
+  const hired = activeHired(b, v);
+  const gunHasSight = hired.some(
+    (gun) => distance(me, gun) <= (gun.gunRange ?? gunRange(v)) && v.los(me.x, me.z, gun.x, gun.z),
+  );
+  if (!me.usingItem && !me.reloading && needsHeal && window >= time && (!gunHasSight || hp < heal)) {
+    input.heal = true;
+    b.smoothies--;
+    b.nextHeal = b.now + 2.5;
+  } else if (needsReload && window >= (me.gun?.reloadSeconds ?? KINGPIN.reload)) {
+    input.reload = true;
+  }
+  const lookingForRoom = (needsReload && me.mag === 0) || (needsHeal && hp < heal);
+  if (!me.usingItem && !me.reloading && !input.heal && !input.reload && !lookingForRoom) return false;
+  if (me.usingItem || input.heal || (lookingForRoom && gunHasSight)) {
+    input.move = coverHeading(me, boss, hired, clear, v.los) ?? input.move;
+  } else {
+    input.move = keepRange(me, boss, clear, lookingForRoom ? 11 : 6.5) ?? input.move;
+  }
+  if (!me.usingItem && !input.heal) sprintAway(v, input);
+  return true;
 }
 /** the reload and heal reflexes; true while a heal is in hand (the bot only sidesteps) */
 function healOrReload(b: BotState, v: BotObservation, input: BotInput): boolean {

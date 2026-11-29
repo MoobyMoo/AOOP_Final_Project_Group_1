@@ -18,7 +18,7 @@ import { walkable, gates } from "../world/grid-core";
 import { standHeight } from "../world/terrain-height";
 import { DEMO } from "../world/map/grove";
 import { PLAYER, HEALS, MED_HEALS } from "../combat/weapons";
-import { foodForDeficit, preparationFood } from "./consumables";
+import { foodForDeficit, preparationFood, nextConsumable } from "./consumables";
 import { cancelReload } from "../combat/reload";
 import { healingValue } from "../loot/bot-priority";
 import { exitStatus, portalMarks } from "../world/props";
@@ -76,7 +76,8 @@ function bossExtras(e: Enemy) {
   headCenter(e, headTmp);
   const brain = brainOf(e);
   const open = !!brain && bossOpen(brain);
-  return { headY: headTmp.y, open, wakeIn: open ? brain!.timer : undefined };
+  const resting = brain && ["notice", "roar", "recover", "stunned"].includes(brain.state);
+  return { headY: headTmp.y, open, phase: brain?.phase, wakeIn: resting ? brain.timer : undefined };
 }
 
 type Bot = { tick(v: BotObservation, dt: number): TestBotInput; events: object[] };
@@ -134,11 +135,16 @@ function botGun() {
     interval: me.hand.stats.interval,
     range: me.hand.stats.range,
     drawing: drawing(me),
+    reloadSeconds:
+      me.hand.def.reloadMode === "round"
+        ? Math.min(me.ammo, me.magSize - me.mag) * me.hand.def.perRound
+        : me.hand.def.reload,
     other: od ? { slot: o as 0 | 1, rounds: me.loaded[o] + me.reserve[od.caliber] } : null,
   };
 }
 function view(): BotObservation {
   const me = localPlayer();
+  const nextUse = me.hp < me.maxHp ? nextConsumable(me.pack, G.save.survival, me.hp, me.maxHp) : undefined;
   return {
     t: G.time,
     scene: G.scene === "map" ? "raid" : G.scene,
@@ -163,7 +169,6 @@ function view(): BotObservation {
     player: {
       x: me.pp.x,
       z: me.pp.z,
-      // both gun slots empty (a bonk-out lost them): the starter case comes first (core/bot-loot.ts)
       unarmed: !G.save.guns[0] && !G.save.guns[1],
       hearts: Math.ceil(me.hp / 34),
       maxHearts: Math.ceil(me.maxHp / 34),
@@ -171,6 +176,7 @@ function view(): BotObservation {
       maxHp: me.maxHp,
       stamina: me.stamina,
       usingItem: !!me.useItem,
+      healItem: nextUse ? HEALS[itemType(nextUse)] : undefined,
       ammo: me.ammo,
       mag: me.mag,
       reloading: me.reloadT >= 0,
@@ -270,12 +276,13 @@ export function botTick(dt: number): Intent {
   const v = view();
   const preparing = G.scene === "bunker" && !deploying && prepareBotSupplies();
   const b: ReturnType<Bot["tick"]> = bot && !preparing ? bot.tick(v, dt) : { move: [0, 0] };
-  if (G.scene === "raid" && !me.useItem && !me.equipping && !me.extract.id && !b.fire && !b.roll && !b.melee) {
+  const canEat =
+    !b.fire && !b.roll && !b.melee && !b.heal && !b.reload && !v.player.reloading && !v.bossThreats?.length;
+  if (canEat && G.scene === "raid" && !me.useItem && !me.equipping && !me.extract.id) {
     const food = foodForDeficit(me.pack, G.save.survival, true);
     if (food) {
       me.useItem = { id: food, t: 0, time: HEALS[itemType(food)].time };
       cancelReload(me);
-      b.heal = false;
       bot?.events.push({ type: "food-used", raid: G.save.raids, item: itemType(food) });
     }
   }
