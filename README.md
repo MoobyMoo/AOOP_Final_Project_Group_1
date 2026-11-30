@@ -46,6 +46,8 @@ npm run test:settlement
 
 本專題只用於 AOOP 課程繳交。
 
+日常驗證命令、瀏覽器測試設定及維護驗收方式見[開發與驗證指南](docs/development.md)。
+
 ## 協作方式
 
 每項工作先開 Issue，寫明預期行為與驗收方式。組員以自己的 GitHub 帳號在分支提交實質修改，再透過 Pull Request 說明變更與驗證結果。不要產生空白 Commit、代替他人署名，或為增加次數而拆分無意義提交。
