@@ -304,7 +304,7 @@ function shareTab(L: MonkeyLook) {
     `${strip("Share your look")}<textarea class="code" readonly aria-label="Your code">${encodeLook(L)}</textarea>` +
     `<div class="acts"><button class="v6-btn" data-copy="1">Copy code</button></div>` +
     `<input class="paste" placeholder="Paste a friend's code" aria-label="A friend's code">` +
-    `<div class="acts"><button class="v6-btn" data-paste="1">Use their code</button></div><p class="msg note"></p>`
+    `<div class="acts"><button class="v6-btn" data-paste="1">Use their code</button></div><p class="msg note" role="status"></p>`
   );
 }
 /** the whole creator for the picked category */
