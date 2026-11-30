@@ -1,11 +1,9 @@
 // Scripted capture: node tools/shot.mjs <url> <out.png> [waitMs] [evalJS]
 // Uses the system chromium with the GPU (ANGLE/GL) so fps numbers mean something.
 import { chromium } from "playwright-core";
+import { launchBrowser } from "./browser-options.mjs";
 const [url, out, wait = "2500", js] = process.argv.slice(2);
-const b = await chromium.launch({
-  executablePath: "/usr/bin/chromium",
-  args: ["--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist", "--enable-unsafe-swiftshader"],
-});
+const b = await launchBrowser(chromium, { softwareFallback: true });
 const p = await b.newPage({ viewport: { width: 1600, height: 900 } });
 const errs = [];
 p.on("pageerror", (e) => errs.push(String(e)));

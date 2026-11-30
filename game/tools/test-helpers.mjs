@@ -1,6 +1,7 @@
 // Shared helpers for Playwright browser suites (tools/uitest.mjs, tools/questtest.mjs, tools/coop/) and the capture
 // tools.
 import { chromium } from "playwright-core";
+import { launchBrowser } from "./browser-options.mjs";
 
 const PASS_NOTE = Symbol("passNote");
 
@@ -66,10 +67,7 @@ export async function enterFreshVault(p, base, url = `${base}/game.html?dev&notu
  *  page errors seen so far */
 export async function openPeaceRaid({ base, width = 1600, height = 900, extra = "", scale = 1, peace = true }) {
   if (["5318", "5340"].includes(new URL(base).port)) throw new Error("ports 5318 and 5340 are not ours");
-  const browser = await chromium.launch({
-    executablePath: "/usr/bin/chromium",
-    args: ["--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist"],
-  });
+  const browser = await launchBrowser(chromium);
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale });
   const page = await ctx.newPage();
   const errors = [];
@@ -166,11 +164,7 @@ export async function pollPage(p, fn, arg, ms = 3000) {
   return false;
 }
 /** the built game's Chromium (GPU on, as every browser suite runs it) */
-export const launchGame = (chromium) =>
-  chromium.launch({
-    executablePath: "/usr/bin/chromium",
-    args: ["--use-angle=gl", "--enable-gpu", "--ignore-gpu-blocklist"],
-  });
+export const launchGame = launchBrowser;
 /** one named check that fails by throwing (or by returning false or a string: runTask), logged on checks */
 export async function checkStep(checks, name, f) {
   const r = await runTask(f);
