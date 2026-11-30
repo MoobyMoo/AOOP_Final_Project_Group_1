@@ -141,9 +141,8 @@ export class Input {
     );
   }
   private key(e: KeyboardEvent, isDown: boolean) {
-    const t = e.target as HTMLElement | null;
-    const typing =
-      !!t && ((t.tagName === "INPUT" && (t as HTMLInputElement).type === "text") || t.tagName === "TEXTAREA");
+    const t = e.target instanceof HTMLElement ? e.target : null;
+    const typing = !!t && (t.isContentEditable || !!t.closest("input, textarea, select"));
     // a key released in a text box must still let go: kept in `down`, a W held into the box walked on forever
     if (typing && isDown) return;
     if (isDown && this.capture && e.code !== "Escape") {
@@ -156,6 +155,8 @@ export class Input {
       this.down.delete(e.code);
       return;
     }
+    // IME composition must not become a queued game action.
+    if (e.isComposing) return;
     setDevice("kbm");
     // Tab and Space belong to the game, except in the pause screen, where they move the focus and press a button; a
     // key that presses a pause button is the pause screen's only, never the game's too (Space pressed Resume and then
