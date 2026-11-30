@@ -77,7 +77,7 @@ function interfaceHtml() {
       : "";
   return (
     `<div class="rows"><div class="srow"><b>Hunger and thirst numbers</b><button type="button" class="tgl" ` +
-    `data-a="survivalNumbers" aria-pressed="${on}">${on ? "On" : "Off"}</button></div>${tut}</div>`
+    `data-a="survivalNumbers" aria-label="Hunger and thirst numbers" aria-pressed="${on}">${on ? "On" : "Off"}</button></div>${tut}</div>`
   );
 }
 function tabHtml(t: Tab) {
