@@ -15,6 +15,23 @@ const SETTING_KEYS = Object.keys(PRESETS.high) as (keyof GfxSettings)[];
 function parsePreset(v: string | null | undefined): Preset | null {
   return PRESET_IDS.find((p) => p === v) ?? null;
 }
+/** Saved Custom data is untrusted JSON; keep valid values and fall back per setting, without rewriting the save. */
+function customSettings(value: unknown): GfxSettings {
+  const out = { ...PRESETS.high };
+  if (!value || typeof value !== "object" || Array.isArray(value)) return out;
+  const raw = value as Record<string, unknown>;
+  for (const k of SETTING_KEYS) {
+    if (typeof out[k] === "boolean" && typeof raw[k] === "boolean") Object.assign(out, { [k]: raw[k] });
+  }
+  const ranges = { renderScale: [0.5, 1], resFloor: [0.1, 1], dprCap: [0.5, 2], grass: [0.25, 1], vfx: [0, 999] };
+  for (const k of Object.keys(ranges) as (keyof typeof ranges)[]) {
+    const v = raw[k],
+      [min, max] = ranges[k];
+    if (typeof v === "number" && Number.isFinite(v) && v >= min && v <= max) out[k] = v;
+  }
+  if (raw.shadowMap === 1024 || raw.shadowMap === 2048 || raw.shadowMap === 4096) out.shadowMap = raw.shadowMap;
+  return out;
+}
 function readStored(storage: KeyValueStore | null): Stored | null {
   try {
     const s = JSON.parse(storage?.getItem(GFX_KEY) ?? "null") as Stored | null;
@@ -35,7 +52,7 @@ export function createGfxStore(storage: KeyValueStore | null, search: string, os
   const stored = readStored(storage);
   const urlPreset = parsePreset(new URLSearchParams(search).get("gfx"));
   const choice: PresetChoice = urlPreset ?? stored?.preset ?? "high";
-  const gfx: GfxSettings = choice === "custom" ? { ...PRESETS.high, ...stored?.custom } : { ...PRESETS[choice] };
+  const gfx: GfxSettings = choice === "custom" ? customSettings(stored?.custom) : { ...PRESETS[choice] };
   const state = { preset: choice, detected: stored?.detected, firstRun: !stored && !urlPreset };
   if (state.firstRun && osReducedTransparency) gfx.reducedTransparency = true;
   const listeners: ((g: GfxSettings) => void)[] = [];

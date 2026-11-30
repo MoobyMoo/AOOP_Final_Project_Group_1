@@ -75,6 +75,32 @@ function storePersists() {
   ok(matchPreset({ ...PRESETS.medium } as GfxSettings) === "medium", "matchPreset names an exact preset");
 }
 
+function malformedCustomSettings() {
+  const disk = memoryStorage();
+  const load = (custom: unknown) => {
+    disk.setItem(GFX_KEY, JSON.stringify({ preset: "custom", custom }));
+    return createGfxStore(disk, "").gfx;
+  };
+  for (const preset of Object.values(PRESETS)) {
+    ok(JSON.stringify(load(preset)) === JSON.stringify(preset), "every valid preset survives Custom storage exactly");
+  }
+  for (const invalid of [null, [], "broken", 7]) {
+    ok(JSON.stringify(load(invalid)) === JSON.stringify(PRESETS.high), "malformed Custom container uses safe defaults");
+  }
+  const bad = load({ renderScale: 0, dprCap: "2", resFloor: -1, grass: 4, vfx: -3, shadowMap: 999999, bloom: "false" });
+  ok(
+    JSON.stringify(bad) === JSON.stringify(PRESETS.high),
+    "invalid numbers and string booleans cannot reach the renderer",
+  );
+  const valid = { ...PRESETS.high, renderScale: 0.65, grass: 0.7, bloom: false, shadowMap: 1024 };
+  ok(JSON.stringify(load(valid)) === JSON.stringify(valid), "valid fractional settings and false values are preserved");
+  disk.setItem(GFX_KEY, '{"preset":"custom","custom":{"renderScale":1e400,"bloom":false}}');
+  const text = disk.getItem(GFX_KEY);
+  const fixed = createGfxStore(disk, "").gfx;
+  ok(fixed.renderScale === 1 && !fixed.bloom, "overflowing JSON numbers fall back without discarding valid settings");
+  ok(disk.getItem(GFX_KEY) === text, "sanitizing on read does not rewrite stored preferences");
+}
+
 function detection() {
   const gpu = (name: string, ms: number | null) => classify(name, ms).tier;
   ok(gpu("ANGLE (Intel, Intel(R) Iris(R) Xe Graphics Direct3D11)", 30) === "low", "Iris Xe is Low");
@@ -227,6 +253,7 @@ function frozenStatics() {
 
 presetData();
 storePersists();
+malformedCustomSettings();
 detection();
 dynamicResolution();
 shadowFit();
