@@ -15,7 +15,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
 import kit  # noqa: E402
+import models_ammo  # noqa: E402
+import models_econ  # noqa: E402
 import models_loot  # noqa: E402
+import models_story  # noqa: E402
 import models_wear  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
@@ -30,7 +33,7 @@ os.makedirs(glb_dir, exist_ok=True)
 os.makedirs(out_dir, exist_ok=True)
 
 stats = {}
-for kind, fns in (("item", models_loot.ALL), ("wearable", models_wear.ALL)):
+for kind, fns in (("item", models_loot.ALL), ("item", models_ammo.ALL), ("item", models_econ.ALL), ("item", models_story.ALL), ("wearable", models_wear.ALL)):
     for fn in fns:
         if only and fn.__name__ not in only:
             continue
@@ -42,6 +45,8 @@ for kind, fns in (("item", models_loot.ALL), ("wearable", models_wear.ALL)):
         d = ob.dimensions
         entry = {"name": model.name, "kind": kind, "tris": tris, "materials": len(ob.data.materials),
                  "dims_m": [round(d.x, 3), round(d.y, 3), round(d.z, 3)]}
+        if model.finish:
+            entry["finish"] = model.finish
         if do_export:
             for o in scene.objects:
                 o.select_set(False)

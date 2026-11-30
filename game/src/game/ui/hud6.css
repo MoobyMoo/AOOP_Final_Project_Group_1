@@ -1,0 +1,1186 @@
+/* The raid HUD in UI v6 variant A (mockup scenes Raid, Fight, Barney's tip). Placement is HANDOFF's section 9 anchors
+   in 1920x1080 reference px from the bottom-left, kept relative to the screen centre (x - 960), so 720p and the Deck's
+   1280x800 scale the same layout (ui/scale.ts). Text over the world sits on a dark capsule (>= 55% opaque) so every
+   label holds 4.5:1 over sand and jungle (tools/hudcheck.mjs). hud.ts writes the DOM only when a value changes. */
+
+/* ------------------------------------------------ top-left: the clock (DSEG7 italic, ghost segments) */
+.h3 .h3-clock {
+  position: absolute;
+  left: 11.25px;
+  top: 11.25px;
+  padding: 8px 16px 10px 12px;
+}
+.h3-clock .top {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+.h3-clock .digits {
+  position: relative;
+  font: italic 700 48px/1 var(--v6-seg);
+}
+.h3-clock .digits .ghost {
+  position: absolute;
+  left: 0;
+  top: 0;
+  color: rgba(255, 255, 255, 0.09);
+}
+.h3-clock .digits b {
+  position: relative;
+  font-weight: 700;
+}
+.h3-clock .tod {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 2px;
+}
+.h3-clock .tod span {
+  font: 800 15px/1.1 var(--v6-font);
+  color: var(--v6-mute);
+}
+.h3-clock .tod b {
+  font: 800 24px/1.1 var(--v6-font);
+  white-space: nowrap;
+}
+.h3-clock .timer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  font: 800 16px/1 var(--v6-font);
+}
+.h3-clock .timer b {
+  font: 700 17px/1 var(--v6-seg);
+  color: #f6b8ec;
+}
+
+/* ------------------------------------------------ bottom-right: where to go (the waypoint readout) */
+.h3 .h3-wp {
+  position: absolute;
+  right: 18px;
+  bottom: 34px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px 8px 10px;
+}
+.h3-wp .ic {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+}
+.h3-wp .ic svg {
+  width: 32px;
+  height: 32px;
+}
+.h3-wp .t {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.h3-wp small {
+  font: 700 14px/1.15 var(--v6-font);
+  color: var(--v6-mute2);
+}
+.h3-wp b {
+  font: 800 24px/1.05 var(--v6-font);
+  color: var(--v6-good);
+}
+
+/* ------------------------------------------------ health: heart and the coral pill (dark numbers on coral) */
+.h3 .h3-hp {
+  position: absolute;
+  left: calc(50% - 640.5px);
+  bottom: 40px;
+  width: 195px;
+  height: 37.5px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px 0 4px;
+  border-radius: 19px;
+  background: rgba(0, 0, 0, 0.35);
+}
+.h3-hp .heart {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  filter: drop-shadow(0 0 4px rgba(252, 140, 139, 0.7));
+}
+.h3-hp .hpb {
+  position: relative;
+  width: 160px;
+  height: 22px;
+  border-radius: 11px;
+  background: #530613;
+  overflow: hidden;
+  box-shadow:
+    0 0 8px rgba(252, 140, 139, 0.55),
+    inset 0 0 0 1.5px rgba(255, 221, 210, 0.25);
+}
+.h3-hp .t {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 13px;
+  white-space: nowrap;
+  color: #ffd9d6;
+}
+.h3-hp .t i {
+  font: 900 14px/1 var(--v6-font);
+  font-style: normal;
+}
+.h3-hp .lag,
+.h3-hp .fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: 11px;
+}
+.h3-hp .lag {
+  background: rgba(255, 221, 210, 0.45);
+  transition: width 0.45s 0.25s;
+}
+.h3-hp .fill {
+  background: var(--v6-coral);
+  overflow: hidden;
+  transition: width 0.1s;
+}
+.h3-hp .fill .t {
+  width: 160px;
+  right: auto;
+  color: #3a0a12;
+}
+.h3-hp.low .hpb {
+  animation: v6-low 1s ease-in-out infinite;
+}
+@keyframes v6-low {
+  50% {
+    box-shadow:
+      0 0 14px 2px rgba(255, 90, 90, 0.85),
+      inset 0 0 0 1.5px rgba(255, 221, 210, 0.45);
+  }
+}
+.h3-hp.shake {
+  animation: v6-shake 0.3s;
+}
+.h3-hp.shake:where(.alt) {
+  animation-name: v6-shake-b;
+}
+@keyframes v6-shake {
+  25% {
+    transform: translateX(-4px);
+  }
+  55% {
+    transform: translateX(3px);
+  }
+}
+@keyframes v6-shake-b {
+  25% {
+    transform: translateX(-4px);
+  }
+  55% {
+    transform: translateX(3px);
+  }
+}
+/* carrying too much: a small chip over the health capsule, only while it matters */
+.h3 .h3-load {
+  position: absolute;
+  left: calc(50% - 640.5px);
+  bottom: 86px;
+  display: none;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--v6-cap);
+  font: 800 15px/1 var(--v6-font);
+  white-space: nowrap;
+}
+.h3-load.heavy,
+.h3-load.over {
+  display: flex;
+}
+.h3-load .v {
+  color: #ffd08a;
+}
+.h3-load.over .v {
+  color: #ff9d9b;
+}
+
+/* ------------------------------------------------ thirst and hunger rings (ui/survival-hud.ts) */
+.h3 .survival-hud {
+  position: absolute;
+  left: 0;
+  bottom: 40px;
+  width: 100%;
+  height: 0;
+  pointer-events: none;
+}
+.h3 .survival-meter {
+  position: absolute;
+  bottom: 0;
+  pointer-events: auto;
+}
+.h3 .survival-meter[data-meter="water"] {
+  left: calc(50% - 437.7px);
+}
+.h3 .survival-meter[data-meter="energy"] {
+  left: calc(50% - 351.75px);
+}
+
+/* ------------------------------------------------ weapon slots: two guns, melee (right edge 1002.75) */
+.h3 .h3-weapons {
+  position: absolute;
+  right: calc(50% - 42.75px);
+  bottom: 42px;
+  display: flex;
+  gap: 15px;
+  align-items: flex-end;
+}
+.h3-slot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 15px;
+  background: rgba(2, 2, 16, 0.55);
+}
+.h3-slot.gun {
+  width: 96px;
+  height: 96px;
+}
+.h3-slot.gun img {
+  width: 76px;
+  height: 76px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 5px var(--rar, transparent)) drop-shadow(0 3px 2px rgba(0, 0, 0, 0.5));
+}
+/* the gun fills its card (icons v3); the quality colour moves from a glow round the gun to the card's edge */
+.h3-slot.gun img.gun {
+  width: 100%;
+  height: 100%;
+  border-radius: 15px;
+  background: none;
+  filter: none;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--rar, transparent) 70%, transparent);
+}
+.h3-slot.gun .emo {
+  font-size: 46px;
+}
+.h3-slot.case {
+  width: 60px;
+  height: 60px;
+}
+.h3-slot.case svg {
+  width: 48px;
+  height: 48px;
+}
+.h3-slot.on {
+  box-shadow:
+    inset 0 0 0 2px #ffddd2,
+    0 0 12px 2px rgba(255, 122, 104, 0.75);
+}
+.h3-slot .fx {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+.h3-slot .draw {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  transform-origin: 50% 100%;
+  transform: scaleY(calc(1 - var(--dr, 1)));
+}
+/* the keycap under every slot (HANDOFF: number keycaps under each slot), from the live bindings (ui/glyphs.ts) */
+.h3 .under {
+  position: absolute;
+  left: 50%;
+  bottom: -30px;
+  transform: translateX(-50%);
+}
+
+/* ------------------------------------------------ quick slots 3-8 (start x1016.25, six 75 px, gaps 15) */
+.h3 .h3-quick {
+  position: absolute;
+  left: calc(50% + 56.25px);
+  bottom: 42px;
+  display: flex;
+  gap: 15px;
+}
+.h3-q {
+  position: relative;
+  width: 75px;
+  height: 75px;
+  border-radius: 15px;
+  background: rgba(2, 2, 16, 0.55);
+}
+.h3-q img {
+  position: absolute;
+  left: 50%;
+  top: 4px;
+  width: 54px;
+  height: 54px;
+  margin-left: -27px;
+  object-fit: contain;
+}
+.h3-q .emo {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 8px;
+  text-align: center;
+  font-size: 34px;
+}
+.h3-q .n {
+  position: absolute;
+  right: 4px;
+  bottom: 20px;
+  min-width: 18px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: rgba(105, 99, 89, 0.92);
+  font: 800 14px/17px var(--v6-font);
+  text-align: center;
+}
+.h3-q .band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 18px;
+  border-radius: 0 0 15px 15px;
+  background: rgba(0, 0, 0, 0.6);
+  font: 700 14px/18px var(--v6-font);
+  text-align: center;
+  padding: 0 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.h3-q.none img,
+.h3-q.none .emo {
+  opacity: 0.3;
+  filter: grayscale(1);
+}
+.h3-q.using {
+  box-shadow:
+    inset 0 0 0 2px #ffddd2,
+    0 0 12px 2px rgba(255, 122, 104, 0.75);
+}
+
+/* ------------------------------------------------ ammo: caliber tag over the black pill, above the gun in hand */
+.h3 .h3-ammo {
+  position: absolute;
+  bottom: 144px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  transition: left 0.12s ease-out;
+}
+.h3-ammo.none {
+  display: none;
+}
+.h3-ammo .c {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 21px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: #a3a3a3;
+  color: #121212;
+  font: 800 14px/21px var(--v6-font);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.h3-ammo .c .t {
+  position: relative;
+}
+.h3-ammo .c .k {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: calc(var(--k, 0) * 100%);
+  background: var(--v6-acc);
+  display: none;
+}
+#ui .h3-ammo .c .x {
+  display: none;
+  position: relative;
+  height: 17px;
+  min-width: 17px;
+  font-size: 12px;
+}
+.h3-ammo.reloading .c {
+  padding-right: 3px;
+}
+.h3-ammo.reloading .c .k {
+  display: block;
+}
+#ui .h3-ammo.reloading .c .x:not([hidden]) {
+  display: inline-grid;
+}
+.h3-ammo .pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 6px 0 10px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.8);
+}
+.h3-ammo .pill b {
+  font: 700 17px/1 var(--v6-seg);
+}
+.h3-ammo .pill i {
+  font: 900 17px/1 var(--v6-font);
+  font-style: normal;
+  margin: 0 1px;
+}
+.h3-ammo.empty .m,
+.h3-ammo.out .pill b {
+  color: #ff9d9b;
+}
+#ui .h3-ammo.empty .kc {
+  animation: v6-nudge 1s ease-in-out infinite;
+}
+@keyframes v6-nudge {
+  50% {
+    box-shadow: 0 0 0 3px rgba(255, 216, 74, 0.85);
+  }
+}
+.h3-ammo.reloading .c {
+  background: var(--v6-acc-pale);
+}
+#ui .h3-ammo.out .pill .kc {
+  display: none;
+}
+
+/* ------------------------------------------------ the action bar over the hotbar (frames/reload) */
+.h3 .h3-act {
+  position: absolute;
+  left: 50%;
+  bottom: 216px;
+  width: 280px;
+  margin-left: -140px;
+  display: none;
+  padding: 8px 12px 10px;
+  border-radius: 12px;
+  background: var(--v6-cap);
+  text-align: center;
+  pointer-events: none;
+}
+.h3-act .l {
+  display: block;
+  min-height: 18px;
+  font: 800 17px/1.1 var(--v6-font);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.h3-act .row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 7px;
+}
+.h3-act .bar {
+  flex: 1;
+  height: 10px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+.h3-act .bar i {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background: var(--v6-acc-pale);
+}
+/* "[X] Cancel" under the bar: the key then the word (Duckov's frames/reload: about 1.7% of the screen's height) */
+.h3-act .h3-cancel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+  font: 800 19px/1 var(--v6-font);
+  color: #f9f9fc;
+}
+#ui .h3-act .h3-cancel .kc {
+  min-width: 26px;
+  height: 26px;
+  font-size: 16px;
+}
+.h3-act.nocancel .h3-cancel {
+  display: none;
+}
+.h3-act.ringonly {
+  visibility: hidden;
+}
+
+/* ------------------------------------------------ messages: toast, banner, extract countdown */
+.h3 .h3-toast {
+  position: absolute;
+  left: 50%;
+  top: 150px;
+  transform: translateX(-50%) translateY(-6px);
+  max-width: 640px;
+  padding: 11px 20px;
+  border-radius: 12px;
+  background: var(--v6-tip);
+  text-align: center;
+  font: 800 17px/1.3 var(--v6-font);
+  opacity: 0;
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
+  text-wrap: balance;
+}
+.h3-toast.on {
+  opacity: 1;
+  transform: translateX(-50%);
+}
+.h3-toast.compact {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 10px;
+  row-gap: 2px;
+  min-height: 44px;
+  padding: 6px 18px;
+}
+.h3-toast .ck {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 11px;
+  background: #7fe08a;
+  color: var(--v6-ink);
+  font: 900 14px/1 var(--v6-font);
+}
+.h3-toast small {
+  font: 700 15px/1.2 var(--v6-font);
+  color: var(--v6-mute2);
+}
+.h3-toast small.n,
+.h3-banner small.n {
+  display: block;
+  flex-basis: 100%;
+  font: 700 15px/1.25 var(--v6-font);
+  color: var(--v6-mute2);
+}
+.h3-toast.compact small:not(.n)::before {
+  content: "· ";
+}
+.h3-toast small.n b,
+.h3-banner small.n b {
+  display: inline;
+  font: inherit;
+  font-weight: 800;
+  color: #fff;
+  white-space: normal;
+}
+.h3 .h3-banner {
+  position: absolute;
+  left: 50%;
+  top: 21%;
+  transform: translateX(-50%);
+  opacity: 0;
+  text-align: center;
+}
+.h3-banner .bn {
+  padding: 14px 34px 16px;
+  border-radius: 16px;
+  background: var(--v6-tip);
+  box-shadow: inset 0 -4px 0 var(--v6-acc);
+}
+.h3-banner b {
+  display: block;
+  font: 900 44px/1.05 var(--v6-font);
+  white-space: nowrap;
+}
+.h3-banner small {
+  display: block;
+  font: 800 18px/1.2 var(--v6-font);
+  color: var(--v6-acc-text);
+  margin-top: 6px;
+}
+.h3-banner.on {
+  animation: v6-banner 2.8s ease-out forwards;
+}
+/* the foreman's KO card sits under the hero: at 21% it covered his fall (ui/hud.ts banner low) */
+.h3 .h3-banner.low {
+  top: 57%;
+}
+@keyframes v6-banner {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-12px);
+  }
+  8%,
+  82% {
+    opacity: 1;
+    transform: translateX(-50%);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-6px);
+  }
+}
+.h3 .h3-extract {
+  position: absolute;
+  left: 50%;
+  top: 79px;
+  transform: translateX(-50%);
+  min-width: 170px;
+  padding: 8px 18px 10px;
+  border-radius: 14px;
+  background: var(--v6-cap);
+  text-align: center;
+  display: none;
+}
+.h3-extract.on {
+  display: block;
+}
+/* the boss bar (bottom at 45) takes the top centre: the countdown and a toast step under it, since the Foreman can
+   follow you to the exit */
+.h3:has(.h3-boss.on) .h3-extract {
+  top: 56px;
+}
+.h3:has(.h3-boss.on):has(.h3-extract.on) .h3-toast {
+  top: 144px;
+}
+.h3-extract .l {
+  font: 800 16px/1 var(--v6-font);
+  color: var(--v6-mute);
+  white-space: nowrap;
+}
+.h3-extract .t {
+  font: 700 28px/1.05 var(--v6-seg);
+  color: var(--v6-good);
+  margin-top: 5px;
+}
+.h3-extract .t.wait {
+  font: 800 22px/1.1 var(--v6-font);
+  color: #ffd08a;
+}
+.h3-extract .bar {
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.14);
+  margin-top: 7px;
+  overflow: hidden;
+}
+.h3-extract .bar i {
+  display: block;
+  height: 100%;
+  background: var(--v6-good);
+}
+.h3-extract .c {
+  margin-top: 7px;
+  font: 700 16px/1 var(--v6-font);
+  color: rgba(249, 249, 252, 0.8);
+}
+
+/* ------------------------------------------------ the boss bar (ai/bossfight.ts), top centre
+   His name and one bar, nothing else (Moo, 2026-11-28: "we prefer a clean sleek design"; Duckov's is one generic bar,
+   BOSS_FINDINGS 1.7): a gradient fill, the trailing ghost of the damage just taken, a blink when he is hurt and two
+   hairline notches where his phases turn. No card behind it: the text carries its own shadow */
+.h3 .h3-boss {
+  position: absolute;
+  left: 50%;
+  top: 14px;
+  width: 520px;
+  transform: translateX(-50%) translateY(-8px);
+  opacity: 0;
+  transition:
+    opacity 0.25s,
+    transform 0.25s;
+}
+.h3-boss.on {
+  opacity: 1;
+  transform: translateX(-50%);
+}
+.h3-boss.down {
+  opacity: 0;
+  transition: opacity 1.2s 1.5s;
+}
+.h3-boss .nm {
+  display: block;
+  margin-bottom: 5px;
+  text-align: center;
+  font: 800 17px/1 var(--v6-font);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.85),
+    0 0 8px rgba(0, 0, 0, 0.5);
+}
+.h3-boss .bar {
+  position: relative;
+  height: 9px;
+  border-radius: 5px;
+  background: rgba(20, 12, 16, 0.72);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+.h3-boss .bar i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+}
+.h3-boss .lag {
+  background: rgba(255, 236, 228, 0.72);
+  transition: width 0.5s 0.3s;
+}
+.h3-boss .fill {
+  background: linear-gradient(180deg, #ff9a86, var(--v6-coral));
+  transition: width 0.12s;
+}
+.h3-boss.hit .fill {
+  animation: v6-boss-hit 0.16s ease-out;
+}
+.h3-boss.hit:where(.alt) .fill {
+  animation-name: v6-boss-hit-b;
+}
+@keyframes v6-boss-hit {
+  0% {
+    filter: brightness(1.9);
+  }
+}
+@keyframes v6-boss-hit-b {
+  0% {
+    filter: brightness(1.9);
+  }
+}
+.h3-boss .mk {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: rgba(255, 255, 255, 0.55);
+  text-decoration: none;
+}
+.h3-boss .mk.past {
+  background: rgba(255, 255, 255, 0.22);
+}
+.h3 .h3-bark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  margin-top: -14px;
+  max-width: 360px;
+  padding: 8px 14px 9px;
+  border-radius: 12px;
+  background: var(--v6-tip);
+  font: 800 19px/1.2 var(--v6-font);
+  text-align: center;
+  white-space: normal;
+  text-wrap: balance;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.h3-bark::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  margin-left: -7px;
+  border: 7px solid transparent;
+  border-bottom: 0;
+  border-top-color: var(--v6-tip);
+}
+.h3-bark.on {
+  opacity: 1;
+}
+/* pinned to the screen edge toward an off-screen speaker (ui/hudboss.ts edgePin): no tail, his badge points the way */
+.h3-bark.edge::after {
+  display: none;
+}
+/* his face on the edge toward him while he hunts you off screen, the pointer on its outer side (hudboss.ts) */
+.h3 .h3-bossedge {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 52px;
+  height: 52px;
+  margin: -26px 0 0 -26px;
+  opacity: 0;
+  transition: opacity 0.2s;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6));
+}
+.h3-bossedge.on {
+  opacity: 1;
+  animation: v6-bossedge 1.1s ease-in-out infinite;
+}
+.h3-bossedge svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.h3-bossedge .ptr {
+  position: absolute;
+  inset: 0;
+}
+.h3-bossedge .ptr::after {
+  content: "";
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  margin: -9px 0 0 -3px;
+  border-left: 14px solid var(--v6-coral);
+  border-top: 9px solid transparent;
+  border-bottom: 9px solid transparent;
+}
+@keyframes v6-bossedge {
+  50% {
+    filter: drop-shadow(0 0 6px rgba(252, 140, 139, 0.9));
+  }
+}
+
+/* ------------------------------------------------ follow-the-character pieces (transform only) */
+.h3 .h3-prompt {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 14px 0 8px;
+  border-radius: 10px;
+  background: rgba(6, 12, 18, 0.78);
+  font: 800 17px/1 var(--v6-font);
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.h3-prompt.on {
+  opacity: 1;
+}
+#ui .h3-prompt .kc {
+  min-width: 24px;
+  height: 24px;
+  font-size: 15px;
+}
+#ui .h3-prompt .kc.face,
+#ui .h3-prompt .kc.stick {
+  width: 24px;
+}
+.h3-stam {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border-radius: 50%;
+  transition: opacity 0.3s;
+  background: conic-gradient(var(--c, var(--v6-good)) calc(var(--k, 1) * 360deg), rgba(0, 0, 0, 0.45) 0);
+  -webkit-mask: radial-gradient(circle, transparent 15px, #000 16px);
+  mask: radial-gradient(circle, transparent 15px, #000 16px);
+}
+.h3-stam.low {
+  --c: var(--v6-coral);
+}
+.h3-search {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  display: none;
+}
+.h3-search svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.h3-search .bg {
+  fill: rgba(6, 12, 18, 0.8);
+}
+.h3-search .tr {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.18);
+  stroke-width: 4;
+}
+.h3-search .fg {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 100.5;
+  stroke-dashoffset: 100.5;
+}
+.h3-search .glass {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.h3-search .glass svg {
+  position: static;
+  width: 22px;
+  height: 22px;
+  transform: none;
+}
+
+/* ------------------------------------------------ screen-px layer: crosshair, action ring, enemy bars */
+.h3-cross {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  --spread: 30px;
+  --rest: 30px;
+  --ads: 0;
+}
+.h3-cross i {
+  position: absolute;
+  width: 10px;
+  height: 2px;
+  background: var(--v6-text);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+  transition: background-color 0.12s;
+}
+.h3-cross i:nth-child(3) {
+  left: var(--spread);
+  top: -1px;
+}
+.h3-cross i:nth-child(4) {
+  right: var(--spread);
+  top: -1px;
+}
+.h3-cross i:nth-child(5) {
+  width: 2px;
+  height: 10px;
+  top: var(--spread);
+  left: -1px;
+}
+.h3-cross i:nth-child(6) {
+  width: 2px;
+  height: 10px;
+  bottom: var(--spread);
+  left: -1px;
+}
+.h3-cross b {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  left: -2px;
+  top: -2px;
+  background: var(--v6-text);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+}
+.h3-cross u {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: var(--ads);
+  text-decoration: none;
+}
+.h3-cross .ring {
+  left: calc(-1 * var(--spread));
+  top: calc(-1 * var(--spread));
+  width: calc(2 * var(--spread));
+  height: calc(2 * var(--spread));
+  box-shadow:
+    0 0 0 1.5px var(--v6-acc),
+    0 0 0 3px rgba(0, 0, 0, 0.35);
+}
+.h3-cross .rest {
+  left: calc(-1 * var(--rest));
+  top: calc(-1 * var(--rest));
+  width: calc(2 * var(--rest));
+  height: calc(2 * var(--rest));
+  border: 1.5px dotted rgba(255, 241, 184, 0.7);
+}
+.h3-cross.ads i,
+.h3-cross.ads b {
+  background: var(--v6-acc);
+}
+.h3-cross.ads b {
+  width: 3px;
+  height: 3px;
+  left: -1.5px;
+  top: -1.5px;
+}
+.h3-cross.lock i,
+.h3-cross.lock b {
+  background: var(--v6-coral);
+}
+.h3-cross.act i:nth-child(3) {
+  left: max(var(--spread), 34px);
+}
+.h3-cross.act i:nth-child(4) {
+  right: max(var(--spread), 34px);
+}
+.h3-cross.act i:nth-child(5) {
+  top: max(var(--spread), 34px);
+}
+.h3-cross.act i:nth-child(6) {
+  bottom: max(var(--spread), 34px);
+}
+.h3-rl {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  display: none;
+  pointer-events: none;
+}
+.h3-rl svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  overflow: visible;
+}
+.h3-rl .tr {
+  fill: none;
+  stroke: rgba(0, 0, 0, 0.4);
+  stroke-width: 7;
+}
+.h3-rl .fg.fgb {
+  stroke: rgba(255, 255, 255, 0.85);
+  stroke-width: 3.5;
+  stroke-dashoffset: 0 !important;
+}
+.h3-rl .fg {
+  fill: none;
+  stroke: var(--v6-acc);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+}
+.h3-ehp i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 58px;
+  height: 7px;
+  margin-left: -29px;
+  border-radius: 4px;
+  background: #530613;
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.6);
+}
+.h3-ehp b {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--v6-coral);
+  transition: width 0.12s;
+}
+.h3-heard i {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border-radius: 50%;
+  border: 2px solid var(--v6-acc);
+  animation: v6-heard 1s ease-out infinite;
+}
+@keyframes v6-heard {
+  from {
+    transform: scale(0.6);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+.h3-arrows .arrow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  border-left: 14px solid var(--v6-acc);
+  border-top: 9px solid transparent;
+  border-bottom: 9px solid transparent;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.6));
+}
+.h3-arrows .arrow.hot {
+  border-left-color: var(--v6-coral);
+  border-left-width: 20px;
+  border-top-width: 12px;
+  border-bottom-width: 12px;
+}
+.h3-hurt {
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 160px 40px rgba(255, 91, 74, 0);
+}
+.h3-hurt.on {
+  animation: v6-hurt 0.45s ease-out;
+}
+.h3-hurt.on:where(.alt) {
+  animation-name: v6-hurt-b;
+}
+@keyframes v6-hurt {
+  from {
+    box-shadow: inset 0 0 160px 40px rgba(255, 91, 74, 0.55);
+  }
+}
+@keyframes v6-hurt-b {
+  from {
+    box-shadow: inset 0 0 160px 40px rgba(255, 91, 74, 0.55);
+  }
+}
+
+/* a full-screen menu (Tab, the map, a Jobs or Notes page) takes the whole screen: the raid HUD steps away */
+#ui:has(.lv) .h3 .h3-prompt {
+  visibility: hidden;
+}
+body:has(.lv) #ui > .ui-ref.h3,
+body:has(.mb3-page) #ui > .ui-ref.h3,
+body:has(.lv) .mm3 {
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .h3-hp.low .hpb,
+  .h3-ammo.empty .kc,
+  .h3-boss.hit .fill,
+  .h3-bossedge.on {
+    animation: none;
+  }
+}
+
+/* ------------------------------------------------ top right: the way to the menu (Duckov's "Controls [O]" corner),
+   beside the minimap (map.css .mm3: 190 reference px wide, 24 from the right) */
+.h3-menu {
+  position: absolute;
+  top: 20px;
+  right: 226px;
+}
+/* a screen over the HUD has its own way out (its back cap); the chip steps aside */
+body:has(.lv, .mv3, .mb3-page, .pause6) .h3-menu {
+  display: none;
+}

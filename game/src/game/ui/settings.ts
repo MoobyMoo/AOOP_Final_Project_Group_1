@@ -1,108 +1,250 @@
-// Esc settings plate (UI v3 "Corner office": the bunker ledger plate with brass brackets and the tie stripe). Opens with
-// Esc in a raid or the bunker when nothing else owns Esc: the loot screen, the map and the bunker station panels close
-// first (this listener runs in the capture phase before theirs and stands aside while any of them is open). The raid
-// pauses while it is open. Sound: the four buses (core/audio.ts setVolume, persisted). Screen: "show controls" keeps
-// the raid's key help on screen. Quit to bunker (raid only) counts as a bonk-out, after a second click: quitting must
-// never be a free extract, so it keeps the pouch and leaves the rest, the same as being bonked.
+// The pause screen (UI v6, mockup scene "Pause: Controls"): Esc or the controller's Start opens it in a raid or the
+// vault when nothing else is open (ui/backout.ts: the topmost screen takes Esc first). The raid pauses while it's
+// open.
+// Left, the menu: Resume, Settings, Controls, and in a raid Leave the raid, which says in one line what leaving costs
+// and counts as a bonk-out after a second press (quitting must never be a free extract: the pouch and your own kit come
+// home, the rest stays; core/settlement.ts). The vault has no Quit: the game has no title screen yet (the demo
+// wrapper's needs are in research/ux/never-lost/NOTES.md). Right, Settings in tabs: Controls
+// (ui/controls-panel.ts), Graphics (ui/settings_gfx.ts), Audio (the four buses, core/audio.ts) and Interface.
+// The controller drives it too: up/down (dpad or stick) move the focus, A presses, B backs out, the bumpers switch
+// tabs.
 // There is no mouse sensitivity setting: the cursor is the OS pointer itself (no virtual cursor to scale).
 import { G } from "../core/state";
 import { VOLUME, setVolume, sfx } from "../core/audio";
-import { graphics, GRAPHICS_PRESETS, saveGraphics } from "../render/graphics";
+import { qs, skipTutorial } from "../core/quests";
+import { save } from "../core/save";
+import { prefs, savePrefs } from "../core/prefs";
+import type { PadNav } from "../core/input";
+import { gfxSectionHtml, wireGfxSection } from "./settings_gfx";
+import { cancelListening, controlsListening, mountControls, unmountControls } from "./controls-panel";
+import "./pause.css";
+import { localPlayer } from "../core/players";
+import { registerBack, registerPauseOpener } from "./backout";
 
-const LS = "bv_settings";
-/** player preferences outside the audio buses */
-export const prefs = (() => { try { const raw = JSON.parse(localStorage.getItem(LS) ?? "{}"); return { controls: raw?.controls === true, mapAssist: raw?.mapAssist === true }; } catch { return { controls: false, mapAssist: false }; } })();
-const savePrefs = () => {
-  let saved = false;
-  try { localStorage.setItem(LS, JSON.stringify(prefs)); saved = true; } catch { /* preferences still apply in memory */ }
-  const status = el?.querySelector("[data-pref-status]");
-  if (status) status.textContent = saved ? "Applied · Saved on this browser" : "Applied for this session";
-};
-const BRK = `<i class="brk tl"></i><i class="brk tr"></i><i class="brk bl"></i><i class="brk br"></i>`;
-const BUSES: [keyof typeof VOLUME, string][] = [["master", "Master"], ["sfx", "Effects"], ["ui", "Interface"], ["music", "Music"]];
+type Tab = "controls" | "graphics" | "audio" | "interface";
+const TABS: [Tab, string][] = [
+  ["controls", "Controls"],
+  ["graphics", "Graphics"],
+  ["audio", "Audio"],
+  ["interface", "Interface"],
+];
+const BUSES: [keyof typeof VOLUME, string][] = [
+  ["master", "Master"],
+  ["sfx", "Effects"],
+  ["ui", "Interface"],
+  ["music", "Music"],
+];
 
-let el: HTMLDivElement | null = null, previousFocus: HTMLElement | null = null, quitArmed = false;
-let hooks: { blocked: () => boolean; quit: () => void } = { blocked: () => false, quit: () => {} };
+let el: HTMLDivElement | null = null,
+  quitArmed = false,
+  tab: Tab = "controls";
+let hooks: { busy: () => boolean; quit: () => void } = { busy: () => false, quit: () => {} };
 export const settingsOpen = () => !!el;
 
-/** main.ts wires this once: `blocked` = something else owns Esc right now; `quit` = leave the raid */
+/** may the pause screen open right now */
+const canOpen = () => {
+  const me = localPlayer();
+  return (G.scene === "raid" || G.scene === "bunker") && !hooks.busy() && !(G.scene === "raid" && !me.alive) && !G.bot;
+};
+
+/** main.ts wires this once: `busy` = a scene change is under way (the pod leaving); `quit` = leave the raid */
 export function initSettings(h: typeof hooks) {
   hooks = h;
-  addEventListener("keydown", (e) => {
-    if (el) {
-      e.stopImmediatePropagation();
-      if (e.key === "Escape") {
-        e.preventDefault();
-        if (!e.repeat) closeSettings();
-      } else if (e.key === "Tab") {
-        e.preventDefault();
-        const controls = [...el.querySelectorAll<HTMLElement>("input:not(:disabled), select:not(:disabled), button:not(:disabled)")];
-        let index = controls.indexOf(document.activeElement as HTMLElement);
-        if (e.shiftKey) index = index <= 0 ? controls.length - 1 : index - 1;
-        else index = (index + 1) % controls.length;
-        controls[index]?.focus();
-      }
-      return;
-    }
-    if (e.key !== "Escape" || e.repeat) return;
-    if ((G.scene !== "raid" && G.scene !== "bunker") || hooks.blocked() || (G.scene === "raid" && !G.alive) || G.bot) return;
-    e.preventDefault(); openSettings();
-  }, true);
+  registerPauseOpener(canOpen, openSettings);
+  // one step back: a rebind that is listening is cancelled, else the pause screen closes. The pad's B while
+  // listening is the new binding: main.ts skips the pad's back step while core/input.ts is capturing
+  registerBack("pause", settingsOpen, () => {
+    if (!cancelListening()) closeSettings();
+  });
 }
-export function openSettings() {
+
+function audioHtml() {
+  const row = ([k, name]: (typeof BUSES)[number]) => {
+    const v = Math.round(VOLUME[k] * 100);
+    return (
+      `<label class="srow"><b>${name}</b><input type="range" min="0" max="100" step="1" value="${v}" ` +
+      `data-bus="${k}" aria-label="${name} volume"><span class="num" data-v="${k}">${v}%</span></label>`
+    );
+  };
+  return `<div class="rows">${BUSES.map(row).join("")}</div>`;
+}
+function interfaceHtml() {
+  const on = prefs.survivalNumbers;
+  const tut =
+    qs(G.save).tutorial === "on"
+      ? `<div class="srow"><b>Uncle Barney's tutorial</b>` +
+        `<button type="button" class="tgl" data-a="skiptut">Skip</button></div>`
+      : "";
+  return (
+    `<div class="rows"><div class="srow"><b>Hunger and thirst numbers</b><button type="button" class="tgl" ` +
+    `data-a="survivalNumbers" aria-pressed="${on}">${on ? "On" : "Off"}</button></div>${tut}</div>`
+  );
+}
+function tabHtml(t: Tab) {
+  if (t === "graphics") return gfxSectionHtml();
+  if (t === "audio") return audioHtml();
+  if (t === "interface") return interfaceHtml();
+  return "";
+}
+/** the menu's pages: Settings opens on Graphics, Controls on its own tab */
+const MENU_TABS: [string, Tab][] = [
+  ["Settings", "graphics"],
+  ["Controls", "controls"],
+];
+/** what leaving a raid costs, in one line (core/settlement.ts settleRaid: a quit is a bonk-out) */
+const LEAVE_COST = "Keeps your pouch and own kit. Loses the rest.";
+function menuHtml(raid: boolean) {
+  const quit = raid
+    ? `<button type="button" data-a="quit">Leave the raid</button><p class="quitnote">${LEAVE_COST}</p>`
+    : "";
+  const pages = MENU_TABS.map(([name, t]) => `<button type="button" data-a="page:${t}">${name}</button>`).join("");
+  return (
+    `<nav class="pmenu"><h5>${raid ? "Paused" : "Menu"}</h5>` +
+    `<button type="button" data-a="resume">Resume</button>${pages}${quit}</nav>`
+  );
+}
+function panelHtml() {
+  const tabs = TABS.map(
+    ([k, n]) =>
+      `<button type="button" role="tab" data-tab="${k}" aria-selected="${k === tab}" ` +
+      `class="${k === tab ? "on" : ""}">${n}</button>`,
+  ).join("");
+  return (
+    `<section class="v6-panel setp"><div class="v6-strip">Settings</div>` +
+    `<div class="stabs" role="tablist">${tabs}</div>` +
+    `<div class="tabbody" data-body="${tab}">${tabHtml(tab)}</div></section>`
+  );
+}
+
+function openSettings() {
   if (el) return;
-  previousFocus = document.activeElement as HTMLElement | null;
-  const raid = G.scene === "raid"; quitArmed = false;
-  el = document.createElement("div"); el.className = "panel set3"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Settings"); el.setAttribute("aria-modal", "true");
-  el.innerHTML = `${BRK}<header><h2>Settings</h2><small>${raid ? "Raid paused" : "Bunker"}</small></header><div class="tie"></div>
-    <h4>Sound</h4>
-    <div class="rows">${BUSES.map(([k, name]) => `<label class="srow"><b>${name}</b><input type="range" min="0" max="100" step="1" value="${Math.round(VOLUME[k] * 100)}" data-bus="${k}" aria-label="${name} volume"><span class="num" data-v="${k}">${Math.round(VOLUME[k] * 100)}%</span></label>`).join("")}</div>
-    <h4>Screen</h4>
-    <div class="rows"><div class="srow"><b>Show controls</b><small>Keep the key list on screen in a raid</small><button class="tgl" data-a="controls" aria-pressed="${prefs.controls}">${prefs.controls ? "On" : "Off"}</button></div></div>
-    <div class="rows"><label class="srow"><b>Map guidance</b><small>Click a destination on the map for a direction hint</small><input type="checkbox" data-pref="mapAssist" aria-label="Map guidance" ${prefs.mapAssist ? "checked" : ""}></label></div>
-    <p class="dim" data-pref-status role="status"></p>
-    <h4>Graphics</h4><div class="rows graphics-options">
-      <label class="srow"><b>Quality</b><small>Low is recommended for slower devices</small><select aria-label="Graphics quality" data-graphics="quality">${["low", "medium", "high", "custom"].map(k => `<option value="${k}" ${graphics.quality === k ? "selected" : ""}>${k[0].toUpperCase() + k.slice(1)}</option>`).join("")}</select></label>
-      <label class="srow"><b>Resolution</b><small>Lower values improve performance</small><select aria-label="Resolution scale" data-graphics="scale">${[0.5, 0.75, 1, 1.25].map(n => `<option value="${n}" ${graphics.scale === n ? "selected" : ""}>${n * 100}%</option>`).join("")}</select></label>
-      <label class="srow"><b>Shadows</b><small>Disable to reduce rendering cost</small><input type="checkbox" aria-label="Shadows" data-graphics="shadows" ${graphics.shadows ? "checked" : ""}></label>
-      <label class="srow"><b>Post effects</b><small>Bloom and screen effects</small><input type="checkbox" aria-label="Post effects" data-graphics="post" ${graphics.post ? "checked" : ""}></label>
-      <p class="graphics-status" data-graphics-status>Changes apply immediately.</p></div>
-    <div class="actions"><button data-a="resume">Resume</button>${raid ? `<button class="ghost" data-a="quit">Quit to bunker</button>` : ""}</div>
-    ${raid ? `<p class="dim quitnote">Quitting counts as a bonk-out: your pouch comes home, the rest of your pack and worn gear stay behind.</p>` : ""}
-    <div class="foot"><kbd>Esc</kbd> to resume</div>`;
+  const raid = G.scene === "raid";
+  quitArmed = false;
+  el = document.createElement("div");
+  el.className = "pause6 set3 v6";
+  el.setAttribute("role", "dialog");
+  el.setAttribute("aria-label", "Settings");
+  el.innerHTML = `<div class="scrim"></div><div class="ui-ref">${menuHtml(raid)}${panelHtml()}</div>`;
   (document.getElementById("ui") ?? document.body).appendChild(el);
-  el.querySelectorAll<HTMLInputElement>("input[data-bus]").forEach((r) => {
-    r.oninput = () => { const k = r.dataset.bus as keyof typeof VOLUME; setVolume(k, Number(r.value) / 100); (el!.querySelector(`[data-v="${k}"]`) as HTMLElement).textContent = `${r.value}%`; };
+  const menu = el.querySelectorAll<HTMLButtonElement>(".pmenu button[data-a]");
+  for (const b of menu) b.onclick = () => act(b.dataset.a!, b);
+  showTab(tab);
+  el.querySelector<HTMLButtonElement>('button[data-a="resume"]')!.focus({ preventScroll: true });
+  sfx("ui");
+}
+function showTab(t: Tab, focusTab = false) {
+  if (!el) return;
+  if (tab === "controls" && t !== "controls") unmountControls();
+  tab = t;
+  el.querySelectorAll<HTMLButtonElement>("[data-tab]").forEach((b) => {
+    const on = b.dataset.tab === t;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-selected", String(on));
+    b.onclick = () => {
+      if (tab !== b.dataset.tab) {
+        showTab(b.dataset.tab as Tab, true);
+        sfx("ui");
+      }
+    };
+  });
+  // the menu's Settings or Controls lights with its tab (Audio and Interface count as Settings)
+  const page = t === "controls" ? "controls" : "graphics";
+  el.querySelectorAll<HTMLButtonElement>(".pmenu [data-a^='page:']").forEach((b) => {
+    const on = b.dataset.a === `page:${page}`;
+    b.classList.toggle("on", on);
+    if (on) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
+  });
+  const body = el.querySelector<HTMLElement>(".tabbody")!;
+  body.dataset.body = t;
+  body.innerHTML = tabHtml(t);
+  body.querySelectorAll<HTMLButtonElement>("button[data-a]").forEach((b) => (b.onclick = () => act(b.dataset.a!, b)));
+  if (t === "controls") mountControls(body);
+  if (t === "graphics") wireGfxSection(el); // after the plate's own buttons: the section owns its Detect
+  if (t === "audio") wireAudio(body);
+  if (focusTab) el.querySelector<HTMLElement>(`[data-tab="${t}"]`)?.focus({ preventScroll: true });
+}
+function wireAudio(body: HTMLElement) {
+  body.querySelectorAll<HTMLInputElement>("input[data-bus]").forEach((r) => {
+    r.oninput = () => {
+      const k = r.dataset.bus as keyof typeof VOLUME;
+      setVolume(k, Number(r.value) / 100);
+      body.querySelector(`[data-v="${k}"]`)!.textContent = `${r.value}%`;
+    };
     r.onchange = () => sfx(r.dataset.bus === "sfx" ? "shell" : "ui"); // a blip on the bus you just set
   });
-  el.querySelectorAll<HTMLButtonElement>("button[data-a]").forEach((b) => b.onclick = () => act(b.dataset.a!, b));
-  el.querySelector<HTMLInputElement>('[data-pref="mapAssist"]')!.onchange = (e) => { prefs.mapAssist = (e.target as HTMLInputElement).checked; savePrefs(); sfx("ui"); };
-  el.querySelectorAll<HTMLInputElement | HTMLSelectElement>("[data-graphics]").forEach(field => field.onchange = () => {
-    const key = field.dataset.graphics!;
-    if (key === "quality") { const preset = GRAPHICS_PRESETS[field.value as keyof typeof GRAPHICS_PRESETS]; if (preset) Object.assign(graphics, preset); else graphics.quality = "custom"; }
-    else { graphics.quality = "custom"; if (key === "scale") graphics.scale = Number(field.value); else if (key === "shadows" || key === "post") graphics[key] = (field as HTMLInputElement).checked; }
-    G.stage.applyGraphics(graphics);
-    for (const control of el!.querySelectorAll<HTMLInputElement | HTMLSelectElement>("[data-graphics]")) {
-      const k = control.dataset.graphics as keyof typeof graphics;
-      if (k === "shadows" || k === "post") (control as HTMLInputElement).checked = graphics[k]; else control.value = String(graphics[k]);
-    }
-    el!.querySelector("[data-graphics-status]")!.textContent = saveGraphics() ? "Applied · Saved on this browser" : "Applied for this session";
-  });
-  (el.querySelector('button[data-a="resume"]') as HTMLButtonElement).focus({ preventScroll: true });
-  sfx("ui");
 }
 function act(a: string, b: HTMLButtonElement) {
-  if (a === "resume") closeSettings();
-  else if (a === "controls") { prefs.controls = !prefs.controls; savePrefs(); b.setAttribute("aria-pressed", String(prefs.controls)); b.textContent = prefs.controls ? "On" : "Off"; sfx("ui"); }
-  else if (a === "quit") {
-    if (!quitArmed) { quitArmed = true; b.textContent = "Leave the pack? Click again"; b.classList.add("armed"); sfx("nope"); return; }
-    closeSettings(); hooks.quit();
+  if (a === "survivalNumbers") {
+    prefs.survivalNumbers = !prefs.survivalNumbers;
+    savePrefs();
+    b.setAttribute("aria-pressed", String(prefs.survivalNumbers));
+    b.textContent = prefs.survivalNumbers ? "On" : "Off";
+    sfx("ui");
+  } else if (a === "resume") closeSettings();
+  else if (a.startsWith("page:")) {
+    showTab(a.slice(5) as Tab);
+    sfx("ui");
+  } else if (a === "skiptut") {
+    if (skipTutorial(G.save)) {
+      save(G.save);
+      dispatchEvent(new Event("bv:tutorial"));
+    }
+    b.textContent = "Skipped";
+    b.disabled = true;
+    sfx("ui");
+  } else if (a === "quit") {
+    if (!quitArmed) {
+      quitArmed = true;
+      b.textContent = "Sure? Leave";
+      b.classList.add("armed");
+      sfx("nope");
+      return;
+    }
+    closeSettings();
+    hooks.quit();
   }
 }
-export function closeSettings() {
+function closeSettings() {
   if (!el) return;
-  el.remove(); el = null; quitArmed = false;
-  if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
-  previousFocus = null;
+  unmountControls();
+  el.remove();
+  el = null;
+  quitArmed = false;
   sfx("ui");
+}
+
+/** focusable controls in screen order (the menu, the tabs, then the tab's body) */
+function focusables() {
+  return [...el!.querySelectorAll<HTMLElement>("button:not([disabled]),input,summary,[tabindex='0']")].filter(
+    (x) => x.offsetParent !== null && !x.closest("[hidden]"),
+  );
+}
+/** the controller in the pause screen (main.ts, each sim step; B and Start are ui/backout.ts's) */
+export function pauseNav(n: PadNav) {
+  if (!el || controlsListening()) return; // listening: the next button is the new binding
+  if (n.prevTab || n.nextTab) {
+    const i = TABS.findIndex(([k]) => k === tab),
+      j = (i + (n.nextTab ? 1 : TABS.length - 1)) % TABS.length;
+    showTab(TABS[j][0], true);
+    sfx("ui");
+    return;
+  }
+  const list = focusables(),
+    at = list.indexOf(document.activeElement as HTMLElement);
+  const active = document.activeElement as HTMLElement | null;
+  if ((n.left || n.right) && active instanceof HTMLInputElement && active.type === "range") {
+    if (n.right) active.stepUp();
+    else active.stepDown();
+    active.dispatchEvent(new Event("input"));
+    active.dispatchEvent(new Event("change"));
+    return;
+  }
+  const step = n.down || n.right ? 1 : n.up || n.left ? -1 : 0;
+  if (step) {
+    const next = list[(Math.max(0, at) + step + list.length) % list.length];
+    next?.focus();
+    next?.scrollIntoView({ block: "nearest" });
+  }
+  if (n.confirm && active && list.includes(active)) active.click();
 }

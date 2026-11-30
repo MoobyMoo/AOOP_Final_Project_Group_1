@@ -40,6 +40,14 @@
  "dash": [
   "dash_1.mp3"
  ],
+ "distHeavy": [
+  "distHeavy_1.mp3",
+  "distHeavy_2.mp3"
+ ],
+ "distLight": [
+  "distLight_1.mp3",
+  "distLight_2.mp3"
+ ],
  "door": [
   "door_1.mp3"
  ],
@@ -70,6 +78,12 @@
  "facScrappress": [
   "facScrappress_1.ogg"
  ],
+ "flyby": [
+  "flyby_1.mp3",
+  "flyby_2.mp3",
+  "flyby_3.mp3",
+  "flyby_4.mp3"
+ ],
  "grunt": [
   "grunt_1.mp3",
   "grunt_2.mp3"
@@ -82,12 +96,21 @@
   "hit_2.mp3",
   "hit_3.mp3"
  ],
+ "hitArmour": [
+  "hitArmour_1.mp3",
+  "hitArmour_2.mp3",
+  "hitArmour_3.mp3",
+  "hitArmour_4.mp3"
+ ],
  "hitCrit": [
   "hitCrit_1.mp3",
   "hitCrit_2.mp3"
  ],
  "hurt": [
-  "hurt_1.mp3"
+  "hurt_1.mp3",
+  "hurt_2.mp3",
+  "hurt_3.mp3",
+  "hurt_4.mp3"
  ],
  "impactDirt": [
   "impactDirt_1.mp3",
@@ -107,11 +130,29 @@
   "impactMetal_3.mp3",
   "impactMetal_4.mp3"
  ],
+ "impactMud": [
+  "impactMud_1.mp3",
+  "impactMud_2.mp3",
+  "impactMud_3.mp3",
+  "impactMud_4.mp3"
+ ],
+ "impactSand": [
+  "impactSand_1.mp3",
+  "impactSand_2.mp3",
+  "impactSand_3.mp3",
+  "impactSand_4.mp3"
+ ],
  "impactStone": [
   "impactStone_1.mp3",
   "impactStone_2.mp3",
   "impactStone_3.mp3",
   "impactStone_4.mp3"
+ ],
+ "impactWater": [
+  "impactWater_1.mp3",
+  "impactWater_2.mp3",
+  "impactWater_3.mp3",
+  "impactWater_4.mp3"
  ],
  "impactWood": [
   "impactWood_1.mp3",
@@ -154,6 +195,11 @@
  ],
  "notice": [
   "notice_1.mp3"
+ ],
+ "pencilTick": [
+  "pencilTick_1.mp3",
+  "pencilTick_2.mp3",
+  "pencilTick_3.mp3"
  ],
  "pick": [
   "pick_1.mp3",
@@ -219,6 +265,14 @@
  ],
  "shellInsert": [
   "shellInsert_1.mp3"
+ ],
+ "shellSoft": [
+  "shellSoft_1.mp3",
+  "shellSoft_2.mp3"
+ ],
+ "shellWood": [
+  "shellWood_1.mp3",
+  "shellWood_2.mp3"
  ],
  "shotCore": [
   "shotCore_1.mp3",
@@ -353,6 +407,18 @@
   "swing_3.mp3",
   "swing_4.mp3"
  ],
+ "tailInHeavy": [
+  "tailInHeavy_1.mp3",
+  "tailInHeavy_2.mp3"
+ ],
+ "tailInLight": [
+  "tailInLight_1.mp3",
+  "tailInLight_2.mp3"
+ ],
+ "tailInMid": [
+  "tailInMid_1.mp3",
+  "tailInMid_2.mp3"
+ ],
  "throw": [
   "throw_1.mp3"
  ],
@@ -378,5 +444,137 @@
   "zapperCore_1.mp3",
   "zapperCore_2.mp3",
   "zapperCore_3.mp3"
+ ],
+ "koOof": [
+  "koOof_1.mp3",
+  "koOof_2.mp3"
+ ],
+ "koWhoops": [
+  "koWhoops_1.mp3",
+  "koWhoops_2.mp3"
+ ],
+ "koNighty": [
+  "koNighty_1.mp3",
+  "koNighty_2.mp3"
+ ],
+ "koBonked": [
+  "koBonked_1.mp3",
+  "koBonked_2.mp3"
+ ],
+ "murmurBarney": [
+  "murmurBarney_1.mp3",
+  "murmurBarney_2.mp3",
+  "murmurBarney_3.mp3",
+  "murmurBarney_4.mp3",
+  "murmurBarney_5.mp3",
+  "murmurBarney_6.mp3",
+  "murmurBarney_7.mp3",
+  "murmurBarney_8.mp3",
+  "murmurBarney_9.mp3",
+  "murmurBarney_10.mp3",
+  "murmurBarney_11.mp3",
+  "murmurBarney_12.mp3"
+ ],
+ "murmurDial": [
+  "murmurDial_1.mp3",
+  "murmurDial_2.mp3",
+  "murmurDial_3.mp3",
+  "murmurDial_4.mp3",
+  "murmurDial_5.mp3",
+  "murmurDial_6.mp3",
+  "murmurDial_7.mp3",
+  "murmurDial_8.mp3",
+  "murmurDial_9.mp3",
+  "murmurDial_10.mp3",
+  "murmurDial_11.mp3",
+  "murmurDial_12.mp3"
+ ],
+ "murmurFence": [
+  "murmurFence_1.mp3",
+  "murmurFence_2.mp3",
+  "murmurFence_3.mp3",
+  "murmurFence_4.mp3",
+  "murmurFence_5.mp3",
+  "murmurFence_6.mp3",
+  "murmurFence_7.mp3",
+  "murmurFence_8.mp3",
+  "murmurFence_9.mp3",
+  "murmurFence_10.mp3",
+  "murmurFence_11.mp3",
+  "murmurFence_12.mp3"
+ ],
+ "murmurForeman": [
+  "murmurForeman_1.mp3",
+  "murmurForeman_2.mp3",
+  "murmurForeman_3.mp3",
+  "murmurForeman_4.mp3",
+  "murmurForeman_5.mp3",
+  "murmurForeman_6.mp3",
+  "murmurForeman_7.mp3",
+  "murmurForeman_8.mp3",
+  "murmurForeman_9.mp3",
+  "murmurForeman_10.mp3",
+  "murmurForeman_11.mp3",
+  "murmurForeman_12.mp3"
+ ],
+ "murmurSal": [
+  "murmurSal_1.mp3",
+  "murmurSal_2.mp3",
+  "murmurSal_3.mp3",
+  "murmurSal_4.mp3",
+  "murmurSal_5.mp3",
+  "murmurSal_6.mp3",
+  "murmurSal_7.mp3",
+  "murmurSal_8.mp3",
+  "murmurSal_9.mp3",
+  "murmurSal_10.mp3",
+  "murmurSal_11.mp3"
+ ],
+ "murmurWren": [
+  "murmurWren_1.mp3",
+  "murmurWren_2.mp3",
+  "murmurWren_3.mp3",
+  "murmurWren_4.mp3",
+  "murmurWren_5.mp3",
+  "murmurWren_6.mp3",
+  "murmurWren_7.mp3",
+  "murmurWren_8.mp3",
+  "murmurWren_9.mp3",
+  "murmurWren_10.mp3",
+  "murmurWren_11.mp3",
+  "murmurWren_12.mp3"
+ ],
+ "auditCore": [
+  "auditCore_1.mp3",
+  "auditCore_2.mp3",
+  "auditCore_3.mp3"
+ ],
+ "boardCore": [
+  "boardCore_1.mp3",
+  "boardCore_2.mp3",
+  "boardCore_3.mp3"
+ ],
+ "bootlegCore": [
+  "bootlegCore_1.mp3",
+  "bootlegCore_2.mp3",
+  "bootlegCore_3.mp3"
+ ],
+ "ledgerCore": [
+  "ledgerCore_1.mp3",
+  "ledgerCore_2.mp3",
+  "ledgerCore_3.mp3"
+ ],
+ "peelCore": [
+  "peelCore_1.mp3",
+  "peelCore_2.mp3",
+  "peelCore_3.mp3"
+ ],
+ "pocketCore": [
+  "pocketCore_1.mp3",
+  "pocketCore_2.mp3"
+ ],
+ "goldenCore": [
+  "goldenCore_1.mp3",
+  "goldenCore_2.mp3"
  ]
 }

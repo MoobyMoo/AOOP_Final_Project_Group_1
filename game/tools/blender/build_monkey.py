@@ -99,21 +99,38 @@ for st in ("round", "pointy", "floppy"):
     assemble("ears_" + st, [(P.ear(st).both(), 0, P.w_ear), (inner.both(), 0, P.w_ear)])
 
 # ---------------------------------------------------------------- bodies
-for kind in ("suit", "vest", "fur", "tee"):
-    tk = "suit" if kind == "vest" else kind                   # the vest shares the jacket torso, with shirt sleeves
+for kind in ("suit", "vest", "fur", "tee", "tux"):
+    tk = "suit" if kind in ("vest", "tux") else kind
     t_ob = C.build("_torso", P.torso(tk), 1)
     surfT = C.Surf(C.bvh_of([t_ob]))
+    if kind == "tux":
+        from tux import dinner_jacket
+        shell, chest_faces = dinner_jacket(t_ob.data)
+        full_shell, _ = dinner_jacket(t_ob.data, 1)
     bpy.data.objects.remove(t_ob)
-    pieces = [(P.torso(tk), 1, P.w_torso), (P.arm(kind).both(), 1, w_arm), (P.leg(tk).both(), 1, w_leg)]
+    sleeve = "suit" if kind == "tux" else kind
+    pieces = [(P.torso(tk), 1, P.w_torso), (P.arm(sleeve).both(), 1, w_arm), (P.leg(tk).both(), 1, w_leg)]
+    if kind == "tux":
+        pieces[0] = (shell, 0, P.w_torso)
+        surf = C.Surf(C.bvh_of(shell))
+        assemble("front_tux", [(P.front(surf, "tux"), 0, P.w_torso)])
+        full_button = P.front(C.Surf(C.bvh_of(full_shell)), "tux")
     if kind == "suit":
         for st in P.JACKETS:
+            if st == "tux":
+                continue
             assemble("front_" + st, [(P.front(surfT, st), 0, P.w_torso)])
         for st in ("tie", "bowtie"):
             assemble("tie_" + st, [(P.tie(surfT, st), 0, P.w_torso)])
         assemble("square", [(P.square(surfT), 0, P.w_torso)])
     if kind == "fur":
         pieces.append((P.belly(surfT), 0, P.w_torso))
-    assemble("torso_" + kind, pieces)
+    body = assemble("torso_" + kind, pieces)
+    if kind == "tux":
+        # Retain the stock anterior-face selection in the review blend for like-for-like pose measurements.
+        mask = body.data.attributes.new("stock_chest", "BOOLEAN", "FACE")
+        for face, selected in zip(mask.data, chest_faces):
+            face.value = selected
 # 'build' shape key (slim <- 0 -> chubby) on everything that sits on the torso
 for name, ob in PARTS.items():
     if name.split("_")[0] not in ("torso", "front", "tie", "square"):
@@ -123,7 +140,13 @@ for name, ob in PARTS.items():
     sk0 = ob.data.shape_keys or ob.shape_key_add(name="Basis", from_mix=False)
     sk = ob.shape_key_add(name="build", from_mix=False)
     for v in ob.data.vertices:
-        sk.data[v.index].co = P.build_morph(v.co, kinds[piece[v.index].value])
+        part = kinds[piece[v.index].value]
+        co = v.co
+        if name == "torso_tux" and part == "torso":
+            co = full_shell.v[v.index]
+        elif name == "front_tux":
+            co = full_button.v[v.index]
+        sk.data[v.index].co = P.build_morph(co, part)
     sk.value = 0
 hm = P.hand()
 n_fist = len(C.qsphere(4).v)
@@ -189,7 +212,11 @@ def slot(n):
 
 for name, ob in PARTS.items():
     occ = [PARTS[d] for d in DEFAULT if slot(d) != slot(name)] + [ob]
-    if name in ("torso_fur", "torso_tee"):
+    if name == "front_tux":
+        occ.remove(PARTS["torso_suit"])
+        occ.append(PARTS["torso_tux"])
+        occ.remove(PARTS["tie_tie"])  # Neckwear is optional. Keep its shadow off the plain dress shirt.
+    if name in ("torso_fur", "torso_tee", "torso_tux"):
         occ = [o for o in occ if not o.name.startswith(("tie_", "front_"))]
     C.bake_ao([ob], occ, samples=24, strength=1.15)
     C.write_uv_and_col(ob)
@@ -221,11 +248,21 @@ if "--poses" in ARGS:
     out = ARGS[ARGS.index("--poses") + 1]
     if not bpy.context.scene.camera:
         C.setup_studio()
+    # --view az,el: another camera for the strips, over a floor (swim clips: the water, at the game's float line).
+    # 30,55 is the gameplay angle from the front quarter, 150,55 from behind, 90,5 side on at the water line
+    view = [float(v) for v in ARGS[ARGS.index("--view") + 1].split(",")] if "--view" in ARGS else None
     for spec in ARGS[ARGS.index("--poses") + 2].split(","):
         clip, n = spec.split(":")
         fr = MA.CLIPS[clip][0]
         A.solo(arm, clip)
-        C.render_strip(os.path.join(out, "pose_%s.png" % clip), (0, 0, 0.95), 7.5, 40, 22, [round(i * fr / (int(n) - 1)) if not MA.CLIPS[clip][1] else round(i * fr / int(n)) for i in range(int(n))])
+        frames = [round(i * fr / (int(n) - 1)) if not MA.CLIPS[clip][1] else round(i * fr / int(n)) for i in range(int(n))]
+        if view:
+            wet = clip.startswith("swim")
+            floor = C.stage(MA.SWIM_FLOAT if wet else 0.0, water=wet)
+            C.render_strip(os.path.join(out, "pose_%s.png" % clip), (0, 0, 1.05), 7.0, view[0], view[1], frames, res=(360, 360))
+            bpy.data.objects.remove(floor)
+        else:
+            C.render_strip(os.path.join(out, "pose_%s.png" % clip), (0, 0, 0.95), 7.5, 40, 22, frames)
     A.unmute(arm)
 
 for o in PARTS.values():
@@ -234,7 +271,9 @@ A.unmute(arm)
 for n, o in PARTS.items():          # "p_" keeps mesh nodes from colliding with bone names (head, tail) in the glTF
     o.name = o.data.name = "p_" + n
 os.makedirs(os.path.join(HERE, "build"), exist_ok=True)
+A.rest(arm)                          # the .blend is saved in the rest pose (the QA gate reads it); the export needs the tracks live
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, "build", "monkey.blend"))
+A.unmute(arm)
 out = os.path.join(ROOT, "public", "models", "monkey.glb")
 C.export_glb(out, [arm] + list(PARTS.values()))
 print("@@GLB", out, os.path.getsize(out))

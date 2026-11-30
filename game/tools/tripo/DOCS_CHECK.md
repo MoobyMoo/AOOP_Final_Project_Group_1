@@ -20,6 +20,7 @@ price_p_series: 120
 price_p2_untextured: 100
 batch_cap: 600
 ---
+
 # Tripo docs check — Bananaville body preparation
 
 All seven URLs above were re-read on November 15, 2026, not merely inherited

@@ -1,0 +1,86 @@
+{
+  "group": "boss",
+  "glb_bytes": 233160,
+  "assets": {
+    "molasses_drum": {
+      "tris": 910,
+      "parts": ["lid"],
+      "points": [],
+      "footprint": 0.5,
+      "blocksMove": true,
+      "blocksShot": true,
+      "tall": false,
+      "glow": 1.8
+    },
+    "molasses_drum_burst": {
+      "tris": 926,
+      "parts": [],
+      "points": [],
+      "footprint": 1.2,
+      "blocksMove": false,
+      "blocksShot": false,
+      "tall": false,
+      "glow": 1.8
+    },
+    "crate_thrown": {
+      "tris": 715,
+      "parts": [],
+      "points": ["center"],
+      "footprint": 0.7,
+      "blocksMove": true,
+      "blocksShot": true,
+      "tall": false,
+      "glow": 1.8
+    },
+    "crate_thrown_cracked": {
+      "tris": 924,
+      "parts": [],
+      "points": ["center"],
+      "footprint": 0.7,
+      "blocksMove": true,
+      "blocksShot": true,
+      "tall": false,
+      "glow": 1.8
+    },
+    "crate_debris": {
+      "tris": 240,
+      "parts": ["piece0", "piece1", "piece2", "piece3", "piece4", "piece5", "piece6", "piece7"],
+      "points": [],
+      "footprint": 1.2,
+      "blocksMove": false,
+      "blocksShot": false,
+      "tall": false,
+      "glow": 1.8
+    },
+    "sandbags_burst": {
+      "tris": 764,
+      "parts": [],
+      "points": [],
+      "footprint": 1.3,
+      "blocksMove": false,
+      "blocksShot": false,
+      "tall": false,
+      "glow": 1.8
+    },
+    "walkie_talkie": {
+      "tris": 208,
+      "parts": [],
+      "points": [],
+      "footprint": 0.15,
+      "blocksMove": false,
+      "blocksShot": false,
+      "tall": false,
+      "glow": 1.8
+    },
+    "foreman_ledger": {
+      "tris": 238,
+      "parts": [],
+      "points": [],
+      "footprint": 0.3,
+      "blocksMove": false,
+      "blocksShot": false,
+      "tall": false,
+      "glow": 1.8
+    }
+  }
+}

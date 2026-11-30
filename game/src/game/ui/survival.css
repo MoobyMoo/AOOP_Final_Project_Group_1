@@ -1,0 +1,124 @@
+/* Thirst and hunger rings (ui/survival-hud.ts). In a raid they sit on the section 9 anchors (ui/hud6.css);
+  in the vault's
+   supplies panel they line up in a row at a smaller size. */
+.survival-hud {
+  display: flex;
+  gap: 12px;
+  pointer-events: auto;
+}
+.survival-meter {
+  position: relative;
+  width: 75px;
+  height: 75px;
+  font-family: var(--v6-font);
+}
+.survival-meter svg {
+  display: block;
+  width: 75px;
+  height: 75px;
+  overflow: visible;
+}
+.survival-meter .disc {
+  fill: rgba(2, 2, 20, 0.82);
+}
+.survival-meter .track,
+.survival-meter .amount {
+  fill: none;
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+.survival-meter .track {
+  stroke: rgba(255, 255, 255, 0.13);
+  stroke-dasharray: 75 100;
+}
+.survival-meter .amount {
+  stroke: var(--ring);
+  stroke-dasharray: var(--arc, 75) 100;
+  filter: drop-shadow(0 0 4px var(--ring));
+}
+.survival-meter[data-meter="water"] {
+  --ring: #84a8c8;
+}
+.survival-meter[data-meter="energy"] {
+  --ring: #f0a640;
+}
+.survival-meter.low {
+  --ring: #fc8c8b;
+}
+.survival-meter.low svg {
+  animation: v6-ring-low 1.2s ease-in-out infinite;
+}
+@keyframes v6-ring-low {
+  50% {
+    filter: drop-shadow(0 0 6px rgba(252, 140, 139, 0.9));
+  }
+}
+/* the numbers pill sits on the keycap row under the ring */
+.survival-meter b {
+  position: absolute;
+  left: 50%;
+  bottom: -30px;
+  transform: translateX(-50%);
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: var(--v6-cap);
+  font: 800 14px/20px var(--v6-font);
+  color: #fff;
+  white-space: nowrap;
+}
+.survival-meter b:empty {
+  display: none;
+}
+.survival-meter .missing {
+  display: none;
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  transform: translateX(-50%);
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 8px;
+  background: var(--v6-tip);
+  font: 800 14px/24px var(--v6-font);
+  color: #fff;
+  white-space: nowrap;
+}
+.survival-meter:hover .missing,
+.survival-meter:focus .missing {
+  display: block;
+}
+.survival-meter:focus-visible {
+  outline: 2px solid var(--v6-acc);
+  outline-offset: 3px;
+  border-radius: 50%;
+}
+/* the vault's right column: the rings and Prepare supplies, then the job tracker under them (home/bunker.ts) */
+.home-right {
+  position: absolute;
+  right: 20px;
+  top: 76px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 14px;
+  pointer-events: none;
+}
+.home-supplies {
+  position: relative;
+  pointer-events: auto;
+}
+.home-supplies .survival-hud {
+  margin-bottom: 34px;
+}
+.home-supplies button {
+  font: inherit;
+}
+.supply-use {
+  min-height: 24px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .survival-meter.low svg {
+    animation: none;
+  }
+}

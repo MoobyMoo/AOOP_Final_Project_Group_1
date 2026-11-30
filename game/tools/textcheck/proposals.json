@@ -1,0 +1,34 @@
+{
+  "bark/barney-boss": {
+    "rewrite": "Bonked the foreman? I used to do his books. Badly. On purpose.",
+    "reason": "12 words; keeps the deliberate bad-bookkeeping joke."
+  },
+  "src/game/ai/enemies.ts:92e511283cd5:0": {
+    "rewrite": "The Sleeper is awake! / Dodge his charge into a tree. / Hit him while he's dizzy.",
+    "reason": "Separate announcement, charge and stun cues, shown at those states; do not show all three together."
+  },
+  "src/game/loot/raidloot.ts:3d2e9196cffc:0": {
+    "rewrite": "Extract with the Vine Key. Unlock the vault door on your next raid.",
+    "reason": "13 words; retains extraction and the next-raid restriction."
+  },
+  "note/note_pirate_iou": {
+    "rewrite": "I.O.U. one chest of the good bananas, payable when the green flare goes up over the cove.",
+    "reason": "Keep this opening on one page, not I. O. U.; keep the remaining sentences unchanged on later pages."
+  },
+  "note/note_robot_memo": {
+    "rewrite": "P.S. Who ordered forty robots?",
+    "reason": "Keep the closing joke on one page, preserving P.S.; retain the preceding warnings unchanged."
+  },
+  "note/note_courier_slip": {
+    "rewrite": "A certain investor, V.P., will make the crossing once the exile's enterprise is worth the trip.",
+    "reason": "Use this intact sentence as a page. Do not split V.P. or separate its comma; keep the other note pages."
+  },
+  "note/note_sal_receipt": {
+    "rewrite": "Witnessed by S., who was passing.",
+    "reason": "Keep this closing sentence intact on a page, preserving S., and retain the rest of the receipt."
+  },
+  "note/note_trust_page": {
+    "rewrite": "Counted every Sunday. B.L.",
+    "reason": "Keep the closing signature intact on a page; preserve the ledger and its reveal gate."
+  }
+}

@@ -440,6 +440,7 @@ GLYPHS = {
     "7": [[(0, 6), (4, 6), (1.5, 0)]],
     "8": [[(1, 3), (0, 4), (0, 5), (1, 6), (3, 6), (4, 5), (4, 4), (3, 3), (1, 3)], [(1, 3), (0, 2), (0, 1), (1, 0), (3, 0), (4, 1), (4, 2), (3, 3)]],
     "9": [[(0, 1), (1, 0), (3, 0), (4, 1), (4, 5), (3, 6), (1, 6), (0, 5), (0, 3.6), (1, 2.6), (3.38, 2.6)]],
+    "&": [[(4, 0), (0.9, 4.3), (0.9, 5.2), (1.7, 6), (2.5, 5.2), (2.5, 4.4)], [(2.5, 4.4), (0, 2), (0, 1), (1, 0), (2.2, 0), (4, 2.4)]],   # two strokes: they cross, so each needs its own lift
     "$": [[(4, 5), (3, 6), (1, 6), (0, 5), (0, 4), (1, 3), (3, 3), (4, 2), (4, 1), (3, 0), (1, 0), (0, 1)], [(2, -0.8), (2, 6.8)]],
     "!": [[(2, 6), (2, 2)], [(2, 0.7), (2, 0)]],
     "-": [[(0.6, 3), (3.4, 3)]],
@@ -707,7 +708,7 @@ def material(name):
     att.layer_name = "Col"
     nt.links.new(att.outputs["Color"], bsdf.inputs["Base Color"])
     bsdf.inputs["Roughness"].default_value = 0.85
-    if name == "emissive" or name.endswith("_emit"):
+    if name == "emissive" or name.endswith(("_emit", "_glow")):
         nt.links.new(att.outputs["Color"], bsdf.inputs["Emission Color"])
         bsdf.inputs["Emission Strength"].default_value = 3.0
     if name == "gloss":          # polished brass and lacquer: the game gives it a low-roughness material
@@ -735,6 +736,7 @@ class Asset:
         self.meta = dict(asset=name, footprint=footprint, blocksMove=blocksMove, blocksShot=blocksShot, tall=tall, glow=glow)
         self.rng = random.Random(seed if seed is not None else hash_str(name))
         self.static, self.parts, self.points = {}, {}, {}
+        self.point_extras = {}    # point name -> custom properties (glTF extras) on its empty
         self.ground, self.wall, self.ao_dist, self.ao_min, self.ao_self, self.note = ground, wall, ao_dist, ao_min, ao_self, note
         self.contact_z = 0.0      # the level the piece stands on (house floors sit at 0.08)
         self.objects = []
@@ -756,8 +758,20 @@ class Asset:
             self.parts[key] = g
         return self.parts[key]
 
-    def point(self, name, pos):
+    def point(self, name, pos, **extras):
+        """an empty at pos. Keyword arguments become custom properties on it (glTF extras: numbers, strings, flat lists)."""
         self.points[name] = Vector(pos)
+        if extras:
+            self.point_extras[name] = extras
+
+    def label(self, name, M, w, h, col="#f2ead8", parent=None, mat="matte"):
+        """a w x h quad in the plane M (local +x = the reading direction, +y = up, +z = out), as its own part, for text
+        the game writes: the only geometry in the kit with UVs. They are laid so that a default three.js CanvasTexture
+        (flipY on) reads upright: u runs along +x, v is 0 at the top. Its origin is the quad's centre."""
+        g = self.part(name, tuple(M @ Vector((0, 0, 0))), mat, parent=parent)
+        g.emit(([(-w / 2, -h / 2, 0), (w / 2, -h / 2, 0), (w / 2, h / 2, 0), (-w / 2, h / 2, 0)], [[0, 1, 2, 3]], [0]), col, M, jit=0.0, flat=True)
+        g.UV = [[(0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)]]
+        return g
 
     def chunk(self, mat="matte"):
         """a loose Geo sharing this asset's rng; turn it into a part with adopt() or merge it with Geo.absorb()"""
@@ -910,6 +924,11 @@ def to_blender(asset, coll):
         me.color_attributes.active_color = ca
         me.color_attributes.render_color_index = 0
         me.normals_split_custom_set([n for row in g.N for n in row])
+        if getattr(g, "UV", None):                       # a label quad (Asset.label): the one place this kit has UVs
+            uvl = me.uv_layers.new(name="UVMap")
+            for poly in me.polygons:
+                for li, uv in zip(poly.loop_indices, g.UV[poly.index]):
+                    uvl.data[li].uv = uv
         me.materials.append(material(getattr(g, "matname", None) or g.mat))
         me.validate(clean_customdata=False)
         ob = bpy.data.objects.new(name, me)
@@ -944,6 +963,8 @@ def to_blender(asset, coll):
         e.parent = root
         e.location = pos
         e["kind"], e["part"] = "point", name
+        for k, v in asset.point_extras.get(name, {}).items():
+            e[k] = v
     return root
 
 
@@ -972,7 +993,7 @@ def export_glb(path):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_yup=True, export_apply=False, export_extras=True,
                               export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_active_vertex_color_when_no_material=True,
-                              export_texcoords=False, export_normals=True, export_tangents=False, export_materials="EXPORT",
+                              export_texcoords=True, export_normals=True, export_tangents=False, export_materials="EXPORT",
                               export_animations=False, export_skins=False, export_morph=False, export_cameras=False, export_lights=False)
     return os.path.getsize(path)
 

@@ -7,7 +7,8 @@ The boss (G1.5 row 26) is the same body and skeleton in cartoon plate armour: p_
 plates with a row of spikes, dome pauldrons, forearm bracers, belt) and p_boss_helmet (an open-top banded helmet
 with two banana horns). The armour covers the body and leaves the head bare, so the head reads as the place to
 shoot; every existing gorilla clip plays on it.
-Run: blender -b --factory-startup --python tools/blender/build_gorilla.py -- [--sheet out.png] [--poses dir clip:n,...]
+The boss's fight clips (swipe, charge, toss, roar, radio, stun, stagger, KO) are in gorilla_anim.py.
+Run: blender -b --factory-startup --python tools/blender/build_gorilla.py -- [--sheet out.png] [--poses dir clip:n,... [--wear boss] [--view 30,55]]
 """
 import os
 import sys
@@ -20,6 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import bv_common as C  # noqa: E402
 import bv_anim as A  # noqa: E402
+import gorilla_anim as GA  # noqa: E402
 from bv_common import V, M, qsphere, ell, ring, loft, tube, plate, disc_plate, blob_on, frame_at, smooth, lerp  # noqa: E402
 
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
@@ -382,24 +384,9 @@ for name, ob in PARTS.items():
 print("@@TRIS", json.dumps({n: C.tris(o) for n, o in PARTS.items()}))
 
 # ---------------------------------------------------------------- clips
-CFG = dict(hips="hips", axial=["spine", "chest", "neck", "head"], pairs=["shoulder"],
-           arms=[("L", "shoulder_L", "upperarm_L", "forearm_L", "hand_L"), ("R", "shoulder_R", "upperarm_R", "forearm_R", "hand_R")],
-           legs=[("L", "thigh_L", "shin_L", "foot_L"), ("R", "thigh_R", "shin_R", "foot_R")], tail=[])
-solver = A.Solver(arm_ob, CFG)
-B = solver.base
-WR = (0.96, 0.98, 0.42)          # wrist rest
-AN = (0.52, -0.42, 0.16)         # ankle rest
-for s, sx in (("L", 1), ("R", -1)):
-    B["elbow_" + s] = (sx * 1.0, -0.4, 0.3)
-    B["knee_" + s] = (sx * 0.5, 1, 0.3)
-
-
-def hands(lx=0.0, lf=0.0, lz=0.0, rx=0.0, rf=0.0, rz=0.0):
-    return {"hand_L": (WR[0] + lx, WR[1] + lf, WR[2] + lz), "hand_R": (-WR[0] + rx, WR[1] + rf, WR[2] + rz)}
-
-
-def feet(lf=0.0, lz=0.0, rf=0.0, rz=0.0):
-    return {"foot_L": (AN[0], AN[1] + lf, AN[2] + lz), "foot_R": (-AN[0], AN[1] + rf, AN[2] + rz)}
+solver = A.Solver(arm_ob, GA.CFG)
+B = GA.tune(solver.base)
+WR, AN, hands, feet, stunned = GA.WR, GA.AN, GA.hands, GA.feet, GA.stunned
 
 
 def idle(t):
@@ -460,15 +447,6 @@ slam = A.spline([(0.0, _puff(1)), (0.48, _puff(1)), (0.6, HIT), (0.66, {**HIT, "
                  (1.0, {**hands(), **feet()})], B)
 
 
-def stunned(t):
-    p = t * TAU
-    return {"hips": (0.06 * S_(p), -0.25, -0.5), "hips_rot": (-30 + 4 * C_(p), 0, 5 * S_(p)), "spine": (4 + 6 * C_(p), 0, 7 * S_(p)), "chest": (6 + 6 * C_(p - 0.4), 0, 7 * S_(p - 0.4)),
-            "neck": (8 + 8 * C_(p - 0.9), 8 * S_(p), 10 * S_(p - 0.9)), "head": (10 + 10 * C_(p - 1.3), 10 * S_(p - 0.6), 14 * S_(p - 1.3)),
-            "hand_L": (1.2 + 0.05 * S_(p), 0.25, 0.3), "hand_R": (-1.2 + 0.05 * S_(p), 0.25, 0.3), "hand_L_dir": (0.5, 0.5, -0.7), "hand_R_dir": (-0.5, 0.5, -0.7),
-            "elbow_L": (1, -0.6, 0.2), "elbow_R": (-1, -0.6, 0.2), "foot_L": (0.62, 0.42, 0.18), "foot_R": (-0.62, 0.42, 0.18), "foot_L_rot": (-50, 20), "foot_R_rot": (-50, -20),
-            "knee_L": (0.9, 1, 0.8), "knee_R": (-0.9, 1, 0.8), "shoulder_L": (-8, 0), "shoulder_R": (-8, 0)}
-
-
 def sleep(t):
     p = t * TAU
     b = S_(p)
@@ -506,6 +484,7 @@ def defeat(t):
 CLIPS = {"idle": (78, True, idle, "arm"), "walk": (30, True, walk, "arm"), "charge": (15, True, charge, "arm"), "windup": (27, False, windup, "arm"),
          "slam": (18, False, slam, "arm"), "stunned": (48, True, stunned, "arm"), "sleep": (96, True, sleep, "arm"), "hurt": (12, False, hurt, "arm"),
          "defeat": (40, False, defeat, "hips")}
+CLIPS.update(GA.boss_clips(B))          # the boss's fight clips (gorilla_anim.py), after the older ones
 acts = [A.bake_clip(solver, n, fr, fn, sp, sp, lp) for n, (fr, lp, fn, sp) in CLIPS.items()]
 A.stash(arm_ob, acts)
 bpy.context.scene.render.fps = A.FPS
@@ -532,17 +511,28 @@ if "--sheet" in ARGS:
 if "--poses" in ARGS:
     out = ARGS[ARGS.index("--poses") + 1]
     wear(ARGS[ARGS.index("--wear") + 1] if "--wear" in ARGS else "sleeper")
+    # --view az,el: another camera for the strips, on a floor. 30,55 is the gameplay angle from his front quarter
+    view = [float(v) for v in ARGS[ARGS.index("--view") + 1].split(",")] if "--view" in ARGS else None
+    floor = C.stage() if view else None
     for spec in ARGS[ARGS.index("--poses") + 2].split(","):
         clip, n = spec.split(":")
         fr, lp = CLIPS[clip][0], CLIPS[clip][1]
         A.solo(arm_ob, clip)
-        C.render_strip(os.path.join(out, "gpose_%s.png" % clip), (0, 0.3, 1.6), 17, 40, 22, [round(i * fr / (int(n) - (0 if lp else 1))) for i in range(int(n))], res=(330, 330))
+        frames = [round(i * fr / (int(n) - (0 if lp else 1))) for i in range(int(n))]
+        if view:
+            C.render_strip(os.path.join(out, "gpose_%s.png" % clip), (0, 0.3, 1.5), 15.5, view[0], view[1], frames, res=(360, 360))
+        else:
+            C.render_strip(os.path.join(out, "gpose_%s.png" % clip), (0, 0.3, 1.6), 17, 40, 22, frames, res=(330, 330))
+    if floor:
+        bpy.data.objects.remove(floor)
 A.unmute(arm_ob)
 for n, o in PARTS.items():
     o.hide_render = False
     o.name = o.data.name = "p_" + n
 os.makedirs(os.path.join(HERE, "build"), exist_ok=True)
+A.rest(arm_ob)                       # the .blend is saved in the rest pose (the QA gate reads it); the export needs the tracks live
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, "build", "gorilla.blend"))
+A.unmute(arm_ob)
 path = os.path.join(ROOT, "public", "models", "gorilla.glb")
 C.export_glb(path, [arm_ob] + list(PARTS.values()))
 print("@@GLB", path, os.path.getsize(path))

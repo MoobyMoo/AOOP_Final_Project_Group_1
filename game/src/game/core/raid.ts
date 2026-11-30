@@ -1,199 +1,407 @@
 // The raid scene: builds Banana Grove once, starts/steps/ends a raid. Fixed-step sim (advisor 31).
+import { popLift } from "../render/shading";
+import { resetCameraBeat } from "../render/camerabeat";
 import * as THREE from "three";
-import { G, V } from "./state";
-import { groundHeight, standHeight } from "../world/terrain";
-import { resetRaidColliders, walkable, isUnder } from "../world/grid";
+import type { ExitKind } from "../world/extraction";
+import { resetHeroSwim } from "../actors/swimhero";
+import { resetStickAim } from "../actors/stickaim";
+import { G, freshLog, type Player, type PlayerLog } from "./state";
+import { groundHeight, standHeight } from "../world/terrain-height";
+import { inPool } from "../world/swamp";
+import { resetRaidColliders } from "../world/grid";
+import { walkable } from "../world/grid-core";
 import { START } from "../world/layout";
 import { DEMO } from "../world/map/grove";
-import { resetProps, updateProps } from "../world/props";
-import { resetHouses, updateHouses } from "../world/buildings";
-import { updateLightPool } from "../world/lights";
+import { openExitIds, openExits, resetProps } from "../world/props-live";
+import { EXIT_SITES } from "../world/map/exit-sites";
+import { chooseRaidExits } from "../world/exit-pick";
+import { resetHouses } from "../world/buildings-live";
 import { buildWorld } from "../world/world";
 import { mulberry32 } from "../loot/tables";
+import { itemDef } from "../loot/items";
+import { noRounds } from "../combat/calibers";
+import { syncReserve } from "../loot/rounds";
 import { startInteractions, updateInteractions, setOnExtract } from "../world/interact";
 import { createRig } from "../actors/rig";
-import { createKingpin, createGunFx } from "../combat/kingpin";
-import { KINGPIN, KINGPIN_HANDLING, PLAYER } from "../combat/weapons";
-import { HS, resetHandling } from "../combat/handling";
-import { GUN, refreshGun } from "../combat/gunstats";
+import { createKingpin } from "../combat/kingpin";
+import { createGunFx } from "../combat/gunfx";
+import { HEART_HP, PLAYER } from "../combat/weapons";
+import { resetHandling } from "../combat/handling";
 import { loadForRaid, mountActiveGun } from "../combat/arsenal";
-import { updateLaser } from "../combat/laser";
-import { tuneObject } from "./tune";
-import { spawnEnemies, updateEnemies } from "../ai/enemies";
+import { updateEnemies } from "../ai/enemies";
+import { spawnEnemies } from "../ai/enemy-spawn";
 import { spawnFauna, updateFauna, setFaunaNoise } from "../ai/fauna";
-import { setupCrates, updateLoot, renderLoot, sortPack, packValue, itemDef } from "../loot/raidloot";
+import { updatePickups, packValue } from "../loot/raidloot";
+import { updateLoot, sortPack } from "../loot/loot-search";
+import { pouchFirst } from "../loot/pack-cells";
+import { setupCrates, placeItem, placeStarterCase } from "../loot/crates";
 import { updatePlayer } from "../actors/player";
-import { resetWalls, updateBullets, renderBullets, clearBullets, makeNoise } from "../combat/combat";
-import { updateFeedback } from "../combat/feedback";
-import { updateRangFx, clearRangFx } from "../combat/rangfx";
-import { updateDashFx, clearDashFx } from "../actors/dash";
-import type { KingpinFx } from "../combat/kingpin";
+import { resetWalls } from "../combat/combat";
+import { updateBullets, clearBullets } from "../combat/bullets";
+import { warmFeedback } from "../combat/feedback";
+import { makeNoise } from "../combat/noise";
+import { clearRangFx } from "../combat/rangfx";
+import { clearDashFx } from "../actors/dash";
+import type { KingpinFx } from "../combat/gunfx-state";
 import { hud, closeLoot } from "../ui/hud";
-import { initFx, updateFx } from "../../fx";
-import { U } from "../render/shading";
-import { updateCutout } from "../render/cutout";
-import { updateCampfires } from "../render/campfire";
-import { buildMinimap, updateMinimap, resetTrail, recordTrail } from "../ui/mapview";
+import { initFx, warmFx } from "../../fx";
+import { resetSeeThrough, seeThroughAll, heroSilhouette } from "./seethrough";
+import { surfaceAt } from "../combat/surface";
+import { bossWarmKit } from "../ai/bossfight";
+import { resetTrail, recordTrail } from "../ui/mapview";
+import { buildMinimap } from "../ui/minimap";
 import { botTelemetry } from "./bot";
-import { visualGear } from "../loot/equipment";
+import { inventoryFill } from "../loot/inventory-metrics";
 import { refreshEquipment, restoreBoundKit } from "../loot/equipment-actions";
 import { pickEntry, type SpawnPick } from "./deployment";
 import { commitSave } from "./save";
 import { beginRaid, settleRaid } from "./settlement";
-import { startingSupplies } from "./loadout";
 import { checkpointInventory } from "./raid-journal";
-import { itemType, own } from "../loot/instances";
-import { placeItem } from "../loot/raidloot";
+import { own, randomId } from "../loot/instances";
 import { storyRaidStart, storyStep } from "../story/raid";
+import { tutorialRaid } from "./quests";
+import { startVisitors, updateVisitors } from "../ai/raid-events";
+import { perf } from "./perf";
+import { freezeStatics } from "../render/cull";
+import { bindWorldGfx } from "../render/gfxworld";
+import { setRaidMap, type MapId } from "../ai/encounters";
+import { localPlayer } from "./players";
+import { resetRaidCamera } from "./raid-render";
+import { NAV_PROF, navProfReset, navProfStep } from "../world/nav-prof";
+import { raidHooks } from "./session";
 
 const QS = new URLSearchParams(location.search);
 /** ?seed= is the world seed: map scatter, crate sockets and patrol set all derive from it (the bot has ?botseed=) */
-export const WORLD_SEED = Number.isFinite(Number(QS.get("seed"))) && QS.has("seed") ? Number(QS.get("seed")) >>> 0 : 4242;
+const WORLD_SEED = Number.isFinite(Number(QS.get("seed"))) && QS.has("seed") ? Number(QS.get("seed")) >>> 0 : 4242;
 export const raidScene = new THREE.Scene();
-/** the raid camera (?tune "camera"): angles in degrees, distance in u, FOV landscape / portrait. Follow: the focus
- *  eases toward hero + lead at `follow` /s (`followFiring` while the trigger was pulled in the last 0.2 s, Duckov's
- *  1.5-vs-12 slow-down when shooting), lead = `lead` x the hero-to-aim distance (capped at leadMax u) scaled by the
- *  gun's ADS lead factor (Duckov GameCamera: aimOffsetDistanceFactor and maxAimOffset both x ADSAimDistanceFactor). */
-export const CAMERA = tuneObject("camera", {
-  pitch: Number(QS.get("pitch") ?? 55), yaw: Number(QS.get("yaw") ?? -30), dist: Number(QS.get("dist") ?? 40), fov: 24, fovPortrait: 34,
-  lead: 0.22, leadMax: 10, follow: 12, followFiring: 1.5, heightFollow: 2.2, // follow rates = Duckov (research/duckov-re/BALANCE_RANGES.md top 10)
-}, {
-  pitch: { min: 20, max: 89, step: 0.5, label: "pitch (deg)" }, yaw: { min: -180, max: 180, step: 1, label: "yaw (deg)" }, dist: { min: 10, max: 90, step: 0.5, label: "distance (height)" },
-  fov: { min: 10, max: 60, step: 0.5, label: "FOV" }, fovPortrait: { min: 10, max: 80, step: 0.5, label: "FOV portrait" },
-  lead: { min: 0, max: 0.7, step: 0.01, label: "aim lead factor" }, leadMax: { min: 0, max: 30, step: 0.5, label: "aim lead cap (u)" },
-  follow: { min: 0.5, max: 30, step: 0.5, label: "follow /s" }, followFiring: { min: 0.5, max: 30, step: 0.5, label: "follow while firing /s" },
-  heightFollow: { min: 0.2, max: 20, step: 0.1, label: "ground height follow /s" },
-}, { note: "raid camera (core/raid.ts)" });
 let built = false;
 export function buildRaidWorld() {
-  if (built) return; built = true;
-  const scn = G.stage.scene; G.stage.setScene(raidScene);
+  if (built) return;
+  built = true;
+  const scn = G.stage.scene;
+  popLift(true);
+  G.stage.setScene(raidScene);
   const st = buildWorld(raidScene, WORLD_SEED, { wind: QS.get("wind") !== "0" });
-  if (st.lint.errors.length) console.error("map lint:", st.lint.errors); if (st.lint.warnings.length) console.warn("map lint warnings:", st.lint.warnings);
+  // render/cull.ts: the merged chunks, grass, terrain, decals and water never move; render/gfxworld.ts: presets
+  freezeStatics(raidScene);
+  bindWorldGfx(raidScene);
+  if (st.lint.errors.length) console.error("map lint:", st.lint.errors);
+  if (st.lint.warnings.length) console.warn("map lint warnings:", st.lint.warnings);
   G.stage.setScene(scn);
 }
-export type RaidResult = { raidId: string; how: "hatch" | "raft" | "tunnel" | "boat" | "bonked"; kept: string[]; lost: string[]; bonus: number; raidT: number; log: typeof G.log };
+export type RaidResult = {
+  raidId: string;
+  inventory: ReturnType<typeof inventoryFill>;
+  how: ExitKind | "bonked";
+  kept: string[];
+  lost: string[];
+  bonus: number;
+  raidT: number;
+  log: PlayerLog;
+  /** what bonked you, when it was not a fight: "sea" (drowned, actors/swim.ts) */
+  cause?: "sea" | "swamp";
+};
 let onEnd: (r: RaidResult) => void = () => {};
 /** how this raid was entered (core/deployment.ts): the entry group picks the spawn, the title is the arrival banner */
-export type RaidEntry = { entryGroup?: string; title?: string };
+export type RaidEntry = { entryGroup?: string; title?: string; map?: MapId };
 /** the last spawn choice (tests, captures): which candidate, its enemy clearance, and any fallback taken */
 export let lastSpawn: SpawnPick | null = null;
+/** the patrol set this raid spawned (a co-op host sends it to its guest, core/net/host.ts) */
+export let lastSpawnSet = 0;
 export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
-  if (G.bot) { botTelemetry.raidId = G.save.raids; botTelemetry.outcome = undefined; botTelemetry.combatEvents = []; }
-  onEnd = end; buildRaidWorld(); G.stage.setScene(raidScene); initFx(raidScene, G.stage.camera);
-  G.scene = "raid"; G.raidT = 0; G.alive = true; G.seed = (Math.imul(WORLD_SEED, 2654435761) + G.save.raids * 7919 + 13) >>> 0; G.rng = mulberry32(G.seed);
+  const me = localPlayer();
+  if (G.bot) {
+    botTelemetry.raidId = G.save.raids;
+    botTelemetry.outcome = undefined;
+    botTelemetry.combatEvents = [];
+  }
+  setRaidMap(entry.map); // the region's roster (ai/encounters.ts): every demo destination is Ground Zero
+  onEnd = end;
+  buildRaidWorld();
+  G.stage.setScene(raidScene);
+  initFx(raidScene, G.stage.camera);
+  G.scene = "raid";
+  G.raidT = 0;
+  me.alive = true;
+  resetSeeThrough();
+  const net = raidHooks.net,
+    hostEntry = net?.entry() ?? null; // a co-op guest raids on the host's seed (core/net/guest.ts)
+  G.seed = hostEntry ? hostEntry.seed : (Math.imul(WORLD_SEED, 2654435761) + G.save.raids * 7919 + 13) >>> 0;
+  G.rng = mulberry32(G.seed);
   // props are rebuilt each raid because doors/walls depend on the save (cheap: a few dozen meshes)
   for (const o of raidScene.children.filter((c) => c.userData.perRaid)) o.removeFromParent();
-  const before = new Set(raidScene.children); resetRaidColliders(); resetWalls(); resetHouses(); resetProps();
+  const before = new Set(raidScene.children);
+  resetRaidColliders();
+  resetWalls();
+  resetHouses();
+  resetProps();
   // player
-  if (!G.rig) { G.rig = createRig("monkey", G.save.look); G.gun = createKingpin(); G.fx = createGunFx(raidScene); G.rig.sockets.handR.add(G.gun.root); }
-  G.fx.update(0);
-  G.rig.setLook?.(G.save.look); G.gear = { ...G.save.gear }; restoreBoundKit(); G.rig.setGear?.(G.gear);
-  raidScene.add(G.rig.root);
-  G.pp = G.rig.root.position; G.pp.set(START.x, 0, START.z); // just outside the hatch ring (placed for real below, once the enemies stand)
-  G.pp.y = standHeight(G.pp.x, G.pp.z);
-  G.vel.set(0, 0, 0); G.moveYaw = Math.PI; G.aimYaw = Math.PI;
-  G.maxHp = PLAYER.hp + 25 * G.save.upgrades.heart; G.hp = G.maxHp; G.stamina = PLAYER.stamina.max; G.staminaDelay = 0; G.sprinting = false; G.painT = 0; G.useItem = null; G.iframes = 0;
+  if (!me.rig) {
+    me.rig = createRig("monkey", G.save.look);
+    me.gun = createKingpin();
+    me.fx = createGunFx(raidScene);
+    me.rig.sockets.handR.add(me.gun.root);
+  }
+  me.fx.update(0);
+  me.rig.setLook?.(G.save.look);
+  me.gear = { ...G.save.gear };
+  restoreBoundKit(me);
+  me.rig.setGear?.(me.gear);
+  raidScene.add(me.rig.root);
+  me.rig.root.visible = true; // whatever hid him last (an intro shot, a cutscene), the raid shows him
+  me.pp = me.rig.root.position;
+  me.pp.set(START.x, 0, START.z); // just outside the hatch ring (placed for real below, once the enemies stand)
+  me.pp.y = standHeight(me.pp.x, me.pp.z);
+  me.vel.set(0, 0, 0);
+  me.moveYaw = Math.PI;
+  me.aimYaw = Math.PI;
+  me.maxHp = PLAYER.hp + HEART_HP * G.save.upgrades.heart;
+  me.hp = me.maxHp;
+  me.stamina = PLAYER.stamina.max;
+  me.staminaDelay = 0;
+  me.sprinting = false;
+  me.painT = 0;
+  me.useItem = null;
+  me.iframes = 0;
   // both guns load from their caliber's loose rounds; the gun in hand gets its model, mag size and attachments
-  G.reserve = { ...G.save.ammo }; loadForRaid(); mountActiveGun();
-  G.fireCd = 0; G.fireT = 1; G.reloadT = -1; G.meleeT = -1; G.rollT = -1; G.rollCd = 0; G.skidT = 0; G.zipping = null;
-  G.pouchSlots = 2; G.pack = []; G.equipping = null; G.equipmentEvents = []; refreshEquipment();
-  // heals bought at home come along (up to 3)
+  me.reserve = noRounds(); // the pack's rounds (loot/rounds.ts), counted once the pack is set below
+  me.loaded = [0, 0];
+  mountActiveGun(me);
+  me.pullAt = -Infinity; // no trigger pull carries over from the last raid's clock (combat/trigger.ts)
+  me.fireCd = 0;
+  me.fireT = 1;
+  me.aimedMuzzle.active = false;
+  me.reloadT = -1;
+  me.meleeT = -1;
+  me.rollT = -1;
+  me.rollCd = 0;
+  me.skidT = 0;
+  me.zipping = null;
+  me.pouchSlots = 2;
+  me.equipping = null;
+  me.equipmentEvents = [];
+  refreshEquipment(me);
+  // the home pack goes out with you, in the cells you packed it in (loot/pack-cells.ts); what it holds was packed
+  // where you could see it (home/prepack.ts at the Express's confirm step), so nothing is added here
   const outbound = structuredClone(G.save);
-  for (const inst of startingSupplies(outbound)) G.pack.push(outbound.reserved.splice(outbound.reserved.indexOf(inst), 1)[0]);
-  G.save = beginRaid(outbound, crypto.randomUUID(), G.pack, G.gear);
-  G.discovered = new Set(); G.area = ""; G.lockTarget = null;
-  G.log = { crates: 0, kills: {}, killsBy: { pistol: 0, briefcase: 0 }, shots: 0, hits: 0, hurt: 0, rolls: 0, swaps: 0, missed: 0, firstShot: -1, firstCrate: -1, firstRoll: -1, breaks: [], value: 0 };
-  G.lootCtx = { raid: G.save.raids, cratesOpened: 0, usefulFound: 0, emptyStreak: 0, ammoFound: 0, orderNeeds: G.save.order && !G.save.order.done ? Object.keys(G.save.order.progress) : [] };
-  setFaunaNoise((at, r, kind) => makeNoise(at, r, kind)); // a flushed parrot's squawk is a noise event at your position
-  if (QS.has("peace")) { for (const e of G.enemies) e.rig.dispose(); G.enemies = []; if (!QS.has("nofauna")) { let n = 90000; spawnFauna(() => n++); } } else spawnEnemies((G.save.raids + WORLD_SEED) % 2); // peace keeps the animals
+  me.pack = outbound.pack ?? [];
+  outbound.pack = [];
+  const raidId = randomId();
+  G.save = beginRaid(outbound, raidId, me.pack, me.gear, {
+    sessionId: raidId,
+    profileId: me.profileId,
+    participationId: raidId,
+  });
+  loadForRaid(me); // the guns load from the pack once the raid owns it: those rounds are recorded as consumed
+  mountActiveGun(me);
+  syncReserve(me);
+  me.discovered = new Set();
+  me.area = "";
+  me.lockTarget = null;
+  me.log = freshLog();
+  G.factionLog = { shots: { wild: 0, hired: 0, pirate: 0 }, alerts: 0, landings: 0, damage: {}, deathCause: null };
+  me.lootCtx = {
+    raid: G.save.raids,
+    cratesOpened: 0,
+    usefulFound: 0,
+    emptyStreak: 0,
+    ammoFound: 0,
+    orderNeeds: G.save.order && !G.save.order.done ? Object.keys(G.save.order.progress) : [],
+  };
+  // a flushed parrot's squawk is a noise event at your position
+  setFaunaNoise((at, r, kind) => makeNoise(me, at, r, kind));
+  // Barney's tutorial raid: a flag the AI can read (story/tutorial.ts thins the spawn)
+  G.tutorialRaid = tutorialRaid(G.save);
+  if (QS.has("peace")) {
+    for (const e of G.enemies) e.rig.dispose();
+    G.enemies = [];
+    if (!QS.has("nofauna")) {
+      let n = 90000;
+      spawnFauna(() => n++);
+    }
+  } else {
+    lastSpawnSet = hostEntry ? hostEntry.spawnSet : (G.save.raids + WORLD_SEED) % 2;
+    spawnEnemies(lastSpawnSet);
+  } // peace keeps the animals
   // the spawn (SYSTEMS_PORT R02): an explicit ?at=x,z wins (captures, tests), else a safe candidate of the entry group
-  lastSpawn = pickEntry(entry.entryGroup ?? "beach", G.enemies.filter((e) => !e.down).map((e) => e.p), walkable, G.seed);
-  if (lastSpawn.fallback) console.warn(`spawn: no safe ${entry.entryGroup ?? "beach"} candidate, fallback "${lastSpawn.fallback}" at ${lastSpawn.entry.id} (nearest enemy ${lastSpawn.clearance.toFixed(1)} u)`);
-  G.pp.set(lastSpawn.entry.x, 0, lastSpawn.entry.z); G.moveYaw = G.aimYaw = lastSpawn.entry.facing;
-  { const at = QS.get("at")?.split(",").map(Number); if (at && at.length === 2 && at.every(Number.isFinite) && walkable(at[0], at[1])) { G.pp.set(at[0], 0, at[1]); G.moveYaw = G.aimYaw = Math.PI; } }
-  G.pp.y = standHeight(G.pp.x, G.pp.z);
+  lastSpawn = pickEntry(
+    entry.entryGroup ?? "beach",
+    G.enemies.filter((e) => !e.down).map((e) => e.p),
+    walkable,
+    G.seed,
+  );
+  if (lastSpawn.fallback)
+    console.warn(
+      `spawn: no safe ${entry.entryGroup ?? "beach"} candidate, fallback "${lastSpawn.fallback}" at ${lastSpawn.entry.id} (nearest enemy ${lastSpawn.clearance.toFixed(1)} u)`,
+    );
+  me.pp.set(lastSpawn.entry.x, 0, lastSpawn.entry.z);
+  me.moveYaw = me.aimYaw = lastSpawn.entry.facing;
+  if (hostEntry?.at) {
+    me.pp.set(hostEntry.at.x, 0, hostEntry.at.z);
+    me.moveYaw = me.aimYaw = hostEntry.at.facing;
+  }
+  {
+    const at = QS.get("at")?.split(",").map(Number);
+    if (at && at.length === 2 && at.every(Number.isFinite) && walkable(at[0], at[1])) {
+      me.pp.set(at[0], 0, at[1]);
+      me.moveYaw = me.aimYaw = Math.PI;
+    }
+  }
+  me.pp.y = standHeight(me.pp.x, me.pp.z);
+  // this raid's ways out, drawn from where you landed and fixed until the raid ends (world/exit-pick.ts)
+  openExits(chooseRaidExits({ host: hostEntry?.exits ?? null, tutorial: G.tutorialRaid, seed: G.seed, from: me.pp }));
   setupCrates();
   placeItem(own("oar"), START.x + 3, START.z + 3);
+  starterCase(me.pp.x, me.pp.z, me.moveYaw);
   for (const c of raidScene.children) if (!before.has(c)) c.userData.perRaid = true;
-  resetHandling(); hud.build(); buildMinimap(); resetTrail(); clearBullets(); clearRangFx(); clearDashFx(); startInteractions(); bonkT = 0;
+  resetHandling(me);
+  resetHeroSwim(me);
+  resetStickAim();
+  hud.build();
+  buildMinimap();
+  resetTrail();
+  clearBullets();
+  clearRangFx();
+  clearDashFx(me);
+  startInteractions(me);
+  me.bonkT = 0;
+  resetCameraBeat();
   storyRaidStart(); // the Keeper camp, loose notes, the root cellar, the job tracker, the radio (story/raid.ts)
-  (G.fx as KingpinFx).groundY = groundHeight; // casings land on the terrain
-  // warm-up: compile every shader now (hidden enemies/props would otherwise compile mid-raid and hitch)
-  const hidden: THREE.Object3D[] = []; raidScene.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } });
-  G.stage.renderer.compile(raidScene, G.stage.camera); hidden.forEach((o) => (o.visible = false));
+  startVisitors();
+  (me.fx as KingpinFx).groundY = groundHeight; // casings land on the terrain
+  // warm-up: every shader compiled and linked now, behind the curtain (render/stage.ts warm), with the see-through
+  // variant of every actor, the fight's first-use effects and the bullets' surface lookup made up front too
+  seeThroughAll();
+  heroSilhouette(true);
+  surfaceAt(me.pp.x, me.pp.z);
+  warmFeedback();
+  warmFx();
+  const kit = bossWarmKit();
+  raidScene.add(...kit);
+  G.stage.warm(raidScene);
+  raidScene.remove(...kit);
   setOnExtract((id, bonus) => finish(id, bonus));
-  G.stage.focus.copy(G.pp); focus.copy(G.pp);
-  hud.banner(entry.title ?? (DEMO ? "Exile Beach" : "Banana Grove"), G.save.raids === 0 ? "find loot, bonk bandits, get home with it" : `raid ${G.save.raids + 1}`);
+  G.stage.focus.copy(me.pp);
+  resetRaidCamera(me.pp);
+  // the arrival names this raid's ways out (they change every raid: world/exit-pick.ts); the first raid keeps its
+  // lesson line (Barney's tutorial raid opens the hatch only)
+  hud.banner(
+    entry.title ?? (DEMO ? "Exile Beach" : "Banana Grove"),
+    G.save.raids === 0 ? "find loot, bonk bandits, get home with it" : `Ways out: ${openExitNames().join(" · ")}`,
+  );
+  if (NAV_PROF) navProfReset();
   checkpointInventory(true);
+  net?.started();
 }
-function finish(how: RaidResult["how"], bonus: number, reason: string = how) {
-  if (!G.save.activeRaid) return;
-  sortPack();
+/** the starter case (loot/crates.ts STARTER_CASE) beside where you arrive: placed at the raid's START point (the
+ *  arrival, which readable-raid's random exits may move away from the hatch), the first open spot a couple of steps
+ *  ahead and to the side, so it is the first thing you see and never on top of you */
+function starterCase(x: number, z: number, yaw: number) {
+  for (const [ahead, side] of [
+    [2.4, 1.4],
+    [2.4, -1.4],
+    [1.2, 2.4],
+    [1.2, -2.4],
+    [3.4, 0],
+  ]) {
+    const cx = x + Math.sin(yaw) * ahead + Math.cos(yaw) * side,
+      cz = z + Math.cos(yaw) * ahead - Math.sin(yaw) * side;
+    if (walkable(cx, cz)) return placeStarterCase(cx, cz, yaw + Math.PI);
+  }
+}
+
+/** this raid's open exit sites by name (world/map/exit-sites.ts) */
+const openExitNames = () => openExitIds().map((id) => EXIT_SITES.find((s) => s.id === id)?.name ?? id);
+/** One participant leaves the raid (extracted or bonked): their pack and gear settle into their profile's save, they
+ *  stop playing, and their result comes back. Co-op prep: one player finishing does not end the raid for the others;
+ *  finishRaid does that. Solo calls both, in the order they always ran */
+function finishParticipant(
+  hero: Player,
+  how: RaidResult["how"],
+  bonus: number,
+  reason: string = how,
+): RaidResult | null {
+  if (!G.save.activeRaid) return null;
+  // a bonk-out keeps what sits in the cheek pouch cells (the lock icons); the test bot sorts first, as the pack used
+  // to sort itself on every pickup
+  if (G.bot) sortPack(hero);
+  const pouch = pouchFirst(hero);
+  hero.pack = pouch.pack;
   checkpointInventory(true);
-  const next = settleRaid(G.save, reason, G.pouchSlots, bonus);
+  const next = settleRaid(G.save, reason, pouch.kept, bonus);
   const record = next.settlements!.at(-1)!;
-  G.save = commitSave(next);
-  G.alive = false; G.equipping = null; G.useItem = null;
+  G.save = commitSave(next, hero.profileId);
+  hero.alive = false;
+  hero.equipping = null;
+  hero.useItem = null;
   closeLoot();
-  G.gear = { ...next.gear };
+  hero.gear = { ...next.gear };
   const { kept, lost } = record;
-  G.log.value = packValue();
-  if (G.bot) botTelemetry.outcome = how === "bonked" ? { type: "bonk-out", raidT: G.raidT } : { type: "extract", exit: how, value: kept.reduce((value, id) => value + itemDef(id).value, 0), raidT: G.raidT };
-  G.pack = [];
-  onEnd({ raidId: record.id, how, kept, lost, bonus, raidT: G.raidT, log: G.log });
+  hero.log.value = packValue(hero);
+  if (G.bot)
+    botTelemetry.outcome =
+      how === "bonked"
+        ? { type: "bonk-out", raidT: G.raidT }
+        : {
+            type: "extract",
+            exit: how,
+            value: kept.reduce((value, id) => value + itemDef(id).value, 0),
+            raidT: G.raidT,
+          };
+  const inventory = inventoryFill(hero.pack, hero.packSlots, next);
+  hero.pack = [];
+  // drowned: out at sea, or in a mangrove pool (world/swamp.ts)
+  const cause = how === "bonked" && hero.swim.lost ? (inPool(hero.pp.x, hero.pp.z) ? "swamp" : "sea") : undefined;
+  return { raidId: record.id, inventory, how, kept, lost, bonus, raidT: G.raidT, log: hero.log, cause };
 }
-let bonkT = 0;
+/** the raid is over on this machine: back to the vault with the local player's result (a co-op host who held its end
+ *  while a guest played on calls this when the guest leaves, core/net/host.ts) */
+export function finishRaid(result: RaidResult | null) {
+  if (result) onEnd(result);
+}
+/** the local player leaves (solo: the raid ends with them) */
+function finish(how: RaidResult["how"], bonus: number, reason: string = how) {
+  const result = finishParticipant(localPlayer(), how, bonus, reason);
+  if (raidHooks.net?.holdEnd(result)) return;
+  finishRaid(result);
+}
 /** the settings menu's "Quit to bunker": leaving mid-raid counts as a bonk-out (loose pack and worn gear stay behind,
  *  the pouch comes home), so quitting can never be a free extract */
-export function quitRaid() { if (G.scene === "raid") finish("bonked", 0, "quit"); }
-/** last frame's camera lead and focus (capture tools measure the ADS push from these) */
-export const camLead = new THREE.Vector3(), camFocus = new THREE.Vector3();
-/** Moo 2026-11-15: guns were way too big; Duckov-like proportions put a pistol at ~1/4 of the character's height */
-const GUN_SCALE = 0.65;
-/** the long-gun hold handed to the rig (actors/rig.ts LONG_HOLD), filled from the gun view each frame */
-const HOLD = { support: new THREE.Vector3(), reach: 0, bore: 0.3, scale: GUN_SCALE };
-const focus = new THREE.Vector3(), chest = new THREE.Vector3(), sockQ = new THREE.Quaternion(), yawQ = new THREE.Quaternion(), UPV = new THREE.Vector3(0, 1, 0);
+export function quitRaid() {
+  if (G.scene === "raid") finish("bonked", 0, "quit");
+}
+/** one sim step of the raid: every player acts on its own command, then the shared world moves */
 export function stepRaid(dt: number) {
-  G.raidT += dt; G.time += dt;
-  updatePlayer(dt); updateBullets(dt); updateEnemies(dt); updateFauna(dt); updateLoot(dt); updateInteractions(dt); storyStep(dt); recordTrail();
+  const me = localPlayer(); // this machine's player: its screen and its bonk-out
+  const net = raidHooks.net; // a co-op raid (core/net); null solo
+  G.raidT += dt;
+  G.time += dt;
+  if (!net?.guest) updateVisitors(dt);
+  // a player another machine controls (co-op) is stepped by the network: the host moves a guest's body from its
+  // commands, a guest draws the host where the host says it is
+  for (const hero of G.players) {
+    if (hero.local) updatePlayer(hero, dt);
+    else net?.stepRemote(hero, dt);
+  }
+  updateBullets(me, dt);
+  perf.aiBegin();
+  if (net?.guest) net.world(dt);
+  else {
+    updateEnemies(dt);
+    updateFauna(dt);
+  }
+  perf.aiEnd();
+  updatePickups(dt);
+  // each player loots and extracts on its own machine (co-op loot is personal: research/coop/PROTO.md)
+  for (const hero of G.players) if (hero.local) updateLoot(hero, dt);
+  for (const hero of G.players) if (hero.local) updateInteractions(hero, dt);
+  storyStep(dt);
+  recordTrail();
   checkpointInventory();
-  if (!G.alive && G.hp <= 0) { bonkT += dt; if (bonkT > 1.8 && bonkT - dt <= 1.8) finish("bonked", 0); }
+  if (NAV_PROF) navProfStep(G.raidT);
+  net?.afterStep(dt);
+  if (!me.alive && me.hp <= 0) {
+    me.bonkT += dt;
+    if (me.bonkT > 1.8 && me.bonkT - dt <= 1.8) finish("bonked", 0);
+  }
 }
-/** per render frame (not per sim step): pose, camera, FX */
-export function renderRaid(dt: number) {
-  const action = !G.alive && G.hp <= 0 ? "defeat" : G.rollT >= 0 ? "roll" : G.meleeT >= 0 ? "melee" : G.reloadT >= 0 ? "reload" : G.hurtT >= 0 ? "hurt" : G.fireT < 1 ? "fire" : G.vel.lengthSq() > 0.3 ? "run" : "idle";
-  const at = action === "defeat" ? Math.min(1, bonkT / 0.9) : action === "roll" ? G.rollT : action === "melee" ? G.meleeT : action === "reload" ? G.reloadT : action === "hurt" ? G.hurtT : action === "fire" ? G.fireT : 0;
-  G.rig.root.rotation.y = G.moveYaw;
-  const long = G.gun.hold === "two" && !!G.gun.support && GUN.armed; // SMG, rifle, shotgun, sniper, LMG: shouldered, two hands
-  // in gun space, read through the gun's last world pose (the support can ride a pump's fore-end)
-  if (long) { G.gun.root.updateMatrixWorld(true); G.gun.root.worldToLocal(G.gun.support!.getWorldPosition(HOLD.support)); HOLD.reach = G.gun.stockReach ?? 0; HOLD.bore = G.gun.root.worldToLocal(G.gun.muzzle.getWorldPosition(chest)).y; }
-  G.rig.pose({ time: G.time, speed: G.vel.length(), moveYaw: G.moveYaw, faceYaw: action === "roll" ? G.moveYaw : G.aimYaw, action, actionT: at, armed: G.meleeT >= 0 ? "briefcase" : long ? "long" : "pistol", flash: G.iframes > 0.25 ? 1 : 0, hold: long ? HOLD : null });
-  // level the gun in the hand and point it along the aim (the socket's own rotation follows the arm pose)
-  G.rig.root.updateMatrixWorld(true); G.rig.sockets.handR.getWorldQuaternion(sockQ);
-  G.gun.root.quaternion.copy(sockQ.invert()).multiply(yawQ.setFromAxisAngle(UPV, G.aimYaw));
-  G.gun.root.visible = G.meleeT < 0 && G.alive && GUN.armed;
-  G.gun.root.scale.setScalar(GUN_SCALE);
-  G.gun.pose({ fireT: Math.min(1, G.fireT), reloadT: G.reloadT });
-  updateDashFx(dt); // after the pose: the afterimages copy it
-  updateLaser(); // the laser attachment's beam and dot follow the posed gun
-  G.fx.update(dt); renderBullets(); updateRangFx(dt); updateFeedback(dt); updateFx(dt); hud.update(dt); updateMinimap();
-  updateHouses(dt, isUnder(G.pp.x)); updateProps(dt); renderLoot(dt); updateLightPool(dt, G.pp);
-  U.uTime.value = G.time; U.uPlayer.value.copy(G.pp);
-  // camera: damped follow + a lead toward the aim point (CODE_FINDINGS 8.1: aim lookahead, kept modest, rule 19). ADS
-  // pushes it: lead factor and cap x the gun's ADS lead factor, FOV x its ADS scale, both by the aim amount
-  // (POLISH_FINDINGS 16, Duckov GameCamera.LateUpdate / UpdateFov)
-  // the lead factor and the FOV scale are the gun's with its sight fitted (combat/gunstats.ts GUN)
-  const C = CAMERA, push = 1 + (GUN.adsDist - 1) * HS.ads;
-  G.stage.cam.pitch = THREE.MathUtils.degToRad(C.pitch); G.stage.cam.yaw = THREE.MathUtils.degToRad(C.yaw); G.stage.cam.dist = C.dist;
-  G.stage.setFov(C.fov, C.fovPortrait, 1 + (GUN.adsFov - 1) * HS.ads);
-  const lead = G.aimPoint.clone().sub(G.pp).setY(0); const L = Math.min(lead.length(), C.leadMax * push); lead.setLength(L * C.lead * push);
-  { const y = focus.y; focus.lerp(G.pp.clone().add(lead), Math.min(1, dt * (G.fireCd > -0.2 ? C.followFiring : C.follow)));
-    focus.y = y + (G.pp.y - y) * Math.min(1, dt * C.heightFollow); } // ground bumps reach the camera slowly: no step-by-step bob (Moo: dizzy)
-  camLead.copy(lead); camFocus.copy(focus);
-  G.stage.place(focus, dt, G.time);
-  updateCutout(G.stage.camera, chest.copy(G.pp).setY(G.pp.y + 1.1), G.stage.renderer, G.aimPoint, G.pp.y);
-  updateCampfires(G.time, G.stage.scene, G.stage.renderer);
-  void V; void itemDef;
-}
-(globalThis as unknown as { __cam: object }).__cam = { lead: camLead, focus: camFocus, CAMERA };

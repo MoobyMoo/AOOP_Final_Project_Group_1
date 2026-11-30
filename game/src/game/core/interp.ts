@@ -12,21 +12,31 @@ const TELEPORT = 2.5; // a jump bigger than this in one step (spawn, portal, ?at
 
 function bodies(): THREE.Vector3[] {
   const out: THREE.Vector3[] = [];
-  if (G.rig) out.push(G.rig.root.position); // G.pp is this same vector
+  for (const p of G.players) if (p.rig) out.push(p.rig.root.position); // p.pp is this same vector
   for (const e of G.enemies) if (e.rig?.root) out.push(e.rig.root.position);
   return out;
 }
 /** call right before each sim step: remember where everything was */
 export function interpSnap() {
-  for (const pos of bodies()) { const p = prev.get(pos); if (p) p.copy(pos); else prev.set(pos, pos.clone()); }
+  for (const pos of bodies()) {
+    const p = prev.get(pos);
+    if (p) p.copy(pos);
+    else prev.set(pos, pos.clone());
+  }
 }
 /** call after the sim steps, before drawing: alpha = leftover time / step, 0..1 */
 export function interpApply(alpha: number) {
-  held.length = 0; const a = Math.min(1, Math.max(0, alpha));
+  held.length = 0;
+  const a = Math.min(1, Math.max(0, alpha));
   for (const pos of bodies()) {
-    const p = prev.get(pos); if (!p || p.distanceToSquared(pos) > TELEPORT * TELEPORT) continue;
-    held.push({ pos, sim: pos.clone() }); pos.lerpVectors(p, pos, a);
+    const p = prev.get(pos);
+    if (!p || p.distanceToSquared(pos) > TELEPORT * TELEPORT) continue;
+    held.push({ pos, sim: pos.clone() });
+    pos.lerpVectors(p, pos, a);
   }
 }
 /** call after drawing: the sim continues from its own positions */
-export function interpRestore() { for (const h of held) h.pos.copy(h.sim); held.length = 0; }
+export function interpRestore() {
+  for (const h of held) h.pos.copy(h.sim);
+  held.length = 0;
+}

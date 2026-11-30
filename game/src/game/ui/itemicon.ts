@@ -1,14 +1,40 @@
 // Item icon markup: the rendered 3D icon (public/icons/<id>.png, Fable D; ids in ui/icons.ts) when it exists,
-// else the emoji fallback.
-import { itemDef, RAR_COLOR } from "../loot/raidloot";
+// else the emoji fallback. A gun's icon carries the class "gun": it is a full-bleed picture that fills its cell.
+import { ITEM_ASSET_ALIAS, itemDef } from "../loot/items";
 import { hasIcon, iconUrl } from "./icons";
 import { LOOKS_LIKE } from "../loot/attachments";
-/** loot-table ids → rendered icon file names (the icon set used short names) */
-const ALIAS: Record<string, string> = { banana: "bunch", vine_rope: "rope", golden_banana: "golden", honey_pot: "honey", old_gear: "gear", sunset_mango: "mango", brass_compass: "compass", banana_idol: "idol", vine_key: "key", ammo45: "ammo" };
+/** icon-only names: an enemy's Kingpin is the gun row "kingpin45", whose icon is "kingpin" (the bound Kingpin's id).
+ *  Not in ITEM_ASSET_ALIAS, which loot/ground.ts also reads for GLB names */
+const ICON_ALIAS: Record<string, string> = { kingpin45: "kingpin" };
 /** equipment instances carry "#durability"; an attachment with no icon of its own borrows its look-alike's */
-export const iconId = (inst: string): string => { const item = inst.split(/[#@~]/)[0]; return hasIcon(item) ? item : ALIAS[item] ?? (LOOKS_LIKE[item] ? iconId(LOOKS_LIKE[item]) : item); };
+export const iconId = (inst: string): string => {
+  const item = inst.split(/[#@~]/)[0];
+  if (hasIcon(item)) return item;
+  const id = ICON_ALIAS[item] ?? ITEM_ASSET_ALIAS[item];
+  return id ?? (LOOKS_LIKE[item] ? iconId(LOOKS_LIKE[item]) : item);
+};
 export function iconHtml(item: string, size = 40) {
-  const d = itemDef(item), id = iconId(item);
-  return hasIcon(id) ? `<img class="ico" src="${iconUrl(id)}" srcset="${iconUrl(id, true)} 2x" width="${size}" height="${size}" alt="${d.name}" draggable="false">` : `<span class="emo" style="font-size:${Math.round(size * 0.62)}px">${d.icon}</span>`;
+  const d = itemDef(item),
+    id = iconId(item);
+  return hasIcon(id)
+    ? `<img class="ico${d.kind === "gun" ? " gun" : ""}" src="${iconUrl(id)}" srcset="${iconUrl(id, true)} 2x" width="${size}" height="${size}" alt="${d.name}" draggable="false">`
+    : `<span class="emo" style="font-size:${Math.round(size * 0.62)}px">${d.icon}</span>`;
 }
-export const rarColor = (id: string) => RAR_COLOR[itemDef(id).rarity];
+/** a display-only item cell in the loot screen's v6 look (ui/loot6.css .c6, its quality fill from data-rar, as
+ *  lead/rarity-fill draws it: no stripe): the
+ *  vault's plates show items this way (the Fence's counter, the trophy wall), so there is one cell rule, not two.
+ *  corner = a small line top right (a price), count = the stack's count pill, badge = the quest "!"
+ *  (ui/questbadge.ts) */
+export function itemCellHtml(
+  inst: string,
+  o: { corner?: string; count?: number; cls?: string; title?: string; badge?: string } = {},
+) {
+  const d = itemDef(inst),
+    r = d.rarity;
+  const count = o.count && o.count > 1 ? `<span class="ct num">${o.count}</span>` : "";
+  const corner = o.corner ? `<span class="v num">${o.corner}</span>` : "";
+  return (
+    `<div class="c6 static${o.cls ? " " + o.cls : ""}" style="--rar:var(--rar-${r})" data-rar="${r}"` +
+    ` title="${o.title ?? d.name}">${iconHtml(inst, 58)}${o.badge ?? ""}${corner}${count}</div>`
+  );
+}

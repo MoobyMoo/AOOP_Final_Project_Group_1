@@ -1,0 +1,259 @@
+/* The payout slip in UI v6 (ui/payout.ts): one navy panel centred on the dimmed vault, 560 wide on the reference layer.
+   The economy sections inside it (home/econ-ui.ts: Sal's bet, the factory, Double or Nothing) were drawn for the old
+   cream receipt; their v6 colours are here so they read on the dark panel. */
+.panel.result.v6 .scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(6, 12, 20, 0.62);
+  pointer-events: auto;
+}
+.slip6 {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 560px;
+  max-height: calc(var(--rh) - 120px);
+  transform: translate(-50%, -50%);
+  overflow-y: auto;
+  padding: 6px 6px 10px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+  animation: v6-slip 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes v6-slip {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -46%);
+  }
+}
+#ui > .panel.result.v6.rolling {
+  transform: none;
+}
+.slip6 .how {
+  margin: 10px 10px 4px;
+  font: 800 38px/1.1 var(--v6-font);
+  color: var(--v6-good);
+}
+.slip6.bad .how {
+  color: #ff9d9b;
+}
+.slip6 .nums {
+  display: flex;
+  gap: 18px;
+  margin: 6px 10px 12px;
+  font: 800 20px/1 var(--v6-font);
+}
+.slip6 .nums span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.slip6 .nums svg {
+  width: 20px;
+  height: 20px;
+  color: var(--v6-mute2);
+}
+.slip6 .nums small {
+  font: 700 15px/1 var(--v6-font);
+  color: var(--v6-mute2);
+}
+.slip6 .rows {
+  margin: 4px 0 0;
+  max-height: 300px;
+  overflow-y: auto;
+}
+.slip6 .row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.slip6 .row .r {
+  width: 4px;
+  height: 20px;
+  border-radius: 2px;
+  background: var(--rar);
+}
+.slip6 .row .ico {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
+.slip6 .row .emo {
+  width: 32px;
+  text-align: center;
+}
+.slip6 .row .nm {
+  flex: 1;
+  font: 800 17px/1 var(--v6-font);
+}
+.slip6 .row .nm small {
+  font: 700 15px/1 var(--v6-font);
+  color: var(--v6-mute2);
+}
+.slip6 .row .v {
+  font: 800 17px/1 var(--v6-font);
+}
+.slip6 .none {
+  margin: 10px;
+  font: 700 16px/1.3 var(--v6-font);
+  color: var(--v6-mute2);
+}
+.slip6 .total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 48px;
+  margin: 6px 0 0;
+  padding: 0 10px;
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.3);
+  font: 800 18px/1 var(--v6-font);
+}
+.slip6 .total b {
+  font: 800 24px/1 var(--v6-font);
+}
+.slip6 .notes,
+.slip6 .jobs,
+.slip6 .extra {
+  margin: 8px 10px 0;
+}
+.slip6 .notes p,
+.slip6 .jobs p,
+.slip6 .next {
+  margin: 6px 0 0;
+  font: 700 15px/1.35 var(--v6-font);
+  color: var(--v6-mute);
+}
+.slip6 .notes p.bad {
+  color: #ffc1bf;
+}
+.slip6 .jobs b {
+  color: #fff;
+}
+.slip6 .next {
+  margin: 12px 10px 0;
+  color: var(--v6-acc-text);
+}
+.slip6 .btnrow {
+  display: flex;
+  justify-content: flex-end;
+  margin: 14px 4px 0;
+}
+.slip6 .btnrow .v6-btn {
+  min-width: 180px;
+}
+/* the economy sections (home/econ-ui.ts) */
+.slip6 .extra hr {
+  border: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  margin: 10px 0;
+}
+.slip6 .extra table {
+  width: 100%;
+  border-collapse: collapse;
+  font: 700 15px/1.3 var(--v6-font);
+  color: var(--v6-mute);
+}
+.slip6 .extra td {
+  padding: 4px 0;
+}
+.slip6 .extra td:last-child {
+  text-align: right;
+  color: #fff;
+}
+.slip6 .extra .note {
+  font: 700 14px/1.3 var(--v6-font);
+  color: var(--v6-mute2);
+}
+.panel.v6 .slip6 .don3 {
+  margin: 10px 0 0;
+  padding: 12px;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.28);
+  color: #fff;
+  font-family: var(--v6-font);
+}
+.panel.v6 .slip6 .don3 .dhead b {
+  font: 800 20px/1 var(--v6-font);
+}
+.panel.v6 .slip6 .don3 .dhead span,
+.panel.v6 .slip6 .don3 .dsub,
+.panel.v6 .slip6 .don3 .dodds,
+.panel.v6 .slip6 .don3 .dgrp > span {
+  font: 700 14px/1.4 var(--v6-font);
+  color: var(--v6-mute2);
+  text-transform: none;
+}
+.panel.v6 .slip6 .don3 .dodds b {
+  color: var(--v6-acc-text);
+}
+.panel.v6 .slip6 .don3 button {
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font: 800 15px/1 var(--v6-font);
+}
+.panel.v6 .slip6 .don3 button.on {
+  background: var(--v6-acc-pale);
+  color: var(--v6-ink);
+}
+.panel.v6 .slip6 .don3 button.side-red.on {
+  background: #ff9d9b;
+}
+.panel.v6 .slip6 .don3 .droll {
+  background: var(--v6-acc-pale);
+  color: var(--v6-ink);
+}
+.panel.v6 .slip6 .don3 .dres.won {
+  color: var(--v6-good);
+}
+.panel.v6 .slip6 .don3 .dres.lost {
+  color: #ff9d9b;
+}
+.panel.v6 .slip6 .stamp.dice {
+  position: absolute;
+  right: 20px;
+  top: 18px;
+  padding: 4px 10px;
+  border: 2px solid var(--v6-acc-pale);
+  border-radius: 6px;
+  color: var(--v6-acc-pale);
+  font: 800 16px/1 var(--v6-font);
+  transform: rotate(6deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .slip6 {
+    animation: none;
+  }
+}
+/* a bonk-out's losses (DESIGN "Getting bonked out"): what lies where you fell, and Barney's one-time debrief */
+.slip6 .v6-strip.lost {
+  margin-top: 12px;
+  color: var(--v6-coral);
+}
+.slip6 .rows.lost {
+  opacity: 0.85;
+}
+.slip6 .lostnote {
+  margin: 6px 2px 0;
+  color: var(--v6-mute);
+  font: 700 15px/1.3 var(--v6-font);
+}
+.slip6 .debrief {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  font: 700 16px/1.35 var(--v6-font);
+}
+.slip6 .debrief b {
+  margin-right: 6px;
+  color: var(--v6-acc);
+}

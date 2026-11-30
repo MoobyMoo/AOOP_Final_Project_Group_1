@@ -1,34 +1,121 @@
-// The end-of-raid payout slip (UI v3): direction B's appraisal receipt, kept for this one moment, in A's palette.
-// A cream thermal slip with a torn edge, typed line items with rarity ticks, the haul total and a rubber stamp
-// (green "Home safe", red "Bonked"). Shown by home/bunker.ts as the arrival panel (class "result").
-import { itemDef } from "../loot/raidloot";
+// The end-of-raid payout slip in UI v6 (BUILD_PLAN phase 2): one navy panel on the dimmed vault, the way home as the
+// big title, three numbers (time, bonks, crates), the haul as rows (rarity tick, icon, short name, count, value) and
+// its total, then only the lines that matter this time (raft bonus, what you lost, deliveries, Sal's bet, the factory,
+// Double or Nothing, jobs moved, the one thing to do now). Shown by home/bunker.ts as the arrival panel (class "result
+// v6"); home/econ-ui.ts finds .slip for Double or Nothing's stamp.
+import { itemDef } from "../loot/items";
+import { quantity } from "../loot/stacks";
+import { shortName } from "../loot/shortnames";
 import { iconHtml } from "./itemicon";
-import type { RaidReport } from "../core/raid-report";
+import { padButton } from "./glyphs";
+import "./payout6.css";
 
-export type PayoutInfo = { raid: number; how: "bonked" | "raft" | "tunnel" | string; raidT: number; kills: number; crates: number; kept: string[]; lost: number; value: number; bonus: number; vineKey: boolean; delivery?: number;
+export type PayoutInfo = {
+  raid: number;
+  how: "bonked" | "raft" | "tunnel" | string;
+  /** what bonked you, when it was not a fight */
+  cause?: "sea" | "swamp";
+  raidT: number;
+  kills: number;
+  crates: number;
+  kept: string[];
+  lost: number;
+  /** what a bonk-out left where you fell (DESIGN "Getting bonked out"), and the place's name */
+  lostItems?: string[];
+  lostAt?: string;
+  /** Barney's one line the first time you are bonked out (Duckov's death debrief, TUTORIAL_FINDINGS Heart7) */
+  debrief?: string;
+  value: number;
+  bonus: number;
+  delivery?: number;
   /** extra slip sections (main.ts): the wager result, the factory's run, Double or Nothing (home/econ-ui.ts) */
-  extra?: string; report?: RaidReport };
+  extra?: string;
+  /** the jobs this raid moved (main.ts, one line each) */
+  jobs?: string;
+  /** the one thing to do now (story/guidance.ts receiptLine): the ride back after a first-raid bonk, never a sale
+   *  before the Fence has moved in (the audit's G9) */
+  closing?: string;
+};
+/** the slip's title by how the raid ended ("sea": drowned, actors/swim.ts) */
+const ENDINGS: Record<string, string> = {
+  sea: "Swept out to sea",
+  swamp: "Sank in the mangrove",
+  bonked: "A temporary liquidity event",
+  raft: "Rafted home",
+  tunnel: "Home by the tunnel",
+  boat: "Rowed home",
+  hatch: "Home safe",
+  tube: "Expressed home",
+};
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+const TIME =
+  `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8" fill="none" stroke="currentColor" ` +
+  `stroke-width="2.4"/><path d="M12 9v4l3 2M9 2.5h6" fill="none" stroke="currentColor" stroke-width="2.4" ` +
+  `stroke-linecap="round"/></svg>`;
+const BONK =
+  `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2l2.4 5.6 6-.9-3.8 4.8 ` +
+  `3.8 4.8-6-.9L12 21l-2.4-5.6-6 .9 3.8-4.8L3.6 6.7l6 .9z"/></svg>`;
+const CRATE =
+  `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 7l9-4 9 4v10l-9 4-9-4zm2 ` +
+  `1.6v7.1l6 2.7v-7.1zm14 0l-6 2.7v7.1l6-2.7zM12 5.2L6.4 7.6 12 10l5.6-2.4z"/></svg>`;
 
 export function payoutSlip(p: PayoutInfo) {
   const bad = p.how === "bonked";
-  const how = bad ? "Bonked" : p.how === "raft" ? "Rafted home" : p.how === "tunnel" ? "Home by the tunnel" : p.how === "boat" ? "Rowed home" : "Home safe";
-  const sub = bad ? "The crew carried you home." : p.how === "raft" ? "You rafted home with the haul." : p.how === "tunnel" ? "Home through the Smuggler Tunnel." : p.how === "boat" ? "You rowed the haul home from the cove." : "Back through the hatch.";
+  const homeBy = ["raft", "tunnel", "boat", "tube"].includes(p.how) ? p.how : "hatch";
+  const title = ENDINGS[bad ? (p.cause ?? "bonked") : homeBy];
   const mmss = `${Math.floor(p.raidT / 60)}:${String(Math.floor(p.raidT % 60)).padStart(2, "0")}`;
-  // group identical items: "Coconut x2"
-  const groups = new Map<string, { inst: string; n: number }>();
-  for (const i of p.kept) { const k = i.split("@")[0]; const g = groups.get(k); if (g) g.n++; else groups.set(k, { inst: i, n: 1 }); }
-  const rows = [...groups.values()].sort((a, b) => itemDef(b.inst).value * b.n - itemDef(a.inst).value * a.n)
-    .map(({ inst, n }) => { const d = itemDef(inst); return `<tr style="--rar:var(--rar-${d.rarity})"><td><span class="r"></span>${iconHtml(inst, 26)}${esc(d.name)}${n > 1 ? ` ×${n}` : ""}</td><td>${d.kind === "key" ? "keyring" : d.kind === "lockbox" ? "sealed" : `🍌 ${d.value * n}`}</td></tr>`; }).join("");
-  return `<div class="slip"><div class="co">Banana Bank Ltd.<small>Payout slip for raid ${p.raid}, ${mmss} on the island</small></div>
-    <span class="stamp ${bad ? "" : "ok"}">${bad ? "Bonked" : "Kept"}</span><hr>
-    <div class="how ${bad ? "bad" : "ok"}">${how}</div><p class="sub">${sub}</p><hr>
-    <table><tr><td>Enemies bonked</td><td>${p.kills}</td></tr><tr><td>Crates opened</td><td>${p.crates}</td></tr></table><hr>
-    ${p.kept.length ? `<div class="items"><table>${rows}</table></div>` : `<p class="sub">Nothing came home this time.</p>`}
-    <table><tr><td>Items brought home</td><td>${p.kept.length}</td></tr><tr><td>Loot appraisal (sell later)</td><td>🍌 ${p.value}</td></tr>${p.bonus ? `<tr><td>Raft bonus, paid now</td><td>🍌 ${p.bonus}</td></tr>` : ""}<tr class="tot"><td>Haul + bonus value</td><td>🍌 ${p.value + p.bonus}</td></tr>${p.report ? `<tr><td>Wallet change since landing</td><td>${p.report.cashChange >= 0 ? "+" : "−"}🍌 ${Math.abs(p.report.cashChange)}</td></tr>` : ""}</table>
-    ${p.report ? `<section class="raid-report"><h3>Job progress</h3>${p.report.jobs.length ? p.report.jobs.map(job => `<article><b>${esc(job.title)}</b><small>${esc(job.status)}</small><ul>${job.tasks.map(task => `<li>${esc(task)}</li>`).join("")}</ul></article>`).join("") : `<p>No job progress this raid.</p>`}<h3>New accessories</h3><p>${p.report.accessories.length ? p.report.accessories.map(esc).join(" · ") + " · Available in your locker or equipped slots." : "No new accessories brought home."}</p><h3>Unlocks</h3><p>${p.report.unlocks.length ? p.report.unlocks.map(esc).join(" · ") : "No new unlocks this raid."}</p></section>` : ""}
-    ${p.lost ? `<p class="lost">${p.lost} item${p.lost > 1 ? "s" : ""} stayed in your satchel where you fell. Recover it next raid.</p>` : ""}
-    ${p.vineKey ? `<p class="note">The Vine Key is on your keyring. The vault opens next raid.</p>` : ""}
-    ${p.delivery ? `<p class="note">${p.delivery} owned item${p.delivery === 1 ? " is" : "s are"} safe in delivery. Free stash space or build a Safe-Deposit Wall to receive them automatically. Nothing expires.</p>` : ""}
-    ${p.extra ?? ""}<p class="note">Sell your stash at the Fence.</p><div class="barcode"></div></div>`;
+  const stats =
+    `<div class="nums"><span>${TIME}<b class="num">${mmss}</b></span><span>${BONK}<b class="num">${p.kills}</b>` +
+    `<small>bonked</small></span><span>${CRATE}<b class="num">${p.crates}</b><small>crates</small></span></div>`;
+  const haul = p.kept.length
+    ? `<div class="v6-strip">Haul<small class="num">${p.kept.length}</small></div><div class="rows">${rowsHtml(p.kept)}</div>`
+    : `<div class="v6-strip">Haul</div><p class="none">Nothing came home</p>`;
+  const total = `<div class="total"><span>Value</span><b class="num">🍌 ${p.value + p.bonus}</b></div>`;
+  // a bonk-out: what you lost, and where it lies (the map marks it next raid)
+  const lost = p.lostItems?.length
+    ? `<div class="v6-strip lost">Left where you fell${p.lostAt ? ` · ${esc(p.lostAt)}` : ""}` +
+      `<small class="num">${p.lostItems.length}</small></div><div class="rows lost">${rowsHtml(p.lostItems)}</div>` +
+      `<p class="lostnote">It waits there for your next raid, marked on the map. Bonked again first, it's gone.</p>`
+    : "";
+  const debrief = p.debrief ? `<p class="debrief"><b>Barney</b> ${esc(p.debrief)}</p>` : "";
+  const notes = [
+    p.bonus ? `Raft bonus 🍌 ${p.bonus}, paid now` : "",
+    p.lost && !p.lostItems?.length ? `${p.lost} item${p.lost > 1 ? "s" : ""} in your satchel where you fell` : "",
+    p.delivery ? `${p.delivery} item${p.delivery > 1 ? "s" : ""} in delivery: free stash space` : "",
+  ]
+    .filter(Boolean)
+    .map((t) => `<p class="${t.includes("satchel") ? "bad" : ""}">${esc(t)}</p>`)
+    .join("");
+  const next = p.closing ? `<p class="next">${esc(p.closing)}</p>` : "";
+  return (
+    `<div class="scrim"></div><div class="ui-ref"><div class="v6-panel slip slip6 ${bad ? "bad" : "ok"}">` +
+    `<h2 class="how">${esc(title)}</h2>${stats}${haul}${total}${lost}${debrief}` +
+    `${notes ? `<div class="notes">${notes}</div>` : ""}` +
+    `${p.extra ? `<div class="extra">${p.extra}</div>` : ""}${p.jobs ? `<div class="jobs">${p.jobs}</div>` : ""}${next}` +
+    `<div class="btnrow"><button class="v6-btn pri" data-close>${padButton(0)}Continue</button></div></div></div>`
+  );
+}
+/** identical items grouped ("Coconut ×2"), the most valuable first */
+function rowsHtml(kept: string[]) {
+  const groups = new Map<string, { inst: string; n: number; value: number }>();
+  for (const inst of kept) {
+    const key = inst.split("@")[0].replace(/~[0-9]+$/, "");
+    const group = groups.get(key);
+    if (group) {
+      group.n += quantity(inst);
+      group.value += itemDef(inst).value;
+    } else groups.set(key, { inst, n: quantity(inst), value: itemDef(inst).value });
+  }
+  return [...groups.values()]
+    .sort((a, b) => b.value - a.value)
+    .map(({ inst, n, value }) => {
+      const d = itemDef(inst);
+      const worth = d.kind === "key" ? "Keyring" : d.kind === "lockbox" ? "Sealed" : `🍌 ${value}`;
+      return (
+        `<div class="row" style="--rar:var(--rar-${d.rarity})"><i class="r"></i>${iconHtml(inst, 32)}` +
+        `<span class="nm">${esc(shortName(inst))}${n > 1 ? ` <small class="num">×${n}</small>` : ""}</span>` +
+        `<span class="v num">${worth}</span></div>`
+      );
+    })
+    .join("");
 }

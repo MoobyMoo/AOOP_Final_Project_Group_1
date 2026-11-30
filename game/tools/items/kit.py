@@ -2,8 +2,8 @@
 
 Every model is a list of closed, chunky parts (bevelled boxes, lathes, tubes, plates) that
 interpenetrate where they join. Colour lives in a per-corner colour attribute ("Color", linear),
-ambient occlusion is ray-cast and multiplied into it, and four shared materials supply the
-roughness/metal variety. Nothing here uses operators that need a 3D view.
+ambient occlusion is ray-cast and multiplied into it, and five shared materials supply the
+roughness/metal variety (one of them glows). Nothing here uses operators that need a 3D view.
 """
 import math
 
@@ -21,7 +21,9 @@ MATS = {
     "satin": (0.0, 0.50),
     "gloss": (0.0, 0.20),
     "metal": (1.0, 0.36),
+    "glow": (0.0, 0.30),      # lit from inside in the icon render (GLOW_STRENGTH); in the GLB it is plain satin colour
 }
+GLOW_STRENGTH = 1.0
 
 
 # ---------------------------------------------------------------- colour
@@ -389,6 +391,7 @@ class Model:
         self.parts = []
         self.icon_rot = (0.0, 0.0, 0.0)   # degrees, applied only for the icon render
         self.size_class = None            # override the automatic icon fill (0..1)
+        self.finish = None                # "rim": compose.py's pale-edged finish (the guns and the ammo)
 
     def add(self, part, color=None, mat="matte"):
         if color is not None:
@@ -479,6 +482,9 @@ def material(key):
     vc.layer_name = COLOR_ATTR
     vc.location = (-300, 200)
     nt.links.new(vc.outputs["Color"], bsdf.inputs["Base Color"])
+    if key == "glow":
+        nt.links.new(vc.outputs["Color"], bsdf.inputs["Emission Color"])
+        bsdf.inputs["Emission Strength"].default_value = GLOW_STRENGTH
     return mat
 
 

@@ -4,9 +4,14 @@
 // the Fence for a fee with the odds printed on the box.
 import type { ItemDef, Rarity } from "../contracts";
 
-export type LockboxDef = { id: string; tier: Rarity; name: string; fee: number;
+export type LockboxDef = {
+  id: string;
+  tier: Rarity;
+  name: string;
+  fee: number;
   /** chance of each prize quality, Duckov q1..q6 (Petty..Offshore), in percent; printed on the box */
-  odds: readonly [number, number, number, number, number, number] };
+  odds: readonly [number, number, number, number, number, number];
+};
 /** fees and odds are set by npm run sim ("Lockboxes"): the average prize is worth a bit more than the fee, so opening
  *  one is a fair-ish gamble, never an income machine */
 export const LOCKBOXES: readonly LockboxDef[] = [
@@ -15,5 +20,19 @@ export const LOCKBOXES: readonly LockboxDef[] = [
   { id: "lockbox_rare", tier: "rare", name: "Executive Lockbox", fee: 80, odds: [0, 25, 38, 27, 8, 2] },
   { id: "lockbox_epic", tier: "epic", name: "Boardroom Lockbox", fee: 130, odds: [0, 0, 28, 40, 24, 8] },
 ];
-export const lockboxOf = (type: string) => LOCKBOXES.find(b => b.id === type);
-export const LOCKBOX_ITEMS: Record<string, ItemDef> = Object.fromEntries(LOCKBOXES.map(b => [b.id, { id: b.id, name: b.name, icon: "🔐", rarity: b.tier, value: 0, kind: "lockbox" as const, weight: 1.2 }]));
+export const lockboxOf = (type: string) => LOCKBOXES.find((b) => b.id === type);
+export const LOCKBOX_ITEMS: Record<string, ItemDef> = Object.fromEntries(
+  LOCKBOXES.map((b) => [
+    b.id,
+    {
+      id: b.id,
+      name: b.name,
+      icon: "🔐",
+      rarity: b.tier,
+      value: 0,
+      maxStack: 1,
+      kind: "lockbox" as const,
+      weight: 1.2,
+    },
+  ]),
+);

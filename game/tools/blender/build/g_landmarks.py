@@ -3,6 +3,7 @@ the NOTICE OF AUDIT, the waterfall arch, the message in a bottle, the lemon stan
 The gameplay camera never orbits (pitch 55, yaw -30), so only tops and the south / west faces are ever seen:
 that is where the paint, names and detail go."""
 from kit import *
+import landmarks_demo
 
 G = "landmarks"
 
@@ -673,6 +674,7 @@ def build():
     bomber_debris("bomber_debris_a", 89, 0)
     bomber_debris("bomber_debris_b", 90, 1)
     bomber_debris("bomber_debris_c", 91, 2)
+    landmarks_demo.build()                 # lighthouse, beacon_tower, water_tower, sos_mast (seeds 92-95)
 
 
 REVIEW = dict(cols=4, cell=13, dist=84, focus=(0, 0, 0.6))

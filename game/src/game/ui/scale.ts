@@ -6,8 +6,7 @@
 // Scaled layers (.ui-ref) are sized to innerWidth / s by innerHeight / s and transformed by s, so CSS inside them
 // anchors to edges and the centre in reference pixels. World-anchored elements convert screen px with toRef().
 let s = 1;
-export const uiScale = () => s;
-export function computeScale(w = innerWidth, h = innerHeight) {
+function computeScale(w = innerWidth, h = innerHeight) {
   const base = w / h >= 16 / 9 ? h / 1080 : w / 1920;
   return Math.min(Math.max(base, 0.75), w / 1680, 3);
 }
@@ -19,7 +18,14 @@ function apply() {
   r.setProperty("--rh", (innerHeight / s).toFixed(1) + "px");
   document.documentElement.classList.toggle("ui-short", innerHeight / s < 1040);
 }
-apply();
-addEventListener("resize", apply);
+/** the scale now: screen px per reference px */
+export const uiScale = () => s;
 /** screen px -> reference px inside a .ui-ref layer */
 export const toRef = (v: number) => v / s;
+
+/** Size the UI to the window now and on every resize. Called once by main.ts at boot, in its fixed order (it used to
+ *  run when this module loaded) */
+export function initScale() {
+  apply();
+  addEventListener("resize", apply);
+}

@@ -9,17 +9,29 @@ blender -b --factory-startup --python tools/blender/build_wearables.py  # -> pub
 tools/blender/qa.sh                                                     # asset QA gate (run after the builds)
 blender -b tools/blender/build/monkey.blend --python-exit-code 1 --python tools/blender/clip_check.py -- --clean dash --ground dash   # clip gate: loop pops, one-frame spikes, clean start/end
 blender -b tools/blender/build/gorilla.blend --python-exit-code 1 --python tools/blender/clear_check.py -- --skip sleep              # boss helmet never inside an arm or pauldron, every clip
+BASE=HEAD tools/blender/clip_gate.sh                                    # all the clip gates at once, and no committed clip changed (glb_clips.py)
+blender -b tools/blender/build/gorilla.blend --python-exit-code 1 -P tools/blender/clip_preview.py -- gorilla /tmp/strips swipe:6,roar:8   # re-bake a few clips on a built .blend and render strips (5 s, no mesh build)
 ```
-Options: `-- --sheet out.png` renders an Eevee turnaround (front, 3/4, side, back); `-- --poses <dir> run:8,melee:6`
-renders clip strips. Editable `.blend` files land in `tools/blender/build/` (ignored by git; the scripts are the source).
 
-| File | What it holds |
-|---|---|
-| `bv_common.py` | mesh helpers (cube-sphere, loft, tube, surface plates), subdivision, AO bake, weights, armature, GLB export, renders |
-| `monkey_parts.py` | every monkey part mesh + the joint positions (`J`, `TAIL`) |
-| `monkey_anim.py` | monkey clips and gait table (`GAITS`, `GAIT_LEN`) |
-| `bv_anim.py` | pose solver (FK spine, two-bone IK hands/feet) and clip baking |
-| `build_*.py` | assembly: parts, armature, weights, AO, shape keys, clips, export |
+Options: `-- --sheet out.png` renders an Eevee turnaround (front, 3/4, side, back); `-- --poses <dir> run:8,melee:6`
+renders clip strips. On the gorilla, `--wear boss --view 30,55` puts the armour on and renders the strips on a floor from
+the gameplay angle (azimuth, elevation; 150,55 is from behind; on the monkey, swim clips get a water plane at the
+float line). Editable `.blend` files land in `tools/blender/build/` (ignored by git; the scripts are the source). The
+character files are saved in the rest pose with every clip track muted, so `qa.sh` checks the modelled pose. With the
+tracks live the file sat in the last clip's first frame, and the gate's verdict moved with the clip list: the open
+jacket's front (`p_front_open`) has two triangle pairs that go coplanar when the spine bends (`run`, `swimIdle`,
+`swimDrown`), which the gate only saw once a swim clip was last.
+
+| File                                                              | What it holds                                                                                                            |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `bv_common.py`                                                    | mesh helpers (cube-sphere, loft, tube, surface plates), subdivision, AO bake, weights, armature, GLB export, renders     |
+| `monkey_parts.py`                                                 | every monkey part mesh + the joint positions (`J`, `TAIL`)                                                               |
+| `monkey_anim.py`                                                  | monkey clips and gait table (`GAITS`, `GAIT_LEN`)                                                                        |
+| `gorilla_anim.py`                                                 | the gorilla's solver setup and the boss's fight clips (the nine older gorilla clips are in `build_gorilla.py`)           |
+| `bv_anim.py`                                                      | pose solver (FK spine, two-bone IK hands/feet) and clip baking                                                           |
+| `clip_check.py`, `clear_check.py`, `glb_clips.py`, `clip_gate.sh` | clip gates: pops, spikes, eased starts and ends, pose chains between clips, helmet clearance, clip diff between two GLBs |
+| `clip_preview.py`                                                 | re-bakes named clips on a built `.blend` and renders pose strips, for iterating                                          |
+| `build_*.py`                                                      | assembly: parts, armature, weights, AO, shape keys, clips, export                                                        |
 
 ## Stable interface (other meshes get rigged to this: do not rename)
 
@@ -27,28 +39,28 @@ renders clip strips. Editable `.blend` files land in `tools/blender/build/` (ign
 
 **Monkey armature `MonkeyRig`** (34 joints; every bone's local Z points forward, local Y runs along the bone):
 
-| Bone | Parent | Head (x, forward, up) |
-|---|---|---|
-| root | - | 0, 0, 0 |
-| hips | root | 0, 0, 0.50 |
-| spine | hips | 0, 0, 0.62 |
-| chest | spine | 0, 0, 0.78 |
-| neck | chest | 0, 0, 0.98 |
-| head | neck | 0, 0, 1.04 |
-| ear_L / ear_R | head | ±0.50, -0.03, 1.475 |
-| shoulder_L / _R | chest | ±0.08, 0, 0.93 |
-| upperarm_L / _R | shoulder | ±0.275, 0, 0.925 |
-| forearm_L / _R | upperarm | ±0.425, 0.005, 0.70 |
-| hand_L / _R | forearm | ±0.53, 0.03, 0.48 |
-| thumb_L / _R | hand | fist centre + 0.06 along the thumb side |
-| thigh_L / _R | hips | ±0.145, 0, 0.46 |
-| shin_L / _R | thigh | ±0.15, 0.012, 0.27 |
-| foot_L / _R | shin | ±0.155, 0, 0.10 |
-| tail1..tail5 | hips, chain | 0,-0.24,0.445 / 0,-0.40,0.41 / 0,-0.56,0.405 / 0,-0.71,0.47 / 0,-0.82,0.60 (tip 0,-0.85,0.78) |
-| sk_hand_L / _R | hand | fist centre ±0.568, 0.042, 0.395; local +Z = barrel, +Y = gun up (thumb side) |
-| sk_head | head | top of the head 0, 0.02, 1.915; +Y up, +Z forward |
-| sk_face | head | on the face between the eyes; +Y up, +Z forward |
-| sk_back | chest | 0, -0.255, 0.80; +Y up, +Z forward |
+| Bone            | Parent      | Head (x, forward, up)                                                                         |
+| --------------- | ----------- | --------------------------------------------------------------------------------------------- |
+| root            | -           | 0, 0, 0                                                                                       |
+| hips            | root        | 0, 0, 0.50                                                                                    |
+| spine           | hips        | 0, 0, 0.62                                                                                    |
+| chest           | spine       | 0, 0, 0.78                                                                                    |
+| neck            | chest       | 0, 0, 0.98                                                                                    |
+| head            | neck        | 0, 0, 1.04                                                                                    |
+| ear_L / ear_R   | head        | ±0.50, -0.03, 1.475                                                                           |
+| shoulder_L / _R | chest       | ±0.08, 0, 0.93                                                                                |
+| upperarm_L / _R | shoulder    | ±0.275, 0, 0.925                                                                              |
+| forearm_L / _R  | upperarm    | ±0.425, 0.005, 0.70                                                                           |
+| hand_L / _R     | forearm     | ±0.53, 0.03, 0.48                                                                             |
+| thumb_L / _R    | hand        | fist centre + 0.06 along the thumb side                                                       |
+| thigh_L / _R    | hips        | ±0.145, 0, 0.46                                                                               |
+| shin_L / _R     | thigh       | ±0.15, 0.012, 0.27                                                                            |
+| foot_L / _R     | shin        | ±0.155, 0, 0.10                                                                               |
+| tail1..tail5    | hips, chain | 0,-0.24,0.445 / 0,-0.40,0.41 / 0,-0.56,0.405 / 0,-0.71,0.47 / 0,-0.82,0.60 (tip 0,-0.85,0.78) |
+| sk_hand_L / _R  | hand        | fist centre ±0.568, 0.042, 0.395; local +Z = barrel, +Y = gun up (thumb side)                 |
+| sk_head         | head        | top of the head 0, 0.02, 1.915; +Y up, +Z forward                                             |
+| sk_face         | head        | on the face between the eyes; +Y up, +Z forward                                               |
+| sk_back         | chest       | 0, -0.255, 0.80; +Y up, +Z forward                                                            |
 
 Bind pose: relaxed A-pose, arms ~35 deg from vertical, legs straight, palms toward the thighs.
 **Gorilla armature `GorillaRig`** (25 joints): the same names without ears, thumbs and tail; bind pose is the knuckle stance.
@@ -67,7 +79,7 @@ Body zones a replacement body mesh must use: `fur` (head, tail, bare limbs), `fa
 
 **Parts.** Mesh objects are named `p_<slot>_<style>`; the runtime merges one style per slot into a single skinned mesh:
 `head`, `ears_{round,pointy,floppy}`, `eyes_/lids_{round,sleepy,sparkle,beady}`, `brows_{bold,thin,bushy}`, `mouth_{smile,grin,smirk,toothy,whistle}`,
-`torso_{suit,vest,fur,tee}` (torso + arms + legs), `front_{two,double,vest,open}` (suit front), `tie_{tie,bowtie}`, `square`, `hands`,
+`torso_{suit,vest,tux,fur,tee}` (torso + arms + legs), `front_{two,double,vest,open,tux}` (suit front), `tie_{tie,bowtie}`, `square`, `hands`,
 `feet_{round,shoes}`, `tail`, `tuft`. Gorilla: `body`, `face`, `vest`, `sleepmask`, `chain` (the Sleeper), `boss_plates`, `boss_helmet` (the boss).
 
 **The boss gorilla (G1.5 row 26)** is the brute's body and skeleton plus two parts, so every gorilla clip plays on it: `boss_plates` (breastplate, two back
@@ -82,23 +94,87 @@ rotations in the runtime, so hats, glasses and sockets follow.
 
 **Wearables** sit in socket space (origin at the socket, same axes as the character) as one node per id in `wearables.glb`.
 
-| Slot | Socket | Origin (x, forward, up) | How the runtime wears it |
-|---|---|---|---|
-| head | bone `sk_head` | top of the head | rigid on the socket |
-| face | bone `sk_face` | on the face between the eyes | rigid on the socket |
-| back | bone `sk_back` | 0, -0.255, 0.80 | rigid; the socket scales with the build, and a little more over body armour |
-| body | the `chest` joint | 0, 0, 0.78 | skinned: `rig.ts` gives every vertex the torso's weights (hips / spine / chest by height) and the torso's `build` shape key, then merges the piece into the character mesh. A rigid vest would tear at the belly whenever the chest twists against the hips. |
-| ears | on bone `head` | 0, 0.035, 1.425 (between the ears) | rigid; headsets ship two meshes: `<id>` (band over the bare head) and `<id>_nb` (band round the back of the head), and the runtime picks `_nb` whenever a hat is worn |
+| Slot | Socket            | Origin (x, forward, up)            | How the runtime wears it                                                                                                                                                                                                                                     |
+| ---- | ----------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| head | bone `sk_head`    | top of the head                    | rigid on the socket                                                                                                                                                                                                                                          |
+| face | bone `sk_face`    | on the face between the eyes       | rigid on the socket                                                                                                                                                                                                                                          |
+| back | bone `sk_back`    | 0, -0.255, 0.80                    | rigid; the socket scales with the build, and a little more over body armour                                                                                                                                                                                  |
+| body | the `chest` joint | 0, 0, 0.78                         | skinned: `rig.ts` gives every vertex the torso's weights (hips / spine / chest by height) and the torso's `build` shape key, then merges the piece into the character mesh. A rigid vest would tear at the belly whenever the chest twists against the hips. |
+| ears | on bone `head`    | 0, 0.035, 1.425 (between the ears) | rigid; headsets ship two meshes: `<id>` (band over the bare head) and `<id>_nb` (band round the back of the head), and the runtime picks `_nb` whenever a hat is worn                                                                                        |
 
 Body pieces must stay outside the suit with its lapels, buttons and tie (lift >= 0.03 on the chest) and must use zones
 the body does not use (not `fur face suit pants tie feet shirt dark white pupil gold mouth tongue suit2 stripeA stripeB
 sole fur2 ear square`), because they share the character's palette: the runtime recolours and dulls (broken armour) every
 other zone as armour.
 
+### Creator cosmetics
+
+The `c_round`, `c_wide` and `c_halfrim` nodes in `wearables.glb` attach to `sk_face`.
+Use `hat` for all three frames. Use `lens` for the round lenses and visor, and `glass` for the half-rim
+lens accent. The visor has a fixed pale `glass` glint. The half-rim uses the monocle tint on an open bevel
+so the eyes show through the centre with the opaque character material.
+
+For cut `tux`, show `p_torso_tux` and `p_front_tux`. Hide `p_torso_suit`, `p_torso_vest`,
+`p_torso_fur`, `p_torso_tee`, `p_front_two`, `p_front_double`, `p_front_vest` and `p_front_open`.
+Hide both tux nodes for all other cuts. Independently show `p_tie_tie`, `p_tie_bowtie` or neither.
+Drive the existing `build` morph on both selected tux meshes and neckwear. The jacket uses the stock
+sleeves, legs and MonkeyRig. The torso carries the `suit` body, `suit2` shawl and `shirt` V.
+The front carries the raised `gold` button.
+
+Run `creator_review.py -- <style>` in headless Blender after the two builds to render a sheet under
+`research/look/creator/`. Run `creator_clearance.py` on `monkey.blend` to compare all cuts. If the four swim
+actions live in a separate character build, pass `-- /path/to/swim-monkey.blend`. Add `--csv path.csv` after the
+Blender argument separator to save the per-clip counts. The script loads the extra actions for measurement in memory.
+
 ## Clips
-Monkey (30 fps samples): loops `idle walk run runBack strafeL strafeR cheer`, poses `aim carry`, timed `fire reload melee roll dash hurt throw use defeat`.
+
+Monkey (30 fps samples): loops `idle walk run runBack strafeL strafeR cheer swim swimIdle swimDrown swimSprint`, poses `aim carry`, timed `fire reload melee roll dash hurt throw use defeat`.
 `dash` (G1.5 row 14) is the ninja dash that replaces the roll: 20 frames played over 0.34 s, a low forward lunge with the arms swept back. It starts and ends on the same ready stance and eases out of and into it (drop in 0-0.2, hold 0.2-0.74, recover 0.74-1).
+**Swimming** (spec `research/look/boss/ASSETS_NEEDED.md` "The hero's swim", strips `research/look/boss/clips/swim*.jpg`). Four loops, authored for the
+root floating `SWIM.float` (0.95) under the surface, so the water line is 0.95 above the root. Empty hands, no props, the skeleton as it was.
+From the camera above, the head covers the shoulders, so every stroke is splayed out wide of it.
+
+| Clip         | Frames, seconds | What it is                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Against the water line                                                                                       |
+| ------------ | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `swim`       | 27, 0.9         | dog paddle: body 44 to 48 degrees forward, chin up, the paws circle forward in turn, two flutter kicks a cycle, the tail trails and sways                                                                                                                                                                                                                                                                                                                                                                   | chin 1 cm over it, shoulder joints 6 to 8 cm, ears 0.33, hat socket 1.0 above; the tail's tip shows behind   |
+| `swimIdle`   | 48, 1.6         | treading water: a 3 cm bob, the hands scull out and in at the surface, a slow scissor kick                                                                                                                                                                                                                                                                                                                                                                                                                  | the same float, bobbing                                                                                      |
+| `swimSprint` | 18, 0.6         | a flat-out front crawl, made to read from the camera above: the body lies 62 to 67 degrees forward (15 more than the paddle), so the back and the kick trail out behind the head; each arm swings forward wide and high over the water (a hand is up to 0.33 above the surface, 0.69 out to the side) and travels 0.92 front to back, the quick half of the stroke being the one over the water; the shoulders roll 20 degrees into each stroke and the head turns 13 degrees with them; three kicks a loop | the chin is 1 to 2 cm under it, shoulder joints 5 to 10 cm above, hat socket 0.96 above; the tail rides high |
+| `swimDrown`  | 36, 1.2         | upright, head tipped back 30 degrees, both arms flapping wide of the head (0.3 to 0.57 above the surface at the top, a slap on it at the bottom), two sinks and gasps a loop, legs thrashing                                                                                                                                                                                                                                                                                                                | sunk: the water is 12 to 19 cm up the chin, the ears stay 7 cm clear                                         |
+
+`swimDrown`'s puffed cheeks are not in the clip: the face has no shape key for them and clips carry bone rotations only.
+
 Gorilla: loops `idle walk charge stunned sleep`, timed `windup slam hurt defeat`. Timed clips play at `actionT x clip length`.
+
+**The boss's fight clips** (`gorilla_anim.py`, spec `research/look/boss/ASSETS_NEEDED.md`, strips `research/look/boss/clips/`). All are in
+place (the root never moves), written to read from the gameplay camera: twists, a wide or narrow arm outline, where the head
+points. "Stance" is the first frame of `windup` and `hurt`. `t` is `actionT`; props are the game's, the clips only make room for them.
+
+| Clip            | Frames, seconds | Starts on                   | Ends on                           | What happens (t)                                                                                                                                                                               |
+| --------------- | --------------- | --------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `swipe_windup`  | 18, 0.6         | stance                      | cocked, held                      | torso winds 42 degrees to his left with the right arm barred across the chest, left foot steps back; cocked at 0.72, a moving hold from 0.84 (the last 0.1 s)                                  |
+| `swipe`         | 11, 0.367       | `swipe_windup`'s last frame | wound the other way, held         | right-arm backhand, his left to his right: the fist crosses his centre line at 0.27 (frame 3), is fully out to his right at 0.42, settles from 0.62                                            |
+| `charge_crouch` | 23, 0.767       | stance                      | loop                              | down on all fours with the head lowered by 0.55; frames 14 to 23 (t 0.609 to 1, 0.3 s) loop: the right foot paws back and out once a cycle. Play 0 to 1, then wrap to 0.609                    |
+| `skid`          | 15, 0.5         | a running lean              | leaning back, arms wide           | heels dug in by 0.3, body thrown back, arms windmill one and a half turns and end spread                                                                                                       |
+| `toss_windup`   | 23, 0.767       | stance                      | crate overhead, held              | squats, fists close on the crate at 0.3 to 0.4, lifts, overhead and behind the head from 0.8                                                                                                   |
+| `toss`          | 9, 0.3          | `toss_windup`'s last frame  | fists down in front, held         | overhead throw; the hands let go at 0.36 (frame 3)                                                                                                                                             |
+| `roar`          | 66, 2.2         | stance                      | arms wide, head back, held        | rears up by 0.15; chest beats at 0.21, 0.32, 0.43 (right, left, right fist); a breath at 0.54; arms flung wide and head back from 0.68, shaking to 0.94                                        |
+| `radio`         | 36, 1.2         | stance                      | stance                            | right fist to the left of the breastplate at 0.2, under the chin from 0.36 to 0.72 (three shouts), tucked back at 0.84                                                                         |
+| `stun_thunk`    | 12, 0.4         | nose into the prop          | `stunned`'s first frame           | recoil with the head snapped back at 0.42, sits down hard at 0.72, then moves into the loop at the loop's own speed                                                                            |
+| `stagger`       | 60, 2.0         | stance                      | stance                            | thrown up off his knuckles, two steps back (0.08 to 0.33), clutches his plates (0.4 to 0.72), shakes his head three times (0.46 to 0.74), two steps home (0.76 to 0.96)                        |
+| `defeat_boss`   | 36, 1.2         | stance                      | on his back, arms and legs spread | half a turn to his left by 0.43, sits at 0.57, topples onto his back by 0.81 with one bounce                                                                                                   |
+| `swipe2`        | 23, 0.767       | `swipe`'s last frame        | wound to his left, held           | the same arm comes back as a forehand, his right to his left, with a full step in: loads out to his right by 0.3, the fist crosses his centre line low at 0.587 (0.45 s), wound left from 0.76 |
+| `pound_windup`  | 30, 1.0         | stance                      | reared tall, fists overhead, held | dips at 0.22, both fists together over the head from 0.6, drawn back behind it at 0.8, a moving hold to the end. One tall narrow line from above (the swipe is a diagonal bar)                 |
+| `pound`         | 51, 1.7         | `pound_windup`'s last frame | stance                            | both fists into the ground at 0.118 (0.2 s); stuck there, three heaves back against them with the head thrown side to side (0.36, 0.57, 0.76); they come free at 0.84                          |
+| `leap_windup`   | 23, 0.767       | stance                      | coiled, held                      | a small lean in at 0.18, then back on his haunches with the arms swung behind and the face tipped UP by 0.66 (the charge crouch puts the head down)                                            |
+| `leap_air`      | 27, 0.9         | `leap_windup`'s last frame  | diving, fists first               | launches at 0.16, a ball with the knees up and the fists over the head from 0.48 to 0.7, dives fists first from 0.86. The game lifts the body; the root stays                                  |
+| `leap_land`     | 39, 1.3         | `leap_air`'s last frame     | stance                            | fists in the ground at 0.07, bowed over them with the head hanging and two head shakes (0.46, 0.54), pushes up from 0.62                                                                       |
+
+Prop points, in the rig's metres before the 1.35 scale (x left, y up, z forward): the thrown crate sits between the fists, at
+(0, 0.29, 1.53) on the ground when they close on it, (0, 3.72, -0.64) overhead, (0, 2.72, 1.80) at the release. The
+walkie-talkie goes on `sk_hand_R` with its length along the socket's +Y: at the chin that axis points up, with the fist at
+(0.17, 2.45, 0.80). `defeat_boss` leaves him facing the way he came from: the breastplate is face up over (0, 1.0, 0.9)
+from 0.81 on, which is where a ledger can pop out.
+0.35 s and 0.75 s do not fall on a 30 fps frame, so `swipe`, `charge_crouch` and `toss_windup` are a third of a frame long.
 Gaits are stride-matched: one cycle covers `GAIT_LEN` metres (walk 0.8, run 2.2, runBack 1.64, strafe 1.18).
 
 ## Kingpin .45 and its attachments (`tools/blender/kingpin/`)
@@ -112,6 +188,7 @@ $B -b tools/blender/kingpin/kingpin45.blend --python-exit-code 1 -P tools/blende
 python3 tools/blender/kingpin/sheet_attachments.py /tmp/att_shots research/look/attachments  # review_sheet.png, loadouts.png
 node tools/blender/kingpin/check_glb.mjs                                                     # three.js: node names, sockets, fit
 ```
+
 Icons: `tools/items/icon_attachments.py`, then `tools/items/render.py` and `tools/items/compose.py` (see the docstring).
 
 `kp_common.py` holds what the gun and the attachments share: the modelling kit, the 16-cell palette (15 used, append
@@ -121,24 +198,24 @@ only) and the `MAT_Kingpin` material. Frame: x right (ejection port side), y up,
 property on the socket naming the part the piece should follow. `slide` and `mag` rest at the identity, so the same
 point is correct under either parent.
 
-| Socket | Point (x, y, z) | Rides | Where |
-|---|---|---|---|
-| `socket_sight` | 0, 0.415, 0.40 | `slide` | top of the slide, between the ejection port and the front sight |
-| `socket_muzzle` | 0, 0.315, 0.707 | `body` | the barrel's crown, on the bore axis |
-| `socket_mag` | 0, -0.300, -0.075 | `mag` | mouth of the magazine well, bottom of the grip |
-| `socket_rail` | 0, 0.089, 0.494 | `body` | underside of the accessory rail, middle lug |
+| Socket          | Point (x, y, z)   | Rides   | Where                                                           |
+| --------------- | ----------------- | ------- | --------------------------------------------------------------- |
+| `socket_sight`  | 0, 0.415, 0.40    | `slide` | top of the slide, between the ejection port and the front sight |
+| `socket_muzzle` | 0, 0.315, 0.707   | `body`  | the barrel's crown, on the bore axis                            |
+| `socket_mag`    | 0, -0.300, -0.075 | `mag`   | mouth of the magazine well, bottom of the grip                  |
+| `socket_rail`   | 0, 0.089, 0.494   | `body`  | underside of the accessory rail, middle lug                     |
 
 **Attachments** in `attachments.glb`: one root node each, at the identity, origin at the mount point. Add the node to
 its socket with no transform and it is fitted.
 
-| Node | Socket | Tris | Notes |
-|---|---|---|---|
-| `att_sight_holo` | `socket_sight` | 488 | second primitive `sight_dot` (emissive) |
-| `att_sight_2x` | `socket_sight` | 860 | |
-| `att_muzzle_comp` | `socket_muzzle` | 338 | property `muzzle` = the flash point in the node's frame, [0, 0, 0.248] |
-| `att_muzzle_supp` | `socket_muzzle` | 808 | property `muzzle` = [0, 0, 0.513] |
-| `att_mag_ext` | `socket_mag` | 356 | hangs under the standard magazine (keep `mag`, do not swap in `mag_ext`) |
-| `att_laser` | `socket_rail` | 408 | second primitive `laser_emit` (emissive); property `emit` = where the beam leaves, [0, -0.073, 0.206] |
+| Node              | Socket          | Tris | Notes                                                                                                 |
+| ----------------- | --------------- | ---- | ----------------------------------------------------------------------------------------------------- |
+| `att_sight_holo`  | `socket_sight`  | 488  | second primitive `sight_dot` (emissive)                                                               |
+| `att_sight_2x`    | `socket_sight`  | 860  |                                                                                                       |
+| `att_muzzle_comp` | `socket_muzzle` | 338  | property `muzzle` = the flash point in the node's frame, [0, 0, 0.248]                                |
+| `att_muzzle_supp` | `socket_muzzle` | 808  | property `muzzle` = [0, 0, 0.513]                                                                     |
+| `att_mag_ext`     | `socket_mag`    | 356  | hangs under the standard magazine (keep `mag`, do not swap in `mag_ext`)                              |
+| `att_laser`       | `socket_rail`   | 408  | second primitive `laser_emit` (emissive); property `emit` = where the beam leaves, [0, -0.073, 0.206] |
 
 Every piece uses `MAT_Kingpin` with the gun's palette UVs and AO in `COLOR_0`, so the game can put the Kingpin's own
 `gunMat` on it. A node with a second primitive loads in three.js as a Group of two meshes; find the emitter by
@@ -156,6 +233,7 @@ $B -b tools/blender/build/fauna.blend --python-exit-code 1 -P tools/blender/faun
 $B -b tools/blender/build/blend/containers.blend --python-exit-code 1 -P tools/blender/fauna/render_containers.py -- /tmp/cont_shots 520
 python3 tools/blender/fauna/sheet.py /tmp/fauna_shots /tmp/cont_shots research/look/fauna   # review_sheet.png, clips.png, containers.png
 ```
+
 `render_fauna.py` needs `tools/blender/build/monkey.blend` (run `build_monkey.py` first): the monkey is the scale reference.
 
 `fauna_lib.py` holds the shared parts: the mesh helpers (on top of `bv_common.py`), the fauna colour zones, the pose
@@ -170,13 +248,13 @@ times the AO tint, the numbers `charmat.ts` computes for a monkey; one shared ma
 Each root carries extras: `fauna` (the id), `tris`, `clips` (`{clip: {frames, seconds, loop}}`) and the notes below.
 Space is the characters': x left, y up, +z forward; the origin is on the ground (the water line for the crocodile).
 
-| Root | Tris | Bones | Clips (seconds, L = loop) | Notes |
-|---|---|---|---|---|
-| `fauna_crab` | 782 | 14 | `idle` 2.0 L, `scuttle` 0.4 L, `flee` 0.33 L, `burrow` 1.2 | It walks sideways: `scuttle` and `flee` read as moving toward the crab's own left (+x), so yaw it a quarter turn off its heading. `burrow` starts on idle's first frame; only the eyes show from 0.6 to 0.8 of the clip and nothing is above y = 0 at the end. |
-| `fauna_parrot` | 1,094 | 9 | `perch_idle` 2.4 L, `takeoff` 0.6, `fly` 0.4 L, `land` 0.67 | The origin is the perch point under the feet in every clip (the body sits about 0.35 above it): the game moves the root. `takeoff` runs from perch_idle's first frame to fly's first frame; `land` runs back. |
-| `fauna_frog` | 558 | 11 | `idle` 2.0 L, `hop` 0.8 | `hop` starts and ends on idle's first frame. The arc (apex 0.42 m) is baked on the body bone; the frog is airborne from 0.24 to 0.78 of the clip, so slide the root along the ground only then. |
-| `fauna_boar` | 1,312 | 15 | `idle` 2.0 L, `walk` 0.8 L, `run` 0.4 L, `charge_windup` 1.0 L, `charge` 0.33 L, `hit` 0.4, `death` 1.2 | Hooves are planted by IK: one loop covers 0.7 m (`walk`), 1.3 m (`run`), 1.8 m (`charge`) with no slip, so speed = stride / clip seconds. `charge_windup` is a loop (two paws of the right fore hoof per cycle): hold it for the telegraph. `hit` starts and ends on idle's first frame; `death` starts there and ends lying on its right side. |
-| `fauna_croc` | 1,720 | 13 | `lurk` 3.0 L, `surface` 0.8, `bite` 0.6, `swim` 1.0 L, `retreat` 1.0, `death` 1.5 | The origin is on the water line. The bind pose is surfaced (back and head out); `lurk` hangs 0.15 m lower (eyes, nostrils and scutes out), `swim` 0.10 m lower. `surface` runs from lurk's first frame to the surfaced pose; `bite`, `retreat` and `death` start on it. `bite` returns to it, and its jaws snap shut 0.95 m ahead of the origin at 0.47 of the clip. `retreat` backs off 0.7 m and ends with nothing above y = 0. `death` ends belly-up. |
+| Root           | Tris  | Bones | Clips (seconds, L = loop)                                                                               | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| -------------- | ----- | ----- | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fauna_crab`   | 782   | 14    | `idle` 2.0 L, `scuttle` 0.4 L, `flee` 0.33 L, `burrow` 1.2                                              | It walks sideways: `scuttle` and `flee` read as moving toward the crab's own left (+x), so yaw it a quarter turn off its heading. `burrow` starts on idle's first frame; only the eyes show from 0.6 to 0.8 of the clip and nothing is above y = 0 at the end.                                                                                                                                                                                           |
+| `fauna_parrot` | 1,094 | 9     | `perch_idle` 2.4 L, `takeoff` 0.6, `fly` 0.4 L, `land` 0.67                                             | The origin is the perch point under the feet in every clip (the body sits about 0.35 above it): the game moves the root. `takeoff` runs from perch_idle's first frame to fly's first frame; `land` runs back.                                                                                                                                                                                                                                            |
+| `fauna_frog`   | 558   | 11    | `idle` 2.0 L, `hop` 0.8                                                                                 | `hop` starts and ends on idle's first frame. The arc (apex 0.42 m) is baked on the body bone; the frog is airborne from 0.24 to 0.78 of the clip, so slide the root along the ground only then.                                                                                                                                                                                                                                                          |
+| `fauna_boar`   | 1,312 | 15    | `idle` 2.0 L, `walk` 0.8 L, `run` 0.4 L, `charge_windup` 1.0 L, `charge` 0.33 L, `hit` 0.4, `death` 1.2 | Hooves are planted by IK: one loop covers 0.7 m (`walk`), 1.3 m (`run`), 1.8 m (`charge`) with no slip, so speed = stride / clip seconds. `charge_windup` is a loop (two paws of the right fore hoof per cycle): hold it for the telegraph. `hit` starts and ends on idle's first frame; `death` starts there and ends lying on its right side.                                                                                                          |
+| `fauna_croc`   | 1,720 | 13    | `lurk` 3.0 L, `surface` 0.8, `bite` 0.6, `swim` 1.0 L, `retreat` 1.0, `death` 1.5                       | The origin is on the water line. The bind pose is surfaced (back and head out); `lurk` hangs 0.15 m lower (eyes, nostrils and scutes out), `swim` 0.10 m lower. `surface` runs from lurk's first frame to the surfaced pose; `bite`, `retreat` and `death` start on it. `bite` returns to it, and its jaws snap shut 0.95 m ahead of the origin at 0.47 of the clip. `retreat` backs off 0.7 m and ends with nothing above y = 0. `death` ends belly-up. |
 
 **Gates.** `gate.sh` runs the asset QA gate on each animal, `clip_check.py` on every clip (`--arm fauna_<id>` picks the
 armature; loops must close, `frog_hop`, `boar_hit` and `croc_bite` must ease out of and into their shared pose, the
@@ -190,15 +268,15 @@ Six more typed containers in the `containers` kit group, built and gated like th
 (`build/build_all.sh containers`, `build/qa_all.sh containers`). Same contract: a `lid` part whose origin is its hinge
 (axis x, closed 0, open = `CRATE_LID_OPEN`), a `mark` point, origin on the ground, front at +z in three.js.
 
-| Asset | Tris | What the `lid` is |
-|---|---|---|
-| `cont_lunchbox` | 928 | the barrel-vault lid of a yellow tin, hinged at the back |
-| `cont_toolbox` | 1,184 | the gabled lid of an orange steel box, hinged at the back |
-| `cont_medcabinet` | 1,160 | the door, hinged along its top edge: the standard open lifts it up and out. Wall-mounted: the origin is on the wall plane at the foot of the wall, the box hangs `mountZ` (0.82) above it and stands 0.46 proud of the wall with its door and handle. Extras `wallMount: true`, `mountZ`. |
-| `cont_safe` | 1,158 | the small dial door, on top of a squat floor safe, hinged at its back edge |
-| `cont_trash` | 1,187 | the loose top layer of the junk heap (a dented bin lid over the pocket with the finds). It has no hinge; the standard open tosses it back off the heap. |
-| `cont_sack` | 858 | the gathered neck of the sack, hinged at the back of the mouth: it flops back |
-| `cont_jacket` | 960 | the left front flap of a field jacket hung on a coat rack (board, three pegs, a short hat shelf with a bowler), hinged along its shoulder: the standard open throws it up and out, showing the lining and the inside pocket. Wall-mounted like the cabinet: origin on the wall plane at the foot of the wall, hem `mountZ` (0.8) above it, 0.30 proud. Extras `wallMount: true`, `mountZ`. |
+| Asset             | Tris  | What the `lid` is                                                                                                                                                                                                                                                                                                                                                                          |
+| ----------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `cont_lunchbox`   | 928   | the barrel-vault lid of a yellow tin, hinged at the back                                                                                                                                                                                                                                                                                                                                   |
+| `cont_toolbox`    | 1,184 | the gabled lid of an orange steel box, hinged at the back                                                                                                                                                                                                                                                                                                                                  |
+| `cont_medcabinet` | 1,160 | the door, hinged along its top edge: the standard open lifts it up and out. Wall-mounted: the origin is on the wall plane at the foot of the wall, the box hangs `mountZ` (0.82) above it and stands 0.46 proud of the wall with its door and handle. Extras `wallMount: true`, `mountZ`.                                                                                                  |
+| `cont_safe`       | 1,158 | the small dial door, on top of a squat floor safe, hinged at its back edge                                                                                                                                                                                                                                                                                                                 |
+| `cont_trash`      | 1,187 | the loose top layer of the junk heap (a dented bin lid over the pocket with the finds). It has no hinge; the standard open tosses it back off the heap.                                                                                                                                                                                                                                    |
+| `cont_sack`       | 858   | the gathered neck of the sack, hinged at the back of the mouth: it flops back                                                                                                                                                                                                                                                                                                              |
+| `cont_jacket`     | 960   | the left front flap of a field jacket hung on a coat rack (board, three pegs, a short hat shelf with a bowler), hinged along its shoulder: the standard open throws it up and out, showing the lining and the inside pocket. Wall-mounted like the cabinet: origin on the wall plane at the foot of the wall, hem `mountZ` (0.8) above it, 0.30 proud. Extras `wallMount: true`, `mountZ`. |
 
 Icons: `tools/items/icon_containers.py`, then `tools/items/render.py` and `tools/items/compose.py` with `--only`.
 
@@ -220,6 +298,7 @@ $B -b spikes/items/items_preview.blend --python-exit-code 1 --python tools/items
 $B -b tools/blender/build/blend/containers.blend --python-exit-code 1 -P tools/blender/fauna/render_drops.py -- /tmp/drops 480
 python3 tools/blender/fauna/sheet_drops.py /tmp/drops research/look/fauna/drops.png
 ```
+
 `build.py` and `qa.py` now update their own entries in `stats.json` and `qa.json` and keep the rest, so a partial
 build no longer drops the models staged only for icons. `check_glb.py` checks every entry that has an item GLB.
 
@@ -240,6 +319,7 @@ $B -b tools/blender/build/blend/vault.blend --python-exit-code 1 -P tools/blende
 python3 tools/blender/build/vault_sheet.py /tmp/vault_shots research/look/vault_v3                      # the review sheets
 BASE=http://127.0.0.1:5354 node tools/vaultshots.mjs research/look/vault_v3/game                        # captures from a production build
 ```
+
 `BUILD_TRIS=1` on the build prints the triangles each source line adds, per piece. `MONKEY_BLEND=<path>` tells the
 review mock where `monkey.blend` is (default: next to the script).
 
@@ -293,6 +373,7 @@ $B -b --factory-startup --python-exit-code 1 --python tools/blender/build/coplan
 node tools/blender/build/coplanar_glb.mjs public/models/build/<group>.glb [asset]     # the game's code, ported line for line; three.js axes
 python3 tools/blender/build/glb_diff.py HEAD:public/models/build/<group>.glb public/models/build/<group>.glb                 # what a rebuild changed
 ```
+
 `coplanar_check.py` matches the game's verdict by default. `--strict` also counts wall-like faces up to 2 mm apart,
 which the game's bounding-box pre-test lets through (only the vertical axis gets the 2 mm there). The vault kit is
 clean under both; the older kits are clean under the default.
@@ -311,6 +392,7 @@ cp public/models/build/landmarks.glb /tmp/landmarks_new.glb
 python3 tools/blender/build/glb_graft.py HEAD:public/models/build/landmarks.glb /tmp/landmarks_new.glb public/models/build/landmarks.glb bomber --manifest tools/blender/build/manifest/landmarks.json
 python3 tools/blender/build/glb_diff.py HEAD:public/models/build/landmarks.glb public/models/build/landmarks.glb     # only bomber may differ
 ```
+
 `glb_diff.py` separates meshes whose shape changed from those whose baked colour alone changed. Baked AO reaches about
 1.5 m, so a mesh next to a changed one legitimately shifts in `COLOR_0`.
 
@@ -334,16 +416,17 @@ node tools/blender/guns/check_guns.mjs                                          
 $B -b --factory-startup --python-exit-code 1 -P tools/blender/guns/render_guns.py -- /tmp/gun_shots 480             # needs tools/blender/build/monkey.blend
 python3 tools/blender/guns/sheet_guns.py /tmp/gun_shots research/look/guns                                          # review_sheet.png, class_<class>.png
 ```
+
 Icons: `tools/items/icon_guns.py`, then `tools/items/render.py` and `tools/items/compose.py` with `--only` (see its
 docstring). `GUN_TRIS=1` on the build prints the triangles each part costs. Editable `.blend` files land in
 `tools/blender/build/blend/guns/` (ignored by git).
 
-| File | What it holds |
-|---|---|
-| `gk.py` | the kit: tints, the `Gun` being built, primitives (`slab`, `strap`, `band_slab`, `tube`, `disc`, `rod`, `bead`), the fit parts and the shared furniture |
-| `roster.py` | the guns: one function each, plus a chassis per class (`ar_receiver`, `long_stock`, `bolt_action` ...) |
-| `build_guns.py` | joins the parts into nodes, bakes AO, exports one GLB per gun, writes `manifest.json` |
-| `manifest.json` | per gun: nodes, points, sockets, pivots, extras, triangles, bounds. The contract `check_guns.mjs` holds the GLBs to |
+| File            | What it holds                                                                                                                                           |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `gk.py`         | the kit: tints, the `Gun` being built, primitives (`slab`, `strap`, `band_slab`, `tube`, `disc`, `rod`, `bead`), the fit parts and the shared furniture |
+| `roster.py`     | the guns: one function each, plus a chassis per class (`ar_receiver`, `long_stock`, `bolt_action` ...)                                                  |
+| `build_guns.py` | joins the parts into nodes, bakes AO, exports one GLB per gun, writes `manifest.json`                                                                   |
+| `manifest.json` | per gun: nodes, points, sockets, pivots, extras, triangles, bounds. The contract `check_guns.mjs` holds the GLBs to                                     |
 
 **A kit gun is a Kingpin in its conventions.** Root `<gunId>` > `body` > the mesh nodes, points and sockets. The firing
 hand's grip is at the origin, +z runs along the bore, +y is up, +x is the ejection side. One material, `MAT_Kingpin`,
@@ -358,16 +441,16 @@ the game's material changes. Code that reads `COLOR_0` as a grey AO value must r
 
 **Nodes.** `frame` is everything fixed. The rest move, and the root's extras name them:
 
-| Extra | Meaning |
-|---|---|
-| `moving`, `travel` | the node that cycles on a shot, and how far it goes along -z in gun units (`slide`, `bolt`, `fore_end` on a pump, `bolt_handle` on a bolt gun) |
-| `swing` | a moving part that turns instead of sliding (the revolver's `hammer`, `travel` 0): degrees about +x at its pivot |
-| `magKind` | `tube`, `cylinder` or `shells` when the magazine is not a box. `socket_mag` then marks where it loads; a box extension cannot hang there |
-| `mag` | the node that holds the ammunition (`mag`, `tube` on a tube shotgun, `box_mag` on the LMG, `cylinder` on the revolver, `shells` on the single shot) |
-| `boltLift` | bolt guns: degrees the `bolt_handle` turns about +z before it draws back. Its origin is on the bore axis |
-| `builtinSight` | a scope the gun ships with (`scope_builtin`): hide it when a sight is fitted on `socket_sight` |
-| `bipodDeploy` | the LMG: degrees about +x that swing the folded `bipod` down. Its origin is on its hinge |
-| `gunId`, `gunName`, `gunClass`, `tier` | the roster entry |
+| Extra                                  | Meaning                                                                                                                                             |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `moving`, `travel`                     | the node that cycles on a shot, and how far it goes along -z in gun units (`slide`, `bolt`, `fore_end` on a pump, `bolt_handle` on a bolt gun)      |
+| `swing`                                | a moving part that turns instead of sliding (the revolver's `hammer`, `travel` 0): degrees about +x at its pivot                                    |
+| `magKind`                              | `tube`, `cylinder` or `shells` when the magazine is not a box. `socket_mag` then marks where it loads; a box extension cannot hang there            |
+| `mag`                                  | the node that holds the ammunition (`mag`, `tube` on a tube shotgun, `box_mag` on the LMG, `cylinder` on the revolver, `shells` on the single shot) |
+| `boltLift`                             | bolt guns: degrees the `bolt_handle` turns about +z before it draws back. Its origin is on the bore axis                                            |
+| `builtinSight`                         | a scope the gun ships with (`scope_builtin`): hide it when a sight is fitted on `socket_sight`                                                      |
+| `bipodDeploy`                          | the LMG: degrees about +x that swing the folded `bipod` down. Its origin is on its hinge                                                            |
+| `gunId`, `gunName`, `gunClass`, `tier` | the roster entry                                                                                                                                    |
 
 A node that turns has its origin on its pivot; every other node rests at the identity. Points are unrotated empties:
 `muzzle_flash` (0.033 ahead of the crown, as the Kingpin's `muzzle`) and `eject` (the port; +x is out).
@@ -377,12 +460,12 @@ identity): `socket_sight`, `socket_muzzle`, `socket_mag`, `socket_rail` on every
 gun (the receiver's tail), `socket_grip` where there is room for a foregrip under the handguard. The Kingpin's six
 attachments fit unchanged because the kit builds the same mounting surfaces:
 
-| Kit part | Rule |
-|---|---|
-| `saddle()`, `rail_top()` | the Kingpin slide's top section, solid from 0.15 behind `socket_sight` to 0.125 ahead of it. Never give it vertical sides: they z-fight a receiver of the same width |
-| `barrel()` | whatever its radius, it ends in the Kingpin's crown (r 0.042 for the last 0.05), which the muzzle devices' collar swallows |
+| Kit part                      | Rule                                                                                                                                                                           |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `saddle()`, `rail_top()`      | the Kingpin slide's top section, solid from 0.15 behind `socket_sight` to 0.125 ahead of it. Never give it vertical sides: they z-fight a receiver of the same width           |
+| `barrel()`                    | whatever its radius, it ends in the Kingpin's crown (r 0.042 for the last 0.05), which the muzzle devices' collar swallows                                                     |
 | `rail_under()`, `rail_stub()` | the Kingpin's three lugs round `socket_rail` (the makeshift guns get the bar alone). The underside there is flat, 0.039 above the socket, clear from 0.10 behind to 0.21 ahead |
-| `magazine()`, `mag_foot()` | a baseplate under `socket_mag` that the magazine extension's sleeve swallows |
+| `magazine()`, `mag_foot()`    | a baseplate under `socket_mag` that the magazine extension's sleeve swallows                                                                                                   |
 
 Three guns have no box magazine (`magKind`): the pump's `socket_mag` is the tube's cap, the revolver's is the back of
 the cylinder, the single shot's is the shell loop on the butt. `att_mag_ext` (a box piece) has nothing to hang from
@@ -390,22 +473,22 @@ there, so `qa_guns.py` skips those pairs.
 
 **The roster** (from `manifest.json`; lengths in gun units, the Kingpin is 1.08; the game draws guns at 0.65):
 
-| gunId | Name | Class | Tier | Tris | Length | Moving part | Magazine | Other nodes | Sockets |
-|---|---|---|---|---|---|---|---|---|---|
-| `pocket_change` | Pocket Change | pistol | low | 988 | 0.80 | `hammer` swings -32 deg about +x | `cylinder` (cylinder) | - | sight, muzzle, mag (rides `cylinder`), rail |
-| `golden_parachute` | Golden Parachute | pistol | high | 2,324 | 1.44 | `slide` 0.16 back | `mag` | - | mag (rides `mag`), sight (rides `slide`), muzzle, rail |
-| `peel_sprayer` | Peel Sprayer | smg | low | 1,236 | 1.85 | `bolt` 0.14 back | `mag` | - | mag (rides `mag`), sight, muzzle, rail, stock |
-| `cash_flow` | Cash Flow | smg | mid | 1,952 | 1.83 | `bolt` 0.14 back | `mag` | - | mag (rides `mag`), sight, muzzle, rail, stock |
-| `insider_trader` | Insider Trader | smg | high | 1,924 | 2.12 | `bolt` 0.14 back | `mag` | - | mag (rides `mag`), sight, muzzle, rail, stock |
-| `bootleg_rifle` | Bootleg Rifle | ar | low | 1,636 | 2.33 | `bolt` 0.17 back | `mag` | - | mag (rides `mag`), sight, muzzle, rail, grip, stock |
-| `contraband_carbine` | Contraband Carbine | ar | mid | 2,312 | 2.38 | `bolt` 0.17 back | `mag` | - | mag (rides `mag`), sight, muzzle, rail, grip, stock |
-| `board_meeting` | Board Meeting | ar | high | 2,300 | 2.60 | `bolt` 0.17 back | `mag` | - | mag (rides `mag`), sight, muzzle, rail, grip, stock |
-| `pipe_dream` | Pipe Dream | shotgun | low | 1,384 | 2.44 | `fore_end` 0.12 back | `shells` (shells) | - | sight, muzzle (rides `fore_end`), mag (rides `shells`), rail (rides `fore_end`), stock |
-| `coconut_cracker` | Coconut Cracker | shotgun | mid | 2,072 | 2.52 | `fore_end` 0.15 back | `tube` (tube) | - | sight, muzzle, mag (rides `tube`), rail, stock |
-| `the_audit` | The Audit | shotgun | high | 1,732 | 2.58 | `bolt` 0.16 back | `mag` | - | mag (rides `mag`), sight, muzzle, rail, stock |
-| `bean_counter` | Bean Counter | sniper | mid | 2,308 | 2.94 | `bolt_handle` lifts 55 deg about +z, then 0.22 back | `mag` | `scope_builtin` | mag (rides `mag`), sight, muzzle, rail, stock |
-| `long_ledger` | Long Ledger | sniper | high | 2,368 | 3.24 | `bolt_handle` lifts 55 deg about +z, then 0.22 back | `mag` | `scope_builtin` | mag (rides `mag`), sight, muzzle, rail, stock |
-| `hostile_takeover` | Hostile Takeover | lmg | high | 2,972 | 2.83 | `bolt` 0.18 back | `box_mag` | `bipod` | mag (rides `box_mag`), sight, muzzle, rail, grip, stock |
+| gunId                | Name               | Class   | Tier | Tris  | Length | Moving part                                         | Magazine              | Other nodes     | Sockets                                                                                |
+| -------------------- | ------------------ | ------- | ---- | ----- | ------ | --------------------------------------------------- | --------------------- | --------------- | -------------------------------------------------------------------------------------- |
+| `pocket_change`      | Pocket Change      | pistol  | low  | 988   | 0.80   | `hammer` swings -32 deg about +x                    | `cylinder` (cylinder) | -               | sight, muzzle, mag (rides `cylinder`), rail                                            |
+| `golden_parachute`   | Golden Parachute   | pistol  | high | 2,324 | 1.44   | `slide` 0.16 back                                   | `mag`                 | -               | mag (rides `mag`), sight (rides `slide`), muzzle, rail                                 |
+| `peel_sprayer`       | Peel Sprayer       | smg     | low  | 1,236 | 1.85   | `bolt` 0.14 back                                    | `mag`                 | -               | mag (rides `mag`), sight, muzzle, rail, stock                                          |
+| `cash_flow`          | Cash Flow          | smg     | mid  | 1,952 | 1.83   | `bolt` 0.14 back                                    | `mag`                 | -               | mag (rides `mag`), sight, muzzle, rail, stock                                          |
+| `insider_trader`     | Insider Trader     | smg     | high | 1,924 | 2.12   | `bolt` 0.14 back                                    | `mag`                 | -               | mag (rides `mag`), sight, muzzle, rail, stock                                          |
+| `bootleg_rifle`      | Bootleg Rifle      | ar      | low  | 1,636 | 2.33   | `bolt` 0.17 back                                    | `mag`                 | -               | mag (rides `mag`), sight, muzzle, rail, grip, stock                                    |
+| `contraband_carbine` | Contraband Carbine | ar      | mid  | 2,312 | 2.38   | `bolt` 0.17 back                                    | `mag`                 | -               | mag (rides `mag`), sight, muzzle, rail, grip, stock                                    |
+| `board_meeting`      | Board Meeting      | ar      | high | 2,300 | 2.60   | `bolt` 0.17 back                                    | `mag`                 | -               | mag (rides `mag`), sight, muzzle, rail, grip, stock                                    |
+| `pipe_dream`         | Pipe Dream         | shotgun | low  | 1,384 | 2.44   | `fore_end` 0.12 back                                | `shells` (shells)     | -               | sight, muzzle (rides `fore_end`), mag (rides `shells`), rail (rides `fore_end`), stock |
+| `coconut_cracker`    | Coconut Cracker    | shotgun | mid  | 2,072 | 2.52   | `fore_end` 0.15 back                                | `tube` (tube)         | -               | sight, muzzle, mag (rides `tube`), rail, stock                                         |
+| `the_audit`          | The Audit          | shotgun | high | 1,732 | 2.58   | `bolt` 0.16 back                                    | `mag`                 | -               | mag (rides `mag`), sight, muzzle, rail, stock                                          |
+| `bean_counter`       | Bean Counter       | sniper  | mid  | 2,308 | 2.94   | `bolt_handle` lifts 55 deg about +z, then 0.22 back | `mag`                 | `scope_builtin` | mag (rides `mag`), sight, muzzle, rail, stock                                          |
+| `long_ledger`        | Long Ledger        | sniper  | high | 2,368 | 3.24   | `bolt_handle` lifts 55 deg about +z, then 0.22 back | `mag`                 | `scope_builtin` | mag (rides `mag`), sight, muzzle, rail, stock                                          |
+| `hostile_takeover`   | Hostile Takeover   | lmg     | high | 2,972 | 2.83   | `bolt` 0.18 back                                    | `box_mag`             | `bipod`         | mag (rides `box_mag`), sight, muzzle, rail, grip, stock                                |
 
 Every gun also has the points `muzzle_flash` and `eject`. `pipe_dream` fires by slamming its barrel back, so its
 barrel is the `fore_end` and the crown and the rail ride it. `pocket_change`'s `cylinder` can spin about the z axis
@@ -421,3 +504,304 @@ Two lathes on one axis with the same radius and segment count (step one of them 
 barrel of radius 0.052 has a flat at x = 0.0495, coplanar with a 0.05 half-width block round it. Boolean rib cuts on a
 bevelled slab leave slivers: turn ribbed parts on the lathe instead. A trigger or guard that stops 3 mm short of the
 receiver counts as floating.
+
+## Factions v0.2 (`tools/blender/factions/`, `build/g_factions.py`, the Zapper in `guns/roster.py`)
+
+The Rum Runners' gear, their longboat and chest, Prototype R-1, the crash site and the Zapper (LORE.md "Factions v0.2").
+Each piece lives in the kit it belongs to and follows that kit's rules.
+
+```
+B=/home/moo/.local/bin/blender
+$B -b --factory-startup --python tools/blender/build_monkey.py && $B -b --factory-startup --python tools/blender/build_gorilla.py
+$B -b --factory-startup --python-exit-code 1 --python tools/blender/build_wearables.py                 # needs gorilla.blend now (the two "_g" pieces)
+$B -b --factory-startup --python-exit-code 1 --python tools/blender/build/build.py -- --group factions  # -> public/models/build/factions.glb
+$B -b --factory-startup --python-exit-code 1 -P tools/blender/guns/build_guns.py -- --only zapper       # -> public/models/guns/zapper.glb
+python3 tools/blender/build/merge_manifest.py
+tools/blender/factions/gate.sh                                                                          # every gate below, in order
+$B -b --factory-startup --python-exit-code 1 -P tools/blender/factions/render_factions.py -- /tmp/fac_shots 600
+python3 tools/blender/factions/sheet_factions.py /tmp/fac_shots research/look/factions                   # review_sheet.png + one strip a section
+$B -b --factory-startup --python-exit-code 1 --python tools/items/icon_factions.py                       # then render.py and compose.py --only (its docstring)
+```
+
+`gate.sh` runs: `qa_wear.py` (asset QA and the strict 2 mm coplanar rule on the six wearable meshes), `fit_check.py`
+(below), `build/qa.py` and `build/coplanar_check.py --strict` on the kit group, `coplanar_glb.mjs` (the game's own
+z-fight code) on `factions.glb`, `guns/qa_guns.py --only zapper` (asset QA, coplanar, all six attachments on its
+sockets), `guns/check_guns.mjs` and `factions/check_glb.mjs` (three.js: every node and material name below).
+
+### The Rum Runners' gear (in `wearables.glb`)
+
+| Node                             | Slot       | Tris     | Zones (main / accent in `WEAR_ZONES`)            | Notes                                                                                                                                                         |
+| -------------------------------- | ---------- | -------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tricorn`                        | head       | 720      | hat / red, + chain, leather, banana, leaf, prop2 | brass-bound brim cocked on three sides, a bite out of the back, the front corner bent down, a banana-feather plume on the left                                |
+| `pirate_bandana`                 | head       | 756      | red / white                                      | rolled edge, ten polka dots, the knot behind the right ear                                                                                                    |
+| `pirate_coat`                    | body       | 1,404    | red / chain, + leather2, vest                    | long open coat, braid, six brass buttons, belt and buckle, epaulettes, tails to z 0.215 with a vent the tail comes out of. `EQUIP.pirate_coat`: body armour 2 |
+| `cutlass`                        | hand       | 370      | metal / gold, + white, leather, leather2         | hand socket space (-y barrel, +z gun-up). Give it to a rig as `hand: "cutlass"`                                                                               |
+| `pirate_bandana_g`, `eyepatch_g` | head, face | 532, 200 | red / white; dark                                | the gorilla's own cuts, in the gorilla's socket space                                                                                                         |
+
+The face piece is the `eyepatch` that was already there (184 tris): it was not rebuilt.
+
+**The cutlass's angle in the fist** is `CUTLASS_AIM = (45, 40)`: half way from the barrel axis to the thumb side, then
+40 degrees out from the body. It was found by search. A blade along the thumb goes through the face when the melee
+swing starts (the fist is at the chin there), and one along the barrel goes through the ground from a hanging arm
+(enemies pose with `armed: "none"`). At this angle the blade stays 10 cm clear of the ground in every standing clip
+and crosses no part of the body. Three clips press the fist itself into the head or the body (the first frames of
+`melee`, `roll`, `cheer`); the gate counts those apart, as the clip's contact.
+
+**On the gorilla.** `GorillaRig` has the same sockets. Each pirate node carries `extras.gorilla`:
+`tricorn {scale: 1.3}`, `cutlass {scale: 2.2, rotX: -70}` (degrees about the socket's x axis: a gorilla's fists rest on
+the ground, so the blade is turned up), `pirate_bandana {mesh: "pirate_bandana_g"}`. A bandana and an eyepatch hug the
+head and cannot be scaled onto a crested skull, so those two have their own meshes: add `pirate_bandana_g` to `sk_head`
+and `eyepatch_g` to `sk_face` untouched. The coat is monkey-only, like every body piece: the runtime skins it with the
+monkey torso's weights, and the gorilla's body gear is parts of `gorilla.glb` (`boss_plates`).
+
+`fit_check.py` holds all of this: the cutlass through every clip on both rigs, the hats over the scalp, the gorilla's
+patch on its face, and the monkey's legs inside the coat's tails in every standing clip (they come through in `roll`,
+`dash` and `defeat`, where the legs tuck or the monkey is down).
+
+### The kit group `factions` (`public/models/build/factions.glb`, in `BUILD_GROUPS`)
+
+Positions are three.js axes (x, y up, z; the front faces +z).
+
+| Asset            | Tris  | Origin                                                                                                                                            | Parts                                                                                                                                                                               | Points and extras                                                                                                                                                                                                                      |
+| ---------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `prop_longboat`  | 1,718 | where the keel's forefoot rests on the sand; the bow points +z, the hull runs back to z -6.1 and down to y -0.48 (the stern floats: `draft` 0.36) | `flag` (pivot at the hoist, 0.69, 2.1, -6.19)                                                                                                                                       | `seat0..3` (two thwarts, two abreast), `chest` (0.02, -0.12, -4.86: where `cont_treasure` rides, tilted by `pitch` 4.5 and `heel` 5 degrees), `land` (0, 0, 1.9), `stern`; extras `pitch`, `heel`, `length` 7.05, `beam` 2.72, `draft` |
+| `cont_treasure`  | 1,794 | on the ground, centre of the footprint (1.5 x 0.98)                                                                                               | `lid` (hinge 0, 0.57, -0.43, axis x)                                                                                                                                                | `mark` (0, 1.66, 0)                                                                                                                                                                                                                    |
+| `npc_robot_r1`   | 2,840 | on the ground under its seat (the pallet is 1.5 x 1.82)                                                                                           | `panel` (the chest hatch: hinge along its top edge at 0, 0.94, -0.22, axis x), `eye` (both lenses, material `r1_eye`)                                                               | `mark` (0, 2.25, -0.2); extra `eyeOn` "#ff5533"                                                                                                                                                                                        |
+| `prop_saucer`    | 1,386 | on the ground at the centre of the crater; the hull is 6 m across, pitched 24 degrees nose down toward +z, lowest point y -1.0                    | `lights` (three portlights, material `saucer_glow`, emissive)                                                                                                                       | `pod` (3.9, 0, 2.6), `smoke` (the blown hatch), `light`                                                                                                                                                                                |
+| `cont_alien_pod` | 1,160 | on the ground, centre (three fins, 1.3 across)                                                                                                    | `lid` (the dome: hinge 0, 0.61, -0.52, axis x; it carries the porthole as a child mesh on `pod_glow`), `glow` (the seam and the light in the cradle, material `pod_glow`, emissive) | `mark` (0, 1.93, 0)                                                                                                                                                                                                                    |
+
+Every hinge takes the standard lid rotation (`rotation.x` 0 shut, `CRATE_LID_OPEN` open). `container(type)` reads
+`parts.lid`; R-1's hatch is `parts.panel`, as briefed. R-1 leans back 35 degrees, so its hatch opens up and out like a
+bonnet and the raid camera looks under it at the works. `r1_eye` is not emissive in the file and its node is `matte`:
+the lenses are dark until the game swaps in a lit material (`eyeOn` is the colour). `pod_glow` and `saucer_glow` nodes
+are `emissive`, so the kit's emissive material lights them as loaded. `lib.material()` now treats a material named
+`*_glow` like `*_emit`.
+
+The saucer's burnt halo is flat paint 8.5 m across: place it on level ground, like the bomber. The longboat has no
+ground plane in its AO bake, because its stern is under the origin's level.
+
+### The Zapper (`public/models/guns/zapper.glb`, gunId `zapper`, pistol, 1,536 tris, length 1.50)
+
+A kit gun in every convention: root `zapper` > `body`, `frame`, `mag` (the power cell, a box magazine with the usual
+baseplate: `att_mag_ext` fits), `plunger` (`moving`, `travel` 0.08), `muzzle_flash`, `eject`, the four pistol sockets.
+One node differs: `coil` is on its own emissive material `zap_glow` (`kp_common.EMIT`), named in the root's extras as
+`glow: "coil"`, `glowMat: "zap_glow"`. `gunmodels.ts` already turns a map-less emissive material into an unlit one.
+`build_guns.py` leaves a node that is all one emissive material with that slot alone, and `check_guns.mjs` accepts it.
+
+### Not wired, on purpose
+
+The meshes, icons and names are in. Game data that is a design call is not: the Zapper has no entry in
+`combat/guns.ts` or `GUN_GLBS`, the new gear is in `EQUIP` and `WEARABLES` but in no loot table, and `ContainerType`
+does not list `treasure` or `alien_pod` (`asset("cont_treasure")` works; `container("treasure")` needs the type added).
+
+## The factory floor, the Fence's wheel and coin, the economy items (`build/vault_factory.py`, `tools/items/models_econ.py`, `tools/blender/factory/`)
+
+Progression v0.2. The node contract is `src/game/home/factory-models.md`; `src/game/home/factory-models.ts` dresses
+the models for the game.
+
+```
+B=/home/moo/.local/bin/blender
+cp public/models/build/vault.glb /tmp/vault_head.glb; cp tools/blender/build/manifest/vault.json /tmp/vault_manifest_head.json
+$B -b --factory-startup --python-exit-code 1 --python tools/blender/build/build.py -- --group vault            # every vault piece, vault.blend
+cp public/models/build/vault.glb /tmp/vault_new.glb
+python3 tools/blender/build/glb_graft.py /tmp/vault_new.glb /tmp/vault_head.glb public/models/build/vault.glb fac_desk   # put the committed desk back (below)
+python3 tools/blender/build/glb_diff.py /tmp/vault_head.glb public/models/build/vault.glb                    # only the pieces you meant to change may differ
+python3 tools/blender/build/merge_manifest.py
+IDS=lockbox_fine,lockbox_uncommon,lockbox_rare,lockbox_epic,paper,ink,premium_bunch,machine_parts
+$B -b --factory-startup --python-exit-code 1 --python tools/items/build.py -- --only $IDS                       # item GLBs, items_preview.blend
+$B -b spikes/items/items_preview.blend --python-exit-code 1 --python tools/items/render.py && python3 tools/items/compose.py --only $IDS
+tools/blender/factory/gate.sh                                                                                  # asset QA, coplanar, three.js checks
+npm run build && npx vite preview --host --port 5358 &
+BASE=http://127.0.0.1:5358 node tools/factorycheck.mjs --shots research/look/factory                           # the models in the running game
+$B -b --factory-startup --python-exit-code 1 -P tools/blender/factory/render_factory.py -- /tmp/factory_shots 600
+python3 tools/blender/factory/sheet_factory.py /tmp/factory_shots research/look/factory                        # review_sheet.png and its strips
+```
+
+**Rebuilding the vault group.** Every vault piece rebuilds byte-identical except `fac_desk` (its paper balls are
+hulls). `glb_graft.py` only swaps pieces that exist in both files, so a new piece cannot be grafted in: build the
+group, then graft the committed `fac_desk` back into the new file, as above. If the desk's entry in
+`manifest/vault.json` moved, restore it from the copy.
+
+**One layout for the four lines**, so they read as a family from the bunker camera: the hopper at the back left with
+what the line eats showing in it, a roller conveyor across the front, the output tray at the front right, the line's
+machine along the back. `vault_factory.py` `layout()` places the shared stations from the inside size.
+
+| Asset            | Cells          | Tris  | Parts beyond the shared ones                      | Notes                                                                                                                     |
+| ---------------- | -------------- | ----- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `fac_ripen`      | 3 x 2          | 2,308 | `ripening_racks`, `heat_lamp`                     | 2.14 m high. The lamp is on the `emissive` material with its origin at its centre                                         |
+| `fac_bottler`    | 4 x 2          | 2,470 | `bottle_line`, `filler_nozzle`                    | The jar is on `glass`. The nozzle rests at y 1.347 and travels 0.08; its rods stay 8 cm inside the manifold at the bottom |
+| `fac_scrappress` | 3 x 2          | 2,378 | `press_bed`, `press_ram`                          | The ram rests at y 1.13 and travels 0.22; its rod stays 4 cm inside the crosshead at the bottom                           |
+| `fac_coupon`     | 3 x 2          | 1,728 | `printer_roller_0..1`, `coupon_stack`, `ink_tank` | The printing rollers lie along x                                                                                          |
+| `fence_roulette` | on the counter | 1,688 | `roulette_top`                                    | Origin under its foot. One lathe facet a pocket, the rotor turned half a pocket so the frets fall between them            |
+| `fence_coin`     | on the counter | 484   | none                                              | Origin at its centre, heads up. All `gloss`                                                                               |
+
+Shared parts on every line: `hopper`, `conveyor`, `roller_0..n` (6 on a 3-wide line, 9 on the bottler), `output_tray`,
+`tray_slot0..5`, `machine`. A roller's origin is on its axle and it has two dark facets, so its turning shows. Tray
+slots are `ghost` parts: they are lit as if alone, and the tray carries no shadow of a batch that is hidden.
+
+**Names in the file.** The four lines share part names, so their assets are not `bare`: the nodes are
+`fac_ripen__roller_0` and so on, and the kit loader renames each direct child to its part name. That is why every
+driven part is a direct child of the asset. `roulette_top` is bare, like the kit's older parts.
+
+**Items** (`models_econ.py`, built by `tools/items/build.py` like the other loot): `lockbox_fine` 950 tris,
+`lockbox_uncommon` 1,038, `lockbox_rare` 1,162, `lockbox_epic` 1,366, `paper` 432, `ink` 380, `premium_bunch` 1,356,
+`machine_parts` 900. The ids are the loot ids, listed in `GLBS` (`loot/ground.ts`) and `ICON_IDS` (`ui/icons.ts`).
+
+**QA habits that bit here.** A conveyor's goods must each stand over a roller: one over a gap is a floating part. A
+lathe that starts at its outer rim and is capped lays that cap across everything inside it: run the profile pole to
+pole. A wrapper band and the stack it wraps share their bottom plane: sink the band 4 mm. A rail flush with the edge
+of the floor it frames shares that edge's plane: stand it 5 mm proud.
+
+## The story plants (`build/vault_story.py`, `build/g_story.py`, `build/g_factions.py`, `tools/items/models_story.py`, `tools/blender/plants/`)
+
+The story bible's demo props. The contract is `research/story/PLANT_MODELS.md`; the game side is
+`src/game/story/plants.ts` (the vault), `src/game/world/storyprops.ts` (the island), `src/game/story/raid.ts`
+(R-1's tape and the pod's voucher) and `src/game/story/labels.ts` (the text).
+
+```
+B=/home/moo/.local/bin/blender
+cp public/models/build/vault.glb /tmp/vault_head.glb; cp tools/blender/build/manifest/vault.json /tmp/vault_manifest_head.json
+for g in vault story factions; do $B -b --factory-startup --python-exit-code 1 --python tools/blender/build/build.py -- --group $g; done
+cp public/models/build/vault.glb /tmp/vault_new.glb                                                           # then put the committed fac_desk back, as in the factory section
+python3 tools/blender/build/glb_graft.py /tmp/vault_new.glb /tmp/vault_head.glb public/models/build/vault.glb fac_desk
+python3 tools/blender/build/merge_manifest.py
+IDS=warden_crate,empty_bottle,bottle_note,voucher
+$B -b --factory-startup --python-exit-code 1 --python tools/items/build.py -- --only $IDS
+$B -b spikes/items/items_preview.blend --python-exit-code 1 --python tools/items/render.py && python3 tools/items/compose.py --only $IDS
+tools/blender/plants/gate.sh                                                                                  # asset QA, coplanar, fresh import, three.js checks
+npm run build && npx vite preview --host 127.0.0.1 --port <a free one> --strictPort &
+BASE=http://127.0.0.1:<port> node tools/plantcheck.mjs --shots /tmp/plant_caps                                # the models in the running game
+$B -b --factory-startup --python-exit-code 1 -P tools/blender/plants/render_plants.py -- /tmp/plant_shots 640
+python3 tools/blender/plants/sheet_plants.py /tmp/plant_shots /tmp/plant_caps research/look/plants            # review_sheet.png and its strips
+```
+
+**Label quads.** Text is the game's, not the model's. `Asset.label(name, M, w, h, col, parent)` (`build/lib.py`) makes
+a part that is one quad with UVs, named `*_label`; the kit ingest (`world/kit_build.ts`) keeps `uv` on parts with that
+name and on no others. The UVs are laid so a default three.js `CanvasTexture` reads upright: u to the reader's right,
+v up the text. `story/labels.ts` `labelMat()` draws the canvas and `setLabel()` puts it on the quad. A label with baked
+paint under it (the billboard) is simply hidden. `plants/check_glb.mjs` checks every quad's facing, u and v.
+
+| Asset                | File           | Tris  | Named nodes                                                                | Origin and size                                                                                                                                                                                             |
+| -------------------- | -------------- | ----- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `wall_panel_newer`   | `vault.glb`    | 286   | `panel_recess`, `panel_leaf` (and its brass, `panel_leaf_gloss`, under it) | On the wall line at the floor, the piece at +z. 1.71 x 2.6, 0.33 proud (0.43 with its rail), 0.17 back into the wall. The leaf's origin is its left hinge, (-0.84, 0, 0.33): `rotation.y` 0 shut, -1.9 open |
+| `filing_crate`       | `vault.glb`    | 94    | `filing_label` (0.30 x 0.10, on the front)                                 | On the floor at its centre. 0.44 x 0.48 x 0.24. Twelve stand at x -0.5, 0, 0.5 and y 0.08, 0.64, 1.2, 1.76 (the shelves), z 0.16                                                                            |
+| `fac_bottle_rack`    | `vault.glb`    | 878   | `bottle_0..4` (`gloss`), `string_ball`                                     | On the floor at its centre. 0.9 x 1.02 x 0.24                                                                                                                                                               |
+| `wall_coat_hooks`    | `vault.glb`    | 744   | `hook_0..4` (`gloss`), `tag_0..4`, a `tag_N_label` under each tag          | On the wall line at the floor. 1.0 wide, the rail 1.75 up, 0.13 proud. `tag_3` is blank with a drop on it; `tag_4` is Sal's luggage label                                                                   |
+| `prop_newspaper`     | `vault.glb`    | 68    | `newspaper_label` (the masthead, 0.37 x 0.052)                             | Under its centre. 0.42 x 0.03 x 0.30                                                                                                                                                                        |
+| `story_brass_plate`  | `story.glb`    | 164   | none                                                                       | On the ground under it; the plate's centre is 0.6 up, facing +z. Stand it 0.97 in front of the hatch's centre, on the collar                                                                                |
+| `story_paperweight`  | `story.glb`    | 536   | none                                                                       | Under it. 0.12 across, 0.17 high. All `gloss`                                                                                                                                                               |
+| `landmark_ferris`    | `story.glb`    | 2,072 | point `top`                                                                | At the waterline at the centre of its rock, face to +z. 18 m; the rock goes 1.5 down                                                                                                                        |
+| `landmark_billboard` | `story.glb`    | 626   | `billboard_label` (5.8 x 2.8, hidden in the game)                          | At the sand between its two rocks. The board is 6 x 3, its centre 4.7 up                                                                                                                                    |
+| `prop_tape_strip`    | `factions.glb` | 94    | `tape_label` (0.036 x 0.25)                                                | At the slot it hangs from, unrotated: put it on `npc_robot_r1`'s point `tape_slot`                                                                                                                          |
+| `prop_voucher`       | `factions.glb` | 34    | none                                                                       | Under its centre. 0.15 x 0.10: lay it on `cont_alien_pod`'s point `voucher_slot`                                                                                                                            |
+
+`npc_robot_r1` gained a brass printer slot on its chest and the point `tape_slot` (2,864 tris); `cont_alien_pod`
+gained the point `voucher_slot`. The story group is in `BUILD_GROUPS`, `build_all.sh` and `qa_all.sh`.
+
+**Items** (`models_story.py`): `warden_crate` 1,424 tris (the stencil and the pencil lines are geometry), `empty_bottle`
+248, `bottle_note` 492, `voucher` 172. `loot/ground.ts` and `ui/itemicon.ts` alias the three bottle notes to
+`bottle_note` and `note_alien_voucher` to `voucher`.
+
+**QA habits that bit here.** Stencil strokes laid on one plane z-fight where letters meet: `_stencil()` steps each
+stroke's thickness in a three-step cycle and roots every stroke inside the board. A lathe has no vertices mid-wall,
+so a painted band needs its own rings. A rock that stands in water needs an underside: a hemisphere stops at the
+waterline and shows as a floating lens through the sea. Check a wide shot's frame by projecting the model's points
+with the shot's camera before choosing where a landmark stands.
+
+## The demo landmarks (`build/landmarks_demo.py`, in the `landmarks` group)
+
+The four tall pieces of `research/look/boss/ASSETS_NEEDED.md` "Demo landmarks". `world/dress.ts` already swaps each
+code stand-in for the kit asset of the same name, so they show as soon as the file loads.
+
+```
+B=/home/moo/.local/bin/blender
+$B -b --factory-startup --python-exit-code 1 --python tools/blender/build/build.py -- --group landmarks_demo --module landmarks_demo --out /tmp/lm   # these four alone, to a scratch folder (1 s)
+PYTHONHASHSEED=0 $B -b --factory-startup --python-exit-code 1 --python tools/blender/build/build.py -- --group landmarks
+python3 tools/blender/build/keep_committed.py landmarks              # the eleven older pieces go back in bit for bit (their hulls differ run to run)
+python3 tools/blender/build/glb_diff.py HEAD:public/models/build/landmarks.glb public/models/build/landmarks.glb
+python3 tools/blender/build/merge_manifest.py
+$B -b tools/blender/build/blend/landmarks.blend --python tools/blender/build/qa.py                                                         # asset QA
+$B -b tools/blender/build/blend/landmarks.blend --python-exit-code 1 --python tools/blender/build/coplanar_check.py -- --strict --only lighthouse,beacon_tower,water_tower,sos_mast
+node tools/blender/build/coplanar_glb.mjs public/models/build/landmarks.glb && node tools/blender/build/check_pieces.mjs landmarks
+MONKEY_BLEND=tools/blender/build/monkey.blend $B -b tools/blender/build/blend/landmarks.blend --python-exit-code 1 -P tools/blender/build/piece_review.py -- /tmp/lm_shots
+python3 tools/blender/build/piece_sheet.py /tmp/lm_shots research/look/level/assets                                                        # one sheet a piece
+```
+
+| Asset          | Tris  | Footprint, height                                       | Nodes                                                                                    | Notes                                                                                                |
+| -------------- | ----- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `lighthouse`   | 1,602 | 3.3 across, top at 11.97                                | `lamp` (emissive: the glass), `col`                                                      | The door faces three.js -z (landward at yaw 0). Three windows climb the south-west side              |
+| `beacon_tower` | 1,638 | 3.0 square at the feet, flame tip 9.1, flag staff 9.62  | `fire` (emissive: the flames; its origin is the glow point in the basket), `flag`, `col` | Girts, braces and the ladder start 1.9 u up: you walk under it. The coals are a static emissive mesh |
+| `water_tower`  | 1,918 | legs 4.0 apart, roof 4.76 across, top at 10.98          | `col`                                                                                    | THRIFT &TRUST faces south-south-west. Ladder at three.js (1.95, 0), the pipe's foot at (-1.55, 0.6)  |
+| `sos_mast`     | 886   | pole 0.3; the stones cover 4.4 x 1.9, at most 0.22 high | `flag` (the shirt: its origin is on the mast), `col`                                     | S.O.S is read from three.js +z. The stones are part of the static mesh, walk-over                    |
+
+`col` is an empty at the origin whose extra `circles` is the collider `map/colliders.ts` already uses, as a flat list
+of x, z, radius in three.js axes. It is not a mesh: the kit loader draws every mesh node. `check_pieces.mjs` holds
+each piece to it: no vertex under 1.8 u stands outside those circles.
+
+**New in the kit.** `Asset.point(name, pos, **extras)` puts custom properties on a point. An `&` in the stroke font.
+`build.py --module M --out DIR` builds one module's pieces to a scratch folder. `QA_OUT=DIR` sends `qa.py`'s report
+there. `keep_committed.py <group>` is the README's graft recipe turned round for a build that adds pieces.
+`piece_review.py` and `piece_sheet.py` shoot any kit piece alone: the real gameplay frame, the same angle through a
+long lens, a low 3/4.
+
+**QA habits that bit here.** A rung turned a fraction of a degree against a leaning rail reads as coplanar to the
+strict gate (it compares plane offsets): build rails and rungs as boxes in one frame. A stroke that crosses itself
+(`&`) is one ribbon on one plane: split it in two so each gets its own lift. Stones laid in a line count as floating
+unless each one overlaps the next: space them by less than a four-sided stone's inner radius, twice.
+
+## The Rum Runners' ship at anchor (`build/rum_ship.py`, in the `factions` group)
+
+`prop_rum_ship`, to `research/look/boss/ASSETS_NEEDED.md` "The Rum Runners' ship at anchor". Built, gated and shot
+like the landmarks above (`build.py --module rum_ship --out DIR` for the ship alone; `keep_committed.py factions`
+after the group build: the seven older faction pieces stay bit-identical). `factions/gate.sh` covers it through
+`factions/check_glb.mjs`; `build/check_pieces.mjs factions` holds its size and origin.
+
+|               |                                                                                                                                                                                                                               |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Size          | 15.77 long (bowsprit tip at three.js z 8.54, rudder at -7.23), 4.46 in the beam, masthead 8.74 above the waterline, keel 0.9 under it. 2,824 triangles                                                                        |
+| Origin        | amidships on the waterline, the bow at +z in three.js. The camera's side at the spec's yaw 1.05 is port (three.js -x)                                                                                                         |
+| Deck          | level planks at y 1.0 (extra `deck`); bulwarks 1.0 high amidships, 1.42 at the bow, 1.2 at the stern; a 1.4 u gap in the port bulwark, z -1.0 to -2.4 in three.js (point `gangplank`); point `helm` where the helmsman stands |
+| `flag`        | the red pennant, pivot on the mast at y 8.36. Turn it about y                                                                                                                                                                 |
+| `sail`        | boom, gaff and mainsail as one node, pivot on the mast at the boom (y 2.9). Sway it about y; the tan patch is one panel of the cloth                                                                                          |
+| `anchor_line` | the cable from the port bow hawse (y 1.37) down and forward to y -0.83, under the water at every point of the swell; pivot at the hawse                                                                                       |
+| `lantern`     | the stern lantern's glass on `emissive` (the only emissive mesh), pivot at its centre. Its iron cage is static                                                                                                                |
+| `ensign`      | the crew's black flag (the longboat's skull over crossed bananas) on a staff on the cabin roof, pivot on the staff. Not in the spec's node list: flap it like the pennant, or leave it                                        |
+
+**QA habits that bit here.** A wall built as a loft of rectangles needs its end caps wound against the side quads, or
+QA reports inconsistent winding. Deck planks that run to the transom share its plane: stop them inside the taffrail.
+A rudder whose top is level with the deck is coplanar with it where they overlap.
+
+## The Foreman's props (`build/g_boss.py`, the new group `boss`)
+
+The "Props" table of `research/look/boss/ASSETS_NEEDED.md` (on `lead/merge-boss`), without `molasses_puddle`, which
+stays procedural. One family: dark green steel and rails, amber paint. The game loads the group (`"boss"` in
+`BUILD_GROUPS`, `src/game/world/kit_build.ts`); `src/game/ai/bossprops.ts` places the pieces. It has no hulls, so
+`boss.glb` rebuilds byte-identical; it is in `build_all.sh` and `qa_all.sh`.
+
+```
+B=/home/moo/.local/bin/blender
+$B -b --factory-startup --python-exit-code 1 --python tools/blender/build/build.py -- --group boss     # -> public/models/build/boss.glb + blend/boss.blend
+python3 tools/blender/build/merge_manifest.py
+$B -b tools/blender/build/blend/boss.blend --python tools/blender/build/qa.py
+$B -b tools/blender/build/blend/boss.blend --python-exit-code 1 --python tools/blender/build/coplanar_check.py -- --strict
+node tools/blender/build/coplanar_glb.mjs public/models/build/boss.glb && node tools/blender/build/check_pieces.mjs boss
+MONKEY_BLEND=tools/blender/build/monkey.blend GORILLA_BLEND=tools/blender/build/gorilla.blend $B -b tools/blender/build/blend/boss.blend --python-exit-code 1 -P tools/blender/build/piece_review.py -- /tmp/boss_shots
+python3 tools/blender/build/piece_sheet.py /tmp/boss_shots research/look/level/assets
+```
+
+| Asset                  | Tris | Footprint, height | Nodes                                                                       | Notes                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ---------------------- | ---- | ----------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `molasses_drum`        | 910  | 0.89 across, 1.06 | `lid` (origin at its centre, y 1.005)                                       | MOLASSES twice round it, a letter to a facet. Stands in for `barrel_rust` at 1.15: this one is drawn at scale 1                                                                                                                                                                                                                                                                                                               |
+| `molasses_drum_burst`  | 926  | 2.28 x 2.73, 0.29 | none                                                                        | Same origin as the drum: swap in place. Burst flat, because it has no collider and the Foreman stands in it for the phase-3 roar: the bottom is a pan of molasses, the wall is four staves thrown outward (MOLA and SSES still show on two), the lid lies on the north-east pool. The long tongue of molasses runs west-south-west (three.js -x, +z). Nothing stands higher than 0.29 (`check_pieces.mjs` holds it under 0.4) |
+| `crate_thrown`         | 715  | 1.26 x 1.01, 0.91 | point `center` (0, 0.41, 0)                                                 | `crate_wood`'s size. Origin on the ground like every kit crate: spin it about `center`                                                                                                                                                                                                                                                                                                                                        |
+| `crate_thrown_cracked` | 924  | 1.34 x 1.18, 0.92 | point `center`                                                              | The landed state: same origin and box                                                                                                                                                                                                                                                                                                                                                                                         |
+| `crate_debris`         | 240  | 1.69 x 1.60, 0.28 | `piece0..7` (seven boards and a post, each node's origin at its own middle) | A static wisp of straw under them. The pieces rest in a heap; fling them from the origin and let them settle here                                                                                                                                                                                                                                                                                                             |
+| `sandbags_burst`       | 764  | 2.82 x 1.90, 0.38 | none                                                                        | The `sandbags` line (along x), slumped: nothing stands higher than 0.38                                                                                                                                                                                                                                                                                                                                                       |
+| `walkie_talkie`        | 208  | 0.22 x 0.14, 0.67 | none                                                                        | Origin at the middle of the grip (the body runs y -0.18 to 0.18, the aerial to 0.49). Aerial +y, speaker +z in three.js: on `sk_hand_R` that is aerial to the thumb side, speaker along the barrel. Kit `matte`, not the character palette                                                                                                                                                                                    |
+| `foreman_ledger`       | 238  | 0.45 x 0.57, 0.12 | none                                                                        | Lies flat, the spine at -x. A kit prop for the KO drop; the loot icon for `note_foreman_tally` still needs an item model in `tools/items`                                                                                                                                                                                                                                                                                     |
+
+**QA habits that bit here.** Wisps of straw laid flat at one level share their top and bottom planes: give each its
+own level and a degree or two of tilt. A board lying nearly flat over one of them is within 6 degrees of it, so the
+strict gate compares their offsets: keep 2 cm between the two undersides. Sand mounds under bags: put the mounds'
+flat undersides well below the bags' flattened ones. A straw bed inside a crate must not top out level with the dark
+interior box.

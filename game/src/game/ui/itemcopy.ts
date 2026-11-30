@@ -1,16 +1,20 @@
-// What an item is and does, in plain English, for the leather item tag (UI v3, G1.5 row 24: "find out what an item
-// does" without help). Numbers come from the systems (combat/weapons.ts HEALS, loot/equipment.ts); the words live here.
+// What an item is and does, for the item card (UI v3 G1.5 row 24 "find out what an item does" without help; UI v6 cut
+// it to a kind tag and label/value rows). Numbers come from the systems (combat/weapons.ts HEALS, loot/equipment.ts);
+// the words live here.
 import { HEALS } from "../combat/weapons";
+import { FOODS } from "../core/survival-data";
+import { itemType } from "../loot/instances";
 import { equipDef } from "../loot/equipment";
-import { itemDef } from "../loot/raidloot";
-import { equipLines, SLOT_NAME } from "./equipui";
+import { itemDef } from "../loot/items";
+import { gearRows, SLOT_NAME } from "./equipui";
 import { attachmentDef, SLOT_LABEL, statLines, type StatLine } from "../loot/attachments";
 import { TIERS } from "../loot/tiers";
-import { CALIBERS, CLASS_LABEL, gunOf, isCaliber } from "../combat/guns";
+import { CLASS_LABEL, gunOf } from "../combat/guns";
+import { CALIBERS, isCaliber } from "../combat/calibers";
 import { STORY_BLURBS } from "../loot/storyitems";
 
 /** the tier names (loot/tiers.ts) */
-const RARITY: Record<string, string> = Object.fromEntries(Object.values(TIERS).map(t => [t.key, t.name]));
+const RARITY: Record<string, string> = Object.fromEntries(Object.values(TIERS).map((t) => [t.key, t.name]));
 /** one short line about the thing itself, written as the Businessman would label it */
 const BLURB: Record<string, string> = {
   banana: "A bunch of island bananas. The Fence takes them by the crate.",
@@ -43,65 +47,67 @@ const BLURB: Record<string, string> = {
   plantation_seal: "The workshop seal from the Old Plantation.",
   spring: "A coiled spring. Useful for repairs.",
   plank: "A sturdy plank. Heavy for what it is worth.",
-  kingpin: "Your pistol. It never leaves your hand.",
+  kingpin: "A sturdy .45 pistol. Lose it and the case outside the hatch has another.",
   briefcase: "Your briefcase. Swing it with V when the gun runs dry.",
 };
 
-/** lines = the stat changes of a gun attachment, each marked better or worse for you (the tag colours them) */
-export type ItemCopy = { name: string; rarity: string; rarityLine: string; blurb: string; does: string[]; use: string; lines?: StatLine[] };
+/** the item card's words (UI v6, mockup "Pack"): a short kind tag for the white pill, the label/value rows, and an
+ *  attachment's stat lines (each marked better or worse for you). How to use it is the card's buttons, not a
+ *  sentence */
+export type ItemCopy = {
+  name: string;
+  rarity: string;
+  tag: string;
+  blurb: string;
+  rows: [string, string][];
+  lines?: StatLine[];
+};
 export function itemCopy(inst: string): ItemCopy {
-  const d = itemDef(inst), e = equipDef(inst), id = inst.split(/[#@]/)[0];
-  const rarity = d.rarity, r = RARITY[rarity] ?? "Common";
-  let does: string[] = [], use = "", lines: StatLine[] | undefined, blurb = BLURB[id] ?? STORY_BLURBS[id] ?? "";
-  let rarityLine = `${r}, sells at the Fence`;
+  const d = itemDef(inst),
+    e = equipDef(inst),
+    id = itemType(inst);
+  const r = RARITY[d.rarity] ?? "Common";
+  let rows: [string, string][] = [],
+    lines: StatLine[] | undefined,
+    tag = "Valuable";
+  let blurb = BLURB[id] ?? STORY_BLURBS[id] ?? "";
   if (e) {
-    does = equipLines(inst);
-    use = `Wear it on your ${SLOT_NAME[e.slot].toLowerCase()}`;
-    rarityLine = e.bound ? "Yours for good: never lost" : `${r} ${SLOT_NAME[e.slot].toLowerCase()} gear`;
+    rows = gearRows(inst);
+    tag = e.bound ? "Yours for good" : `${SLOT_NAME[e.slot]} gear`;
+  } else if (FOODS[id]) {
+    tag = "Food";
   } else if (d.kind === "heal") {
     const h = HEALS[id];
-    does = h ? [`Heals ${h.heal} health`, `Takes ${h.time} s to use; you move slower meanwhile`, ...(h.uses ? [`${h.uses} uses`] : [])] : ["Heals you"];
-    use = "Double-click it, press its quick key (3 to 8) or press Q";
-    rarityLine = `${r} healing`;
+    if (h)
+      rows = [
+        ["Heals", `${h.heal}`],
+        ["Takes", `${h.time} s`],
+        ...(h.uses ? [["Uses", `${h.uses}`] as [string, string]] : []),
+      ];
+    tag = "Healing";
   } else if (d.kind === "gun") {
     const g = gunOf(inst);
     if (g) {
       blurb = g.blurb;
-      does = [g.trait, `${CALIBERS[g.caliber].name}, ${g.mag} in the ${g.pellets > 1 ? "tube" : "magazine"}`];
-      use = "Drag it onto gun 1 or gun 2, or double-click it to fill an empty gun slot";
-      rarityLine = g.bound ? "Yours for good: never lost" : `${r} ${CLASS_LABEL[g.cls].toLowerCase()}`;
+      tag = g.bound ? "Yours for good" : CLASS_LABEL[g.cls];
     }
   } else if (d.kind === "ammo") {
     const cal = id.split("~")[0];
-    does = [`${d.stack ?? 8} ${isCaliber(cal) ? CALIBERS[cal].name.toLowerCase() : "rounds"}`, "Goes straight into your ammo pouch; only guns of this caliber load it"];
-    use = "Take it to add the rounds";
-    rarityLine = "Ammunition";
+    rows = [["Caliber", isCaliber(cal) ? CALIBERS[cal].short : "—"]];
+    tag = "Ammo";
   } else if (d.kind === "note") {
-    does = ["Click it to read it", "Reading it counts for jobs that want it"];
-    use = "Click it to read it. The Fence buys paper for a banana";
-    rarityLine = "Lore note";
-  } else if (d.kind === "key" && (id === "road_map" || id === "cove_flare")) {
-    does = ["A job wants this", "Sorted to your cheek pouch: safe if you get bonked"];
-    use = "Carry it home to your stash";
-    rarityLine = `${r} job item`;
+    tag = "Note";
   } else if (d.kind === "key") {
-    does = ["Opens something on the island", "Kept on your keyring when you get home"];
-    use = "Carry it home";
-    rarityLine = `${r} key`;
+    tag = id === "road_map" || id === "cove_flare" ? "Job item" : "Key";
   } else if (d.kind === "attachment") {
     const a = attachmentDef(id);
-    lines = statLines(id); does = lines.map((l) => l.text); blurb = a?.blurb ?? blurb;
-    use = "Drag it onto the Kingpin, or double-click it in your pack, to fit it";
-    rarityLine = `${r} ${a ? SLOT_LABEL[a.slot].toLowerCase() : "gun part"} attachment`;
+    lines = statLines(id);
+    blurb = a?.blurb ?? blurb;
+    tag = a ? `${SLOT_LABEL[a.slot]} part` : "Gun part";
   } else if (d.kind === "lockbox") {
-    does = ["Sealed: the odds of each prize tier are on the tag", "Found only in raids; the Fence won't buy it sealed"];
-    use = "Bring it home and have the Fence open it for a fee";
-    rarityLine = `${r} lockbox`;
+    tag = "Lockbox";
   } else if (d.kind === "part") {
-    use = "Bring it home and sell it, or keep it for Sal's orders";
-    rarityLine = `${r} part, sells at the Fence`;
-  } else {
-    use = "Bring it home and sell it at the Fence";
+    tag = "Part";
   }
-  return { name: d.name, rarity: r, rarityLine, blurb, does, use, lines };
+  return { name: d.name, rarity: r, tag, blurb, rows, lines };
 }
