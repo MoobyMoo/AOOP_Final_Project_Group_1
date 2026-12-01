@@ -106,9 +106,16 @@ export class Input {
   constructor(el: HTMLElement) {
     addEventListener("keydown", (e) => this.key(e, true), true);
     addEventListener("keyup", (e) => this.key(e, false), true);
-    addEventListener("blur", () => {
+    const release = () => {
       this.down.clear();
+      this.pressed.clear();
       this.mouse.down = this.mouse.rdown = false;
+      this.mouse.clicked = this.mouse.rclicked = false;
+      this.wheelAcc = 0;
+    };
+    addEventListener("blur", release);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) release();
     });
     el.addEventListener("mousemove", (e) => {
       this.mouse.x = (e.clientX / innerWidth) * 2 - 1;
