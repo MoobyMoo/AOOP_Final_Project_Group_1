@@ -130,6 +130,19 @@ function dynamicResolution() {
   ok(d.scale === 0.75 + DYNRES.step, "at a vsync cap it probes one step up after steady windows");
   for (let i = 0; i < DYNRES.window; i++) d.push(20, 4, 0.5);
   ok(d.scale === 0.75, "a missed probe steps back");
+  const interrupted = new DynRes(0.75);
+  const windowAt = (frame: number, js: number) => {
+    for (let i = 0; i < DYNRES.window; i++) interrupted.push(frame, js, 0.5);
+  };
+  for (let i = 0; i < DYNRES.backoffStart * 2; i++) {
+    windowAt(16.7, 4);
+    windowAt(30, 28);
+  }
+  ok(interrupted.scale === 0.75, "interrupted steady windows never accumulate into an upward probe");
+  for (let i = 0; i < DYNRES.backoffStart - 1; i++) windowAt(16.7, 4);
+  ok(interrupted.scale === 0.75, "the last miss starts a fresh full steady-window wait");
+  windowAt(16.7, 4);
+  ok(interrupted.scale === 0.75 + DYNRES.step, "consecutive steady windows still trigger an upward probe");
   const range = pixelRatioRange(2, PRESETS.high, null);
   ok(range.max === 2 && range.min === 1, "High on a 2x screen: pixel ratio 1 to 2, as before");
   const low = pixelRatioRange(2, PRESETS.low, null);
