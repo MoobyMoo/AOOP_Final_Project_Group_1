@@ -193,10 +193,9 @@ export function initMenuKeys() {
     if (e.key !== "Enter" || e.repeat || lootOpen() || mapOpen()) return;
     const root = screen()?.root;
     if (!root || (document.activeElement instanceof HTMLElement && root.contains(document.activeElement))) return;
-    const d = root.querySelector<HTMLElement>(".pri") ?? focusables(root)[0];
-    if (!d) return;
     e.preventDefault();
-    d.click();
+    focusFirst(root);
+    pressFocused(root);
   });
   registerBack("page", menuPageOpen, () => {
     closePage();
