@@ -11,6 +11,7 @@
 | `npm run test:perf` | 畫質設定儲存、動態解析度、陰影及繪圖最佳化 |
 | `npm run test:runners` | 瀏覽器測試的成功／失敗判定 |
 | `node --test tools/browser-options.test.mjs` | 瀏覽器平台預設值與覆寫優先順序 |
+| `node --test tools/tstest.test.mjs tools/shot.test.mjs` | 測試執行器的參數、失敗狀態及截圖命令的參數檢查 |
 | `npm run check -- --fast` | 型別、lint、依賴、重複程式、格式及檔案大小檢查 |
 | `npm run check` | 上述檢查，加上自動測試、正式建置與瀏覽器測試組 |
 
@@ -27,6 +28,8 @@ Windows 若連未修改的檔案也出現大量格式失敗，先比對 checkout
 ```sh
 node tools/shot.mjs http://localhost:5173/game.html playlogs/captures/game.png 2500
 ```
+
+`node tools/shot.mjs --help` 可查看參數；等待時間必須為有限的非負毫秒數。截圖或執行自訂檢查失敗時，工具仍會關閉它啟動的瀏覽器。
 
 截圖與效能證據應放在本機忽略的資料夾。測試請使用獨立瀏覽器資料，不要重設試玩者的存檔或占用他們的伺服器。
 
