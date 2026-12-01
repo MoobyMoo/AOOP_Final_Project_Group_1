@@ -36,6 +36,7 @@ const BUSES: [keyof typeof VOLUME, string][] = [
 ];
 
 let el: HTMLDivElement | null = null,
+  previousFocus: HTMLElement | null = null,
   quitArmed = false,
   tab: Tab = "controls";
 let hooks: { busy: () => boolean; quit: () => void } = { busy: () => false, quit: () => {} };
@@ -118,17 +119,20 @@ function panelHtml() {
 
 function openSettings() {
   if (el) return;
+  previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const raid = G.scene === "raid";
   quitArmed = false;
   el = document.createElement("div");
   el.className = "pause6 set3 v6";
   el.setAttribute("role", "dialog");
   el.setAttribute("aria-label", "Settings");
+  el.setAttribute("aria-modal", "true");
   el.innerHTML = `<div class="scrim"></div><div class="ui-ref">${menuHtml(raid)}${panelHtml()}</div>`;
   (document.getElementById("ui") ?? document.body).appendChild(el);
   const menu = el.querySelectorAll<HTMLButtonElement>(".pmenu button[data-a]");
   for (const b of menu) b.onclick = () => act(b.dataset.a!, b);
   showTab(tab);
+  addEventListener("keydown", trapFocus, true);
   el.querySelector<HTMLButtonElement>('button[data-a="resume"]')!.focus({ preventScroll: true });
   sfx("ui");
 }
@@ -210,15 +214,30 @@ function closeSettings() {
   unmountControls();
   el.remove();
   el = null;
+  removeEventListener("keydown", trapFocus, true);
   quitArmed = false;
+  if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+  previousFocus = null;
   sfx("ui");
 }
 
 /** focusable controls in screen order (the menu, the tabs, then the tab's body) */
 function focusables() {
-  return [...el!.querySelectorAll<HTMLElement>("button:not([disabled]),input,summary,[tabindex='0']")].filter(
-    (x) => x.offsetParent !== null && !x.closest("[hidden]"),
+  return [...el!.querySelectorAll<HTMLElement>("button,input,select,summary,[tabindex='0']")].filter(
+    (x) =>
+      x.offsetParent !== null &&
+      !x.matches(":disabled") &&
+      !x.closest("[hidden],[inert],details:not([open]) > :not(summary)"),
   );
+}
+/** Native Tab stays inside the modal; a closed Custom settings disclosure contributes only its summary. */
+function trapFocus(e: KeyboardEvent) {
+  if (!el || e.key !== "Tab") return;
+  const list = focusables();
+  const at = list.indexOf(document.activeElement as HTMLElement);
+  e.preventDefault();
+  const next = e.shiftKey ? (at <= 0 ? list.length - 1 : at - 1) : (at + 1) % list.length;
+  list[next]?.focus({ preventScroll: true });
 }
 /** the controller in the pause screen (main.ts, each sim step; B and Start are ui/backout.ts's) */
 export function pauseNav(n: PadNav) {
