@@ -238,13 +238,15 @@ function onRaidEnd(r: RaidResult) {
     record = sv.settlements?.find((entry) => entry.id === r.raidId);
   if (!record || shownSettlements.has(record.id)) return;
   shownSettlements.add(record.id);
+  const kills = Object.values(r.log.kills).reduce((x, y) => x + y, 0);
+  record.report = { finishedAt: Date.now(), kills, crates: r.log.crates };
+  G.save = commitSave(sv);
   sting(r.how === "bonked" ? "stingBonk" : "stingExtract");
   const jobs = storyRaidEnd(record); // an extraction a job wanted (story/raid.ts; credited once per settlement id)
   const kept = record.kept,
     value = record.value,
     bonus = record.bonus;
   // the payout slip (ui/payout.ts): B's appraisal receipt in A's palette
-  const kills = Object.values(r.log.kills).reduce((x, y) => x + y, 0);
   const jobLines = jobs
     .map((n) => `<p class="q3-sum">◆ <b>${n.title}</b> · ${n.text}${n.ready ? ": ready to hand in" : ""}</p>`)
     .join("");

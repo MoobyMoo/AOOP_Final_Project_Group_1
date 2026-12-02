@@ -20,6 +20,8 @@ import { bunkerScene, objects, room, vel } from "./bunker-state";
 import { sync } from "./vault-room";
 import { cap } from "../ui/glyphs";
 import { focusFirst } from "../ui/menunav";
+import { raidHistoryHtml, type HistoryFilter } from "./raid-history";
+import "./raid-history.css";
 
 export function drawHud() {
   const me = localPlayer();
@@ -33,7 +35,8 @@ export function drawHud() {
   const top = `<div class="home-top">${place}${chips}</div>`;
   const right =
     `<div class="home-right"><div class="home-supplies"><div class="survival-hud">${survivalHtml()}</div>` +
-    `<button class="v6-btn" data-supplies>Prepare supplies</button></div></div>`;
+    `<button class="v6-btn" data-supplies>Prepare supplies</button>` +
+    `<button class="v6-btn" data-history>Raid history</button></div></div>`;
   // no key list (phase 1's rule): walking and Use show on the prompt; Pack, Jobs and Build have no place to be
   // found else.
   // They are buttons, the word then its key like the Menu chip beside the money: a chip that names an action does it
@@ -53,7 +56,17 @@ export function drawHud() {
   ui.querySelector("[data-supplies]")?.addEventListener("click", () => {
     showPanel(suppliesHtml(G.save, !!me.useItem), "supplies");
   });
+  ui.querySelector("[data-history]")?.addEventListener("click", () => openRaidHistory());
   updateSurvivalHud(ui.querySelector(".survival-hud"), G.save.survival, prefs.survivalNumbers !== false);
+}
+function openRaidHistory(filter: HistoryFilter = "all", page = 0) {
+  showPanel(raidHistoryHtml(G.save.settlements ?? [], filter, page), "raid-history");
+  room.panel?.querySelectorAll<HTMLButtonElement>("[data-history-filter]").forEach((button) => {
+    button.onclick = () => openRaidHistory(button.dataset.historyFilter as HistoryFilter);
+  });
+  room.panel?.querySelectorAll<HTMLButtonElement>("[data-history-page]").forEach((button) => {
+    button.onclick = () => openRaidHistory(filter, Number(button.dataset.historyPage));
+  });
 }
 export function money() {
   const el = document.querySelector(".home-money b");

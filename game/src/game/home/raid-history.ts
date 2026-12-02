@@ -1,0 +1,55 @@
+import type { Settlement } from "../contracts";
+import { itemDef } from "../loot/items";
+import { countItems, quantity } from "../loot/stacks";
+import { head } from "./plate";
+
+export type HistoryFilter = "all" | "extracted" | "lost";
+const PAGE_SIZE = 10;
+const failed = (record: Settlement) => ["bonked", "quit", "reload"].includes(record.reason);
+const esc = (text: string) => text.replace(/[&<>"']/g, (c) =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+const endings: Record<string, string> = {
+  bonked: "Bonked out", quit: "Left raid", reload: "Interrupted raid",
+  raft: "Raft extraction", tunnel: "Tunnel extraction", boat: "Boat extraction",
+  hatch: "Hatch extraction", tube: "Tube extraction",
+};
+export function historyPage(records: readonly Settlement[], filter: HistoryFilter, requestedPage = 0) {
+  const entries = records.map((record, index) => ({ record, number: index + 1 }))
+    .filter(({ record }) => filter === "all" || (filter === "lost" ? failed(record) : !failed(record)))
+    .reverse();
+  const pages = Math.max(1, Math.ceil(entries.length / PAGE_SIZE));
+  const page = Math.min(pages - 1, Math.max(0, Math.floor(requestedPage) || 0));
+  return { entries: entries.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE), page, pages, total: entries.length };
+}
+function itemList(label: string, items: readonly string[]) {
+  const counts = new Map<string, number>();
+  for (const inst of items) {
+    const name = itemDef(inst).name;
+    counts.set(name, (counts.get(name) ?? 0) + quantity(inst));
+  }
+  return `<div><h4>${label} (${countItems(items)})</h4>${counts.size
+    ? `<ul>${[...counts].map(([name, count]) => `<li>${esc(name)} × ${count}</li>`).join("")}</ul>`
+    : `<p class="dim">None</p>`}</div>`;
+}
+export function raidHistoryHtml(records: readonly Settlement[], filter: HistoryFilter = "all", requestedPage = 0) {
+  const { entries, page, pages, total } = historyPage(records, filter, requestedPage);
+  const filters: [HistoryFilter, string][] = [["all", "All raids"], ["extracted", "Extracted"], ["lost", "Lost / interrupted"]];
+  const tabs = filters.map(([key, label]) =>
+    `<button type="button" class="v6-btn" data-history-filter="${key}" aria-pressed="${key === filter}">${label}</button>`).join("");
+  const rows = entries.map(({ record: r, number }) => {
+    const seconds = Math.max(0, Math.floor(r.elapsed));
+    const date = r.report && Number.isFinite(r.report.finishedAt)
+      ? esc(new Date(r.report.finishedAt).toLocaleString("en-GB")) : "Date not recorded";
+    return `<details class="history-entry"><summary><strong>Raid ${number} · ${esc(endings[r.reason] ?? r.reason)}</strong>` +
+      `<span>${date} · ${Math.floor(seconds / 60)}m ${seconds % 60}s</span>` +
+      `<span>Haul ${r.value} · Bonus ${r.bonus} · Bonks ${r.report?.kills ?? "Not recorded"}</span></summary>` +
+      `<p class="dim">Crates opened: ${r.report?.crates ?? "Not recorded"}. Haul value is the value of retained items; bonus is paid separately.</p>` +
+      `<div class="history-items">${itemList("Brought home", r.kept)}${itemList("Lost", r.lost)}` +
+      `${itemList("Consumed", r.consumed)}</div></details>`;
+  }).join("");
+  return `${head("Raid history", `${total} matching raids`)}<p class="dim">Newest first. Open a raid to inspect its items.</p>` +
+    `<div class="history-controls">${tabs}<button type="button" class="v6-btn" data-close>Close</button></div>` +
+    (rows || `<p class="history-empty">${records.length ? "No raids match this filter." : "No raids yet. Your completed raids will appear here."}</p>`) +
+    `<nav class="history-controls" aria-label="Raid history pages"><button type="button" class="v6-btn" data-history-page="${page - 1}" ${page === 0 ? "disabled" : ""}>Previous</button>` +
+    `<span>Page ${page + 1} of ${pages}</span><button type="button" class="v6-btn" data-history-page="${page + 1}" ${page + 1 === pages ? "disabled" : ""}>Next</button></nav>`;
+}

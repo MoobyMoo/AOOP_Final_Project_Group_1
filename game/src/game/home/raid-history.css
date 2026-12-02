@@ -1,0 +1,12 @@
+.raid-history .st6 { width: min(960px, 90%); }
+.raid-history .history-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 80px; margin: 16px 0; }
+.raid-history [aria-pressed="true"] { outline: 2px solid var(--gold, #dfbb70); outline-offset: 2px; }
+.raid-history button:disabled { opacity: .45; cursor: default; }
+.raid-history .history-entry { border-top: 1px solid #65717d; padding: 14px 0; }
+.raid-history summary { display: grid; gap: 5px; cursor: pointer; }
+.raid-history summary::before { content: "＋ Open details"; font-size: .85em; }
+.raid-history details[open] summary::before { content: "− Close details"; }
+.raid-history .history-items { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.raid-history .history-items ul { padding-left: 20px; overflow-wrap: anywhere; }
+.raid-history .history-empty { padding: 24px 0; }
+@media (max-width: 650px) { .raid-history .history-items { grid-template-columns: 1fr; } }
