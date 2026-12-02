@@ -341,7 +341,7 @@ export type RaidCheckpoint = {
 export type Settlement = {
   id: string;
   /** Optional debrief details; older settlements still appear in raid history. */
-  report?: { finishedAt: number; kills: number; crates: number; difficulty?: "easy" | "normal" | "hard" };
+  report?: { finishedAt: number; kills: number; crates: number; difficulty?: "easy" | "normal" | "hard"; event?: string };
   participation?: SettlementKey;
   reason: string;
   kept: string[];

@@ -71,6 +71,7 @@ import { NAV_PROF, navProfReset, navProfStep } from "../world/nav-prof";
 import { raidHooks } from "./session";
 import { beginDifficulty, raidDifficulty } from "./difficulty";
 import { clearDamageLog } from "./damage-log";
+import { startRandomEvent, stepRandomEvent } from "../world/random-event";
 
 const QS = new URLSearchParams(location.search);
 /** ?seed= is the world seed: map scatter, crate sockets and patrol set all derive from it (the bot has ?botseed=) */
@@ -272,6 +273,7 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   resetCameraBeat();
   storyRaidStart(); // the Keeper camp, loose notes, the root cellar, the job tracker, the radio (story/raid.ts)
   startVisitors();
+  startRandomEvent();
   (me.fx as KingpinFx).groundY = groundHeight; // casings land on the terrain
   // warm-up: every shader compiled and linked now, behind the curtain (render/stage.ts warm), with the see-through
   // variant of every actor, the fight's first-use effects and the bullets' surface lookup made up front too
@@ -379,6 +381,7 @@ export function stepRaid(dt: number) {
   const me = localPlayer(); // this machine's player: its screen and its bonk-out
   const net = raidHooks.net; // a co-op raid (core/net); null solo
   G.raidT += dt;
+  stepRandomEvent();
   G.time += dt;
   if (!net?.guest) updateVisitors(dt);
   // a player another machine controls (co-op) is stepped by the network: the host moves a guest's body from its
