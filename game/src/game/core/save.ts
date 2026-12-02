@@ -24,6 +24,7 @@ import { currentSaveSlot, slotSaveKey } from "./save-slots";
 import { sanitizeDailyClaims } from "./daily-challenges";
 import { isDifficulty } from "./difficulty";
 import { sanitizeAccessoryClaims } from "./accessories";
+import { sanitizeLoadouts } from "./loadouts";
 
 /** 3: the creator's cosmetic layer (actors/kit.ts: look.x.kit; v2's look.x.gear tints move onto it). 2: the
  *  per-participant settlement keys (core/participation.ts). 1 and older migrate on load */
@@ -264,6 +265,7 @@ export function migrate(value: unknown, profile: ProfileId = LOCAL_PROFILE): Sav
       ...(Array.isArray(raw.dailyClaims) ? { dailyClaims: sanitizeDailyClaims(raw.dailyClaims) } : {}),
       ...(isDifficulty(raw.difficulty) ? { difficulty: raw.difficulty } : {}),
       ...(Array.isArray(raw.accessoryClaims) ? { accessoryClaims: sanitizeAccessoryClaims(raw.accessoryClaims) } : {}),
+      ...(Array.isArray(raw.loadouts) ? { loadouts: sanitizeLoadouts(raw.loadouts) } : {}),
       ...(Array.isArray(raw.delivery) ? { delivery: loot(raw.delivery) } : {}),
       ...(Array.isArray(raw.pack) ? { pack: loot(raw.pack) } : {}),
       ...(Array.isArray(raw.quick)

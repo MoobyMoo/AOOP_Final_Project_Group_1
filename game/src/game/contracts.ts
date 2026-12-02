@@ -371,6 +371,7 @@ export type SaveV1 = {
   dailyClaims?: string[];
   difficulty?: "easy" | "normal" | "hard";
   accessoryClaims?: string[];
+  loadouts?: import("./core/loadouts").LoadoutPreset[];
   delivery?: string[];
   deployReceipt?: { id: string; paid: number };
   /** the briefcase, the melee you always have. An older save's `kingpin` here migrates to an ordinary owned Kingpin

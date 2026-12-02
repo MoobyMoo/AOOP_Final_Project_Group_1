@@ -40,6 +40,9 @@ import { DIFFICULTIES, isDifficulty } from "../core/difficulty";
 import { trainingRangeHtml, mountTrainingRange } from "./training-range";
 import { accessoriesHtml } from "./accessories";
 import { claimAccessory } from "../core/accessories";
+import { applyLoadout, captureLoadout, sanitizeLoadouts } from "../core/loadouts";
+import { loadoutsHtml } from "./loadouts";
+import { refreshEquipment } from "../loot/equipment-actions";
 
 export function drawHud() {
   const me = localPlayer();
@@ -62,7 +65,8 @@ export function drawHud() {
     `<button class="v6-btn" data-daily>Daily challenges</button>` +
     `<button class="v6-btn" data-difficulty>Difficulty: ${DIFFICULTIES[G.save.difficulty ?? "normal"].name}</button>` +
     `<button class="v6-btn" data-training>Practice range</button>` +
-    `<button class="v6-btn" data-accessories>Extraction rewards</button></div></div>`;
+    `<button class="v6-btn" data-accessories>Extraction rewards</button>` +
+    `<button class="v6-btn" data-loadouts>Loadout presets</button></div></div>`;
   // no key list (phase 1's rule): walking and Use show on the prompt; Pack, Jobs and Build have no place to be
   // found else.
   // They are buttons, the word then its key like the Menu chip beside the money: a chip that names an action does it
@@ -86,6 +90,7 @@ export function drawHud() {
   ui.querySelector("[data-achievements]")?.addEventListener("click", () => openAchievements());
   ui.querySelector("[data-daily]")?.addEventListener("click", () => openDailyChallenges());
   ui.querySelector("[data-accessories]")?.addEventListener("click", () => openAccessoryRewards());
+  ui.querySelector("[data-loadouts]")?.addEventListener("click", () => openLoadouts());
   ui.querySelector("[data-training]")?.addEventListener("click", () => {
     showPanel(trainingRangeHtml(), "training-range");
     if (room.panel) mountTrainingRange(room.panel);
@@ -128,6 +133,40 @@ export function drawHud() {
     });
   });
   updateSurvivalHud(ui.querySelector(".survival-hud"), G.save.survival, prefs.survivalNumbers !== false);
+}
+function openLoadouts(message = "") {
+  showPanel(loadoutsHtml(G.save), "achievements");
+  const status = room.panel?.querySelector("[data-loadout-status]");
+  if (status) status.textContent = message;
+  const persist = (next: typeof G.save, text: string) => {
+    try { G.save = commitSave(next); }
+    catch { if (status) status.textContent = "Could not save changes."; return; }
+    localPlayer().gear = { ...G.save.gear };
+    refreshEquipment(localPlayer());
+    money();
+    openLoadouts(text);
+  };
+  room.panel?.querySelector("[data-loadout-save]")?.addEventListener("click", () => {
+    const presets = sanitizeLoadouts(G.save.loadouts);
+    if (presets.length >= 6 || G.save.activeRaid) return;
+    const name = room.panel?.querySelector<HTMLInputElement>("[data-loadout-name]")?.value || "Loadout";
+    persist({ ...G.save, loadouts: [...presets, captureLoadout(G.save, name)] }, "Equipment preset saved.");
+  });
+  room.panel?.querySelectorAll<HTMLButtonElement>("[data-loadout-apply]").forEach((button) => {
+    button.onclick = () => {
+      const preset = sanitizeLoadouts(G.save.loadouts).find((p) => p.id === button.dataset.loadoutApply);
+      if (!preset) return;
+      const result = applyLoadout(G.save, preset);
+      if (result.save) persist(result.save, result.message);
+      else if (status) status.textContent = result.message;
+    };
+  });
+  room.panel?.querySelectorAll<HTMLButtonElement>("[data-loadout-delete]").forEach((button) => {
+    button.onclick = () => {
+      if (button.dataset.confirm !== "yes") { button.dataset.confirm = "yes"; button.textContent = "Confirm delete"; return; }
+      persist({ ...G.save, loadouts: sanitizeLoadouts(G.save.loadouts).filter((p) => p.id !== button.dataset.loadoutDelete) }, "Preset deleted.");
+    };
+  });
 }
 function openAccessoryRewards() {
   showPanel(accessoriesHtml(G.save), "achievements");
