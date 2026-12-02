@@ -42,7 +42,7 @@ export function raidHistoryHtml(records: readonly Settlement[], filter: HistoryF
       ? esc(new Date(r.report.finishedAt).toLocaleString("en-GB")) : "Date not recorded";
     return `<details class="history-entry"><summary><strong>Raid ${number} · ${esc(endings[r.reason] ?? r.reason)}</strong>` +
       `<span>${date} · ${Math.floor(seconds / 60)}m ${seconds % 60}s</span>` +
-      `<span>Haul ${r.value} · Bonus ${r.bonus} · Bonks ${r.report?.kills ?? "Not recorded"}</span></summary>` +
+      `<span>Haul ${r.value} · Bonus ${r.bonus} · Bonks ${r.report?.kills ?? "Not recorded"} · ${esc(r.report?.difficulty ?? "normal")}</span></summary>` +
       `<p class="dim">Crates opened: ${r.report?.crates ?? "Not recorded"}. Haul value is the value of retained items; bonus is paid separately.</p>` +
       `<div class="history-items">${itemList("Brought home", r.kept)}${itemList("Lost", r.lost)}` +
       `${itemList("Consumed", r.consumed)}</div></details>`;

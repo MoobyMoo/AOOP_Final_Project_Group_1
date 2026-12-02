@@ -341,7 +341,7 @@ export type RaidCheckpoint = {
 export type Settlement = {
   id: string;
   /** Optional debrief details; older settlements still appear in raid history. */
-  report?: { finishedAt: number; kills: number; crates: number };
+  report?: { finishedAt: number; kills: number; crates: number; difficulty?: "easy" | "normal" | "hard" };
   participation?: SettlementKey;
   reason: string;
   kept: string[];
@@ -369,6 +369,7 @@ export type SaveV1 = {
   discoveredItems?: string[];
   /** Date and objective ids for daily challenge rewards already paid. */
   dailyClaims?: string[];
+  difficulty?: "easy" | "normal" | "hard";
   delivery?: string[];
   deployReceipt?: { id: string; paid: number };
   /** the briefcase, the melee you always have. An older save's `kingpin` here migrates to an ordinary owned Kingpin

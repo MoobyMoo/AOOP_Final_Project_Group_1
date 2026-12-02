@@ -2,6 +2,7 @@
 // render per frame. ?bot=1 lets the pacing bot play; ?ts=N speeds time up; ?fresh=1 starts a new save; ?raid=1 skips
 // home.
 import { prepackForRaid } from "./home/prepack";
+import { raidDifficulty } from "./core/difficulty";
 import { CLEARINGS } from "./world/layout";
 import { placeAt } from "./world/grid";
 import "./styles"; // first: it fixes the order of every stylesheet
@@ -239,7 +240,7 @@ function onRaidEnd(r: RaidResult) {
   if (!record || shownSettlements.has(record.id)) return;
   shownSettlements.add(record.id);
   const kills = Object.values(r.log.kills).reduce((x, y) => x + y, 0);
-  record.report = { finishedAt: Date.now(), kills, crates: r.log.crates };
+  record.report = { finishedAt: Date.now(), kills, crates: r.log.crates, difficulty: raidDifficulty.id };
   G.save = commitSave(sv);
   sting(r.how === "bonked" ? "stingBonk" : "stingExtract");
   const jobs = storyRaidEnd(record); // an extraction a job wanted (story/raid.ts; credited once per settlement id)

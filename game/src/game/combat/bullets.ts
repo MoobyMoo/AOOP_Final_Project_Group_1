@@ -1,6 +1,7 @@
 // Bullets in flight (code-health D, split from combat/combat.ts): the pooled bullets and their trails, what each one
 // hits along its path, impacts and near-miss flybys, damage and knock-outs (with the KO voices).
 import * as THREE from "three";
+import { raidDifficulty } from "../core/difficulty";
 import { G, flat, type Enemy } from "../core/state";
 import { BRIEFCASE, FEEL } from "./weapons";
 import { rayShot, wallAt } from "../world/grid-query";
@@ -313,6 +314,7 @@ export function damage(
     if (e.state === "sleep") hearNoise(e, 3);
     return;
   }
+  if (by === "pistol" || by === "briefcase") n *= raidDifficulty.outgoing;
   const raw = n;
   const open = bossOpenHit(e); // read before the hit: a stagger it causes belongs to the next one
   if (e.armed?.faction === "hired" && e.gear) n = protectFactionHit(e.gear, n, head);

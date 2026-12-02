@@ -12,6 +12,7 @@ import { itemDef } from "../loot/items";
 import { floatText } from "../../fx";
 import type { Player } from "../core/state";
 import { holdWorld } from "../core/session";
+import { raidDifficulty } from "../core/difficulty";
 
 /** spend stamina; recovery waits PLAYER.stamina.delay */
 export function useStamina(hero: Player, n: number) {
@@ -29,7 +30,7 @@ export function hurtPlayer(
 ): number {
   if (!hero.alive || hero.iframes > 0 || hero.rollT >= 0 || hero.zipping) return 0;
   const crit = simRandom() < ENEMY_CRIT.chance;
-  const raw = dmg * (crit ? ENEMY_CRIT.damage : 1),
+  const raw = dmg * raidDifficulty.incoming * (crit ? ENEMY_CRIT.damage : 1),
     n = protectPlayerHit(hero, raw, crit, armorScale);
   hero.hp = Math.max(0, hero.hp - n);
   hero.iframes = PLAYER.iframesHurt;

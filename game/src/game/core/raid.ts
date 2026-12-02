@@ -69,6 +69,7 @@ import { localPlayer } from "./players";
 import { resetRaidCamera } from "./raid-render";
 import { NAV_PROF, navProfReset, navProfStep } from "../world/nav-prof";
 import { raidHooks } from "./session";
+import { beginDifficulty, raidDifficulty } from "./difficulty";
 
 const QS = new URLSearchParams(location.search);
 /** ?seed= is the world seed: map scatter, crate sockets and patrol set all derive from it (the bot has ?botseed=) */
@@ -122,6 +123,7 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   initFx(raidScene, G.stage.camera);
   G.scene = "raid";
   G.raidT = 0;
+  beginDifficulty(G.save.difficulty, !raidHooks.net);
   me.alive = true;
   resetSeeThrough();
   const net = raidHooks.net,
@@ -328,7 +330,7 @@ function finishParticipant(
   const pouch = pouchFirst(hero);
   hero.pack = pouch.pack;
   checkpointInventory(true);
-  const next = settleRaid(G.save, reason, pouch.kept, bonus);
+  const next = settleRaid(G.save, reason, pouch.kept, bonus + raidDifficulty.bonus);
   const record = next.settlements!.at(-1)!;
   G.save = commitSave(next, hero.profileId);
   hero.alive = false;
