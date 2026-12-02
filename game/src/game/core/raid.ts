@@ -74,6 +74,8 @@ import { clearDamageLog } from "./damage-log";
 import { startRandomEvent, stepRandomEvent } from "../world/random-event";
 import { beginPetRaid, stepPetNeeds, petPower, rewardPetRaid } from "./pets";
 import { beginWorldClock, stepWorldClock } from "./world-clock";
+import { startFieldShelters, stepBedSleep } from "../world/shelters";
+import { isSleeping } from "./shelter-state";
 
 const QS = new URLSearchParams(location.search);
 /** ?seed= is the world seed: map scatter, crate sockets and patrol set all derive from it (the bot has ?botseed=) */
@@ -277,6 +279,7 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   storyRaidStart(); // the Keeper camp, loose notes, the root cellar, the job tracker, the radio (story/raid.ts)
   startVisitors();
   beginWorldClock(G.save.worldTime, !raidHooks.net && !G.tutorialRaid && !G.bot);
+  startFieldShelters();
   startRandomEvent();
   (me.fx as KingpinFx).groundY = groundHeight; // casings land on the terrain
   // warm-up: every shader compiled and linked now, behind the curtain (render/stage.ts warm), with the see-through
@@ -387,6 +390,7 @@ export function stepRaid(dt: number) {
   const net = raidHooks.net; // a co-op raid (core/net); null solo
   G.raidT += dt;
   stepWorldClock(G.save, dt);
+  stepBedSleep();
   stepPetNeeds(G.save, dt, Object.values(me.log.kills).reduce((total, n) => total + n, 0));
   me.stamina = Math.min(PLAYER.stamina.max, me.stamina + petPower(G.save, "fox") * 2 * dt);
   stepRandomEvent();
@@ -401,7 +405,7 @@ export function stepRaid(dt: number) {
   updateBullets(me, dt);
   perf.aiBegin();
   if (net?.guest) net.world(dt);
-  else {
+  else if (!isSleeping()) {
     updateEnemies(dt);
     updateFauna(dt);
   }

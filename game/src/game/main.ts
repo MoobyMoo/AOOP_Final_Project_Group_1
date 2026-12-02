@@ -7,6 +7,9 @@ import { completedRaidEvent } from "./world/random-event";
 import { renderPetCompanion } from "./render/pet-companion";
 import { initSocialPresence } from "./net/social-api";
 import { renderDayNight } from "./render/day-night";
+import { initCamp, campOpen, renderCampUi } from "./ui/camp";
+import { isSleeping } from "./core/shelter-state";
+import { renderBedSleep } from "./world/shelters";
 import { CLEARINGS } from "./world/layout";
 import { placeAt } from "./world/grid";
 import "./styles"; // first: it fixes the order of every stylesheet
@@ -341,6 +344,7 @@ function frame() {
     // a menu screen has the pad: its buttons are the menu's now (the d-pad is the quick slots, the map and Cancel in
     // play), so the game hears none of them this step; View and Start still close and pause (ui/menunav.ts)
     if (!G.bot && padMenus(G.input.nav) && glyphs.device === "pad") muteForMenu(me.intent);
+    if (campOpen() || isSleeping()) { neutral(); muteForMenu(me.intent); me.intent.inv = false; }
     if (me.intent.map && G.scene === "raid") toggleMap();
     if (me.intent.inv && G.scene === "raid") hud.inventory();
     if (hud.invOpen() && G.scene === "raid")
@@ -384,6 +388,8 @@ function frame() {
   const p2 = performance.now();
   renderPetCompanion(real);
   renderDayNight();
+  renderBedSleep();
+  renderCampUi();
   G.stage.render(real, p2 - p0);
   const p3s = performance.now();
   musicTick(real);
@@ -432,6 +438,7 @@ function neutral() {
 }
 installGameHandle();
 initSocialPresence();
+initCamp();
 
 /** the arrival plays once per save: after the creator on a new save (story/intro.ts); ?intro replays it for captures */
 /** a new player: the arrival, then Uncle Barney's tutorial starts in the vault (story/tutorial.ts). ?notutorial skips

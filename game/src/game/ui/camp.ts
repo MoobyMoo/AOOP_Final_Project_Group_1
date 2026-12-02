@@ -1,0 +1,70 @@
+import { G } from "../core/state";
+import { localPlayer } from "../core/players";
+import { worldClock, isWorldNight, worldClockLabel } from "../core/world-clock";
+import { isSleeping, sleepState } from "../core/shelter-state";
+import { nearestShelter, buildFieldShelter, beginBedSleep, wakeFromBed, SHELTER_COST } from "../world/shelters";
+import { countItems } from "../loot/stacks";
+import { itemDef } from "../loot/items";
+import { bindsTo } from "../core/bindings";
+import { registerBack } from "./backout";
+import { cap } from "./glyphs";
+import { focusFirst } from "./menunav";
+import "./camp.css";
+let panel: HTMLElement | null = null;
+let button: HTMLButtonElement | null = null;
+let sleepingLabel: HTMLElement | null = null;
+export const campOpen = () => !!panel;
+export function closeCamp() { panel?.remove(); panel = null; }
+function openCamp(message = "") {
+  if (G.scene !== "raid") return;
+  if (isSleeping()) { wakeFromBed(); return; }
+  closeCamp();
+  const hero = localPlayer(), shelter = nearestShelter();
+  const distance = shelter ? Math.round(Math.hypot(shelter.x - hero.pp.x, shelter.z - hero.pp.z)) : null;
+  const direction = shelter ? `${shelter.z < hero.pp.z ? "north" : "south"}${shelter.x < hero.pp.x ? "west" : "east"}` : "";
+  const nearBed = shelter && Math.hypot(shelter.x - hero.pp.x, shelter.z - .45 - hero.pp.z) <= 2;
+  panel = document.createElement("div"); panel.className = "panel v6 camp-panel";
+  panel.setAttribute("role", "dialog"); panel.setAttribute("aria-label", "Camp and shelter");
+  panel.innerHTML = `<div class="scrim"></div><div class="ui-ref"><section class="v6-panel st6"><h2>Camp and shelter</h2>` +
+    `<p>${worldClockLabel()}</p><p>Night enemies deal 25% more combat damage. Enter a shelter through its south doorway and approach the bed to sleep safely.</p>` +
+    `<p>${shelter ? `Nearest ${shelter.temporary ? "temporary shelter" : "built house"}: ${distance} m ${direction}.` : "No nearby shelter has been found."}</p>` +
+    `<p>Build a house with a bed using materials carried in your pack. Houses are saved per region, up to three per region. Solo raids only.</p>` +
+    `<ul>${Object.entries(SHELTER_COST).map(([item, n]) => `<li>${itemDef(item).name}: ${countItems(hero.pack, item)} / ${n}</li>`).join("")}</ul>` +
+    `<p data-camp-status role="status"></p><div class="camp-actions"><button class="v6-btn" data-camp-build ${worldClock.enabled ? "" : "disabled"}>Build house and bed</button>` +
+    `<button class="v6-btn" data-camp-sleep ${worldClock.enabled && isWorldNight() && nearBed ? "" : "disabled"}>Lie on bed and sleep until morning</button>` +
+    `<button class="v6-btn" data-camp-close>Close</button></div>` +
+    `<p class="dim">${!worldClock.enabled ? "Day/night camps are available in solo raids after the introductory raid." : !isWorldNight() ? "Sleep becomes available at night." : !nearBed ? "Stand beside a shelter bed to sleep." : "Sleep fast-forwards the night at 40× speed. You cannot be hurt while asleep; Esc wakes you early."}</p></section></div>`;
+  document.getElementById("ui")!.appendChild(panel);
+  panel.style.pointerEvents = "auto";
+  panel.querySelector("[data-camp-status]")!.textContent = message;
+  panel.querySelector("[data-camp-build]")?.addEventListener("click", () => openCamp(buildFieldShelter()));
+  panel.querySelector("[data-camp-sleep]")?.addEventListener("click", () => {
+    const reason = beginBedSleep();
+    if (reason) openCamp(reason); else closeCamp();
+  });
+  panel.querySelector("[data-camp-close]")?.addEventListener("click", closeCamp);
+  focusFirst(panel);
+}
+export function initCamp() {
+  registerBack("camp", () => !!panel || isSleeping(), () => { if (isSleeping()) wakeFromBed(); else closeCamp(); });
+  window.addEventListener("keydown", (event) => {
+    if (G.scene !== "raid" || !bindsTo(event.code, "camp") || event.repeat || (event.target as Element)?.closest?.("input,textarea,select") || document.querySelector(".pause6,.lv,.mb3-page")) return;
+    event.preventDefault();
+    if (panel) closeCamp(); else openCamp();
+  });
+}
+export function renderCampUi() {
+  const parent = document.querySelector<HTMLElement>(".ui-ref.h3");
+  if (G.scene !== "raid" || !parent) { closeCamp(); button?.remove(); sleepingLabel?.remove(); return; }
+  if (!button?.isConnected) {
+    button = document.createElement("button"); button.className = "v6-btn camp-chip";
+    button.onclick = () => { if (isSleeping()) wakeFromBed(); else openCamp(); };
+    parent.appendChild(button);
+  }
+  const label = isSleeping() ? "Wake up" : `Camp ${cap("camp")}`;
+  if (button.innerHTML !== label) button.innerHTML = label;
+  if (isSleeping()) {
+    if (!sleepingLabel?.isConnected) { sleepingLabel = document.createElement("aside"); sleepingLabel.className = "sleeping-label"; parent.appendChild(sleepingLabel); }
+    sleepingLabel.textContent = `Sleeping safely in bed · Night 40×\n${Math.max(0, Math.ceil((sleepState.morning - worldClock.elapsed) / 40))} seconds until morning · Esc to wake`;
+  } else sleepingLabel?.remove();
+}

@@ -1,0 +1,5 @@
+.camp-panel .st6 { width: min(950px, 92%); padding: 28px; max-height: 88%; overflow: auto; }
+.camp-actions { display: flex; flex-wrap: wrap; gap: 18px 75px; margin: 22px 0; }
+.camp-chip { position: absolute; left: 245px; top: 75px; pointer-events: auto; }
+.camp-chip .kc { margin-left: 8px; }
+.sleeping-label { position: absolute; left: 50%; top: 145px; transform: translateX(-50%); padding: 18px 28px; border-radius: 10px; background: rgba(10,24,36,.92); color: #e8edcc; font: 800 22px/1.6 var(--v6-font); white-space: pre-line; text-align: center; pointer-events: none; }

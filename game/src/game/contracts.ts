@@ -379,6 +379,7 @@ export type SaveV1 = {
   supplyReceipts?: string[];
   /** World seconds across solo raids; daytime lasts 420 seconds, nighttime 180. */
   worldTime?: number;
+  shelters?: import("./core/shelter-state").ShelterRecord[];
   delivery?: string[];
   deployReceipt?: { id: string; paid: number };
   /** the briefcase, the melee you always have. An older save's `kingpin` here migrates to an ordinary owned Kingpin

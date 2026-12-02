@@ -2,6 +2,7 @@
 // the grotto and back (E, fade), the zipline (E, ride, safe while riding), doors (E/F opens and closes; boarded ones
 // break, locked ones need their key), readable easter eggs, area discovery banners, the supply drop.
 import * as THREE from "three";
+import { isSleeping } from "../core/shelter-state";
 import { G, V, flat, simRandom } from "../core/state";
 import { exitStatus, portalMarks, reads, zipAnchors } from "./props";
 import { exits } from "./props-live";
@@ -80,6 +81,7 @@ function fadeTo(hero: Player, f: () => void) {
   }, 380);
 }
 export function updateInteractions(hero: Player, dt: number) {
+  if (hero.local && isSleeping()) return;
   if (!hero.alive || hero.interact.fading) return;
   // ---- area discovery
   const a = areaAt(hero.pp.x, hero.pp.z);
