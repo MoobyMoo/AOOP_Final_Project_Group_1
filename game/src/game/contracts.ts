@@ -370,6 +370,7 @@ export type SaveV1 = {
   /** Date and objective ids for daily challenge rewards already paid. */
   dailyClaims?: string[];
   difficulty?: "easy" | "normal" | "hard";
+  accessoryClaims?: string[];
   delivery?: string[];
   deployReceipt?: { id: string; paid: number };
   /** the briefcase, the melee you always have. An older save's `kingpin` here migrates to an ordinary owned Kingpin

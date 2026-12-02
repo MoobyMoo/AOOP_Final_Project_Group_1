@@ -17,6 +17,7 @@ export type EconKind =
   | "quest"
   | "achievement"
   | "challenge"
+  | "accessory"
   | "factory" // income: counts toward net worth
   | "refund"
   | "fare"

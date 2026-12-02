@@ -38,6 +38,8 @@ import { dailyChallengesHtml } from "./daily-challenges";
 import { claimDailyChallenge } from "../core/daily-challenges";
 import { DIFFICULTIES, isDifficulty } from "../core/difficulty";
 import { trainingRangeHtml, mountTrainingRange } from "./training-range";
+import { accessoriesHtml } from "./accessories";
+import { claimAccessory } from "../core/accessories";
 
 export function drawHud() {
   const me = localPlayer();
@@ -59,7 +61,8 @@ export function drawHud() {
     `<button class="v6-btn" data-save-backup>Save backup</button>` +
     `<button class="v6-btn" data-daily>Daily challenges</button>` +
     `<button class="v6-btn" data-difficulty>Difficulty: ${DIFFICULTIES[G.save.difficulty ?? "normal"].name}</button>` +
-    `<button class="v6-btn" data-training>Practice range</button></div></div>`;
+    `<button class="v6-btn" data-training>Practice range</button>` +
+    `<button class="v6-btn" data-accessories>Extraction rewards</button></div></div>`;
   // no key list (phase 1's rule): walking and Use show on the prompt; Pack, Jobs and Build have no place to be
   // found else.
   // They are buttons, the word then its key like the Menu chip beside the money: a chip that names an action does it
@@ -82,6 +85,7 @@ export function drawHud() {
   ui.querySelector("[data-history]")?.addEventListener("click", () => openRaidHistory());
   ui.querySelector("[data-achievements]")?.addEventListener("click", () => openAchievements());
   ui.querySelector("[data-daily]")?.addEventListener("click", () => openDailyChallenges());
+  ui.querySelector("[data-accessories]")?.addEventListener("click", () => openAccessoryRewards());
   ui.querySelector("[data-training]")?.addEventListener("click", () => {
     showPanel(trainingRangeHtml(), "training-range");
     if (room.panel) mountTrainingRange(room.panel);
@@ -124,6 +128,21 @@ export function drawHud() {
     });
   });
   updateSurvivalHud(ui.querySelector(".survival-hud"), G.save.survival, prefs.survivalNumbers !== false);
+}
+function openAccessoryRewards() {
+  showPanel(accessoriesHtml(G.save), "achievements");
+  room.panel?.querySelectorAll<HTMLButtonElement>("[data-accessory-claim]").forEach((button) => {
+    button.onclick = () => {
+      const next = claimAccessory(G.save, button.dataset.accessoryClaim!);
+      if (!next) return;
+      try { G.save = commitSave(next); }
+      catch { button.textContent = "Could not save"; return; }
+      openAccessoryRewards();
+      const status = room.panel?.querySelector("[data-accessory-status]");
+      if (status) status.textContent = "Reward saved. Check your locker, or delivery if the stash is full.";
+      money();
+    };
+  });
 }
 function openDailyChallenges() {
   showPanel(dailyChallengesHtml(G.save), "achievements daily-challenges");
