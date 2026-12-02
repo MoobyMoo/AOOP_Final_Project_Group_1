@@ -1,10 +1,15 @@
 export type SocialPlayer = { id: string; name: string; online: boolean };
+export type SupplyOrder = { id: string; owner: SocialPlayer; item: string; quantity: number; remaining: number; offerItem: string | null; offerQuantity: number };
 export type SocialProfile = SocialPlayer & {
   friends: SocialPlayer[]; incoming: SocialPlayer[]; outgoing: SocialPlayer[];
   invites: { from: SocialPlayer; code: string; at: number }[]; guild: string | null;
   guildInfo?: { id: string; name: string; description: string; owner: string; members: SocialPlayer[]; requests: SocialPlayer[];
     messages: { from: SocialPlayer; text: string; at: number }[] } | null;
   guildRequests?: { id: string; name: string }[];
+  supplies?: { quota: { day: string; count: number; units: number }; maxRequests: number; maxUnits: number;
+    orders: SupplyOrder[]; mail: { id: string; from: SocialPlayer; item: string; quantity: number }[] };
+  claimedMail?: { id: string; items: string[] };
+  operationStatus?: "done" | "cancelled";
 };
 export function socialServer() {
   try { return localStorage.getItem("bv_social_server") || ""; } catch { return ""; }

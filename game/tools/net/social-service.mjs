@@ -1,6 +1,7 @@
 import { randomBytes, createHash } from "node:crypto";
 import { existsSync, readFileSync, mkdirSync, writeFileSync, renameSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { createSupplyRoutes } from "./supply-service.mjs";
 
 const digest = (token) => createHash("sha256").update(token).digest("hex");
 const code = (bytes = 5) => randomBytes(bytes).toString("hex").toUpperCase();
@@ -18,6 +19,7 @@ export function createSocialService(file = resolve(process.env.BV_SOCIAL_FILE ||
   }
   const publicUser = (user) => ({ id: user.id, name: user.name, online: Date.now() - (user.seen || 0) < 45000 });
   const userById = (id) => data.users[String(id || "").toUpperCase()];
+  const supplies = createSupplyRoutes({ getData: () => data, userById, publicUser, failure });
   const authenticate = (authorization) => {
     const token = /^Bearer ([a-f0-9]{64})$/i.exec(authorization || "")?.[1];
     const hash = token && digest(token);
@@ -35,6 +37,7 @@ export function createSocialService(file = resolve(process.env.BV_SOCIAL_FILE ||
       invites: (user.invites || []).filter((invite) => Date.now() - invite.at < 600000)
         .map((invite) => ({ ...invite, from: publicUser(userById(invite.from)) })),
       guild: user.guild || null,
+      supplies: supplies.snapshot(user),
       guildInfo: guild ? {
         id: guild.id, name: guild.name, description: guild.description, owner: guild.owner,
         members: guild.members.map(userById).filter(Boolean).map(publicUser),
@@ -66,6 +69,7 @@ export function createSocialService(file = resolve(process.env.BV_SOCIAL_FILE ||
         return { status: 200, body: { id, token, profile: snapshot(user) } };
       }
       const me = authenticate(authorization);
+      let extra = {};
       if (method === "GET" && path === "/me") return { status: 200, body: snapshot(me) };
       if (method !== "POST") failure("Unknown social action.", 404);
       if (path === "/profile") {
@@ -96,6 +100,8 @@ export function createSocialService(file = resolve(process.env.BV_SOCIAL_FILE ||
         if (!/^[A-Z2-9]{6}$/.test(body.code || "")) failure("Host a co-op room before inviting a friend.");
         friend.invites = (friend.invites || []).filter((invite) => invite.from !== me.id && now - invite.at < 600000).slice(-9);
         friend.invites.push({ from: me.id, code: body.code, at: now });
+      } else if (path.startsWith("/supplies/")) {
+        extra = supplies.handle(path, me, body, now);
       } else if (path.startsWith("/guild/")) {
         const guild = data.guilds[me.guild];
         const owner = () => { if (!guild || guild.owner !== me.id) failure("Only the club leader can do this.", 403); };
@@ -141,7 +147,7 @@ export function createSocialService(file = resolve(process.env.BV_SOCIAL_FILE ||
         } else failure("Unknown club action.", 404);
       } else failure("Unknown social action.", 404);
       persist();
-      return { status: 200, body: snapshot(me) };
+      return { status: 200, body: { ...snapshot(me), ...extra } };
     } catch (error) {
       if (before) data = before;
       return { status: error.status || 500, body: { error: error.status ? error.message : "The social service could not save this change." } };

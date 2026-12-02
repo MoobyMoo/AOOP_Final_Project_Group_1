@@ -38,6 +38,7 @@ function slotItems(guns: GunSlots | undefined): string[] {
 }
 export function ownedItems(save: SaveV1): string[] {
   return [
+    ...(save.supplyPending ?? []).flatMap((operation) => operation.items),
     ...Object.values(save.boundWeapons ?? {}),
     ...save.locker,
     ...save.reserved,

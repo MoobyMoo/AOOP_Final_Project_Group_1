@@ -19,6 +19,7 @@ export type EconKind =
   | "challenge"
   | "accessory"
   | "pet"
+  | "supply"
   | "factory" // income: counts toward net worth
   | "refund"
   | "fare"
