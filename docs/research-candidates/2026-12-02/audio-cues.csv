@@ -1,0 +1,7 @@
+candidate_id,label,duration_min_ms,duration_max_ms,peak_target_dbfs,texture
+select_tick,選取提示,40,90,-12,乾燥輕敲
+back_soft,返回提示,70,150,-14,柔和下行
+warning_pair,注意提示,180,320,-10,兩段短音
+stash_latch,收納扣件,220,450,-12,金屬與木質
+pickup_paper,拾取觸感,80,180,-14,紙張與布料
+exit_chime,出口提示,400,700,-12,柔和收尾
