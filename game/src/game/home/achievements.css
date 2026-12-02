@@ -1,0 +1,45 @@
+.achievements .st6 {
+  width: min(960px, 90%);
+}
+.achievement-list {
+  display: grid;
+  gap: 16px;
+  margin: 16px 0;
+}
+.achievement-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 16px 80px 16px 16px;
+  border: 1px solid #65717d;
+  border-radius: 8px;
+}
+.achievement-card.claimed {
+  border-color: #77b68a;
+}
+.achievement-card h3,
+.achievement-card p {
+  margin: 4px 0 8px;
+}
+.achievement-card progress {
+  width: 100%;
+  max-width: 360px;
+  accent-color: #dfbb70;
+}
+.achievement-card button {
+  flex-shrink: 0;
+}
+.achievement-card button:disabled {
+  opacity: .55;
+  cursor: default;
+}
+.achievement-message {
+  min-height: 1.5em;
+}
+@media (max-width: 650px) {
+  .achievement-card {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

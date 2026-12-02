@@ -15,6 +15,7 @@ export type EconKind =
   | "gearSale"
   | "bonus"
   | "quest"
+  | "achievement"
   | "factory" // income: counts toward net worth
   | "refund"
   | "fare"

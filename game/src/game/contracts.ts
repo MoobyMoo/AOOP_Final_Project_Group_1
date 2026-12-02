@@ -363,6 +363,8 @@ export type SaveV1 = {
   survival: import("./core/survival").SurvivalState;
   activeRaid?: RaidCheckpoint;
   settlements?: Settlement[];
+  /** Achievement rewards already claimed by this profile; absent on older saves. */
+  achievementClaims?: string[];
   delivery?: string[];
   deployReceipt?: { id: string; paid: number };
   /** the briefcase, the melee you always have. An older save's `kingpin` here migrates to an ordinary owned Kingpin

@@ -22,6 +22,10 @@ import { cap } from "../ui/glyphs";
 import { focusFirst } from "../ui/menunav";
 import { raidHistoryHtml, type HistoryFilter } from "./raid-history";
 import "./raid-history.css";
+import { achievementsHtml, achievementsLabel } from "./achievements";
+import { claimAchievement } from "../core/achievements";
+import { commitSave } from "../core/save";
+import "./achievements.css";
 
 export function drawHud() {
   const me = localPlayer();
@@ -36,7 +40,8 @@ export function drawHud() {
   const right =
     `<div class="home-right"><div class="home-supplies"><div class="survival-hud">${survivalHtml()}</div>` +
     `<button class="v6-btn" data-supplies>Prepare supplies</button>` +
-    `<button class="v6-btn" data-history>Raid history</button></div></div>`;
+    `<button class="v6-btn" data-history>Raid history</button>` +
+    `<button class="v6-btn" data-achievements>${achievementsLabel(G.save)}</button></div></div>`;
   // no key list (phase 1's rule): walking and Use show on the prompt; Pack, Jobs and Build have no place to be
   // found else.
   // They are buttons, the word then its key like the Menu chip beside the money: a chip that names an action does it
@@ -57,7 +62,30 @@ export function drawHud() {
     showPanel(suppliesHtml(G.save, !!me.useItem), "supplies");
   });
   ui.querySelector("[data-history]")?.addEventListener("click", () => openRaidHistory());
+  ui.querySelector("[data-achievements]")?.addEventListener("click", () => openAchievements());
   updateSurvivalHud(ui.querySelector(".survival-hud"), G.save.survival, prefs.survivalNumbers !== false);
+}
+function openAchievements(message = "") {
+  showPanel(achievementsHtml(G.save), "achievements");
+  const status = room.panel?.querySelector<HTMLElement>(".achievement-message");
+  if (status) status.textContent = message;
+  room.panel?.querySelectorAll<HTMLButtonElement>("[data-achievement-claim]").forEach((button) => {
+    button.onclick = () => {
+      const next = claimAchievement(G.save, button.dataset.achievementClaim!);
+      if (!next) return;
+      try {
+        G.save = commitSave(next);
+      } catch {
+        if (status) status.textContent = "Could not save your reward. Please try again.";
+        return;
+      }
+      money();
+      const lobbyButton = document.querySelector("[data-achievements]");
+      if (lobbyButton) lobbyButton.textContent = achievementsLabel(G.save);
+      openAchievements("Reward claimed and saved.");
+      sfx("ui");
+    };
+  });
 }
 function openRaidHistory(filter: HistoryFilter = "all", page = 0) {
   showPanel(raidHistoryHtml(G.save.settlements ?? [], filter, page), "raid-history");

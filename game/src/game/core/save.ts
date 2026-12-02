@@ -18,6 +18,7 @@ import { refreshMarket } from "../loot/market";
 import { freshSurvival, sanitizeSurvival } from "./survival";
 import { LOCAL_PROFILE, type ProfileId } from "./state";
 import { migrateActiveRaid, migrateQuestLedgerKeys, migrateSettlements } from "./participation";
+import { sanitizeAchievementClaims } from "./achievements";
 
 /** 3: the creator's cosmetic layer (actors/kit.ts: look.x.kit; v2's look.x.gear tints move onto it). 2: the
  *  per-participant settlement keys (core/participation.ts). 1 and older migrate on load */
@@ -252,6 +253,9 @@ export function migrate(value: unknown, profile: ProfileId = LOCAL_PROFILE): Sav
         ? { activeRaid: migrateActiveRaid(raw.activeRaid, profile) }
         : {}),
       ...(Array.isArray(raw.settlements) ? { settlements: migrateSettlements(raw.settlements, profile) } : {}),
+      ...(Array.isArray(raw.achievementClaims)
+        ? { achievementClaims: sanitizeAchievementClaims(raw.achievementClaims) }
+        : {}),
       ...(Array.isArray(raw.delivery) ? { delivery: loot(raw.delivery) } : {}),
       ...(Array.isArray(raw.pack) ? { pack: loot(raw.pack) } : {}),
       ...(Array.isArray(raw.quick)
