@@ -21,6 +21,7 @@ import {
 } from "../core/bindings";
 import { PAD_DEFAULTS, prefs, savePrefs } from "../core/prefs";
 import { keyInner, keyName, padCap, padName } from "./glyphs";
+import "./controls-tools.css";
 
 type Tab = "keys" | "pad";
 const st = {
@@ -32,6 +33,8 @@ const st = {
   /** Reset was clicked once: the next click on it resets. A destructive button takes two steps
    *  (research/ux/AFFORDANCE_AUDIT.md 5.1) */
   armed: false,
+  query: "",
+  changedOnly: false,
 };
 let host: HTMLElement | null = null;
 
@@ -44,6 +47,13 @@ const COLUMNS: Group[][] = [["Movement", "Interface"], ["Combat"], ["Inventory"]
 /** the quick slots and fixed rows have no alternate key (mockup) */
 const noAlt = (d: ActionDef) => !!d.lock || d.id.startsWith("q");
 const shows = (d: ActionDef, tab: Tab) => (tab === "keys" ? !d.padOnly : !d.kbOnly);
+const matches = (d: ActionDef) => shows(d, st.tab) &&
+  `${d.label} ${d.group} ${d.id}`.toLowerCase().includes(st.query.toLowerCase().trim()) &&
+  (!st.changedOnly || (st.tab === "pad"
+    ? !isDefault(d.id, "pad")
+    : !isDefault(d.id, "key") || !isDefault(d.id, "alt")));
+const escapeAttr = (s: string) => s.replace(/[&<>"']/g, (c) =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 export const controlsListening = () => !!st.act && !st.conflict;
 const isPad = (code: string) => code[0] === "b" || code === "LS" || code === "RS";
@@ -93,7 +103,8 @@ function row(d: ActionDef) {
   return `<div class="krow${st.tab === "pad" ? " one" : ""}"><b>${d.label}</b>${slots}${conf}</div>`;
 }
 function group(name: Group) {
-  const rows = ACTIONS.filter((d) => d.group === name && shows(d, st.tab));
+  const rows = ACTIONS.filter((d) => d.group === name && matches(d));
+  if (!rows.length) return "";
   const head = st.tab === "pad" ? "Button" : "Key, alternate";
   return `<div class="grp"><h6>${name}<small>${head}</small></h6>${rows.map(row).join("")}</div>`;
 }
@@ -128,8 +139,20 @@ function html() {
     `<div>${c.map(group).join("")}${st.tab === "pad" && i === 2 ? stickBlock() : ""}</div>`;
   const cols = COLUMNS.map(column).join("");
   const reset = st.tab === "pad" ? "Reset buttons" : "Reset to defaults";
+  const tools = `<div class="controls-tools"><label>Find an action<input type="search" data-controls-search ` +
+    `value="${escapeAttr(st.query)}" maxlength="60" placeholder="Search actions or groups"></label>` +
+    `<button type="button" data-changed-only aria-pressed="${st.changedOnly}">` +
+    `Changed only: ${st.changedOnly ? "On" : "Off"}</button>` +
+    `<span>${ACTIONS.filter(matches).length} actions shown</span></div>`;
+  const selected = st.act && !st.conflict
+    ? `<div class="controls-tools controls-selected"><span>${actionDef(st.act)!.label}</span>` +
+      `<button type="button" data-clear-bind>Clear binding</button>` +
+      `<button type="button" data-default-bind>Use default key</button>` +
+      `<button type="button" data-cancel>Cancel</button></div>`
+    : "";
   return (
-    `<div class="ctabs" role="tablist" aria-label="Device">${tabs}</div><div class="cols">${cols}</div>` +
+    `<div class="ctabs" role="tablist" aria-label="Device">${tabs}</div>${tools}${selected}` +
+    (ACTIONS.some(matches) ? `<div class="cols">${cols}</div>` : `<p>No actions match. Try another search or turn off Changed only.</p>`) +
     `<div class="sfoot"><span class="msg" role="status" aria-live="polite">${st.msg || HINT[st.tab]}</span>` +
     `<button type="button" data-reset class="${st.armed ? "armed" : ""}">${st.armed ? "Sure? Reset" : reset}</button></div>`
   );
@@ -159,7 +182,8 @@ function listen(id: string, slot: Slot) {
 function capture(code: string, target: EventTarget | null) {
   const pad = code[0] === "b";
   // a click on another key button picks that one instead
-  if (code === "Mouse0" && target instanceof Element && target.closest("[data-rebind]")) return false;
+  if (code === "Mouse0" && target instanceof Element &&
+    target.closest("[data-rebind], [data-clear-bind], [data-default-bind], [data-cancel]")) return false;
   if (st.tab === "pad" ? !pad : pad) return false;
   if (st.tab === "pad" && code === "b9") {
     cancelListening();
@@ -168,7 +192,7 @@ function capture(code: string, target: EventTarget | null) {
   take(code);
   return true;
 }
-function take(code: string) {
+function take(code: string | null) {
   const id = st.act!,
     slot = st.slot!,
     d = actionDef(id)!;
@@ -178,8 +202,8 @@ function take(code: string) {
     render(`[data-rebind="${id}"][data-slot="${slot}"]`);
     return;
   }
-  const hit = conflictFor(id, slot, code);
-  if (hit) {
+  const hit = code ? conflictFor(id, slot, code) : null;
+  if (hit && code) {
     st.act = id;
     st.slot = slot;
     st.conflict = { ...hit, code };
@@ -245,6 +269,25 @@ function wireSticks() {
 }
 function wire() {
   const h = host!;
+  const search = h.querySelector<HTMLInputElement>("[data-controls-search]")!;
+  search.oninput = () => {
+    const caret = search.selectionStart;
+    stopListening();
+    st.conflict = null;
+    st.query = search.value;
+    render("[data-controls-search]");
+    if (caret !== null) host?.querySelector<HTMLInputElement>("[data-controls-search]")?.setSelectionRange(caret, caret);
+  };
+  h.querySelector("[data-changed-only]")?.addEventListener("click", () => {
+    stopListening();
+    st.conflict = null;
+    st.changedOnly = !st.changedOnly;
+    render("[data-changed-only]");
+  });
+  h.querySelector("[data-clear-bind]")?.addEventListener("click", () => take(null));
+  h.querySelector("[data-default-bind]")?.addEventListener("click", () => {
+    if (st.act && st.slot) take(actionDef(st.act)![st.slot]);
+  });
   h.querySelectorAll<HTMLButtonElement>("[data-ctab]").forEach((b) =>
     b.addEventListener("click", () => {
       stopListening();
@@ -288,6 +331,9 @@ export function mountControls(el: HTMLElement) {
   host = el;
   st.tab = glyphs.device === "pad" ? "pad" : "keys";
   st.msg = "";
+  st.query = "";
+  st.changedOnly = false;
+  st.armed = false;
   st.conflict = null;
   stopListening();
   render();
