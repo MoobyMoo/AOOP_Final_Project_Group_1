@@ -43,6 +43,8 @@ import { claimAccessory } from "../core/accessories";
 import { applyLoadout, captureLoadout, sanitizeLoadouts } from "../core/loadouts";
 import { loadoutsHtml } from "./loadouts";
 import { refreshEquipment } from "../loot/equipment-actions";
+import { wishlistHtml } from "./wishlist";
+import { sanitizeWishlist } from "../core/wishlist";
 
 export function drawHud() {
   const me = localPlayer();
@@ -66,7 +68,8 @@ export function drawHud() {
     `<button class="v6-btn" data-difficulty>Difficulty: ${DIFFICULTIES[G.save.difficulty ?? "normal"].name}</button>` +
     `<button class="v6-btn" data-training>Practice range</button>` +
     `<button class="v6-btn" data-accessories>Extraction rewards</button>` +
-    `<button class="v6-btn" data-loadouts>Loadout presets</button></div></div>`;
+    `<button class="v6-btn" data-loadouts>Loadout presets</button>` +
+    `<button class="v6-btn" data-wishlist>Supply wishlist</button></div></div>`;
   // no key list (phase 1's rule): walking and Use show on the prompt; Pack, Jobs and Build have no place to be
   // found else.
   // They are buttons, the word then its key like the Menu chip beside the money: a chip that names an action does it
@@ -91,6 +94,7 @@ export function drawHud() {
   ui.querySelector("[data-daily]")?.addEventListener("click", () => openDailyChallenges());
   ui.querySelector("[data-accessories]")?.addEventListener("click", () => openAccessoryRewards());
   ui.querySelector("[data-loadouts]")?.addEventListener("click", () => openLoadouts());
+  ui.querySelector("[data-wishlist]")?.addEventListener("click", () => openWishlist());
   ui.querySelector("[data-training]")?.addEventListener("click", () => {
     showPanel(trainingRangeHtml(), "training-range");
     if (room.panel) mountTrainingRange(room.panel);
@@ -133,6 +137,28 @@ export function drawHud() {
     });
   });
   updateSurvivalHud(ui.querySelector(".survival-hud"), G.save.survival, prefs.survivalNumbers !== false);
+}
+function openWishlist(message = "") {
+  showPanel(wishlistHtml(G.save), "achievements");
+  const status = room.panel?.querySelector("[data-wish-status]");
+  if (status) status.textContent = message;
+  const persist = (wishlist: NonNullable<typeof G.save.wishlist>) => {
+    try { G.save = commitSave({ ...G.save, wishlist }); openWishlist("Wishlist saved."); }
+    catch { if (status) status.textContent = "Could not save the wishlist."; }
+  };
+  room.panel?.querySelector("[data-wish-add]")?.addEventListener("click", () => {
+    const item = room.panel?.querySelector<HTMLSelectElement>("[data-wish-item]")?.value;
+    const target = Number(room.panel?.querySelector<HTMLInputElement>("[data-wish-target]")?.value);
+    if (!item || !Number.isSafeInteger(target) || target < 1 || target > 999) {
+      if (status) status.textContent = "Choose an item and a quantity from 1 to 999."; return;
+    }
+    const entries = sanitizeWishlist(G.save.wishlist).filter((e) => e.item !== item);
+    if (entries.length >= 12) { if (status) status.textContent = "Remove a goal before adding another."; return; }
+    persist([...entries, { item, target }]);
+  });
+  room.panel?.querySelectorAll<HTMLButtonElement>("[data-wish-remove]").forEach((button) => {
+    button.onclick = () => persist(sanitizeWishlist(G.save.wishlist).filter((e) => e.item !== button.dataset.wishRemove));
+  });
 }
 function openLoadouts(message = "") {
   showPanel(loadoutsHtml(G.save), "achievements");

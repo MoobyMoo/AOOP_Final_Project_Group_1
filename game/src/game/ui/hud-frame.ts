@@ -2,6 +2,7 @@
 // the action ring, the toast, banner and prompt timers, enemy health bars and threat arrows, the clock, the waypoint
 // and the noise rings. Writes are skipped when nothing changed.
 import { updateSurvivalHud } from "./survival-hud";
+import { updateWishlistHud } from "./wishlist-hud";
 import * as THREE from "three";
 import { G, flat } from "../core/state";
 import { itemDef } from "../loot/items";
@@ -100,6 +101,7 @@ function exitBearing(fromX: number, fromZ: number, toX: number, toZ: number) {
   return (Math.atan2(right, up) * 180) / Math.PI;
 }
 export function hudUpdate(dt: number) {
+  updateWishlistHud();
   const you = localPlayer();
   if (!hs.E.cross) return;
   nextHudFrame();
