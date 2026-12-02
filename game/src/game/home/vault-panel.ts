@@ -45,6 +45,8 @@ import { loadoutsHtml } from "./loadouts";
 import { refreshEquipment } from "../loot/equipment-actions";
 import { wishlistHtml } from "./wishlist";
 import { sanitizeWishlist } from "../core/wishlist";
+import { petsHtml } from "./pets";
+import { adoptPet, feedPet, sanitizePets } from "../core/pets";
 
 export function drawHud() {
   const me = localPlayer();
@@ -70,7 +72,8 @@ export function drawHud() {
     `<button class="v6-btn" data-accessories>Extraction rewards</button>` +
     `<button class="v6-btn" data-loadouts>Loadout presets</button>` +
     `<button class="v6-btn" data-wishlist>Supply wishlist</button>` +
-    `<button class="v6-btn" data-training-course>Training course${G.save.trainingCourse ? " ✓" : ""}</button></div></div>`;
+    `<button class="v6-btn" data-training-course>Training course${G.save.trainingCourse ? " ✓" : ""}</button>` +
+    `<button class="v6-btn" data-pets>Companions</button></div></div>`;
   // no key list (phase 1's rule): walking and Use show on the prompt; Pack, Jobs and Build have no place to be
   // found else.
   // They are buttons, the word then its key like the Menu chip beside the money: a chip that names an action does it
@@ -96,6 +99,7 @@ export function drawHud() {
   ui.querySelector("[data-accessories]")?.addEventListener("click", () => openAccessoryRewards());
   ui.querySelector("[data-loadouts]")?.addEventListener("click", () => openLoadouts());
   ui.querySelector("[data-wishlist]")?.addEventListener("click", () => openWishlist());
+  ui.querySelector("[data-pets]")?.addEventListener("click", () => openPets());
   ui.querySelector("[data-training-course]")?.addEventListener("click", () => {
     showPanel(trainingRangeHtml(true), "training-range");
     if (room.panel) mountTrainingRange(room.panel, true, (trainingCourse) => {
@@ -144,6 +148,36 @@ export function drawHud() {
     });
   });
   updateSurvivalHud(ui.querySelector(".survival-hud"), G.save.survival, prefs.survivalNumbers !== false);
+}
+function openPets(message = "") {
+  showPanel(petsHtml(G.save), "achievements");
+  const status = room.panel?.querySelector("[data-pet-status]");
+  if (status) status.textContent = message;
+  const persist = (next: typeof G.save | null) => {
+    if (!next) { if (status) status.textContent = "Check your bananas, food and companion's hunger before trying again."; return; }
+    try { G.save = commitSave(next); money(); openPets("Companion saved."); }
+    catch { if (status) status.textContent = "Could not save the companion."; }
+  };
+  room.panel?.querySelectorAll<HTMLButtonElement>("[data-pet-adopt]").forEach((button) => {
+    button.onclick = () => persist(adoptPet(G.save, button.dataset.petAdopt!));
+  });
+  room.panel?.querySelectorAll<HTMLButtonElement>("[data-pet-feed]").forEach((button) => {
+    button.onclick = () => persist(feedPet(G.save, button.dataset.petFeed!, room.panel?.querySelector<HTMLSelectElement>(`[data-pet-food="${button.dataset.petFeed}"]`)?.value ?? ""));
+  });
+  room.panel?.querySelectorAll<HTMLButtonElement>("[data-pet-follow]").forEach((button) => {
+    button.onclick = () => {
+      const pets = sanitizePets(G.save.pets);
+      const species = pets.companions.find((p) => p.species === button.dataset.petFollow)?.species;
+      if (species) { pets.active = pets.active === species ? null : species; persist({ ...G.save, pets }); }
+    };
+  });
+  room.panel?.querySelectorAll<HTMLInputElement>("[data-pet-name]").forEach((input) => {
+    input.onchange = () => {
+      const pets = sanitizePets(G.save.pets);
+      const pet = pets.companions.find((p) => p.species === input.dataset.petName);
+      if (pet) { pet.name = input.value.trim().slice(0, 24) || pet.name; persist({ ...G.save, pets }); }
+    };
+  });
 }
 function openWishlist(message = "") {
   showPanel(wishlistHtml(G.save), "achievements");

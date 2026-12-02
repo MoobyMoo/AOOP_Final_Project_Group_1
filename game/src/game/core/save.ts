@@ -26,6 +26,7 @@ import { isDifficulty } from "./difficulty";
 import { sanitizeAccessoryClaims } from "./accessories";
 import { sanitizeLoadouts } from "./loadouts";
 import { sanitizeWishlist } from "./wishlist";
+import { sanitizePets } from "./pets";
 
 /** 3: the creator's cosmetic layer (actors/kit.ts: look.x.kit; v2's look.x.gear tints move onto it). 2: the
  *  per-participant settlement keys (core/participation.ts). 1 and older migrate on load */
@@ -268,6 +269,7 @@ export function migrate(value: unknown, profile: ProfileId = LOCAL_PROFILE): Sav
       ...(Array.isArray(raw.accessoryClaims) ? { accessoryClaims: sanitizeAccessoryClaims(raw.accessoryClaims) } : {}),
       ...(Array.isArray(raw.loadouts) ? { loadouts: sanitizeLoadouts(raw.loadouts) } : {}),
       ...(Array.isArray(raw.wishlist) ? { wishlist: sanitizeWishlist(raw.wishlist) } : {}),
+      ...(raw.pets ? { pets: sanitizePets(raw.pets) } : {}),
       ...(integer(object(raw.trainingCourse).seconds, -1) >= 0 && integer(object(raw.trainingCourse).accuracy, -1, 100) >= 0
         ? { trainingCourse: { seconds: object(raw.trainingCourse).seconds as number, accuracy: object(raw.trainingCourse).accuracy as number } }
         : {}),

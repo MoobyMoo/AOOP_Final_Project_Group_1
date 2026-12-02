@@ -134,6 +134,7 @@ export function sanitizeEcon(value: unknown, ctx: { money: number; items: (list:
     "achievement",
     "challenge",
     "accessory",
+    "pet",
     "factory",
     "refund",
     "fare",

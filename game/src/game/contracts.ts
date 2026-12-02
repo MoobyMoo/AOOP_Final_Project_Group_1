@@ -374,6 +374,7 @@ export type SaveV1 = {
   loadouts?: import("./core/loadouts").LoadoutPreset[];
   wishlist?: import("./core/wishlist").WishlistEntry[];
   trainingCourse?: { seconds: number; accuracy: number };
+  pets?: import("./core/pets").PetState;
   delivery?: string[];
   deployReceipt?: { id: string; paid: number };
   /** the briefcase, the melee you always have. An older save's `kingpin` here migrates to an ordinary owned Kingpin
