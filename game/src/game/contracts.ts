@@ -377,6 +377,8 @@ export type SaveV1 = {
   pets?: import("./core/pets").PetState;
   supplyPending?: import("./core/supplies").SupplyPending[];
   supplyReceipts?: string[];
+  /** World seconds across solo raids; daytime lasts 420 seconds, nighttime 180. */
+  worldTime?: number;
   delivery?: string[];
   deployReceipt?: { id: string; paid: number };
   /** the briefcase, the melee you always have. An older save's `kingpin` here migrates to an ordinary owned Kingpin

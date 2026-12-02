@@ -15,6 +15,7 @@ import { holdWorld } from "../core/session";
 import { raidDifficulty } from "../core/difficulty";
 import { noteIncomingDamage } from "../core/damage-log";
 import { petPower } from "../core/pets";
+import { nightDamageScale } from "../core/world-clock";
 
 /** spend stamina; recovery waits PLAYER.stamina.delay */
 export function useStamina(hero: Player, n: number) {
@@ -32,7 +33,7 @@ export function hurtPlayer(
 ): number {
   if (!hero.alive || hero.iframes > 0 || hero.rollT >= 0 || hero.zipping) return 0;
   const crit = simRandom() < ENEMY_CRIT.chance;
-  const raw = dmg * raidDifficulty.incoming * (1 - Math.min(.3, hero.local ? petPower(G.save, "turtle") * .08 : 0)) * (crit ? ENEMY_CRIT.damage : 1),
+  const raw = dmg * raidDifficulty.incoming * nightDamageScale() * (1 - Math.min(.3, hero.local ? petPower(G.save, "turtle") * .08 : 0)) * (crit ? ENEMY_CRIT.damage : 1),
     n = protectPlayerHit(hero, raw, crit, armorScale);
   hero.hp = Math.max(0, hero.hp - n);
   hero.iframes = PLAYER.iframesHurt;

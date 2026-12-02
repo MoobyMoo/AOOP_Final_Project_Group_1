@@ -273,6 +273,7 @@ export function migrate(value: unknown, profile: ProfileId = LOCAL_PROFILE): Sav
       ...(raw.pets ? { pets: sanitizePets(raw.pets) } : {}),
       ...(Array.isArray(raw.supplyPending) ? { supplyPending: sanitizeSupplyPending(raw.supplyPending) } : {}),
       ...(Array.isArray(raw.supplyReceipts) ? { supplyReceipts: strings(raw.supplyReceipts).slice(-1000) } : {}),
+      ...(typeof raw.worldTime === "number" && Number.isFinite(raw.worldTime) && raw.worldTime >= 0 ? { worldTime: Math.min(1e12, raw.worldTime) } : {}),
       ...(integer(object(raw.trainingCourse).seconds, -1) >= 0 && integer(object(raw.trainingCourse).accuracy, -1, 100) >= 0
         ? { trainingCourse: { seconds: object(raw.trainingCourse).seconds as number, accuracy: object(raw.trainingCourse).accuracy as number } }
         : {}),

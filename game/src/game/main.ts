@@ -6,6 +6,7 @@ import { raidDifficulty } from "./core/difficulty";
 import { completedRaidEvent } from "./world/random-event";
 import { renderPetCompanion } from "./render/pet-companion";
 import { initSocialPresence } from "./net/social-api";
+import { renderDayNight } from "./render/day-night";
 import { CLEARINGS } from "./world/layout";
 import { placeAt } from "./world/grid";
 import "./styles"; // first: it fixes the order of every stylesheet
@@ -382,6 +383,7 @@ function frame() {
   else if (G.scene === "creator") renderCreator(real);
   const p2 = performance.now();
   renderPetCompanion(real);
+  renderDayNight();
   G.stage.render(real, p2 - p0);
   const p3s = performance.now();
   musicTick(real);
