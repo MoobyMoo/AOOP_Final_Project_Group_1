@@ -1,4 +1,5 @@
 node_modules/
+.social/
 dist/
 playlogs/
 research/look/refs/raw/
