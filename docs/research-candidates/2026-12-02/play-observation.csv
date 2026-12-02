@@ -1,0 +1,7 @@
+scenario_id,prompt,status,evidence,notes
+F01,找到一個可開始操作的提示,not_run,,
+F02,說明角色目前所在位置,not_run,,
+F03,找到查看攜帶物品的方法,not_run,,
+F04,找到地圖相關的操作提示,not_run,,
+F05,找到暫停後返回的方法,not_run,,
+F06,說明自己打算如何結束本次探索,not_run,,
