@@ -32,6 +32,8 @@ import { currentSaveSlot, saveSlotName } from "../core/save-slots";
 import { saveSlotsHtml, mountSaveSlots } from "./save-slots";
 import { coop } from "../net/coop";
 import "./save-slots.css";
+import { saveBackupHtml, mountSaveBackup } from "./save-backup";
+import "./save-backup.css";
 
 export function drawHud() {
   const me = localPlayer();
@@ -49,7 +51,8 @@ export function drawHud() {
     `<button class="v6-btn" data-history>Raid history</button>` +
     `<button class="v6-btn" data-achievements>${achievementsLabel(G.save)}</button>` +
     `<button class="v6-btn" data-codex>Item codex</button>` +
-    `<button class="v6-btn" data-characters>Characters</button></div></div>`;
+    `<button class="v6-btn" data-characters>Characters</button>` +
+    `<button class="v6-btn" data-save-backup>Save backup</button></div></div>`;
   // no key list (phase 1's rule): walking and Use show on the prompt; Pack, Jobs and Build have no place to be
   // found else.
   // They are buttons, the word then its key like the Menu chip beside the money: a chip that names an action does it
@@ -83,6 +86,15 @@ export function drawHud() {
   });
   const charactersButton = ui.querySelector<HTMLElement>("[data-characters]");
   if (charactersButton) charactersButton.title = `Current character: ${saveSlotName(currentSaveSlot)}`;
+  ui.querySelector("[data-save-backup]")?.addEventListener("click", () => {
+    showPanel(saveBackupHtml(), "save-backup");
+    if (room.panel) mountSaveBackup(room.panel, {
+      saveCurrent: () => (G.save = commitSave(G.save)),
+      adopt: (save) => { G.save = save; },
+      canRestore: () => G.scene === "bunker" && !G.save.activeRaid &&
+        (coop.state === "idle" || coop.state === "error"),
+    });
+  });
   updateSurvivalHud(ui.querySelector(".survival-hud"), G.save.survival, prefs.survivalNumbers !== false);
 }
 function openAchievements(message = "") {
