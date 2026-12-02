@@ -20,6 +20,7 @@ import { LOCAL_PROFILE, type ProfileId } from "./state";
 import { migrateActiveRaid, migrateQuestLedgerKeys, migrateSettlements } from "./participation";
 import { sanitizeAchievementClaims } from "./achievements";
 import { rememberItemDiscoveries, sanitizeDiscoveries } from "./item-codex";
+import { currentSaveSlot, slotSaveKey } from "./save-slots";
 
 /** 3: the creator's cosmetic layer (actors/kit.ts: look.x.kit; v2's look.x.gear tints move onto it). 2: the
  *  per-participant settlement keys (core/participation.ts). 1 and older migrate on load */
@@ -30,10 +31,9 @@ export function retainKeys(save: SaveV1, kept: readonly string[]) {
     if (itemDef(id).kind === "key" && !save.keys.includes(itemType(id))) save.keys.push(itemType(id));
 }
 
-/** where a profile's save is kept (co-op prep: a save per profile). The browser's one profile, "local", keeps the key
- *  it always had, so existing saves load unchanged */
+/** Local characters have three slots. Slot 1 keeps the original key; other co-op profiles retain their own keys. */
 export const profileKey = (profile: ProfileId = LOCAL_PROFILE) =>
-  profile === LOCAL_PROFILE ? "bv_g1" : `bv_g1:${profile}`;
+  profile === LOCAL_PROFILE ? slotSaveKey(currentSaveSlot) : `bv_g1:${profile}`;
 type RecordValue = Record<string, unknown>;
 const object = (value: unknown): RecordValue =>
   value !== null && typeof value === "object" && !Array.isArray(value) ? (value as RecordValue) : {};
