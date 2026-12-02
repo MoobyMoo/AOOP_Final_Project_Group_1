@@ -2,10 +2,11 @@ import { socialIdentity, socialServer, setSocialServer, socialRequest, createSoc
 import { coop, hostCoop, leaveCoop } from "../net/coop";
 import { head } from "./plate";
 import "./social.css";
+import { clubsHtml } from "./clubs";
 const esc = (text: string) => text.replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 export function socialHtml() {
-  return `${head("Friends", "Social profiles are separate from character save slots")}` +
+  return `${head("Friends and clubs", "Social profiles are separate from character save slots")}` +
     `<p data-social-status role="status" aria-live="polite">Connecting…</p><div data-social-main></div>` +
     `<details><summary>Service connection</summary><div class="social-form"><label>Service address (blank uses this website)` +
     `<input type="url" data-social-server value="${esc(socialServer())}" placeholder="https://your-service.example"></label>` +
@@ -41,7 +42,7 @@ export function mountSocial(root: HTMLElement, join: (code: string) => void) {
         `<button class="v6-btn" data-friend-decline="${friend.id}">Decline</button></article>`).join("") +
       `<p>${profile.outgoing.length} outgoing requests pending.</p><h3>Co-op invitations</h3>` +
       (profile.invites.map((invite) => `<article class="social-card"><span>${esc(invite.from.name)} · Room ${invite.code}</span>` +
-        `<button class="v6-btn" data-social-join="${invite.code}">Join room</button></article>`).join("") || `<p>No active invitations.</p>`);
+        `<button class="v6-btn" data-social-join="${invite.code}">Join room</button></article>`).join("") || `<p>No active invitations.</p>`) + clubsHtml(profile);
   }
   async function refresh() {
     if (!root.isConnected || busy) return;
@@ -66,8 +67,8 @@ export function mountSocial(root: HTMLElement, join: (code: string) => void) {
       if (coop.role) { status.textContent = "Leave your current co-op room first."; return; }
       join(button.dataset.socialJoin); return;
     }
-    if (button.dataset.friendRemove && button.dataset.confirm !== "yes") {
-      button.dataset.confirm = "yes"; button.textContent = "Confirm remove"; return;
+    if ((button.dataset.friendRemove || button.dataset.clubKick || button.dataset.clubPromote || button.hasAttribute("data-club-leave")) && button.dataset.confirm !== "yes") {
+      button.dataset.confirm = "yes"; button.textContent = "Confirm"; return;
     }
     busy = true; button.disabled = true;
     try {
@@ -82,6 +83,14 @@ export function mountSocial(root: HTMLElement, join: (code: string) => void) {
       else if (button.dataset.friendAccept || button.dataset.friendDecline) profile = await socialRequest("/friends/respond", { id: button.dataset.friendAccept || button.dataset.friendDecline, accept: !!button.dataset.friendAccept });
       else if (button.dataset.friendRemove) profile = await socialRequest("/friends/remove", { id: button.dataset.friendRemove });
       else if (button.dataset.friendInvite) profile = await socialRequest("/party/invite", { id: button.dataset.friendInvite, code: coop.code });
+      else if (button.hasAttribute("data-club-create")) profile = await socialRequest("/guild/create", { name: main.querySelector<HTMLInputElement>("[data-club-name]")!.value, description: main.querySelector<HTMLInputElement>("[data-club-description]")!.value });
+      else if (button.hasAttribute("data-club-join")) profile = await socialRequest("/guild/join", { code: main.querySelector<HTMLInputElement>("[data-club-code]")!.value.trim().toUpperCase() });
+      else if (button.hasAttribute("data-club-cancel")) profile = await socialRequest("/guild/cancel", {});
+      else if (button.dataset.clubAccept || button.dataset.clubDecline) profile = await socialRequest("/guild/respond", { id: button.dataset.clubAccept || button.dataset.clubDecline, accept: !!button.dataset.clubAccept });
+      else if (button.dataset.clubKick) profile = await socialRequest("/guild/kick", { id: button.dataset.clubKick });
+      else if (button.dataset.clubPromote) profile = await socialRequest("/guild/leader", { id: button.dataset.clubPromote });
+      else if (button.hasAttribute("data-club-leave")) profile = await socialRequest("/guild/leave", {});
+      else if (button.hasAttribute("data-club-post")) profile = await socialRequest("/guild/message", { text: main.querySelector<HTMLTextAreaElement>("[data-club-message]")!.value });
       if (profile && root.isConnected) { render(profile); status.textContent = "Saved."; }
     } catch (error) { message(error); }
     finally { busy = false; button.disabled = false; }

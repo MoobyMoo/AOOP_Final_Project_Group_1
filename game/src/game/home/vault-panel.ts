@@ -77,7 +77,7 @@ export function drawHud() {
     `<button class="v6-btn" data-wishlist>Supply wishlist</button>` +
     `<button class="v6-btn" data-training-course>Training course${G.save.trainingCourse ? " ✓" : ""}</button>` +
     `<button class="v6-btn" data-pets>Pet shop</button>` +
-    `<button class="v6-btn" data-social>Friends</button></div></div>`;
+    `<button class="v6-btn" data-social>Friends & clubs</button></div></div>`;
   // no key list (phase 1's rule): walking and Use show on the prompt; Pack, Jobs and Build have no place to be
   // found else.
   // They are buttons, the word then its key like the Menu chip beside the money: a chip that names an action does it
