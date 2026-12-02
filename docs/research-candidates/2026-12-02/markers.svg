@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="64" viewBox="0 0 256 64" role="img" aria-labelledby="title description">
+  <title id="title">Geometric marker candidates</title>
+  <desc id="description">Four static draft shapes: ring, diamond, exit arrow and attention star. These are not game assets.</desc>
+  <g fill="#E7DCC7" stroke="#302C2A" stroke-width="3" stroke-linejoin="round">
+    <circle cx="32" cy="32" r="17"/>
+    <circle cx="32" cy="32" r="6" fill="#302C2A"/>
+    <path d="M96 12 L116 32 L96 52 L76 32 Z"/>
+    <path d="M144 24 H162 V15 L181 32 L162 49 V40 H144 Z"/>
+    <path d="M224 10 L230 24 L245 25 L234 35 L237 51 L224 43 L211 51 L214 35 L203 25 L218 24 Z"/>
+  </g>
+</svg>
