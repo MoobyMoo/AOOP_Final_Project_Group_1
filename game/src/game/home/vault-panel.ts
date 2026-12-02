@@ -48,6 +48,8 @@ import { sanitizeWishlist } from "../core/wishlist";
 import { petsHtml } from "./pets";
 import { buyPetEgg, hatchPetEgg, feedPet, sanitizePets, activePet, rewardPetTrial } from "../core/pets";
 import { challengeDay } from "../core/daily-challenges";
+import { socialHtml, mountSocial } from "./social";
+import { joinCoop } from "../net/coop";
 
 export function drawHud() {
   const me = localPlayer();
@@ -74,7 +76,8 @@ export function drawHud() {
     `<button class="v6-btn" data-loadouts>Loadout presets</button>` +
     `<button class="v6-btn" data-wishlist>Supply wishlist</button>` +
     `<button class="v6-btn" data-training-course>Training course${G.save.trainingCourse ? " ✓" : ""}</button>` +
-    `<button class="v6-btn" data-pets>Pet shop</button></div></div>`;
+    `<button class="v6-btn" data-pets>Pet shop</button>` +
+    `<button class="v6-btn" data-social>Friends</button></div></div>`;
   // no key list (phase 1's rule): walking and Use show on the prompt; Pack, Jobs and Build have no place to be
   // found else.
   // They are buttons, the word then its key like the Menu chip beside the money: a chip that names an action does it
@@ -101,6 +104,10 @@ export function drawHud() {
   ui.querySelector("[data-loadouts]")?.addEventListener("click", () => openLoadouts());
   ui.querySelector("[data-wishlist]")?.addEventListener("click", () => openWishlist());
   ui.querySelector("[data-pets]")?.addEventListener("click", () => openPets());
+  ui.querySelector("[data-social]")?.addEventListener("click", () => {
+    showPanel(socialHtml(), "social-panel");
+    if (room.panel) mountSocial(room.panel, (code) => { closePanel(); void joinCoop(code); });
+  });
   ui.querySelector("[data-training-course]")?.addEventListener("click", () => {
     showPanel(trainingRangeHtml(true), "training-range");
     if (room.panel) mountTrainingRange(room.panel, true, (trainingCourse) => {

@@ -1,0 +1,8 @@
+.social-panel .st6 { width: min(1100px, 94%); }
+.social-form { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 70px; margin: 20px 0; }
+.social-form label { display: grid; gap: 8px; }
+.social-form input, .social-form textarea { min-width: 240px; max-width: 100%; padding: 10px; background: #172c3b; color: #fff; border: 1px solid #65717d; border-radius: 6px; font: inherit; }
+.social-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 70px; padding: 16px 70px 16px 12px; margin: 12px 0; border: 1px solid #65717d; border-radius: 8px; }
+.social-card small { display: block; margin-top: 5px; }
+.social-code { font-family: monospace; letter-spacing: .14em; user-select: all; }
+.social-panel button:disabled { opacity: .5; }

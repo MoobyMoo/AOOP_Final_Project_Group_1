@@ -4,10 +4,11 @@
 // After that the mailbox is idle: the game talks peer to peer (transport.ts).
 import { WebRtcTransport, type Transport } from "./transport";
 import { ConditionedTransport, parseNetsim } from "./conditioner";
+import { socialServer } from "./social-api";
 
 const QS = new URLSearchParams(location.search);
 /** the mailbox: ?signal=<origin> (tools/net/signal-server.mjs), else this page's own server (vite.config.ts) */
-const SIGNAL = `${(QS.get("signal") ?? location.origin).replace(/\/$/, "")}/signal`;
+const signalAddress = () => `${(QS.get("signal") ?? (socialServer() || location.origin)).replace(/\/$/, "")}/signal`;
 const POLL_MS = 250;
 const CONNECT_MS = 30000;
 /** a public STUN server finds the address a home router shows the internet (free, no account). Not on a local or
@@ -25,7 +26,7 @@ function trace(step: string) {
 type Signal = { t: "hello" } | { t: "sdp"; sdp: RTCSessionDescriptionInit } | { t: "ice"; c: RTCIceCandidateInit };
 
 async function call(path: string, init?: RequestInit) {
-  const res = await fetch(SIGNAL + path, init);
+  const res = await fetch(signalAddress() + path, init);
   if (!res.ok) throw new Error(res.status === 404 ? "No game with that code" : `signalling ${res.status}`);
   return res.json();
 }

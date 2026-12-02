@@ -5,6 +5,7 @@ import { prepackForRaid } from "./home/prepack";
 import { raidDifficulty } from "./core/difficulty";
 import { completedRaidEvent } from "./world/random-event";
 import { renderPetCompanion } from "./render/pet-companion";
+import { initSocialPresence } from "./net/social-api";
 import { CLEARINGS } from "./world/layout";
 import { placeAt } from "./world/grid";
 import "./styles"; // first: it fixes the order of every stylesheet
@@ -428,6 +429,7 @@ function neutral() {
   i.fire = i.firePressed = i.melee = i.roll = i.interact = i.reload = i.heal = false;
 }
 installGameHandle();
+initSocialPresence();
 
 /** the arrival plays once per save: after the creator on a new save (story/intro.ts); ?intro replays it for captures */
 /** a new player: the arrival, then Uncle Barney's tutorial starts in the vault (story/tutorial.ts). ?notutorial skips
