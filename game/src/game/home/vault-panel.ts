@@ -46,7 +46,8 @@ import { refreshEquipment } from "../loot/equipment-actions";
 import { wishlistHtml } from "./wishlist";
 import { sanitizeWishlist } from "../core/wishlist";
 import { petsHtml } from "./pets";
-import { adoptPet, feedPet, sanitizePets } from "../core/pets";
+import { adoptPet, feedPet, sanitizePets, activePet, rewardPetTrial } from "../core/pets";
+import { challengeDay } from "../core/daily-challenges";
 
 export function drawHud() {
   const me = localPlayer();
@@ -153,6 +154,19 @@ function openPets(message = "") {
   showPanel(petsHtml(G.save), "achievements");
   const status = room.panel?.querySelector("[data-pet-status]");
   if (status) status.textContent = message;
+  room.panel?.querySelector("[data-pet-trial]")?.addEventListener("click", () => {
+    const pet = activePet(G.save);
+    if (!pet || pet.hunger < 20 || G.save.pets?.trialDay === challengeDay()) {
+      if (status) status.textContent = "Select a companion with at least 20 hunger. The trial reward is available once per day.";
+      return;
+    }
+    showPanel(trainingRangeHtml(false, true), "training-range");
+    if (room.panel) mountTrainingRange(room.panel, false, () => {
+      const next = rewardPetTrial(G.save);
+      if (!next) throw new Error("Reward unavailable");
+      G.save = commitSave(next);
+    }, true);
+  });
   const persist = (next: typeof G.save | null) => {
     if (!next) { if (status) status.textContent = "Check your bananas, food and companion's hunger before trying again."; return; }
     try { G.save = commitSave(next); money(); openPets("Companion saved."); }

@@ -3,7 +3,9 @@ import { cap } from "../ui/glyphs";
 import { head } from "./plate";
 import "./training-range.css";
 
-export const trainingRangeHtml = (course = false) => `${head(course ? "Training course" : "Practice range", "No items or ammunition are spent")}` +
+export const trainingRangeHtml = (course = false, trial = false) => `${head(trial ? "Companion trial" : course ? "Training course" : "Practice range", "No items or ammunition are spent")}` +
+  (trial ? `<p>Within 75 seconds: hit 10 targets, move 250 steps, and reload once. Success grants your active companion 120 XP and costs 20 hunger. Reward available once per save each day.</p>` : "") +
+  (course ? `<p>${cap("use")} interacts with supplies and extraction. ${cap("pack")} opens the practice pack.</p>` : "") +
   `<p>Move with your movement keys, aim with the pointer, and use ${cap("fire")} to shoot. ${cap("reload")} reloads. Targets reset after a hit.</p>` +
   `<canvas data-training width="800" height="380" tabindex="0" aria-label="Practice range with moving targets"></canvas>` +
   `<p data-training-guide role="status"></p>` +
@@ -11,7 +13,7 @@ export const trainingRangeHtml = (course = false) => `${head(course ? "Training 
   `<p data-training-status></p><div class="training-buttons"><button class="v6-btn" data-training-reset>Reset session</button>` +
   `<button class="v6-btn" data-close>Close</button></div>`;
 
-export function mountTrainingRange(root: HTMLElement, course = false, onComplete?: (result: { seconds: number; accuracy: number }) => void) {
+export function mountTrainingRange(root: HTMLElement, course = false, onComplete?: (result: { seconds: number; accuracy: number }) => void, trial = false) {
   const canvas = root.querySelector<HTMLCanvasElement>("[data-training]")!;
   const context = canvas.getContext("2d")!;
   const status = root.querySelector<HTMLElement>("[data-training-status]")!;
@@ -22,6 +24,8 @@ export function mountTrainingRange(root: HTMLElement, course = false, onComplete
     "5 / 6 · Open your practice pack, then equip the vest.", "6 / 6 · Move to the blue extraction zone and hold Interact for two seconds.",
     "Course complete! You are ready to prepare a real raid. Close this panel to return to the vault."];
   let step = 0, distanceWalked = 0, reloads = 0, collected = false, equipped = false, extractTime = 0, packOpen = false;
+  let trialFinished = false;
+  let trialResult = "";
   const controller = new AbortController();
   const keys = new Set<string>();
   const blocks = [{ x: 280, y: 35, w: 45, h: 105 }, { x: 280, y: 240, w: 45, h: 105 }];
@@ -34,6 +38,7 @@ export function mountTrainingRange(root: HTMLElement, course = false, onComplete
     bullets.length = 0;
     for (const target of targets) target.hit = 0;
     step = 0; distanceWalked = reloads = extractTime = 0; collected = equipped = packOpen = false; pack.hidden = true;
+    trialFinished = false; trialResult = "";
   }
   const reloading = () => { if (!reload && rounds < 8) { reload = 1.1; reloads++; } };
   const listen = { signal: controller.signal };
@@ -81,6 +86,17 @@ export function mountTrainingRange(root: HTMLElement, course = false, onComplete
     if (!blocked(x + mx, y)) x = Math.max(15, Math.min(785, x + mx));
     if (!blocked(x, y + my)) y = Math.max(15, Math.min(365, y + my));
     distanceWalked += Math.hypot(x - beforeX, y - beforeY);
+    if (trial && !trialFinished) {
+      if (elapsed > 75) { trialFinished = true; trialResult = "Time is up. Reset the session to try again."; }
+      else if (hits >= 10 && distanceWalked >= 250 && reloads > 0) {
+        trialFinished = true;
+        try {
+          onComplete?.({ seconds: Math.floor(elapsed), accuracy: shots ? Math.round(hits / shots * 100) : 0 });
+          trialResult = "Trial complete! Your companion gained 120 XP. Feed it at home to restore hunger.";
+        } catch { trialResult = "Trial complete. Reward unavailable: already claimed today, insufficient hunger, or save failure."; }
+      }
+      guide.textContent = trialFinished ? trialResult : `Time ${Math.max(0, 75 - Math.floor(elapsed))}s · Hits ${Math.min(10, hits)}/10 · Movement ${Math.min(250, Math.floor(distanceWalked))}/250 · Reload ${Math.min(1, reloads)}/1`;
+    }
     if ((held || keys.has("fire")) && !cooldown && !reload && rounds > 0) {
       const distance = Math.hypot(aimX - x, aimY - y) || 1;
       bullets.push({ x, y, dx: (aimX - x) / distance * 650, dy: (aimY - y) / distance * 650, t: 1.5 });

@@ -8,6 +8,8 @@ export function petsHtml(save: SaveV1) {
   const state = sanitizePets(save.pets);
   return `${head("Companions", `${state.companions.length} / 3 adopted`)}` +
     `<p>Your first companion is free; additional species cost 150 bananas. Feeding uses one item from your pack, stash or delivery. Companions rest when hungry and never die.</p>` +
+    `<p>Complete a Companion trial to earn 120 XP once per day. Your active companion needs at least 20 hunger.</p>` +
+    `<button class="v6-btn" data-pet-trial ${state.active ? "" : "disabled"}>Start companion trial</button>` +
     `<p data-pet-status role="status"></p>` + Object.entries(PET_SPECIES).map(([species, info]) => {
       const pet = state.companions.find((p) => p.species === species);
       if (!pet) return `<article class="achievement-card"><div><h3>${info.name}</h3><p>${info.ability}</p></div><button class="v6-btn" data-pet-adopt="${species}">Adopt · ${state.companions.length ? "150 bananas" : "Free"}</button></article>`;

@@ -1,6 +1,7 @@
 import type { SaveV1 } from "../contracts";
 import { countItems, takeUnits } from "../loot/stacks";
 import { debit, note } from "./wallet";
+import { challengeDay } from "./daily-challenges";
 export const PET_SPECIES = {
   fox: { name: "Trail Fox", ability: "Restores a little stamina while following you.", color: "#dc9257" },
   owl: { name: "Scout Owl", ability: "Reveals nearby moving enemies through enhanced hearing.", color: "#a899cd" },
@@ -45,6 +46,17 @@ export function stepPetNeeds(save: SaveV1, dt: number, kills: number) {
 export function rewardPetRaid(save: SaveV1, successful: boolean) {
   const pet = activePet(save);
   if (pet && pet.hunger > 0) pet.xp = Math.min(100000, pet.xp + (successful ? 30 : 5));
+}
+export function rewardPetTrial(save: SaveV1) {
+  if (save.activeRaid || save.pets?.trialDay === challengeDay()) return null;
+  const next = structuredClone(save);
+  next.pets = sanitizePets(next.pets);
+  const pet = activePet(next);
+  if (!pet || pet.hunger < 20) return null;
+  pet.xp = Math.min(100000, pet.xp + 120);
+  pet.hunger -= 20;
+  next.pets.trialDay = challengeDay();
+  return next;
 }
 export function adoptPet(save: SaveV1, species: string) {
   if (!Object.hasOwn(PET_SPECIES, species) || save.activeRaid) return null;
