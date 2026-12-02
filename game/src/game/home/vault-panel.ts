@@ -37,6 +37,7 @@ import "./save-backup.css";
 import { dailyChallengesHtml } from "./daily-challenges";
 import { claimDailyChallenge } from "../core/daily-challenges";
 import { DIFFICULTIES, isDifficulty } from "../core/difficulty";
+import { trainingRangeHtml, mountTrainingRange } from "./training-range";
 
 export function drawHud() {
   const me = localPlayer();
@@ -57,7 +58,8 @@ export function drawHud() {
     `<button class="v6-btn" data-characters>Characters</button>` +
     `<button class="v6-btn" data-save-backup>Save backup</button>` +
     `<button class="v6-btn" data-daily>Daily challenges</button>` +
-    `<button class="v6-btn" data-difficulty>Difficulty: ${DIFFICULTIES[G.save.difficulty ?? "normal"].name}</button></div></div>`;
+    `<button class="v6-btn" data-difficulty>Difficulty: ${DIFFICULTIES[G.save.difficulty ?? "normal"].name}</button>` +
+    `<button class="v6-btn" data-training>Practice range</button></div></div>`;
   // no key list (phase 1's rule): walking and Use show on the prompt; Pack, Jobs and Build have no place to be
   // found else.
   // They are buttons, the word then its key like the Menu chip beside the money: a chip that names an action does it
@@ -80,6 +82,10 @@ export function drawHud() {
   ui.querySelector("[data-history]")?.addEventListener("click", () => openRaidHistory());
   ui.querySelector("[data-achievements]")?.addEventListener("click", () => openAchievements());
   ui.querySelector("[data-daily]")?.addEventListener("click", () => openDailyChallenges());
+  ui.querySelector("[data-training]")?.addEventListener("click", () => {
+    showPanel(trainingRangeHtml(), "training-range");
+    if (room.panel) mountTrainingRange(room.panel);
+  });
   ui.querySelector("[data-difficulty]")?.addEventListener("click", () => {
     showPanel(`<header><h2>Solo difficulty</h2></header><p>Applies to your next solo raid. Co-op uses Normal.</p>` +
       Object.values(DIFFICULTIES).map((d) => `<article class="achievement-card"><div><h3>${d.name}</h3><p>${d.text}</p></div>` +
