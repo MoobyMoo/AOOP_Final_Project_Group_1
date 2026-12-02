@@ -15,7 +15,7 @@ import { tutorialAct } from "../story/tutorial";
 import { panelReady, playPanel } from "../story/plants";
 import { Station, room, camShot } from "./bunker-state";
 import { sync } from "./vault-room";
-import { closePanel, drawHud, money, openBuildMode, openStash, showPanel } from "./vault-panel";
+import { closePanel, drawHud, money, openBuildMode, openStash, showPanel, openPets } from "./vault-panel";
 import { foodAction, shopAct } from "./station-shop";
 import { benchAct, benchHtml } from "./station-bench";
 import { fenceAct, sellHtml } from "./station-fence";
@@ -81,6 +81,7 @@ export function open(s: Station) {
 }
 /** a panel button's action (data-a): each station's handler takes its own; the rest are jobs and dialogue */
 export function act(a: string) {
+  if (a === "petshop") return openPets();
   if (a.startsWith("food:")) return foodAction(a);
   if (launchAct(a)) return;
   if (a === "look") {

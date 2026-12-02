@@ -4,7 +4,7 @@ import { head } from "./plate";
 import "./training-range.css";
 
 export const trainingRangeHtml = (course = false, trial = false) => `${head(trial ? "Companion trial" : course ? "Training course" : "Practice range", "No items or ammunition are spent")}` +
-  (trial ? `<p>Within 75 seconds: hit 10 targets, move 250 steps, and reload once. Success grants your active companion 120 XP and costs 20 hunger. Reward available once per save each day.</p>` : "") +
+  (trial ? `<p>Within 75 seconds: hit 10 targets, move 250 steps, and reload once. Success grants 120 XP to incubating eggs and fed active companions. Companion rewards cost 20 hunger. Reward available once per save each day.</p>` : "") +
   (course ? `<p>${cap("use")} interacts with supplies and extraction. ${cap("pack")} opens the practice pack.</p>` : "") +
   `<p>Move with your movement keys, aim with the pointer, and use ${cap("fire")} to shoot. ${cap("reload")} reloads. Targets reset after a hit.</p>` +
   `<canvas data-training width="800" height="380" tabindex="0" aria-label="Practice range with moving targets"></canvas>` +
@@ -92,7 +92,7 @@ export function mountTrainingRange(root: HTMLElement, course = false, onComplete
         trialFinished = true;
         try {
           onComplete?.({ seconds: Math.floor(elapsed), accuracy: shots ? Math.round(hits / shots * 100) : 0 });
-          trialResult = "Trial complete! Your companion gained 120 XP. Feed it at home to restore hunger.";
+          trialResult = "Trial complete! Incubation and eligible companion XP awarded. Visit the nursery to hatch ready eggs or feed your companion.";
         } catch { trialResult = "Trial complete. Reward unavailable: already claimed today, insufficient hunger, or save failure."; }
       }
       guide.textContent = trialFinished ? trialResult : `Time ${Math.max(0, 75 - Math.floor(elapsed))}s · Hits ${Math.min(10, hits)}/10 · Movement ${Math.min(250, Math.floor(distanceWalked))}/250 · Reload ${Math.min(1, reloads)}/1`;

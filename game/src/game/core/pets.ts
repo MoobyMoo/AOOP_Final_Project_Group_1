@@ -9,7 +9,9 @@ export const PET_SPECIES = {
 } as const;
 export type PetSpecies = keyof typeof PET_SPECIES;
 export type Pet = { species: PetSpecies; name: string; xp: number; hunger: number };
-export type PetState = { companions: Pet[]; active: PetSpecies | null; trialDay?: string };
+export type PetEgg = { species: PetSpecies; xp: number };
+export type PetState = { companions: Pet[]; eggs: PetEgg[]; active: PetSpecies | null; trialDay?: string };
+export const PET_EGGS = { fox: { price: 80, xp: 100 }, owl: { price: 120, xp: 150 }, turtle: { price: 150, xp: 200 } };
 export const PET_FOOD = { banana: { hunger: 20, xp: 6 }, coconut: { hunger: 25, xp: 8 }, sunset_mango: { hunger: 35, xp: 12 }, smoothie: { hunger: 45, xp: 16 } };
 export const petLevel = (pet: Pet) => Math.min(10, 1 + Math.floor(Math.sqrt(pet.xp / 40)));
 export const petStage = (pet: Pet) => petLevel(pet) >= 6 ? "Adult" : petLevel(pet) >= 3 ? "Young" : "Baby";
@@ -23,7 +25,12 @@ export function sanitizePets(raw: unknown): PetState {
       xp: Number.isSafeInteger(pet.xp) && pet.xp >= 0 ? Math.min(100000, pet.xp) : 0,
       hunger: Number.isFinite(pet.hunger) ? Math.max(0, Math.min(100, pet.hunger)) : 100 }];
   });
-  return { companions, active: companions.some((p) => p.species === value.active) ? value.active! : null,
+  const eggs: PetEgg[] = (Array.isArray(value.eggs) ? value.eggs : []).slice(0, 3).flatMap((egg) => {
+    if (!egg || !Object.hasOwn(PET_SPECIES, egg.species) || seen.has(egg.species)) return [];
+    seen.add(egg.species);
+    return [{ species: egg.species, xp: Number.isFinite(egg.xp) ? Math.max(0, Math.min(PET_EGGS[egg.species].xp, Math.floor(egg.xp))) : 0 }];
+  });
+  return { companions, eggs, active: companions.some((p) => p.species === value.active) ? value.active! : null,
     ...(typeof value.trialDay === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.trialDay) ? { trialDay: value.trialDay } : {}) };
 }
 export const activePet = (save: SaveV1) => save.pets?.companions.find((pet) => pet.species === save.pets?.active) ?? null;
@@ -41,32 +48,45 @@ export function stepPetNeeds(save: SaveV1, dt: number, kills: number) {
     pet.hunger = Math.max(0, pet.hunger - dt * .08);
     if (pet.hunger > 0 && kills > previousKills) pet.xp = Math.min(100000, pet.xp + (kills - previousKills) * 5);
   }
+  if (kills > previousKills) for (const egg of save.pets?.eggs ?? []) egg.xp = Math.min(PET_EGGS[egg.species].xp, egg.xp + (kills - previousKills) * 5);
   previousKills = kills;
 }
 export function rewardPetRaid(save: SaveV1, successful: boolean) {
   const pet = activePet(save);
   if (pet && pet.hunger > 0) pet.xp = Math.min(100000, pet.xp + (successful ? 30 : 5));
+  for (const egg of save.pets?.eggs ?? []) egg.xp = Math.min(PET_EGGS[egg.species].xp, egg.xp + (successful ? 30 : 5));
 }
 export function rewardPetTrial(save: SaveV1) {
   if (save.activeRaid || save.pets?.trialDay === challengeDay()) return null;
   const next = structuredClone(save);
   next.pets = sanitizePets(next.pets);
   const pet = activePet(next);
-  if (!pet || pet.hunger < 20) return null;
-  pet.xp = Math.min(100000, pet.xp + 120);
-  pet.hunger -= 20;
+  if ((!pet || pet.hunger < 20) && !next.pets.eggs.length) return null;
+  if (pet && pet.hunger >= 20) { pet.xp = Math.min(100000, pet.xp + 120); pet.hunger -= 20; }
+  for (const egg of next.pets.eggs) egg.xp = Math.min(PET_EGGS[egg.species].xp, egg.xp + 120);
   next.pets.trialDay = challengeDay();
   return next;
 }
-export function adoptPet(save: SaveV1, species: string) {
+export function buyPetEgg(save: SaveV1, species: string) {
   if (!Object.hasOwn(PET_SPECIES, species) || save.activeRaid) return null;
   const pets = sanitizePets(save.pets);
-  if (pets.companions.some((p) => p.species === species)) return null;
+  if (pets.companions.some((p) => p.species === species) || pets.eggs.some((egg) => egg.species === species)) return null;
   const next = structuredClone(save);
-  if (pets.companions.length && !debit(next, "pet", 150, { note: `adopt:${species}` })) return null;
   const kind = species as PetSpecies;
-  pets.companions.push({ species: kind, name: PET_SPECIES[kind].name, xp: 0, hunger: 100 });
-  pets.active = kind; next.pets = pets;
+  if (!debit(next, "pet", PET_EGGS[kind].price, { note: `egg:${species}` })) return null;
+  pets.eggs.push({ species: kind, xp: 0 }); next.pets = pets;
+  return next;
+}
+export function hatchPetEgg(save: SaveV1, species: string) {
+  if (save.activeRaid) return null;
+  const pets = sanitizePets(save.pets);
+  const egg = pets.eggs.find((entry) => entry.species === species);
+  if (!egg || egg.xp < PET_EGGS[egg.species].xp) return null;
+  const next = structuredClone(save);
+  pets.eggs = pets.eggs.filter((entry) => entry !== egg);
+  pets.companions.push({ species: egg.species, name: PET_SPECIES[egg.species].name, hunger: 100, xp: 0 });
+  pets.active = egg.species; next.pets = pets;
+  note(next, "pet", { note: `hatch:${species}` });
   return next;
 }
 export function feedPet(save: SaveV1, species: string, food: string) {

@@ -1,18 +1,26 @@
 import type { SaveV1 } from "../contracts";
-import { PET_SPECIES, PET_FOOD, sanitizePets, petLevel, petStage } from "../core/pets";
+import { PET_SPECIES, PET_FOOD, PET_EGGS, sanitizePets, petLevel, petStage, type PetSpecies } from "../core/pets";
 import { itemDef } from "../loot/items";
 import { head } from "./plate";
 const esc = (text: string) => text.replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 export function petsHtml(save: SaveV1) {
   const state = sanitizePets(save.pets);
-  return `${head("Companions", `${state.companions.length} / 3 adopted`)}` +
-    `<p>Your first companion is free; additional species cost 150 bananas. Feeding uses one item from your pack, stash or delivery. Companions rest when hungry and never die.</p>` +
-    `<p>Complete a Companion trial to earn 120 XP once per day. Your active companion needs at least 20 hunger.</p>` +
-    `<button class="v6-btn" data-pet-trial ${state.active ? "" : "disabled"}>Start companion trial</button>` +
+  return `${head("Pet shop and nursery", `${state.companions.length} hatched · ${state.eggs.length} eggs`)}` +
+    `<p>Buy an egg, then earn incubation XP through raids, enemy bonks, extractions or companion trials. Hatching depends on accumulated XP, not a waiting timer.</p>` +
+    `<p>Feed hatched pets using food from your pack, stash or delivery. Hungry companions rest and never die.</p>` +
+    `<p>Companion trials grant 120 XP once per day to eggs and a fed active companion. Companion rewards cost 20 hunger; eggs do not need food.</p>` +
+    `<button class="v6-btn" data-pet-trial ${state.active || state.eggs.length ? "" : "disabled"}>Start companion trial</button>` +
     `<p data-pet-status role="status"></p>` + Object.entries(PET_SPECIES).map(([species, info]) => {
       const pet = state.companions.find((p) => p.species === species);
-      if (!pet) return `<article class="achievement-card"><div><h3>${info.name}</h3><p>${info.ability}</p></div><button class="v6-btn" data-pet-adopt="${species}">Adopt · ${state.companions.length ? "150 bananas" : "Free"}</button></article>`;
+      if (!pet) {
+        const egg = state.eggs.find((entry) => entry.species === species);
+        const requirement = PET_EGGS[species as PetSpecies];
+        if (egg) return `<article class="achievement-card"><div><h3>${info.name} egg</h3><p>Incubation XP: ${egg.xp} / ${requirement.xp}</p>` +
+          `<progress value="${egg.xp}" max="${requirement.xp}" aria-label="${info.name} incubation"></progress><p>${info.ability}</p></div>` +
+          `<button class="v6-btn" data-egg-hatch="${species}" ${egg.xp < requirement.xp ? "disabled" : ""}>${egg.xp >= requirement.xp ? "Hatch egg" : "Incubating"}</button></article>`;
+        return `<article class="achievement-card"><div><h3>${info.name} egg</h3><p>${info.ability}</p><p>Requires ${requirement.xp} incubation XP to hatch.</p></div><button class="v6-btn" data-egg-buy="${species}" ${save.money < requirement.price ? "disabled" : ""}>Buy egg · ${requirement.price} bananas</button></article>`;
+      }
       return `<article class="achievement-card"><div><label>Name<input maxlength="24" data-pet-name="${species}" value="${esc(pet.name)}"></label>` +
         `<h3>${info.name} · ${petStage(pet)} · Level ${petLevel(pet)}</h3><p>${info.ability}</p>` +
         `<p>Hunger ${Math.round(pet.hunger)}/100 · XP ${pet.xp} · ${state.active === species ? "Following you" : "Resting at home"}</p>` +
