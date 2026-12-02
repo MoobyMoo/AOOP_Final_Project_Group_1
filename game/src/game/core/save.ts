@@ -21,6 +21,7 @@ import { migrateActiveRaid, migrateQuestLedgerKeys, migrateSettlements } from ".
 import { sanitizeAchievementClaims } from "./achievements";
 import { rememberItemDiscoveries, sanitizeDiscoveries } from "./item-codex";
 import { currentSaveSlot, slotSaveKey } from "./save-slots";
+import { sanitizeDailyClaims } from "./daily-challenges";
 
 /** 3: the creator's cosmetic layer (actors/kit.ts: look.x.kit; v2's look.x.gear tints move onto it). 2: the
  *  per-participant settlement keys (core/participation.ts). 1 and older migrate on load */
@@ -258,6 +259,7 @@ export function migrate(value: unknown, profile: ProfileId = LOCAL_PROFILE): Sav
         ? { achievementClaims: sanitizeAchievementClaims(raw.achievementClaims) }
         : {}),
       ...(Array.isArray(raw.discoveredItems) ? { discoveredItems: sanitizeDiscoveries(raw.discoveredItems) } : {}),
+      ...(Array.isArray(raw.dailyClaims) ? { dailyClaims: sanitizeDailyClaims(raw.dailyClaims) } : {}),
       ...(Array.isArray(raw.delivery) ? { delivery: loot(raw.delivery) } : {}),
       ...(Array.isArray(raw.pack) ? { pack: loot(raw.pack) } : {}),
       ...(Array.isArray(raw.quick)

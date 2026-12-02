@@ -17,7 +17,7 @@ import { titleIndex } from "./networth";
 import type { EconEntry, EconKind, EconSave, GambleResult, LineState } from "./save-types";
 export type { EconEntry, GambleResult, LineState };
 
-const EARNS: ReadonlySet<EconKind> = new Set(["sale", "gearSale", "bonus", "quest", "achievement", "factory"]);
+const EARNS: ReadonlySet<EconKind> = new Set(["sale", "gearSale", "bonus", "quest", "achievement", "challenge", "factory"]);
 const BETS: ReadonlySet<EconKind> = new Set(["wagerStake", "wagerPay", "gambleStake", "gamblePay"]);
 const LEDGER_KEEP = 400;
 export const freshEcon = (): EconSave => ({
@@ -132,6 +132,7 @@ export function sanitizeEcon(value: unknown, ctx: { money: number; items: (list:
     "bonus",
     "quest",
     "achievement",
+    "challenge",
     "factory",
     "refund",
     "fare",

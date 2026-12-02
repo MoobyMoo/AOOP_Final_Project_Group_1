@@ -34,6 +34,8 @@ import { coop } from "../net/coop";
 import "./save-slots.css";
 import { saveBackupHtml, mountSaveBackup } from "./save-backup";
 import "./save-backup.css";
+import { dailyChallengesHtml } from "./daily-challenges";
+import { claimDailyChallenge } from "../core/daily-challenges";
 
 export function drawHud() {
   const me = localPlayer();
@@ -52,7 +54,8 @@ export function drawHud() {
     `<button class="v6-btn" data-achievements>${achievementsLabel(G.save)}</button>` +
     `<button class="v6-btn" data-codex>Item codex</button>` +
     `<button class="v6-btn" data-characters>Characters</button>` +
-    `<button class="v6-btn" data-save-backup>Save backup</button></div></div>`;
+    `<button class="v6-btn" data-save-backup>Save backup</button>` +
+    `<button class="v6-btn" data-daily>Daily challenges</button></div></div>`;
   // no key list (phase 1's rule): walking and Use show on the prompt; Pack, Jobs and Build have no place to be
   // found else.
   // They are buttons, the word then its key like the Menu chip beside the money: a chip that names an action does it
@@ -74,6 +77,7 @@ export function drawHud() {
   });
   ui.querySelector("[data-history]")?.addEventListener("click", () => openRaidHistory());
   ui.querySelector("[data-achievements]")?.addEventListener("click", () => openAchievements());
+  ui.querySelector("[data-daily]")?.addEventListener("click", () => openDailyChallenges());
   ui.querySelector("[data-codex]")?.addEventListener("click", () => {
     showPanel(itemCodexHtml(G.save), "item-codex");
     if (room.panel) mountItemCodex(room.panel, G.save);
@@ -96,6 +100,24 @@ export function drawHud() {
     });
   });
   updateSurvivalHud(ui.querySelector(".survival-hud"), G.save.survival, prefs.survivalNumbers !== false);
+}
+function openDailyChallenges() {
+  showPanel(dailyChallengesHtml(G.save), "achievements daily-challenges");
+  room.panel?.querySelectorAll<HTMLButtonElement>("[data-daily-claim]").forEach((button) => {
+    button.onclick = () => {
+      const next = claimDailyChallenge(G.save, button.dataset.dailyClaim!);
+      if (!next) return;
+      try { G.save = commitSave(next); }
+      catch {
+        const status = room.panel?.querySelector("[data-daily-status]");
+        if (status) status.textContent = "Could not save the reward. Please try again.";
+        return;
+      }
+      money();
+      openDailyChallenges();
+      sfx("ui");
+    };
+  });
 }
 function openAchievements(message = "") {
   showPanel(achievementsHtml(G.save), "achievements");

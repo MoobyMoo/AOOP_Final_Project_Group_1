@@ -367,6 +367,8 @@ export type SaveV1 = {
   achievementClaims?: string[];
   /** Item types this profile has owned; retained after selling, using or losing them. */
   discoveredItems?: string[];
+  /** Date and objective ids for daily challenge rewards already paid. */
+  dailyClaims?: string[];
   delivery?: string[];
   deployReceipt?: { id: string; paid: number };
   /** the briefcase, the melee you always have. An older save's `kingpin` here migrates to an ordinary owned Kingpin
