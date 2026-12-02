@@ -69,7 +69,8 @@ export function drawHud() {
     `<button class="v6-btn" data-training>Practice range</button>` +
     `<button class="v6-btn" data-accessories>Extraction rewards</button>` +
     `<button class="v6-btn" data-loadouts>Loadout presets</button>` +
-    `<button class="v6-btn" data-wishlist>Supply wishlist</button></div></div>`;
+    `<button class="v6-btn" data-wishlist>Supply wishlist</button>` +
+    `<button class="v6-btn" data-training-course>Training course${G.save.trainingCourse ? " ✓" : ""}</button></div></div>`;
   // no key list (phase 1's rule): walking and Use show on the prompt; Pack, Jobs and Build have no place to be
   // found else.
   // They are buttons, the word then its key like the Menu chip beside the money: a chip that names an action does it
@@ -95,6 +96,12 @@ export function drawHud() {
   ui.querySelector("[data-accessories]")?.addEventListener("click", () => openAccessoryRewards());
   ui.querySelector("[data-loadouts]")?.addEventListener("click", () => openLoadouts());
   ui.querySelector("[data-wishlist]")?.addEventListener("click", () => openWishlist());
+  ui.querySelector("[data-training-course]")?.addEventListener("click", () => {
+    showPanel(trainingRangeHtml(true), "training-range");
+    if (room.panel) mountTrainingRange(room.panel, true, (trainingCourse) => {
+      G.save = commitSave({ ...G.save, trainingCourse });
+    });
+  });
   ui.querySelector("[data-training]")?.addEventListener("click", () => {
     showPanel(trainingRangeHtml(), "training-range");
     if (room.panel) mountTrainingRange(room.panel);

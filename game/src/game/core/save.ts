@@ -268,6 +268,9 @@ export function migrate(value: unknown, profile: ProfileId = LOCAL_PROFILE): Sav
       ...(Array.isArray(raw.accessoryClaims) ? { accessoryClaims: sanitizeAccessoryClaims(raw.accessoryClaims) } : {}),
       ...(Array.isArray(raw.loadouts) ? { loadouts: sanitizeLoadouts(raw.loadouts) } : {}),
       ...(Array.isArray(raw.wishlist) ? { wishlist: sanitizeWishlist(raw.wishlist) } : {}),
+      ...(integer(object(raw.trainingCourse).seconds, -1) >= 0 && integer(object(raw.trainingCourse).accuracy, -1, 100) >= 0
+        ? { trainingCourse: { seconds: object(raw.trainingCourse).seconds as number, accuracy: object(raw.trainingCourse).accuracy as number } }
+        : {}),
       ...(Array.isArray(raw.delivery) ? { delivery: loot(raw.delivery) } : {}),
       ...(Array.isArray(raw.pack) ? { pack: loot(raw.pack) } : {}),
       ...(Array.isArray(raw.quick)
