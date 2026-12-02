@@ -365,6 +365,8 @@ export type SaveV1 = {
   settlements?: Settlement[];
   /** Achievement rewards already claimed by this profile; absent on older saves. */
   achievementClaims?: string[];
+  /** Item types this profile has owned; retained after selling, using or losing them. */
+  discoveredItems?: string[];
   delivery?: string[];
   deployReceipt?: { id: string; paid: number };
   /** the briefcase, the melee you always have. An older save's `kingpin` here migrates to an ordinary owned Kingpin

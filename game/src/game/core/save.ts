@@ -19,6 +19,7 @@ import { freshSurvival, sanitizeSurvival } from "./survival";
 import { LOCAL_PROFILE, type ProfileId } from "./state";
 import { migrateActiveRaid, migrateQuestLedgerKeys, migrateSettlements } from "./participation";
 import { sanitizeAchievementClaims } from "./achievements";
+import { rememberItemDiscoveries, sanitizeDiscoveries } from "./item-codex";
 
 /** 3: the creator's cosmetic layer (actors/kit.ts: look.x.kit; v2's look.x.gear tints move onto it). 2: the
  *  per-participant settlement keys (core/participation.ts). 1 and older migrate on load */
@@ -256,6 +257,7 @@ export function migrate(value: unknown, profile: ProfileId = LOCAL_PROFILE): Sav
       ...(Array.isArray(raw.achievementClaims)
         ? { achievementClaims: sanitizeAchievementClaims(raw.achievementClaims) }
         : {}),
+      ...(Array.isArray(raw.discoveredItems) ? { discoveredItems: sanitizeDiscoveries(raw.discoveredItems) } : {}),
       ...(Array.isArray(raw.delivery) ? { delivery: loot(raw.delivery) } : {}),
       ...(Array.isArray(raw.pack) ? { pack: loot(raw.pack) } : {}),
       ...(Array.isArray(raw.quick)
@@ -328,6 +330,7 @@ export function migrate(value: unknown, profile: ProfileId = LOCAL_PROFILE): Sav
         : {}),
     };
     if (out.quests) migrateQuestLedgerKeys(out.quests.ledger, profile);
+    rememberItemDiscoveries(out, true);
     vaultProgress(out, raw);
     refreshMarket(out);
     return out;
@@ -392,12 +395,14 @@ export function commitSave(value: SaveV1, profile: ProfileId = LOCAL_PROFILE): S
   stashRounds(next); // a loose count at home (a gun's rounds, the ammo machine) becomes stash stacks
   claimDelivery(next);
   validateOwnership(next);
+  rememberItemDiscoveries(next);
   globalThis.localStorage.setItem(profileKey(profile), JSON.stringify(next));
   return next;
 }
 
 /** Persist a SaveV1 already identified, delivery-claimed and ownership-validated by the raid checkpoint path. */
 export function writeCommittedSave(value: SaveV1, profile: ProfileId = LOCAL_PROFILE): SaveV1 {
+  rememberItemDiscoveries(value);
   globalThis.localStorage.setItem(profileKey(profile), JSON.stringify(value));
   return value;
 }

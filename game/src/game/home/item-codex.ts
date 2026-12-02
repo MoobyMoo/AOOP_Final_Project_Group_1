@@ -1,0 +1,78 @@
+import type { ItemDef, SaveV1 } from "../contracts";
+import { itemDiscoveries } from "../core/item-codex";
+import { ITEMS, itemDef } from "../loot/items";
+import { iconHtml } from "../ui/itemicon";
+import { head } from "./plate";
+
+const esc = (text: string) => text.replace(/[&<>"']/g, (c) =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+const categories: Record<ItemDef["kind"], string> = {
+  gun: "Weapons", wear: "Equipment", attachment: "Equipment", ammo: "Ammo", heal: "Supplies",
+  part: "Materials", sell: "Valuables", key: "Keys", note: "Notes", lockbox: "Lockboxes",
+};
+const uses: Record<ItemDef["kind"], string> = {
+  gun: "Equip in a weapon slot. Load the matching ammunition before firing.",
+  wear: "Wear in its matching equipment slot. Check condition before a raid.",
+  attachment: "Fit to a compatible weapon attachment slot.",
+  ammo: "Used to reload weapons of the matching caliber.",
+  heal: "Use from your pack or a quick slot to restore health or survival needs.",
+  part: "Keep for crafting, construction or jobs. Check the required materials before selling.",
+  sell: "Trade for bananas, or keep for jobs and recipes that request this item.",
+  key: "Opens its matching lock or route. Some exits consume their required key.",
+  note: "Read for story information and clues.",
+  lockbox: "Take to the Fence to inspect the opening requirements and possible contents.",
+};
+const PAGE_SIZE = 12;
+
+export function itemCodexHtml(save: SaveV1) {
+  const known = itemDiscoveries(save, true).length;
+  return `${head("Item codex", `${known} / ${Object.keys(ITEMS).length} discovered`)}` +
+    `<p class="dim">Items you have owned stay discovered after you sell, use or lose them.</p>` +
+    `<div class="codex-controls"><label>Search<input type="search" data-codex-search maxlength="80" placeholder="Search discovered items"></label>` +
+    `<label>Category<select data-codex-category><option value="">All categories</option>` +
+    [...new Set(Object.values(categories))].map((name) => `<option>${name}</option>`).join("") +
+    `</select></label><label>Show<select data-codex-show><option value="known">Discovered</option>` +
+    `<option value="unknown">Undiscovered</option></select></label></div>` +
+    `<div data-codex-results aria-live="polite"></div><button type="button" class="v6-btn" data-close>Close</button>`;
+}
+
+export function mountItemCodex(root: HTMLElement, save: SaveV1) {
+  const known = new Set(itemDiscoveries(save, true));
+  const search = root.querySelector<HTMLInputElement>("[data-codex-search]")!;
+  const category = root.querySelector<HTMLSelectElement>("[data-codex-category]")!;
+  const show = root.querySelector<HTMLSelectElement>("[data-codex-show]")!;
+  const results = root.querySelector<HTMLElement>("[data-codex-results]")!;
+  let page = 0;
+  function render() {
+    const query = search.value.trim().toLocaleLowerCase("en");
+    const unknown = show.value === "unknown";
+    const matches = Object.values(ITEMS).filter((item) =>
+      known.has(item.id) !== unknown && (!category.value || categories[item.kind] === category.value) &&
+      (!query || (!unknown && `${item.name} ${categories[item.kind]} ${uses[item.kind]}`.toLocaleLowerCase("en").includes(query))))
+      .sort((a, b) => a.name.localeCompare(b.name, "en"));
+    const pages = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
+    page = Math.min(page, pages - 1);
+    const rows = matches.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map((item) => {
+      if (unknown) return `<article class="codex-item unknown"><h3>Unknown item</h3><p>Find more supplies during raids to discover this entry.</p></article>`;
+      const unit = itemDef(item.kind === "ammo" ? `${item.id}~1` : item.id);
+      return `<article class="codex-item">${iconHtml(item.id, 44)}<h3>${esc(item.name)}</h3>` +
+        `<p class="dim">${categories[item.kind]} · ${esc(item.rarity)}</p><p>${uses[item.kind]}</p>` +
+        `<dl><dt>Base value</dt><dd>${unit.value} bananas</dd><dt>Weight</dt><dd>${unit.weight ?? 0} kg</dd>` +
+        `<dt>Stack limit</dt><dd>${item.maxStack}</dd></dl><small>Values shown per item or round, at full condition.</small></article>`;
+    }).join("");
+    results.innerHTML = `<p>${matches.length} matching entries</p><div class="codex-grid">` +
+      (rows || `<p class="dim">No items match. Try another search or category.</p>`) +
+      `</div><nav class="codex-pages" aria-label="Item codex pages">` +
+      `<button type="button" class="v6-btn" data-codex-page="-1" ${page === 0 ? "disabled" : ""}>Previous</button>` +
+      `<span>Page ${page + 1} of ${pages}</span>` +
+      `<button type="button" class="v6-btn" data-codex-page="1" ${page + 1 === pages ? "disabled" : ""}>Next</button></nav>`;
+  }
+  search.oninput = category.onchange = show.onchange = () => { page = 0; render(); };
+  results.onclick = (event) => {
+    const button = (event.target as Element).closest<HTMLButtonElement>("[data-codex-page]");
+    if (!button || button.disabled) return;
+    page = Math.max(0, page + Number(button.dataset.codexPage));
+    render();
+  };
+  render();
+}

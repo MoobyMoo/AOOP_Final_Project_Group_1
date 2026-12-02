@@ -26,6 +26,8 @@ import { achievementsHtml, achievementsLabel } from "./achievements";
 import { claimAchievement } from "../core/achievements";
 import { commitSave } from "../core/save";
 import "./achievements.css";
+import { itemCodexHtml, mountItemCodex } from "./item-codex";
+import "./item-codex.css";
 
 export function drawHud() {
   const me = localPlayer();
@@ -41,7 +43,8 @@ export function drawHud() {
     `<div class="home-right"><div class="home-supplies"><div class="survival-hud">${survivalHtml()}</div>` +
     `<button class="v6-btn" data-supplies>Prepare supplies</button>` +
     `<button class="v6-btn" data-history>Raid history</button>` +
-    `<button class="v6-btn" data-achievements>${achievementsLabel(G.save)}</button></div></div>`;
+    `<button class="v6-btn" data-achievements>${achievementsLabel(G.save)}</button>` +
+    `<button class="v6-btn" data-codex>Item codex</button></div></div>`;
   // no key list (phase 1's rule): walking and Use show on the prompt; Pack, Jobs and Build have no place to be
   // found else.
   // They are buttons, the word then its key like the Menu chip beside the money: a chip that names an action does it
@@ -63,6 +66,10 @@ export function drawHud() {
   });
   ui.querySelector("[data-history]")?.addEventListener("click", () => openRaidHistory());
   ui.querySelector("[data-achievements]")?.addEventListener("click", () => openAchievements());
+  ui.querySelector("[data-codex]")?.addEventListener("click", () => {
+    showPanel(itemCodexHtml(G.save), "item-codex");
+    if (room.panel) mountItemCodex(room.panel, G.save);
+  });
   updateSurvivalHud(ui.querySelector(".survival-hud"), G.save.survival, prefs.survivalNumbers !== false);
 }
 function openAchievements(message = "") {
