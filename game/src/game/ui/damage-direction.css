@@ -1,0 +1,2 @@
+.damage-bearing { position: absolute; left: 50%; top: 50%; font: 900 38px/1 sans-serif; color: #ff6758; text-shadow: 0 2px 6px #000; pointer-events: none; }
+.damage-recent { position: absolute; left: 16px; bottom: 225px; max-width: 300px; border-left: 3px solid #ff6758; border-radius: 6px; padding: 9px 12px; background: rgba(20,10,10,.8); color: #ffe3dc; font: 700 15px/1.5 var(--v6-font); white-space: pre-line; pointer-events: none; }

@@ -3,6 +3,7 @@
 // and the noise rings. Writes are skipped when nothing changed.
 import { updateSurvivalHud } from "./survival-hud";
 import { updateWishlistHud } from "./wishlist-hud";
+import { updateDamageDirection } from "./damage-direction";
 import * as THREE from "three";
 import { G, flat } from "../core/state";
 import { itemDef } from "../loot/items";
@@ -102,6 +103,7 @@ function exitBearing(fromX: number, fromZ: number, toX: number, toZ: number) {
 }
 export function hudUpdate(dt: number) {
   updateWishlistHud();
+  updateDamageDirection();
   const you = localPlayer();
   if (!hs.E.cross) return;
   nextHudFrame();

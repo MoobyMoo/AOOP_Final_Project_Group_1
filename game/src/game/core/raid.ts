@@ -70,6 +70,7 @@ import { resetRaidCamera } from "./raid-render";
 import { NAV_PROF, navProfReset, navProfStep } from "../world/nav-prof";
 import { raidHooks } from "./session";
 import { beginDifficulty, raidDifficulty } from "./difficulty";
+import { clearDamageLog } from "./damage-log";
 
 const QS = new URLSearchParams(location.search);
 /** ?seed= is the world seed: map scatter, crate sockets and patrol set all derive from it (the bot has ?botseed=) */
@@ -124,6 +125,7 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   G.scene = "raid";
   G.raidT = 0;
   beginDifficulty(G.save.difficulty, !raidHooks.net);
+  clearDamageLog();
   me.alive = true;
   resetSeeThrough();
   const net = raidHooks.net,
