@@ -4,6 +4,7 @@
 import { prepackForRaid } from "./home/prepack";
 import { raidDifficulty } from "./core/difficulty";
 import { completedRaidEvent } from "./world/random-event";
+import { renderPetCompanion } from "./render/pet-companion";
 import { CLEARINGS } from "./world/layout";
 import { placeAt } from "./world/grid";
 import "./styles"; // first: it fixes the order of every stylesheet
@@ -379,6 +380,7 @@ function frame() {
   else if (G.scene === "bunker") renderBunker(real);
   else if (G.scene === "creator") renderCreator(real);
   const p2 = performance.now();
+  renderPetCompanion(real);
   G.stage.render(real, p2 - p0);
   const p3s = performance.now();
   musicTick(real);

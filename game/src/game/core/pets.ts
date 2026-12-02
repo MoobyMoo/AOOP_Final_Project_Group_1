@@ -26,6 +26,26 @@ export function sanitizePets(raw: unknown): PetState {
     ...(typeof value.trialDay === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.trialDay) ? { trialDay: value.trialDay } : {}) };
 }
 export const activePet = (save: SaveV1) => save.pets?.companions.find((pet) => pet.species === save.pets?.active) ?? null;
+let soloAssists = true;
+let previousKills = 0;
+export function beginPetRaid(solo: boolean) { soloAssists = solo; previousKills = 0; }
+export function petPower(save: SaveV1, species: PetSpecies) {
+  const pet = activePet(save);
+  return soloAssists && pet?.species === species && pet.hunger > 0
+    ? (1 + (petLevel(pet) - 1) * .15) * Math.min(1, pet.hunger / 20) : 0;
+}
+export function stepPetNeeds(save: SaveV1, dt: number, kills: number) {
+  const pet = activePet(save);
+  if (pet) {
+    pet.hunger = Math.max(0, pet.hunger - dt * .08);
+    if (pet.hunger > 0 && kills > previousKills) pet.xp = Math.min(100000, pet.xp + (kills - previousKills) * 5);
+  }
+  previousKills = kills;
+}
+export function rewardPetRaid(save: SaveV1, successful: boolean) {
+  const pet = activePet(save);
+  if (pet && pet.hunger > 0) pet.xp = Math.min(100000, pet.xp + (successful ? 30 : 5));
+}
 export function adoptPet(save: SaveV1, species: string) {
   if (!Object.hasOwn(PET_SPECIES, species) || save.activeRaid) return null;
   const pets = sanitizePets(save.pets);

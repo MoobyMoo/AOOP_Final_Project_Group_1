@@ -1,0 +1,1 @@
+.pet-companion-hud { position: absolute; left: 16px; bottom: 380px; padding: 10px 14px; border-radius: 8px; background: rgba(15,35,29,.85); color: #dbf2c5; font: 700 15px/1.5 var(--v6-font); white-space: pre-line; pointer-events: none; }

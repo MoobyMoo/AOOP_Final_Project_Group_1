@@ -72,6 +72,7 @@ import { raidHooks } from "./session";
 import { beginDifficulty, raidDifficulty } from "./difficulty";
 import { clearDamageLog } from "./damage-log";
 import { startRandomEvent, stepRandomEvent } from "../world/random-event";
+import { beginPetRaid, stepPetNeeds, petPower, rewardPetRaid } from "./pets";
 
 const QS = new URLSearchParams(location.search);
 /** ?seed= is the world seed: map scatter, crate sockets and patrol set all derive from it (the bot has ?botseed=) */
@@ -126,6 +127,7 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   G.scene = "raid";
   G.raidT = 0;
   beginDifficulty(G.save.difficulty, !raidHooks.net);
+  beginPetRaid(!raidHooks.net);
   clearDamageLog();
   me.alive = true;
   resetSeeThrough();
@@ -332,6 +334,7 @@ function finishParticipant(
   // to sort itself on every pickup
   if (G.bot) sortPack(hero);
   const pouch = pouchFirst(hero);
+  rewardPetRaid(G.save, !["bonked", "quit", "reload"].includes(reason));
   hero.pack = pouch.pack;
   checkpointInventory(true);
   const next = settleRaid(G.save, reason, pouch.kept, bonus + raidDifficulty.bonus);
@@ -381,6 +384,8 @@ export function stepRaid(dt: number) {
   const me = localPlayer(); // this machine's player: its screen and its bonk-out
   const net = raidHooks.net; // a co-op raid (core/net); null solo
   G.raidT += dt;
+  stepPetNeeds(G.save, dt, Object.values(me.log.kills).reduce((total, n) => total + n, 0));
+  me.stamina = Math.min(PLAYER.stamina.max, me.stamina + petPower(G.save, "fox") * 2 * dt);
   stepRandomEvent();
   G.time += dt;
   if (!net?.guest) updateVisitors(dt);

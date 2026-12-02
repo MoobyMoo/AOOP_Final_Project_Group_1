@@ -1,4 +1,5 @@
 import type { Gear, WearSlot } from "../contracts";
+import { petPower } from "../core/pets";
 import {
   packCapacity,
   BOUND_KIT,
@@ -228,7 +229,7 @@ export function repairAll(hero: Player, factor = 1): number {
 const NO_HEARD: { id: number; x: number; z: number }[] = [];
 export function heardEnemies(hero: Player): { id: number; x: number; z: number }[] {
   if (G.scene !== "raid") return NO_HEARD;
-  const range = gearStats(hero.gear).hearing;
+  const range = gearStats(hero.gear).hearing + (hero.local ? petPower(G.save, "owl") * 6 : 0);
   if (range <= 0) return NO_HEARD;
   const out: { id: number; x: number; z: number }[] = [];
   for (const enemy of G.enemies)
