@@ -44,6 +44,7 @@ import { tutorialRaidStart, tutorialRaidStep, tutorialRaidEnd } from "./tutorial
 import { spawned, wanted } from "./raid-items";
 import { BOTTLE_NOTES, CACHE_LABEL, READS_AS } from "../loot/storyitems";
 import { extraMarks } from "../ui/mapdata";
+import { fieldShelters } from "../world/shelters";
 import { crate as crateKit } from "../world/kit_build";
 import { mergePieces } from "../world/kitutil";
 import { localPlayer } from "../core/players";
@@ -320,6 +321,10 @@ export function initStoryRaid() {
   // every accepted job's current area on the map and the minimap, the tracked one bright (story/job-marks.ts), and
   // the caches you know of
   extraMarks.push(() => (G.save && G.scene === "raid" ? jobMarks(G.save, raidCtx(), inDemo) : []));
+  extraMarks.push(() => G.scene !== "raid" ? [] : fieldShelters.map(shelter => ({
+    id: `shelter-${shelter.id}`, kind: "pin" as const, x: shelter.x, z: shelter.z, color: "#9bd5a0",
+    label: `${shelter.temporary ? "Temporary shelter" : "Built house"} · bed and cargo rest`, name: "Shelter",
+  })));
   // your lost gear from the last bonk-out, until you have taken it all (DESIGN "Getting bonked out"; Duckov's tomb)
   extraMarks.push(() =>
     G.crates

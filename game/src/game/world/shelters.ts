@@ -15,11 +15,13 @@ import { checkpointInventory } from "../core/raid-journal";
 import { cancelReload } from "../combat/reload";
 import { PLAYER } from "../combat/weapons";
 import { hud } from "../ui/hudport";
+import { isLargeCargo } from "../loot/large-cargo";
 
 export const SHELTER_COST = { plank: 6, vine_rope: 3, scrap_tin: 2 };
 type Shelter = ShelterRecord & { temporary: boolean; y: number; model: THREE.Group; blocks: Blocker[] };
 export const fieldShelters: Shelter[] = [];
 let gunWasVisible = true;
+let cargoRestAt = -Infinity;
 function clearShelters() {
   for (const shelter of fieldShelters) {
     shelter.model.removeFromParent();
@@ -78,6 +80,7 @@ function addShelter(record: ShelterRecord, temporary: boolean) {
   fieldShelters.push({ ...record, temporary, y, model, blocks });
 }
 export function startFieldShelters() {
+  cargoRestAt = -Infinity;
   clearShelters(); sleepState.active = false; worldClock.speed = 1;
   localPlayer().rig.root.rotation.x = localPlayer().rig.root.rotation.z = 0;
   if (!worldClock.enabled) return;
@@ -122,6 +125,17 @@ export function beginBedSleep() {
     morning: (Math.floor(worldClock.elapsed / CYCLE_SECONDS) + 1) * CYCLE_SECONDS });
   hero.moveYaw = hero.aimYaw = 0; gunWasVisible = hero.gun.root.visible; hero.gun.root.visible = false;
   worldClock.speed = 40; return "";
+}
+export function restWithCargo() {
+  if (!worldClock.enabled || G.scene !== "raid" || isSleeping()) return "Cargo rests are available at solo field shelters.";
+  const hero = localPlayer(), bed = nearestShelter();
+  if (!hero.alive || !hero.pack.some(isLargeCargo)) return "Carry a large engine assembly to use a cargo rest.";
+  if (!bed || Math.hypot(hero.pp.x - bed.x, hero.pp.z - (bed.z - .45)) > 2) return "Stand beside a shelter bed to rest with the engine.";
+  if (G.enemies.some(enemy => !enemy.down && Math.hypot(enemy.p.x - hero.pp.x, enemy.p.z - hero.pp.z) < 14)) return "Clear nearby threats before resting.";
+  if (G.time - cargoRestAt < 45) return "You can take another cargo rest after 45 seconds.";
+  if (hero.stamina >= PLAYER.stamina.max) return "Your stamina is already full.";
+  hero.stamina = PLAYER.stamina.max; cargoRestAt = G.time;
+  return "Caught your breath. Stamina restored; the engine remains in your pack. No cargo was stored or consumed.";
 }
 export function wakeFromBed(morning = false) {
   if (!isSleeping()) return;

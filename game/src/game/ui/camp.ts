@@ -2,7 +2,8 @@ import { G } from "../core/state";
 import { localPlayer } from "../core/players";
 import { worldClock, isWorldNight, worldClockLabel } from "../core/world-clock";
 import { isSleeping, sleepState } from "../core/shelter-state";
-import { nearestShelter, buildFieldShelter, beginBedSleep, wakeFromBed, SHELTER_COST } from "../world/shelters";
+import { nearestShelter, buildFieldShelter, beginBedSleep, wakeFromBed, restWithCargo, SHELTER_COST } from "../world/shelters";
+import { isLargeCargo } from "../loot/large-cargo";
 import { countItems } from "../loot/stacks";
 import { itemDef } from "../loot/items";
 import { bindsTo } from "../core/bindings";
@@ -29,15 +30,18 @@ function openCamp(message = "") {
     `<p>${worldClockLabel()}</p><p>Night enemies deal 25% more combat damage. Enter a shelter through its south doorway and approach the bed to sleep safely.</p>` +
     `<p>${shelter ? `Nearest ${shelter.temporary ? "temporary shelter" : "built house"}: ${distance} m ${direction}.` : "No nearby shelter has been found."}</p>` +
     `<p>Build a house with a bed using materials carried in your pack. Houses are saved per region, up to three per region. Solo raids only.</p>` +
+    `<p>Shelters are marked on your map. When hauling an engine, rest beside a bed to recover stamina during the day or night. Clear nearby threats first.</p>` +
     `<ul>${Object.entries(SHELTER_COST).map(([item, n]) => `<li>${itemDef(item).name}: ${countItems(hero.pack, item)} / ${n}</li>`).join("")}</ul>` +
     `<p data-camp-status role="status"></p><div class="camp-actions"><button class="v6-btn" data-camp-build ${worldClock.enabled ? "" : "disabled"}>Build house and bed</button>` +
     `<button class="v6-btn" data-camp-sleep ${worldClock.enabled && isWorldNight() && nearBed ? "" : "disabled"}>Lie on bed and sleep until morning</button>` +
+    `<button class="v6-btn" data-camp-cargo-rest ${worldClock.enabled && nearBed && hero.pack.some(isLargeCargo) ? "" : "disabled"}>Rest with engine cargo</button>` +
     `<button class="v6-btn" data-camp-close>Close</button></div>` +
     `<p class="dim">${!worldClock.enabled ? "Day/night camps are available in solo raids after the introductory raid." : !isWorldNight() ? "Sleep becomes available at night." : !nearBed ? "Stand beside a shelter bed to sleep." : "Sleep fast-forwards the night at 40× speed. You cannot be hurt while asleep; Esc wakes you early."}</p></section></div>`;
   document.getElementById("ui")!.appendChild(panel);
   panel.style.pointerEvents = "auto";
   panel.querySelector("[data-camp-status]")!.textContent = message;
   panel.querySelector("[data-camp-build]")?.addEventListener("click", () => openCamp(buildFieldShelter()));
+  panel.querySelector("[data-camp-cargo-rest]")?.addEventListener("click", () => openCamp(restWithCargo()));
   panel.querySelector("[data-camp-sleep]")?.addEventListener("click", () => {
     const reason = beginBedSleep();
     if (reason) openCamp(reason); else closeCamp();
