@@ -76,6 +76,8 @@ import { beginPetRaid, stepPetNeeds, petPower, rewardPetRaid } from "./pets";
 import { beginWorldClock, stepWorldClock } from "./world-clock";
 import { startFieldShelters, stepBedSleep } from "../world/shelters";
 import { isSleeping } from "./shelter-state";
+import { startFinalMission, stepFinalMission } from "../world/final-evacuation";
+import { storyRun } from "../story/raid-state";
 
 const QS = new URLSearchParams(location.search);
 /** ?seed= is the world seed: map scatter, crate sockets and patrol set all derive from it (the bot has ?botseed=) */
@@ -280,6 +282,7 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   startVisitors();
   beginWorldClock(G.save.worldTime, !raidHooks.net && !G.tutorialRaid && !G.bot);
   startFieldShelters();
+  startFinalMission(storyRun.dest);
   startRandomEvent();
   (me.fx as KingpinFx).groundY = groundHeight; // casings land on the terrain
   // warm-up: every shader compiled and linked now, behind the curtain (render/stage.ts warm), with the see-through
@@ -415,6 +418,8 @@ export function stepRaid(dt: number) {
   for (const hero of G.players) if (hero.local) updateLoot(hero, dt);
   for (const hero of G.players) if (hero.local) updateInteractions(hero, dt);
   storyStep(dt);
+  stepFinalMission(dt, () => finish("evacuation", 0));
+  if (G.scene !== "raid") return;
   recordTrail();
   checkpointInventory();
   if (NAV_PROF) navProfStep(G.raidT);

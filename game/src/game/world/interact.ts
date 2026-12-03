@@ -27,6 +27,7 @@ export let onExtract: (kind: ExitKind, bonus: number) => void = () => {};
 const HATCH_SHUT = "Hatch shut this raid · M shows the open exits";
 /** what the countdown says while you stand in each kind of exit */
 const EXIT_LABELS: Record<ExitKind, string> = {
+  evacuation: "Launch evacuation",
   hatch: "🏠 Hatch home",
   tube: "🟢 Express tube home",
   raft: "🛶 Raft home, +30% bonus",

@@ -1,0 +1,18 @@
+import { advanceFinalMission, FINAL_SITES, FINAL_DEFEND_SECONDS, type FinalRun } from "./final-evacuation";
+let checks = 0;
+function assert(value: unknown, text: string): asserts value { checks++; if (!value) throw new Error(text); }
+const run = (): FinalRun => ({ raid: "final-test", phase: "activate", elapsed: 0, defended: 0 });
+{
+  const mission = run();
+  const act = (site: { x: number; z: number }, dt = .1, threats = 0) => advanceFinalMission(mission, dt, { ...site, alive: true, interact: true, threats });
+  act({ x: 0, z: 0 }); assert(mission.phase === "activate", "remote interaction cannot activate launch");
+  act(FINAL_SITES.activate); assert(String(mission.phase) === "pickup", "activation enables supply pickup");
+  act(FINAL_SITES.dock); assert(String(mission.phase) === "pickup", "supplies must be picked up before loading");
+  act(FINAL_SITES.pickup); assert(String(mission.phase) === "deliver", "pickup starts transport");
+  act(FINAL_SITES.dock); assert(String(mission.phase) === "defend", "loading starts dock protection");
+  act(FINAL_SITES.dock, 5, 1); assert(mission.defended === 0, "nearby enemies contest protection");
+  act(FINAL_SITES.dock, FINAL_DEFEND_SECONDS); assert(String(mission.phase) === "board", "protecting the dock opens boarding");
+  act(FINAL_SITES.dock, .1, 1); assert(String(mission.phase) === "board", "contested boarding is refused");
+  act(FINAL_SITES.dock); assert(String(mission.phase) === "complete", "boarding completes the operation");
+}
+console.log(`Final evacuation: ${checks} checks passed`);

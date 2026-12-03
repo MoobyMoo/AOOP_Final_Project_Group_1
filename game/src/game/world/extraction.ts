@@ -5,7 +5,7 @@ import { itemType } from "../loot/instances";
 const DWELL_SECONDS = 5;
 /** the kinds of way out; EXIT_DEFS below has the rules of each. A placed exit (world/props-live.ts Exit) has its own
  *  site id as well: the return tubes share one kind (world/map/exit-sites.ts) */
-export type ExitKind = "hatch" | "raft" | "tunnel" | "boat" | "tube";
+export type ExitKind = "hatch" | "raft" | "tunnel" | "boat" | "tube" | "evacuation";
 type ExitRequirement =
   | { kind: "item"; item: string; consume: boolean }
   | { kind: "boss"; flag: string }
@@ -17,6 +17,7 @@ export type ExitDef = {
   interruptOnDamage: boolean;
 };
 export const EXIT_DEFS: Record<ExitKind, ExitDef> = {
+  evacuation: { id: "evacuation", dwellSeconds: 0, requirements: [], interruptOnDamage: false },
   hatch: { id: "hatch", dwellSeconds: DWELL_SECONDS, requirements: [], interruptOnDamage: false },
   boat: {
     id: "boat",

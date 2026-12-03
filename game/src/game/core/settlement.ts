@@ -207,6 +207,9 @@ export function settleRaid(save: SaveV1, reason: string, pouchSlots: number, bon
   const next = structuredClone(save),
     bonked = ["bonked", "quit", "reload"].includes(reason);
   const definition = EXIT_DEFS[reason as ExitKind];
+  if (reason === "evacuation" && (!save.quests?.done.includes("escape_ready") ||
+    !["final:deployment", "final:activated", "final:picked-up", "final:loaded", "final:defended", "final:completed"].every(feat => active.feats?.includes(feat)) || active.feats?.includes("final:failed")))
+    throw new Error("Final evacuation objectives are incomplete");
   if (!bonked && (!definition || !exitCondition(definition, active.pack, active.elapsed, save.fixtures).open))
     throw new Error("Extraction conditions are not met");
   const costs = bonked ? [] : exitCosts(definition, active.pack);
