@@ -1,0 +1,7 @@
+criterion_id,criterion,score_a,score_b,status,evidence,notes
+A01,起音是否清楚而不突兀,,,not_run,,
+A02,結尾是否自然,,,not_run,,
+A03,重複播放是否容易分辨每一下,,,not_run,,
+A04,兩份候選的主觀音量差異,,,not_run,,
+A05,是否符合預定材質與情緒,,,not_run,,
+A06,與其他提示聲是否容易混淆,,,not_run,,
