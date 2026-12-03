@@ -32,4 +32,15 @@ function partsSave() {
   assert(payQuest(installed.save, "escape_fuel") === null, "installed fuel cannot be handed in again");
   validateOwnership(installed.save);
 }
+{
+  const save = partsSave();
+  save.reserved.push(own("launch_engine"), own("launch_navigation"));
+  assert(payQuest(save, "escape_engine") === null, "engine ownership does not bypass the boss challenge");
+  questEvent(save, { t: "ko", kind: "bandit", boss: false });
+  assert(payQuest(save, "escape_navigation") === null, "ordinary bandits are not Hired Guns");
+  questEvent(save, { t: "ko", kind: "brute", boss: true });
+  assert(payQuest(save, "escape_engine"), "defeating the foreman permits engine installation");
+  for (let i = 0; i < 2; i++) questEvent(save, { t: "ko", kind: "bandit", boss: false, faction: "hired" });
+  assert(payQuest(save, "escape_navigation"), "two hired guards permit navigation installation");
+}
 console.log(`Escape craft: ${checks} checks passed`);

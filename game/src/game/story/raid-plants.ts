@@ -51,6 +51,14 @@ function slip(c: Crate, item: string) {
 export function stepPlants() {
   const s = qs(G.save);
   for (const e of G.enemies) {
+    if (isBoss(e) && e.down && s.active.includes("escape_engine") && !storyRun.plantSeen.has("launch-engine") && !has("launch_engine")) {
+      const body = G.crates.find(crate => crate.kind === "body" && crate.enemy === e);
+      if (body) {
+        slip(body, "launch_engine");
+        storyRun.plantSeen.add("launch-engine");
+        hud.toast("Dial: The foreman had the launch engine. Search his body and bring it home.", "radio");
+      }
+    }
     // the receipt: with the payroll, the first time Knucklebark goes down (until you've read it)
     if (isBoss(e) && e.down && !storyRun.plantSeen.has("receipt") && !readOrHeld("note_sal_receipt")) {
       const body = G.crates.find((c) => c.kind === "body" && c.enemy === e);

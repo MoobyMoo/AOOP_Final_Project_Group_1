@@ -172,7 +172,6 @@ export const STORY_SOCKETS = {
     { id: "gang", x: -50.5, z: 33.5, yaw: 1.2 },
   ],
   items: [
-    { item: "launch_engine", container: "barn-parts" },
     { item: "launch_fuel", container: "ferry-engine" },
     { item: "launch_navigation", container: "tower-sack" },
     { item: "comms_antenna", container: "tower-sack" },

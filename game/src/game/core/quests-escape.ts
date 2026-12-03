@@ -11,10 +11,13 @@ export const ESCAPE_QUESTS: QuestDef[] = [{
   rewards: [{ t: "unlock", key: "story:escape-hull", text: "Escape launch repair plan" }],
 }, {
   id: "escape_engine", giver: "radio", main: true, turnIn: "home", requires: ["escape_survey"],
-  title: "Recover the Marine Engine", brief: "Search the plantation barn's parts bins for a marine engine. Extract and bring it to Dial.",
+  title: "Recover the Marine Engine", brief: "Defeat Foreman Knucklebark, recover the engine from his body, then extract and deliver it to Dial.",
   offer: ["The foreman collected engines. We only need one."], progress: "Find the marine engine and get it home.",
   done: ["Engine installed. That part stays fixed, even if the next trip goes badly."], deliver: "the marine engine",
-  tasks: [{ t: "fetch", item: "launch_engine", n: 1, text: "Recover the Marine Engine", noun: "the marine engine", where: "the plantation barn's parts bins", at: "barn-parts" }],
+  tasks: [
+    { t: "ko", kind: "boss", n: 1, text: "Defeat Foreman Knucklebark", where: "the loading yard", at: "ring:plantation-boss" },
+    { t: "fetch", item: "launch_engine", n: 1, text: "Recover the Marine Engine", noun: "the marine engine", where: "the defeated foreman's body", at: "ring:plantation-boss" },
+  ],
   rewards: [{ t: "unlock", key: "story:launch-engine", text: "Marine engine installed" }],
 }, {
   id: "escape_fuel", giver: "radio", main: true, turnIn: "home", requires: ["escape_survey"],
@@ -25,9 +28,12 @@ export const ESCAPE_QUESTS: QuestDef[] = [{
   rewards: [{ t: "unlock", key: "story:launch-fuel", text: "Sealed fuel tank installed" }],
 }, {
   id: "escape_navigation", giver: "radio", main: true, turnIn: "home", requires: ["escape_survey"],
-  title: "Recover the Navigation Unit", brief: "Search the watchtower sack for a navigation unit. Extract and deliver it to Dial.",
+  title: "Recover the Navigation Unit", brief: "Defeat two Hired Guns and recover the watchtower navigation unit. Extract and deliver it to Dial.",
   offer: ["The sea has no signposts. Bring me something that knows north."], progress: "The watchtower guards kept a navigation unit in their sack.",
   done: ["Navigation installed. We can finally leave in a direction that means something."], deliver: "the navigation unit",
-  tasks: [{ t: "fetch", item: "launch_navigation", n: 1, text: "Recover the Navigation Unit", noun: "the navigation unit", where: "the watchtower sack", at: "tower-sack" }],
+  tasks: [
+    { t: "ko", kind: "hired", n: 2, text: "Defeat two Hired Guns", where: "the plantation guard posts", at: "ring:plantation" },
+    { t: "fetch", item: "launch_navigation", n: 1, text: "Recover the Navigation Unit", noun: "the navigation unit", where: "the watchtower sack", at: "tower-sack" },
+  ],
   rewards: [{ t: "unlock", key: "story:launch-navigation", text: "Navigation unit installed" }],
 }];
