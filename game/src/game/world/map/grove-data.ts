@@ -172,6 +172,9 @@ export const STORY_SOCKETS = {
     { id: "gang", x: -50.5, z: 33.5, yaw: 1.2 },
   ],
   items: [
+    { item: "comms_antenna", container: "tower-sack" },
+    { item: "comms_regulator", container: "barn-parts" },
+    { item: "comms_receiver", container: "ferry-locker" },
     { item: "road_map", container: "hut-jacket" },
     { item: "note_guard_log", container: "bunk-lunch" },
     { item: "note_foreman_ledger", container: "office-safe" },

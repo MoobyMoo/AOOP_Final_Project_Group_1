@@ -227,6 +227,9 @@ export const STORY_ITEMS: Record<string, ItemDef> = {
   // quest items: kind "key" keeps them safe from the Fence and in the cheek pouch. Tiers (loot/tiers.ts, Duckov
   // quality): notes are paper worth a banana, Petty (q1); the two quest items Premium (q3: blue, a 1 s reveal, never
   // slowed down); the carving is a trophy, Boardroom (q5)
+  comms_antenna: { id: "comms_antenna", name: "Antenna Coil", icon: "📡", rarity: "rare", value: 0, maxStack: 1, kind: "key", weight: 0.8 },
+  comms_regulator: { id: "comms_regulator", name: "Power Regulator", icon: "🔋", rarity: "rare", value: 0, maxStack: 1, kind: "key", weight: 1.2 },
+  comms_receiver: { id: "comms_receiver", name: "Marine Receiver", icon: "📻", rarity: "rare", value: 0, maxStack: 1, kind: "key", weight: 1 },
   road_map: {
     id: "road_map",
     name: "Foreman's Road Map",
