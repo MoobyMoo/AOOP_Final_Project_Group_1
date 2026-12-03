@@ -14,8 +14,8 @@ export function mainStory(save: SaveV1) {
   const s = qs(save);
   const firstDelivery = s.done.includes("sal_roadmap");
   const chapter = firstDelivery ? 1 : 0;
-  const quest = s.tutorial === "on" ? tutorialStep(save)
-    : questOf(firstDelivery ? "sal_supplies" : "sal_roadmap") ?? null;
+  const next = firstDelivery ? ["sal_supplies", "radio_static", "comms_restore"].find(id => !s.done.includes(id)) : "sal_roadmap";
+  const quest = s.tutorial === "on" ? tutorialStep(save) : next ? questOf(next) ?? null : null;
   return { chapter, firstDelivery, quest, ...STORY_CHAPTERS[chapter] };
 }
 

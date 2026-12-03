@@ -3,6 +3,7 @@
 // (home/vault-port.ts).
 import { menuChipHtml } from "../ui/backout";
 import { mainStoryCardHtml } from "../story/main-story-ui";
+import { radioRepairHtml, mountRadioRepair } from "./radio-repair";
 import { suppliesHtml } from "./supplies";
 import { survivalHtml, updateSurvivalHud } from "../ui/survival-hud";
 import { prefs } from "../core/prefs";
@@ -67,6 +68,7 @@ export function drawHud() {
     `<div class="home-right"><section class="main-story-card" aria-label="Main story">${mainStoryCardHtml(G.save)}</section>` +
     `<div class="home-supplies"><div class="survival-hud">${survivalHtml()}</div>` +
     `<button class="v6-btn" data-supplies>Prepare supplies</button>` +
+    `<button class="v6-btn" data-radio-repair>Communications</button>` +
     `<button class="v6-btn" data-history>Raid history</button>` +
     `<button class="v6-btn" data-achievements>${achievementsLabel(G.save)}</button>` +
     `<button class="v6-btn" data-codex>Item codex</button>` +
@@ -102,6 +104,7 @@ export function drawHud() {
     showPanel(suppliesHtml(G.save, !!me.useItem), "supplies");
   });
   ui.querySelector("[data-history]")?.addEventListener("click", () => openRaidHistory());
+  ui.querySelector("[data-radio-repair]")?.addEventListener("click", () => openRadioRepair());
   ui.querySelector(".main-story-card")?.addEventListener("click", (event) => {
     if ((event.target as HTMLElement).closest("[data-story-jobs]")) vault.key("jobs");
   });
@@ -336,6 +339,14 @@ function openRaidHistory(filter: HistoryFilter = "all", page = 0) {
   });
   room.panel?.querySelectorAll<HTMLButtonElement>("[data-history-page]").forEach((button) => {
     button.onclick = () => openRaidHistory(filter, Number(button.dataset.historyPage));
+  });
+}
+export function openRadioRepair(message = "") {
+  showPanel(radioRepairHtml(G.save, message), "radio-repair");
+  if (room.panel) mountRadioRepair(room.panel, {
+    getSave: () => G.save,
+    persist: next => { G.save = commitSave(next); money(); sync(); },
+    refresh: openRadioRepair,
   });
 }
 export function money() {
