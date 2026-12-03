@@ -9,6 +9,7 @@ import { qs, questOf } from "../core/quests";
 import type { Mark } from "../ui/mapdata";
 import { guide, questGuide, type GuideCtx } from "./guidance";
 import { questArea } from "./quest-areas";
+import { communicationClues } from "./comms-clues";
 
 /** the "!" marks for a raid: the tracked one first (the HUD's waypoint reads the first), then the rest by job order.
  *  inside: whether a point is on the playable map (the demo slice) */
@@ -28,6 +29,9 @@ export function jobMarks(save: SaveV1, ctx: GuideCtx, inside: (x: number, z: num
     const a = questArea(j.area);
     if (!a || !inside(a.x, a.z)) continue;
     out.push({ ...a, id: `job-${id}`, kind: "job", label: `${q.title}: ${j.action}`, name: q.title, quiet: true });
+  }
+  for (const clue of communicationClues(save, ctx.pack)) {
+    if (inside(clue.x, clue.z) && !out.some(mark => mark.x === clue.x && mark.z === clue.z)) out.push(clue);
   }
   return out;
 }

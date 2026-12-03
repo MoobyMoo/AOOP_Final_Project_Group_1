@@ -5,6 +5,7 @@ import { tuneCommunications } from "./communications";
 import { syncMainStory } from "./main-story";
 import { own } from "../loot/instances";
 import { STORY_SOCKETS } from "../world/map/grove";
+import { communicationClues } from "../story/comms-clues";
 
 let checks = 0;
 function assert(value: unknown, text: string): asserts value {
@@ -50,5 +51,13 @@ function preparedSave() {
   const restored = tuneCommunications(installed, settings);
   assert(restored && qs(restored).done.includes("comms_restore"), "investigation and correct settings restore communications");
   assert(tuneCommunications(restored, settings) === null, "restoration is one-time");
+}
+{
+  const save = preparedSave();
+  assert(communicationClues(save).length === 3, "all missing components have simultaneous search regions");
+  const clues = communicationClues(save, [own("comms_antenna")]);
+  assert(clues.length === 2 && clues.every(clue => clue.r === 9), "carried component removes its hint and others retain search radius");
+  qs(save).active = [];
+  assert(communicationClues(save).length === 0, "unaccepted objectives do not reveal clues");
 }
 console.log(`Communications: ${checks} checks passed`);

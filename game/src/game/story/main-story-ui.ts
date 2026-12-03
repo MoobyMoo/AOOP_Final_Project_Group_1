@@ -5,6 +5,7 @@ import { homeItems, qs, questOf, questStatus, rewardText, taskProgress } from ".
 import { countItems } from "../loot/stacks";
 import { esc } from "./dialogue";
 import "./main-story.css";
+import { communicationClues } from "./comms-clues";
 
 export function mainStoryCardHtml(save: SaveV1) {
   const story = mainStory(save);
@@ -33,7 +34,9 @@ export function storyDepartureHtml(save: SaveV1, destination: string) {
     : questStatus(save, q.id) === "ready" ? "Your objective is ready. Deliver it at the vault."
     : relevant ? `${q.title}: ${q.brief} Extract with the supplies, then deliver at the vault.`
       : "Your current main story supplies are on Exile Beach and the Old Plantation routes.";
-  return `<p class="story-departure"><b>Main Story</b> · ${esc(text)}</p>`;
+  const clues = relevant ? communicationClues(save) : [];
+  return `<p class="story-departure"><b>Main Story</b> · ${esc(text)}</p>` +
+    (clues.length ? `<ul>${clues.map(clue => `<li>${esc(clue.label)}</li>`).join("")}</ul>` : "");
 }
 
 /** Settlement.kept is authoritative, including pouch recoveries after a failed raid. */
