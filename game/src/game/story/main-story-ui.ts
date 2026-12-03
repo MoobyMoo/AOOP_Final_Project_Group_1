@@ -12,7 +12,8 @@ export function mainStoryCardHtml(save: SaveV1) {
   const story = mainStory(save);
   const q = story.quest;
   const st = q ? questStatus(save, q.id) : "locked";
-  const action = qs(save).tutorial === "new" ? "Meet Uncle Barney and complete his survival lessons."
+  const action = story.storyComplete ? "Island escape completed. Your journey is recorded."
+    : qs(save).tutorial === "new" ? "Meet Uncle Barney and complete his survival lessons."
     : q && st !== "done" ? (st === "ready" ? "Speak to your quest giver to deliver." : q.brief)
     : story.launchRepaired ? "The launch is seaworthy. Review the final mission briefing at Escape launch."
     : "Communications restored. Survey Smuggler's Anchorage. An escape craft will need an engine, fuel and navigation.";
@@ -24,7 +25,7 @@ export function storyChaptersHtml(save: SaveV1) {
   const story = mainStory(save);
   return `<details class="story-chapters"><summary>Island escape · Chapter ${story.chapter + 1}/4</summary>` +
     STORY_CHAPTERS.map((chapter, i) => `<p><b>${i + 1}. ${esc(chapter.title)}</b> · ` +
-      `${i < story.chapter ? "Completed" : i === story.chapter ? "Current" : "Locked"}` +
+      `${story.storyComplete || i < story.chapter ? "Completed" : i === story.chapter ? "Current" : "Locked"}` +
       `<br>${esc(chapter.goal)}</p>`).join("") + `</details>`;
 }
 

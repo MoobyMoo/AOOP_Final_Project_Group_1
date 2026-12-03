@@ -1,0 +1,4 @@
+.island-ending { padding: 18px; border-radius: 12px; background: linear-gradient(#203e59, #356c79); text-align: center; color: #fff1cf; }
+.island-ending .ending-horizon { padding: 16px; border-bottom: 2px solid #b8dce0; font-size: 52px; }
+.island-ending h2 { margin: 12px 0; color: #ffe397; }
+.island-ending p { margin: 8px 0; }

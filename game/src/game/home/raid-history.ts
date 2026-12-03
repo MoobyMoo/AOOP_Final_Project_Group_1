@@ -9,6 +9,7 @@ const failed = (record: Settlement) => ["bonked", "quit", "reload"].includes(rec
 const esc = (text: string) => text.replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const endings: Record<string, string> = {
+  evacuation: "Island escape completed",
   bonked: "Bonked out", quit: "Left raid", reload: "Interrupted raid",
   raft: "Raft extraction", tunnel: "Tunnel extraction", boat: "Boat extraction",
   hatch: "Hatch extraction", tube: "Tube extraction",

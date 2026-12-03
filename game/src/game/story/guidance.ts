@@ -284,6 +284,11 @@ export function questGuide(save: SaveV1, q: QuestDef, ctx: GuideCtx): Guidance {
 }
 function questCue(save: SaveV1, q: QuestDef, ctx: GuideCtx): Cued {
   const home = ctx.scene === "home";
+  if (q.id === "final_escape") return {
+    purpose: "quest:final_escape", title: q.title,
+    action: home ? "Deploy to Final Evacuation" : "Follow the final evacuation objectives",
+    target: home ? "station:pod" : "self", dest: home ? "final-evacuation" : undefined,
+  };
   const items = q.turnIn === "raid" ? ctx.pack : homeItems(save);
   const st = questStatus(save, q.id, items);
   if (st === "ready") return readyGuide(q, ctx);

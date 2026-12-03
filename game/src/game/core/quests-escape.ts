@@ -48,4 +48,12 @@ export const ESCAPE_QUESTS: QuestDef[] = [{
     { t: "unlock", key: "story:launch-repaired", text: "Escape launch repaired" },
     { t: "unlock", key: "mission:final-evacuation", text: "Final evacuation mission unlocked" },
   ],
+}, {
+  id: "final_escape", giver: "radio", main: true, turnIn: "auto", requires: ["escape_ready"],
+  title: "Leave the Island", brief: "Complete the final evacuation at the anchorage and board the repaired launch.",
+  offer: ["One last run. Bring yourself home to somewhere that isn't this island."],
+  progress: "Activate the launch, load supplies, protect the dock and board before time runs out.",
+  done: ["The reef slips behind the stern. Dial's signal fades into open water.", "You left the island. This time, nobody is bringing you back."],
+  tasks: [{ t: "extract", dest: "final-evacuation", via: "evacuation", n: 1, text: "Leave aboard the repaired launch" }],
+  rewards: [{ t: "unlock", key: "story:escaped", text: "Island escape completed" }],
 }];

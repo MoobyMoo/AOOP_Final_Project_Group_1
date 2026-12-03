@@ -7,6 +7,7 @@ import { completedRaidEvent } from "./world/random-event";
 import { renderPetCompanion } from "./render/pet-companion";
 import { renderEscapeCargo } from "./render/escape-cargo";
 import { renderFinalMission } from "./ui/final-evacuation";
+import { finalEndingHtml } from "./ui/final-ending";
 import { initSocialPresence } from "./net/social-api";
 import { renderDayNight } from "./render/day-night";
 import { initCamp, campOpen, renderCampUi } from "./ui/camp";
@@ -281,7 +282,7 @@ function onRaidEnd(r: RaidResult) {
     value,
     bonus,
     delivery: countItems(sv.delivery ?? []),
-    extra: slipExtrasHtml(record.id),
+    extra: finalEndingHtml(G.save, record) + slipExtrasHtml(record.id),
     jobs: storySettlementHtml(G.save, kept) + jobLines + (record.finalMission && record.finalMission.outcome !== "escaped"
       ? `<p class="q3-sum">Final evacuation ${record.finalMission.outcome}. Launch repairs are retained.</p><button class="v6-btn" data-a="dest:final-evacuation">Retry final evacuation</button>` : ""),
     closing,

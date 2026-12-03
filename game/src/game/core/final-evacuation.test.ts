@@ -4,6 +4,8 @@ import { migrate } from "./save";
 import { beginRaid, identifySave, settleRaid } from "./settlement";
 import { qs } from "./quests";
 import { escapeCraft } from "./escape-craft";
+import { finalClearStats } from "./final-completion";
+import { mainStory } from "./main-story";
 let checks = 0;
 function assert(value: unknown, text: string): asserts value { checks++; if (!value) throw new Error(text); }
 const run = (): FinalRun => ({ raid: "final-test", phase: "activate", elapsed: 0, defended: 0 });
@@ -39,7 +41,8 @@ const run = (): FinalRun => ({ raid: "final-test", phase: "activate", elapsed: 0
   mission.phase = "failed"; assert(finalWaveTarget(mission) === 0, "failed runs cannot spawn more waves");
 }
 {
-  const save = identifySave(migrate(null)); qs(save).done.push("escape_ready");
+  const save = identifySave(migrate(null));
+  qs(save).done.push("escape_ready"); qs(save).unlocks.push("npc:radio");
   const raid = beginRaid(save, "final-attempt", [], save.gear);
   raid.activeRaid!.feats = ["final:deployment", "final:activated"];
   let refused = false;
@@ -53,6 +56,12 @@ const run = (): FinalRun => ({ raid: "final-test", phase: "activate", elapsed: 0
   raid.activeRaid!.feats = [...FINAL_PROOF];
   const success = settleRaid(raid, "evacuation", 2);
   assert(success.settlements!.at(-1)!.finalMission?.outcome === "escaped", "all mission stages permit final evacuation");
+  assert(mainStory(success).storyComplete && qs(success).unlocks.includes("story:escaped"), "successful settlement atomically records story completion");
+  assert(qs(success).ledger.filter(row => row.quest === "final_escape").length === 1, "ending reward has one quest payout record");
+  assert(finalClearStats(migrate(success)).count === 1, "completion records survive reload");
+  const repeat = beginRaid(success, "final-replay", [], success.gear); repeat.activeRaid!.feats = [...FINAL_PROOF];
+  const replayed = settleRaid(repeat, "evacuation", 2);
+  assert(finalClearStats(replayed).count === 2 && qs(replayed).ledger.filter(row => row.quest === "final_escape").length === 1, "replayed ending records a clear without paying story rewards again");
   const timeout = run(); advanceFinalMission(timeout, 300, { ...FINAL_SITES.activate, alive: true, interact: false, threats: 0 });
   assert(timeout.phase === "failed" && run().phase === "activate", "retry starts a fresh operation after timeout");
 }

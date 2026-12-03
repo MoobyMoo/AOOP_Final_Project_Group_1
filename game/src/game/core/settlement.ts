@@ -8,7 +8,7 @@ import { gunOf } from "../combat/guns";
 import { CALIBER_IDS, noRounds } from "../combat/calibers";
 import { EXIT_DEFS, exitCondition, exitCosts, type ExitKind } from "../world/extraction";
 import { stashCapacity, stashUsed } from "../home/facilities";
-import { homeItems, qs, questOf, questStatus, type QuestPayout } from "./quests";
+import { accept, homeItems, qs, questEvent, questOf, questStatus, type QuestPayout } from "./quests";
 import { credit } from "./wallet";
 import { protectedPouchItems } from "../loot/large-cargo";
 import { hasFinalProof } from "./final-evacuation";
@@ -294,6 +294,14 @@ export function settleRaid(save: SaveV1, reason: string, pouchSlots: number, bon
     .join();
   if (source !== destination) throw new Error("Settlement item ledger does not balance");
   next.settlements = [...(next.settlements ?? []), record];
+  if (reason === "evacuation" && !qs(next).done.includes("final_escape")) {
+    accept(next, "final_escape");
+    questEvent(next, { t: "extract", dest: "final-evacuation", via: "evacuation", raid: record.id });
+    const paid = payQuest(next, "final_escape");
+    if (!paid) throw new Error("Final completion could not be recorded");
+    paid.record.raid = record.id; paid.record.participation = record.participation;
+    Object.assign(next, paid.save);
+  }
   validateOwnership(next);
   // the economy between raids (Progression v0.2): Sal judges a wager riding on this raid, every built factory line runs
   // once for it (its own ledger entries), and the black market moves for the next one
