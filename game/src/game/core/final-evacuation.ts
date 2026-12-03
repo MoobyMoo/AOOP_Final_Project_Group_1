@@ -3,7 +3,9 @@ export const FINAL_SITES = {
 } as const;
 export const FINAL_TIME_LIMIT = 300, FINAL_DEFEND_SECONDS = 60;
 export type FinalPhase = "activate" | "pickup" | "deliver" | "defend" | "board" | "complete" | "failed";
-export type FinalRun = { raid: string; phase: FinalPhase; elapsed: number; defended: number; contested?: boolean };
+export type FinalRun = { raid: string; phase: FinalPhase; elapsed: number; defended: number; contested?: boolean; waves?: number };
+export const finalWaveTarget = (run: FinalRun) => ["activate", "failed", "complete"].includes(run.phase) ? 0
+  : run.phase === "board" || run.defended >= 30 ? 3 : run.phase === "defend" ? 2 : 1;
 export const finalMission = { run: null as FinalRun | null };
 export const finalTarget = (run: FinalRun) => run.phase === "activate" ? FINAL_SITES.activate : run.phase === "pickup" ? FINAL_SITES.pickup : FINAL_SITES.dock;
 export function advanceFinalMission(run: FinalRun, dt: number, player: {

@@ -8,6 +8,7 @@ import { raidHooks } from "../core/session";
 import { isSleeping } from "../core/shelter-state";
 import { standHeight } from "./terrain-height";
 import { hud } from "../ui/hudport";
+import { FINAL_GROUP, stepFinalReinforcements } from "../ai/final-reinforcements";
 
 let props: THREE.Group | null = null, cargo: THREE.Mesh | null = null, carried: THREE.Mesh | null = null;
 export function startFinalMission(destination: string) {
@@ -38,7 +39,9 @@ const ACTIONS = { activate: "Activate launch systems", pickup: "Pick up evacuati
 export function stepFinalMission(dt: number, finish: () => void) {
   const run = finalMission.run, hero = localPlayer();
   if (!run || run.raid !== G.save.activeRaid?.id || raidHooks.net) return;
-  const threats = G.enemies.filter(enemy => !enemy.down && Math.hypot(enemy.p.x - FINAL_SITES.dock.x, enemy.p.z - FINAL_SITES.dock.z) < 14).length;
+  stepFinalReinforcements();
+  const threats = G.enemies.filter(enemy => !enemy.down &&
+    ((run.phase === "board" && enemy.group === FINAL_GROUP) || Math.hypot(enemy.p.x - FINAL_SITES.dock.x, enemy.p.z - FINAL_SITES.dock.z) < 14)).length;
   const phase = advanceFinalMission(run, dt, { x: hero.pp.x, z: hero.pp.z, alive: hero.alive, interact: hero.intent.interact, threats, canAct: !isSleeping() });
   if (carried) carried.visible = run.phase === "deliver";
   if (cargo) cargo.visible = run.phase === "activate" || run.phase === "pickup";
@@ -47,6 +50,7 @@ export function stepFinalMission(dt: number, finish: () => void) {
     if (phase !== "activate") noteFeat(feat[phase]);
     if (phase === "complete") { finish(); return; }
   }
+  stepFinalReinforcements();
   if (run.phase in ACTIONS) {
     const target = run.phase === "activate" ? FINAL_SITES.activate : run.phase === "pickup" ? FINAL_SITES.pickup : FINAL_SITES.dock;
     if (Math.hypot(hero.pp.x - target.x, hero.pp.z - target.z) <= 2.8) hud.prompt(`E · ${ACTIONS[run.phase as keyof typeof ACTIONS]}`);

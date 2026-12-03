@@ -21,7 +21,7 @@ export function renderFinalMission() {
   const stage = { activate: 1, pickup: 2, deliver: 2, defend: 3, board: 4, complete: 4, failed: 0 }[run.phase];
   const progress = run.phase === "defend" ? `<progress max="${FINAL_DEFEND_SECONDS}" value="${run.defended}"></progress><p>${Math.floor(run.defended)}/${FINAL_DEFEND_SECONDS}s secured${run.contested ? " · Dock contested" : ""}</p>` : "";
   const html = `<b>Final Evacuation · ${stage ? `Stage ${stage}/4` : "Failed"}</b><strong>${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}</strong>` +
-    `<p>${OBJECTIVE[run.phase]}</p>${progress}` + (stage ? `<small>${distance} m · Follow the mission marker${run.phase !== "defend" ? ` · ${legacyCap("E")}` : ""}</small>` : "");
+    `<p>${OBJECTIVE[run.phase]}</p>${progress}<p>Reinforcements: ${run.waves ?? 0}/3 waves</p>` + (stage ? `<small>${distance} m · Follow the mission marker${run.phase !== "defend" ? ` · ${legacyCap("E")}` : ""}</small>` : "");
   if (card.innerHTML !== html) card.innerHTML = html;
   card.classList.toggle("urgent", left <= 60 || run.phase === "failed");
 }

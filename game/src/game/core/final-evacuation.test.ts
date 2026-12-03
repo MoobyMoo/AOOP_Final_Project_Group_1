@@ -1,4 +1,4 @@
-import { advanceFinalMission, FINAL_SITES, FINAL_DEFEND_SECONDS, type FinalRun } from "./final-evacuation";
+import { advanceFinalMission, finalWaveTarget, FINAL_SITES, FINAL_DEFEND_SECONDS, type FinalRun } from "./final-evacuation";
 let checks = 0;
 function assert(value: unknown, text: string): asserts value { checks++; if (!value) throw new Error(text); }
 const run = (): FinalRun => ({ raid: "final-test", phase: "activate", elapsed: 0, defended: 0 });
@@ -24,5 +24,13 @@ const run = (): FinalRun => ({ raid: "final-test", phase: "activate", elapsed: 0
   assert(mission.contested && mission.defended === 0, "contested defense is visible without granting progress");
   advanceFinalMission(mission, 290, player);
   assert(String(mission.phase) === "failed", "deadline expires even without interaction");
+}
+{
+  const mission = run();
+  assert(finalWaveTarget(mission) === 0, "reinforcements wait for launch activation");
+  mission.phase = "deliver"; assert(finalWaveTarget(mission) === 1, "transport triggers the first wave");
+  mission.phase = "defend"; assert(finalWaveTarget(mission) === 2, "loading triggers the second wave");
+  mission.defended = 30; assert(finalWaveTarget(mission) === 3, "defense triggers the final wave");
+  mission.phase = "failed"; assert(finalWaveTarget(mission) === 0, "failed runs cannot spawn more waves");
 }
 console.log(`Final evacuation: ${checks} checks passed`);
