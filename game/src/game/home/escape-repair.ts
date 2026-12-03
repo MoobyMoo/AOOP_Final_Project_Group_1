@@ -3,10 +3,17 @@ import { escapeCraft, escapeReadiness, finishEscapeRepair, installEscapePart } f
 import { qs, questOf, questStatus, taskProgress } from "../core/quests";
 import { payQuest } from "../core/settlement";
 import { esc } from "../story/dialogue";
+import { finalClearStats } from "../core/final-completion";
 
 export function escapeRepairHtml(save: SaveV1, message = "") {
   const craft = escapeCraft(save);
+  const cleared = qs(save).done.includes("final_escape"), stats = finalClearStats(save);
+  const postgame = cleared ? `<section><h3>Island escape completed</h3><p>Your character, equipment, repairs and side jobs remain available for continued exploration.</p>` +
+    `<p>Successful escapes: ${stats.count} · Best time: ${stats.bestSeconds === null ? "Not recorded" : `${Math.floor(stats.bestSeconds / 60)}:${String(Math.floor(stats.bestSeconds % 60)).padStart(2, "0")}`}</p>` +
+    `<button class="v6-btn pri" data-a="dests">Continue exploring</button><button class="v6-btn" data-escape-ending>Revisit the ending</button>` +
+    `<details><summary>Escape records</summary>${stats.clears.slice(-10).reverse().map(record => `<p>${Math.floor(record.elapsed / 60)}m ${Math.floor(record.elapsed % 60)}s · ${esc(record.report?.difficulty ?? "Recorded escape")}</p>`).join("")}</details></section>` : "";
   return `<header><h2>Escape launch repair</h2><small>${craft.repaired ? "Seaworthy" : "Under repair"}</small></header>` +
+    postgame +
     `<p role="status">${esc(message)}</p><p>${!craft.available ? "Restore communications to locate the launch." : !craft.surveyed ? "Return from an anchorage expedition and report your survey to Dial." : "Bring the missing assemblies back to the vault for installation."}</p>` +
     `<p>Hull survey: ${craft.surveyed ? "Completed" : "Pending"}</p>` +
     `<button class="v6-btn" data-escape-survey ${questStatus(save, "escape_survey") === "ready" && !save.activeRaid ? "" : "disabled"}>Report hull survey</button>` +
@@ -22,12 +29,14 @@ export function escapeRepairHtml(save: SaveV1, message = "") {
     }).join("") + `<h3>Final departure checklist</h3><ul>${escapeReadiness(save).map(row => `<li>${row.ready ? "✓" : "○"} ${esc(row.name)}</li>`).join("")}</ul>` +
     `<p>Prepare healing supplies, ammunition and a clear return route before your final departure.</p>` +
     `<button class="v6-btn pri" data-escape-check ${!craft.repaired && !save.activeRaid && qs(save).active.includes("escape_ready") && escapeReadiness(save).every(row => row.ready) ? "" : "disabled"}>Run seaworthiness check</button>` +
-    (craft.repaired ? `<p>Seaworthiness check passed. Final evacuation mission unlocked. Your repaired launch is permanently retained.</p><button class="v6-btn" data-escape-briefing>Review final mission briefing</button><button class="v6-btn pri" data-a="dest:final-evacuation">Begin final evacuation</button>` : "");
+    (craft.repaired ? `<p>Seaworthiness check passed. Your repaired launch is permanently retained.</p><button class="v6-btn" data-escape-briefing>Review final mission briefing</button><button class="v6-btn pri" data-a="dest:final-evacuation">${cleared ? "Replay final evacuation" : "Begin final evacuation"}</button>` : "");
 }
 export function mountEscapeRepair(root: HTMLElement, hooks: {
   getSave: () => SaveV1; persist: (save: SaveV1) => void; refresh: (message: string) => void;
   onReady: () => void;
+  onEnding: () => void;
 }) {
+  root.querySelector<HTMLButtonElement>("[data-escape-ending]")?.addEventListener("click", hooks.onEnding);
   root.querySelector<HTMLButtonElement>("[data-escape-briefing]")?.addEventListener("click", hooks.onReady);
   root.querySelector<HTMLButtonElement>("[data-escape-check]")!.onclick = () => {
     try {

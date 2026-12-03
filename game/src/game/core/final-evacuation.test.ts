@@ -62,6 +62,9 @@ const run = (): FinalRun => ({ raid: "final-test", phase: "activate", elapsed: 0
   const repeat = beginRaid(success, "final-replay", [], success.gear); repeat.activeRaid!.feats = [...FINAL_PROOF];
   const replayed = settleRaid(repeat, "evacuation", 2);
   assert(finalClearStats(replayed).count === 2 && qs(replayed).ledger.filter(row => row.quest === "final_escape").length === 1, "replayed ending records a clear without paying story rewards again");
+  const exploring = settleRaid(beginRaid(success, "postgame-exploration", [], success.gear), "hatch", 2);
+  assert(mainStory(exploring).storyComplete && escapeCraft(exploring).repaired, "ordinary exploration preserves story completion and repairs");
+  assert(!exploring.settlements!.at(-1)!.finalMission && finalClearStats(exploring).count === 1, "postgame raids are not mistaken for final mission replays");
   const timeout = run(); advanceFinalMission(timeout, 300, { ...FINAL_SITES.activate, alive: true, interact: false, threats: 0 });
   assert(timeout.phase === "failed" && run().phase === "activate", "retry starts a fresh operation after timeout");
 }

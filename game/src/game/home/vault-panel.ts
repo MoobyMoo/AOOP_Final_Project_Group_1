@@ -112,6 +112,7 @@ export function drawHud() {
   ui.querySelector("[data-escape-repair]")?.addEventListener("click", () => openEscapeRepair());
   ui.querySelector(".main-story-card")?.addEventListener("click", (event) => {
     if ((event.target as HTMLElement).closest("[data-story-jobs]")) vault.key("jobs");
+    else if ((event.target as HTMLElement).closest("[data-story-explore]")) vault.act("dests");
   });
   ui.querySelector("[data-achievements]")?.addEventListener("click", () => openAchievements());
   ui.querySelector("[data-daily]")?.addEventListener("click", () => openDailyChallenges());
@@ -362,6 +363,7 @@ export function openEscapeRepair(message = "") {
     persist: next => { G.save = commitSave(next); money(); sync(); },
     refresh: openEscapeRepair,
     onReady: () => { sfx("rare"); openNpc("radio", questOf("escape_ready")!.done); },
+    onEnding: () => openNpc("radio", questOf("final_escape")!.done),
   });
 }
 export function money() {

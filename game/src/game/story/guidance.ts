@@ -69,6 +69,10 @@ export function guide(save: SaveV1, ctx: GuideCtx): Guidance {
   if (step) return reach(save, ctx, tutorialGuide(save, step, ctx));
   const q = trackedQuest(save);
   if (q) return questGuide(save, q, ctx);
+  if (s.done.includes("final_escape")) return {
+    purpose: "postgame", title: "Island escape completed", action: "Choose an expedition or finish side jobs",
+    target: ctx.scene === "home" ? "station:pod" : "self", dest: ctx.scene === "home" ? FREE_DEST : undefined, endpoint: true,
+  };
   const offer = recommendedOffer(save);
   if (offer && ctx.scene === "home") return reach(save, ctx, offerGuide(offer, ctx));
   const plan = planGuide(save, ctx);

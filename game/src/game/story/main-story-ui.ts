@@ -12,13 +12,14 @@ export function mainStoryCardHtml(save: SaveV1) {
   const story = mainStory(save);
   const q = story.quest;
   const st = q ? questStatus(save, q.id) : "locked";
-  const action = story.storyComplete ? "Island escape completed. Your journey is recorded."
+  const action = story.storyComplete ? "Island escape completed. Explore freely, finish side jobs or replay the final evacuation."
     : qs(save).tutorial === "new" ? "Meet Uncle Barney and complete his survival lessons."
     : q && st !== "done" ? (st === "ready" ? "Speak to your quest giver to deliver." : q.brief)
     : story.launchRepaired ? "The launch is seaworthy. Review the final mission briefing at Escape launch."
     : "Communications restored. Survey Smuggler's Anchorage. An escape craft will need an engine, fuel and navigation.";
   return `<small>Main Story · Chapter ${story.chapter + 1}/4</small><b>${esc(story.title)}</b>` +
-    `<p>${esc(action)}</p><button class="v6-btn" type="button" data-story-jobs>View objectives</button>`;
+    `<p>${esc(action)}</p><button class="v6-btn" type="button" data-story-jobs>View objectives</button>` +
+    (story.storyComplete ? `<button class="v6-btn" type="button" data-story-explore>Continue exploring</button>` : "");
 }
 
 export function storyChaptersHtml(save: SaveV1) {
@@ -30,6 +31,7 @@ export function storyChaptersHtml(save: SaveV1) {
 }
 
 export function storyDepartureHtml(save: SaveV1, destination: string) {
+  if (mainStory(save).storyComplete) return `<p class="story-departure"><b>${destination === "final-evacuation" ? "Final evacuation replay" : "Postgame exploration"}</b> · Your completed story and repaired launch are retained.</p>`;
   const q = mainStory(save).quest;
   if (!q || questStatus(save, q.id) === "done") {
     if (mainStory(save).launchRepaired) return `<p class="story-departure"><b>Main Story</b> · Launch repaired. Review the final mission briefing and prepare your combat supplies.</p>`;
