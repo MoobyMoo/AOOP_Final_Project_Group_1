@@ -22,7 +22,7 @@ export function escapeRepairHtml(save: SaveV1, message = "") {
     }).join("") + `<h3>Final departure checklist</h3><ul>${escapeReadiness(save).map(row => `<li>${row.ready ? "✓" : "○"} ${esc(row.name)}</li>`).join("")}</ul>` +
     `<p>Prepare healing supplies, ammunition and a clear return route before your final departure.</p>` +
     `<button class="v6-btn pri" data-escape-check ${!craft.repaired && !save.activeRaid && qs(save).active.includes("escape_ready") && escapeReadiness(save).every(row => row.ready) ? "" : "disabled"}>Run seaworthiness check</button>` +
-    (craft.repaired ? `<p>Seaworthiness check passed. Final evacuation mission unlocked. Your repaired launch is permanently retained.</p><button class="v6-btn" data-escape-briefing>Review final mission briefing</button>` : "");
+    (craft.repaired ? `<p>Seaworthiness check passed. Final evacuation mission unlocked. Your repaired launch is permanently retained.</p><button class="v6-btn" data-escape-briefing>Review final mission briefing</button><button class="v6-btn pri" data-a="dest:final-evacuation">Begin final evacuation</button>` : "");
 }
 export function mountEscapeRepair(root: HTMLElement, hooks: {
   getSave: () => SaveV1; persist: (save: SaveV1) => void; refresh: (message: string) => void;
