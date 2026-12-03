@@ -9,3 +9,4 @@
 .final-mission-hud small { font-size: 16px; }
 .final-mission-hud progress { width: 100%; accent-color: #a4d584; }
 .final-mission-hud.urgent { border-color: #ff987c; }
+.final-mission-hud button { pointer-events: auto; }

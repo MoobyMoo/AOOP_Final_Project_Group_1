@@ -7,6 +7,8 @@ export type FinalRun = { raid: string; phase: FinalPhase; elapsed: number; defen
 export const finalWaveTarget = (run: FinalRun) => ["activate", "failed", "complete"].includes(run.phase) ? 0
   : run.phase === "board" || run.defended >= 30 ? 3 : run.phase === "defend" ? 2 : 1;
 export const finalMission = { run: null as FinalRun | null };
+export const FINAL_PROOF = ["final:deployment", "final:activated", "final:picked-up", "final:loaded", "final:defended", "final:waves-cleared", "final:completed"];
+export const hasFinalProof = (feats: readonly string[] = []) => FINAL_PROOF.every(feat => feats.includes(feat)) && !feats.includes("final:failed");
 export const finalTarget = (run: FinalRun) => run.phase === "activate" ? FINAL_SITES.activate : run.phase === "pickup" ? FINAL_SITES.pickup : FINAL_SITES.dock;
 export function advanceFinalMission(run: FinalRun, dt: number, player: {
   x: number; z: number; alive: boolean; interact: boolean; threats: number; canAct?: boolean;

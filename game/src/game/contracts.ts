@@ -340,6 +340,7 @@ export type RaidCheckpoint = {
 /** a settled raid: what was kept, lost, used and left behind (core/settlement.ts) */
 export type Settlement = {
   id: string;
+  finalMission?: { outcome: "escaped" | "failed" | "aborted"; stages: number };
   /** Optional debrief details; older settlements still appear in raid history. */
   report?: { finishedAt: number; kills: number; crates: number; difficulty?: "easy" | "normal" | "hard"; event?: string };
   participation?: SettlementKey;

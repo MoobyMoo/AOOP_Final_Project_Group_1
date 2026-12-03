@@ -11,6 +11,7 @@ import { stashCapacity, stashUsed } from "../home/facilities";
 import { homeItems, qs, questOf, questStatus, type QuestPayout } from "./quests";
 import { credit } from "./wallet";
 import { protectedPouchItems } from "../loot/large-cargo";
+import { hasFinalProof } from "./final-evacuation";
 import { syncMainStory } from "./main-story";
 import { judgeWager, rideWager } from "./gamble";
 import { runLines, trayItems } from "../home/factory";
@@ -207,8 +208,7 @@ export function settleRaid(save: SaveV1, reason: string, pouchSlots: number, bon
   const next = structuredClone(save),
     bonked = ["bonked", "quit", "reload"].includes(reason);
   const definition = EXIT_DEFS[reason as ExitKind];
-  if (reason === "evacuation" && (!save.quests?.done.includes("escape_ready") ||
-    !["final:deployment", "final:activated", "final:picked-up", "final:loaded", "final:defended", "final:completed"].every(feat => active.feats?.includes(feat)) || active.feats?.includes("final:failed")))
+  if (reason === "evacuation" && (!save.quests?.done.includes("escape_ready") || !hasFinalProof(active.feats)))
     throw new Error("Final evacuation objectives are incomplete");
   if (!bonked && (!definition || !exitCondition(definition, active.pack, active.elapsed, save.fixtures).open))
     throw new Error("Extraction conditions are not met");
@@ -283,6 +283,10 @@ export function settleRaid(save: SaveV1, reason: string, pouchSlots: number, bon
     value,
     bonus,
     rounds: { before: initialRounds, after: remainingRounds, spent: spentRounds, abandoned: abandonedRounds },
+  };
+  if (active.feats?.includes("final:deployment")) record.finalMission = {
+    outcome: reason === "evacuation" ? "escaped" : bonked || active.feats.includes("final:failed") ? "failed" : "aborted",
+    stages: ["final:activated", "final:loaded", "final:defended", "final:completed"].filter(feat => active.feats!.includes(feat)).length,
   };
   const source = unitKeys(record.before).sort().join();
   const destination = unitKeys([...record.after, ...record.consumed, ...record.abandoned])

@@ -1,4 +1,9 @@
 import { advanceFinalMission, finalWaveTarget, FINAL_SITES, FINAL_DEFEND_SECONDS, type FinalRun } from "./final-evacuation";
+import { FINAL_PROOF } from "./final-evacuation";
+import { migrate } from "./save";
+import { beginRaid, identifySave, settleRaid } from "./settlement";
+import { qs } from "./quests";
+import { escapeCraft } from "./escape-craft";
 let checks = 0;
 function assert(value: unknown, text: string): asserts value { checks++; if (!value) throw new Error(text); }
 const run = (): FinalRun => ({ raid: "final-test", phase: "activate", elapsed: 0, defended: 0 });
@@ -32,5 +37,23 @@ const run = (): FinalRun => ({ raid: "final-test", phase: "activate", elapsed: 0
   mission.phase = "defend"; assert(finalWaveTarget(mission) === 2, "loading triggers the second wave");
   mission.defended = 30; assert(finalWaveTarget(mission) === 3, "defense triggers the final wave");
   mission.phase = "failed"; assert(finalWaveTarget(mission) === 0, "failed runs cannot spawn more waves");
+}
+{
+  const save = identifySave(migrate(null)); qs(save).done.push("escape_ready");
+  const raid = beginRaid(save, "final-attempt", [], save.gear);
+  raid.activeRaid!.feats = ["final:deployment", "final:activated"];
+  let refused = false;
+  try { settleRaid(raid, "evacuation", 2); } catch { refused = true; }
+  assert(refused, "ordinary final deployment cannot forge a completed evacuation");
+  const failed = settleRaid(raid, "bonked", 2);
+  assert(failed.settlements!.at(-1)!.finalMission?.outcome === "failed", "death records a failed final attempt");
+  assert(escapeCraft(migrate(failed)).repaired, "failed attempts retain repaired launch across reloads");
+  const aborted = settleRaid(raid, "hatch", 2);
+  assert(aborted.settlements!.at(-1)!.finalMission?.outcome === "aborted", "ordinary extraction does not clear the final mission");
+  raid.activeRaid!.feats = [...FINAL_PROOF];
+  const success = settleRaid(raid, "evacuation", 2);
+  assert(success.settlements!.at(-1)!.finalMission?.outcome === "escaped", "all mission stages permit final evacuation");
+  const timeout = run(); advanceFinalMission(timeout, 300, { ...FINAL_SITES.activate, alive: true, interact: false, threats: 0 });
+  assert(timeout.phase === "failed" && run().phase === "activate", "retry starts a fresh operation after timeout");
 }
 console.log(`Final evacuation: ${checks} checks passed`);

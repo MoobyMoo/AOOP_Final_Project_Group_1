@@ -282,7 +282,8 @@ function onRaidEnd(r: RaidResult) {
     bonus,
     delivery: countItems(sv.delivery ?? []),
     extra: slipExtrasHtml(record.id),
-    jobs: storySettlementHtml(G.save, kept) + jobLines,
+    jobs: storySettlementHtml(G.save, kept) + jobLines + (record.finalMission && record.finalMission.outcome !== "escaped"
+      ? `<p class="q3-sum">Final evacuation ${record.finalMission.outcome}. Launch repairs are retained.</p><button class="v6-btn" data-a="dest:final-evacuation">Retry final evacuation</button>` : ""),
     closing,
   });
   // the raid log for the tools (the bot matrix, tools/swimtest.mjs): the result, its cause and how it settled

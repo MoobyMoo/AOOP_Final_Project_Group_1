@@ -41,7 +41,9 @@ export function stepFinalMission(dt: number, finish: () => void) {
   if (!run || run.raid !== G.save.activeRaid?.id || raidHooks.net) return;
   stepFinalReinforcements();
   const threats = G.enemies.filter(enemy => !enemy.down &&
-    ((run.phase === "board" && enemy.group === FINAL_GROUP) || Math.hypot(enemy.p.x - FINAL_SITES.dock.x, enemy.p.z - FINAL_SITES.dock.z) < 14)).length;
+    ((run.phase === "board" && enemy.group === FINAL_GROUP) || Math.hypot(enemy.p.x - FINAL_SITES.dock.x, enemy.p.z - FINAL_SITES.dock.z) < 14)).length +
+    (run.phase === "board" && (run.waves ?? 0) < 3 ? 1 : 0);
+  if (run.phase === "board" && threats === 0) noteFeat("final:waves-cleared");
   const phase = advanceFinalMission(run, dt, { x: hero.pp.x, z: hero.pp.z, alive: hero.alive, interact: hero.intent.interact, threats, canAct: !isSleeping() });
   if (carried) carried.visible = run.phase === "deliver";
   if (cargo) cargo.visible = run.phase === "activate" || run.phase === "pickup";
