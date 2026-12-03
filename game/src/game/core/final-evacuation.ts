@@ -3,7 +3,7 @@ export const FINAL_SITES = {
 } as const;
 export const FINAL_TIME_LIMIT = 300, FINAL_DEFEND_SECONDS = 60;
 export type FinalPhase = "activate" | "pickup" | "deliver" | "defend" | "board" | "complete" | "failed";
-export type FinalRun = { raid: string; phase: FinalPhase; elapsed: number; defended: number };
+export type FinalRun = { raid: string; phase: FinalPhase; elapsed: number; defended: number; contested?: boolean };
 export const finalMission = { run: null as FinalRun | null };
 export const finalTarget = (run: FinalRun) => run.phase === "activate" ? FINAL_SITES.activate : run.phase === "pickup" ? FINAL_SITES.pickup : FINAL_SITES.dock;
 export function advanceFinalMission(run: FinalRun, dt: number, player: {
@@ -11,6 +11,7 @@ export function advanceFinalMission(run: FinalRun, dt: number, player: {
 }): FinalPhase | null {
   if (run.phase === "complete" || run.phase === "failed" || !Number.isFinite(dt) || dt < 0) return null;
   run.elapsed += dt;
+  run.contested = player.threats > 0;
   if (!player.alive || run.elapsed >= FINAL_TIME_LIMIT) { run.phase = "failed"; return run.phase; }
   if (player.canAct === false) return null;
   const target = finalTarget(run);

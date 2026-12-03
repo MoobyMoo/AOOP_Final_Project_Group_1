@@ -1,0 +1,27 @@
+import { G } from "../core/state";
+import { localPlayer } from "../core/players";
+import { finalMission, finalTarget, FINAL_TIME_LIMIT, FINAL_DEFEND_SECONDS } from "../core/final-evacuation";
+import { legacyCap } from "./glyphs";
+import "./final-evacuation.css";
+
+const OBJECTIVE = {
+  activate: "Activate the launch systems", pickup: "Pick up evacuation supplies", deliver: "Carry the supplies to the dock",
+  defend: "Protect the dock for 60 uncontested seconds", board: "Board the launch and leave the island",
+  complete: "Evacuation complete", failed: "Evacuation failed. Return to the vault to retry.",
+};
+let card: HTMLElement | null = null;
+export function renderFinalMission() {
+  const run = finalMission.run;
+  const parent = document.querySelector(".ui-ref.h3");
+  if (G.scene !== "raid" || !parent || !run || run.raid !== G.save.activeRaid?.id) { card?.remove(); return; }
+  if (!card?.isConnected) { card = document.createElement("aside"); card.className = "final-mission-hud"; parent.appendChild(card); }
+  const left = Math.max(0, Math.ceil(FINAL_TIME_LIMIT - run.elapsed));
+  const target = finalTarget(run), hero = localPlayer();
+  const distance = Math.round(Math.hypot(hero.pp.x - target.x, hero.pp.z - target.z));
+  const stage = { activate: 1, pickup: 2, deliver: 2, defend: 3, board: 4, complete: 4, failed: 0 }[run.phase];
+  const progress = run.phase === "defend" ? `<progress max="${FINAL_DEFEND_SECONDS}" value="${run.defended}"></progress><p>${Math.floor(run.defended)}/${FINAL_DEFEND_SECONDS}s secured${run.contested ? " · Dock contested" : ""}</p>` : "";
+  const html = `<b>Final Evacuation · ${stage ? `Stage ${stage}/4` : "Failed"}</b><strong>${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}</strong>` +
+    `<p>${OBJECTIVE[run.phase]}</p>${progress}` + (stage ? `<small>${distance} m · Follow the mission marker${run.phase !== "defend" ? ` · ${legacyCap("E")}` : ""}</small>` : "");
+  if (card.innerHTML !== html) card.innerHTML = html;
+  card.classList.toggle("urgent", left <= 60 || run.phase === "failed");
+}

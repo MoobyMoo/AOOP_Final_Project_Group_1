@@ -1,0 +1,11 @@
+.final-mission-hud {
+  position: absolute; left: 20px; top: 145px; width: 360px; padding: 16px;
+  border: 1px solid #e5ca78; border-radius: 12px; background: rgba(17, 32, 44, .96);
+  color: #fff0c4; font: 700 20px/1.4 var(--v6-font);
+}
+.final-mission-hud b, .final-mission-hud strong { display: block; }
+.final-mission-hud strong { color: #fce18b; font-size: 28px; }
+.final-mission-hud p { margin: 8px 0; }
+.final-mission-hud small { font-size: 16px; }
+.final-mission-hud progress { width: 100%; accent-color: #a4d584; }
+.final-mission-hud.urgent { border-color: #ff987c; }

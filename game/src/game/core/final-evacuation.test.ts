@@ -15,4 +15,14 @@ const run = (): FinalRun => ({ raid: "final-test", phase: "activate", elapsed: 0
   act(FINAL_SITES.dock, .1, 1); assert(String(mission.phase) === "board", "contested boarding is refused");
   act(FINAL_SITES.dock); assert(String(mission.phase) === "complete", "boarding completes the operation");
 }
+{
+  const mission = run(); mission.phase = "defend";
+  const player = { ...FINAL_SITES.dock, alive: true, interact: false, threats: 0, canAct: false };
+  advanceFinalMission(mission, 5, player);
+  assert(mission.elapsed === 5 && mission.defended === 0, "sleeping cannot advance defense or stop the deadline");
+  advanceFinalMission(mission, 5, { ...player, canAct: true, threats: 1 });
+  assert(mission.contested && mission.defended === 0, "contested defense is visible without granting progress");
+  advanceFinalMission(mission, 290, player);
+  assert(String(mission.phase) === "failed", "deadline expires even without interaction");
+}
 console.log(`Final evacuation: ${checks} checks passed`);
