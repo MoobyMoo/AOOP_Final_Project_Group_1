@@ -14,6 +14,7 @@ export function mainStoryCardHtml(save: SaveV1) {
   const st = q ? questStatus(save, q.id) : "locked";
   const action = qs(save).tutorial === "new" ? "Meet Uncle Barney and complete his survival lessons."
     : q && st !== "done" ? (st === "ready" ? "Speak to your quest giver to deliver." : q.brief)
+    : story.launchRepaired ? "The launch is seaworthy. Review the final mission briefing at Escape launch."
     : "Communications restored. Survey Smuggler's Anchorage. An escape craft will need an engine, fuel and navigation.";
   return `<small>Main Story · Chapter ${story.chapter + 1}/4</small><b>${esc(story.title)}</b>` +
     `<p>${esc(action)}</p><button class="v6-btn" type="button" data-story-jobs>View objectives</button>`;
@@ -30,10 +31,11 @@ export function storyChaptersHtml(save: SaveV1) {
 export function storyDepartureHtml(save: SaveV1, destination: string) {
   const q = mainStory(save).quest;
   if (!q || questStatus(save, q.id) === "done") {
+    if (mainStory(save).launchRepaired) return `<p class="story-departure"><b>Main Story</b> · Launch repaired. Review the final mission briefing and prepare your combat supplies.</p>`;
     return mainStory(save).communicationsRestored ? `<p class="story-departure"><b>Main Story</b> · Communications restored. ${destination === "anchorage" ? "Survey the anchorage for an escape craft." : "The anchorage route is now available on the departure board."}</p>` : "";
   }
   const relevant = destOf(destination)?.map === "ground-zero";
-  const text = q.tutorial ? q.brief
+  const text = q.tutorial || q.id === "escape_survey" || q.id === "escape_ready" ? q.brief
     : questStatus(save, q.id) === "ready" ? "Your objective is ready. Deliver it at the vault."
     : relevant ? `${q.title}: ${q.brief} Extract with the supplies, then deliver at the vault.`
       : "Your current main story supplies are on Exile Beach and the Old Plantation routes.";

@@ -14,10 +14,11 @@ export function mainStory(save: SaveV1) {
   const s = qs(save);
   const firstDelivery = s.done.includes("sal_roadmap");
   const communicationsRestored = s.done.includes("comms_restore");
-  const chapter = communicationsRestored ? 2 : firstDelivery ? 1 : 0;
-  const next = communicationsRestored ? ["escape_survey", "escape_engine", "escape_fuel", "escape_navigation"].find(id => !s.done.includes(id)) : firstDelivery ? ["sal_supplies", "radio_static", "comms_parts", "comms_restore"].find(id => !s.done.includes(id)) : "sal_roadmap";
+  const launchRepaired = s.done.includes("escape_ready");
+  const chapter = launchRepaired ? 3 : communicationsRestored ? 2 : firstDelivery ? 1 : 0;
+  const next = launchRepaired ? undefined : communicationsRestored ? ["escape_survey", "escape_engine", "escape_fuel", "escape_navigation", "escape_ready"].find(id => !s.done.includes(id)) : firstDelivery ? ["sal_supplies", "radio_static", "comms_parts", "comms_restore"].find(id => !s.done.includes(id)) : "sal_roadmap";
   const quest = s.tutorial === "on" ? tutorialStep(save) : next ? questOf(next) ?? null : null;
-  return { chapter, firstDelivery, communicationsRestored, quest, ...STORY_CHAPTERS[chapter] };
+  return { chapter, firstDelivery, communicationsRestored, launchRepaired, quest, ...STORY_CHAPTERS[chapter] };
 }
 
 /** Accept the current story job without claiming rewards or changing an explicit pin. */

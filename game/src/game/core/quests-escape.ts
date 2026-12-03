@@ -36,4 +36,16 @@ export const ESCAPE_QUESTS: QuestDef[] = [{
     { t: "fetch", item: "launch_navigation", n: 1, text: "Recover the Navigation Unit", noun: "the navigation unit", where: "the watchtower sack", at: "tower-sack" },
   ],
   rewards: [{ t: "unlock", key: "story:launch-navigation", text: "Navigation unit installed" }],
+}, {
+  id: "escape_ready", giver: "radio", main: true, turnIn: "home",
+  requires: ["escape_survey", "escape_engine", "escape_fuel", "escape_navigation"],
+  title: "Complete the Departure Checklist", brief: "Open Escape launch at the vault and complete the seaworthiness check.",
+  offer: ["Hull, engine, fuel, navigation. One final check before we risk the open sea."],
+  progress: "All assemblies must be installed before the seaworthiness check can pass.",
+  done: ["The launch is seaworthy. All repairs are locked in.", "Next: activate the launch systems, move supplies to the dock and protect the boarding point."],
+  tasks: [{ t: "act", act: "escape_seaworthy", n: 1, text: "Complete the seaworthiness check" }],
+  rewards: [
+    { t: "unlock", key: "story:launch-repaired", text: "Escape launch repaired" },
+    { t: "unlock", key: "mission:final-evacuation", text: "Final evacuation mission unlocked" },
+  ],
 }];

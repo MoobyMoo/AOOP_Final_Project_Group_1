@@ -347,6 +347,9 @@ function questCue(save: SaveV1, q: QuestDef, ctx: GuideCtx): Cued {
   if (t.t === "act" && t.act === "comms_tune") {
     return { ...base, purpose, action: home ? "Open Communications and tune the transmitter" : "Return to the vault to tune the transmitter", target: home ? "npc:radio" : "exit" };
   }
+  if (t.t === "act" && t.act === "escape_seaworthy") {
+    return { ...base, purpose, action: home ? "Open Escape launch and run the seaworthiness check" : "Return to the vault for the seaworthiness check", target: home ? "npc:radio" : "exit" };
+  }
   return { ...base, purpose, action: t.text, key: t.key, count, target: taskTarget(t) };
 }
 

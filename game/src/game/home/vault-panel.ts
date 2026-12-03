@@ -361,6 +361,7 @@ export function openEscapeRepair(message = "") {
     getSave: () => G.save,
     persist: next => { G.save = commitSave(next); money(); sync(); },
     refresh: openEscapeRepair,
+    onReady: () => { sfx("rare"); openNpc("radio", questOf("escape_ready")!.done); },
   });
 }
 export function money() {

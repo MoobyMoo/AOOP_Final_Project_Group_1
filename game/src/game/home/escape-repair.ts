@@ -1,5 +1,5 @@
 import type { SaveV1 } from "../contracts";
-import { escapeCraft, installEscapePart } from "../core/escape-craft";
+import { escapeCraft, escapeReadiness, finishEscapeRepair, installEscapePart } from "../core/escape-craft";
 import { qs, questOf, questStatus, taskProgress } from "../core/quests";
 import { payQuest } from "../core/settlement";
 import { esc } from "../story/dialogue";
@@ -19,11 +19,23 @@ export function escapeRepairHtml(save: SaveV1, message = "") {
       }).join("");
       return `<section><h3>${esc(part.name)} · ${part.installed ? "Installed permanently" : "Missing"}</h3><p>Source: ${esc(part.source)}</p>` +
         tasks + `<button class="v6-btn" data-escape-install="${part.id}" ${part.status === "ready" && !save.activeRaid ? "" : "disabled"}>Install ${esc(part.name)}</button></section>`;
-    }).join("");
+    }).join("") + `<h3>Final departure checklist</h3><ul>${escapeReadiness(save).map(row => `<li>${row.ready ? "✓" : "○"} ${esc(row.name)}</li>`).join("")}</ul>` +
+    `<p>Prepare healing supplies, ammunition and a clear return route before your final departure.</p>` +
+    `<button class="v6-btn pri" data-escape-check ${!craft.repaired && !save.activeRaid && qs(save).active.includes("escape_ready") && escapeReadiness(save).every(row => row.ready) ? "" : "disabled"}>Run seaworthiness check</button>` +
+    (craft.repaired ? `<p>Seaworthiness check passed. Final evacuation mission unlocked. Your repaired launch is permanently retained.</p><button class="v6-btn" data-escape-briefing>Review final mission briefing</button>` : "");
 }
 export function mountEscapeRepair(root: HTMLElement, hooks: {
   getSave: () => SaveV1; persist: (save: SaveV1) => void; refresh: (message: string) => void;
+  onReady: () => void;
 }) {
+  root.querySelector<HTMLButtonElement>("[data-escape-briefing]")?.addEventListener("click", hooks.onReady);
+  root.querySelector<HTMLButtonElement>("[data-escape-check]")!.onclick = () => {
+    try {
+      const next = finishEscapeRepair(hooks.getSave());
+      if (!next) return hooks.refresh("Finish the hull survey and install all three assemblies first.");
+      hooks.persist(next); hooks.onReady();
+    } catch { hooks.refresh("Could not save the seaworthiness check. Your installed assemblies are retained."); }
+  };
   root.querySelectorAll<HTMLButtonElement>("[data-escape-install]").forEach(button => {
     button.onclick = () => {
       try {

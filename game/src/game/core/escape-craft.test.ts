@@ -1,8 +1,8 @@
 import { migrate } from "./save";
 import { beginRaid, identifySave, payQuest, settleRaid, validateOwnership } from "./settlement";
 import { qs, questEvent } from "./quests";
-import { syncMainStory } from "./main-story";
-import { escapeCraft, installEscapePart } from "./escape-craft";
+import { mainStory, syncMainStory } from "./main-story";
+import { escapeCraft, escapeReadiness, finishEscapeRepair, installEscapePart } from "./escape-craft";
 import { own } from "../loot/instances";
 import { protectedPouchItems } from "../loot/large-cargo";
 import { itemDef } from "../loot/items";
@@ -72,5 +72,21 @@ function partsSave() {
   const recovered = migrate(failed);
   assert(escapeCraft(recovered).parts.find(part => part.id === "fuel")!.installed, "payout ledger restores installed state when a done flag is missing");
   validateOwnership(recovered);
+}
+{
+  let save = partsSave();
+  assert(finishEscapeRepair(save) === null, "missing assemblies prevent the final check");
+  save.reserved.push(own("launch_engine"), own("launch_fuel"), own("launch_navigation"));
+  questEvent(save, { t: "ko", kind: "brute", boss: true });
+  for (let i = 0; i < 2; i++) questEvent(save, { t: "ko", kind: "bandit", faction: "hired", boss: false });
+  for (const id of ["navigation", "engine", "fuel"]) save = installEscapePart(save, id)!;
+  assert(escapeReadiness(save).every(row => row.ready), "all independently installed parts satisfy the checklist");
+  assert(qs(save).active.includes("escape_ready"), "finishing components opens the seaworthiness check");
+  const final = finishEscapeRepair(save)!;
+  assert(escapeCraft(final).repaired && mainStory(final).chapter === 3, "seaworthiness check completes chapter three");
+  assert(qs(final).unlocks.includes("mission:final-evacuation"), "final mission opens after repair validation");
+  assert(finishEscapeRepair(final) === null, "final preparation can only pay once");
+  const failed = settleRaid(beginRaid(final, "finished-launch-loss", [], final.gear), "bonked", 2);
+  assert(escapeCraft(migrate(failed)).repaired, "repaired craft survives a later failed expedition and reload");
 }
 console.log(`Escape craft: ${checks} checks passed`);
