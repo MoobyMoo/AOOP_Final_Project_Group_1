@@ -1,0 +1,11 @@
+candidate_id,english,zh_tw,context,status
+W01,Field ledger,探索帳本,探索紀錄的示例名稱,proposed
+W02,Return route,返回路線,描述回程方向,proposed
+W03,Carry space,攜帶空間,描述可攜帶物品的空間,proposed
+W04,Item note,物件備註,物品旁的補充說明,proposed
+W05,Keep draft,保留草稿,保留尚未採用的文字,proposed
+W06,Compare samples,比較樣本,研究候選之間的比較,proposed
+W07,Source record,來源紀錄,候選內容的出處欄位,proposed
+W08,Review later,稍後審閱,尚未作出採用決定,proposed
+W09,Quiet signal,輕聲提示,聲音情緒的示例形容,proposed
+W10,Weathered brass,舊黃銅,材質方向的示例形容,proposed
