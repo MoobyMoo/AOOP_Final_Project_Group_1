@@ -2,7 +2,7 @@ import { migrate } from "./save";
 import { beginRaid, identifySave, payQuest, settleRaid, validateOwnership } from "./settlement";
 import { qs, questEvent } from "./quests";
 import { syncMainStory } from "./main-story";
-import { escapeCraft } from "./escape-craft";
+import { escapeCraft, installEscapePart } from "./escape-craft";
 import { own } from "../loot/instances";
 import { protectedPouchItems } from "../loot/large-cargo";
 import { itemDef } from "../loot/items";
@@ -58,5 +58,19 @@ function partsSave() {
   const success = settleRaid(beginRaid(save, "cargo-return", [engine], save.gear), "hatch", 2);
   assert(success.reserved.includes(engine), "successful extraction retains the same engine instance");
   validateOwnership(success);
+}
+{
+  const save = partsSave(), fuel = own("launch_fuel");
+  save.reserved.push(fuel);
+  assert(installEscapePart(save, "unknown") === null, "arbitrary quest IDs cannot be installed as components");
+  const installed = installEscapePart(save, "fuel")!;
+  assert(installed && !installed.reserved.includes(fuel), "repair page installs and consumes exactly one fuel assembly");
+  const failed = settleRaid(beginRaid(installed, "installed-fuel-loss", [], installed.gear), "bonked", 2);
+  assert(escapeCraft(failed).parts.find(part => part.id === "fuel")!.installed, "later deaths retain installed assemblies");
+  assert(installEscapePart(failed, "fuel") === null, "installed assemblies are never charged twice");
+  qs(failed).done = qs(failed).done.filter(id => id !== "escape_fuel");
+  const recovered = migrate(failed);
+  assert(escapeCraft(recovered).parts.find(part => part.id === "fuel")!.installed, "payout ledger restores installed state when a done flag is missing");
+  validateOwnership(recovered);
 }
 console.log(`Escape craft: ${checks} checks passed`);

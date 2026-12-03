@@ -6,6 +6,7 @@ import { countItems } from "../loot/stacks";
 import { esc } from "./dialogue";
 import "./main-story.css";
 import { communicationClues } from "./comms-clues";
+import { escapeCraft } from "../core/escape-craft";
 
 export function mainStoryCardHtml(save: SaveV1) {
   const story = mainStory(save);
@@ -45,6 +46,8 @@ export function storyDepartureHtml(save: SaveV1, destination: string) {
 export function storySettlementHtml(save: SaveV1, kept: readonly string[]) {
   const story = mainStory(save);
   const lines: string[] = [];
+  const craft = escapeCraft(save);
+  if (craft.available) lines.push(`Escape launch: ${craft.parts.filter(part => part.installed).length}/3 assemblies permanently installed.`);
   for (const id of qs(save).active) {
     const q = questOf(id);
     if (!q?.main) continue;
