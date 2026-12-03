@@ -1,0 +1,7 @@
+check_id,question,status,result,evidence
+V01,主要形狀在原尺寸是否清楚,not_run,,
+V02,縮小後是否仍可區分各候選,not_run,,
+V03,改成灰階後是否仍有可辨識差異,not_run,,
+V04,文字與輪廓是否互相遮擋,not_run,,
+V05,背景變化是否造成符號消失,not_run,,
+V06,來源與版本是否足以重現這張圖稿,not_run,,
