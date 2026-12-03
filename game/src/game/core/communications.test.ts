@@ -1,6 +1,7 @@
 import { migrate } from "./save";
 import { identifySave, payQuest, validateOwnership } from "./settlement";
-import { qs, questOf } from "./quests";
+import { qs, questEvent, questOf } from "./quests";
+import { tuneCommunications } from "./communications";
 import { syncMainStory } from "./main-story";
 import { own } from "../loot/instances";
 import { STORY_SOCKETS } from "../world/map/grove";
@@ -35,5 +36,19 @@ function preparedSave() {
     if (task.t !== "fetch") continue;
     assert(STORY_SOCKETS.items.some(socket => socket.item === task.item && socket.container === task.at), "component has an authored container source");
   }
+}
+{
+  const save = preparedSave();
+  save.reserved.push(own("comms_antenna"), own("comms_regulator"), own("comms_receiver"));
+  const installed = payQuest(save, "comms_parts")!.save;
+  const settings = { carrier: 7, bandwidth: 3, polarity: "amber" };
+  assert(tuneCommunications(installed, settings) === null, "tuning requires investigating the service log");
+  questEvent(installed, { t: "note", note: "note_radio_service" });
+  const before = JSON.stringify(installed);
+  assert(tuneCommunications(installed, { ...settings, carrier: 2 }) === null, "wrong frequency cannot repair radio");
+  assert(JSON.stringify(installed) === before, "failed tuning loses no items or progress");
+  const restored = tuneCommunications(installed, settings);
+  assert(restored && qs(restored).done.includes("comms_restore"), "investigation and correct settings restore communications");
+  assert(tuneCommunications(restored, settings) === null, "restoration is one-time");
 }
 console.log(`Communications: ${checks} checks passed`);

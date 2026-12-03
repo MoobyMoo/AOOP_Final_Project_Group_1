@@ -173,6 +173,7 @@ export const STORY_SOCKETS = {
   ],
   items: [
     { item: "comms_antenna", container: "tower-sack" },
+    { item: "note_radio_service", container: "tower-sack" },
     { item: "comms_regulator", container: "barn-parts" },
     { item: "comms_receiver", container: "ferry-locker" },
     { item: "road_map", container: "hut-jacket" },

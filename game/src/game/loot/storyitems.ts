@@ -14,6 +14,10 @@ export type NoteDef = { id: string; title: string; where: string; text: string; 
 /** each note is under 60 words, in LORE.md's voice: satire, short punchy lines, the island's crooked economy */
 export const NOTES: NoteDef[] = [
   {
+    id: "note_radio_service", title: "Tower Radio Service Log", where: "the watchtower sack",
+    text: "Emergency transmitter test: carrier 7, bandwidth 3, polarity AMBER. Set all three at the vault console. A reply from the rescue channel should give the smugglers' anchorage coordinates. Keep this sheet dry. Nobody has ordered a replacement since the ferry sank.",
+  },
+  {
     id: "note_guard_log",
     title: "Checkpoint Guard Log",
     where: "the checkpoint guard's lunchbox",

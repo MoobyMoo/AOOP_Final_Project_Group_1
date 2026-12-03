@@ -17,7 +17,12 @@ export function radioRepairHtml(save: SaveV1, message = "") {
       }).join("");
       return `<section><h3>${esc(q.title)} · ${esc(st)}</h3>${tasks}` +
         (id !== "comms_restore" ? `<button class="v6-btn" data-radio-deliver="${id}" ${st === "ready" ? "" : "disabled"}>Deliver to ${q.giver === "sal" ? "Sal" : "Dial"}</button>` : "") + `</section>`;
-    }).join("") + `<button class="v6-btn pri" data-radio-tune ${!save.activeRaid && qs(save).active.includes("comms_restore") ? "" : "disabled"}>Tune transmitter</button>`;
+    }).join("") + `<fieldset ${online ? "disabled" : ""}><legend>Transmitter tuning</legend>` +
+    `<p>${qs(save).notes.includes("note_radio_service") ? "Service log: carrier 7 · bandwidth 3 · AMBER polarity." : "Find and read the watchtower service log for the correct settings."}</p>` +
+    `<label>Carrier <select data-radio-carrier>${Array.from({ length: 9 }, (_, i) => `<option>${i + 1}</option>`).join("")}</select></label> ` +
+    `<label>Bandwidth <select data-radio-bandwidth>${Array.from({ length: 9 }, (_, i) => `<option>${i + 1}</option>`).join("")}</select></label> ` +
+    `<label>Polarity <select data-radio-polarity><option value="blue">Blue</option><option value="amber">Amber</option><option value="red">Red</option></select></label>` +
+    `</fieldset><button class="v6-btn pri" data-radio-tune ${!save.activeRaid && qs(save).active.includes("comms_restore") && qs(save).notes.includes("note_radio_service") ? "" : "disabled"}>Tune transmitter</button>`;
 }
 
 export function mountRadioRepair(root: HTMLElement, hooks: {
@@ -26,12 +31,16 @@ export function mountRadioRepair(root: HTMLElement, hooks: {
   const act = (operation: () => SaveV1 | null) => {
     try {
       const next = operation();
-      if (!next) return hooks.refresh("Complete the required objectives first.");
+      if (!next) return hooks.refresh("Static. Check your objectives and the settings in the tower service log. No installed parts were lost.");
       hooks.persist(next);
       hooks.refresh(qs(next).done.includes("comms_restore") ? "Signal received. The radio is online." : "Delivery saved permanently.");
     } catch { hooks.refresh("Could not save the repair. Your previous progress is retained."); }
   };
-  root.querySelector<HTMLButtonElement>("[data-radio-tune]")!.onclick = () => act(() => tuneCommunications(hooks.getSave()));
+  root.querySelector<HTMLButtonElement>("[data-radio-tune]")!.onclick = () => act(() => tuneCommunications(hooks.getSave(), {
+    carrier: Number(root.querySelector<HTMLSelectElement>("[data-radio-carrier]")!.value),
+    bandwidth: Number(root.querySelector<HTMLSelectElement>("[data-radio-bandwidth]")!.value),
+    polarity: root.querySelector<HTMLSelectElement>("[data-radio-polarity]")!.value,
+  }));
   root.querySelectorAll<HTMLButtonElement>("[data-radio-deliver]").forEach(button => {
     button.onclick = () => act(() => payQuest(hooks.getSave(), button.dataset.radioDeliver!)?.save ?? null);
   });

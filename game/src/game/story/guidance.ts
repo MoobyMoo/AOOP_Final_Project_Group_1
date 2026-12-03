@@ -344,6 +344,9 @@ function questCue(save: SaveV1, q: QuestDef, ctx: GuideCtx): Cued {
     return { ...base, purpose, action: t.text, target: "station:barney" };
   }
   if (t.t === "act" && t.act === "wagerwin") return wagerCue(save, ctx, { ...base, purpose, action: t.text });
+  if (t.t === "act" && t.act === "comms_tune") {
+    return { ...base, purpose, action: home ? "Open Communications and tune the transmitter" : "Return to the vault to tune the transmitter", target: home ? "npc:radio" : "exit" };
+  }
   return { ...base, purpose, action: t.text, key: t.key, count, target: taskTarget(t) };
 }
 
