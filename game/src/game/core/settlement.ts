@@ -10,6 +10,7 @@ import { EXIT_DEFS, exitCondition, exitCosts, type ExitKind } from "../world/ext
 import { stashCapacity, stashUsed } from "../home/facilities";
 import { homeItems, qs, questOf, questStatus, type QuestPayout } from "./quests";
 import { credit } from "./wallet";
+import { protectedPouchItems } from "../loot/large-cargo";
 import { syncMainStory } from "./main-story";
 import { judgeWager, rideWager } from "./gamble";
 import { runLines, trayItems } from "../home/factory";
@@ -209,8 +210,9 @@ export function settleRaid(save: SaveV1, reason: string, pouchSlots: number, bon
   if (!bonked && (!definition || !exitCondition(definition, active.pack, active.elapsed, save.fixtures).open))
     throw new Error("Extraction conditions are not met");
   const costs = bonked ? [] : exitCosts(definition, active.pack);
-  const kept = bonked ? active.pack.slice(0, pouchSlots) : active.pack.filter((inst) => !costs.includes(inst));
-  const lost = bonked ? active.pack.slice(pouchSlots) : [];
+  const pouch = protectedPouchItems(active.pack, pouchSlots);
+  const kept = bonked ? pouch : active.pack.filter((inst) => !costs.includes(inst));
+  const lost = bonked ? active.pack.filter(inst => !pouch.includes(inst)) : [];
   const abandoned = [...active.world];
   next.gear = { ...active.gear };
   next.guns = structuredClone(active.guns ?? save.guns);

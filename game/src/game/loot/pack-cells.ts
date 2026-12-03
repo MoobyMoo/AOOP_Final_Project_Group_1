@@ -5,6 +5,7 @@ import { G, type Player } from "../core/state";
 import { reconcile, sortInto } from "./cells";
 import { itemDef } from "./items";
 import { mergeStacks, unitKeys } from "./stacks";
+import { isLargeCargo } from "./large-cargo";
 
 /** the pack these cells lay out: the raid pack, or the home pack in the vault */
 export function packList(hero: Player): string[] {
@@ -27,7 +28,7 @@ export const packAt = (hero: Player, i: number) => packCells(hero)[i] ?? null;
 function pouchItems(hero: Player): string[] {
   return packCells(hero)
     .slice(0, hero.pouchSlots)
-    .filter((inst): inst is string => !!inst);
+    .filter((inst): inst is string => !!inst && !isLargeCargo(inst));
 }
 /** the pack's list in the order a bonk-out settles it: the pouch cells' items first (core/settlement.ts keeps the
  *  first n), then the rest */

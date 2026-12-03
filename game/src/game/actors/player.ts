@@ -23,6 +23,7 @@ import { makeNoise } from "../combat/noise";
 import { hud } from "../ui/hudport";
 import { hurtPlayer, useStamina } from "./player-hit";
 import { carriedWeight, weightState } from "./carry";
+import { isLargeCargo } from "../loot/large-cargo";
 import { floatText, burst } from "../../fx";
 import { updateAimHead, aimHead } from "../combat/headshot";
 import { startReload, cancelReload, updateReload, emptyTrigger } from "../combat/reload";
@@ -214,8 +215,8 @@ export function updatePlayer(hero: Player, dt: number) {
   const wading = hero.swim.state === "wade";
   const swimming = hero.swim.state === "swim";
   if (hero.sprinting) {
-    if (!i.sprint || !moving || busy || hero.stamina <= 0 || wading) hero.sprinting = false;
-  } else if (i.sprint && moving && !busy && hero.stamina >= S.sprintStart && !wading) hero.sprinting = true;
+    if (!i.sprint || !moving || busy || hero.stamina <= 0 || wading || hero.pack.some(isLargeCargo)) hero.sprinting = false;
+  } else if (i.sprint && moving && !busy && hero.stamina >= S.sprintStart && !wading && !hero.pack.some(isLargeCargo)) hero.sprinting = true;
   if (hero.sprinting && !swimming) useStamina(hero, S.sprintDrain * dt); // swimming drains by its own rule (swim.ts)
   const ws = weightState(hero),
     W = PLAYER.weight;
@@ -224,6 +225,7 @@ export function updatePlayer(hero: Player, dt: number) {
   const base = hero.sprinting && !swimming ? PLAYER.sprint : PLAYER.speed;
   // attachments: Duckov MoveSpeedMultiplier
   let speed = base * wMul * gearStats(hero.gear).speed * hero.hand.stats.moveSpeed;
+  if (hero.pack.some(isLargeCargo)) speed = Math.min(speed, PLAYER.speed * 0.65);
   speed *= survivalMovement(G.save.survival);
   speed *= swimSpeed(hero.swim, hero.sprinting); // wading 0.7x, a paddle, a sprint-paddle (swim.ts)
   if (hero.equipping) speed *= EQUIP_MOVE;

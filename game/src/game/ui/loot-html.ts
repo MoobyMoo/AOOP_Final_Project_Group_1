@@ -4,6 +4,7 @@
 // dark band (loot/shortnames.ts) and its rarity as a thin bar along the top (Duckov uses a shadow; ours keep the bar).
 import { G } from "../core/state";
 import { itemDef } from "../loot/items";
+import { isLargeCargo } from "../loot/large-cargo";
 import { equipDef, isEquip } from "../loot/equipment";
 import { gunOf } from "../combat/guns";
 import { quantity, countItems } from "../loot/stacks";
@@ -160,7 +161,7 @@ export function leftHtml() {
   const grid = packCells(me);
   let cells = "";
   for (let i = 0; i < Math.max(me.packSlots, grid.length); i++)
-    cells += cellHtml(grid[i], "pack:" + i, { pouch: i < me.pouchSlots, locked: me.locked.has(i) });
+    cells += cellHtml(grid[i], "pack:" + i, { pouch: i < me.pouchSlots && (!grid[i] || !isLargeCargo(grid[i]!)), locked: me.locked.has(i) });
   const sort = `<button class="lv-pill" data-act="sort">${L.target && !home() ? "" : padButton(3)}Sort</button>`;
   return (
     `${eq}<div class="v6-strip lv-sect">Backpack <span class="num">(${pack().length}/${me.packSlots})</span>${sort}</div>` +

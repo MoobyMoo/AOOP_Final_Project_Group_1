@@ -5,6 +5,7 @@ import { prepackForRaid } from "./home/prepack";
 import { raidDifficulty } from "./core/difficulty";
 import { completedRaidEvent } from "./world/random-event";
 import { renderPetCompanion } from "./render/pet-companion";
+import { renderEscapeCargo } from "./render/escape-cargo";
 import { initSocialPresence } from "./net/social-api";
 import { renderDayNight } from "./render/day-night";
 import { initCamp, campOpen, renderCampUi } from "./ui/camp";
@@ -391,6 +392,7 @@ function frame() {
   renderDayNight();
   renderBedSleep();
   renderCampUi();
+  renderEscapeCargo();
   G.stage.render(real, p2 - p0);
   const p3s = performance.now();
   musicTick(real);

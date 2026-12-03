@@ -6,6 +6,7 @@ import { roundsAtHome } from "../loot/rounds-home";
 import { jobLabel } from "./questbadge";
 import { G } from "../core/state";
 import { itemDef } from "../loot/items";
+import { isLargeCargo } from "../loot/large-cargo";
 import { equipDef, gearStats } from "../loot/equipment";
 import { HEALS } from "../combat/weapons";
 import { condition } from "./equipui";
@@ -74,7 +75,8 @@ function itemCard(src: Src, inst: string) {
   if (worn && worn !== inst) rows.push(row("Wearing", esc(shortName(worn)), { cls: "" }));
   if (src.z === "pack" && me.locked.has(src.i))
     rows.push(row("Locked", "Sort and Store all skip it", { cls: "", tip: "L over the cell unlocks it" }));
-  if (src.z === "pack" && src.i < me.pouchSlots)
+  if (isLargeCargo(inst)) rows.push(row("Large cargo", "36 kg · No sprint · Lost if bonked", { cls: "", tip: "Extract safely or recover it from your body" }));
+  if (src.z === "pack" && src.i < me.pouchSlots && !isLargeCargo(inst))
     rows.push(row("Pouch", "Kept if bonked", { cls: "", tip: "Cheek pouch" }));
   if (me.lootCtx?.orderNeeds?.includes(itemType(inst))) rows.push(row("Order", "Sal wants it", { cls: "" }));
   if (d.kind !== "ammo" && d.kind !== "key" && d.kind !== "lockbox") {

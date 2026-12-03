@@ -1,9 +1,11 @@
 import { migrate } from "./save";
-import { identifySave, payQuest, validateOwnership } from "./settlement";
+import { beginRaid, identifySave, payQuest, settleRaid, validateOwnership } from "./settlement";
 import { qs, questEvent } from "./quests";
 import { syncMainStory } from "./main-story";
 import { escapeCraft } from "./escape-craft";
 import { own } from "../loot/instances";
+import { protectedPouchItems } from "../loot/large-cargo";
+import { itemDef } from "../loot/items";
 
 let checks = 0;
 function assert(value: unknown, text: string): asserts value { checks++; if (!value) throw new Error(text); }
@@ -42,5 +44,19 @@ function partsSave() {
   assert(payQuest(save, "escape_engine"), "defeating the foreman permits engine installation");
   for (let i = 0; i < 2; i++) questEvent(save, { t: "ko", kind: "bandit", boss: false, faction: "hired" });
   assert(payQuest(save, "escape_navigation"), "two hired guards permit navigation installation");
+}
+{
+  const save = partsSave();
+  const engine = own("launch_engine"), fuel = own("launch_fuel");
+  assert(itemDef(engine).weight === 36, "marine engine is a large 36 kg cargo assembly");
+  assert(protectedPouchItems([engine, fuel], 2).join() === fuel, "large engine cannot use pouch protection");
+  const raid = beginRaid(save, "cargo-loss", [engine, fuel], save.gear);
+  const failed = settleRaid(raid, "bonked", 2);
+  assert(failed.satchel?.items.includes(engine), "failed engine transport leaves its original identity at the body");
+  assert(failed.reserved.includes(fuel) && !failed.reserved.includes(engine), "ordinary pouch items survive while the engine is lost");
+  validateOwnership(failed);
+  const success = settleRaid(beginRaid(save, "cargo-return", [engine], save.gear), "hatch", 2);
+  assert(success.reserved.includes(engine), "successful extraction retains the same engine instance");
+  validateOwnership(success);
 }
 console.log(`Escape craft: ${checks} checks passed`);
