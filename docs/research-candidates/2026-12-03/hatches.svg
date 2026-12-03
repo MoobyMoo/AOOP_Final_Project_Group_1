@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="64" viewBox="0 0 256 64" role="img" aria-labelledby="title desc">
+  <title id="title">Monochrome hatch candidates</title>
+  <desc id="desc">Four static geometric texture samples, not connected to game terrain.</desc>
+  <defs>
+    <pattern id="diagonal" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M-2 2 L2 -2 M0 8 L8 0 M6 10 L10 6" stroke="#302C2A" stroke-width="2"/></pattern>
+    <pattern id="dots" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1.5" fill="#302C2A"/></pattern>
+    <pattern id="cross" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M0 0 L12 12 M12 0 L0 12" stroke="#302C2A" stroke-width="1"/></pattern>
+    <pattern id="horizontal" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 4 H8" stroke="#302C2A" stroke-width="2"/></pattern>
+  </defs>
+  <rect width="256" height="64" fill="#E7DCC7"/>
+  <rect x="4" y="4" width="56" height="56" fill="url(#diagonal)"/>
+  <rect x="68" y="4" width="56" height="56" fill="url(#dots)"/>
+  <rect x="132" y="4" width="56" height="56" fill="url(#cross)"/>
+  <rect x="196" y="4" width="56" height="56" fill="url(#horizontal)"/>
+</svg>
