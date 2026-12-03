@@ -1,0 +1,4 @@
+candidate_id,card_width,padding,content_width,header_height,row_height,gap,row_count,card_height
+L01,320,16,288,48,40,8,4,272
+L02,360,20,320,52,44,12,4,316
+L03,400,24,352,56,48,16,4,360
