@@ -76,7 +76,7 @@ import { beginPetRaid, stepPetNeeds, petPower, rewardPetRaid } from "./pets";
 import { beginWorldClock, stepWorldClock } from "./world-clock";
 import { startFieldShelters, stepBedSleep } from "../world/shelters";
 import { isSleeping } from "./shelter-state";
-import { startFinalMission, stepFinalMission } from "../world/final-evacuation";
+import { claimFinalInteraction, startFinalMission, stepFinalMission } from "../world/final-evacuation";
 import { storyRun } from "../story/raid-state";
 
 const QS = new URLSearchParams(location.search);
@@ -414,11 +414,14 @@ export function stepRaid(dt: number) {
   }
   perf.aiEnd();
   updatePickups(dt);
+  const finalUse = claimFinalInteraction();
   // each player loots and extracts on its own machine (co-op loot is personal: research/coop/PROTO.md)
   for (const hero of G.players) if (hero.local) updateLoot(hero, dt);
   for (const hero of G.players) if (hero.local) updateInteractions(hero, dt);
   storyStep(dt);
+  if (finalUse) me.intent.interact = true;
   stepFinalMission(dt, () => finish("evacuation", 0));
+  if (finalUse) me.intent.interact = false;
   if (G.scene !== "raid") return;
   recordTrail();
   checkpointInventory();

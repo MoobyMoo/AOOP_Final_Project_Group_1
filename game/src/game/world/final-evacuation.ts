@@ -36,6 +36,15 @@ export function startFinalMission(destination: string) {
   carried.position.set(0, .8, .3); carried.visible = false; localPlayer().rig.root.add(carried);
 }
 const ACTIONS = { activate: "Activate launch systems", pickup: "Pick up evacuation supplies", deliver: "Load supplies at the dock", board: "Board and leave the island" } as const;
+const missionScreenOpen = () => !!document.querySelector(".lv,.pause6,.mb3-page,.camp-panel,.mv3");
+export function claimFinalInteraction() {
+  const run = finalMission.run, hero = localPlayer();
+  if (!run || run.raid !== G.save.activeRaid?.id || !(run.phase in ACTIONS) || !hero.alive || !hero.intent.interact || missionScreenOpen()) return false;
+  const target = run.phase === "activate" ? FINAL_SITES.activate : run.phase === "pickup" ? FINAL_SITES.pickup : FINAL_SITES.dock;
+  if (Math.hypot(hero.pp.x - target.x, hero.pp.z - target.z) > 2.8) return false;
+  hero.intent.interact = false; hero.intent.interactHeld = false;
+  return true;
+}
 export function stepFinalMission(dt: number, finish: () => void) {
   const run = finalMission.run, hero = localPlayer();
   if (!run || run.raid !== G.save.activeRaid?.id || raidHooks.net) return;
@@ -44,7 +53,7 @@ export function stepFinalMission(dt: number, finish: () => void) {
     ((run.phase === "board" && enemy.group === FINAL_GROUP) || Math.hypot(enemy.p.x - FINAL_SITES.dock.x, enemy.p.z - FINAL_SITES.dock.z) < 14)).length +
     (run.phase === "board" && (run.waves ?? 0) < 3 ? 1 : 0);
   if (run.phase === "board" && threats === 0) noteFeat("final:waves-cleared");
-  const phase = advanceFinalMission(run, dt, { x: hero.pp.x, z: hero.pp.z, alive: hero.alive, interact: hero.intent.interact, threats, canAct: !isSleeping() });
+  const phase = advanceFinalMission(run, dt, { x: hero.pp.x, z: hero.pp.z, alive: hero.alive, interact: hero.intent.interact, threats, canAct: !isSleeping() && !missionScreenOpen() });
   if (carried) carried.visible = run.phase === "deliver";
   if (cargo) cargo.visible = run.phase === "activate" || run.phase === "pickup";
   if (phase) {
