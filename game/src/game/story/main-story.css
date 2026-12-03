@@ -1,0 +1,18 @@
+.main-story-card {
+  width: 320px;
+  box-sizing: border-box;
+  padding: 14px;
+  border: 1px solid #e4c36a;
+  border-radius: 12px;
+  background: var(--v6-cap, #182638);
+  color: var(--v6-text, #fff3c4);
+  pointer-events: auto;
+}
+.main-story-card > small, .main-story-card > b { display: block; }
+.main-story-card > small { color: #e4c36a; }
+.main-story-card > p { margin: 8px 0; font-size: 16px; line-height: 1.35; }
+.story-chapters { padding: 10px 12px; font-size: 16px; }
+.story-chapters summary { cursor: pointer; }
+.story-chapters p { margin: 10px 0; }
+.story-departure { padding: 10px; border-left: 3px solid #e4c36a; }
+.home6 .home-right { max-height: 900px; overflow-y: auto; }

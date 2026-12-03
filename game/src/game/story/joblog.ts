@@ -7,6 +7,8 @@
 //   Notes  left: notes read, Barney's ledger, hiding places, what Dial said; right: the picked entry's text.
 // Rows are buttons with data-pick; a pick redraws through joblogHooks.refresh (the raid page or the vault panel).
 import { movedLine } from "../home/storage-notice";
+import { dailyChallenges } from "../core/daily-challenges";
+import { storyChaptersHtml } from "./main-story-ui";
 import { defOf } from "../home/facilities-place";
 import type { SaveV1 } from "../contracts";
 import {
@@ -86,7 +88,12 @@ export function jobLogHtml(save: SaveV1, o: LogOpts) {
     : `<p class="jdim">${givers.length ? `Work on offer: ${esc(givers.join(", "))}` : "No work on offer"}</p>`;
   const list =
     `<div class="v6-panel jl"><div class="v6-strip">Jobs<small class="num">${on.length} active</small></div>` +
-    `<div class="jscroll">${on.map((q) => row(q, false)).join("")}${none}` +
+    `<div class="jscroll">${storyChaptersHtml(save)}` +
+    `<div class="v6-strip grp">Main Story</div>${on.filter((q) => q.main || q.tutorial).map((q) => row(q, false)).join("")}` +
+    `<div class="v6-strip grp">Side Jobs</div>${on.filter((q) => !q.main && !q.tutorial).map((q) => row(q, false)).join("")}${none}` +
+    `<details class="story-chapters"><summary>Daily Challenges</summary>${dailyChallenges(save).map((goal) =>
+      `<p><b>${esc(goal.name)}</b> · ${goal.progress}/${goal.target}${goal.claimed ? " · Claimed" : ""}` +
+      `<br>${esc(goal.text)}<br>Reward: 🍌 ${goal.reward}. Claim from Daily challenges at the vault.</p>`).join("")}</details>` +
     `${done.length ? `<div class="v6-strip grp">Done</div>${done.map((q) => row(q, true)).join("")}` : ""}</div></div>`;
   const picked = pickJob ? questOf(pickJob) : null;
   return `<div class="jlog6" data-part="jobs">${list}${picked ? jobDetail(save, picked, o) : ""}</div>`;

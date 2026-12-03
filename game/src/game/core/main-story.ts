@@ -1,0 +1,31 @@
+import type { SaveV1 } from "../contracts";
+import { accept, grantArrivals, qs, questOf, questStatus, tutorialStep } from "./quests";
+
+// Chapter progress comes from the existing quest ledger, including migrated saves.
+// Later chapters remain previews until their gameplay is implemented.
+export const STORY_CHAPTERS = [
+  { title: "Establish Survival", goal: "Return with the road map and deliver it to Sal." },
+  { title: "Restore Communications", goal: "Gather radio parts and investigate a way off the island." },
+  { title: "Prepare an Escape", goal: "Repair an escape craft." },
+  { title: "Leave the Island", goal: "Complete the final evacuation." },
+] as const;
+
+export function mainStory(save: SaveV1) {
+  const s = qs(save);
+  const firstDelivery = s.done.includes("sal_roadmap");
+  const chapter = firstDelivery ? 1 : 0;
+  const quest = s.tutorial === "on" ? tutorialStep(save)
+    : questOf(firstDelivery ? "sal_supplies" : "sal_roadmap") ?? null;
+  return { chapter, firstDelivery, quest, ...STORY_CHAPTERS[chapter] };
+}
+
+/** Accept the current story job without claiming rewards or changing an explicit pin. */
+export function syncMainStory(save: SaveV1) {
+  const s = qs(save);
+  if (save.activeRaid || s.tutorial === "new" || s.tutorial === "on") return;
+  grantArrivals(save);
+  const quest = mainStory(save).quest;
+  if (!quest || questStatus(save, quest.id) === "done") return;
+  if (questStatus(save, quest.id) === "available") accept(save, quest.id);
+  if (s.active.includes(quest.id) && (!s.tracked || !s.active.includes(s.tracked))) s.tracked = quest.id;
+}

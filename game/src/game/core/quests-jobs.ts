@@ -21,6 +21,7 @@ export const FIRST_JOBS: QuestDef[] = [
     done: [
       "Old Plantation Road, right there on the board. The fare's twenty.",
       "Tell the foreman Sal says hi. Actually, don't.",
+      "Next, bring radio parts. We need a way off this island.",
     ],
     deliver: "the road map",
     tasks: [
@@ -33,6 +34,7 @@ export const FIRST_JOBS: QuestDef[] = [
         where: "the guard hut, up the beach road",
         at: "hut-jacket",
       },
+      { t: "extract", n: 1, text: "Return safely to the vault" },
     ],
     rewards: [
       { t: "unlock", key: "dest:plantation", text: "Old Plantation Road on the Banana Express" },
@@ -42,7 +44,6 @@ export const FIRST_JOBS: QuestDef[] = [
   },
   {
     id: "sal_office",
-    main: true,
     giver: "sal",
     title: "Office Space",
     turnIn: "home",
@@ -67,10 +68,10 @@ export const FIRST_JOBS: QuestDef[] = [
     id: "sal_supplies",
     main: true,
     giver: "sal",
-    title: "Office Supplies",
+    title: "Prepare the Radio Repair",
     turnIn: "home",
-    requires: ["sal_office"],
-    brief: "Bring Sal 3 Vine Rope and 1 Old Gear: an aerial and a tuning knob for his cousin's radio.",
+    requires: ["sal_roadmap"],
+    brief: "Start repairing communications: bring Sal 3 Vine Rope and 1 Old Gear for the radio.",
     offer: [
       "My cousin's moving down. Runs a radio. Needs an aerial and a tuning knob.",
       "Three vine ropes, one old gear. Don't ask what for. Fine: a radio.",

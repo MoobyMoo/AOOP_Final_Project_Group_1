@@ -10,6 +10,7 @@ import { EXIT_DEFS, exitCondition, exitCosts, type ExitKind } from "../world/ext
 import { stashCapacity, stashUsed } from "../home/facilities";
 import { homeItems, qs, questOf, questStatus, type QuestPayout } from "./quests";
 import { credit } from "./wallet";
+import { syncMainStory } from "./main-story";
 import { judgeWager, rideWager } from "./gamble";
 import { runLines, trayItems } from "../home/factory";
 import { refreshMarket } from "../loot/market";
@@ -361,7 +362,7 @@ export function payQuest(
   }
   q.active = q.active.filter((a) => a !== id);
   q.done.push(id);
-  if (q.tracked === id) q.tracked = q.active[0] ?? null;
+  if (q.tracked === id) q.tracked = null;
   for (let i = 0; i < def.tasks.length; i++) delete q.progress[`${id}/${i}`];
   const record: QuestPayout = {
     quest: id,
@@ -373,6 +374,8 @@ export function payQuest(
     unlocks,
   };
   q.ledger.push(record);
+  syncMainStory(next);
+  if (!q.tracked) q.tracked = q.active.find((id) => questOf(id)?.main) ?? q.active[0] ?? null;
   if (pack && next.activeRaid) {
     next.activeRaid.pack = [...pack];
     next.activeRaid.consumed = [...next.activeRaid.consumed, ...consumed];

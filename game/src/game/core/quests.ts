@@ -244,7 +244,8 @@ export function track(save: SaveV1, id: string | null) {
 }
 export const trackedQuest = (save: SaveV1) => {
   const s = qs(save),
-    id = s.tracked && s.active.includes(s.tracked) ? s.tracked : s.active[0];
+    id = s.tracked && s.active.includes(s.tracked) ? s.tracked
+      : s.active.find((id) => questOf(id)?.main) ?? s.active[0];
   return id ? (questOf(id) ?? null) : null;
 };
 /** the item types active fetch tasks still want (loot weighting, quest item spawns) */

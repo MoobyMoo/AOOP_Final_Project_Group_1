@@ -2,6 +2,7 @@
 // across the top, the money and stash counters, build mode and the locker. A plate's buttons run vault.act
 // (home/vault-port.ts).
 import { menuChipHtml } from "../ui/backout";
+import { mainStoryCardHtml } from "../story/main-story-ui";
 import { suppliesHtml } from "./supplies";
 import { survivalHtml, updateSurvivalHud } from "../ui/survival-hud";
 import { prefs } from "../core/prefs";
@@ -63,7 +64,8 @@ export function drawHud() {
   const place = `<div class="place"><b>The Vault</b><span>Under Exile Beach</span></div>`;
   const top = `<div class="home-top">${place}${chips}</div>`;
   const right =
-    `<div class="home-right"><div class="home-supplies"><div class="survival-hud">${survivalHtml()}</div>` +
+    `<div class="home-right"><section class="main-story-card" aria-label="Main story">${mainStoryCardHtml(G.save)}</section>` +
+    `<div class="home-supplies"><div class="survival-hud">${survivalHtml()}</div>` +
     `<button class="v6-btn" data-supplies>Prepare supplies</button>` +
     `<button class="v6-btn" data-history>Raid history</button>` +
     `<button class="v6-btn" data-achievements>${achievementsLabel(G.save)}</button>` +
@@ -100,6 +102,9 @@ export function drawHud() {
     showPanel(suppliesHtml(G.save, !!me.useItem), "supplies");
   });
   ui.querySelector("[data-history]")?.addEventListener("click", () => openRaidHistory());
+  ui.querySelector(".main-story-card")?.addEventListener("click", (event) => {
+    if ((event.target as HTMLElement).closest("[data-story-jobs]")) vault.key("jobs");
+  });
   ui.querySelector("[data-achievements]")?.addEventListener("click", () => openAchievements());
   ui.querySelector("[data-daily]")?.addEventListener("click", () => openDailyChallenges());
   ui.querySelector("[data-accessories]")?.addEventListener("click", () => openAccessoryRewards());

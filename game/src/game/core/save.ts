@@ -29,6 +29,7 @@ import { sanitizeWishlist } from "./wishlist";
 import { sanitizePets } from "./pets";
 import { sanitizeSupplyPending } from "./supplies";
 import { sanitizeShelters } from "./shelter-state";
+import { syncMainStory } from "./main-story";
 
 /** 3: the creator's cosmetic layer (actors/kit.ts: look.x.kit; v2's look.x.gear tints move onto it). 2: the
  *  per-participant settlement keys (core/participation.ts). 1 and older migrate on load */
@@ -413,6 +414,7 @@ export function load(profile: ProfileId = LOCAL_PROFILE): SaveV1 {
 
 export function commitSave(value: SaveV1, profile: ProfileId = LOCAL_PROFILE): SaveV1 {
   const next = identifySave(value);
+  syncMainStory(next);
   stashRounds(next); // a loose count at home (a gun's rounds, the ammo machine) becomes stash stacks
   claimDelivery(next);
   validateOwnership(next);

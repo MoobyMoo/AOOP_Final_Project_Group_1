@@ -69,6 +69,7 @@ import { hud } from "./ui/hud";
 import { setRaidDestination, storyRaidEnd, storyPanelOpen, initStoryRaid } from "./story/raid";
 import { playIntro, initIntro } from "./story/intro";
 import { qs, skipTutorial } from "./core/quests";
+import { storySettlementHtml } from "./story/main-story-ui";
 import { beginTutorial, initTutorial } from "./story/tutorial";
 import { initTick } from "./story/tick"; // the tick (never explained)
 import { initEconClicks } from "./home/econ-ui";
@@ -279,7 +280,7 @@ function onRaidEnd(r: RaidResult) {
     bonus,
     delivery: countItems(sv.delivery ?? []),
     extra: slipExtrasHtml(record.id),
-    jobs: jobLines,
+    jobs: storySettlementHtml(G.save, kept) + jobLines,
     closing,
   });
   // the raid log for the tools (the bot matrix, tools/swimtest.mjs): the result, its cause and how it settled

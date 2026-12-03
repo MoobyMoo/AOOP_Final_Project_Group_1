@@ -1,0 +1,60 @@
+import type { SaveV1 } from "../contracts";
+import { mainStory, STORY_CHAPTERS } from "../core/main-story";
+import { destOf } from "../core/deployment";
+import { homeItems, qs, questOf, questStatus, rewardText, taskProgress } from "../core/quests";
+import { countItems } from "../loot/stacks";
+import { esc } from "./dialogue";
+import "./main-story.css";
+
+export function mainStoryCardHtml(save: SaveV1) {
+  const story = mainStory(save);
+  const q = story.quest;
+  const st = q ? questStatus(save, q.id) : "locked";
+  const action = qs(save).tutorial === "new" ? "Meet Uncle Barney and complete his survival lessons."
+    : q && st !== "done" ? (st === "ready" ? "Speak to your quest giver to deliver." : q.brief)
+    : "Radio parts delivered. Speak to Dial at his radio desk to investigate a way off the island.";
+  return `<small>Main Story · Chapter ${story.chapter + 1}/4</small><b>${esc(story.title)}</b>` +
+    `<p>${esc(action)}</p><button class="v6-btn" type="button" data-story-jobs>View objectives</button>`;
+}
+
+export function storyChaptersHtml(save: SaveV1) {
+  const story = mainStory(save);
+  return `<details class="story-chapters"><summary>Island escape · Chapter ${story.chapter + 1}/4</summary>` +
+    STORY_CHAPTERS.map((chapter, i) => `<p><b>${i + 1}. ${esc(chapter.title)}</b> · ` +
+      `${i === 0 ? (story.firstDelivery ? "Completed" : "Current") : i === 1 && story.firstDelivery ? "Radio preparation" : "Locked"}` +
+      `<br>${esc(chapter.goal)}</p>`).join("") + `</details>`;
+}
+
+export function storyDepartureHtml(save: SaveV1, destination: string) {
+  const q = mainStory(save).quest;
+  if (!q || questStatus(save, q.id) === "done") return "";
+  const relevant = destOf(destination)?.map === "ground-zero";
+  const text = q.tutorial ? q.brief
+    : questStatus(save, q.id) === "ready" ? "Your objective is ready. Deliver it at the vault."
+    : relevant ? `${q.title}: ${q.brief} Extract with the supplies, then deliver at the vault.`
+      : "Your current main story supplies are on Exile Beach and the Old Plantation routes.";
+  return `<p class="story-departure"><b>Main Story</b> · ${esc(text)}</p>`;
+}
+
+/** Settlement.kept is authoritative, including pouch recoveries after a failed raid. */
+export function storySettlementHtml(save: SaveV1, kept: readonly string[]) {
+  const story = mainStory(save);
+  const lines: string[] = [];
+  for (const id of qs(save).active) {
+    const q = questOf(id);
+    if (!q?.main) continue;
+    q.tasks.forEach((task, i) => {
+      if (task.t !== "fetch") return;
+      const recovered = countItems(kept, task.item);
+      if (!recovered) return;
+      const progress = taskProgress(save, q, i, homeItems(save));
+      lines.push(`${task.noun}: recovered ${recovered} · ready at home ${progress.have}/${progress.need}`);
+    });
+    if (questStatus(save, id) === "ready") {
+      const unlocks = q.rewards.filter((r) => r.t === "unlock").map(rewardText);
+      lines.push(`${q.title}: deliver at the vault${unlocks.length ? ` to unlock ${unlocks.join(", ")}` : ""}.`);
+    }
+  }
+  return `<p class="q3-sum"><b>Main Story · Chapter ${story.chapter + 1}/4: ${esc(story.title)}</b></p>` +
+    lines.map((line) => `<p class="q3-sum">${esc(line)}</p>`).join("");
+}

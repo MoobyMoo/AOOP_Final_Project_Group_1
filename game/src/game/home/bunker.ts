@@ -6,6 +6,8 @@
 // kiosk, the generator and ammo press, the trophy wall, the market board, the mirror, the factory lines, decor.
 // Walk up, press E. No modal menus for walking around (advisor 27); stations open the ui3 ledger plates.
 import { recoverSurvival } from "../core/survival";
+import { syncMainStory } from "../core/main-story";
+import { mainStoryCardHtml } from "../story/main-story-ui";
 import { updateSurvivalHud } from "../ui/survival-hud";
 import { prefs } from "../core/prefs";
 import { bindsTo } from "../core/bindings";
@@ -75,6 +77,7 @@ bunkerScene.background = new THREE.Color("#1d1a17");
 export function enterBunker(deploy: (req: DeployRequest) => void, mirror: () => void, summary?: string) {
   const me = localPlayer();
   recoverSurvival(G.save.survival);
+  syncMainStory(G.save);
   me.useItem = null;
   save(G.save);
   room.onDeploy = deploy;
@@ -174,6 +177,9 @@ function trackerTick(dt: number) {
   // the tracker stacks under the supplies in the vault's right column, so the two can never overlap (UI v6 phase 2:
   // the owner's vault capture had "Seed Lanterns 0/2" drawn over the rings and "Prepare supplies")
   const column = ui.querySelector<HTMLElement>(".home-right") ?? ui;
+  const story = column.querySelector<HTMLElement>(".main-story-card");
+  const storyHtml = mainStoryCardHtml(G.save);
+  if (story && story.innerHTML !== storyHtml) story.innerHTML = storyHtml;
   let el = column.querySelector<HTMLElement>(":scope > .q3-track");
   const html = trackerHtml(G.save, homeCtx());
   if (!el) {

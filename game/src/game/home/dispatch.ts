@@ -5,6 +5,7 @@
 // curtain covers the raid build.
 // The models are the vault kit's vault_pod and vault_board (home/vaultkit.ts); if the kit is missing, plain blockouts.
 import { cap } from "../ui/glyphs";
+import { storyDepartureHtml } from "../story/main-story-ui";
 import * as THREE from "three";
 import type { SaveV1 } from "../contracts";
 import { mat } from "../render/shading";
@@ -219,6 +220,7 @@ export function confirmHtml(id: string, save: SaveV1, packed: string[] = []) {
     left = save.money - d.cost;
   return `<header><h2>Confirm departure</h2><small class="num">🍌 ${save.money}</small></header>
     <div class="dconf">${img ? `<img src="${img}" alt="">` : ""}<div><b>${d.name}</b><p>${d.blurb}</p></div></div>
+    ${storyDepartureHtml(save, id)}
     <div class="total"><span>Fare</span><b class="num">${fare(d.cost)}</b></div>
     <p class="dim">${d.cost ? `Paid once when you press Launch. You'll have 🍌 ${left} left.` : "No fare on this route."}</p>
     ${packed.length ? `<p class="packed">Packed for you: ${packed.join(", ")}. ${cap("pack")}to change your pack.</p>` : ""}
