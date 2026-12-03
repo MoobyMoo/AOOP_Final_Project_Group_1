@@ -26,5 +26,8 @@ export const COMMS_QUESTS: QuestDef[] = [{
     { t: "note", note: "note_radio_service", text: "Read the tower service log", where: "the watchtower sack", at: "tower-sack" },
     { t: "act", act: "comms_tune", n: 1, text: "Tune the vault transmitter" },
   ],
-  rewards: [{ t: "unlock", key: "story:communications", text: "Communications restored" }],
+  rewards: [
+    { t: "unlock", key: "story:communications", text: "Communications restored" },
+    { t: "unlock", key: "dest:anchorage", text: "Smuggler's Anchorage survey route" },
+  ],
 }];

@@ -59,6 +59,13 @@ export const ENTRY_POINTS: EntryPoint[] = ENTRIES.map((e) => ({
 }));
 export const DESTINATIONS: DestinationDef[] = [
   {
+    id: "anchorage", name: "Smuggler's Anchorage", region: "Smuggler's Anchorage",
+    entryGroup: "anchorage", map: "ground-zero", cost: 0,
+    requires: [{ unlock: "dest:anchorage", reason: "Restore Dial's radio to receive the anchorage coordinates" }],
+    blurb: "Follow the rescue reply to the cove landing. Survey the anchorage for an escape craft.",
+    preview: { x: -82, z: 96, r: 22 },
+  },
+  {
     id: "beach",
     name: "Exile Beach",
     region: "Exile Beach",

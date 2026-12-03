@@ -86,6 +86,7 @@ export const ACT_TARGET: Record<string, string> = {
   wagerwin: "station:pod",
 };
 export const DEST_NAMES: Record<string, string> = {
+  anchorage: "Smuggler's Anchorage",
   plantation: "the Old Plantation Road",
   cove: "Smuggler's Cove",
 };

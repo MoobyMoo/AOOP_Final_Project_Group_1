@@ -6,6 +6,7 @@ import { syncMainStory } from "./main-story";
 import { own } from "../loot/instances";
 import { STORY_SOCKETS } from "../world/map/grove";
 import { communicationClues } from "../story/comms-clues";
+import { destinationState, ENTRY_POINTS } from "./deployment";
 
 let checks = 0;
 function assert(value: unknown, text: string): asserts value {
@@ -59,5 +60,18 @@ function preparedSave() {
   assert(clues.length === 2 && clues.every(clue => clue.r === 9), "carried component removes its hint and others retain search radius");
   qs(save).active = [];
   assert(communicationClues(save).length === 0, "unaccepted objectives do not reveal clues");
+}
+{
+  const save = preparedSave();
+  assert(!destinationState("anchorage", save).unlocked, "anchorage route is locked before radio restoration");
+  save.reserved.push(own("comms_antenna"), own("comms_regulator"), own("comms_receiver"));
+  const installed = payQuest(save, "comms_parts")!.save;
+  questEvent(installed, { t: "note", note: "note_radio_service" });
+  const restored = tuneCommunications(installed, { carrier: 7, bandwidth: 3, polarity: "amber" })!;
+  assert(destinationState("anchorage", restored).ok, "radio restoration opens a fare-free anchorage route");
+  const oldRestored = structuredClone(restored);
+  qs(oldRestored).unlocks = qs(oldRestored).unlocks.filter(key => key !== "dest:anchorage");
+  assert(destinationState("anchorage", migrate(oldRestored)).ok, "already repaired saves receive the new route without new rewards");
+  assert(ENTRY_POINTS.filter(entry => entry.group === "anchorage").length === 2, "route has explicit landing candidates");
 }
 console.log(`Communications: ${checks} checks passed`);

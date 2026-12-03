@@ -181,6 +181,8 @@ export const CAMP_GAPS: { at: Pt; w: number; gate?: boolean; breakId?: string; r
  *  posts (road-hatch-road stood at the checkpoint's sentry: the lead called a spawn at a guard post a bug).
  *  face: "plantation" turns toward the Old Plantation's yard; a number is a yaw */
 export const ENTRIES: { id: string; group: string; x: number; z: number; face: number | "plantation" }[] = [
+  { id: "anchorage-landing", group: "anchorage", x: -81.5, z: 94.2, face: -Math.PI * 0.75 },
+  { id: "anchorage-trail", group: "anchorage", x: -74.5, z: 97.7, face: -Math.PI * 0.5 },
   { id: "beach-hatch", group: "beach", x: -5.5, z: 97.4, face: Math.PI },
   // nudged 0.7 u off a beach rock: at -24, 100.4 you landed 0.11 u from its collider (tools/placecheck.mjs)
   { id: "beach-west", group: "beach", x: -23.5, z: 99.9, face: Math.PI * 0.85 },
