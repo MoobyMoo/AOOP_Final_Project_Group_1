@@ -4,6 +4,7 @@
 import { menuChipHtml } from "../ui/backout";
 import { mainStoryCardHtml } from "../story/main-story-ui";
 import { radioRepairHtml, mountRadioRepair } from "./radio-repair";
+import { escapeRepairHtml, mountEscapeRepair } from "./escape-repair";
 import { openNpc } from "../story/vault";
 import { questOf } from "../core/quests";
 import { suppliesHtml } from "./supplies";
@@ -71,6 +72,7 @@ export function drawHud() {
     `<div class="home-supplies"><div class="survival-hud">${survivalHtml()}</div>` +
     `<button class="v6-btn" data-supplies>Prepare supplies</button>` +
     `<button class="v6-btn" data-radio-repair>Communications</button>` +
+    `<button class="v6-btn" data-escape-repair>Escape launch</button>` +
     `<button class="v6-btn" data-history>Raid history</button>` +
     `<button class="v6-btn" data-achievements>${achievementsLabel(G.save)}</button>` +
     `<button class="v6-btn" data-codex>Item codex</button>` +
@@ -107,6 +109,7 @@ export function drawHud() {
   });
   ui.querySelector("[data-history]")?.addEventListener("click", () => openRaidHistory());
   ui.querySelector("[data-radio-repair]")?.addEventListener("click", () => openRadioRepair());
+  ui.querySelector("[data-escape-repair]")?.addEventListener("click", () => openEscapeRepair());
   ui.querySelector(".main-story-card")?.addEventListener("click", (event) => {
     if ((event.target as HTMLElement).closest("[data-story-jobs]")) vault.key("jobs");
   });
@@ -350,6 +353,14 @@ export function openRadioRepair(message = "") {
     persist: next => { G.save = commitSave(next); money(); sync(); },
     refresh: openRadioRepair,
     onReply: () => { sfx("rare"); openNpc("radio", questOf("comms_restore")!.done); },
+  });
+}
+export function openEscapeRepair(message = "") {
+  showPanel(escapeRepairHtml(G.save, message), "escape-repair");
+  if (room.panel) mountEscapeRepair(room.panel, {
+    getSave: () => G.save,
+    persist: next => { G.save = commitSave(next); money(); sync(); },
+    refresh: openEscapeRepair,
   });
 }
 export function money() {

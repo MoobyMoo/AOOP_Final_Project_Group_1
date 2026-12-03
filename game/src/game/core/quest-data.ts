@@ -21,6 +21,7 @@ import { FIRST_JOBS } from "./quests-jobs";
 import { LATER_JOBS } from "./quests-later";
 import { SIDE_JOBS } from "./quests-side";
 import { COMMS_QUESTS } from "./quests-comms";
+import { ESCAPE_QUESTS } from "./quests-escape";
 
 export type { KoKind, NpcId, QuestDef, RewardDef, TaskDef } from "./quest-types";
 
@@ -33,4 +34,4 @@ export const TUTORIAL_RECOVERY = [
 // ---------------------------------------------------------------- the first-hour chain (about 8 jobs)
 // Sal teaches the loop (loot, extract, sell, build) and opens the plantation road; the Radio Operator opens the cove
 // and the ammo press; Sal points at the boss; the Grove Keeper points at a secret.
-export const QUESTS: QuestDef[] = [...BARNEY_CHAIN, ...FIRST_JOBS, ...LATER_JOBS, ...SIDE_JOBS, ...COMMS_QUESTS];
+export const QUESTS: QuestDef[] = [...BARNEY_CHAIN, ...FIRST_JOBS, ...LATER_JOBS, ...SIDE_JOBS, ...COMMS_QUESTS, ...ESCAPE_QUESTS];
