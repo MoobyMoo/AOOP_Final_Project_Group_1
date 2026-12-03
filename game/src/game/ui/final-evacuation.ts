@@ -11,12 +11,14 @@ const OBJECTIVE = {
   complete: "Evacuation complete", failed: "Evacuation failed. Return to the vault to retry.",
 };
 let card: HTMLElement | null = null;
+let lastHtml = "";
 export function renderFinalMission() {
   const run = finalMission.run;
   const parent = document.querySelector(".ui-ref.h3");
   if (G.scene !== "raid" || !parent || !run || run.raid !== G.save.activeRaid?.id) { card?.remove(); return; }
   if (!card?.isConnected) {
     card = document.createElement("aside"); card.className = "final-mission-hud";
+    lastHtml = "";
     card.addEventListener("click", event => { if ((event.target as HTMLElement).closest("[data-final-abort]")) quitRaid(); });
     parent.appendChild(card);
   }
@@ -27,6 +29,6 @@ export function renderFinalMission() {
   const progress = run.phase === "defend" ? `<progress max="${FINAL_DEFEND_SECONDS}" value="${run.defended}"></progress><p>${Math.floor(run.defended)}/${FINAL_DEFEND_SECONDS}s secured${run.contested ? " · Dock contested" : ""}</p>` : "";
   const html = `<b>Final Evacuation · ${stage ? `Stage ${stage}/4` : "Failed"}</b><strong>${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}</strong>` +
     `<p>${OBJECTIVE[run.phase]}</p>${progress}<p>Reinforcements: ${run.waves ?? 0}/3 waves</p>` + (stage ? `<small>${distance} m · Follow the mission marker${run.phase !== "defend" ? ` · ${legacyCap("E")}` : ""}</small>` : `<p>Launch repairs are retained. Loose gear follows the usual defeat rules.</p><button class="v6-btn" data-final-abort>Return to vault</button>`);
-  if (card.innerHTML !== html) card.innerHTML = html;
+  if (lastHtml !== html) { lastHtml = html; card.innerHTML = html; }
   card.classList.toggle("urgent", left <= 60 || run.phase === "failed");
 }
