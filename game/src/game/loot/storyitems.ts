@@ -234,6 +234,9 @@ export const STORY_ITEMS: Record<string, ItemDef> = {
   comms_antenna: { id: "comms_antenna", name: "Antenna Coil", icon: "📡", rarity: "rare", value: 0, maxStack: 1, kind: "key", weight: 0.8 },
   comms_regulator: { id: "comms_regulator", name: "Power Regulator", icon: "🔋", rarity: "rare", value: 0, maxStack: 1, kind: "key", weight: 1.2 },
   comms_receiver: { id: "comms_receiver", name: "Marine Receiver", icon: "📻", rarity: "rare", value: 0, maxStack: 1, kind: "key", weight: 1 },
+  launch_engine: { id: "launch_engine", name: "Marine Engine", icon: "⚙️", rarity: "rare", value: 0, maxStack: 1, kind: "key", weight: 4 },
+  launch_fuel: { id: "launch_fuel", name: "Sealed Fuel Tank", icon: "🛢️", rarity: "rare", value: 0, maxStack: 1, kind: "key", weight: 4 },
+  launch_navigation: { id: "launch_navigation", name: "Navigation Unit", icon: "🧭", rarity: "rare", value: 0, maxStack: 1, kind: "key", weight: 0.8 },
   road_map: {
     id: "road_map",
     name: "Foreman's Road Map",

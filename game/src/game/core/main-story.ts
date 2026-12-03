@@ -15,7 +15,7 @@ export function mainStory(save: SaveV1) {
   const firstDelivery = s.done.includes("sal_roadmap");
   const communicationsRestored = s.done.includes("comms_restore");
   const chapter = communicationsRestored ? 2 : firstDelivery ? 1 : 0;
-  const next = communicationsRestored ? ["escape_survey"].find(id => !s.done.includes(id)) : firstDelivery ? ["sal_supplies", "radio_static", "comms_parts", "comms_restore"].find(id => !s.done.includes(id)) : "sal_roadmap";
+  const next = communicationsRestored ? ["escape_survey", "escape_engine", "escape_fuel", "escape_navigation"].find(id => !s.done.includes(id)) : firstDelivery ? ["sal_supplies", "radio_static", "comms_parts", "comms_restore"].find(id => !s.done.includes(id)) : "sal_roadmap";
   const quest = s.tutorial === "on" ? tutorialStep(save) : next ? questOf(next) ?? null : null;
   return { chapter, firstDelivery, communicationsRestored, quest, ...STORY_CHAPTERS[chapter] };
 }
@@ -25,6 +25,11 @@ export function syncMainStory(save: SaveV1) {
   const s = qs(save);
   if (save.activeRaid || s.tutorial === "new" || s.tutorial === "on") return;
   grantArrivals(save);
+  if (s.done.includes("escape_survey")) {
+    for (const id of ["escape_engine", "escape_fuel", "escape_navigation"]) {
+      if (questStatus(save, id) === "available") accept(save, id);
+    }
+  }
   const quest = mainStory(save).quest;
   if (!quest || questStatus(save, quest.id) === "done") return;
   if (questStatus(save, quest.id) === "available") accept(save, quest.id);

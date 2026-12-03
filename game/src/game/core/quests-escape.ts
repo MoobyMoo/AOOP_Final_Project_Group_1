@@ -9,4 +9,25 @@ export const ESCAPE_QUESTS: QuestDef[] = [{
   done: ["Hull's sound. Engine's missing. Fuel tank's empty. Navigation's a polite guess.", "We can fix all three."],
   tasks: [{ t: "extract", dest: "anchorage", n: 1, text: "Return from Smuggler's Anchorage" }],
   rewards: [{ t: "unlock", key: "story:escape-hull", text: "Escape launch repair plan" }],
+}, {
+  id: "escape_engine", giver: "radio", main: true, turnIn: "home", requires: ["escape_survey"],
+  title: "Recover the Marine Engine", brief: "Search the plantation barn's parts bins for a marine engine. Extract and bring it to Dial.",
+  offer: ["The foreman collected engines. We only need one."], progress: "Find the marine engine and get it home.",
+  done: ["Engine installed. That part stays fixed, even if the next trip goes badly."], deliver: "the marine engine",
+  tasks: [{ t: "fetch", item: "launch_engine", n: 1, text: "Recover the Marine Engine", noun: "the marine engine", where: "the plantation barn's parts bins", at: "barn-parts" }],
+  rewards: [{ t: "unlock", key: "story:launch-engine", text: "Marine engine installed" }],
+}, {
+  id: "escape_fuel", giver: "radio", main: true, turnIn: "home", requires: ["escape_survey"],
+  title: "Secure the Escape Fuel", brief: "Recover a sealed fuel tank from the ferry's engine stores. Extract and deliver it to Dial.",
+  offer: ["Fuel that hasn't spent a decade in seawater. That's the difficult bit."], progress: "Search the stores beside the ferry's stern.",
+  done: ["Fuel tank installed and sealed. No leaking bananas, no leaking petrol."], deliver: "the sealed fuel tank",
+  tasks: [{ t: "fetch", item: "launch_fuel", n: 1, text: "Recover a Sealed Fuel Tank", noun: "the sealed fuel tank", where: "the ferry's engine stores", at: "ferry-engine" }],
+  rewards: [{ t: "unlock", key: "story:launch-fuel", text: "Sealed fuel tank installed" }],
+}, {
+  id: "escape_navigation", giver: "radio", main: true, turnIn: "home", requires: ["escape_survey"],
+  title: "Recover the Navigation Unit", brief: "Search the watchtower sack for a navigation unit. Extract and deliver it to Dial.",
+  offer: ["The sea has no signposts. Bring me something that knows north."], progress: "The watchtower guards kept a navigation unit in their sack.",
+  done: ["Navigation installed. We can finally leave in a direction that means something."], deliver: "the navigation unit",
+  tasks: [{ t: "fetch", item: "launch_navigation", n: 1, text: "Recover the Navigation Unit", noun: "the navigation unit", where: "the watchtower sack", at: "tower-sack" }],
+  rewards: [{ t: "unlock", key: "story:launch-navigation", text: "Navigation unit installed" }],
 }];
