@@ -13,7 +13,7 @@ export function mainStoryCardHtml(save: SaveV1) {
   const st = q ? questStatus(save, q.id) : "locked";
   const action = qs(save).tutorial === "new" ? "Meet Uncle Barney and complete his survival lessons."
     : q && st !== "done" ? (st === "ready" ? "Speak to your quest giver to deliver." : q.brief)
-    : "Radio parts delivered. Speak to Dial at his radio desk to investigate a way off the island.";
+    : "Communications restored. Survey Smuggler's Anchorage. An escape craft will need an engine, fuel and navigation.";
   return `<small>Main Story · Chapter ${story.chapter + 1}/4</small><b>${esc(story.title)}</b>` +
     `<p>${esc(action)}</p><button class="v6-btn" type="button" data-story-jobs>View objectives</button>`;
 }
@@ -22,13 +22,15 @@ export function storyChaptersHtml(save: SaveV1) {
   const story = mainStory(save);
   return `<details class="story-chapters"><summary>Island escape · Chapter ${story.chapter + 1}/4</summary>` +
     STORY_CHAPTERS.map((chapter, i) => `<p><b>${i + 1}. ${esc(chapter.title)}</b> · ` +
-      `${i === 0 ? (story.firstDelivery ? "Completed" : "Current") : i === 1 && story.firstDelivery ? "Radio preparation" : "Locked"}` +
+      `${i < story.chapter ? "Completed" : i === story.chapter ? "Current" : "Locked"}` +
       `<br>${esc(chapter.goal)}</p>`).join("") + `</details>`;
 }
 
 export function storyDepartureHtml(save: SaveV1, destination: string) {
   const q = mainStory(save).quest;
-  if (!q || questStatus(save, q.id) === "done") return "";
+  if (!q || questStatus(save, q.id) === "done") {
+    return mainStory(save).communicationsRestored ? `<p class="story-departure"><b>Main Story</b> · Communications restored. ${destination === "anchorage" ? "Survey the anchorage for an escape craft." : "The anchorage route is now available on the departure board."}</p>` : "";
+  }
   const relevant = destOf(destination)?.map === "ground-zero";
   const text = q.tutorial ? q.brief
     : questStatus(save, q.id) === "ready" ? "Your objective is ready. Deliver it at the vault."

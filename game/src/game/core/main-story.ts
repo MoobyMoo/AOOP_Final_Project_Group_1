@@ -2,7 +2,7 @@ import type { SaveV1 } from "../contracts";
 import { accept, grantArrivals, qs, questOf, questStatus, tutorialStep } from "./quests";
 
 // Chapter progress comes from the existing quest ledger, including migrated saves.
-// Later chapters remain previews until their gameplay is implemented.
+// Escape-craft repair and final evacuation follow the communications chapter.
 export const STORY_CHAPTERS = [
   { title: "Establish Survival", goal: "Return with the road map and deliver it to Sal." },
   { title: "Restore Communications", goal: "Gather radio parts and investigate a way off the island." },
@@ -13,10 +13,11 @@ export const STORY_CHAPTERS = [
 export function mainStory(save: SaveV1) {
   const s = qs(save);
   const firstDelivery = s.done.includes("sal_roadmap");
-  const chapter = firstDelivery ? 1 : 0;
-  const next = firstDelivery ? ["sal_supplies", "radio_static", "comms_parts", "comms_restore"].find(id => !s.done.includes(id)) : "sal_roadmap";
+  const communicationsRestored = s.done.includes("comms_restore");
+  const chapter = communicationsRestored ? 2 : firstDelivery ? 1 : 0;
+  const next = communicationsRestored ? undefined : firstDelivery ? ["sal_supplies", "radio_static", "comms_parts", "comms_restore"].find(id => !s.done.includes(id)) : "sal_roadmap";
   const quest = s.tutorial === "on" ? tutorialStep(save) : next ? questOf(next) ?? null : null;
-  return { chapter, firstDelivery, quest, ...STORY_CHAPTERS[chapter] };
+  return { chapter, firstDelivery, communicationsRestored, quest, ...STORY_CHAPTERS[chapter] };
 }
 
 /** Accept the current story job without claiming rewards or changing an explicit pin. */

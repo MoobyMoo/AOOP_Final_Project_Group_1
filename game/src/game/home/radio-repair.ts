@@ -8,6 +8,7 @@ export function radioRepairHtml(save: SaveV1, message = "") {
   const online = qs(save).done.includes("comms_restore");
   return `<header><h2>Communications repair</h2><small>${online ? "Online" : "Offline"}</small></header>` +
     `<p>Deliver supplies to the vault, investigate the plantation, then tune the radio.</p>` +
+    (online ? `<p>The rescue channel reports a repairable launch at Smuggler's Anchorage. Prepare an engine, fuel and navigation.</p><button class="v6-btn" data-radio-reply>Hear rescue reply</button>` : "") +
     `<p role="status">${esc(message)}</p>` + RADIO_JOBS.map(id => {
       const q = questOf(id)!;
       const st = questStatus(save, id);
@@ -27,15 +28,19 @@ export function radioRepairHtml(save: SaveV1, message = "") {
 
 export function mountRadioRepair(root: HTMLElement, hooks: {
   getSave: () => SaveV1; persist: (save: SaveV1) => void; refresh: (message: string) => void;
+  onReply: () => void;
 }) {
   const act = (operation: () => SaveV1 | null) => {
     try {
+      const wasOnline = qs(hooks.getSave()).done.includes("comms_restore");
       const next = operation();
       if (!next) return hooks.refresh("Static. Check your objectives and the settings in the tower service log. No installed parts were lost.");
       hooks.persist(next);
+      if (!wasOnline && qs(next).done.includes("comms_restore")) { hooks.onReply(); return; }
       hooks.refresh(qs(next).done.includes("comms_restore") ? "Signal received. The radio is online." : "Delivery saved permanently.");
     } catch { hooks.refresh("Could not save the repair. Your previous progress is retained."); }
   };
+  root.querySelector<HTMLButtonElement>("[data-radio-reply]")?.addEventListener("click", hooks.onReply);
   root.querySelector<HTMLButtonElement>("[data-radio-tune]")!.onclick = () => act(() => tuneCommunications(hooks.getSave(), {
     carrier: Number(root.querySelector<HTMLSelectElement>("[data-radio-carrier]")!.value),
     bandwidth: Number(root.querySelector<HTMLSelectElement>("[data-radio-bandwidth]")!.value),

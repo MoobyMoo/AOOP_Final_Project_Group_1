@@ -4,6 +4,8 @@
 import { menuChipHtml } from "../ui/backout";
 import { mainStoryCardHtml } from "../story/main-story-ui";
 import { radioRepairHtml, mountRadioRepair } from "./radio-repair";
+import { openNpc } from "../story/vault";
+import { questOf } from "../core/quests";
 import { suppliesHtml } from "./supplies";
 import { survivalHtml, updateSurvivalHud } from "../ui/survival-hud";
 import { prefs } from "../core/prefs";
@@ -347,6 +349,7 @@ export function openRadioRepair(message = "") {
     getSave: () => G.save,
     persist: next => { G.save = commitSave(next); money(); sync(); },
     refresh: openRadioRepair,
+    onReply: () => { sfx("rare"); openNpc("radio", questOf("comms_restore")!.done); },
   });
 }
 export function money() {

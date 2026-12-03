@@ -2,7 +2,7 @@ import { migrate } from "./save";
 import { identifySave, payQuest, validateOwnership } from "./settlement";
 import { qs, questEvent, questOf } from "./quests";
 import { tuneCommunications } from "./communications";
-import { syncMainStory } from "./main-story";
+import { mainStory, syncMainStory } from "./main-story";
 import { own } from "../loot/instances";
 import { STORY_SOCKETS } from "../world/map/grove";
 import { communicationClues } from "../story/comms-clues";
@@ -51,6 +51,8 @@ function preparedSave() {
   assert(JSON.stringify(installed) === before, "failed tuning loses no items or progress");
   const restored = tuneCommunications(installed, settings);
   assert(restored && qs(restored).done.includes("comms_restore"), "investigation and correct settings restore communications");
+  assert(mainStory(restored).chapter === 2 && mainStory(restored).communicationsRestored, "restoring radio completes chapter two");
+  assert(mainStory(migrate(restored)).chapter === 2, "completed chapter persists on old-save migration");
   assert(tuneCommunications(restored, settings) === null, "restoration is one-time");
 }
 {
