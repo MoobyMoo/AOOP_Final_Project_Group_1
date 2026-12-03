@@ -1,0 +1,7 @@
+candidate_id,surface,study_goal,avoid,status
+M01,紙張,比較纖維與摺痕的輕重,把正文區做成密集噪點,proposed
+M02,黃銅,比較柔和反光與磨損邊,直接假設金屬必須刺眼,proposed
+M03,布料,比較大面色塊與縫線層次,用過多細線替代輪廓,proposed
+M04,木頭,比較順紋與局部磨損,所有木板使用同一條裂紋,proposed
+M05,石材,比較大塊面與少量凹痕,同時改變光線與幾何,proposed
+M06,印章,比較完整與輕微缺墨邊緣,讓缺墨遮掉主要符號,proposed
