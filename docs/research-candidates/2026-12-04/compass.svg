@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="title description">
+  <title id="title">Schematic compass rose candidate</title>
+  <desc id="description">Four geometric tips around a centre circle. This drawing has no game-map orientation.</desc>
+  <circle cx="64" cy="64" r="42" fill="none" stroke="#302C2A" stroke-width="2"/>
+  <g stroke="#302C2A" stroke-width="2" stroke-linejoin="round">
+    <path d="M64 8 L76 52 L64 64 L52 52 Z" fill="#E7DCC7"/>
+    <path d="M120 64 L76 76 L64 64 L76 52 Z" fill="#B0B0B0"/>
+    <path d="M64 120 L52 76 L64 64 L76 76 Z" fill="#808080"/>
+    <path d="M8 64 L52 52 L64 64 L52 76 Z" fill="#B0B0B0"/>
+    <circle cx="64" cy="64" r="7" fill="#E7DCC7"/>
+  </g>
+</svg>
