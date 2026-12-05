@@ -283,7 +283,7 @@ function onRaidEnd(r: RaidResult) {
     bonus,
     delivery: countItems(sv.delivery ?? []),
     extra: finalEndingHtml(G.save, record) + slipExtrasHtml(record.id),
-    jobs: storySettlementHtml(G.save, kept) + jobLines + (record.finalMission && record.finalMission.outcome !== "escaped"
+    jobs: storySettlementHtml(G.save, kept, record.lost) + jobLines + (record.finalMission && record.finalMission.outcome !== "escaped"
       ? `<p class="q3-sum">Final evacuation ${record.finalMission.outcome}. Launch repairs are retained.</p><button class="v6-btn" data-a="dest:final-evacuation">Retry final evacuation</button>` : ""),
     closing,
   });

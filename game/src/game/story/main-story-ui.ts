@@ -57,7 +57,7 @@ export function storyDepartureHtml(save: SaveV1, destination: string) {
 }
 
 /** Settlement.kept is authoritative, including pouch recoveries after a failed raid. */
-export function storySettlementHtml(save: SaveV1, kept: readonly string[]) {
+export function storySettlementHtml(save: SaveV1, kept: readonly string[], lost: readonly string[] = []) {
   const story = mainStory(save);
   const lines: string[] = [];
   const craft = escapeCraft(save);
@@ -68,9 +68,12 @@ export function storySettlementHtml(save: SaveV1, kept: readonly string[]) {
     q.tasks.forEach((task, i) => {
       if (task.t !== "fetch") return;
       const recovered = countItems(kept, task.item);
-      if (!recovered) return;
-      const progress = taskProgress(save, q, i, homeItems(save));
-      lines.push(`${task.noun}: recovered ${recovered} · ready at home ${progress.have}/${progress.need}`);
+      const leftBehind = countItems(lost, task.item);
+      if (recovered) {
+        const progress = taskProgress(save, q, i, homeItems(save));
+        lines.push(`${task.noun}: recovered ${recovered} · ready at home ${progress.have}/${progress.need}`);
+      }
+      if (leftBehind) lines.push(`${task.noun}: ${leftBehind} not recovered. Check your map for lost gear on the next expedition.`);
     });
     if (questStatus(save, id) === "ready") {
       const unlocks = q.rewards.filter((r) => r.t === "unlock").map(rewardText);
