@@ -71,10 +71,13 @@ export function jobLogHtml(save: SaveV1, o: LogOpts) {
   if (!pickJob || ![...on, ...done].some((q) => q.id === pickJob)) pickJob = on[0]?.id ?? done[0]?.id ?? null;
   const row = (q: QuestDef, isDone: boolean) => {
     const g = isDone ? null : cueFor(save, q, o.ctx);
+    const ready = !isDone && questStatus(save, q.id, q.turnIn === "raid" ? o.ctx.pack : o.items) === "ready";
+    const readyText = q.turnIn === "auto" ? "Objective complete" : q.turnIn === "raid" ? "Ready for field hand-in" : "Ready to deliver";
     const head = g ? g.action : q.title;
     const sub = isDone
       ? giverName(q)
-      : `${q.id === tracked?.id ? `<span class="tr">Tracked</span> · ` : ""}${esc(q.title)}`;
+      : `${q.id === tracked?.id ? `<span class="tr">Tracked</span> · ` : ""}` +
+        `${ready ? `<span class="jready">${readyText}</span> · ` : ""}${esc(q.title)}`;
     const right = !isDone && g?.count ? `${g.count.have}/${g.count.need}` : ""; // the Done strip says it once
     return (
       `<button class="jrow${q.id === pickJob ? " on" : ""}" data-pick="q:${q.id}"><b>${esc(head)}</b>` +
