@@ -125,8 +125,9 @@ function needRows(inst: string): string[] {
     .filter((q) => q.source !== "line")
     .map((q) => {
       const quest = q.source === "quest" ? questOf(q.id) : null;
-      const available = quest?.turnIn === "raid" ? countItems(home() ? [] : me.pack, inst)
-        : quest ? countItems(homeItems(G.save), inst) + (home() ? 0 : countItems(me.pack, inst)) : n.owned.total;
+      const type = itemType(inst);
+      const available = quest?.turnIn === "raid" ? countItems(home() ? [] : me.pack, type)
+        : quest ? countItems(homeItems(G.save), type) + (home() ? 0 : countItems(me.pack, type)) : n.owned.total;
       const have = Math.min(available, q.need);
       // a job names its giver ("Dial: Flare Parts, 1/2"), the same words as the cell's badge (ui/questbadge.ts)
       const name = q.source === "quest" ? jobLabel(q.id, q.label) : q.label;

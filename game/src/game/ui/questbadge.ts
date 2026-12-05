@@ -9,6 +9,7 @@ import { G } from "../core/state";
 import { needsOf } from "../core/needs";
 import { homeItems, questOf } from "../core/quests";
 import { countItems } from "../loot/stacks";
+import { itemType } from "../loot/instances";
 import { GIVER } from "../story/guidance-data";
 
 type JobNeed = { have: number; need: number; jobs: string[]; main: boolean };
@@ -27,7 +28,7 @@ function jobNeed(inst: string, pack: readonly string[]): JobNeed | null {
   const jobs = quests.map((q) => jobLabel(q.id, q.label));
   // a job handed in on the island (the Keeper's) takes only what you carry, as its cue counts (story/guidance.ts)
   const carried = quests.every((q) => questOf(q.id)?.turnIn === "raid");
-  const total = countItems(homeItems(G.save), inst) + n.owned.pack;
+  const total = countItems(homeItems(G.save), itemType(inst)) + n.owned.pack;
   return { have: Math.min(carried ? n.owned.pack : total, need), need, jobs,
     main: quests.some(quest => questOf(quest.id)?.main || questOf(quest.id)?.tutorial) };
 }
