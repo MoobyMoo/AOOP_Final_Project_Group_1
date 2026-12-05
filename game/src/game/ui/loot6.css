@@ -2,6 +2,10 @@
    "Cells", "Tooltip"). 1920x1080 reference px inside .ui-ref: your panel x60 480 wide from y90 to 112.5 above the
    bottom, the container's panel at the right under its big title, the item card beside the cell it describes. */
 .lv-card .effect-summary { padding: 8px 10px; border-left: 3px solid #b9d992; background: rgba(33, 60, 43, .6); color: #e8f3d1; font-size: 17px; line-height: 1.4; }
+.lv-story { flex-shrink: 0; margin: 6px 10px; padding: 8px; border-left: 3px solid #e4c36a; font: 600 15px/1.35 var(--v6-font); }
+.lv-story summary { cursor: pointer; color: #f3d88e; }
+.lv-story ul { max-height: 130px; overflow-y: auto; margin: 8px 0 0; padding-left: 18px; }
+.lv-story li + li { margin-top: 7px; }
 .lv {
   position: fixed;
   inset: 0;

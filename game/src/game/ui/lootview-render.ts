@@ -13,6 +13,7 @@ import { stashCapacity } from "../home/facilities";
 import { hotbarHtml, hotbarKey, leftHtml, refreshPlan, themParts } from "./loot-html";
 import { cardHtml, cardKey } from "./loot-card";
 import { localPlayer } from "../core/players";
+import { storySuppliesKey } from "./story-supplies";
 
 /** The loot screen's view state: when it last closed, what each side was last drawn with (it redraws only on a
 change), the tag, the tooltip, the pad hint's device, and the drag in progress (the pressed cell and its ghost). */
@@ -49,6 +50,7 @@ function sigs() {
     me.slot,
     me.packSlots,
     carriedWeight(me).toFixed(1),
+    storySuppliesKey(G.save),
   ].join("|");
   const them = L.target
     ? entries()
@@ -69,7 +71,10 @@ export function render() {
     focus = (document.activeElement as HTMLElement | null)?.dataset?.src;
   if (s.left !== lv.sigLeft) {
     lv.sigLeft = s.left;
+    const storyOpen = root.querySelector<HTMLDetailsElement>(".lv-story")?.open;
     root.querySelector<HTMLElement>(".lv-me")!.innerHTML = leftHtml();
+    const story = root.querySelector<HTMLDetailsElement>(".lv-story");
+    if (story && storyOpen) story.open = true;
     root.querySelector<HTMLElement>(".lv-money")!.textContent = `🍌 ${G.save.money.toLocaleString("en")}`;
   }
   const them = root.querySelector<HTMLElement>(".lv-them")!;

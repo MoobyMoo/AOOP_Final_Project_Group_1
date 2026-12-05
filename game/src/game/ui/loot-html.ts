@@ -25,6 +25,7 @@ import { stackLimit } from "../loot/stacks";
 import { stashCapacity, stashUsed } from "../home/facilities";
 import type { WearSlot } from "../contracts";
 import { localPlayer } from "../core/players";
+import { storySuppliesHtml } from "./story-supplies";
 
 /** Duckov's slot order (POLISH_FINDINGS 9): gun, gun, melee, head, body / face, ears, back. No charm slots yet */
 const EQ: { src: string; label: string }[] = [
@@ -165,7 +166,7 @@ export function leftHtml() {
   const sort = `<button class="lv-pill" data-act="sort">${L.target && !home() ? "" : padButton(3)}Sort</button>`;
   return (
     `${eq}<div class="v6-strip lv-sect">Backpack <span class="num">(${pack().length}/${me.packSlots})</span>${sort}</div>` +
-    `<div class="lv-grid" data-drop="packGrid">${cells}</div>${weightHtml()}`
+    `<div class="lv-grid" data-drop="packGrid">${cells}</div>${weightHtml()}${storySuppliesHtml(G.save, pack(), !home())}`
   );
 }
 /** the right panel's title, header strip and grid cells (updated in place so .lv-them .lv-grid stays mounted) */
