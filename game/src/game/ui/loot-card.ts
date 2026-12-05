@@ -26,9 +26,11 @@ import { itemEffectSummary } from "./item-effects";
 import { questOf } from "../core/quests";
 import { shortName } from "../loot/shortnames";
 import { cap, padButton } from "./glyphs";
-import { L, attOf, entryAt, esc, gear, gk, home, itemAt, key, lootHooks, stackOf, type Src } from "./loot-state";
+import { L, attOf, entryAt, esc, gear, gk, home, itemAt, key, lootHooks, pack, stackOf, type Src } from "./loot-state";
 import type { AttSlot } from "../contracts";
 import { localPlayer } from "../core/players";
+import { storySupplies, storySuppliesKey } from "./story-supplies";
+import { GIVER } from "../story/guidance-data";
 
 const row = (label: string, value: string, o: { cls?: string; tip?: string } = {}) =>
   `<li><span${o.tip ? ` data-tip="${esc(o.tip)}"` : ""}>${esc(label)}</span>` +
@@ -69,6 +71,7 @@ function itemCard(src: Src, inst: string) {
   if (d.kind === "lockbox") rows.push(...lockboxRows(inst));
   if (d.kind === "ammo") rows.push(row("Rounds", `${quantity(inst)}`, { tip: "One cell holds a full stack" }));
   rows.push(...needRows(inst));
+  rows.push(...storyDeliveryRows(inst));
   const c = e ? condition(inst) : null;
   if (c !== null) {
     const bar = `<span class="cond"><i style="width:${Math.max(3, c * 100).toFixed(0)}%"></i></span>`;
@@ -129,6 +132,11 @@ function needRows(inst: string): string[] {
     });
 }
 /** the buttons on a pinned card (and their pad glyphs) */
+function storyDeliveryRows(inst: string) {
+  return storySupplies(G.save, pack()).filter(supply => supply.task.item === itemType(inst)).map(supply =>
+    row("Deliver to", esc(`${GIVER[supply.quest.giver]} · ${supply.quest.turnIn === "raid" ? "in the field" : "at the vault"}`), { cls: "" }));
+}
+
 function actsFor(src: Src, inst: string) {
   const e = equipDef(inst),
     att = isAttachment(inst),
@@ -160,9 +168,11 @@ function caseCard() {
 function noteCard(src: Src, inst: string) {
   if (src === L.sel && (src.z !== "them" || entryAt(src.i)?.revealed)) lootHooks.read(inst);
   const acts = src.z === "pack" ? act("drop", "Drop") : src.z === "them" && !home() ? act("primary", "Take") : "";
+  const needs = [...needRows(inst), ...storyDeliveryRows(inst)];
   return (
     `<div class="lv-card note" style="--rar:var(--rar-${itemDef(inst).rarity})">` +
-    `${lootHooks.note!(itemType(inst))}${pinned(src) && acts ? `<div class="acts">${acts}${MOVE}</div>` : ""}</div>`
+    `${lootHooks.note!(itemType(inst))}${needs.length ? `<ul class="facts">${needs.join("")}</ul>` : ""}` +
+    `${pinned(src) && acts ? `<div class="acts">${acts}${MOVE}</div>` : ""}</div>`
   );
 }
 
@@ -269,5 +279,7 @@ export function cardKey() {
     me.loaded.join(),
     L.moving ? key(L.moving) : "",
     [...me.locked].join(),
+    storySuppliesKey(G.save),
+    pack().join(","),
   ].join("|");
 }
