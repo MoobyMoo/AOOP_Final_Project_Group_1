@@ -7,6 +7,7 @@ import { esc } from "./dialogue";
 import "./main-story.css";
 import { communicationClues } from "./comms-clues";
 import { escapeCraft } from "../core/escape-craft";
+import { questGuide } from "./guidance";
 
 export function mainStoryCardHtml(save: SaveV1) {
   const story = mainStory(save);
@@ -80,6 +81,12 @@ export function storySettlementHtml(save: SaveV1, kept: readonly string[], lost:
       lines.push(`${q.title}: deliver at the vault${unlocks.length ? ` to unlock ${unlocks.join(", ")}` : ""}.`);
     }
   }
+  const next = story.storyComplete ? "Island escape completed. Continue exploring or replay the final evacuation."
+    : qs(save).tutorial === "new" ? "Meet Uncle Barney to begin your survival lessons."
+    : story.quest && qs(save).active.includes(story.quest.id)
+      ? questGuide(save, story.quest, { scene: "home", pack: [], sellable: 0 }).action
+      : story.quest?.brief ?? story.goal;
   return `<p class="q3-sum"><b>Main Story · Chapter ${story.chapter + 1}/4: ${esc(story.title)}</b></p>` +
-    lines.map((line) => `<p class="q3-sum">${esc(line)}</p>`).join("");
+    lines.map((line) => `<p class="q3-sum">${esc(line)}</p>`).join("") +
+    `<p class="q3-sum story-next"><b>Next main story step</b><br>${esc(next)}</p>`;
 }
