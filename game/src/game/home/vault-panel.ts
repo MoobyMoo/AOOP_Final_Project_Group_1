@@ -5,7 +5,7 @@ import { menuChipHtml } from "../ui/backout";
 import { mainStoryCardHtml } from "../story/main-story-ui";
 import { radioRepairHtml, mountRadioRepair } from "./radio-repair";
 import { escapeRepairHtml, mountEscapeRepair } from "./escape-repair";
-import { openNpc } from "../story/vault";
+import { openNpc, openQuestLog } from "../story/vault";
 import { questOf, track } from "../core/quests";
 import { mainStory } from "../core/main-story";
 import { suppliesHtml } from "./supplies";
@@ -412,8 +412,7 @@ export function showPanel(html: string, cls = "") {
       }),
   );
   room.panel.querySelector<HTMLButtonElement>("[data-result-jobs]")?.addEventListener("click", () => {
-    closePanel();
-    vault.key("jobs");
+    openQuestLog();
     sfx("ui");
   });
   mountDialogue(room.panel); // the giver's lines, a page at a time (story/typewriter.ts)
