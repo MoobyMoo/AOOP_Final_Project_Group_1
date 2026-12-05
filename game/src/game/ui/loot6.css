@@ -280,6 +280,8 @@
   background: rgba(22, 52, 24, 0.92);
   color: var(--v6-good);
 }
+.c6 .qn.main { outline: 1px solid #e6c878; }
+.c6 .qn.main b { background: #e6c878; }
 .c6.pouch .qn {
   left: 24px;
 }

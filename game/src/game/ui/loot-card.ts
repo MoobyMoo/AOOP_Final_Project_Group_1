@@ -23,6 +23,7 @@ import { needsOf } from "../core/needs";
 import { quantity } from "../loot/stacks";
 import { consumableFacts } from "./survival-hud";
 import { itemEffectSummary } from "./item-effects";
+import { questOf } from "../core/quests";
 import { shortName } from "../loot/shortnames";
 import { cap, padButton } from "./glyphs";
 import { L, attOf, entryAt, esc, gear, gk, home, itemAt, key, lootHooks, stackOf, type Src } from "./loot-state";
@@ -123,7 +124,8 @@ function needRows(inst: string): string[] {
       const have = Math.min(n.owned.total, q.need);
       // a job names its giver ("Dial: Flare Parts, 1/2"), the same words as the cell's badge (ui/questbadge.ts)
       const name = q.source === "quest" ? jobLabel(q.id, q.label) : q.label;
-      return row(q.source === "plan" ? "🔧 Plan" : "! Job", `${esc(name)}, ${have}/${q.need}`, { cls: "" });
+      const main = q.source === "quest" && (questOf(q.id)?.main || questOf(q.id)?.tutorial);
+      return row(q.source === "plan" ? "🔧 Plan" : main ? "◆ Main Story" : "! Job", `${esc(name)}, ${have}/${q.need}${q.source === "quest" && have < q.need ? ` · ${q.need - have} missing` : ""}`, { cls: "" });
     });
 }
 /** the buttons on a pinned card (and their pad glyphs) */
