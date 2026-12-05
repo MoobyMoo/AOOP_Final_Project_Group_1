@@ -349,7 +349,12 @@ function frame() {
     // a menu screen has the pad: its buttons are the menu's now (the d-pad is the quick slots, the map and Cancel in
     // play), so the game hears none of them this step; View and Start still close and pause (ui/menunav.ts)
     if (!G.bot && padMenus(G.input.nav) && glyphs.device === "pad") muteForMenu(me.intent);
-    if (campOpen() || isSleeping()) { neutral(); muteForMenu(me.intent); me.intent.inv = false; }
+    if (isSleeping()) { neutral(); muteForMenu(me.intent); me.intent.inv = false; }
+    else if (campOpen()) {
+      const { map, inv } = me.intent;
+      neutral(); muteForMenu(me.intent);
+      Object.assign(me.intent, { map, inv });
+    }
     if (me.intent.map && G.scene === "raid") toggleMap();
     if (me.intent.inv && G.scene === "raid") hud.inventory();
     if (hud.invOpen() && G.scene === "raid")

@@ -55,7 +55,7 @@ export function initCamp() {
   registerMenuOverlay("camp", { isOpen: campOpen, close: closeCamp });
   registerBack("camp", () => !!panel || isSleeping(), () => { if (isSleeping()) wakeFromBed(); else closeCamp(); });
   window.addEventListener("keydown", (event) => {
-    if (G.scene !== "raid" || !bindsTo(event.code, "camp") || event.repeat || (event.target as Element)?.closest?.("input,textarea,select") || document.querySelector(".pause6,.lv,.mb3-page")) return;
+    if (G.scene !== "raid" || !bindsTo(event.code, "camp") || event.repeat || (event.target as Element)?.closest?.("input,textarea,select")) return;
     event.preventDefault();
     if (panel) closeCamp(); else openCamp();
   });
