@@ -91,6 +91,8 @@
 .pause-objective b { margin-top: 6px; font-size: 20px; line-height: 1.2; }
 .pause-objective p { margin: 8px 0 0; font-size: 16px; line-height: 1.35; }
 .pause-objective .where { color: var(--v6-dim); }
+.pause-objective .pause-cargo { margin: 10px 0 0; padding-left: 16px; max-height: 130px; overflow-y: auto; font-size: 15px; line-height: 1.35; }
+.pause-cargo li + li { margin-top: 6px; }
 .pause6 .setp {
   position: absolute;
   left: 340px;
