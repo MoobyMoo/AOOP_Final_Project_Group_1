@@ -14,6 +14,20 @@ import "./menu6.css";
 export type MenuTab = "pack" | "jobs" | "map" | "notes";
 type Screen = { open: () => void; close: () => void; isOpen: () => boolean };
 const screens: Partial<Record<MenuTab, Screen>> = {};
+type MenuOverlay = "camp";
+const overlays: Partial<Record<MenuOverlay, Pick<Screen, "close" | "isOpen">>> = {};
+export function registerMenuOverlay(name: MenuOverlay, screen: Pick<Screen, "close" | "isOpen">) {
+  overlays[name] = screen;
+}
+/** A full-screen overlay replaces menu tabs rather than covering their controls. */
+export function menuOverlayOpened(name: MenuOverlay) {
+  for (const screen of Object.values(screens)) if (screen.isOpen()) screen.close();
+  closePage();
+  for (const [other, screen] of Object.entries(overlays)) if (other !== name && screen.isOpen()) screen.close();
+  active = null;
+  bar?.remove();
+  bar = null;
+}
 /** the pages' HTML (story/raid.ts in a raid; the vault registers its own Jobs and Notes screens) */
 export const menuPages: Partial<Record<"jobs" | "notes", () => string>> = {};
 /** where the Jobs and Notes tabs go (story/vault.ts: the raid's pages, or the vault's job log) */
@@ -56,6 +70,7 @@ export function registerMenu(tab: MenuTab, s: Screen) {
 }
 /** a menu screen opened: close the others, show the bar with it lit */
 export function menuOpened(tab: MenuTab) {
+  for (const screen of Object.values(overlays)) if (screen.isOpen()) screen.close();
   active = tab;
   for (const [t, s] of Object.entries(screens) as [MenuTab, Screen][]) if (t !== tab && s.isOpen()) s.close();
   if (tab !== "jobs" && tab !== "notes") closePage();

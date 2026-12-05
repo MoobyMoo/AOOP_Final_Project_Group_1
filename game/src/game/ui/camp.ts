@@ -10,6 +10,7 @@ import { bindsTo } from "../core/bindings";
 import { registerBack } from "./backout";
 import { cap } from "./glyphs";
 import { focusFirst } from "./menunav";
+import { menuOverlayOpened, registerMenuOverlay } from "./menubar";
 import "./camp.css";
 let panel: HTMLElement | null = null;
 let button: HTMLButtonElement | null = null;
@@ -17,9 +18,10 @@ let sleepingLabel: HTMLElement | null = null;
 export const campOpen = () => !!panel;
 export function closeCamp() { panel?.remove(); panel = null; }
 function openCamp(message = "") {
-  if (G.scene !== "raid") return;
+  if (G.scene !== "raid" || document.querySelector(".pause6,.panel.npc.raid")) return;
   if (isSleeping()) { wakeFromBed(); return; }
   closeCamp();
+  menuOverlayOpened("camp");
   const hero = localPlayer(), shelter = nearestShelter();
   const distance = shelter ? Math.round(Math.hypot(shelter.x - hero.pp.x, shelter.z - hero.pp.z)) : null;
   const direction = shelter ? `${shelter.z < hero.pp.z ? "north" : "south"}${shelter.x < hero.pp.x ? "west" : "east"}` : "";
@@ -50,6 +52,7 @@ function openCamp(message = "") {
   focusFirst(panel);
 }
 export function initCamp() {
+  registerMenuOverlay("camp", { isOpen: campOpen, close: closeCamp });
   registerBack("camp", () => !!panel || isSleeping(), () => { if (isSleeping()) wakeFromBed(); else closeCamp(); });
   window.addEventListener("keydown", (event) => {
     if (G.scene !== "raid" || !bindsTo(event.code, "camp") || event.repeat || (event.target as Element)?.closest?.("input,textarea,select") || document.querySelector(".pause6,.lv,.mb3-page")) return;
