@@ -37,7 +37,7 @@ import { addJobLogRefresh, jobLogHtml, notesLogHtml } from "./joblog";
 import { markOf } from "./marks";
 import { jobMarks } from "./job-marks";
 import { menuPages, refreshPage } from "../ui/menubar";
-import { focusMapArea } from "../ui/mapview";
+import { focusMapArea, focusNearestExtraction } from "../ui/mapview";
 import { questGuide } from "./guidance";
 import { questArea } from "./quest-areas";
 import { registerPadRoot } from "../ui/menunav";
@@ -359,7 +359,7 @@ export function initStoryRaid() {
   // the job log's Track and Show on map buttons on the raid's Jobs page; a pick redraws the page
   document.addEventListener("click", (e) => {
     const b = (e.target as HTMLElement | null)?.closest?.<HTMLElement>(
-      ".mb3-page [data-a^='q:track:'], .mb3-page [data-a^='q:map:'], .q3-track [data-a^='q:track:'], .q3-track.raid [data-a^='q:map:']",
+      ".mb3-page [data-a^='q:track:'], .mb3-page [data-a^='q:map:'], .q3-track [data-a^='q:track:'], .q3-track.raid [data-a^='q:map:'], .q3-track.raid [data-a^='q:exit:']",
     );
     if (!b) return;
     const [, verb, id] = b.dataset.a!.split(":");
@@ -369,7 +369,9 @@ export function initStoryRaid() {
     storyRun.dirty = true;
     storyRun.trackT = 0;
     sfx("ui");
-    if (verb === "map") {
+    if (verb === "exit") {
+      if (!focusNearestExtraction()) hud.toast("No usable extraction on this floor. Check your map for a route to another floor.");
+    } else if (verb === "map") {
       const area = questArea(questGuide(G.save, quest, raidCtx()).area)
         ?? (id === "final_escape" ? jobMarks(G.save, raidCtx(), inDemo).find(mark => mark.id === "final-objective") : null);
       focusMapArea(area);

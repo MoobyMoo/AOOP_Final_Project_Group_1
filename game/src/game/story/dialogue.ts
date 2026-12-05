@@ -246,7 +246,9 @@ export function trackerHtml(save: SaveV1, ctx: GuideCtx) {
   const resume = story.quest && qs(save).active.includes(story.quest.id) && tracked?.id !== story.quest.id
     ? `<button class="v6-btn" data-a="q:track:${story.quest.id}">Track Main Story</button>` : "";
   const map = ctx.scene === "raid" && g.area && /^(quest|ready):/.test(g.purpose)
-    ? `<button class="v6-btn" data-a="q:map:${esc(g.purpose.split(":")[1])}">Show on map</button>` : "";
+    ? `<button class="v6-btn" data-a="q:map:${esc(g.purpose.split(":")[1])}">Show on map</button>`
+    : ctx.scene === "raid" && tracked?.main && g.target === "exit" && /^(quest|ready):/.test(g.purpose)
+      ? `<button class="v6-btn" data-a="q:exit:${esc(g.purpose.split(":")[1])}">Show available extraction</button>` : "";
   const count = g.count ? ` <b class="num">${g.count.have}/${g.count.need}</b>` : "";
   const carried = g.carried ? ` <em>+${g.carried} in pack</em>` : "";
   const where = g.where ? `<small class="q3-where">${esc(g.where)}</small>` : "";
