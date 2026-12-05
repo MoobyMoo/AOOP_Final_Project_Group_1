@@ -52,6 +52,13 @@ export function showQueued() {
 }
 export function notify(n: { html: string; kind: NoteKind }, first = false) {
   const now = performance.now();
+  if (n.kind === "info" && hs.cur?.kind === "info" && hs.cur.html === n.html && now - hs.cur.t0 < 1500) {
+    hs.cur.repeats = (hs.cur.repeats ?? 1) + 1;
+    let badge = hs.E.toast.querySelector<HTMLElement>("[data-notice-count]");
+    if (!badge) { badge = document.createElement("small"); badge.className = "n"; badge.dataset.noticeCount = ""; hs.E.toast.appendChild(badge); }
+    badge.textContent = `×${hs.cur.repeats}`;
+    return;
+  }
   if (n.kind === "radio" && (combatLive() || screenUp())) {
     hs.held = { ...n, t0: now };
     return;

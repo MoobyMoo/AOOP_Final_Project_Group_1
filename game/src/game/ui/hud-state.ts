@@ -65,4 +65,4 @@ export function restartAnim(el: HTMLElement, cls: string) {
   animTick.set(el, frameSeq);
   el.classList.toggle("alt");
 }
-export type Note = { html: string; kind: NoteKind; t0: number; merged?: string };
+export type Note = { html: string; kind: NoteKind; t0: number; merged?: string; repeats?: number };
