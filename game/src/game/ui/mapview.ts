@@ -28,6 +28,7 @@ import {
   levelOf,
   areaLabels,
   marks,
+  nearestAvailableExit,
   closedPoly,
   demoEdge,
   inDemo,
@@ -143,6 +144,12 @@ export function focusMapArea(area?: { x: number; z: number; r?: number } | null)
   bigMap.lastMarks = 0;
   update();
 }
+export function focusNearestExtraction() {
+  const me = localPlayer(), exit = nearestAvailableExit(me.pp.x, me.pp.z);
+  if (!exit) return false;
+  focusMapArea(exit);
+  return true;
+}
 function close() {
   if (!bigMap.el) return;
   cancelAnimationFrame(bigMap.raf);
@@ -185,6 +192,7 @@ function open(start?: Level) {
     <div class="rail" title="Zoom: drag, or use the wheel"><i class="thumb">${MAGNIFIER}</i></div>
     <button class="ctr" title="Centre on you">${CENTRE}</button>
     <button class="obj" aria-label="Focus tracked objective" title="Focus tracked objective" disabled>${ICON.job}</button>
+    <button class="ext" aria-label="Focus nearest available extraction" title="Focus nearest available extraction" disabled>${ICON.exit}</button>
     <button class="flr" title="Peek at the other floor (L)"></button>
   </div>
   <div class="mv3-peek"></div>
@@ -249,6 +257,8 @@ function open(start?: Level) {
     const area = trackedMapArea();
     if (area) focusMapArea(area);
   };
+  const extraction = bigMap.el.querySelector<HTMLButtonElement>(".mv3-zoom .ext")!;
+  extraction.onclick = () => { focusNearestExtraction(); };
   const rail = bigMap.el.querySelector(".mv3-zoom .rail") as HTMLElement;
   const railAt = (y: number) => {
     const r = rail.getBoundingClientRect(),
@@ -352,6 +362,9 @@ function open(start?: Level) {
       const area = trackedMapArea();
       objective.disabled = !area;
       objective.title = area ? `Focus objective: ${area.name ?? area.label}` : "Your current objective has no map search area";
+      const exit = nearestAvailableExit(me.pp.x, me.pp.z);
+      extraction.disabled = !exit;
+      extraction.title = exit ? `Nearest usable extract: ${exit.label} · straight-line distance` : "No usable extraction on your current floor";
     }
     bigMap.raf = requestAnimationFrame(tick);
   };
@@ -398,17 +411,8 @@ export function waypoint(): {
     return { svg: ICON.job, label: d === 0 ? `${job.name ?? job.label} · ${job.id === "final-objective" ? "Objective area reached" : "Search this area"}` : job.label,
       d, kind: "pin", inArea: d === 0 };
   }
-  let best: Mark | null = null,
-    bd = 1e9;
-  for (const k of marks(l, []))
-    if ((k.kind === "exit" || k.kind === "boat") && !/·/.test(k.label)) {
-      const d = Math.hypot(k.x - me.pp.x, k.z - me.pp.z);
-      if (d < bd) {
-        bd = d;
-        best = k;
-      }
-    }
-  return best ? { svg: ICON[best.kind], label: best.label, d: bd, kind: "exit", x: best.x, z: best.z } : null;
+  const best = nearestAvailableExit(me.pp.x, me.pp.z);
+  return best ? { svg: ICON[best.kind], label: best.label, d: Math.hypot(best.x - me.pp.x, best.z - me.pp.z), kind: "exit", x: best.x, z: best.z } : null;
 }
 
 /** The menu bar's Map tab, and the minimap's cached rect dropped on resize. Called once by main.ts at boot, in its

@@ -72,6 +72,8 @@ export type Mark = {
   name?: string;
   /** drawn quieter: an accepted job you aren't tracking */
   quiet?: boolean;
+  /** Current extraction requirements are satisfied (exit and boat markers only). */
+  available?: boolean;
 };
 /** a map marker the player placed (M map, right-click): where, which of the twelve-ish icons, which colour */
 export type Pin = { x: number; z: number; i?: number; c?: string };
@@ -90,6 +92,11 @@ export function areaLabels(l: Level) {
 }
 /** markers other systems add (story/raid.ts: the secret caches a note revealed). Each returns its marks, any level */
 export const extraMarks: (() => Mark[])[] = [];
+/** Nearest usable extract on the player's floor, measured in a straight line. */
+export function nearestAvailableExit(x: number, z: number) {
+  return marks(levelOf(x), []).filter(mark => (mark.kind === "exit" || mark.kind === "boat") && mark.available)
+    .sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
+}
 /** every marker on a level right now. Cheap: called when the map opens and a few times a second for the boss */
 export function marks(l: Level, pins: Pin[]): Mark[] {
   const f = frameOf(l),
@@ -104,6 +111,7 @@ export function marks(l: Level, pins: Pin[]): Mark[] {
         x: e.x,
         z: e.z,
         label: (EXIT_NAMES[e.id] ?? "Extract") + (state.open ? "" : ` · ${state.reason}`),
+        available: state.open,
       });
     }
   for (const p of PORTALS)
