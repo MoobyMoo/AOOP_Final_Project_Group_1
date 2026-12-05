@@ -9,19 +9,26 @@ import { itemDef } from "../loot/items";
 import { bindsTo } from "../core/bindings";
 import { registerBack } from "./backout";
 import { cap } from "./glyphs";
-import { focusFirst } from "./menunav";
+import { focusFirst, registerPadRoot, restoreMenuFocus } from "./menunav";
 import { menuOverlayOpened, registerMenuOverlay } from "./menubar";
 import "./camp.css";
 let panel: HTMLElement | null = null;
 let button: HTMLButtonElement | null = null;
 let sleepingLabel: HTMLElement | null = null;
+let returnFocus: HTMLElement | null = null;
 export const campOpen = () => !!panel;
-export function closeCamp() { panel?.remove(); panel = null; }
+export function closeCamp(restore = true) {
+  if (!panel) return;
+  panel.remove(); panel = null;
+  if (restore) restoreMenuFocus(returnFocus, button);
+}
 function openCamp(message = "") {
   if (G.scene !== "raid" || document.querySelector(".pause6,.panel.npc.raid")) return;
   if (isSleeping()) { wakeFromBed(); return; }
-  closeCamp();
+  const previous = panel ? returnFocus : document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  closeCamp(false);
   menuOverlayOpened("camp");
+  returnFocus = previous;
   const hero = localPlayer(), shelter = nearestShelter();
   const distance = shelter ? Math.round(Math.hypot(shelter.x - hero.pp.x, shelter.z - hero.pp.z)) : null;
   const direction = shelter ? `${shelter.z < hero.pp.z ? "north" : "south"}${shelter.x < hero.pp.x ? "west" : "east"}` : "";
@@ -48,11 +55,12 @@ function openCamp(message = "") {
     const reason = beginBedSleep();
     if (reason) openCamp(reason); else closeCamp();
   });
-  panel.querySelector("[data-camp-close]")?.addEventListener("click", closeCamp);
+  panel.querySelector("[data-camp-close]")?.addEventListener("click", () => closeCamp());
   focusFirst(panel);
 }
 export function initCamp() {
-  registerMenuOverlay("camp", { isOpen: campOpen, close: closeCamp });
+  registerMenuOverlay("camp", { isOpen: campOpen, close: () => closeCamp(false) });
+  registerPadRoot(".camp-panel");
   registerBack("camp", () => !!panel || isSleeping(), () => { if (isSleeping()) wakeFromBed(); else closeCamp(); });
   window.addEventListener("keydown", (event) => {
     if (G.scene !== "raid" || !bindsTo(event.code, "camp") || event.repeat || (event.target as Element)?.closest?.("input,textarea,select")) return;
@@ -62,7 +70,7 @@ export function initCamp() {
 }
 export function renderCampUi() {
   const parent = document.querySelector<HTMLElement>(".ui-ref.h3");
-  if (G.scene !== "raid" || !parent) { closeCamp(); button?.remove(); sleepingLabel?.remove(); return; }
+  if (G.scene !== "raid" || !parent) { closeCamp(false); button?.remove(); sleepingLabel?.remove(); return; }
   if (!button?.isConnected) {
     button = document.createElement("button"); button.className = "v6-btn camp-chip";
     button.onclick = () => { if (isSleeping()) wakeFromBed(); else openCamp(); };

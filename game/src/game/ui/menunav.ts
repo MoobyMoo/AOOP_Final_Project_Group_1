@@ -155,6 +155,12 @@ export function focusFirst(root: HTMLElement) {
   if (!root.hasAttribute("tabindex")) root.tabIndex = -1;
   root.focus({ preventScroll: true });
 }
+export function restoreMenuFocus(previous: HTMLElement | null, fallback: HTMLElement | null) {
+  const active = document.activeElement;
+  if (active instanceof HTMLElement && active !== document.body && active.isConnected) return;
+  const target = previous?.isConnected && !previous.matches(":disabled") ? previous : fallback;
+  if (target?.isConnected && !target.matches(":disabled")) target.focus({ preventScroll: true });
+}
 const ARROWS: Record<string, Dir> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
 /** the keyboard on the same screens (UI v6 phase 3): the arrow keys move the focus as the d-pad does, Enter and Space
  *  press the focused button (the browser's own), Esc backs out (ui/backout.ts). The loot screen and the pause screen
