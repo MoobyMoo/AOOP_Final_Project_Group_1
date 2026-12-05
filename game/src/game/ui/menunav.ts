@@ -158,7 +158,7 @@ export function focusFirst(root: HTMLElement) {
 export function restoreMenuFocus(previous: HTMLElement | null, fallback: HTMLElement | null) {
   const active = document.activeElement;
   if (active instanceof HTMLElement && active !== document.body && active.isConnected) return;
-  const target = previous?.isConnected && !previous.matches(":disabled") ? previous : fallback;
+  const target = previous?.isConnected && previous !== document.body && !previous.matches(":disabled") ? previous : fallback;
   if (target?.isConnected && !target.matches(":disabled")) target.focus({ preventScroll: true });
 }
 const ARROWS: Record<string, Dir> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
