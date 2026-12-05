@@ -6,3 +6,11 @@
 .social-card small { display: block; margin-top: 5px; }
 .social-code { font-family: monospace; letter-spacing: .14em; user-select: all; }
 .social-panel button:disabled { opacity: .5; }
+.social-form select { max-width: 100%; padding: 10px; background: #172c3b; color: #fff; border: 1px solid #65717d; border-radius: 6px; font: inherit; }
+.club-board { max-height: 520px; overflow-y: auto; }
+.club-post { padding: 14px; margin: 10px 0; border: 1px solid #65717d; border-radius: 8px; overflow-wrap: anywhere; }
+.club-post p { white-space: pre-wrap; }
+.club-post header { font-size: 15px; color: #c5d7e3; }
+.club-post blockquote { margin: 10px 0; padding-left: 12px; border-left: 3px solid #a9c4d8; }
+.club-post-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.social-form [hidden] { display: none !important; }

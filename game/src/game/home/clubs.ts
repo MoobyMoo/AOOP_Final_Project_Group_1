@@ -1,20 +1,44 @@
 import type { SocialProfile } from "../net/social-api";
 const esc = (text: string) => text.replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+const options = (value: string) => '<option value="public" ' + (value === 'public' ? 'selected' : '') + '>Public · join immediately</option>' +
+  '<option value="private" ' + (value === 'private' ? 'selected' : '') + '>Private · approval required</option>';
+const preferences = (visibility = 'private', maxMembers = 30) =>
+  '<label>Membership<select data-club-visibility>' + options(visibility) + '</select></label>' +
+  '<label>Member limit (2–100)<input type="number" min="2" max="100" step="1" data-club-limit value="' + maxMembers + '"></label>';
 export function clubsHtml(profile: SocialProfile) {
   const club = profile.guildInfo;
-  if (!club) return `<h2>Clubs</h2><p>Create a club or request membership using a club code. Each profile can join one club, with up to 30 members.</p>` +
-    `<div class="social-form"><label>Club name<input maxlength="30" data-club-name></label><label>Description<input maxlength="200" data-club-description></label>` +
-    `<button class="v6-btn" data-club-create>Create club</button></div>` +
-    (profile.guildRequests?.length ? `<p>Pending: ${esc(profile.guildRequests[0].name)}</p><button class="v6-btn" data-club-cancel>Cancel membership request</button>` :
-      `<div class="social-form"><label>Club code<input maxlength="8" data-club-code></label><button class="v6-btn" data-club-join>Request to join</button></div>`);
-  const leader = club.owner === profile.id;
-  return `<h2>${esc(club.name)}</h2><p>${esc(club.description)}</p><p>Club code: <strong class="social-code">${club.id}</strong> · ${club.members.length}/30 members</p>` +
-    club.members.map((member) => `<article class="social-card"><span><b>${esc(member.name)}</b> · ${member.id === club.owner ? "Leader" : "Member"} · ${member.online ? "Online" : "Offline"}</span>` +
-      (leader && member.id !== profile.id ? `<button class="v6-btn" data-club-promote="${member.id}">Make leader</button><button class="v6-btn" data-club-kick="${member.id}">Remove member</button>` : "") + `</article>`).join("") +
-    (leader ? `<h3>Membership requests</h3>` + (club.requests.map((member) => `<article class="social-card"><b>${esc(member.name)}</b>` +
-      `<button class="v6-btn" data-club-accept="${member.id}">Accept</button><button class="v6-btn" data-club-decline="${member.id}">Decline</button></article>`).join("") || `<p>No pending requests.</p>`) : "") +
-    `<h3>Club board</h3>` + club.messages.slice(-10).map((message) => `<article class="social-card"><p><b>${esc(message.from.name)}</b><br>${esc(message.text)}</p></article>`).join("") +
-    `<div class="social-form"><label>Message<textarea maxlength="280" data-club-message></textarea></label><button class="v6-btn" data-club-post>Post message</button></div>` +
-    `<button class="v6-btn" data-club-leave>Leave club</button>`;
+  if (!club) return '<h2>Clubs</h2><p>Each profile can join one club. Public clubs accept members immediately; private clubs require leader or officer approval.</p>' +
+    '<details><summary>Create a club</summary><div class="social-form"><label>Club name<input maxlength="30" data-club-name></label><label>Description<input maxlength="200" data-club-description></label>' +
+    preferences() + '<button class="v6-btn" data-club-create>Create club</button></div></details>' +
+    (profile.guildRequests?.length ? '<p>Pending: ' + esc(profile.guildRequests[0].name) + '</p><button class="v6-btn" data-club-cancel>Cancel membership request</button>' :
+      '<div class="social-form"><label>Club code<input maxlength="8" data-club-code></label><button class="v6-btn" data-club-join>Join / request membership</button></div>' +
+      '<h3>Public clubs</h3>' + ((profile.publicGuilds ?? []).map(entry => '<article class="social-card"><span><b>' + esc(entry.name) + '</b><small>' + esc(entry.description) + '</small>' + entry.members + '/' + entry.maxMembers + ' members · ' + entry.id + '</span>' +
+        '<button class="v6-btn" data-club-join-code="' + entry.id + '" ' + (entry.members >= entry.maxMembers ? 'disabled' : '') + '>Join</button></article>').join('') || '<p>No public clubs available.</p>'));
+  const leader = club.owner === profile.id, officer = club.members.some(member => member.id === profile.id && member.role === 'officer');
+  const manager = leader || officer;
+  const settings = leader ? '<details><summary>Club settings</summary><div class="social-form"><label>Club name<input maxlength="30" data-club-name value="' + esc(club.name) + '"></label>' +
+    '<label>Description<input maxlength="200" data-club-description value="' + esc(club.description) + '"></label>' + preferences(club.visibility, club.maxMembers) +
+    '<button class="v6-btn" data-club-settings>Save club settings</button></div><p>Pending requests remain available for review when switching membership mode.</p></details>' : '';
+  const board = club.messages.map(message => {
+    const parent = message.parentId ? club.messages.find(entry => entry.id === message.parentId) : null;
+    const own = message.from.id === profile.id;
+    return '<article class="club-post" data-club-post-id="' + esc(message.id) + '"><header><b>' + esc(message.from.name) + '</b> · ' +
+      esc(new Date(message.at).toLocaleString()) + (message.editedAt ? ' · Edited' : '') + '</header>' +
+      (message.parentId ? '<blockquote>Reply to ' + (parent ? esc(parent.from.name) + ': ' + esc(parent.deleted ? 'Message deleted' : parent.text) : 'an earlier message no longer on this board') + '</blockquote>' : '') +
+      '<p>' + esc(message.deleted ? 'Message deleted' : message.text) + '</p>' + (!message.deleted ? '<div class="club-post-actions"><button class="v6-btn" data-club-reply="' + esc(message.id) + '">Reply</button>' +
+        (own ? '<button class="v6-btn" data-club-edit="' + esc(message.id) + '">Edit</button>' : '') +
+        (own || manager ? '<button class="v6-btn" data-club-delete="' + esc(message.id) + '">Delete</button>' : '') + '</div>' : '') + '</article>';
+  }).join('');
+  return '<h2>' + esc(club.name) + '</h2><p>' + esc(club.description) + '</p><p>Club code: <strong class="social-code">' + club.id + '</strong> · ' + club.visibility + ' · ' + club.members.length + '/' + club.maxMembers + ' members</p>' +
+    '<p>Officers review applications, remove ordinary members and moderate messages. Only the leader changes roles, settings or leadership.</p>' + settings +
+    club.members.map(member => '<article class="social-card"><span><b>' + esc(member.name) + '</b> · ' + esc(member.role) + ' · ' + (member.online ? 'Online' : 'Offline') + '</span>' +
+      (leader && member.id !== profile.id ? '<button class="v6-btn" data-club-role="' + member.id + '" data-role="' + (member.role === 'officer' ? 'member' : 'officer') + '">' + (member.role === 'officer' ? 'Remove officer role' : 'Make officer') + '</button>' +
+        '<button class="v6-btn" data-club-promote="' + member.id + '">Make leader</button>' : '') +
+      (manager && member.id !== profile.id && member.id !== club.owner && (leader || member.role === 'member') ? '<button class="v6-btn" data-club-kick="' + member.id + '">Remove member</button>' : '') + '</article>').join('') +
+    (manager ? '<h3>Membership requests</h3>' + (club.requests.map(member => '<article class="social-card"><b>' + esc(member.name) + '</b><button class="v6-btn" data-club-accept="' + member.id + '">Accept</button><button class="v6-btn" data-club-decline="' + member.id + '">Decline</button></article>').join('') || '<p>No pending requests.</p>') : '') +
+    '<h3>Club board (' + club.messages.length + '/100 retained posts)</h3><div class="club-board">' + (board || '<p>No messages yet.</p>') + '</div>' +
+    '<div class="social-form"><label><span data-club-composer-label>New message</span><textarea maxlength="280" data-club-message></textarea></label>' +
+    '<button class="v6-btn" data-club-post>Post message</button><button class="v6-btn" data-club-compose-cancel hidden>Cancel reply / edit</button></div>' +
+    '<button class="v6-btn" data-club-leave>Leave club</button>';
 }

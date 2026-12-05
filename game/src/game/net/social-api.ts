@@ -1,11 +1,13 @@
 export type SocialPlayer = { id: string; name: string; online: boolean };
+export type ClubMessage = { id: string; from: SocialPlayer; text: string; at: number; parentId?: string | null; deleted?: boolean; editedAt?: number };
 export type SupplyOrder = { id: string; owner: SocialPlayer; item: string; quantity: number; remaining: number; offerItem: string | null; offerQuantity: number };
 export type SocialProfile = SocialPlayer & {
   friends: SocialPlayer[]; incoming: SocialPlayer[]; outgoing: SocialPlayer[];
   invites: { from: SocialPlayer; code: string; at: number }[]; guild: string | null;
-  guildInfo?: { id: string; name: string; description: string; owner: string; members: SocialPlayer[]; requests: SocialPlayer[];
-    messages: { from: SocialPlayer; text: string; at: number }[] } | null;
+  guildInfo?: { id: string; name: string; description: string; owner: string; visibility: "public" | "private"; maxMembers: number;
+    members: (SocialPlayer & { role: "leader" | "officer" | "member" })[]; requests: SocialPlayer[]; messages: ClubMessage[] } | null;
   guildRequests?: { id: string; name: string }[];
+  publicGuilds?: { id: string; name: string; description: string; members: number; maxMembers: number }[];
   supplies?: { quota: { day: string; count: number; units: number }; maxRequests: number; maxUnits: number;
     orders: SupplyOrder[]; mail: { id: string; from: SocialPlayer; item: string; quantity: number }[] };
   claimedMail?: { id: string; items: string[] };
