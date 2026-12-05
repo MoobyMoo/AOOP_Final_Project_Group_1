@@ -357,7 +357,7 @@ export function initStoryRaid() {
   // the job log's Track and Show on map buttons on the raid's Jobs page; a pick redraws the page
   document.addEventListener("click", (e) => {
     const b = (e.target as HTMLElement | null)?.closest?.<HTMLElement>(
-      ".mb3-page [data-a^='q:track:'], .mb3-page [data-a^='q:map:']",
+      ".mb3-page [data-a^='q:track:'], .mb3-page [data-a^='q:map:'], .q3-track [data-a^='q:track:']",
     );
     if (!b) return;
     const [, verb, id] = b.dataset.a!.split(":");

@@ -13,6 +13,7 @@ import {
   qs,
   rewardText,
   taskProgress,
+  trackedQuest,
   type NpcId,
   type QuestDef,
   type QuestStatus,
@@ -26,6 +27,7 @@ import { taskTags } from "./quest-tags";
 import { paginate } from "./typewriter";
 import { legacyCap, padButton } from "../ui/glyphs";
 import "./talk6.css";
+import { mainStory } from "../core/main-story";
 
 export const esc = (s: string) =>
   s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -238,6 +240,11 @@ export function logRadio(line: string) {
 /** the tracker: one line from story/guidance.ts, with its keycap, count and place */
 export function trackerHtml(save: SaveV1, ctx: GuideCtx) {
   const g = guide(save, ctx);
+  const story = mainStory(save), tracked = trackedQuest(save);
+  const category = tracked?.id === story.quest?.id ? `Main Story · Chapter ${story.chapter + 1}/4`
+    : tracked ? (tracked.main || tracked.tutorial ? "Main Story" : "Side Job") : "Exploration";
+  const resume = story.quest && qs(save).active.includes(story.quest.id) && tracked?.id !== story.quest.id
+    ? `<button class="v6-btn" data-a="q:track:${story.quest.id}">Track Main Story</button>` : "";
   const count = g.count ? ` <b class="num">${g.count.have}/${g.count.need}</b>` : "";
   const carried = g.carried ? ` <em>+${g.carried} in pack</em>` : "";
   const where = g.where ? `<small class="q3-where">${esc(g.where)}</small>` : "";
@@ -246,7 +253,7 @@ export function trackerHtml(save: SaveV1, ctx: GuideCtx) {
   const plan = note ? `<small class="q3-plan">🔧 ${esc(note)}</small>` : "";
   return (
     `<span class="q3-dia">◆</span><span class="q3-t" data-purpose="${esc(g.purpose)}" data-target="${esc(g.target)}">` +
-    `<b>${esc(g.title)}</b><span>${esc(g.action)}${rawKbd(g.key)}${count}${carried}</span>${tags}${where}${plan}</span>`
+      `<small class="q3-category">${category}</small><b>${esc(g.title)}</b><span>${esc(g.action)}${rawKbd(g.key)}${count}${carried}</span>${tags}${where}${plan}${resume}</span>`
   );
 }
 /** a task's conditions as pills beside its line (story/quest-tags.ts): the tracker and the job log */
