@@ -2,3 +2,6 @@
 .training-range canvas { display: block; width: 100%; max-height: 55vh; border: 1px solid #65717d; border-radius: 8px; cursor: crosshair; }
 .training-buttons { display: flex; gap: 75px; margin-top: 20px; }
 .training-pack { padding: 16px; border: 1px solid #dfbb70; background: #172c3b; border-radius: 8px; }
+.training-buttons { flex-wrap: wrap; gap: 12px; }
+.training-buttons [hidden] { display: none !important; }
+[data-escape-metrics] { padding: 10px; background: #132733; border-radius: 8px; font-variant-numeric: tabular-nums; }

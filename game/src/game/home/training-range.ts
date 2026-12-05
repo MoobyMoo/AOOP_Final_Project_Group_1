@@ -2,8 +2,9 @@ import { actionsOf } from "../core/bindings";
 import { cap } from "../ui/glyphs";
 import { head } from "./plate";
 import "./training-range.css";
+import { escapeTrainingHtml, mountEscapeTraining } from "./escape-training";
 
-export const trainingRangeHtml = (course = false, trial = false) => `${head(trial ? "Companion trial" : course ? "Training course" : "Practice range", "No items or ammunition are spent")}` +
+export const trainingRangeHtml = (course = false, trial = false) => course && !trial ? escapeTrainingHtml() : `${head(trial ? "Companion trial" : course ? "Training course" : "Practice range", "No items or ammunition are spent")}` +
   (trial ? `<p>Within 75 seconds: hit 10 targets, move 250 steps, and reload once. Success grants 120 XP to incubating eggs and fed active companions. Companion rewards cost 20 hunger. Reward available once per save each day.</p>` : "") +
   (course ? `<p>${cap("use")} interacts with supplies and extraction. ${cap("pack")} opens the practice pack.</p>` : "") +
   `<p>Move with your movement keys, aim with the pointer, and use ${cap("fire")} to shoot. ${cap("reload")} reloads. Targets reset after a hit.</p>` +
@@ -14,6 +15,7 @@ export const trainingRangeHtml = (course = false, trial = false) => `${head(tria
   `<button class="v6-btn" data-close>Close</button></div>`;
 
 export function mountTrainingRange(root: HTMLElement, course = false, onComplete?: (result: { seconds: number; accuracy: number }) => void, trial = false) {
+  if (course && !trial) { mountEscapeTraining(root, onComplete); return; }
   const canvas = root.querySelector<HTMLCanvasElement>("[data-training]")!;
   const context = canvas.getContext("2d")!;
   const status = root.querySelector<HTMLElement>("[data-training-status]")!;
