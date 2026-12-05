@@ -6,6 +6,8 @@
 // The models are the vault kit's vault_pod and vault_board (home/vaultkit.ts); if the kit is missing, plain blockouts.
 import { cap } from "../ui/glyphs";
 import { storyDepartureHtml } from "../story/main-story-ui";
+import { departureObjectiveSummary, departureObjectivesHtml } from "./departure-objectives";
+import { esc } from "../story/dialogue";
 import * as THREE from "three";
 import type { SaveV1 } from "../contracts";
 import { mat } from "../render/shading";
@@ -209,7 +211,7 @@ export function destinationsHtml(save: SaveV1, crew = "") {
         : `<em class="dgo">Pick</em>`;
     return `<button class="dcard${st.ok ? "" : " locked"}" data-a="dest:${d.id}" ${st.ok ? "" : "disabled"} aria-label="${d.name}">
       <span class="dimg">${img ? `<img src="${img}" alt="">` : ""}</span>
-      <span class="dbody"><b>${d.name}</b><small>${d.blurb}</small><span class="dfoot"><span class="dfare num">${fare(d.cost)}</span>${tail}</span></span></button>`;
+      <span class="dbody"><b>${d.name}</b><small>${d.blurb}</small><small>${esc(departureObjectiveSummary(save, d.id))}</small><span class="dfoot"><span class="dfare num">${fare(d.cost)}</span>${tail}</span></span></button>`;
   }).join("");
   return `<header><h2>Banana Express</h2><small class="num">🍌 ${save.money}</small></header><p class="quote">"Keep your arms inside the tube."</p><div class="dest3">${cards}</div>${crew}`;
 }
@@ -221,6 +223,7 @@ export function confirmHtml(id: string, save: SaveV1, packed: string[] = []) {
   return `<header><h2>Confirm departure</h2><small class="num">🍌 ${save.money}</small></header>
     <div class="dconf">${img ? `<img src="${img}" alt="">` : ""}<div><b>${d.name}</b><p>${d.blurb}</p></div></div>
     ${storyDepartureHtml(save, id)}
+    ${departureObjectivesHtml(save, id)}
     <div class="total"><span>Fare</span><b class="num">${fare(d.cost)}</b></div>
     <p class="dim">${d.cost ? `Paid once when you press Launch. You'll have 🍌 ${left} left.` : "No fare on this route."}</p>
     ${packed.length ? `<p class="packed">Packed for you: ${packed.join(", ")}. ${cap("pack")}to change your pack.</p>` : ""}
