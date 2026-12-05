@@ -93,7 +93,8 @@ export function payoutSlip(p: PayoutInfo) {
     `<h2 class="how">${esc(title)}</h2>${stats}${haul}${total}${lost}${debrief}` +
     `${notes ? `<div class="notes">${notes}</div>` : ""}` +
     `${p.extra ? `<div class="extra">${p.extra}</div>` : ""}${p.jobs ? `<div class="jobs">${p.jobs}</div>` : ""}${next}` +
-    `<div class="btnrow"><button class="v6-btn pri" data-close>${padButton(0)}Continue</button></div></div></div>`
+    `<div class="btnrow">${p.jobs ? `<button class="v6-btn" data-result-jobs>View objectives</button>` : ""}` +
+    `<button class="v6-btn pri" data-close>${padButton(0)}Continue</button></div></div></div>`
   );
 }
 /** identical items grouped ("Coconut ×2"), the most valuable first */

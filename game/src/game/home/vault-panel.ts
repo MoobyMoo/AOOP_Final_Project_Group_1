@@ -411,6 +411,11 @@ export function showPanel(html: string, cls = "") {
         sfx("ui");
       }),
   );
+  room.panel.querySelector<HTMLButtonElement>("[data-result-jobs]")?.addEventListener("click", () => {
+    closePanel();
+    vault.key("jobs");
+    sfx("ui");
+  });
   mountDialogue(room.panel); // the giver's lines, a page at a time (story/typewriter.ts)
   mountScrollCues(room.panel); // a side panel taller than the screen says it scrolls (ui/scrollcue.ts)
   // the focus lands on the default at once, on any device, with its ring (research/ux/KEYBOARD_CONTRACT.md rule 3);
