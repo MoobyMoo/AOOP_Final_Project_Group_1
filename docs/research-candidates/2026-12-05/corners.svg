@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="336" height="88" viewBox="0 0 336 88" role="img" aria-labelledby="title description">
+  <title id="title">Card corner candidates</title>
+  <desc id="description">Three static 96 by 64 card outlines: square, rounded and clipped.</desc>
+  <g fill="#E7DCC7" stroke="#302C2A" stroke-width="2" stroke-linejoin="round">
+    <rect x="12" y="12" width="96" height="64"/>
+    <rect x="120" y="12" width="96" height="64" rx="10"/>
+    <path d="M238 12 H314 L324 22 V66 L314 76 H238 L228 66 V22 Z"/>
+  </g>
+</svg>
