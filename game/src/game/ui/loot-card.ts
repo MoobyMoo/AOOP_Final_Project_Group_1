@@ -22,6 +22,7 @@ import { itemType } from "../loot/instances";
 import { needsOf } from "../core/needs";
 import { quantity } from "../loot/stacks";
 import { consumableFacts } from "./survival-hud";
+import { itemEffectSummary } from "./item-effects";
 import { shortName } from "../loot/shortnames";
 import { cap, padButton } from "./glyphs";
 import { L, attOf, entryAt, esc, gear, gk, home, itemAt, key, lootHooks, stackOf, type Src } from "./loot-state";
@@ -61,7 +62,8 @@ function itemCard(src: Src, inst: string) {
     cp = itemCopy(inst),
     e = equipDef(inst);
   const rows: string[] = [row("Rarity", esc(cp.rarity), { cls: "rar" })];
-  for (const [l, v] of cp.rows) rows.push(row(l, esc(v)));
+  const effect = itemEffectSummary(inst, gearStats(me.gear).heal);
+  for (const [l, v] of cp.rows) if (!effect || !["Heals", "Takes"].includes(l)) rows.push(row(l, esc(v)));
   rows.push(consumableFacts(itemType(inst), G.save.survival, me.hp, me.maxHp, gearStats(me.gear).heal));
   if (d.kind === "lockbox") rows.push(...lockboxRows(inst));
   if (d.kind === "ammo") rows.push(row("Rounds", `${quantity(inst)}`, { tip: "One cell holds a full stack" }));
@@ -87,7 +89,7 @@ function itemCard(src: Src, inst: string) {
     : "";
   return shell(
     d.rarity,
-    `${head(d.name, d.weight ?? 0, cp.blurb, cp.tag)}${stats}<ul class="facts">${rows.join("")}</ul>`,
+    `${head(d.name, d.weight ?? 0, cp.blurb, cp.tag)}${effect ? `<p class="effect-summary">${esc(effect)}</p>` : ""}${stats}<ul class="facts">${rows.join("")}</ul>`,
     pinned(src) ? actsFor(src, inst) : "",
   );
 }

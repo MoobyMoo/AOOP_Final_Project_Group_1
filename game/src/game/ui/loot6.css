@@ -1,6 +1,7 @@
 /* The Tab and loot screen in UI v6 variant A (ui/lootview.ts; mockup scenes Pack and Loot; HANDOFF "Panels", "Layout",
    "Cells", "Tooltip"). 1920x1080 reference px inside .ui-ref: your panel x60 480 wide from y90 to 112.5 above the
    bottom, the container's panel at the right under its big title, the item card beside the cell it describes. */
+.lv-card .effect-summary { padding: 8px 10px; border-left: 3px solid #b9d992; background: rgba(33, 60, 43, .6); color: #e8f3d1; font-size: 17px; line-height: 1.4; }
 .lv {
   position: fixed;
   inset: 0;
