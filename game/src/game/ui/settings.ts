@@ -21,6 +21,8 @@ import "./pause.css";
 import { localPlayer } from "../core/players";
 import { registerBack, registerPauseOpener } from "./backout";
 import { pauseObjectiveHtml } from "./pause-objective";
+import { menuHooks } from "./menubar";
+import { focusFirst } from "./menunav";
 
 type Tab = "controls" | "graphics" | "audio" | "interface";
 const TABS: [Tab, string][] = [
@@ -102,7 +104,7 @@ function menuHtml(raid: boolean) {
   const pages = MENU_TABS.map(([name, t]) => `<button type="button" data-a="page:${t}">${name}</button>`).join("");
   return (
     `<nav class="pmenu"><h5>${raid ? "Paused" : "Menu"}</h5>` +
-    `<button type="button" data-a="resume">Resume</button>${pages}${quit}` +
+    `<button type="button" data-a="resume">Resume</button><button type="button" data-a="objectives">View objectives</button>${pages}${quit}` +
     `${pauseObjectiveHtml(G.save, { scene: raid ? "raid" : "home", pack: raid ? localPlayer().pack : [], sellable: 0 })}</nav>`
   );
 }
@@ -188,6 +190,12 @@ function act(a: string, b: HTMLButtonElement) {
     b.textContent = prefs.survivalNumbers ? "On" : "Off";
     sfx("ui");
   } else if (a === "resume") closeSettings();
+  else if (a === "objectives") {
+    closeSettings();
+    menuHooks.page?.("jobs");
+    const root = document.querySelector<HTMLElement>(".mb3-page, .panel.qlog");
+    if (root) focusFirst(root);
+  }
   else if (a.startsWith("page:")) {
     showTab(a.slice(5) as Tab);
     sfx("ui");
