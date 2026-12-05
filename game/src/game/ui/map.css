@@ -589,6 +589,7 @@
   color: #fff;
 }
 .mv3-tip span {
+  white-space: pre-line;
   display: block;
   margin-top: 3px;
   font: 500 calc(15px * var(--s, 1))/1.2 var(--mfont);

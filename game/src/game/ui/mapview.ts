@@ -300,11 +300,17 @@ function open(start?: Level) {
       k = bigMap.markList.find((q) => bigMap.markEls.get(q.id) === t);
     const [name, legend] = TIPS[kind] ?? ["", ""];
     const what = k?.kind === "job" && k.quiet ? "A job you took: track it in Jobs" : legend;
-    (tip.querySelector("b") as HTMLElement).textContent = k && kind !== "pin" && kind !== "danger" ? k.label : name;
-    (tip.querySelector("span") as HTMLElement).textContent =
-      kind === "danger" && k ? `${k.label}: ${what.toLowerCase()}` : what;
-    tip.style.transform = `translate(${e.clientX + 16}px,${e.clientY + 14}px)`;
+    (tip.querySelector("b") as HTMLElement).textContent = k?.name ?? (kind === "danger" ? name : k?.label ?? name);
+    const detail = k?.name && k.name !== k.label ? k.label : kind === "danger" && k ? `${k.label}: ${what.toLowerCase()}` : what;
+    const distance = k ? Math.max(0, Math.hypot(k.x - me.pp.x, k.z - me.pp.z) - (k.kind === "job" ? k.r ?? 0 : 0)) : null;
+    const range = k?.kind === "job" && k.r ? `Search area · ${Math.round(k.r)} m radius` : "";
+    (tip.querySelector("span") as HTMLElement).textContent = [detail, range,
+      distance === null ? "" : `${Math.round(distance)} m ${range ? "to area" : "away"} · straight-line distance`,
+    ].filter(Boolean).join("\n");
+    tip.style.transform = "";
     tip.classList.add("on");
+    const box = tip.getBoundingClientRect();
+    tip.style.transform = `translate(${Math.max(8, Math.min(e.clientX + 16, innerWidth - box.width - 8))}px,${Math.max(8, Math.min(e.clientY + 14, innerHeight - box.height - 8))}px)`;
   }
   setLevel(start ?? here, true);
   const tick = () => {
