@@ -16,7 +16,7 @@ import { lootHooks } from "../ui/lootview";
 import { commitSave } from "../core/save";
 import { sfx } from "../core/audio";
 import { noteFeat } from "../core/raid-journal";
-import { questEvent, questStatus, radioIn, track, trackedQuest, unlocked, wantedItems } from "../core/quests";
+import { questEvent, questOf, questStatus, radioIn, track, trackedQuest, unlocked, wantedItems } from "../core/quests";
 import type { KoEvent } from "../core/quests";
 import { GUNS } from "../combat/guns";
 import { STORY_SOCKETS, inDemo } from "../world/map/grove";
@@ -37,7 +37,9 @@ import { addJobLogRefresh, jobLogHtml, notesLogHtml } from "./joblog";
 import { markOf } from "./marks";
 import { jobMarks } from "./job-marks";
 import { menuPages, refreshPage } from "../ui/menubar";
-import { toggleMap } from "../ui/mapview";
+import { focusMapArea } from "../ui/mapview";
+import { questGuide } from "./guidance";
+import { questArea } from "./quest-areas";
 import { registerPadRoot } from "../ui/menunav";
 import { registerBack } from "../ui/backout";
 import { tutorialRaidStart, tutorialRaidStep, tutorialRaidEnd } from "./tutorial";
@@ -361,12 +363,17 @@ export function initStoryRaid() {
     );
     if (!b) return;
     const [, verb, id] = b.dataset.a!.split(":");
+    const quest = questOf(id);
+    if (!quest) return;
     track(G.save, id);
     storyRun.dirty = true;
     storyRun.trackT = 0;
     sfx("ui");
-    if (verb === "map")
-      toggleMap(); // the map shows the tracked job's search area
+    if (verb === "map") {
+      const area = questArea(questGuide(G.save, quest, raidCtx()).area)
+        ?? (id === "final_escape" ? jobMarks(G.save, raidCtx(), inDemo).find(mark => mark.id === "final-objective") : null);
+      focusMapArea(area);
+    }
     else refreshPage();
   });
   registerPadRoot(".panel.npc.raid");

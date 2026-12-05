@@ -125,6 +125,24 @@ export function toggleMap() {
   if (bigMap.el) close();
   else open();
 }
+/** Open a task's authored search area without exposing the exact item position. */
+export function focusMapArea(area?: { x: number; z: number; r?: number } | null) {
+  if (!bigMap.el) open(area ? levelOf(area.x) : undefined);
+  if (!bigMap.el || !area) return;
+  const level = levelOf(area.x);
+  if (bigMap.level !== level) setLevel(level);
+  const m = imgs[level]!, p = planePx(m, area.x, area.z);
+  bigMap.fx = p.x;
+  bigMap.fy = p.y;
+  // Keep context around the search ring and leave room for labels and map controls.
+  bigMap.zoom = THREE.MathUtils.clamp(
+    Math.min(bigMap.vw, bigMap.vh) / (Math.max(12, area.r ?? 0) * 6 * m.ppu),
+    bigMap.fit, bigMap.fit * ZMAX,
+  );
+  clampFocus();
+  bigMap.lastMarks = 0;
+  update();
+}
 function close() {
   if (!bigMap.el) return;
   cancelAnimationFrame(bigMap.raf);
