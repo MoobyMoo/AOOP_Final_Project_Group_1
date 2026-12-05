@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="244" viewBox="0 0 360 244" role="img" aria-labelledby="title description">
+  <title id="title">Empty six-frame proof sheet</title>
+  <desc id="description">Six empty 160 by 64 geometric frames. No screenshots or test evidence.</desc>
+  <g fill="#E7DCC7" stroke="#302C2A" stroke-width="1">
+    <rect x="14" y="14" width="160" height="64"/>
+    <rect x="186" y="14" width="160" height="64"/>
+    <rect x="14" y="90" width="160" height="64"/>
+    <rect x="186" y="90" width="160" height="64"/>
+    <rect x="14" y="166" width="160" height="64"/>
+    <rect x="186" y="166" width="160" height="64"/>
+  </g>
+</svg>
