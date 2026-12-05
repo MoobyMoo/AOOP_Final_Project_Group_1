@@ -58,6 +58,10 @@ import { socialHtml, mountSocial } from "./social";
 import { joinCoop } from "../net/coop";
 import { supplyExchangeHtml, mountSupplyExchange } from "./supplies-exchange";
 
+let featureCategory: string | null = null;
+const featureGroup = (id: string, label: string, buttons: string[]) =>
+  '<details class="home-feature-group" name="home-features" data-feature-category="' + id + '" ' + (featureCategory === id ? 'open' : '') + '><summary>' + label + '</summary><div>' + buttons.join('') + '</div></details>';
+
 export function drawHud() {
   const me = localPlayer();
   const ui = document.getElementById("ui")!;
@@ -71,24 +75,24 @@ export function drawHud() {
   const right =
     `<div class="home-right"><section class="main-story-card" aria-label="Main story">${mainStoryCardHtml(G.save)}</section>` +
     `<div class="home-supplies"><div class="survival-hud">${survivalHtml()}</div>` +
-    `<button class="v6-btn" data-supplies>Prepare supplies</button>` +
-    `<button class="v6-btn" data-radio-repair>Communications</button>` +
-    `<button class="v6-btn" data-escape-repair>Escape launch</button>` +
-    `<button class="v6-btn" data-history>Raid history</button>` +
-    `<button class="v6-btn" data-achievements>${achievementsLabel(G.save)}</button>` +
-    `<button class="v6-btn" data-codex>Item codex</button>` +
-    `<button class="v6-btn" data-characters>Characters</button>` +
-    `<button class="v6-btn" data-save-backup>Save backup</button>` +
-    `<button class="v6-btn" data-daily>Daily challenges</button>` +
-    `<button class="v6-btn" data-difficulty>Difficulty: ${DIFFICULTIES[G.save.difficulty ?? "normal"].name}</button>` +
-    `<button class="v6-btn" data-training>Practice range</button>` +
-    `<button class="v6-btn" data-accessories>Extraction rewards</button>` +
-    `<button class="v6-btn" data-loadouts>Loadout presets</button>` +
-    `<button class="v6-btn" data-wishlist>Supply wishlist</button>` +
-    `<button class="v6-btn" data-training-course>Training course${G.save.trainingCourse ? " ✓" : ""}</button>` +
-    `<button class="v6-btn" data-pets>Pet shop</button>` +
-    `<button class="v6-btn" data-social>Friends & clubs</button>` +
-    `<button class="v6-btn" data-supply-exchange>Friend supplies</button></div></div>`;
+    featureGroup("prepare", "Expedition preparation", [
+      '<button class="v6-btn" data-supplies>Prepare supplies</button>',
+      '<button class="v6-btn" data-difficulty>Difficulty: ' + DIFFICULTIES[G.save.difficulty ?? "normal"].name + '</button>',
+      '<button class="v6-btn" data-loadouts>Loadout presets</button>', '<button class="v6-btn" data-wishlist>Supply wishlist</button>',
+    ]) + featureGroup("story", "Main story facilities", [
+      '<button class="v6-btn" data-radio-repair>Communications</button>', '<button class="v6-btn" data-escape-repair>Escape launch</button>',
+    ]) + featureGroup("records", "Records and collections", [
+      '<button class="v6-btn" data-history>Raid history</button>', '<button class="v6-btn" data-achievements>' + achievementsLabel(G.save) + '</button>',
+      '<button class="v6-btn" data-codex>Item codex</button>', '<button class="v6-btn" data-daily>Daily challenges</button>',
+      '<button class="v6-btn" data-accessories>Extraction rewards</button>',
+    ]) + featureGroup("character", "Character and saves", [
+      '<button class="v6-btn" data-characters>Characters</button>', '<button class="v6-btn" data-save-backup>Save backup</button>',
+    ]) + featureGroup("training", "Training", [
+      '<button class="v6-btn" data-training>Practice range</button>', '<button class="v6-btn" data-training-course>Training course' + (G.save.trainingCourse ? ' ✓' : '') + '</button>',
+    ]) + featureGroup("social", "Companions and social", [
+      '<button class="v6-btn" data-pets>Pet shop</button>', '<button class="v6-btn" data-social>Friends & clubs</button>',
+      '<button class="v6-btn" data-supply-exchange>Friend supplies</button>',
+    ]) + '</div></div>';
   // no key list (phase 1's rule): walking and Use show on the prompt; Pack, Jobs and Build have no place to be
   // found else.
   // They are buttons, the word then its key like the Menu chip beside the money: a chip that names an action does it
@@ -99,6 +103,12 @@ export function drawHud() {
   ui.innerHTML =
     `<div class="ui-ref v6 home6">${top}<div class="hud-prompt" id="hp"></div>${marketBoardHtml()}${right}${hint}` +
     `</div>`;
+  ui.querySelectorAll<HTMLDetailsElement>("[data-feature-category]").forEach(section => {
+    section.addEventListener("toggle", () => {
+      if (section.open) featureCategory = section.dataset.featureCategory!;
+      else if (featureCategory === section.dataset.featureCategory) featureCategory = null;
+    });
+  });
   for (const b of ui.querySelectorAll<HTMLButtonElement>("[data-vkey]")) {
     b.onclick = () => {
       b.blur(); // the chip never keeps the focus: Space and Enter stay the game's keys

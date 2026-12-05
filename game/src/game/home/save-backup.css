@@ -42,3 +42,7 @@
 .home6 .home-supplies .survival-hud {
   width: 100%;
 }
+.home-feature-group { width: 100%; border-radius: 10px; background: var(--v6-cap); }
+.home-feature-group > summary { padding: 12px 14px; cursor: pointer; font: 800 17px/1.25 var(--v6-font); }
+.home-feature-group > summary:focus-visible { outline: var(--v6-ring); outline-offset: 2px; }
+.home-feature-group > div { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 12px 12px; }
