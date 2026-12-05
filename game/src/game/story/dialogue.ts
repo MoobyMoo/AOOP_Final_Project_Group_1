@@ -241,7 +241,7 @@ export function logRadio(line: string) {
 export function trackerHtml(save: SaveV1, ctx: GuideCtx) {
   const g = guide(save, ctx);
   const story = mainStory(save), tracked = trackedQuest(save);
-  const category = tracked?.id === story.quest?.id ? `Main Story · Chapter ${story.chapter + 1}/4`
+  const category = story.quest && tracked?.id === story.quest.id ? `Main Story · Chapter ${story.chapter + 1}/4`
     : tracked ? (tracked.main || tracked.tutorial ? "Main Story" : "Side Job") : "Exploration";
   const resume = story.quest && qs(save).active.includes(story.quest.id) && tracked?.id !== story.quest.id
     ? `<button class="v6-btn" data-a="q:track:${story.quest.id}">Track Main Story</button>` : "";

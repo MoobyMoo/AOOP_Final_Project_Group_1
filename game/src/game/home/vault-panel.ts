@@ -6,7 +6,8 @@ import { mainStoryCardHtml } from "../story/main-story-ui";
 import { radioRepairHtml, mountRadioRepair } from "./radio-repair";
 import { escapeRepairHtml, mountEscapeRepair } from "./escape-repair";
 import { openNpc } from "../story/vault";
-import { questOf } from "../core/quests";
+import { questOf, track } from "../core/quests";
+import { mainStory } from "../core/main-story";
 import { suppliesHtml } from "./supplies";
 import { survivalHtml, updateSurvivalHud } from "../ui/survival-hud";
 import { prefs } from "../core/prefs";
@@ -113,6 +114,12 @@ export function drawHud() {
   ui.querySelector(".main-story-card")?.addEventListener("click", (event) => {
     if ((event.target as HTMLElement).closest("[data-story-jobs]")) vault.key("jobs");
     else if ((event.target as HTMLElement).closest("[data-story-explore]")) vault.act("dests");
+    else if ((event.target as HTMLElement).closest("[data-story-track]")) {
+      const quest = mainStory(G.save).quest;
+      if (!quest) return;
+      try { const next = structuredClone(G.save); track(next, quest.id); G.save = commitSave(next); sfx("ui"); }
+      catch { sfx("nope"); }
+    }
   });
   ui.querySelector("[data-achievements]")?.addEventListener("click", () => openAchievements());
   ui.querySelector("[data-daily]")?.addEventListener("click", () => openDailyChallenges());

@@ -1,7 +1,7 @@
 import type { SaveV1 } from "../contracts";
 import { mainStory, STORY_CHAPTERS } from "../core/main-story";
 import { destOf } from "../core/deployment";
-import { homeItems, qs, questOf, questStatus, rewardText, taskProgress } from "../core/quests";
+import { homeItems, qs, questOf, questStatus, rewardText, taskProgress, trackedQuest } from "../core/quests";
 import { countItems } from "../loot/stacks";
 import { esc } from "./dialogue";
 import "./main-story.css";
@@ -19,6 +19,7 @@ export function mainStoryCardHtml(save: SaveV1) {
     : "Communications restored. Survey Smuggler's Anchorage. An escape craft will need an engine, fuel and navigation.";
   return `<small>Main Story · Chapter ${story.chapter + 1}/4</small><b>${esc(story.title)}</b>` +
     `<p>${esc(action)}</p><button class="v6-btn" type="button" data-story-jobs>View objectives</button>` +
+    (q && qs(save).active.includes(q.id) && trackedQuest(save)?.id !== q.id ? `<button class="v6-btn" type="button" data-story-track>Track Main Story</button>` : "") +
     (story.storyComplete ? `<button class="v6-btn" type="button" data-story-explore>Continue exploring</button>` : "");
 }
 
