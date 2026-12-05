@@ -11,6 +11,8 @@
 .main-story-card > small, .main-story-card > b { display: block; }
 .main-story-card > small { color: #e4c36a; }
 .main-story-card > p { margin: 8px 0; font-size: 16px; line-height: 1.35; }
+.story-materials { margin: 10px 0; padding-left: 18px; font-size: 15px; line-height: 1.4; }
+.story-materials li + li { margin-top: 5px; }
 .story-chapters { padding: 10px 12px; font-size: 16px; }
 .story-chapters summary { cursor: pointer; }
 .story-chapters p { margin: 10px 0; }

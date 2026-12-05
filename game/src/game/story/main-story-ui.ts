@@ -17,8 +17,16 @@ export function mainStoryCardHtml(save: SaveV1) {
     : q && st !== "done" ? (st === "ready" ? "Speak to your quest giver to deliver." : q.brief)
     : story.launchRepaired ? "The launch is seaworthy. Review the final mission briefing at Escape launch."
     : "Communications restored. Survey Smuggler's Anchorage. An escape craft will need an engine, fuel and navigation.";
+  const materials = q && qs(save).active.includes(q.id) ? q.tasks.flatMap((task, i) => {
+    if (task.t !== "fetch") return [];
+    const progress = taskProgress(save, q, i, homeItems(save));
+    const remaining = Math.max(0, progress.need - progress.have);
+    return [`<li>${esc(task.noun)} · <b class="num">${progress.have}/${progress.need}</b>` +
+      ` · ${remaining ? `${remaining} missing` : "Collected"}</li>`];
+  }) : [];
   return `<small>Main Story · Chapter ${story.chapter + 1}/4</small><b>${esc(story.title)}</b>` +
-    `<p>${esc(action)}</p><button class="v6-btn" type="button" data-story-jobs>View objectives</button>` +
+    `<p>${esc(action)}</p>${materials.length ? `<ul class="story-materials" aria-label="Main story supplies">${materials.join("")}</ul>` : ""}` +
+    `<button class="v6-btn" type="button" data-story-jobs>View objectives</button>` +
     (q && qs(save).active.includes(q.id) && trackedQuest(save)?.id !== q.id ? `<button class="v6-btn" type="button" data-story-track>Track Main Story</button>` : "") +
     (story.storyComplete ? `<button class="v6-btn" type="button" data-story-explore>Continue exploring</button>` : "");
 }
