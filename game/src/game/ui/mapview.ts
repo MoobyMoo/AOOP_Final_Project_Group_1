@@ -356,6 +356,7 @@ export function waypoint(): {
   label: string;
   d: number;
   kind: "pin" | "exit";
+  inArea?: boolean;
   x?: number;
   z?: number;
 } | null {
@@ -372,10 +373,11 @@ export function waypoint(): {
       };
   }
   // no marker of yours: the tracked job's area, measured to its edge (an offscreen cue for the selected task, G7)
-  const job = marks(l, []).find((k) => k.kind === "job");
+  const job = marks(l, []).find((k) => k.kind === "job" && !k.quiet);
   if (job) {
     const d = Math.max(0, Math.hypot(job.x - me.pp.x, job.z - me.pp.z) - (job.r ?? 0));
-    if (d > 0) return { svg: ICON.job, label: job.label, d, kind: "pin" };
+    return { svg: ICON.job, label: d === 0 ? `${job.name ?? job.label} · ${job.id === "final-objective" ? "Objective area reached" : "Search this area"}` : job.label,
+      d, kind: "pin", inArea: d === 0 };
   }
   let best: Mark | null = null,
     bd = 1e9;

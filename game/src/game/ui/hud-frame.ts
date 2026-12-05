@@ -159,7 +159,7 @@ export function hudUpdate(dt: number) {
         ic.style.transform = w.kind === "exit" ? `rotate(${turn}deg)` : "";
         hs.E.wp.classList.toggle("pin", w.kind === "pin");
         set(hs.E.wp.querySelector("small") as HTMLElement, w.label);
-        set(hs.E.wp.querySelector("b") as HTMLElement, `${String(Math.round(w.d)).padStart(2, "0")} m`);
+        set(hs.E.wp.querySelector("b") as HTMLElement, w.inArea ? "In area" : `${String(Math.round(w.d)).padStart(2, "0")} m`);
       }
     }
   }
