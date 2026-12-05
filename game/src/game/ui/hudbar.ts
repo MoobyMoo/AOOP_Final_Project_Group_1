@@ -16,6 +16,7 @@ import { cap } from "./glyphs";
 import { QUICK_ACTIONS } from "../core/bindings-data";
 import { localPlayer } from "../core/players";
 import { autoBind, loadQuick, quickItem } from "./quickslots";
+import { resetHeldItems, selectedQuick } from "./held-items";
 export { quickItem };
 
 const HEART =
@@ -53,6 +54,7 @@ export function buildBar(add: (cls: string, html: string) => HTMLElement): BarEl
   shown.g0 = shown.g1 = "-";
   shown.slot = -1;
   loadQuick();
+  resetHeldItems(localPlayer());
   const hp = add(
     "h3-hp",
     `${HEART}<div class="hpb"><i class="lag"></i><span class="t"></span>` +
@@ -115,15 +117,17 @@ export function drawWeapons(el: BarEls) {
   const me = localPlayer();
   const g0 = G.save.guns[0]?.inst ?? "-";
   const g1 = G.save.guns[1]?.inst ?? "-";
-  if (g0 === shown.g0 && g1 === shown.g1 && me.slot === shown.slot) return false;
+  const quick = selectedQuick(me), active = quick === null ? me.slot : quick + 2;
+  if (g0 === shown.g0 && g1 === shown.g1 && active === shown.slot) return false;
   shown.g0 = g0;
   shown.g1 = g1;
-  shown.slot = me.slot;
+  shown.slot = active;
+  el.ammo.style.display = quick === null ? "" : "none";
   for (const i of [0, 1] as const) {
     const slot = el.weapons.querySelector<HTMLElement>(`[data-k="${i}"]`)!,
       gs = G.save.guns[i],
       def = gunOf(gs?.inst);
-    slot.classList.toggle("on", !!def && i === me.slot);
+    slot.classList.toggle("on", !!def && i === active);
     slot.classList.toggle("none", !def);
     slot.title = def?.name ?? "";
     if (def) slot.style.setProperty("--rar", `var(--rar-${def.tier})`);
@@ -179,7 +183,8 @@ export function drawQuick(el: BarEls) {
   autoBind();
   const quick = QUICK_ACTIONS.map((_, k) => quickItem(k));
   const using = me.useItem ? itemType(me.useItem.id) : "";
-  const key = quick.map((id) => (id ? `${id}:${countItems(me.pack, id)}` : "")).join(",") + "|" + using;
+  const selected = selectedQuick(me);
+  const key = quick.map((id) => (id ? `${id}:${countItems(me.pack, id)}` : "")).join(",") + "|" + using + "|" + selected;
   if (key === shown.quick) return;
   shown.quick = key;
   el.quick.querySelectorAll<HTMLElement>(".h3-q").forEach((slot, i) => {
@@ -187,7 +192,9 @@ export function drawQuick(el: BarEls) {
       n = id ? countItems(me.pack, id) : 0;
     slot.classList.toggle("none", !!id && !n);
     slot.classList.toggle("using", !!id && id === using);
-    slot.title = id ? itemDef(id).name : "";
+    slot.classList.toggle("selected", i === selected);
+    slot.setAttribute("aria-label", `${i === selected ? "Selected · " : ""}${id ? itemDef(id).name : "Empty quick slot"}`);
+    slot.title = id ? `${itemDef(id).name}${i === selected ? " · Click to use · Wheel to switch" : ""}` : i === selected ? "Selected slot is empty · Wheel to switch" : "";
     const kc = slot.querySelector(".under")!;
     slot.replaceChildren(kc);
     if (id)

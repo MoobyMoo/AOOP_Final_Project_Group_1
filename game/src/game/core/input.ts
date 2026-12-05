@@ -31,7 +31,7 @@ export type Intent = {
   heal: boolean;
   swap1: boolean;
   swap2: boolean;
-  /** mouse wheel steps (or Switch gun presses) this frame: +1 = next gun (combat/arsenal.ts cycleGun) */
+  /** Mouse wheel steps (or Switch gun presses): +1 selects the next available held item. */
   wheel: number;
   /** a quick slot pressed this step (0-5 = slots 3-8), else -1 */
   quick: number;
@@ -137,8 +137,8 @@ export class Input {
     );
     addEventListener("mouseup", (e) => this.button(e, false));
     el.addEventListener("contextmenu", (e) => e.preventDefault());
-    // the wheel cycles guns (Duckov's ScrollWheelBehaviour "Weapon" option): one step per notch, a trackpad's stream
-    // of small deltas adds up to a step, and steps are at least 0.12 s apart so a fling doesn't spin through both guns
+    // One step per wheel notch; trackpad deltas accumulate. Rate limiting keeps a fling from
+    // skipping through the weapon and consumable slots too quickly (ui/held-items.ts).
     el.addEventListener(
       "wheel",
       (e) => {

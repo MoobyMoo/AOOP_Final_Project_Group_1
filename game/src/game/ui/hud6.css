@@ -377,6 +377,7 @@
     inset 0 0 0 2px #ffddd2,
     0 0 12px 2px rgba(255, 122, 104, 0.75);
 }
+.h3-q.selected { outline: 3px solid var(--v6-acc, #f4d36a); outline-offset: 3px; border-radius: 10px; }
 
 /* ------------------------------------------------ ammo: caliber tag over the black pill, above the gun in hand */
 .h3 .h3-ammo {

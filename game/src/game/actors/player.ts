@@ -35,6 +35,7 @@ import { swimSpeed, type SwimEvents } from "./swim";
 import { faceWalk, rollMotion, walk } from "./body";
 import { stepHeroSwim, wadeStep } from "./swimhero";
 import { SWIM_TEXT } from "./swim-data";
+import { selectedQuick } from "../ui/held-items";
 import type { KingpinFx } from "../combat/gunfx-state";
 import type { Player } from "../core/state";
 
@@ -340,7 +341,7 @@ export function updatePlayer(hero: Player, dt: number) {
     reloadT: hero.reloadT,
     usingItem: Boolean(hero.useItem),
     equipping: Boolean(hero.equipping),
-    armed: hero.hand.stats.armed,
+    armed: hero.hand.stats.armed && selectedQuick(hero) === null,
     drawing: drawing(hero),
     swimming,
   });
