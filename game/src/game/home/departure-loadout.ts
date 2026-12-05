@@ -7,6 +7,9 @@ import { gunOf } from "../combat/guns";
 import { HEALS } from "../combat/weapons";
 import { FOODS } from "../core/survival-data";
 import { qs } from "../core/quests";
+import { storySupplies } from "../ui/story-supplies";
+import { GIVER } from "../story/guidance-data";
+import { esc } from "../story/dialogue";
 
 export function departureLoadoutHtml(save: SaveV1) {
   const pack = save.pack ?? [], slots = packCapacity(save.gear, save.upgrades.pack);
@@ -16,10 +19,15 @@ export function departureLoadoutHtml(save: SaveV1) {
   const heals = pack.filter(item => (HEALS[itemType(item)]?.heal ?? 0) > 0).reduce((total, item) => total + countItems([item]), 0);
   const foods = pack.filter(item => !!FOODS[itemType(item)]).reduce((total, item) => total + countItems([item]), 0);
   const weight = pack.reduce((total, item) => total + (itemDef(item).weight ?? 1), 0);
+  const carriedStory = storySupplies(save, pack).filter(supply => supply.carried > 0 && supply.quest.turnIn === "home");
   return `<section class="departure-loadout"><h3>Departure supplies</h3><ul>` +
     `<li>Firearms equipped: ${guns.length} · Compatible rounds in pack: ${ammo}</li>` +
     `<li>Healing supplies: ${heals} · Food / drinks: ${foods}</li>` +
     `<li>Backpack: ${pack.length}/${slots} slots · ${Math.max(0, slots - pack.length)} free · Contents ${weight.toFixed(1)} kg</li>` +
     `</ul>${!guns.length || !ammo || !heals ? `<p>Check your weapon, compatible ammunition and healing supplies before launching. You can still choose to depart.</p>` : ""}` +
-    `${qs(save).active.includes("escape_engine") ? `<p>Engine recovery: allow room for a 36 kg assembly. Carrying it prevents sprinting and it cannot use pouch protection.</p>` : ""}</section>`;
+    `${qs(save).active.includes("escape_engine") ? `<p>Engine recovery: allow room for a 36 kg assembly. Carrying it prevents sprinting and it cannot use pouch protection.</p>` : ""}` +
+    (carriedStory.length ? `<div class="departure-story-cargo"><h3>Main story supplies still packed</h3>` +
+      `<p>Check objectives before leaving. Deliver eligible supplies or store them at home to free backpack space.</p><ul>` +
+      carriedStory.map(supply => `<li>${esc(supply.task.noun)} ×${supply.carried} · ${esc(GIVER[supply.quest.giver])} at the vault</li>`).join("") +
+      `</ul><p>Departure remains available; no supplies are moved automatically.</p></div>` : "") + `</section>`;
 }
