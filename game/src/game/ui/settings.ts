@@ -20,6 +20,7 @@ import { cancelListening, controlsListening, mountControls, unmountControls } fr
 import "./pause.css";
 import { localPlayer } from "../core/players";
 import { registerBack, registerPauseOpener } from "./backout";
+import { pauseObjectiveHtml } from "./pause-objective";
 
 type Tab = "controls" | "graphics" | "audio" | "interface";
 const TABS: [Tab, string][] = [
@@ -101,7 +102,8 @@ function menuHtml(raid: boolean) {
   const pages = MENU_TABS.map(([name, t]) => `<button type="button" data-a="page:${t}">${name}</button>`).join("");
   return (
     `<nav class="pmenu"><h5>${raid ? "Paused" : "Menu"}</h5>` +
-    `<button type="button" data-a="resume">Resume</button>${pages}${quit}</nav>`
+    `<button type="button" data-a="resume">Resume</button>${pages}${quit}` +
+    `${pauseObjectiveHtml(G.save, { scene: raid ? "raid" : "home", pack: raid ? localPlayer().pack : [], sellable: 0 })}</nav>`
   );
 }
 function panelHtml() {
