@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="288" height="128" viewBox="0 0 288 128" role="img" aria-labelledby="title description">
+  <title id="title">Proposed cue timing</title>
+  <desc id="description">Three silent storyboard bars in a 1200 millisecond planning window. Not audio or measured waveforms.</desc>
+  <g fill="#B58A3C" stroke="#302C2A" stroke-width="1">
+    <rect x="24" y="24" width="24" height="16"/>
+    <rect x="104" y="56" width="20" height="16"/>
+    <rect x="184" y="88" width="48" height="16"/>
+  </g>
+  <line x1="24" y1="112" x2="264" y2="112" stroke="#302C2A" stroke-width="1"/>
+</svg>
