@@ -158,6 +158,12 @@ function onKey(e: KeyboardEvent) {
   }
 }
 
+function trackedMapArea() {
+  const here = levelOf(localPlayer().pp.x);
+  return marks(here, []).find(mark => mark.kind === "job" && !mark.quiet)
+    ?? marks(here === "surface" ? "under" : "surface", []).find(mark => mark.kind === "job" && !mark.quiet);
+}
+
 function open(start?: Level) {
   const me = localPlayer();
   if (!imgs.surface || !imgs.under) return;
@@ -178,6 +184,7 @@ function open(start?: Level) {
   <div class="mv3-zoom" role="group" aria-label="Zoom">
     <div class="rail" title="Zoom: drag, or use the wheel"><i class="thumb">${MAGNIFIER}</i></div>
     <button class="ctr" title="Centre on you">${CENTRE}</button>
+    <button class="obj" aria-label="Focus tracked objective" title="Focus tracked objective" disabled>${ICON.job}</button>
     <button class="flr" title="Peek at the other floor (L)"></button>
   </div>
   <div class="mv3-peek"></div>
@@ -237,6 +244,11 @@ function open(start?: Level) {
   };
   (bigMap.el.querySelector(".mv3-zoom .flr") as HTMLElement).onclick = () =>
     setLevel(bigMap.level === "surface" ? "under" : "surface");
+  const objective = bigMap.el.querySelector<HTMLButtonElement>(".mv3-zoom .obj")!;
+  objective.onclick = () => {
+    const area = trackedMapArea();
+    if (area) focusMapArea(area);
+  };
   const rail = bigMap.el.querySelector(".mv3-zoom .rail") as HTMLElement;
   const railAt = (y: number) => {
     const r = rail.getBoundingClientRect(),
@@ -331,9 +343,16 @@ function open(start?: Level) {
     tip.style.transform = `translate(${Math.max(8, Math.min(e.clientX + 16, innerWidth - box.width - 8))}px,${Math.max(8, Math.min(e.clientY + 14, innerHeight - box.height - 8))}px)`;
   }
   setLevel(start ?? here, true);
+  let objectiveAt = -Infinity;
   const tick = () => {
     if (!bigMap.el) return;
     update();
+    if (performance.now() - objectiveAt > 250) {
+      objectiveAt = performance.now();
+      const area = trackedMapArea();
+      objective.disabled = !area;
+      objective.title = area ? `Focus objective: ${area.name ?? area.label}` : "Your current objective has no map search area";
+    }
     bigMap.raf = requestAnimationFrame(tick);
   };
   bigMap.raf = requestAnimationFrame(tick);

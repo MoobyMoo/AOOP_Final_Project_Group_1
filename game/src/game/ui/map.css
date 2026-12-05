@@ -405,6 +405,7 @@
   height: calc(30px * var(--s, 1));
 }
 .mv3-zoom button {
+  flex-shrink: 0;
   width: calc(44px * var(--s, 1));
   height: calc(44px * var(--s, 1));
   border-radius: 50%;
@@ -427,6 +428,8 @@
   border-color: var(--tie);
   color: #ffb37a;
 }
+.mv3-zoom button:disabled { opacity: 0.4; cursor: default; }
+.mv3-zoom button:focus-visible { outline: var(--v6-ring); outline-offset: 3px; }
 .mv3-zoom button.flr.on {
   background: var(--tie);
   border-color: var(--tie);
