@@ -245,6 +245,8 @@ export function trackerHtml(save: SaveV1, ctx: GuideCtx) {
     : tracked ? (tracked.main || tracked.tutorial ? "Main Story" : "Side Job") : "Exploration";
   const resume = story.quest && qs(save).active.includes(story.quest.id) && tracked?.id !== story.quest.id
     ? `<button class="v6-btn" data-a="q:track:${story.quest.id}">Track Main Story</button>` : "";
+  const map = ctx.scene === "raid" && g.area && /^(quest|ready):/.test(g.purpose)
+    ? `<button class="v6-btn" data-a="q:map:${esc(g.purpose.split(":")[1])}">Show on map</button>` : "";
   const count = g.count ? ` <b class="num">${g.count.have}/${g.count.need}</b>` : "";
   const carried = g.carried ? ` <em>+${g.carried} in pack</em>` : "";
   const where = g.where ? `<small class="q3-where">${esc(g.where)}</small>` : "";
@@ -253,7 +255,7 @@ export function trackerHtml(save: SaveV1, ctx: GuideCtx) {
   const plan = note ? `<small class="q3-plan">🔧 ${esc(note)}</small>` : "";
   return (
     `<span class="q3-dia">◆</span><span class="q3-t" data-purpose="${esc(g.purpose)}" data-target="${esc(g.target)}">` +
-      `<small class="q3-category">${category}</small><b>${esc(g.title)}</b><span>${esc(g.action)}${rawKbd(g.key)}${count}${carried}</span>${tags}${where}${plan}${resume}</span>`
+      `<small class="q3-category">${category}</small><b>${esc(g.title)}</b><span>${esc(g.action)}${rawKbd(g.key)}${count}${carried}</span>${tags}${where}${plan}${map}${resume}</span>`
   );
 }
 /** a task's conditions as pills beside its line (story/quest-tags.ts): the tracker and the job log */
