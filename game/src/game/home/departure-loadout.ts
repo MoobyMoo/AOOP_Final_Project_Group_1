@@ -1,0 +1,25 @@
+import type { SaveV1 } from "../contracts";
+import { packCapacity } from "../loot/equipment";
+import { itemDef } from "../loot/items";
+import { countItems } from "../loot/stacks";
+import { itemType } from "../loot/instances";
+import { gunOf } from "../combat/guns";
+import { HEALS } from "../combat/weapons";
+import { FOODS } from "../core/survival-data";
+import { qs } from "../core/quests";
+
+export function departureLoadoutHtml(save: SaveV1) {
+  const pack = save.pack ?? [], slots = packCapacity(save.gear, save.upgrades.pack);
+  const guns = save.guns.flatMap(slot => slot && gunOf(slot.inst) ? [gunOf(slot.inst)!] : []);
+  const calibers = [...new Set(guns.map(gun => gun.caliber))];
+  const ammo = calibers.reduce((total, caliber) => total + countItems(pack, caliber), 0);
+  const heals = pack.filter(item => (HEALS[itemType(item)]?.heal ?? 0) > 0).reduce((total, item) => total + countItems([item]), 0);
+  const foods = pack.filter(item => !!FOODS[itemType(item)]).reduce((total, item) => total + countItems([item]), 0);
+  const weight = pack.reduce((total, item) => total + (itemDef(item).weight ?? 1), 0);
+  return `<section class="departure-loadout"><h3>Departure supplies</h3><ul>` +
+    `<li>Firearms equipped: ${guns.length} · Compatible rounds in pack: ${ammo}</li>` +
+    `<li>Healing supplies: ${heals} · Food / drinks: ${foods}</li>` +
+    `<li>Backpack: ${pack.length}/${slots} slots · ${Math.max(0, slots - pack.length)} free · Contents ${weight.toFixed(1)} kg</li>` +
+    `</ul>${!guns.length || !ammo || !heals ? `<p>Check your weapon, compatible ammunition and healing supplies before launching. You can still choose to depart.</p>` : ""}` +
+    `${qs(save).active.includes("escape_engine") ? `<p>Engine recovery: allow room for a 36 kg assembly. Carrying it prevents sprinting and it cannot use pouch protection.</p>` : ""}</section>`;
+}
