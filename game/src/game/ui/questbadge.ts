@@ -7,7 +7,8 @@
 // The "!" is the vault's orange (story/marks.ts, the map's job circle): one colour for "a job wants this".
 import { G } from "../core/state";
 import { needsOf } from "../core/needs";
-import { questOf } from "../core/quests";
+import { homeItems, questOf } from "../core/quests";
+import { countItems } from "../loot/stacks";
 import { GIVER } from "../story/guidance-data";
 
 type JobNeed = { have: number; need: number; jobs: string[]; main: boolean };
@@ -26,7 +27,8 @@ function jobNeed(inst: string, pack: readonly string[]): JobNeed | null {
   const jobs = quests.map((q) => jobLabel(q.id, q.label));
   // a job handed in on the island (the Keeper's) takes only what you carry, as its cue counts (story/guidance.ts)
   const carried = quests.every((q) => questOf(q.id)?.turnIn === "raid");
-  return { have: Math.min(carried ? n.owned.pack : n.owned.total, need), need, jobs,
+  const total = countItems(homeItems(G.save), inst) + n.owned.pack;
+  return { have: Math.min(carried ? n.owned.pack : total, need), need, jobs,
     main: quests.some(quest => questOf(quest.id)?.main || questOf(quest.id)?.tutorial) };
 }
 

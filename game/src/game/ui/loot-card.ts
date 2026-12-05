@@ -20,10 +20,10 @@ import { tierOf } from "../loot/tiers";
 import { lockboxOf, oddsRows } from "../loot/lockbox";
 import { itemType } from "../loot/instances";
 import { needsOf } from "../core/needs";
-import { quantity } from "../loot/stacks";
+import { countItems, quantity } from "../loot/stacks";
 import { consumableFacts } from "./survival-hud";
 import { itemEffectSummary } from "./item-effects";
-import { questOf } from "../core/quests";
+import { homeItems, questOf } from "../core/quests";
 import { shortName } from "../loot/shortnames";
 import { cap, padButton } from "./glyphs";
 import { L, attOf, entryAt, esc, gear, gk, home, itemAt, key, lootHooks, pack, stackOf, type Src } from "./loot-state";
@@ -124,7 +124,10 @@ function needRows(inst: string): string[] {
   return n.needs
     .filter((q) => q.source !== "line")
     .map((q) => {
-      const have = Math.min(n.owned.total, q.need);
+      const quest = q.source === "quest" ? questOf(q.id) : null;
+      const available = quest?.turnIn === "raid" ? countItems(home() ? [] : me.pack, inst)
+        : quest ? countItems(homeItems(G.save), inst) + (home() ? 0 : countItems(me.pack, inst)) : n.owned.total;
+      const have = Math.min(available, q.need);
       // a job names its giver ("Dial: Flare Parts, 1/2"), the same words as the cell's badge (ui/questbadge.ts)
       const name = q.source === "quest" ? jobLabel(q.id, q.label) : q.label;
       const main = q.source === "quest" && (questOf(q.id)?.main || questOf(q.id)?.tutorial);
