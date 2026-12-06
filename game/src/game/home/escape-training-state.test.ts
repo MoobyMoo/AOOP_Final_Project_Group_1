@@ -1,4 +1,4 @@
-import { createEscapeTraining, stepEscapeTraining, trainingSight, TRAINING_SUPPLY, TRAINING_EXIT, type TrainingInput } from "./escape-training-state";
+import { createEscapeTraining, stepEscapeTraining, trainingSight, trainingPerformance, TRAINING_SUPPLY, TRAINING_EXIT, type TrainingInput } from "./escape-training-state";
 
 const assert = (ok: unknown, message: string) => { if (!ok) throw new Error(message); };
 const input: TrainingInput = { x: 0, y: 0, sprint: false, fire: false, use: false, reload: false, heal: false, aimX: 0, aimY: 0 };
@@ -55,6 +55,16 @@ const run = (s: ReturnType<typeof quiet>, seconds: number, change: Partial<Train
   assert(state.hp < 100 || state.bullets.some(bullet => bullet.enemy), "An exposed player must face actual incoming enemy fire");
 }
 console.log("PASS escape training: detection, cover, collision, supplies, interrupted extraction, success, failure, retry and isolated consumables");
+{
+  const clean = quiet(); clean.phase = "escaped"; clean.time = 30;
+  const cleanScore = trainingPerformance(clean);
+  const damaged = { ...clean, damage: 56, time: 120 };
+  assert(cleanScore.rating === "S" && cleanScore.score > trainingPerformance(damaged).score, "Fast safe escapes should rate above slow damaged escapes");
+  const covered = trainingPerformance({ ...damaged, coveredShots: 3 });
+  assert(covered.score > trainingPerformance(damaged).score, "Cover protection should contribute to the rating");
+  assert(trainingPerformance({ ...clean, phase: "failed" }).rating === "Retry", "A failed escape must not earn a passing grade");
+  assert(covered.tips.some(tip => tip.includes("healing")), "Damage should produce actionable survival advice");
+}
 {
   const injured = createEscapeTraining("injured"); injured.phase = "active";
   assert(injured.hp === 35, "Wounded escape must start injured");

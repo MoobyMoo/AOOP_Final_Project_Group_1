@@ -35,6 +35,20 @@ export function createEscapeTraining(scenario: TrainingScenario = "breakout") {
   };
 }
 export type EscapeTraining = ReturnType<typeof createEscapeTraining>;
+export function trainingPerformance(s: EscapeTraining) {
+  const escaped = s.phase === "escaped";
+  const timeScore = Math.max(0, 25 * (1 - s.time / TRAINING_SCENARIOS[s.scenario].seconds));
+  const safetyScore = Math.max(0, 30 - s.damage * .5);
+  const coverScore = s.damage === 0 ? 10 : Math.min(10, s.coveredShots * 2);
+  const score = escaped ? Math.min(100, Math.round(35 + timeScore + safetyScore + coverScore)) : 0;
+  const rating = !escaped ? "Retry" : score >= 85 ? "S" : score >= 70 ? "A" : score >= 55 ? "B" : "C";
+  const tips = [
+    s.damage > 0 ? "Break enemy sight behind cover before healing or extracting." : "Safe route: you avoided all incoming damage.",
+    s.time > TRAINING_SCENARIOS[s.scenario].seconds * .7 ? "Plan the return route before collecting supplies to save time." : "Keep this efficient route in mind for real expeditions.",
+    s.coveredShots > 0 ? `Cover stopped ${s.coveredShots} incoming shots. Keep solid walls between you and patrols.` : s.damage > 0 ? "Use the marked walls to intercept bullets instead of crossing exposed ground." : "Avoiding detection is as effective as fighting from cover.",
+  ];
+  return { rating, score, tips };
+}
 export function stepEscapeTraining(s: EscapeTraining, input: TrainingInput, elapsed: number) {
   if (s.phase !== "active") return;
   const dt = Math.max(0, Math.min(.05, elapsed));

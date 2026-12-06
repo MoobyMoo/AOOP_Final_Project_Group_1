@@ -2,7 +2,7 @@ import { actionsOf } from "../core/bindings";
 import { cap } from "../ui/glyphs";
 import { head } from "./plate";
 import { createEscapeTraining, stepEscapeTraining, trainingSight, TRAINING_COVER, TRAINING_SUPPLY, TRAINING_EXIT } from "./escape-training-state";
-import { TRAINING_SCENARIOS, type TrainingScenario } from "./escape-training-state";
+import { TRAINING_SCENARIOS, trainingPerformance, type TrainingScenario } from "./escape-training-state";
 
 export function escapeTrainingHtml() {
   return `${head("Training course · Escape the danger zone", "Independent simulation · Your real supplies are safe")}` +
@@ -13,7 +13,7 @@ export function escapeTrainingHtml() {
     `<p>Hold ${cap("use")} beside the supply crate for 1 second, then inside the extraction ring for 3 seconds. Taking damage interrupts either action. Red warning lines mean an enemy is preparing to fire.</p>` +
     `<canvas data-escape-training width="800" height="420" tabindex="0" aria-label="Escape training: cover, armed patrols, mission supplies and extraction"></canvas>` +
     `<p data-escape-metrics></p><p data-training-guide role="status">Review the objective, then press Start simulation. No real equipment, health, ammunition or inventory will be used.</p>` +
-    `<p data-escape-feedback></p><div class="training-buttons"><button class="v6-btn pri" data-escape-start>Start simulation</button>` +
+    `<p data-escape-feedback></p><section class="training-performance" data-escape-performance hidden aria-live="polite"></section><div class="training-buttons"><button class="v6-btn pri" data-escape-start>Start simulation</button>` +
     `<button class="v6-btn" data-training-reset>Restart scenario</button><button class="v6-btn" data-close>Close</button></div>`;
 }
 
@@ -21,6 +21,8 @@ export function mountEscapeTraining(root: HTMLElement, onComplete?: (result: { s
   const canvas = root.querySelector<HTMLCanvasElement>("[data-escape-training]")!, ctx = canvas.getContext("2d")!;
   const guide = root.querySelector<HTMLElement>("[data-training-guide]")!, metrics = root.querySelector<HTMLElement>("[data-escape-metrics]")!;
   const feedback = root.querySelector<HTMLElement>("[data-escape-feedback]")!, start = root.querySelector<HTMLButtonElement>("[data-escape-start]")!;
+  const performancePanel = root.querySelector<HTMLElement>("[data-escape-performance]")!;
+  let renderedPerformance = "";
   let state = createEscapeTraining(), aimX = 650, aimY = 190, held = false, completed = false, saveError = "", last = performance.now();
   const keys = new Set<string>(), controller = new AbortController(), listen = { signal: controller.signal };
   const restart = () => {
@@ -115,6 +117,14 @@ export function mountEscapeTraining(root: HTMLElement, onComplete?: (result: { s
       : "Reach the yellow mission crate. Hold Interact for 1 second; evade patrols or fight from cover.";
     if (guide.textContent !== instruction) guide.textContent = instruction;
     feedback.textContent = state.phase === "active" ? state.notice : "";
+    const finished = state.phase === "escaped" || state.phase === "failed";
+    performancePanel.hidden = !finished;
+    if (finished) {
+      const result = trainingPerformance(state);
+      const html = `<h3>★ ${result.rating} · ${result.score}/100</h3><p>Time ${state.time.toFixed(1)}s · Damage ${state.damage} · Shots stopped by cover ${state.coveredShots}</p>` +
+        `<p>Score: safe extraction, speed, damage avoided and cover protection. Failure requires a retry.</p><ul>${result.tips.map(tip => `<li>${tip}</li>`).join("")}</ul>`;
+      if (html !== renderedPerformance) { performancePanel.innerHTML = html; renderedPerformance = html; }
+    }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
