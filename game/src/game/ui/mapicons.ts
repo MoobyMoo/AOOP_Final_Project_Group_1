@@ -11,6 +11,7 @@ const EXIT_DISC =
   `<circle cx="16" cy="16" r="14.6" fill="#e9fff0"/>` +
   `<circle cx="16" cy="16" r="13.4" fill="#0d3a1e" stroke="#3ddc6f" stroke-width="2.6"/>`;
 export const ICON: Record<MarkKind | "me", string> = {
+  shelter: svg('<path d="M3 15 16 4l13 11v14H3z" fill="#24484c" stroke="#b9e5dc" stroke-width="2"/><path d="M8 18v8m0-5h16v5M9 19h5v2" fill="none" stroke="#b9e5dc" stroke-width="2.5"/>'),
   // extract (map v6): Duckov's bright green extraction mark, our glyph. A deep-green disc, a pale rim that separates
   // it from sand and from grass, a bright green ring, and a hatch lid with an arrow climbing out of it
   exit: svg(
@@ -77,6 +78,7 @@ export const ME_FACE = ICON.me.replace(/<path d="M17 1.2 21 6.4H13z" fill="#f3ea
 export const ME_NOTCH = `<svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><path d="M17 0.6 21.6 6.6H12.4z" fill="#f3ead6" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/></svg>`;
 /** what each marker is, for the hover tag (map v5: Duckov's map has no legend panel; the meaning sits on the marker) */
 export const TIPS: Record<MarkKind | "me", [string, string]> = {
+  shelter: ["Field shelter", "A bed for night sleep and heavy cargo rests"],
   me: ["You", "Where you stand, pointing the way you face"],
   exit: ["Extract", "Stand in the ring to get home"],
   boat: ["Cove boat", "An extract: row home from the cove"],

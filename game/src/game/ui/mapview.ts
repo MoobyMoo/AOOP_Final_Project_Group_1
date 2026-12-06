@@ -203,6 +203,7 @@ function open(start?: Level) {
     <li>${ICON.lock}<span>Closed route</span></li>
     <li>${ICON.pin}<span>Your custom marker</span></li>
     <li>${ICON.body}<span>Lost gear recovery</span></li>
+    <li>${ICON.shelter}<span>Shelter with a bed</span></li>
   </ul><p>Deliver main story supplies to the named NPC at the vault after extracting. Search circles show an area, not an exact item position.</p><h4>Extraction on this floor</h4><div data-map-exits></div></details>
   <section class="mv3-mk" aria-label="Map markers">
     <h3>Map markers</h3><p>Right-click to place or remove · Click an existing pin to track it</p>
