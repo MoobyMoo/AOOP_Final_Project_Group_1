@@ -1186,3 +1186,5 @@ body:has(.lv, .mv3, .mb3-page, .pause6) .h3-menu {
   display: none;
 }
 .h3-extract .extract-dial { width: 48px; height: 48px; position: absolute; left: -58px; top: 10px; border-radius: 50%; background: #15262deb; }
+.q3-track.raid, .h3-toast, .story-ready-cargo { zoom: var(--hud-card-scale, 1); }
+html[data-hud-clock="off"] .h3-clock, html[data-hud-wishlist="off"] .wishlist-hud { display: none !important; }

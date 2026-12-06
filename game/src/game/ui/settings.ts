@@ -13,7 +13,7 @@ import { G } from "../core/state";
 import { VOLUME, setVolume, sfx } from "../core/audio";
 import { qs, skipTutorial } from "../core/quests";
 import { save } from "../core/save";
-import { prefs, savePrefs } from "../core/prefs";
+import { prefs, savePrefs, applyHudPreferences } from "../core/prefs";
 import type { PadNav } from "../core/input";
 import { gfxSectionHtml, wireGfxSection } from "./settings_gfx";
 import { cancelListening, controlsListening, mountControls, unmountControls } from "./controls-panel";
@@ -81,7 +81,9 @@ function interfaceHtml() {
       : "";
   return (
     `<div class="rows"><div class="srow"><b>Hunger and thirst numbers</b><button type="button" class="tgl" ` +
-    `data-a="survivalNumbers" aria-label="Hunger and thirst numbers" aria-pressed="${on}">${on ? "On" : "Off"}</button></div>${tut}</div>`
+    `data-a="survivalNumbers" aria-label="Hunger and thirst numbers" aria-pressed="${on}">${on ? "On" : "Off"}</button></div>` +
+    `<div class="srow"><b>Objective cards and notifications</b><div>${[[.85, "Small"], [1, "Normal"], [1.15, "Large"]].map(([scale, name]) => `<button class="tgl" data-a="hudScale:${scale}" aria-pressed="${prefs.hudCardScale === scale}">${name}</button>`).join("")}</div></div>` +
+    ([['hudClock', 'HUD clock'], ['hudWishlist', 'Supply wishlist']] as const).map(([key, label]) => `<div class="srow"><b>${label}</b><button class="tgl" data-a="${key}" aria-pressed="${prefs[key]}">${prefs[key] ? "On" : "Off"}</button></div>`).join("") + `${tut}</div>`
   );
 }
 function tabHtml(t: Tab) {
@@ -183,6 +185,14 @@ function wireAudio(body: HTMLElement) {
   });
 }
 function act(a: string, b: HTMLButtonElement) {
+  if (a.startsWith("hudScale:") || a === "hudClock" || a === "hudWishlist") {
+    if (a.startsWith("hudScale:")) {
+      const scale = Number(a.split(":")[1]);
+      if ([.85, 1, 1.15].includes(scale)) prefs.hudCardScale = scale;
+    } else if (a === "hudClock") prefs.hudClock = !prefs.hudClock;
+    else prefs.hudWishlist = !prefs.hudWishlist;
+    savePrefs(); applyHudPreferences(); showTab("interface"); return;
+  }
   if (a === "survivalNumbers") {
     prefs.survivalNumbers = !prefs.survivalNumbers;
     savePrefs();

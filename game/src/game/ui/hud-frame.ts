@@ -17,7 +17,7 @@ import { toRef } from "./scale";
 import { bossHud } from "./hudboss";
 import { currentScatter, restScatter } from "../combat/handling";
 import { tuneObject } from "../core/tune";
-import { prefs } from "../core/prefs";
+import { prefs, applyHudPreferences } from "../core/prefs";
 import { glyphs } from "../core/bindings";
 import { refreshCaps } from "./glyphs";
 import { shortName } from "../loot/shortnames";
@@ -102,6 +102,7 @@ function exitBearing(fromX: number, fromZ: number, toX: number, toZ: number) {
   return (Math.atan2(right, up) * 180) / Math.PI;
 }
 export function hudUpdate(dt: number) {
+  applyHudPreferences();
   updateWishlistHud();
   updateDamageDirection();
   const you = localPlayer();
