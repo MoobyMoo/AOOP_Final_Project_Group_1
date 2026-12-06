@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="144" viewBox="0 0 360 144" role="img" aria-labelledby="title description">
+  <title id="title">Static annotation leader candidates</title>
+  <desc id="description">Two blank label boxes with straight and elbow leaders aimed at fictional circles.</desc>
+  <g fill="#E7DCC7" stroke="#302C2A" stroke-width="2">
+    <rect x="16" y="16" width="104" height="32" rx="4"/>
+    <rect x="16" y="96" width="104" height="32" rx="4"/>
+    <circle cx="316" cy="32" r="12"/>
+    <circle cx="316" cy="80" r="12"/>
+  </g>
+  <g fill="none" stroke="#302C2A" stroke-width="2" stroke-linejoin="round">
+    <path d="M120 32 H304"/>
+    <path d="M120 112 H224 V80 H304"/>
+  </g>
+</svg>
