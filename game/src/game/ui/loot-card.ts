@@ -79,6 +79,25 @@ function itemCard(src: Src, inst: string) {
   }
   const worn = e && src.z !== "slot" ? gear()[e.slot] : null;
   if (worn && worn !== inst) rows.push(row("Wearing", esc(shortName(worn)), { cls: "" }));
+  if (e && src.z !== "slot" && worn !== inst) {
+    const before = gearStats(gear()), after = gearStats({ ...gear(), [e.slot]: inst });
+    const labels: Record<keyof typeof before, string> = {
+      headArmor: "Head armor", bodyArmor: "Body armor", packSlots: "Pack slots", maxWeight: "Weight capacity",
+      crit: "Critical chance", critDmg: "Critical damage", aim: "Aim", notice: "Enemy notice range",
+      search: "Search time", heal: "Healing", hearing: "Hearing range", speed: "Move speed",
+    };
+    let changes = 0;
+    for (const stat of Object.keys(labels) as (keyof typeof before)[]) {
+      const diff = after[stat] - before[stat];
+      if (Math.abs(diff) < 0.00001) continue;
+      changes++;
+      const percent = ["crit", "critDmg", "aim", "notice", "search", "heal", "speed"].includes(stat);
+      const format = (n: number) => percent ? `${Number((n * 100).toFixed(1))}%` : `${Number(n.toFixed(1))}`;
+      const good = ["notice", "search"].includes(stat) ? diff < 0 : diff > 0;
+      rows.push(row(`If equipped · ${labels[stat]}`, `${format(before[stat])} → ${format(after[stat])} (${diff > 0 ? "+" : ""}${format(diff)})`, { cls: good ? "up" : "down" }));
+    }
+    if (!changes) rows.push(row("If equipped", "No stat changes", { cls: "" }));
+  }
   if (src.z === "pack" && me.locked.has(src.i))
     rows.push(row("Locked", "Sort and Store all skip it", { cls: "", tip: "L over the cell unlocks it" }));
   if (isLargeCargo(inst)) rows.push(row("Large cargo", "36 kg · No sprint · Lost if bonked", { cls: "", tip: "Extract safely or recover it from your body" }));
