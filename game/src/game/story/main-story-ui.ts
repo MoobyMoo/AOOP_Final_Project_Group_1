@@ -45,10 +45,13 @@ export function mainStoryCardHtml(save: SaveV1) {
 
 export function storyChaptersHtml(save: SaveV1) {
   const story = mainStory(save);
-  return `<details class="story-chapters"><summary>Island escape · Chapter ${story.chapter + 1}/4</summary>` +
-    STORY_CHAPTERS.map((chapter, i) => `<p><b>${i + 1}. ${esc(chapter.title)}</b> · ` +
-      `${story.storyComplete || i < story.chapter ? "Completed" : i === story.chapter ? "Current" : "Locked"}` +
-      `<br>${esc(chapter.goal)}</p>`).join("") + `</details>`;
+  const icons = ["build", "note", "fetch", "extract"];
+  return `<details class="story-chapters" open><summary>Island escape · Chapter ${story.chapter + 1}/4</summary><ol class="story-route">` +
+    STORY_CHAPTERS.map((chapter, i) => {
+      const done = story.storyComplete || i < story.chapter, current = !done && i === story.chapter;
+      return `<li class="${done ? "done" : current ? "current" : "locked"}" ${current ? 'aria-current="step"' : ""}><span class="story-route-node">${done ? "✓" : objectiveIcon(icons[i])}</span>` +
+        `<div><b>${i + 1}. ${esc(chapter.title)}</b><small>${done ? "Completed" : current ? "Current chapter" : "Locked · finish the previous chapter"}</small><p>${esc(chapter.goal)}</p></div></li>`;
+    }).join("") + `</ol></details>`;
 }
 
 export function storyDepartureHtml(save: SaveV1, destination: string) {
