@@ -289,7 +289,7 @@ export function settleRaid(save: SaveV1, reason: string, pouchSlots: number, bon
     stages: ["final:activated", "final:loaded", "final:defended", "final:completed"].filter(feat => active.feats!.includes(feat)).length,
     lastStep: active.feats.includes("final:defended") ? "board" : active.feats.includes("final:loaded") ? "defend"
       : active.feats.includes("final:picked-up") ? "deliver" : active.feats.includes("final:activated") ? "pickup" : "activate",
-    cause: active.feats.includes("final:timeout") ? "timeout" : bonked || active.feats.includes("final:defeated") ? "defeated" : "interrupted",
+    cause: reason === "evacuation" ? undefined : active.feats.includes("final:timeout") ? "timeout" : bonked || active.feats.includes("final:defeated") ? "defeated" : "interrupted",
   };
   const source = unitKeys(record.before).sort().join();
   const destination = unitKeys([...record.after, ...record.consumed, ...record.abandoned])
