@@ -71,7 +71,7 @@ import { createBot } from "./core/bot";
 import { hud } from "./ui/hud";
 import { setRaidDestination, storyRaidEnd, storyPanelOpen, initStoryRaid } from "./story/raid";
 import { playIntro, initIntro } from "./story/intro";
-import { qs, skipTutorial } from "./core/quests";
+import { homeItems, questOf, questStatus, taskProgress, qs, skipTutorial } from "./core/quests";
 import { storySettlementHtml } from "./story/main-story-ui";
 import { beginTutorial, initTutorial } from "./story/tutorial";
 import { initTick } from "./story/tick"; // the tick (never explained)
@@ -255,6 +255,21 @@ function onRaidEnd(r: RaidResult) {
   G.save = commitSave(sv);
   sting(r.how === "bonked" ? "stingBonk" : "stingExtract");
   const jobs = storyRaidEnd(record); // an extraction a job wanted (story/raid.ts; credited once per settlement id)
+  const savedRecord = G.save.settlements?.find(entry => entry.id === record.id);
+  if (savedRecord?.report) {
+    savedRecord.report.jobs = [
+      ...jobs.map(({ title, text, ready }) => ({ title, text, ready })),
+      ...qs(G.save).active.filter(id => !jobs.some(job => job.quest === id)).flatMap(id => {
+        const q = questOf(id);
+        return q ? [{ title: q.title, ready: questStatus(G.save, id) === "ready",
+          text: q.tasks.map((task, i) => {
+            const p = taskProgress(G.save, q, i, homeItems(G.save));
+            return `${task.text}: ${p.have}/${p.need}`;
+          }).join(" · ") }] : [];
+      }),
+    ];
+    G.save = commitSave(G.save);
+  }
   const kept = record.kept,
     value = record.value,
     bonus = record.bonus;

@@ -45,6 +45,10 @@ export function raidHistoryHtml(records: readonly Settlement[], filter: HistoryF
       `<span>${date} · ${Math.floor(seconds / 60)}m ${seconds % 60}s</span>` +
       `<span>Haul ${r.value} · Bonus ${r.bonus} · Bonks ${r.report?.kills ?? "Not recorded"} · ${esc(r.report?.difficulty ?? "normal")}</span></summary>` +
       `<p class="dim">Crates opened: ${r.report?.crates ?? "Not recorded"}. Haul value is the value of retained items; bonus is paid separately.</p>` +
+      `<section class="history-quests"><h4>◆ Quest progress on return</h4>` +
+      (r.report?.jobs ? r.report.jobs.length ? `<ul>${r.report.jobs.map(job => `<li><b>${esc(job.title)}</b>${job.ready ? " · Ready to deliver" : ""}<p>${esc(job.text)}</p></li>`).join("")}</ul>` : `<p>No active quest progress recorded on this return.</p>`
+        : `<p class="dim">Quest progress was not recorded for this older raid.</p>`) + `</section>` +
+      (r.finalMission ? `<p>Final evacuation: ${esc(r.finalMission.outcome)}</p>` : "") +
       `<div class="history-items">${itemList("Brought home", r.kept)}${itemList("Lost", r.lost)}` +
       `${itemList("Consumed", r.consumed)}</div></details>`;
   }).join("");

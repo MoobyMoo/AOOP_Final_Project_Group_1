@@ -342,7 +342,8 @@ export type Settlement = {
   id: string;
   finalMission?: { outcome: "escaped" | "failed" | "aborted"; stages: number };
   /** Optional debrief details; older settlements still appear in raid history. */
-  report?: { finishedAt: number; kills: number; crates: number; difficulty?: "easy" | "normal" | "hard"; event?: string };
+  report?: { finishedAt: number; kills: number; crates: number; difficulty?: "easy" | "normal" | "hard"; event?: string;
+    jobs?: { title: string; text: string; ready: boolean }[] };
   participation?: SettlementKey;
   reason: string;
   kept: string[];
