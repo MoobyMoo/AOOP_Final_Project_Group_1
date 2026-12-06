@@ -80,3 +80,7 @@
 .social-avatar-art { display: block; width: 100%; height: 100%; border-radius: 14px; }
 .social-member-person { display: inline-flex; align-items: center; gap: 12px; min-width: 0; }
 .social-avatar { overflow: hidden; flex-shrink: 0; }
+.social-status-icon { display: inline-block; width: 17px; height: 17px; flex-shrink: 0; vertical-align: middle; }
+.social-presence:has(svg)::before { content: none; }
+.social-presence:has(svg), .social-invite-badge { display: inline-flex; align-items: center; gap: 5px; }
+.social-invite-badge { width: fit-content; font-size: 12px; padding: 4px 8px; border-radius: 12px; background: #bda36c22; color: #edce8b; }

@@ -23,3 +23,10 @@ export function socialAvatar(person: Pick<SocialPlayer, "id" | "name">) {
     `<ellipse cx="32" cy="33" rx="20" ry="22" fill="${fur}"/><path d="M16 33q0-14 16-7 16-7 16 7v7q-2 15-16 15T16 40Z" fill="#efd0a3"/>` + glasses +
     `<ellipse cx="32" cy="42" rx="3" ry="2" fill="#83573d"/><path d="M26 47q6 5 12 0" fill="none" stroke="#83573d" stroke-width="2" stroke-linecap="round"/>${hats[(seed >>> 12) % hats.length]}</svg></span>`;
 }
+export function socialStatusIcon(kind: "online" | "offline" | "invite") {
+  const shape = kind === "online" ? '<circle cx="12" cy="12" r="9"/><path d="m7 12 3 3 7-7"/>'
+    : kind === "offline" ? '<circle cx="12" cy="12" r="9"/><path d="M9 8v8m6-8v8"/>'
+    : '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6M16 3l3-2"/>';
+  return `<svg class="social-status-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${shape}</svg>`;
+}
+export const socialPresence = (online: boolean) => `<span class="social-presence ${online ? "online" : "offline"}">${socialStatusIcon(online ? "online" : "offline")}${online ? "Online" : "Offline"}</span>`;

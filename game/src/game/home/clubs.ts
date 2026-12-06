@@ -1,5 +1,5 @@
 import type { SocialProfile } from "../net/social-api";
-import { socialAvatar } from "./social-art";
+import { socialAvatar, socialPresence } from "./social-art";
 const esc = (text: string) => text.replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const options = (value: string) => '<option value="public" ' + (value === 'public' ? 'selected' : '') + '>Public · join immediately</option>' +
@@ -47,7 +47,7 @@ export function clubsHtml(profile: SocialProfile, form: "" | "club-create" | "cl
   }).join('');
   return '<h2>' + esc(club.name) + '</h2><p>' + esc(club.description) + '</p><p>Club code: <strong class="social-code">' + club.id + '</strong> · ' + club.visibility + ' · ' + club.members.length + '/' + club.maxMembers + ' members</p>' +
     announcement + '<p>Officers review applications, remove ordinary members, manage announcements and moderate messages. Only the leader changes roles, settings or leadership.</p>' + settings +
-    club.members.map(member => '<article class="social-card" data-social-row data-search="' + esc(member.name + ' ' + member.id) + '"><span class="social-member-person">' + socialAvatar(member) + '<span><b>' + esc(member.name) + '</b> · ' + esc(member.role) + ' · <span class="social-presence ' + (member.online ? 'online' : 'offline') + '">' + (member.online ? 'Online' : 'Offline') + '</span></span></span>' +
+    club.members.map(member => '<article class="social-card" data-social-row data-search="' + esc(member.name + ' ' + member.id) + '"><span class="social-member-person">' + socialAvatar(member) + '<span><b>' + esc(member.name) + '</b> · ' + esc(member.role) + ' · ' + socialPresence(member.online) + '</span></span>' +
       (leader && member.id !== profile.id ? '<button class="v6-btn" data-club-role="' + member.id + '" data-role="' + (member.role === 'officer' ? 'member' : 'officer') + '">' + (member.role === 'officer' ? 'Remove officer role' : 'Make officer') + '</button>' +
         '<button class="v6-btn" data-club-promote="' + member.id + '">Make leader</button>' : '') +
       (manager && member.id !== profile.id && member.id !== club.owner && (leader || member.role === 'member') ? '<button class="v6-btn" data-club-kick="' + member.id + '">Remove member</button>' : '') + '</article>').join('') +

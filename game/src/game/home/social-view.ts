@@ -1,7 +1,7 @@
 import type { SocialPlayer, SocialProfile } from "../net/social-api";
 import { coop } from "../net/coop";
 import { clubsHtml } from "./clubs";
-import { socialAvatar } from "./social-art";
+import { socialAvatar, socialPresence, socialStatusIcon } from "./social-art";
 
 export type SocialTab = "friends" | "requests" | "invites" | "clubs";
 export type SocialForm = "" | "friend" | "club-create" | "club-join";
@@ -17,11 +17,11 @@ const paths = {
 export const socialIcon = (kind: keyof typeof paths) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${paths[kind]}</svg>`;
 const action = (attribute: string, label: string, icon: keyof typeof paths, disabled = false) =>
   `<button class="v6-btn social-icon-action" ${attribute} title="${esc(label)}" aria-label="${esc(label)}" ${disabled ? "disabled" : ""}>${socialIcon(icon)}</button>`;
-function row(person: SocialPlayer, actions: string, note = "") {
+function row(person: SocialPlayer, actions: string, note = "", invitation = false) {
   return `<article class="social-list-row" data-social-row data-search="${esc(`${person.name} ${person.id}`)}" data-online="${person.online}">` +
     socialAvatar(person) +
     `<div class="social-person"><b>${esc(person.name)}</b><small class="social-code">${esc(person.id)}</small>` +
-    `<span class="social-presence ${person.online ? "online" : "offline"}">${person.online ? "Online" : "Offline"}</span>${note ? `<small>${esc(note)}</small>` : ""}</div>` +
+    `${socialPresence(person.online)}${invitation ? `<span class="social-invite-badge">${socialStatusIcon("invite")}Co-op invitation</span>` : ""}${note ? `<small>${esc(note)}</small>` : ""}</div>` +
     `<div class="social-row-actions">${actions}</div></article>`;
 }
 const empty = (text: string) => `<div class="social-empty">${socialIcon("friends")}<p>${text}</p></div>`;
@@ -44,7 +44,7 @@ export function socialDashboardHtml(profile: SocialProfile, tab: SocialTab, form
   if (tab === "invites") content = `<div class="social-room"><button class="v6-btn" data-social-host ${!["idle", "error"].includes(coop.state) ? "disabled" : ""}>Host co-op room</button>` +
     `<span>${coop.code ? `Room: <b class="social-code">${esc(coop.code)}</b>` : "Host a room, then invite someone from Friends."}</span>` +
     `${coop.role ? `<button class="v6-btn" data-social-leave>Leave co-op</button>` : ""}</div>` +
-    (profile.invites.map(invite => row(invite.from, `<button class="v6-btn" data-social-join="${invite.code}">Join room</button>`, `Room ${invite.code}`)).join("") || empty("No active co-op invitations."));
+    (profile.invites.map(invite => row(invite.from, `<button class="v6-btn" data-social-join="${invite.code}">Join room</button>`, `Room ${invite.code}`, true)).join("") || empty("No active co-op invitations."));
   if (tab === "clubs") content = clubsHtml(profile, form === "club-create" || form === "club-join" ? form : "");
   const toolbar = tab === "friends" || tab === "requests" ? `<button class="v6-btn" data-social-form="friend">${socialIcon("plus")}Add friend</button>`
     : tab === "clubs" && !profile.guildInfo ? `<button class="v6-btn" data-social-form="club-create">${socialIcon("plus")}Create club</button><button class="v6-btn" data-social-form="club-join" ${profile.guildRequests?.length ? 'disabled title="Cancel your pending membership request first"' : ""}>${socialIcon("clubs")}Join club</button>` : "";
