@@ -148,7 +148,7 @@ export function place() {
   const boxes: { l: number; t: number; r: number; b: number }[] = [];
   // the title, the compass, the zoom rail, the markers bar and the footer sit over the view: labels step off them too
   for (const q of document.querySelectorAll<HTMLElement>(
-    ".mv3-title h1, .mv3-title .sub, .mv3-where, .mv3-needle, .mv3-zoom, .mv3-mk, .mv3-foot, .mv3-peek, .mb3-row",
+    ".mv3-title h1, .mv3-title .sub, .mv3-where, .mv3-needle, .mv3-zoom, .mv3-mk, .mv3-foot, .mv3-peek, .mv3-legend, .mb3-row",
   )) {
     const r = q.getBoundingClientRect();
     if (r.width) boxes.push({ l: r.left - 4, t: r.top - 4, r: r.right + 4, b: r.bottom + 4 });

@@ -196,6 +196,13 @@ function open(start?: Level) {
     <button class="flr" title="Peek at the other floor (L)"></button>
   </div>
   <div class="mv3-peek"></div>
+  <details class="mv3-legend"><summary>Map guide</summary><ul>
+    <li>${ICON.job}<span>Main story / accepted job search area</span></li>
+    <li>${ICON.exit}<span>Extraction point · check its requirements</span></li>
+    <li>${ICON.lock}<span>Closed route</span></li>
+    <li>${ICON.pin}<span>Your custom marker</span></li>
+    <li>${ICON.body}<span>Lost gear recovery</span></li>
+  </ul><p>Deliver main story supplies to the named NPC at the vault after extracting. Search circles show an area, not an exact item position.</p></details>
   <section class="mv3-mk" aria-label="Map markers">
     <h3>Map markers</h3><p>Right-click the map to place or remove a marker</p>
     <div class="mv3-mk-icons">${PIN_GLYPHS.map((g, i) => `<button data-i="${i}" title="${g[0]}">${glyphSvg(i)}</button>`).join("")}</div>

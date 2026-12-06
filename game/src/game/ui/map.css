@@ -742,3 +742,9 @@
   box-shadow: 0 0 2px rgba(0, 8, 16, 0.9);
   pointer-events: none;
 }
+.mv3-legend { position: absolute; right: 90px; top: 110px; width: min(280px, 38vw); padding: 12px; border: 1px solid #c9ae6e77; border-radius: 10px; color: #f4ead4; background: #152630ed; z-index: 4; font: 15px/1.4 sans-serif; }
+.mv3-legend summary { cursor: pointer; font-weight: bold; }
+.mv3-legend ul { padding: 0; list-style: none; }
+.mv3-legend li { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+.mv3-legend svg { flex: 0 0 28px; }
+.mv3-legend p { font-size: 12px; opacity: .8; }
