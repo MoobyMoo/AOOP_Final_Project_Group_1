@@ -3,3 +3,7 @@
   padding: 10px 16px; border-radius: 10px; background: rgba(18, 30, 42, .94);
   color: #ffe4a1; font: 700 18px/1.4 var(--v6-font); text-align: center;
 }
+.escape-cargo-label { display: grid; grid-template-columns: 44px 1fr; gap: 6px 12px; pointer-events: auto; min-width: 300px; }
+.escape-cargo-label > .ico { grid-row: span 4; align-self: center; }
+.escape-cargo-label small { font-size: 13px; font-weight: normal; }
+.escape-cargo-label button { justify-self: center; }

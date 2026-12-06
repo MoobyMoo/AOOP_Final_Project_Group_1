@@ -3,6 +3,12 @@ import { G } from "../core/state";
 import { localPlayer } from "../core/players";
 import { isLargeCargo } from "../loot/large-cargo";
 import "./escape-cargo.css";
+import { carriedWeight } from "../actors/carry";
+import { carryLimit } from "../ui/equipui";
+import { iconHtml } from "../ui/itemicon";
+import { packCells } from "../loot/pack-cells";
+import { secondary } from "../ui/loot-actions";
+import { cap } from "../ui/glyphs";
 
 let model: THREE.Group | null = null;
 let label: HTMLElement | null = null;
@@ -26,7 +32,22 @@ export function renderEscapeCargo() {
   const parent = document.querySelector(".ui-ref.h3");
   if (parent && !label?.isConnected) {
     label = document.createElement("aside"); label.className = "escape-cargo-label";
-    label.textContent = "Marine engine · 36 kg · No sprint · Not protected by the pouch";
+    label.innerHTML = `${iconHtml("launch_engine", 40)}<b>Marine engine · 36 kg</b><span data-cargo-weight></span><small>No sprint · Lost if bonked · ${cap("pack")} to manage pack</small><button class="v6-btn" data-cargo-down>Set engine down</button>`;
+    label.querySelector<HTMLButtonElement>("[data-cargo-down]")!.onclick = event => {
+      const item = hero.pack.find(isLargeCargo);
+      if (!item || document.querySelector(".pause6,.lv,.mv3,.mb3-page")) return;
+      const i = packCells(hero).indexOf(item);
+      if (i < 0) return;
+      secondary("drop", { z: "pack", i });
+      if (hero.pack.includes(item)) {
+        const button = event.currentTarget as HTMLButtonElement;
+        button.textContent = "Repeat within 6s to confirm";
+        setTimeout(() => { if (button.isConnected) button.textContent = "Set engine down"; }, 6000);
+      }
+    };
     parent.appendChild(label);
   }
+  const weight = label?.querySelector<HTMLElement>("[data-cargo-weight]");
+  const summary = `Total load ${carriedWeight(hero).toFixed(1)} / ${carryLimit().toFixed(1)} kg`;
+  if (weight && weight.textContent !== summary) weight.textContent = summary;
 }
