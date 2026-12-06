@@ -95,3 +95,30 @@
 .club-role-badge.officer { color: #b5c7eb; background: #789edb22; }
 .social-panel .social-labeled-action:not(.social-icon-action) { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
 [data-social-action-icon] { width: 20px; height: 20px; flex: 0 0 20px; }
+.social-content { min-width: 0; }
+.social-person > b, .social-member-person > span:last-child, .club-identity > div, .club-directory-identity > span { min-width: 0; overflow-wrap: anywhere; }
+.social-list-row { border-radius: 12px; transition: border-color .15s, background .15s; }
+.social-list-row:hover, .social-list-row:focus-within, .social-card:focus-within { border-color: #c4ae73; background: #304558; }
+.social-content .social-card:has(.social-member-person) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 14px; border-color: #59718088; border-radius: 12px; }
+.social-member-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.social-member-actions:empty { display: none; }
+.social-member-person .social-avatar { width: 48px; height: 48px; }
+.social-member-person > span:last-child { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.social-member-person > span:last-child > b { flex-basis: 100%; }
+.social-dashboard textarea, .social-dashboard select { font: inherit; }
+.social-dashboard textarea:focus-visible, .social-dashboard select:focus-visible, .social-dashboard summary:focus-visible { outline: var(--v6-ring); outline-offset: 3px; }
+@media (min-width: 1100px) {
+  .social-content .social-card:has(.social-member-person) { grid-template-columns: minmax(170px, 1fr) minmax(0, 1fr); }
+}
+@media (max-width: 700px) {
+  .club-identity { gap: 10px; padding: 12px; align-items: flex-start; }
+  .club-identity > .club-badge { width: 56px; height: 56px; }
+  .club-directory-identity { align-items: flex-start; }
+  .club-directory-identity .club-badge { width: 44px; height: 44px; }
+  .social-toolbar { width: 100%; flex-wrap: wrap; }
+  .social-member-actions { justify-content: flex-start; }
+  .social-panel .social-content-header { flex-wrap: wrap; gap: 10px; }
+  .social-content button { max-width: 100%; white-space: normal; }
+  .social-list-row .social-row-actions { grid-column: 1 / -1; padding-top: 5px; }
+}
+@media (prefers-reduced-motion: reduce) { .social-list-row { transition: none; } }

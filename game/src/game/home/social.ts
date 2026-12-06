@@ -2,6 +2,7 @@ import { socialIdentity, socialServer, setSocialServer, socialRequest, createSoc
 import { coop, hostCoop, leaveCoop } from "../net/coop";
 import { head } from "./plate";
 import "./social.css";
+import "./illustrated-panels.css";
 import { socialDashboardHtml, type SocialTab, type SocialForm } from "./social-view";
 import { decorateSocialActions } from "./social-action-icons";
 const esc = (text: string) => text.replace(/[&<>"']/g, (c) =>

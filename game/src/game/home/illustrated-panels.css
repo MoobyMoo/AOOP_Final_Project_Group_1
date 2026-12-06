@@ -1,0 +1,14 @@
+/* Keep image-heavy panels readable when the game's reference canvas shrinks. */
+@media (max-width: 700px) {
+  .panel.v6:is(.social-panel, .pet-shop) > .ui-ref {
+    --s: 1; --rw: 100vw; --rh: 100dvh;
+    width: 100vw; height: 100dvh; transform: none;
+  }
+  .panel.v6:is(.social-panel, .pet-shop) .st6 {
+    width: calc(100vw - 24px); max-height: calc(100dvh - 60px); box-sizing: border-box;
+  }
+  .panel.v6:is(.social-panel, .pet-shop) .st6-body > header { flex-wrap: wrap; gap: 8px; }
+  .panel.v6:is(.social-panel, .pet-shop) .st6-body > header h2 { font-size: 24px; }
+  .panel.v6:is(.social-panel, .pet-shop) .st6-body > header small { white-space: normal; line-height: 1.4; font-size: 13px; }
+  .panel.v6:is(.social-panel, .pet-shop) .st6 button { min-height: 38px; }
+}

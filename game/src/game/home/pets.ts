@@ -7,6 +7,7 @@ import { petPortrait, petAbilityIcon, petEggStateIcon, type PetEggStatus } from 
 import { head } from "./plate";
 import { petFoodOffer } from "../core/pet-shop";
 import "./pets.css";
+import "./illustrated-panels.css";
 const esc = (text: string) => text.replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 export type PetShopSection = "eggs" | "food" | "companions";

@@ -69,3 +69,11 @@
 .pet-egg-card[data-egg-state="ready"] { border-color: #f8df83; box-shadow: inset 0 0 35px #e8c35e22; }
 .pet-egg-card[data-egg-state="ready"] .pet-state { background: #4e4525; color: #fff0b6; }
 .pet-egg-card[data-egg-state="hatched"] .pet-state { color: #a9dfb1; }
+.pet-egg-display .pet-portrait, .pet-egg-display .pet-shell-crack { width: 150px; height: 150px; }
+.pet-growth { padding: 12px; margin: 12px 0; border: 1px solid #7c8b9877; border-radius: 10px; background: #102532; }
+.pet-growth summary { cursor: pointer; color: #e9d28b; }
+.pet-growth p, .pet-growth small { font-size: 13px; line-height: 1.5; }
+.pet-food-choice:has(input:checked) { background: #354634; border-color: #e8c76e; }
+.pet-food-choice > small:last-child { line-height: 1.4; overflow-wrap: anywhere; }
+.pet-shop button, .pet-shop summary { touch-action: manipulation; }
+@media (max-width: 700px) { .pet-companion-body { min-width: 0; } .pet-companion-heading h3 { overflow-wrap: anywhere; } }
