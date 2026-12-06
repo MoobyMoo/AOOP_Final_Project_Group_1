@@ -1,5 +1,5 @@
 import type { SocialProfile } from "../net/social-api";
-import { socialAvatar, socialPresence } from "./social-art";
+import { socialAvatar, socialPresence, clubBadge } from "./social-art";
 const esc = (text: string) => text.replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const options = (value: string) => '<option value="public" ' + (value === 'public' ? 'selected' : '') + '>Public · join immediately</option>' +
@@ -14,7 +14,7 @@ export function clubsHtml(profile: SocialProfile, form: "" | "club-create" | "cl
     preferences() + '<button class="v6-btn" data-club-create>Create club</button><button class="v6-btn" data-social-cancel-form>Cancel</button></div></section>' : '') +
     (profile.guildRequests?.length ? '<p>Pending: ' + esc(profile.guildRequests[0].name) + '</p><button class="v6-btn" data-club-cancel>Cancel membership request</button>' :
       (form === 'club-join' ? '<section class="social-entry-form"><h3>Join a club</h3><div class="social-form"><label>Club code<input maxlength="8" data-club-code></label><button class="v6-btn" data-club-join>Join / request membership</button><button class="v6-btn" data-social-cancel-form>Cancel</button></div></section>' : '') +
-      '<h3>Public clubs</h3>' + ((profile.publicGuilds ?? []).map(entry => '<article class="social-card" data-social-row data-search="' + esc(entry.name + ' ' + entry.id) + '"><span><b>' + esc(entry.name) + '</b><small>' + esc(entry.description) + '</small>' + entry.members + '/' + entry.maxMembers + ' members · ' + entry.id + '</span>' +
+      '<h3>Public clubs</h3>' + ((profile.publicGuilds ?? []).map(entry => '<article class="social-card" data-social-row data-search="' + esc(entry.name + ' ' + entry.id) + '"><div class="club-directory-identity">' + clubBadge(entry) + '<span><b>' + esc(entry.name) + '</b><small>' + esc(entry.description) + '</small>' + entry.members + '/' + entry.maxMembers + ' members · ' + entry.id + '</span></div>' +
         '<button class="v6-btn" data-club-join-code="' + entry.id + '" ' + (entry.members >= entry.maxMembers ? 'disabled' : '') + '>Join</button></article>').join('') || '<p>No public clubs available.</p>'));
   const leader = club.owner === profile.id, officer = club.members.some(member => member.id === profile.id && member.role === 'officer');
   const manager = leader || officer;
@@ -45,7 +45,7 @@ export function clubsHtml(profile: SocialProfile, form: "" | "club-create" | "cl
         (own ? '<button class="v6-btn" data-club-edit="' + esc(message.id) + '">Edit</button>' : '') +
         (own || manager ? '<button class="v6-btn" data-club-delete="' + esc(message.id) + '">Delete</button>' : '') + '</div>' : '') + '</article>';
   }).join('');
-  return '<h2>' + esc(club.name) + '</h2><p>' + esc(club.description) + '</p><p>Club code: <strong class="social-code">' + club.id + '</strong> · ' + club.visibility + ' · ' + club.members.length + '/' + club.maxMembers + ' members</p>' +
+  return '<header class="club-identity">' + clubBadge(club, 88) + '<div><h2>' + esc(club.name) + '</h2><p>' + esc(club.description) + '</p><p>Club code: <strong class="social-code">' + club.id + '</strong> · ' + club.visibility + ' · ' + club.members.length + '/' + club.maxMembers + ' members</p></div></header>' +
     announcement + '<p>Officers review applications, remove ordinary members, manage announcements and moderate messages. Only the leader changes roles, settings or leadership.</p>' + settings +
     club.members.map(member => '<article class="social-card" data-social-row data-search="' + esc(member.name + ' ' + member.id) + '"><span class="social-member-person">' + socialAvatar(member) + '<span><b>' + esc(member.name) + '</b> · ' + esc(member.role) + ' · ' + socialPresence(member.online) + '</span></span>' +
       (leader && member.id !== profile.id ? '<button class="v6-btn" data-club-role="' + member.id + '" data-role="' + (member.role === 'officer' ? 'member' : 'officer') + '">' + (member.role === 'officer' ? 'Remove officer role' : 'Make officer') + '</button>' +

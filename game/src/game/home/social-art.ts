@@ -30,3 +30,14 @@ export function socialStatusIcon(kind: "online" | "offline" | "invite") {
   return `<svg class="social-status-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${shape}</svg>`;
 }
 export const socialPresence = (online: boolean) => `<span class="social-presence ${online ? "online" : "offline"}">${socialStatusIcon(online ? "online" : "offline")}${online ? "Online" : "Offline"}</span>`;
+export function clubBadge(club: { id: string; name: string }, size = 64) {
+  const seed = identitySeed(club.id), color = ["#dbb866", "#85b9ba", "#ab9cda", "#94ba83", "#d69e78"][seed % 5];
+  const symbols = [
+    '<circle cx="32" cy="29" r="12"/><path d="m37 20-2 12-11 7 4-13z"/>',
+    '<path d="M32 17v27m-11-7q11 15 22 0M21 37l-1 6m23-6 1 6M25 24h14"/><circle cx="32" cy="15" r="4"/>',
+    '<path d="M19 37q0-19 26-21 0 27-22 28M23 42l16-19"/>',
+    '<path d="m18 40 10-19 7 11 6-7 8 15zM24 29l5 3 5-2"/>',
+  ];
+  const rim = (seed >>> 5) % 2 ? '<path d="M32 3 57 13v21c0 14-25 27-25 27S7 48 7 34V13Z"/>' : '<path d="m32 3 25 13v30L32 61 7 46V16Z"/>';
+  return `<svg class="club-badge" width="${size}" height="${size}" viewBox="0 0 64 64" role="img" aria-label="${esc(club.name)} club badge"><g fill="#1a3041" stroke="${color}" stroke-width="2.5" stroke-linejoin="round">${rim}</g><g fill="${color}22" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${symbols[(seed >>> 8) % symbols.length]}</g><path d="m17 49 15 7 15-7" fill="none" stroke="${color}" stroke-width="2"/></svg>`;
+}

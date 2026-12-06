@@ -84,3 +84,8 @@
 .social-presence:has(svg)::before { content: none; }
 .social-presence:has(svg), .social-invite-badge { display: inline-flex; align-items: center; gap: 5px; }
 .social-invite-badge { width: fit-content; font-size: 12px; padding: 4px 8px; border-radius: 12px; background: #bda36c22; color: #edce8b; }
+.club-identity, .club-directory-identity { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.club-badge { display: block; flex-shrink: 0; filter: drop-shadow(0 4px 5px #0005); }
+.club-identity { margin: 12px 0 20px; padding: 16px; border: 1px solid #d6bd7955; border-radius: 14px; background: linear-gradient(120deg, #304658, #192a3c); }
+.club-identity h2 { margin: 0 0 8px; color: #f1da9f; }
+.club-identity p { margin: 6px 0; }
