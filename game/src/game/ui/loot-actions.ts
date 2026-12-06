@@ -46,6 +46,20 @@ import { gunOut, takeOff, unfitTo, wearFromLocker, wearFromPack } from "./loot-w
 import { isGridSrc, moveTo } from "./loot-move";
 import { stashCapacity, stashUsed } from "../home/facilities";
 import { isLockerItem } from "../core/settlement";
+import { storySupplies } from "./story-supplies";
+
+let pendingStoryDrop: { inst: string; raid: string | undefined; until: number } | null = null;
+function confirmStoryDrop(inst: string) {
+  if (home() || !storySupplies(G.save, pack()).some(row => row.task.item === itemType(inst))) return true;
+  const now = performance.now(), raid = G.save.activeRaid?.id;
+  if (pendingStoryDrop?.inst === inst && pendingStoryDrop.raid === raid && pendingStoryDrop.until > now) {
+    pendingStoryDrop = null;
+    return true;
+  }
+  pendingStoryDrop = { inst, raid, until: now + 6000 };
+  say("Main story supply! Repeat this action within 6 seconds to leave it behind.", true);
+  return false;
+}
 
 // ---------------------------------------------------------------- taking and putting
 /** take a revealed item from target cell i into the pack (or straight into the ammo pouch / onto the gun). From the
@@ -139,6 +153,7 @@ function putInto(i: number, half = false, quiet = false): boolean {
     say("You're putting that on", true);
     return false;
   }
+  if (!confirmStoryDrop(inst)) return false;
   const [moved, rest] = splitStack(inst, half && quantity(inst) > 1 ? Math.floor(quantity(inst) / 2) : quantity(inst));
   let back: string | null = null;
   if (home()) {
@@ -212,6 +227,7 @@ function dropFromPack(i: number) {
     say("You're putting that on", true);
     return;
   }
+  if (!confirmStoryDrop(inst)) return;
   me.pack.splice(me.pack.indexOf(inst), 1);
   spawnPickup(me, inst, me.pp.clone().setY(1), 0, 1);
   sfx("pick");
@@ -295,6 +311,10 @@ const toPack = (d: Dst) => d.z === "pack" || d.z === "packGrid";
 export function drop(src: Src, dst: Dst, ctrl: boolean, qty?: number) {
   if (dst.z === "hot") return void bindQuick(src, dst.k);
   // onto an exact cell of either grid: that cell (ui/loot-move.ts)
+  if (isGridSrc(src) && isGridSrc(dst) && src.z === "pack" && dst.z === "them") {
+    const inst = itemAt(src);
+    if (inst && !confirmStoryDrop(inst)) return;
+  }
   if (isGridSrc(src) && isGridSrc(dst))
     return void moveTo(src, dst, qty ?? (ctrl ? Math.floor(quantity(itemAt(src)!) / 2) || 1 : undefined));
   if (dst.z === "att") return void fitFrom(src, attOf(dst.s)[0]);
