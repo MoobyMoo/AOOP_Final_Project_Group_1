@@ -62,3 +62,10 @@
   .pet-companion-card { grid-template-columns: 1fr; }
   .pet-food-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+.pet-state { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.pet-egg-status-icon { width: 22px; height: 22px; flex: 0 0 22px; }
+.pet-egg-display { position: relative; }
+.pet-shell-crack { position: absolute; inset: 0; width: 128px; height: 128px; }
+.pet-egg-card[data-egg-state="ready"] { border-color: #f8df83; box-shadow: inset 0 0 35px #e8c35e22; }
+.pet-egg-card[data-egg-state="ready"] .pet-state { background: #4e4525; color: #fff0b6; }
+.pet-egg-card[data-egg-state="hatched"] .pet-state { color: #a9dfb1; }

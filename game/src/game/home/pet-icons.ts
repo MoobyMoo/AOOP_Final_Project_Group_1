@@ -23,3 +23,13 @@ export function petAbilityIcon(species: PetSpecies) {
       : '<path d="m12 2 9 4v6c0 5-9 10-9 10S3 17 3 12V6z"/><path d="m8 12 3 3 5-6"/>';
   return `<svg class="pet-ability-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">${shape}</svg>`;
 }
+export type PetEggStatus = "available" | "incubating" | "ready" | "hatched";
+export function petEggStateIcon(state: PetEggStatus) {
+  const art: Record<PetEggStatus, string> = {
+    available: '<path d="M6 8h12l2 13H4zM9 8V6a3 3 0 0 1 6 0v2M12 12v6m-3-3h6"/>',
+    incubating: '<circle cx="12" cy="13" r="8"/><path d="M12 8v5l3 2M9 2h6"/>',
+    ready: '<path d="M12 3C8 3 4 12 4 17q0 5 8 5t8-5C20 12 16 3 12 3ZM5 13l5 3 3-6 3 5 3-2M2 4l2 2m16-2-2 2"/>',
+    hatched: '<path d="m4 13 5 5L20 6"/><circle cx="12" cy="12" r="10"/>',
+  };
+  return `<svg class="pet-egg-status-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${art[state]}</svg>`;
+}

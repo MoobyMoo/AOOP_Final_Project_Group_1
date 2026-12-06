@@ -3,7 +3,7 @@ import { PET_SPECIES, PET_FOOD, PET_EGGS, sanitizePets, petLevel, petStage, petG
 import { itemDef } from "../loot/items";
 import { countItems } from "../loot/stacks";
 import { iconHtml } from "../ui/itemicon";
-import { petPortrait, petAbilityIcon } from "./pet-icons";
+import { petPortrait, petAbilityIcon, petEggStateIcon, type PetEggStatus } from "./pet-icons";
 import { head } from "./plate";
 import { petFoodOffer } from "../core/pet-shop";
 import "./pets.css";
@@ -25,13 +25,15 @@ export function petsHtml(save: SaveV1, section: PetShopSection = "eggs") {
     const info = PET_SPECIES[species], requirement = PET_EGGS[species];
     const hatched = state.companions.some(pet => pet.species === species), egg = state.eggs.find(entry => entry.species === species);
     const ready = !!egg && egg.xp >= requirement.xp;
+    const status: PetEggStatus = hatched ? "hatched" : ready ? "ready" : egg ? "incubating" : "available";
     const badge = hatched ? "Hatched" : ready ? "Ready to hatch" : egg ? "Incubating" : "Available";
     const progress = egg ? '<div class="pet-incubation"><label>Incubation XP <b>' + egg.xp + '/' + requirement.xp + '</b></label><progress value="' + egg.xp + '" max="' + requirement.xp + '" aria-label="' + info.name + ' incubation"></progress></div>' : '';
     const action = hatched ? '<p class="pet-owned">✓ Companion in your nursery</p>' : egg ?
       '<button class="v6-btn" data-egg-hatch="' + species + '" ' + (ready ? '' : 'disabled') + '>' + (ready ? 'Hatch egg' : 'Incubating') + '</button>' :
       '<div class="pet-price">' + iconHtml('banana', 24) + '<b>' + requirement.price + '</b><span>bananas</span></div><button class="v6-btn" data-egg-buy="' + species + '" ' + (save.money < requirement.price ? 'disabled' : '') + '>Buy egg</button>' +
       (save.money < requirement.price ? '<small>Need ' + (requirement.price - save.money) + ' more bananas</small>' : '');
-    return '<article class="pet-egg-card" style="--pet-color:' + info.color + '">' + '<span class="pet-state">' + badge + '</span>' + petPortrait(species, !hatched) +
+    return '<article class="pet-egg-card" data-egg-state="' + status + '" style="--pet-color:' + info.color + '">' + '<span class="pet-state">' + petEggStateIcon(status) + badge + '</span><div class="pet-egg-display">' + petPortrait(species, !hatched) +
+      (ready ? '<svg class="pet-shell-crack" viewBox="0 0 128 128" aria-hidden="true"><path d="m31 77 18 8 13-21 12 20 22-10" fill="none" stroke="#fff7d8" stroke-width="4" stroke-linejoin="round"/></svg>' : '') + '</div>' +
       '<h3>' + info.name + (hatched ? '' : ' egg') + '</h3><p class="pet-ability">' + petAbilityIcon(species) + '<span>' + info.ability + '</span></p>' +
       (!egg && !hatched ? '<p class="pet-xp">✦ ' + requirement.xp + ' XP to hatch</p>' : '') + progress + '<div class="pet-purchase">' + action + '</div></article>';
   }).join('');
