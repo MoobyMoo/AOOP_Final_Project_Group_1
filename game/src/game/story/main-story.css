@@ -18,3 +18,11 @@
 .story-chapters p { margin: 10px 0; }
 .story-departure { padding: 10px; border-left: 3px solid #e4c36a; }
 .home6 .home-right { max-height: 900px; overflow-y: auto; }
+.objective-icon { width: 26px; height: 26px; flex-shrink: 0; color: #e6c571; vertical-align: middle; }
+.story-card-state { display: flex; gap: 7px; align-items: center; margin: 10px 0; font-size: 14px; }.story-card-state b { margin-left: auto; }
+.story-card-progress { width: 100%; height: 10px; accent-color: #d7b963; }
+.story-objectives { display: grid; gap: 8px; margin: 12px 0; }
+.story-objective { display: flex; align-items: center; gap: 9px; padding: 8px; border-radius: 8px; background: #0c1d2b; font-size: 14px; }
+.story-objective > img { width: 32px; height: 32px; object-fit: contain; }.story-objective small { display: block; margin-top: 3px; color: #bbcddd; }
+.story-objective.complete { border-left: 3px solid #88cda3; }.story-objective.complete small { color: #a4ddba; }
+.story-card-rewards { margin: 10px 0; font-size: 14px; }.story-card-rewards summary { cursor: pointer; }.story-card-rewards p { display: flex; gap: 8px; align-items: center; }

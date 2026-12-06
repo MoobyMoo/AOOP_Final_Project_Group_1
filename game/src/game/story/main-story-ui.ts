@@ -8,11 +8,18 @@ import "./main-story.css";
 import { communicationClues } from "./comms-clues";
 import { escapeCraft } from "../core/escape-craft";
 import { questGuide } from "./guidance";
+import { objectiveIcon } from "../ui/objective-art";
+import { iconHtml } from "../ui/itemicon";
 
 export function mainStoryCardHtml(save: SaveV1) {
   const story = mainStory(save);
   const q = story.quest;
   const st = q ? questStatus(save, q.id) : "locked";
+  const active = !!q && qs(save).active.includes(q.id);
+  const progress = q && active ? q.tasks.map((_, i) => taskProgress(save, q, i, homeItems(save))) : [];
+  const percent = progress.length ? Math.round(progress.reduce((sum, p) => sum + p.have / Math.max(1, p.need), 0) / progress.length * 100) : story.storyComplete ? 100 : 0;
+  const objectives = q && active ? `<div class="story-objectives">${q.tasks.map((task, i) => `<div class="story-objective ${progress[i].ok ? "complete" : ""}">` +
+    `${task.t === "fetch" ? iconHtml(task.item, 32) : objectiveIcon(task.t)}<span>${esc(task.text)}<small>${progress[i].ok ? "✓ Complete" : `${progress[i].have}/${progress[i].need}`}</small></span></div>`).join("")}</div>` : "";
   const action = story.storyComplete ? "Island escape completed. Explore freely, finish side jobs or replay the final evacuation."
     : qs(save).tutorial === "new" ? "Meet Uncle Barney and complete his survival lessons."
     : q && st !== "done" ? (st === "ready" ? "Speak to your quest giver to deliver." : q.brief)
@@ -26,7 +33,11 @@ export function mainStoryCardHtml(save: SaveV1) {
       ` · ${remaining ? `${remaining} missing` : "Collected"}</li>`];
   }) : [];
   return `<small>Main Story · Chapter ${story.chapter + 1}/4</small><b>${esc(story.title)}</b>` +
-    `<p>${esc(action)}</p>${materials.length ? `<ul class="story-materials" aria-label="Main story supplies">${materials.join("")}</ul>` : ""}` +
+    `<div class="story-card-state">${objectiveIcon(st === "ready" ? "reward" : "visit")}<span>${story.storyComplete ? "Completed" : st === "ready" ? "Ready to deliver" : "Current objective"}</span><b>${percent}%</b></div>` +
+    `<progress class="story-card-progress" value="${percent}" max="100" aria-label="Main story objective progress"></progress>` +
+    `<p>${esc(action)}</p>${objectives}` +
+    (q && active ? `<details class="story-card-rewards"><summary>${objectiveIcon("reward")}Rewards and unlocks</summary>${q.rewards.map(r => `<p>${r.t === "item" ? iconHtml(r.item, 24) : objectiveIcon("reward")}${esc(rewardText(r))}</p>`).join("")}</details>` : "") +
+    `${materials.length ? `<details><summary>Supply counts</summary><ul class="story-materials">${materials.join("")}</ul></details>` : ""}` +
     `<button class="v6-btn" type="button" data-story-jobs>View objectives</button>` +
     (q && qs(save).active.includes(q.id) && trackedQuest(save)?.id !== q.id ? `<button class="v6-btn" type="button" data-story-track>Track Main Story</button>` : "") +
     (story.storyComplete ? `<button class="v6-btn" type="button" data-story-explore>Continue exploring</button>` : "");
