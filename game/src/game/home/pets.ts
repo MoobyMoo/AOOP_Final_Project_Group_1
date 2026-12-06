@@ -9,7 +9,8 @@ import { petFoodOffer } from "../core/pet-shop";
 import "./pets.css";
 const esc = (text: string) => text.replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
-export function petsHtml(save: SaveV1) {
+export type PetShopSection = "eggs" | "food" | "companions";
+export function petsHtml(save: SaveV1, section: PetShopSection = "eggs") {
   const state = sanitizePets(save.pets), supplies = [...(save.pack ?? []), ...save.reserved, ...(save.delivery ?? [])];
   const food = Object.entries(PET_FOOD).map(([id, meal]) => ({ id, meal, count: countItems(supplies, id) }));
   const firstFood = food.find(entry => entry.count > 0)?.id;
@@ -48,9 +49,14 @@ export function petsHtml(save: SaveV1) {
       (!firstFood ? '<p class="pet-empty-food">Collect food in expeditions or prepare supplies at the vault.</p>' : '') + '</div></article>';
   }).join('');
   return head('Pet shop and nursery', 'Eggs, companions and feeding') + '<div class="pet-summary"><span>◉ ' + state.companions.length + ' companions</span><span>◌ ' + state.eggs.length + ' incubating eggs</span><span>' + iconHtml('banana', 22) + save.money + ' bananas</span></div>' +
-    '<p data-pet-status role="status" aria-live="polite"></p><h3 class="pet-section-title">Egg shop &amp; incubation</h3><div class="pet-egg-grid">' + eggs + '</div>' +
-    '<h3 class="pet-section-title">Pet food shop</h3><p>Buy one serving at a time. Purchases go to your stash and can be fed to companions or packed for expeditions.</p><div class="pet-food-shop">' + foodShop + '</div>' +
-    '<h3 class="pet-section-title">Your companions</h3>' + (companions || '<div class="pet-empty"><span aria-hidden="true">♧</span><p>Hatch an egg to meet your first companion.</p></div>') +
+    '<p data-pet-status role="status" aria-live="polite"></p>' +
+    '<nav class="pet-shop-nav" aria-label="Pet shop sections">' +
+      '<button class="v6-btn" data-pet-section="eggs" aria-pressed="' + (section === 'eggs') + '">' + petPortrait('fox', true) + 'Eggs &amp; incubation</button>' +
+      '<button class="v6-btn" data-pet-section="food" aria-pressed="' + (section === 'food') + '">' + iconHtml('banana', 26) + 'Food shop</button>' +
+      '<button class="v6-btn" data-pet-section="companions" aria-pressed="' + (section === 'companions') + '">' + petPortrait('fox') + 'Your companions</button></nav>' +
+    '<section data-pet-panel="eggs" aria-label="Eggs and incubation" ' + (section === 'eggs' ? '' : 'hidden') + '><h3 class="pet-section-title">Egg shop &amp; incubation</h3><div class="pet-egg-grid">' + eggs + '</div></section>' +
+    '<section data-pet-panel="food" aria-label="Pet food shop" ' + (section === 'food' ? '' : 'hidden') + '><h3 class="pet-section-title">Pet food shop</h3><p>Buy one serving at a time. Purchases go to your stash and can be fed to companions or packed for expeditions.</p><div class="pet-food-shop">' + foodShop + '</div></section>' +
+    '<section data-pet-panel="companions" aria-label="Your companions" ' + (section === 'companions' ? '' : 'hidden') + '><h3 class="pet-section-title">Your companions</h3>' + (companions || '<div class="pet-empty"><span aria-hidden="true">♧</span><p>Hatch an egg to meet your first companion.</p></div>') + '</section>' +
     '<details class="pet-help"><summary>Hatching, feeding and companion trials</summary><p>Incubation uses XP from raids, enemy bonks, extractions or companion trials, not a waiting timer. Food is taken from your pack, stash or delivery. Hungry companions rest and never die.</p>' +
     '<p>Companion trials grant 120 XP once per day to eggs and a fed active companion. Companion rewards cost 20 hunger; eggs do not need food.</p></details>' +
     '<div class="pet-footer"><button class="v6-btn" data-pet-trial ' + (state.active || state.eggs.length ? '' : 'disabled') + '>✦ Start companion trial</button><button class="v6-btn" data-close>Close</button></div>';

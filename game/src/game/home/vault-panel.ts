@@ -51,7 +51,7 @@ import { loadoutsHtml } from "./loadouts";
 import { refreshEquipment } from "../loot/equipment-actions";
 import { wishlistHtml } from "./wishlist";
 import { sanitizeWishlist } from "../core/wishlist";
-import { petsHtml } from "./pets";
+import { petsHtml, type PetShopSection } from "./pets";
 import { buyPetEgg, hatchPetEgg, feedPet, sanitizePets, activePet, rewardPetTrial } from "../core/pets";
 import { buyPetFood, petFoodOffer } from "../core/pet-shop";
 import { challengeDay } from "../core/daily-challenges";
@@ -199,8 +199,17 @@ export function drawHud() {
   });
   updateSurvivalHud(ui.querySelector(".survival-hud"), G.save.survival, prefs.survivalNumbers !== false);
 }
+let petShopSection: PetShopSection = "eggs";
 export function openPets(message = "") {
-  showPanel(petsHtml(G.save), "pet-shop");
+  showPanel(petsHtml(G.save, petShopSection), "pet-shop");
+  room.panel?.querySelectorAll<HTMLButtonElement>("[data-pet-section]").forEach(button => {
+    button.onclick = () => {
+      petShopSection = button.dataset.petSection as PetShopSection;
+      room.panel?.querySelectorAll<HTMLElement>("[data-pet-panel]").forEach(panel => { panel.hidden = panel.dataset.petPanel !== petShopSection; });
+      room.panel?.querySelectorAll<HTMLElement>("[data-pet-section]").forEach(tab => { tab.setAttribute("aria-pressed", String(tab.dataset.petSection === petShopSection)); });
+      sfx("ui");
+    };
+  });
   const status = room.panel?.querySelector("[data-pet-status]");
   if (status) status.textContent = message;
   room.panel?.querySelector("[data-pet-trial]")?.addEventListener("click", () => {
@@ -216,9 +225,9 @@ export function openPets(message = "") {
       G.save = commitSave(next);
     }, true);
   });
-  const persist = (next: typeof G.save | null) => {
+  const persist = (next: typeof G.save | null, message = "Companion saved.") => {
     if (!next) { if (status) status.textContent = "Check your bananas, food and companion's hunger before trying again."; return; }
-    try { G.save = commitSave(next); money(); openPets("Companion saved."); }
+    try { G.save = commitSave(next); money(); openPets(message); }
     catch { if (status) status.textContent = "Could not save the companion."; }
   };
   room.panel?.querySelectorAll<HTMLButtonElement>("[data-egg-buy]").forEach((button) => {
@@ -228,7 +237,7 @@ export function openPets(message = "") {
     button.onclick = () => {
       const type = button.dataset.petFoodBuy!, offer = petFoodOffer(G.save, type);
       if (!offer.ok) { if (status) status.textContent = offer.reason; return; }
-      persist(buyPetFood(G.save, type));
+      persist(buyPetFood(G.save, type), "Food purchased and stored in your stash.");
     };
   });
   room.panel?.querySelectorAll<HTMLButtonElement>("[data-egg-hatch]").forEach((button) => {
