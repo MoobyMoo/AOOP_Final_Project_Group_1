@@ -53,6 +53,7 @@ import { wishlistHtml } from "./wishlist";
 import { sanitizeWishlist } from "../core/wishlist";
 import { petsHtml } from "./pets";
 import { buyPetEgg, hatchPetEgg, feedPet, sanitizePets, activePet, rewardPetTrial } from "../core/pets";
+import { buyPetFood, petFoodOffer } from "../core/pet-shop";
 import { challengeDay } from "../core/daily-challenges";
 import { socialHtml, mountSocial } from "./social";
 import { joinCoop } from "../net/coop";
@@ -222,6 +223,13 @@ export function openPets(message = "") {
   };
   room.panel?.querySelectorAll<HTMLButtonElement>("[data-egg-buy]").forEach((button) => {
     button.onclick = () => persist(buyPetEgg(G.save, button.dataset.eggBuy!));
+  });
+  room.panel?.querySelectorAll<HTMLButtonElement>("[data-pet-food-buy]").forEach(button => {
+    button.onclick = () => {
+      const type = button.dataset.petFoodBuy!, offer = petFoodOffer(G.save, type);
+      if (!offer.ok) { if (status) status.textContent = offer.reason; return; }
+      persist(buyPetFood(G.save, type));
+    };
   });
   room.panel?.querySelectorAll<HTMLButtonElement>("[data-egg-hatch]").forEach((button) => {
     button.onclick = () => persist(hatchPetEgg(G.save, button.dataset.eggHatch!));
