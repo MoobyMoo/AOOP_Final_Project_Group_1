@@ -30,6 +30,7 @@ import { block } from "../world/grid-block";
 import { groundHeight, meshHeightMax } from "../world/terrain-height";
 import { isBoss } from "../ai/boss";
 import { supplyDropIn, supplyDropArea } from "../world/interact";
+import { updateStorySupplyNotices } from "./supply-notices";
 import { npcRig, RADIO_TOASTS } from "./npcs";
 import { keeperCampModel, cellarModel, KEEPER_DECK_R } from "./props";
 import { esc, logRadio, noteTagHtml, trackerHtml } from "./dialogue";
@@ -201,6 +202,7 @@ export function storyRaidStart() {
   // the Radio Operator: a hint for the tracked job a few seconds in
   storyRun.radioT = radioIn(G.save) && !G.bot ? 3.5 : -1;
   buildTracker();
+  updateStorySupplyNotices(true);
   // the story bible's raid plants (bottles, the crate, the receipt, the voucher, the tape, the merc line)
   startPlants();
   tutorialRaidStart(); // Uncle Barney's tutorial: the launch counts; a gentler first raid (story/tutorial.ts)
@@ -264,6 +266,7 @@ export function storyStep(dt: number) {
   }
   if ((storyRun.trackT -= dt) <= 0) {
     storyRun.trackT = 0.25;
+    updateStorySupplyNotices();
     updateTracker();
   }
   tutorialRaidStep(dt);
