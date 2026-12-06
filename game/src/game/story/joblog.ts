@@ -29,6 +29,7 @@ import { esc, linesHtml, radioLines, tagsHtml, tasksHtml } from "./dialogue";
 import { paginate } from "./typewriter";
 import { legacyCap } from "../ui/glyphs";
 import "./joblog6.css";
+import { CLEARINGS } from "../world/layout";
 
 /** the picked job and note, kept while the log is open across redraws */
 let pickJob: string | null = null,
@@ -176,6 +177,11 @@ function noteEntries(save: SaveV1): NoteEntry[] {
 export function notesLogHtml(save: SaveV1) {
   const list = noteEntries(save),
     read = qs(save).notes.length;
+  const explored = CLEARINGS.filter(area => qs(save).seen.includes(`explored:${area.id}`));
+  const journal = `<details class="story-chapters exploration-journal"><summary>🧭 Exploration record · ${explored.length} places</summary>` +
+    `<p>Visits are recorded from this update onward.</p><ul>${explored.map(area => `<li>✓ ${esc(area.name)}</li>`).join("") || "<li>No recorded visits yet.</li>"}</ul>` +
+    `<p>📄 Read clues: ${read}/${NOTES.length}</p><p>${qs(save).done.includes("comms_restore") ? "✓" : "○"} Communication console restored</p>` +
+    `<p>${qs(save).done.includes("escape_ready") ? "✓" : "○"} Escape launch repaired</p></details>`;
   if (!pickNote || !list.some((e) => e.id === pickNote)) pickNote = list[0]?.id ?? null;
   let groups = "",
     last = "";
@@ -202,7 +208,7 @@ export function notesLogHtml(save: SaveV1) {
             : ""
       }</div>`
     : "";
-  return `<div class="jlog6" data-part="notes"><div class="v6-panel jl"><div class="jscroll">${groups}</div></div>${body}</div>`;
+  return `<div class="jlog6" data-part="notes"><div class="v6-panel jl"><div class="jscroll">${journal}${groups}</div></div>${body}</div>`;
 }
 
 /** A job log row picked: remember it and redraw the page in place. Called once by main.ts at boot, in its fixed order

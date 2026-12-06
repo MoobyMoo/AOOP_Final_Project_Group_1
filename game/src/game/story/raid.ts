@@ -16,7 +16,7 @@ import { lootHooks } from "../ui/lootview";
 import { commitSave } from "../core/save";
 import { sfx } from "../core/audio";
 import { noteFeat } from "../core/raid-journal";
-import { questEvent, questOf, questStatus, radioIn, track, trackedQuest, unlocked, wantedItems } from "../core/quests";
+import { qs, questEvent, questOf, questStatus, radioIn, track, trackedQuest, unlocked, wantedItems } from "../core/quests";
 import type { KoEvent } from "../core/quests";
 import { GUNS } from "../combat/guns";
 import { STORY_SOCKETS, inDemo } from "../world/map/grove";
@@ -219,6 +219,8 @@ export function storyStep(dt: number) {
   // visits
   if (me.area && me.area !== storyRun.lastArea) {
     storyRun.lastArea = me.area;
+    const seen = qs(G.save).seen, key = `explored:${me.area}`;
+    if (!seen.includes(key)) { seen.push(key); storyRun.dirty = true; }
     notify(questEvent(G.save, { t: "visit", area: me.area }));
   }
   // knockouts, each counted at most twice: by the scan (any KO, whoever landed it), and once more when it was yours
