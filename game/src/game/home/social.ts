@@ -3,6 +3,7 @@ import { coop, hostCoop, leaveCoop } from "../net/coop";
 import { head } from "./plate";
 import "./social.css";
 import { socialDashboardHtml, type SocialTab, type SocialForm } from "./social-view";
+import { decorateSocialActions } from "./social-action-icons";
 const esc = (text: string) => text.replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 export function socialHtml() {
@@ -67,6 +68,7 @@ export function mountSocial(root: HTMLElement, join: (code: string) => void) {
       if (cancel) cancel.hidden = !composer;
     }
     main.querySelector<HTMLElement>(nextForm ? ".social-entry-form input" : `[data-social-tab="${next}"]`)?.focus({ preventScroll: true });
+    decorateSocialActions(main);
   }
   const changed = (event: Event) => {
     if ((event.target as Element).matches("[data-social-search]")) {
@@ -87,9 +89,11 @@ export function mountSocial(root: HTMLElement, join: (code: string) => void) {
       main.innerHTML = `<p>Create a social profile to get a friend code. This browser remembers your profile for this service.</p>` +
         `<div class="social-form"><label>Display name<input maxlength="24" data-social-name placeholder="Your name"></label>` +
         `<button class="v6-btn" data-social-create>Create social profile</button></div>`;
+      decorateSocialActions(main);
       return;
     }
     main.innerHTML = socialDashboardHtml(profile, tab, form, search, onlineOnly);
+    decorateSocialActions(main);
     filterList();
   }
   async function refresh() {
@@ -130,6 +134,7 @@ export function mountSocial(root: HTMLElement, join: (code: string) => void) {
       main.querySelector<HTMLElement>("[data-club-composer-label]")!.textContent = composer ? `${composer.kind === "edit" ? "Editing your message" : `Reply to ${post!.from.name}`}` : "New message";
       main.querySelector<HTMLButtonElement>("[data-club-compose-cancel]")!.hidden = !composer;
       main.querySelector<HTMLButtonElement>("[data-club-post]")!.textContent = composer?.kind === "edit" ? "Save message" : composer ? "Post reply" : "Post message";
+      decorateSocialActions(main);
       dirty = formDirty || !!composer;
       textarea.focus(); textarea.scrollIntoView({ block: "center" }); return;
     }
@@ -143,7 +148,7 @@ export function mountSocial(root: HTMLElement, join: (code: string) => void) {
       join(button.dataset.socialJoin); return;
     }
     if ((button.dataset.friendRemove || button.dataset.clubKick || button.dataset.clubPromote || button.dataset.clubRole || button.dataset.clubDelete || button.hasAttribute("data-club-leave")) && button.dataset.confirm !== "yes") {
-      button.dataset.confirm = "yes"; button.textContent = "Confirm"; return;
+      button.dataset.confirm = "yes"; button.textContent = "Confirm"; decorateSocialActions(main); return;
     }
     busy = true; button.disabled = true;
     try {

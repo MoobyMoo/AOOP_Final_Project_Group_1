@@ -93,3 +93,5 @@
 .club-role-badge svg, .club-visibility-badge svg { width: 18px; height: 18px; flex-shrink: 0; }
 .club-role-badge.leader { color: #f1d28c; background: #c5a24f22; }
 .club-role-badge.officer { color: #b5c7eb; background: #789edb22; }
+.social-panel .social-labeled-action:not(.social-icon-action) { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+[data-social-action-icon] { width: 20px; height: 20px; flex: 0 0 20px; }
