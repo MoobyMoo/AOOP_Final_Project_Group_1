@@ -10,3 +10,9 @@
 .final-mission-hud progress { width: 100%; accent-color: #a4d584; }
 .final-mission-hud.urgent { border-color: #ff987c; }
 .final-mission-hud button { pointer-events: auto; }
+.final-timeline { list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); padding: 10px 0; margin: 12px 0; gap: 4px; }
+.final-timeline li { display: grid; justify-items: center; gap: 7px; padding-top: 8px; border-top: 3px solid #ffffff26; opacity: .45; }
+.final-timeline li.current { opacity: 1; color: #ffe597; border-color: #ffe597; }
+.final-timeline li.done { opacity: 1; color: #a3dca5; border-color: #a3dca5; }
+.final-timeline .objective-icon, .final-check { width: 28px; height: 28px; }
+.final-timeline li small { font-size: 12px; }

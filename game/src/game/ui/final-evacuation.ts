@@ -4,6 +4,7 @@ import { finalMission, finalTarget, FINAL_TIME_LIMIT, FINAL_DEFEND_SECONDS } fro
 import { legacyCap } from "./glyphs";
 import "./final-evacuation.css";
 import { quitRaid } from "../core/raid";
+import { objectiveIcon } from "./objective-art";
 
 const OBJECTIVE = {
   activate: "Activate the launch systems", pickup: "Pick up evacuation supplies", deliver: "Carry the supplies to the dock",
@@ -27,8 +28,13 @@ export function renderFinalMission() {
   const distance = Math.round(Math.hypot(hero.pp.x - target.x, hero.pp.z - target.z));
   const stage = { activate: 1, pickup: 2, deliver: 2, defend: 3, board: 4, complete: 4, failed: 0 }[run.phase];
   const progress = run.phase === "defend" ? `<progress max="${FINAL_DEFEND_SECONDS}" value="${run.defended}"></progress><p>${Math.floor(run.defended)}/${FINAL_DEFEND_SECONDS}s secured${run.contested ? " · Dock contested" : ""}</p>` : "";
+  const timeline = `<ol class="final-timeline" aria-label="Final evacuation stages">` +
+    [["build", "Activate"], ["fetch", "Transport"], ["ko", "Protect"], ["extract", "Board"]].map(([icon, label], i) => {
+      const done = run.phase === "complete" || stage > i + 1, current = stage === i + 1 && run.phase !== "complete";
+      return `<li class="${done ? "done" : current ? "current" : "pending"}" ${current ? 'aria-current="step"' : ""}>${done ? '<span class="final-check">✓</span>' : objectiveIcon(icon)}<small>${label}</small></li>`;
+    }).join("") + `</ol>`;
   const html = `<b>Final Evacuation · ${stage ? `Stage ${stage}/4` : "Failed"}</b><strong>${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}</strong>` +
-    `<p>${OBJECTIVE[run.phase]}</p>${progress}<p>Reinforcements: ${run.waves ?? 0}/3 waves</p>` + (stage ? `<small>${distance} m · Follow the mission marker${run.phase !== "defend" ? ` · ${legacyCap("E")}` : ""}</small>` : `<p>Launch repairs are retained. Loose gear follows the usual defeat rules.</p><button class="v6-btn" data-final-abort>Return to vault</button>`);
+    `${timeline}<p>${OBJECTIVE[run.phase]}</p>${progress}<p>Reinforcements: ${run.waves ?? 0}/3 waves</p>` + (stage ? `<small>${distance} m · Follow the mission marker${run.phase !== "defend" ? ` · ${legacyCap("E")}` : ""}</small>` : `<p>Launch repairs are retained. Loose gear follows the usual defeat rules.</p><button class="v6-btn" data-final-abort>Return to vault</button>`);
   if (lastHtml !== html) { lastHtml = html; card.innerHTML = html; }
   card.classList.toggle("urgent", left <= 60 || run.phase === "failed");
 }
