@@ -24,6 +24,7 @@ import { gunId } from "../combat/guns";
 import { ITEM_ASSET_ALIAS, itemDef } from "./items";
 import { tierOf } from "./tiers";
 import { GLBS, GUN_GLBS, RAW, groundHooks, template } from "./ground-models";
+import { STORY_PART_ART } from "./story-part-art";
 
 /** loot ids -> item GLB names (extends the icon set's short names) */
 const ALIAS: Record<string, string> = {
@@ -183,6 +184,7 @@ function gunOnGround(scene: THREE.Object3D) {
 function modelKey(item: string) {
   const id = baseId(item) ?? item,
     glb = ALIAS[id] ?? id;
+  if (Object.hasOwn(STORY_PART_ART, id)) return "part:" + id;
   if (RAW.has(glb)) return "glb:" + glb; // the kit guns land here (GUN_GLBS, palette-baked, on their side)
   const gid = gunId(item);
   if (gid && groundHooks.gunModel) return "gun:" + gid; // a gun whose GLB is missing: its in-hand model
