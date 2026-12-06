@@ -204,7 +204,7 @@ function open(start?: Level) {
     <li>${ICON.body}<span>Lost gear recovery</span></li>
   </ul><p>Deliver main story supplies to the named NPC at the vault after extracting. Search circles show an area, not an exact item position.</p></details>
   <section class="mv3-mk" aria-label="Map markers">
-    <h3>Map markers</h3><p>Right-click the map to place or remove a marker</p>
+    <h3>Map markers</h3><p>Right-click to place or remove · Click an existing pin to track it</p>
     <div class="mv3-mk-icons">${PIN_GLYPHS.map((g, i) => `<button data-i="${i}" title="${g[0]}">${glyphSvg(i)}</button>`).join("")}</div>
     <div class="mv3-mk-cols">${PIN_COLORS.map((c) => `<button data-c="${c}" style="--c:${c}" title="Marker colour"></button>`).join("")}</div>
   </section>
@@ -289,6 +289,13 @@ function open(start?: Level) {
   let down: { x: number; y: number; fx: number; fy: number; moved: boolean } | null = null;
   view.onpointerdown = (e) => {
     if (e.button !== 0) return;
+    const el = (e.target as Element).closest<HTMLElement>('.mk[data-kind="pin"]');
+    const mark = el && bigMap.markList.find(mark => bigMap.markEls.get(mark.id) === el);
+    if (mark) {
+      const index = Number(mark.id.slice(4)), selected = pins[index];
+      if (selected) { pins.splice(index, 1); pins.push(selected); savePins(); bigMap.lastMarks = 0; update(); }
+      return;
+    }
     down = { x: e.clientX, y: e.clientY, fx: bigMap.fx, fy: bigMap.fy, moved: false };
     view.setPointerCapture(e.pointerId);
     tip.classList.remove("on");
@@ -409,6 +416,7 @@ export function waypoint(): {
         label: "Your marker",
         d: Math.hypot(p.x - me.pp.x, p.z - me.pp.z),
         kind: "pin",
+        x: p.x, z: p.z,
       };
   }
   // no marker of yours: the tracked job's area, measured to its edge (an offscreen cue for the selected task, G7)
@@ -416,7 +424,7 @@ export function waypoint(): {
   if (job) {
     const d = Math.max(0, Math.hypot(job.x - me.pp.x, job.z - me.pp.z) - (job.r ?? 0));
     return { svg: ICON.job, label: d === 0 ? `${job.name ?? job.label} · ${job.id === "final-objective" ? "Objective area reached" : "Search this area"}` : job.label,
-      d, kind: "pin", inArea: d === 0 };
+      d, kind: "pin", inArea: d === 0, x: job.x, z: job.z };
   }
   const best = nearestAvailableExit(me.pp.x, me.pp.z);
   return best ? { svg: ICON[best.kind], label: best.label, d: Math.hypot(best.x - me.pp.x, best.z - me.pp.z), kind: "exit", x: best.x, z: best.z } : null;

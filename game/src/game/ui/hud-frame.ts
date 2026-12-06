@@ -147,7 +147,7 @@ export function hudUpdate(dt: number) {
   if ((hs.wpT -= dt) <= 0) {
     hs.wpT = 0.25;
     const w = waypoint(),
-      turn = w?.kind === "exit" && w.x !== undefined ? exitBearing(you.pp.x, you.pp.z, w.x, w.z!) : 0,
+      turn = w && w.x !== undefined ? exitBearing(you.pp.x, you.pp.z, w.x, w.z!) : 0,
       k = w ? `${w.svg}|${w.label}|${Math.round(w.d)}|${Math.round(turn)}` : "";
     if (k !== hs.lastWp) {
       hs.lastWp = k;
@@ -158,7 +158,7 @@ export function hudUpdate(dt: number) {
         // the exit's arrow points at it on screen (Moo, 2026-11-29: "i still dont see actual extraction points")
         ic.style.transform = w.kind === "exit" ? `rotate(${turn}deg)` : "";
         hs.E.wp.classList.toggle("pin", w.kind === "pin");
-        set(hs.E.wp.querySelector("small") as HTMLElement, w.label);
+        set(hs.E.wp.querySelector("small") as HTMLElement, w.label + (w.kind === "pin" && w.x !== undefined ? ` <span class="wp-bearing" style="display:inline-block;transform:rotate(${turn}deg)" aria-label="Direction to marker">↑</span>` : ""));
         set(hs.E.wp.querySelector("b") as HTMLElement, w.inArea ? "In area" : `${String(Math.round(w.d)).padStart(2, "0")} m`);
       }
     }
