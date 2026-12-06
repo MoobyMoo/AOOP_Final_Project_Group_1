@@ -109,8 +109,16 @@ export function feedPet(save: SaveV1, species: string, food: string) {
   const source = sources.find((items) => countItems(items, food) > 0);
   if (!source) return null;
   const consumed = takeUnits(source, food, 1);
-  const meal = PET_FOOD[food as keyof typeof PET_FOOD];
-  pet.hunger = Math.min(100, pet.hunger + meal.hunger); pet.xp += meal.xp;
+  const preview = petFeedingPreview(pet, food as keyof typeof PET_FOOD);
+  pet.hunger = preview.hunger; pet.xp = preview.xp;
   note(next, "pet", { out: consumed, note: `feed:${species}` });
   return next;
+}
+
+export function petFeedingPreview(pet: Pet, food: keyof typeof PET_FOOD) {
+  const meal = PET_FOOD[food], full = pet.hunger >= 100;
+  const hunger = Math.min(100, pet.hunger + (full ? 0 : meal.hunger));
+  const xp = Math.min(100000, pet.xp + (full ? 0 : meal.xp));
+  return { hunger, xp, gained: hunger - pet.hunger, wasted: Math.max(0, meal.hunger - (hunger - pet.hunger)),
+    xpGain: xp - pet.xp, level: petLevel({ ...pet, xp }) };
 }

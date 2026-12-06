@@ -1,5 +1,5 @@
 import type { SaveV1 } from "../contracts";
-import { PET_SPECIES, PET_FOOD, PET_EGGS, sanitizePets, petLevel, petStage, petGrowthPreview, type PetSpecies } from "../core/pets";
+import { PET_SPECIES, PET_FOOD, PET_EGGS, sanitizePets, petLevel, petStage, petGrowthPreview, petFeedingPreview, type PetSpecies } from "../core/pets";
 import { itemDef } from "../loot/items";
 import { countItems } from "../loot/stacks";
 import { iconHtml } from "../ui/itemicon";
@@ -42,8 +42,13 @@ export function petsHtml(save: SaveV1, section: PetShopSection = "eggs") {
       `<p>When following in solo expeditions, at current hunger:</p><p><b>Level ${growth.level}:</b> ${growth.current}</p>` +
       (growth.level < 10 ? `<p><b>Level ${growth.next}:</b> ${growth.upcoming}</p>` : `<p>Maximum ability growth reached.</p>`) +
       `<small>Below 20 hunger, ability strength decreases. At zero hunger, the companion rests.</small></details>`;
-    const meals = food.map(entry => '<label class="pet-food-choice ' + (!entry.count ? 'unavailable' : '') + '"><input type="radio" name="pet-food-' + pet.species + '" data-pet-food="' + pet.species + '" value="' + entry.id + '" ' + (entry.id === firstFood ? 'checked' : '') + ' ' + (!entry.count ? 'disabled' : '') + '>' +
-      iconHtml(entry.id, 48) + '<b>' + esc(itemDef(entry.id).name) + '</b><small>Owned ' + entry.count + '</small><span>Hunger +' + entry.meal.hunger + '</span><span>✦ XP +' + entry.meal.xp + '</span></label>').join('');
+    const meals = food.map(entry => {
+      const preview = petFeedingPreview(pet, entry.id as keyof typeof PET_FOOD);
+      return '<label class="pet-food-choice ' + (!entry.count ? 'unavailable' : '') + '"><input type="radio" name="pet-food-' + pet.species + '" data-pet-food="' + pet.species + '" value="' + entry.id + '" ' + (entry.id === firstFood ? 'checked' : '') + ' ' + (!entry.count ? 'disabled' : '') + '>' +
+        iconHtml(entry.id, 48) + '<b>' + esc(itemDef(entry.id).name) + '</b><small>Owned ' + entry.count + '</small>' +
+        `<span>After feeding: ${preview.hunger.toFixed(1)}/100 (+${preview.gained.toFixed(1)})</span><span>✦ XP +${preview.xpGain} → ${preview.xp} · Level ${preview.level}</span>` +
+        (preview.wasted > 0 ? `<small>⚠ ${preview.wasted.toFixed(1)} hunger recovery would be wasted</small>` : '<small>✓ Full serving benefit</small>') + '</label>';
+    }).join('');
     return '<article class="pet-companion-card ' + (following ? 'following' : '') + '"><div class="pet-companion-portrait">' + petPortrait(pet.species) +
       '<span class="pet-state">' + (following ? 'Following you' : 'Resting at home') + '</span></div><div class="pet-companion-body"><div class="pet-companion-heading"><div><h3>' + info.name + '</h3>' +
       '<span class="pet-stage">' + petStage(pet) + ' · Level ' + petLevel(pet) + ' · ✦ ' + pet.xp + ' XP</span></div><button class="v6-btn" data-pet-follow="' + pet.species + '">' + (following ? 'Let rest' : 'Take along') + '</button></div>' +
