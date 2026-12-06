@@ -6,6 +6,7 @@ export type SocialProfile = SocialPlayer & {
   invites: { from: SocialPlayer; code: string; at: number }[]; guild: string | null;
   guildInfo?: { id: string; name: string; description: string; owner: string; visibility: "public" | "private"; maxMembers: number;
     announcement?: { text: string; from: SocialPlayer; at: number } | null;
+    activity?: { id: string; kind: string; actor: SocialPlayer; target?: SocialPlayer; at: number; detail?: string }[];
     members: (SocialPlayer & { role: "leader" | "officer" | "member" })[]; requests: SocialPlayer[]; messages: ClubMessage[] } | null;
   guildRequests?: { id: string; name: string }[];
   publicGuilds?: { id: string; name: string; description: string; members: number; maxMembers: number }[];

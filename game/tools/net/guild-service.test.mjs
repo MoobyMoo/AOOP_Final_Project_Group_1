@@ -18,6 +18,34 @@ function fixture(run) {
   finally { rmSync(file, { force: true }); rmSync(file + ".tmp", { force: true }); rmdirSync(folder); }
 }
 
+test("club audit records actors and targets, rejects unauthorized changes and survives restart", () => fixture(({ request, register, restart, file }) => {
+  const leader = register("Leader"), officer = register("Officer"), member = register("Member"), applicant = register("Applicant"), stranger = register("Stranger");
+  const id = request(leader, "/guild/create", { name: "Audit Crew", visibility: "public" }).guild;
+  for (const user of [officer, member]) request(user, "/guild/join", { code: id });
+  request(leader, "/guild/role", { id: officer.id, role: "officer" });
+  const before = request(leader, "/me").guildInfo.activity.length;
+  request(member, "/guild/role", { id: officer.id, role: "member" }, 403);
+  assert.equal(request(leader, "/me").guildInfo.activity.length, before, "rejected action must not enter the audit log");
+  request(leader, "/guild/settings", { name: "Audit Crew", visibility: "private", maxMembers: 10 });
+  request(applicant, "/guild/join", { code: id });
+  request(officer, "/guild/respond", { id: applicant.id, accept: true });
+  request(applicant, "/guild/leave", {});
+  request(officer, "/guild/kick", { id: member.id });
+  request(leader, "/guild/leader", { id: officer.id });
+  restart();
+  const log = request(leader, "/me").guildInfo.activity;
+  assert.deepEqual(log.map(entry => entry.kind), ["created", "joined", "joined", "role", "settings", "requested", "approved", "left", "removed", "leader"]);
+  assert.equal(log[6].actor.id, officer.id); assert.equal(log[6].target.id, applicant.id);
+  assert.equal(log.at(-1).actor.id, leader.id); assert.equal(log.at(-1).target.id, officer.id);
+  assert.equal(request(stranger, "/me").guildInfo, null, "outsiders must not receive a private club audit log");
+  for (let i = 0; i < 102; i++) request(officer, "/guild/announcement", { text: `Notice ${i}` });
+  const retained = request(officer, "/me").guildInfo.activity;
+  assert.equal(retained.length, 100); assert.equal(new Set(retained.map(entry => entry.id)).size, 100);
+  const data = JSON.parse(readFileSync(file, "utf8")); delete data.guilds[id].activity;
+  writeFileSync(file, JSON.stringify(data)); restart();
+  assert.deepEqual(request(leader, "/me").guildInfo.activity, [], "legacy clubs must start with an honest empty log");
+}));
+
 test("pinned announcements require club managers and persist separately from board messages", () => fixture(({ request, register, restart }) => {
   const leader = register("Leader"), officer = register("Officer"), member = register("Member"), outsider = register("Outsider");
   const id = request(leader, "/guild/create", { name: "Notice Crew", visibility: "public" }).guild;

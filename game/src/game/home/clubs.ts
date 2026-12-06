@@ -17,6 +17,17 @@ export function clubsHtml(profile: SocialProfile, form: "" | "club-create" | "cl
         '<button class="v6-btn" data-club-join-code="' + entry.id + '" ' + (entry.members >= entry.maxMembers ? 'disabled' : '') + '>Join</button></article>').join('') || '<p>No public clubs available.</p>'));
   const leader = club.owner === profile.id, officer = club.members.some(member => member.id === profile.id && member.role === 'officer');
   const manager = leader || officer;
+  const activityLabels: Record<string, string> = {
+    created: "created the club", joined: "joined the club", left: "left the club", requested: "requested membership",
+    approved: "approved membership for", declined: "declined membership for", removed: "removed member",
+    leader: "transferred leadership to", role: "changed the role of", settings: "updated club settings",
+    announcement: "updated the pinned announcement", "announcement-cleared": "cleared the pinned announcement",
+  };
+  const activity = `<details class="club-activity"><summary>◷ Club activity · ${(club.activity ?? []).length}/100 retained events</summary>` +
+    `<p>Newest first. Membership, leadership and management changes are recorded from this update onward.</p><ol>` +
+    [...(club.activity ?? [])].reverse().map(entry => `<li><b>${esc(entry.actor.name)}</b> ${esc(activityLabels[entry.kind] ?? entry.kind)}` +
+      `${entry.target ? ` <b>${esc(entry.target.name)}</b>` : ""}${entry.detail ? ` · ${esc(entry.detail)}` : ""}` +
+      `<small>${esc(new Date(entry.at).toLocaleString())}</small></li>`).join("") + `</ol>${club.activity?.length ? "" : "<p>No activity recorded yet.</p>"}</details>`;
   const announcement = `<section class="club-announcement"><h3>📌 Club announcement</h3>` +
     (club.announcement ? `<p>${esc(club.announcement.text)}</p><small>${esc(club.announcement.from.name)} · ${esc(new Date(club.announcement.at).toLocaleString())}</small>` : `<p>No announcement posted.</p>`) +
     (manager ? `<details><summary>Edit pinned announcement</summary><label>Announcement (500 characters)<textarea maxlength="500" data-club-announcement>${esc(club.announcement?.text ?? "")}</textarea></label><button class="v6-btn" data-club-announcement-save>Save announcement</button><small>Save empty text to clear the announcement.</small></details>` : "") + `</section>`;
@@ -40,7 +51,7 @@ export function clubsHtml(profile: SocialProfile, form: "" | "club-create" | "cl
         '<button class="v6-btn" data-club-promote="' + member.id + '">Make leader</button>' : '') +
       (manager && member.id !== profile.id && member.id !== club.owner && (leader || member.role === 'member') ? '<button class="v6-btn" data-club-kick="' + member.id + '">Remove member</button>' : '') + '</article>').join('') +
     (manager ? '<h3>Membership requests</h3>' + (club.requests.map(member => '<article class="social-card"><b>' + esc(member.name) + '</b><button class="v6-btn" data-club-accept="' + member.id + '">Accept</button><button class="v6-btn" data-club-decline="' + member.id + '">Decline</button></article>').join('') || '<p>No pending requests.</p>') : '') +
-    '<h3>Club board (' + club.messages.length + '/100 retained posts)</h3><div class="club-board">' + (board || '<p>No messages yet.</p>') + '</div>' +
+    activity + '<h3>Club board (' + club.messages.length + '/100 retained posts)</h3><div class="club-board">' + (board || '<p>No messages yet.</p>') + '</div>' +
     '<div class="social-form"><label><span data-club-composer-label>New message</span><textarea maxlength="280" data-club-message></textarea></label>' +
     '<button class="v6-btn" data-club-post>Post message</button><button class="v6-btn" data-club-compose-cancel hidden>Cancel reply / edit</button></div>' +
     '<button class="v6-btn" data-club-leave>Leave club</button>';

@@ -4,6 +4,10 @@ export function createGuildRoutes({ getData, userById, publicUser, failure, name
   const clubs = () => getData().guilds;
   const manager = (club, id) => club && (club.owner === id || club.officers.includes(id));
   const person = (id) => userById(id) ? publicUser(userById(id)) : { id, name: "Former member", online: false };
+  const record = (club, kind, actor, at, target, detail) => {
+    (club.activity ??= []).push({ id: randomUUID(), kind, actor, at, ...(target ? { target } : {}), ...(detail ? { detail } : {}) });
+    club.activity = club.activity.slice(-100);
+  };
   const visibility = (value) => {
     if (!["public", "private"].includes(value)) failure("Choose a public or private club.");
     return value;
@@ -18,6 +22,7 @@ export function createGuildRoutes({ getData, userById, publicUser, failure, name
     club.maxMembers = Math.max(club.members.length, Number.isInteger(club.maxMembers) ? club.maxMembers : 30);
     club.officers = (club.officers || []).filter(id => id !== club.owner && club.members.includes(id));
     club.messages.forEach((message, index) => { message.id ??= `legacy-${club.id}-${index}`; });
+    club.activity = Array.isArray(club.activity) ? club.activity.slice(-100) : [];
   }
   const clearRequests = (id) => { for (const club of Object.values(clubs())) club.requests = club.requests.filter(member => member !== id); };
   function snapshot(user) {
@@ -29,6 +34,7 @@ export function createGuildRoutes({ getData, userById, publicUser, failure, name
       requests: manager(club, user.id) ? club.requests.map(person) : [],
       messages: club.messages.map(message => ({ ...message, from: person(message.from) })),
       announcement: club.announcement ? { ...club.announcement, from: person(club.announcement.from) } : null,
+      activity: (club.activity ?? []).map(entry => ({ ...entry, actor: person(entry.actor), ...(entry.target ? { target: person(entry.target) } : {}) })),
     };
   }
   function handle(path, me, body, now) {
@@ -50,25 +56,29 @@ export function createGuildRoutes({ getData, userById, publicUser, failure, name
       clubs()[id] = { id, name, description: nameOf(body.description, 200), owner: me.id,
         visibility: mode, maxMembers, officers: [], members: [me.id], requests: [], messages: [] };
       me.guild = id; clearRequests(me.id);
+      record(clubs()[id], "created", me.id, now);
     } else if (path === "/guild/settings") {
       owner();
       const name = nameOf(body.name, 30); if (name.length < 3) failure("Club names need at least 3 characters.");
       const mode = visibility(body.visibility), maxMembers = capacity(body.maxMembers, guild.members.length);
       Object.assign(guild, { name, description: nameOf(body.description, 200), visibility: mode, maxMembers });
+      record(guild, "settings", me.id, now);
     } else if (path === "/guild/announcement") {
       manage();
       const text = nameOf(body.text, 500);
       guild.announcement = text ? { text, from: me.id, at: now } : null;
+      record(guild, text ? "announcement" : "announcement-cleared", me.id, now);
     } else if (path === "/guild/join") {
       if (me.guild) failure("You already belong to a club.");
       const club = clubs()[String(body.code || "").trim().toUpperCase()];
       if (!club) failure("Club code not found.");
       if (club.members.length >= club.maxMembers) failure("This club is full.");
       if (Object.values(clubs()).some(entry => entry.id !== club.id && entry.requests.includes(me.id))) failure("Cancel your other pending club request first.");
-      if (club.visibility === "public") { club.members.push(me.id); me.guild = club.id; clearRequests(me.id); }
+      if (club.visibility === "public") { club.members.push(me.id); me.guild = club.id; clearRequests(me.id); record(club, "joined", me.id, now); }
       else if (!club.requests.includes(me.id)) {
         if (club.requests.length >= 100) failure("The membership request queue is full.");
         club.requests.push(me.id);
+        record(club, "requested", me.id, now);
       }
     } else if (path === "/guild/cancel") {
       clearRequests(me.id);
@@ -78,24 +88,32 @@ export function createGuildRoutes({ getData, userById, publicUser, failure, name
       if (body.accept === true) {
         if (applicant.guild || guild.members.length >= guild.maxMembers) failure("The applicant joined another club or this club is full.");
         applicant.guild = guild.id; guild.members.push(applicant.id); clearRequests(applicant.id);
-      } else guild.requests = guild.requests.filter(id => id !== applicant.id);
+        record(guild, "approved", me.id, now, applicant.id);
+      } else {
+        guild.requests = guild.requests.filter(id => id !== applicant.id);
+        record(guild, "declined", me.id, now, applicant.id);
+      }
     } else if (path === "/guild/leave") {
       member();
       if (guild.owner === me.id && guild.members.length > 1) failure("Transfer leadership before leaving your club.");
       guild.members = guild.members.filter(id => id !== me.id); guild.officers = guild.officers.filter(id => id !== me.id); me.guild = null;
+      record(guild, "left", me.id, now);
       if (!guild.members.length) delete clubs()[guild.id];
     } else if (path === "/guild/role") {
       owner(); const target = otherMember();
       if (!["officer", "member"].includes(body.role)) failure("Choose officer or member.");
       guild.officers = guild.officers.filter(id => id !== target.id);
       if (body.role === "officer") guild.officers.push(target.id);
+      record(guild, "role", me.id, now, target.id, body.role);
     } else if (path === "/guild/leader") {
       owner(); const target = otherMember(); guild.owner = target.id;
       guild.officers = guild.officers.filter(id => id !== target.id);
+      record(guild, "leader", me.id, now, target.id);
     } else if (path === "/guild/kick") {
       manage(); const target = otherMember();
       if (target.id === guild.owner || (guild.owner !== me.id && guild.officers.includes(target.id))) failure("Officers can remove ordinary members only.", 403);
       guild.members = guild.members.filter(id => id !== target.id); guild.officers = guild.officers.filter(id => id !== target.id); target.guild = null;
+      record(guild, "removed", me.id, now, target.id);
     } else if (path === "/guild/message") {
       member(); const text = nameOf(body.text, 280); if (!text) failure("Write a message first.");
       let parentId = null;

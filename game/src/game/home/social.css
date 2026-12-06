@@ -73,3 +73,7 @@
 .club-announcement p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .club-announcement label, .club-announcement small { display: block; margin: 8px 0; }
 .club-announcement textarea { width: 100%; min-height: 90px; box-sizing: border-box; }
+.club-activity { margin: 18px 0; padding: 12px; border: 1px solid #ffffff22; border-radius: 8px; }
+.club-activity ol { list-style: none; padding: 0; max-height: 320px; overflow: auto; }
+.club-activity li { padding: 10px 4px; border-bottom: 1px solid #ffffff16; overflow-wrap: anywhere; }
+.club-activity small { display: block; opacity: .65; margin-top: 4px; }
