@@ -97,6 +97,14 @@ export function nearestAvailableExit(x: number, z: number) {
   return marks(levelOf(x), []).filter(mark => (mark.kind === "exit" || mark.kind === "boat") && mark.available)
     .sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
 }
+/** Includes this raid's closed exits so players can compare requirements. */
+export function extractionRows(level: Level, x: number, z: number) {
+  return exits.filter(exit => levelOf(exit.x) === level && inDemo(exit.x, exit.z)).map(exit => {
+    const state = exitStatus(exit);
+    return { id: exit.id, x: exit.x, z: exit.z, label: EXIT_NAMES[exit.id] ?? "Extraction", ...state,
+      distance: Math.round(Math.hypot(exit.x - x, exit.z - z)) };
+  }).sort((a, b) => Number(b.open) - Number(a.open) || a.distance - b.distance);
+}
 /** every marker on a level right now. Cheap: called when the map opens and a few times a second for the boss */
 export function marks(l: Level, pins: Pin[]): Mark[] {
   const f = frameOf(l),

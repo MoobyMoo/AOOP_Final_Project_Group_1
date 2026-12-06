@@ -748,3 +748,6 @@
 .mv3-legend li { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
 .mv3-legend svg { flex: 0 0 28px; }
 .mv3-legend p { font-size: 12px; opacity: .8; }
+[data-map-exits] button { display: block; width: 100%; text-align: left; padding: 8px; margin: 6px 0; background: #ffffff0c; color: inherit; border: 1px solid #ffffff25; border-radius: 6px; cursor: pointer; }
+[data-map-exits] small { display: block; margin-top: 4px; font-size: 12px; }
+.mv3-legend[open] { max-height: 60vh; overflow-y: auto; }

@@ -29,6 +29,7 @@ import {
   areaLabels,
   marks,
   nearestAvailableExit,
+  extractionRows,
   closedPoly,
   demoEdge,
   inDemo,
@@ -196,13 +197,13 @@ function open(start?: Level) {
     <button class="flr" title="Peek at the other floor (L)"></button>
   </div>
   <div class="mv3-peek"></div>
-  <details class="mv3-legend"><summary>Map guide</summary><ul>
+  <details class="mv3-legend"><summary>Map guide &amp; extraction</summary><ul>
     <li>${ICON.job}<span>Main story / accepted job search area</span></li>
     <li>${ICON.exit}<span>Extraction point · check its requirements</span></li>
     <li>${ICON.lock}<span>Closed route</span></li>
     <li>${ICON.pin}<span>Your custom marker</span></li>
     <li>${ICON.body}<span>Lost gear recovery</span></li>
-  </ul><p>Deliver main story supplies to the named NPC at the vault after extracting. Search circles show an area, not an exact item position.</p></details>
+  </ul><p>Deliver main story supplies to the named NPC at the vault after extracting. Search circles show an area, not an exact item position.</p><h4>Extraction on this floor</h4><div data-map-exits></div></details>
   <section class="mv3-mk" aria-label="Map markers">
     <h3>Map markers</h3><p>Right-click to place or remove · Click an existing pin to track it</p>
     <div class="mv3-mk-icons">${PIN_GLYPHS.map((g, i) => `<button data-i="${i}" title="${g[0]}">${glyphSvg(i)}</button>`).join("")}</div>
@@ -214,6 +215,10 @@ function open(start?: Level) {
   </footer>
   <div class="mv3-tip"><b></b><span></span></div>`;
   document.body.appendChild(bigMap.el);
+  bigMap.el.querySelector("[data-map-exits]")!.addEventListener("click", event => {
+    const button = (event.target as Element).closest<HTMLButtonElement>("[data-exit-x]");
+    if (button) focusMapArea({ x: Number(button.dataset.exitX), z: Number(button.dataset.exitZ) });
+  });
   addEventListener("keydown", onKey, true);
   menuOpened("map"); // the menu bar across the top (Pack, Jobs, Map, Notes); closes the Tab screen or a page
   // the markers bar: the picked icon and colour (kept between raids)
@@ -373,6 +378,9 @@ function open(start?: Level) {
     update();
     if (performance.now() - objectiveAt > 250) {
       objectiveAt = performance.now();
+      const exitList = bigMap.el.querySelector<HTMLElement>("[data-map-exits]")!;
+      const exitHtml = extractionRows(bigMap.level, me.pp.x, me.pp.z).map(exit => `<button data-exit-x="${exit.x}" data-exit-z="${exit.z}"><b>${exit.open ? "✓" : "🔒"} ${exit.label}</b><small>${exit.distance} m straight line · ${exit.open ? "Available" : exit.reason}</small></button>`).join("") || "<p>No extraction points on this floor.</p>";
+      if (exitList.innerHTML !== exitHtml) exitList.innerHTML = exitHtml;
       const area = trackedMapArea();
       objective.disabled = !area;
       objective.title = area ? `Focus objective: ${area.name ?? area.label}` : "Your current objective has no map search area";
