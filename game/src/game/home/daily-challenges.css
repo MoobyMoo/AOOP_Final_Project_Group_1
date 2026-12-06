@@ -1,4 +1,7 @@
 .daily-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 16px 0; }
+.daily-challenges [hidden] { display: none !important; }
+.daily-filters { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0; }
+.panel.v6.daily-challenges .daily-filters [aria-pressed="true"] { background: #5c4b2c; color: #ffe3a4; box-shadow: inset 0 0 0 1px #e7c768; }
 .daily-card { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 20px; border: 1px solid #536b7f; border-radius: 14px; background: #172f42; }
 .daily-card h3, .daily-card p { margin: 0; }.daily-card p { color: #bdd0df; }
 .daily-symbol .objective-icon { width: 46px; height: 46px; color: #e5c879; }
