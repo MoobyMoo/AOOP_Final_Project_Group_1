@@ -290,6 +290,8 @@ export function hudUpdate(dt: number) {
       let slot = heardPool[n];
       if (!slot) {
         const el = document.createElement("i");
+        el.innerHTML = '<span aria-hidden="true">!</span>';
+        el.setAttribute("aria-label", "Heard nearby movement");
         hs.E.heard.appendChild(el);
         slot = { el, x: NaN, y: NaN, on: true };
         heardPool.push(slot);

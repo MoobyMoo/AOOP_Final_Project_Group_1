@@ -9,7 +9,6 @@ import { EXIT_SITES } from "../world/map/exit-sites";
 import { type Pt } from "../world/map/types";
 import { bossMarkers } from "../ai/enemies";
 import type { MapFrame } from "./mapshape";
-import { fieldShelters } from "../world/shelters";
 /** Duckov's markers default to white (MAP_FINDINGS "Map UI"); ours is the cream of the ink */
 export const PIN_DEFAULT = "#f3ead6";
 
@@ -111,11 +110,6 @@ export function marks(l: Level, pins: Pin[]): Mark[] {
   const f = frameOf(l),
     on = (x: number, z: number) => levelOf(x) === l && x >= f.minX && x <= f.maxX && z >= f.minZ && z <= f.maxZ;
   const out: Mark[] = [];
-  for (const shelter of fieldShelters) if (on(shelter.x, shelter.z)) out.push({
-    id: `shelter-${shelter.id}`, kind: "shelter", x: shelter.x, z: shelter.z,
-    name: shelter.temporary ? "Temporary refuge" : "Built shelter",
-    label: "Bed available · Sleep at night or rest with heavy cargo beside the bed",
-  });
   for (const e of exits)
     if (e.open && on(e.x, e.z) && inDemo(e.x, e.z)) {
       const state = exitStatus(e);

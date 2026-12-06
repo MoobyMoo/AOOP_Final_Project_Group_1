@@ -57,7 +57,7 @@ export const ICON: Record<MarkKind | "me", string> = {
   ),
   // the tracked job's area: the same "!" disc the vault's quest givers wear (story/vault.ts markOf)
   job: svg(
-    `<circle cx="16" cy="16" r="13" fill="#ff8a2a" stroke="#24201c" stroke-width="2.6"/><path d="M16 8.6v9.4" stroke="#fff8ec" stroke-width="3.6" stroke-linecap="round"/><circle cx="16" cy="22.6" r="2.2" fill="#fff8ec"/>`,
+    `<path d="M16 2 30 16 16 30 2 16z" fill="#ff8a2a" stroke="#24201c" stroke-width="2.6"/><path d="M16 8.6v9.4" stroke="#fff8ec" stroke-width="3.6" stroke-linecap="round"/><circle cx="16" cy="22.6" r="2.2" fill="#fff8ec"/>`,
     26,
   ),
   // where you were bonked out last raid: your gear lies there (Duckov's tomb marker), a gold satchel with a strap

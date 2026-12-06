@@ -329,7 +329,7 @@ export function initStoryRaid() {
   // the caches you know of
   extraMarks.push(() => (G.save && G.scene === "raid" ? jobMarks(G.save, raidCtx(), inDemo) : []));
   extraMarks.push(() => G.scene !== "raid" ? [] : fieldShelters.map(shelter => ({
-    id: `shelter-${shelter.id}`, kind: "pin" as const, x: shelter.x, z: shelter.z, color: "#9bd5a0",
+    id: `shelter-${shelter.id}`, kind: "shelter" as const, x: shelter.x, z: shelter.z,
     label: `${shelter.temporary ? "Temporary shelter" : "Built house"} · bed and cargo rest`, name: "Shelter",
   })));
   // your lost gear from the last bonk-out, until you have taken it all (DESIGN "Getting bonked out"; Duckov's tomb)
