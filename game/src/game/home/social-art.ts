@@ -41,3 +41,17 @@ export function clubBadge(club: { id: string; name: string }, size = 64) {
   const rim = (seed >>> 5) % 2 ? '<path d="M32 3 57 13v21c0 14-25 27-25 27S7 48 7 34V13Z"/>' : '<path d="m32 3 25 13v30L32 61 7 46V16Z"/>';
   return `<svg class="club-badge" width="${size}" height="${size}" viewBox="0 0 64 64" role="img" aria-label="${esc(club.name)} club badge"><g fill="#1a3041" stroke="${color}" stroke-width="2.5" stroke-linejoin="round">${rim}</g><g fill="${color}22" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${symbols[(seed >>> 8) % symbols.length]}</g><path d="m17 49 15 7 15-7" fill="none" stroke="${color}" stroke-width="2"/></svg>`;
 }
+export function clubRoleBadge(role: string) {
+  const leader = role === "leader", officer = role === "officer";
+  const shape = leader ? '<path d="m3 7 5 5 4-8 4 8 5-5-2 13H5Z"/>'
+    : officer ? '<path d="m12 2 9 4v6c0 6-9 10-9 10S3 18 3 12V6Z"/><path d="m7 12 3 3 7-7"/>'
+    : '<circle cx="12" cy="8" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/>';
+  const label = leader ? "Leader" : officer ? "Officer" : "Member";
+  return `<span class="club-role-badge ${leader ? "leader" : officer ? "officer" : "member"}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">${shape}</svg>${label}</span>`;
+}
+export function clubVisibilityBadge(visibility: string) {
+  const privateClub = visibility === "private";
+  const shape = privateClub ? '<rect x="5" y="10" width="14" height="12" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4m-4 5v3"/>'
+    : '<circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/>';
+  return `<span class="club-visibility-badge" title="${privateClub ? "Leader or officer approval required" : "Join immediately while space is available"}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8">${shape}</svg>${privateClub ? "Private · approval" : "Public · open membership"}</span>`;
+}

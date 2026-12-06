@@ -89,3 +89,7 @@
 .club-identity { margin: 12px 0 20px; padding: 16px; border: 1px solid #d6bd7955; border-radius: 14px; background: linear-gradient(120deg, #304658, #192a3c); }
 .club-identity h2 { margin: 0 0 8px; color: #f1da9f; }
 .club-identity p { margin: 6px 0; }
+.club-role-badge, .club-visibility-badge { display: inline-flex; align-items: center; gap: 5px; vertical-align: middle; font-size: 12px; padding: 4px 7px; border: 1px solid #ffffff22; border-radius: 7px; color: #bcd0db; }
+.club-role-badge svg, .club-visibility-badge svg { width: 18px; height: 18px; flex-shrink: 0; }
+.club-role-badge.leader { color: #f1d28c; background: #c5a24f22; }
+.club-role-badge.officer { color: #b5c7eb; background: #789edb22; }
