@@ -40,7 +40,7 @@ export function mainStoryCardHtml(save: SaveV1) {
     `${materials.length ? `<details><summary>Supply counts</summary><ul class="story-materials">${materials.join("")}</ul></details>` : ""}` +
     `<button class="v6-btn" type="button" data-story-jobs>View objectives</button>` +
     (q && qs(save).active.includes(q.id) && trackedQuest(save)?.id !== q.id ? `<button class="v6-btn" type="button" data-story-track>Track Main Story</button>` : "") +
-    (story.storyComplete ? `<button class="v6-btn" type="button" data-story-explore>Continue exploring</button>` : "");
+    (story.storyComplete ? `<button class="v6-btn" type="button" data-story-souvenir>🏆 Escape journal</button><button class="v6-btn" type="button" data-story-explore>Continue exploring</button>` : "");
 }
 
 export function storyChaptersHtml(save: SaveV1) {

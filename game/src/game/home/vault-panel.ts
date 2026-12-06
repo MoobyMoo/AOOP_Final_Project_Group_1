@@ -3,6 +3,7 @@
 // (home/vault-port.ts).
 import { menuChipHtml } from "../ui/backout";
 import { mainStoryCardHtml } from "../story/main-story-ui";
+import { finalSouvenirHtml } from "../ui/final-ending";
 import { radioRepairHtml, mountRadioRepair } from "./radio-repair";
 import { escapeRepairHtml, mountEscapeRepair } from "./escape-repair";
 import { openNpc, openQuestLog } from "../story/vault";
@@ -124,6 +125,7 @@ export function drawHud() {
   ui.querySelector("[data-escape-repair]")?.addEventListener("click", () => openEscapeRepair());
   ui.querySelector(".main-story-card")?.addEventListener("click", (event) => {
     if ((event.target as HTMLElement).closest("[data-story-jobs]")) vault.key("jobs");
+    else if ((event.target as HTMLElement).closest("[data-story-souvenir]")) showPanel(finalSouvenirHtml(G.save), "ending-journal");
     else if ((event.target as HTMLElement).closest("[data-story-explore]")) vault.act("dests");
     else if ((event.target as HTMLElement).closest("[data-story-track]")) {
       const quest = mainStory(G.save).quest;
@@ -447,6 +449,7 @@ export function showPanel(html: string, cls = "") {
     sfx("ui");
   });
   mountDialogue(room.panel); // the giver's lines, a page at a time (story/typewriter.ts)
+  room.panel.querySelector("[data-ending-journal]")?.addEventListener("click", () => showPanel(finalSouvenirHtml(G.save), "ending-journal"));
   mountScrollCues(room.panel); // a side panel taller than the screen says it scrolls (ui/scrollcue.ts)
   // the focus lands on the default at once, on any device, with its ring (research/ux/KEYBOARD_CONTRACT.md rule 3);
   // a dialogue's A, Enter and click read the lines first (story/typewriter.ts, ui/menunav.ts)

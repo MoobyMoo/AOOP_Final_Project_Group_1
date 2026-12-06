@@ -8,6 +8,8 @@ import { renderPetCompanion } from "./render/pet-companion";
 import { renderEscapeCargo } from "./render/escape-cargo";
 import { renderFinalMission } from "./ui/final-evacuation";
 import { finalEndingHtml, finalRetryHtml } from "./ui/final-ending";
+import { currentSaveSlot, saveSlotName } from "./core/save-slots";
+import { activePet } from "./core/pets";
 import { initSocialPresence } from "./net/social-api";
 import { renderDayNight } from "./render/day-night";
 import { initCamp, campOpen, renderCampUi } from "./ui/camp";
@@ -252,6 +254,11 @@ function onRaidEnd(r: RaidResult) {
   shownSettlements.add(record.id);
   const kills = Object.values(r.log.kills).reduce((x, y) => x + y, 0);
   record.report = { finishedAt: Date.now(), kills, crates: r.log.crates, difficulty: raidDifficulty.id, event: completedRaidEvent };
+  if (record.finalMission?.outcome === "escaped") {
+    const pet = activePet(sv);
+    record.finalMission.souvenir = { character: saveSlotName(currentSaveSlot), raids: sv.raids, extracts: sv.stats.extracts,
+      ...(pet ? { pet: { name: pet.name, species: pet.species } } : {}) };
+  }
   G.save = commitSave(sv);
   sting(r.how === "bonked" ? "stingBonk" : "stingExtract");
   const jobs = storyRaidEnd(record); // an extraction a job wanted (story/raid.ts; credited once per settlement id)
