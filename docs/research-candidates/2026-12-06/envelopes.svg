@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="164" viewBox="0 0 360 164" role="img" aria-labelledby="title description">
+  <title id="title">Silent normalized envelope candidates</title>
+  <desc id="description">Three static control-point sketches, not audio or measured waveforms.</desc>
+  <g stroke="#808080" stroke-width="1">
+    <line x1="20" y1="44" x2="340" y2="44"/>
+    <line x1="20" y1="92" x2="340" y2="92"/>
+    <line x1="20" y1="140" x2="340" y2="140"/>
+  </g>
+  <g fill="none" stroke="#302C2A" stroke-width="2" stroke-linejoin="round">
+    <path d="M20 44 L52 24.8 L116 44 L340 44"/>
+    <path d="M20 92 L100 77.6 L212 77.6 L340 92"/>
+    <path d="M20 140 L180 116 L340 140"/>
+  </g>
+</svg>
