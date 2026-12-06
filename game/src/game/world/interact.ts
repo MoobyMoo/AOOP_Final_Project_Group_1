@@ -140,6 +140,9 @@ export function updateInteractions(hero: Player, dt: number) {
     }
   } else {
     if (hero.extract.id) {
+      const previous = exits.find(exit => exit.id === hero.extract.id);
+      const condition = previous && exitStatus(previous);
+      hud.toast(`Extraction cancelled · ${hero.zipping ? "Using a zipline" : condition && !condition.open ? condition.reason : "Left the extraction ring"}. Countdown reset.`);
       for (const e of exits) e.fill.scale.setScalar(0.01);
       hud.extract("", 0);
     }

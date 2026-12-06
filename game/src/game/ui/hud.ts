@@ -280,6 +280,7 @@ function hudExtract(label: string, k: number, secs: number | null = null) {
   const name = label.replace(/^\p{Extended_Pictographic}️?\s*/u, "");
   if (!hs.E.extract.classList.contains("on")) hs.E.extract.classList.add("on");
   hs.E.extract.innerHTML =
+    `<svg class="extract-dial" viewBox="0 0 48 48" role="img" aria-label="Extraction ${Math.round(k * 100)} percent"><circle cx="24" cy="24" r="19" fill="none" stroke="#ffffff25" stroke-width="4"/><circle cx="24" cy="24" r="19" fill="none" stroke="#a9e7b4" stroke-width="4" pathLength="100" stroke-dasharray="${Math.min(100, k * 100)} 100" transform="rotate(-90 24 24)"/><path d="M24 31V16m-6 6 6-6 6 6" fill="none" stroke="#a9e7b4" stroke-width="3"/></svg>` +
     `<div class="l">${name}${secs === null ? "" : " in"}</div>${secs === null ? `<div class="t wait">Stand still</div>` : `<div class="t num">${mmss(secs)}</div>`}<div class="bar"><i style="width:${Math.min(100, k * 100).toFixed(1)}%"></i></div>` +
     // how to call it off, as every timed action says (Duckov's CountDownArea: leaving the area cancels it)
     `<div class="c">Step out to cancel</div>`;
