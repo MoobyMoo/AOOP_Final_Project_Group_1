@@ -210,3 +210,9 @@
   font: 700 17px/1.5 var(--v6-font);
   color: #fff;
 }
+.clue-filters { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; }
+.clue-filters [aria-pressed="true"] { color: #ffe097; border-color: #d4b86d; background: #8d743533; }
+.jlog6 .clue-card { display: grid; grid-template-columns: 44px 1fr; gap: 6px 10px; align-items: center; }
+.clue-card > svg, .clue-card > img { grid-row: span 2; width: 40px; height: 40px; }
+.clue-card small { color: #b8c8d4; }
+.clue-art { display: flex; align-items: center; gap: 18px; padding: 18px; color: #d7bf80; background: #bca56912; }

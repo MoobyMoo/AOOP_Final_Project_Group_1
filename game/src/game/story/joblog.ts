@@ -30,10 +30,13 @@ import { paginate } from "./typewriter";
 import { legacyCap } from "../ui/glyphs";
 import "./joblog6.css";
 import { CLEARINGS } from "../world/layout";
+import { objectiveIcon } from "../ui/objective-art";
+import { iconHtml } from "../ui/itemicon";
 
 /** the picked job and note, kept while the log is open across redraws */
 let pickJob: string | null = null,
   pickNote: string | null = null;
+let noteCategory = "all";
 /** redraw listeners registered by each page host (story/raid.ts: refreshPage; story/vault.ts: openQuestLog) */
 const refreshers: (() => void)[] = [];
 export function addJobLogRefresh(fn: () => void) {
@@ -175,7 +178,8 @@ function noteEntries(save: SaveV1): NoteEntry[] {
   return out;
 }
 export function notesLogHtml(save: SaveV1) {
-  const list = noteEntries(save),
+  const category = (id: string) => /radio_service/.test(id) ? "comms" : /pirate|launch|escape|navigation/.test(id) ? "escape" : "island";
+  const list = noteEntries(save).filter(entry => noteCategory === "all" || entry.id.startsWith("n:") && category(entry.id) === noteCategory),
     read = qs(save).notes.length;
   const explored = CLEARINGS.filter(area => qs(save).seen.includes(`explored:${area.id}`));
   const journal = `<details class="story-chapters exploration-journal"><summary>🧭 Exploration record · ${explored.length} places</summary>` +
@@ -191,14 +195,14 @@ export function notesLogHtml(save: SaveV1) {
       const count = e.group === "Notes" ? `<small class="num">${read}/${NOTES.length}</small>` : "";
       groups += `<div class="v6-strip${groups ? " grp" : ""}">${e.group}${count}</div>`;
     }
-    groups += `<button class="jrow${e.id === pickNote ? " on" : ""}" data-pick="${esc(e.id)}"><b>${esc(e.title)}</b></button>`;
+    groups += `<button class="jrow clue-card${e.id === pickNote ? " on" : ""}" data-pick="${esc(e.id)}">${e.id.startsWith("n:") ? iconHtml(e.id.slice(2), 40) : objectiveIcon("note")}<b>${esc(e.title)}</b><small>${esc(e.group)}</small></button>`;
   }
   if (!list.length)
-    groups = `<div class="v6-strip">Notes<small class="num">0/${NOTES.length}</small></div><p class="jdim">None read yet</p>`;
+    groups = `<p class="jdim">No discovered entries in this category.</p>`;
   const pick = list.find((e) => e.id === pickNote);
   const body = pick
     ? `<div class="v6-panel jd"><div class="v6-strip">${esc(pick.group)}</div><div class="ttl"><b>${esc(pick.title)}</b>` +
-      `</div>${
+      `</div>${pick.id.startsWith("n:") ? `<div class="clue-art">${iconHtml(pick.id.slice(2), 80)}<span>Discovered clue · Available to read again</span></div>` : ""}${
         pick.paper
           ? `<div class="paper">${paginate([pick.body])
               .map((t) => `<p>${esc(t)}</p>`)
@@ -208,13 +212,17 @@ export function notesLogHtml(save: SaveV1) {
             : ""
       }</div>`
     : "";
-  return `<div class="jlog6" data-part="notes"><div class="v6-panel jl"><div class="jscroll">${journal}${groups}</div></div>${body}</div>`;
+  const filters = [["all", "All entries"], ["comms", "📻 Communications"], ["escape", "⛵ Escape clues"], ["island", "🧭 Island notes"]]
+    .map(([id, label]) => `<button class="jpill" data-note-category="${id}" aria-pressed="${noteCategory === id}">${label}</button>`).join("");
+  return `<div class="jlog6" data-part="notes"><div class="v6-panel jl"><div class="jscroll">${journal}<nav class="clue-filters" aria-label="Clue categories">${filters}</nav>${groups}</div></div>${body}</div>`;
 }
 
 /** A job log row picked: remember it and redraw the page in place. Called once by main.ts at boot, in its fixed order
  *  (it used to run when this module loaded) */
 export function initJobLog() {
   document.addEventListener("click", (e) => {
+    const filter = (e.target as Element | null)?.closest<HTMLElement>(".jlog6 [data-note-category]");
+    if (filter) { noteCategory = filter.dataset.noteCategory!; for (const fn of refreshers) fn(); return; }
     const b = (e.target as HTMLElement | null)?.closest?.<HTMLElement>(".jlog6 [data-pick]");
     if (!b) return;
     const v = b.dataset.pick!;
