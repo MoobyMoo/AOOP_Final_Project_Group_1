@@ -2,10 +2,13 @@ import { actionsOf } from "../core/bindings";
 import { cap } from "../ui/glyphs";
 import { head } from "./plate";
 import { createEscapeTraining, stepEscapeTraining, trainingSight, TRAINING_COVER, TRAINING_SUPPLY, TRAINING_EXIT } from "./escape-training-state";
+import { TRAINING_SCENARIOS, type TrainingScenario } from "./escape-training-state";
 
 export function escapeTrainingHtml() {
   return `${head("Training course · Escape the danger zone", "Independent simulation · Your real supplies are safe")}` +
-    `<p>Recover mission supplies from the guarded checkpoint, then return to the blue extraction ring within 150 seconds. You can evade patrols or fight. Walls block movement and bullets; break enemy sight before crossing open ground.</p>` +
+    `<nav class="training-buttons" aria-label="Training scenarios">${Object.entries(TRAINING_SCENARIOS).map(([id, scenario]) => `<button class="v6-btn" data-escape-scenario="${id}" aria-pressed="${id === "breakout"}">${scenario.name}</button>`).join("")}</nav>` +
+    `<p data-escape-brief>${TRAINING_SCENARIOS.breakout.description}</p>` +
+    `<p>Walls block movement and bullets; break enemy sight before crossing open ground. Every scenario uses independent practice supplies.</p>` +
     `<p>Movement keys · ${cap("sprint")} sprint · ${cap("fire")} fire · ${cap("reload")} reload · ${cap("heal")} practice first aid (one use).</p>` +
     `<p>Hold ${cap("use")} beside the supply crate for 1 second, then inside the extraction ring for 3 seconds. Taking damage interrupts either action. Red warning lines mean an enemy is preparing to fire.</p>` +
     `<canvas data-escape-training width="800" height="420" tabindex="0" aria-label="Escape training: cover, armed patrols, mission supplies and extraction"></canvas>` +
@@ -21,11 +24,18 @@ export function mountEscapeTraining(root: HTMLElement, onComplete?: (result: { s
   let state = createEscapeTraining(), aimX = 650, aimY = 190, held = false, completed = false, saveError = "", last = performance.now();
   const keys = new Set<string>(), controller = new AbortController(), listen = { signal: controller.signal };
   const restart = () => {
-    state = createEscapeTraining(); state.phase = "active"; held = completed = false; saveError = ""; keys.clear();
+    state = createEscapeTraining(state.scenario); state.phase = "active"; held = completed = false; saveError = ""; keys.clear();
     start.hidden = true; last = performance.now(); canvas.focus();
   };
   start.addEventListener("click", restart, listen);
   root.querySelector("[data-training-reset]")?.addEventListener("click", restart, listen);
+  root.querySelectorAll<HTMLButtonElement>("[data-escape-scenario]").forEach(button => button.addEventListener("click", () => {
+    const scenario = button.dataset.escapeScenario as TrainingScenario;
+    if (!Object.hasOwn(TRAINING_SCENARIOS, scenario)) return;
+    state = createEscapeTraining(scenario); held = completed = false; saveError = ""; keys.clear(); start.hidden = false;
+    root.querySelector("[data-escape-brief]")!.textContent = TRAINING_SCENARIOS[scenario].description;
+    root.querySelectorAll<HTMLButtonElement>("[data-escape-scenario]").forEach(tab => tab.setAttribute("aria-pressed", String(tab === button)));
+  }, listen));
   window.addEventListener("keydown", event => {
     if (event.code === "Escape" || (event.target as Element)?.closest?.("input,textarea,select")) return;
     const actions = actionsOf(event.code).filter(action => ["up", "down", "left", "right", "fire", "reload", "use", "heal", "sprint", "pack"].includes(action));
@@ -97,7 +107,7 @@ export function mountEscapeTraining(root: HTMLElement, onComplete?: (result: { s
       text(state.phase === "briefing" ? "RECOVER SUPPLIES → ESCAPE" : state.phase === "escaped" ? "EXTRACTION SUCCESSFUL" : "TRAINING FAILED", 215, 195, "#fff1b7", 23);
       text(state.phase === "briefing" ? "Press Start simulation below" : "Restart the scenario to practise another route", 240, 228, "#def1f7", 14);
     }
-    metrics.textContent = `Practice health ${Math.max(0, state.hp)}/100 · Stamina ${Math.round(state.stamina)} · ${state.reload ? "Reloading…" : `Ammo ${state.rounds}/8`} · First aid ${state.medkits} · Time ${Math.max(0, Math.ceil(150 - state.time))}s`;
+    metrics.textContent = `${TRAINING_SCENARIOS[state.scenario].name} · Practice health ${Math.max(0, state.hp)}/100 · Stamina ${Math.round(state.stamina)} · ${state.reload ? "Reloading…" : `Ammo ${state.rounds}/8`} · First aid ${state.medkits} · Time ${Math.max(0, Math.ceil(TRAINING_SCENARIOS[state.scenario].seconds - state.time))}s${state.scenario === "cargo" && state.supply ? " · Heavy cargo: sprint unavailable" : ""}`;
     const instruction = state.phase === "briefing" ? "Press Start simulation. Everything used here is practice equipment."
       : state.phase === "failed" ? `${state.reason}. Retry: use cover to break sight and watch your stamina before crossing open ground.`
       : state.phase === "escaped" ? saveError || `Escaped in ${Math.floor(state.time)}s · Damage taken ${state.damage} · Cover blocked ${state.coveredShots} enemy shots. No real supplies were consumed.`

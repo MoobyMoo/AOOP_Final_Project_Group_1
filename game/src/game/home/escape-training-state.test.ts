@@ -55,3 +55,15 @@ const run = (s: ReturnType<typeof quiet>, seconds: number, change: Partial<Train
   assert(state.hp < 100 || state.bullets.some(bullet => bullet.enemy), "An exposed player must face actual incoming enemy fire");
 }
 console.log("PASS escape training: detection, cover, collision, supplies, interrupted extraction, success, failure, retry and isolated consumables");
+{
+  const injured = createEscapeTraining("injured"); injured.phase = "active";
+  assert(injured.hp === 35, "Wounded escape must start injured");
+  stepEscapeTraining(injured, { ...input, heal: true }, .02);
+  assert(injured.hp === 70 && injured.medkits === 0, "Wounded scenario first aid must work independently");
+  const cargo = createEscapeTraining("cargo"); cargo.phase = "active"; cargo.enemies = [];
+  const start = cargo.x; run(cargo, .1, { x: 1, sprint: true }); const normalDistance = cargo.x - start;
+  cargo.supply = true; const loadedStart = cargo.x; run(cargo, .1, { x: 1, sprint: true });
+  assert(cargo.x - loadedStart < normalDistance / 2, "Heavy mission cargo must prevent sprinting and slow movement");
+  cargo.time = 151; run(cargo, .1); assert(cargo.phase === "active", "Cargo scenario must allow its longer extraction window");
+  assert(createEscapeTraining("cargo").scenario === "cargo", "Retry must preserve selected scenario");
+}

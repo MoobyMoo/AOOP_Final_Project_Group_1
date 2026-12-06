@@ -1,4 +1,10 @@
 export type TrainingInput = { x: number; y: number; sprint: boolean; fire: boolean; use: boolean; reload: boolean; heal: boolean; aimX: number; aimY: number };
+export const TRAINING_SCENARIOS = {
+  breakout: { name: "Patrol breakout", hp: 100, seconds: 150, description: "Recover supplies, evade armed patrols and extract within 150 seconds." },
+  injured: { name: "Wounded escape", hp: 35, seconds: 150, description: "Start with 35 health. Find cover, use your single first-aid kit and recover supplies before extracting." },
+  cargo: { name: "Heavy cargo recovery", hp: 100, seconds: 180, description: "Recover a heavy assembly. Once collected, movement slows and sprinting is unavailable. Extract within 180 seconds." },
+} as const;
+export type TrainingScenario = keyof typeof TRAINING_SCENARIOS;
 type Shot = { x: number; y: number; vx: number; vy: number; enemy: boolean; life: number };
 export const TRAINING_COVER = [
   { x: 190, y: 235, w: 55, h: 125 }, { x: 335, y: 155, w: 70, h: 100 },
@@ -13,10 +19,11 @@ export function trainingSight(x: number, y: number, tx: number, ty: number) {
   for (let i = 0; i <= steps; i++) if (blocked(x + (tx - x) * i / Math.max(1, steps), y + (ty - y) * i / Math.max(1, steps))) return false;
   return true;
 }
-export function createEscapeTraining() {
+export function createEscapeTraining(scenario: TrainingScenario = "breakout") {
   return {
+    scenario,
     phase: "briefing" as "briefing" | "active" | "escaped" | "failed", reason: "",
-    x: 70, y: 350, hp: 100, stamina: 100, rounds: 8, reload: 0, cooldown: 0, invulnerable: 0,
+    x: 70, y: 350, hp: TRAINING_SCENARIOS[scenario].hp as number, stamina: 100, rounds: 8, reload: 0, cooldown: 0, invulnerable: 0,
     medkits: 1, healLatch: false, time: 0, shots: 0, hits: 0, damage: 0,
     supply: false, search: 0, extract: 0, coveredShots: 0, notice: "",
     enemies: [
@@ -37,9 +44,10 @@ export function stepEscapeTraining(s: EscapeTraining, input: TrainingInput, elap
   if (input.reload && !s.reload && s.rounds < 8) s.reload = 1.2;
   if (input.heal && !s.healLatch && s.medkits && s.hp < 100) { s.hp = Math.min(100, s.hp + 35); s.medkits--; s.notice = "Practice first aid used. Find cover before continuing."; }
   s.healLatch = input.heal;
-  const moving = Math.hypot(input.x, input.y), sprint = input.sprint && moving > 0 && s.stamina > 5;
+  const heavy = s.scenario === "cargo" && s.supply;
+  const moving = Math.hypot(input.x, input.y), sprint = !heavy && input.sprint && moving > 0 && s.stamina > 5;
   s.stamina = Math.max(0, Math.min(100, s.stamina + (sprint ? -30 : 22) * dt));
-  const speed = sprint ? 195 : 125, length = Math.max(1, moving);
+  const speed = heavy ? 85 : sprint ? 195 : 125, length = Math.max(1, moving);
   const nx = Math.max(12, Math.min(788, s.x + input.x / length * speed * dt));
   const ny = Math.max(12, Math.min(408, s.y + input.y / length * speed * dt));
   if (!blocked(nx, s.y, 11)) s.x = nx;
@@ -82,6 +90,6 @@ export function stepEscapeTraining(s: EscapeTraining, input: TrainingInput, elap
   }
   s.extract = s.supply && input.use && Math.hypot(s.x - TRAINING_EXIT.x, s.y - TRAINING_EXIT.y) < TRAINING_EXIT.r && !damaged ? s.extract + dt : 0;
   if (damaged) { s.extract = 0; s.search = 0; }
-  if (s.hp <= 0 || s.time >= 150) { s.phase = "failed"; s.reason = s.hp <= 0 ? "Caught in enemy fire" : "Extraction window closed"; }
+  if (s.hp <= 0 || s.time >= TRAINING_SCENARIOS[s.scenario].seconds) { s.phase = "failed"; s.reason = s.hp <= 0 ? "Caught in enemy fire" : "Extraction window closed"; }
   else if (s.extract >= 3) { s.phase = "escaped"; s.reason = "Mission supplies extracted safely"; }
 }
