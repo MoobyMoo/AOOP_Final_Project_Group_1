@@ -199,7 +199,7 @@ export function drawHud() {
   updateSurvivalHud(ui.querySelector(".survival-hud"), G.save.survival, prefs.survivalNumbers !== false);
 }
 export function openPets(message = "") {
-  showPanel(petsHtml(G.save), "achievements");
+  showPanel(petsHtml(G.save), "pet-shop");
   const status = room.panel?.querySelector("[data-pet-status]");
   if (status) status.textContent = message;
   room.panel?.querySelector("[data-pet-trial]")?.addEventListener("click", () => {
@@ -227,7 +227,7 @@ export function openPets(message = "") {
     button.onclick = () => persist(hatchPetEgg(G.save, button.dataset.eggHatch!));
   });
   room.panel?.querySelectorAll<HTMLButtonElement>("[data-pet-feed]").forEach((button) => {
-    button.onclick = () => persist(feedPet(G.save, button.dataset.petFeed!, room.panel?.querySelector<HTMLSelectElement>(`[data-pet-food="${button.dataset.petFeed}"]`)?.value ?? ""));
+    button.onclick = () => persist(feedPet(G.save, button.dataset.petFeed!, room.panel?.querySelector<HTMLInputElement>(`[data-pet-food="${button.dataset.petFeed}"]:checked`)?.value ?? ""));
   });
   room.panel?.querySelectorAll<HTMLButtonElement>("[data-pet-follow]").forEach((button) => {
     button.onclick = () => {
