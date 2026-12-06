@@ -28,6 +28,7 @@ export function createGuildRoutes({ getData, userById, publicUser, failure, name
       members: club.members.map(id => ({ ...person(id), role: id === club.owner ? "leader" : club.officers.includes(id) ? "officer" : "member" })),
       requests: manager(club, user.id) ? club.requests.map(person) : [],
       messages: club.messages.map(message => ({ ...message, from: person(message.from) })),
+      announcement: club.announcement ? { ...club.announcement, from: person(club.announcement.from) } : null,
     };
   }
   function handle(path, me, body, now) {
@@ -54,6 +55,10 @@ export function createGuildRoutes({ getData, userById, publicUser, failure, name
       const name = nameOf(body.name, 30); if (name.length < 3) failure("Club names need at least 3 characters.");
       const mode = visibility(body.visibility), maxMembers = capacity(body.maxMembers, guild.members.length);
       Object.assign(guild, { name, description: nameOf(body.description, 200), visibility: mode, maxMembers });
+    } else if (path === "/guild/announcement") {
+      manage();
+      const text = nameOf(body.text, 500);
+      guild.announcement = text ? { text, from: me.id, at: now } : null;
     } else if (path === "/guild/join") {
       if (me.guild) failure("You already belong to a club.");
       const club = clubs()[String(body.code || "").trim().toUpperCase()];

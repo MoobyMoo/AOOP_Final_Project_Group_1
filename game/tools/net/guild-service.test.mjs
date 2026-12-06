@@ -18,6 +18,23 @@ function fixture(run) {
   finally { rmSync(file, { force: true }); rmSync(file + ".tmp", { force: true }); rmdirSync(folder); }
 }
 
+test("pinned announcements require club managers and persist separately from board messages", () => fixture(({ request, register, restart }) => {
+  const leader = register("Leader"), officer = register("Officer"), member = register("Member"), outsider = register("Outsider");
+  const id = request(leader, "/guild/create", { name: "Notice Crew", visibility: "public" }).guild;
+  for (const user of [officer, member]) request(user, "/guild/join", { code: id });
+  request(leader, "/guild/role", { id: officer.id, role: "officer" });
+  request(outsider, "/guild/announcement", { text: "Not allowed" }, 403);
+  request(member, "/guild/announcement", { text: "Not allowed" }, 403);
+  const notice = request(officer, "/guild/announcement", { text: "Bring radio parts to the vault." }).guildInfo.announcement;
+  assert.equal(notice.from.id, officer.id); assert.equal(notice.text, "Bring radio parts to the vault.");
+  request(member, "/guild/message", { text: "Board message" });
+  restart();
+  const club = request(member, "/me").guildInfo;
+  assert.equal(club.announcement.text, notice.text); assert.equal(club.messages.length, 1);
+  assert.equal(request(outsider, "/me").guildInfo, null);
+  assert.equal(request(leader, "/guild/announcement", { text: "" }).guildInfo.announcement, null);
+}));
+
 test("private membership, capacity and role boundaries are enforced by the service", () => fixture(({ request, register }) => {
   const leader = register("Leader"), officer = register("Officer"), peer = register("Peer"), member = register("Member"), applicant = register("Applicant");
   const club = request(leader, "/guild/create", { name: "Private Crew", visibility: "private", maxMembers: 4 }).guildInfo;

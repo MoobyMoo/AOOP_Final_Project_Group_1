@@ -17,6 +17,9 @@ export function clubsHtml(profile: SocialProfile, form: "" | "club-create" | "cl
         '<button class="v6-btn" data-club-join-code="' + entry.id + '" ' + (entry.members >= entry.maxMembers ? 'disabled' : '') + '>Join</button></article>').join('') || '<p>No public clubs available.</p>'));
   const leader = club.owner === profile.id, officer = club.members.some(member => member.id === profile.id && member.role === 'officer');
   const manager = leader || officer;
+  const announcement = `<section class="club-announcement"><h3>📌 Club announcement</h3>` +
+    (club.announcement ? `<p>${esc(club.announcement.text)}</p><small>${esc(club.announcement.from.name)} · ${esc(new Date(club.announcement.at).toLocaleString())}</small>` : `<p>No announcement posted.</p>`) +
+    (manager ? `<details><summary>Edit pinned announcement</summary><label>Announcement (500 characters)<textarea maxlength="500" data-club-announcement>${esc(club.announcement?.text ?? "")}</textarea></label><button class="v6-btn" data-club-announcement-save>Save announcement</button><small>Save empty text to clear the announcement.</small></details>` : "") + `</section>`;
   const settings = leader ? '<details><summary>Club settings</summary><div class="social-form"><label>Club name<input maxlength="30" data-club-name value="' + esc(club.name) + '"></label>' +
     '<label>Description<input maxlength="200" data-club-description value="' + esc(club.description) + '"></label>' + preferences(club.visibility, club.maxMembers) +
     '<button class="v6-btn" data-club-settings>Save club settings</button></div><p>Pending requests remain available for review when switching membership mode.</p></details>' : '';
@@ -31,7 +34,7 @@ export function clubsHtml(profile: SocialProfile, form: "" | "club-create" | "cl
         (own || manager ? '<button class="v6-btn" data-club-delete="' + esc(message.id) + '">Delete</button>' : '') + '</div>' : '') + '</article>';
   }).join('');
   return '<h2>' + esc(club.name) + '</h2><p>' + esc(club.description) + '</p><p>Club code: <strong class="social-code">' + club.id + '</strong> · ' + club.visibility + ' · ' + club.members.length + '/' + club.maxMembers + ' members</p>' +
-    '<p>Officers review applications, remove ordinary members and moderate messages. Only the leader changes roles, settings or leadership.</p>' + settings +
+    announcement + '<p>Officers review applications, remove ordinary members, manage announcements and moderate messages. Only the leader changes roles, settings or leadership.</p>' + settings +
     club.members.map(member => '<article class="social-card" data-social-row data-search="' + esc(member.name + ' ' + member.id) + '"><span><b>' + esc(member.name) + '</b> · ' + esc(member.role) + ' · <span class="social-presence ' + (member.online ? 'online' : 'offline') + '">' + (member.online ? 'Online' : 'Offline') + '</span></span>' +
       (leader && member.id !== profile.id ? '<button class="v6-btn" data-club-role="' + member.id + '" data-role="' + (member.role === 'officer' ? 'member' : 'officer') + '">' + (member.role === 'officer' ? 'Remove officer role' : 'Make officer') + '</button>' +
         '<button class="v6-btn" data-club-promote="' + member.id + '">Make leader</button>' : '') +

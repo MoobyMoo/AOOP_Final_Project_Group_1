@@ -164,6 +164,7 @@ export function mountSocial(root: HTMLElement, join: (code: string) => void) {
       else if (button.dataset.friendInvite) profile = await socialRequest("/party/invite", { id: button.dataset.friendInvite, code: coop.code });
       else if (button.hasAttribute("data-club-create")) profile = await socialRequest("/guild/create", clubSettings());
       else if (button.hasAttribute("data-club-settings")) profile = await socialRequest("/guild/settings", clubSettings());
+      else if (button.hasAttribute("data-club-announcement-save")) profile = await socialRequest("/guild/announcement", { text: main.querySelector<HTMLTextAreaElement>("[data-club-announcement]")!.value });
       else if (button.hasAttribute("data-club-join") || button.dataset.clubJoinCode) profile = await socialRequest("/guild/join", { code: button.dataset.clubJoinCode || main.querySelector<HTMLInputElement>("[data-club-code]")!.value.trim().toUpperCase() });
       else if (button.hasAttribute("data-club-cancel")) profile = await socialRequest("/guild/cancel", {});
       else if (button.dataset.clubAccept || button.dataset.clubDecline) profile = await socialRequest("/guild/respond", { id: button.dataset.clubAccept || button.dataset.clubDecline, accept: !!button.dataset.clubAccept });
