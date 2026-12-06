@@ -15,6 +15,16 @@ export const PET_EGGS = { fox: { price: 80, xp: 100 }, owl: { price: 120, xp: 15
 export const PET_FOOD = { banana: { hunger: 20, xp: 6 }, coconut: { hunger: 25, xp: 8 }, sunset_mango: { hunger: 35, xp: 12 }, smoothie: { hunger: 45, xp: 16 } };
 export const petLevel = (pet: Pet) => Math.min(10, 1 + Math.floor(Math.sqrt(pet.xp / 40)));
 export const petStage = (pet: Pet) => petLevel(pet) >= 6 ? "Adult" : petLevel(pet) >= 3 ? "Young" : "Baby";
+export const companionPower = (pet: Pet, level = petLevel(pet)) =>
+  (1 + (level - 1) * .15) * Math.min(1, Math.max(0, pet.hunger) / 20);
+export function petGrowthPreview(pet: Pet) {
+  const level = petLevel(pet), next = Math.min(10, level + 1);
+  const effect = (power: number) => pet.species === "fox" ? `${(power * 2).toFixed(2)} stamina / second`
+    : pet.species === "owl" ? `+${(power * 6).toFixed(1)} m hearing range`
+    : `${(Math.min(.3, power * .08) * 100).toFixed(1)}% combat damage reduction`;
+  return { level, next, xpNeeded: level >= 10 ? 0 : Math.max(0, 40 * level * level - pet.xp),
+    current: effect(companionPower(pet)), upcoming: effect(companionPower(pet, next)) };
+}
 export function sanitizePets(raw: unknown): PetState {
   const value = raw && typeof raw === "object" ? raw as Partial<PetState> : {};
   const seen = new Set<string>();
@@ -40,7 +50,7 @@ export function beginPetRaid(solo: boolean) { soloAssists = solo; previousKills 
 export function petPower(save: SaveV1, species: PetSpecies) {
   const pet = activePet(save);
   return soloAssists && pet?.species === species && pet.hunger > 0
-    ? (1 + (petLevel(pet) - 1) * .15) * Math.min(1, pet.hunger / 20) : 0;
+    ? companionPower(pet) : 0;
 }
 export function stepPetNeeds(save: SaveV1, dt: number, kills: number) {
   const pet = activePet(save);
