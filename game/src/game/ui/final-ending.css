@@ -2,3 +2,5 @@
 .island-ending .ending-horizon { padding: 16px; border-bottom: 2px solid #b8dce0; font-size: 52px; }
 .island-ending h2 { margin: 12px 0; color: #ffe397; }
 .island-ending p { margin: 8px 0; }
+.final-retry { margin: 16px 0; padding: 16px; border: 1px solid #daa77c77; border-radius: 10px; background: #8d5f2818; }
+.final-retry h3 { color: #f5d19c; margin: 0 0 10px; }

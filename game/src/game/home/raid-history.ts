@@ -2,6 +2,7 @@ import type { Settlement } from "../contracts";
 import { itemDef } from "../loot/items";
 import { countItems, quantity } from "../loot/stacks";
 import { head } from "./plate";
+import { finalRetryHtml } from "../ui/final-ending";
 
 export type HistoryFilter = "all" | "extracted" | "lost";
 const PAGE_SIZE = 10;
@@ -49,6 +50,7 @@ export function raidHistoryHtml(records: readonly Settlement[], filter: HistoryF
       (r.report?.jobs ? r.report.jobs.length ? `<ul>${r.report.jobs.map(job => `<li><b>${esc(job.title)}</b>${job.ready ? " · Ready to deliver" : ""}<p>${esc(job.text)}</p></li>`).join("")}</ul>` : `<p>No active quest progress recorded on this return.</p>`
         : `<p class="dim">Quest progress was not recorded for this older raid.</p>`) + `</section>` +
       (r.finalMission ? `<p>Final evacuation: ${esc(r.finalMission.outcome)}</p>` : "") +
+      finalRetryHtml(r) +
       `<div class="history-items">${itemList("Brought home", r.kept)}${itemList("Lost", r.lost)}` +
       `${itemList("Consumed", r.consumed)}</div></details>`;
   }).join("");

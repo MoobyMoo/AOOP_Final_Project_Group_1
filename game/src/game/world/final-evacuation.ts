@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { G } from "../core/state";
 import { localPlayer } from "../core/players";
-import { finalMission, FINAL_SITES, advanceFinalMission } from "../core/final-evacuation";
+import { finalMission, FINAL_SITES, FINAL_TIME_LIMIT, advanceFinalMission } from "../core/final-evacuation";
 import { qs } from "../core/quests";
 import { noteFeat } from "../core/raid-journal";
 import { raidHooks } from "../core/session";
@@ -59,6 +59,7 @@ export function stepFinalMission(dt: number, finish: () => void) {
   if (phase) {
     const feat = { pickup: "final:activated", deliver: "final:picked-up", defend: "final:loaded", board: "final:defended", complete: "final:completed", failed: "final:failed" } as const;
     if (phase !== "activate") noteFeat(feat[phase]);
+    if (phase === "failed") noteFeat(run.elapsed >= FINAL_TIME_LIMIT ? "final:timeout" : "final:defeated");
     if (phase === "complete") { finish(); return; }
   }
   stepFinalReinforcements();
