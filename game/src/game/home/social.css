@@ -77,3 +77,6 @@
 .club-activity ol { list-style: none; padding: 0; max-height: 320px; overflow: auto; }
 .club-activity li { padding: 10px 4px; border-bottom: 1px solid #ffffff16; overflow-wrap: anywhere; }
 .club-activity small { display: block; opacity: .65; margin-top: 4px; }
+.social-avatar-art { display: block; width: 100%; height: 100%; border-radius: 14px; }
+.social-member-person { display: inline-flex; align-items: center; gap: 12px; min-width: 0; }
+.social-avatar { overflow: hidden; flex-shrink: 0; }

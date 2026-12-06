@@ -1,6 +1,7 @@
 import type { SocialPlayer, SocialProfile } from "../net/social-api";
 import { coop } from "../net/coop";
 import { clubsHtml } from "./clubs";
+import { socialAvatar } from "./social-art";
 
 export type SocialTab = "friends" | "requests" | "invites" | "clubs";
 export type SocialForm = "" | "friend" | "club-create" | "club-join";
@@ -18,7 +19,7 @@ const action = (attribute: string, label: string, icon: keyof typeof paths, disa
   `<button class="v6-btn social-icon-action" ${attribute} title="${esc(label)}" aria-label="${esc(label)}" ${disabled ? "disabled" : ""}>${socialIcon(icon)}</button>`;
 function row(person: SocialPlayer, actions: string, note = "") {
   return `<article class="social-list-row" data-social-row data-search="${esc(`${person.name} ${person.id}`)}" data-online="${person.online}">` +
-    `<span class="social-avatar" aria-hidden="true">${esc(person.name.slice(0, 1).toLocaleUpperCase())}</span>` +
+    socialAvatar(person) +
     `<div class="social-person"><b>${esc(person.name)}</b><small class="social-code">${esc(person.id)}</small>` +
     `<span class="social-presence ${person.online ? "online" : "offline"}">${person.online ? "Online" : "Offline"}</span>${note ? `<small>${esc(note)}</small>` : ""}</div>` +
     `<div class="social-row-actions">${actions}</div></article>`;
@@ -50,7 +51,7 @@ export function socialDashboardHtml(profile: SocialProfile, tab: SocialTab, form
   const friendForm = form === "friend" && (tab === "friends" || tab === "requests") ? `<section class="social-entry-form"><h3>Add a friend</h3><div class="social-form">` +
     `<label>Friend code<input maxlength="10" data-friend-code placeholder="10-character code"></label><button class="v6-btn" data-friend-request>Send friend request</button>` +
     `<button class="v6-btn" data-social-cancel-form>Cancel</button></div></section>` : "";
-  return `<div class="social-identity"><span class="social-avatar" aria-hidden="true">${esc(profile.name.slice(0, 1).toLocaleUpperCase())}</span>` +
+  return `<div class="social-identity">${socialAvatar(profile)}` +
     `<div><b>${esc(profile.name)}</b><small>Your friend code: <strong class="social-code">${profile.id}</strong></small></div></div>` +
     `<div class="social-dashboard"><nav class="social-sidebar" aria-label="Social sections">${tabs.map(entry => `<button type="button" data-social-tab="${entry.id}" aria-pressed="${tab === entry.id}">` +
       `${socialIcon(entry.id)}<span>${entry.name}</span><b class="social-count">${entry.count}</b></button>`).join("")}</nav>` +

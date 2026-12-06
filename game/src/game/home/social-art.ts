@@ -1,0 +1,25 @@
+import type { SocialPlayer } from "../net/social-api";
+const esc = (text: string) => text.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+export function identitySeed(id: string) {
+  let seed = 2166136261;
+  for (const ch of id) seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619);
+  return seed >>> 0;
+}
+export function socialAvatar(person: Pick<SocialPlayer, "id" | "name">) {
+  const seed = identitySeed(person.id);
+  const coats = ["#995e43", "#bd8c60", "#d5ae7e", "#646270", "#aa7353"];
+  const colors = ["#53768a", "#7b6797", "#657c55", "#a27353", "#467f7b"];
+  const fur = coats[seed % coats.length], accent = colors[(seed >>> 4) % colors.length];
+  const hats = [
+    `<path d="M16 22q0-12 16-12t16 12H16Zm-4 0h40" fill="${accent}" stroke="#192b33" stroke-width="2"/>`,
+    `<path d="M19 20v-9h26v9M13 21h38" fill="#334656" stroke="#d8b66d" stroke-width="2"/>`,
+    `<path d="M15 22q2-17 17-17t17 17Z" fill="${accent}"/><path d="M15 19h34" stroke="#d9c57f" stroke-width="4"/>`,
+    `<path d="M18 20q14-12 28 0l-2 5-12-4-12 4z" fill="#c38154"/><path d="m43 19 12 8-13-2" fill="#c38154"/>`,
+  ];
+  const glasses = (seed >>> 8) % 3 === 0 ? '<path d="M20 31h10v7H20zm14 0h10v7H34zM30 33h4" fill="#344452" stroke="#e4c992" stroke-width="1.5"/>' : '<circle cx="25" cy="33" r="2.4" fill="#25313b"/><circle cx="39" cy="33" r="2.4" fill="#25313b"/>';
+  return `<span class="social-avatar"><svg class="social-avatar-art" viewBox="0 0 64 64" role="img" aria-label="${esc(person.name)} avatar">` +
+    `<rect x="1" y="1" width="62" height="62" rx="16" fill="${accent}"/><path d="M8 64q1-17 24-17t24 17" fill="#263d4b"/>` +
+    `<circle cx="13" cy="33" r="8" fill="${fur}"/><circle cx="51" cy="33" r="8" fill="${fur}"/><circle cx="13" cy="33" r="4" fill="#e8b890"/><circle cx="51" cy="33" r="4" fill="#e8b890"/>` +
+    `<ellipse cx="32" cy="33" rx="20" ry="22" fill="${fur}"/><path d="M16 33q0-14 16-7 16-7 16 7v7q-2 15-16 15T16 40Z" fill="#efd0a3"/>` + glasses +
+    `<ellipse cx="32" cy="42" rx="3" ry="2" fill="#83573d"/><path d="M26 47q6 5 12 0" fill="none" stroke="#83573d" stroke-width="2" stroke-linecap="round"/>${hats[(seed >>> 12) % hats.length]}</svg></span>`;
+}
