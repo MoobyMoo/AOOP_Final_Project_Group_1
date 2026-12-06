@@ -6,14 +6,14 @@ const options = (value: string) => '<option value="public" ' + (value === 'publi
 const preferences = (visibility = 'private', maxMembers = 30) =>
   '<label>Membership<select data-club-visibility>' + options(visibility) + '</select></label>' +
   '<label>Member limit (2–100)<input type="number" min="2" max="100" step="1" data-club-limit value="' + maxMembers + '"></label>';
-export function clubsHtml(profile: SocialProfile) {
+export function clubsHtml(profile: SocialProfile, form: "" | "club-create" | "club-join" = "") {
   const club = profile.guildInfo;
   if (!club) return '<h2>Clubs</h2><p>Each profile can join one club. Public clubs accept members immediately; private clubs require leader or officer approval.</p>' +
-    '<details><summary>Create a club</summary><div class="social-form"><label>Club name<input maxlength="30" data-club-name></label><label>Description<input maxlength="200" data-club-description></label>' +
-    preferences() + '<button class="v6-btn" data-club-create>Create club</button></div></details>' +
+    (form === 'club-create' ? '<section class="social-entry-form"><h3>Create a club</h3><div class="social-form"><label>Club name<input maxlength="30" data-club-name></label><label>Description<input maxlength="200" data-club-description></label>' +
+    preferences() + '<button class="v6-btn" data-club-create>Create club</button><button class="v6-btn" data-social-cancel-form>Cancel</button></div></section>' : '') +
     (profile.guildRequests?.length ? '<p>Pending: ' + esc(profile.guildRequests[0].name) + '</p><button class="v6-btn" data-club-cancel>Cancel membership request</button>' :
-      '<div class="social-form"><label>Club code<input maxlength="8" data-club-code></label><button class="v6-btn" data-club-join>Join / request membership</button></div>' +
-      '<h3>Public clubs</h3>' + ((profile.publicGuilds ?? []).map(entry => '<article class="social-card"><span><b>' + esc(entry.name) + '</b><small>' + esc(entry.description) + '</small>' + entry.members + '/' + entry.maxMembers + ' members · ' + entry.id + '</span>' +
+      (form === 'club-join' ? '<section class="social-entry-form"><h3>Join a club</h3><div class="social-form"><label>Club code<input maxlength="8" data-club-code></label><button class="v6-btn" data-club-join>Join / request membership</button><button class="v6-btn" data-social-cancel-form>Cancel</button></div></section>' : '') +
+      '<h3>Public clubs</h3>' + ((profile.publicGuilds ?? []).map(entry => '<article class="social-card" data-social-row data-search="' + esc(entry.name + ' ' + entry.id) + '"><span><b>' + esc(entry.name) + '</b><small>' + esc(entry.description) + '</small>' + entry.members + '/' + entry.maxMembers + ' members · ' + entry.id + '</span>' +
         '<button class="v6-btn" data-club-join-code="' + entry.id + '" ' + (entry.members >= entry.maxMembers ? 'disabled' : '') + '>Join</button></article>').join('') || '<p>No public clubs available.</p>'));
   const leader = club.owner === profile.id, officer = club.members.some(member => member.id === profile.id && member.role === 'officer');
   const manager = leader || officer;
@@ -32,7 +32,7 @@ export function clubsHtml(profile: SocialProfile) {
   }).join('');
   return '<h2>' + esc(club.name) + '</h2><p>' + esc(club.description) + '</p><p>Club code: <strong class="social-code">' + club.id + '</strong> · ' + club.visibility + ' · ' + club.members.length + '/' + club.maxMembers + ' members</p>' +
     '<p>Officers review applications, remove ordinary members and moderate messages. Only the leader changes roles, settings or leadership.</p>' + settings +
-    club.members.map(member => '<article class="social-card"><span><b>' + esc(member.name) + '</b> · ' + esc(member.role) + ' · ' + (member.online ? 'Online' : 'Offline') + '</span>' +
+    club.members.map(member => '<article class="social-card" data-social-row data-search="' + esc(member.name + ' ' + member.id) + '"><span><b>' + esc(member.name) + '</b> · ' + esc(member.role) + ' · <span class="social-presence ' + (member.online ? 'online' : 'offline') + '">' + (member.online ? 'Online' : 'Offline') + '</span></span>' +
       (leader && member.id !== profile.id ? '<button class="v6-btn" data-club-role="' + member.id + '" data-role="' + (member.role === 'officer' ? 'member' : 'officer') + '">' + (member.role === 'officer' ? 'Remove officer role' : 'Make officer') + '</button>' +
         '<button class="v6-btn" data-club-promote="' + member.id + '">Make leader</button>' : '') +
       (manager && member.id !== profile.id && member.id !== club.owner && (leader || member.role === 'member') ? '<button class="v6-btn" data-club-kick="' + member.id + '">Remove member</button>' : '') + '</article>').join('') +

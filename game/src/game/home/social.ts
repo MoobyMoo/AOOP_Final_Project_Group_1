@@ -2,7 +2,7 @@ import { socialIdentity, socialServer, setSocialServer, socialRequest, createSoc
 import { coop, hostCoop, leaveCoop } from "../net/coop";
 import { head } from "./plate";
 import "./social.css";
-import { clubsHtml } from "./clubs";
+import { socialDashboardHtml, type SocialTab, type SocialForm } from "./social-view";
 const esc = (text: string) => text.replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 export function socialHtml() {
@@ -20,8 +20,61 @@ export function mountSocial(root: HTMLElement, join: (code: string) => void) {
   let busy = false;
   let dirty = false;
   let formDirty = false;
-  let composer: { kind: "reply" | "edit"; id: string } | null = null;
+  let tab: SocialTab = "friends", form: SocialForm = "", search = "", onlineOnly = false;
+  type Composer = { kind: "reply" | "edit"; id: string } | null;
+  let composer: Composer = null;
+  type Draft = { values: [string, string][]; open: number[]; dirty: boolean; formDirty: boolean; composer: Composer; label: string; post: string };
+  const drafts = new Map<string, Draft>();
+  const viewKey = () => `${tab}:${form}`;
+  function filterList() {
+    const query = search.trim().toLocaleLowerCase();
+    const rows = [...main.querySelectorAll<HTMLElement>("[data-social-row]")];
+    let count = 0;
+    for (const row of rows) {
+      const matches = (row.dataset.search ?? "").toLocaleLowerCase().includes(query)
+        && (tab !== "friends" || !onlineOnly || row.dataset.online === "true");
+      row.hidden = !matches; if (matches) count++;
+    }
+    const empty = main.querySelector<HTMLElement>("[data-social-filter-empty]");
+    if (empty) empty.hidden = !rows.length || count > 0;
+    const total = main.querySelector<HTMLElement>("[data-social-filter-count]");
+    if (total) total.textContent = rows.length ? `${count} / ${rows.length} shown` : "";
+  }
+  function saveDraft() {
+    const values: [string, string][] = [];
+    if (dirty || composer) main.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("input,textarea,select").forEach(field => {
+      const attribute = field.getAttributeNames().find(name => name.startsWith("data-") && !["data-social-search", "data-social-online"].includes(name));
+      if (attribute) values.push([attribute, field.value]);
+    });
+    drafts.set(viewKey(), { values, open: [...main.querySelectorAll("details")].flatMap((details, i) => details.open ? [i] : []), dirty, formDirty,
+      composer, label: main.querySelector("[data-club-composer-label]")?.textContent ?? "", post: main.querySelector("[data-club-post]")?.textContent ?? "" });
+  }
+  function navigate(next: SocialTab, nextForm: SocialForm = "") {
+    saveDraft(); tab = next; form = nextForm; dirty = formDirty = false; composer = null;
+    render(cached);
+    const draft = drafts.get(viewKey());
+    if (draft) {
+      dirty = draft.dirty; formDirty = draft.formDirty; composer = draft.composer;
+      for (const [attribute, value] of draft.values) {
+        const field = main.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(`[${attribute}]`);
+        if (field) field.value = value;
+      }
+      main.querySelectorAll("details").forEach((details, i) => { details.open = draft.open.includes(i); });
+      const label = main.querySelector<HTMLElement>("[data-club-composer-label]"), post = main.querySelector<HTMLButtonElement>("[data-club-post]");
+      if (label && draft.label) label.textContent = draft.label;
+      if (post && draft.post) post.textContent = draft.post;
+      const cancel = main.querySelector<HTMLButtonElement>("[data-club-compose-cancel]");
+      if (cancel) cancel.hidden = !composer;
+    }
+    main.querySelector<HTMLElement>(nextForm ? ".social-entry-form input" : `[data-social-tab="${next}"]`)?.focus({ preventScroll: true });
+  }
   const changed = (event: Event) => {
+    if ((event.target as Element).matches("[data-social-search]")) {
+      search = (event.target as HTMLInputElement).value; filterList(); return;
+    }
+    if ((event.target as Element).matches("[data-social-online]")) {
+      onlineOnly = (event.target as HTMLInputElement).checked; filterList(); return;
+    }
     if (!(event.target as Element).matches("[data-club-message]")) formDirty = true;
     dirty = formDirty || !!composer || !!main.querySelector<HTMLTextAreaElement>("[data-club-message]")?.value;
   };
@@ -36,22 +89,8 @@ export function mountSocial(root: HTMLElement, join: (code: string) => void) {
         `<button class="v6-btn" data-social-create>Create social profile</button></div>`;
       return;
     }
-    main.innerHTML = `<h3>${esc(profile.name)}</h3><p>Your friend code: <strong class="social-code">${profile.id}</strong></p>` +
-      `<div class="social-form"><label>Friend code<input maxlength="10" data-friend-code placeholder="10-character code"></label>` +
-      `<button class="v6-btn" data-friend-request>Send friend request</button></div>` +
-      `<div class="social-form"><button class="v6-btn" data-social-host ${!["idle", "error"].includes(coop.state) ? "disabled" : ""}>Host co-op room</button>` +
-      `<span>${coop.code ? `Room: ${esc(coop.code)}` : "Host a room to invite friends."}</span>` +
-      `${coop.role ? `<button class="v6-btn" data-social-leave>Leave co-op</button>` : ""}</div>` +
-      `<h3>Friends (${profile.friends.length})</h3>` + (profile.friends.map((friend) =>
-        `<article class="social-card"><span><b>${esc(friend.name)}</b> · ${friend.online ? "Online" : "Offline"}<small>${friend.id}</small></span>` +
-        `<button class="v6-btn" data-friend-invite="${friend.id}" ${coop.role !== "host" || !coop.code ? "disabled" : ""}>Invite to room</button>` +
-        `<button class="v6-btn" data-friend-remove="${friend.id}">Remove</button></article>`).join("") || `<p>No friends yet.</p>`) +
-      `<h3>Friend requests (${profile.incoming.length})</h3>` + profile.incoming.map((friend) =>
-        `<article class="social-card"><b>${esc(friend.name)} · ${friend.id}</b><button class="v6-btn" data-friend-accept="${friend.id}">Accept</button>` +
-        `<button class="v6-btn" data-friend-decline="${friend.id}">Decline</button></article>`).join("") +
-      `<p>${profile.outgoing.length} outgoing requests pending.</p><h3>Co-op invitations</h3>` +
-      (profile.invites.map((invite) => `<article class="social-card"><span>${esc(invite.from.name)} · Room ${invite.code}</span>` +
-        `<button class="v6-btn" data-social-join="${invite.code}">Join room</button></article>`).join("") || `<p>No active invitations.</p>`) + clubsHtml(profile);
+    main.innerHTML = socialDashboardHtml(profile, tab, form, search, onlineOnly);
+    filterList();
   }
   async function refresh() {
     if (!root.isConnected || busy) return;
@@ -67,6 +106,17 @@ export function mountSocial(root: HTMLElement, join: (code: string) => void) {
   root.addEventListener("click", async (event) => {
     const button = (event.target as Element).closest<HTMLButtonElement>("button");
     if (!button || busy) return;
+    if (button.dataset.socialTab) { navigate(button.dataset.socialTab as SocialTab); return; }
+    if (button.dataset.socialForm) {
+      const nextForm = button.dataset.socialForm as SocialForm;
+      navigate(nextForm === "friend" ? "friends" : "clubs", nextForm); return;
+    }
+    if (button.hasAttribute("data-social-cancel-form")) {
+      const previousForm = form;
+      drafts.delete(viewKey()); dirty = formDirty = false; composer = null;
+      form = ""; render(cached);
+      main.querySelector<HTMLElement>(`[data-social-form="${previousForm}"]`)?.focus({ preventScroll: true }); return;
+    }
     if (button.hasAttribute("data-social-refresh")) { if (dirty || composer) { status.textContent = "Save your changes or cancel the reply / edit before refreshing."; return; } void refresh(); return; }
     if (button.dataset.clubReply || button.dataset.clubEdit || button.hasAttribute("data-club-compose-cancel")) {
       const id = button.dataset.clubReply || button.dataset.clubEdit;
@@ -85,7 +135,7 @@ export function mountSocial(root: HTMLElement, join: (code: string) => void) {
     }
     if (button.hasAttribute("data-social-host")) {
       void hostCoop(); status.textContent = "Opening co-op room…";
-      setTimeout(() => { if (root.isConnected && cached) render(cached); }, 1500); return;
+      setTimeout(() => { if (root.isConnected && cached && !dirty && !composer) render(cached); }, 1500); return;
     }
     if (button.hasAttribute("data-social-leave")) { leaveCoop(); if (cached) render(cached); return; }
     if (button.dataset.socialJoin) {
@@ -126,7 +176,10 @@ export function mountSocial(root: HTMLElement, join: (code: string) => void) {
         text: main.querySelector<HTMLTextAreaElement>("[data-club-message]")!.value,
         ...(composer ? composer.kind === "edit" ? { id: composer.id } : { parentId: composer.id } : {}),
       });
-      if (profile && root.isConnected) { dirty = formDirty = false; composer = null; render(profile); status.textContent = "Saved."; }
+      if (profile && root.isConnected) {
+        drafts.delete(viewKey()); dirty = formDirty = false; composer = null; form = "";
+        render(profile); status.textContent = "Saved.";
+      }
     } catch (error) { message(error); }
     finally { busy = false; button.disabled = false; }
   });
