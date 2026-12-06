@@ -4,7 +4,9 @@
 // Double or Nothing, jobs moved, the one thing to do now). Shown by home/bunker.ts as the arrival panel (class "result
 // v6"); home/econ-ui.ts finds .slip for Double or Nothing's stamp.
 import { itemDef } from "../loot/items";
-import { quantity } from "../loot/stacks";
+import { countItems, quantity } from "../loot/stacks";
+import { itemType } from "../loot/instances";
+import { QUESTS } from "../core/quests";
 import { shortName } from "../loot/shortnames";
 import { iconHtml } from "./itemicon";
 import { padButton } from "./glyphs";
@@ -68,15 +70,19 @@ export function payoutSlip(p: PayoutInfo) {
   const stats =
     `<div class="nums"><span>${TIME}<b class="num">${mmss}</b></span><span>${BONK}<b class="num">${p.kills}</b>` +
     `<small>bonked</small></span><span>${CRATE}<b class="num">${p.crates}</b><small>crates</small></span></div>`;
+  const storyTypes = new Set(QUESTS.filter(q => q.main || q.tutorial).flatMap(q => q.tasks.flatMap(t => t.t === "fetch" ? [t.item] : [])));
+  const story = p.kept.filter(inst => storyTypes.has(itemType(inst)));
+  const ordinary = p.kept.filter(inst => !storyTypes.has(itemType(inst)));
+  const section = (label: string, items: string[], open = false) => items.length ? `<details class="haul-group" ${open ? "open" : ""}><summary class="v6-strip">${label}<small class="num">${countItems(items)}</small></summary><div class="rows">${rowsHtml(items)}</div></details>` : "";
   const haul = p.kept.length
-    ? `<div class="v6-strip">Haul<small class="num">${p.kept.length}</small></div><div class="rows">${rowsHtml(p.kept)}</div>`
+    ? section("◆ Main story supplies", story, true) + section("Other recovered items", ordinary)
     : `<div class="v6-strip">Haul</div><p class="none">Nothing came home</p>`;
   const total = `<div class="total"><span>Value</span><b class="num">🍌 ${p.value + p.bonus}</b></div>`;
   // a bonk-out: what you lost, and where it lies (the map marks it next raid)
   const lost = p.lostItems?.length
-    ? `<div class="v6-strip lost">Left where you fell${p.lostAt ? ` · ${esc(p.lostAt)}` : ""}` +
-      `<small class="num">${p.lostItems.length}</small></div><div class="rows lost">${rowsHtml(p.lostItems)}</div>` +
-      `<p class="lostnote">It waits there for your next raid, marked on the map. Bonked again first, it's gone.</p>`
+    ? `<details class="haul-group"><summary class="v6-strip lost">Left where you fell${p.lostAt ? ` · ${esc(p.lostAt)}` : ""}` +
+      `<small class="num">${countItems(p.lostItems)}</small></summary><div class="rows lost">${rowsHtml(p.lostItems)}</div>` +
+      `<p class="lostnote">It waits there for your next raid, marked on the map. Bonked again first, it's gone.</p></details>`
     : "";
   const debrief = p.debrief ? `<p class="debrief"><b>Barney</b> ${esc(p.debrief)}</p>` : "";
   const notes = [
