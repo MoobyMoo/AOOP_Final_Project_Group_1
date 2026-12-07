@@ -1,0 +1,15 @@
+{
+  "candidate": "supply-crate",
+  "category": "icons",
+  "purpose": "補給箱圖示",
+  "origin": "original vector artwork",
+  "created": "2026-12-07",
+  "status": "unintegrated",
+  "third_party_assets": false,
+  "sha256": "81c610fd98175c84e3917d25d2da1270b1a36cc30c11bfcfba19d1680e6c0111",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "external_resources": false,
+  "scripts": false
+}
