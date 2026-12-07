@@ -41,5 +41,4 @@
 .main-story-fold[open] .story-fold-arrow { transform: rotate(90deg); }
 .main-story-fold > summary:focus-visible { outline: var(--v6-ring); outline-offset: 3px; border-radius: 10px; }
 .main-story-fold .main-story-card { width: 100%; border: 0; border-top: 1px solid #c4a65e44; border-radius: 0 0 12px 12px; background: transparent; }
-.home6 .home-right { max-height: calc(var(--rh) - 190px); }
-@media (max-width: 700px) { .home6 .home-right { max-height: calc(var(--rh) - 240px); } }
+.home6 .home-right { max-height: calc(var(--rh) - 120px); }

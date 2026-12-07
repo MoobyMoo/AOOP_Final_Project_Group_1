@@ -59,11 +59,12 @@ import { challengeDay } from "../core/daily-challenges";
 import { socialHtml, mountSocial } from "./social";
 import { joinCoop } from "../net/coop";
 import { supplyExchangeHtml, mountSupplyExchange } from "./supplies-exchange";
+import { featureIcon } from "./feature-icons";
 
 let featureCategory: string | null = null;
 let storyExpanded = false;
 const featureGroup = (id: string, label: string, buttons: string[]) =>
-  '<details class="home-feature-group" name="home-features" data-feature-category="' + id + '" ' + (featureCategory === id ? 'open' : '') + '><summary>' + label + '</summary><div>' + buttons.join('') + '</div></details>';
+  '<details class="home-feature-group" name="home-features" data-feature-category="' + id + '" ' + (featureCategory === id ? 'open' : '') + '><summary title="' + label + '" aria-label="' + label + '">' + featureIcon(id) + '</summary><div><b class="home-feature-title">' + label + '</b>' + buttons.join('') + '</div></details>';
 
 export function drawHud() {
   const me = localPlayer();
@@ -74,7 +75,6 @@ export function drawHud() {
     `<b>${stashUsed(G.save)}</b>/${stashCapacity(G.save)}</span><span class="home-money num">🍌 <b>${G.save.money}</b>` +
     `</span>${menuChipHtml()}</span>`;
   const place = `<div class="place"><b>The Vault</b><span>Under Exile Beach</span></div>`;
-  const top = `<div class="home-top">${place}${chips}</div>`;
   const features = `<nav class="home-features-bar" aria-label="Vault features">` +
     featureGroup("prepare", "Expedition preparation", [
       '<button class="v6-btn" data-supplies>Prepare supplies</button>',
@@ -94,6 +94,7 @@ export function drawHud() {
       '<button class="v6-btn" data-pets>Pet shop</button>', '<button class="v6-btn" data-social>Friends & clubs</button>',
       '<button class="v6-btn" data-supply-exchange>Friend supplies</button>',
     ]) + '</nav>';
+  const top = `<div class="home-top">${place}${features}${chips}</div>`;
   const right = `<div class="home-right"><details class="main-story-fold" ${storyExpanded ? "open" : ""}><summary aria-label="Expand or collapse Main Story"><span data-story-summary>${mainStorySummaryHtml(G.save)}</span><span class="story-fold-arrow" aria-hidden="true">▸</span></summary>` +
     `<section class="main-story-card" aria-label="Main story">${mainStoryCardHtml(G.save)}</section></details>` +
     `<div class="home-supplies"><div class="survival-hud">${survivalHtml()}</div></div></div>`;
@@ -105,7 +106,7 @@ export function drawHud() {
     `<button type="button" data-vkey="${id}" tabindex="-1">${name}${cap(id, id === "pack" ? "kbonly" : "")}</button>`;
   const hint = `<div class="home-hint">${chip("pack", "Pack")}${chip("jobs", "Jobs")}${chip("build", "Build")}</div>`;
   ui.innerHTML =
-    `<div class="ui-ref v6 home6">${top}${features}<div class="hud-prompt" id="hp"></div>${marketBoardHtml()}${right}${hint}` +
+    `<div class="ui-ref v6 home6">${top}<div class="hud-prompt" id="hp"></div>${marketBoardHtml()}${right}${hint}` +
     `</div>`;
   ui.querySelectorAll<HTMLDetailsElement>("[data-feature-category]").forEach(section => {
     section.addEventListener("toggle", () => {
