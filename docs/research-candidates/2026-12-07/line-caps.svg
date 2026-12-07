@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="144" viewBox="0 0 320 144" role="img" aria-labelledby="title description">
+  <title id="title">Line-cap comparison candidates</title>
+  <desc id="description">Three static lines with butt, round and square caps and the same geometric endpoints.</desc>
+  <g stroke="#B58A3C" stroke-width="1" stroke-dasharray="4 4">
+    <line x1="32" y1="16" x2="32" y2="128"/>
+    <line x1="280" y1="16" x2="280" y2="128"/>
+  </g>
+  <g stroke="#302C2A" stroke-width="16">
+    <line x1="32" y1="32" x2="280" y2="32" stroke-linecap="butt"/>
+    <line x1="32" y1="72" x2="280" y2="72" stroke-linecap="round"/>
+    <line x1="32" y1="112" x2="280" y2="112" stroke-linecap="square"/>
+  </g>
+</svg>
