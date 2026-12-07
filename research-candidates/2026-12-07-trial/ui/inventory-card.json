@@ -1,0 +1,15 @@
+{
+  "candidate": "inventory-card",
+  "category": "ui",
+  "purpose": "靜態物品格介面候選",
+  "origin": "original vector artwork",
+  "created": "2026-12-07",
+  "status": "unintegrated",
+  "third_party_assets": false,
+  "sha256": "f0a7ea963a908cc420856fa27605028e9b2b674c9a807221d53759009559be05",
+  "format": "SVG",
+  "width": 360,
+  "height": 240,
+  "external_resources": false,
+  "scripts": false
+}
