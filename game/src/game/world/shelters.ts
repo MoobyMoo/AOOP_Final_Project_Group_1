@@ -20,6 +20,9 @@ import { isLargeCargo } from "../loot/large-cargo";
 export const SHELTER_COST = { plank: 6, vine_rope: 3, scrap_tin: 2 };
 type Shelter = ShelterRecord & { temporary: boolean; y: number; model: THREE.Group; blocks: Blocker[] };
 export const fieldShelters: Shelter[] = [];
+export function shelterBedStatus() {
+  return !worldClock.enabled ? "Solo camp unavailable" : isSleeping() ? "Sleeping" : isWorldNight() ? "Bed ready for night sleep" : "Bed ready at night · cargo rest available";
+}
 let gunWasVisible = true;
 let cargoRestAt = -Infinity;
 function clearShelters() {

@@ -2,7 +2,9 @@ import { G } from "../core/state";
 import { localPlayer } from "../core/players";
 import { worldClock, isWorldNight, worldClockLabel } from "../core/world-clock";
 import { isSleeping, sleepState } from "../core/shelter-state";
-import { nearestShelter, buildFieldShelter, beginBedSleep, wakeFromBed, restWithCargo, SHELTER_COST } from "../world/shelters";
+import { nearestShelter, fieldShelters, shelterBedStatus, buildFieldShelter, beginBedSleep, wakeFromBed, restWithCargo, SHELTER_COST } from "../world/shelters";
+import { compassDirection } from "../core/directions";
+import { focusMapArea } from "./mapview";
 import { isLargeCargo } from "../loot/large-cargo";
 import { countItems } from "../loot/stacks";
 import { itemDef } from "../loot/items";
@@ -31,13 +33,14 @@ function openCamp(message = "") {
   returnFocus = previous;
   const hero = localPlayer(), shelter = nearestShelter();
   const distance = shelter ? Math.round(Math.hypot(shelter.x - hero.pp.x, shelter.z - hero.pp.z)) : null;
-  const direction = shelter ? `${shelter.z < hero.pp.z ? "north" : "south"}${shelter.x < hero.pp.x ? "west" : "east"}` : "";
+  const direction = shelter ? compassDirection(shelter.x - hero.pp.x, shelter.z - hero.pp.z) : "";
   const nearBed = shelter && Math.hypot(shelter.x - hero.pp.x, shelter.z - .45 - hero.pp.z) <= 2;
   panel = document.createElement("div"); panel.className = "panel v6 camp-panel";
   panel.setAttribute("role", "dialog"); panel.setAttribute("aria-label", "Camp and shelter");
   panel.innerHTML = `<div class="scrim"></div><div class="ui-ref"><section class="v6-panel st6"><h2>Camp and shelter</h2>` +
     `<p>${worldClockLabel()}</p><p>Night enemies deal 25% more combat damage. Enter a shelter through its south doorway and approach the bed to sleep safely.</p>` +
     `<p>${shelter ? `Nearest ${shelter.temporary ? "temporary shelter" : "built house"}: ${distance} m ${direction}.` : "No nearby shelter has been found."}</p>` +
+    `<div class="camp-shelter-list" aria-label="Shelters in this region">${fieldShelters.map((s, i) => `<button class="v6-btn" data-camp-map="${i}">⌂ ${s.temporary ? "Temporary shelter" : "Built house"} · ${Math.round(Math.hypot(s.x - hero.pp.x, s.z - hero.pp.z))} m ${compassDirection(s.x - hero.pp.x, s.z - hero.pp.z)}<small>${shelterBedStatus()} · Show on map</small></button>`).join("")}</div>` +
     `<p>Build a house with a bed using materials carried in your pack. Houses are saved per region, up to three per region. Solo raids only.</p>` +
     `<p>Shelters are marked on your map. When hauling an engine, rest beside a bed to recover stamina during the day or night. Clear nearby threats first.</p>` +
     `<ul>${Object.entries(SHELTER_COST).map(([item, n]) => `<li>${itemDef(item).name}: ${countItems(hero.pack, item)} / ${n}</li>`).join("")}</ul>` +
@@ -48,6 +51,9 @@ function openCamp(message = "") {
     `<p class="dim">${!worldClock.enabled ? "Day/night camps are available in solo raids after the introductory raid." : !isWorldNight() ? "Sleep becomes available at night." : !nearBed ? "Stand beside a shelter bed to sleep." : "Sleep fast-forwards the night at 40× speed. You cannot be hurt while asleep; Esc wakes you early."}</p></section></div>`;
   document.getElementById("ui")!.appendChild(panel);
   panel.style.pointerEvents = "auto";
+  panel.querySelectorAll<HTMLButtonElement>("[data-camp-map]").forEach(button => {
+    button.onclick = () => { const target = fieldShelters[Number(button.dataset.campMap)]; if (target) { closeCamp(false); focusMapArea({ ...target, r: 10 }); } };
+  });
   panel.querySelector("[data-camp-status]")!.textContent = message;
   panel.querySelector("[data-camp-build]")?.addEventListener("click", () => openCamp(buildFieldShelter()));
   panel.querySelector("[data-camp-cargo-rest]")?.addEventListener("click", () => openCamp(restWithCargo()));
