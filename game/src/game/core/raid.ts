@@ -72,6 +72,7 @@ import { raidHooks } from "./session";
 import { beginDifficulty, raidDifficulty } from "./difficulty";
 import { clearDamageLog } from "./damage-log";
 import { startRandomEvent, stepRandomEvent } from "../world/random-event";
+import { startRandomAttackers, stepRandomAttackers } from "../ai/random-attackers";
 import { beginPetRaid, stepPetNeeds, petPower, rewardPetRaid } from "./pets";
 import { beginWorldClock, stepWorldClock } from "./world-clock";
 import { startFieldShelters, stepBedSleep } from "../world/shelters";
@@ -284,6 +285,7 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   startFieldShelters();
   startFinalMission(storyRun.dest);
   startRandomEvent();
+  startRandomAttackers();
   (me.fx as KingpinFx).groundY = groundHeight; // casings land on the terrain
   // warm-up: every shader compiled and linked now, behind the curtain (render/stage.ts warm), with the see-through
   // variant of every actor, the fight's first-use effects and the bullets' surface lookup made up front too
@@ -397,6 +399,7 @@ export function stepRaid(dt: number) {
   stepPetNeeds(G.save, dt, Object.values(me.log.kills).reduce((total, n) => total + n, 0));
   me.stamina = Math.min(PLAYER.stamina.max, me.stamina + petPower(G.save, "fox") * 2 * dt);
   stepRandomEvent();
+  stepRandomAttackers();
   G.time += dt;
   if (!net?.guest) updateVisitors(dt);
   // a player another machine controls (co-op) is stepped by the network: the host moves a guest's body from its

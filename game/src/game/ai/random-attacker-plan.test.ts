@@ -1,0 +1,17 @@
+import { attackerDelay, attackerPointSeparated, attackerWaveSize, ATTACKER_RULES, MAX_ROAMING_ATTACKERS } from "./random-attacker-plan";
+const assert = (ok: unknown, message: string) => { if (!ok) throw new Error(message); };
+for (const difficulty of ["easy", "normal", "hard"] as const) {
+  for (const roll of [0, .25, .5, .999999]) {
+    const rules = ATTACKER_RULES[difficulty], first = attackerDelay(difficulty, () => roll, true), next = attackerDelay(difficulty, () => roll);
+    assert(first >= rules.first[0] && first <= rules.first[1] && next >= rules.interval[0] && next <= rules.interval[1], "Wave timing must vary within the difficulty range");
+    const size = attackerWaveSize(difficulty, () => roll, 0, 0);
+    assert(size >= rules.count[0] && size <= rules.count[1], "Each difficulty needs an actual bounded attacking group");
+    assert(attackerWaveSize(difficulty, () => roll, rules.alive, 0) === 0, "Living attackers must cap further waves");
+    assert(attackerWaveSize(difficulty, () => roll, 0, MAX_ROAMING_ATTACKERS) === 0, "Long raids must cap total extra enemies");
+    assert(attackerWaveSize(difficulty, () => roll, 0, MAX_ROAMING_ATTACKERS - 1) === 1, "A final wave cannot exceed its remaining budget");
+  }
+}
+assert(!attackerPointSeparated({ x: 10, z: 0 }, [{ x: 0, z: 0 }], []), "Attackers cannot appear beside a player");
+assert(!attackerPointSeparated({ x: 24, z: 0 }, [{ x: 0, z: 0 }], [{ x: 25, z: 0 }]), "Members cannot spawn on top of one another");
+assert(attackerPointSeparated({ x: 24, z: 0 }, [{ x: 0, z: 0 }], []), "A separated spawn candidate should remain valid");
+console.log("PASS random attackers: varied timings and groups, difficulty scaling, living and total caps, player separation");
