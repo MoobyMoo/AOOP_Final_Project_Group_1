@@ -10,6 +10,7 @@ import { type Pt } from "../world/map/types";
 import { bossMarkers } from "../ai/enemies";
 import { observedThreatAreas } from "./threat-memory";
 import { exitBrief } from "../world/extraction";
+import { crewPingMark } from "../net/crew-tactics";
 import type { MapFrame } from "./mapshape";
 /** Duckov's markers default to white (MAP_FINDINGS "Map UI"); ours is the cream of the ink */
 export const PIN_DEFAULT = "#f3ead6";
@@ -60,7 +61,7 @@ export const underClosed = DEMO && !worldInDemo(168, 26);
 
 // ---------------------------------------------------------------- markers
 /** job = an accepted job's area (story/job-marks.ts): an "!" and a dashed search circle; quiet unless it is tracked */
-export type MarkKind = "exit" | "boat" | "link" | "zip" | "lock" | "pin" | "boss" | "danger" | "down" | "job" | "body" | "shelter";
+export type MarkKind = "exit" | "boat" | "link" | "zip" | "lock" | "pin" | "boss" | "danger" | "down" | "job" | "body" | "shelter" | "crew";
 export type Mark = {
   id: string;
   kind: MarkKind;
@@ -113,6 +114,7 @@ export function marks(l: Level, pins: Pin[]): Mark[] {
     on = (x: number, z: number) => levelOf(x) === l && x >= f.minX && x <= f.maxX && z >= f.minZ && z <= f.maxZ;
   const out: Mark[] = [];
   for (const area of observedThreatAreas()) if (on(area.x, area.z)) out.push(area);
+  for (const mark of crewPingMark()) if (on(mark.x, mark.z)) out.push(mark);
   for (const e of exits)
     if (e.open && on(e.x, e.z) && inDemo(e.x, e.z)) {
       const state = exitStatus(e);

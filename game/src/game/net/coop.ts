@@ -11,6 +11,8 @@ import type { RaidStart } from "./guest";
 import { replicaStats } from "./replica";
 import type { PartnerInfo } from "./avatar";
 import type { Transport } from "./transport";
+import { ownCrewReport, receiveCrewReport, clearCrewTactics, type CrewPing } from "./crew-tactics";
+import { localPlayer } from "../core/players";
 
 export type CoopState = "idle" | "joinform" | "hosting" | "joining" | "connected" | "error";
 export const coop = {
@@ -20,6 +22,20 @@ export const coop = {
   error: "",
 };
 let link: Transport | null = null;
+let crewPing: CrewPing | undefined, nextCrewReport = 0, nextPing = 0, pingId = 0, crewSeed = -1;
+export function syncCrewReport() {
+  if (coop.state !== "connected" || G.scene !== "raid" || performance.now() < nextCrewReport) return;
+  if (crewSeed !== G.seed) { crewSeed = G.seed; crewPing = undefined; }
+  nextCrewReport = performance.now() + 1000;
+  link?.send("reliable", encodeJson(MSG.CREW_REPORT, ownCrewReport(crewPing)));
+}
+export function sendCrewPing(kind: CrewPing["kind"]) {
+  if (coop.state !== "connected" || G.scene !== "raid" || !localPlayer().alive || performance.now() < nextPing) return false;
+  nextPing = performance.now() + 2000;
+  const p = localPlayer().pp;
+  crewSeed = G.seed; crewPing = { id: ++pingId, kind, x: p.x, z: p.z }; nextCrewReport = 0; syncCrewReport();
+  return true;
+}
 let abort: AbortController | null = null;
 let launchFollow: (id: string) => boolean = () => false;
 /** main.ts wires the vault's pod launcher at boot (CODE_STANDARDS 5) so net/ does not import home/ */
@@ -33,6 +49,7 @@ function changed() {
   for (const fn of listeners) fn();
 }
 export function setCoopState(state: CoopState) {
+  if (state !== "connected") { clearCrewTactics(); crewPing = undefined; nextCrewReport = nextPing = 0; }
   coop.state = state;
   changed();
 }
@@ -103,6 +120,9 @@ function attach(t: Transport) {
 }
 function message(t: Transport, bytes: Uint8Array) {
   switch (bytes[0]) {
+    case MSG.CREW_REPORT:
+      if (coop.state === "connected" && bytes.length < 8192) receiveCrewReport(decodeJson<unknown>(bytes));
+      return;
     case MSG.HELLO:
       hostConnected(t, decodeJson<PartnerInfo>(bytes));
       t.send("reliable", encodeJson(MSG.WELCOME, myInfo()));

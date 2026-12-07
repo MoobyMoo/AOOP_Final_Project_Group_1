@@ -1,0 +1,13 @@
+import { parseCrewReport } from "./crew-tactics";
+import { MSG, encodeJson, decodeJson } from "./protocol";
+const assert = (ok: boolean, label: string) => { if (!ok) throw new Error(label); };
+const valid = { seed: 42, items: [{ type: "launch_engine", count: 1 }], cargo: true, ping: { id: 1, kind: "help", x: 10, z: 25 } };
+const wire = encodeJson(MSG.CREW_REPORT, valid);
+assert(wire[0] === MSG.CREW_REPORT && !!parseCrewReport(decodeJson(wire), 42), "cargo and help report crosses the JSON wire");
+assert(!parseCrewReport(valid, 43), "old raid reports rejected");
+assert(!parseCrewReport({ ...valid, items: [{ type: "unknown-item", count: 1 }] }, 42), "unknown items rejected");
+assert(!parseCrewReport({ ...valid, items: [{ type: "launch_engine", count: -1 }] }, 42), "negative counts rejected");
+assert(!parseCrewReport({ ...valid, items: [...valid.items, ...valid.items] }, 42), "duplicate item counts rejected");
+assert(!parseCrewReport({ ...valid, ping: { ...valid.ping, x: Infinity } }, 42), "invalid map coordinates rejected");
+assert(!parseCrewReport({ ...valid, ping: { ...valid.ping, kind: "attack-server" } }, 42), "unknown signal kind rejected");
+console.log("PASS crew cargo and rally/help message validation");

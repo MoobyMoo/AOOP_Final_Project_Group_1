@@ -16,6 +16,37 @@ import {
   setCoopState,
 } from "./coop";
 import { partner } from "./avatar";
+import { syncCrewReport, sendCrewPing } from "./coop";
+import { remoteCrewReport, crewPingMark } from "./crew-tactics";
+import { iconHtml } from "../ui/itemicon";
+import { itemDef } from "../loot/items";
+import { focusMapArea } from "../ui/mapview";
+import "./crew-tactics.css";
+let tactics: HTMLElement | null = null;
+function updateTactics() {
+  syncCrewReport();
+  const parent = document.querySelector(".ui-ref.h3");
+  if (coop.state !== "connected" || G.scene !== "raid" || !partner() || !parent) { tactics?.remove(); return; }
+  if (!tactics?.isConnected) {
+    tactics = document.createElement("aside"); tactics.className = "crew-tactics";
+    tactics.innerHTML = '<details><summary>⚑ Crew coordination</summary><div data-crew-cargo></div><div class="crew-tactic-actions"><button class="v6-btn" data-crew-ping="rally">⚑ Rally here</button><button class="v6-btn" data-crew-ping="help">✚ Need help</button><button class="v6-btn" data-crew-focus>Show signal</button></div><small data-crew-signal-status role="status"></small></details>';
+    tactics.addEventListener("click", event => {
+      const button = (event.target as HTMLElement).closest<HTMLButtonElement>("button");
+      if (!button) return;
+      if (button.dataset.crewPing) {
+        const sent = sendCrewPing(button.dataset.crewPing === "help" ? "help" : "rally");
+        tactics!.querySelector("[data-crew-signal-status]")!.textContent = sent ? "Signal sent · visible for 15 seconds" : "Wait 2 seconds between signals.";
+      } else if (button.hasAttribute("data-crew-focus")) { const point = crewPingMark()[0]; if (point) focusMapArea({ ...point, r: 12 }); }
+    });
+    parent.appendChild(tactics);
+  }
+  const report = remoteCrewReport(), body = tactics.querySelector("[data-crew-cargo]")!;
+  const html = !report ? '<p>Waiting for partner cargo update…</p>' :
+    `<p>${report.cargo ? "▣ Partner is hauling a heavy engine. Escort them to extraction." : "Partner main story cargo"}</p>` +
+    (report.items.length ? report.items.map(i => `<span class="crew-cargo-item" title="${itemDef(i.type).name}">${iconHtml(i.type, 28)} ×${i.count}</span>`).join("") : '<small>No main story supplies reported.</small>');
+  if (body.innerHTML !== html) body.innerHTML = html;
+  tactics.querySelector<HTMLButtonElement>("[data-crew-focus]")!.disabled = !crewPingMark().length;
+}
 
 /** the strip's HTML for the current crew state */
 export function crewHtml(): string {
@@ -79,6 +110,7 @@ function copyLink() {
 let pill: HTMLDivElement | null = null;
 /** the pill at the top of the screen while a crew is open: who's in it, and in a raid the partner's health */
 function updatePill() {
+  updateTactics();
   const show = coop.state === "hosting" || coop.state === "joining" || coop.state === "connected";
   if (!show) {
     pill?.remove();

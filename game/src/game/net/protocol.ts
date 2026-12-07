@@ -22,6 +22,7 @@ export const MSG = {
   HEAL: 10,
   LEFT: 11,
   TELEPORT: 12,
+  CREW_REPORT: 13,
 } as const;
 
 const GUN_IDS = Object.keys(GUNS);
@@ -67,6 +68,7 @@ const STATES = [
   "perch",
   "cutlass",
   "active",
+  "search",
 ] as const;
 const stateIndex = (s: string) => {
   const i = (STATES as readonly string[]).indexOf(s);
