@@ -6,6 +6,7 @@ import { updateWishlistHud } from "./wishlist-hud";
 import { updateWaterWarning } from "./water-warning";
 import { updatePlayerStatus } from "./player-status";
 import { updateExtractionSupplies } from "./extraction-supplies";
+import { recordThreatActivity } from "./threat-memory";
 import { updateDamageDirection } from "./damage-direction";
 import * as THREE from "three";
 import { G, flat } from "../core/state";
@@ -108,6 +109,7 @@ export function hudUpdate(dt: number) {
   updateWaterWarning();
   updatePlayerStatus();
   updateExtractionSupplies();
+  recordThreatActivity();
   applyHudPreferences();
   updateWishlistHud();
   updateDamageDirection();
