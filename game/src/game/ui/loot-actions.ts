@@ -47,6 +47,7 @@ import { isGridSrc, moveTo } from "./loot-move";
 import { stashCapacity, stashUsed } from "../home/facilities";
 import { isLockerItem } from "../core/settlement";
 import { storySupplies } from "./story-supplies";
+import { comparePackPurpose } from "../loot/pack-organize";
 import { GIVER } from "../story/guidance-data";
 
 let pendingStoryDrop: { inst: string; raid: string | undefined; until: number } | null = null;
@@ -249,8 +250,8 @@ function splitInPack(i: number) {
   moveTo({ z: "pack", i }, { z: "pack", i: free }, Math.floor(quantity(inst) / 2));
 }
 /** Sort: the pack (merged, by worth, locked cells kept) */
-export function sortMine() {
-  sortPack(localPlayer());
+export function sortMine(purpose = false) {
+  sortPack(localPlayer(), purpose ? comparePackPurpose : undefined);
   if (home()) save(G.save);
   sfx("ui");
   L.sel = null;

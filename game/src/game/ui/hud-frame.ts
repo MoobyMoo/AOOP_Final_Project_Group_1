@@ -7,6 +7,7 @@ import { updateWaterWarning } from "./water-warning";
 import { updatePlayerStatus } from "./player-status";
 import { updateExtractionSupplies } from "./extraction-supplies";
 import { recordThreatActivity } from "./threat-memory";
+import { recentPackItems } from "../loot/pack-cells";
 import { updateDamageDirection } from "./damage-direction";
 import * as THREE from "three";
 import { G, flat } from "../core/state";
@@ -34,6 +35,7 @@ import { hudAmmo, hudHealth, hudLoad, hudPack } from "./hud-vitals";
 
 /** the enemy health-bar anchor scratch */
 const ehpAt = new THREE.Vector3();
+let recentScanAt = 0;
 /** `owner` is the enemy id the slot last showed: a new owner gets a fresh fill so its bar never slides from the last
  *  enemy's health (the fill eases over .12 s, hud6.css .h3-ehp b) */
 type EhpSlot = { i: HTMLElement; b: HTMLElement; x: number; y: number; w: number; on: boolean; owner: number };
@@ -110,6 +112,7 @@ export function hudUpdate(dt: number) {
   updatePlayerStatus();
   updateExtractionSupplies();
   recordThreatActivity();
+  if (performance.now() >= recentScanAt) { recentPackItems(localPlayer()); recentScanAt = performance.now() + 250; }
   applyHudPreferences();
   updateWishlistHud();
   updateDamageDirection();

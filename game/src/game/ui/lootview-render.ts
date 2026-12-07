@@ -8,7 +8,7 @@ import { refreshCaps } from "./glyphs";
 import { toRef } from "./scale";
 import { nearestInDirection, type Dir } from "./spatialnav";
 import { L, entries, home, key, parse, popped, same, themCells, type Src } from "./loot-state";
-import { packCells } from "../loot/pack-cells";
+import { packCells, recentPackItems } from "../loot/pack-cells";
 import { stashCapacity } from "../home/facilities";
 import { hotbarHtml, hotbarKey, leftHtml, refreshPlan, themParts } from "./loot-html";
 import { cardHtml, cardKey } from "./loot-card";
@@ -50,6 +50,7 @@ function sigs() {
     me.slot,
     me.packSlots,
     L.packFilter,
+    [...recentPackItems(me)].join(","),
     carriedWeight(me).toFixed(1),
     storySuppliesKey(G.save),
   ].join("|");

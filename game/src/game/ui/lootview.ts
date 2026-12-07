@@ -307,6 +307,7 @@ function onClick(e: MouseEvent) {
   const a = b.dataset.act!,
     src = L.sel ?? L.hover;
   if (a === "sort") return sortMine();
+  if (a === "sortpurpose") return sortMine(true);
   if (a === "filter:all" || a === "filter:pets") { L.packFilter = a === "filter:pets" ? "pets" : "all"; L.render(); return; }
   if (a === "petcare" && home()) { lootHooks.petCare?.(); return; }
   if (a === "sortthem") return sortStash();

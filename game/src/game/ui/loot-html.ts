@@ -20,7 +20,7 @@ import { quickItem } from "./hudbar";
 import { HEALS } from "../combat/weapons";
 import { QUICK_ACTIONS } from "../core/bindings-data";
 import { L, entries, esc, gear, home, key, pack, popped, stackOf, themCells } from "./loot-state";
-import { packCells } from "../loot/pack-cells";
+import { packCells, recentPackItems } from "../loot/pack-cells";
 import { stackLimit } from "../loot/stacks";
 import { stashCapacity, stashUsed } from "../home/facilities";
 import type { WearSlot } from "../contracts";
@@ -51,6 +51,7 @@ const LOCK_SVG =
 
 /** each item type's quest badge this render (ui/questbadge.ts): the panels draw many cells of one type */
 const badges = new Map<string, string>();
+let recentItems = new Set<string>();
 function questBadge(inst: string) {
   const t = itemType(inst);
   let b = badges.get(t);
@@ -108,7 +109,7 @@ function cellHtml(
   return (
     `<button class="${cls}" style="--rar:var(--rar-${d.rarity})" data-rar="${d.rarity}" data-src="${k}"${tip} ` +
     `aria-label="${esc(d.name)}">` +
-    `${iconHtml(inst, 58)}${lock}${plan}${questBadge(inst)}${count}${durHtml(inst)}` +
+    `${iconHtml(inst, 58)}${lock}${plan}${questBadge(inst)}${count}${durHtml(inst)}${k.startsWith("pack:") && recentItems.has(inst) ? '<span class="lv-recent" aria-label="Recently acquired">NEW</span>' : ""}` +
     `<span class="band">${esc(shortName(inst))}</span></button>`
   );
 }
@@ -159,6 +160,7 @@ function weightHtml() {
 /** the left panel: Equipment, then the Backpack by cell (the raid pack, or the home pack in the vault) */
 export function leftHtml() {
   const me = localPlayer();
+  recentItems = recentPackItems(me);
   const eq = `<div class="v6-strip">Equipment</div><div class="lv-eq">${EQ.map((e) => eqHtml(e.src, e.label)).join("")}</div>`;
   const grid = packCells(me);
   let cells = "";
@@ -167,7 +169,7 @@ export function leftHtml() {
     cells += cellHtml(grid[i], "pack:" + i, { pouch: i < me.pouchSlots && (!grid[i] || !isLargeCargo(grid[i]!)), locked: me.locked.has(i) });
   }
   const filters = `<nav class="lv-pack-filters" aria-label="Backpack categories"><button class="lv-pill" data-act="filter:all" aria-pressed="${L.packFilter === "all"}">All items</button><button class="lv-pill" data-act="filter:pets" aria-pressed="${L.packFilter === "pets"}">🐾 Pet supplies</button></nav>`;
-  const sort = `<button class="lv-pill" data-act="sort">${L.target && !home() ? "" : padButton(3)}Sort</button>`;
+  const sort = `<button class="lv-pill" data-act="sortpurpose" title="Group by use and item type; locked cells stay put">By use</button><button class="lv-pill" data-act="sort">${L.target && !home() ? "" : padButton(3)}By value</button>`;
   return (
     `${eq}<div class="v6-strip lv-sect">Backpack <span class="num">(${pack().length}/${me.packSlots})</span>${sort}</div>` +
     `${filters}<div class="lv-grid" data-drop="packGrid">${cells || '<p class="lv-filter-empty">No pet supplies carried.</p>'}</div>${weightHtml()}${storySuppliesHtml(G.save, pack(), !home())}`
