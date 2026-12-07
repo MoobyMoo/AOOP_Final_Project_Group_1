@@ -1,0 +1,15 @@
+{
+  "candidate": "wood-grain",
+  "category": "patterns",
+  "purpose": "木紋表面候選",
+  "origin": "original vector artwork",
+  "created": "2026-12-07",
+  "status": "unintegrated",
+  "third_party_assets": false,
+  "sha256": "d4b05cd6d06e783925651305e049f24e030a57f67734f16e21258fda66800fdd",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "external_resources": false,
+  "scripts": false
+}
