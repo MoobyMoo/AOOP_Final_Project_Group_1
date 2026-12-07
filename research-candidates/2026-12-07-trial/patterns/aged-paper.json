@@ -1,0 +1,15 @@
+{
+  "candidate": "aged-paper",
+  "category": "patterns",
+  "purpose": "紙纖維圖樣候選",
+  "origin": "original vector artwork",
+  "created": "2026-12-07",
+  "status": "unintegrated",
+  "third_party_assets": false,
+  "sha256": "68395f1af01268242b0c0f2f2fbe296d083c042e76d33ae3c56610e538fb73d0",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "external_resources": false,
+  "scripts": false
+}
