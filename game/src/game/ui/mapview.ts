@@ -380,7 +380,7 @@ function open(start?: Level) {
     if (performance.now() - objectiveAt > 250) {
       objectiveAt = performance.now();
       const exitList = bigMap.el.querySelector<HTMLElement>("[data-map-exits]")!;
-      const exitHtml = extractionRows(bigMap.level, me.pp.x, me.pp.z).map(exit => `<button data-exit-x="${exit.x}" data-exit-z="${exit.z}"><b>${exit.open ? "✓" : "🔒"} ${exit.label}</b><small>${exit.distance} m straight line · ${exit.open ? "Available" : exit.reason}</small></button>`).join("") || "<p>No extraction points on this floor.</p>";
+      const exitHtml = extractionRows(bigMap.level, me.pp.x, me.pp.z).map(exit => `<button data-exit-x="${exit.x}" data-exit-z="${exit.z}"><b>${exit.open ? "✓" : "🔒"} ${exit.label}</b><small>${exit.distance} m straight line · ${exit.open ? "Available" : exit.reason}</small><small>${exit.brief}</small></button>`).join("") || "<p>No extraction points on this floor.</p>";
       if (exitList.innerHTML !== exitHtml) exitList.innerHTML = exitHtml;
       const area = trackedMapArea();
       objective.disabled = !area;

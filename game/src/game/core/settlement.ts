@@ -6,7 +6,7 @@ import { tierAtLeast } from "../loot/tiers";
 import { ATT_SLOTS, attachmentDef, isAttachment } from "../loot/attachments";
 import { gunOf } from "../combat/guns";
 import { CALIBER_IDS, noRounds } from "../combat/calibers";
-import { EXIT_DEFS, exitCondition, exitCosts, type ExitKind } from "../world/extraction";
+import { EXIT_DEFS, exitCondition, exitRecovery, type ExitKind } from "../world/extraction";
 import { stashCapacity, stashUsed } from "../home/facilities";
 import { accept, homeItems, qs, questEvent, questOf, questStatus, type QuestPayout } from "./quests";
 import { credit } from "./wallet";
@@ -212,9 +212,10 @@ export function settleRaid(save: SaveV1, reason: string, pouchSlots: number, bon
     throw new Error("Final evacuation objectives are incomplete");
   if (!bonked && (!definition || !exitCondition(definition, active.pack, active.elapsed, save.fixtures).open))
     throw new Error("Extraction conditions are not met");
-  const costs = bonked ? [] : exitCosts(definition, active.pack);
+  const recovery = bonked ? { costs: [], kept: active.pack } : exitRecovery(definition, active.pack);
+  const costs = recovery.costs;
   const pouch = protectedPouchItems(active.pack, pouchSlots);
-  const kept = bonked ? pouch : active.pack.filter((inst) => !costs.includes(inst));
+  const kept = bonked ? pouch : recovery.kept;
   const lost = bonked ? active.pack.filter(inst => !pouch.includes(inst)) : [];
   const abandoned = [...active.world];
   next.gear = { ...active.gear };

@@ -1,4 +1,5 @@
 import { itemType } from "../loot/instances";
+import { takeUnits } from "../loot/stacks";
 
 /** seconds you stand in an exit ring before you leave (the hatch's "count to five" in core/quest-data.ts and the
  *  ring note in loot/storyitems.ts; tools/rulescheck.mjs checks those words) */
@@ -15,6 +16,7 @@ export type ExitDef = {
   dwellSeconds: number;
   requirements: ExitRequirement[];
   interruptOnDamage: boolean;
+  activation?: string;
 };
 export const EXIT_DEFS: Record<ExitKind, ExitDef> = {
   evacuation: { id: "evacuation", dwellSeconds: 0, requirements: [], interruptOnDamage: false },
@@ -25,8 +27,8 @@ export const EXIT_DEFS: Record<ExitKind, ExitDef> = {
     requirements: [{ kind: "item", item: "oar", consume: false }],
     interruptOnDamage: false,
   },
-  raft: { id: "raft", dwellSeconds: DWELL_SECONDS, requirements: [], interruptOnDamage: false },
-  tunnel: { id: "tunnel", dwellSeconds: DWELL_SECONDS, requirements: [], interruptOnDamage: false },
+  raft: { id: "raft", dwellSeconds: 12, requirements: [], interruptOnDamage: true, activation: "Signal raft pickup" },
+  tunnel: { id: "tunnel", dwellSeconds: DWELL_SECONDS, requirements: [{ kind: "item", item: "vine_rope", consume: true }], interruptOnDamage: false },
   // a Banana Express return tube: free, like the hatch (Duckov's generated exits ask nothing either)
   tube: { id: "tube", dwellSeconds: DWELL_SECONDS, requirements: [], interruptOnDamage: false },
 };
@@ -56,10 +58,15 @@ export function advanceExit(
     ? 0
     : Math.min(def.dwellSeconds, progress + Math.max(0, dt));
 }
-export function exitCosts(def: ExitDef, items: readonly string[]): string[] {
-  return def.requirements.flatMap((requirement) =>
-    requirement.kind === "item" && requirement.consume
-      ? items.filter((inst) => itemType(inst) === requirement.item).slice(0, 1)
-      : [],
-  );
+export function exitRecovery(def: ExitDef, items: readonly string[]) {
+  const kept = [...items], costs: string[] = [];
+  for (const req of def.requirements) if (req.kind === "item" && req.consume) costs.push(...takeUnits(kept, req.item, 1));
+  return { kept, costs };
+}
+export const exitCosts = (def: ExitDef, items: readonly string[]) => exitRecovery(def, items).costs;
+export function exitBrief(kind: ExitKind) {
+  const def = EXIT_DEFS[kind];
+  return (def.activation ? `Use the signal, then wait ${def.dwellSeconds}s` : `Wait ${def.dwellSeconds}s`) +
+    def.requirements.map(req => req.kind === "item" ? ` · ${req.consume ? "Pays" : "Requires"} 1 ${req.item.replaceAll("_", " ")}${req.consume ? " on successful extraction" : " (kept)"}` : req.kind === "boss" ? " · Defeat the guard" : ` · Open ${req.from}–${req.until}s`).join("") +
+    (def.interruptOnDamage ? " · Damage resets the wait" : "");
 }

@@ -57,7 +57,7 @@ export function startInteractions(hero: Player) {
   hero.interact.lastHp = hero.hp;
   hero.extract = { id: "", t: 0 };
   hero.interact.fading = false;
-  for (const e of exits) e.armed = false;
+  for (const e of exits) { e.armed = false; e.activated = false; }
   drop?.smoke?.removeFromParent();
   drop?.gondola?.removeFromParent();
   const at = SUPPLY_DROPS[Math.floor(simRandom() * SUPPLY_DROPS.length)];
@@ -104,6 +104,10 @@ export function updateInteractions(hero: Player, dt: number) {
   for (const e of exits) {
     const state = exitStatus(e),
       distance = flat(hero.pp, e);
+    if (distance > 8) e.armed = true;
+    if (e.open && EXIT_DEFS[e.kind].activation && !e.activated && distance < 4 && hero.intent.interact && !hero.zipping) {
+      e.activated = true; sfx("notice"); hud.toast("Pickup signalled. Stay inside the raft ring for 12 seconds. Damage resets the wait.");
+    }
     if (!state.open) {
       e.fill.scale.setScalar(0.01);
       if (e.open && distance < 4) hud.prompt(`${e.id === "boat" ? "Cove boat" : "Exit"} · ${state.reason}`);
@@ -111,7 +115,6 @@ export function updateInteractions(hero: Player, dt: number) {
       else if (!e.open && e.kind === "hatch" && distance < 4) hud.prompt(HATCH_SHUT);
       continue;
     }
-    if (distance > 8) e.armed = true;
     if (distance < 1.9 && e.armed) inEx = e;
     e.ring.rotation.z += dt * 0.6;
   }

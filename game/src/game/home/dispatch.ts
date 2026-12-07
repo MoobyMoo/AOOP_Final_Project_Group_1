@@ -10,6 +10,7 @@ import { departureObjectiveSummary, departureObjectivesHtml } from "./departure-
 import { esc } from "../story/dialogue";
 import { departureLoadoutHtml } from "./departure-loadout";
 import * as THREE from "three";
+import { exitBrief } from "../world/extraction";
 import type { SaveV1 } from "../contracts";
 import { mat } from "../render/shading";
 import { DESTINATIONS, destOf, destinationState } from "../core/deployment";
@@ -226,6 +227,7 @@ export function confirmHtml(id: string, save: SaveV1, packed: string[] = []) {
     ${storyDepartureHtml(save, id)}
     ${departureObjectivesHtml(save, id)}
     ${departureLoadoutHtml(save, id)}
+      ${id === "final-evacuation" ? "" : `<details><summary>↗ Compare extraction options</summary><ul><li>Hatch / Express tube · ${exitBrief("hatch")}</li><li>Raft · ${exitBrief("raft")}</li><li>Cove boat · ${exitBrief("boat")}</li><li>Smuggler tunnel · ${exitBrief("tunnel")}</li></ul><p>Available sites vary by region and raid. Check the map after landing.</p></details>`}
     <div class="total"><span>Fare</span><b class="num">${fare(d.cost)}</b></div>
     <p class="dim">${d.cost ? `Paid once when you press Launch. You'll have 🍌 ${left} left.` : "No fare on this route."}</p>
     ${packed.length ? `<p class="packed">Packed for you: ${packed.join(", ")}. ${cap("pack")}to change your pack.</p>` : ""}

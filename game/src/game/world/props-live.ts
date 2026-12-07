@@ -37,6 +37,7 @@ export type Exit = {
   bonus: number;
   open: boolean;
   armed?: boolean;
+    activated?: boolean;
   definition?: ExitDef;
   /** a return tube's mouth and smoke (world/exit-tubes.ts), shown while it is open */
   tube?: Tube;

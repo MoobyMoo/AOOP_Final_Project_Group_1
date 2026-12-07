@@ -9,6 +9,7 @@ import { EXIT_SITES } from "../world/map/exit-sites";
 import { type Pt } from "../world/map/types";
 import { bossMarkers } from "../ai/enemies";
 import { observedThreatAreas } from "./threat-memory";
+import { exitBrief } from "../world/extraction";
 import type { MapFrame } from "./mapshape";
 /** Duckov's markers default to white (MAP_FINDINGS "Map UI"); ours is the cream of the ink */
 export const PIN_DEFAULT = "#f3ead6";
@@ -102,7 +103,7 @@ export function nearestAvailableExit(x: number, z: number) {
 export function extractionRows(level: Level, x: number, z: number) {
   return exits.filter(exit => levelOf(exit.x) === level && inDemo(exit.x, exit.z)).map(exit => {
     const state = exitStatus(exit);
-    return { id: exit.id, x: exit.x, z: exit.z, label: EXIT_NAMES[exit.id] ?? "Extraction", ...state,
+    return { id: exit.id, x: exit.x, z: exit.z, label: EXIT_NAMES[exit.id] ?? "Extraction", ...state, brief: exitBrief(exit.kind),
       distance: Math.round(Math.hypot(exit.x - x, exit.z - z)) };
   }).sort((a, b) => Number(b.open) - Number(a.open) || a.distance - b.distance);
 }
