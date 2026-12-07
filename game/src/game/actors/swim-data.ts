@@ -15,6 +15,8 @@
 //  - shipRip, shipKeep: ours. The Rum Runners' anchored ship (ai/raid-events.ts RUM_SHIP_ANCHOR): the current runs
 //    off its keel line, and nobody is ever within shipKeep of it.
 
+/** Equal starting stamina/health now give about 75% of the former deep-water duration. */
+export const WATER_DURATION_SCALE = .75;
 export const SWIM = {
   /** water deeper than this slows you: ankle-deep is still beach */
   wade: 0.14,
@@ -26,10 +28,10 @@ export const SWIM = {
   swimMul: 0.5,
   sprintSwimMul: 0.78,
   /** stamina per second paddling and sprint-paddling */
-  drain: 3.5,
-  sprintDrain: 7,
+  drain: 3.5 / WATER_DURATION_SCALE,
+  sprintDrain: 7 / WATER_DURATION_SCALE,
   /** HP per second while drowning */
-  drown: 9,
+  drown: 9 / WATER_DURATION_SCALE,
   /** the rip current: starts rip0 u past the waterline, at full strength by rip1, a hard stop at ripMax */
   rip0: 9,
   rip1: 14.5,

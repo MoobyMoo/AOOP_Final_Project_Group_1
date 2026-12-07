@@ -397,7 +397,7 @@ export function stepRaid(dt: number) {
   stepWorldClock(G.save, dt);
   stepBedSleep();
   stepPetNeeds(G.save, dt, Object.values(me.log.kills).reduce((total, n) => total + n, 0));
-  me.stamina = Math.min(PLAYER.stamina.max, me.stamina + petPower(G.save, "fox") * 2 * dt);
+  if (me.swim.state !== "swim") me.stamina = Math.min(PLAYER.stamina.max, me.stamina + petPower(G.save, "fox") * 2 * dt);
   stepRandomEvent();
   stepRandomAttackers();
   G.time += dt;
