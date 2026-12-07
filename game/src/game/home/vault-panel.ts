@@ -455,6 +455,15 @@ export function showPanel(html: string, cls = "") {
     sfx("ui");
   });
   mountDialogue(room.panel); // the giver's lines, a page at a time (story/typewriter.ts)
+  room.panel.querySelector("[data-pet-before-raid]")?.addEventListener("click", () => { petShopSection = "companions"; openPets(); });
+  room.panel.querySelector("[data-pet-rest-before-raid]")?.addEventListener("click", () => {
+    const warning = room.panel?.querySelector(".pet-departure-warning");
+    if (!G.save.pets || !warning) return;
+    try {
+      const next = structuredClone(G.save); next.pets!.active = null; G.save = commitSave(next);
+      warning.innerHTML = '<p>✓ Companion will rest at home for this expedition.</p>';
+    } catch { warning.textContent = "Companion choice could not be saved. Please reopen the departure briefing to retry."; }
+  });
   room.panel.querySelector("[data-ending-journal]")?.addEventListener("click", () => showPanel(finalSouvenirHtml(G.save), "ending-journal"));
   mountScrollCues(room.panel); // a side panel taller than the screen says it scrolls (ui/scrollcue.ts)
   // the focus lands on the default at once, on any device, with its ring (research/ux/KEYBOARD_CONTRACT.md rule 3);

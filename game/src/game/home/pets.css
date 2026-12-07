@@ -77,3 +77,6 @@
 .pet-food-choice > small:last-child { line-height: 1.4; overflow-wrap: anywhere; }
 .pet-shop button, .pet-shop summary { touch-action: manipulation; }
 @media (max-width: 700px) { .pet-companion-body { min-width: 0; } .pet-companion-heading h3 { overflow-wrap: anywhere; } }
+.pet-departure-warning { display: flex; gap: 14px; align-items: center; padding: 14px; margin: 14px 0; border: 1px solid #c6b77977; border-radius: 10px; background: #b79e4b11; }
+.pet-departure-warning .pet-portrait { width: 56px; height: 56px; }
+.pet-departure-warning button { margin: 5px; }
