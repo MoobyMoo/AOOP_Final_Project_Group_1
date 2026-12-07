@@ -52,6 +52,7 @@ import { GIVER } from "../story/guidance-data";
 
 let pendingStoryDrop: { inst: string; raid: string | undefined; until: number } | null = null;
 function confirmStoryDrop(inst: string) {
+  if (home()) return true; // Moving into your own vault never gives the supply away.
   const supply = storySupplies(G.save, pack()).find(row => row.task.item === itemType(inst));
   if (!supply) return true;
   const now = performance.now(), raid = G.save.activeRaid?.id;
@@ -156,7 +157,7 @@ function putInto(i: number, half = false, quiet = false): boolean {
     say("You're putting that on", true);
     return false;
   }
-  if (!confirmStoryDrop(inst)) return false;
+  if (!home() && !confirmStoryDrop(inst)) return false;
   const [moved, rest] = splitStack(inst, half && quantity(inst) > 1 ? Math.floor(quantity(inst) / 2) : quantity(inst));
   let back: string | null = null;
   if (home()) {
