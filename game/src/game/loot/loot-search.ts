@@ -29,6 +29,7 @@ import { insertStack, canInsert, splitStack, quantity, countItems } from "./stac
 import { storyExtras } from "../story/raid-items";
 import type { Player } from "../core/state";
 import { makePickup, marks, placeItem } from "./crates";
+import { setContainerMarkerState } from "./container-marker";
 import { sortPack, worth } from "./pack-cells";
 
 /** tier colours (loot/tiers.ts): the float text, item icons' rims, ground beams */
@@ -267,8 +268,11 @@ export function updateLoot(hero: Player, dt: number) {
     }
   }
   for (const k of marks) {
+    const empty = emptied(k.c);
+    const searched = !!k.c.session && k.c.session.slots.every(slot => slot.revealed || slot.taken);
+    setContainerMarkerState(k.m, empty ? "empty" : searched ? "searched" : "unsearched");
     const d = flat(k.c, hero.pp),
-      on = !k.c.opened && d < 9 && d > 0.6;
+      on = (k.m.userData.containerMarker || !k.c.opened) && d < (empty ? 6 : 9) && d > 0.6;
     k.m.visible = on;
     if (on) {
       k.m.position.y = k.y + Math.sin(G.time * 2.6 + k.c.id) * 0.06;
