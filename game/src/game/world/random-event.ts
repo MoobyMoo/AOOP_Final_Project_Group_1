@@ -9,6 +9,7 @@ import { spawnFaction } from "../ai/enemy-spawn";
 import { walkable } from "./grid-core";
 import { standHeight } from "./terrain-height";
 import { hud } from "../ui/hudport";
+import { supplyCacheLoot } from "../loot/supply-cache-loot";
 
 const NAMES = ["Supply drop", "Medical cache", "Patrol sweep"];
 let kind = 0, at = 0, fired = false, warned = false, enabled = false;
@@ -50,7 +51,7 @@ export function stepRandomEvent() {
     hud.banner("Patrol sweep", "A new patrol has entered the area. Find cover or move away.");
     return;
   }
-  const items = (kind === 0 ? ["ammo45~12", "spring", "bandage"] : ["bandage", "firstaid", "smoothie"]).map(own);
+  const items = supplyCacheLoot(kind === 0 ? "supply" : "medical", mulberry32(G.seed ^ 0x74cac4e)).map(own);
   crateMesh = new THREE.Mesh(new THREE.BoxGeometry(1.05, .65, .8),
     new THREE.MeshStandardMaterial({ color: kind === 0 ? "#be9a4a" : "#a7cfb1", roughness: .9 }));
   crateMesh.position.set(point.x, standHeight(point.x, point.z) + .325, point.z);

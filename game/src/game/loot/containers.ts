@@ -65,7 +65,7 @@ export const CONTAINERS: Record<ContainerType, ContainerDef> = {
   // attempt
   weapon: {
     label: "Weapon crate",
-    count: [1, 3],
+    count: [1, 2],
     openSeconds: 0.6,
     pool: {
       lockbox_uncommon: 1,
@@ -84,7 +84,7 @@ export const CONTAINERS: Record<ContainerType, ContainerDef> = {
   },
   food: {
     label: "Food basket",
-    count: [1, 4],
+    count: [1, 2],
     openSeconds: 0.2,
     pool: { banana: 5, coconut: 4, honey_pot: 2, sunset_mango: 1, empty_bottle: 1 },
     placements: [
@@ -99,8 +99,8 @@ export const CONTAINERS: Record<ContainerType, ContainerDef> = {
   },
   ammo: {
     label: "Ammo tin",
-    minimumAmmo: 40,
-    count: [6, 7],
+    minimumAmmo: 16,
+    count: [2, 3],
     openSeconds: 0.2,
     pool: {
       ammo45: 1,
@@ -114,7 +114,7 @@ export const CONTAINERS: Record<ContainerType, ContainerDef> = {
   },
   parts: {
     label: "Parts crate",
-    count: [1, 4],
+    count: [1, 2],
     openSeconds: 0.2,
     pool: {
       spring: 4,
@@ -136,7 +136,7 @@ export const CONTAINERS: Record<ContainerType, ContainerDef> = {
   },
   medical: {
     label: "Medical box",
-    count: [1, 3],
+    count: [1, 1],
     openSeconds: 0.2,
     pool: { bandage: 6, smoothie: 3, firstaid: 1 },
     placements: ["ferry first aid", "guard hut rest spot", "camp treatment tent", "plantation farmhouse bedside"],
@@ -147,7 +147,7 @@ export const CONTAINERS: Record<ContainerType, ContainerDef> = {
   // of anything
   lunchbox: {
     label: "Lunchbox",
-    count: [1, 2],
+    count: [1, 1],
     openSeconds: 0.2,
     pool: { banana: 4, coconut: 3, honey_pot: 1.5, meat: 2, sunset_mango: 0.5 },
     placements: ["kitchens", "benches", "the lookout fire"],
@@ -156,7 +156,7 @@ export const CONTAINERS: Record<ContainerType, ContainerDef> = {
   },
   toolbox: {
     label: "Toolbox",
-    count: [1, 2],
+    count: [1, 1],
     openSeconds: 0.2,
     pool: { ink: 0.6, spring: 4, scrap_tin: 3, plank: 2, old_gear: 2, vine_rope: 2 },
     placements: ["sheds", "workbenches", "the boardwalk hub"],
@@ -165,7 +165,7 @@ export const CONTAINERS: Record<ContainerType, ContainerDef> = {
   },
   medcabinet: {
     label: "Medicine cabinet",
-    count: [1, 2],
+    count: [1, 1],
     openSeconds: 0.3,
     pool: { bandage: 6, smoothie: 2, firstaid: 0.5 },
     placements: ["walls and shelves by beds"],
@@ -195,7 +195,7 @@ export const CONTAINERS: Record<ContainerType, ContainerDef> = {
   },
   trash: {
     label: "Junk heap",
-    count: [1, 3],
+    count: [1, 2],
     openSeconds: 0.1,
     pool: {
       paper: 1.5,
@@ -215,7 +215,7 @@ export const CONTAINERS: Record<ContainerType, ContainerDef> = {
   },
   sack: {
     label: "Supply sack",
-    count: [1, 3],
+    count: [1, 2],
     openSeconds: 0.2,
     pool: { paper: 0.8, banana: 3, coconut: 3, plank: 2, vine_rope: 3, honey_pot: 2, sunset_mango: 0.5 },
     placements: ["camps", "cart loads", "the cove"],
@@ -223,7 +223,7 @@ export const CONTAINERS: Record<ContainerType, ContainerDef> = {
   },
   jacket: {
     label: "Hanging jacket",
-    count: [1, 2],
+    count: [1, 1],
     openSeconds: 0.2,
     pool: {
       paper: 1,
