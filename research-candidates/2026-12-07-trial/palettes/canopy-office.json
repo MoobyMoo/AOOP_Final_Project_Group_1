@@ -1,0 +1,23 @@
+{
+  "candidate": "canopy-office",
+  "category": "palettes",
+  "purpose": "獨立情緒配色樣張：canopy-office",
+  "origin": "original vector artwork",
+  "created": "2026-12-07",
+  "status": "unintegrated",
+  "third_party_assets": false,
+  "sha256": "e2d8dcd19af76de0df517c0d24c80e5a41fbd1726a062d550ad9b20f75b77b80",
+  "format": "SVG",
+  "width": 400,
+  "height": 200,
+  "external_resources": false,
+  "scripts": false,
+  "srgb_hex": [
+    "#26332D",
+    "#526A58",
+    "#8FA183",
+    "#E7DCC7",
+    "#B58A3C"
+  ],
+  "palette_role": "five opaque swatches plus a static card sample; not existing game settings"
+}
