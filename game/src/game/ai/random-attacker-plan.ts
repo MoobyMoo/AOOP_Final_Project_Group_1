@@ -5,10 +5,12 @@ export const ATTACKER_RULES = {
   hard: { first: [30, 50], interval: [50, 75], count: [3, 4], alive: 8 },
 } as const;
 export const MAX_ROAMING_ATTACKERS = 24;
-export function attackerDelay(difficulty: Difficulty, rng: () => number, first = false) {
+export function attackerDelay(difficulty: Difficulty, rng: () => number, first = false, elapsed = 0) {
   const [min, max] = ATTACKER_RULES[difficulty][first ? "first" : "interval"];
-  return min + rng() * (max - min);
+  const pressure = first ? 1 : elapsed >= 600 ? .7 : elapsed >= 300 ? .85 : 1;
+  return (min + rng() * (max - min)) * pressure;
 }
+export const attackerRecoveryRemaining = (now: number, lastCombat: number) => Math.max(0, 18 - (now - lastCombat));
 export function attackerWaveSize(difficulty: Difficulty, rng: () => number, alive: number, total: number) {
   const rules = ATTACKER_RULES[difficulty], [min, max] = rules.count;
   return Math.max(0, Math.min(min + Math.floor(rng() * (max - min + 1)), rules.alive - alive, MAX_ROAMING_ATTACKERS - total));

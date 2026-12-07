@@ -1,4 +1,4 @@
-import { attackerDelay, attackerPointSeparated, attackerWaveSize, ATTACKER_RULES, MAX_ROAMING_ATTACKERS } from "./random-attacker-plan";
+import { attackerDelay, attackerPointSeparated, attackerRecoveryRemaining, attackerWaveSize, ATTACKER_RULES, MAX_ROAMING_ATTACKERS } from "./random-attacker-plan";
 const assert = (ok: unknown, message: string) => { if (!ok) throw new Error(message); };
 for (const difficulty of ["easy", "normal", "hard"] as const) {
   for (const roll of [0, .25, .5, .999999]) {
@@ -15,3 +15,6 @@ assert(!attackerPointSeparated({ x: 10, z: 0 }, [{ x: 0, z: 0 }], []), "Attacker
 assert(!attackerPointSeparated({ x: 24, z: 0 }, [{ x: 0, z: 0 }], [{ x: 25, z: 0 }]), "Members cannot spawn on top of one another");
 assert(attackerPointSeparated({ x: 24, z: 0 }, [{ x: 0, z: 0 }], []), "A separated spawn candidate should remain valid");
 console.log("PASS random attackers: varied timings and groups, difficulty scaling, living and total caps, player separation");
+assert(attackerRecoveryRemaining(100, 95) === 13 && attackerRecoveryRemaining(120, 95) === 0, "A fight must leave an eighteen-second recovery window, then permit reinforcements");
+assert(attackerDelay("normal", () => .5, false, 600) < attackerDelay("normal", () => .5, false, 300), "Longer exploration must gradually increase pressure");
+assert(attackerDelay("normal", () => .5, true, 600) === attackerDelay("normal", () => .5, true), "Pressure must not remove the initial preparation window");

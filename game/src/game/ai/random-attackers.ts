@@ -15,12 +15,14 @@ import { ROADS } from "../world/map/road-paint";
 import { standHeight } from "../world/terrain-height";
 import { compassDirection } from "../core/directions";
 import { sfx } from "../core/audio";
-import { attackerDelay, attackerPointSeparated, attackerWaveSize, MAX_ROAMING_ATTACKERS } from "./random-attacker-plan";
+import { attackerDelay, attackerPointSeparated, attackerRecoveryRemaining, attackerWaveSize, MAX_ROAMING_ATTACKERS } from "./random-attacker-plan";
 
 export const RANDOM_ATTACKER_GROUP = "roaming-attackers";
 let enabled = false, at = 0, warned = false, spawned = 0, difficulty: Difficulty = "normal";
 let rng = () => 0;
 let approach: { x: number; z: number } | null = null;
+let lastCombat = -Infinity, lastHp = 0;
+const ENGAGED = new Set(["notice", "chase", "aim", "windup", "charge", "kite", "swipe", "slam", "throwing"]);
 const projected = new THREE.Vector3();
 function entryPoints(count: number) {
   const hero = localPlayer(), players = targetablePlayers().filter(player => player.alive).map(player => player.pp);
@@ -48,10 +50,15 @@ export function startRandomAttackers() {
   difficulty = raidDifficulty.id; rng = mulberry32(G.seed ^ 0x6a771c3);
   at = attackerDelay(difficulty, rng, true); warned = false; spawned = 0;
   approach = null;
+  lastCombat = -Infinity; lastHp = localPlayer().hp;
 }
 export function stepRandomAttackers() {
   const hero = localPlayer();
   if (!enabled || G.scene !== "raid" || !hero.alive || isSleeping() || spawned >= MAX_ROAMING_ATTACKERS) return;
+  if (hero.hp < lastHp || G.enemies.some(enemy => !enemy.down && enemy.active && ENGAGED.has(enemy.state) && Math.hypot(enemy.p.x - hero.pp.x, enemy.p.z - hero.pp.z) < 20)) lastCombat = G.raidT;
+  lastHp = hero.hp;
+  const recovery = attackerRecoveryRemaining(G.raidT, lastCombat);
+  if (recovery > 0) { at = Math.max(at, G.raidT + recovery); warned = false; approach = null; return; }
   if (!warned && G.raidT >= at - 6) {
     approach = entryPoints(1)[0] ?? null; warned = true;
     hud.toast(`Radio: Hostile footsteps ${approach ? `to the ${compassDirection(approach.x - hero.pp.x, approach.z - hero.pp.z)}` : "on nearby approaches"}. Find cover.`, "radio");
@@ -69,7 +76,7 @@ export function stepRandomAttackers() {
     enemy.home.copy(hero.pp);
     enemy.face = Math.atan2(hero.pp.x - point.x, hero.pp.z - point.z);
   }
-  spawned += points.length; at = G.raidT + attackerDelay(difficulty, rng); warned = false;
+  spawned += points.length; at = G.raidT + attackerDelay(difficulty, rng, false, G.raidT); warned = false;
   approach = null; sfx("step", .25);
   hud.toast(`Hostile scavengers approaching from the ${compassDirection(points[0].x - hero.pp.x, points[0].z - hero.pp.z)} · ${points.length} attackers.`, "info");
 }
