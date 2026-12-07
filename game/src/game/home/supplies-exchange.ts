@@ -3,6 +3,8 @@ import { socialIdentity, socialServer, socialRequest, type SocialProfile } from 
 import { SUPPLY_ITEMS, sanitizeSupplyPending, reserveSupply, finishSupply, supplyCount, type SupplyPending } from "../core/supplies";
 import { itemDef } from "../loot/items";
 import { head } from "./plate";
+import { iconHtml } from "../ui/itemicon";
+import "./supplies-exchange.css";
 const esc = (text: string) => text.replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 export const supplyExchangeHtml = () => `${head("Friend supply exchange", "Requests and item-for-item offers")}` +
@@ -14,15 +16,23 @@ export function mountSupplyExchange(root: HTMLElement, hooks: { getSave: () => S
   const main = root.querySelector<HTMLElement>("[data-supply-main]")!;
   const status = root.querySelector<HTMLElement>("[data-supply-status]")!;
   let profile: SocialProfile | null = null, busy = false;
-  const options = () => SUPPLY_ITEMS.map((id) => `<option value="${id}">${itemDef(id).name}</option>`).join("");
+  const form = { item: SUPPLY_ITEMS[0], quantity: "1", offer: "", offerQuantity: "1" };
+  const choices = (kind: "item" | "offer", selected: string) => {
+    const items = kind === "offer" ? ["", ...SUPPLY_ITEMS] : SUPPLY_ITEMS;
+    return items.map(id => {
+      const name = id ? itemDef(id).name : "Nothing — ask for help";
+      const art = id ? iconHtml(id, 48) : '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 33h11l9-5q5-3 7 1l-13 11H10M10 28h10q6 0 6 5M4 27h6v15H4M24 12c-7-8-16 2 0 11 16-9 7-19 0-11" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      return `<label class="supply-item-choice" title="${esc(name)}"><input type="radio" name="supply-${kind}" data-supply-${kind} value="${id}" aria-label="${esc(name)}" ${id === selected ? "checked" : ""}>${art}<span class="supply-chosen" aria-hidden="true">✓</span><span class="supply-item-tip" aria-hidden="true">${esc(name)}</span></label>`;
+    }).join("");
+  };
   function render() {
     if (!profile?.supplies) { main.innerHTML = `<p>Create a social profile in Friends and connect to an updated social service first.</p>`; return; }
     const supplies = profile.supplies, save = hooks.getSave();
     const pending = sanitizeSupplyPending(save.supplyPending);
     main.innerHTML = `<p>Today: ${supplies.quota.count}/3 requests · ${supplies.quota.units}/30 units</p>` +
-      `<div class="social-form"><label>Request<select data-supply-item>${options()}</select></label><label>Quantity<input type="number" min="1" max="10" value="1" data-supply-quantity></label>` +
-      `<label>Offer in exchange<select data-supply-offer><option value="">Nothing — ask for help</option>${options()}</select></label>` +
-      `<label>Offer quantity<input type="number" min="1" max="10" value="1" data-supply-offer-quantity></label><button class="v6-btn" data-supply-create>Create request</button></div>` +
+      `<div class="supply-request-editor"><fieldset><legend>Request</legend><div class="supply-item-grid">${choices("item", form.item)}</div></fieldset><label class="supply-amount">Quantity<input type="number" min="1" max="10" value="${esc(form.quantity)}" data-supply-quantity></label>` +
+      `<fieldset><legend>Offer in exchange</legend><div class="supply-item-grid">${choices("offer", form.offer)}</div></fieldset>` +
+      `<label class="supply-amount">Offer quantity<input type="number" min="1" max="10" value="${esc(form.offerQuantity)}" data-supply-offer-quantity ${form.offer ? "" : "disabled"}></label><button class="v6-btn" data-supply-create>Create request</button></div>` +
       `<h3>Open requests from you and your friends</h3>` + (supplies.orders.map((order) =>
         `<article class="social-card"><div><b>${esc(order.owner.name)}</b><p>Needs ${order.remaining} × ${itemDef(order.item).name}</p>` +
         `<p>${order.offerItem ? `Offers ${order.offerQuantity} × ${itemDef(order.offerItem).name}` : "Donation request"}</p></div>` +
@@ -39,6 +49,16 @@ export function mountSupplyExchange(root: HTMLElement, hooks: { getSave: () => S
     if (!socialIdentity()) { render(); status.textContent = "Create your social profile in Friends first."; return; }
     profile = await socialRequest("/me"); if (root.isConnected) render();
   }
+  root.addEventListener("input", event => {
+    const field = event.target as HTMLInputElement;
+    if (field.matches("[data-supply-item]")) form.item = field.value;
+    if (field.matches("[data-supply-offer]")) {
+      form.offer = field.value;
+      main.querySelector<HTMLInputElement>("[data-supply-offer-quantity]")!.disabled = !form.offer;
+    }
+    if (field.matches("[data-supply-quantity]")) form.quantity = field.value;
+    if (field.matches("[data-supply-offer-quantity]")) form.offerQuantity = field.value;
+  });
   async function complete(operation: SupplyPending, cancel = false) {
     if (operation.server !== socialServer() || operation.profile !== socialIdentity()?.id) throw new Error("Reconnect to the original social profile and service to resolve this transaction.");
     const result = await socialRequest(cancel ? "/supplies/cancel-operation" : `/supplies/${operation.action}`, {
@@ -62,9 +82,9 @@ export function mountSupplyExchange(root: HTMLElement, hooks: { getSave: () => S
     try {
       if (button.hasAttribute("data-supply-refresh")) await refresh();
       else if (button.hasAttribute("data-supply-create")) {
-        const item = main.querySelector<HTMLSelectElement>("[data-supply-item]")!.value;
+        const item = main.querySelector<HTMLInputElement>("[data-supply-item]:checked")!.value;
         const quantity = Number(main.querySelector<HTMLInputElement>("[data-supply-quantity]")!.value);
-        const offerItem = main.querySelector<HTMLSelectElement>("[data-supply-offer]")!.value;
+        const offerItem = main.querySelector<HTMLInputElement>("[data-supply-offer]:checked")!.value;
         const offerQuantity = Number(main.querySelector<HTMLInputElement>("[data-supply-offer-quantity]")!.value);
         if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 10) throw new Error("Request 1 to 10 units.");
         await start("create", { item, quantity, ...(offerItem ? { offerItem, offerQuantity } : {}) }, offerItem || undefined, offerItem ? offerQuantity : 0);
