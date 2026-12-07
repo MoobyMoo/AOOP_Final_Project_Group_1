@@ -1,0 +1,23 @@
+{
+  "candidate": "underground-brass",
+  "category": "palettes",
+  "purpose": "獨立情緒配色樣張：underground-brass",
+  "origin": "original vector artwork",
+  "created": "2026-12-07",
+  "status": "unintegrated",
+  "third_party_assets": false,
+  "sha256": "2c4ded3876ba146b316f6cbacb87535a509a783ef68179dbb6af82b43eb0cbe7",
+  "format": "SVG",
+  "width": 400,
+  "height": 200,
+  "external_resources": false,
+  "scripts": false,
+  "srgb_hex": [
+    "#252F32",
+    "#47575A",
+    "#8B9B92",
+    "#DBD2B8",
+    "#BC9653"
+  ],
+  "palette_role": "five opaque swatches plus a static card sample; not existing game settings"
+}
