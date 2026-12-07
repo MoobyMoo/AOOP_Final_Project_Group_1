@@ -15,7 +15,7 @@ import { prefs } from "../core/prefs";
 import { mountScrollCues } from "../ui/scrollcue";
 import { G } from "../core/state";
 import { sfx } from "../core/audio";
-import { openLoot, closeLoot } from "../ui/lootview";
+import { openLoot, closeLoot, lootHooks } from "../ui/lootview";
 import { has, stashCapacity, stashUsed } from "./facilities";
 import { openBuild } from "./basebuild";
 import { menuClosed } from "../ui/menubar";
@@ -67,6 +67,7 @@ const featureGroup = (id: string, label: string, buttons: string[]) =>
   '<details class="home-feature-group" name="home-features" data-feature-category="' + id + '" ' + (featureCategory === id ? 'open' : '') + '><summary title="' + label + '" aria-label="' + label + '">' + featureIcon(id) + '</summary><div><b class="home-feature-title">' + label + '</b>' + buttons.join('') + '</div></details>';
 
 export function drawHud() {
+  lootHooks.petCare = () => { closeLoot(); petShopSection = "companions"; openPets(); };
   const me = localPlayer();
   const ui = document.getElementById("ui")!;
   // UI v6 phase 3: the vault's chrome on the reference layer (1920x1080 px, ui/scale.ts), like the raid HUD

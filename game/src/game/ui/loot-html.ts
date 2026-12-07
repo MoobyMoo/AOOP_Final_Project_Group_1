@@ -26,6 +26,7 @@ import { stashCapacity, stashUsed } from "../home/facilities";
 import type { WearSlot } from "../contracts";
 import { localPlayer } from "../core/players";
 import { storySupplies, storySuppliesHtml } from "./story-supplies";
+import { PET_FOOD } from "../loot/pet-food-data";
 
 /** Duckov's slot order (POLISH_FINDINGS 9): gun, gun, melee, head, body / face, ears, back. No charm slots yet */
 const EQ: { src: string; label: string }[] = [
@@ -161,12 +162,15 @@ export function leftHtml() {
   const eq = `<div class="v6-strip">Equipment</div><div class="lv-eq">${EQ.map((e) => eqHtml(e.src, e.label)).join("")}</div>`;
   const grid = packCells(me);
   let cells = "";
-  for (let i = 0; i < Math.max(me.packSlots, grid.length); i++)
+  for (let i = 0; i < Math.max(me.packSlots, grid.length); i++) {
+    if (L.packFilter === "pets" && (!grid[i] || !Object.hasOwn(PET_FOOD, itemType(grid[i]!)))) continue;
     cells += cellHtml(grid[i], "pack:" + i, { pouch: i < me.pouchSlots && (!grid[i] || !isLargeCargo(grid[i]!)), locked: me.locked.has(i) });
+  }
+  const filters = `<nav class="lv-pack-filters" aria-label="Backpack categories"><button class="lv-pill" data-act="filter:all" aria-pressed="${L.packFilter === "all"}">All items</button><button class="lv-pill" data-act="filter:pets" aria-pressed="${L.packFilter === "pets"}">🐾 Pet supplies</button></nav>`;
   const sort = `<button class="lv-pill" data-act="sort">${L.target && !home() ? "" : padButton(3)}Sort</button>`;
   return (
     `${eq}<div class="v6-strip lv-sect">Backpack <span class="num">(${pack().length}/${me.packSlots})</span>${sort}</div>` +
-    `<div class="lv-grid" data-drop="packGrid">${cells}</div>${weightHtml()}${storySuppliesHtml(G.save, pack(), !home())}`
+    `${filters}<div class="lv-grid" data-drop="packGrid">${cells || '<p class="lv-filter-empty">No pet supplies carried.</p>'}</div>${weightHtml()}${storySuppliesHtml(G.save, pack(), !home())}`
   );
 }
 /** the right panel's title, header strip and grid cells (updated in place so .lv-them .lv-grid stays mounted) */

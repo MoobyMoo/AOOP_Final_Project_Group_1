@@ -959,3 +959,6 @@ button.lv-act.pri:active {
 .loot-reward-summary > span { display: inline-flex; align-items: center; gap: 5px; padding: 5px 7px; background: #132b3c; border: 1px solid #849caa55; border-radius: 8px; }
 .loot-reward-summary .ico { width: 24px; height: 24px; object-fit: contain; }
 .loot-reward-summary b { color: #edcf7c; }
+.lv-pack-filters { display: flex; gap: 8px; padding: 10px 0; }
+.lv-pack-filters [aria-pressed="true"] { border-color: #e0c27a; background: #5b4d2b; color: #ffe6a0; }
+.lv-filter-empty { grid-column: 1 / -1; padding: 14px; color: #c5d4d7; font: 700 16px/1.4 var(--v6-font); }

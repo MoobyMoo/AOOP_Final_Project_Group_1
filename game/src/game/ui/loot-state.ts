@@ -40,6 +40,7 @@ export type Entry = { item: string; revealed: boolean; idx: number; slot?: Searc
 /** hooks other modules fill. changed: after any move (hud.ts refreshes the HUD). note: a lore note's paper for the
  *  card; read: a note was clicked (story/raid.ts counts it for jobs); readsAs: an item with writing on it */
 export const lootHooks = {
+  petCare: null as null | (() => void),
   readsAs: (_type: string): string | null => null,
   changed: () => {},
   note: null as null | ((type: string) => string),
@@ -48,6 +49,7 @@ export const lootHooks = {
   homePack: null as null | (() => void),
 };
 export const L = {
+  packFilter: "all" as "all" | "pets",
   /** redraw what changed (ui/lootview.ts sets it) */
   render: () => {},
   root: null as HTMLDivElement | null,

@@ -49,6 +49,7 @@ function sigs() {
     q ? q.slot : "",
     me.slot,
     me.packSlots,
+    L.packFilter,
     carriedWeight(me).toFixed(1),
     storySuppliesKey(G.save),
   ].join("|");

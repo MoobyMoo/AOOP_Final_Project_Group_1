@@ -31,6 +31,7 @@ import type { AttSlot } from "../contracts";
 import { localPlayer } from "../core/players";
 import { storySupplies, storySuppliesKey } from "./story-supplies";
 import { GIVER } from "../story/guidance-data";
+import { PET_FOOD } from "../loot/pet-food-data";
 
 const row = (label: string, value: string, o: { cls?: string; tip?: string } = {}) =>
   `<li><span${o.tip ? ` data-tip="${esc(o.tip)}"` : ""}>${esc(label)}</span>` +
@@ -65,6 +66,7 @@ function itemCard(src: Src, inst: string) {
     cp = itemCopy(inst),
     e = equipDef(inst);
   const rows: string[] = [row("Rarity", esc(cp.rarity), { cls: "rar" })];
+  if (Object.hasOwn(PET_FOOD, itemType(inst))) rows.push(row("Category", "🐾 Pet supplies · Companions only", { cls: "" }));
   const effect = itemEffectSummary(inst, gearStats(me.gear).heal);
   for (const [l, v] of cp.rows) if (!effect || !["Heals", "Takes"].includes(l)) rows.push(row(l, esc(v)));
   rows.push(consumableFacts(itemType(inst), G.save.survival, me.hp, me.maxHp, gearStats(me.gear).heal));
@@ -166,6 +168,7 @@ function actsFor(src: Src, inst: string) {
     heal = !!HEALS[itemType(inst)],
     t = L.target;
   const out: string[] = [];
+  if (home() && Object.hasOwn(PET_FOOD, itemType(inst))) out.push('<button class="lv-act" data-act="petcare">🐾 Open companion feeding</button>');
   const en = src.z === "them" ? entryAt(src.i) : undefined;
   if (src.z === "them") {
     out.push(act("primary", home() ? "To pack" : "Take"));
