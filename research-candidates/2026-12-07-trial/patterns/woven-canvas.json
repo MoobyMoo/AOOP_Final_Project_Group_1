@@ -1,0 +1,15 @@
+{
+  "candidate": "woven-canvas",
+  "category": "patterns",
+  "purpose": "粗織布平鋪候選",
+  "origin": "original vector artwork",
+  "created": "2026-12-07",
+  "status": "unintegrated",
+  "third_party_assets": false,
+  "sha256": "9990972dd83cc80386b050eeaabf433656ecb4aa3bce67fefaef603a63bccca2",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "external_resources": false,
+  "scripts": false
+}
