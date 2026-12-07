@@ -96,6 +96,16 @@ const gunMat = new THREE.SpriteMaterial({
   sizeAttenuation: false,
   toneMapped: false,
 });
+// Distinct silhouettes make throws and charges readable without a ground overlay.
+const throwTex = cueCanvas(x => {
+  burst(x); x.beginPath(); x.moveTo(-30, 12); x.lineTo(-6, -20); x.quadraticCurveTo(0, -28, 6, -20);
+  x.lineTo(30, 12); x.lineTo(7, -1); x.quadraticCurveTo(0, -5, -7, -1); x.closePath(); x.stroke();
+});
+const chargeTex = cueCanvas(x => {
+  burst(x); for (const y of [-17, 12]) { x.beginPath(); x.moveTo(-21, y + 9); x.lineTo(0, y - 9); x.lineTo(21, y + 9); x.stroke(); }
+});
+const throwMat = new THREE.SpriteMaterial({ ...{ depthTest: false, depthWrite: false, sizeAttenuation: false, toneMapped: false }, map: throwTex });
+const chargeMat = new THREE.SpriteMaterial({ ...{ depthTest: false, depthWrite: false, sizeAttenuation: false, toneMapped: false }, map: chargeTex });
 
 type Cue = { sprite: THREE.Sprite; state: string; total: number; locked: boolean; dustT: number };
 const cues = new WeakMap<Enemy, Cue>();
@@ -285,12 +295,12 @@ function clearOfNotices(e: Enemy, k: number) {
   return off;
 }
 /** is e telegraphing an attack this frame, and which symbol: the windup states of every non-boss enemy */
-function windupOf(e: Enemy, sleeperAim: number): "claw" | "gun" | null {
+function windupOf(e: Enemy, sleeperAim: number): "claw" | "gun" | "throw" | "charge" | null {
   if (e.down || !e.active) return null;
-  if (e.state === "windup") return "claw";
+  if (e.state === "windup") return e.fauna === "boar" ? "charge" : e.kind === "wild" && !e.fauna ? "throw" : "claw";
   if (e.state === "gunwind") return "gun";
   if (e.state === "cutlass") return "claw";
-  if (e.kind === "sleeper" && e.state === "aim" && e.t < sleeperAim) return "claw";
+  if (e.kind === "sleeper" && e.state === "aim") return "charge";
   return null;
 }
 /** run e's telegraph for this frame (ai/enemies.ts windCue, for everyone, the foreman included): the symbol, plus the
@@ -331,13 +341,13 @@ export function threatCue(e: Enemy, sleeperAim: number) {
     parent = e.rig.root.getWorldScale(ws).y || 1;
   const px = ((SPRITE_PX * innerHeight) / 1080) * Math.max(0.2, over * (0.92 + 0.14 * k) + Math.sin(k * k * 34) * 0.05);
   const sc = (px * 2) / (p11 * innerHeight) / parent;
-  c.sprite.material = kind === "gun" ? gunMat : clawMat;
+  c.sprite.material = kind === "gun" ? gunMat : kind === "throw" ? throwMat : kind === "charge" ? chargeMat : clawMat;
   c.sprite.center.set(0.5 - OFF_X / SPRITE_PX, 0.5 - clearOfNotices(e, innerHeight / 1080) / SPRITE_PX);
   c.sprite.position.set(0, (e.rig.bounds.height + 0.35) / parent, 0);
   c.sprite.scale.set(sc, sc, 1);
   c.sprite.visible = true;
   // guns have their muzzle glint (ai/gunners.ts); the foreman runs his own tells (ai/bosstells.ts)
-  if (kind !== "claw" || e.tag === "plantation-foreman") return;
+  if (kind === "gun" || e.tag === "plantation-foreman") return;
   // world tells at the attacker
   const fx = Math.sin(e.face),
     fz = Math.cos(e.face),
