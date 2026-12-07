@@ -9,6 +9,8 @@ import { renderEscapeCargo } from "./render/escape-cargo";
 import { renderFinalMission } from "./ui/final-evacuation";
 import { finalEndingHtml, finalRetryHtml } from "./ui/final-ending";
 import { currentSaveSlot, saveSlotName } from "./core/save-slots";
+import { raidPreparationAdvice } from "./core/raid-advice";
+import { gunOf } from "./combat/guns";
 import { activePet } from "./core/pets";
 import { initSocialPresence } from "./net/social-api";
 import { renderDayNight } from "./render/day-night";
@@ -254,6 +256,8 @@ function onRaidEnd(r: RaidResult) {
   shownSettlements.add(record.id);
   const kills = Object.values(r.log.kills).reduce((x, y) => x + y, 0);
   record.report = { finishedAt: Date.now(), kills, crates: r.log.crates, difficulty: raidDifficulty.id, event: completedRaidEvent };
+  record.report.advice = raidPreparationAdvice({ reason: r.how, cause: r.cause, carried: me.pack, lost: record.lost,
+    calibers: [...new Set(sv.guns.flatMap(slot => slot && gunOf(slot.inst) ? [gunOf(slot.inst)!.caliber] : []))], loaded: me.loaded[0] + me.loaded[1] });
   if (record.finalMission?.outcome === "escaped") {
     const pet = activePet(sv);
     record.finalMission.souvenir = { character: saveSlotName(currentSaveSlot), raids: sv.raids, extracts: sv.stats.extracts,
@@ -289,6 +293,7 @@ function onRaidEnd(r: RaidResult) {
     raid: sv.raids,
     how: r.how,
     cause: r.cause,
+    preparationTip: record.report.advice,
     raidT: r.raidT,
     kills,
     crates: r.log.crates,

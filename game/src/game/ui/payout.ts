@@ -17,6 +17,7 @@ export type PayoutInfo = {
   how: "bonked" | "raft" | "tunnel" | string;
   /** what bonked you, when it was not a fight */
   cause?: "sea" | "swamp";
+  preparationTip?: string;
   raidT: number;
   kills: number;
   crates: number;
@@ -98,7 +99,7 @@ export function payoutSlip(p: PayoutInfo) {
     `<div class="scrim"></div><div class="ui-ref"><div class="v6-panel slip slip6 ${bad ? "bad" : "ok"}">` +
     `<h2 class="how">${esc(title)}</h2>${stats}${haul}${total}${lost}${debrief}` +
     `${notes ? `<div class="notes">${notes}</div>` : ""}` +
-    `${p.extra ? `<div class="extra">${p.extra}</div>` : ""}${p.jobs ? `<div class="jobs">${p.jobs}</div>` : ""}${next}` +
+    `${p.extra ? `<div class="extra">${p.extra}</div>` : ""}${p.jobs ? `<div class="jobs">${p.jobs}</div>` : ""}${p.preparationTip ? `<p class="next"><b>Next expedition preparation</b><br>${esc(p.preparationTip)}</p>` : ""}${next}` +
     `<div class="btnrow">${p.jobs ? `<button class="v6-btn" data-result-jobs>View objectives</button>` : ""}` +
     `<button class="v6-btn pri" data-close>${padButton(0)}Continue</button></div></div></div>`
   );

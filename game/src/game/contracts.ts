@@ -345,7 +345,7 @@ export type Settlement = {
     souvenir?: { character: string; raids: number; extracts: number; pet?: { name: string; species: import("./core/pets").PetSpecies } } };
   /** Optional debrief details; older settlements still appear in raid history. */
   report?: { finishedAt: number; kills: number; crates: number; difficulty?: "easy" | "normal" | "hard"; event?: string;
-    jobs?: { title: string; text: string; ready: boolean }[] };
+    jobs?: { title: string; text: string; ready: boolean }[]; advice?: string };
   participation?: SettlementKey;
   reason: string;
   kept: string[];
