@@ -1,0 +1,23 @@
+{
+  "candidate": "dusk-supply",
+  "category": "palettes",
+  "purpose": "獨立情緒配色樣張：dusk-supply",
+  "origin": "original vector artwork",
+  "created": "2026-12-07",
+  "status": "unintegrated",
+  "third_party_assets": false,
+  "sha256": "3bff9ca2c0d7f4c0688acfd52a0e095455d51b310f80924620783e06f12f64f9",
+  "format": "SVG",
+  "width": 400,
+  "height": 200,
+  "external_resources": false,
+  "scripts": false,
+  "srgb_hex": [
+    "#302D42",
+    "#675A77",
+    "#A78187",
+    "#E5CCB1",
+    "#CDA359"
+  ],
+  "palette_role": "five opaque swatches plus a static card sample; not existing game settings"
+}
