@@ -225,7 +225,7 @@ export function confirmHtml(id: string, save: SaveV1, packed: string[] = []) {
     <div class="dconf">${img ? `<img src="${img}" alt="">` : ""}<div><b>${d.name}</b><p>${d.blurb}</p></div></div>
     ${storyDepartureHtml(save, id)}
     ${departureObjectivesHtml(save, id)}
-    ${departureLoadoutHtml(save)}
+    ${departureLoadoutHtml(save, id)}
     <div class="total"><span>Fare</span><b class="num">${fare(d.cost)}</b></div>
     <p class="dim">${d.cost ? `Paid once when you press Launch. You'll have 🍌 ${left} left.` : "No fare on this route."}</p>
     ${packed.length ? `<p class="packed">Packed for you: ${packed.join(", ")}. ${cap("pack")}to change your pack.</p>` : ""}

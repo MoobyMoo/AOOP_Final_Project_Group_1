@@ -1,0 +1,11 @@
+import { departureProfile } from "./departure-profile";
+import type { SaveV1 } from "../contracts";
+const save = { quests: { active: [] } } as unknown as SaveV1;
+const assert = (ok: unknown, message: string) => { if (!ok) throw new Error(message); };
+assert(departureProfile(save, "beach").magazines === 1, "Beach exploration should retain a basic reserve");
+assert(departureProfile(save, "plantation").medical === 2, "Guarded routes should suggest more healing");
+assert(departureProfile(save, "final-evacuation").magazines === 3, "Final combat waves need a larger ammunition reserve");
+save.quests!.active.push("escape_engine");
+assert(departureProfile(save, "beach").cargo.includes("36 kg"), "An engine recovery objective must explain its transport burden");
+assert(!departureProfile(save, "final-evacuation").cargo, "Final evacuation must not ask for an already installed engine");
+console.log("PASS destination preparation: basic guarded final and heavy-cargo recommendations");
