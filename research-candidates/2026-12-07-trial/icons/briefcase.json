@@ -1,0 +1,15 @@
+{
+  "candidate": "briefcase",
+  "category": "icons",
+  "purpose": "商人手提箱圖示",
+  "origin": "original vector artwork",
+  "created": "2026-12-07",
+  "status": "unintegrated",
+  "third_party_assets": false,
+  "sha256": "1ade4df98b6a0c584f74569cb0eeae5de93acc02291f19d79e51bd703875d4d3",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "external_resources": false,
+  "scripts": false
+}
