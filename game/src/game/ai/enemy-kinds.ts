@@ -19,6 +19,7 @@ import { targetablePlayers } from "../core/players";
 import type { Player } from "../core/state";
 import { goTo, patrol, scr } from "./enemy-nav";
 import { attackVisible, engaged, sees, toPlayer } from "./enemy-sight";
+import { clearSearch, searchLastSeen } from "./search-memory";
 // ---------------------------------------------------------------- wild monkey
 export function wild(hero: Player, e: Enemy, dt: number, d: number) {
   const s = ENEMY.wild;
@@ -164,6 +165,11 @@ export function updateRangs(dt: number) {
 // ---------------------------------------------------------------- bandit snatcher
 export function bandit(hero: Player, e: Enemy, dt: number, d: number) {
   const s = ENEMY.bandit;
+  if (e.state === "search") {
+    if (sees(hero, e, 24)) { clearSearch(e); e.lastSeen = hero.pp.clone(); e.lostT = 0; e.state = "chase"; }
+    else if (!searchLastSeen(e, dt, s.speed, goTo)) e.state = "return";
+    return;
+  }
   switch (e.state) {
     case "patrol":
       patrol(e, dt, 1.6);
@@ -183,6 +189,7 @@ export function bandit(hero: Player, e: Enemy, dt: number, d: number) {
         break;
       }
       if (sees(hero, e, 24)) {
+        clearSearch(e);
         e.lastSeen = hero.pp.clone();
         e.lostT = 0;
       }
@@ -197,7 +204,7 @@ export function bandit(hero: Player, e: Enemy, dt: number, d: number) {
       if (d > 24 || !los(e.p.x, e.p.z, hero.pp.x, hero.pp.z)) {
         e.lostT += dt;
         if (e.lostT > (e.group === "landing" || e.group === "ruin" ? 9 : 6)) {
-          e.state = "return";
+          e.state = "search";
           e.lostT = 0;
         }
       } else e.lostT = 0;
