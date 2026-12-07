@@ -7,14 +7,15 @@ import { walkable } from "../world/grid-core";
 import { hud } from "./hudport";
 import "./water-warning.css";
 let card: HTMLElement | null = null, nextAt = 0, warned = false;
+export const waterStatus = () => card;
 export function updateWaterWarning() {
   if (performance.now() < nextAt) return;
   nextAt = performance.now() + 250;
   const hero = localPlayer(), parent = document.querySelector(".ui-ref.h3");
   const swimming = hero.swim.state === "swim";
   const ahead = hero.swim.state === "wade" || waterAt(hero.pp.x + Math.sin(hero.moveYaw) * 3, hero.pp.z + Math.cos(hero.moveYaw) * 3).state === "swim";
-  if (G.scene !== "raid" || !hero.alive || !parent || !swimming && !ahead) { card?.remove(); warned = false; return; }
-  if (!card?.isConnected) { card = document.createElement("aside"); card.className = "water-warning"; parent.appendChild(card); }
+  if (G.scene !== "raid" || !hero.alive || !parent || !swimming && !ahead) { card = null; warned = false; return; }
+  if (!card) { card = document.createElement("aside"); card.className = "water-warning"; }
   const shore = shoreOf(hero.pp.x, hero.pp.z), distance = Math.hypot(shore.x - hero.pp.x, shore.z - hero.pp.z);
   const urgent = swimming && (hero.stamina <= 25 || hero.swim.drowning);
   if (urgent && !warned) { hud.toast("Low breath! Return to shallower water now.", "info"); warned = true; }

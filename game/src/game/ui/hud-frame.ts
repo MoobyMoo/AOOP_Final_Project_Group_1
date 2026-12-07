@@ -4,6 +4,7 @@
 import { updateSurvivalHud } from "./survival-hud";
 import { updateWishlistHud } from "./wishlist-hud";
 import { updateWaterWarning } from "./water-warning";
+import { updatePlayerStatus } from "./player-status";
 import { updateDamageDirection } from "./damage-direction";
 import * as THREE from "three";
 import { G, flat } from "../core/state";
@@ -104,6 +105,7 @@ function exitBearing(fromX: number, fromZ: number, toX: number, toZ: number) {
 }
 export function hudUpdate(dt: number) {
   updateWaterWarning();
+  updatePlayerStatus();
   applyHudPreferences();
   updateWishlistHud();
   updateDamageDirection();
