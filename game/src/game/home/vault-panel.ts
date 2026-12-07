@@ -74,9 +74,7 @@ export function drawHud() {
     `</span>${menuChipHtml()}</span>`;
   const place = `<div class="place"><b>The Vault</b><span>Under Exile Beach</span></div>`;
   const top = `<div class="home-top">${place}${chips}</div>`;
-  const right =
-    `<div class="home-right"><section class="main-story-card" aria-label="Main story">${mainStoryCardHtml(G.save)}</section>` +
-    `<div class="home-supplies"><div class="survival-hud">${survivalHtml()}</div>` +
+  const features = `<nav class="home-features-bar" aria-label="Vault features">` +
     featureGroup("prepare", "Expedition preparation", [
       '<button class="v6-btn" data-supplies>Prepare supplies</button>',
       '<button class="v6-btn" data-difficulty>Difficulty: ' + DIFFICULTIES[G.save.difficulty ?? "normal"].name + '</button>',
@@ -94,7 +92,9 @@ export function drawHud() {
     ]) + featureGroup("social", "Companions and social", [
       '<button class="v6-btn" data-pets>Pet shop</button>', '<button class="v6-btn" data-social>Friends & clubs</button>',
       '<button class="v6-btn" data-supply-exchange>Friend supplies</button>',
-    ]) + '</div></div>';
+    ]) + '</nav>';
+  const right = `<div class="home-right"><section class="main-story-card" aria-label="Main story">${mainStoryCardHtml(G.save)}</section>` +
+    `<div class="home-supplies"><div class="survival-hud">${survivalHtml()}</div></div></div>`;
   // no key list (phase 1's rule): walking and Use show on the prompt; Pack, Jobs and Build have no place to be
   // found else.
   // They are buttons, the word then its key like the Menu chip beside the money: a chip that names an action does it
@@ -103,7 +103,7 @@ export function drawHud() {
     `<button type="button" data-vkey="${id}" tabindex="-1">${name}${cap(id, id === "pack" ? "kbonly" : "")}</button>`;
   const hint = `<div class="home-hint">${chip("pack", "Pack")}${chip("jobs", "Jobs")}${chip("build", "Build")}</div>`;
   ui.innerHTML =
-    `<div class="ui-ref v6 home6">${top}<div class="hud-prompt" id="hp"></div>${marketBoardHtml()}${right}${hint}` +
+    `<div class="ui-ref v6 home6">${top}${features}<div class="hud-prompt" id="hp"></div>${marketBoardHtml()}${right}${hint}` +
     `</div>`;
   ui.querySelectorAll<HTMLDetailsElement>("[data-feature-category]").forEach(section => {
     section.addEventListener("toggle", () => {

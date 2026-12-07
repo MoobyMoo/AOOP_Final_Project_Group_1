@@ -466,3 +466,18 @@ html.bv-pad .bld3 .bcard:focus,
   padding: 0 10px 0 14px;
   border-radius: 12px;
 }
+.home6 > .home-features-bar { position: absolute; top: 92px; left: 22px; right: 22px; display: flex; gap: 8px; z-index: 30; pointer-events: auto; }
+.home6 .home-features-bar .home-feature-group { position: relative; flex: 1 1 0; min-width: 0; width: auto; }
+.home6 .home-features-bar .home-feature-group > summary { padding: 12px; white-space: nowrap; font-size: 16px; }
+.home6 .home-features-bar .home-feature-group > div { position: absolute; top: calc(100% + 8px); left: 0; display: flex; flex-direction: column; flex-wrap: nowrap; width: 300px; box-sizing: border-box; max-height: calc(var(--rh) - 210px); overflow-y: auto; padding: 12px; border: 1px solid #aa976655; border-radius: 10px; background: #152634f5; box-shadow: 0 10px 24px #0005; }
+.home6 .home-features-bar .home-feature-group:nth-last-child(-n+2) > div { left: auto; right: 0; }
+.home6 .home-features-bar .v6-btn { justify-content: flex-start; min-height: 38px; height: auto; padding: 8px 12px; background: var(--v6-cap); font-size: 15px; }
+.home6 .home-right { top: 156px; }
+.home6 .home-supplies .survival-hud { margin-bottom: 0; }
+#ui:has(> .panel) .home-features-bar, #ui:has(.lv) .home-features-bar, #ui:has(.bld3) .home-features-bar { visibility: hidden; }
+@media (max-width: 700px) {
+  .home6 > .home-features-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .home6 .home-right { top: 208px; }
+  .home6 .home-features-bar .home-feature-group:nth-child(3n) > div { left: auto; right: 0; }
+  .home6 .home-features-bar .home-feature-group:nth-child(3n+1) > div { left: 0; right: auto; }
+}
