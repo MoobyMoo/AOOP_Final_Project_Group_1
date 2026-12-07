@@ -3,6 +3,7 @@
 // and the noise rings. Writes are skipped when nothing changed.
 import { updateSurvivalHud } from "./survival-hud";
 import { updateWishlistHud } from "./wishlist-hud";
+import { updateWaterWarning } from "./water-warning";
 import { updateDamageDirection } from "./damage-direction";
 import * as THREE from "three";
 import { G, flat } from "../core/state";
@@ -102,6 +103,7 @@ function exitBearing(fromX: number, fromZ: number, toX: number, toZ: number) {
   return (Math.atan2(right, up) * 180) / Math.PI;
 }
 export function hudUpdate(dt: number) {
+  updateWaterWarning();
   applyHudPreferences();
   updateWishlistHud();
   updateDamageDirection();
