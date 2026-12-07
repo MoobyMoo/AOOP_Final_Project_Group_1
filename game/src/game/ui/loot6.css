@@ -963,3 +963,6 @@ button.lv-act.pri:active {
 .lv-pack-filters [aria-pressed="true"] { border-color: #e0c27a; background: #5b4d2b; color: #ffe6a0; }
 .lv-filter-empty { grid-column: 1 / -1; padding: 14px; color: #c5d4d7; font: 700 16px/1.4 var(--v6-font); }
 .lv-recent { position: absolute; left: 3px; top: 3px; padding: 2px 4px; border-radius: 4px; background: #cfeac2; color: #173325; font: 900 10px/1.2 var(--v6-font); pointer-events: none; }
+.lv-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+.lv-compare > div { display: grid; justify-items: center; gap: 6px; padding: 10px 6px; border: 1px solid #a8bbc73b; border-radius: 8px; background: #091d2c; text-align: center; }
+.lv-compare > div:last-child { border-color: #dfc47a; }.lv-compare small { color: #bfccd4; font-size: 12px; }.lv-compare b { font-size: 13px; }

@@ -80,8 +80,16 @@ function itemCard(src: Src, inst: string) {
     rows.push(row("Condition", `${bar}${Math.round(c * 100)}%`, { tip: "Repair at the workbench" }));
   }
   const worn = e && src.z !== "slot" ? gear()[e.slot] : null;
+  let comparison = "";
   if (worn && worn !== inst) rows.push(row("Wearing", esc(shortName(worn)), { cls: "" }));
   if (e && src.z !== "slot" && worn !== inst) {
+    const oldWeight = worn ? itemDef(worn).weight ?? 0 : 0, newWeight = d.weight ?? 0;
+    const oldCondition = worn ? condition(worn) : null, newCondition = condition(inst);
+    const durability = (value: number | null) => value === null ? "—" : `${Math.round(value * 100)}%`;
+    comparison = `<section class="lv-compare" aria-label="Equipment comparison"><div><small>Currently worn</small>${worn ? iconHtml(worn, 36) : '<span aria-hidden="true">◇</span>'}<b>${worn ? esc(shortName(worn)) : "Empty slot"}</b><small>${oldWeight.toFixed(1)} kg · Durability ${durability(oldCondition)}</small></div><div><small>Selected equipment</small>${iconHtml(inst, 36)}<b>${esc(shortName(inst))}</b><small>${newWeight.toFixed(1)} kg · Durability ${durability(newCondition)}</small></div></section>`;
+    const weightDiff = newWeight - oldWeight;
+    rows.push(row("Equipped weight change", `${weightDiff > 0 ? "+" : ""}${weightDiff.toFixed(1)} kg`, { cls: weightDiff > 0 ? "down" : weightDiff < 0 ? "up" : "" }));
+    if (worn && oldCondition !== null && newCondition !== null) rows.push(row("Durability change", `${oldCondition > newCondition ? "" : "+"}${Math.round((newCondition - oldCondition) * 100)} percentage points`, { cls: newCondition < oldCondition ? "down" : newCondition > oldCondition ? "up" : "" }));
     const before = gearStats(gear()), after = gearStats({ ...gear(), [e.slot]: inst });
     const labels: Record<keyof typeof before, string> = {
       headArmor: "Head armor", bodyArmor: "Body armor", packSlots: "Pack slots", maxWeight: "Weight capacity",
@@ -114,7 +122,7 @@ function itemCard(src: Src, inst: string) {
     : "";
   return shell(
     d.rarity,
-    `${head(d.name, d.weight ?? 0, cp.blurb, cp.tag)}${effect ? `<p class="effect-summary">${esc(effect)}</p>` : ""}${stats}<ul class="facts">${rows.join("")}</ul>`,
+    `${head(d.name, d.weight ?? 0, cp.blurb, cp.tag)}${effect ? `<p class="effect-summary">${esc(effect)}</p>` : ""}${comparison}${stats}<ul class="facts">${rows.join("")}</ul>`,
     pinned(src) ? actsFor(src, inst) : "",
   );
 }
