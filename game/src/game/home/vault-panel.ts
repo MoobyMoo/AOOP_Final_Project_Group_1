@@ -30,7 +30,7 @@ import { focusFirst } from "../ui/menunav";
 import { raidHistoryHtml, type HistoryFilter } from "./raid-history";
 import "./raid-history.css";
 import { achievementsHtml, achievementsLabel } from "./achievements";
-import { claimAchievement } from "../core/achievements";
+import { claimAchievement, achievementProgress } from "../core/achievements";
 import { commitSave } from "../core/save";
 import "./achievements.css";
 import { itemCodexHtml, mountItemCodex } from "./item-codex";
@@ -42,11 +42,11 @@ import "./save-slots.css";
 import { saveBackupHtml, mountSaveBackup } from "./save-backup";
 import "./save-backup.css";
 import { dailyChallengesHtml, type DailyFilter } from "./daily-challenges";
-import { claimDailyChallenge } from "../core/daily-challenges";
+import { claimDailyChallenge, dailyChallenges } from "../core/daily-challenges";
 import { DIFFICULTIES, isDifficulty } from "../core/difficulty";
 import { trainingRangeHtml, mountTrainingRange } from "./training-range";
 import { accessoriesHtml } from "./accessories";
-import { claimAccessory } from "../core/accessories";
+import { claimAccessory, ACCESSORY_REWARDS, sanitizeAccessoryClaims } from "../core/accessories";
 import { applyLoadout, captureLoadout, sanitizeLoadouts } from "../core/loadouts";
 import { loadoutsHtml } from "./loadouts";
 import { refreshEquipment } from "../loot/equipment-actions";
@@ -63,10 +63,19 @@ import { featureIcon } from "./feature-icons";
 
 let featureCategory: string | null = null;
 let storyExpanded = false;
+let featureEvents: AbortController | null = null;
+function readyRewards() {
+  const claims = sanitizeAccessoryClaims(G.save.accessoryClaims);
+  return achievementProgress(G.save).filter(a => a.unlocked && !a.claimed).length +
+    dailyChallenges(G.save).filter(a => a.ready && !a.claimed).length +
+    ACCESSORY_REWARDS.filter(a => G.save.stats.extracts >= a.extracts && !claims.includes(a.id)).length;
+}
 const featureGroup = (id: string, label: string, buttons: string[]) =>
-  '<details class="home-feature-group" name="home-features" data-feature-category="' + id + '" ' + (featureCategory === id ? 'open' : '') + '><summary title="' + label + '" aria-label="' + label + '">' + featureIcon(id) + '</summary><div><b class="home-feature-title">' + label + '</b>' + buttons.join('') + '</div></details>';
+  '<details class="home-feature-group" name="home-features" data-feature-category="' + id + '" ' + (featureCategory === id ? 'open' : '') + '><summary aria-label="' + label + '">' + featureIcon(id) + '<span class="home-feature-tooltip" aria-hidden="true">' + label + '</span>' + (id === "records" ? '<span class="home-reward-badge" hidden></span>' : '') + '</summary><div><b class="home-feature-title">' + label + '</b>' + buttons.join('') + '</div></details>';
 
 export function drawHud() {
+  featureEvents?.abort();
+  featureEvents = new AbortController();
   lootHooks.petCare = () => { closeLoot(); petShopSection = "companions"; openPets(); };
   const me = localPlayer();
   const ui = document.getElementById("ui")!;
@@ -109,6 +118,21 @@ export function drawHud() {
   ui.innerHTML =
     `<div class="ui-ref v6 home6">${top}<div class="hud-prompt" id="hp"></div>${marketBoardHtml()}${right}${hint}` +
     `</div>`;
+  refreshRewardBadge();
+  const nav = ui.querySelector<HTMLElement>(".home-features-bar")!;
+  document.addEventListener("pointerdown", event => {
+    if (!nav.isConnected) { featureEvents?.abort(); return; }
+    if (event.target instanceof Node && !nav.contains(event.target)) {
+      nav.querySelectorAll<HTMLDetailsElement>("details[open]").forEach(section => { section.open = false; });
+      featureCategory = null;
+    }
+  }, { signal: featureEvents.signal });
+  nav.addEventListener("click", event => {
+    if ((event.target as HTMLElement).closest("button")) {
+      nav.querySelectorAll<HTMLDetailsElement>("details[open]").forEach(section => { section.open = false; });
+      featureCategory = null;
+    }
+  });
   ui.querySelectorAll<HTMLDetailsElement>("[data-feature-category]").forEach(section => {
     section.addEventListener("toggle", () => {
       if (section.open) featureCategory = section.dataset.featureCategory!;
@@ -412,7 +436,16 @@ export function openEscapeRepair(message = "") {
     onEnding: () => openNpc("radio", questOf("final_escape")!.done),
   });
 }
+function refreshRewardBadge() {
+  const badge = document.querySelector<HTMLElement>(".home-reward-badge");
+  if (!badge) return;
+  const count = readyRewards();
+  badge.hidden = count === 0;
+  badge.textContent = String(count);
+  badge.parentElement?.setAttribute("aria-label", `Records and collections${count ? ` · ${count} rewards ready` : ""}`);
+}
 export function money() {
+  refreshRewardBadge();
   const el = document.querySelector(".home-money b");
   if (el) el.textContent = String(G.save.money);
   const tc = document.querySelector(".home-title");
