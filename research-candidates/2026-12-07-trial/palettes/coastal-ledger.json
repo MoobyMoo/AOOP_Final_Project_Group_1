@@ -1,0 +1,23 @@
+{
+  "candidate": "coastal-ledger",
+  "category": "palettes",
+  "purpose": "獨立情緒配色樣張：coastal-ledger",
+  "origin": "original vector artwork",
+  "created": "2026-12-07",
+  "status": "unintegrated",
+  "third_party_assets": false,
+  "sha256": "8dc6fdb3ba4fe36de37d7bbbfa76092040fc25e53c9acb34fcf402ca9eb0e097",
+  "format": "SVG",
+  "width": 400,
+  "height": 200,
+  "external_resources": false,
+  "scripts": false,
+  "srgb_hex": [
+    "#283E49",
+    "#668E9B",
+    "#AFC9C5",
+    "#F1E5CD",
+    "#C58B57"
+  ],
+  "palette_role": "five opaque swatches plus a static card sample; not existing game settings"
+}
