@@ -1,0 +1,15 @@
+{
+  "candidate": "return-ticket",
+  "category": "ui",
+  "purpose": "靜態返程票券介面候選",
+  "origin": "original vector artwork",
+  "created": "2026-12-07",
+  "status": "unintegrated",
+  "third_party_assets": false,
+  "sha256": "e08ec328fb93ef361ee7ae96330e9d9d6482cd521c308bfb191550b61e9e5bb0",
+  "format": "SVG",
+  "width": 360,
+  "height": 240,
+  "external_resources": false,
+  "scripts": false
+}
