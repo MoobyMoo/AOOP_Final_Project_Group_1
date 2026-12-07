@@ -16,6 +16,7 @@ export function pauseObjectiveHtml(save: SaveV1, ctx: GuideCtx) {
   return `<section class="pause-objective" aria-label="Current main story objective">` +
     `<small>Main Story · Chapter ${story.chapter + 1}/4${story.storyComplete ? " · Completed" : ""}</small>` +
     `<b>${esc(quest?.title ?? story.title)}</b><p>${esc(action)}</p>` +
+    (supplies.some(supply => supply.carried > 0) ? `<p class="where">⚠ Main story cargo aboard. Use an extraction point to recover it; leaving the raid forfeits unprotected cargo.</p>` : "") +
     (supplies.length ? `<ul class="pause-cargo" aria-label="Current main story supplies">${supplies.map(supply =>
       `<li>${esc(supply.task.noun)}<br>At home: ${supply.atHome}/${supply.task.n} · In pack: ${supply.carried}</li>`).join("")}</ul>` : "") +
     `${cue?.where ? `<p class="where">${esc(cue.where)}</p>` : ""}</section>`;

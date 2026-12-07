@@ -4,6 +4,7 @@ import { storySupplies } from "../ui/story-supplies";
 import { iconHtml } from "../ui/itemicon";
 import { hud } from "../ui/hudport";
 import { esc } from "./dialogue";
+import { GIVER } from "./guidance-data";
 import { focusNearestExtraction } from "../ui/mapview";
 import "./supply-notices.css";
 
@@ -20,7 +21,7 @@ export function updateStorySupplyNotices(baseline = false) {
     const key = `${row.quest.id}:${row.task.item}`;
     next.set(key, row.carried);
     const gained = row.carried - (counts.get(key) ?? row.carried);
-    if (!fresh && gained > 0) hud.toast(`${iconHtml(row.task.item, 32)} <b>◆ ${esc(row.quest.title)}</b><br>${esc(row.task.noun)} +${gained} · Carried ${row.carried}/${row.task.n} · At home ${row.atHome}`, "note");
+    if (!fresh && gained > 0) hud.toast(`${iconHtml(row.task.item, 32)} <b>◆ ${esc(row.quest.title)}</b><br>${esc(row.task.noun)} +${gained} · Carried ${row.carried}/${row.task.n} · At home ${row.atHome}<br>Deliver to ${GIVER[row.quest.giver]}${row.quest.turnIn === "raid" ? " in the field" : " at the vault"}.`, "note");
   }
   raid = id; counts = next;
   const ready = rows.find(row => row.carried > 0 && rows.filter(other => other.quest.id === row.quest.id)

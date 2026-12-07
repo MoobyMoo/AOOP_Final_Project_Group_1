@@ -4,6 +4,8 @@ import { SUPPLY_ITEMS, sanitizeSupplyPending, reserveSupply, finishSupply, suppl
 import { itemDef } from "../loot/items";
 import { head } from "./plate";
 import { iconHtml } from "../ui/itemicon";
+import { storySupplies } from "../ui/story-supplies";
+import { GIVER } from "../story/guidance-data";
 import "./supplies-exchange.css";
 const esc = (text: string) => text.replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -16,6 +18,7 @@ export function mountSupplyExchange(root: HTMLElement, hooks: { getSave: () => S
   const main = root.querySelector<HTMLElement>("[data-supply-main]")!;
   const status = root.querySelector<HTMLElement>("[data-supply-status]")!;
   let profile: SocialProfile | null = null, busy = false;
+  let storyConfirmation: { key: string; until: number } | null = null;
   const form = { item: SUPPLY_ITEMS[0], quantity: "1", offer: "", offerQuantity: "1" };
   const choices = (kind: "item" | "offer", selected: string) => {
     const items = kind === "offer" ? ["", ...SUPPLY_ITEMS] : SUPPLY_ITEMS;
@@ -68,10 +71,21 @@ export function mountSupplyExchange(root: HTMLElement, hooks: { getSave: () => S
     profile = result;
   }
   async function start(action: SupplyPending["action"], payload: SupplyPending["payload"], item?: string, quantity = 0) {
+    const supply = item && quantity > 0 ? storySupplies(hooks.getSave(), []).find(row => row.task.item === item) : null;
+    if (supply) {
+      const key = JSON.stringify([action, payload, item, quantity]);
+      if (storyConfirmation?.key !== key || performance.now() > storyConfirmation.until) {
+        storyConfirmation = { key, until: performance.now() + 6000 };
+        status.textContent = `Main story supply for ${GIVER[supply.quest.giver]}: ${itemDef(item!).name}. Repeat the same exchange within 6 seconds to confirm giving it away.`;
+        return false;
+      }
+      storyConfirmation = null;
+    }
     const identity = socialIdentity(); if (!identity) throw new Error("Create a social profile first.");
     const prepared = reserveSupply(hooks.getSave(), { server: socialServer(), profile: identity.id, action, payload }, item, quantity);
     hooks.persist(prepared.save);
     await complete(prepared.operation);
+    return true;
   }
   root.addEventListener("click", async (event) => {
     const button = (event.target as Element).closest<HTMLButtonElement>("button");
@@ -87,12 +101,12 @@ export function mountSupplyExchange(root: HTMLElement, hooks: { getSave: () => S
         const offerItem = main.querySelector<HTMLInputElement>("[data-supply-offer]:checked")!.value;
         const offerQuantity = Number(main.querySelector<HTMLInputElement>("[data-supply-offer-quantity]")!.value);
         if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 10) throw new Error("Request 1 to 10 units.");
-        await start("create", { item, quantity, ...(offerItem ? { offerItem, offerQuantity } : {}) }, offerItem || undefined, offerItem ? offerQuantity : 0);
+        if (!await start("create", { item, quantity, ...(offerItem ? { offerItem, offerQuantity } : {}) }, offerItem || undefined, offerItem ? offerQuantity : 0)) return;
       } else if (button.dataset.supplyGive) {
         const order = profile?.supplies?.orders.find((entry) => entry.id === button.dataset.supplyGive);
         if (!order) throw new Error("Refresh the request list.");
         const quantity = Number(main.querySelector<HTMLInputElement>(`[data-supply-fill-qty="${order.id}"]`)!.value);
-        await start("give", { orderId: order.id, quantity }, order.item, quantity);
+        if (!await start("give", { orderId: order.id, quantity }, order.item, quantity)) return;
       } else if (button.dataset.supplyClaim) await start("claim", { mailId: button.dataset.supplyClaim });
       else if (button.dataset.supplyRetry || button.dataset.supplyCancelOp) {
         const operation = sanitizeSupplyPending(hooks.getSave().supplyPending).find((entry) => entry.id === (button.dataset.supplyRetry || button.dataset.supplyCancelOp));

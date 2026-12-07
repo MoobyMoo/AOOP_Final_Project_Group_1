@@ -47,17 +47,19 @@ import { isGridSrc, moveTo } from "./loot-move";
 import { stashCapacity, stashUsed } from "../home/facilities";
 import { isLockerItem } from "../core/settlement";
 import { storySupplies } from "./story-supplies";
+import { GIVER } from "../story/guidance-data";
 
 let pendingStoryDrop: { inst: string; raid: string | undefined; until: number } | null = null;
 function confirmStoryDrop(inst: string) {
-  if (home() || !storySupplies(G.save, pack()).some(row => row.task.item === itemType(inst))) return true;
+  const supply = storySupplies(G.save, pack()).find(row => row.task.item === itemType(inst));
+  if (!supply) return true;
   const now = performance.now(), raid = G.save.activeRaid?.id;
   if (pendingStoryDrop?.inst === inst && pendingStoryDrop.raid === raid && pendingStoryDrop.until > now) {
     pendingStoryDrop = null;
     return true;
   }
   pendingStoryDrop = { inst, raid, until: now + 6000 };
-  say("Main story supply! Repeat this action within 6 seconds to leave it behind.", true);
+  say(`Main story supply for ${GIVER[supply.quest.giver]}! Repeat within 6 seconds to leave it behind.`, true);
   return false;
 }
 
