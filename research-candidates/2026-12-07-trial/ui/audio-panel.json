@@ -1,0 +1,15 @@
+{
+  "candidate": "audio-panel",
+  "category": "ui",
+  "purpose": "靜態音量面板候選",
+  "origin": "original vector artwork",
+  "created": "2026-12-07",
+  "status": "unintegrated",
+  "third_party_assets": false,
+  "sha256": "77f46e9531c123d4cc5ababbf89f1d1e455402ddf254cfb2d0aa2d39dec738e5",
+  "format": "SVG",
+  "width": 360,
+  "height": 240,
+  "external_resources": false,
+  "scripts": false
+}
