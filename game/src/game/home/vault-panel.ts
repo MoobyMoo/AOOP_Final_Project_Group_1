@@ -2,7 +2,7 @@
 // across the top, the money and stash counters, build mode and the locker. A plate's buttons run vault.act
 // (home/vault-port.ts).
 import { menuChipHtml } from "../ui/backout";
-import { mainStoryCardHtml } from "../story/main-story-ui";
+import { mainStoryCardHtml, mainStorySummaryHtml } from "../story/main-story-ui";
 import { finalSouvenirHtml } from "../ui/final-ending";
 import { radioRepairHtml, mountRadioRepair } from "./radio-repair";
 import { escapeRepairHtml, mountEscapeRepair } from "./escape-repair";
@@ -61,6 +61,7 @@ import { joinCoop } from "../net/coop";
 import { supplyExchangeHtml, mountSupplyExchange } from "./supplies-exchange";
 
 let featureCategory: string | null = null;
+let storyExpanded = false;
 const featureGroup = (id: string, label: string, buttons: string[]) =>
   '<details class="home-feature-group" name="home-features" data-feature-category="' + id + '" ' + (featureCategory === id ? 'open' : '') + '><summary>' + label + '</summary><div>' + buttons.join('') + '</div></details>';
 
@@ -93,7 +94,8 @@ export function drawHud() {
       '<button class="v6-btn" data-pets>Pet shop</button>', '<button class="v6-btn" data-social>Friends & clubs</button>',
       '<button class="v6-btn" data-supply-exchange>Friend supplies</button>',
     ]) + '</nav>';
-  const right = `<div class="home-right"><section class="main-story-card" aria-label="Main story">${mainStoryCardHtml(G.save)}</section>` +
+  const right = `<div class="home-right"><details class="main-story-fold" ${storyExpanded ? "open" : ""}><summary aria-label="Expand or collapse Main Story"><span data-story-summary>${mainStorySummaryHtml(G.save)}</span><span class="story-fold-arrow" aria-hidden="true">▸</span></summary>` +
+    `<section class="main-story-card" aria-label="Main story">${mainStoryCardHtml(G.save)}</section></details>` +
     `<div class="home-supplies"><div class="survival-hud">${survivalHtml()}</div></div></div>`;
   // no key list (phase 1's rule): walking and Use show on the prompt; Pack, Jobs and Build have no place to be
   // found else.
@@ -111,6 +113,8 @@ export function drawHud() {
       else if (featureCategory === section.dataset.featureCategory) featureCategory = null;
     });
   });
+  const storyFold = ui.querySelector<HTMLDetailsElement>(".main-story-fold")!;
+  storyFold.addEventListener("toggle", () => { storyExpanded = storyFold.open; });
   for (const b of ui.querySelectorAll<HTMLButtonElement>("[data-vkey]")) {
     b.onclick = () => {
       b.blur(); // the chip never keeps the focus: Space and Enter stay the game's keys

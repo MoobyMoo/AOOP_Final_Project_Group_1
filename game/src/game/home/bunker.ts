@@ -7,7 +7,7 @@
 // Walk up, press E. No modal menus for walking around (advisor 27); stations open the ui3 ledger plates.
 import { recoverSurvival } from "../core/survival";
 import { syncMainStory } from "../core/main-story";
-import { mainStoryCardHtml } from "../story/main-story-ui";
+import { mainStoryCardHtml, mainStorySummaryHtml } from "../story/main-story-ui";
 import { updateSurvivalHud } from "../ui/survival-hud";
 import { prefs } from "../core/prefs";
 import { bindsTo } from "../core/bindings";
@@ -180,6 +180,9 @@ function trackerTick(dt: number) {
   const story = column.querySelector<HTMLElement>(".main-story-card");
   const storyHtml = mainStoryCardHtml(G.save);
   if (story && story.innerHTML !== storyHtml) story.innerHTML = storyHtml;
+  const summary = column.querySelector<HTMLElement>("[data-story-summary]");
+  const summaryHtml = mainStorySummaryHtml(G.save);
+  if (summary && summary.innerHTML !== summaryHtml) summary.innerHTML = summaryHtml;
   let el = column.querySelector<HTMLElement>(":scope > .q3-track");
   const html = trackerHtml(G.save, homeCtx());
   if (!el) {

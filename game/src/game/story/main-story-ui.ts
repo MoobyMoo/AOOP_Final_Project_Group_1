@@ -10,6 +10,10 @@ import { escapeCraft } from "../core/escape-craft";
 import { questGuide } from "./guidance";
 import { objectiveIcon } from "../ui/objective-art";
 import { iconHtml } from "../ui/itemicon";
+export function mainStorySummaryHtml(save: SaveV1) {
+  const story = mainStory(save);
+  return `<small>Main Story · Chapter ${story.chapter + 1}/4</small><b>${esc(story.title)}</b>`;
+}
 
 export function mainStoryCardHtml(save: SaveV1) {
   const story = mainStory(save);
