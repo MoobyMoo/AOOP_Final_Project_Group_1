@@ -10,6 +10,7 @@ import { escapeCraft } from "../core/escape-craft";
 import { questGuide } from "./guidance";
 import { objectiveIcon } from "../ui/objective-art";
 import { iconHtml } from "../ui/itemicon";
+import { supplySourcesHtml } from "./supply-sources";
 export function mainStorySummaryHtml(save: SaveV1) {
   const story = mainStory(save);
   return `<small>Main Story · Chapter ${story.chapter + 1}/4</small><b>${esc(story.title)}</b>`;
@@ -39,7 +40,7 @@ export function mainStoryCardHtml(save: SaveV1) {
   return `<small>Main Story · Chapter ${story.chapter + 1}/4</small><b>${esc(story.title)}</b>` +
     `<div class="story-card-state">${objectiveIcon(st === "ready" ? "reward" : "visit")}<span>${story.storyComplete ? "Completed" : st === "ready" ? "Ready to deliver" : "Current objective"}</span><b>${percent}%</b></div>` +
     `<progress class="story-card-progress" value="${percent}" max="100" aria-label="Main story objective progress"></progress>` +
-    `<p>${esc(action)}</p>${objectives}` +
+    `<p>${esc(action)}</p>${objectives}${q && active ? supplySourcesHtml(save, q) : ""}` +
     (q && active ? `<details class="story-card-rewards"><summary>${objectiveIcon("reward")}Rewards and unlocks</summary>${q.rewards.map(r => `<p>${r.t === "item" ? iconHtml(r.item, 24) : objectiveIcon("reward")}${esc(rewardText(r))}</p>`).join("")}</details>` : "") +
     `${materials.length ? `<details><summary>Supply counts</summary><ul class="story-materials">${materials.join("")}</ul></details>` : ""}` +
     `<button class="v6-btn" type="button" data-story-jobs>View objectives</button>` +

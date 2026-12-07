@@ -42,3 +42,6 @@
 .main-story-fold > summary:focus-visible { outline: var(--v6-ring); outline-offset: 3px; border-radius: 10px; }
 .main-story-fold .main-story-card { width: 100%; border: 0; border-top: 1px solid #c4a65e44; border-radius: 0 0 12px 12px; background: transparent; }
 .home6 .home-right { max-height: calc(var(--rh) - 120px); }
+.story-supply-sources { padding: 10px 0; font-size: 14px; }.story-supply-sources summary { cursor: pointer; color: #e3ca86; }
+.story-source-row { display: flex; align-items: center; gap: 10px; padding: 9px; margin-top: 8px; border-radius: 8px; background: #142c3f; }
+.story-source-row .ico { width: 30px; height: 30px; flex-shrink: 0; object-fit: contain; }.story-source-row small { display: block; margin-top: 5px; color: #bdcfd8; line-height: 1.4; }

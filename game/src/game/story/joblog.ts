@@ -32,6 +32,7 @@ import "./joblog6.css";
 import { CLEARINGS } from "../world/layout";
 import { objectiveIcon } from "../ui/objective-art";
 import { iconHtml } from "../ui/itemicon";
+import { supplySourcesHtml } from "./supply-sources";
 
 /** the picked job and note, kept while the log is open across redraws */
 let pickJob: string | null = null,
@@ -135,7 +136,7 @@ function jobDetail(save: SaveV1, q: QuestDef, o: LogOpts) {
       : "";
   return (
     `<div class="v6-panel jd"><div class="v6-strip">Job${track}</div>${head}<div class="gp">${now}${reward}</div>` +
-    `${pitch}${steps}</div>`
+    `${!isDone ? supplySourcesHtml(save, q, o.ctx.scene === "raid" ? o.ctx.pack : []) : ""}${pitch}${steps}</div>`
   );
 }
 /** the one current step: action, key, count, where; Show on map in a raid when the step has a place on it */
