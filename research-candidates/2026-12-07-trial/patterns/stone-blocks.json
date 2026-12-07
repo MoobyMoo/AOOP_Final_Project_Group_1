@@ -1,0 +1,15 @@
+{
+  "candidate": "stone-blocks",
+  "category": "patterns",
+  "purpose": "石塊拼接候選",
+  "origin": "original vector artwork",
+  "created": "2026-12-07",
+  "status": "unintegrated",
+  "third_party_assets": false,
+  "sha256": "0357a3f27b71bdb3598835b742a69141ca629514b8e69ad97ad32eaf78b0aaf0",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "external_resources": false,
+  "scripts": false
+}
