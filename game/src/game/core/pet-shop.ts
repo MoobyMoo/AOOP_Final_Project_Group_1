@@ -1,6 +1,5 @@
 import type { SaveV1 } from "../contracts";
 import { PET_FOOD } from "./pets";
-import { FOODS } from "./survival-data";
 import { debit } from "./wallet";
 import { stashCapacity, stashUsed } from "../home/facilities";
 import { own } from "../loot/instances";
@@ -8,7 +7,7 @@ import { canInsert, insertStack } from "../loot/stacks";
 
 const slotsForFood = (save: SaveV1) => save.reserved.length + Math.max(0, stashCapacity(save) - stashUsed(save));
 export function petFoodOffer(save: SaveV1, type: string) {
-  const food = Object.hasOwn(PET_FOOD, type) ? FOODS[type] : undefined;
+  const food = Object.hasOwn(PET_FOOD, type) ? PET_FOOD[type as keyof typeof PET_FOOD] : undefined;
   if (!food) return { ok: false, price: 0, reason: "Choose a food from the pet shop." };
   if (save.activeRaid) return { ok: false, price: food.price, reason: "Return to the vault before shopping." };
   if (save.money < food.price) return { ok: false, price: food.price, reason: `Need ${food.price - save.money} more bananas.` };

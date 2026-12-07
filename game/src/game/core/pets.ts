@@ -2,6 +2,8 @@ import type { SaveV1 } from "../contracts";
 import { countItems, takeUnits } from "../loot/stacks";
 import { debit, note } from "./wallet";
 import { challengeDay } from "./daily-challenges";
+import { PET_FOOD } from "../loot/pet-food-data";
+export { PET_FOOD } from "../loot/pet-food-data";
 export const PET_SPECIES = {
   fox: { name: "Trail Fox", ability: "Restores a little stamina while following you.", color: "#dc9257" },
   owl: { name: "Scout Owl", ability: "Reveals nearby moving enemies through enhanced hearing.", color: "#a899cd" },
@@ -12,7 +14,6 @@ export type Pet = { species: PetSpecies; name: string; xp: number; hunger: numbe
 export type PetEgg = { species: PetSpecies; xp: number };
 export type PetState = { companions: Pet[]; eggs: PetEgg[]; active: PetSpecies | null; trialDay?: string };
 export const PET_EGGS = { fox: { price: 80, xp: 100 }, owl: { price: 120, xp: 150 }, turtle: { price: 150, xp: 200 } };
-export const PET_FOOD = { banana: { hunger: 20, xp: 6 }, coconut: { hunger: 25, xp: 8 }, sunset_mango: { hunger: 35, xp: 12 }, smoothie: { hunger: 45, xp: 16 } };
 export const petLevel = (pet: Pet) => Math.min(10, 1 + Math.floor(Math.sqrt(pet.xp / 40)));
 export const petStage = (pet: Pet) => petLevel(pet) >= 6 ? "Adult" : petLevel(pet) >= 3 ? "Young" : "Baby";
 export const companionPower = (pet: Pet, level = petLevel(pet)) =>

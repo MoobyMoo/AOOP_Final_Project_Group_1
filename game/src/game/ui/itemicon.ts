@@ -4,6 +4,7 @@ import { ITEM_ASSET_ALIAS, itemDef } from "../loot/items";
 import { hasIcon, iconUrl } from "./icons";
 import { LOOKS_LIKE } from "../loot/attachments";
 import { storyPartIcon } from "../loot/story-part-art";
+import { petFoodIcon } from "../loot/pet-food-data";
 /** icon-only names: an enemy's Kingpin is the gun row "kingpin45", whose icon is "kingpin" (the bound Kingpin's id).
  *  Not in ITEM_ASSET_ALIAS, which loot/ground.ts also reads for GLB names */
 const ICON_ALIAS: Record<string, string> = { kingpin45: "kingpin" };
@@ -15,6 +16,8 @@ export const iconId = (inst: string): string => {
   return id ?? (LOOKS_LIKE[item] ? iconId(LOOKS_LIKE[item]) : item);
 };
 export function iconHtml(item: string, size = 40) {
+  const petFood = petFoodIcon(item.split(/[#@~]/)[0], size);
+  if (petFood) return petFood;
   const part = storyPartIcon(item.split(/[#@~]/)[0], size);
   if (part) return part;
   const d = itemDef(item),

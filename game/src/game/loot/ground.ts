@@ -28,6 +28,7 @@ import { STORY_PART_ART } from "./story-part-art";
 
 /** loot ids -> item GLB names (extends the icon set's short names) */
 const ALIAS: Record<string, string> = {
+  pet_kibble: "satchel", pet_biscuit: "satchel", pet_mix: "satchel", pet_feast: "satchel",
   ...ITEM_ASSET_ALIAS,
   plantation_seal: "radio_key",
   oar: "plank", // the story bible's plants (tools/items/models_story.py)

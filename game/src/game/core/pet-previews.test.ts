@@ -1,13 +1,13 @@
 import { companionPower, petFeedingPreview, petGrowthPreview, type Pet } from "./pets";
 const assert = (ok: unknown, message: string) => { if (!ok) throw new Error(message); };
 const pet: Pet = { species: "fox", name: "Fox", hunger: 90, xp: 35 };
-const before = JSON.stringify(pet), preview = petFeedingPreview(pet, "banana");
+const before = JSON.stringify(pet), preview = petFeedingPreview(pet, "pet_kibble");
 assert(preview.hunger === 100 && preview.gained === 10 && preview.wasted === 10, "Feeding preview must cap hunger and expose waste");
 assert(preview.xp === 41 && preview.level === 2, "Feeding preview must predict level transitions");
 assert(JSON.stringify(pet) === before, "Preview must not alter the companion");
-const full = petFeedingPreview({ ...pet, hunger: 100 }, "smoothie");
+const full = petFeedingPreview({ ...pet, hunger: 100 }, "pet_feast");
 assert(full.xpGain === 0 && full.gained === 0, "A full companion cannot receive a feeding benefit");
-assert(petFeedingPreview({ ...pet, xp: 99999 }, "banana").xp === 100000, "XP preview must respect the save limit");
+assert(petFeedingPreview({ ...pet, xp: 99999 }, "pet_kibble").xp === 100000, "XP preview must respect the save limit");
 const growth = petGrowthPreview(pet);
 assert(growth.xpNeeded === 5 && growth.current === "2.00 stamina / second" && growth.upcoming === "2.30 stamina / second", "Growth preview must match actual fox strength");
 assert(companionPower({ ...pet, hunger: 10 }) === .5, "Hunger must scale preview and combat strength identically");

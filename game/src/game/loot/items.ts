@@ -8,6 +8,7 @@ import { ATTACHMENT_ITEMS } from "./attachments";
 import { GUNS, type GunClass } from "../combat/guns";
 import { CALIBERS } from "../combat/calibers";
 import { STORY_ITEMS } from "./storyitems";
+import { PET_FOOD_ITEMS } from "./pet-food-data";
 import { LOCKBOX_ITEMS } from "./lockbox-items";
 import { ITEM_STACK_LIMITS } from "./stack-data";
 import { itemType, stackCount } from "./instances";
@@ -50,6 +51,7 @@ const GUN_ITEMS: Record<string, ItemDef> = Object.fromEntries([
   ],
 ]);
 const BASE_ITEMS: Record<string, Omit<ItemDef, "maxStack">> = {
+  ...PET_FOOD_ITEMS,
   banana: { id: "banana", name: "Banana Bunch", icon: "🍌", rarity: "common", value: 9, kind: "sell", weight: 1.2 },
   coconut: { id: "coconut", name: "Coconut", icon: "🥥", rarity: "common", value: 12, kind: "sell", weight: 1.5 },
   vine_rope: { id: "vine_rope", name: "Vine Rope", icon: "🪢", rarity: "common", value: 16, kind: "sell", weight: 0.8 },
