@@ -1,0 +1,15 @@
+{
+  "candidate": "field-compass",
+  "category": "icons",
+  "purpose": "探索羅盤圖示",
+  "origin": "original vector artwork",
+  "created": "2026-12-07",
+  "status": "unintegrated",
+  "third_party_assets": false,
+  "sha256": "b32cf403b57fdadf68cefb0be032a17df88f2fc76b57f4f2b9d7c6bdbdabff3e",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "external_resources": false,
+  "scripts": false
+}
