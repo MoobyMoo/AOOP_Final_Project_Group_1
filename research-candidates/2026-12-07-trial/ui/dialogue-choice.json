@@ -1,0 +1,15 @@
+{
+  "candidate": "dialogue-choice",
+  "category": "ui",
+  "purpose": "靜態對話選項介面候選",
+  "origin": "original vector artwork",
+  "created": "2026-12-07",
+  "status": "unintegrated",
+  "third_party_assets": false,
+  "sha256": "cd0cf2b8e38a70c3da2f722dc005582d0ef4ed2ffbaf41c6c016b57234eaa1c6",
+  "format": "SVG",
+  "width": 360,
+  "height": 240,
+  "external_resources": false,
+  "scripts": false
+}
