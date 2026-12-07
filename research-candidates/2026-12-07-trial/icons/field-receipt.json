@@ -1,0 +1,15 @@
+{
+  "candidate": "field-receipt",
+  "category": "icons",
+  "purpose": "收據圖示",
+  "origin": "original vector artwork",
+  "created": "2026-12-07",
+  "status": "unintegrated",
+  "third_party_assets": false,
+  "sha256": "582457e157dee89d715face8b05d0177756b9432589132eae9c9a640937ecec8",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "external_resources": false,
+  "scripts": false
+}
