@@ -25,7 +25,7 @@ import { stackLimit } from "../loot/stacks";
 import { stashCapacity, stashUsed } from "../home/facilities";
 import type { WearSlot } from "../contracts";
 import { localPlayer } from "../core/players";
-import { storySuppliesHtml } from "./story-supplies";
+import { storySupplies, storySuppliesHtml } from "./story-supplies";
 
 /** Duckov's slot order (POLISH_FINDINGS 9): gun, gun, melee, head, body / face, ears, back. No charm slots yet */
 const EQ: { src: string; label: string }[] = [
@@ -208,9 +208,18 @@ export function themParts() {
       : list.length
         ? `${list.length}`
         : "";
+  const storyTypes = new Set(storySupplies(G.save, pack()).map(row => row.task.item));
+  const rewards = new Map<string, { item: string; n: number }>();
+  if (t.kind === "body") for (const entry of list.filter(entry => entry.revealed)) {
+    const type = itemType(entry.item), def = itemDef(entry.item);
+    const category = storyTypes.has(type) ? "◆ Main Story" : def.kind === "gun" ? "Weapons" : def.kind === "ammo" ? "Rounds" : (HEALS[type]?.heal ?? 0) > 0 ? "Medical" : "Other haul";
+    const previous = rewards.get(category);
+    rewards.set(category, { item: previous?.item ?? entry.item, n: (previous?.n ?? 0) + quantity(entry.item) });
+  }
+  const rewardSummary = rewards.size ? `<div class="loot-reward-summary" aria-label="Revealed combat rewards">` + [...rewards].map(([label, value]) => `<span>${iconHtml(value.item, 24)}${label}<b>${value.n}</b></span>`).join("") + `</div>` : "";
   return {
     title: `${esc(t.name)}${count ? ` <small class="num">(${count})</small>` : ""}`,
-    strip: `${state}${take}${sort}${extra}`,
+    strip: `${state}${take}${sort}${extra}${rewardSummary}`,
     cells,
   };
 }
