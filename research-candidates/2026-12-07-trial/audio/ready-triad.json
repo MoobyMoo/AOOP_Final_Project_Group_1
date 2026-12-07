@@ -1,0 +1,20 @@
+{
+  "candidate": "ready-triad",
+  "category": "audio",
+  "purpose": "完成提示三音",
+  "origin": "original procedural synthesis",
+  "created": "2026-12-07",
+  "status": "unintegrated",
+  "third_party_assets": false,
+  "sha256": "e1252c5fd194d98654788ae726edaedfe3ddb1cd60c2eab76ab0163622d667f2",
+  "format": "PCM WAV",
+  "sample_rate": 22050,
+  "channels": 1,
+  "bits": 16,
+  "frames": 9261,
+  "duration_seconds": 0.42,
+  "sample_peak_dbfs": -10.458,
+  "rms_dbfs": -20.85,
+  "clipped_samples": 0,
+  "generator": "deterministic sine oscillators with envelopes; no external samples"
+}
