@@ -11,6 +11,7 @@ import { questGuide } from "./guidance";
 import { objectiveIcon } from "../ui/objective-art";
 import { iconHtml } from "../ui/itemicon";
 import { supplySourcesHtml } from "./supply-sources";
+import { expeditionRouteHtml } from "./expedition-route";
 export function mainStorySummaryHtml(save: SaveV1) {
   const story = mainStory(save);
   return `<small>Main Story · Chapter ${story.chapter + 1}/4</small><b>${esc(story.title)}</b>`;
@@ -105,7 +106,7 @@ export function storySettlementHtml(save: SaveV1, kept: readonly string[], lost:
     : story.quest && qs(save).active.includes(story.quest.id)
       ? questGuide(save, story.quest, { scene: "home", pack: [], sellable: 0 }).action
       : story.quest?.brief ?? story.goal;
-  return `<p class="q3-sum"><b>Main Story · Chapter ${story.chapter + 1}/4: ${esc(story.title)}</b></p>` +
+  return expeditionRouteHtml(save, kept, lost) + `<details class="story-settlement-detail"><summary>Main story supply details</summary><p class="q3-sum"><b>Main Story · Chapter ${story.chapter + 1}/4: ${esc(story.title)}</b></p>` +
     lines.map((line) => `<p class="q3-sum">${esc(line)}</p>`).join("") +
-    `<p class="q3-sum story-next"><b>Next main story step</b><br>${esc(next)}</p>`;
+    `</details><p class="q3-sum story-next"><b>Next main story step</b><br>${esc(next)}</p>`;
 }

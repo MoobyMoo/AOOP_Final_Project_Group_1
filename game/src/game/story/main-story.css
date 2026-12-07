@@ -45,3 +45,8 @@
 .story-supply-sources { padding: 10px 0; font-size: 14px; }.story-supply-sources summary { cursor: pointer; color: #e3ca86; }
 .story-source-row { display: flex; align-items: center; gap: 10px; padding: 9px; margin-top: 8px; border-radius: 8px; background: #142c3f; }
 .story-source-row .ico { width: 30px; height: 30px; flex-shrink: 0; object-fit: contain; }.story-source-row small { display: block; margin-top: 5px; color: #bdcfd8; line-height: 1.4; }
+.expedition-route { padding: 14px 0; border-top: 1px solid #c8b77a44; }.expedition-route h3 { margin: 0 0 12px; color: #edcf86; font-size: 17px; }
+.expedition-route ol { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 7px; padding: 0; margin: 0; list-style: none; }
+.expedition-route li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 5px; border: 1px solid #a3b8c344; border-radius: 10px; background: #112837; text-align: center; }
+.expedition-route li + li::before { content: "›"; position: absolute; left: -8px; top: 30px; color: #e7ca7a; font-size: 23px; }.expedition-route li.secured { border-color: #a2caa3; }.expedition-route li > span { font-size: 27px; }.expedition-route strong { font-size: 13px; color: #e4d7a9; }.expedition-route small { font-size: 11px; color: #beced5; }
+.story-settlement-detail > summary { padding: 8px 0; cursor: pointer; color: #c6d9e4; }
