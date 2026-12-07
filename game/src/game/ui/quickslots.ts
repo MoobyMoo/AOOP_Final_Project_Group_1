@@ -63,6 +63,7 @@ export function quickStack(k: number): string | null {
 }
 /** the kind slot k shows: null when none is left (the slot shows empty, its binding kept) */
 export const quickItem = (k: number): string | null => (quickStack(k) ? binds[k]!.type : null);
+export const quickBindingType = (k: number): string | null => binds[k]?.type ?? null;
 /** bind the stack inst to slot k by hand (a drag, the pad's Move, a quick-slot key over it). A kind already on
  *  another slot moves here and the two slots swap */
 export function setQuick(k: number, inst: string) {

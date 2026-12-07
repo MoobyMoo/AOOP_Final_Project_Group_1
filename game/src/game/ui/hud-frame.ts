@@ -8,6 +8,7 @@ import { updatePlayerStatus } from "./player-status";
 import { updateExtractionSupplies } from "./extraction-supplies";
 import { recordThreatActivity } from "./threat-memory";
 import { recentPackItems } from "../loot/pack-cells";
+import { updateQuickRefill } from "./quick-refill";
 import { updateDamageDirection } from "./damage-direction";
 import * as THREE from "three";
 import { G, flat } from "../core/state";
@@ -112,6 +113,7 @@ export function hudUpdate(dt: number) {
   updatePlayerStatus();
   updateExtractionSupplies();
   recordThreatActivity();
+  updateQuickRefill();
   if (performance.now() >= recentScanAt) { recentPackItems(localPlayer()); recentScanAt = performance.now() + 250; }
   applyHudPreferences();
   updateWishlistHud();
