@@ -183,6 +183,7 @@ function actsFor(src: Src, inst: string) {
     if ((e && !e.bound) || att) out.push(act("wear", att ? "Fit" : "Wear"));
     else if ((en ? stackOf(en) : 0) > 1) out.push(act("half", "Take half"));
   } else if (src.z === "pack") {
+    out.push(`<button class="lv-act" data-act="keep" title="Keeps this cell in place during sorting and excludes it from Store all">${localPlayer().locked.has(src.i) ? "☆ Stop keeping this cell" : "★ Keep in pack"}</button>`);
     const prim = t ? (home() ? "Store" : "Leave here") : e ? "Wear" : att ? "Fit" : heal ? "Use" : "";
     if (prim) out.push(act("primary", prim));
     if (t && (e || att)) out.push(act("wear", att ? "Fit" : "Wear"));

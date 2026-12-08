@@ -58,7 +58,7 @@ function actsFor(src: Src, inst: string): Act[] {
     if (gun) add("wear", "Equip");
     if (n > 1 && packCellsOf().some((c, i) => !c && i < me.packSlots)) add("split", "Split…");
     if (t) add("primary", home() ? "Store" : "Put in " + (t.kind === "body" ? "the body" : "the box"));
-    add("lock", me.locked.has(src.i) ? "Unlock cell" : "Lock cell");
+    add("lock", me.locked.has(src.i) ? "Stop keeping this cell" : "★ Keep in pack (lock cell)");
     if (!home()) add("drop", "Drop");
   } else if (src.z === "them") {
     add("primary", home() ? "To pack" : "Take");

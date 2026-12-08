@@ -308,6 +308,8 @@ function onClick(e: MouseEvent) {
     src = L.sel ?? L.hover;
   if (a === "sort") return sortMine();
   if (a === "sortpurpose") return sortMine(true);
+  if (a === "stack") return sortMine("stack");
+  if (a === "keep" && src?.z === "pack") return toggleLock(src.i);
   if (a === "filter:all" || a === "filter:pets") { L.packFilter = a === "filter:pets" ? "pets" : "all"; L.render(); return; }
   if (a === "petcare" && home()) { lootHooks.petCare?.(); return; }
   if (a === "sortthem") return sortStash();
