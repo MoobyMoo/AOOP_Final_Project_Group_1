@@ -21,7 +21,8 @@ export function updatePlayerStatus() {
   const states: Status[] = [];
   if (roamingPressureActive()) {
     const pressure = explorationPressure(G.raidT);
-    states.push({ id: "danger", icon: "▲".repeat(pressure.level), label: `Patrol pressure · ${pressure.label}`, urgent: pressure.level === 3,
+    const icon = `<svg width="26" height="26" viewBox="0 0 30 30" aria-hidden="true">${[0,1,2].map(i => `<rect x="${3+i*9}" y="${19-i*6}" width="6" height="${8+i*6}" rx="1" fill="${i < pressure.level ? "currentColor" : "none"}" stroke="currentColor"/>`).join("")}</svg>`;
+    states.push({ id: "danger", icon, label: `Patrol pressure · ${pressure.label}`, urgent: pressure.level === 3,
       html: `<b>Patrol pressure · ${pressure.label}</b><p>Longer expeditions attract more frequent patrols${pressure.level === 3 ? " and one extra attacker per wave" : ""}.</p><small>${pressure.next === null ? "Maximum pressure reached" : `Pressure increases in ${Math.max(0, Math.ceil(pressure.next - G.raidT))}s`} · Active and total enemy limits still apply. Combat leaves a recovery window.</small>` });
   }
   const searchers = G.enemies.filter(e => e.active && !e.down && e.state === "search" && Math.hypot(e.p.x - hero.pp.x, e.p.z - hero.pp.z) < 24);
