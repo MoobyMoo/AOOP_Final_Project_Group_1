@@ -61,6 +61,7 @@ import { joinCoop } from "../net/coop";
 import { supplyExchangeHtml, mountSupplyExchange } from "./supplies-exchange";
 import { featureIcon } from "./feature-icons";
 import { showPetFeeding } from "./pet-feeding";
+import { storyDeliveryChipHtml, readyDeliveriesHtml, readyStoryDeliveries } from "./story-deliveries";
 
 let featureCategory: string | null = null;
 let storyExpanded = false;
@@ -84,7 +85,7 @@ export function drawHud() {
   const chips =
     `<span class="home-chips">${titleChipHtml()}<span class="home-stash num" title="Stash slots used">Stash ` +
     `<b>${stashUsed(G.save)}</b>/${stashCapacity(G.save)}</span><span class="home-money num">🍌 <b>${G.save.money}</b>` +
-    `</span>${menuChipHtml()}</span>`;
+    `</span>${storyDeliveryChipHtml(G.save)}${menuChipHtml()}</span>`;
   const place = `<div class="place"><b>The Vault</b><span>Under Exile Beach</span></div>`;
   const features = `<nav class="home-features-bar" aria-label="Vault features">` +
     featureGroup("prepare", "Expedition preparation", [
@@ -120,6 +121,12 @@ export function drawHud() {
     `<div class="ui-ref v6 home6">${top}<div class="hud-prompt" id="hp"></div>${marketBoardHtml()}${right}${hint}` +
     `</div>`;
   refreshRewardBadge();
+  ui.querySelector(".home-chips")?.addEventListener("click",event=>{
+    if(!(event.target as HTMLElement).closest("[data-ready-deliveries]"))return;
+    const ready=readyStoryDeliveries(G.save);
+    if(ready.length===1)vault.act(`q:turnin:${ready[0].id}`);
+    else showPanel(readyDeliveriesHtml(G.save),"story-deliveries");
+  });
   const nav = ui.querySelector<HTMLElement>(".home-features-bar")!;
   document.addEventListener("pointerdown", event => {
     if (!nav.isConnected) { featureEvents?.abort(); return; }
@@ -454,6 +461,8 @@ function refreshRewardBadge() {
 }
 export function money() {
   refreshRewardBadge();
+  const delivery=document.querySelector<HTMLElement>("[data-ready-deliveries]");
+  if(delivery)delivery.outerHTML=storyDeliveryChipHtml(G.save);
   const el = document.querySelector(".home-money b");
   if (el) el.textContent = String(G.save.money);
   const tc = document.querySelector(".home-title");
