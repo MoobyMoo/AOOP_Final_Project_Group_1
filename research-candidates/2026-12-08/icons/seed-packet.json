@@ -1,0 +1,15 @@
+{
+  "candidate": "seed-packet",
+  "category": "icons",
+  "purpose": "種子袋圖示",
+  "created": "2026-12-08",
+  "status": "unintegrated",
+  "origin": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "sha256": "20ce54518c7c7dc74ec8983d3b5230975866593dd9607613b6d84aa4490c837d",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "scripts": false,
+  "external_resources": false
+}
