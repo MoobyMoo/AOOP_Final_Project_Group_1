@@ -78,7 +78,6 @@ const featureGroup = (id: string, label: string, buttons: string[]) =>
   '<details class="home-feature-group" name="home-features" data-feature-category="' + id + '" ' + (featureCategory === id ? 'open' : '') + '><summary aria-label="' + label + '">' + featureIcon(id) + '<span class="home-feature-tooltip" aria-hidden="true">' + label + '</span>' + (id === "records" ? '<span class="home-reward-badge" hidden></span>' : '') + '</summary><div><b class="home-feature-title">' + label + '</b>' + buttons.join('') + '</div></details>';
 
 export function drawHud() {
-  observeStoryMilestones(G.save);
   featureEvents?.abort();
   featureEvents = new AbortController();
   lootHooks.petCare = () => { closeLoot(); petShopSection = "companions"; openPets(); };
@@ -123,6 +122,7 @@ export function drawHud() {
   ui.innerHTML =
     `<div class="ui-ref v6 home6">${top}<div class="hud-prompt" id="hp"></div>${marketBoardHtml()}${right}${hint}` +
     `</div>`;
+  observeStoryMilestones(G.save);
   refreshRewardBadge();
   ui.querySelector(".home-chips")?.addEventListener("click",event=>{
     if(!(event.target as HTMLElement).closest("[data-ready-deliveries]"))return;
