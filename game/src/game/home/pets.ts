@@ -1,5 +1,5 @@
 import type { SaveV1 } from "../contracts";
-import { PET_SPECIES, PET_FOOD, PET_EGGS, sanitizePets, petLevel, petStage, petGrowthPreview, petFeedingPreview, type PetSpecies } from "../core/pets";
+import { PET_SPECIES, PET_FOOD, PET_EGGS, PET_GROWTH_STAGES, sanitizePets, petLevel, petStage, petGrowthStage, petGrowthPreview, petFeedingPreview, type PetSpecies } from "../core/pets";
 import { itemDef } from "../loot/items";
 import { countItems } from "../loot/stacks";
 import { iconHtml } from "../ui/itemicon";
@@ -41,6 +41,9 @@ export function petsHtml(save: SaveV1, section: PetShopSection = "eggs") {
   const companions = state.companions.map(pet => {
     const info = PET_SPECIES[pet.species], following = state.active === pet.species;
     const growth = petGrowthPreview(pet);
+    const stage = petGrowthStage(pet);
+    const stagesHtml = `<section class="pet-stage-progress" aria-label="Companion life stages"><ol>${PET_GROWTH_STAGES.map((s, i) => `<li class="${i <= stage.index ? "reached" : "future"}" ${i === stage.index ? 'aria-current="step"' : ""}><span aria-hidden="true">${["◌", "🐾", "🌿", "✦", "★"][i]}</span><b>${s.name}</b><small>Lv ${s.level}</small></li>`).join("")}</ol>` +
+      `<label>${stage.next ? `${stage.current.name} → ${stage.next.name} · ${stage.xpNeeded} XP remaining` : "Fully grown · continue training abilities to level 10"}</label><progress max="1" value="${stage.progress}" aria-label="Progress to next life stage"></progress><small>Grow through dedicated pet food, enemy encounters, extractions and companion trials. Hunger never reverses growth.</small></section>`;
     const growthHtml = `<details class="pet-growth"><summary>✦ Ability growth · ${growth.level === 10 ? "Maximum level" : `${growth.xpNeeded} XP to level ${growth.next}`}</summary>` +
       `<p>When following in solo expeditions, at current hunger:</p><p><b>Level ${growth.level}:</b> ${growth.current}</p>` +
       (growth.level < 10 ? `<p><b>Level ${growth.next}:</b> ${growth.upcoming}</p>` : `<p>Maximum ability growth reached.</p>`) +
@@ -57,7 +60,7 @@ export function petsHtml(save: SaveV1, section: PetShopSection = "eggs") {
       '<span class="pet-stage">' + petStage(pet) + ' · Level ' + petLevel(pet) + ' · ✦ ' + pet.xp + ' XP</span></div><button class="v6-btn" data-pet-follow="' + pet.species + '">' + (following ? 'Let rest' : 'Take along') + '</button></div>' +
       '<label class="pet-name">Companion name<input maxlength="24" data-pet-name="' + pet.species + '" value="' + esc(pet.name) + '"></label>' +
       '<p class="pet-ability">' + petAbilityIcon(pet.species) + '<span>' + info.ability + '</span></p>' +
-      growthHtml + '<div class="pet-hunger"><label>Hunger <b>' + Math.round(pet.hunger) + '/100</b></label><progress value="' + pet.hunger + '" max="100" aria-label="' + esc(pet.name) + ' hunger"></progress></div>' +
+      stagesHtml + growthHtml + '<div class="pet-hunger"><label>Hunger <b>' + Math.round(pet.hunger) + '/100</b></label><progress value="' + pet.hunger + '" max="100" aria-label="' + esc(pet.name) + ' hunger"></progress></div>' +
       '<fieldset class="pet-food-grid"><legend>Food from your supplies</legend>' + meals + '</fieldset><button class="v6-btn" data-pet-feed="' + pet.species + '" ' + (pet.hunger >= 100 || !firstFood ? 'disabled' : '') + '>Feed selected food</button>' +
       (!firstFood ? '<p class="pet-empty-food">Collect food in expeditions or prepare supplies at the vault.</p>' : '') + '</div></article>';
   }).join('');

@@ -15,7 +15,21 @@ export type PetEgg = { species: PetSpecies; xp: number };
 export type PetState = { companions: Pet[]; eggs: PetEgg[]; active: PetSpecies | null; trialDay?: string };
 export const PET_EGGS = { fox: { price: 80, xp: 100 }, owl: { price: 120, xp: 150 }, turtle: { price: 150, xp: 200 } };
 export const petLevel = (pet: Pet) => Math.min(10, 1 + Math.floor(Math.sqrt(pet.xp / 40)));
-export const petStage = (pet: Pet) => petLevel(pet) >= 6 ? "Adult" : petLevel(pet) >= 3 ? "Young" : "Baby";
+export const PET_GROWTH_STAGES = [
+  { name: "Hatchling", level: 1, xp: 0, size: .58 },
+  { name: "Baby", level: 2, xp: 40, size: .70 },
+  { name: "Juvenile", level: 4, xp: 360, size: .84 },
+  { name: "Young", level: 6, xp: 1000, size: 1 },
+  { name: "Adult", level: 8, xp: 1960, size: 1.14 },
+] as const;
+export function petGrowthStage(pet: Pet) {
+  const index = PET_GROWTH_STAGES.reduce((last, stage, i) => pet.xp >= stage.xp ? i : last, 0);
+  const i = Math.max(0, index), current = PET_GROWTH_STAGES[i], next = PET_GROWTH_STAGES[i + 1] ?? null;
+  const progress = next ? Math.max(0, Math.min(1, (pet.xp - current.xp) / (next.xp - current.xp))) : 1;
+  return { index: i, current, next, progress, xpNeeded: next ? Math.max(0, next.xp - pet.xp) : 0,
+    size: current.size + ((next?.size ?? current.size) - current.size) * progress };
+}
+export const petStage = (pet: Pet) => petGrowthStage(pet).current.name;
 export const companionPower = (pet: Pet, level = petLevel(pet)) =>
   (1 + (level - 1) * .15) * Math.min(1, Math.max(0, pet.hunger) / 20);
 export function petGrowthPreview(pet: Pet) {
