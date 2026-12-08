@@ -2,6 +2,7 @@
 // across the top, the money and stash counters, build mode and the locker. A plate's buttons run vault.act
 // (home/vault-port.ts).
 import { menuChipHtml } from "../ui/backout";
+import { observeStoryMilestones } from "../ui/story-milestone";
 import { mainStoryCardHtml, mainStorySummaryHtml } from "../story/main-story-ui";
 import { finalSouvenirHtml } from "../ui/final-ending";
 import { radioRepairHtml, mountRadioRepair } from "./radio-repair";
@@ -77,6 +78,7 @@ const featureGroup = (id: string, label: string, buttons: string[]) =>
   '<details class="home-feature-group" name="home-features" data-feature-category="' + id + '" ' + (featureCategory === id ? 'open' : '') + '><summary aria-label="' + label + '">' + featureIcon(id) + '<span class="home-feature-tooltip" aria-hidden="true">' + label + '</span>' + (id === "records" ? '<span class="home-reward-badge" hidden></span>' : '') + '</summary><div><b class="home-feature-title">' + label + '</b>' + buttons.join('') + '</div></details>';
 
 export function drawHud() {
+  observeStoryMilestones(G.save);
   featureEvents?.abort();
   featureEvents = new AbortController();
   lootHooks.petCare = () => { closeLoot(); petShopSection = "companions"; openPets(); };
@@ -464,6 +466,7 @@ function refreshRewardBadge() {
   badge.parentElement?.setAttribute("aria-label", `Records and collections${count ? ` · ${count} rewards ready` : ""}`);
 }
 export function money() {
+  observeStoryMilestones(G.save);
   refreshRewardBadge();
   const delivery=document.querySelector<HTMLElement>("[data-ready-deliveries]");
   if(delivery)delivery.outerHTML=storyDeliveryChipHtml(G.save);

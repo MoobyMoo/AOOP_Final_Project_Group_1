@@ -3,6 +3,7 @@ import { finalClearStats } from "../core/final-completion";
 import "./final-ending.css";
 import { esc } from "../story/dialogue";
 import { petPortrait } from "../home/pet-icons";
+import { milestoneSceneHtml } from "./story-milestone";
 export function finalSouvenirHtml(save: SaveV1) {
   const stats = finalClearStats(save), last = stats.clears.at(-1);
   if (!last) return `<h2>Island escape journal</h2><p>Complete the final evacuation to earn your commemorative page.</p><button data-close>Close</button>`;
@@ -32,7 +33,7 @@ export function finalEndingHtml(save: SaveV1, record: Settlement) {
   if (record.reason !== "evacuation" || record.finalMission?.outcome !== "escaped") return "";
   const stats = finalClearStats(save);
   const seconds = Math.floor(record.elapsed);
-  return `<section class="island-ending"><div class="ending-horizon" aria-hidden="true">⛵</div>` +
+  return `<section class="island-ending">${milestoneSceneHtml("escape")}` +
     `<h2>You left the island</h2><p>The reef slips behind the stern. Dial's signal fades into open water.</p>` +
     `<p>No guards. No walls. Just the horizon.</p><p>Island escape recorded · Clear ${stats.count} · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}</p>` +
     `<button class="v6-btn" data-ending-journal>View escape journal</button><button class="v6-btn pri" data-a="dests">Continue exploring</button><button class="v6-btn" data-a="dest:final-evacuation">Replay final evacuation</button></section>`;
