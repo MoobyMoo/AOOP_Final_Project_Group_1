@@ -4,6 +4,7 @@ import { localPlayer } from "../core/players";
 import { activePet, petLevel, petStage, petGrowthStage, type PetSpecies } from "../core/pets";
 import { buildPetModel } from "./pet-model";
 import { posePet } from "./pet-animation";
+import { petMeal } from "../core/pet-presentation";
 import { createPetFollower } from "./pet-follow";
 import { bodyWalk } from "../world/grid-body";
 import { walkable } from "../world/grid-core";
@@ -59,7 +60,7 @@ export function renderPetCompanion(dt: number) {
   if(step.moving)model.rotation.y=Math.atan2(target.x-model.position.x,target.z-model.position.z);
   model.position.copy(target);model.visible=now>=reappearAt && (G.scene!=="raid"||walkable(target.x,target.z));
   model.scale.setScalar(growth.size);
-  posePet(model, pet.species, now, step.moving, pet.hunger <= 0);
+  posePet(model, pet.species, now, step.moving, pet.hunger <= 0, petMeal()?.species===pet.species);
   const parent = document.querySelector<HTMLElement>(".ui-ref.h3");
   if (G.scene !== "raid" || !parent) { hud?.remove(); return; }
   if (!hud?.isConnected) { hud = document.createElement("aside"); hud.className = "pet-companion-hud"; parent.appendChild(hud); }

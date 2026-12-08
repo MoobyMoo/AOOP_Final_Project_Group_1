@@ -60,6 +60,7 @@ import { socialHtml, mountSocial } from "./social";
 import { joinCoop } from "../net/coop";
 import { supplyExchangeHtml, mountSupplyExchange } from "./supplies-exchange";
 import { featureIcon } from "./feature-icons";
+import { showPetFeeding } from "./pet-feeding";
 
 let featureCategory: string | null = null;
 let storyExpanded = false;
@@ -258,9 +259,9 @@ export function openPets(message = "") {
     }, true);
   });
   const persist = (next: typeof G.save | null, message = "Companion saved.") => {
-    if (!next) { if (status) status.textContent = "Check your bananas, food and companion's hunger before trying again."; return; }
-    try { G.save = commitSave(next); money(); openPets(message); }
-    catch { if (status) status.textContent = "Could not save the companion."; }
+    if (!next) { if (status) status.textContent = "Check your bananas, food and companion's hunger before trying again."; return false; }
+    try { G.save = commitSave(next); money(); openPets(message); return true; }
+    catch { if (status) status.textContent = "Could not save the companion."; return false; }
   };
   room.panel?.querySelectorAll<HTMLButtonElement>("[data-egg-buy]").forEach((button) => {
     button.onclick = () => persist(buyPetEgg(G.save, button.dataset.eggBuy!));
@@ -276,7 +277,14 @@ export function openPets(message = "") {
     button.onclick = () => persist(hatchPetEgg(G.save, button.dataset.eggHatch!));
   });
   room.panel?.querySelectorAll<HTMLButtonElement>("[data-pet-feed]").forEach((button) => {
-    button.onclick = () => persist(feedPet(G.save, button.dataset.petFeed!, room.panel?.querySelector<HTMLInputElement>(`[data-pet-food="${button.dataset.petFeed}"]:checked`)?.value ?? ""));
+    button.onclick = () => {
+      const species=button.dataset.petFeed!, before=G.save.pets?.companions.find(p=>p.species===species);
+      const food=room.panel?.querySelector<HTMLInputElement>(`[data-pet-food="${species}"]:checked`)?.value??"";
+      const next=feedPet(G.save,species,food);
+      if(before&&next&&persist(next,"Meal saved. Your companion enjoyed its food.")) {
+        const after=G.save.pets?.companions.find(p=>p.species===species);if(after)showPetFeeding(before,after,food);
+      } else if(!next) persist(null);
+    };
   });
   room.panel?.querySelectorAll<HTMLButtonElement>("[data-pet-follow]").forEach((button) => {
     button.onclick = () => {
