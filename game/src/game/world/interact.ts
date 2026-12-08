@@ -129,6 +129,8 @@ export function updateInteractions(hero: Player, dt: number) {
       open: exitStatus(inEx).open,
       damaged: hit,
     });
+    if (hero.local && hit && before > 0 && definition.interruptOnDamage)
+      hud.toast("Extraction countdown reset · Took damage. Break enemy sight before waiting in the ring.");
     if (Math.floor(before) !== Math.floor(hero.extract.t)) sfx("tick");
     inEx.fill.scale.setScalar(Math.max(0.01, hero.extract.t / duration));
     const label = EXIT_LABELS[inEx.kind];
