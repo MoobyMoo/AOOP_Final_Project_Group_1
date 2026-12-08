@@ -13,6 +13,7 @@ import { room } from "../home/bunker-state";
 import { AREA } from "../home/facilities";
 import { UNDER_X } from "../world/layout";
 import { updatePetGrowthNotice } from "../ui/pet-growth-notice";
+import { updatePetExploration } from "../ui/pet-exploration";
 import { standHeight } from "../world/terrain-height";
 import "./pet-companion.css";
 let model: THREE.Group | null = null;
@@ -38,6 +39,7 @@ function dispose() {
 }
 export function renderPetCompanion(dt: number) {
   updatePetGrowthNotice();
+  updatePetExploration();
   const pet = activePet(G.save);
   if (!pet || (G.scene !== "bunker" && G.scene !== "raid")) { model?.removeFromParent(); return; }
   const hero = localPlayer();
