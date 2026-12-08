@@ -11,10 +11,10 @@ export type PadPrefs = { deadL: number; deadR: number; aimSens: number; assist: 
 
 export const PAD_DEFAULTS: PadPrefs = { deadL: 0.15, deadR: 0.15, aimSens: 1, assist: true };
 
-type Prefs = { survivalNumbers: boolean; hudCardScale: number; hudClock: boolean; hudWishlist: boolean; keys: KeyBinds; pad: PadBinds; stick: PadPrefs };
+type Prefs = { survivalNumbers: boolean; hudCardScale: number; textScale: number; hudClock: boolean; hudWishlist: boolean; keys: KeyBinds; pad: PadBinds; stick: PadPrefs };
 
 function load(): Prefs {
-  const out: Prefs = { survivalNumbers: true, hudCardScale: 1, hudClock: true, hudWishlist: true, keys: {}, pad: {}, stick: { ...PAD_DEFAULTS } };
+  const out: Prefs = { survivalNumbers: true, hudCardScale: 1, textScale: 1, hudClock: true, hudWishlist: true, keys: {}, pad: {}, stick: { ...PAD_DEFAULTS } };
   let raw: Record<string, unknown>;
   try {
     raw = JSON.parse(globalThis.localStorage?.getItem(LS) ?? "{}") ?? {};
@@ -23,6 +23,7 @@ function load(): Prefs {
   }
   if (typeof raw.survivalNumbers === "boolean") out.survivalNumbers = raw.survivalNumbers;
   if ([.85, 1, 1.15].includes(Number(raw.hudCardScale))) out.hudCardScale = Number(raw.hudCardScale);
+  if([1,1.15,1.3].includes(Number(raw.textScale)))out.textScale=Number(raw.textScale);
   if (typeof raw.hudClock === "boolean") out.hudClock = raw.hudClock;
   if (typeof raw.hudWishlist === "boolean") out.hudWishlist = raw.hudWishlist;
   if (raw.keys && typeof raw.keys === "object") out.keys = raw.keys as KeyBinds;
@@ -37,11 +38,12 @@ export function savePrefs() {
 }
 let shownHud = "";
 export function applyHudPreferences() {
-  const key = `${prefs.hudCardScale}|${prefs.hudClock}|${prefs.hudWishlist}`;
+  const key = `${prefs.hudCardScale}|${prefs.textScale}|${prefs.hudClock}|${prefs.hudWishlist}`;
   if (key === shownHud) return;
   shownHud = key;
   const root = document.documentElement;
   root.style.setProperty("--hud-card-scale", String(prefs.hudCardScale));
+  root.style.setProperty("--ui-text-scale",String(prefs.textScale));
   root.dataset.hudClock = prefs.hudClock ? "on" : "off";
   root.dataset.hudWishlist = prefs.hudWishlist ? "on" : "off";
 }
