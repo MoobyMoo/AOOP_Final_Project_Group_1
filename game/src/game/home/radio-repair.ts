@@ -1,4 +1,5 @@
 import type { SaveV1 } from "../contracts";
+import { repairIllustration, animateRepairDelivery } from "./repair-illustration";
 import { RADIO_JOBS, tuneCommunications } from "../core/communications";
 import { qs, questOf, questStatus, taskProgress } from "../core/quests";
 import { payQuest } from "../core/settlement";
@@ -7,6 +8,7 @@ import { esc } from "../story/dialogue";
 export function radioRepairHtml(save: SaveV1, message = "") {
   const online = qs(save).done.includes("comms_restore");
   return `<header><h2>Communications repair</h2><small>${online ? "Online" : "Offline"}</small></header>` +
+    repairIllustration(save,"radio") +
     `<p>Deliver supplies to the vault, investigate the plantation, then tune the radio.</p>` +
     (online ? `<p>The rescue channel reports a repairable launch at Smuggler's Anchorage. Prepare an engine, fuel and navigation.</p><button class="v6-btn" data-radio-reply>Hear rescue reply</button>` : "") +
     `<p role="status">${esc(message)}</p>` + RADIO_JOBS.map(id => {
@@ -32,12 +34,13 @@ export function mountRadioRepair(root: HTMLElement, hooks: {
 }) {
   const act = (operation: () => SaveV1 | null) => {
     try {
-      const wasOnline = qs(hooks.getSave()).done.includes("comms_restore");
+      const before=[...qs(hooks.getSave()).done], wasOnline = before.includes("comms_restore");
       const next = operation();
       if (!next) return hooks.refresh("Static. Check your objectives and the settings in the tower service log. No installed parts were lost.");
       hooks.persist(next);
       if (!wasOnline && qs(next).done.includes("comms_restore")) { hooks.onReply(); return; }
       hooks.refresh(qs(next).done.includes("comms_restore") ? "Signal received. The radio is online." : "Delivery saved permanently.");
+      animateRepairDelivery("radio",before,qs(next).done);
     } catch { hooks.refresh("Could not save the repair. Your previous progress is retained."); }
   };
   root.querySelector<HTMLButtonElement>("[data-radio-reply]")?.addEventListener("click", hooks.onReply);

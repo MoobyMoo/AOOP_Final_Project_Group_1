@@ -1,4 +1,5 @@
 import type { SaveV1 } from "../contracts";
+import { repairIllustration, animateRepairDelivery } from "./repair-illustration";
 import { escapeCraft, escapeReadiness, finishEscapeRepair, installEscapePart } from "../core/escape-craft";
 import { qs, questOf, questStatus, taskProgress } from "../core/quests";
 import { payQuest } from "../core/settlement";
@@ -13,6 +14,7 @@ export function escapeRepairHtml(save: SaveV1, message = "") {
     `<button class="v6-btn pri" data-a="dests">Continue exploring</button><button class="v6-btn" data-escape-ending>Revisit the ending</button>` +
     `<details><summary>Escape records</summary>${stats.clears.slice(-10).reverse().map(record => `<p>${Math.floor(record.elapsed / 60)}m ${Math.floor(record.elapsed % 60)}s · ${esc(record.report?.difficulty ?? "Recorded escape")}</p>`).join("")}</details></section>` : "";
   return `<header><h2>Escape launch repair</h2><small>${craft.repaired ? "Seaworthy" : "Under repair"}</small></header>` +
+    repairIllustration(save,"launch") +
     postgame +
     `<p role="status">${esc(message)}</p><p>${!craft.available ? "Restore communications to locate the launch." : !craft.surveyed ? "Return from an anchorage expedition and report your survey to Dial." : "Bring the missing assemblies back to the vault for installation."}</p>` +
     `<p>Hull survey: ${craft.surveyed ? "Completed" : "Pending"}</p>` +
@@ -48,9 +50,11 @@ export function mountEscapeRepair(root: HTMLElement, hooks: {
   root.querySelectorAll<HTMLButtonElement>("[data-escape-install]").forEach(button => {
     button.onclick = () => {
       try {
+        const before=[...qs(hooks.getSave()).done];
         const next = installEscapePart(hooks.getSave(), button.dataset.escapeInstall!);
         if (!next) return hooks.refresh("Bring the assembly home and finish its challenge before installation.");
         hooks.persist(next); hooks.refresh("Assembly installed permanently. Other assemblies can be delivered on later expeditions.");
+        animateRepairDelivery("launch",before,qs(next).done);
       } catch { hooks.refresh("Could not save the installation. The assembly was not consumed."); }
     };
   });
@@ -61,6 +65,7 @@ export function mountEscapeRepair(root: HTMLElement, hooks: {
       const result = payQuest(save, "escape_survey");
       if (!result) return hooks.refresh("Complete an anchorage expedition first.");
       hooks.persist(result.save); hooks.refresh("Hull survey recorded. The launch repair plan is saved.");
+      animateRepairDelivery("launch",qs(save).done,qs(result.save).done);
     } catch { hooks.refresh("Could not save the survey. Please try again."); }
   };
 }
