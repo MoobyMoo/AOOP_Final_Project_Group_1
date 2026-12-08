@@ -1,0 +1,15 @@
+{
+  "candidate": "camp-rest",
+  "category": "ui",
+  "purpose": "營地靜態介面",
+  "created": "2026-12-08",
+  "status": "unintegrated",
+  "origin": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "sha256": "ba5277ead1253a86b36c2a0eed8700dc416355a9e604150d0064987569b33a94",
+  "format": "SVG",
+  "width": 400,
+  "height": 260,
+  "scripts": false,
+  "external_resources": false
+}
