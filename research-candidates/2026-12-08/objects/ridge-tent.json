@@ -1,0 +1,15 @@
+{
+  "candidate": "ridge-tent",
+  "category": "objects",
+  "purpose": "帳篷外觀候選",
+  "created": "2026-12-08",
+  "status": "unintegrated",
+  "origin": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "sha256": "de3c705f7916cc99efc666f679f8b807b7b9161ae2cc58fa3f2a50bf8fd02477",
+  "format": "SVG",
+  "width": 256,
+  "height": 192,
+  "scripts": false,
+  "external_resources": false
+}
