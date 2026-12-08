@@ -45,7 +45,8 @@ export function mainStoryCardHtml(save: SaveV1) {
     (q && active ? `<details class="story-card-rewards"><summary>${objectiveIcon("reward")}Rewards and unlocks</summary>${q.rewards.map(r => `<p>${r.t === "item" ? iconHtml(r.item, 24) : objectiveIcon("reward")}${esc(rewardText(r))}</p>`).join("")}</details>` : "") +
     `${materials.length ? `<details><summary>Supply counts</summary><ul class="story-materials">${materials.join("")}</ul></details>` : ""}` +
     `<button class="v6-btn" type="button" data-story-jobs>View objectives</button>` +
-    (q && qs(save).active.includes(q.id) && trackedQuest(save)?.id !== q.id ? `<button class="v6-btn" type="button" data-story-track>Track Main Story</button>` : "") +
+    `<small class="story-tracking-mode">Tracking: ${qs(save).tracking==="manual"?"your selected job":"automatic Main Story"}</small>` +
+    (q && qs(save).active.includes(q.id) && (qs(save).tracking==="manual"||trackedQuest(save)?.id !== q.id) ? `<button class="v6-btn" type="button" data-story-auto>Resume automatic Main Story</button>` : "") +
     (story.storyComplete ? `<button class="v6-btn" type="button" data-story-souvenir>🏆 Escape journal</button><button class="v6-btn" type="button" data-story-explore>Continue exploring</button>` : "");
 }
 

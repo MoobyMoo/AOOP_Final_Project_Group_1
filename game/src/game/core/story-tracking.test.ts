@@ -1,0 +1,14 @@
+import { migrate } from "./save";
+import { mainStory, syncMainStory } from "./main-story";
+import { track, QUESTS, sanitizeQuests } from "./quests";
+const assert=(v:unknown,m:string)=>{if(!v)throw Error(m);};
+const save=migrate({quests:{tutorial:"skipped",done:["sal_roadmap"],active:["sal_supplies"],tracked:"sal_supplies",tracking:"auto"}});
+syncMainStory(save);assert(save.quests!.tracked===mainStory(save).quest?.id,"automatic mode follows the current main story");
+const side=QUESTS.find(q=>!q.main&&!q.tutorial)!;save.quests!.active.push(side.id);track(save,side.id);syncMainStory(save);
+assert(save.quests!.tracked===side.id&&save.quests!.tracking==="manual","manual side-job selection is preserved");
+track(save,null);syncMainStory(save);assert(save.quests!.tracked===mainStory(save).quest?.id,"player can resume automatic story tracking");
+save.quests!.done.push("sal_supplies");save.quests!.active=save.quests!.active.filter(id=>id!=="sal_supplies");save.quests!.active.push("radio_static");syncMainStory(save);
+assert(save.quests!.tracked==="radio_static","automatic tracking advances to the next active story job");
+const old=sanitizeQuests({tutorial:"skipped",active:[side.id],tracked:side.id},{salMovedIn:false,extracts:0,raids:0,lookDone:true});
+assert(old.tracking==="manual"&&old.tracked===side.id,"old save pins are kept without guessing a new preference");
+console.log("PASS main story continuation, manual pins, resume and legacy pin preservation");

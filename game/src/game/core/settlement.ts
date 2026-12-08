@@ -383,7 +383,7 @@ export function payQuest(
   }
   q.active = q.active.filter((a) => a !== id);
   q.done.push(id);
-  if (q.tracked === id) q.tracked = null;
+  if (q.tracked === id) {q.tracked = null;q.tracking="auto";}
   for (let i = 0; i < def.tasks.length; i++) delete q.progress[`${id}/${i}`];
   const record: QuestPayout = {
     quest: id,

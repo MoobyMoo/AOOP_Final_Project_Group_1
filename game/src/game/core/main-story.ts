@@ -35,5 +35,7 @@ export function syncMainStory(save: SaveV1) {
   const quest = mainStory(save).quest;
   if (!quest || questStatus(save, quest.id) === "done") return;
   if (questStatus(save, quest.id) === "available") accept(save, quest.id);
-  if (s.active.includes(quest.id) && (!s.tracked || !s.active.includes(s.tracked))) s.tracked = quest.id;
+  if (s.active.includes(quest.id) && (s.tracking!=="manual" || !s.tracked || !s.active.includes(s.tracked))) {
+    s.tracked = quest.id;s.tracking="auto";
+  }
 }

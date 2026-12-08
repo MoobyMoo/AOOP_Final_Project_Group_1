@@ -8,7 +8,7 @@ import { radioRepairHtml, mountRadioRepair } from "./radio-repair";
 import { escapeRepairHtml, mountEscapeRepair } from "./escape-repair";
 import { openNpc, openQuestLog } from "../story/vault";
 import { questOf, track } from "../core/quests";
-import { mainStory } from "../core/main-story";
+import { mainStory, syncMainStory } from "../core/main-story";
 import { suppliesHtml } from "./supplies";
 import { survivalHtml, updateSurvivalHud } from "../ui/survival-hud";
 import { prefs } from "../core/prefs";
@@ -165,10 +165,10 @@ export function drawHud() {
     if ((event.target as HTMLElement).closest("[data-story-jobs]")) vault.key("jobs");
     else if ((event.target as HTMLElement).closest("[data-story-souvenir]")) showPanel(finalSouvenirHtml(G.save), "ending-journal");
     else if ((event.target as HTMLElement).closest("[data-story-explore]")) vault.act("dests");
-    else if ((event.target as HTMLElement).closest("[data-story-track]")) {
+    else if ((event.target as HTMLElement).closest("[data-story-auto]")) {
       const quest = mainStory(G.save).quest;
       if (!quest) return;
-      try { const next = structuredClone(G.save); track(next, quest.id); G.save = commitSave(next); sfx("ui"); }
+      try { const next = structuredClone(G.save); track(next, null);syncMainStory(next); G.save = commitSave(next); sfx("ui"); }
       catch { sfx("nope"); }
     }
   });
