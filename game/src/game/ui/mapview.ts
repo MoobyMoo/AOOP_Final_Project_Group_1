@@ -17,6 +17,7 @@ import "@fontsource/barlow-condensed/500.css";
 import "@fontsource/barlow-condensed/600.css";
 import "@fontsource/barlow-condensed/700.css";
 import "./map.css";
+import { planExtractionRoute, clearExtractionRoute } from "./extraction-route";
 import * as THREE from "three";
 import { G } from "../core/state";
 import { CLEARINGS } from "../world/layout";
@@ -146,7 +147,8 @@ export function focusMapArea(area?: { x: number; z: number; r?: number } | null)
   update();
 }
 export function focusNearestExtraction() {
-  const me = localPlayer(), exit = nearestAvailableExit(me.pp.x, me.pp.z);
+  const exit = planExtractionRoute();
+  if(!bigMap.el)open();
   if (!exit) return false;
   focusMapArea(exit);
   return true;
@@ -196,7 +198,7 @@ function open(start?: Level) {
     <button class="ext" aria-label="Focus nearest available extraction" title="Focus nearest available extraction" disabled>${ICON.exit}</button>
     <button class="flr" title="Peek at the other floor (L)"></button>
   </div>
-  <div class="mv3-peek"></div>
+  <div class="mv3-peek"></div><aside class="mv3-route-summary" hidden><p data-route-summary role="status"></p><button type="button" data-route-clear>Clear route</button></aside>
   <details class="mv3-legend"><summary>Map guide &amp; extraction</summary><ul>
     <li>${ICON.job}<span>Main story / accepted job search area</span></li>
     <li>${ICON.exit}<span>Extraction point · check its requirements</span></li>
@@ -218,8 +220,13 @@ function open(start?: Level) {
   document.body.appendChild(bigMap.el);
   bigMap.el.querySelector("[data-map-exits]")!.addEventListener("click", event => {
     const button = (event.target as Element).closest<HTMLButtonElement>("[data-exit-x]");
-    if (button) focusMapArea({ x: Number(button.dataset.exitX), z: Number(button.dataset.exitZ) });
+    if (button) {
+      const x=Number(button.dataset.exitX),z=Number(button.dataset.exitZ);
+      const exit=extractionRows(bigMap.level,me.pp.x,me.pp.z).find(e=>e.x===x&&e.z===z);
+      if(exit){planExtractionRoute(exit.id);focusMapArea({x,z});}
+    }
   });
+  bigMap.el.querySelector("[data-route-clear]")!.addEventListener("click",()=>{clearExtractionRoute();bigMap.trailKey=-1;update();});
   addEventListener("keydown", onKey, true);
   menuOpened("map"); // the menu bar across the top (Pack, Jobs, Map, Notes); closes the Tab screen or a page
   // the markers bar: the picked icon and colour (kept between raids)

@@ -751,3 +751,4 @@
 [data-map-exits] button { display: block; width: 100%; text-align: left; padding: 8px; margin: 6px 0; background: #ffffff0c; color: inherit; border: 1px solid #ffffff25; border-radius: 6px; cursor: pointer; }
 [data-map-exits] small { display: block; margin-top: 4px; font-size: 12px; }
 .mv3-legend[open] { max-height: 60vh; overflow-y: auto; }
+.mv3-route-summary { position:absolute;left:24px;top:160px;max-width:300px;padding:12px;border:1px solid #d4ec95;border-radius:10px;background:#132a35ed;color:#e5f2c1;font:700 14px/1.4 var(--v6-font); }.mv3-route-summary[hidden] { display:none; }.mv3-route-summary p { margin:0 0 8px; }.mv3-route-summary button { padding:6px 10px;border-radius:6px;border:1px solid #789388;background:#284337;color:white;cursor:pointer; }
