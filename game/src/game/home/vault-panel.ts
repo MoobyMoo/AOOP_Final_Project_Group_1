@@ -62,6 +62,7 @@ import { supplyExchangeHtml, mountSupplyExchange } from "./supplies-exchange";
 import { featureIcon } from "./feature-icons";
 import { showPetFeeding } from "./pet-feeding";
 import { storyDeliveryChipHtml, readyDeliveriesHtml, readyStoryDeliveries } from "./story-deliveries";
+import { requestCompanionInteraction, type CompanionAction } from "../core/pet-interactions";
 
 let featureCategory: string | null = null;
 let storyExpanded = false;
@@ -252,6 +253,9 @@ export function openPets(message = "") {
   });
   const status = room.panel?.querySelector("[data-pet-status]");
   if (status) status.textContent = message;
+  room.panel?.querySelectorAll<HTMLButtonElement>("[data-pet-action]").forEach(button=>{
+    button.onclick=()=>{if(status)status.textContent=requestCompanionInteraction(button.dataset.petAction as CompanionAction,button.dataset.petActionFor);};
+  });
   room.panel?.querySelector("[data-pet-trial]")?.addEventListener("click", () => {
     const pet = activePet(G.save);
     if (((!pet || pet.hunger < 20) && !G.save.pets?.eggs?.length) || G.save.pets?.trialDay === challengeDay()) {

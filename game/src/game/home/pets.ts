@@ -60,6 +60,7 @@ export function petsHtml(save: SaveV1, section: PetShopSection = "eggs") {
       '<span class="pet-stage">' + petStage(pet) + ' · Level ' + petLevel(pet) + ' · ✦ ' + pet.xp + ' XP</span></div><button class="v6-btn" data-pet-follow="' + pet.species + '">' + (following ? 'Let rest' : 'Take along') + '</button></div>' +
       '<label class="pet-name">Companion name<input maxlength="24" data-pet-name="' + pet.species + '" value="' + esc(pet.name) + '"></label>' +
       '<p class="pet-ability">' + petAbilityIcon(pet.species) + '<span>' + info.ability + '</span></p>' +
+      `<div class="pet-bond-actions"><button class="v6-btn" data-pet-action="pet" data-pet-action-for="${pet.species}">♥ Pet</button><button class="v6-btn" data-pet-action="call" data-pet-action-for="${pet.species}">♬ Call</button><button class="v6-btn" data-pet-action="rest" data-pet-action-for="${pet.species}">☾ Brief rest</button></div>` +
       stagesHtml + growthHtml + '<div class="pet-hunger"><label>Hunger <b>' + Math.round(pet.hunger) + '/100</b></label><progress value="' + pet.hunger + '" max="100" aria-label="' + esc(pet.name) + ' hunger"></progress></div>' +
       '<fieldset class="pet-food-grid"><legend>Food from your supplies</legend>' + meals + '</fieldset><button class="v6-btn" data-pet-feed="' + pet.species + '" ' + (pet.hunger >= 100 || !firstFood ? 'disabled' : '') + '>Feed selected food</button>' +
       (!firstFood ? '<p class="pet-empty-food">Collect food in expeditions or prepare supplies at the vault.</p>' : '') + '</div></article>';

@@ -2,12 +2,13 @@ import * as THREE from "three";
 import type { PetSpecies } from "../core/pets";
 type Part = { mesh: THREE.Object3D; p: THREE.Vector3; r: THREE.Euler; s: THREE.Vector3 };
 const poses = new WeakMap<THREE.Group, Part[]>();
-export function posePet(model: THREE.Group, species: PetSpecies, time: number, moving: boolean, resting: boolean, feeding = false) {
+export function posePet(model: THREE.Group, species: PetSpecies, time: number, moving: boolean, resting: boolean, feeding = false, greeting = false) {
   let parts = poses.get(model);
   if (!parts) { parts = model.children.map(mesh => ({ mesh, p: mesh.position.clone(), r: mesh.rotation.clone(), s: mesh.scale.clone() })); poses.set(model, parts); }
   for (const {mesh, p, r, s} of parts) {
     mesh.position.copy(p); mesh.rotation.copy(r); mesh.scale.copy(s);
     if(feeding && /head|muzzle|beak|nose|eye/.test(mesh.name))mesh.position.y+=Math.sin(time*18)*.035;
+    if(greeting&&/tail|wing|flipper/.test(mesh.name))mesh.rotation.z+=Math.sin(time*12)*.16;
     const side = p.x < 0 ? -1 : 1, phase = time * (moving ? 9 : 2);
     if (species === "fox") {
       if (mesh.name.startsWith("fox-tail")) mesh.rotation.y += Math.sin(time * (resting ? 1 : 5)) * (resting ? .06 : .3);

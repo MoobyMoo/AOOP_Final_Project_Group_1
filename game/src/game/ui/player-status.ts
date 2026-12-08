@@ -3,6 +3,7 @@ import { localPlayer } from "../core/players";
 import { petAbilityStatus, petGrowthStage, petLevel } from "../core/pets";
 import { petPortrait, petAbilityIcon } from "../home/pet-icons";
 import { esc } from "../story/dialogue";
+import { requestCompanionInteraction, companionInteractionResult, type CompanionAction } from "../core/pet-interactions";
 import { isLargeCargo } from "../loot/large-cargo";
 import { cargoStatusHtml, setCargoDown } from "../render/escape-cargo";
 import { waterStatus } from "./water-warning";
@@ -26,7 +27,7 @@ export function updatePlayerStatus() {
   if(support) {
     const pet=support.pet;
     states.push({id:"pet",icon:petAbilityIcon(pet.species),label:`Companion · ${support.mode}`,urgent:support.mode==="Weakened"||support.mode==="Resting",
-      html:`${petPortrait(pet.species,false,petGrowthStage(pet).index)}<b>${esc(pet.name)} · ${support.mode}</b><p>Level ${petLevel(pet)} · ${pet.xp} XP · Hunger ${Math.round(pet.hunger)}/100</p><p>${esc(support.effect)}</p><small>${support.reason}</small>`});
+      html:`${petPortrait(pet.species,false,petGrowthStage(pet).index)}<b>${esc(pet.name)} · ${support.mode}</b><p>Level ${petLevel(pet)} · ${pet.xp} XP · Hunger ${Math.round(pet.hunger)}/100</p><p>${esc(support.effect)}</p><small>${support.reason}</small><div class="pet-bond-actions"><button class="v6-btn" data-pet-action="pet">♥ Pet</button><button class="v6-btn" data-pet-action="call">♬ Call</button><button class="v6-btn" data-pet-action="rest">☾ Brief rest</button></div><p data-pet-interaction-result role="status">${esc(companionInteractionResult())}</p>`});
   }
   if (!states.length) { bar?.remove(); selected = ""; return; }
   if (!bar?.isConnected) {
@@ -36,6 +37,7 @@ export function updatePlayerStatus() {
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>("button");
       if (!button) return;
       if (button.hasAttribute("data-cargo-down")) { setCargoDown(button); return; }
+      if(button.dataset.petAction){requestCompanionInteraction(button.dataset.petAction as CompanionAction);nextAt=0;updatePlayerStatus();return;}
       selected = button.dataset.status === selected ? "" : button.dataset.status ?? "";
       nextAt = 0; updatePlayerStatus();
     };
