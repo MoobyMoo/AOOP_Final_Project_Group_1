@@ -8,6 +8,8 @@ import { isLargeCargo } from "../loot/large-cargo";
 import { cargoStatusHtml, setCargoDown } from "../render/escape-cargo";
 import { waterStatus } from "./water-warning";
 import "./player-status.css";
+import { explorationPressure } from "../ai/random-attacker-plan";
+import { roamingPressureActive } from "../ai/random-attackers";
 
 type Status = { id: string; icon: string; label: string; html: string; urgent?: boolean };
 let bar: HTMLElement | null = null, selected = "", nextAt = 0;
@@ -17,6 +19,11 @@ export function updatePlayerStatus() {
   const hero = localPlayer(), parent = document.querySelector(".ui-ref.h3");
   if (G.scene !== "raid" || !hero.alive || !parent) { bar?.remove(); selected = ""; return; }
   const states: Status[] = [];
+  if (roamingPressureActive()) {
+    const pressure = explorationPressure(G.raidT);
+    states.push({ id: "danger", icon: "▲".repeat(pressure.level), label: `Patrol pressure · ${pressure.label}`, urgent: pressure.level === 3,
+      html: `<b>Patrol pressure · ${pressure.label}</b><p>Longer expeditions attract more frequent patrols${pressure.level === 3 ? " and one extra attacker per wave" : ""}.</p><small>${pressure.next === null ? "Maximum pressure reached" : `Pressure increases in ${Math.max(0, Math.ceil(pressure.next - G.raidT))}s`} · Active and total enemy limits still apply. Combat leaves a recovery window.</small>` });
+  }
   const searchers = G.enemies.filter(e => e.active && !e.down && e.state === "search" && Math.hypot(e.p.x - hero.pp.x, e.p.z - hero.pp.z) < 24);
   if (searchers.length) states.push({ id: "pursuit", icon: "◉", label: "Enemies searching nearby", html: '<b>Enemies searching nearby</b><p>Stay behind solid cover and keep moving away from where you were last seen. Reappearing can restart the chase.</p>' });
   if (hero.hp < hero.maxHp) states.push({ id: "injury", icon: "♥", label: "Injured", urgent: hero.hp <= hero.maxHp * .25,

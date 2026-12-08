@@ -20,6 +20,7 @@ import { attackerDelay, attackerPointSeparated, attackerRecoveryRemaining, attac
 export const RANDOM_ATTACKER_GROUP = "roaming-attackers";
 let enabled = false, at = 0, warned = false, spawned = 0, difficulty: Difficulty = "normal";
 let rng = () => 0;
+export const roamingPressureActive = () => enabled && spawned < MAX_ROAMING_ATTACKERS && G.scene === "raid";
 let approach: { x: number; z: number } | null = null;
 let lastCombat = -Infinity, lastHp = 0;
 const ENGAGED = new Set(["notice", "chase", "aim", "windup", "charge", "kite", "swipe", "slam", "throwing"]);
@@ -65,7 +66,7 @@ export function stepRandomAttackers() {
   }
   if (G.raidT < at) return;
   const alive = G.enemies.filter(enemy => enemy.group === RANDOM_ATTACKER_GROUP && !enemy.down).length;
-  const count = attackerWaveSize(difficulty, rng, alive, spawned);
+  const count = attackerWaveSize(difficulty, rng, alive, spawned, G.raidT);
   if (!count) { at = G.raidT + 10; return; }
   const points = entryPoints(count);
   if (!points.length) { at = G.raidT + 8; return; }

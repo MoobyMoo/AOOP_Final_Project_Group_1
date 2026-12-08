@@ -1,4 +1,4 @@
-import { attackerDelay, attackerPointSeparated, attackerRecoveryRemaining, attackerWaveSize, ATTACKER_RULES, MAX_ROAMING_ATTACKERS } from "./random-attacker-plan";
+import { explorationPressure, attackerDelay, attackerPointSeparated, attackerRecoveryRemaining, attackerWaveSize, ATTACKER_RULES, MAX_ROAMING_ATTACKERS } from "./random-attacker-plan";
 const assert = (ok: unknown, message: string) => { if (!ok) throw new Error(message); };
 for (const difficulty of ["easy", "normal", "hard"] as const) {
   for (const roll of [0, .25, .5, .999999]) {
@@ -18,3 +18,6 @@ console.log("PASS random attackers: varied timings and groups, difficulty scalin
 assert(attackerRecoveryRemaining(100, 95) === 13 && attackerRecoveryRemaining(120, 95) === 0, "A fight must leave an eighteen-second recovery window, then permit reinforcements");
 assert(attackerDelay("normal", () => .5, false, 600) < attackerDelay("normal", () => .5, false, 300), "Longer exploration must gradually increase pressure");
 assert(attackerDelay("normal", () => .5, true, 600) === attackerDelay("normal", () => .5, true), "Pressure must not remove the initial preparation window");
+assert(explorationPressure(299).level === 1 && explorationPressure(300).level === 2 && explorationPressure(600).level === 3, "Pressure tiers share exact HUD and spawning boundaries");
+assert(attackerWaveSize("normal", () => 0, 0, 0, 600) === 3, "High pressure adds one attacker");
+assert(attackerWaveSize("normal", () => 0, 5, 23, 600) === 1, "High pressure preserves both safety caps");
