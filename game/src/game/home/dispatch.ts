@@ -10,6 +10,7 @@ import { departureObjectiveSummary, departureObjectivesHtml } from "./departure-
 import { esc } from "../story/dialogue";
 import { departureLoadoutHtml } from "./departure-loadout";
 import * as THREE from "three";
+import { destinationComparisonHtml } from "./destination-comparison";
 import { exitBrief } from "../world/extraction";
 import type { SaveV1 } from "../contracts";
 import { mat } from "../render/shading";
@@ -213,7 +214,7 @@ export function destinationsHtml(save: SaveV1, crew = "") {
         : `<em class="dgo">Pick</em>`;
     return `<button class="dcard${st.ok ? "" : " locked"}" data-a="dest:${d.id}" ${st.ok ? "" : "disabled"} aria-label="${d.name}">
       <span class="dimg">${img ? `<img src="${img}" alt="">` : ""}</span>
-      <span class="dbody"><b>${d.name}</b><small>${d.blurb}</small><small>${esc(departureObjectiveSummary(save, d.id))}</small><span class="dfoot"><span class="dfare num">${fare(d.cost)}</span>${tail}</span></span></button>`;
+      <span class="dbody"><b>${d.name}</b><small>${d.blurb}</small><small>${esc(departureObjectiveSummary(save, d.id))}</small>${destinationComparisonHtml(save,d.id)}<span class="dfoot"><span class="dfare num">${fare(d.cost)}</span>${tail}</span></span></button>`;
   }).join("");
   return `<header><h2>Banana Express</h2><small class="num">🍌 ${save.money}</small></header><p class="quote">"Keep your arms inside the tube."</p><div class="dest3">${cards}</div>${crew}`;
 }
