@@ -107,7 +107,9 @@ const chargeTex = cueCanvas(x => {
 const throwMat = new THREE.SpriteMaterial({ ...{ depthTest: false, depthWrite: false, sizeAttenuation: false, toneMapped: false }, map: throwTex });
 const chargeMat = new THREE.SpriteMaterial({ ...{ depthTest: false, depthWrite: false, sizeAttenuation: false, toneMapped: false }, map: chargeTex });
 
-type Cue = { sprite: THREE.Sprite; state: string; total: number; locked: boolean; dustT: number };
+const meterMat = new THREE.SpriteMaterial({ color: "#ffe7a0", depthTest: false, depthWrite: false, sizeAttenuation: false, toneMapped: false });
+const meterBackMat = new THREE.SpriteMaterial({ color: "#251b16", depthTest: false, depthWrite: false, sizeAttenuation: false, toneMapped: false });
+type Cue = { sprite: THREE.Sprite; meter: THREE.Sprite; meterBack: THREE.Sprite; state: string; total: number; locked: boolean; dustT: number };
 const cues = new WeakMap<Enemy, Cue>();
 const ws = new THREE.Vector3();
 
@@ -312,6 +314,7 @@ export function threatCue(e: Enemy, sleeperAim: number) {
   if (!kind) {
     if (c) {
       c.sprite.visible = false;
+      c.meter.visible = c.meterBack.visible = false;
       c.state = "";
       c.locked = false;
     }
@@ -321,7 +324,11 @@ export function threatCue(e: Enemy, sleeperAim: number) {
     const sprite = new THREE.Sprite(clawMat);
     sprite.renderOrder = 22;
     e.rig.root.add(sprite);
-    c = { sprite, state: "", total: 1, locked: false, dustT: 0 };
+    const meter = new THREE.Sprite(meterMat), meterBack = new THREE.Sprite(meterBackMat);
+    meter.name = "attack-readiness"; meterBack.renderOrder = 23; meter.renderOrder = 24;
+    meter.center.set(0, .5); meterBack.center.set(0, .5);
+    e.rig.root.add(meterBack, meter);
+    c = { sprite, meter, meterBack, state: "", total: 1, locked: false, dustT: 0 };
     cues.set(e, c);
   }
   if (c.state !== e.state) {
@@ -346,6 +353,16 @@ export function threatCue(e: Enemy, sleeperAim: number) {
   c.sprite.position.set(0, (e.rig.bounds.height + 0.35) / parent, 0);
   c.sprite.scale.set(sc, sc, 1);
   c.sprite.visible = true;
+  // A filling strip at the attacker communicates timing even without animation or color cues.
+  // Keep a readable minimum at small window sizes; never draw a ground attack area.
+  const unit = 2 / (p11 * innerHeight) / parent, height = (e.rig.bounds.height + .35) / parent;
+  const width = Math.max(24, 36 * innerHeight / 1080) * unit;
+  for (const meter of [c.meterBack, c.meter]) {
+    meter.visible = true;
+    meter.position.set(28 * unit, height - 11 * unit, 0);
+  }
+  c.meterBack.scale.set(width, 5 * unit, 1);
+  c.meter.scale.set(width * Math.max(.02, k), 3 * unit, 1);
   // guns have their muzzle glint (ai/gunners.ts); the foreman runs his own tells (ai/bosstells.ts)
   if (kind === "gun" || e.tag === "plantation-foreman") return;
   // world tells at the attacker
