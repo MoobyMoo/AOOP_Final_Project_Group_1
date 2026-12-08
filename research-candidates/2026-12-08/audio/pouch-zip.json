@@ -1,0 +1,20 @@
+{
+  "candidate": "pouch-zip",
+  "category": "audio",
+  "purpose": "帆布袋拉鍊滑動聲",
+  "created": "2026-12-08",
+  "status": "unintegrated",
+  "origin": "AI-assisted original procedural synthesis",
+  "third_party_assets": false,
+  "sha256": "2c1ab77ed0bd7ab3033695eac1b3e536718d11d181faeb89e8e58311f58c4734",
+  "format": "PCM WAV",
+  "sample_rate": 22050,
+  "channels": 1,
+  "bits": 16,
+  "frames": 6174,
+  "duration_seconds": 0.28,
+  "sample_peak_dbfs": -12.041,
+  "rms_dbfs": -28.095,
+  "clipped_samples": 0,
+  "method": "seeded noise or sine oscillators with envelopes; no recorded samples"
+}
