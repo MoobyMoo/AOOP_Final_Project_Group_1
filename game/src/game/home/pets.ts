@@ -42,7 +42,7 @@ export function petsHtml(save: SaveV1, section: PetShopSection = "eggs") {
     const info = PET_SPECIES[pet.species], following = state.active === pet.species;
     const growth = petGrowthPreview(pet);
     const stage = petGrowthStage(pet);
-    const stagesHtml = `<section class="pet-stage-progress" aria-label="Companion life stages"><ol>${PET_GROWTH_STAGES.map((s, i) => `<li class="${i <= stage.index ? "reached" : "future"}" ${i === stage.index ? 'aria-current="step"' : ""}><span aria-hidden="true">${["◌", "🐾", "🌿", "✦", "★"][i]}</span><b>${s.name}</b><small>Lv ${s.level}</small></li>`).join("")}</ol>` +
+    const stagesHtml = `<section class="pet-stage-progress" aria-label="Companion life stages"><ol>${PET_GROWTH_STAGES.map((s, i) => `<li class="${i <= stage.index ? "reached" : "future"}" ${i === stage.index ? 'aria-current="step"' : ""}>${petPortrait(pet.species, false, i)}<b>${s.name}</b><small>Lv ${s.level}</small></li>`).join("")}</ol>` +
       `<label>${stage.next ? `${stage.current.name} → ${stage.next.name} · ${stage.xpNeeded} XP remaining` : "Fully grown · continue training abilities to level 10"}</label><progress max="1" value="${stage.progress}" aria-label="Progress to next life stage"></progress><small>Grow through dedicated pet food, enemy encounters, extractions and companion trials. Hunger never reverses growth.</small></section>`;
     const growthHtml = `<details class="pet-growth"><summary>✦ Ability growth · ${growth.level === 10 ? "Maximum level" : `${growth.xpNeeded} XP to level ${growth.next}`}</summary>` +
       `<p>When following in solo expeditions, at current hunger:</p><p><b>Level ${growth.level}:</b> ${growth.current}</p>` +
@@ -55,7 +55,7 @@ export function petsHtml(save: SaveV1, section: PetShopSection = "eggs") {
         `<span>After feeding: ${preview.hunger.toFixed(1)}/100 (+${preview.gained.toFixed(1)})</span><span>✦ XP +${preview.xpGain} → ${preview.xp} · Level ${preview.level}</span>` +
         (preview.wasted > 0 ? `<small>⚠ ${preview.wasted.toFixed(1)} hunger recovery would be wasted</small>` : '<small>✓ Full serving benefit</small>') + '</label>';
     }).join('');
-    return '<article class="pet-companion-card ' + (following ? 'following' : '') + '"><div class="pet-companion-portrait">' + petPortrait(pet.species) +
+    return '<article class="pet-companion-card ' + (following ? 'following' : '') + '"><div class="pet-companion-portrait">' + petPortrait(pet.species, false, stage.index) +
       '<span class="pet-state">' + (following ? 'Following you' : 'Resting at home') + '</span></div><div class="pet-companion-body"><div class="pet-companion-heading"><div><h3>' + info.name + '</h3>' +
       '<span class="pet-stage">' + petStage(pet) + ' · Level ' + petLevel(pet) + ' · ✦ ' + pet.xp + ' XP</span></div><button class="v6-btn" data-pet-follow="' + pet.species + '">' + (following ? 'Let rest' : 'Take along') + '</button></div>' +
       '<label class="pet-name">Companion name<input maxlength="24" data-pet-name="' + pet.species + '" value="' + esc(pet.name) + '"></label>' +
