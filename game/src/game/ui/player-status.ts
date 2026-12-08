@@ -17,6 +17,8 @@ export function updatePlayerStatus() {
   const hero = localPlayer(), parent = document.querySelector(".ui-ref.h3");
   if (G.scene !== "raid" || !hero.alive || !parent) { bar?.remove(); selected = ""; return; }
   const states: Status[] = [];
+  const searchers = G.enemies.filter(e => e.active && !e.down && e.state === "search" && Math.hypot(e.p.x - hero.pp.x, e.p.z - hero.pp.z) < 24);
+  if (searchers.length) states.push({ id: "pursuit", icon: "◉", label: "Enemies searching nearby", html: '<b>Enemies searching nearby</b><p>Stay behind solid cover and keep moving away from where you were last seen. Reappearing can restart the chase.</p>' });
   if (hero.hp < hero.maxHp) states.push({ id: "injury", icon: "♥", label: "Injured", urgent: hero.hp <= hero.maxHp * .25,
     html: `<b>Injured · ${Math.ceil(hero.hp)} / ${hero.maxHp} HP</b><p>Take cover before using medical supplies from your quickbar or backpack.</p>` });
   const water = waterStatus();

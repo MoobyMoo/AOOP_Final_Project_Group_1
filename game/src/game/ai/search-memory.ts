@@ -15,6 +15,10 @@ export function searchLastSeen(enemy: Enemy, dt: number, speed: number,
   }
   const elapsed = G.raidT - search.since;
   if (elapsed >= 6) { searches.delete(enemy); return false; }
+  if (elapsed < 2 && Math.hypot(enemy.p.x - search.x, enemy.p.z - search.z) > 1.5) {
+    go(enemy, search.x, search.z, speed * .8, dt);
+    return true;
+  }
   const phase = Math.floor(elapsed / 2), angle = enemy.id * 2.39996 + phase * 2.0944;
   const x = search.x + Math.sin(angle) * 3, z = search.z + Math.cos(angle) * 3;
   if (walkable(x, z) && Math.hypot(x - enemy.home.x, z - enemy.home.z) <= 24) go(enemy, x, z, speed * .65, dt);
