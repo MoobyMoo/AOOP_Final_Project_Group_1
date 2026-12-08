@@ -1,0 +1,15 @@
+{
+  "candidate": "messenger-bag",
+  "category": "objects",
+  "purpose": "斜背包外觀候選",
+  "created": "2026-12-08",
+  "status": "unintegrated",
+  "origin": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "sha256": "392eb0053f1c94ff4e436b3cb06f110705f0607b7b26d89ea95130c93b19c715",
+  "format": "SVG",
+  "width": 256,
+  "height": 192,
+  "scripts": false,
+  "external_resources": false
+}
