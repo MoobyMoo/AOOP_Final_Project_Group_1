@@ -18,7 +18,7 @@ import { takeModel, releaseModel, hullResolution } from "./ground";
 import { own, withCount } from "./instances";
 import { storyForced } from "../story/raid-items";
 import { lootRun } from "./raidloot-state";
-import { containerMarker } from "./container-marker";
+import { addContainerEmblem, containerMarker } from "./container-marker";
 
 /** type colours for the readability mark (kit_build container(): slate-blue weapon, straw food, olive ammo, teal parts,
  *  coral medical) */
@@ -64,6 +64,7 @@ function markContainer(c: Crate, b: ReturnType<typeof containerKit>, type: Conta
   at.y += 0.25;
   if (!b.parts.mark) at.y = new THREE.Box3().setFromObject(c.obj).max.y + 0.35;
   addMark(c, at, TYPE_COLOR[type], type);
+  addContainerEmblem(c.obj, type, TYPE_COLOR[type]);
 }
 export function setupCrates() {
   for (const c of G.crates) if (c.kind !== "body") c.obj.removeFromParent();

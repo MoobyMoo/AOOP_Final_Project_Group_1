@@ -2,6 +2,19 @@ import * as THREE from "three";
 import type { ContainerType } from "./containers";
 type State = "unsearched" | "searched" | "empty";
 const textures = new Map<string, THREE.CanvasTexture>();
+const badgeGeometry = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+const badgeMaterials = new Map<ContainerType, THREE.MeshBasicMaterial>();
+/** A physical lid emblem stays part of the box, including when its floating marker is hidden. */
+export function addContainerEmblem(root: THREE.Object3D, type: ContainerType, color: string) {
+  const box = new THREE.Box3().setFromObject(root), size = box.getSize(new THREE.Vector3());
+  const at = box.getCenter(new THREE.Vector3()); at.y = box.max.y + .025;
+  const material = badgeMaterials.get(type) ?? new THREE.MeshBasicMaterial({ map: texture(type, "unsearched", color), transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1 });
+  badgeMaterials.set(type, material);
+  const badge = new THREE.Mesh(badgeGeometry, material); badge.name = `supply-emblem:${type}`;
+  badge.position.copy(root.worldToLocal(at));
+  badge.scale.setScalar(Math.max(.2, Math.min(.65, size.x * .65, size.z * .65)));
+  root.add(badge);
+}
 function texture(type: ContainerType, state: State, color: string) {
   const key = `${type}:${state}`;
   const cached = textures.get(key); if (cached) return cached;
