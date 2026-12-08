@@ -1,0 +1,15 @@
+{
+  "candidate": "blanket-roll",
+  "category": "objects",
+  "purpose": "捲毯外觀候選",
+  "created": "2026-12-08",
+  "status": "unintegrated",
+  "origin": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "sha256": "85a24275c8d175d872ae5aa0929da79e85981d822c24210ffc71f99208336867",
+  "format": "SVG",
+  "width": 256,
+  "height": 192,
+  "scripts": false,
+  "external_resources": false
+}
