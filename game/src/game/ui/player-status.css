@@ -9,3 +9,4 @@
 .player-status-detail p { margin: 10px 0; }.player-status-detail small { display: block; color: #c9d3de; }
 .player-status-detail .water-warning { position: static; width: auto; border: 0; padding: 0; background: none; }
 .player-status-detail .ico { float: left; margin-right: 10px; }.player-status-detail [data-cargo-down] { margin-top: 12px; }
+.player-status-icons .pet-ability-icon { width: 26px; height: 26px; }.player-status-detail .pet-portrait { float: left; width: 54px; height: 54px; margin: 0 8px 6px 0; }

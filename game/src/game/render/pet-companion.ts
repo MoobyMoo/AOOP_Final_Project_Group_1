@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { G } from "../core/state";
 import { localPlayer } from "../core/players";
-import { activePet, petLevel, petStage, petGrowthStage, type PetSpecies } from "../core/pets";
+import { activePet, petGrowthStage, type PetSpecies } from "../core/pets";
 import { buildPetModel } from "./pet-model";
 import { posePet } from "./pet-animation";
 import { petMeal } from "../core/pet-presentation";
@@ -18,7 +18,6 @@ import "./pet-companion.css";
 let model: THREE.Group | null = null;
 let species: PetSpecies | null = null;
 let modelStage = -1;
-let hud: HTMLElement | null = null;
 const target = new THREE.Vector3();
 let follow = createPetFollower(), followScene = "", reappearAt = 0;
 const safeHome = (p: {x:number;z:number}) => p.x>AREA.minX && p.x<AREA.maxX && p.z>AREA.minZ && p.z<AREA.maxZ &&
@@ -40,7 +39,7 @@ function dispose() {
 export function renderPetCompanion(dt: number) {
   updatePetGrowthNotice();
   const pet = activePet(G.save);
-  if (!pet || (G.scene !== "bunker" && G.scene !== "raid")) { model?.removeFromParent(); hud?.remove(); return; }
+  if (!pet || (G.scene !== "bunker" && G.scene !== "raid")) { model?.removeFromParent(); return; }
   const hero = localPlayer();
   const growth = petGrowthStage(pet);
   if (!model || species !== pet.species || modelStage !== growth.index) {
@@ -61,9 +60,4 @@ export function renderPetCompanion(dt: number) {
   model.position.copy(target);model.visible=now>=reappearAt && (G.scene!=="raid"||walkable(target.x,target.z));
   model.scale.setScalar(growth.size);
   posePet(model, pet.species, now, step.moving, pet.hunger <= 0, petMeal()?.species===pet.species);
-  const parent = document.querySelector<HTMLElement>(".ui-ref.h3");
-  if (G.scene !== "raid" || !parent) { hud?.remove(); return; }
-  if (!hud?.isConnected) { hud = document.createElement("aside"); hud.className = "pet-companion-hud"; parent.appendChild(hud); }
-  const text = `${pet.name} · ${petStage(pet)} · Lv ${petLevel(pet)}\nHunger ${Math.ceil(pet.hunger)}/100 · XP ${pet.xp}${pet.hunger <= 0 ? "\nResting: feed at home" : ""}`;
-  if (hud.textContent !== text) hud.textContent = text;
 }

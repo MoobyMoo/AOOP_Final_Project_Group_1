@@ -1,6 +1,8 @@
 import { G } from "../core/state";
 import { localPlayer } from "../core/players";
-import { activePet, petGrowthPreview } from "../core/pets";
+import { petAbilityStatus, petGrowthStage, petLevel } from "../core/pets";
+import { petPortrait, petAbilityIcon } from "../home/pet-icons";
+import { esc } from "../story/dialogue";
 import { isLargeCargo } from "../loot/large-cargo";
 import { cargoStatusHtml, setCargoDown } from "../render/escape-cargo";
 import { waterStatus } from "./water-warning";
@@ -20,9 +22,12 @@ export function updatePlayerStatus() {
   if (water) states.push({ id: "water", icon: "◈", label: hero.swim.state === "swim" ? "Deep water" : "Deep water nearby",
     urgent: water.classList.contains("urgent"), html: water.outerHTML });
   if (hero.pack.some(isLargeCargo)) states.push({ id: "cargo", icon: "▣", label: "Heavy cargo", html: cargoStatusHtml() });
-  const pet = activePet(G.save);
-  if (pet && pet.hunger < 40) states.push({ id: "pet", icon: "🐾", label: "Hungry companion", urgent: pet.hunger < 20,
-    html: `<b>Companion hunger · ${Math.round(pet.hunger)}/100</b><p>${pet.hunger < 20 ? "Ability strength reduced." : "Ability strength will decrease below 20 hunger."}</p><p>${petGrowthPreview(pet).current}</p><small>Feed dedicated pet food in the vault, or let your companion rest before departing.</small>` });
+  const support = petAbilityStatus(G.save, hero.swim.state === "swim");
+  if(support) {
+    const pet=support.pet;
+    states.push({id:"pet",icon:petAbilityIcon(pet.species),label:`Companion · ${support.mode}`,urgent:support.mode==="Weakened"||support.mode==="Resting",
+      html:`${petPortrait(pet.species,false,petGrowthStage(pet).index)}<b>${esc(pet.name)} · ${support.mode}</b><p>Level ${petLevel(pet)} · ${pet.xp} XP · Hunger ${Math.round(pet.hunger)}/100</p><p>${esc(support.effect)}</p><small>${support.reason}</small>`});
+  }
   if (!states.length) { bar?.remove(); selected = ""; return; }
   if (!bar?.isConnected) {
     bar = document.createElement("aside"); bar.className = "player-status-bar";

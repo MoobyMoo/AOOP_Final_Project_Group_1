@@ -1,0 +1,10 @@
+import { beginPetRaid, petAbilityStatus, petPower } from "./pets";
+import type { SaveV1 } from "../contracts";
+const save={pets:{active:"fox",companions:[{species:"fox",name:"Pip",xp:0,hunger:100}],eggs:[]}} as unknown as SaveV1;
+const assert=(v:unknown,s:string)=>{if(!v)throw Error(s);};
+beginPetRaid(true);assert(petAbilityStatus(save)?.mode==="Active"&&petPower(save,"fox")===1,"full solo support");
+assert(petAbilityStatus(save,true)?.effect==="No active bonus","fox cannot support swimming");
+save.pets!.companions[0].hunger=10;assert(petAbilityStatus(save)?.mode==="Weakened"&&petPower(save,"fox")===.5,"hunger status matches actual strength");
+save.pets!.companions[0].hunger=0;assert(petAbilityStatus(save)?.mode==="Resting"&&petPower(save,"fox")===0,"empty hunger rests");
+beginPetRaid(false);assert(petAbilityStatus(save)?.mode==="Solo only"&&petPower(save,"fox")===0,"co-op disabled bonus is never shown as active");
+console.log("PASS support status matches solo co-op hunger and water ability rules");

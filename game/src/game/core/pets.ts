@@ -67,6 +67,12 @@ export function petPower(save: SaveV1, species: PetSpecies) {
   return soloAssists && pet?.species === species && pet.hunger > 0
     ? companionPower(pet) : 0;
 }
+export function petAbilityStatus(save: SaveV1, swimming = false) {
+  const pet=activePet(save);if(!pet)return null;
+  const mode=!soloAssists?"Solo only":pet.hunger<=0?"Resting":swimming&&pet.species==="fox"?"Paused in deep water":pet.hunger<20?"Weakened":"Active";
+  return {pet,mode,effect:mode==="Active"||mode==="Weakened"?petGrowthPreview(pet).current:"No active bonus",
+    reason:!soloAssists?"Companion bonuses are disabled in co-op.":pet.hunger<=0?"Feed dedicated pet food at the vault to restore the ability.":swimming&&pet.species==="fox"?"Fox stamina support resumes on land; it cannot extend swimming time.":pet.hunger<20?"Below 20 hunger, strength decreases with hunger.":"Following you with full ability strength."};
+}
 export function stepPetNeeds(save: SaveV1, dt: number, kills: number) {
   const pet = activePet(save);
   if (pet) {
