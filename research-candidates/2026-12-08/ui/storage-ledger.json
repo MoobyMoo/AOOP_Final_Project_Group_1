@@ -1,0 +1,15 @@
+{
+  "candidate": "storage-ledger",
+  "category": "ui",
+  "purpose": "收納帳冊靜態介面",
+  "created": "2026-12-08",
+  "status": "unintegrated",
+  "origin": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "sha256": "69823a898e2274a9b5e8d72de9c23b2904441d6be00892a092613fe2ffbf38d1",
+  "format": "SVG",
+  "width": 400,
+  "height": 260,
+  "scripts": false,
+  "external_resources": false
+}
