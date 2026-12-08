@@ -488,3 +488,4 @@ html.bv-pad .bld3 .bcard:focus,
   .home6 .home-features-bar { gap: 6px; }
 }
 .home-delivery-chip { position:relative;width:44px;height:44px;border-radius:50%;border:1px solid #d9c17c;background:#233c37;color:#e9dcad;cursor:pointer;font-size:23px; }.home-delivery-chip b { position:absolute;right:-5px;top:-5px;min-width:18px;padding:2px;border-radius:12px;background:#e2c67c;color:#142b32;font-size:12px; }.home-delivery-chip[hidden] { display:none; }.story-delivery-row { display:flex;gap:12px;height:auto;margin:10px 0;padding:12px; }.story-delivery-row small { display:block;color:#c8d8da; }
+.home6 .home-delivery-chip { pointer-events:auto; }
