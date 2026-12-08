@@ -1,0 +1,15 @@
+{
+  "candidate": "folding-stool",
+  "category": "objects",
+  "purpose": "折疊凳外觀候選",
+  "created": "2026-12-08",
+  "status": "unintegrated",
+  "origin": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "sha256": "8bbc0918cd74b5a2255fc3ffbdc934a0a7670c80fbafad7bdab5f9d2bfd5af5d",
+  "format": "SVG",
+  "width": 256,
+  "height": 192,
+  "scripts": false,
+  "external_resources": false
+}
