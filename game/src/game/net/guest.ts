@@ -13,6 +13,7 @@ import { raidScene } from "../core/raid";
 import { mulberry32 } from "../loot/tables";
 import { stepBody } from "../actors/body";
 import { hurtFeedback, useStamina } from "../actors/player-hit";
+import { combatResponse } from "../ui/combat-response";
 import { shotHooks } from "../combat/combat";
 import { FEEL, PLAYER } from "../combat/weapons";
 import { damageNumber, hitMarker } from "../combat/feedback";
@@ -261,6 +262,9 @@ export function guestMessage(bytes: Uint8Array) {
       hurtFeedback(me, h.n, away, h.src, h.armoured);
       break;
     }
+    case MSG.DODGE:
+      if(me.alive)combatResponse("dodge");
+      break;
     case MSG.LEFT:
       if (G.scene === "raid" && raidHooks.net === guestNet) carryOnAlone();
       break;

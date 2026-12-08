@@ -23,6 +23,7 @@ export const MSG = {
   LEFT: 11,
   TELEPORT: 12,
   CREW_REPORT: 13,
+  DODGE: 14,
 } as const;
 
 const GUN_IDS = Object.keys(GUNS);
