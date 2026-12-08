@@ -5,6 +5,8 @@ import { hasIcon, iconUrl } from "./icons";
 import { LOOKS_LIKE } from "../loot/attachments";
 import { storyPartIcon } from "../loot/story-part-art";
 import { petFoodIcon } from "../loot/pet-food-data";
+import { itemEffectSummary } from "./item-effects";
+const escapeTitle = (value: string) => value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 /** icon-only names: an enemy's Kingpin is the gun row "kingpin45", whose icon is "kingpin" (the bound Kingpin's id).
  *  Not in ITEM_ASSET_ALIAS, which loot/ground.ts also reads for GLB names */
 const ICON_ALIAS: Record<string, string> = { kingpin45: "kingpin" };
@@ -16,6 +18,13 @@ export const iconId = (inst: string): string => {
   return id ?? (LOOKS_LIKE[item] ? iconId(LOOKS_LIKE[item]) : item);
 };
 export function iconHtml(item: string, size = 40) {
+  const html = rawIconHtml(item, size), effect = itemEffectSummary(item);
+  if (!effect) return html;
+  const title = escapeTitle(`${itemDef(item).name} · ${effect}`);
+  if (html.startsWith("<svg")) return html.replace(/^(<svg[^>]*>)/, `$1<title>${title}</title>`);
+  return html.replace(/^(<[^\s>]+)/, `$1 title="${title}"`);
+}
+function rawIconHtml(item: string, size: number) {
   const petFood = petFoodIcon(item.split(/[#@~]/)[0], size);
   if (petFood) return petFood;
   const part = storyPartIcon(item.split(/[#@~]/)[0], size);
@@ -41,6 +50,6 @@ export function itemCellHtml(
   const corner = o.corner ? `<span class="v num">${o.corner}</span>` : "";
   return (
     `<div class="c6 static${o.cls ? " " + o.cls : ""}" style="--rar:var(--rar-${r})" data-rar="${r}"` +
-    ` title="${o.title ?? d.name}">${iconHtml(inst, 58)}${o.badge ?? ""}${corner}${count}</div>`
+    ` title="${escapeTitle(o.title ?? [d.name, itemEffectSummary(inst)].filter(Boolean).join(" · "))}">${iconHtml(inst, 58)}${o.badge ?? ""}${corner}${count}</div>`
   );
 }
