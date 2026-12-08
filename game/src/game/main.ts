@@ -10,6 +10,7 @@ import { renderFinalMission } from "./ui/final-evacuation";
 import { finalEndingHtml, finalRetryHtml } from "./ui/final-ending";
 import { currentSaveSlot, saveSlotName } from "./core/save-slots";
 import { raidPreparationAdvice } from "./core/raid-advice";
+import { raidDamageSummary, lastDamageSource } from "./core/damage-log";
 import { gunOf } from "./combat/guns";
 import { activePet } from "./core/pets";
 import { initSocialPresence } from "./net/social-api";
@@ -255,7 +256,8 @@ function onRaidEnd(r: RaidResult) {
   if (!record || shownSettlements.has(record.id)) return;
   shownSettlements.add(record.id);
   const kills = Object.values(r.log.kills).reduce((x, y) => x + y, 0);
-  record.report = { finishedAt: Date.now(), kills, crates: r.log.crates, difficulty: raidDifficulty.id, event: completedRaidEvent };
+  record.report = { finishedAt: Date.now(), kills, crates: r.log.crates, difficulty: raidDifficulty.id, event: completedRaidEvent,
+    damage: raidDamageSummary(), defeatCause: r.how === "bonked" ? r.cause ?? lastDamageSource() : undefined };
   record.report.advice = raidPreparationAdvice({ reason: r.how, cause: r.cause, carried: me.pack, lost: record.lost,
     calibers: [...new Set(sv.guns.flatMap(slot => slot && gunOf(slot.inst) ? [gunOf(slot.inst)!.caliber] : []))], loaded: me.loaded[0] + me.loaded[1] });
   if (record.finalMission?.outcome === "escaped") {
@@ -294,6 +296,8 @@ function onRaidEnd(r: RaidResult) {
     how: r.how,
     cause: r.cause,
     preparationTip: record.report.advice,
+    damage: record.report.damage,
+    defeatCause: record.report.defeatCause,
     raidT: r.raidT,
     kills,
     crates: r.log.crates,

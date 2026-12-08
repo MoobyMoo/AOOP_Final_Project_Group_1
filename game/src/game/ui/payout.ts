@@ -11,6 +11,7 @@ import { shortName } from "../loot/shortnames";
 import { iconHtml } from "./itemicon";
 import { padButton } from "./glyphs";
 import "./payout6.css";
+import { raidDamageHtml } from "./raid-damage";
 
 export type PayoutInfo = {
   raid: number;
@@ -18,6 +19,8 @@ export type PayoutInfo = {
   /** what bonked you, when it was not a fight */
   cause?: "sea" | "swamp";
   preparationTip?: string;
+  damage?: { source: string; amount: number }[];
+  defeatCause?: string;
   raidT: number;
   kills: number;
   crates: number;
@@ -97,7 +100,7 @@ export function payoutSlip(p: PayoutInfo) {
   const next = p.closing ? `<p class="next">${esc(p.closing)}</p>` : "";
   return (
     `<div class="scrim"></div><div class="ui-ref"><div class="v6-panel slip slip6 ${bad ? "bad" : "ok"}">` +
-    `<h2 class="how">${esc(title)}</h2>${stats}${haul}${total}${lost}${debrief}` +
+    `<h2 class="how">${esc(title)}</h2>${stats}${haul}${total}${lost}${debrief}${bad ? raidDamageHtml(p.damage,p.defeatCause) : ""}` +
     `${notes ? `<div class="notes">${notes}</div>` : ""}` +
     `${p.extra ? `<div class="extra">${p.extra}</div>` : ""}${p.jobs ? `<div class="jobs">${p.jobs}</div>` : ""}${p.preparationTip ? `<p class="next"><b>Next expedition preparation</b><br>${esc(p.preparationTip)}</p>` : ""}${next}` +
     `<div class="btnrow">${p.jobs ? `<button class="v6-btn" data-result-jobs>View objectives</button>` : ""}` +

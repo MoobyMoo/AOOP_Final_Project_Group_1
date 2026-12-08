@@ -1,4 +1,5 @@
 import type { Settlement } from "../contracts";
+import { raidDamageHtml } from "../ui/raid-damage";
 import { itemDef } from "../loot/items";
 import { countItems, quantity } from "../loot/stacks";
 import { head } from "./plate";
@@ -52,6 +53,7 @@ export function raidHistoryHtml(records: readonly Settlement[], filter: HistoryF
         : `<p class="dim">Quest progress was not recorded for this older raid.</p>`) + `</section>` +
       (r.finalMission ? `<p>Final evacuation: ${esc(r.finalMission.outcome)}</p>` : "") +
       finalRetryHtml(r) +
+      (failed(r) ? raidDamageHtml(r.report?.damage,r.report?.defeatCause) : "") +
       `<div class="history-items">${itemList("Brought home", r.kept)}${itemList("Lost", r.lost)}` +
       `${itemList("Consumed", r.consumed)}</div></details>`;
   }).join("");
