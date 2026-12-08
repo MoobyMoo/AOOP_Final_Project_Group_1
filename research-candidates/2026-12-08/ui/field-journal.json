@@ -1,0 +1,15 @@
+{
+  "candidate": "field-journal",
+  "category": "ui",
+  "purpose": "野外筆記靜態介面",
+  "created": "2026-12-08",
+  "status": "unintegrated",
+  "origin": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "sha256": "7e2519662e6d323f2154ecb0d53c2ce28af1d18a7bb542b67707b1bc57d4fc94",
+  "format": "SVG",
+  "width": 400,
+  "height": 260,
+  "scripts": false,
+  "external_resources": false
+}
