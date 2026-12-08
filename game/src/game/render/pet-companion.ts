@@ -3,6 +3,7 @@ import { G } from "../core/state";
 import { localPlayer } from "../core/players";
 import { activePet, petLevel, petStage, petGrowthStage, type PetSpecies } from "../core/pets";
 import { buildPetModel } from "./pet-model";
+import { posePet } from "./pet-animation";
 import { updatePetGrowthNotice } from "../ui/pet-growth-notice";
 import { standHeight } from "../world/terrain-height";
 import "./pet-companion.css";
@@ -37,6 +38,7 @@ export function renderPetCompanion(dt: number) {
   model.position.lerp(target, 1 - Math.exp(-Math.min(dt, .1) * 5));
   model.rotation.y = hero.moveYaw;
   model.scale.setScalar(growth.size);
+  posePet(model, pet.species, performance.now() / 1000, Math.hypot(target.x - model.position.x, target.z - model.position.z) > .18, pet.hunger <= 0);
   const parent = document.querySelector<HTMLElement>(".ui-ref.h3");
   if (G.scene !== "raid" || !parent) { hud?.remove(); return; }
   if (!hud?.isConnected) { hud = document.createElement("aside"); hud.className = "pet-companion-hud"; parent.appendChild(hud); }
