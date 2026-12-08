@@ -3,6 +3,7 @@ import { G } from "../core/state";
 import { localPlayer } from "../core/players";
 import { activePet, petLevel, petStage, petGrowthStage, type PetSpecies } from "../core/pets";
 import { buildPetModel } from "./pet-model";
+import { updatePetGrowthNotice } from "../ui/pet-growth-notice";
 import { standHeight } from "../world/terrain-height";
 import "./pet-companion.css";
 let model: THREE.Group | null = null;
@@ -20,6 +21,7 @@ function dispose() {
   model = null; species = null;
 }
 export function renderPetCompanion(dt: number) {
+  updatePetGrowthNotice();
   const pet = activePet(G.save);
   if (!pet || (G.scene !== "bunker" && G.scene !== "raid")) { model?.removeFromParent(); hud?.remove(); return; }
   const hero = localPlayer();
