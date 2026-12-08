@@ -6,6 +6,7 @@ import { updateWishlistHud } from "./wishlist-hud";
 import { updateWaterWarning } from "./water-warning";
 import { updatePlayerStatus } from "./player-status";
 import { updateExtractionSupplies } from "./extraction-supplies";
+import { updateStoryPickup } from "./story-pickup";
 import { recordThreatActivity } from "./threat-memory";
 import { recentPackItems } from "../loot/pack-cells";
 import { updateQuickRefill } from "./quick-refill";
@@ -112,6 +113,7 @@ export function hudUpdate(dt: number) {
   updateWaterWarning();
   updatePlayerStatus();
   updateExtractionSupplies();
+  updateStoryPickup();
   recordThreatActivity();
   updateQuickRefill();
   if (performance.now() >= recentScanAt) { recentPackItems(localPlayer()); recentScanAt = performance.now() + 250; }
