@@ -61,7 +61,9 @@ export function sanitizePets(raw: unknown): PetState {
 export const activePet = (save: SaveV1) => save.pets?.companions.find((pet) => pet.species === save.pets?.active) ?? null;
 let soloAssists = true;
 let previousKills = 0;
-export function beginPetRaid(solo: boolean) { soloAssists = solo; previousKills = 0; }
+export const PET_TRAVEL_TRAINING = { seconds: 12, xp: 2, cap: 40 } as const;
+let travelSeconds=0, travelXp=0;
+export function beginPetRaid(solo: boolean) { soloAssists = solo; previousKills = 0; travelSeconds=travelXp=0; }
 export function petPower(save: SaveV1, species: PetSpecies) {
   const pet = activePet(save);
   return soloAssists && pet?.species === species && pet.hunger > 0
@@ -73,11 +75,18 @@ export function petAbilityStatus(save: SaveV1, swimming = false) {
   return {pet,mode,effect:mode==="Active"||mode==="Weakened"?petGrowthPreview(pet).current:"No active bonus",
     reason:!soloAssists?"Companion bonuses are disabled in co-op.":pet.hunger<=0?"Feed dedicated pet food at the vault to restore the ability.":swimming&&pet.species==="fox"?"Fox stamina support resumes on land; it cannot extend swimming time.":pet.hunger<20?"Below 20 hunger, strength decreases with hunger.":"Following you with full ability strength."};
 }
-export function stepPetNeeds(save: SaveV1, dt: number, kills: number) {
+export function stepPetNeeds(save: SaveV1, dt: number, kills: number, distance = 0) {
   const pet = activePet(save);
   if (pet) {
     pet.hunger = Math.max(0, pet.hunger - dt * .08);
     if (pet.hunger > 0 && kills > previousKills) pet.xp = Math.min(100000, pet.xp + (kills - previousKills) * 5);
+    if(pet.hunger>0 && distance>.001 && distance<=Math.max(0,dt)*12 && travelXp<PET_TRAVEL_TRAINING.cap) {
+      travelSeconds+=Math.max(0,Math.min(1,dt));
+      while(travelSeconds>=PET_TRAVEL_TRAINING.seconds && travelXp<PET_TRAVEL_TRAINING.cap) {
+        travelSeconds-=PET_TRAVEL_TRAINING.seconds;travelXp+=PET_TRAVEL_TRAINING.xp;
+        pet.xp=Math.min(100000,pet.xp+PET_TRAVEL_TRAINING.xp);
+      }
+    }
   }
   if (kills > previousKills) for (const egg of save.pets?.eggs ?? []) egg.xp = Math.min(PET_EGGS[egg.species].xp, egg.xp + (kills - previousKills) * 5);
   previousKills = kills;

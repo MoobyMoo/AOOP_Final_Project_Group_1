@@ -74,6 +74,7 @@ import { clearDamageLog } from "./damage-log";
 import { startRandomEvent, stepRandomEvent } from "../world/random-event";
 import { startRandomAttackers, stepRandomAttackers } from "../ai/random-attackers";
 import { beginPetRaid, stepPetNeeds, petPower, rewardPetRaid } from "./pets";
+const petTravelPosition = new THREE.Vector3(NaN,0,NaN);
 import { beginWorldClock, stepWorldClock } from "./world-clock";
 import { startFieldShelters, stepBedSleep } from "../world/shelters";
 import { isSleeping } from "./shelter-state";
@@ -134,6 +135,7 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   G.raidT = 0;
   beginDifficulty(G.save.difficulty, !raidHooks.net);
   beginPetRaid(!raidHooks.net);
+  petTravelPosition.set(NaN,0,NaN);
   clearDamageLog();
   me.alive = true;
   resetSeeThrough();
@@ -396,7 +398,9 @@ export function stepRaid(dt: number) {
   G.raidT += dt;
   stepWorldClock(G.save, dt);
   stepBedSleep();
-  stepPetNeeds(G.save, dt, Object.values(me.log.kills).reduce((total, n) => total + n, 0));
+  const travelled=Math.hypot(me.pp.x-petTravelPosition.x,me.pp.z-petTravelPosition.z);
+  petTravelPosition.copy(me.pp);
+  stepPetNeeds(G.save, dt, Object.values(me.log.kills).reduce((total, n) => total + n, 0), me.alive&&!me.zipping&&me.swim.state!=="swim"&&Number.isFinite(travelled)?travelled:0);
   if (me.swim.state !== "swim") me.stamina = Math.min(PLAYER.stamina.max, me.stamina + petPower(G.save, "fox") * 2 * dt);
   stepRandomEvent();
   stepRandomAttackers();
