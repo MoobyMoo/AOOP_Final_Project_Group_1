@@ -51,7 +51,7 @@ import { claimAccessory, ACCESSORY_REWARDS, sanitizeAccessoryClaims } from "../c
 import { applyLoadout, captureLoadout, sanitizeLoadouts } from "../core/loadouts";
 import { loadoutsHtml } from "./loadouts";
 import { refreshEquipment } from "../loot/equipment-actions";
-import { wishlistHtml } from "./wishlist";
+import { wishlistHtml, mountWishlistFilters } from "./wishlist";
 import { addStoryWishlist, sanitizeWishlist } from "../core/wishlist";
 import { petsHtml, type PetShopSection } from "./pets";
 import { buyPetEgg, hatchPetEgg, feedPet, sanitizePets, activePet, rewardPetTrial } from "../core/pets";
@@ -316,6 +316,7 @@ export function openPets(message = "") {
 }
 function openWishlist(message = "") {
   showPanel(wishlistHtml(G.save), "achievements");
+  if (room.panel) mountWishlistFilters(room.panel);
   const status = room.panel?.querySelector("[data-wish-status]");
   if (status) status.textContent = message;
   const persist = (wishlist: NonNullable<typeof G.save.wishlist>) => {
