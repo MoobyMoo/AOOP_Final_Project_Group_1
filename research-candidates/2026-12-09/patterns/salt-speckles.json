@@ -1,0 +1,15 @@
+{
+  "asset": "salt-speckles.svg",
+  "category": "patterns",
+  "purpose": "Opaque sparse mineral-speckle patch for coastal material exploration.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "1850c690bcd9a43a2ca9f32622d05cfad9f2768bab3cd837b4686992838522cb"
+}
