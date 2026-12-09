@@ -251,8 +251,8 @@ function splitInPack(i: number) {
   moveTo({ z: "pack", i }, { z: "pack", i: free }, Math.floor(quantity(inst) / 2));
 }
 /** Sort: the pack (merged, by worth, locked cells kept) */
-export function sortMine(purpose: boolean | "stack" = false) {
-  sortPack(localPlayer(), purpose === "stack" ? () => 0 : purpose ? comparePackPurpose : undefined);
+export function sortMine(purpose: boolean | "stack" | "weight" = false) {
+  sortPack(localPlayer(), purpose === "weight" ? (a,b) => (itemDef(b).weight ?? 0)-(itemDef(a).weight ?? 0) || comparePackPurpose(a,b) : purpose === "stack" ? () => 0 : purpose ? comparePackPurpose : undefined);
   if (home()) save(G.save);
   sfx("ui");
   L.sel = null;
