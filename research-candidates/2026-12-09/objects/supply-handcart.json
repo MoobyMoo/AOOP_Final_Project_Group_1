@@ -1,0 +1,15 @@
+{
+  "asset": "supply-handcart.svg",
+  "category": "objects",
+  "purpose": "Transparent transport prop with a tilted frame, tied cargo and two visible wheels.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 256,
+  "height": 192,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "940394a584dcc9351176247eb512c0cb9e5effa14e71b4205499ccaf1a2924ff"
+}

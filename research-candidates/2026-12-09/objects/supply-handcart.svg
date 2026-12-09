@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="192" viewBox="0 0 256 192" role="img" aria-labelledby="title desc">
+<title id="title">Balance a slatted crate on a two-wheel handcart</title><desc id="desc">Transparent transport prop with a tilted frame, tied cargo and two visible wheels.</desc>
+<g stroke="#263b40" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M53 25 H70 L101 141 H200" fill="none" stroke-width="9"/><path d="M81 66 L169 44 L190 124 L102 146 Z" fill="#b7945e"/><path d="M88 91 L176 69 M95 118 L183 96 M118 57 L139 137" fill="none"/><path d="M155 49 L175 129" fill="none" stroke="#5d806b" stroke-width="8"/><circle cx="115" cy="153" r="21" fill="#263b40"/><circle cx="115" cy="153" r="9" fill="#bd8c43"/><circle cx="187" cy="153" r="17" fill="#263b40"/><circle cx="187" cy="153" r="7" fill="#bd8c43"/></g>
+</svg>
