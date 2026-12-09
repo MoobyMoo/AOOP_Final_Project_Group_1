@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
+<title id="title">Twin lenses define a compact binocular symbol</title><desc id="desc">Transparent equipment icon with paired barrels and a central focus wheel.</desc>
+<g stroke="#263b40" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M24 40 L48 37 L53 91 L16 91 Z M80 37 L104 40 L112 91 L75 91 Z" fill="#5d806b"/><path d="M49 52 H79 V72 H49 Z" fill="#bd8c43"/><circle cx="34" cy="91" r="19" fill="#7aabb3"/><circle cx="94" cy="91" r="19" fill="#7aabb3"/><circle cx="64" cy="48" r="8" fill="#f2e6cd"/><path d="M24 30 H43 M85 30 H104" fill="none"/></g>
+</svg>

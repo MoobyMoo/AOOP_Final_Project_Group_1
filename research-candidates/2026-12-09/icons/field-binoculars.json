@@ -1,0 +1,15 @@
+{
+  "asset": "field-binoculars.svg",
+  "category": "icons",
+  "purpose": "Transparent equipment icon with paired barrels and a central focus wheel.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "d84299afc031168902a43849ed8047e72f6a6c212f9530df3597287659b95bd0"
+}
