@@ -52,7 +52,7 @@ import { applyLoadout, captureLoadout, sanitizeLoadouts } from "../core/loadouts
 import { loadoutsHtml } from "./loadouts";
 import { refreshEquipment } from "../loot/equipment-actions";
 import { wishlistHtml } from "./wishlist";
-import { sanitizeWishlist } from "../core/wishlist";
+import { addStoryWishlist, sanitizeWishlist } from "../core/wishlist";
 import { petsHtml, type PetShopSection } from "./pets";
 import { buyPetEgg, hatchPetEgg, feedPet, sanitizePets, activePet, rewardPetTrial } from "../core/pets";
 import { buyPetFood, petFoodOffer } from "../core/pet-shop";
@@ -331,6 +331,12 @@ function openWishlist(message = "") {
     const entries = sanitizeWishlist(G.save.wishlist).filter((e) => e.item !== item);
     if (entries.length >= 12) { if (status) status.textContent = "Remove a goal before adding another."; return; }
     persist([...entries, { item, target }]);
+  });
+  room.panel?.querySelector("[data-wish-story]")?.addEventListener("click", () => {
+    const result = addStoryWishlist(G.save);
+    persist(result.entries);
+    const message = room.panel?.querySelector("[data-wish-status]");
+    if (message) message.textContent = result.skipped ? `Saved available story goals. ${result.skipped} could not fit; remove a goal to add more.` : "Missing active main story supplies added; existing goals retained.";
   });
   room.panel?.querySelectorAll<HTMLButtonElement>("[data-wish-remove]").forEach((button) => {
     button.onclick = () => persist(sanitizeWishlist(G.save.wishlist).filter((e) => e.item !== button.dataset.wishRemove));
