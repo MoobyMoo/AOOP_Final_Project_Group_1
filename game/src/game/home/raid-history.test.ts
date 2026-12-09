@@ -1,5 +1,5 @@
 import type { Settlement } from "../contracts";
-import { historyPage, raidHistoryHtml } from "./raid-history";
+import { historyPage, raidHistoryHtml, raidHistorySummary } from "./raid-history";
 import { migrateSettlements } from "../core/participation";
 
 function assert(ok: unknown, message: string): asserts ok {
@@ -29,4 +29,7 @@ assert(html.includes("Crates opened: 3"), "saved crate stats render");
 assert(!html.includes("<img"), "save-derived labels are escaped");
 assert(JSON.stringify(migrateSettlements([recent], "local")[0].report) === JSON.stringify(recent.report), "report survives save migration");
 assert(JSON.stringify(records) === before, "view leaves settlement ledger unchanged");
-console.log("Raid history: 15 checks passed");
+assert(raidHistorySummary(records).successes === 11 && raidHistorySummary(records).averageSeconds === 125,"summary derives from the actual ledger");
+assert(historyPage(records,"all",0,"Raft extraction").total === 11,"search uses readable exit names");
+assert(historyPage(records,"lost",0,"Raft extraction").total === 0,"search composes with failure filters");
+console.log("Raid history: 18 checks passed");

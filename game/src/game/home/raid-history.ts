@@ -23,9 +23,11 @@ const endings: Record<string, string> = {
   raft: "Raft extraction", tunnel: "Tunnel extraction", boat: "Boat extraction",
   hatch: "Hatch extraction", tube: "Tube extraction",
 };
-export function historyPage(records: readonly Settlement[], filter: HistoryFilter, requestedPage = 0) {
+export function historyPage(records: readonly Settlement[], filter: HistoryFilter, requestedPage = 0, search = "") {
+  const query = search.trim().toLocaleLowerCase("en");
   const entries = records.map((record, index) => ({ record, number: index + 1 }))
     .filter(({ record }) => filter === "all" || (filter === "lost" ? failed(record) : !failed(record)))
+    .filter(({record,number}) => !query || [String(number),record.reason,endings[record.reason] ?? "",record.report?.defeatCause ?? "",record.report?.event ?? "",record.report?.difficulty ?? "normal",...record.kept.concat(record.lost,record.consumed).map(i => itemDef(i).name)].join(" ").toLocaleLowerCase("en").includes(query))
     .reverse();
   const pages = Math.max(1, Math.ceil(entries.length / PAGE_SIZE));
   const page = Math.min(pages - 1, Math.max(0, Math.floor(requestedPage) || 0));
@@ -41,9 +43,9 @@ function itemList(label: string, items: readonly string[]) {
     ? `<ul>${[...counts].map(([name, count]) => `<li>${esc(name)} × ${count}</li>`).join("")}</ul>`
     : `<p class="dim">None</p>`}</div>`;
 }
-export function raidHistoryHtml(records: readonly Settlement[], filter: HistoryFilter = "all", requestedPage = 0) {
+export function raidHistoryHtml(records: readonly Settlement[], filter: HistoryFilter = "all", requestedPage = 0, search = "") {
   const stats = raidHistorySummary(records);
-  const { entries, page, pages, total } = historyPage(records, filter, requestedPage);
+  const { entries, page, pages, total } = historyPage(records, filter, requestedPage, search);
   const filters: [HistoryFilter, string][] = [["all", "All raids"], ["extracted", "Extracted"], ["lost", "Lost / interrupted"]];
   const tabs = filters.map(([key, label]) =>
     `<button type="button" class="v6-btn" data-history-filter="${key}" aria-pressed="${key === filter}">${label}</button>`).join("");
@@ -66,7 +68,7 @@ export function raidHistoryHtml(records: readonly Settlement[], filter: HistoryF
       `${itemList("Consumed", r.consumed)}</div></details>`;
   }).join("");
   return `${head("Raid history", `${total} matching raids`)}<section class="history-summary" aria-label="All recorded expeditions"><p>↗ Successful extractions <b>${stats.successes}/${stats.total} · ${stats.rate}%</b> · ▣ Recovered value <b>${stats.recovered}</b></p><p>◷ Average successful expedition: ${stats.averageSeconds === null ? "Not recorded" : `${Math.floor(stats.averageSeconds/60)}m ${stats.averageSeconds%60}s`}</p></section><p class="dim">Newest first. Open a raid to inspect its items.</p>` +
-    `<div class="history-controls">${tabs}<button type="button" class="v6-btn" data-close>Close</button></div>` +
+    `<form data-history-search-form><label>Search item, exit, event or damage source<input type="search" data-history-search maxlength="80" value="${esc(search)}"></label><button class="v6-btn" type="submit">Search</button></form><div class="history-controls">${tabs}<button type="button" class="v6-btn" data-close>Close</button></div>` +
     (rows || `<p class="history-empty">${records.length ? "No raids match this filter." : "No raids yet. Your completed raids will appear here."}</p>`) +
     `<nav class="history-controls" aria-label="Raid history pages"><button type="button" class="v6-btn" data-history-page="${page - 1}" ${page === 0 ? "disabled" : ""}>Previous</button>` +
     `<span>Page ${page + 1} of ${pages}</span><button type="button" class="v6-btn" data-history-page="${page + 1}" ${page + 1 === pages ? "disabled" : ""}>Next</button></nav>`;

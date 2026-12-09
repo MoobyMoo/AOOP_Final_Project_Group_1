@@ -460,13 +460,16 @@ function openAchievements(message = "") {
     };
   });
 }
-function openRaidHistory(filter: HistoryFilter = "all", page = 0) {
-  showPanel(raidHistoryHtml(G.save.settlements ?? [], filter, page), "raid-history");
+function openRaidHistory(filter: HistoryFilter = "all", page = 0, search = "") {
+  showPanel(raidHistoryHtml(G.save.settlements ?? [], filter, page, search), "raid-history");
+  room.panel?.querySelector("[data-history-search-form]")?.addEventListener("submit",event => {
+    event.preventDefault();openRaidHistory(filter,0,room.panel?.querySelector<HTMLInputElement>("[data-history-search]")?.value.slice(0,80) ?? "");
+  });
   room.panel?.querySelectorAll<HTMLButtonElement>("[data-history-filter]").forEach((button) => {
-    button.onclick = () => openRaidHistory(button.dataset.historyFilter as HistoryFilter);
+    button.onclick = () => openRaidHistory(button.dataset.historyFilter as HistoryFilter,0,search);
   });
   room.panel?.querySelectorAll<HTMLButtonElement>("[data-history-page]").forEach((button) => {
-    button.onclick = () => openRaidHistory(filter, Number(button.dataset.historyPage));
+    button.onclick = () => openRaidHistory(filter, Number(button.dataset.historyPage),search);
   });
 }
 export function openRadioRepair(message = "") {
