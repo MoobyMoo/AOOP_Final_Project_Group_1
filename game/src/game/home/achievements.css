@@ -15,6 +15,7 @@
   border: 1px solid #65717d;
   border-radius: 8px;
 }
+.achievement-card[hidden] { display:none; }
 .achievement-card.claimed {
   border-color: #77b68a;
 }
