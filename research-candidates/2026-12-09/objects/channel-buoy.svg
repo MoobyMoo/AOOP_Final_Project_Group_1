@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="192" viewBox="0 0 256 192" role="img" aria-labelledby="title desc">
+<title id="title">Stripe a mooring buoy around a heavy base</title><desc id="desc">Transparent channel marker prop with a top loop, red middle band and chain stub.</desc>
+<g stroke="#263b40" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="128" cy="155" rx="60" ry="13" fill="#7aabb3" stroke="none"/><path d="M98 137 L111 48 H145 L158 137 Z" fill="#f2e6cd"/><path d="M107 77 H149 L153 106 H103 Z" fill="#b66950"/><ellipse cx="128" cy="137" rx="35" ry="12" fill="#bd8c43"/><circle cx="128" cy="37" r="12" fill="none"/><path d="M128 149 V169 M121 174 Q128 165 135 174 Q128 185 121 174" fill="none"/></g>
+</svg>

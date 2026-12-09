@@ -1,0 +1,15 @@
+{
+  "asset": "channel-buoy.svg",
+  "category": "objects",
+  "purpose": "Transparent channel marker prop with a top loop, red middle band and chain stub.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 256,
+  "height": 192,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "7085db4c50bce911de4cefd69b534b32d18b4a5c76994929231ae7d9c9fce190"
+}
