@@ -1,0 +1,15 @@
+{
+  "asset": "flint-kit.svg",
+  "category": "icons",
+  "purpose": "Transparent fire-making equipment symbol for inventory exploration.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "9b63787fdf3b60a7ef8620221309cc1e1677407067d3e15e6b9ac4049344d7d5"
+}
