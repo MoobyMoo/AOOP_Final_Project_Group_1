@@ -16,6 +16,16 @@ import { departureProfile } from "../core/departure-profile";
 import { activePet, petGrowthPreview } from "../core/pets";
 import { petPortrait } from "./pet-icons";
 import { iconHtml } from "../ui/itemicon";
+import { condition } from "../ui/equipui";
+function equipmentConditionHtml(save: SaveV1) {
+  const pieces = Object.values(save.gear).filter((inst): inst is string => !!inst).flatMap(inst => {
+    const value = condition(inst); return value === null ? [] : [{ inst, value }];
+  });
+  if (!pieces.length) return "";
+  return '<details class="departure-durability"><summary>🛡 Equipment condition · ' +
+    (pieces.some(p => p.value <= .25) ? '⚠ Repair recommended' : '✓ Checked') + '</summary>' + pieces.map(p =>
+      `<p class="${p.value <= .25 ? "down" : "up"}">${iconHtml(p.inst,28)} ${esc(itemDef(p.inst).name)} · ${Math.round(p.value*100)}%${p.value === 0 ? " · Broken perks and protection are inactive" : p.value <= .25 ? " · Repair before a guarded expedition" : ""}</p>`).join("") + '</details>';
+}
 function extractionKitHtml(pack: string[], destination?: string) {
   if (destination === "final-evacuation") return "";
   return '<details class="departure-exit-kit"><summary>↗ Optional extraction tools</summary>' +
@@ -69,7 +79,7 @@ export function departureLoadoutHtml(save: SaveV1, destination?: string) {
     `<li class="${weight > limit || pack.length >= slots ? "down" : "up"}">${weight > limit ? `⚠ Over capacity by ${(weight-limit).toFixed(1)} kg; movement will be slower.` : pack.length >= slots ? "⚠ Backpack full: free a cell before searching for mission supplies." : `✓ ${(limit-weight).toFixed(1)} kg available for collected supplies.`}</li>` +
     `</ul><h4>Suggested minimum · not required to depart</h4><ul class="departure-checklist">` +
     departureChecklist(save, destination).map(row => `<li class="${row.have >= row.need ? "up" : "down"}">${row.have >= row.need ? "✓" : "⚠"} ${esc(row.label)} · ${row.have}/${row.need}${row.have < row.need ? ` · Add ${row.need - row.have}` : " · Ready"}</li>`).join("") + `</ul>` +
-    `${extractionKitHtml(pack,destination)}${profile.cargo ? `<p>${profile.cargo}</p>` : ""}${companionDepartureHtml(save)}` +
+    `${equipmentConditionHtml(save)}${extractionKitHtml(pack,destination)}${profile.cargo ? `<p>${profile.cargo}</p>` : ""}${companionDepartureHtml(save)}` +
     (carriedStory.length ? `<div class="departure-story-cargo"><h3>Main story supplies still packed</h3>` +
       `<p>Check objectives before leaving. Deliver eligible supplies or store them at home to free backpack space.</p><ul>` +
       carriedStory.map(supply => `<li>${esc(supply.task.noun)} ×${supply.carried} · ${esc(GIVER[supply.quest.giver])} at the vault</li>`).join("") +
