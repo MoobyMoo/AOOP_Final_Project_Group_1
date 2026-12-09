@@ -1,0 +1,15 @@
+{
+  "asset": "medical-pouch.svg",
+  "category": "icons",
+  "purpose": "Transparent soft pouch symbol with a clear medical cross.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "e074bb816aaffee64ceb59987d621078d84f5b3469e5f6e4f381cdbf9f6c25ea"
+}

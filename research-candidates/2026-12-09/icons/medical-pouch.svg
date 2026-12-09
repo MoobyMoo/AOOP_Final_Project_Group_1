@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
+<title id="title">A stitched cross identifies the medical pouch</title><desc id="desc">Transparent soft pouch symbol with a clear medical cross.</desc>
+<g stroke="#263b40" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="23" y="35" width="82" height="69" rx="15" fill="#5d806b"/><path d="M46 35 V24 Q64 12 82 24 V35" fill="none"/><path d="M55 50 H73 V62 H85 V80 H73 V92 H55 V80 H43 V62 H55 Z" fill="#f2e6cd" stroke-width="2"/><path d="M30 43 H98" fill="none" stroke-dasharray="3 7"/></g>
+</svg>
