@@ -1,0 +1,23 @@
+{
+  "asset": "gravel-steps.wav",
+  "category": "audio",
+  "purpose": "A dry three-step footfall audition for gravel surfaces.",
+  "source": "AI-assisted original procedural synthesis; oscillators and seeded noise only",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "WAV PCM",
+  "seed": 12901,
+  "measurements": {
+    "channels": 1,
+    "sample_rate_hz": 22050,
+    "bits_per_sample": 16,
+    "frames": 11466,
+    "duration_seconds": 0.52,
+    "peak_dbfs": -13.151,
+    "rms_dbfs": -26.698,
+    "clipped_samples": 0,
+    "first_sample": 0,
+    "last_sample": 0
+  },
+  "sha256": "552bbf7ec860787b4f1ff83ece0070b2c52b80222d9b63ee09336c5f0aeb69fa"
+}
