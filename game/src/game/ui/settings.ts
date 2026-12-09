@@ -84,6 +84,7 @@ function interfaceHtml() {
     `data-a="survivalNumbers" aria-label="Hunger and thirst numbers" aria-pressed="${on}">${on ? "On" : "Off"}</button></div>` +
     `<div class="srow"><b>Objective cards and notifications</b><div>${[[.85, "Small"], [1, "Normal"], [1.15, "Large"]].map(([scale, name]) => `<button class="tgl" data-a="hudScale:${scale}" aria-pressed="${prefs.hudCardScale === scale}">${name}</button>`).join("")}</div></div>` +
     `<div class="srow"><b>Menu and objective text size</b><div>${[[1,"Normal"],[1.15,"Large"],[1.3,"Extra large"]].map(([scale,name])=>`<button class="tgl" data-a="textScale:${scale}" aria-pressed="${prefs.textScale===scale}">${name}</button>`).join("")}</div></div>` +
+    `<div class="srow"><b>Reduce interface animation</b><button class="tgl" data-a="reduceMotion" aria-pressed="${prefs.reduceMotion}">${prefs.reduceMotion ? "On" : "Follow system"}</button></div>` +
     ([['hudClock', 'HUD clock'], ['hudWishlist', 'Supply wishlist']] as const).map(([key, label]) => `<div class="srow"><b>${label}</b><button class="tgl" data-a="${key}" aria-pressed="${prefs[key]}">${prefs[key] ? "On" : "Off"}</button></div>`).join("") + `${tut}<div class="srow"><b>Restore interface defaults</b><button class="tgl" data-a="interfaceReset">Reset interface</button></div></div>`
   );
 }
@@ -186,6 +187,7 @@ function wireAudio(body: HTMLElement) {
   });
 }
 function act(a: string, b: HTMLButtonElement) {
+  if(a === "reduceMotion") { prefs.reduceMotion = !prefs.reduceMotion;savePrefs();applyHudPreferences();showTab("interface");return; }
   if(a === "interfaceReset") { resetInterfacePrefs();showTab("interface");return; }
   if(a.startsWith("textScale:")) {
     const scale=Number(a.split(":")[1]);if([1,1.15,1.3].includes(scale)){prefs.textScale=scale;savePrefs();applyHudPreferences();showTab("interface");}return;

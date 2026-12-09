@@ -1,4 +1,6 @@
 .v6-panel p,.v6-panel li,.v6-panel label,.main-story-card p,.player-status-detail p,.lv-card .facts li,.mv3-legend p { font-size:calc(15px * var(--ui-text-scale,1));line-height:1.45; }
+html[data-reduced-motion="on"] body *,html[data-reduced-motion="on"] body *::before,html[data-reduced-motion="on"] body *::after { animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important; }
+@media(prefers-reduced-motion:reduce) { body *,body *::before,body *::after { animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important; } }
 .v6-panel .v6-btn,.main-story-card .v6-btn { font-size:calc(15px * var(--ui-text-scale,1));height:auto;min-height:36px;white-space:normal; }
 .v6-panel.st6,.v6-panel.setp,.v6-panel.slip6 { box-sizing:border-box;max-width:calc(var(--rw) - 48px);max-height:calc(var(--rh) - 60px);overflow-y:auto;overscroll-behavior:contain; }
 .ui-ref.h3:has(.extraction-supplies) .story-ready-cargo { display:none; }
