@@ -1,0 +1,23 @@
+{
+  "asset": "rust-depot.svg",
+  "category": "palettes",
+  "purpose": "Five-color storage-yard study balancing mineral red and pale concrete.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 400,
+  "height": 220,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "9449ac7ed29817e8aacef346774fd5eddb47852be34b58e4245fda6174ee7c29",
+  "swatches": [
+    "#483e39",
+    "#d8c5ad",
+    "#a96549",
+    "#c7a056",
+    "#eee5d7"
+  ],
+  "sample": "five labeled swatches with a static landscape composition; no contrast compliance claim"
+}
