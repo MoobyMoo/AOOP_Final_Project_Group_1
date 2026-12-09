@@ -59,7 +59,11 @@
 }
 .lv-sect {
   margin-top: 6px;
-  height: 44px;
+  height: auto;
+  min-height: 44px;
+  flex-wrap: wrap;
+  row-gap: 4px;
+  padding-bottom: 4px;
   padding-right: 4px;
 }
 .lv-sect .num {

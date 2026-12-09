@@ -350,7 +350,7 @@ function openWishlist(message = "") {
   });
 }
 function openLoadouts(message = "") {
-  showPanel(loadoutsHtml(G.save), "achievements");
+  showPanel(loadoutsHtml(G.save), "achievements loadout-presets");
   const status = room.panel?.querySelector("[data-loadout-status]");
   if (status) status.textContent = message;
   const persist = (next: typeof G.save, text: string) => {
