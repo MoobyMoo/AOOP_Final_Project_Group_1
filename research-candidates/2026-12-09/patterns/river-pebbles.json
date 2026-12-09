@@ -1,0 +1,15 @@
+{
+  "asset": "river-pebbles.svg",
+  "category": "patterns",
+  "purpose": "Opaque small-stone study with varied shapes and subdued outlines.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "09dbf6d2f96cb0765ba4ca5b2bc550f1cbf2032aebbff3a53905a11564613b3e"
+}
