@@ -19,6 +19,7 @@ export function loadoutsHtml(save: SaveV1) {
         `<details><summary>${preview.save ? "✓ Ready to equip" : "◇ Requirements missing"}</summary><p>${esc(preview.save ? "All equipment and attachment instances are available. Preview changes nothing." : preview.message)}</p><div>${[...items,...attachments].map(i => iconHtml(i,32)).join("")}</div></details>` +
         `<button class="v6-btn" data-loadout-apply="${esc(preset.id)}" ${preview.save ? "" : "disabled"}>Equip</button>` +
         `<label>Rename<input data-loadout-rename-input="${esc(preset.id)}" maxlength="32" value="${esc(preset.name)}"></label><button class="v6-btn" data-loadout-rename="${esc(preset.id)}">Save name</button>` +
+        `<details><summary>Update from current equipment</summary><p>Replace this preset's equipment choices with what you are wearing now. Its name stays the same; no owned items are moved.</p><button class="v6-btn" data-loadout-update="${esc(preset.id)}">Replace preset equipment</button></details>` +
         `<button class="v6-btn" data-loadout-delete="${esc(preset.id)}">Delete</button></article>`;
     }).join("") + `<button class="v6-btn" data-close>Close</button>`;
 }

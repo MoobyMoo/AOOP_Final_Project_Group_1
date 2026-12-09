@@ -372,6 +372,15 @@ function openLoadouts(message = "") {
       persist({ ...G.save, loadouts: sanitizeLoadouts(G.save.loadouts).map(p => p.id === id ? { ...p, name } : p) }, "Preset renamed.");
     };
   });
+  room.panel?.querySelectorAll<HTMLButtonElement>("[data-loadout-update]").forEach(button => {
+    button.onclick = () => {
+      if (G.save.activeRaid) return;
+      const presets = sanitizeLoadouts(G.save.loadouts), old = presets.find(p => p.id === button.dataset.loadoutUpdate);
+      if (!old) return;
+      const replacement = { ...captureLoadout(G.save,old.name), id: old.id };
+      persist({ ...G.save, loadouts: presets.map(p => p.id === old.id ? replacement : p) }, "Preset updated from current equipment.");
+    };
+  });
   room.panel?.querySelectorAll<HTMLButtonElement>("[data-loadout-delete]").forEach((button) => {
     button.onclick = () => {
       if (button.dataset.confirm !== "yes") { button.dataset.confirm = "yes"; button.textContent = "Confirm delete"; return; }
