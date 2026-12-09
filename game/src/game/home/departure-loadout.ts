@@ -15,6 +15,14 @@ import { statsFor } from "../combat/gunstats";
 import { departureProfile } from "../core/departure-profile";
 import { activePet, petGrowthPreview } from "../core/pets";
 import { petPortrait } from "./pet-icons";
+import { iconHtml } from "../ui/itemicon";
+function extractionKitHtml(pack: string[], destination?: string) {
+  if (destination === "final-evacuation") return "";
+  return '<details class="departure-exit-kit"><summary>↗ Optional extraction tools</summary>' +
+    [["oar","Boat extraction · tool is kept"],["vine_rope","Tunnel extraction · 1 consumed only on success"]].map(([item, text]) =>
+      `<p>${iconHtml(item,28)} ${countItems(pack,item) ? "✓ Packed" : "◇ Not packed"} · ${text}</p>`).join("") +
+    '<small>These unlock alternative exits when available. Free hatch and tube routes do not require these tools; check the map after landing.</small></details>';
+}
 function companionDepartureHtml(save: SaveV1) {
   const pet = activePet(save);
   if (!pet) return "";
@@ -61,7 +69,7 @@ export function departureLoadoutHtml(save: SaveV1, destination?: string) {
     `<li class="${weight > limit || pack.length >= slots ? "down" : "up"}">${weight > limit ? `⚠ Over capacity by ${(weight-limit).toFixed(1)} kg; movement will be slower.` : pack.length >= slots ? "⚠ Backpack full: free a cell before searching for mission supplies." : `✓ ${(limit-weight).toFixed(1)} kg available for collected supplies.`}</li>` +
     `</ul><h4>Suggested minimum · not required to depart</h4><ul class="departure-checklist">` +
     departureChecklist(save, destination).map(row => `<li class="${row.have >= row.need ? "up" : "down"}">${row.have >= row.need ? "✓" : "⚠"} ${esc(row.label)} · ${row.have}/${row.need}${row.have < row.need ? ` · Add ${row.need - row.have}` : " · Ready"}</li>`).join("") + `</ul>` +
-    `${profile.cargo ? `<p>${profile.cargo}</p>` : ""}${companionDepartureHtml(save)}` +
+    `${extractionKitHtml(pack,destination)}${profile.cargo ? `<p>${profile.cargo}</p>` : ""}${companionDepartureHtml(save)}` +
     (carriedStory.length ? `<div class="departure-story-cargo"><h3>Main story supplies still packed</h3>` +
       `<p>Check objectives before leaving. Deliver eligible supplies or store them at home to free backpack space.</p><ul>` +
       carriedStory.map(supply => `<li>${esc(supply.task.noun)} ×${supply.carried} · ${esc(GIVER[supply.quest.giver])} at the vault</li>`).join("") +
