@@ -1,0 +1,23 @@
+{
+  "asset": "orchard-shade.svg",
+  "category": "palettes",
+  "purpose": "Five-color shaded orchard study with a warm fruit-colored focal point.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 400,
+  "height": 220,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "ac0720ff131dcfac91f27351da41280ed2da5b3b0f008e41b4b430f09e1522aa",
+  "swatches": [
+    "#304a3e",
+    "#ced8b6",
+    "#7d9b68",
+    "#cb775c",
+    "#f0dfbd"
+  ],
+  "sample": "five labeled swatches with a static landscape composition; no contrast compliance claim"
+}
