@@ -4,6 +4,8 @@ import { ITEMS, itemDef } from "../loot/items";
 import { iconHtml } from "../ui/itemicon";
 import { head } from "./plate";
 import { countItems } from "../loot/stacks";
+import { CONTAINERS } from "../loot/containers";
+export const codexContainerSources = (item: string) => Object.values(CONTAINERS).filter(c => (c.pool[item] ?? 0) > 0).map(c => c.label);
 function currentItems(save: SaveV1) {
   return [...save.locker,...save.reserved,...(save.delivery ?? []),...(save.activeRaid?.pack ?? save.pack ?? []),
     ...Object.values(save.activeRaid?.gear ?? save.gear).filter((i): i is string => !!i),
@@ -63,10 +65,11 @@ export function mountItemCodex(root: HTMLElement, save: SaveV1) {
     const rows = matches.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map((item) => {
       if (unknown) return `<article class="codex-item unknown"><h3>Unknown item</h3><p>Find more supplies during raids to discover this entry.</p></article>`;
       const unit = itemDef(item.kind === "ammo" ? `${item.id}~1` : item.id);
+      const sources = codexContainerSources(item.id);
       return `<article class="codex-item">${iconHtml(item.id, 44)}<h3>${esc(item.name)}</h3>` +
         `<p class="dim">${categories[item.kind]} · ${esc(item.rarity)} · Owned ${countItems(owned,item.id)}</p><p>${uses[item.kind]}</p>` +
         `<dl><dt>Base value</dt><dd>${unit.value} bananas</dd><dt>Weight</dt><dd>${unit.weight ?? 0} kg</dd>` +
-        `<dt>Stack limit</dt><dd>${item.maxStack}</dd></dl><small>Values shown per item or round, at full condition.</small></article>`;
+        `<dt>Stack limit</dt><dd>${item.maxStack}</dd></dl><details><summary>⌕ Where to search</summary><p>${sources.length ? esc(sources.join(" · ")) + ". Possible container drops; not guaranteed." : "Not listed in ordinary container pools. Check story rewards, shops or special encounters."}</p></details><small>Values shown per item or round, at full condition.</small></article>`;
     }).join("");
     results.innerHTML = `<p>${matches.length} matching entries</p><div class="codex-grid">` +
       (rows || `<p class="dim">No items match. Try another search or category.</p>`) +
