@@ -36,6 +36,10 @@ export const prefs = load();
 export function savePrefs() {
   globalThis.localStorage?.setItem(LS, JSON.stringify(prefs));
 }
+export function resetInterfacePrefs() {
+  Object.assign(prefs,{ survivalNumbers:true,hudCardScale:1,textScale:1,hudClock:true,hudWishlist:true });
+  savePrefs();applyHudPreferences();
+}
 let shownHud = "";
 export function applyHudPreferences() {
   const key = `${prefs.hudCardScale}|${prefs.textScale}|${prefs.hudClock}|${prefs.hudWishlist}`;
