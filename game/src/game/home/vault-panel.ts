@@ -335,6 +335,12 @@ function openWishlist(message = "") {
   room.panel?.querySelectorAll<HTMLButtonElement>("[data-wish-remove]").forEach((button) => {
     button.onclick = () => persist(sanitizeWishlist(G.save.wishlist).filter((e) => e.item !== button.dataset.wishRemove));
   });
+  room.panel?.querySelectorAll<HTMLButtonElement>("[data-wish-priority]").forEach(button => {
+    button.onclick = () => {
+      const entries = sanitizeWishlist(G.save.wishlist), chosen = entries.find(e => e.item === button.dataset.wishPriority);
+      if (chosen) persist([chosen,...entries.filter(e => e !== chosen)]);
+    };
+  });
 }
 function openLoadouts(message = "") {
   showPanel(loadoutsHtml(G.save), "achievements");
