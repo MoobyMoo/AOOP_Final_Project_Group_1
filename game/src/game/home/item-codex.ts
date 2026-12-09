@@ -5,6 +5,8 @@ import { iconHtml } from "../ui/itemicon";
 import { head } from "./plate";
 import { countItems } from "../loot/stacks";
 import { CONTAINERS } from "../loot/containers";
+import { itemEffectSummary } from "../ui/item-effects";
+import { PET_FOOD } from "../loot/pet-food-data";
 export const codexContainerSources = (item: string) => Object.values(CONTAINERS).filter(c => (c.pool[item] ?? 0) > 0).map(c => c.label);
 function currentItems(save: SaveV1) {
   return [...save.locker,...save.reserved,...(save.delivery ?? []),...(save.activeRaid?.pack ?? save.pack ?? []),
@@ -31,6 +33,8 @@ const uses: Record<ItemDef["kind"], string> = {
   note: "Read for story information and clues.",
   lockbox: "Take to the Fence to inspect the opening requirements and possible contents.",
 };
+const categoryOf = (item: ItemDef) => Object.hasOwn(PET_FOOD,item.id) ? "Pet supplies" : categories[item.kind];
+const useOf = (item: ItemDef) => Object.hasOwn(PET_FOOD,item.id) ? "Feed to a companion in the pet nursery. The player cannot consume this food." : uses[item.kind];
 const PAGE_SIZE = 12;
 
 export function itemCodexHtml(save: SaveV1) {
@@ -39,7 +43,7 @@ export function itemCodexHtml(save: SaveV1) {
     `<p class="dim">Items you have owned stay discovered after you sell, use or lose them.</p>` +
     `<div class="codex-controls"><label>Search<input type="search" data-codex-search maxlength="80" placeholder="Search discovered items"></label>` +
     `<label>Category<select data-codex-category><option value="">All categories</option>` +
-    [...new Set(Object.values(categories))].map((name) => `<option>${name}</option>`).join("") +
+    [...new Set([...Object.values(categories),"Pet supplies"])].map((name) => `<option>${name}</option>`).join("") +
     `</select></label><label>Show<select data-codex-show><option value="known">Discovered</option>` +
     `<option value="owned">Currently owned</option><option value="unknown">Undiscovered</option></select></label></div>` +
     `<div data-codex-results aria-live="polite"></div><button type="button" class="v6-btn" data-close>Close</button>`;
@@ -57,8 +61,8 @@ export function mountItemCodex(root: HTMLElement, save: SaveV1) {
     const query = search.value.trim().toLocaleLowerCase("en");
     const unknown = show.value === "unknown";
     const matches = Object.values(ITEMS).filter((item) =>
-      known.has(item.id) !== unknown && (show.value !== "owned" || countItems(owned,item.id) > 0) && (!category.value || categories[item.kind] === category.value) &&
-      (!query || (!unknown && `${item.name} ${categories[item.kind]} ${uses[item.kind]}`.toLocaleLowerCase("en").includes(query))))
+      known.has(item.id) !== unknown && (show.value !== "owned" || countItems(owned,item.id) > 0) && (!category.value || categoryOf(item) === category.value) &&
+      (!query || (!unknown && `${item.name} ${categoryOf(item)} ${useOf(item)} ${itemEffectSummary(item.id)}`.toLocaleLowerCase("en").includes(query))))
       .sort((a, b) => a.name.localeCompare(b.name, "en"));
     const pages = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
     page = Math.min(page, pages - 1);
@@ -67,7 +71,8 @@ export function mountItemCodex(root: HTMLElement, save: SaveV1) {
       const unit = itemDef(item.kind === "ammo" ? `${item.id}~1` : item.id);
       const sources = codexContainerSources(item.id);
       return `<article class="codex-item">${iconHtml(item.id, 44)}<h3>${esc(item.name)}</h3>` +
-        `<p class="dim">${categories[item.kind]} · ${esc(item.rarity)} · Owned ${countItems(owned,item.id)}</p><p>${uses[item.kind]}</p>` +
+        `<p class="dim">${categoryOf(item)} · ${esc(item.rarity)} · Owned ${countItems(owned,item.id)}</p><p>${useOf(item)}</p>` +
+        (itemEffectSummary(item.id) ? `<p class="up">${esc(itemEffectSummary(item.id))}</p>` : "") +
         `<dl><dt>Base value</dt><dd>${unit.value} bananas</dd><dt>Weight</dt><dd>${unit.weight ?? 0} kg</dd>` +
         `<dt>Stack limit</dt><dd>${item.maxStack}</dd></dl><details><summary>⌕ Where to search</summary><p>${sources.length ? esc(sources.join(" · ")) + ". Possible container drops; not guaranteed." : "Not listed in ordinary container pools. Check story rewards, shops or special encounters."}</p></details><small>Values shown per item or round, at full condition.</small></article>`;
     }).join("");
