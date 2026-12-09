@@ -1,0 +1,15 @@
+{
+  "asset": "reed-mat.svg",
+  "category": "patterns",
+  "purpose": "Opaque woven reed surface patch; edges have not been certified seamless.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "0ec071465a897fc79fbcebf6b1bae0f76db28fdf02f1777e6c0e10e13e307834"
+}
