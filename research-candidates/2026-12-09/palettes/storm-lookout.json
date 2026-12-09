@@ -1,0 +1,23 @@
+{
+  "asset": "storm-lookout.svg",
+  "category": "palettes",
+  "purpose": "Five-color storm lookout study with a restrained warning-color accent.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 400,
+  "height": 220,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "eb037223c2017f741bdab84dec3ea07d47ee9a360af4ea1413a8ceaa3eb17d4e",
+  "swatches": [
+    "#283c4a",
+    "#b2c4cc",
+    "#687e8f",
+    "#d8b84e",
+    "#e6e9dd"
+  ],
+  "sample": "five labeled swatches with a static landscape composition; no contrast compliance claim"
+}
