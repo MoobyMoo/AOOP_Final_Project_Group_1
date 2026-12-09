@@ -1,0 +1,15 @@
+{
+  "asset": "pool-ripples.svg",
+  "category": "patterns",
+  "purpose": "Opaque water accent patch with four separate ripple clusters.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "7ef31ab5230c1f43a026e89eae8877cce53334c7f4e4a20b4dc19900a6928617"
+}
