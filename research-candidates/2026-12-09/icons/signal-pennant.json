@@ -1,0 +1,15 @@
+{
+  "asset": "signal-pennant.svg",
+  "category": "icons",
+  "purpose": "Transparent signaling icon with a two-color notched flag.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "8014bc768511cdf945fa500fe4e093a9f95fd8031c079be8ce6ada12780a6f70"
+}

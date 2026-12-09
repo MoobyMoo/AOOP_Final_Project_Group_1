@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
+<title id="title">Cut a swallowtail into the signal pennant</title><desc id="desc">Transparent signaling icon with a two-color notched flag.</desc>
+<g stroke="#263b40" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M31 112 V16" fill="none" stroke-width="7"/><path d="M34 22 H108 L88 48 L108 74 H34 Z" fill="#bd8c43"/><path d="M34 22 L78 48 L34 74 Z" fill="#f2e6cd"/><circle cx="31" cy="15" r="6" fill="#263b40"/></g>
+</svg>
