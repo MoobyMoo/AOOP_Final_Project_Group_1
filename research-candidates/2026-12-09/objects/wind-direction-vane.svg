@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="192" viewBox="0 0 256 192" role="img" aria-labelledby="title desc">
+<title id="title">Point a weather vane above a timber post</title><desc id="desc">Transparent navigation prop with a broad arrow and a fixed north marker.</desc>
+<g stroke="#263b40" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M119 166 V59 H137 V166 Z" fill="#aa8755"/><path d="M128 24 V65" fill="none" stroke-width="5"/><path d="M51 49 H191 M191 49 L173 34 M191 49 L173 64" fill="none" stroke-width="7"/><path d="M53 34 L90 49 L53 64 Z" fill="#5d806b"/><path d="M112 91 V75 L143 91 V75" fill="none" stroke-width="3"/><path d="M99 166 H157" fill="none" stroke-width="8"/></g>
+</svg>

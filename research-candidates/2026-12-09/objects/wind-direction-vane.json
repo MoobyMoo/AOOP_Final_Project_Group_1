@@ -1,0 +1,15 @@
+{
+  "asset": "wind-direction-vane.svg",
+  "category": "objects",
+  "purpose": "Transparent navigation prop with a broad arrow and a fixed north marker.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 256,
+  "height": 192,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "6e9e1abce18e5dd5460dbdfb96443b2d656fd07847a514bb053e154e30e78fce"
+}
