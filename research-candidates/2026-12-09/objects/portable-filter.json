@@ -1,0 +1,15 @@
+{
+  "asset": "portable-filter.svg",
+  "category": "objects",
+  "purpose": "Transparent field water-filter silhouette with a suspended upper chamber and lower bottle.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 256,
+  "height": 192,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "594b41742a2ef077cccfce790e9bb959730ff9cd8c9103d1b795b542c5c18176"
+}
