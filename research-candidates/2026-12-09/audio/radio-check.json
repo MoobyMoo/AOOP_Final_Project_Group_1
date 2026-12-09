@@ -1,0 +1,23 @@
+{
+  "asset": "radio-check.wav",
+  "category": "audio",
+  "purpose": "Two separated electronic tones for a radio response audition.",
+  "source": "AI-assisted original procedural synthesis; oscillators and seeded noise only",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "WAV PCM",
+  "seed": 12902,
+  "measurements": {
+    "channels": 1,
+    "sample_rate_hz": 22050,
+    "bits_per_sample": 16,
+    "frames": 8379,
+    "duration_seconds": 0.38,
+    "peak_dbfs": -13.151,
+    "rms_dbfs": -22.932,
+    "clipped_samples": 0,
+    "first_sample": 0,
+    "last_sample": 0
+  },
+  "sha256": "fa08c193b4108112925077c2efaea869a7d260cb90baf2a2723667baa0dac584"
+}
