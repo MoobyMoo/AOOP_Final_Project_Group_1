@@ -43,7 +43,7 @@ import "./save-slots.css";
 import { saveBackupHtml, mountSaveBackup } from "./save-backup";
 import "./save-backup.css";
 import { dailyChallengesHtml, type DailyFilter } from "./daily-challenges";
-import { claimDailyChallenge, dailyChallenges } from "../core/daily-challenges";
+import { claimDailyChallenge, claimAllDailyChallenges, dailyChallenges } from "../core/daily-challenges";
 import { DIFFICULTIES, isDifficulty } from "../core/difficulty";
 import { trainingRangeHtml, mountTrainingRange } from "./training-range";
 import { accessoriesHtml } from "./accessories";
@@ -419,6 +419,12 @@ function openAccessoryRewards() {
 let dailyFilter: DailyFilter = "all";
 function openDailyChallenges() {
   showPanel(dailyChallengesHtml(G.save, dailyFilter), "achievements daily-challenges");
+  room.panel?.querySelector("[data-daily-all]")?.addEventListener("click",() => {
+    const next = claimAllDailyChallenges(G.save); if (!next) return;
+    try { G.save = commitSave(next); }
+    catch { const status = room.panel?.querySelector("[data-daily-status]"); if(status) status.textContent="Could not save rewards. No rewards were claimed."; return; }
+    money();openDailyChallenges();sfx("ui");
+  });
   room.panel?.querySelectorAll<HTMLButtonElement>("[data-daily-filter]").forEach(button => {
     button.onclick = () => { dailyFilter = button.dataset.dailyFilter as DailyFilter; openDailyChallenges(); };
   });

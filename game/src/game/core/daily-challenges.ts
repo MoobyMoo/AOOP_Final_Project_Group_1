@@ -37,3 +37,15 @@ export function claimDailyChallenge(save: SaveV1, key: string) {
   credit(next, "challenge", goal.reward, { note: key });
   return next;
 }
+export function claimAllDailyChallenges(save: SaveV1) {
+  if (save.activeRaid) return null;
+  const keys = dailyChallenges(save).filter(g => g.ready && !g.claimed).map(g => g.key);
+  if (!keys.length) return null;
+  let next = save;
+  for (const key of keys) {
+    const claimed = claimDailyChallenge(next,key);
+    if (!claimed) return null;
+    next = claimed;
+  }
+  return next;
+}
