@@ -3,6 +3,13 @@ import { itemDiscoveries } from "../core/item-codex";
 import { ITEMS, itemDef } from "../loot/items";
 import { iconHtml } from "../ui/itemicon";
 import { head } from "./plate";
+import { countItems } from "../loot/stacks";
+function currentItems(save: SaveV1) {
+  return [...save.locker,...save.reserved,...(save.delivery ?? []),...(save.activeRaid?.pack ?? save.pack ?? []),
+    ...Object.values(save.activeRaid?.gear ?? save.gear).filter((i): i is string => !!i),
+    ...(save.activeRaid?.guns ?? save.guns).flatMap(g => g ? [g.inst,...Object.values(g.atts).filter((i): i is string => !!i)] : []),
+    ...(save.boundWeapons?.briefcase ? [save.boundWeapons.briefcase] : [])];
+}
 
 const esc = (text: string) => text.replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -32,12 +39,13 @@ export function itemCodexHtml(save: SaveV1) {
     `<label>Category<select data-codex-category><option value="">All categories</option>` +
     [...new Set(Object.values(categories))].map((name) => `<option>${name}</option>`).join("") +
     `</select></label><label>Show<select data-codex-show><option value="known">Discovered</option>` +
-    `<option value="unknown">Undiscovered</option></select></label></div>` +
+    `<option value="owned">Currently owned</option><option value="unknown">Undiscovered</option></select></label></div>` +
     `<div data-codex-results aria-live="polite"></div><button type="button" class="v6-btn" data-close>Close</button>`;
 }
 
 export function mountItemCodex(root: HTMLElement, save: SaveV1) {
   const known = new Set(itemDiscoveries(save, true));
+  const owned = currentItems(save);
   const search = root.querySelector<HTMLInputElement>("[data-codex-search]")!;
   const category = root.querySelector<HTMLSelectElement>("[data-codex-category]")!;
   const show = root.querySelector<HTMLSelectElement>("[data-codex-show]")!;
@@ -47,7 +55,7 @@ export function mountItemCodex(root: HTMLElement, save: SaveV1) {
     const query = search.value.trim().toLocaleLowerCase("en");
     const unknown = show.value === "unknown";
     const matches = Object.values(ITEMS).filter((item) =>
-      known.has(item.id) !== unknown && (!category.value || categories[item.kind] === category.value) &&
+      known.has(item.id) !== unknown && (show.value !== "owned" || countItems(owned,item.id) > 0) && (!category.value || categories[item.kind] === category.value) &&
       (!query || (!unknown && `${item.name} ${categories[item.kind]} ${uses[item.kind]}`.toLocaleLowerCase("en").includes(query))))
       .sort((a, b) => a.name.localeCompare(b.name, "en"));
     const pages = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
@@ -56,7 +64,7 @@ export function mountItemCodex(root: HTMLElement, save: SaveV1) {
       if (unknown) return `<article class="codex-item unknown"><h3>Unknown item</h3><p>Find more supplies during raids to discover this entry.</p></article>`;
       const unit = itemDef(item.kind === "ammo" ? `${item.id}~1` : item.id);
       return `<article class="codex-item">${iconHtml(item.id, 44)}<h3>${esc(item.name)}</h3>` +
-        `<p class="dim">${categories[item.kind]} · ${esc(item.rarity)}</p><p>${uses[item.kind]}</p>` +
+        `<p class="dim">${categories[item.kind]} · ${esc(item.rarity)} · Owned ${countItems(owned,item.id)}</p><p>${uses[item.kind]}</p>` +
         `<dl><dt>Base value</dt><dd>${unit.value} bananas</dd><dt>Weight</dt><dd>${unit.weight ?? 0} kg</dd>` +
         `<dt>Stack limit</dt><dd>${item.maxStack}</dd></dl><small>Values shown per item or round, at full condition.</small></article>`;
     }).join("");
