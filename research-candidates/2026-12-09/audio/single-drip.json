@@ -1,0 +1,23 @@
+{
+  "asset": "single-drip.wav",
+  "category": "audio",
+  "purpose": "A short falling resonant drip for a water ambience accent.",
+  "source": "AI-assisted original procedural synthesis; oscillators and seeded noise only",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "WAV PCM",
+  "seed": 12903,
+  "measurements": {
+    "channels": 1,
+    "sample_rate_hz": 22050,
+    "bits_per_sample": 16,
+    "frames": 7938,
+    "duration_seconds": 0.36,
+    "peak_dbfs": -13.151,
+    "rms_dbfs": -29.367,
+    "clipped_samples": 0,
+    "first_sample": 0,
+    "last_sample": 0
+  },
+  "sha256": "9423f56f98ff68aa4ac8db6de63dc915bd9bbacfaa71f4f94bfdc7a50cf28332"
+}
