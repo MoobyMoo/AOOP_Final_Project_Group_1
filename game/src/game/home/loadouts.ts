@@ -1,5 +1,6 @@
 import type { SaveV1 } from "../contracts";
-import { sanitizeLoadouts } from "../core/loadouts";
+import { applyLoadout, sanitizeLoadouts } from "../core/loadouts";
+import { iconHtml } from "../ui/itemicon";
 import { itemDef } from "../loot/items";
 import { head } from "./plate";
 const esc = (text: string) => text.replace(/[&<>"']/g, (c) =>
@@ -12,8 +13,11 @@ export function loadoutsHtml(save: SaveV1) {
     `<button class="v6-btn" data-loadout-save ${presets.length >= 6 ? "disabled" : ""}>Save current equipment</button></div>` +
     `<p data-loadout-status role="status"></p>` + presets.map((preset) => {
       const items = [...Object.values(preset.gear), ...preset.guns.map((g) => g?.inst)].filter((i): i is string => !!i);
+      const preview = applyLoadout(save,preset);
+      const attachments = preset.guns.flatMap(g => g ? Object.values(g.atts).filter((i): i is string => !!i) : []);
       return `<article class="achievement-card"><div><h3>${esc(preset.name)}</h3><p>${esc(items.map((i) => itemDef(i).name).join(", ") || "Empty equipment slots")}</p></div>` +
-        `<button class="v6-btn" data-loadout-apply="${esc(preset.id)}">Equip</button>` +
+        `<details><summary>${preview.save ? "✓ Ready to equip" : "◇ Requirements missing"}</summary><p>${esc(preview.save ? "All equipment and attachment instances are available. Preview changes nothing." : preview.message)}</p><div>${[...items,...attachments].map(i => iconHtml(i,32)).join("")}</div></details>` +
+        `<button class="v6-btn" data-loadout-apply="${esc(preset.id)}" ${preview.save ? "" : "disabled"}>Equip</button>` +
         `<button class="v6-btn" data-loadout-delete="${esc(preset.id)}">Delete</button></article>`;
     }).join("") + `<button class="v6-btn" data-close>Close</button>`;
 }
