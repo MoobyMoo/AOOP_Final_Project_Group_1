@@ -49,7 +49,7 @@ export const lootHooks = {
   homePack: null as null | (() => void),
 };
 export const L = {
-  packFilter: "all" as "all" | "pets",
+  packFilter: "all" as "all" | "pets" | "story",
   /** redraw what changed (ui/lootview.ts sets it) */
   render: () => {},
   root: null as HTMLDivElement | null,
