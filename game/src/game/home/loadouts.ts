@@ -18,6 +18,7 @@ export function loadoutsHtml(save: SaveV1) {
       return `<article class="achievement-card"><div><h3>${esc(preset.name)}</h3><p>${esc(items.map((i) => itemDef(i).name).join(", ") || "Empty equipment slots")}</p></div>` +
         `<details><summary>${preview.save ? "✓ Ready to equip" : "◇ Requirements missing"}</summary><p>${esc(preview.save ? "All equipment and attachment instances are available. Preview changes nothing." : preview.message)}</p><div>${[...items,...attachments].map(i => iconHtml(i,32)).join("")}</div></details>` +
         `<button class="v6-btn" data-loadout-apply="${esc(preset.id)}" ${preview.save ? "" : "disabled"}>Equip</button>` +
+        `<label>Rename<input data-loadout-rename-input="${esc(preset.id)}" maxlength="32" value="${esc(preset.name)}"></label><button class="v6-btn" data-loadout-rename="${esc(preset.id)}">Save name</button>` +
         `<button class="v6-btn" data-loadout-delete="${esc(preset.id)}">Delete</button></article>`;
     }).join("") + `<button class="v6-btn" data-close>Close</button>`;
 }

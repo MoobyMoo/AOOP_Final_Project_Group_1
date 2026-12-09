@@ -363,6 +363,15 @@ function openLoadouts(message = "") {
       else if (status) status.textContent = result.message;
     };
   });
+  room.panel?.querySelectorAll<HTMLButtonElement>("[data-loadout-rename]").forEach(button => {
+    button.onclick = () => {
+      if (G.save.activeRaid) return;
+      const id = button.dataset.loadoutRename, input = [...(room.panel?.querySelectorAll<HTMLInputElement>("[data-loadout-rename-input]") ?? [])].find(i => i.dataset.loadoutRenameInput === id);
+      const name = input?.value.trim().slice(0,32);
+      if (!name) { if(status) status.textContent="Enter a name from 1 to 32 characters."; return; }
+      persist({ ...G.save, loadouts: sanitizeLoadouts(G.save.loadouts).map(p => p.id === id ? { ...p, name } : p) }, "Preset renamed.");
+    };
+  });
   room.panel?.querySelectorAll<HTMLButtonElement>("[data-loadout-delete]").forEach((button) => {
     button.onclick = () => {
       if (button.dataset.confirm !== "yes") { button.dataset.confirm = "yes"; button.textContent = "Confirm delete"; return; }
