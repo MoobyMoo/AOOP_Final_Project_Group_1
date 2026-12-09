@@ -1,5 +1,6 @@
 import type { SaveV1 } from "../contracts";
-import { packCapacity } from "../loot/equipment";
+import { packCapacity, gearStats } from "../loot/equipment";
+import { PLAYER } from "../combat/weapons";
 import { itemDef } from "../loot/items";
 import { countItems } from "../loot/stacks";
 import { itemType } from "../loot/instances";
@@ -49,12 +50,15 @@ export function departureLoadoutHtml(save: SaveV1, destination?: string) {
   const ammo = calibers.reduce((total, caliber) => total + countItems(pack, caliber), 0);
   const heals = pack.filter(item => (HEALS[itemType(item)]?.heal ?? 0) > 0).reduce((total, item) => total + countItems([item]), 0);
   const foods = pack.filter(item => !!FOODS[itemType(item)]).reduce((total, item) => total + countItems([item]), 0);
-  const weight = pack.reduce((total, item) => total + (itemDef(item).weight ?? 1), 0);
+  const carried = [...pack, ...Object.values(save.gear).filter((i): i is string => !!i), ...save.guns.flatMap(g => g ? [g.inst, ...Object.values(g.atts).filter((i): i is string => !!i)] : [])];
+  const weight = carried.reduce((total, item) => total + (itemDef(item).weight ?? 0), 0);
+  const limit = PLAYER.maxWeight + 4 * save.upgrades.pack + gearStats(save.gear).maxWeight;
   const carriedStory = storySupplies(save, pack).filter(supply => supply.carried > 0 && supply.quest.turnIn === "home");
   return `<section class="departure-loadout"><h3>${profile.title}</h3><p>${profile.threat}</p><ul>` +
     `<li>Firearms equipped: ${guns.length} · Compatible rounds in pack: ${ammo}</li>` +
     `<li>Healing supplies: ${heals} · Food / drinks: ${foods}</li>` +
-    `<li>Backpack: ${pack.length}/${slots} slots · ${Math.max(0, slots - pack.length)} free · Contents ${weight.toFixed(1)} kg</li>` +
+    `<li>Backpack: ${pack.length}/${slots} slots · ${Math.max(0, slots - pack.length)} free · Total packed and equipped weight ${weight.toFixed(1)}/${limit} kg</li>` +
+    `<li class="${weight > limit || pack.length >= slots ? "down" : "up"}">${weight > limit ? `⚠ Over capacity by ${(weight-limit).toFixed(1)} kg; movement will be slower.` : pack.length >= slots ? "⚠ Backpack full: free a cell before searching for mission supplies." : `✓ ${(limit-weight).toFixed(1)} kg available for collected supplies.`}</li>` +
     `</ul><h4>Suggested minimum · not required to depart</h4><ul class="departure-checklist">` +
     departureChecklist(save, destination).map(row => `<li class="${row.have >= row.need ? "up" : "down"}">${row.have >= row.need ? "✓" : "⚠"} ${esc(row.label)} · ${row.have}/${row.need}${row.have < row.need ? ` · Add ${row.need - row.have}` : " · Ready"}</li>`).join("") + `</ul>` +
     `${profile.cargo ? `<p>${profile.cargo}</p>` : ""}${companionDepartureHtml(save)}` +
