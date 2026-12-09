@@ -1,0 +1,23 @@
+{
+  "asset": "match-flare.wav",
+  "category": "audio",
+  "purpose": "A rough scrape followed by a subdued noise tail for a match audition.",
+  "source": "AI-assisted original procedural synthesis; oscillators and seeded noise only",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "WAV PCM",
+  "seed": 12904,
+  "measurements": {
+    "channels": 1,
+    "sample_rate_hz": 22050,
+    "bits_per_sample": 16,
+    "frames": 8820,
+    "duration_seconds": 0.4,
+    "peak_dbfs": -13.151,
+    "rms_dbfs": -27.718,
+    "clipped_samples": 0,
+    "first_sample": 0,
+    "last_sample": 0
+  },
+  "sha256": "2edf9211b80cae4ad5a70078cdbdd6f772761f126b07050a22794794510792a7"
+}
