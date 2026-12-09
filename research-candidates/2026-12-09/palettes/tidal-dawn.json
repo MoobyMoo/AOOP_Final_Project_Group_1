@@ -1,0 +1,23 @@
+{
+  "asset": "tidal-dawn.svg",
+  "category": "palettes",
+  "purpose": "Five-color coastal morning study with a small horizon composition.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 400,
+  "height": 220,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "1b442ac620517fe8fcb624b10d93002bf3ea57ba41a90bd459ac6cab6a3c779a",
+  "swatches": [
+    "#294e59",
+    "#b9d2cf",
+    "#6f9f9c",
+    "#efc183",
+    "#eee5d2"
+  ],
+  "sample": "five labeled swatches with a static landscape composition; no contrast compliance claim"
+}
