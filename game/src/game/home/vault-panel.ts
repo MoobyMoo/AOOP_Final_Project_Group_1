@@ -42,7 +42,7 @@ import { coop } from "../net/coop";
 import "./save-slots.css";
 import { saveBackupHtml, mountSaveBackup } from "./save-backup";
 import "./save-backup.css";
-import { dailyChallengesHtml, type DailyFilter } from "./daily-challenges";
+import { dailyChallengesHtml, mountDailyReset, type DailyFilter } from "./daily-challenges";
 import { claimDailyChallenge, claimAllDailyChallenges, dailyChallenges } from "../core/daily-challenges";
 import { DIFFICULTIES, isDifficulty } from "../core/difficulty";
 import { trainingRangeHtml, mountTrainingRange } from "./training-range";
@@ -419,6 +419,7 @@ function openAccessoryRewards() {
 let dailyFilter: DailyFilter = "all";
 function openDailyChallenges() {
   showPanel(dailyChallengesHtml(G.save, dailyFilter), "achievements daily-challenges");
+  if (room.panel) mountDailyReset(room.panel,openDailyChallenges);
   room.panel?.querySelector("[data-daily-all]")?.addEventListener("click",() => {
     const next = claimAllDailyChallenges(G.save); if (!next) return;
     try { G.save = commitSave(next); }

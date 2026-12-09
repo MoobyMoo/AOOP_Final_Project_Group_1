@@ -1,15 +1,26 @@
 import type { SaveV1 } from "../contracts";
-import { challengeDay, dailyChallenges } from "../core/daily-challenges";
+import { challengeDay, dailyChallenges, dailyResetAt } from "../core/daily-challenges";
 import { head } from "./plate";
 import { objectiveIcon } from "../ui/objective-art";
 import { iconHtml } from "../ui/itemicon";
 import "./daily-challenges.css";
 
 export type DailyFilter = "all" | "active" | "ready" | "claimed";
+export function mountDailyReset(root: HTMLElement, refresh: () => void) {
+  const day = challengeDay();
+  const tick = () => {
+    if (!root.isConnected) { clearInterval(timer); return; }
+    if (challengeDay() !== day) { clearInterval(timer); refresh(); return; }
+    const seconds = Math.max(0,Math.ceil((dailyResetAt()-Date.now())/1000));
+    const label = root.querySelector("[data-daily-reset]");
+    if (label) label.textContent = `◷ Resets in ${String(Math.floor(seconds/3600)).padStart(2,"0")}:${String(Math.floor(seconds/60)%60).padStart(2,"0")}:${String(seconds%60).padStart(2,"0")} · Taipei midnight`;
+  };
+  const timer = setInterval(tick,1000); tick();
+}
 export function dailyChallengesHtml(save: SaveV1, filter: DailyFilter = "all") {
   const goals = dailyChallenges(save), earned = goals.filter(goal => goal.claimed).length;
   const icons: Record<string, string> = { extract: 'extract', crates: 'fetch', bonks: 'ko', haul: 'reward' };
-  return head('Daily challenges', challengeDay()) + '<p>Progress counts completed raids today and resets at local midnight.</p>' +
+  return head('Daily challenges', challengeDay()) + '<p>Progress counts completed raids today and resets at midnight in Taipei.</p><p data-daily-reset></p>' +
     '<div class="daily-summary">' + objectiveIcon('act') + '<b>' + earned + '/' + goals.length + ' rewards claimed</b></div>' + `<button class="v6-btn" data-daily-all ${save.activeRaid || !goals.some(g => g.ready && !g.claimed) ? "disabled" : ""}>Claim all ready rewards (${goals.filter(g=>g.ready&&!g.claimed).reduce((n,g)=>n+g.reward,0)} bananas)</button><p data-daily-status role="status"></p>` +
     '<nav class="daily-filters" aria-label="Daily challenge status">' + ([['all','All'],['active','In progress'],['ready','Ready to claim'],['claimed','Claimed']] as const).map(([key,label]) => '<button class="v6-btn" data-daily-filter="' + key + '" aria-pressed="' + (filter === key) + '">' + label + '</button>').join('') + '</nav>' +
     '<div class="daily-grid">' + goals.map(goal => {

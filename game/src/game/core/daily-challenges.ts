@@ -7,15 +7,15 @@ const OBJECTIVES = [
   { id: "bonks", name: "Clear the Route", text: "Bonk 12 enemies across today's raids.", target: 12, reward: 120 },
   { id: "haul", name: "Daily Revenue", text: "Retain items worth 600 bananas across today's raids.", target: 600, reward: 150 },
 ] as const;
-export const challengeDay = (date = new Date()) =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+export const challengeDay = (date = new Date()) => Number.isFinite(date.getTime()) ? new Date(date.getTime()+8*3600000).toISOString().slice(0,10) : "";
+export const dailyResetAt = (date = new Date()) => Date.parse(`${challengeDay(date)}T00:00:00+08:00`)+86400000;
 export function sanitizeDailyClaims(raw: unknown): string[] {
   return Array.isArray(raw) ? [...new Set(raw.filter((value): value is string => typeof value === "string" &&
     /^\d{4}-\d{2}-\d{2}:(extract|crates|bonks|haul)$/.test(value)))].slice(-120) : [];
 }
 export function dailyChallenges(save: SaveV1, now = new Date()) {
   const day = challengeDay(now);
-  const dayIndex = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
+  const dayIndex = Math.floor(Date.parse(`${day}T00:00:00Z`) / 86400000);
   const records = (save.settlements ?? []).filter((r) => r.report && challengeDay(new Date(r.report.finishedAt)) === day);
   const stats = {
     extract: records.filter((r) => !["bonked", "quit", "reload"].includes(r.reason)).length,
