@@ -12,10 +12,12 @@ export function achievementsLabel(save: SaveV1) {
 export function achievementsHtml(save: SaveV1, filter: AchievementFilter = "all") {
   const progress = achievementProgress(save);
   const claimed = progress.filter((a) => a.claimed).length;
+  const ready=progress.filter(a=>a.unlocked&&!a.claimed);
   return `${head("Achievements", `${claimed} of ${progress.length} rewards claimed`)}` +
     `<p class="dim">Milestones belong to this save. Each banana reward can be claimed once.</p>` +
     `<p class="dim">Bonks and crates count raids recorded after the raid history update. Other milestones use existing records.</p>` +
     `<p class="achievement-message" role="status" aria-live="polite"></p>` +
+    `<button class="v6-btn" data-achievement-all ${save.activeRaid||!ready.length ? "disabled" : ""}>Claim all ready rewards · ${ready.reduce((n,a)=>n+a.reward,0)} bananas</button>` +
     `<nav aria-label="Achievement status">${([['all','All'],['active','In progress'],['ready','Ready to claim'],['claimed','Claimed']] as const).map(([key,label])=>`<button class="v6-btn" data-achievement-filter="${key}" aria-pressed="${filter===key}">${label} (${key === "all" ? progress.length : progress.filter(a=>stateOf(a)===key).length})</button>`).join("")}</nav>` +
     `<div class="achievement-list">${progress.map((a) => {
       const status = a.claimed ? "Claimed" : a.unlocked ? "Ready to claim" : "In progress";

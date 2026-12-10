@@ -62,3 +62,10 @@ export function claimAchievement(save: SaveV1, id: string): SaveV1 | null {
   credit(next, "achievement", achievement.reward, { note: id });
   return next;
 }
+export function claimAllAchievements(save: SaveV1): SaveV1 | null {
+  if(save.activeRaid) return null;
+  const ready=achievementProgress(save).filter(a=>a.unlocked&&!a.claimed);if(!ready.length)return null;
+  let next=save;
+  for(const a of ready){const claimed=claimAchievement(next,a.id);if(!claimed)return null;next=claimed;}
+  return next;
+}

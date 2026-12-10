@@ -32,7 +32,7 @@ import { focusFirst } from "../ui/menunav";
 import { raidHistoryHtml, type HistoryFilter } from "./raid-history";
 import "./raid-history.css";
 import { achievementsHtml, achievementsLabel, type AchievementFilter } from "./achievements";
-import { claimAchievement, achievementProgress } from "../core/achievements";
+import { claimAchievement, claimAllAchievements, achievementProgress } from "../core/achievements";
 import { commitSave } from "../core/save";
 import "./achievements.css";
 import { itemCodexHtml, mountItemCodex } from "./item-codex";
@@ -450,6 +450,11 @@ function openDailyChallenges() {
 let achievementFilter: AchievementFilter = "all";
 function openAchievements(message = "") {
   showPanel(achievementsHtml(G.save,achievementFilter), "achievements");
+  room.panel?.querySelector("[data-achievement-all]")?.addEventListener("click",()=>{
+    const next=claimAllAchievements(G.save);if(!next)return;
+    try{G.save=commitSave(next);}catch{const status=room.panel?.querySelector(".achievement-message");if(status)status.textContent="Could not save rewards. Please try again.";return;}
+    money();openAchievements("All ready rewards claimed and saved.");sfx("ui");
+  });
   room.panel?.querySelectorAll<HTMLButtonElement>("[data-achievement-filter]").forEach(button=>{button.onclick=()=>{achievementFilter=button.dataset.achievementFilter as AchievementFilter;openAchievements();};});
   const status = room.panel?.querySelector<HTMLElement>(".achievement-message");
   if (status) status.textContent = message;
