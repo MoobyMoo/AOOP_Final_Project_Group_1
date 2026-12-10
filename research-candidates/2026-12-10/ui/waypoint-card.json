@@ -1,0 +1,15 @@
+{
+  "asset": "waypoint-card.svg",
+  "category": "ui",
+  "purpose": "Opaque static destination card with a miniature route and sample distance; not a game map.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 400,
+  "height": 260,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "e2c637c486d1cbd3869126b91e627db0f34ed6ffaabd05472983aa2dc255ed78"
+}
