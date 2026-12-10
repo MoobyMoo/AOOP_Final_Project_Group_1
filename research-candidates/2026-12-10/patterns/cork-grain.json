@@ -1,0 +1,15 @@
+{
+  "asset": "cork-grain.svg",
+  "category": "patterns",
+  "purpose": "Opaque cork surface study with deterministic uneven pores and warm grain colors.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "7640b0875f3345baf33e1cce9eab85c31f3f10c9b73f6ba62d35b17095829efa"
+}
