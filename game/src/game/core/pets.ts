@@ -100,7 +100,7 @@ export function rewardPetRaid(save: SaveV1, successful: boolean) {
   for (const egg of save.pets?.eggs ?? []) egg.xp = Math.min(PET_EGGS[egg.species].xp, egg.xp + (successful ? PET_EXTRACTION_XP : 5));
 }
 export function rewardPetTrial(save: SaveV1) {
-  if (save.activeRaid || save.pets?.trialDay === challengeDay()) return null;
+  if (!petTrialEligibility(save).ok) return null;
   const next = structuredClone(save);
   next.pets = sanitizePets(next.pets);
   const pet = activePet(next);
@@ -109,6 +109,13 @@ export function rewardPetTrial(save: SaveV1) {
   for (const egg of next.pets.eggs) egg.xp = Math.min(PET_EGGS[egg.species].xp, egg.xp + 120);
   next.pets.trialDay = challengeDay();
   return next;
+}
+export function petTrialEligibility(save: SaveV1) {
+  if(save.activeRaid) return {ok:false,reason:"Return to the vault before starting a companion trial."};
+  const pets = sanitizePets(save.pets), pet = pets.companions.find(p=>p.species===pets.active);
+  if(pets.trialDay===challengeDay()) return {ok:false,reason:"Today's trial reward is claimed. Available again at Taipei midnight."};
+  if(!pets.eggs.some(e=>e.xp<PET_EGGS[e.species].xp) && (!pet || pet.hunger<20)) return {ok:false,reason:"Select a companion with at least 20 hunger, or bring an egg that still needs incubation XP."};
+  return {ok:true,reason:"Reward available: 120 XP for incubating eggs and the fed active companion. Companion training costs 20 hunger."};
 }
 export function buyPetEgg(save: SaveV1, species: string) {
   if (!Object.hasOwn(PET_SPECIES, species) || save.activeRaid) return null;

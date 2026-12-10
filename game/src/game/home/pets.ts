@@ -1,5 +1,5 @@
 import type { SaveV1 } from "../contracts";
-import { recommendedPetFood, petSupportForecast, PET_EXTRACTION_XP } from "../core/pets";
+import { recommendedPetFood, petSupportForecast, PET_EXTRACTION_XP, petTrialEligibility } from "../core/pets";
 import { PET_SPECIES, PET_FOOD, PET_EGGS, PET_GROWTH_STAGES, sanitizePets, petLevel, petStage, petGrowthStage, petGrowthPreview, petFeedingPreview, type PetSpecies } from "../core/pets";
 import { itemDef } from "../loot/items";
 import { countItems } from "../loot/stacks";
@@ -24,6 +24,7 @@ export function mountPetShopFilters(root: HTMLElement) {
   toggle.onchange = apply; apply();
 }
 export function petsHtml(save: SaveV1, section: PetShopSection = "eggs") {
+  const trial = petTrialEligibility(save);
   const state = sanitizePets(save.pets), supplies = [...(save.pack ?? []), ...save.reserved, ...(save.delivery ?? [])];
   const food = Object.entries(PET_FOOD).map(([id, meal]) => ({ id, meal, count: countItems(supplies, id) }));
   const firstFood = food.find(entry => entry.count > 0)?.id;
@@ -94,5 +95,5 @@ export function petsHtml(save: SaveV1, section: PetShopSection = "eggs") {
     '<details class="pet-help"><summary>Hatching, feeding and companion trials</summary><p>Incubation uses XP from raids, enemy bonks, extractions or companion trials, not a waiting timer. Food is taken from your pack, stash or delivery. Hungry companions rest and never die.</p>' +
     '<p>Fed companions also gain 2 XP per 12 seconds of actual movement on land, up to 40 XP per expedition. Standing still, teleporting and swimming grant no travel XP. Travel training does not incubate eggs.</p>' +
     '<p>Companion trials grant 120 XP once per day to eggs and a fed active companion. Companion rewards cost 20 hunger; eggs do not need food.</p></details>' +
-    '<div class="pet-footer"><button class="v6-btn" data-pet-trial ' + (state.active || state.eggs.length ? '' : 'disabled') + '>✦ Start companion trial</button><button class="v6-btn" data-close>Close</button></div>';
+    `<p class="pet-trial-availability">${esc(trial.reason)}</p>` + '<div class="pet-footer"><button class="v6-btn" data-pet-trial ' + (trial.ok ? '' : 'disabled') + '>✦ Start companion trial</button><button class="v6-btn" data-close>Close</button></div>';
 }

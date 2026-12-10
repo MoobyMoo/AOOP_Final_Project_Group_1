@@ -2,6 +2,7 @@
 // across the top, the money and stash counters, build mode and the locker. A plate's buttons run vault.act
 // (home/vault-port.ts).
 import { menuChipHtml } from "../ui/backout";
+import { petTrialEligibility } from "../core/pets";
 import { observeStoryMilestones } from "../ui/story-milestone";
 import { mainStoryCardHtml, mainStorySummaryHtml } from "../story/main-story-ui";
 import { finalSouvenirHtml } from "../ui/final-ending";
@@ -260,9 +261,9 @@ export function openPets(message = "") {
     button.onclick=()=>{if(status)status.textContent=requestCompanionInteraction(button.dataset.petAction as CompanionAction,button.dataset.petActionFor);};
   });
   room.panel?.querySelector("[data-pet-trial]")?.addEventListener("click", () => {
-    const pet = activePet(G.save);
-    if (((!pet || pet.hunger < 20) && !G.save.pets?.eggs?.length) || G.save.pets?.trialDay === challengeDay()) {
-      if (status) status.textContent = "Bring an incubating egg or select a companion with at least 20 hunger. The reward is available once per day.";
+    const trial = petTrialEligibility(G.save);
+    if (!trial.ok) {
+      if (status) status.textContent = trial.reason;
       return;
     }
     showPanel(trainingRangeHtml(false, true), "training-range");
