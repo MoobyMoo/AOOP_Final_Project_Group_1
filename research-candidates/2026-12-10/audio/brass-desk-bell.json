@@ -1,0 +1,23 @@
+{
+  "asset": "brass-desk-bell.wav",
+  "category": "audio",
+  "purpose": "A synthesized inharmonic bell strike for a desk-service cue audition.",
+  "source": "AI-assisted original procedural synthesis; oscillators and seeded noise only",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "WAV PCM",
+  "seed": 121001,
+  "measurements": {
+    "channels": 1,
+    "sample_rate_hz": 22050,
+    "bits_per_sample": 16,
+    "frames": 13671,
+    "duration_seconds": 0.62,
+    "peak_dbfs": -13.98,
+    "rms_dbfs": -29.046,
+    "clipped_samples": 0,
+    "first_sample": 0,
+    "last_sample": 0
+  },
+  "sha256": "4757fbeb96c4a632e6e5549f017f2f762d109e4d307b7a44f65eacebc6c91437"
+}
