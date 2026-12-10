@@ -1,0 +1,23 @@
+{
+  "asset": "wooden-lid.wav",
+  "category": "audio",
+  "purpose": "A damped low knock for a wooden container closure audition.",
+  "source": "AI-assisted original procedural synthesis; oscillators and seeded noise only",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "WAV PCM",
+  "seed": 121003,
+  "measurements": {
+    "channels": 1,
+    "sample_rate_hz": 22050,
+    "bits_per_sample": 16,
+    "frames": 7497,
+    "duration_seconds": 0.34,
+    "peak_dbfs": -13.98,
+    "rms_dbfs": -32.011,
+    "clipped_samples": 0,
+    "first_sample": 0,
+    "last_sample": 0
+  },
+  "sha256": "6e554ff1bc36c20a8a443bbd0db2d45da110192a639516eeea3f11ca81be1bdf"
+}
