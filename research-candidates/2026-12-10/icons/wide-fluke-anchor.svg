@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
+<title id="title">Give the anchor a wide curved fluke</title><desc id="desc">Transparent maritime symbol with a loop and two broad flukes.</desc>
+<g stroke="#283c42" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><circle cx="64" cy="24" r="12" fill="none"/><path d="M64 36 V104 M40 48 H88" fill="none" stroke-width="7"/><path d="M64 104 Q28 99 23 68 L14 73 L23 50 L41 68 L32 66 Q36 87 64 93 Q92 87 96 66 L87 68 L105 50 L114 73 L105 68 Q100 99 64 104 Z" fill="#82abb3"/></g>
+</svg>
