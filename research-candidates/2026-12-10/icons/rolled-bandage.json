@@ -1,0 +1,15 @@
+{
+  "asset": "rolled-bandage.svg",
+  "category": "icons",
+  "purpose": "Transparent supply icon with a loose strip extending from a wound roll.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "a057083f85f383559ace8850725ff18b32928f95175c375022940a99b3f0fa56"
+}
