@@ -1,4 +1,5 @@
 import type { SaveV1 } from "../contracts";
+import { recommendedPetFood } from "../core/pets";
 import { PET_SPECIES, PET_FOOD, PET_EGGS, PET_GROWTH_STAGES, sanitizePets, petLevel, petStage, petGrowthStage, petGrowthPreview, petFeedingPreview, type PetSpecies } from "../core/pets";
 import { itemDef } from "../loot/items";
 import { countItems } from "../loot/stacks";
@@ -50,6 +51,7 @@ export function petsHtml(save: SaveV1, section: PetShopSection = "eggs") {
       (!egg && !hatched ? '<p class="pet-xp">✦ ' + requirement.xp + ' XP to hatch</p>' : '') + progress + '<div class="pet-purchase">' + action + '</div></article>';
   }).join('');
   const companions = state.companions.map(pet => {
+    const recommended = recommendedPetFood(pet,supplies);
     const info = PET_SPECIES[pet.species], following = state.active === pet.species;
     const growth = petGrowthPreview(pet);
     const stage = petGrowthStage(pet);
@@ -61,8 +63,8 @@ export function petsHtml(save: SaveV1, section: PetShopSection = "eggs") {
       `<small>Below 20 hunger, ability strength decreases. At zero hunger, the companion rests.</small></details>`;
     const meals = food.map(entry => {
       const preview = petFeedingPreview(pet, entry.id as keyof typeof PET_FOOD);
-      return '<label class="pet-food-choice ' + (!entry.count ? 'unavailable' : '') + '"><input type="radio" name="pet-food-' + pet.species + '" data-pet-food="' + pet.species + '" value="' + entry.id + '" ' + (entry.id === firstFood ? 'checked' : '') + ' ' + (!entry.count ? 'disabled' : '') + '>' +
-        iconHtml(entry.id, 48) + '<b>' + esc(itemDef(entry.id).name) + '</b><small>Owned ' + entry.count + '</small>' +
+      return '<label class="pet-food-choice ' + (!entry.count ? 'unavailable' : '') + '"><input type="radio" name="pet-food-' + pet.species + '" data-pet-food="' + pet.species + '" value="' + entry.id + '" ' + (entry.id === recommended ? 'checked' : '') + ' ' + (!entry.count ? 'disabled' : '') + '>' +
+        iconHtml(entry.id, 48) + '<b>' + esc(itemDef(entry.id).name) + '</b><small>Owned ' + entry.count + (entry.id === recommended ? ' · ✓ Recommended: least waste' : '') + '</small>' +
         `<span>After feeding: ${preview.hunger.toFixed(1)}/100 (+${preview.gained.toFixed(1)})</span><span>✦ XP +${preview.xpGain} → ${preview.xp} · Level ${preview.level}</span>` +
         (preview.wasted > 0 ? `<small>⚠ ${preview.wasted.toFixed(1)} hunger recovery would be wasted</small>` : '<small>✓ Full serving benefit</small>') + '</label>';
     }).join('');

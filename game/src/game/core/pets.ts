@@ -152,3 +152,8 @@ export function petFeedingPreview(pet: Pet, food: keyof typeof PET_FOOD) {
   return { hunger, xp, gained: hunger - pet.hunger, wasted: Math.max(0, meal.hunger - (hunger - pet.hunger)),
     xpGain: xp - pet.xp, level: petLevel({ ...pet, xp }) };
 }
+export function recommendedPetFood(pet: Pet, supplies: readonly string[]) {
+  if(pet.hunger >= 100) return null;
+  return (Object.keys(PET_FOOD) as (keyof typeof PET_FOOD)[]).filter(id => countItems(supplies,id)>0)
+    .sort((a,b) => petFeedingPreview(pet,a).wasted-petFeedingPreview(pet,b).wasted || petFeedingPreview(pet,b).gained-petFeedingPreview(pet,a).gained)[0] ?? null;
+}
