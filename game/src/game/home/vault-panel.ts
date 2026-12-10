@@ -31,7 +31,7 @@ import { cap } from "../ui/glyphs";
 import { focusFirst } from "../ui/menunav";
 import { raidHistoryHtml, type HistoryFilter } from "./raid-history";
 import "./raid-history.css";
-import { achievementsHtml, achievementsLabel } from "./achievements";
+import { achievementsHtml, achievementsLabel, type AchievementFilter } from "./achievements";
 import { claimAchievement, achievementProgress } from "../core/achievements";
 import { commitSave } from "../core/save";
 import "./achievements.css";
@@ -447,8 +447,10 @@ function openDailyChallenges() {
     };
   });
 }
+let achievementFilter: AchievementFilter = "all";
 function openAchievements(message = "") {
-  showPanel(achievementsHtml(G.save), "achievements");
+  showPanel(achievementsHtml(G.save,achievementFilter), "achievements");
+  room.panel?.querySelectorAll<HTMLButtonElement>("[data-achievement-filter]").forEach(button=>{button.onclick=()=>{achievementFilter=button.dataset.achievementFilter as AchievementFilter;openAchievements();};});
   const status = room.panel?.querySelector<HTMLElement>(".achievement-message");
   if (status) status.textContent = message;
   room.panel?.querySelectorAll<HTMLButtonElement>("[data-achievement-claim]").forEach((button) => {
