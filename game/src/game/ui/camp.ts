@@ -9,6 +9,7 @@ import { isLargeCargo } from "../loot/large-cargo";
 import { countItems } from "../loot/stacks";
 import { itemDef } from "../loot/items";
 import { iconHtml } from "./itemicon";
+import { shelterBuildBlockReason } from "../world/shelters";
 import { bindsTo } from "../core/bindings";
 import { registerBack } from "./backout";
 import { cap } from "./glyphs";
@@ -39,6 +40,7 @@ function openCamp(message = "") {
   menuOverlayOpened("camp");
   returnFocus = previous;
   const hero = localPlayer(), shelter = nearestShelter();
+  const buildReason = shelterBuildBlockReason();
   const distance = shelter ? Math.round(Math.hypot(shelter.x - hero.pp.x, shelter.z - hero.pp.z)) : null;
   const direction = shelter ? compassDirection(shelter.x - hero.pp.x, shelter.z - hero.pp.z) : "";
   const nearBed = shelter && Math.hypot(shelter.x - hero.pp.x, shelter.z - .45 - hero.pp.z) <= 2;
@@ -51,7 +53,7 @@ function openCamp(message = "") {
     `<p>Build a house with a bed using materials carried in your pack. Houses are saved per region, up to three per region. Solo raids only.</p>` +
     `<p>Shelters are marked on your map. When hauling an engine, rest beside a bed to recover stamina during the day or night. Clear nearby threats first.</p>` +
     campRecipeHtml(hero.pack) +
-    `<p data-camp-status role="status"></p><div class="camp-actions"><button class="v6-btn" data-camp-build ${worldClock.enabled ? "" : "disabled"}>Build house and bed</button>` +
+    `<p class="camp-build-readiness">${buildReason ? `◇ ${buildReason}` : "✓ Materials ready. A clear, flat building site is checked when you build."}</p><p data-camp-status role="status"></p><div class="camp-actions"><button class="v6-btn" data-camp-build ${buildReason ? "disabled" : ""}>Build house and bed</button>` +
     `<button class="v6-btn" data-camp-sleep ${worldClock.enabled && isWorldNight() && nearBed ? "" : "disabled"}>Lie on bed and sleep until morning</button>` +
     `<button class="v6-btn" data-camp-cargo-rest ${worldClock.enabled && nearBed && hero.pack.some(isLargeCargo) ? "" : "disabled"}>Rest with engine cargo</button>` +
     `<button class="v6-btn" data-camp-close>Close</button></div>` +

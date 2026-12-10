@@ -100,11 +100,17 @@ export function nearestShelter() {
   const p = localPlayer().pp;
   return fieldShelters.slice().sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0] ?? null;
 }
-export function buildFieldShelter() {
+export function shelterBuildBlockReason(): string | null {
   if (!worldClock.enabled || G.scene !== "raid" || !G.save.activeRaid) return "Build shelters during a solo raid after the introductory raid.";
   const hero = localPlayer(), records = sanitizeShelters(G.save.shelters);
+  if (!hero.alive || isSleeping()) return "Wake up and return to active exploration before building.";
   if (records.filter((s) => s.map === raidMapId()).length >= 3 || records.length >= 12) return "You already have three houses in this region.";
   for (const [item, count] of Object.entries(SHELTER_COST)) if (countItems(hero.pack, item) < count) return "Bring 6 Planks, 3 Vine Rope and 2 Scrap Tin in your pack.";
+  return null;
+}
+export function buildFieldShelter() {
+  const reason = shelterBuildBlockReason(); if(reason) return reason;
+  const hero = localPlayer(), records = sanitizeShelters(G.save.shelters);
   const spot = findSpot(hero.pp.x, hero.pp.z, 4, 10, hero.moveYaw);
   if (!spot) return "Find a clear, flat area away from exits and other shelters.";
   const before = structuredClone(G.save), pack = [...hero.pack];
