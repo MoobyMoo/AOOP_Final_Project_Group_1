@@ -1,0 +1,15 @@
+{
+  "asset": "drying-rack.svg",
+  "category": "objects",
+  "purpose": "Transparent camp furnishing with crossed supports and two differently sized cloths.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 256,
+  "height": 192,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "2e0c37b3f35a9333e61a699139c39e424fa5d5ecbd14ef8f08cc42917a2b1021"
+}
