@@ -53,7 +53,7 @@ import { loadoutsHtml } from "./loadouts";
 import { refreshEquipment } from "../loot/equipment-actions";
 import { wishlistHtml, mountWishlistFilters } from "./wishlist";
 import { addStoryWishlist, sanitizeWishlist } from "../core/wishlist";
-import { petsHtml, type PetShopSection } from "./pets";
+import { petsHtml, mountPetShopFilters, type PetShopSection } from "./pets";
 import { buyPetEgg, hatchPetEgg, feedPet, sanitizePets, activePet, rewardPetTrial } from "../core/pets";
 import { buyPetFood, petFoodOffer } from "../core/pet-shop";
 import { challengeDay } from "../core/daily-challenges";
@@ -245,6 +245,7 @@ export function drawHud() {
 let petShopSection: PetShopSection = "eggs";
 export function openPets(message = "") {
   showPanel(petsHtml(G.save, petShopSection), "pet-shop");
+  if(room.panel) mountPetShopFilters(room.panel);
   room.panel?.querySelectorAll<HTMLButtonElement>("[data-pet-section]").forEach(button => {
     button.onclick = () => {
       petShopSection = button.dataset.petSection as PetShopSection;

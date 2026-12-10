@@ -11,13 +11,24 @@ import "./illustrated-panels.css";
 const esc = (text: string) => text.replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 export type PetShopSection = "eggs" | "food" | "companions";
+let availableFoodOnly = false;
+export function mountPetShopFilters(root: HTMLElement) {
+  const toggle = root.querySelector<HTMLInputElement>("[data-pet-available]"); if (!toggle) return;
+  toggle.checked = availableFoodOnly;
+  const apply = () => {
+    availableFoodOnly = toggle.checked; let shown = 0;
+    root.querySelectorAll<HTMLElement>("[data-pet-buyable]").forEach(row => { row.hidden = availableFoodOnly && row.dataset.petBuyable !== "true"; if(!row.hidden) shown++; });
+    const empty = root.querySelector<HTMLElement>("[data-pet-shop-empty]"); if(empty) empty.hidden = shown > 0;
+  };
+  toggle.onchange = apply; apply();
+}
 export function petsHtml(save: SaveV1, section: PetShopSection = "eggs") {
   const state = sanitizePets(save.pets), supplies = [...(save.pack ?? []), ...save.reserved, ...(save.delivery ?? [])];
   const food = Object.entries(PET_FOOD).map(([id, meal]) => ({ id, meal, count: countItems(supplies, id) }));
   const firstFood = food.find(entry => entry.count > 0)?.id;
   const foodShop = food.map(entry => {
     const offer = petFoodOffer(save, entry.id);
-    return '<article class="pet-food-product">' + iconHtml(entry.id, 72) + '<h3>' + esc(itemDef(entry.id).name) + '</h3>' +
+    return '<article class="pet-food-product" data-pet-buyable="' + offer.ok + '">' + iconHtml(entry.id, 72) + '<h3>' + esc(itemDef(entry.id).name) + '</h3>' +
       '<p>Hunger +' + entry.meal.hunger + ' · ✦ XP +' + entry.meal.xp + '</p><small>Owned ' + entry.count + '</small>' +
       '<div class="pet-price">' + iconHtml('banana', 20) + '<b>' + offer.price + '</b><span>bananas</span></div>' +
       '<button class="v6-btn" data-pet-food-buy="' + entry.id + '" ' + (offer.ok ? '' : 'disabled') + '>Buy 1</button><small>' + esc(offer.reason) + '</small></article>';
@@ -72,7 +83,7 @@ export function petsHtml(save: SaveV1, section: PetShopSection = "eggs") {
       '<button class="v6-btn" data-pet-section="food" aria-pressed="' + (section === 'food') + '">' + iconHtml('banana', 26) + 'Food shop</button>' +
       '<button class="v6-btn" data-pet-section="companions" aria-pressed="' + (section === 'companions') + '">' + petPortrait('fox') + 'Your companions</button></nav>' +
     '<section data-pet-panel="eggs" aria-label="Eggs and incubation" ' + (section === 'eggs' ? '' : 'hidden') + '><h3 class="pet-section-title">Egg shop &amp; incubation</h3><div class="pet-egg-grid">' + eggs + '</div></section>' +
-    '<section data-pet-panel="food" aria-label="Pet food shop" ' + (section === 'food' ? '' : 'hidden') + '><h3 class="pet-section-title">Pet food shop</h3><p>Companion food only. These supplies cannot feed your character; bananas, coconuts and other character meals cannot feed pets. Purchases go to your stash.</p><div class="pet-food-shop">' + foodShop + '</div></section>' +
+    '<section data-pet-panel="food" aria-label="Pet food shop" ' + (section === 'food' ? '' : 'hidden') + '><h3 class="pet-section-title">Pet food shop</h3><p>Companion food only. These supplies cannot feed your character; bananas, coconuts and other character meals cannot feed pets. Purchases go to your stash.</p><label><input type="checkbox" data-pet-available> Only show available purchases</label><div class="pet-food-shop">' + foodShop + '</div><p data-pet-shop-empty hidden>No food can be purchased with your current bananas and stash space.</p></section>' +
     '<section data-pet-panel="companions" aria-label="Your companions" ' + (section === 'companions' ? '' : 'hidden') + '><h3 class="pet-section-title">Your companions</h3>' + (companions || '<div class="pet-empty"><span aria-hidden="true">♧</span><p>Hatch an egg to meet your first companion.</p></div>') + '</section>' +
     '<details class="pet-help"><summary>Hatching, feeding and companion trials</summary><p>Incubation uses XP from raids, enemy bonks, extractions or companion trials, not a waiting timer. Food is taken from your pack, stash or delivery. Hungry companions rest and never die.</p>' +
     '<p>Fed companions also gain 2 XP per 12 seconds of actual movement on land, up to 40 XP per expedition. Standing still, teleporting and swimming grant no travel XP. Travel training does not incubate eggs.</p>' +
