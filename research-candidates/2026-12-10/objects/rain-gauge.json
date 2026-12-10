@@ -1,0 +1,15 @@
+{
+  "asset": "rain-gauge.svg",
+  "category": "objects",
+  "purpose": "Transparent rain-measuring prop with a funnel, measurement ticks and ground stake.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 256,
+  "height": 192,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "4cd0dde28d710d2dd3dfc2d91d09e4d86b9ac0bc2fd81d77be064aac4df5cebd"
+}
