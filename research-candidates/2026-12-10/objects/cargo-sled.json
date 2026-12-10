@@ -1,0 +1,15 @@
+{
+  "asset": "cargo-sled.svg",
+  "category": "objects",
+  "purpose": "Transparent transport prop with a tied box, raised runner tips and a pull loop.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 256,
+  "height": 192,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "b036657403c1b1e64234dfb7c466b7475ae8bab44faef5e17fdbb0af93b3a073"
+}
