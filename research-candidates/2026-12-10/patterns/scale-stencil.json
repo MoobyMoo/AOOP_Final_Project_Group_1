@@ -1,0 +1,15 @@
+{
+  "asset": "scale-stencil.svg",
+  "category": "patterns",
+  "purpose": "Opaque overlapping arc stencil for a marine surface study; edges not certified seamless.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "75cfda39e47884293a7c87a9d9bfdf4d6d0e1e7dd7cd4236bbe06e0c4dd97cb9"
+}
