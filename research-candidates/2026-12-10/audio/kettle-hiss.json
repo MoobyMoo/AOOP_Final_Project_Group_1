@@ -1,0 +1,23 @@
+{
+  "asset": "kettle-hiss.wav",
+  "category": "audio",
+  "purpose": "A short high-frequency steam texture for a campsite prop audition.",
+  "source": "AI-assisted original procedural synthesis; oscillators and seeded noise only",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "WAV PCM",
+  "seed": 121004,
+  "measurements": {
+    "channels": 1,
+    "sample_rate_hz": 22050,
+    "bits_per_sample": 16,
+    "frames": 14332,
+    "duration_seconds": 0.6499773242630386,
+    "peak_dbfs": -13.98,
+    "rms_dbfs": -24.817,
+    "clipped_samples": 0,
+    "first_sample": 0,
+    "last_sample": 0
+  },
+  "sha256": "3319780d13ba5b145d3d1f46b3491f68a431b45cc7d1d449b27c26b32060ad71"
+}
