@@ -1,0 +1,15 @@
+{
+  "asset": "hand-water-pump.svg",
+  "category": "objects",
+  "purpose": "Transparent water pump prop with a long lever, raised outlet and bolted base.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 256,
+  "height": 192,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "12767cd2d6d8f88117c38cff8f5d536a9c1265810dbd7615cb3b6f033c7c788e"
+}
