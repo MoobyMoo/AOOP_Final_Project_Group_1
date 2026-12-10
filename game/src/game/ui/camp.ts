@@ -21,6 +21,7 @@ let button: HTMLButtonElement | null = null;
 let sleepingLabel: HTMLElement | null = null;
 let returnFocus: HTMLElement | null = null;
 export const campOpen = () => !!panel;
+export const campShelterOptions = (shelters: readonly {x:number;z:number;temporary:boolean}[], from:{x:number;z:number}) => shelters.map((s,index)=>({...s,index,distance:Math.hypot(s.x-from.x,s.z-from.z)})).sort((a,b)=>a.distance-b.distance || a.index-b.index);
 export function campRecipeHtml(pack: string[]) {
   return '<div class="camp-recipe" aria-label="House construction materials">'+Object.entries(SHELTER_COST).map(([item,n])=>{
     const have = countItems(pack,item), missing = Math.max(0,n-have);
@@ -49,7 +50,7 @@ function openCamp(message = "") {
   panel.innerHTML = `<div class="scrim"></div><div class="ui-ref"><section class="v6-panel st6"><h2>Camp and shelter</h2>` +
     `<p>${worldClockLabel()}</p><p>Night enemies deal 25% more combat damage. Enter a shelter through its south doorway and approach the bed to sleep safely.</p>` +
     `<p>${shelter ? `Nearest ${shelter.temporary ? "temporary shelter" : "built house"}: ${distance} m ${direction}.` : "No nearby shelter has been found."}</p>` +
-    `<div class="camp-shelter-list" aria-label="Shelters in this region">${fieldShelters.map((s, i) => `<button class="v6-btn" data-camp-map="${i}">⌂ ${s.temporary ? "Temporary shelter" : "Built house"} · ${Math.round(Math.hypot(s.x - hero.pp.x, s.z - hero.pp.z))} m ${compassDirection(s.x - hero.pp.x, s.z - hero.pp.z)}<small>${shelterBedStatus()} · Show on map</small></button>`).join("")}</div>` +
+    `<div class="camp-shelter-list" aria-label="Shelters nearest first">${campShelterOptions(fieldShelters,hero.pp).map((s,i) => `<button class="v6-btn" data-camp-map="${s.index}">⌂ ${s.temporary ? "Temporary shelter" : "Built house"} · ${Math.round(s.distance)} m ${compassDirection(s.x - hero.pp.x, s.z - hero.pp.z)}<small>${i === 0 ? "Nearest · " : ""}${shelterBedStatus()} · Show on map</small></button>`).join("") || '<p>No shelter locations available in this region.</p>'}</div>` +
     `<p>Build a house with a bed using materials carried in your pack. Houses are saved per region, up to three per region. Solo raids only.</p>` +
     `<p>Shelters are marked on your map. When hauling an engine, rest beside a bed to recover stamina during the day or night. Clear nearby threats first.</p>` +
     campRecipeHtml(hero.pack) +
