@@ -29,6 +29,7 @@ export function saveBackupHtml() {
     `<p data-backup-status role="status" aria-live="polite"></p><div data-backup-preview></div>` +
     `<p class="dim">Restoring replaces the selected slot. Its previous save is kept locally and can be downloaded below. Restoring the active slot reloads the game.</p>` +
     `<div class="backup-buttons"><button type="button" class="v6-btn" data-restore-save disabled>Restore backup</button>` +
+    `<button type="button" class="v6-btn" data-cancel-restore disabled>Cancel selected backup</button>` +
     `<button type="button" class="v6-btn" data-export-recovery>Export previous save</button>` +
     `<button type="button" class="v6-btn" data-close>Close</button></div>`;
 }
@@ -43,6 +44,7 @@ export function mountSaveBackup(root: HTMLElement, hooks: {
   const preview = root.querySelector<HTMLElement>("[data-backup-preview]")!;
   const status = root.querySelector<HTMLElement>("[data-backup-status]")!;
   const restore = root.querySelector<HTMLButtonElement>("[data-restore-save]")!;
+  const cancel = root.querySelector<HTMLButtonElement>("[data-cancel-restore]")!;
   let pending: ReturnType<typeof parseSaveBackup> | null = null;
   let armed = false;
   let revision = 0;
@@ -57,6 +59,10 @@ export function mountSaveBackup(root: HTMLElement, hooks: {
     preview.appendChild(box);
   }
   function resetConfirmation() { armed = false; restore.textContent = "Restore backup"; }
+  cancel.onclick=()=>{
+    revision++;pending=null;fileInput.value="";preview.innerHTML="";restore.disabled=true;cancel.disabled=true;resetConfirmation();
+    status.textContent="Selected backup cleared. No character slots were changed.";
+  };
   root.querySelector("[data-export-save]")?.addEventListener("click", () => {
     try {
       download(createSaveBackup(hooks.saveCurrent(), saveSlotName(currentSaveSlot)), `Bananaville-slot-${currentSaveSlot + 1}`);
@@ -74,11 +80,13 @@ export function mountSaveBackup(root: HTMLElement, hooks: {
   fileInput.onchange = async () => {
     const token = ++revision;
     pending = null;
+    cancel.disabled=true;
     restore.disabled = true;
     preview.innerHTML = "";
     resetConfirmation();
     const file = fileInput.files?.[0];
     if (!file) return;
+    cancel.disabled=false;
     try {
       if (file.size > MAX_BACKUP_SIZE) throw new Error("This backup is too large. The limit is 10 MB.");
       const parsed = parseSaveBackup(await file.text());
