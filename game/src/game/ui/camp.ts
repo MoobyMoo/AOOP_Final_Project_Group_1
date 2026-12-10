@@ -8,6 +8,7 @@ import { focusMapArea } from "./mapview";
 import { isLargeCargo } from "../loot/large-cargo";
 import { countItems } from "../loot/stacks";
 import { itemDef } from "../loot/items";
+import { iconHtml } from "./itemicon";
 import { bindsTo } from "../core/bindings";
 import { registerBack } from "./backout";
 import { cap } from "./glyphs";
@@ -19,6 +20,12 @@ let button: HTMLButtonElement | null = null;
 let sleepingLabel: HTMLElement | null = null;
 let returnFocus: HTMLElement | null = null;
 export const campOpen = () => !!panel;
+export function campRecipeHtml(pack: string[]) {
+  return '<div class="camp-recipe" aria-label="House construction materials">'+Object.entries(SHELTER_COST).map(([item,n])=>{
+    const have = countItems(pack,item), missing = Math.max(0,n-have);
+    return `<article>${iconHtml(item,36)}<b>${itemDef(item).name}</b><span>${have}/${n} · ${missing ? `◇ Missing ${missing}` : "✓ Ready"}</span><progress max="${n}" value="${Math.min(have,n)}" aria-label="${itemDef(item).name}"></progress></article>`;
+  }).join("")+'</div>';
+}
 export function closeCamp(restore = true) {
   if (!panel) return;
   panel.remove(); panel = null;
@@ -43,7 +50,7 @@ function openCamp(message = "") {
     `<div class="camp-shelter-list" aria-label="Shelters in this region">${fieldShelters.map((s, i) => `<button class="v6-btn" data-camp-map="${i}">⌂ ${s.temporary ? "Temporary shelter" : "Built house"} · ${Math.round(Math.hypot(s.x - hero.pp.x, s.z - hero.pp.z))} m ${compassDirection(s.x - hero.pp.x, s.z - hero.pp.z)}<small>${shelterBedStatus()} · Show on map</small></button>`).join("")}</div>` +
     `<p>Build a house with a bed using materials carried in your pack. Houses are saved per region, up to three per region. Solo raids only.</p>` +
     `<p>Shelters are marked on your map. When hauling an engine, rest beside a bed to recover stamina during the day or night. Clear nearby threats first.</p>` +
-    `<ul>${Object.entries(SHELTER_COST).map(([item, n]) => `<li>${itemDef(item).name}: ${countItems(hero.pack, item)} / ${n}</li>`).join("")}</ul>` +
+    campRecipeHtml(hero.pack) +
     `<p data-camp-status role="status"></p><div class="camp-actions"><button class="v6-btn" data-camp-build ${worldClock.enabled ? "" : "disabled"}>Build house and bed</button>` +
     `<button class="v6-btn" data-camp-sleep ${worldClock.enabled && isWorldNight() && nearBed ? "" : "disabled"}>Lie on bed and sleep until morning</button>` +
     `<button class="v6-btn" data-camp-cargo-rest ${worldClock.enabled && nearBed && hero.pack.some(isLargeCargo) ? "" : "disabled"}>Rest with engine cargo</button>` +
