@@ -1,0 +1,15 @@
+{
+  "asset": "crazed-glaze.svg",
+  "category": "patterns",
+  "purpose": "Opaque ceramic surface patch with irregular connected crack lines; not certified seamless.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "516d7cb77b1b297e9c45cc4f043f33f5dbd49ac72351b2e4202a647ee8776093"
+}
