@@ -1,0 +1,15 @@
+{
+  "asset": "repair-bench.svg",
+  "category": "ui",
+  "purpose": "Opaque static repair panel study with an illustrative condition bar and sample requirements.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 400,
+  "height": 260,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "2149251f0c907da309064ef3a07b694997f3222a7b6de2ca16a69007df3bb36c"
+}
