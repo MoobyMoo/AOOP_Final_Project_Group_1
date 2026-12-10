@@ -1,0 +1,15 @@
+{
+  "asset": "work-glove.svg",
+  "category": "icons",
+  "purpose": "Transparent equipment icon with a short cuff and distinct finger lengths.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "8463191939b1c23169cc5a193eab419380840ee3be491e97f0e321ed55db977a"
+}
