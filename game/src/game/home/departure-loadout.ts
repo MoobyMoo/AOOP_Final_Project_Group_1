@@ -13,7 +13,7 @@ import { GIVER } from "../story/guidance-data";
 import { esc } from "../story/dialogue";
 import { statsFor } from "../combat/gunstats";
 import { departureProfile } from "../core/departure-profile";
-import { activePet, petGrowthPreview } from "../core/pets";
+import { activePet, petGrowthPreview, petSupportForecast } from "../core/pets";
 import { petPortrait } from "./pet-icons";
 import { iconHtml } from "../ui/itemicon";
 import { condition } from "../ui/equipui";
@@ -36,7 +36,7 @@ function extractionKitHtml(pack: string[], destination?: string) {
 function companionDepartureHtml(save: SaveV1) {
   const pet = activePet(save);
   if (!pet) return "";
-  const strength = Math.round(Math.min(1, pet.hunger / 20) * 100), weakIn = Math.max(0, Math.floor((pet.hunger - 20) / .08 / 60));
+  const strength = Math.round(Math.min(1, pet.hunger / 20) * 100), weakIn = Math.floor(petSupportForecast(pet).weakenedIn/60);
   return `<aside class="pet-departure-warning">${petPortrait(pet.species)}<div><b>${esc(pet.name)} · Hunger ${Math.round(pet.hunger)}/100</b>` +
     `<p>${strength < 100 ? `⚠ Hunger reduces ability strength to ${strength}%.` : pet.hunger < 40 ? `⚠ Full ability strength for about ${weakIn} more minute(s) of following.` : "✓ Ready to accompany you."} ${esc(petGrowthPreview(pet).current)}</p>` +
     `<button class="v6-btn" data-pet-before-raid>Feed companion</button><button class="v6-btn" data-pet-rest-before-raid>Let rest at home</button></div></aside>`;

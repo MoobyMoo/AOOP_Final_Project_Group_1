@@ -11,6 +11,8 @@ export const PET_SPECIES = {
 } as const;
 export type PetSpecies = keyof typeof PET_SPECIES;
 export type Pet = { species: PetSpecies; name: string; xp: number; hunger: number };
+export const PET_HUNGER_PER_SECOND = .08;
+export const petSupportForecast = (pet: Pet) => ({ weakenedIn: Math.max(0,Math.ceil((pet.hunger-20)/PET_HUNGER_PER_SECOND)), restingIn: Math.max(0,Math.ceil(pet.hunger/PET_HUNGER_PER_SECOND)) });
 export type PetEgg = { species: PetSpecies; xp: number };
 export type PetState = { companions: Pet[]; eggs: PetEgg[]; active: PetSpecies | null; trialDay?: string };
 export const PET_EGGS = { fox: { price: 80, xp: 100 }, owl: { price: 120, xp: 150 }, turtle: { price: 150, xp: 200 } };
@@ -78,7 +80,7 @@ export function petAbilityStatus(save: SaveV1, swimming = false) {
 export function stepPetNeeds(save: SaveV1, dt: number, kills: number, distance = 0) {
   const pet = activePet(save);
   if (pet) {
-    pet.hunger = Math.max(0, pet.hunger - dt * .08);
+    pet.hunger = Math.max(0, pet.hunger - dt * PET_HUNGER_PER_SECOND);
     if (pet.hunger > 0 && kills > previousKills) pet.xp = Math.min(100000, pet.xp + (kills - previousKills) * 5);
     if(pet.hunger>0 && distance>.001 && distance<=Math.max(0,dt)*12 && travelXp<PET_TRAVEL_TRAINING.cap) {
       travelSeconds+=Math.max(0,Math.min(1,dt));

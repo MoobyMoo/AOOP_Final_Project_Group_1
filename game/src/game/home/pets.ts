@@ -1,5 +1,5 @@
 import type { SaveV1 } from "../contracts";
-import { recommendedPetFood } from "../core/pets";
+import { recommendedPetFood, petSupportForecast } from "../core/pets";
 import { PET_SPECIES, PET_FOOD, PET_EGGS, PET_GROWTH_STAGES, sanitizePets, petLevel, petStage, petGrowthStage, petGrowthPreview, petFeedingPreview, type PetSpecies } from "../core/pets";
 import { itemDef } from "../loot/items";
 import { countItems } from "../loot/stacks";
@@ -52,6 +52,7 @@ export function petsHtml(save: SaveV1, section: PetShopSection = "eggs") {
   }).join('');
   const companions = state.companions.map(pet => {
     const recommended = recommendedPetFood(pet,supplies);
+    const support = petSupportForecast(pet), duration = (s: number) => `${Math.floor(s/60)}m ${s%60}s`;
     const info = PET_SPECIES[pet.species], following = state.active === pet.species;
     const growth = petGrowthPreview(pet);
     const stage = petGrowthStage(pet);
@@ -74,7 +75,7 @@ export function petsHtml(save: SaveV1, section: PetShopSection = "eggs") {
       '<label class="pet-name">Companion name<input maxlength="24" data-pet-name="' + pet.species + '" value="' + esc(pet.name) + '"></label>' +
       '<p class="pet-ability">' + petAbilityIcon(pet.species) + '<span>' + info.ability + '</span></p>' +
       `<div class="pet-bond-actions"><button class="v6-btn" data-pet-action="pet" data-pet-action-for="${pet.species}">♥ Pet</button><button class="v6-btn" data-pet-action="call" data-pet-action-for="${pet.species}">♬ Call</button><button class="v6-btn" data-pet-action="rest" data-pet-action-for="${pet.species}">☾ Brief rest</button></div>` +
-      stagesHtml + growthHtml + '<div class="pet-hunger"><label>Hunger <b>' + Math.round(pet.hunger) + '/100</b></label><progress value="' + pet.hunger + '" max="100" aria-label="' + esc(pet.name) + ' hunger"></progress></div>' +
+      stagesHtml + growthHtml + `<p class="pet-support-budget">◷ Following budget: ${pet.hunger < 20 ? "Already weakened" : `full strength for about ${duration(support.weakenedIn)}`} · rests in about ${duration(support.restingIn)} without feeding. Hunger pauses at home.</p>` + '<div class="pet-hunger"><label>Hunger <b>' + Math.round(pet.hunger) + '/100</b></label><progress value="' + pet.hunger + '" max="100" aria-label="' + esc(pet.name) + ' hunger"></progress></div>' +
       '<fieldset class="pet-food-grid"><legend>Food from your supplies</legend>' + meals + '</fieldset><button class="v6-btn" data-pet-feed="' + pet.species + '" ' + (pet.hunger >= 100 || !firstFood ? 'disabled' : '') + '>Feed selected food</button>' +
       (!firstFood ? '<p class="pet-empty-food">Collect food in expeditions or prepare supplies at the vault.</p>' : '') + '</div></article>';
   }).join('');
