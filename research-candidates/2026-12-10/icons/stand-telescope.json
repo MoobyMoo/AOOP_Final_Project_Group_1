@@ -1,0 +1,15 @@
+{
+  "asset": "stand-telescope.svg",
+  "category": "icons",
+  "purpose": "Transparent optical equipment icon with a diagonal tube and tripod.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "ef7f85efa340ce02b640fdc2f7f93827154202554a166ffa0bbe06918efc2bfd"
+}
