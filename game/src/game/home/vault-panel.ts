@@ -31,7 +31,7 @@ import { cap } from "../ui/glyphs";
 import { focusFirst } from "../ui/menunav";
 import { raidHistoryHtml, type HistoryFilter } from "./raid-history";
 import "./raid-history.css";
-import { achievementsHtml, achievementsLabel, type AchievementFilter } from "./achievements";
+import { achievementsHtml, achievementsLabel, type AchievementFilter, type AchievementOrder } from "./achievements";
 import { claimAchievement, claimAllAchievements, achievementProgress } from "../core/achievements";
 import { commitSave } from "../core/save";
 import "./achievements.css";
@@ -448,8 +448,10 @@ function openDailyChallenges() {
   });
 }
 let achievementFilter: AchievementFilter = "all";
+let achievementOrder: AchievementOrder = "default";
 function openAchievements(message = "") {
-  showPanel(achievementsHtml(G.save,achievementFilter), "achievements");
+  showPanel(achievementsHtml(G.save,achievementFilter,achievementOrder), "achievements");
+  room.panel?.querySelector<HTMLSelectElement>("[data-achievement-order]")?.addEventListener("change",event=>{achievementOrder=(event.target as HTMLSelectElement).value as AchievementOrder;openAchievements();});
   room.panel?.querySelector("[data-achievement-all]")?.addEventListener("click",()=>{
     const next=claimAllAchievements(G.save);if(!next)return;
     try{G.save=commitSave(next);}catch{const status=room.panel?.querySelector(".achievement-message");if(status)status.textContent="Could not save rewards. Please try again.";return;}

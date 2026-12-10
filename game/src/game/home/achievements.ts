@@ -2,6 +2,7 @@ import type { SaveV1 } from "../contracts";
 import { achievementProgress } from "../core/achievements";
 import { head } from "./plate";
 export type AchievementFilter = "all" | "active" | "ready" | "claimed";
+export type AchievementOrder = "default" | "closest";
 const stateOf = (a: {claimed:boolean;unlocked:boolean}) => a.claimed ? "claimed" : a.unlocked ? "ready" : "active";
 
 export function achievementsLabel(save: SaveV1) {
@@ -9,14 +10,16 @@ export function achievementsLabel(save: SaveV1) {
   return `Achievements${ready ? ` (${ready} ready)` : ""}`;
 }
 
-export function achievementsHtml(save: SaveV1, filter: AchievementFilter = "all") {
+export function achievementsHtml(save: SaveV1, filter: AchievementFilter = "all", order: AchievementOrder = "default") {
   const progress = achievementProgress(save);
+  if(order === "closest") progress.sort((a,b)=>Number(a.claimed)-Number(b.claimed) || b.progress/b.target-a.progress/a.target);
   const claimed = progress.filter((a) => a.claimed).length;
   const ready=progress.filter(a=>a.unlocked&&!a.claimed);
   return `${head("Achievements", `${claimed} of ${progress.length} rewards claimed`)}` +
     `<p class="dim">Milestones belong to this save. Each banana reward can be claimed once.</p>` +
     `<p class="dim">Bonks and crates count raids recorded after the raid history update. Other milestones use existing records.</p>` +
     `<p class="achievement-message" role="status" aria-live="polite"></p>` +
+    `<label>Order<select data-achievement-order><option value="default" ${order==="default"?"selected":""}>Milestone order</option><option value="closest" ${order==="closest"?"selected":""}>Closest to completion</option></select></label>` +
     `<button class="v6-btn" data-achievement-all ${save.activeRaid||!ready.length ? "disabled" : ""}>Claim all ready rewards · ${ready.reduce((n,a)=>n+a.reward,0)} bananas</button>` +
     `<nav aria-label="Achievement status">${([['all','All'],['active','In progress'],['ready','Ready to claim'],['claimed','Claimed']] as const).map(([key,label])=>`<button class="v6-btn" data-achievement-filter="${key}" aria-pressed="${filter===key}">${label} (${key === "all" ? progress.length : progress.filter(a=>stateOf(a)===key).length})</button>`).join("")}</nav>` +
     `<div class="achievement-list">${progress.map((a) => {
