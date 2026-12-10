@@ -36,6 +36,8 @@ export function petsHtml(save: SaveV1, section: PetShopSection = "eggs") {
   }).join('');
   const eggs = (Object.keys(PET_SPECIES) as PetSpecies[]).map(species => {
     const info = PET_SPECIES[species], requirement = PET_EGGS[species];
+    const abilityAt = (xp:number) => petGrowthPreview({species,name:info.name,hunger:100,xp}).current;
+    const comparison = `<details class="pet-ability-comparison"><summary>${petAbilityIcon(species)} Compare support potential</summary><p>Level 1: ${abilityAt(0)}</p><p>Level 10: ${abilityAt(40*9*9)}</p><small>At full hunger while following in solo expeditions. Bonuses are disabled in co-op; hunger can reduce strength.</small></details>`;
     const hatched = state.companions.some(pet => pet.species === species), egg = state.eggs.find(entry => entry.species === species);
     const ready = !!egg && egg.xp >= requirement.xp;
     const status: PetEggStatus = hatched ? "hatched" : ready ? "ready" : egg ? "incubating" : "available";
@@ -49,7 +51,7 @@ export function petsHtml(save: SaveV1, section: PetShopSection = "eggs") {
     return '<article class="pet-egg-card" data-egg-state="' + status + '" style="--pet-color:' + info.color + '">' + '<span class="pet-state">' + petEggStateIcon(status) + badge + '</span><div class="pet-egg-display">' + petPortrait(species, !hatched) +
       (ready ? '<svg class="pet-shell-crack" viewBox="0 0 128 128" aria-hidden="true"><path d="m31 77 18 8 13-21 12 20 22-10" fill="none" stroke="#fff7d8" stroke-width="4" stroke-linejoin="round"/></svg>' : '') + '</div>' +
       '<h3>' + info.name + (hatched ? '' : ' egg') + '</h3><p class="pet-ability">' + petAbilityIcon(species) + '<span>' + info.ability + '</span></p>' +
-      (!egg && !hatched ? '<p class="pet-xp">✦ ' + requirement.xp + ' XP to hatch</p>' : '') + progress + forecast + '<div class="pet-purchase">' + action + '</div></article>';
+      comparison + (!egg && !hatched ? '<p class="pet-xp">✦ ' + requirement.xp + ' XP to hatch</p>' : '') + progress + forecast + '<div class="pet-purchase">' + action + '</div></article>';
   }).join('');
   const companions = state.companions.map(pet => {
     const recommended = recommendedPetFood(pet,supplies);
