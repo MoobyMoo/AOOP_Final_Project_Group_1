@@ -1,0 +1,15 @@
+{
+  "asset": "corrugated-sheet.svg",
+  "category": "patterns",
+  "purpose": "Opaque ribbed metal study with two horizontal fixing rows.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "60d18a37ad2bd3bd2f04de4c496c4b447ae63ea9db5f241ff048cb61886fd4b0"
+}
