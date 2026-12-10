@@ -1,0 +1,15 @@
+{
+  "asset": "camp-recipe.svg",
+  "category": "ui",
+  "purpose": "Opaque static cooking interface study with a pot illustration and sample ingredient rows.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 400,
+  "height": 260,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "44c23d108a64d2e3d90b54ea394b0134d9add541c0c9a941e1da8a5f684040ff"
+}
