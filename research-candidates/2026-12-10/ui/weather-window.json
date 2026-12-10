@@ -1,0 +1,15 @@
+{
+  "asset": "weather-window.svg",
+  "category": "ui",
+  "purpose": "Opaque static forecast interface study with sample weather and temperature values.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 400,
+  "height": 260,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "6d6aeb8d335c81567f72bf5b96ce873c1157a7dd1b4bbc3c1a3d3856bb3d1f8b"
+}
