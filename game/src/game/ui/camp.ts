@@ -1,6 +1,7 @@
 import { G } from "../core/state";
 import { localPlayer } from "../core/players";
 import { worldClock, isWorldNight, worldClockLabel } from "../core/world-clock";
+import { nextWorldTransition } from "../core/world-clock";
 import { isSleeping, sleepState } from "../core/shelter-state";
 import { nearestShelter, fieldShelters, shelterBedStatus, buildFieldShelter, beginBedSleep, wakeFromBed, restWithCargo, SHELTER_COST } from "../world/shelters";
 import { compassDirection } from "../core/directions";
@@ -21,6 +22,7 @@ let button: HTMLButtonElement | null = null;
 let sleepingLabel: HTMLElement | null = null;
 let returnFocus: HTMLElement | null = null;
 export const campOpen = () => !!panel;
+const transitionText = () => { const t=nextWorldTransition(); return worldClock.enabled ? `◷ ${t.next} in ${Math.floor(t.seconds/60)}m ${t.seconds%60}s · ${t.next === "Nightfall" ? "Prepare shelter before the damage increase" : "Night danger ends at dawn"}` : "Day and night progression is disabled for this expedition."; };
 export const campShelterOptions = (shelters: readonly {x:number;z:number;temporary:boolean}[], from:{x:number;z:number}) => shelters.map((s,index)=>({...s,index,distance:Math.hypot(s.x-from.x,s.z-from.z)})).sort((a,b)=>a.distance-b.distance || a.index-b.index);
 export function campRecipeHtml(pack: string[]) {
   return '<div class="camp-recipe" aria-label="House construction materials">'+Object.entries(SHELTER_COST).map(([item,n])=>{
@@ -49,6 +51,7 @@ function openCamp(message = "") {
   panel.setAttribute("role", "dialog"); panel.setAttribute("aria-label", "Camp and shelter");
   panel.innerHTML = `<div class="scrim"></div><div class="ui-ref"><section class="v6-panel st6"><h2>Camp and shelter</h2>` +
     `<p>${worldClockLabel()}</p><p>Night enemies deal 25% more combat damage. Enter a shelter through its south doorway and approach the bed to sleep safely.</p>` +
+    `<p data-camp-transition>${transitionText()}</p>` +
     `<p>${shelter ? `Nearest ${shelter.temporary ? "temporary shelter" : "built house"}: ${distance} m ${direction}.` : "No nearby shelter has been found."}</p>` +
     `<div class="camp-shelter-list" aria-label="Shelters nearest first">${campShelterOptions(fieldShelters,hero.pp).map((s,i) => `<button class="v6-btn" data-camp-map="${s.index}">⌂ ${s.temporary ? "Temporary shelter" : "Built house"} · ${Math.round(s.distance)} m ${compassDirection(s.x - hero.pp.x, s.z - hero.pp.z)}<small>${i === 0 ? "Nearest · " : ""}${shelterBedStatus()} · Show on map</small></button>`).join("") || '<p>No shelter locations available in this region.</p>'}</div>` +
     `<p>Build a house with a bed using materials carried in your pack. Houses are saved per region, up to three per region. Solo raids only.</p>` +
@@ -85,6 +88,8 @@ export function initCamp() {
   });
 }
 export function renderCampUi() {
+  const transition = panel?.querySelector("[data-camp-transition]"), text=transitionText();
+  if(transition && transition.textContent!==text) transition.textContent=text;
   const parent = document.querySelector<HTMLElement>(".ui-ref.h3");
   if (G.scene !== "raid" || !parent) { closeCamp(false); button?.remove(); sleepingLabel?.remove(); return; }
   if (!button?.isConnected) {

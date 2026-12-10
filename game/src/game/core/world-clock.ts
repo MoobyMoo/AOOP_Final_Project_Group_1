@@ -7,6 +7,11 @@ export function beginWorldClock(elapsed: number | undefined, enabled: boolean) {
 }
 export const worldPhase = () => worldClock.elapsed % CYCLE_SECONDS;
 export const isWorldNight = () => worldClock.enabled && worldPhase() >= DAY_SECONDS;
+export function nextWorldTransition() {
+  const phase = worldPhase(), night = phase >= DAY_SECONDS;
+  const seconds = Math.max(0,(night ? CYCLE_SECONDS : DAY_SECONDS)-phase);
+  return {next:night ? "Dawn" : "Nightfall",worldSeconds:Math.ceil(seconds),seconds:Math.ceil(seconds/Math.max(1,worldClock.speed))};
+}
 export const nightDamageScale = () => isWorldNight() ? 1.25 : 1;
 export function stepWorldClock(save: SaveV1, dt: number) {
   if (!worldClock.enabled) return;
