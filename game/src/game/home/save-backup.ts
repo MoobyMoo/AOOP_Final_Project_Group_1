@@ -22,7 +22,7 @@ function download(text: string, prefix: string) {
 export function saveBackupHtml() {
   return `${head("Save backup", esc(saveSlotName(currentSaveSlot)))}` +
     `<p>Export your current character as a JSON file, or preview a backup before restoring it to a character slot.</p>` +
-    `<button type="button" class="v6-btn" data-export-save>Export current character</button>` +
+    `<button type="button" class="v6-btn" data-export-save>Export current character</button><button type="button" class="v6-btn" data-copy-save>Copy backup JSON</button>` +
     `<div class="backup-form"><label>Backup file<input type="file" accept=".json,application/json" data-import-save></label>` +
     `<label>Restore to<select data-backup-target>${SAVE_SLOTS.map((slot) =>
       `<option value="${slot}" ${slot === currentSaveSlot ? "selected" : ""}>Slot ${slot + 1}: ${esc(saveSlotName(slot))}</option>`).join("")}</select></label></div>` +
@@ -53,6 +53,14 @@ export function mountSaveBackup(root: HTMLElement, hooks: {
       download(createSaveBackup(hooks.saveCurrent(), saveSlotName(currentSaveSlot)), `Bananaville-slot-${currentSaveSlot + 1}`);
       status.textContent = "Backup exported.";
     } catch (error) { status.textContent = errorText(error); }
+  });
+  root.querySelector("[data-copy-save]")?.addEventListener("click",async()=>{
+    try{
+      if(!navigator.clipboard?.writeText)throw new Error("Clipboard is unavailable here. Use Export current character to download a backup.");
+      const text=createSaveBackup(hooks.saveCurrent(),saveSlotName(currentSaveSlot));
+      await navigator.clipboard.writeText(text);
+      if(root.isConnected)status.textContent="Character backup JSON copied to your clipboard.";
+    }catch(error){if(root.isConnected)status.textContent=errorText(error);}
   });
   fileInput.onchange = async () => {
     const token = ++revision;
