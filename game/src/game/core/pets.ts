@@ -16,6 +16,7 @@ export const petSupportForecast = (pet: Pet) => ({ weakenedIn: Math.max(0,Math.c
 export type PetEgg = { species: PetSpecies; xp: number };
 export type PetState = { companions: Pet[]; eggs: PetEgg[]; active: PetSpecies | null; trialDay?: string };
 export const PET_EGGS = { fox: { price: 80, xp: 100 }, owl: { price: 120, xp: 150 }, turtle: { price: 150, xp: 200 } };
+export const PET_EXTRACTION_XP = 30;
 export const petLevel = (pet: Pet) => Math.min(10, 1 + Math.floor(Math.sqrt(pet.xp / 40)));
 export const PET_GROWTH_STAGES = [
   { name: "Hatchling", level: 1, xp: 0, size: .58 },
@@ -95,8 +96,8 @@ export function stepPetNeeds(save: SaveV1, dt: number, kills: number, distance =
 }
 export function rewardPetRaid(save: SaveV1, successful: boolean) {
   const pet = activePet(save);
-  if (pet && pet.hunger > 0) pet.xp = Math.min(100000, pet.xp + (successful ? 30 : 5));
-  for (const egg of save.pets?.eggs ?? []) egg.xp = Math.min(PET_EGGS[egg.species].xp, egg.xp + (successful ? 30 : 5));
+  if (pet && pet.hunger > 0) pet.xp = Math.min(100000, pet.xp + (successful ? PET_EXTRACTION_XP : 5));
+  for (const egg of save.pets?.eggs ?? []) egg.xp = Math.min(PET_EGGS[egg.species].xp, egg.xp + (successful ? PET_EXTRACTION_XP : 5));
 }
 export function rewardPetTrial(save: SaveV1) {
   if (save.activeRaid || save.pets?.trialDay === challengeDay()) return null;
