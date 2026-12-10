@@ -47,6 +47,15 @@ export function mountSaveBackup(root: HTMLElement, hooks: {
   let armed = false;
   let revision = 0;
   const slot = () => Number(target.value) as SaveSlot;
+  function renderTargetComparison() {
+    preview.querySelector(".backup-target-comparison")?.remove();
+    if(!pending)return;
+    const existing=saveSlotSummary(slot()), box=document.createElement("section");box.className="backup-target-comparison";
+    box.innerHTML=`<h3>Replacement preview · Slot ${slot()+1}: ${esc(saveSlotName(slot()))}</h3>`+
+      (existing.empty ? '<p>This target slot is empty.</p>' : !existing.readable ? '<p>The previous saved character cannot be read. A local recovery copy will be kept when restoring.</p>' :
+        `<table><thead><tr><th>Saved progress</th><th>Current target</th><th>Selected backup</th></tr></thead><tbody><tr><td>Expeditions</td><td>${existing.raids}</td><td>${pending.save.raids}</td></tr><tr><td>Extractions</td><td>${existing.extracts}</td><td>${pending.save.stats.extracts}</td></tr><tr><td>Bananas</td><td>${existing.money}</td><td>${pending.save.money}</td></tr></tbody></table>`);
+    preview.appendChild(box);
+  }
   function resetConfirmation() { armed = false; restore.textContent = "Restore backup"; }
   root.querySelector("[data-export-save]")?.addEventListener("click", () => {
     try {
@@ -80,12 +89,13 @@ export function mountSaveBackup(root: HTMLElement, hooks: {
         `<p>${countItems(ownedItems(parsed.save))} owned items · ${parsed.save.settlements?.length ?? 0} raid history entries</p>` +
         `<p>${parsed.exportedAt ? `Exported: ${esc(new Date(parsed.exportedAt).toLocaleString("en-GB"))}` : "Original save file"}</p></div>`;
       status.textContent = "Backup checked. Choose a target slot, then select Restore backup.";
+      renderTargetComparison();
       restore.disabled = false;
     } catch (error) {
       if (revision === token) status.textContent = errorText(error);
     }
   };
-  target.onchange = () => { resetConfirmation(); status.textContent = "Restore target changed."; };
+  target.onchange = () => { resetConfirmation();renderTargetComparison(); status.textContent = "Restore target changed."; };
   restore.onclick = () => {
     if (!pending) return;
     if (!hooks.canRestore()) {
