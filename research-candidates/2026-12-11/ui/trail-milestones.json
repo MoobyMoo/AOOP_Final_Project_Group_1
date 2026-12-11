@@ -1,0 +1,15 @@
+{
+  "asset": "trail-milestones.svg",
+  "category": "ui",
+  "purpose": "Opaque static route-progress layout with a fictional four-stop trail.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 400,
+  "height": 260,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "3481e9c7b58b20a37959f9c6822b286699c97b576b2530ee4c75a51ce8607ce5"
+}
