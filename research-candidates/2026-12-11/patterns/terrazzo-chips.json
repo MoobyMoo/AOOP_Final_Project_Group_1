@@ -1,0 +1,15 @@
+{
+  "asset": "terrazzo-chips.svg",
+  "category": "patterns",
+  "purpose": "Opaque aggregate surface study with small polygon fragments in four mineral colors.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "ea86f81ba2726910236ed4dca2e1bd558e460cda726caffe4e1d87b7ce53e435"
+}
