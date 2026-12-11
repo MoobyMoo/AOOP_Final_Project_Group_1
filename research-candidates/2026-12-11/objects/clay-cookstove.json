@@ -1,0 +1,15 @@
+{
+  "asset": "clay-cookstove.svg",
+  "category": "objects",
+  "purpose": "Transparent campsite stove prop with three pot supports and a visible firebox opening.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 256,
+  "height": 192,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "882d176c47f54682b2b67def1381411ba8f8cb98f6a0408f18aafd59a235f7bd"
+}

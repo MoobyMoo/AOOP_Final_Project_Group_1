@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="192" viewBox="0 0 256 192" role="img" aria-labelledby="title desc">
+<title id="title">Cut a dark firebox beneath the clay stove rim</title><desc id="desc">Transparent campsite stove prop with three pot supports and a visible firebox opening.</desc>
+<g stroke="#293e43" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="128" cy="156" rx="55" ry="12" fill="#7c6a54" stroke="none"/><path d="M84 58 H172 L183 145 Q128 170 73 145 Z" fill="#b97056"/><ellipse cx="128" cy="58" rx="44" ry="16" fill="#bd9959"/><ellipse cx="128" cy="58" rx="29" ry="9" fill="#293e43" stroke="none"/><path d="M89 56 V40 H103 V53 M122 44 V28 H136 V44 M157 53 V40 H171 V56" fill="#817c62" stroke-width="3"/><path d="M107 116 Q128 91 149 116 V147 H107 Z" fill="#293e43" stroke-width="2"/><path d="M119 142 Q112 132 125 122 Q125 134 135 130 Q142 143 119 142 Z" fill="#bd9959" stroke="none"/></g>
+</svg>
