@@ -35,6 +35,7 @@ const st = {
   armed: false,
   query: "",
   changedOnly: false,
+  unboundOnly: false,
 };
 let host: HTMLElement | null = null;
 
@@ -48,6 +49,7 @@ const COLUMNS: Group[][] = [["Movement", "Interface"], ["Combat"], ["Inventory"]
 const noAlt = (d: ActionDef) => !!d.lock || d.id.startsWith("q");
 const shows = (d: ActionDef, tab: Tab) => (tab === "keys" ? !d.padOnly : !d.kbOnly);
 const matches = (d: ActionDef) => shows(d, st.tab) &&
+  (!st.unboundOnly || (!d.lock && (st.tab==="pad" ? !binding(d.id).pad : !binding(d.id).key&&!binding(d.id).alt))) &&
   `${d.label} ${d.group} ${d.id} ${(st.tab==="pad"?[binding(d.id).pad]:[binding(d.id).key,binding(d.id).alt]).map(c=>`${c??""} ${codeName(c)}`).join(" ")}`.toLowerCase().includes(st.query.toLowerCase().trim()) &&
   (!st.changedOnly || (st.tab === "pad"
     ? !isDefault(d.id, "pad")
@@ -143,6 +145,7 @@ function html() {
     `value="${escapeAttr(st.query)}" maxlength="60" placeholder="Search actions, groups or assigned keys"></label>` +
     `<button type="button" data-changed-only aria-pressed="${st.changedOnly}">` +
     `Changed only: ${st.changedOnly ? "On" : "Off"}</button>` +
+    `<button type="button" data-unbound-only aria-pressed="${st.unboundOnly}">Unassigned only: ${st.unboundOnly?"On":"Off"}</button>` +
     `<span>${ACTIONS.filter(matches).length} actions shown</span></div>`;
   const selected = st.act && !st.conflict
     ? `<div class="controls-tools controls-selected"><span>${actionDef(st.act)!.label}</span>` +
@@ -152,7 +155,7 @@ function html() {
     : "";
   return (
     `<div class="ctabs" role="tablist" aria-label="Device">${tabs}</div>${tools}${selected}` +
-    (ACTIONS.some(matches) ? `<div class="cols">${cols}</div>` : `<p>No actions match. Try another search or turn off Changed only.</p>`) +
+    (ACTIONS.some(matches) ? `<div class="cols">${cols}</div>` : `<p>No actions match. Clear the search or turn off the filters.</p>`) +
     `<div class="sfoot"><span class="msg" role="status" aria-live="polite">${st.msg || HINT[st.tab]}</span>` +
     `<button type="button" data-reset class="${st.armed ? "armed" : ""}">${st.armed ? "Sure? Reset" : reset}</button></div>`
   );
@@ -269,6 +272,7 @@ function wireSticks() {
 }
 function wire() {
   const h = host!;
+  h.querySelector("[data-unbound-only]")?.addEventListener("click",()=>{stopListening();st.conflict=null;st.unboundOnly=!st.unboundOnly;render("[data-unbound-only]");});
   const search = h.querySelector<HTMLInputElement>("[data-controls-search]")!;
   search.oninput = () => {
     const caret = search.selectionStart;
