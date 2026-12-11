@@ -42,6 +42,7 @@ import {
 } from "./mapdata";
 import { ICON, TIPS, PIN_GLYPHS, PIN_COLORS, pinSvg, glyphSvg } from "./mapicons";
 import { localPlayer } from "../core/players";
+import { fieldShelters } from "../world/shelters";
 import { registerBack } from "./backout";
 import { bigMap, imgs, miniMap, pins, planePx, trail } from "./map-common";
 import { ZMAX, matrix, place, setLevel, update } from "./map-draw";
@@ -53,6 +54,7 @@ const pick: { i: number; c: string } = {
 };
 const savePick = () => localStorage.setItem("bv_pin_pick", JSON.stringify(pick));
 const savePins = () => localStorage.setItem("bv_pins", JSON.stringify(pins));
+export function focusNearestShelter(){const p=localPlayer().pp;const target=fieldShelters.filter(s=>levelOf(s.x)===levelOf(p.x)).sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))[0];if(target)focusMapArea({...target,r:12});return target??null;}
 
 // ---------------------------------------------------------------- the bake (once, at load: main.ts)
 export function buildMapShots(scene?: THREE.Scene) {
@@ -196,6 +198,7 @@ function open(start?: Level) {
     <button class="ctr" title="Centre on you">${CENTRE}</button>
     <button class="obj" aria-label="Focus tracked objective" title="Focus tracked objective" disabled>${ICON.job}</button>
     <button class="ext" aria-label="Focus nearest available extraction" title="Focus nearest available extraction" disabled>${ICON.exit}</button>
+    <button class="shelter" aria-label="Focus nearest shelter" title="Focus nearest shelter" ${fieldShelters.some(s=>levelOf(s.x)===levelOf(me.pp.x))?"":"disabled"}>${ICON.shelter}</button>
     <button class="flr" title="Peek at the other floor (L)"></button>
   </div>
   <div class="mv3-peek"></div><aside class="mv3-route-summary" hidden><p data-route-summary role="status"></p><button type="button" data-route-clear>Clear route</button></aside>
@@ -219,6 +222,7 @@ function open(start?: Level) {
   </footer>
   <div class="mv3-tip"><b></b><span></span></div>`;
   document.body.appendChild(bigMap.el);
+  bigMap.el.querySelector<HTMLButtonElement>(".mv3-zoom .shelter")!.onclick=()=>{focusNearestShelter();};
   bigMap.el.querySelector<HTMLButtonElement>("[data-clear-floor-pins]")!.onclick=event=>{
     const b=event.currentTarget as HTMLButtonElement,status=bigMap.el!.querySelector("[data-pin-status]")!;
     if(b.dataset.confirmFloor!==bigMap.level){b.dataset.confirmFloor=bigMap.level;b.textContent="Confirm clearing this floor";return;}
