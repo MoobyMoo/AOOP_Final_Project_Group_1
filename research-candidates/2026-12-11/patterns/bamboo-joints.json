@@ -1,0 +1,15 @@
+{
+  "asset": "bamboo-joints.svg",
+  "category": "patterns",
+  "purpose": "Opaque segmented bamboo study with staggered nodes and narrow highlights.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "d0248b4f7ea20530248d92fd095f97ade0d72805ad254d232ad32877a861a5f9"
+}
