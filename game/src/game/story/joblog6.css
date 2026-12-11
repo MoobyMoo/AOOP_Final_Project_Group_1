@@ -216,3 +216,4 @@
 .clue-card > svg, .clue-card > img { grid-row: span 2; width: 40px; height: 40px; }
 .clue-card small { color: #b8c8d4; }
 .clue-art { display: flex; align-items: center; gap: 18px; padding: 18px; color: #d7bf80; background: #bca56912; }
+.j-search { display:flex;align-items:end;flex-wrap:wrap;gap:6px;padding:8px; }.j-search label { flex:1;min-width:100px; }.j-search input { box-sizing:border-box;width:100%; }
