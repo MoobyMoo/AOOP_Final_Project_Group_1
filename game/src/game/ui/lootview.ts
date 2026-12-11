@@ -33,6 +33,7 @@ import {
   primary,
   secondary,
   sortMine,
+  restoreQuickSlots,
   takeAllSearched,
   takeFrom,
   useHeal,
@@ -313,6 +314,7 @@ function onClick(e: MouseEvent) {
   if (a === "stack") return sortMine("stack");
   if (a === "sortweight") return sortMine("weight");
   if (a === "sortefficiency") return sortMine("efficiency");
+  if (a === "quickrestore") return restoreQuickSlots();
   if (a === "keep" && src?.z === "pack") return toggleLock(src.i);
   if (["all","pets","story","supplies","ammo"].some(id=>a===`filter:${id}`)) { L.packFilter = a.slice(7) as typeof L.packFilter; L.sel=L.hover=L.moving=null; L.render(); return; }
   if (a === "petcare" && home()) { lootHooks.petCare?.(); return; }

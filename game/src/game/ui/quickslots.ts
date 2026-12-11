@@ -44,7 +44,7 @@ export function loadQuick() {
 }
 /** a heal you carry that no slot holds goes on the first free one */
 export function autoBind() {
-  const pack = localPlayer().pack;
+  const pack = G.scene === "bunker" ? G.save.pack ?? [] : localPlayer().pack;
   for (const type of Object.keys(HEALS)) {
     if (cleared.has(type) || binds.some((b) => b?.type === type)) continue;
     const inst = pack.find((i) => itemType(i) === type);
@@ -53,6 +53,9 @@ export function autoBind() {
     binds[k] = { type, unit: anchor(inst) };
     store();
   }
+}
+export function restoreQuickRecommendations() {
+  binds=new Array(SLOTS).fill(null);cleared.clear();store();autoBind();
 }
 /** the stack slot k uses now: the bound stack, else another of its kind, else null */
 export function quickStack(k: number): string | null {

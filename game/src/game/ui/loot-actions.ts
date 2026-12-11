@@ -39,7 +39,7 @@ import {
   type Src,
 } from "./loot-state";
 import { localPlayer } from "../core/players";
-import { clearQuick, setQuick } from "./quickslots";
+import { clearQuick, setQuick, restoreQuickRecommendations } from "./quickslots";
 import { hud } from "./hudport";
 import { changed, fitFrom, fitTarget, gunFrom, isGun, packFull, putBack, removeEntry, replaceEntry } from "./loot-fit";
 import { gunOut, takeOff, unfitTo, wearFromLocker, wearFromPack } from "./loot-wear";
@@ -51,6 +51,7 @@ import { comparePackPurpose } from "../loot/pack-organize";
 import { GIVER } from "../story/guidance-data";
 
 let pendingStoryDrop: { inst: string; raid: string | undefined; until: number } | null = null;
+export function restoreQuickSlots(){restoreQuickRecommendations();if(home())save(G.save);changed();say("Automatic consumable shortcuts restored.");}
 function confirmStoryDrop(inst: string) {
   if (home()) return true; // Moving into your own vault never gives the supply away.
   const supply = storySupplies(G.save, pack()).find(row => row.task.item === itemType(inst));
