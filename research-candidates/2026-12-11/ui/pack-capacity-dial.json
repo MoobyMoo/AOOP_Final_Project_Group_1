@@ -1,0 +1,15 @@
+{
+  "asset": "pack-capacity-dial.svg",
+  "category": "ui",
+  "purpose": "Opaque static load layout with a 12-of-20 kg example and three weight categories; illustrative values only.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 400,
+  "height": 260,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "10cf5ca8b98ec50eee5538862f870237a936cd4875758e4a3932f6797eed7d0c"
+}
