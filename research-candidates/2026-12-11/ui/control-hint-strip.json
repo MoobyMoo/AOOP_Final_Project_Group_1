@@ -1,0 +1,15 @@
+{
+  "asset": "control-hint-strip.svg",
+  "category": "ui",
+  "purpose": "Opaque static input legend; example bindings are visual samples and do not specify actual game controls.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 400,
+  "height": 260,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "0c03d6ac4e97f765469697705d4f42267ffc7e06e7b51ec756e5922a76d01af7"
+}
