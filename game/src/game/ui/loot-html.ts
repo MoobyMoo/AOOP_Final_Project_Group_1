@@ -166,6 +166,7 @@ export function leftHtml() {
   const storyItems = new Set(storySupplies(G.save,pack()).map(row => row.task.item));
   let cells = "";
   for (let i = 0; i < Math.max(me.packSlots, grid.length); i++) {
+    if(L.packQuery.trim() && (!grid[i] || !`${itemDef(grid[i]!).name} ${itemDef(grid[i]!).kind}`.toLocaleLowerCase("en").includes(L.packQuery.trim().toLocaleLowerCase("en")))) continue;
     if (L.packFilter === "pets" && (!grid[i] || !Object.hasOwn(PET_FOOD, itemType(grid[i]!)))) continue;
     if (L.packFilter === "story" && (!grid[i] || !storyItems.has(itemType(grid[i]!)))) continue;
     cells += cellHtml(grid[i], "pack:" + i, { pouch: i < me.pouchSlots && (!grid[i] || !isLargeCargo(grid[i]!)), locked: me.locked.has(i) });
@@ -174,7 +175,7 @@ export function leftHtml() {
   const sort = `<button class="lv-pill" data-act="stack" title="Merge matching stacks and close gaps in existing item order; kept cells stay put">▦ Stack</button><button class="lv-pill" data-act="sortpurpose" title="Group by use and item type; kept cells stay put">By use</button><button class="lv-pill" data-act="sortweight" title="Heaviest stacks first; kept cells stay put">By weight</button><button class="lv-pill" data-act="sort">${L.target && !home() ? "" : padButton(3)}By value</button>`;
   return (
     `${eq}<div class="v6-strip lv-sect">Backpack <span class="num">(${pack().length}/${me.packSlots})</span>${sort}</div>` +
-    `${filters}<div class="lv-grid" data-drop="packGrid">${cells || '<p class="lv-filter-empty">No carried supplies match this category.</p>'}</div>${weightHtml()}${storySuppliesHtml(G.save, pack(), !home())}`
+    `<form class="lv-pack-search" data-pack-search-form><label>Find carried item<input type="search" data-pack-query maxlength="60" value="${esc(L.packQuery)}"></label><button type="submit" class="lv-pill">Find</button><button type="button" class="lv-pill" data-act="packSearchClear">Clear</button></form>${filters}<div class="lv-grid" data-drop="packGrid">${cells || '<p class="lv-filter-empty">No carried supplies match this category or search.</p>'}</div>${weightHtml()}${storySuppliesHtml(G.save, pack(), !home())}`
   );
 }
 /** the right panel's title, header strip and grid cells (updated in place so .lv-them .lv-grid stays mounted) */

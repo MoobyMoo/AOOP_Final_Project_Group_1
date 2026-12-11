@@ -70,6 +70,7 @@
   margin-left: 6px;
   margin-right: auto;
 }
+.lv-pack-search { display:flex;align-items:end;flex-wrap:wrap;gap:4px;padding:8px; }.lv-pack-search label { min-width:0;flex:1; }.lv-pack-search input { box-sizing:border-box;width:100%;min-width:90px; }.lv-pack-search .lv-pill { min-width:42px;padding:0 8px;margin-left:0; }
 
 /* equipment: Duckov's slot order in 90 px columns, the slot name under each */
 .lv-eq {

@@ -50,6 +50,7 @@ function sigs() {
     me.slot,
     me.packSlots,
     L.packFilter,
+    L.packQuery,
     [...recentPackItems(me)].join(","),
     carriedWeight(me).toFixed(1),
     storySuppliesKey(G.save),

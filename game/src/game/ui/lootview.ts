@@ -244,6 +244,7 @@ function dropKeyAt(x: number, y: number): string | null {
   return hit ? (hit.dataset.src ?? hit.dataset.drop ?? null) : null;
 }
 function wire(r: HTMLDivElement) {
+  r.addEventListener("submit",e=>{if(!(e.target as Element).matches("[data-pack-search-form]"))return;e.preventDefault();L.packQuery=r.querySelector<HTMLInputElement>("[data-pack-query]")?.value.slice(0,60)??"";L.sel=L.hover=L.moving=null;L.render();});
   r.addEventListener("pointerdown", (e) => {
     const el = (e.target as HTMLElement).closest<HTMLElement>("[data-src]");
     if (e.button === 2) e.stopPropagation(); // the right button is the menu here, never Aim
@@ -307,6 +308,7 @@ function onClick(e: MouseEvent) {
   const a = b.dataset.act!,
     src = L.sel ?? L.hover;
   if (a === "sort") return sortMine();
+  if(a === "packSearchClear"){L.packQuery="";L.render();return;}
   if (a === "sortpurpose") return sortMine(true);
   if (a === "stack") return sortMine("stack");
   if (a === "sortweight") return sortMine("weight");
@@ -380,6 +382,7 @@ function onKey(e: KeyboardEvent) {
   if (!L.root) return;
   const k = e.key.toLowerCase();
   if (layerKey(e)) return;
+  if((e.target as Element)?.closest?.("input,textarea,select")) return;
   // Esc is ui/backout.ts's (back, one layer at a time); E closes a container. Tab is the pack key everywhere: the
   // game's own Tab (main.ts in a raid, home/bunker.ts in the vault) toggles it
   if (k === "e" && L.target) {
