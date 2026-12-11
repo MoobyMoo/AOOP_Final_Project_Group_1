@@ -46,3 +46,4 @@
 .home-feature-group > summary { padding: 12px 14px; cursor: pointer; font: 800 17px/1.25 var(--v6-font); }
 .home-feature-group > summary:focus-visible { outline: var(--v6-ring); outline-offset: 2px; }
 .home-feature-group > div { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 12px 12px; }
+.slot-companion { display:flex;align-items:center;gap:8px;margin:10px 0; }.slot-companion .pet-portrait { width:44px;height:44px; }.slot-companion small { display:block;font-size:12px; }

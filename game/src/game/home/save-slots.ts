@@ -3,7 +3,9 @@ import {
   SAVE_SLOTS, currentSaveSlot, saveSlotName, saveSlotSummary, renameSaveSlot, selectSaveSlot, type SaveSlot,
 } from "../core/save-slots";
 import { head } from "./plate";
-import { saveSlotQuestIds } from "../core/save-slots";
+import { saveSlotQuestIds,saveSlotPetData } from "../core/save-slots";
+import { sanitizePets,petGrowthStage } from "../core/pets";
+import { petPortrait } from "./pet-icons";
 import { STORY_CHAPTERS,storyChapterIndex } from "../core/main-story";
 
 const esc = (text: string) => text.replace(/[&<>"']/g, (c) =>
@@ -24,10 +26,13 @@ export function saveSlotsHtml(save: SaveV1, canSwitch: boolean) {
         : `${summary.raids} raids · ${summary.extracts} extractions · ${summary.money} bananas`;
       const action = current ? "Active character" : summary.empty ? "Create character" : "Switch character";
       const done=current?save.quests?.done??[]:saveSlotQuestIds(slot), chapter=storyChapterIndex(done);
+      const pets=sanitizePets(current?save.pets:saveSlotPetData(slot)),pet=pets.companions.find(p=>p.species===pets.active);
+      const companion=pet?`<div class="slot-companion">${petPortrait(pet.species,false,petGrowthStage(pet).index)}<span>${esc(pet.name)}<small>${petGrowthStage(pet).current.name} · Hunger ${Math.round(pet.hunger)}/100</small></span></div>`:pets.companions.length?`<p>${pets.companions.length} companions resting at home</p>`:"";
       return `<article class="character-slot${current ? " active" : ""}"><h3>Slot ${slot + 1}${current ? " · Active" : ""}</h3>` +
         `<label>Character name<input type="text" maxlength="24" data-slot-name="${slot}" ` +
         `value="${esc(saveSlotName(slot))}" aria-label="Slot ${slot + 1} character name"></label><p>${esc(description)}</p>` +
         (!summary.empty&&summary.readable ? `<p class="slot-story">◆ Chapter ${chapter+1}/4 · ${STORY_CHAPTERS[chapter].title}${done.includes("final_escape")?" · Island escape completed":""}</p>` : "") +
+        (!summary.empty&&summary.readable?companion:"") +
         `<button type="button" class="v6-btn" data-save-slot="${slot}" data-slot-action="${action}" ` +
         `${current || !summary.readable || !canSwitch ? "disabled" : ""}>${action}</button></article>`;
     }).join("") + `</div><button type="button" class="v6-btn" data-close>Close</button>`;

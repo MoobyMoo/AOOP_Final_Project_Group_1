@@ -7,6 +7,7 @@ const validSlot = (slot: number): slot is SaveSlot => SAVE_SLOTS.some((n) => n =
 export function saveSlotQuestIds(slot:SaveSlot):string[]{
   try{const raw=JSON.parse(globalThis.localStorage.getItem(slotSaveKey(slot))??"null");return Array.isArray(raw?.quests?.done)?raw.quests.done.filter((id:unknown)=>typeof id==="string"):[];}catch{return [];}
 }
+export function saveSlotPetData(slot:SaveSlot):unknown{try{return JSON.parse(globalThis.localStorage.getItem(slotSaveKey(slot))??"null")?.pets;}catch{return undefined;}}
 
 function metadata(): SlotMeta {
   const fallback: SlotMeta = { selected: 0, names: ["Character 1", "Character 2", "Character 3"] };
