@@ -1,0 +1,15 @@
+{
+  "asset": "offset-paving.svg",
+  "category": "patterns",
+  "purpose": "Opaque masonry patch exploring an offset perpendicular bond; not certified seamless.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "effe0c3e1b0719d39cc57b8fc6b47d7bf1036ed8db1a3c277bf1da74d8dbc771"
+}
