@@ -1,0 +1,15 @@
+{
+  "asset": "oxide-bloom.svg",
+  "category": "patterns",
+  "purpose": "Opaque corrosion color-and-shape study using deterministic irregular rust islands.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "2ef5baa9935dadf07e31896313afd5e20e0e6806fb3ae1364b32dc1b311a8574"
+}
