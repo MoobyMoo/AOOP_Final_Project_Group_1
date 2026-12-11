@@ -48,7 +48,7 @@ const COLUMNS: Group[][] = [["Movement", "Interface"], ["Combat"], ["Inventory"]
 const noAlt = (d: ActionDef) => !!d.lock || d.id.startsWith("q");
 const shows = (d: ActionDef, tab: Tab) => (tab === "keys" ? !d.padOnly : !d.kbOnly);
 const matches = (d: ActionDef) => shows(d, st.tab) &&
-  `${d.label} ${d.group} ${d.id}`.toLowerCase().includes(st.query.toLowerCase().trim()) &&
+  `${d.label} ${d.group} ${d.id} ${(st.tab==="pad"?[binding(d.id).pad]:[binding(d.id).key,binding(d.id).alt]).map(c=>`${c??""} ${codeName(c)}`).join(" ")}`.toLowerCase().includes(st.query.toLowerCase().trim()) &&
   (!st.changedOnly || (st.tab === "pad"
     ? !isDefault(d.id, "pad")
     : !isDefault(d.id, "key") || !isDefault(d.id, "alt")));
@@ -140,7 +140,7 @@ function html() {
   const cols = COLUMNS.map(column).join("");
   const reset = st.tab === "pad" ? "Reset buttons" : "Reset to defaults";
   const tools = `<div class="controls-tools"><label>Find an action<input type="search" data-controls-search ` +
-    `value="${escapeAttr(st.query)}" maxlength="60" placeholder="Search actions or groups"></label>` +
+    `value="${escapeAttr(st.query)}" maxlength="60" placeholder="Search actions, groups or assigned keys"></label>` +
     `<button type="button" data-changed-only aria-pressed="${st.changedOnly}">` +
     `Changed only: ${st.changedOnly ? "On" : "Off"}</button>` +
     `<span>${ACTIONS.filter(matches).length} actions shown</span></div>`;
