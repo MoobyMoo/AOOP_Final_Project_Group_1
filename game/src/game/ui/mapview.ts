@@ -211,6 +211,7 @@ function open(start?: Level) {
     <h3>Map markers</h3><p>Right-click to place or remove · Click an existing pin to track it</p>
     <div class="mv3-mk-icons">${PIN_GLYPHS.map((g, i) => `<button data-i="${i}" title="${g[0]}">${glyphSvg(i)}</button>`).join("")}</div>
     <div class="mv3-mk-cols">${PIN_COLORS.map((c) => `<button data-c="${c}" style="--c:${c}" title="Marker colour"></button>`).join("")}</div>
+    <button type="button" data-clear-floor-pins>Clear markers on this floor</button><small data-pin-status role="status"></small>
   </section>
   <footer class="mv3-foot">
     <div class="mv3-scale"><i></i><span>25 m</span></div>
@@ -218,6 +219,13 @@ function open(start?: Level) {
   </footer>
   <div class="mv3-tip"><b></b><span></span></div>`;
   document.body.appendChild(bigMap.el);
+  bigMap.el.querySelector<HTMLButtonElement>("[data-clear-floor-pins]")!.onclick=event=>{
+    const b=event.currentTarget as HTMLButtonElement,status=bigMap.el!.querySelector("[data-pin-status]")!;
+    if(b.dataset.confirmFloor!==bigMap.level){b.dataset.confirmFloor=bigMap.level;b.textContent="Confirm clearing this floor";return;}
+    const kept=pins.filter(p=>levelOf(p.x)!==bigMap.level);
+    try{localStorage.setItem("bv_pins",JSON.stringify(kept));}catch{status.textContent="Could not save markers. Nothing cleared.";return;}
+    pins.splice(0,pins.length,...kept);delete b.dataset.confirmFloor;b.textContent="Clear markers on this floor";status.textContent="This floor's custom markers cleared.";bigMap.lastMarks=0;update();
+  };
   bigMap.el.querySelector("[data-map-exits]")!.addEventListener("click", event => {
     const button = (event.target as Element).closest<HTMLButtonElement>("[data-exit-x]");
     if (button) {
