@@ -23,6 +23,7 @@ export function saveBackupHtml() {
   return `${head("Save backup", esc(saveSlotName(currentSaveSlot)))}` +
     `<p>Export your current character as a JSON file, or preview a backup before restoring it to a character slot.</p>` +
     `<button type="button" class="v6-btn" data-export-save>Export current character</button><button type="button" class="v6-btn" data-copy-save>Copy backup JSON</button>` +
+    '<div class="backup-dropzone" data-backup-drop role="button" tabindex="0">Drop one character backup here, or press Enter to choose a file</div>' +
     `<div class="backup-form"><label>Backup file<input type="file" accept=".json,application/json" data-import-save></label>` +
     `<label>Restore to<select data-backup-target>${SAVE_SLOTS.map((slot) =>
       `<option value="${slot}" ${slot === currentSaveSlot ? "selected" : ""}>Slot ${slot + 1}: ${esc(saveSlotName(slot))}</option>`).join("")}</select></label></div>` +
@@ -48,6 +49,11 @@ export function mountSaveBackup(root: HTMLElement, hooks: {
   let pending: ReturnType<typeof parseSaveBackup> | null = null;
   let armed = false;
   let revision = 0;
+  const drop=root.querySelector<HTMLElement>("[data-backup-drop]")!;
+  drop.onkeydown=event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();fileInput.click();}};
+  drop.ondragover=event=>{event.preventDefault();drop.classList.add("drag-over");};
+  drop.ondragleave=()=>drop.classList.remove("drag-over");
+  drop.ondrop=event=>{event.preventDefault();event.stopPropagation();drop.classList.remove("drag-over");const files=event.dataTransfer?.files;if(!files||files.length!==1){status.textContent="Drop exactly one backup file.";return;}fileInput.files=files;fileInput.dispatchEvent(new Event("change"));};
   const slot = () => Number(target.value) as SaveSlot;
   function renderTargetComparison() {
     preview.querySelector(".backup-target-comparison")?.remove();
