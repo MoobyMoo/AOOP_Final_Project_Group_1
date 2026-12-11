@@ -1,0 +1,15 @@
+{
+  "asset": "knotted-net.svg",
+  "category": "patterns",
+  "purpose": "Opaque crossed-rope surface study with visible intersections.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "b32176a33a1fc8faea90638df3ca4f86950e89ab3754febe048d7b1b764b1739"
+}
