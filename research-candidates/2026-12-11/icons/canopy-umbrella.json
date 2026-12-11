@@ -1,0 +1,15 @@
+{
+  "asset": "canopy-umbrella.svg",
+  "category": "icons",
+  "purpose": "Transparent rain gear symbol with a segmented open canopy.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "994e2149fced40a1f14dbcc5023f509272ea7a7b215fdfbf4a31fc48bbb58e63"
+}
