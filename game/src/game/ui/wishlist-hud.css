@@ -1,1 +1,2 @@
 .wishlist-hud { position: absolute; left: 16px; top: 152px; max-width: 275px; padding: 12px; border-radius: 10px; background: rgba(9,22,31,.85); color: #f8eed8; font: 700 16px/1.5 var(--v6-font); white-space: pre-line; pointer-events: none; }
+.wishlist-hud { pointer-events:auto;white-space:normal; }.wishlist-hud summary { cursor:pointer; }.wishlist-hud-row { display:flex;align-items:center;gap:8px;margin-top:8px; }.wishlist-hud-row span { flex:1; }.wishlist-hud-row small { display:block; }.wishlist-hud-row progress { width:100%;accent-color:#e5cd84;height:6px; }

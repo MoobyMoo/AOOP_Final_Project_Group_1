@@ -3,6 +3,8 @@ import { localPlayer } from "../core/players";
 import { wishlistProgress } from "../core/wishlist";
 import { itemDef } from "../loot/items";
 import { hud } from "./hudport";
+import { iconHtml } from "./itemicon";
+import { esc } from "../story/dialogue";
 import "./wishlist-hud.css";
 let nextUpdate = 0;
 let element: HTMLElement | null = null;
@@ -16,11 +18,13 @@ export function updateWishlistHud() {
   if (!goals.length) { element?.remove(); element = null; previous.clear(); return; }
   if (!element?.isConnected) {
     element = document.createElement("aside"); element.className = "wishlist-hud";
+    element.innerHTML='<details><summary></summary><div></div></details>';
     parent.appendChild(element); previous.clear();
   }
-  const text = "Supply wishlist\n" + goals.slice(0, 3).map((goal) => `${itemDef(goal.item).name}: ${goal.have}/${goal.target}`).join("\n") +
-    (goals.length > 3 ? `\n+${goals.length - 3} more goals` : "");
-  if (element.textContent !== text) element.textContent = text;
+  const summary=`Supply wishlist · ${goals.filter(g=>g.have>=g.target).length}/${goals.length} ready`;
+  if(element.querySelector("summary")!.textContent!==summary)element.querySelector("summary")!.textContent=summary;
+  const html=goals.slice(0,3).map(goal=>`<div class="wishlist-hud-row">${iconHtml(goal.item,26)}<span>${esc(itemDef(goal.item).name)}<small>${goal.have}/${goal.target} ${goal.have>=goal.target?"✓":""}</small><progress max="${goal.target}" value="${Math.min(goal.target,goal.have)}" aria-label="${esc(itemDef(goal.item).name)}"></progress></span></div>`).join("")+(goals.length>3?`<small>+${goals.length-3} more goals</small>`:"");
+  const body=element.querySelector("details>div")!;if(body.innerHTML!==html)body.innerHTML=html;
   for (const goal of goals) {
     const before = previous.get(goal.item);
     if (before !== undefined && before < goal.target && goal.have >= goal.target) hud.toast(`Wishlist ready: ${itemDef(goal.item).name}`, "done");
