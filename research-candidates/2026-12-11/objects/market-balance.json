@@ -1,0 +1,15 @@
+{
+  "asset": "market-balance.svg",
+  "category": "objects",
+  "purpose": "Transparent market prop with an even crossbeam and suspended weighing pans.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 256,
+  "height": 192,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "eb22657ff54fa968566ce3dcff6db270174af19cb94ea54b6a45174381e0b63d"
+}

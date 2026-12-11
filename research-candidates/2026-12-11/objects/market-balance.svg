@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="192" viewBox="0 0 256 192" role="img" aria-labelledby="title desc">
+<title id="title">Two hanging pans balance a central brass beam</title><desc id="desc">Transparent market prop with an even crossbeam and suspended weighing pans.</desc>
+<g stroke="#293e43" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M128 33 V158 M97 167 H159 L148 153 H108 Z" fill="#bd9959"/><path d="M58 59 H198" fill="none" stroke="#bd9959" stroke-width="8"/><circle cx="128" cy="58" r="9" fill="#f1e5cb"/><path d="M66 63 L45 114 M66 63 L88 114 M190 63 L168 114 M190 63 L212 114" fill="none" stroke-width="2"/><path d="M37 114 H96 Q88 145 66 145 Q44 145 37 114 Z M160 114 H220 Q212 145 190 145 Q168 145 160 114 Z" fill="#668672"/><circle cx="128" cy="27" r="6" fill="#bd9959"/></g>
+</svg>
