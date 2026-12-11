@@ -1,0 +1,15 @@
+{
+  "asset": "trail-boot.svg",
+  "category": "icons",
+  "purpose": "Transparent footwear icon with ankle lacing and a stepped sole.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "6d9174332ab4cdaa76d5b5e36c5fa3647805b94d94eb4ab0830a12952b7e4cc7"
+}
