@@ -3,6 +3,9 @@ import {
   SAVE_SLOTS, currentSaveSlot, saveSlotName, saveSlotSummary, renameSaveSlot, selectSaveSlot, type SaveSlot,
 } from "../core/save-slots";
 import { head } from "./plate";
+import { createSaveBackup,parseSaveBackup } from "../core/save-backup";
+import { slotSaveKey } from "../core/save-slots";
+import { downloadBackup } from "./save-backup";
 import { saveSlotQuestIds,saveSlotPetData } from "../core/save-slots";
 import { sanitizePets,petGrowthStage } from "../core/pets";
 import { petPortrait } from "./pet-icons";
@@ -34,13 +37,16 @@ export function saveSlotsHtml(save: SaveV1, canSwitch: boolean) {
         (!summary.empty&&summary.readable ? `<p class="slot-story">◆ Chapter ${chapter+1}/4 · ${STORY_CHAPTERS[chapter].title}${done.includes("final_escape")?" · Island escape completed":""}</p>` : "") +
         (!summary.empty&&summary.readable?companion:"") +
         `<button type="button" class="v6-btn" data-save-slot="${slot}" data-slot-action="${action}" ` +
-        `${current || !summary.readable || !canSwitch ? "disabled" : ""}>${action}</button></article>`;
+        `${current || !summary.readable || !canSwitch ? "disabled" : ""}>${action}</button><button type="button" class="v6-btn" data-slot-export="${slot}" ${summary.empty||!summary.readable?"disabled":""}>Export this character</button></article>`;
     }).join("") + `</div><button type="button" class="v6-btn" data-close>Close</button>`;
 }
 
 export function mountSaveSlots(root: HTMLElement, persistCurrent: () => void, canSwitch: () => boolean) {
   const status = root.querySelector<HTMLElement>("[data-slot-status]")!;
   let armed: SaveSlot | null = null;
+  root.querySelectorAll<HTMLButtonElement>("[data-slot-export]").forEach(button=>{button.onclick=()=>{
+    try{const slot=Number(button.dataset.slotExport) as SaveSlot;if(slot===currentSaveSlot)persistCurrent();const raw=localStorage.getItem(slotSaveKey(slot));if(!raw)throw Error("No saved character in this slot.");const parsed=parseSaveBackup(raw);downloadBackup(createSaveBackup(parsed.save,saveSlotName(slot)),`Bananaville-slot-${slot+1}`);status.textContent="Selected character exported without switching.";}catch(error){status.textContent=error instanceof Error?error.message:"Could not export this character.";}
+  };});
   root.querySelectorAll<HTMLInputElement>("[data-slot-name]").forEach((input) => {
     input.onchange = () => {
       try {

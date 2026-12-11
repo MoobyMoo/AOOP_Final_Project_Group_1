@@ -8,7 +8,7 @@ import { head } from "./plate";
 const esc = (text: string) => text.replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const errorText = (error: unknown) => error instanceof Error ? error.message : "Could not complete this action.";
-function download(text: string, prefix: string) {
+export function downloadBackup(text: string, prefix: string) {
   const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
   const link = document.createElement("a");
   link.href = url;
@@ -65,7 +65,7 @@ export function mountSaveBackup(root: HTMLElement, hooks: {
   };
   root.querySelector("[data-export-save]")?.addEventListener("click", () => {
     try {
-      download(createSaveBackup(hooks.saveCurrent(), saveSlotName(currentSaveSlot)), `Bananaville-slot-${currentSaveSlot + 1}`);
+      downloadBackup(createSaveBackup(hooks.saveCurrent(), saveSlotName(currentSaveSlot)), `Bananaville-slot-${currentSaveSlot + 1}`);
       status.textContent = "Backup exported.";
     } catch (error) { status.textContent = errorText(error); }
   });
@@ -134,7 +134,7 @@ export function mountSaveBackup(root: HTMLElement, hooks: {
     try {
       const previous = localStorage.getItem(recoveryKey(slot()));
       if (!previous) { status.textContent = "No previous save is available for this slot."; return; }
-      download(previous, `Bananaville-slot-${slot() + 1}-previous`);
+      downloadBackup(previous, `Bananaville-slot-${slot() + 1}-previous`);
       status.textContent = "Previous save exported.";
     } catch (error) { status.textContent = errorText(error); }
   });
