@@ -1,0 +1,15 @@
+{
+  "asset": "specimen-record.svg",
+  "category": "ui",
+  "purpose": "Opaque static collection record layout with illustrative type, site and preservation fields.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 400,
+  "height": 260,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "c18e06916b36051e7918d59dd8e5b0f5935f3048c3eb6bffbce0a37b506301ef"
+}
