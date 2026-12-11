@@ -164,15 +164,17 @@ export function leftHtml() {
   const eq = `<div class="v6-strip">Equipment</div><div class="lv-eq">${EQ.map((e) => eqHtml(e.src, e.label)).join("")}</div>`;
   const grid = packCells(me);
   const storyItems = new Set(storySupplies(G.save,pack()).map(row => row.task.item));
+  const calibers = new Set<string>(G.save.guns.flatMap(slot=>{const gun=slot&&gunOf(slot.inst);return gun?[gun.caliber]:[];}));
   let cells = "";
   for (let i = 0; i < Math.max(me.packSlots, grid.length); i++) {
     if(L.packQuery.trim() && (!grid[i] || !`${itemDef(grid[i]!).name} ${itemDef(grid[i]!).kind}`.toLocaleLowerCase("en").includes(L.packQuery.trim().toLocaleLowerCase("en")))) continue;
     if (L.packFilter === "pets" && (!grid[i] || !Object.hasOwn(PET_FOOD, itemType(grid[i]!)))) continue;
     if (L.packFilter === "story" && (!grid[i] || !storyItems.has(itemType(grid[i]!)))) continue;
     if (L.packFilter === "supplies" && (!grid[i] || !Object.hasOwn(HEALS,itemType(grid[i]!)))) continue;
+    if (L.packFilter === "ammo" && (!grid[i] || !calibers.has(itemType(grid[i]!)))) continue;
     cells += cellHtml(grid[i], "pack:" + i, { pouch: i < me.pouchSlots && (!grid[i] || !isLargeCargo(grid[i]!)), locked: me.locked.has(i) });
   }
-  const filters = `<nav class="lv-pack-filters" aria-label="Backpack categories">${[["all","All items"],["story","◆ Main story"],["pets","🐾 Pet supplies"],["supplies","♡ Food and medicine"]].map(([id,label])=>`<button class="lv-pill" data-act="filter:${id}" aria-pressed="${L.packFilter===id}">${label}</button>`).join("")}</nav>`;
+  const filters = `<nav class="lv-pack-filters" aria-label="Backpack categories">${[["all","All items"],["story","◆ Main story"],["pets","🐾 Pet supplies"],["supplies","♡ Food and medicine"],["ammo","▤ Compatible ammo"]].map(([id,label])=>`<button class="lv-pill" data-act="filter:${id}" aria-pressed="${L.packFilter===id}">${label}</button>`).join("")}</nav>`;
   const sort = `<button class="lv-pill" data-act="stack" title="Merge matching stacks and close gaps in existing item order; kept cells stay put">▦ Stack</button><button class="lv-pill" data-act="sortpurpose" title="Group by use and item type; kept cells stay put">By use</button><button class="lv-pill" data-act="sortweight" title="Heaviest stacks first; kept cells stay put">By weight</button><button class="lv-pill" data-act="sort">${L.target && !home() ? "" : padButton(3)}By value</button>`;
   return (
     `${eq}<div class="v6-strip lv-sect">Backpack <span class="num">(${pack().length}/${me.packSlots})</span>${sort}</div>` +

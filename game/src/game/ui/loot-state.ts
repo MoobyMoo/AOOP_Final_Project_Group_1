@@ -50,7 +50,7 @@ export const lootHooks = {
 };
 export const L = {
   packQuery: "",
-  packFilter: "all" as "all" | "pets" | "story" | "supplies",
+  packFilter: "all" as "all" | "pets" | "story" | "supplies" | "ammo",
   /** redraw what changed (ui/lootview.ts sets it) */
   render: () => {},
   root: null as HTMLDivElement | null,
