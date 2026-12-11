@@ -24,6 +24,7 @@ export function saveBackupHtml() {
     `<p>Export your current character as a JSON file, or preview a backup before restoring it to a character slot.</p>` +
     `<button type="button" class="v6-btn" data-export-save>Export current character</button><button type="button" class="v6-btn" data-copy-save>Copy backup JSON</button>` +
     '<div class="backup-dropzone" data-backup-drop role="button" tabindex="0">Drop one character backup here, or press Enter to choose a file</div>' +
+    '<details><summary>Preview pasted backup JSON</summary><label>Backup JSON<textarea data-backup-json rows="5" maxlength="10485760" spellcheck="false"></textarea></label><button type="button" class="v6-btn" data-check-backup-json>Check pasted backup</button></details>' +
     `<div class="backup-form"><label>Backup file<input type="file" accept=".json,application/json" data-import-save></label>` +
     `<label>Restore to<select data-backup-target>${SAVE_SLOTS.map((slot) =>
       `<option value="${slot}" ${slot === currentSaveSlot ? "selected" : ""}>Slot ${slot + 1}: ${esc(saveSlotName(slot))}</option>`).join("")}</select></label></div>` +
@@ -49,6 +50,9 @@ export function mountSaveBackup(root: HTMLElement, hooks: {
   let pending: ReturnType<typeof parseSaveBackup> | null = null;
   let armed = false;
   let revision = 0;
+  const pasted=root.querySelector<HTMLTextAreaElement>("[data-backup-json]")!;
+  pasted.oninput=()=>{revision++;pending=null;fileInput.value="";preview.innerHTML="";restore.disabled=true;cancel.disabled=!pasted.value;resetConfirmation();status.textContent="Pasted text changed. Check the backup before restoring.";};
+  root.querySelector("[data-check-backup-json]")?.addEventListener("click",()=>{if(!pasted.value.trim()){status.textContent="Paste a character backup first.";return;}const transfer=new DataTransfer();transfer.items.add(new File([pasted.value],"pasted-character.json",{type:"application/json"}));fileInput.files=transfer.files;fileInput.dispatchEvent(new Event("change"));});
   const drop=root.querySelector<HTMLElement>("[data-backup-drop]")!;
   drop.onkeydown=event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();fileInput.click();}};
   drop.ondragover=event=>{event.preventDefault();drop.classList.add("drag-over");};
@@ -67,6 +71,7 @@ export function mountSaveBackup(root: HTMLElement, hooks: {
   function resetConfirmation() { armed = false; restore.textContent = "Restore backup"; }
   cancel.onclick=()=>{
     revision++;pending=null;fileInput.value="";preview.innerHTML="";restore.disabled=true;cancel.disabled=true;resetConfirmation();
+    pasted.value="";
     status.textContent="Selected backup cleared. No character slots were changed.";
   };
   root.querySelector("[data-export-save]")?.addEventListener("click", () => {

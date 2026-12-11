@@ -48,3 +48,4 @@
 .home-feature-group > div { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 12px 12px; }
 .slot-companion { display:flex;align-items:center;gap:8px;margin:10px 0; }.slot-companion .pet-portrait { width:44px;height:44px; }.slot-companion small { display:block;font-size:12px; }
 .backup-dropzone { margin:12px 0;padding:16px;border:2px dashed #a8c4c4;border-radius:10px;color:#dbe7d5;cursor:pointer; }.backup-dropzone.drag-over,.backup-dropzone:focus-visible { background:#385b53;outline:2px solid #e0c779; }
+.save-backup textarea { display:block;box-sizing:border-box;width:100%;max-width:100%;font:12px/1.4 monospace;resize:vertical; }
