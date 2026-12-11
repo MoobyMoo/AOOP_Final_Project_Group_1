@@ -38,12 +38,15 @@ export function saveSlotsHtml(save: SaveV1, canSwitch: boolean) {
         (!summary.empty&&summary.readable?companion:"") +
         `<button type="button" class="v6-btn" data-save-slot="${slot}" data-slot-action="${action}" ` +
         `${current || !summary.readable || !canSwitch ? "disabled" : ""}>${action}</button><button type="button" class="v6-btn" data-slot-export="${slot}" ${summary.empty||!summary.readable?"disabled":""}>Export this character</button></article>`;
-    }).join("") + `</div><button type="button" class="v6-btn" data-close>Close</button>`;
+    }).join("") + `</div><button type="button" class="v6-btn" data-slot-cancel disabled>Cancel character switch</button><button type="button" class="v6-btn" data-close>Close</button>`;
 }
 
 export function mountSaveSlots(root: HTMLElement, persistCurrent: () => void, canSwitch: () => boolean) {
   const status = root.querySelector<HTMLElement>("[data-slot-status]")!;
   let armed: SaveSlot | null = null;
+  const cancel=root.querySelector<HTMLButtonElement>("[data-slot-cancel]")!;
+  const clearSelection=()=>{armed=null;cancel.disabled=true;root.querySelectorAll<HTMLButtonElement>("[data-save-slot]").forEach(b=>{b.textContent=b.dataset.slotAction!;});};
+  cancel.onclick=()=>{clearSelection();status.textContent="Character switch cancelled. The current character stays open.";};
   root.querySelectorAll<HTMLButtonElement>("[data-slot-export]").forEach(button=>{button.onclick=()=>{
     try{const slot=Number(button.dataset.slotExport) as SaveSlot;if(slot===currentSaveSlot)persistCurrent();const raw=localStorage.getItem(slotSaveKey(slot));if(!raw)throw Error("No saved character in this slot.");const parsed=parseSaveBackup(raw);downloadBackup(createSaveBackup(parsed.save,saveSlotName(slot)),`Bananaville-slot-${slot+1}`);status.textContent="Selected character exported without switching.";}catch(error){status.textContent=error instanceof Error?error.message:"Could not export this character.";}
   };});
@@ -53,6 +56,7 @@ export function mountSaveSlots(root: HTMLElement, persistCurrent: () => void, ca
         const slot = Number(input.dataset.slotName) as SaveSlot;
         renameSaveSlot(slot, input.value);
         input.value = saveSlotName(slot);
+        clearSelection();
         status.textContent = "Character name saved.";
       } catch {
         status.textContent = "Could not save the character name. Please try again.";
@@ -72,6 +76,7 @@ export function mountSaveSlots(root: HTMLElement, persistCurrent: () => void, ca
           b.textContent = b.dataset.slotAction!;
         });
         armed = slot;
+        cancel.disabled=false;
         button.textContent = "Confirm switch";
         status.textContent = `Switch to ${saveSlotName(slot)}? Click Confirm switch to save and reload.`;
         return;
