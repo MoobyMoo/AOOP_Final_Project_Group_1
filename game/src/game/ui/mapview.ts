@@ -195,6 +195,7 @@ function open(start?: Level) {
   <div class="mv3-needle" title="North">${COMPASS}</div>
   <div class="mv3-zoom" role="group" aria-label="Zoom">
     <div class="rail" title="Zoom: drag, or use the wheel"><i class="thumb">${MAGNIFIER}</i></div>
+    <div class="mv3-zoom-steps"><button type="button" data-map-zoom="in" aria-label="Zoom in">+</button><button type="button" data-map-zoom="out" aria-label="Zoom out">−</button></div>
     <button class="ctr" title="Centre on you">${CENTRE}</button>
     <button class="obj" aria-label="Focus tracked objective" title="Focus tracked objective" disabled>${ICON.job}</button>
     <button class="ext" aria-label="Focus nearest available extraction" title="Focus nearest available extraction" disabled>${ICON.exit}</button>
@@ -273,6 +274,7 @@ function open(start?: Level) {
     clampFocus();
     place();
   };
+  bigMap.el.querySelectorAll<HTMLButtonElement>("[data-map-zoom]").forEach(b=>{b.onclick=()=>zoomTo(bigMap.zoom*(b.dataset.mapZoom==="in"?1.25:1/1.25));});
   (bigMap.el.querySelector(".mv3-zoom .ctr") as HTMLElement).onclick = () => {
     const m = imgs[bigMap.level]!;
     if (levelOf(me.pp.x) === bigMap.level) {
