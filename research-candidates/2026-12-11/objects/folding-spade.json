@@ -1,0 +1,15 @@
+{
+  "asset": "folding-spade.svg",
+  "category": "objects",
+  "purpose": "Transparent tool study with a hinged shaft and reinforced shovel blade.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 256,
+  "height": 192,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "58843872df9225939438b2808ddeafa34577f6aa7c715927697fe5627198cb78"
+}
