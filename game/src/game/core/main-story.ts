@@ -10,13 +10,14 @@ export const STORY_CHAPTERS = [
   { title: "Leave the Island", goal: "Complete the final evacuation." },
 ] as const;
 
+export const storyChapterIndex=(done:readonly string[])=>done.includes("escape_ready")?3:done.includes("comms_restore")?2:done.includes("sal_roadmap")?1:0;
 export function mainStory(save: SaveV1) {
   const s = qs(save);
   const firstDelivery = s.done.includes("sal_roadmap");
   const communicationsRestored = s.done.includes("comms_restore");
   const launchRepaired = s.done.includes("escape_ready");
   const storyComplete = s.done.includes("final_escape");
-  const chapter = launchRepaired ? 3 : communicationsRestored ? 2 : firstDelivery ? 1 : 0;
+  const chapter = storyChapterIndex(s.done);
   const next = launchRepaired ? (storyComplete ? undefined : "final_escape") : communicationsRestored ? ["escape_survey", "escape_engine", "escape_fuel", "escape_navigation", "escape_ready"].find(id => !s.done.includes(id)) : firstDelivery ? ["sal_supplies", "radio_static", "comms_parts", "comms_restore"].find(id => !s.done.includes(id)) : "sal_roadmap";
   const quest = s.tutorial === "on" ? tutorialStep(save) : next ? questOf(next) ?? null : null;
   return { chapter, firstDelivery, communicationsRestored, launchRepaired, storyComplete, quest, ...STORY_CHAPTERS[chapter] };

@@ -4,6 +4,9 @@ export type SaveSlot = (typeof SAVE_SLOTS)[number];
 type SlotMeta = { selected: SaveSlot; names: string[] };
 export const slotSaveKey = (slot: SaveSlot) => slot === 0 ? "bv_g1" : `bv_g1:character:${slot + 1}`;
 const validSlot = (slot: number): slot is SaveSlot => SAVE_SLOTS.some((n) => n === slot);
+export function saveSlotQuestIds(slot:SaveSlot):string[]{
+  try{const raw=JSON.parse(globalThis.localStorage.getItem(slotSaveKey(slot))??"null");return Array.isArray(raw?.quests?.done)?raw.quests.done.filter((id:unknown)=>typeof id==="string"):[];}catch{return [];}
+}
 
 function metadata(): SlotMeta {
   const fallback: SlotMeta = { selected: 0, names: ["Character 1", "Character 2", "Character 3"] };
