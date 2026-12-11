@@ -1,0 +1,15 @@
+{
+  "asset": "pocket-chronometer.svg",
+  "category": "icons",
+  "purpose": "Transparent timepiece icon with two contrasting hands and four hour marks.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "f082a14606e981805fa0231847c2a48eed29b1f16c59f7d898c28e3349cb4528"
+}
