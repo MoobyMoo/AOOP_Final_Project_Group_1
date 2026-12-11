@@ -1,0 +1,33 @@
+{
+  "asset": "tide-cycle-panel.svg",
+  "category": "ui",
+  "purpose": "Opaque static line-chart layout using fictional tide values; not a real-world forecast.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 400,
+  "height": 260,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "1d1abfcf7ef20002f5b47ccc5cd155f27047cd10fb5e54af0097a1625544ca60",
+  "sample_series": {
+    "hours": [
+      0,
+      4,
+      8,
+      12,
+      16,
+      20
+    ],
+    "height_m": [
+      0.6,
+      1.3,
+      1.8,
+      1.2,
+      0.5,
+      0.9
+    ]
+  }
+}
