@@ -1,0 +1,15 @@
+{
+  "asset": "pulley-block.svg",
+  "category": "icons",
+  "purpose": "Transparent rigging icon with a suspended block and two free rope ends.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "980877f521d8bc0fe17206fc7fb1e30c3113e950b85f1be804b2f73c45a97130"
+}
