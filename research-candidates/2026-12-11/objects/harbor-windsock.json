@@ -1,0 +1,15 @@
+{
+  "asset": "harbor-windsock.svg",
+  "category": "objects",
+  "purpose": "Transparent harbor prop with a high pole and a tapered cloth sleeve.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 256,
+  "height": 192,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "6d4e4636d7be8294f8fd4f858a0f6189c81b6d1cdff46f798a13d73171a92079"
+}
