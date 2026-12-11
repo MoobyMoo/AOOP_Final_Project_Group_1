@@ -365,6 +365,7 @@ export type Settlement = {
 // v2 adds per-participant settlement keys (SettlementKey), v3 the creator's kit (look.x.kit, actors/kit.ts); v0-v2
 // saves migrate in place with nothing lost.
 export type SaveV1 = {
+  quickCleared?: string[];
   survival: import("./core/survival").SurvivalState;
   activeRaid?: RaidCheckpoint;
   settlements?: Settlement[];

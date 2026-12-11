@@ -1,7 +1,7 @@
 import type { MonkeyLook, SaveV1, Gear, GunSlots } from "../contracts";
 import { BOUND_KIT, SLOTS, equipDef, fmtInst, parseInst } from "../loot/equipment";
 import { DEFAULT_LOOK, sanitizeLook, type MonkeyLookX } from "../actors/look";
-import { KINGPIN } from "../combat/weapons";
+import { KINGPIN, HEALS } from "../combat/weapons";
 import { PRICES } from "../loot/tables";
 import { ITEMS, itemDef } from "../loot/items";
 import { EMPTY_GUN, isAttachment, sanitizeGun } from "../loot/attachments";
@@ -258,6 +258,7 @@ export function migrate(value: unknown, profile: ProfileId = LOCAL_PROFILE): Sav
     }
     const money = integer(raw.money, defaults.money);
     const out: SaveV1 = {
+      ...(Array.isArray(raw.quickCleared) ? {quickCleared:[...new Set(raw.quickCleared.filter((id:unknown):id is string=>typeof id==="string"&&Object.hasOwn(HEALS,id)))].slice(0,64) as string[]} : {}),
       survival: sanitizeSurvival(raw.survival),
       ...(raw.activeRaid && typeof raw.activeRaid === "object"
         ? { activeRaid: migrateActiveRaid(raw.activeRaid, profile) }

@@ -33,9 +33,11 @@ const holds = (inst: string, unit: string) => {
 };
 function store() {
   G.save.quick = binds.map((b) => (b ? (b.unit ? `${b.type}|${b.unit}` : b.type) : ""));
+  G.save.quickCleared=[...cleared];
 }
 /** the saved bindings (a raid starting, ui/hudbar.ts buildBar) */
 export function loadQuick() {
+  cleared.clear();for(const type of G.save.quickCleared??[])if(Object.hasOwn(HEALS,type))cleared.add(type);
   const saved = G.save.quick ?? [];
   binds = Array.from({ length: SLOTS }, (_, k) => {
     const [type, unit] = (saved[k] ?? "").split("|");
