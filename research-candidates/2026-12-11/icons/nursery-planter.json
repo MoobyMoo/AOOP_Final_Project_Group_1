@@ -1,0 +1,15 @@
+{
+  "asset": "nursery-planter.svg",
+  "category": "icons",
+  "purpose": "Transparent growth icon with two asymmetric leaves and a broad planter rim.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "90d6d6bf14959cf7a02fcaf0aa6417bfd1badfa23cae1aa57d2df7051b62ba71"
+}
