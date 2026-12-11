@@ -1,0 +1,15 @@
+{
+  "asset": "sail-dinghy.svg",
+  "category": "objects",
+  "purpose": "Transparent small-boat study with a single mast, pennant and curved hull.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 256,
+  "height": 192,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "480794cf1432d7eef16db4ff80264da8b95c6334791c5e2f8bd85f713995c89d"
+}
