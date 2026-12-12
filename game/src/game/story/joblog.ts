@@ -40,6 +40,7 @@ let pickJob: string | null = null,
 let noteCategory = "all";
 let jobQuery = "";
 let readyOnly = false;
+let completedOpen = false;
 const matchesJob=(q:QuestDef)=>`${q.title} ${q.brief} ${giverName(q)} ${q.tasks.map(t=>t.text).join(" ")}`.toLocaleLowerCase("en").includes(jobQuery.trim().toLocaleLowerCase("en"));
 /** redraw listeners registered by each page host (story/raid.ts: refreshPage; story/vault.ts: openQuestLog) */
 const refreshers: (() => void)[] = [];
@@ -109,7 +110,7 @@ export function jobLogHtml(save: SaveV1, o: LogOpts) {
     `<details class="story-chapters"><summary>Daily Challenges</summary>${dailyChallenges(save).map((goal) =>
       `<p><b>${esc(goal.name)}</b> · ${goal.progress}/${goal.target}${goal.claimed ? " · Claimed" : ""}` +
       `<br>${esc(goal.text)}<br>Reward: 🍌 ${goal.reward}. Claim from Daily challenges at the vault.</p>`).join("")}</details>` +
-    `${done.length ? `<div class="v6-strip grp">Done</div>${done.map((q) => row(q, true)).join("")}` : ""}</div></div>`;
+    `${done.length ? `<details class="story-chapters" data-completed-jobs ${completedOpen||done.some(q=>q.id===pickJob)?"open":""}><summary>Completed jobs · ${done.length}</summary>${done.map((q) => row(q, true)).join("")}</details>` : ""}</div></div>`;
   const picked = pickJob ? questOf(pickJob) : null;
   return `<div class="jlog6" data-part="jobs">${list}${picked ? jobDetail(save, picked, o) : ""}</div>`;
 }
@@ -228,6 +229,7 @@ export function notesLogHtml(save: SaveV1) {
 /** A job log row picked: remember it and redraw the page in place. Called once by main.ts at boot, in its fixed order
  *  (it used to run when this module loaded) */
 export function initJobLog() {
+  document.addEventListener("toggle",event=>{const details=event.target;if(details instanceof HTMLDetailsElement&&details.matches("[data-completed-jobs]")&&details.isConnected)completedOpen=details.open;},true);
   document.addEventListener("submit",event=>{const form=(event.target as Element)?.closest("[data-job-search-form]");if(!form)return;event.preventDefault();jobQuery=form.querySelector<HTMLInputElement>("[data-job-query]")?.value.slice(0,80)??"";for(const fn of refreshers)fn();});
   document.addEventListener("click", (e) => {
     if((e.target as Element)?.closest("[data-job-ready]")){readyOnly=!readyOnly;for(const fn of refreshers)fn();return;}
