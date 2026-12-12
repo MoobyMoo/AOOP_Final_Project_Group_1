@@ -1,0 +1,15 @@
+{
+  "asset": "stitched-hide.svg",
+  "category": "patterns",
+  "purpose": "Opaque leather surface study with two seam lines and sparse crease marks; not certified seamless.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "23c07957609053cb452865c9646be160d08d613b790406d0319511f037d3a1d2"
+}
