@@ -1,0 +1,23 @@
+{
+  "asset": "reed-whistle.wav",
+  "category": "audio",
+  "purpose": "A lightly noisy rising whistle audition for a field signaling prop.",
+  "source": "AI-assisted original procedural synthesis; oscillators and seeded noise only",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "WAV PCM",
+  "seed": 121203,
+  "measurements": {
+    "channels": 1,
+    "sample_rate_hz": 22050,
+    "bits_per_sample": 16,
+    "frames": 9261,
+    "duration_seconds": 0.42,
+    "peak_dbfs": -13.556,
+    "rms_dbfs": -19.796,
+    "clipped_samples": 0,
+    "first_sample": 0,
+    "last_sample": 0
+  },
+  "sha256": "e5ba3e4f49309923338e0bf56bcb3f2d241a09666376c13f810752f18e613462"
+}
