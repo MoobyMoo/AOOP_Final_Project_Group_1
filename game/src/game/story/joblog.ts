@@ -38,6 +38,7 @@ import { supplySourcesHtml } from "./supply-sources";
 let pickJob: string | null = null,
   pickNote: string | null = null;
 let noteCategory = "all";
+let noteQuery = "";
 let jobQuery = "";
 let readyOnly = false;
 let completedOpen = false;
@@ -188,7 +189,7 @@ function noteEntries(save: SaveV1): NoteEntry[] {
 }
 export function notesLogHtml(save: SaveV1) {
   const category = (id: string) => /radio_service/.test(id) ? "comms" : /pirate|launch|escape|navigation/.test(id) ? "escape" : "island";
-  const list = noteEntries(save).filter(entry => noteCategory === "all" || entry.id.startsWith("n:") && category(entry.id) === noteCategory),
+  const list = noteEntries(save).filter(entry=>`${entry.title} ${entry.body} ${entry.group}`.toLocaleLowerCase("en").includes(noteQuery.trim().toLocaleLowerCase("en"))).filter(entry => noteCategory === "all" || entry.id.startsWith("n:") && category(entry.id) === noteCategory),
     read = qs(save).notes.length;
   const explored = CLEARINGS.filter(area => qs(save).seen.includes(`explored:${area.id}`));
   const journal = `<details class="story-chapters exploration-journal"><summary>🧭 Exploration record · ${explored.length} places</summary>` +
@@ -223,15 +224,16 @@ export function notesLogHtml(save: SaveV1) {
     : "";
   const filters = [["all", "All entries"], ["comms", "📻 Communications"], ["escape", "⛵ Escape clues"], ["island", "🧭 Island notes"]]
     .map(([id, label]) => `<button class="jpill" data-note-category="${id}" aria-pressed="${noteCategory === id}">${label}</button>`).join("");
-  return `<div class="jlog6" data-part="notes"><div class="v6-panel jl"><div class="jscroll">${journal}<nav class="clue-filters" aria-label="Clue categories">${filters}</nav>${groups}</div></div>${body}</div>`;
+  return `<div class="jlog6" data-part="notes"><div class="v6-panel jl"><div class="jscroll">${journal}<form class="j-search" data-note-search-form><label>Find discovered clue<input type="search" data-note-query maxlength="80" value="${esc(noteQuery)}" placeholder="Search title or contents"></label><button type="submit" class="jpill">Find</button><button type="button" class="jpill" data-note-clear>Clear</button></form><nav class="clue-filters" aria-label="Clue categories">${filters}</nav>${groups}</div></div>${body}</div>`;
 }
 
 /** A job log row picked: remember it and redraw the page in place. Called once by main.ts at boot, in its fixed order
  *  (it used to run when this module loaded) */
 export function initJobLog() {
   document.addEventListener("toggle",event=>{const details=event.target;if(details instanceof HTMLDetailsElement&&details.matches("[data-completed-jobs]")&&details.isConnected)completedOpen=details.open;},true);
-  document.addEventListener("submit",event=>{const form=(event.target as Element)?.closest("[data-job-search-form]");if(!form)return;event.preventDefault();jobQuery=form.querySelector<HTMLInputElement>("[data-job-query]")?.value.slice(0,80)??"";for(const fn of refreshers)fn();});
+  document.addEventListener("submit",event=>{const notes=(event.target as Element)?.closest("[data-note-search-form]");if(notes){event.preventDefault();noteQuery=notes.querySelector<HTMLInputElement>("[data-note-query]")?.value.slice(0,80)??"";for(const fn of refreshers)fn();return;}const form=(event.target as Element)?.closest("[data-job-search-form]");if(!form)return;event.preventDefault();jobQuery=form.querySelector<HTMLInputElement>("[data-job-query]")?.value.slice(0,80)??"";for(const fn of refreshers)fn();});
   document.addEventListener("click", (e) => {
+    if((e.target as Element)?.closest("[data-note-clear]")){noteQuery="";for(const fn of refreshers)fn();return;}
     if((e.target as Element)?.closest("[data-job-ready]")){readyOnly=!readyOnly;for(const fn of refreshers)fn();return;}
     if((e.target as Element)?.closest("[data-job-clear]")){jobQuery="";for(const fn of refreshers)fn();return;}
     const filter = (e.target as Element | null)?.closest<HTMLElement>(".jlog6 [data-note-category]");
