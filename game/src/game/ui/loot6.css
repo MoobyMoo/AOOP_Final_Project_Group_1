@@ -530,9 +530,14 @@
   margin-left: 4px;
 }
 .lv-box .lv-grid {
-  max-height: calc(var(--rh) - 330px);
+  min-height: 0;
+  flex: 1;
   overflow-y: auto;
 }
+.lv-them { bottom:24px;display:flex;flex-direction:column; }
+.lv-them .lv-title { flex-shrink:0; }
+.lv-them .lv-box { min-height:0;flex:1;display:flex;flex-direction:column; }
+.lv-box > .lv-sect { flex-shrink:0; }
 
 /* the item card (HANDOFF "Tooltip"): near-black, 320 wide, rows label-left value-right */
 .lv-tagwrap {
