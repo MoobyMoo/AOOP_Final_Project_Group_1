@@ -60,6 +60,7 @@ L.render = render;
 
 // ---------------------------------------------------------------- open / close
 export function openLoot(t: LootTarget | null) {
+  if(L.target!==t)L.targetQuery="";
   const fresh = !L.root;
   if (L.root && L.target && L.target !== t) L.target.onClose?.();
   L.target = t;
@@ -245,6 +246,7 @@ function dropKeyAt(x: number, y: number): string | null {
   return hit ? (hit.dataset.src ?? hit.dataset.drop ?? null) : null;
 }
 function wire(r: HTMLDivElement) {
+  r.addEventListener("submit",e=>{if(!(e.target as Element).matches("[data-target-search-form]"))return;e.preventDefault();L.targetQuery=r.querySelector<HTMLInputElement>("[data-target-query]")?.value.slice(0,60)??"";L.sel=L.hover=L.moving=null;L.render();});
   r.addEventListener("submit",e=>{if(!(e.target as Element).matches("[data-pack-search-form]"))return;e.preventDefault();L.packQuery=r.querySelector<HTMLInputElement>("[data-pack-query]")?.value.slice(0,60)??"";L.sel=L.hover=L.moving=null;L.render();});
   r.addEventListener("pointerdown", (e) => {
     const el = (e.target as HTMLElement).closest<HTMLElement>("[data-src]");
@@ -310,6 +312,7 @@ function onClick(e: MouseEvent) {
     src = L.sel ?? L.hover;
   if (a === "sort") return sortMine();
   if(a === "packSearchClear"){L.packQuery="";L.render();return;}
+  if(a === "targetSearchClear"){L.targetQuery="";L.render();return;}
   if (a === "sortpurpose") return sortMine(true);
   if (a === "stack") return sortMine("stack");
   if (a === "sortweight") return sortMine("weight");

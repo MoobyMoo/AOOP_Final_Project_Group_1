@@ -49,6 +49,7 @@ export const lootHooks = {
   homePack: null as null | (() => void),
 };
 export const L = {
+  targetQuery: "",
   packQuery: "",
   packFilter: "all" as "all" | "pets" | "story" | "supplies" | "ammo",
   /** redraw what changed (ui/lootview.ts sets it) */

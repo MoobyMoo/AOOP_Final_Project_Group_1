@@ -27,6 +27,7 @@ import type { WearSlot } from "../contracts";
 import { localPlayer } from "../core/players";
 import { storySupplies, storySuppliesHtml } from "./story-supplies";
 import { PET_FOOD } from "../loot/pet-food-data";
+import { targetMatches } from "./loot-target-filter";
 
 /** Duckov's slot order (POLISH_FINDINGS 9): gun, gun, melee, head, body / face, ears, back. No charm slots yet */
 const EQ: { src: string; label: string }[] = [
@@ -198,6 +199,7 @@ export function themParts() {
     if (!e) cells += `<div class="c6 empty" data-drop="${k}" tabindex="-1"></div>`;
     else if (!e.revealed) cells += unknownHtml(e.item === scanItem);
     else {
+      if(!targetMatches(e.item))continue;
       const c = cellHtml(e.item, k, { count: stackOf(e) || undefined });
       cells += e.slot && popped.has(e.slot) ? c.replace('class="c6', 'class="c6 pop') : c;
     }
@@ -231,7 +233,7 @@ export function themParts() {
   const rewardSummary = rewards.size ? `<div class="loot-reward-summary" aria-label="Revealed combat rewards">` + [...rewards].map(([label, value]) => `<span>${iconHtml(value.item, 24)}${label}<b>${value.n}</b></span>`).join("") + `</div>` : "";
   return {
     title: `${esc(t.name)}${count ? ` <small class="num">(${count})</small>` : ""}`,
-    strip: `${state}${take}${sort}${extra}${rewardSummary}`,
+    strip: `${state}${take}${sort}${extra}${rewardSummary}<form class="lv-pack-search" data-target-search-form><label>Find revealed item<input type="search" data-target-query maxlength="60" value="${esc(L.targetQuery)}"></label><button type="submit" class="lv-pill">Find</button><button type="button" class="lv-pill" data-act="targetSearchClear">Clear</button></form>`,
     cells,
   };
 }
