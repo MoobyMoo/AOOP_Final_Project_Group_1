@@ -1,3 +1,4 @@
+import { targetMatches } from "./loot-target-filter";
 // What the loot / Tab screen does with items (moved out of ui/lootview.ts, behaviour unchanged): take, put back, wear,
 // take off, use a heal, fit and remove gun attachments, slot and unslot guns, drop, reorder, sort, and the drag and
 // drop rules. Duckov's LootView flow (POLISH_FINDINGS 9): unknown items can't be taken, a taken gun or piece of gear
@@ -132,17 +133,17 @@ function takeStack(e: Entry, opts: { half?: boolean; quiet?: boolean }) {
   for (const overflow of remaining) putBack(overflow);
   return true;
 }
-export function takeAllSearched() {
+export function takeAllSearched(filtered = false) {
   const me = localPlayer();
   let n = 0;
   for (let guard = 0; guard < 64; guard++) {
     const list = entries(),
-      i = list.findIndex((e) => e.revealed && canInsert(pack(), splitStack(e.item, 1)[0], me.packSlots));
+      i = list.findIndex((e) => e.revealed && (!filtered || targetMatches(e.item)) && canInsert(pack(), splitStack(e.item, 1)[0], me.packSlots));
     if (i < 0) break;
     if (!takeFrom(cellOfEntry(list[i]), { quiet: true })) break;
     n++;
   }
-  const left = entries().filter((e) => e.revealed).length;
+  const left = entries().filter((e) => e.revealed && (!filtered || targetMatches(e.item))).length;
   if (!n) say(left ? "Pack full" : "Nothing found yet", true);
   else if (left) say("Pack full", true);
 }

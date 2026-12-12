@@ -323,6 +323,7 @@ function onClick(e: MouseEvent) {
   if (["all","pets","story","supplies","ammo"].some(id=>a===`filter:${id}`)) { L.packFilter = a.slice(7) as typeof L.packFilter; L.sel=L.hover=L.moving=null; L.render(); return; }
   if (a === "petcare" && home()) { lootHooks.petCare?.(); return; }
   if (a === "sortthem") return sortStash();
+  if (a === "takevisible") return takeAllSearched(true);
   if (a === "takeall") return takeAllSearched();
   if (a === "storeall") return storeAll();
   if (a[0] === "x") return void L.target?.actions?.[+a.slice(1)]?.run();
