@@ -380,6 +380,7 @@ export type SaveV1 = {
   loadouts?: import("./core/loadouts").LoadoutPreset[];
   wishlist?: import("./core/wishlist").WishlistEntry[];
   trainingCourse?: { seconds: number; accuracy: number };
+  trainingBests?: import("./home/training-records").TrainingBests;
   pets?: import("./core/pets").PetState;
   supplyPending?: import("./core/supplies").SupplyPending[];
   supplyReceipts?: string[];

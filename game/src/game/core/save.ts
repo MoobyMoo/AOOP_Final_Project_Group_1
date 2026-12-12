@@ -1,3 +1,4 @@
+import { sanitizeTrainingBests } from "../home/training-records";
 import type { MonkeyLook, SaveV1, Gear, GunSlots } from "../contracts";
 import { BOUND_KIT, SLOTS, equipDef, fmtInst, parseInst } from "../loot/equipment";
 import { DEFAULT_LOOK, sanitizeLook, type MonkeyLookX } from "../actors/look";
@@ -281,6 +282,7 @@ export function migrate(value: unknown, profile: ProfileId = LOCAL_PROFILE): Sav
       ...(integer(object(raw.trainingCourse).seconds, -1) >= 0 && integer(object(raw.trainingCourse).accuracy, -1, 100) >= 0
         ? { trainingCourse: { seconds: object(raw.trainingCourse).seconds as number, accuracy: object(raw.trainingCourse).accuracy as number } }
         : {}),
+      ...(raw.trainingBests ? {trainingBests:sanitizeTrainingBests(raw.trainingBests)} : {}),
       ...(Array.isArray(raw.delivery) ? { delivery: loot(raw.delivery) } : {}),
       ...(Array.isArray(raw.pack) ? { pack: loot(raw.pack) } : {}),
       ...(Array.isArray(raw.quick)

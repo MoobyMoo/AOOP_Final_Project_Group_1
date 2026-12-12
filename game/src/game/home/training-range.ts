@@ -1,3 +1,4 @@
+import type { TrainingResult } from "./training-records";
 import { actionsOf } from "../core/bindings";
 import { cap } from "../ui/glyphs";
 import { head } from "./plate";
@@ -14,7 +15,7 @@ export const trainingRangeHtml = (course = false, trial = false) => course && !t
   `<p data-training-status></p><div class="training-buttons"><button class="v6-btn" data-training-reset>Reset session</button>` +
   `<button class="v6-btn" data-close>Close</button></div>`;
 
-export function mountTrainingRange(root: HTMLElement, course = false, onComplete?: (result: { seconds: number; accuracy: number }) => void, trial = false) {
+export function mountTrainingRange(root: HTMLElement, course = false, onComplete?: (result: TrainingResult) => void, trial = false) {
   if (course && !trial) { mountEscapeTraining(root, onComplete); return; }
   const canvas = root.querySelector<HTMLCanvasElement>("[data-training]")!;
   const context = canvas.getContext("2d")!;

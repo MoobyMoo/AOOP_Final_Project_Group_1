@@ -1,3 +1,4 @@
+import { updateTrainingBest } from "./training-records";
 // The vault's panels (code-health D, split from home/bunker.ts): the station plates (showPanel, closePanel), the HUD
 // across the top, the money and stash counters, build mode and the locker. A plate's buttons run vault.act
 // (home/vault-port.ts).
@@ -197,7 +198,7 @@ export function drawHud() {
   ui.querySelector("[data-training-course]")?.addEventListener("click", () => {
     showPanel(trainingRangeHtml(true), "training-range");
     if (room.panel) mountTrainingRange(room.panel, true, (trainingCourse) => {
-      G.save = commitSave({ ...G.save, trainingCourse });
+      G.save = commitSave({ ...G.save, trainingCourse, trainingBests:updateTrainingBest(G.save.trainingBests,trainingCourse) });
     });
   });
   ui.querySelector("[data-training]")?.addEventListener("click", () => {
