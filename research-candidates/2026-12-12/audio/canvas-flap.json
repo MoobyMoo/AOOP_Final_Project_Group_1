@@ -1,0 +1,23 @@
+{
+  "asset": "canvas-flap.wav",
+  "category": "audio",
+  "purpose": "A soft synthesized cloth movement audition for a tent flap.",
+  "source": "AI-assisted original procedural synthesis; oscillators and seeded noise only",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "WAV PCM",
+  "seed": 121201,
+  "measurements": {
+    "channels": 1,
+    "sample_rate_hz": 22050,
+    "bits_per_sample": 16,
+    "frames": 10584,
+    "duration_seconds": 0.48,
+    "peak_dbfs": -13.556,
+    "rms_dbfs": -26.384,
+    "clipped_samples": 0,
+    "first_sample": 0,
+    "last_sample": 0
+  },
+  "sha256": "7fccdfb9485f890bd4ddcdb2a6440cf2d3c53997541bbc62a1bd66ef7b257c55"
+}
