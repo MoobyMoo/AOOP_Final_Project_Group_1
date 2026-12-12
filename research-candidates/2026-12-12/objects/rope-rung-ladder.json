@@ -1,0 +1,15 @@
+{
+  "asset": "rope-rung-ladder.svg",
+  "category": "objects",
+  "purpose": "Transparent traversal prop with four tied rungs and free rope tails.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 256,
+  "height": 192,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "acb349211dc4086739d2ace32bedc381aec3e45a26edac1effa304ec3a75120a"
+}
