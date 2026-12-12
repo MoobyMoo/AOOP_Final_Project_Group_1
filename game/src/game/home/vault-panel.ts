@@ -224,7 +224,7 @@ export function drawHud() {
   });
   ui.querySelector("[data-codex]")?.addEventListener("click", () => {
     showPanel(itemCodexHtml(G.save), "item-codex");
-    if (room.panel) mountItemCodex(room.panel, G.save);
+    if (room.panel) mountItemCodex(room.panel, G.save, wishlist=>{try{G.save=commitSave({...G.save,wishlist});return true;}catch{return false;}});
   });
   ui.querySelector("[data-characters]")?.addEventListener("click", () => {
     const canSwitch = () => G.scene === "bunker" && !G.save.activeRaid &&

@@ -1,3 +1,4 @@
+import { sanitizeWishlist, type WishlistEntry } from "../core/wishlist";
 import type { ItemDef, SaveV1 } from "../contracts";
 import { itemDiscoveries } from "../core/item-codex";
 import { ITEMS, itemDef } from "../loot/items";
@@ -46,10 +47,10 @@ export function itemCodexHtml(save: SaveV1) {
     [...new Set([...Object.values(categories),"Pet supplies"])].map((name) => `<option>${name}</option>`).join("") +
     `</select></label><label>Show<select data-codex-show><option value="known">Discovered</option>` +
     `<option value="owned">Currently owned</option><option value="unknown">Undiscovered</option></select></label><label>Sort<select data-codex-sort><option value="name">Name</option><option value="value">Base value: highest first</option><option value="weight">Weight: lightest first</option></select></label></div>` +
-    `<div data-codex-results aria-live="polite"></div><button type="button" class="v6-btn" data-close>Close</button>`;
+    `<p data-codex-wish-status role="status"></p><div data-codex-results aria-live="polite"></div><button type="button" class="v6-btn" data-close>Close</button>`;
 }
 
-export function mountItemCodex(root: HTMLElement, save: SaveV1) {
+export function mountItemCodex(root: HTMLElement, save: SaveV1, onWishlist?: (entries:WishlistEntry[])=>boolean) {
   const known = new Set(itemDiscoveries(save, true));
   const owned = currentItems(save);
   const search = root.querySelector<HTMLInputElement>("[data-codex-search]")!;
@@ -77,7 +78,7 @@ export function mountItemCodex(root: HTMLElement, save: SaveV1) {
         `<p class="dim">${categoryOf(item)} · ${esc(item.rarity)} · Owned ${countItems(owned,item.id)}</p><p>${useOf(item)}</p>` +
         (itemEffectSummary(item.id) ? `<p class="up">${esc(itemEffectSummary(item.id))}</p>` : "") +
         `<dl><dt>Base value</dt><dd>${unit.value} bananas</dd><dt>Weight</dt><dd>${unit.weight ?? 0} kg</dd>` +
-        `<dt>Stack limit</dt><dd>${item.maxStack}</dd></dl><details><summary>⌕ Where to search</summary><p>${sources.length ? esc(sources.join(" · ")) + ". Possible container drops; not guaranteed." : "Not listed in ordinary container pools. Check story rewards, shops or special encounters."}</p></details><small>Values shown per item or round, at full condition.</small></article>`;
+        `<dt>Stack limit</dt><dd>${item.maxStack}</dd></dl><details><summary>⌕ Where to search</summary><p>${sources.length ? esc(sources.join(" · ")) + ". Possible container drops; not guaranteed." : "Not listed in ordinary container pools. Check story rewards, shops or special encounters."}</p></details><small>Values shown per item or round, at full condition.</small>${onWishlist?`<button type="button" class="v6-btn" data-codex-wish="${item.id}" ${sanitizeWishlist(save.wishlist).some(e=>e.item===item.id)?"disabled":""}>${sanitizeWishlist(save.wishlist).some(e=>e.item===item.id)?"On wishlist":"＋ Collect one more"}</button>`:""}</article>`;
     }).join("");
     results.innerHTML = `<p>${matches.length} matching entries</p><div class="codex-grid">` +
       (rows || `<p class="dim">No items match. Try another search or category.</p>`) +
@@ -88,6 +89,19 @@ export function mountItemCodex(root: HTMLElement, save: SaveV1) {
   }
   search.oninput = category.onchange = show.onchange = sort.onchange = () => { page = 0; render(); };
   results.onclick = (event) => {
+    const wish=(event.target as Element).closest<HTMLButtonElement>("[data-codex-wish]");
+    if(wish&&!wish.disabled&&onWishlist){
+      const item=wish.dataset.codexWish!,entries=sanitizeWishlist(save.wishlist),status=root.querySelector("[data-codex-wish-status]")!;
+      if(!known.has(item)||!Object.hasOwn(ITEMS,item))return;
+      if(entries.some(e=>e.item===item))return;
+      if(entries.length>=12){status.textContent="Your wishlist is full. Remove a goal before adding another.";return;}
+      const target=countItems(owned,item)+1;
+      if(target>999){status.textContent="Wishlist targets support up to 999 units.";return;}
+      const next=[...entries,{item,target}];
+      if(onWishlist(next)){save.wishlist=next;status.textContent="Added one more to collect; existing priorities retained.";render();}
+      else status.textContent="Could not save the wishlist. Try again.";
+      return;
+    }
     const button = (event.target as Element).closest<HTMLButtonElement>("[data-codex-page]");
     if (!button || button.disabled) return;
     page = Math.max(0, page + Number(button.dataset.codexPage));
