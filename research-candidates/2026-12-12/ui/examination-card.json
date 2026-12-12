@@ -1,0 +1,15 @@
+{
+  "asset": "examination-card.svg",
+  "category": "ui",
+  "purpose": "Opaque static object inspection card with original sample lore and visual-only buttons.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 400,
+  "height": 260,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "b7611859a8a2e700c91cbd7c24039c0c5ee4fed81e54715ffa6cbd0abce4d222"
+}
