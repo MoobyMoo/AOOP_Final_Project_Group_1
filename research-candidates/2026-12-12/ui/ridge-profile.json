@@ -1,0 +1,31 @@
+{
+  "asset": "ridge-profile.svg",
+  "category": "ui",
+  "purpose": "Opaque static elevation profile with five fictional distance and altitude samples; not a real trail guide.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 400,
+  "height": 260,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "6f5dcd717bdf612b44559fa3b6b5ece47364f00e7648bdcc7d4d81fc6dd9a0d4",
+  "sample_series": {
+    "distance_m": [
+      0,
+      200,
+      400,
+      600,
+      800
+    ],
+    "altitude_m": [
+      40,
+      70,
+      130,
+      100,
+      160
+    ]
+  }
+}
