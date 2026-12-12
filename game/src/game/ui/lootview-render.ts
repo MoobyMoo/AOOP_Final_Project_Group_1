@@ -59,7 +59,7 @@ function sigs() {
     ? entries()
         .map((e) => e.item + (e.revealed ? "+" : "?"))
         .join(",") +
-      "|" + L.targetQuery + "|" + L.targetStory + "|" +
+      "|" + L.targetQuery + "|" + L.targetStory + "|" + L.targetRare + "|" +
       themCells().join(",") +
       "|" +
       (L.target.kind === "stash" ? stashCapacity(G.save) : "")
