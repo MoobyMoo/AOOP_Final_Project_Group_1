@@ -1,0 +1,15 @@
+{
+  "asset": "field-easel.svg",
+  "category": "objects",
+  "purpose": "Transparent camp art prop with three timber legs and a framed blank canvas.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 256,
+  "height": 192,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "eb268ac165888b2fd1d8137aa7cb14a5356e1988dae034b7da3a282ca567663a"
+}
