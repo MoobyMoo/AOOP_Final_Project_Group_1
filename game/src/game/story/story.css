@@ -2,8 +2,6 @@
    portrait, job cards, the job log, the tracker line, barks over heads, the note's paper tag and the arrival intro. */
 
 /* ---------------------------------------------------------------- tracker line */
-.q3-track .q3-category { display: block; color: #e6c878; font-size: 13px; }
-.q3-track button { pointer-events: auto; margin-top: 6px; font-size: 14px; }
 .q3-track {
   position: absolute;
   display: flex;

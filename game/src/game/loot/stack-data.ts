@@ -8,7 +8,6 @@ export const AMMO_STACKS: Readonly<Record<string, { pickup: number; limit: numbe
 
 // Material IDs and limits are shared with vault progression; see STACKING_PORT.md's full table.
 export const ITEM_STACK_LIMITS: Readonly<Record<string, number>> = {
-  pet_kibble: 5, pet_biscuit: 5, pet_mix: 5, pet_feast: 5,
   banana: 5,
   coconut: 5,
   vine_rope: 5,

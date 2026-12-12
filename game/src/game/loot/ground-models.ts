@@ -6,7 +6,6 @@ import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometr
 import { patch } from "../render/shading";
 import { buildWearable, WEARABLES } from "../actors/wearables";
 import { KIT_GUN_IDS } from "../combat/guns";
-import { storyPartModel } from "./story-part-model";
 
 /** guns on the ground (combat/gunmodels.ts gunPickupModel, set by main.ts so node tests never load three's GLB code) */
 export const groundHooks = { gunModel: null as null | ((id: string) => THREE.Object3D) };
@@ -217,11 +216,11 @@ export function template(key: string): Tmpl {
     const f = ground(geos, LIE.has(name), false, GUNS.has(name) ? GUN_SCALE : 0),
       geo = mergeGeometries(geos, false)!;
     t = { meshes: [{ geo, mat: itemMaterial() }], hull: hullOf([geo]), ...f };
-  } else if (kind === "gun" || kind === "part") {
-    const src = kind === "part" ? storyPartModel(name) : groundHooks.gunModel!(name),
+  } else if (kind === "gun") {
+    const src = groundHooks.gunModel!(name),
       meshes: { geo: THREE.BufferGeometry; mat: THREE.Material }[] = [];
     src.updateMatrixWorld(true);
-    const side = new THREE.Matrix4().makeRotationZ(kind === "part" ? 0 : -Math.PI / 2);
+    const side = new THREE.Matrix4().makeRotationZ(-Math.PI / 2); // on its right side, the ejection port up
     src.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (mesh.isMesh && mesh.visible)

@@ -9,17 +9,11 @@ import { qs, questOf } from "../core/quests";
 import type { Mark } from "../ui/mapdata";
 import { guide, questGuide, type GuideCtx } from "./guidance";
 import { questArea } from "./quest-areas";
-import { communicationClues } from "./comms-clues";
-import { finalMission, finalTarget } from "../core/final-evacuation";
 
 /** the "!" marks for a raid: the tracked one first (the HUD's waypoint reads the first), then the rest by job order.
  *  inside: whether a point is on the playable map (the demo slice) */
 export function jobMarks(save: SaveV1, ctx: GuideCtx, inside: (x: number, z: number) => boolean): Mark[] {
   const out: Mark[] = [];
-  const run = finalMission.run;
-  if (run && run.raid === save.activeRaid?.id && !["complete", "failed"].includes(run.phase)) {
-    out.push({ ...finalTarget(run), r: run.phase === "defend" ? 10 : 3, kind: "job", id: "final-objective", name: "Final evacuation", label: `Final evacuation · ${run.phase}` });
-  }
   const g = guide(save, ctx);
   const cue = g.purpose.startsWith("quest:") || g.purpose.startsWith("ready:") ? questArea(g.area) : null;
   if (cue && inside(cue.x, cue.z))
@@ -34,9 +28,6 @@ export function jobMarks(save: SaveV1, ctx: GuideCtx, inside: (x: number, z: num
     const a = questArea(j.area);
     if (!a || !inside(a.x, a.z)) continue;
     out.push({ ...a, id: `job-${id}`, kind: "job", label: `${q.title}: ${j.action}`, name: q.title, quiet: true });
-  }
-  for (const clue of communicationClues(save, ctx.pack)) {
-    if (inside(clue.x, clue.z) && !out.some(mark => mark.x === clue.x && mark.z === clue.z)) out.push(clue);
   }
   return out;
 }

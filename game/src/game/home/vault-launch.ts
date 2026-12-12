@@ -15,7 +15,6 @@ import { localPlayer } from "../core/players";
 import { room } from "./bunker-state";
 import { closePanel, money, showPanel } from "./vault-panel";
 import { coopAct, crewHtml } from "../net/coop-ui";
-import { coop } from "../net/coop";
 
 // ---------------------------------------------------------------- leaving: the Banana Express
 /** Launch: pay once (core/deployment.ts refuses a second call while one is pending), wait 0.5 s (Duckov's
@@ -24,11 +23,6 @@ import { coop } from "../net/coop";
 function launch(id: string, instant = false): boolean {
   const me = localPlayer();
   if (room.launching) return false;
-  if (id === "final-evacuation" && coop.role !== null) {
-    sfx("nope");
-    floatText("Leave the crew before starting the solo final mission.", V(0, -9, 2.6), "#ffb648", 22);
-    return false;
-  }
   if (me.useItem) {
     sfx("nope");
     return false;

@@ -7,12 +7,10 @@
 // The "!" is the vault's orange (story/marks.ts, the map's job circle): one colour for "a job wants this".
 import { G } from "../core/state";
 import { needsOf } from "../core/needs";
-import { homeItems, questOf } from "../core/quests";
-import { countItems } from "../loot/stacks";
-import { itemType } from "../loot/instances";
+import { questOf } from "../core/quests";
 import { GIVER } from "../story/guidance-data";
 
-type JobNeed = { have: number; need: number; jobs: string[]; main: boolean };
+type JobNeed = { have: number; need: number; jobs: string[] };
 /** a job as the badge and the card name it: "Dial: Flare Parts" */
 export function jobLabel(id: string, title: string) {
   const giver = questOf(id)?.giver;
@@ -28,9 +26,7 @@ function jobNeed(inst: string, pack: readonly string[]): JobNeed | null {
   const jobs = quests.map((q) => jobLabel(q.id, q.label));
   // a job handed in on the island (the Keeper's) takes only what you carry, as its cue counts (story/guidance.ts)
   const carried = quests.every((q) => questOf(q.id)?.turnIn === "raid");
-  const total = countItems(homeItems(G.save), itemType(inst)) + n.owned.pack;
-  return { have: Math.min(carried ? n.owned.pack : total, need), need, jobs,
-    main: quests.some(quest => questOf(quest.id)?.main || questOf(quest.id)?.tutorial) };
+  return { have: Math.min(carried ? n.owned.pack : n.owned.total, need), need, jobs };
 }
 
 /** the badge: "!" and have/need, a done state once you own enough */
@@ -38,9 +34,9 @@ export function questBadgeHtml(inst: string, pack: readonly string[]): string {
   const j = jobNeed(inst, pack);
   if (!j) return "";
   const met = j.have >= j.need;
-  const what = `${j.main ? "Main Story · " : ""}${j.jobs.join(", ")}, ${j.have}/${j.need}`;
+  const what = `${j.jobs.join(", ")}, ${j.have}/${j.need}`;
   return (
-    `<span class="qn${j.main ? " main" : ""}${met ? " met" : ""}" title="Needed for ${what}" aria-label="Needed for ${what}">` +
-    `<b aria-hidden="true">${j.main ? "◆" : "!"}</b><span class="num">${j.have}/${j.need}</span></span>`
+    `<span class="qn${met ? " met" : ""}" title="Needed for ${what}" aria-label="Needed for ${what}">` +
+    `<b aria-hidden="true">!</b><span class="num">${j.have}/${j.need}</span></span>`
   );
 }

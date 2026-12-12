@@ -16,7 +16,7 @@ import { lootHooks } from "../ui/lootview";
 import { commitSave } from "../core/save";
 import { sfx } from "../core/audio";
 import { noteFeat } from "../core/raid-journal";
-import { qs, questEvent, questOf, questStatus, radioIn, track, trackedQuest, unlocked, wantedItems } from "../core/quests";
+import { questEvent, questStatus, radioIn, track, trackedQuest, unlocked, wantedItems } from "../core/quests";
 import type { KoEvent } from "../core/quests";
 import { GUNS } from "../combat/guns";
 import { STORY_SOCKETS, inDemo } from "../world/map/grove";
@@ -30,7 +30,6 @@ import { block } from "../world/grid-block";
 import { groundHeight, meshHeightMax } from "../world/terrain-height";
 import { isBoss } from "../ai/boss";
 import { supplyDropIn, supplyDropArea } from "../world/interact";
-import { updateStorySupplyNotices } from "./supply-notices";
 import { npcRig, RADIO_TOASTS } from "./npcs";
 import { keeperCampModel, cellarModel, KEEPER_DECK_R } from "./props";
 import { esc, logRadio, noteTagHtml, trackerHtml } from "./dialogue";
@@ -38,16 +37,13 @@ import { addJobLogRefresh, jobLogHtml, notesLogHtml } from "./joblog";
 import { markOf } from "./marks";
 import { jobMarks } from "./job-marks";
 import { menuPages, refreshPage } from "../ui/menubar";
-import { focusMapArea, focusNearestExtraction } from "../ui/mapview";
-import { questGuide } from "./guidance";
-import { questArea } from "./quest-areas";
+import { toggleMap } from "../ui/mapview";
 import { registerPadRoot } from "../ui/menunav";
 import { registerBack } from "../ui/backout";
 import { tutorialRaidStart, tutorialRaidStep, tutorialRaidEnd } from "./tutorial";
 import { spawned, wanted } from "./raid-items";
 import { BOTTLE_NOTES, CACHE_LABEL, READS_AS } from "../loot/storyitems";
 import { extraMarks } from "../ui/mapdata";
-import { fieldShelters, shelterBedStatus } from "../world/shelters";
 import { crate as crateKit } from "../world/kit_build";
 import { mergePieces } from "../world/kitutil";
 import { localPlayer } from "../core/players";
@@ -202,7 +198,6 @@ export function storyRaidStart() {
   // the Radio Operator: a hint for the tracked job a few seconds in
   storyRun.radioT = radioIn(G.save) && !G.bot ? 3.5 : -1;
   buildTracker();
-  updateStorySupplyNotices(true);
   // the story bible's raid plants (bottles, the crate, the receipt, the voucher, the tape, the merc line)
   startPlants();
   tutorialRaidStart(); // Uncle Barney's tutorial: the launch counts; a gentler first raid (story/tutorial.ts)
@@ -219,8 +214,6 @@ export function storyStep(dt: number) {
   // visits
   if (me.area && me.area !== storyRun.lastArea) {
     storyRun.lastArea = me.area;
-    const seen = qs(G.save).seen, key = `explored:${me.area}`;
-    if (!seen.includes(key)) { seen.push(key); storyRun.dirty = true; }
     notify(questEvent(G.save, { t: "visit", area: me.area }));
   }
   // knockouts, each counted at most twice: by the scan (any KO, whoever landed it), and once more when it was yours
@@ -268,7 +261,6 @@ export function storyStep(dt: number) {
   }
   if ((storyRun.trackT -= dt) <= 0) {
     storyRun.trackT = 0.25;
-    updateStorySupplyNotices();
     updateTracker();
   }
   tutorialRaidStep(dt);
@@ -328,10 +320,6 @@ export function initStoryRaid() {
   // every accepted job's current area on the map and the minimap, the tracked one bright (story/job-marks.ts), and
   // the caches you know of
   extraMarks.push(() => (G.save && G.scene === "raid" ? jobMarks(G.save, raidCtx(), inDemo) : []));
-  extraMarks.push(() => G.scene !== "raid" ? [] : fieldShelters.map(shelter => ({
-    id: `shelter-${shelter.id}`, kind: "shelter" as const, x: shelter.x, z: shelter.z,
-    label: `${shelter.temporary ? "Temporary shelter" : "Built house"} · ${Math.round(Math.hypot(shelter.x - localPlayer().pp.x, shelter.z - localPlayer().pp.z))} m · ${shelterBedStatus()}`, name: "Shelter",
-  })));
   // your lost gear from the last bonk-out, until you have taken it all (DESIGN "Getting bonked out"; Duckov's tomb)
   extraMarks.push(() =>
     G.crates
@@ -364,23 +352,16 @@ export function initStoryRaid() {
   // the job log's Track and Show on map buttons on the raid's Jobs page; a pick redraws the page
   document.addEventListener("click", (e) => {
     const b = (e.target as HTMLElement | null)?.closest?.<HTMLElement>(
-      ".mb3-page [data-a^='q:track:'], .mb3-page [data-a^='q:map:'], .q3-track [data-a^='q:track:'], .q3-track.raid [data-a^='q:map:'], .q3-track.raid [data-a^='q:exit:']",
+      ".mb3-page [data-a^='q:track:'], .mb3-page [data-a^='q:map:']",
     );
     if (!b) return;
     const [, verb, id] = b.dataset.a!.split(":");
-    const quest = questOf(id);
-    if (!quest) return;
     track(G.save, id);
     storyRun.dirty = true;
     storyRun.trackT = 0;
     sfx("ui");
-    if (verb === "exit") {
-      if (!focusNearestExtraction()) hud.toast("No usable extraction on this floor. Check your map for a route to another floor.");
-    } else if (verb === "map") {
-      const area = questArea(questGuide(G.save, quest, raidCtx()).area)
-        ?? (id === "final_escape" ? jobMarks(G.save, raidCtx(), inDemo).find(mark => mark.id === "final-objective") : null);
-      focusMapArea(area);
-    }
+    if (verb === "map")
+      toggleMap(); // the map shows the tracked job's search area
     else refreshPage();
   });
   registerPadRoot(".panel.npc.raid");

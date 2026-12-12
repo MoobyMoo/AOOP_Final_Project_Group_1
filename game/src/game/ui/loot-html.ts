@@ -4,7 +4,6 @@
 // dark band (loot/shortnames.ts) and its rarity as a thin bar along the top (Duckov uses a shadow; ours keep the bar).
 import { G } from "../core/state";
 import { itemDef } from "../loot/items";
-import { isLargeCargo } from "../loot/large-cargo";
 import { equipDef, isEquip } from "../loot/equipment";
 import { gunOf } from "../combat/guns";
 import { quantity, countItems } from "../loot/stacks";
@@ -20,14 +19,11 @@ import { quickItem } from "./hudbar";
 import { HEALS } from "../combat/weapons";
 import { QUICK_ACTIONS } from "../core/bindings-data";
 import { L, entries, esc, gear, home, key, pack, popped, stackOf, themCells } from "./loot-state";
-import { packCells, recentPackItems } from "../loot/pack-cells";
+import { packCells } from "../loot/pack-cells";
 import { stackLimit } from "../loot/stacks";
 import { stashCapacity, stashUsed } from "../home/facilities";
 import type { WearSlot } from "../contracts";
 import { localPlayer } from "../core/players";
-import { storySupplies, storySuppliesHtml } from "./story-supplies";
-import { PET_FOOD } from "../loot/pet-food-data";
-import { targetMatches } from "./loot-target-filter";
 
 /** Duckov's slot order (POLISH_FINDINGS 9): gun, gun, melee, head, body / face, ears, back. No charm slots yet */
 const EQ: { src: string; label: string }[] = [
@@ -52,7 +48,6 @@ const LOCK_SVG =
 
 /** each item type's quest badge this render (ui/questbadge.ts): the panels draw many cells of one type */
 const badges = new Map<string, string>();
-let recentItems = new Set<string>();
 function questBadge(inst: string) {
   const t = itemType(inst);
   let b = badges.get(t);
@@ -110,7 +105,7 @@ function cellHtml(
   return (
     `<button class="${cls}" style="--rar:var(--rar-${d.rarity})" data-rar="${d.rarity}" data-src="${k}"${tip} ` +
     `aria-label="${esc(d.name)}">` +
-    `${iconHtml(inst, 58)}${lock}${plan}${questBadge(inst)}${count}${durHtml(inst)}${k.startsWith("pack:") && recentItems.has(inst) ? '<span class="lv-recent" aria-label="Recently acquired">NEW</span>' : ""}` +
+    `${iconHtml(inst, 58)}${lock}${plan}${questBadge(inst)}${count}${durHtml(inst)}` +
     `<span class="band">${esc(shortName(inst))}</span></button>`
   );
 }
@@ -161,25 +156,15 @@ function weightHtml() {
 /** the left panel: Equipment, then the Backpack by cell (the raid pack, or the home pack in the vault) */
 export function leftHtml() {
   const me = localPlayer();
-  recentItems = recentPackItems(me);
   const eq = `<div class="v6-strip">Equipment</div><div class="lv-eq">${EQ.map((e) => eqHtml(e.src, e.label)).join("")}</div>`;
   const grid = packCells(me);
-  const storyItems = new Set(storySupplies(G.save,pack()).map(row => row.task.item));
-  const calibers = new Set<string>(G.save.guns.flatMap(slot=>{const gun=slot&&gunOf(slot.inst);return gun?[gun.caliber]:[];}));
   let cells = "";
-  for (let i = 0; i < Math.max(me.packSlots, grid.length); i++) {
-    if(L.packQuery.trim() && (!grid[i] || !`${itemDef(grid[i]!).name} ${itemDef(grid[i]!).kind}`.toLocaleLowerCase("en").includes(L.packQuery.trim().toLocaleLowerCase("en")))) continue;
-    if (L.packFilter === "pets" && (!grid[i] || !Object.hasOwn(PET_FOOD, itemType(grid[i]!)))) continue;
-    if (L.packFilter === "story" && (!grid[i] || !storyItems.has(itemType(grid[i]!)))) continue;
-    if (L.packFilter === "supplies" && (!grid[i] || !Object.hasOwn(HEALS,itemType(grid[i]!)))) continue;
-    if (L.packFilter === "ammo" && (!grid[i] || !calibers.has(itemType(grid[i]!)))) continue;
-    cells += cellHtml(grid[i], "pack:" + i, { pouch: i < me.pouchSlots && (!grid[i] || !isLargeCargo(grid[i]!)), locked: me.locked.has(i) });
-  }
-  const filters = `<nav class="lv-pack-filters" aria-label="Backpack categories">${[["all","All items"],["story","◆ Main story"],["pets","🐾 Pet supplies"],["supplies","♡ Food and medicine"],["ammo","▤ Compatible ammo"]].map(([id,label])=>`<button class="lv-pill" data-act="filter:${id}" aria-pressed="${L.packFilter===id}">${label}</button>`).join("")}</nav>`;
-  const sort = `<button class="lv-pill" data-act="sortefficiency" title="Highest sale value per kilogram first; kept cells stay put">Value/kg</button><button class="lv-pill" data-act="stack" title="Merge matching stacks and close gaps in existing item order; kept cells stay put">▦ Stack</button><button class="lv-pill" data-act="sortpurpose" title="Group by use and item type; kept cells stay put">By use</button><button class="lv-pill" data-act="sortweight" title="Heaviest stacks first; kept cells stay put">By weight</button><button class="lv-pill" data-act="sort">${L.target && !home() ? "" : padButton(3)}By value</button>`;
+  for (let i = 0; i < Math.max(me.packSlots, grid.length); i++)
+    cells += cellHtml(grid[i], "pack:" + i, { pouch: i < me.pouchSlots, locked: me.locked.has(i) });
+  const sort = `<button class="lv-pill" data-act="sort">${L.target && !home() ? "" : padButton(3)}Sort</button>`;
   return (
     `${eq}<div class="v6-strip lv-sect">Backpack <span class="num">(${pack().length}/${me.packSlots})</span>${sort}</div>` +
-    `<form class="lv-pack-search" data-pack-search-form><label>Find carried item<input type="search" data-pack-query maxlength="60" value="${esc(L.packQuery)}"></label><button type="submit" class="lv-pill">Find</button><button type="button" class="lv-pill" data-act="packSearchClear">Clear</button></form>${filters}<button type="button" class="lv-pill" data-act="quickrestore" title="Replace shortcut assignments with available food and medicine">Restore automatic shortcuts</button><div class="lv-grid" data-drop="packGrid">${cells || '<p class="lv-filter-empty">No carried supplies match this category or search.</p>'}</div>${weightHtml()}${storySuppliesHtml(G.save, pack(), !home())}`
+    `<div class="lv-grid" data-drop="packGrid">${cells}</div>${weightHtml()}`
   );
 }
 /** the right panel's title, header strip and grid cells (updated in place so .lv-them .lv-grid stays mounted) */
@@ -199,7 +184,6 @@ export function themParts() {
     if (!e) cells += `<div class="c6 empty" data-drop="${k}" tabindex="-1"></div>`;
     else if (!e.revealed) cells += unknownHtml(e.item === scanItem);
     else {
-      if(!targetMatches(e.item))continue;
       const c = cellHtml(e.item, k, { count: stackOf(e) || undefined });
       cells += e.slot && popped.has(e.slot) ? c.replace('class="c6', 'class="c6 pop') : c;
     }
@@ -208,7 +192,7 @@ export function themParts() {
   const take = stash
     ? `<button class="lv-pill" data-act="storeall">Store all</button>`
     : `<button class="lv-pill" data-act="takeall" ${shown ? "" : "disabled"}>` + `${padButton(3)}Take all</button>`;
-  const sort = stash ? `<button class="lv-pill" data-act="sortthem">Sort by value</button><button class="lv-pill" data-act="sortThemPurpose">Sort by use</button>` : "";
+  const sort = stash ? `<button class="lv-pill" data-act="sortthem">Sort</button>` : "";
   const extra = (t.actions ?? [])
     .map((a, i) => `<button class="lv-pill" data-act="x${i}">${esc(a.label)}</button>`)
     .join("");
@@ -222,19 +206,9 @@ export function themParts() {
       : list.length
         ? `${list.length}`
         : "";
-  const storyTypes = new Set(storySupplies(G.save, pack()).map(row => row.task.item));
-  const rewards = new Map<string, { item: string; n: number }>();
-  if (t.kind === "body") for (const entry of list.filter(entry => entry.revealed)) {
-    const type = itemType(entry.item), def = itemDef(entry.item);
-    const category = storyTypes.has(type) ? "◆ Main Story" : def.kind === "gun" ? "Weapons" : def.kind === "ammo" ? "Rounds" : (HEALS[type]?.heal ?? 0) > 0 ? "Medical" : "Other haul";
-    const previous = rewards.get(category);
-    rewards.set(category, { item: previous?.item ?? entry.item, n: (previous?.n ?? 0) + quantity(entry.item) });
-  }
-  const storageSummary=stash?`<div class="lv-storage-usage"><label>Stash capacity <progress max="${stashCapacity(G.save)}" value="${Math.min(stashCapacity(G.save),stashUsed(G.save))}"></progress></label><small>${Math.max(0,stashCapacity(G.save)-stashUsed(G.save))} free slots · ${G.save.delivery?.length??0} delivery stacks waiting${stashUsed(G.save)>stashCapacity(G.save)?" · Over capacity; make space before storing more":""}</small></div>`:"";
-  const rewardSummary = rewards.size ? `<div class="loot-reward-summary" aria-label="Revealed combat rewards">` + [...rewards].map(([label, value]) => `<span>${iconHtml(value.item, 24)}${label}<b>${value.n}</b></span>`).join("") + `</div>` : "";
   return {
     title: `${esc(t.name)}${count ? ` <small class="num">(${count})</small>` : ""}`,
-    strip: `${state}${storageSummary}${take}<button type="button" class="lv-pill" data-act="takevisible" ${list.some(e=>e.revealed&&targetMatches(e.item))?"":"disabled"}>Take matches</button>${sort}${extra}${rewardSummary}<button type="button" class="lv-pill" data-act="targetRare" aria-pressed="${L.targetRare}">✦ Rare or better</button><button type="button" class="lv-pill" data-act="targetStory" aria-pressed="${L.targetStory}">◆ Story supplies</button><form class="lv-pack-search" data-target-search-form><label>Find revealed item<input type="search" data-target-query maxlength="60" value="${esc(L.targetQuery)}"></label><button type="submit" class="lv-pill">Find</button><button type="button" class="lv-pill" data-act="targetSearchClear">Clear</button></form>`,
+    strip: `${state}${take}${sort}${extra}`,
     cells,
   };
 }

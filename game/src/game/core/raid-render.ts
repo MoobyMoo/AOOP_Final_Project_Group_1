@@ -1,8 +1,6 @@
 // Per-frame raid rendering, hero/gun pose, and camera follow (split from core/raid.ts, code-health D).
 import { KICK_BY_CLASS } from "../actors/rig-tune";
 import { drawing } from "../combat/arsenal";
-import { selectedQuick } from "../ui/held-items";
-import { renderHeldItem } from "../render/held-item";
 import * as THREE from "three";
 import type { SwimStroke } from "../contracts";
 import { beatAim, beatAiming, beatFov } from "../render/camerabeat";
@@ -173,8 +171,7 @@ function poseHero(me: Player, dt: number) {
                 : 0;
   me.rig.root.rotation.y = me.moveYaw;
   // SMG, rifle, shotgun, sniper, LMG: shouldered, two hands
-  const holdingItem = selectedQuick(me) !== null;
-  const long = !holdingItem && me.gun.hold === "two" && !!me.gun.support && me.hand.stats.armed;
+  const long = me.gun.hold === "two" && !!me.gun.support && me.hand.stats.armed;
   // in gun space, read through the gun's last world pose (the support can ride a pump's fore-end)
   if (long) {
     me.gun.root.updateMatrixWorld(true);
@@ -213,8 +210,7 @@ function poseHero(me: Player, dt: number) {
   const turn = me.rig.aimGun ? me.rig.aimGun(yawQ, me.aimYaw) : yawQ.setFromAxisAngle(UPV, me.aimYaw);
   me.gun.root.quaternion.copy(sockQ.invert()).multiply(turn);
   updateAimedMuzzle(me);
-  me.gun.root.visible = !holdingItem && me.meleeT < 0 && me.alive && me.hand.stats.armed && !swimming;
-  if (me.local) renderHeldItem(me, me.meleeT < 0 && me.alive && !swimming);
+  me.gun.root.visible = me.meleeT < 0 && me.alive && me.hand.stats.armed && !swimming;
   me.gun.root.scale.setScalar(GUN_SCALE);
   me.gun.pose({ fireT: Math.min(1, me.fireT), reloadT: me.reloadT });
   updateDashFx(me, dt); // after the pose: the afterimages copy it

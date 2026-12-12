@@ -67,7 +67,6 @@ export const ACTIONS: readonly ActionDef[] = [
   a("q7", "Quick slot 7", "Inventory", "raid", "Digit7", null, null),
   a("q8", "Quick slot 8", "Inventory", "raid", "Digit8", null, null),
   a("map", "Map", "Interface", "raid", "KeyM", null, "b12"),
-  a("camp", "Camp and shelter", "Interface", "raid", "KeyH", null, null, { kbOnly: true }),
   a("mini", "Minimap", "Interface", "raid", "KeyN", null, "b11"),
   a("jobs", "Job log", "Interface", "vault", "KeyJ", null, "b8"),
   a("build", "Build", "Interface", "vault", "KeyB", null, "b3"),

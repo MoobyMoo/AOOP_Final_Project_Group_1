@@ -138,8 +138,6 @@
   color: var(--v6-acc-text);
 }
 .slip6 .btnrow {
-  gap: 10px;
-  flex-wrap: wrap;
   display: flex;
   justify-content: flex-end;
   margin: 14px 4px 0;

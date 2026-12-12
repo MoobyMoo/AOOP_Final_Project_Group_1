@@ -14,10 +14,6 @@ export type NoteDef = { id: string; title: string; where: string; text: string; 
 /** each note is under 60 words, in LORE.md's voice: satire, short punchy lines, the island's crooked economy */
 export const NOTES: NoteDef[] = [
   {
-    id: "note_radio_service", title: "Tower Radio Service Log", where: "the watchtower sack",
-    text: "Emergency transmitter test: carrier 7, bandwidth 3, polarity AMBER. Set all three at the vault console. A reply from the rescue channel should give the smugglers' anchorage coordinates. Keep this sheet dry. Nobody has ordered a replacement since the ferry sank.",
-  },
-  {
     id: "note_guard_log",
     title: "Checkpoint Guard Log",
     where: "the checkpoint guard's lunchbox",
@@ -231,12 +227,6 @@ export const STORY_ITEMS: Record<string, ItemDef> = {
   // quest items: kind "key" keeps them safe from the Fence and in the cheek pouch. Tiers (loot/tiers.ts, Duckov
   // quality): notes are paper worth a banana, Petty (q1); the two quest items Premium (q3: blue, a 1 s reveal, never
   // slowed down); the carving is a trophy, Boardroom (q5)
-  comms_antenna: { id: "comms_antenna", name: "Antenna Coil", icon: "📡", rarity: "rare", value: 0, maxStack: 1, kind: "key", weight: 0.8 },
-  comms_regulator: { id: "comms_regulator", name: "Power Regulator", icon: "🔋", rarity: "rare", value: 0, maxStack: 1, kind: "key", weight: 1.2 },
-  comms_receiver: { id: "comms_receiver", name: "Marine Receiver", icon: "📻", rarity: "rare", value: 0, maxStack: 1, kind: "key", weight: 1 },
-  launch_engine: { id: "launch_engine", name: "Marine Engine", icon: "⚙️", rarity: "rare", value: 0, maxStack: 1, kind: "key", weight: 36 },
-  launch_fuel: { id: "launch_fuel", name: "Sealed Fuel Tank", icon: "🛢️", rarity: "rare", value: 0, maxStack: 1, kind: "key", weight: 4 },
-  launch_navigation: { id: "launch_navigation", name: "Navigation Unit", icon: "🧭", rarity: "rare", value: 0, maxStack: 1, kind: "key", weight: 0.8 },
   road_map: {
     id: "road_map",
     name: "Foreman's Road Map",

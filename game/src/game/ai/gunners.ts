@@ -21,7 +21,6 @@ import type { Faction } from "../contracts";
 import { buildWearable } from "../actors/wearables";
 import type { Player, TargetRef } from "../core/state";
 import { playerRef, sameTarget, targetFor, targetablePlayers } from "../core/players";
-import { clearSearch, searchLastSeen } from "./search-memory";
 
 type Navigation = {
   go: (enemy: Enemy, x: number, z: number, speed: number, dt: number) => void;
@@ -188,8 +187,6 @@ export function stepGunner(hero: Player, enemy: Enemy, dt: number, navigation: N
   const target = visibleTarget(enemy),
     targetWas = brain.target;
   if (target) {
-    clearSearch(enemy);
-    if (enemy.state === "search") enemy.state = "chase";
     if (enemy.lastSeen) enemy.lastSeen.copy(target.p);
     else enemy.lastSeen = target.p.clone();
     brain.target = target.ref;
@@ -215,20 +212,17 @@ export function stepGunner(hero: Player, enemy: Enemy, dt: number, navigation: N
         navigation.alert(ally);
       }
   }
-  if (G.raidT - brain.memoryAt > preset.memory + (enemy.state === "search" ? 6 : 0) || flat(enemy.p, enemy.home) > 24) {
+  if (G.raidT - brain.memoryAt > preset.memory || flat(enemy.p, enemy.home) > 24) {
     if (enemy.state !== "patrol") enemy.state = "return";
     brain.relayAt = -1;
   }
   const point = enemy.lastSeen,
     distance = point ? flat(enemy.p, point) : Infinity;
-  if (!target && point && enemy.state === "chase" && distance < 2) enemy.state = "search";
   if (["gunwind", "burst"].includes(enemy.state) && (!target || !navigation.onScreen(enemy.p))) {
     enemy.state = "chase";
     enemy.t = preset.reaction;
   }
-  if (enemy.state === "search") {
-    if (!searchLastSeen(enemy, dt, preset.speed, navigation.go)) { enemy.state = "return"; brain.relayAt = -1; }
-  } else if (enemy.state === "patrol") {
+  if (enemy.state === "patrol") {
     if (target) navigation.alert(enemy, true);
     else if (brain.faction !== "hired") navigation.patrol(enemy, dt, 1.4);
     if (!target && brain.faction === "pirate") pirateLoot(hero, enemy, dt, navigation);

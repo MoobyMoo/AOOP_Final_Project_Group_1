@@ -12,13 +12,6 @@ import { itemDef } from "../loot/items";
 import { floatText } from "../../fx";
 import type { Player } from "../core/state";
 import { holdWorld } from "../core/session";
-import { raidDifficulty } from "../core/difficulty";
-import { noteIncomingDamage } from "../core/damage-log";
-import { petPower } from "../core/pets";
-import { nightDamageScale } from "../core/world-clock";
-import { isSleeping } from "../core/shelter-state";
-import { combatResponse } from "../ui/combat-response";
-const dodgeAt=new WeakMap<Player,number>();
 
 /** spend stamina; recovery waits PLAYER.stamina.delay */
 export function useStamina(hero: Player, n: number) {
@@ -34,13 +27,9 @@ export function hurtPlayer(
   steal?: Enemy,
   armorScale = 1,
 ): number {
-  if(hero.alive&&hero.rollT>=0&&!hero.zipping&&dmg>0&&!/sea|swamp|drown|fall/i.test(src)&&G.raidT>=(dodgeAt.get(hero)??-Infinity)){
-    dodgeAt.set(hero,G.raidT+.65);
-    if(hero.local)combatResponse("dodge");else playerHooks.remoteDodge?.(hero);
-  }
-  if (!hero.alive || hero.iframes > 0 || hero.rollT >= 0 || hero.zipping || (hero.local && isSleeping())) return 0;
+  if (!hero.alive || hero.iframes > 0 || hero.rollT >= 0 || hero.zipping) return 0;
   const crit = simRandom() < ENEMY_CRIT.chance;
-  const raw = dmg * raidDifficulty.incoming * nightDamageScale() * (1 - Math.min(.3, hero.local ? petPower(G.save, "turtle") * .08 : 0)) * (crit ? ENEMY_CRIT.damage : 1),
+  const raw = dmg * (crit ? ENEMY_CRIT.damage : 1),
     n = protectPlayerHit(hero, raw, crit, armorScale);
   hero.hp = Math.max(0, hero.hp - n);
   hero.iframes = PLAYER.iframesHurt;
@@ -85,8 +74,6 @@ export function hurtPlayer(
 /** the hit as the hurt player feels it: the shake and kick, the beat, the squeak, the number and the HUD. armoured:
  *  the armour took some of it. A co-op guest plays this when the host says it was hit (core/net/guest.ts) */
 export function hurtFeedback(hero: Player, n: number, away: THREE.Vector3, src: string, armoured: boolean) {
-  combatResponse(armoured?"armor":"hit",n);
-  noteIncomingDamage({ amount: n, source: src, awayX: away.x, awayZ: away.z, time: G.raidT });
   G.stage.trauma = Math.min(1, G.stage.trauma + FEEL.hurtTrauma * Math.min(1, n / 20 + 0.3));
   G.stage.kick.addScaledVector(away, 0.22);
   holdWorld(0.05);
@@ -98,6 +85,5 @@ export function hurtFeedback(hero: Player, n: number, away: THREE.Vector3, src: 
 }
 /** co-op (core/net/host.ts): a hit on a player another machine shows, so that machine can play it */
 export const playerHooks = {
-  remoteDodge: null as null | ((hero: Player) => void),
   remoteHurt: null as null | ((hero: Player, n: number, from: THREE.Vector3, src: string, armoured: boolean) => void),
 };

@@ -1,4 +1,3 @@
-import { targetMatches } from "./loot-target-filter";
 // What the loot / Tab screen does with items (moved out of ui/lootview.ts, behaviour unchanged): take, put back, wear,
 // take off, use a heal, fit and remove gun attachments, slot and unslot guns, drop, reorder, sort, and the drag and
 // drop rules. Duckov's LootView flow (POLISH_FINDINGS 9): unknown items can't be taken, a taken gun or piece of gear
@@ -14,7 +13,7 @@ import { collectEquipment, equipFromPack } from "../loot/equipment-actions";
 import { HEALS } from "../combat/weapons";
 import { cancelReload, startReload } from "../combat/reload";
 import { sfx } from "../core/audio";
-import { save, commitSave, writeCommittedSave } from "../core/save";
+import { save } from "../core/save";
 import { SLOT_NAME } from "./equipui";
 import { attachmentDef, isAttachment } from "../loot/attachments";
 import { gunOf } from "../combat/guns";
@@ -40,32 +39,13 @@ import {
   type Src,
 } from "./loot-state";
 import { localPlayer } from "../core/players";
-import { clearQuick, setQuick, restoreQuickRecommendations } from "./quickslots";
+import { clearQuick, setQuick } from "./quickslots";
 import { hud } from "./hudport";
 import { changed, fitFrom, fitTarget, gunFrom, isGun, packFull, putBack, removeEntry, replaceEntry } from "./loot-fit";
 import { gunOut, takeOff, unfitTo, wearFromLocker, wearFromPack } from "./loot-wear";
 import { isGridSrc, moveTo } from "./loot-move";
 import { stashCapacity, stashUsed } from "../home/facilities";
 import { isLockerItem } from "../core/settlement";
-import { storySupplies } from "./story-supplies";
-import { comparePackPurpose } from "../loot/pack-organize";
-import { GIVER } from "../story/guidance-data";
-
-let pendingStoryDrop: { inst: string; raid: string | undefined; until: number } | null = null;
-export function restoreQuickSlots(){restoreQuickRecommendations();if(home())save(G.save);changed();say("Automatic consumable shortcuts restored.");}
-function confirmStoryDrop(inst: string) {
-  if (home()) return true; // Moving into your own vault never gives the supply away.
-  const supply = storySupplies(G.save, pack()).find(row => row.task.item === itemType(inst));
-  if (!supply) return true;
-  const now = performance.now(), raid = G.save.activeRaid?.id;
-  if (pendingStoryDrop?.inst === inst && pendingStoryDrop.raid === raid && pendingStoryDrop.until > now) {
-    pendingStoryDrop = null;
-    return true;
-  }
-  pendingStoryDrop = { inst, raid, until: now + 6000 };
-  say(`Main story supply for ${GIVER[supply.quest.giver]}! Repeat within 6 seconds to leave it behind.`, true);
-  return false;
-}
 
 // ---------------------------------------------------------------- taking and putting
 /** take a revealed item from target cell i into the pack (or straight into the ammo pouch / onto the gun). From the
@@ -133,17 +113,17 @@ function takeStack(e: Entry, opts: { half?: boolean; quiet?: boolean }) {
   for (const overflow of remaining) putBack(overflow);
   return true;
 }
-export function takeAllSearched(filtered = false) {
+export function takeAllSearched() {
   const me = localPlayer();
   let n = 0;
   for (let guard = 0; guard < 64; guard++) {
     const list = entries(),
-      i = list.findIndex((e) => e.revealed && (!filtered || targetMatches(e.item)) && canInsert(pack(), splitStack(e.item, 1)[0], me.packSlots));
+      i = list.findIndex((e) => e.revealed && canInsert(pack(), splitStack(e.item, 1)[0], me.packSlots));
     if (i < 0) break;
     if (!takeFrom(cellOfEntry(list[i]), { quiet: true })) break;
     n++;
   }
-  const left = entries().filter((e) => e.revealed && (!filtered || targetMatches(e.item))).length;
+  const left = entries().filter((e) => e.revealed).length;
   if (!n) say(left ? "Pack full" : "Nothing found yet", true);
   else if (left) say("Pack full", true);
 }
@@ -159,7 +139,6 @@ function putInto(i: number, half = false, quiet = false): boolean {
     say("You're putting that on", true);
     return false;
   }
-  if (!home() && !confirmStoryDrop(inst)) return false;
   const [moved, rest] = splitStack(inst, half && quantity(inst) > 1 ? Math.floor(quantity(inst) / 2) : quantity(inst));
   let back: string | null = null;
   if (home()) {
@@ -233,7 +212,6 @@ function dropFromPack(i: number) {
     say("You're putting that on", true);
     return;
   }
-  if (!confirmStoryDrop(inst)) return;
   me.pack.splice(me.pack.indexOf(inst), 1);
   spawnPickup(me, inst, me.pp.clone().setY(1), 0, 1);
   sfx("pick");
@@ -253,27 +231,21 @@ function splitInPack(i: number) {
   moveTo({ z: "pack", i }, { z: "pack", i: free }, Math.floor(quantity(inst) / 2));
 }
 /** Sort: the pack (merged, by worth, locked cells kept) */
-export function sortMine(purpose: boolean | "stack" | "weight" | "efficiency" = false) {
-  const efficiency=(i:string)=>itemDef(i).value/Math.max(.01,itemDef(i).weight??0);
-  sortPack(localPlayer(), purpose === "efficiency" ? (a,b)=>efficiency(b)-efficiency(a)||comparePackPurpose(a,b) : purpose === "weight" ? (a,b) => (itemDef(b).weight ?? 0)-(itemDef(a).weight ?? 0) || comparePackPurpose(a,b) : purpose === "stack" ? () => 0 : purpose ? comparePackPurpose : undefined);
+export function sortMine() {
+  sortPack(localPlayer());
   if (home()) save(G.save);
   sfx("ui");
   L.sel = null;
   changed();
 }
 /** Sort on the stash: merged and by worth, from the top */
-export function sortStash(category = false) {
+export function sortStash() {
   if (L.target?.kind !== "stash") return;
   const byWorth = (a: string, b: string) => worth(b) - worth(a);
-  try {
-    // Claim queued deliveries before ordering; the normal save path can append newly claimed stacks.
-    const next=commitSave({...G.save,reserved:mergeStacks(G.save.reserved),locker:[...G.save.locker]});
-    next.reserved.sort(category?comparePackPurpose:byWorth);
-    next.locker.sort(category?comparePackPurpose:byWorth);
-    writeCommittedSave(next);
-    Object.assign(G.save,next);
-  } catch { say("Could not save storage. Try again.",true);return; }
+  G.save.reserved = mergeStacks(G.save.reserved).sort(byWorth);
+  G.save.locker.sort(byWorth);
   clearThemCells();
+  save(G.save);
   sfx("ui");
   L.sel = null;
   changed();
@@ -323,10 +295,6 @@ const toPack = (d: Dst) => d.z === "pack" || d.z === "packGrid";
 export function drop(src: Src, dst: Dst, ctrl: boolean, qty?: number) {
   if (dst.z === "hot") return void bindQuick(src, dst.k);
   // onto an exact cell of either grid: that cell (ui/loot-move.ts)
-  if (isGridSrc(src) && isGridSrc(dst) && src.z === "pack" && dst.z === "them") {
-    const inst = itemAt(src);
-    if (inst && !confirmStoryDrop(inst)) return;
-  }
   if (isGridSrc(src) && isGridSrc(dst))
     return void moveTo(src, dst, qty ?? (ctrl ? Math.floor(quantity(itemAt(src)!) / 2) || 1 : undefined));
   if (dst.z === "att") return void fitFrom(src, attOf(dst.s)[0]);

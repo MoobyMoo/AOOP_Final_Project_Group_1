@@ -18,7 +18,6 @@ import { takeModel, releaseModel, hullResolution } from "./ground";
 import { own, withCount } from "./instances";
 import { storyForced } from "../story/raid-items";
 import { lootRun } from "./raidloot-state";
-import { addContainerEmblem, containerMarker } from "./container-marker";
 
 /** type colours for the readability mark (kit_build container(): slate-blue weapon, straw food, olive ammo, teal parts,
  *  coral medical) */
@@ -40,7 +39,7 @@ export const marks: { c: Crate; m: THREE.Object3D; y: number }[] = [];
 const markMats = new Map<string, THREE.Material>();
 /** the readability mark over a container (parts.mark): a small chevron in its type colour, near you and while
  *  unsearched */
-export function addMark(c: Crate, at: THREE.Vector3, color: string, type?: ContainerType) {
+export function addMark(c: Crate, at: THREE.Vector3, color: string) {
   lootRun.markGeo ??= new THREE.ConeGeometry(0.16, 0.3, 4).rotateX(Math.PI);
   const mat =
     markMats.get(color) ??
@@ -50,7 +49,7 @@ export function addMark(c: Crate, at: THREE.Vector3, color: string, type?: Conta
         new THREE.MeshBasicMaterial({ color, toneMapped: false, transparent: true, opacity: 0.92, depthWrite: false }),
       )
       .get(color)!;
-  const m = type ? containerMarker(type, color) : new THREE.Mesh(lootRun.markGeo, mat);
+  const m = new THREE.Mesh(lootRun.markGeo, mat);
   m.position.copy(at);
   m.renderOrder = 9;
   m.visible = false;
@@ -63,15 +62,14 @@ function markContainer(c: Crate, b: ReturnType<typeof containerKit>, type: Conta
   const at = (b.parts.mark ?? b.parts.root).getWorldPosition(new THREE.Vector3());
   at.y += 0.25;
   if (!b.parts.mark) at.y = new THREE.Box3().setFromObject(c.obj).max.y + 0.35;
-  addMark(c, at, TYPE_COLOR[type], type);
-  addContainerEmblem(c.obj, type, TYPE_COLOR[type]);
+  addMark(c, at, TYPE_COLOR[type]);
 }
 export function setupCrates() {
   for (const c of G.crates) if (c.kind !== "body") c.obj.removeFromParent();
   G.crates = [];
   for (const p of G.pickups) releaseModel(p.obj, p.key ?? "");
   G.pickups = [];
-  for (const k of marks) { k.m.removeFromParent(); if (k.m instanceof THREE.Sprite) k.m.material.dispose(); }
+  for (const k of marks) k.m.removeFromParent();
   marks.length = 0;
   for (const hero of G.players) {
     hero.searching = null;

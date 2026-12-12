@@ -10,19 +10,16 @@
 // tabs.
 // There is no mouse sensitivity setting: the cursor is the OS pointer itself (no virtual cursor to scale).
 import { G } from "../core/state";
-import { VOLUME, setVolume, toggleMasterMute, resetAudioVolume, sfx } from "../core/audio";
+import { VOLUME, setVolume, sfx } from "../core/audio";
 import { qs, skipTutorial } from "../core/quests";
 import { save } from "../core/save";
-import { prefs, savePrefs, applyHudPreferences, resetInterfacePrefs } from "../core/prefs";
+import { prefs, savePrefs } from "../core/prefs";
 import type { PadNav } from "../core/input";
 import { gfxSectionHtml, wireGfxSection } from "./settings_gfx";
 import { cancelListening, controlsListening, mountControls, unmountControls } from "./controls-panel";
 import "./pause.css";
 import { localPlayer } from "../core/players";
 import { registerBack, registerPauseOpener } from "./backout";
-import { pauseObjectiveHtml } from "./pause-objective";
-import { menuHooks } from "./menubar";
-import { focusFirst } from "./menunav";
 
 type Tab = "controls" | "graphics" | "audio" | "interface";
 const TABS: [Tab, string][] = [
@@ -39,7 +36,6 @@ const BUSES: [keyof typeof VOLUME, string][] = [
 ];
 
 let el: HTMLDivElement | null = null,
-  previousFocus: HTMLElement | null = null,
   quitArmed = false,
   tab: Tab = "controls";
 let hooks: { busy: () => boolean; quit: () => void } = { busy: () => false, quit: () => {} };
@@ -70,7 +66,7 @@ function audioHtml() {
       `data-bus="${k}" aria-label="${name} volume"><span class="num" data-v="${k}">${v}%</span></label>`
     );
   };
-  return `<div class="rows">${BUSES.map(row).join("")}<button type="button" class="tgl" data-a="masterMute" aria-pressed="${VOLUME.master===0}">${VOLUME.master===0?"Unmute audio":"Mute audio"}</button><button type="button" class="tgl" data-a="audioReset">Reset audio levels</button></div>`;
+  return `<div class="rows">${BUSES.map(row).join("")}</div>`;
 }
 function interfaceHtml() {
   const on = prefs.survivalNumbers;
@@ -81,11 +77,7 @@ function interfaceHtml() {
       : "";
   return (
     `<div class="rows"><div class="srow"><b>Hunger and thirst numbers</b><button type="button" class="tgl" ` +
-    `data-a="survivalNumbers" aria-label="Hunger and thirst numbers" aria-pressed="${on}">${on ? "On" : "Off"}</button></div>` +
-    `<div class="srow"><b>Objective cards and notifications</b><div>${[[.85, "Small"], [1, "Normal"], [1.15, "Large"]].map(([scale, name]) => `<button class="tgl" data-a="hudScale:${scale}" aria-pressed="${prefs.hudCardScale === scale}">${name}</button>`).join("")}</div></div>` +
-    `<div class="srow"><b>Menu and objective text size</b><div>${[[1,"Normal"],[1.15,"Large"],[1.3,"Extra large"]].map(([scale,name])=>`<button class="tgl" data-a="textScale:${scale}" aria-pressed="${prefs.textScale===scale}">${name}</button>`).join("")}</div></div>` +
-    `<div class="srow"><b>Reduce interface animation</b><button class="tgl" data-a="reduceMotion" aria-pressed="${prefs.reduceMotion}">${prefs.reduceMotion ? "On" : "Follow system"}</button></div>` +
-    ([['hudClock', 'HUD clock'], ['hudWishlist', 'Supply wishlist']] as const).map(([key, label]) => `<div class="srow"><b>${label}</b><button class="tgl" data-a="${key}" aria-pressed="${prefs[key]}">${prefs[key] ? "On" : "Off"}</button></div>`).join("") + `${tut}<div class="srow"><b>Restore interface defaults</b><button class="tgl" data-a="interfaceReset">Reset interface</button></div></div>`
+    `data-a="survivalNumbers" aria-pressed="${on}">${on ? "On" : "Off"}</button></div>${tut}</div>`
   );
 }
 function tabHtml(t: Tab) {
@@ -108,8 +100,7 @@ function menuHtml(raid: boolean) {
   const pages = MENU_TABS.map(([name, t]) => `<button type="button" data-a="page:${t}">${name}</button>`).join("");
   return (
     `<nav class="pmenu"><h5>${raid ? "Paused" : "Menu"}</h5>` +
-    `<button type="button" data-a="resume">Resume</button><button type="button" data-a="objectives">View objectives</button>${pages}${quit}` +
-    `${pauseObjectiveHtml(G.save, { scene: raid ? "raid" : "home", pack: raid ? localPlayer().pack : [], sellable: 0 })}</nav>`
+    `<button type="button" data-a="resume">Resume</button>${pages}${quit}</nav>`
   );
 }
 function panelHtml() {
@@ -127,20 +118,17 @@ function panelHtml() {
 
 function openSettings() {
   if (el) return;
-  previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const raid = G.scene === "raid";
   quitArmed = false;
   el = document.createElement("div");
   el.className = "pause6 set3 v6";
   el.setAttribute("role", "dialog");
   el.setAttribute("aria-label", "Settings");
-  el.setAttribute("aria-modal", "true");
   el.innerHTML = `<div class="scrim"></div><div class="ui-ref">${menuHtml(raid)}${panelHtml()}</div>`;
   (document.getElementById("ui") ?? document.body).appendChild(el);
   const menu = el.querySelectorAll<HTMLButtonElement>(".pmenu button[data-a]");
   for (const b of menu) b.onclick = () => act(b.dataset.a!, b);
   showTab(tab);
-  addEventListener("keydown", trapFocus, true);
   el.querySelector<HTMLButtonElement>('button[data-a="resume"]')!.focus({ preventScroll: true });
   sfx("ui");
 }
@@ -182,27 +170,11 @@ function wireAudio(body: HTMLElement) {
       const k = r.dataset.bus as keyof typeof VOLUME;
       setVolume(k, Number(r.value) / 100);
       body.querySelector(`[data-v="${k}"]`)!.textContent = `${r.value}%`;
-      const mute=body.querySelector<HTMLButtonElement>("[data-a=masterMute]");if(mute){mute.textContent=VOLUME.master===0?"Unmute audio":"Mute audio";mute.setAttribute("aria-pressed",String(VOLUME.master===0));}
     };
     r.onchange = () => sfx(r.dataset.bus === "sfx" ? "shell" : "ui"); // a blip on the bus you just set
   });
 }
 function act(a: string, b: HTMLButtonElement) {
-  if(a==="audioReset"){resetAudioVolume();showTab("audio");return;}
-  if(a==="masterMute"){toggleMasterMute();showTab("audio");return;}
-  if(a === "reduceMotion") { prefs.reduceMotion = !prefs.reduceMotion;savePrefs();applyHudPreferences();showTab("interface");return; }
-  if(a === "interfaceReset") { resetInterfacePrefs();showTab("interface");return; }
-  if(a.startsWith("textScale:")) {
-    const scale=Number(a.split(":")[1]);if([1,1.15,1.3].includes(scale)){prefs.textScale=scale;savePrefs();applyHudPreferences();showTab("interface");}return;
-  }
-  if (a.startsWith("hudScale:") || a === "hudClock" || a === "hudWishlist") {
-    if (a.startsWith("hudScale:")) {
-      const scale = Number(a.split(":")[1]);
-      if ([.85, 1, 1.15].includes(scale)) prefs.hudCardScale = scale;
-    } else if (a === "hudClock") prefs.hudClock = !prefs.hudClock;
-    else prefs.hudWishlist = !prefs.hudWishlist;
-    savePrefs(); applyHudPreferences(); showTab("interface"); return;
-  }
   if (a === "survivalNumbers") {
     prefs.survivalNumbers = !prefs.survivalNumbers;
     savePrefs();
@@ -210,12 +182,6 @@ function act(a: string, b: HTMLButtonElement) {
     b.textContent = prefs.survivalNumbers ? "On" : "Off";
     sfx("ui");
   } else if (a === "resume") closeSettings();
-  else if (a === "objectives") {
-    closeSettings();
-    menuHooks.page?.("jobs");
-    const root = document.querySelector<HTMLElement>(".mb3-page, .panel.qlog");
-    if (root) focusFirst(root);
-  }
   else if (a.startsWith("page:")) {
     showTab(a.slice(5) as Tab);
     sfx("ui");
@@ -244,30 +210,15 @@ function closeSettings() {
   unmountControls();
   el.remove();
   el = null;
-  removeEventListener("keydown", trapFocus, true);
   quitArmed = false;
-  if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
-  previousFocus = null;
   sfx("ui");
 }
 
 /** focusable controls in screen order (the menu, the tabs, then the tab's body) */
 function focusables() {
-  return [...el!.querySelectorAll<HTMLElement>("button,input,select,summary,[tabindex='0']")].filter(
-    (x) =>
-      x.offsetParent !== null &&
-      !x.matches(":disabled") &&
-      !x.closest("[hidden],[inert],details:not([open]) > :not(summary)"),
+  return [...el!.querySelectorAll<HTMLElement>("button:not([disabled]),input,summary,[tabindex='0']")].filter(
+    (x) => x.offsetParent !== null && !x.closest("[hidden]"),
   );
-}
-/** Native Tab stays inside the modal; a closed Custom settings disclosure contributes only its summary. */
-function trapFocus(e: KeyboardEvent) {
-  if (!el || e.key !== "Tab") return;
-  const list = focusables();
-  const at = list.indexOf(document.activeElement as HTMLElement);
-  e.preventDefault();
-  const next = e.shiftKey ? (at <= 0 ? list.length - 1 : at - 1) : (at + 1) % list.length;
-  list[next]?.focus({ preventScroll: true });
 }
 /** the controller in the pause screen (main.ts, each sim step; B and Start are ui/backout.ts's) */
 export function pauseNav(n: PadNav) {

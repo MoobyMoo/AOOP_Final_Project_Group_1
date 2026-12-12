@@ -96,20 +96,8 @@ const gunMat = new THREE.SpriteMaterial({
   sizeAttenuation: false,
   toneMapped: false,
 });
-// Distinct silhouettes make throws and charges readable without a ground overlay.
-const throwTex = cueCanvas(x => {
-  burst(x); x.beginPath(); x.moveTo(-30, 12); x.lineTo(-6, -20); x.quadraticCurveTo(0, -28, 6, -20);
-  x.lineTo(30, 12); x.lineTo(7, -1); x.quadraticCurveTo(0, -5, -7, -1); x.closePath(); x.stroke();
-});
-const chargeTex = cueCanvas(x => {
-  burst(x); for (const y of [-17, 12]) { x.beginPath(); x.moveTo(-21, y + 9); x.lineTo(0, y - 9); x.lineTo(21, y + 9); x.stroke(); }
-});
-const throwMat = new THREE.SpriteMaterial({ ...{ depthTest: false, depthWrite: false, sizeAttenuation: false, toneMapped: false }, map: throwTex });
-const chargeMat = new THREE.SpriteMaterial({ ...{ depthTest: false, depthWrite: false, sizeAttenuation: false, toneMapped: false }, map: chargeTex });
 
-const meterMat = new THREE.SpriteMaterial({ color: "#ffe7a0", depthTest: false, depthWrite: false, sizeAttenuation: false, toneMapped: false });
-const meterBackMat = new THREE.SpriteMaterial({ color: "#251b16", depthTest: false, depthWrite: false, sizeAttenuation: false, toneMapped: false });
-type Cue = { sprite: THREE.Sprite; meter: THREE.Sprite; meterBack: THREE.Sprite; state: string; total: number; locked: boolean; dustT: number };
+type Cue = { sprite: THREE.Sprite; state: string; total: number; locked: boolean; dustT: number };
 const cues = new WeakMap<Enemy, Cue>();
 const ws = new THREE.Vector3();
 
@@ -297,12 +285,12 @@ function clearOfNotices(e: Enemy, k: number) {
   return off;
 }
 /** is e telegraphing an attack this frame, and which symbol: the windup states of every non-boss enemy */
-function windupOf(e: Enemy, sleeperAim: number): "claw" | "gun" | "throw" | "charge" | null {
+function windupOf(e: Enemy, sleeperAim: number): "claw" | "gun" | null {
   if (e.down || !e.active) return null;
-  if (e.state === "windup") return e.fauna === "boar" ? "charge" : e.kind === "wild" && !e.fauna ? "throw" : "claw";
+  if (e.state === "windup") return "claw";
   if (e.state === "gunwind") return "gun";
   if (e.state === "cutlass") return "claw";
-  if (e.kind === "sleeper" && e.state === "aim") return "charge";
+  if (e.kind === "sleeper" && e.state === "aim" && e.t < sleeperAim) return "claw";
   return null;
 }
 /** run e's telegraph for this frame (ai/enemies.ts windCue, for everyone, the foreman included): the symbol, plus the
@@ -314,7 +302,6 @@ export function threatCue(e: Enemy, sleeperAim: number) {
   if (!kind) {
     if (c) {
       c.sprite.visible = false;
-      c.meter.visible = c.meterBack.visible = false;
       c.state = "";
       c.locked = false;
     }
@@ -324,11 +311,7 @@ export function threatCue(e: Enemy, sleeperAim: number) {
     const sprite = new THREE.Sprite(clawMat);
     sprite.renderOrder = 22;
     e.rig.root.add(sprite);
-    const meter = new THREE.Sprite(meterMat), meterBack = new THREE.Sprite(meterBackMat);
-    meter.name = "attack-readiness"; meterBack.renderOrder = 23; meter.renderOrder = 24;
-    meter.center.set(0, .5); meterBack.center.set(0, .5);
-    e.rig.root.add(meterBack, meter);
-    c = { sprite, meter, meterBack, state: "", total: 1, locked: false, dustT: 0 };
+    c = { sprite, state: "", total: 1, locked: false, dustT: 0 };
     cues.set(e, c);
   }
   if (c.state !== e.state) {
@@ -348,23 +331,13 @@ export function threatCue(e: Enemy, sleeperAim: number) {
     parent = e.rig.root.getWorldScale(ws).y || 1;
   const px = ((SPRITE_PX * innerHeight) / 1080) * Math.max(0.2, over * (0.92 + 0.14 * k) + Math.sin(k * k * 34) * 0.05);
   const sc = (px * 2) / (p11 * innerHeight) / parent;
-  c.sprite.material = kind === "gun" ? gunMat : kind === "throw" ? throwMat : kind === "charge" ? chargeMat : clawMat;
+  c.sprite.material = kind === "gun" ? gunMat : clawMat;
   c.sprite.center.set(0.5 - OFF_X / SPRITE_PX, 0.5 - clearOfNotices(e, innerHeight / 1080) / SPRITE_PX);
   c.sprite.position.set(0, (e.rig.bounds.height + 0.35) / parent, 0);
   c.sprite.scale.set(sc, sc, 1);
   c.sprite.visible = true;
-  // A filling strip at the attacker communicates timing even without animation or color cues.
-  // Keep a readable minimum at small window sizes; never draw a ground attack area.
-  const unit = 2 / (p11 * innerHeight) / parent, height = (e.rig.bounds.height + .35) / parent;
-  const width = Math.max(24, 36 * innerHeight / 1080) * unit;
-  for (const meter of [c.meterBack, c.meter]) {
-    meter.visible = true;
-    meter.position.set(28 * unit, height - 11 * unit, 0);
-  }
-  c.meterBack.scale.set(width, 5 * unit, 1);
-  c.meter.scale.set(width * Math.max(.02, k), 3 * unit, 1);
   // guns have their muzzle glint (ai/gunners.ts); the foreman runs his own tells (ai/bosstells.ts)
-  if (kind === "gun" || e.tag === "plantation-foreman") return;
+  if (kind !== "claw" || e.tag === "plantation-foreman") return;
   // world tells at the attacker
   const fx = Math.sin(e.face),
     fz = Math.cos(e.face),

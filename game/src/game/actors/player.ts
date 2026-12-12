@@ -1,7 +1,6 @@
 // Player controller on Duckov's body mechanisms (combat/weapons.ts header): HP + armor, stamina (sprint, dodge,
 // melee, pain), weight states, timed healing, aim-down-sights. Implements the roll contract and the one cancel rule.
 import { syncReserve } from "../loot/rounds";
-import { isSleeping } from "../core/shelter-state";
 import { slowAt } from "../world/hazards";
 import * as THREE from "three";
 import { G, V, flat, angDiff, activeCaliber, type Enemy } from "../core/state";
@@ -23,7 +22,6 @@ import { makeNoise } from "../combat/noise";
 import { hud } from "../ui/hudport";
 import { hurtPlayer, useStamina } from "./player-hit";
 import { carriedWeight, weightState } from "./carry";
-import { isLargeCargo } from "../loot/large-cargo";
 import { floatText, burst } from "../../fx";
 import { updateAimHead, aimHead } from "../combat/headshot";
 import { startReload, cancelReload, updateReload, emptyTrigger } from "../combat/reload";
@@ -35,7 +33,6 @@ import { swimSpeed, type SwimEvents } from "./swim";
 import { faceWalk, rollMotion, walk } from "./body";
 import { stepHeroSwim, wadeStep } from "./swimhero";
 import { SWIM_TEXT } from "./swim-data";
-import { selectedQuick } from "../ui/held-items";
 import type { KingpinFx } from "../combat/gunfx-state";
 import type { Player } from "../core/state";
 
@@ -97,7 +94,6 @@ function nearestToRay(hero: Player, maxD: number, maxAng: number, from = hero.pp
   return best;
 }
 export function updatePlayer(hero: Player, dt: number) {
-  if (hero.local && isSleeping()) { hero.vel.set(0, 0, 0); return; }
   syncReserve(hero); // the pack's rounds of each caliber (loot/rounds.ts): the HUD, the trigger and the bot read it
   const i = hero.intent,
     st = G.stage,
@@ -216,8 +212,8 @@ export function updatePlayer(hero: Player, dt: number) {
   const wading = hero.swim.state === "wade";
   const swimming = hero.swim.state === "swim";
   if (hero.sprinting) {
-    if (!i.sprint || !moving || busy || hero.stamina <= 0 || wading || hero.pack.some(isLargeCargo)) hero.sprinting = false;
-  } else if (i.sprint && moving && !busy && hero.stamina >= S.sprintStart && !wading && !hero.pack.some(isLargeCargo)) hero.sprinting = true;
+    if (!i.sprint || !moving || busy || hero.stamina <= 0 || wading) hero.sprinting = false;
+  } else if (i.sprint && moving && !busy && hero.stamina >= S.sprintStart && !wading) hero.sprinting = true;
   if (hero.sprinting && !swimming) useStamina(hero, S.sprintDrain * dt); // swimming drains by its own rule (swim.ts)
   const ws = weightState(hero),
     W = PLAYER.weight;
@@ -226,7 +222,6 @@ export function updatePlayer(hero: Player, dt: number) {
   const base = hero.sprinting && !swimming ? PLAYER.sprint : PLAYER.speed;
   // attachments: Duckov MoveSpeedMultiplier
   let speed = base * wMul * gearStats(hero.gear).speed * hero.hand.stats.moveSpeed;
-  if (hero.pack.some(isLargeCargo)) speed = Math.min(speed, PLAYER.speed * 0.65);
   speed *= survivalMovement(G.save.survival);
   speed *= swimSpeed(hero.swim, hero.sprinting); // wading 0.7x, a paddle, a sprint-paddle (swim.ts)
   if (hero.equipping) speed *= EQUIP_MOVE;
@@ -341,7 +336,7 @@ export function updatePlayer(hero: Player, dt: number) {
     reloadT: hero.reloadT,
     usingItem: Boolean(hero.useItem),
     equipping: Boolean(hero.equipping),
-    armed: hero.hand.stats.armed && selectedQuick(hero) === null,
+    armed: hero.hand.stats.armed,
     drawing: drawing(hero),
     swimming,
   });

@@ -7,8 +7,6 @@
 //   Notes  left: notes read, Barney's ledger, hiding places, what Dial said; right: the picked entry's text.
 // Rows are buttons with data-pick; a pick redraws through joblogHooks.refresh (the raid page or the vault panel).
 import { movedLine } from "../home/storage-notice";
-import { dailyChallenges } from "../core/daily-challenges";
-import { storyChaptersHtml } from "./main-story-ui";
 import { defOf } from "../home/facilities-place";
 import type { SaveV1 } from "../contracts";
 import {
@@ -29,20 +27,10 @@ import { esc, linesHtml, radioLines, tagsHtml, tasksHtml } from "./dialogue";
 import { paginate } from "./typewriter";
 import { legacyCap } from "../ui/glyphs";
 import "./joblog6.css";
-import { CLEARINGS } from "../world/layout";
-import { objectiveIcon } from "../ui/objective-art";
-import { iconHtml } from "../ui/itemicon";
-import { supplySourcesHtml } from "./supply-sources";
 
 /** the picked job and note, kept while the log is open across redraws */
 let pickJob: string | null = null,
   pickNote: string | null = null;
-let noteCategory = "all";
-let noteQuery = "";
-let jobQuery = "";
-let readyOnly = false;
-let completedOpen = false;
-const matchesJob=(q:QuestDef)=>`${q.title} ${q.brief} ${giverName(q)} ${q.tasks.map(t=>t.text).join(" ")}`.toLocaleLowerCase("en").includes(jobQuery.trim().toLocaleLowerCase("en"));
 /** redraw listeners registered by each page host (story/raid.ts: refreshPage; story/vault.ts: openQuestLog) */
 const refreshers: (() => void)[] = [];
 export function addJobLogRefresh(fn: () => void) {
@@ -73,24 +61,18 @@ export function jobLogHtml(save: SaveV1, o: LogOpts) {
   const on = s.active
     .map((id) => questOf(id)!)
     .filter(Boolean)
-    .filter(matchesJob)
-    .filter(q=>!readyOnly || questStatus(save,q.id,q.turnIn==="raid"?o.ctx.pack:o.items)==="ready")
     .sort((a, b) => Number(b.id === tracked?.id) - Number(a.id === tracked?.id));
-  const done = (readyOnly ? [] : s.done)
+  const done = s.done
     .map((id) => questOf(id)!)
     .filter(Boolean)
-    .filter(matchesJob)
     .reverse();
   if (!pickJob || ![...on, ...done].some((q) => q.id === pickJob)) pickJob = on[0]?.id ?? done[0]?.id ?? null;
   const row = (q: QuestDef, isDone: boolean) => {
     const g = isDone ? null : cueFor(save, q, o.ctx);
-    const ready = !isDone && questStatus(save, q.id, q.turnIn === "raid" ? o.ctx.pack : o.items) === "ready";
-    const readyText = q.turnIn === "auto" ? "Objective complete" : q.turnIn === "raid" ? "Ready for field hand-in" : "Ready to deliver";
     const head = g ? g.action : q.title;
     const sub = isDone
       ? giverName(q)
-      : `${q.id === tracked?.id ? `<span class="tr">Tracked</span> · ` : ""}` +
-        `${ready ? `<span class="jready">${readyText}</span> · ` : ""}${esc(q.title)}`;
+      : `${q.id === tracked?.id ? `<span class="tr">Tracked</span> · ` : ""}${esc(q.title)}`;
     const right = !isDone && g?.count ? `${g.count.have}/${g.count.need}` : ""; // the Done strip says it once
     return (
       `<button class="jrow${q.id === pickJob ? " on" : ""}" data-pick="q:${q.id}"><b>${esc(head)}</b>` +
@@ -101,18 +83,11 @@ export function jobLogHtml(save: SaveV1, o: LogOpts) {
   const givers = [...new Set(offered.map(giverName))];
   const none = on.length
     ? ""
-    : `<p class="jdim">${readyOnly ? "No accepted jobs are ready to deliver." : givers.length ? `Work on offer: ${esc(givers.join(", "))}` : "No work on offer"}</p>`;
+    : `<p class="jdim">${givers.length ? `Work on offer: ${esc(givers.join(", "))}` : "No work on offer"}</p>`;
   const list =
     `<div class="v6-panel jl"><div class="v6-strip">Jobs<small class="num">${on.length} active</small></div>` +
-    `<form class="j-search" data-job-search-form><label>Find a job<input type="search" data-job-query maxlength="80" value="${esc(jobQuery)}" placeholder="Title, giver or objective"></label><button class="jpill" type="submit">Find</button><button class="jpill" type="button" data-job-clear>Clear</button></form><button type="button" class="jpill" data-job-ready aria-pressed="${readyOnly}">✓ Ready to deliver only</button>` +
-    `<div class="jscroll">${storyChaptersHtml(save)}` +
-    (jobQuery&&!on.length&&!done.length?'<p class="jdim">No accepted or completed jobs match this search.</p>':"") +
-    `<div class="v6-strip grp">Main Story</div>${on.filter((q) => q.main || q.tutorial).map((q) => row(q, false)).join("")}` +
-    `<div class="v6-strip grp">Side Jobs</div>${on.filter((q) => !q.main && !q.tutorial).map((q) => row(q, false)).join("")}${none}` +
-    `<details class="story-chapters"><summary>Daily Challenges</summary>${dailyChallenges(save).map((goal) =>
-      `<p><b>${esc(goal.name)}</b> · ${goal.progress}/${goal.target}${goal.claimed ? " · Claimed" : ""}` +
-      `<br>${esc(goal.text)}<br>Reward: 🍌 ${goal.reward}. Claim from Daily challenges at the vault.</p>`).join("")}</details>` +
-    `${done.length ? `<details class="story-chapters" data-completed-jobs ${completedOpen||done.some(q=>q.id===pickJob)?"open":""}><summary>Completed jobs · ${done.length}</summary>${done.map((q) => row(q, true)).join("")}</details>` : ""}</div></div>`;
+    `<div class="jscroll">${on.map((q) => row(q, false)).join("")}${none}` +
+    `${done.length ? `<div class="v6-strip grp">Done</div>${done.map((q) => row(q, true)).join("")}` : ""}</div></div>`;
   const picked = pickJob ? questOf(pickJob) : null;
   return `<div class="jlog6" data-part="jobs">${list}${picked ? jobDetail(save, picked, o) : ""}</div>`;
 }
@@ -146,7 +121,7 @@ function jobDetail(save: SaveV1, q: QuestDef, o: LogOpts) {
       : "";
   return (
     `<div class="v6-panel jd"><div class="v6-strip">Job${track}</div>${head}<div class="gp">${now}${reward}</div>` +
-    `${!isDone ? supplySourcesHtml(save, q, o.ctx.scene === "raid" ? o.ctx.pack : []) : ""}${pitch}${steps}</div>`
+    `${pitch}${steps}</div>`
   );
 }
 /** the one current step: action, key, count, where; Show on map in a raid when the step has a place on it */
@@ -189,14 +164,8 @@ function noteEntries(save: SaveV1): NoteEntry[] {
   return out;
 }
 export function notesLogHtml(save: SaveV1) {
-  const category = (id: string) => /radio_service/.test(id) ? "comms" : /pirate|launch|escape|navigation/.test(id) ? "escape" : "island";
-  const list = noteEntries(save).filter(entry=>`${entry.title} ${entry.body} ${entry.group}`.toLocaleLowerCase("en").includes(noteQuery.trim().toLocaleLowerCase("en"))).filter(entry => noteCategory === "all" || entry.id.startsWith("n:") && category(entry.id) === noteCategory),
+  const list = noteEntries(save),
     read = qs(save).notes.length;
-  const explored = CLEARINGS.filter(area => qs(save).seen.includes(`explored:${area.id}`));
-  const journal = `<details class="story-chapters exploration-journal"><summary>🧭 Exploration record · ${explored.length} places</summary>` +
-    `<p>Visits are recorded from this update onward.</p><ul>${explored.map(area => `<li>✓ ${esc(area.name)}</li>`).join("") || "<li>No recorded visits yet.</li>"}</ul>` +
-    `<p>📄 Read clues: ${read}/${NOTES.length}</p><p>${qs(save).done.includes("comms_restore") ? "✓" : "○"} Communication console restored</p>` +
-    `<p>${qs(save).done.includes("escape_ready") ? "✓" : "○"} Escape launch repaired</p></details>`;
   if (!pickNote || !list.some((e) => e.id === pickNote)) pickNote = list[0]?.id ?? null;
   let groups = "",
     last = "";
@@ -206,14 +175,14 @@ export function notesLogHtml(save: SaveV1) {
       const count = e.group === "Notes" ? `<small class="num">${read}/${NOTES.length}</small>` : "";
       groups += `<div class="v6-strip${groups ? " grp" : ""}">${e.group}${count}</div>`;
     }
-    groups += `<button class="jrow clue-card${e.id === pickNote ? " on" : ""}" data-pick="${esc(e.id)}">${e.id.startsWith("n:") ? iconHtml(e.id.slice(2), 40) : objectiveIcon("note")}<b>${esc(e.title)}</b><small>${esc(e.group)}</small></button>`;
+    groups += `<button class="jrow${e.id === pickNote ? " on" : ""}" data-pick="${esc(e.id)}"><b>${esc(e.title)}</b></button>`;
   }
   if (!list.length)
-    groups = `<p class="jdim">No discovered entries in this category.</p>`;
+    groups = `<div class="v6-strip">Notes<small class="num">0/${NOTES.length}</small></div><p class="jdim">None read yet</p>`;
   const pick = list.find((e) => e.id === pickNote);
   const body = pick
     ? `<div class="v6-panel jd"><div class="v6-strip">${esc(pick.group)}</div><div class="ttl"><b>${esc(pick.title)}</b>` +
-      `</div>${pick.id.startsWith("n:") ? `<div class="clue-art">${iconHtml(pick.id.slice(2), 80)}<span>Discovered clue · Available to read again</span></div>` : ""}${
+      `</div>${
         pick.paper
           ? `<div class="paper">${paginate([pick.body])
               .map((t) => `<p>${esc(t)}</p>`)
@@ -223,22 +192,13 @@ export function notesLogHtml(save: SaveV1) {
             : ""
       }</div>`
     : "";
-  const filters = [["all", "All entries"], ["comms", "📻 Communications"], ["escape", "⛵ Escape clues"], ["island", "🧭 Island notes"]]
-    .map(([id, label]) => `<button class="jpill" data-note-category="${id}" aria-pressed="${noteCategory === id}">${label}</button>`).join("");
-  return `<div class="jlog6" data-part="notes"><div class="v6-panel jl"><div class="jscroll">${journal}<form class="j-search" data-note-search-form><label>Find discovered clue<input type="search" data-note-query maxlength="80" value="${esc(noteQuery)}" placeholder="Search title or contents"></label><button type="submit" class="jpill">Find</button><button type="button" class="jpill" data-note-clear>Clear</button></form><nav class="clue-filters" aria-label="Clue categories">${filters}</nav>${groups}</div></div>${body}</div>`;
+  return `<div class="jlog6" data-part="notes"><div class="v6-panel jl"><div class="jscroll">${groups}</div></div>${body}</div>`;
 }
 
 /** A job log row picked: remember it and redraw the page in place. Called once by main.ts at boot, in its fixed order
  *  (it used to run when this module loaded) */
 export function initJobLog() {
-  document.addEventListener("toggle",event=>{const details=event.target;if(details instanceof HTMLDetailsElement&&details.matches("[data-completed-jobs]")&&details.isConnected)completedOpen=details.open;},true);
-  document.addEventListener("submit",event=>{const notes=(event.target as Element)?.closest("[data-note-search-form]");if(notes){event.preventDefault();noteQuery=notes.querySelector<HTMLInputElement>("[data-note-query]")?.value.slice(0,80)??"";for(const fn of refreshers)fn();return;}const form=(event.target as Element)?.closest("[data-job-search-form]");if(!form)return;event.preventDefault();jobQuery=form.querySelector<HTMLInputElement>("[data-job-query]")?.value.slice(0,80)??"";for(const fn of refreshers)fn();});
   document.addEventListener("click", (e) => {
-    if((e.target as Element)?.closest("[data-note-clear]")){noteQuery="";for(const fn of refreshers)fn();return;}
-    if((e.target as Element)?.closest("[data-job-ready]")){readyOnly=!readyOnly;for(const fn of refreshers)fn();return;}
-    if((e.target as Element)?.closest("[data-job-clear]")){jobQuery="";for(const fn of refreshers)fn();return;}
-    const filter = (e.target as Element | null)?.closest<HTMLElement>(".jlog6 [data-note-category]");
-    if (filter) { noteCategory = filter.dataset.noteCategory!; for (const fn of refreshers) fn(); return; }
     const b = (e.target as HTMLElement | null)?.closest?.<HTMLElement>(".jlog6 [data-pick]");
     if (!b) return;
     const v = b.dataset.pick!;

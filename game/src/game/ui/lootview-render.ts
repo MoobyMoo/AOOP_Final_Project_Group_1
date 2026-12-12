@@ -8,12 +8,11 @@ import { refreshCaps } from "./glyphs";
 import { toRef } from "./scale";
 import { nearestInDirection, type Dir } from "./spatialnav";
 import { L, entries, home, key, parse, popped, same, themCells, type Src } from "./loot-state";
-import { packCells, recentPackItems } from "../loot/pack-cells";
+import { packCells } from "../loot/pack-cells";
 import { stashCapacity } from "../home/facilities";
 import { hotbarHtml, hotbarKey, leftHtml, refreshPlan, themParts } from "./loot-html";
 import { cardHtml, cardKey } from "./loot-card";
 import { localPlayer } from "../core/players";
-import { storySuppliesKey } from "./story-supplies";
 
 /** The loot screen's view state: when it last closed, what each side was last drawn with (it redraws only on a
 change), the tag, the tooltip, the pad hint's device, and the drag in progress (the pressed cell and its ghost). */
@@ -49,20 +48,16 @@ function sigs() {
     q ? q.slot : "",
     me.slot,
     me.packSlots,
-    L.packFilter,
-    L.packQuery,
-    [...recentPackItems(me)].join(","),
     carriedWeight(me).toFixed(1),
-    storySuppliesKey(G.save),
   ].join("|");
   const them = L.target
     ? entries()
         .map((e) => e.item + (e.revealed ? "+" : "?"))
         .join(",") +
-      "|" + L.targetQuery + "|" + L.targetStory + "|" + L.targetRare + "|" +
+      "|" +
       themCells().join(",") +
       "|" +
-      (L.target.kind === "stash" ? `${stashCapacity(G.save)}:${G.save.delivery?.length??0}` : "")
+      (L.target.kind === "stash" ? stashCapacity(G.save) : "")
     : "";
   return { left, them };
 }
@@ -74,10 +69,7 @@ export function render() {
     focus = (document.activeElement as HTMLElement | null)?.dataset?.src;
   if (s.left !== lv.sigLeft) {
     lv.sigLeft = s.left;
-    const storyOpen = root.querySelector<HTMLDetailsElement>(".lv-story")?.open;
     root.querySelector<HTMLElement>(".lv-me")!.innerHTML = leftHtml();
-    const story = root.querySelector<HTMLDetailsElement>(".lv-story");
-    if (story && storyOpen) story.open = true;
     root.querySelector<HTMLElement>(".lv-money")!.textContent = `🍌 ${G.save.money.toLocaleString("en")}`;
   }
   const them = root.querySelector<HTMLElement>(".lv-them")!;
@@ -95,13 +87,7 @@ export function render() {
     const title = them.querySelector<HTMLElement>(".lv-title")!;
     const strip = them.querySelector<HTMLElement>(".lv-box > .lv-sect")!;
     if (title.innerHTML !== p.title) title.innerHTML = p.title;
-    if (strip.innerHTML !== p.strip) {
-      const input=strip.querySelector<HTMLInputElement>("[data-target-query]");
-      const draft=input?.value, active=input===document.activeElement, start=input?.selectionStart, end=input?.selectionEnd;
-      strip.innerHTML = p.strip;
-      const replacement=strip.querySelector<HTMLInputElement>("[data-target-query]");
-      if(active && replacement && draft!==undefined){replacement.value=draft;replacement.focus({preventScroll:true});if(start!=null&&end!=null)replacement.setSelectionRange(start,end);}
-    }
+    if (strip.innerHTML !== p.strip) strip.innerHTML = p.strip;
     grid.innerHTML = p.cells;
     popped.clear();
   }

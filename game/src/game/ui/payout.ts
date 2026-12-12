@@ -4,23 +4,17 @@
 // Double or Nothing, jobs moved, the one thing to do now). Shown by home/bunker.ts as the arrival panel (class "result
 // v6"); home/econ-ui.ts finds .slip for Double or Nothing's stamp.
 import { itemDef } from "../loot/items";
-import { countItems, quantity } from "../loot/stacks";
-import { itemType } from "../loot/instances";
-import { QUESTS } from "../core/quests";
+import { quantity } from "../loot/stacks";
 import { shortName } from "../loot/shortnames";
 import { iconHtml } from "./itemicon";
 import { padButton } from "./glyphs";
 import "./payout6.css";
-import { raidDamageHtml } from "./raid-damage";
 
 export type PayoutInfo = {
   raid: number;
   how: "bonked" | "raft" | "tunnel" | string;
   /** what bonked you, when it was not a fight */
   cause?: "sea" | "swamp";
-  preparationTip?: string;
-  damage?: { source: string; amount: number }[];
-  defeatCause?: string;
   raidT: number;
   kills: number;
   crates: number;
@@ -44,7 +38,6 @@ export type PayoutInfo = {
 };
 /** the slip's title by how the raid ended ("sea": drowned, actors/swim.ts) */
 const ENDINGS: Record<string, string> = {
-  evacuation: "Left the island",
   sea: "Swept out to sea",
   swamp: "Sank in the mangrove",
   bonked: "A temporary liquidity event",
@@ -68,25 +61,21 @@ const CRATE =
 
 export function payoutSlip(p: PayoutInfo) {
   const bad = p.how === "bonked";
-  const homeBy = ["raft", "tunnel", "boat", "tube", "evacuation"].includes(p.how) ? p.how : "hatch";
+  const homeBy = ["raft", "tunnel", "boat", "tube"].includes(p.how) ? p.how : "hatch";
   const title = ENDINGS[bad ? (p.cause ?? "bonked") : homeBy];
   const mmss = `${Math.floor(p.raidT / 60)}:${String(Math.floor(p.raidT % 60)).padStart(2, "0")}`;
   const stats =
     `<div class="nums"><span>${TIME}<b class="num">${mmss}</b></span><span>${BONK}<b class="num">${p.kills}</b>` +
     `<small>bonked</small></span><span>${CRATE}<b class="num">${p.crates}</b><small>crates</small></span></div>`;
-  const storyTypes = new Set(QUESTS.filter(q => q.main || q.tutorial).flatMap(q => q.tasks.flatMap(t => t.t === "fetch" ? [t.item] : [])));
-  const story = p.kept.filter(inst => storyTypes.has(itemType(inst)));
-  const ordinary = p.kept.filter(inst => !storyTypes.has(itemType(inst)));
-  const section = (label: string, items: string[], open = false) => items.length ? `<details class="haul-group" ${open ? "open" : ""}><summary class="v6-strip">${label}<small class="num">${countItems(items)}</small></summary><div class="rows">${rowsHtml(items)}</div></details>` : "";
   const haul = p.kept.length
-    ? section("◆ Main story supplies", story, true) + section("Other recovered items", ordinary)
+    ? `<div class="v6-strip">Haul<small class="num">${p.kept.length}</small></div><div class="rows">${rowsHtml(p.kept)}</div>`
     : `<div class="v6-strip">Haul</div><p class="none">Nothing came home</p>`;
   const total = `<div class="total"><span>Value</span><b class="num">🍌 ${p.value + p.bonus}</b></div>`;
   // a bonk-out: what you lost, and where it lies (the map marks it next raid)
   const lost = p.lostItems?.length
-    ? `<details class="haul-group"><summary class="v6-strip lost">Left where you fell${p.lostAt ? ` · ${esc(p.lostAt)}` : ""}` +
-      `<small class="num">${countItems(p.lostItems)}</small></summary><div class="rows lost">${rowsHtml(p.lostItems)}</div>` +
-      `<p class="lostnote">It waits there for your next raid, marked on the map. Bonked again first, it's gone.</p></details>`
+    ? `<div class="v6-strip lost">Left where you fell${p.lostAt ? ` · ${esc(p.lostAt)}` : ""}` +
+      `<small class="num">${p.lostItems.length}</small></div><div class="rows lost">${rowsHtml(p.lostItems)}</div>` +
+      `<p class="lostnote">It waits there for your next raid, marked on the map. Bonked again first, it's gone.</p>`
     : "";
   const debrief = p.debrief ? `<p class="debrief"><b>Barney</b> ${esc(p.debrief)}</p>` : "";
   const notes = [
@@ -100,11 +89,10 @@ export function payoutSlip(p: PayoutInfo) {
   const next = p.closing ? `<p class="next">${esc(p.closing)}</p>` : "";
   return (
     `<div class="scrim"></div><div class="ui-ref"><div class="v6-panel slip slip6 ${bad ? "bad" : "ok"}">` +
-    `<h2 class="how">${esc(title)}</h2>${stats}${haul}${total}${lost}${debrief}${bad ? raidDamageHtml(p.damage,p.defeatCause) : ""}` +
+    `<h2 class="how">${esc(title)}</h2>${stats}${haul}${total}${lost}${debrief}` +
     `${notes ? `<div class="notes">${notes}</div>` : ""}` +
-    `${p.extra ? `<div class="extra">${p.extra}</div>` : ""}${p.jobs ? `<div class="jobs">${p.jobs}</div>` : ""}${p.preparationTip ? `<p class="next"><b>Next expedition preparation</b><br>${esc(p.preparationTip)}</p>` : ""}${next}` +
-    `<div class="btnrow">${p.jobs ? `<button class="v6-btn" data-result-jobs>View objectives</button>` : ""}` +
-    `<button class="v6-btn pri" data-close>${padButton(0)}Continue</button></div></div></div>`
+    `${p.extra ? `<div class="extra">${p.extra}</div>` : ""}${p.jobs ? `<div class="jobs">${p.jobs}</div>` : ""}${next}` +
+    `<div class="btnrow"><button class="v6-btn pri" data-close>${padButton(0)}Continue</button></div></div></div>`
   );
 }
 /** identical items grouped ("Coconut ×2"), the most valuable first */

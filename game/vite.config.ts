@@ -3,7 +3,6 @@
 import { defineConfig } from "vite";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { signalMiddleware } from "./tools/net/signal-core.mjs";
-import { socialMiddleware } from "./tools/net/social-service.mjs";
 
 export default defineConfig({
   // Moo reviews from a Mac over Tailscale at http://lab-pc:5318. Vite's DNS-rebinding guard answers 403 to any host
@@ -15,11 +14,9 @@ export default defineConfig({
       name: "coop-signal",
       configureServer(server) {
         server.middlewares.use("/signal", signalMiddleware());
-        server.middlewares.use("/social", socialMiddleware());
       },
       configurePreviewServer(server) {
         server.middlewares.use("/signal", signalMiddleware());
-        server.middlewares.use("/social", socialMiddleware());
       },
     },
     {

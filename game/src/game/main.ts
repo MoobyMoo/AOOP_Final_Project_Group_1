@@ -2,22 +2,6 @@
 // render per frame. ?bot=1 lets the pacing bot play; ?ts=N speeds time up; ?fresh=1 starts a new save; ?raid=1 skips
 // home.
 import { prepackForRaid } from "./home/prepack";
-import { raidDifficulty } from "./core/difficulty";
-import { completedRaidEvent } from "./world/random-event";
-import { renderPetCompanion } from "./render/pet-companion";
-import { renderEscapeCargo } from "./render/escape-cargo";
-import { renderFinalMission } from "./ui/final-evacuation";
-import { finalEndingHtml, finalRetryHtml } from "./ui/final-ending";
-import { currentSaveSlot, saveSlotName } from "./core/save-slots";
-import { raidPreparationAdvice } from "./core/raid-advice";
-import { raidDamageSummary, lastDamageSource } from "./core/damage-log";
-import { gunOf } from "./combat/guns";
-import { activePet } from "./core/pets";
-import { initSocialPresence } from "./net/social-api";
-import { renderDayNight } from "./render/day-night";
-import { initCamp, campOpen, renderCampUi } from "./ui/camp";
-import { isSleeping } from "./core/shelter-state";
-import { renderBedSleep } from "./world/shelters";
 import { CLEARINGS } from "./world/layout";
 import { placeAt } from "./world/grid";
 import "./styles"; // first: it fixes the order of every stylesheet
@@ -76,8 +60,7 @@ import { createBot } from "./core/bot";
 import { hud } from "./ui/hud";
 import { setRaidDestination, storyRaidEnd, storyPanelOpen, initStoryRaid } from "./story/raid";
 import { playIntro, initIntro } from "./story/intro";
-import { homeItems, questOf, questStatus, taskProgress, qs, skipTutorial } from "./core/quests";
-import { storySettlementHtml } from "./story/main-story-ui";
+import { qs, skipTutorial } from "./core/quests";
 import { beginTutorial, initTutorial } from "./story/tutorial";
 import { initTick } from "./story/tick"; // the tick (never explained)
 import { initEconClicks } from "./home/econ-ui";
@@ -173,7 +156,7 @@ if (QS.has("dev"))
 for (const kind of ["pointerdown", "keydown"]) addEventListener(kind, unlockAudio);
 // the pause screen (ui/settings.ts): Esc or Start with nothing open (ui/backout.ts), never while the pod is leaving;
 // quitting a raid from it is a bonk-out (core/raid.ts quitRaid)
-initSettings({ busy: () => G.scene === "bunker" && homeApi.launching(), quit: () => quitRaid() });
+initSettings({ busy: () => homeApi.launching(), quit: () => quitRaid() });
 
 // world + rig up front (the map snapshot needs the raid scene built); the gun model is a GLB, loaded before anything
 // asks for it
@@ -255,38 +238,13 @@ function onRaidEnd(r: RaidResult) {
     record = sv.settlements?.find((entry) => entry.id === r.raidId);
   if (!record || shownSettlements.has(record.id)) return;
   shownSettlements.add(record.id);
-  const kills = Object.values(r.log.kills).reduce((x, y) => x + y, 0);
-  record.report = { finishedAt: Date.now(), kills, crates: r.log.crates, difficulty: raidDifficulty.id, event: completedRaidEvent,
-    damage: raidDamageSummary(), defeatCause: r.how === "bonked" ? r.cause ?? lastDamageSource() : undefined };
-  record.report.advice = raidPreparationAdvice({ reason: r.how, cause: r.cause, carried: me.pack, lost: record.lost,
-    calibers: [...new Set(sv.guns.flatMap(slot => slot && gunOf(slot.inst) ? [gunOf(slot.inst)!.caliber] : []))], loaded: me.loaded[0] + me.loaded[1] });
-  if (record.finalMission?.outcome === "escaped") {
-    const pet = activePet(sv);
-    record.finalMission.souvenir = { character: saveSlotName(currentSaveSlot), raids: sv.raids, extracts: sv.stats.extracts,
-      ...(pet ? { pet: { name: pet.name, species: pet.species } } : {}) };
-  }
-  G.save = commitSave(sv);
   sting(r.how === "bonked" ? "stingBonk" : "stingExtract");
   const jobs = storyRaidEnd(record); // an extraction a job wanted (story/raid.ts; credited once per settlement id)
-  const savedRecord = G.save.settlements?.find(entry => entry.id === record.id);
-  if (savedRecord?.report) {
-    savedRecord.report.jobs = [
-      ...jobs.map(({ title, text, ready }) => ({ title, text, ready })),
-      ...qs(G.save).active.filter(id => !jobs.some(job => job.quest === id)).flatMap(id => {
-        const q = questOf(id);
-        return q ? [{ title: q.title, ready: questStatus(G.save, id) === "ready",
-          text: q.tasks.map((task, i) => {
-            const p = taskProgress(G.save, q, i, homeItems(G.save));
-            return `${task.text}: ${p.have}/${p.need}`;
-          }).join(" · ") }] : [];
-      }),
-    ];
-    G.save = commitSave(G.save);
-  }
   const kept = record.kept,
     value = record.value,
     bonus = record.bonus;
   // the payout slip (ui/payout.ts): B's appraisal receipt in A's palette
+  const kills = Object.values(r.log.kills).reduce((x, y) => x + y, 0);
   const jobLines = jobs
     .map((n) => `<p class="q3-sum">◆ <b>${n.title}</b> · ${n.text}${n.ready ? ": ready to hand in" : ""}</p>`)
     .join("");
@@ -295,9 +253,6 @@ function onRaidEnd(r: RaidResult) {
     raid: sv.raids,
     how: r.how,
     cause: r.cause,
-    preparationTip: record.report.advice,
-    damage: record.report.damage,
-    defeatCause: record.report.defeatCause,
     raidT: r.raidT,
     kills,
     crates: r.log.crates,
@@ -313,8 +268,8 @@ function onRaidEnd(r: RaidResult) {
     value,
     bonus,
     delivery: countItems(sv.delivery ?? []),
-    extra: finalEndingHtml(G.save, record) + slipExtrasHtml(record.id),
-    jobs: storySettlementHtml(G.save, kept, record.lost) + jobLines + finalRetryHtml(record),
+    extra: slipExtrasHtml(record.id),
+    jobs: jobLines,
     closing,
   });
   // the raid log for the tools (the bot matrix, tools/swimtest.mjs): the result, its cause and how it settled
@@ -379,12 +334,6 @@ function frame() {
     // a menu screen has the pad: its buttons are the menu's now (the d-pad is the quick slots, the map and Cancel in
     // play), so the game hears none of them this step; View and Start still close and pause (ui/menunav.ts)
     if (!G.bot && padMenus(G.input.nav) && glyphs.device === "pad") muteForMenu(me.intent);
-    if (isSleeping()) { neutral(); muteForMenu(me.intent); me.intent.inv = false; }
-    else if (campOpen()) {
-      const { map, inv } = me.intent;
-      neutral(); muteForMenu(me.intent);
-      Object.assign(me.intent, { map, inv });
-    }
     if (me.intent.map && G.scene === "raid") toggleMap();
     if (me.intent.inv && G.scene === "raid") hud.inventory();
     if (hud.invOpen() && G.scene === "raid")
@@ -426,12 +375,6 @@ function frame() {
   else if (G.scene === "bunker") renderBunker(real);
   else if (G.scene === "creator") renderCreator(real);
   const p2 = performance.now();
-  renderPetCompanion(real);
-  renderDayNight();
-  renderBedSleep();
-  renderCampUi();
-  renderEscapeCargo();
-  renderFinalMission();
   G.stage.render(real, p2 - p0);
   const p3s = performance.now();
   musicTick(real);
@@ -479,8 +422,6 @@ function neutral() {
   i.fire = i.firePressed = i.melee = i.roll = i.interact = i.reload = i.heal = false;
 }
 installGameHandle();
-initSocialPresence();
-initCamp();
 
 /** the arrival plays once per save: after the creator on a new save (story/intro.ts); ?intro replays it for captures */
 /** a new player: the arrival, then Uncle Barney's tutorial starts in the vault (story/tutorial.ts). ?notutorial skips

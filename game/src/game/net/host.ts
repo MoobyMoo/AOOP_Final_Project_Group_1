@@ -135,7 +135,6 @@ const hostNet: RaidNet = {
     playerHooks.remoteHurt = (hero, n, from, src, armoured) => {
       if (hero === st.guest?.body) send(writeHurt(w, { n, fromX: from.x, fromZ: from.z, armoured, src }));
     };
-    playerHooks.remoteDodge=hero=>{if(hero===st.guest?.body)send(encodeJson(MSG.DODGE,{}));};
     send(
       encodeJson(MSG.RAID, {
         seed: G.seed,
@@ -265,7 +264,6 @@ function endCoopRaid() {
   shotHooks.fired = null;
   bulletHooks.hitEnemy = null;
   playerHooks.remoteHurt = null;
-  playerHooks.remoteDodge = null;
   setSessionMode("solo");
   if (!st.link) raidHooks.net = null;
 }

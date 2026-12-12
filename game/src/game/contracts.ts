@@ -340,13 +340,6 @@ export type RaidCheckpoint = {
 /** a settled raid: what was kept, lost, used and left behind (core/settlement.ts) */
 export type Settlement = {
   id: string;
-  finalMission?: { outcome: "escaped" | "failed" | "aborted"; stages: number;
-    lastStep?: "activate" | "pickup" | "deliver" | "defend" | "board"; cause?: "timeout" | "defeated" | "interrupted";
-    souvenir?: { character: string; raids: number; extracts: number; pet?: { name: string; species: import("./core/pets").PetSpecies } } };
-  /** Optional debrief details; older settlements still appear in raid history. */
-  report?: { finishedAt: number; kills: number; crates: number; difficulty?: "easy" | "normal" | "hard"; event?: string;
-    jobs?: { title: string; text: string; ready: boolean }[]; advice?: string;
-    damage?: { source: string; amount: number }[]; defeatCause?: string };
   participation?: SettlementKey;
   reason: string;
   kept: string[];
@@ -365,28 +358,9 @@ export type Settlement = {
 // v2 adds per-participant settlement keys (SettlementKey), v3 the creator's kit (look.x.kit, actors/kit.ts); v0-v2
 // saves migrate in place with nothing lost.
 export type SaveV1 = {
-  quickCleared?: string[];
   survival: import("./core/survival").SurvivalState;
   activeRaid?: RaidCheckpoint;
   settlements?: Settlement[];
-  /** Achievement rewards already claimed by this profile; absent on older saves. */
-  achievementClaims?: string[];
-  /** Item types this profile has owned; retained after selling, using or losing them. */
-  discoveredItems?: string[];
-  /** Date and objective ids for daily challenge rewards already paid. */
-  dailyClaims?: string[];
-  difficulty?: "easy" | "normal" | "hard";
-  accessoryClaims?: string[];
-  loadouts?: import("./core/loadouts").LoadoutPreset[];
-  wishlist?: import("./core/wishlist").WishlistEntry[];
-  trainingCourse?: { seconds: number; accuracy: number };
-  trainingBests?: import("./home/training-records").TrainingBests;
-  pets?: import("./core/pets").PetState;
-  supplyPending?: import("./core/supplies").SupplyPending[];
-  supplyReceipts?: string[];
-  /** World seconds across solo raids; daytime lasts 420 seconds, nighttime 180. */
-  worldTime?: number;
-  shelters?: import("./core/shelter-state").ShelterRecord[];
   delivery?: string[];
   deployReceipt?: { id: string; paid: number };
   /** the briefcase, the melee you always have. An older save's `kingpin` here migrates to an ordinary owned Kingpin

@@ -35,7 +35,6 @@ const yawOf = (a: number[], b: number[]) => Math.atan2(b[0] - a[0], b[1] - a[1])
 export function exitStatus(exit: Exit) {
   const me = localPlayer();
   exit.definition = EXIT_DEFS[exit.kind];
-  if (exit.open && exit.definition.activation && !exit.activated) return { open: false, reason: `E · ${exit.definition.activation}` };
   exit.condition = exitCondition(exit.definition, me.pack, G.raidT, G.save.fixtures);
   return { open: exit.open && exit.condition.open, reason: exit.open ? exit.condition.reason : "route closed" };
 }

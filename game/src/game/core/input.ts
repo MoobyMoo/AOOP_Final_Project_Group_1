@@ -31,7 +31,7 @@ export type Intent = {
   heal: boolean;
   swap1: boolean;
   swap2: boolean;
-  /** Mouse wheel steps (or Switch gun presses): +1 selects the next available held item. */
+  /** mouse wheel steps (or Switch gun presses) this frame: +1 = next gun (combat/arsenal.ts cycleGun) */
   wheel: number;
   /** a quick slot pressed this step (0-5 = slots 3-8), else -1 */
   quick: number;
@@ -106,16 +106,9 @@ export class Input {
   constructor(el: HTMLElement) {
     addEventListener("keydown", (e) => this.key(e, true), true);
     addEventListener("keyup", (e) => this.key(e, false), true);
-    const release = () => {
+    addEventListener("blur", () => {
       this.down.clear();
-      this.pressed.clear();
       this.mouse.down = this.mouse.rdown = false;
-      this.mouse.clicked = this.mouse.rclicked = false;
-      this.wheelAcc = 0;
-    };
-    addEventListener("blur", release);
-    document.addEventListener("visibilitychange", () => {
-      if (document.hidden) release();
     });
     el.addEventListener("mousemove", (e) => {
       this.mouse.x = (e.clientX / innerWidth) * 2 - 1;
@@ -137,8 +130,8 @@ export class Input {
     );
     addEventListener("mouseup", (e) => this.button(e, false));
     el.addEventListener("contextmenu", (e) => e.preventDefault());
-    // One step per wheel notch; trackpad deltas accumulate. Rate limiting keeps a fling from
-    // skipping through the weapon and consumable slots too quickly (ui/held-items.ts).
+    // the wheel cycles guns (Duckov's ScrollWheelBehaviour "Weapon" option): one step per notch, a trackpad's stream
+    // of small deltas adds up to a step, and steps are at least 0.12 s apart so a fling doesn't spin through both guns
     el.addEventListener(
       "wheel",
       (e) => {
@@ -148,8 +141,9 @@ export class Input {
     );
   }
   private key(e: KeyboardEvent, isDown: boolean) {
-    const t = e.target instanceof HTMLElement ? e.target : null;
-    const typing = !!t && (t.isContentEditable || !!t.closest("input, textarea, select"));
+    const t = e.target as HTMLElement | null;
+    const typing =
+      !!t && ((t.tagName === "INPUT" && (t as HTMLInputElement).type === "text") || t.tagName === "TEXTAREA");
     // a key released in a text box must still let go: kept in `down`, a W held into the box walked on forever
     if (typing && isDown) return;
     if (isDown && this.capture && e.code !== "Escape") {
@@ -162,8 +156,6 @@ export class Input {
       this.down.delete(e.code);
       return;
     }
-    // IME composition must not become a queued game action.
-    if (e.isComposing) return;
     setDevice("kbm");
     // Tab and Space belong to the game, except in the pause screen, where they move the focus and press a button; a
     // key that presses a pause button is the pause screen's only, never the game's too (Space pressed Resume and then

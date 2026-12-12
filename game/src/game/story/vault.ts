@@ -33,7 +33,6 @@ import { Extras, NpcRig, Placed, VaultApi, vs } from "./vault-cast";
 import { bark, barkById, placeBubble } from "./vault-barks";
 import { WALK_SPEED } from "./vault-arrival";
 import { CAST_SPOTS } from "../home/vault-layout";
-import { handInPreviewHtml } from "./hand-in-preview";
 const rigs = new Map<NpcId, NpcRig>();
 /** free-standing NPCs block a circle on the floor (home/bunker.ts collide) */
 export const npcBlockers: { x: number; z: number; r: number }[] = [];
@@ -365,15 +364,7 @@ export function questAct(a: string): boolean {
     else openNpc(q.giver);
     return true;
   }
-  if (verb === "back") {
-    openNpc(q.giver);
-    return true;
-  }
-  if (verb === "turnin" && q.main && q.turnIn === "home") {
-    vs.api?.show(handInPreviewHtml(G.save, q), "quest-preview");
-    return true;
-  }
-  if (verb === "turnin" || (verb === "confirm" && q.main && q.turnIn === "home")) {
+  if (verb === "turnin") {
     let paid: ReturnType<typeof payQuest> = null;
     try {
       paid = payQuest(G.save, id);

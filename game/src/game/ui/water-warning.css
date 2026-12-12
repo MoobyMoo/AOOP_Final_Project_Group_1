@@ -1,3 +1,0 @@
-.water-warning { position: absolute; left: 24px; bottom: 170px; width: 260px; padding: 12px 14px; border: 1px solid #88c8dc; border-radius: 12px; background: #142c3eec; color: #d7f4ff; font: 700 15px/1.4 var(--v6-font); }
-.water-warning p { margin: 8px 0; }.water-warning small { display: block; color: #d6ddca; }.water-warning progress { width: 100%; height: 10px; margin-top: 8px; accent-color: #8cd2e3; }
-.water-warning.urgent { border: 2px solid #ffad7c; color: #ffe2c4; }.water-warning.urgent progress { accent-color: #ffad7c; }

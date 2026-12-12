@@ -94,7 +94,7 @@ const rowHead = (r: Row) => `<b>${r.name}</b><small>${r.note}</small>`;
 
 function toggleRow(r: Row) {
   const on = !!gfx[r.k];
-  const button = `<button class="tgl" data-g="${r.k}" aria-label="${r.name}" aria-pressed="${on}">${on ? "On" : "Off"}</button>`;
+  const button = `<button class="tgl" data-g="${r.k}" aria-pressed="${on}">${on ? "On" : "Off"}</button>`;
   return `<div class="srow">${rowHead(r)}${button}</div>`;
 }
 /** a range sits like the Sound rows: slider in the middle, value on the right, its note underneath */

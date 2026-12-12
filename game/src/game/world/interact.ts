@@ -2,7 +2,6 @@
 // the grotto and back (E, fade), the zipline (E, ride, safe while riding), doors (E/F opens and closes; boarded ones
 // break, locked ones need their key), readable easter eggs, area discovery banners, the supply drop.
 import * as THREE from "three";
-import { isSleeping } from "../core/shelter-state";
 import { G, V, flat, simRandom } from "../core/state";
 import { exitStatus, portalMarks, reads, zipAnchors } from "./props";
 import { exits } from "./props-live";
@@ -27,7 +26,6 @@ export let onExtract: (kind: ExitKind, bonus: number) => void = () => {};
 const HATCH_SHUT = "Hatch shut this raid · M shows the open exits";
 /** what the countdown says while you stand in each kind of exit */
 const EXIT_LABELS: Record<ExitKind, string> = {
-  evacuation: "Launch evacuation",
   hatch: "🏠 Hatch home",
   tube: "🟢 Express tube home",
   raft: "🛶 Raft home, +30% bonus",
@@ -57,7 +55,7 @@ export function startInteractions(hero: Player) {
   hero.interact.lastHp = hero.hp;
   hero.extract = { id: "", t: 0 };
   hero.interact.fading = false;
-  for (const e of exits) { e.armed = false; e.activated = false; }
+  for (const e of exits) e.armed = false;
   drop?.smoke?.removeFromParent();
   drop?.gondola?.removeFromParent();
   const at = SUPPLY_DROPS[Math.floor(simRandom() * SUPPLY_DROPS.length)];
@@ -82,7 +80,6 @@ function fadeTo(hero: Player, f: () => void) {
   }, 380);
 }
 export function updateInteractions(hero: Player, dt: number) {
-  if (hero.local && isSleeping()) return;
   if (!hero.alive || hero.interact.fading) return;
   // ---- area discovery
   const a = areaAt(hero.pp.x, hero.pp.z);
@@ -104,10 +101,6 @@ export function updateInteractions(hero: Player, dt: number) {
   for (const e of exits) {
     const state = exitStatus(e),
       distance = flat(hero.pp, e);
-    if (distance > 8) e.armed = true;
-    if (e.open && EXIT_DEFS[e.kind].activation && !e.activated && distance < 4 && hero.intent.interact && !hero.zipping) {
-      e.activated = true; sfx("notice"); hud.toast("Pickup signalled. Stay inside the raft ring for 12 seconds. Damage resets the wait.");
-    }
     if (!state.open) {
       e.fill.scale.setScalar(0.01);
       if (e.open && distance < 4) hud.prompt(`${e.id === "boat" ? "Cove boat" : "Exit"} · ${state.reason}`);
@@ -115,6 +108,7 @@ export function updateInteractions(hero: Player, dt: number) {
       else if (!e.open && e.kind === "hatch" && distance < 4) hud.prompt(HATCH_SHUT);
       continue;
     }
+    if (distance > 8) e.armed = true;
     if (distance < 1.9 && e.armed) inEx = e;
     e.ring.rotation.z += dt * 0.6;
   }
@@ -129,8 +123,6 @@ export function updateInteractions(hero: Player, dt: number) {
       open: exitStatus(inEx).open,
       damaged: hit,
     });
-    if (hero.local && hit && before > 0 && definition.interruptOnDamage)
-      hud.toast("Extraction countdown reset · Took damage. Break enemy sight before waiting in the ring.");
     if (Math.floor(before) !== Math.floor(hero.extract.t)) sfx("tick");
     inEx.fill.scale.setScalar(Math.max(0.01, hero.extract.t / duration));
     const label = EXIT_LABELS[inEx.kind];
@@ -145,9 +137,6 @@ export function updateInteractions(hero: Player, dt: number) {
     }
   } else {
     if (hero.extract.id) {
-      const previous = exits.find(exit => exit.id === hero.extract.id);
-      const condition = previous && exitStatus(previous);
-      hud.toast(`Extraction cancelled · ${hero.zipping ? "Using a zipline" : condition && !condition.open ? condition.reason : "Left the extraction ring"}. Countdown reset.`);
       for (const e of exits) e.fill.scale.setScalar(0.01);
       hud.extract("", 0);
     }

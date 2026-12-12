@@ -8,9 +8,6 @@ import { exits } from "../world/props-live";
 import { EXIT_SITES } from "../world/map/exit-sites";
 import { type Pt } from "../world/map/types";
 import { bossMarkers } from "../ai/enemies";
-import { observedThreatAreas } from "./threat-memory";
-import { exitBrief } from "../world/extraction";
-import { crewPingMark } from "../net/crew-tactics";
 import type { MapFrame } from "./mapshape";
 /** Duckov's markers default to white (MAP_FINDINGS "Map UI"); ours is the cream of the ink */
 export const PIN_DEFAULT = "#f3ead6";
@@ -61,7 +58,7 @@ export const underClosed = DEMO && !worldInDemo(168, 26);
 
 // ---------------------------------------------------------------- markers
 /** job = an accepted job's area (story/job-marks.ts): an "!" and a dashed search circle; quiet unless it is tracked */
-export type MarkKind = "exit" | "boat" | "link" | "zip" | "lock" | "pin" | "boss" | "danger" | "down" | "job" | "body" | "shelter" | "crew";
+export type MarkKind = "exit" | "boat" | "link" | "zip" | "lock" | "pin" | "boss" | "danger" | "down" | "job" | "body";
 export type Mark = {
   id: string;
   kind: MarkKind;
@@ -75,8 +72,6 @@ export type Mark = {
   name?: string;
   /** drawn quieter: an accepted job you aren't tracking */
   quiet?: boolean;
-  /** Current extraction requirements are satisfied (exit and boat markers only). */
-  available?: boolean;
 };
 /** a map marker the player placed (M map, right-click): where, which of the twelve-ish icons, which colour */
 export type Pin = { x: number; z: number; i?: number; c?: string };
@@ -95,26 +90,11 @@ export function areaLabels(l: Level) {
 }
 /** markers other systems add (story/raid.ts: the secret caches a note revealed). Each returns its marks, any level */
 export const extraMarks: (() => Mark[])[] = [];
-/** Nearest usable extract on the player's floor, measured in a straight line. */
-export function nearestAvailableExit(x: number, z: number) {
-  return marks(levelOf(x), []).filter(mark => (mark.kind === "exit" || mark.kind === "boat") && mark.available)
-    .sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
-}
-/** Includes this raid's closed exits so players can compare requirements. */
-export function extractionRows(level: Level, x: number, z: number) {
-  return exits.filter(exit => levelOf(exit.x) === level && inDemo(exit.x, exit.z)).map(exit => {
-    const state = exitStatus(exit);
-    return { id: exit.id, x: exit.x, z: exit.z, label: EXIT_NAMES[exit.id] ?? "Extraction", ...state, brief: exitBrief(exit.kind),
-      distance: Math.round(Math.hypot(exit.x - x, exit.z - z)) };
-  }).sort((a, b) => Number(b.open) - Number(a.open) || a.distance - b.distance);
-}
 /** every marker on a level right now. Cheap: called when the map opens and a few times a second for the boss */
 export function marks(l: Level, pins: Pin[]): Mark[] {
   const f = frameOf(l),
     on = (x: number, z: number) => levelOf(x) === l && x >= f.minX && x <= f.maxX && z >= f.minZ && z <= f.maxZ;
   const out: Mark[] = [];
-  for (const area of observedThreatAreas()) if (on(area.x, area.z)) out.push(area);
-  for (const mark of crewPingMark()) if (on(mark.x, mark.z)) out.push(mark);
   for (const e of exits)
     if (e.open && on(e.x, e.z) && inDemo(e.x, e.z)) {
       const state = exitStatus(e);
@@ -124,7 +104,6 @@ export function marks(l: Level, pins: Pin[]): Mark[] {
         x: e.x,
         z: e.z,
         label: (EXIT_NAMES[e.id] ?? "Extract") + (state.open ? "" : ` · ${state.reason}`),
-        available: state.open,
       });
     }
   for (const p of PORTALS)

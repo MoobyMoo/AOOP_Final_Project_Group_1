@@ -19,7 +19,6 @@ import { targetablePlayers } from "../core/players";
 import type { Player } from "../core/state";
 import { goTo, patrol, scr } from "./enemy-nav";
 import { attackVisible, engaged, sees, toPlayer } from "./enemy-sight";
-import { clearSearch, searchLastSeen } from "./search-memory";
 // ---------------------------------------------------------------- wild monkey
 export function wild(hero: Player, e: Enemy, dt: number, d: number) {
   const s = ENEMY.wild;
@@ -165,11 +164,6 @@ export function updateRangs(dt: number) {
 // ---------------------------------------------------------------- bandit snatcher
 export function bandit(hero: Player, e: Enemy, dt: number, d: number) {
   const s = ENEMY.bandit;
-  if (e.state === "search") {
-    if (sees(hero, e, 24)) { clearSearch(e); e.lastSeen = hero.pp.clone(); e.lostT = 0; e.state = "chase"; }
-    else if (!searchLastSeen(e, dt, s.speed, goTo)) e.state = "return";
-    return;
-  }
   switch (e.state) {
     case "patrol":
       patrol(e, dt, 1.6);
@@ -189,7 +183,6 @@ export function bandit(hero: Player, e: Enemy, dt: number, d: number) {
         break;
       }
       if (sees(hero, e, 24)) {
-        clearSearch(e);
         e.lastSeen = hero.pp.clone();
         e.lostT = 0;
       }
@@ -204,7 +197,7 @@ export function bandit(hero: Player, e: Enemy, dt: number, d: number) {
       if (d > 24 || !los(e.p.x, e.p.z, hero.pp.x, hero.pp.z)) {
         e.lostT += dt;
         if (e.lostT > (e.group === "landing" || e.group === "ruin" ? 9 : 6)) {
-          e.state = "search";
+          e.state = "return";
           e.lostT = 0;
         }
       } else e.lostT = 0;
@@ -250,15 +243,10 @@ export function bandit(hero: Player, e: Enemy, dt: number, d: number) {
 // ---------------------------------------------------------------- gorilla brute
 export function brute(hero: Player, e: Enemy, dt: number, d: number) {
   const s = ENEMY.brute;
-  if (e.state === "search") {
-    if (sees(hero, e, s.sight)) { clearSearch(e); e.lastSeen = hero.pp.clone(); e.lostT = 0; e.state = "chase"; }
-    else if (!searchLastSeen(e, dt, s.speed, goTo)) e.state = "return";
-    return;
-  }
   switch (e.state) {
     case "patrol":
       patrol(e, dt, 1.2);
-      if (sees(hero, e, s.sight)) { e.lastSeen = hero.pp.clone(); alertEnemy(e); }
+      if (sees(hero, e, s.sight)) alertEnemy(e);
       break;
     case "notice":
       e.vel.set(0, 0, 0);
@@ -273,17 +261,17 @@ export function brute(hero: Player, e: Enemy, dt: number, d: number) {
         e.state = "return";
         break;
       }
-      if (sees(hero, e, s.sight)) { clearSearch(e); e.lastSeen = hero.pp.clone(); e.lostT = 0; }
-      else e.lostT += dt;
-      goTo(e, e.lastSeen?.x ?? e.home.x, e.lastSeen?.z ?? e.home.z, s.speed, dt);
-      if (d < s.slam - 0.2 && los(e.p.x, e.p.z, hero.pp.x, hero.pp.z) && attackVisible(e, hero)) {
+      goTo(e, hero.pp.x, hero.pp.z, s.speed, dt);
+      if (d < s.slam - 0.2 && attackVisible(e, hero)) {
         e.state = "windup";
         e.t = s.wind;
         e.vel.set(0, 0, 0);
         sfx("windup");
       }
-      if (d > 22 && e.lostT > 3) e.state = "return";
-      else if (e.lostT > 4) e.state = "search";
+      if (d > 22) {
+        e.lostT += dt;
+        if (e.lostT > 3) e.state = "return";
+      } else e.lostT = 0;
       break;
     case "windup": {
       // (no ground ring: fists up, dust at his feet and the lock glint carry the telegraph, ai/telegraph.ts)

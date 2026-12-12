@@ -2,15 +2,6 @@
 // the action ring, the toast, banner and prompt timers, enemy health bars and threat arrows, the clock, the waypoint
 // and the noise rings. Writes are skipped when nothing changed.
 import { updateSurvivalHud } from "./survival-hud";
-import { updateWishlistHud } from "./wishlist-hud";
-import { updateWaterWarning } from "./water-warning";
-import { updatePlayerStatus } from "./player-status";
-import { updateExtractionSupplies } from "./extraction-supplies";
-import { updateStoryPickup } from "./story-pickup";
-import { recordThreatActivity } from "./threat-memory";
-import { recentPackItems } from "../loot/pack-cells";
-import { updateQuickRefill } from "./quick-refill";
-import { updateDamageDirection } from "./damage-direction";
 import * as THREE from "three";
 import { G, flat } from "../core/state";
 import { itemDef } from "../loot/items";
@@ -24,7 +15,7 @@ import { toRef } from "./scale";
 import { bossHud } from "./hudboss";
 import { currentScatter, restScatter } from "../combat/handling";
 import { tuneObject } from "../core/tune";
-import { prefs, applyHudPreferences } from "../core/prefs";
+import { prefs } from "../core/prefs";
 import { glyphs } from "../core/bindings";
 import { refreshCaps } from "./glyphs";
 import { shortName } from "../loot/shortnames";
@@ -37,7 +28,6 @@ import { hudAmmo, hudHealth, hudLoad, hudPack } from "./hud-vitals";
 
 /** the enemy health-bar anchor scratch */
 const ehpAt = new THREE.Vector3();
-let recentScanAt = 0;
 /** `owner` is the enemy id the slot last showed: a new owner gets a fresh fill so its bar never slides from the last
  *  enemy's health (the fill eases over .12 s, hud6.css .h3-ehp b) */
 type EhpSlot = { i: HTMLElement; b: HTMLElement; x: number; y: number; w: number; on: boolean; owner: number };
@@ -110,16 +100,6 @@ function exitBearing(fromX: number, fromZ: number, toX: number, toZ: number) {
   return (Math.atan2(right, up) * 180) / Math.PI;
 }
 export function hudUpdate(dt: number) {
-  updateWaterWarning();
-  updatePlayerStatus();
-  updateExtractionSupplies();
-  updateStoryPickup();
-  recordThreatActivity();
-  updateQuickRefill();
-  if (performance.now() >= recentScanAt) { recentPackItems(localPlayer()); recentScanAt = performance.now() + 250; }
-  applyHudPreferences();
-  updateWishlistHud();
-  updateDamageDirection();
   const you = localPlayer();
   if (!hs.E.cross) return;
   nextHudFrame();
@@ -163,7 +143,7 @@ export function hudUpdate(dt: number) {
   if ((hs.wpT -= dt) <= 0) {
     hs.wpT = 0.25;
     const w = waypoint(),
-      turn = w && w.x !== undefined ? exitBearing(you.pp.x, you.pp.z, w.x, w.z!) : 0,
+      turn = w?.kind === "exit" && w.x !== undefined ? exitBearing(you.pp.x, you.pp.z, w.x, w.z!) : 0,
       k = w ? `${w.svg}|${w.label}|${Math.round(w.d)}|${Math.round(turn)}` : "";
     if (k !== hs.lastWp) {
       hs.lastWp = k;
@@ -174,8 +154,8 @@ export function hudUpdate(dt: number) {
         // the exit's arrow points at it on screen (Moo, 2026-11-29: "i still dont see actual extraction points")
         ic.style.transform = w.kind === "exit" ? `rotate(${turn}deg)` : "";
         hs.E.wp.classList.toggle("pin", w.kind === "pin");
-        set(hs.E.wp.querySelector("small") as HTMLElement, w.label + (w.kind === "pin" && w.x !== undefined ? ` <span class="wp-bearing" style="display:inline-block;transform:rotate(${turn}deg)" aria-label="Direction to marker">↑</span>` : ""));
-        set(hs.E.wp.querySelector("b") as HTMLElement, w.inArea ? "In area" : `${String(Math.round(w.d)).padStart(2, "0")} m`);
+        set(hs.E.wp.querySelector("small") as HTMLElement, w.label);
+        set(hs.E.wp.querySelector("b") as HTMLElement, `${String(Math.round(w.d)).padStart(2, "0")} m`);
       }
     }
   }
@@ -305,8 +285,6 @@ export function hudUpdate(dt: number) {
       let slot = heardPool[n];
       if (!slot) {
         const el = document.createElement("i");
-        el.innerHTML = '<span aria-hidden="true">!</span>';
-        el.setAttribute("aria-label", "Heard nearby movement");
         hs.E.heard.appendChild(el);
         slot = { el, x: NaN, y: NaN, on: true };
         heardPool.push(slot);

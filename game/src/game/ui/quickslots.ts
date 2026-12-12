@@ -33,11 +33,9 @@ const holds = (inst: string, unit: string) => {
 };
 function store() {
   G.save.quick = binds.map((b) => (b ? (b.unit ? `${b.type}|${b.unit}` : b.type) : ""));
-  G.save.quickCleared=[...cleared];
 }
 /** the saved bindings (a raid starting, ui/hudbar.ts buildBar) */
 export function loadQuick() {
-  cleared.clear();for(const type of G.save.quickCleared??[])if(Object.hasOwn(HEALS,type))cleared.add(type);
   const saved = G.save.quick ?? [];
   binds = Array.from({ length: SLOTS }, (_, k) => {
     const [type, unit] = (saved[k] ?? "").split("|");
@@ -46,7 +44,7 @@ export function loadQuick() {
 }
 /** a heal you carry that no slot holds goes on the first free one */
 export function autoBind() {
-  const pack = G.scene === "bunker" ? G.save.pack ?? [] : localPlayer().pack;
+  const pack = localPlayer().pack;
   for (const type of Object.keys(HEALS)) {
     if (cleared.has(type) || binds.some((b) => b?.type === type)) continue;
     const inst = pack.find((i) => itemType(i) === type);
@@ -55,9 +53,6 @@ export function autoBind() {
     binds[k] = { type, unit: anchor(inst) };
     store();
   }
-}
-export function restoreQuickRecommendations() {
-  binds=new Array(SLOTS).fill(null);cleared.clear();store();autoBind();
 }
 /** the stack slot k uses now: the bound stack, else another of its kind, else null */
 export function quickStack(k: number): string | null {
@@ -68,7 +63,6 @@ export function quickStack(k: number): string | null {
 }
 /** the kind slot k shows: null when none is left (the slot shows empty, its binding kept) */
 export const quickItem = (k: number): string | null => (quickStack(k) ? binds[k]!.type : null);
-export const quickBindingType = (k: number): string | null => binds[k]?.type ?? null;
 /** bind the stack inst to slot k by hand (a drag, the pad's Move, a quick-slot key over it). A kind already on
  *  another slot moves here and the two slots swap */
 export function setQuick(k: number, inst: string) {

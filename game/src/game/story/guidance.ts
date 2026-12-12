@@ -69,10 +69,6 @@ export function guide(save: SaveV1, ctx: GuideCtx): Guidance {
   if (step) return reach(save, ctx, tutorialGuide(save, step, ctx));
   const q = trackedQuest(save);
   if (q) return questGuide(save, q, ctx);
-  if (s.done.includes("final_escape")) return {
-    purpose: "postgame", title: "Island escape completed", action: "Choose an expedition or finish side jobs",
-    target: ctx.scene === "home" ? "station:pod" : "self", dest: ctx.scene === "home" ? FREE_DEST : undefined, endpoint: true,
-  };
   const offer = recommendedOffer(save);
   if (offer && ctx.scene === "home") return reach(save, ctx, offerGuide(offer, ctx));
   const plan = planGuide(save, ctx);
@@ -288,11 +284,6 @@ export function questGuide(save: SaveV1, q: QuestDef, ctx: GuideCtx): Guidance {
 }
 function questCue(save: SaveV1, q: QuestDef, ctx: GuideCtx): Cued {
   const home = ctx.scene === "home";
-  if (q.id === "final_escape") return {
-    purpose: "quest:final_escape", title: q.title,
-    action: home ? "Deploy to Final Evacuation" : "Follow the final evacuation objectives",
-    target: home ? "station:pod" : "self", dest: home ? "final-evacuation" : undefined,
-  };
   const items = q.turnIn === "raid" ? ctx.pack : homeItems(save);
   const st = questStatus(save, q.id, items);
   if (st === "ready") return readyGuide(q, ctx);
@@ -353,12 +344,6 @@ function questCue(save: SaveV1, q: QuestDef, ctx: GuideCtx): Cued {
     return { ...base, purpose, action: t.text, target: "station:barney" };
   }
   if (t.t === "act" && t.act === "wagerwin") return wagerCue(save, ctx, { ...base, purpose, action: t.text });
-  if (t.t === "act" && t.act === "comms_tune") {
-    return { ...base, purpose, action: home ? "Open Communications and tune the transmitter" : "Return to the vault to tune the transmitter", target: home ? "npc:radio" : "exit" };
-  }
-  if (t.t === "act" && t.act === "escape_seaworthy") {
-    return { ...base, purpose, action: home ? "Open Escape launch and run the seaworthiness check" : "Return to the vault for the seaworthiness check", target: home ? "npc:radio" : "exit" };
-  }
   return { ...base, purpose, action: t.text, key: t.key, count, target: taskTarget(t) };
 }
 

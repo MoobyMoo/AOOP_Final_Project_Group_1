@@ -1,7 +1,6 @@
 // Drawing the full map: one floor fitted to the screen (setLevel), the pan and zoom matrix, every marker, label and
 // your arrow placed each frame (place, update). Split from ui/mapview.ts (code-health C).
 import { G } from "../core/state";
-import { refreshExtractionRoute, extractionRoute, extractionRouteSvg } from "./extraction-route";
 import { CLEARINGS } from "../world/layout";
 import { levelOf, areaLabels, marks, demoEdge, underClosed, routeLocks, type Level } from "./mapdata";
 import { ME_FACE, ME_NOTCH } from "./mapicons";
@@ -149,7 +148,7 @@ export function place() {
   const boxes: { l: number; t: number; r: number; b: number }[] = [];
   // the title, the compass, the zoom rail, the markers bar and the footer sit over the view: labels step off them too
   for (const q of document.querySelectorAll<HTMLElement>(
-    ".mv3-title h1, .mv3-title .sub, .mv3-where, .mv3-needle, .mv3-zoom, .mv3-mk, .mv3-foot, .mv3-peek, .mv3-legend, .mb3-row",
+    ".mv3-title h1, .mv3-title .sub, .mv3-where, .mv3-needle, .mv3-zoom, .mv3-mk, .mv3-foot, .mv3-peek, .mb3-row",
   )) {
     const r = q.getBoundingClientRect();
     if (r.width) boxes.push({ l: r.left - 4, t: r.top - 4, r: r.right + 4, b: r.bottom + 4 });
@@ -262,9 +261,6 @@ export function place() {
 /** per frame while open: the boss and pins refresh 4 times a second, positions every frame (the sim keeps running) */
 export function update() {
   if (!bigMap.el) return;
-  refreshExtractionRoute();
-  const summary=bigMap.el.querySelector<HTMLElement>(".mv3-route-summary");
-  if(summary){summary.hidden=!extractionRoute.active;const text=summary.querySelector("p")!;if(text.textContent!==extractionRoute.text)text.textContent=extractionRoute.text;}
   const now = performance.now(),
     m = imgs[bigMap.level]!;
   if (now - bigMap.lastMarks > 250) {
@@ -286,11 +282,11 @@ export function update() {
         e.remove();
         bigMap.markEls.delete(id);
       }
-    const key = trail.length * 7 + (bigMap.level === "under" ? 1 : 0) + areaKey(list) + extractionRoute.revision*100000;
+    const key = trail.length * 7 + (bigMap.level === "under" ? 1 : 0) + areaKey(list);
     if (key !== bigMap.trailKey) {
       bigMap.trailKey = key;
       (bigMap.el.querySelector(".mv3-vec") as SVGSVGElement).innerHTML =
-        dangerSvg(m, list) + `<g class="trail">${trailPoints(m, bigMap.level)}</g>` + extractionRouteSvg(m,bigMap.level);
+        dangerSvg(m, list) + `<g class="trail">${trailPoints(m, bigMap.level)}</g>`;
     }
   }
   place();

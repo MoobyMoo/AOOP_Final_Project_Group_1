@@ -6,13 +6,10 @@ import { tierAtLeast } from "../loot/tiers";
 import { ATT_SLOTS, attachmentDef, isAttachment } from "../loot/attachments";
 import { gunOf } from "../combat/guns";
 import { CALIBER_IDS, noRounds } from "../combat/calibers";
-import { EXIT_DEFS, exitCondition, exitRecovery, type ExitKind } from "../world/extraction";
+import { EXIT_DEFS, exitCondition, exitCosts, type ExitKind } from "../world/extraction";
 import { stashCapacity, stashUsed } from "../home/facilities";
-import { accept, homeItems, qs, questEvent, questOf, questStatus, type QuestPayout } from "./quests";
+import { homeItems, qs, questOf, questStatus, type QuestPayout } from "./quests";
 import { credit } from "./wallet";
-import { protectedPouchItems } from "../loot/large-cargo";
-import { hasFinalProof } from "./final-evacuation";
-import { syncMainStory } from "./main-story";
 import { judgeWager, rideWager } from "./gamble";
 import { runLines, trayItems } from "../home/factory";
 import { refreshMarket } from "../loot/market";
@@ -41,7 +38,6 @@ function slotItems(guns: GunSlots | undefined): string[] {
 }
 export function ownedItems(save: SaveV1): string[] {
   return [
-    ...(save.supplyPending ?? []).flatMap((operation) => operation.items),
     ...Object.values(save.boundWeapons ?? {}),
     ...save.locker,
     ...save.reserved,
@@ -208,15 +204,11 @@ export function settleRaid(save: SaveV1, reason: string, pouchSlots: number, bon
   const next = structuredClone(save),
     bonked = ["bonked", "quit", "reload"].includes(reason);
   const definition = EXIT_DEFS[reason as ExitKind];
-  if (reason === "evacuation" && (!save.quests?.done.includes("escape_ready") || !hasFinalProof(active.feats)))
-    throw new Error("Final evacuation objectives are incomplete");
   if (!bonked && (!definition || !exitCondition(definition, active.pack, active.elapsed, save.fixtures).open))
     throw new Error("Extraction conditions are not met");
-  const recovery = bonked ? { costs: [], kept: active.pack } : exitRecovery(definition, active.pack);
-  const costs = recovery.costs;
-  const pouch = protectedPouchItems(active.pack, pouchSlots);
-  const kept = bonked ? pouch : recovery.kept;
-  const lost = bonked ? active.pack.filter(inst => !pouch.includes(inst)) : [];
+  const costs = bonked ? [] : exitCosts(definition, active.pack);
+  const kept = bonked ? active.pack.slice(0, pouchSlots) : active.pack.filter((inst) => !costs.includes(inst));
+  const lost = bonked ? active.pack.slice(pouchSlots) : [];
   const abandoned = [...active.world];
   next.gear = { ...active.gear };
   next.guns = structuredClone(active.guns ?? save.guns);
@@ -285,27 +277,12 @@ export function settleRaid(save: SaveV1, reason: string, pouchSlots: number, bon
     bonus,
     rounds: { before: initialRounds, after: remainingRounds, spent: spentRounds, abandoned: abandonedRounds },
   };
-  if (active.feats?.includes("final:deployment")) record.finalMission = {
-    outcome: reason === "evacuation" ? "escaped" : bonked || active.feats.includes("final:failed") ? "failed" : "aborted",
-    stages: ["final:activated", "final:loaded", "final:defended", "final:completed"].filter(feat => active.feats!.includes(feat)).length,
-    lastStep: active.feats.includes("final:defended") ? "board" : active.feats.includes("final:loaded") ? "defend"
-      : active.feats.includes("final:picked-up") ? "deliver" : active.feats.includes("final:activated") ? "pickup" : "activate",
-    cause: reason === "evacuation" ? undefined : active.feats.includes("final:timeout") ? "timeout" : bonked || active.feats.includes("final:defeated") ? "defeated" : "interrupted",
-  };
   const source = unitKeys(record.before).sort().join();
   const destination = unitKeys([...record.after, ...record.consumed, ...record.abandoned])
     .sort()
     .join();
   if (source !== destination) throw new Error("Settlement item ledger does not balance");
   next.settlements = [...(next.settlements ?? []), record];
-  if (reason === "evacuation" && !qs(next).done.includes("final_escape")) {
-    accept(next, "final_escape");
-    questEvent(next, { t: "extract", dest: "final-evacuation", via: "evacuation", raid: record.id });
-    const paid = payQuest(next, "final_escape");
-    if (!paid) throw new Error("Final completion could not be recorded");
-    paid.record.raid = record.id; paid.record.participation = record.participation;
-    Object.assign(next, paid.save);
-  }
   validateOwnership(next);
   // the economy between raids (Progression v0.2): Sal judges a wager riding on this raid, every built factory line runs
   // once for it (its own ledger entries), and the black market moves for the next one
@@ -383,7 +360,7 @@ export function payQuest(
   }
   q.active = q.active.filter((a) => a !== id);
   q.done.push(id);
-  if (q.tracked === id) {q.tracked = null;q.tracking="auto";}
+  if (q.tracked === id) q.tracked = q.active[0] ?? null;
   for (let i = 0; i < def.tasks.length; i++) delete q.progress[`${id}/${i}`];
   const record: QuestPayout = {
     quest: id,
@@ -395,8 +372,6 @@ export function payQuest(
     unlocks,
   };
   q.ledger.push(record);
-  syncMainStory(next);
-  if (!q.tracked) q.tracked = q.active.find((id) => questOf(id)?.main) ?? q.active[0] ?? null;
   if (pack && next.activeRaid) {
     next.activeRaid.pack = [...pack];
     next.activeRaid.consumed = [...next.activeRaid.consumed, ...consumed];

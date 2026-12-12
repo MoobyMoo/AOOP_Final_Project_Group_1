@@ -103,8 +103,5 @@ export function syncMarkEl(
     mount(e);
     els.set(k.id, e);
   }
-  if (e.innerHTML !== html) e.innerHTML = html;
-  e.setAttribute("role", "img");
-  e.setAttribute("aria-label", `${k.name ?? k.label} · ${k.kind === "job" ? "Objective search area" : k.kind === "shelter" ? "Shelter with bed" : k.kind === "exit" || k.kind === "boat" ? "Extraction point" : k.kind}`);
   return e;
 }

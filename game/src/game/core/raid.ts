@@ -69,17 +69,6 @@ import { localPlayer } from "./players";
 import { resetRaidCamera } from "./raid-render";
 import { NAV_PROF, navProfReset, navProfStep } from "../world/nav-prof";
 import { raidHooks } from "./session";
-import { beginDifficulty, raidDifficulty } from "./difficulty";
-import { clearDamageLog } from "./damage-log";
-import { startRandomEvent, stepRandomEvent } from "../world/random-event";
-import { startRandomAttackers, stepRandomAttackers } from "../ai/random-attackers";
-import { beginPetRaid, stepPetNeeds, petPower, rewardPetRaid } from "./pets";
-const petTravelPosition = new THREE.Vector3(NaN,0,NaN);
-import { beginWorldClock, stepWorldClock } from "./world-clock";
-import { startFieldShelters, stepBedSleep } from "../world/shelters";
-import { isSleeping } from "./shelter-state";
-import { claimFinalInteraction, startFinalMission, stepFinalMission } from "../world/final-evacuation";
-import { storyRun } from "../story/raid-state";
 
 const QS = new URLSearchParams(location.search);
 /** ?seed= is the world seed: map scatter, crate sockets and patrol set all derive from it (the bot has ?botseed=) */
@@ -133,10 +122,6 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   initFx(raidScene, G.stage.camera);
   G.scene = "raid";
   G.raidT = 0;
-  beginDifficulty(G.save.difficulty, !raidHooks.net);
-  beginPetRaid(!raidHooks.net);
-  petTravelPosition.set(NaN,0,NaN);
-  clearDamageLog();
   me.alive = true;
   resetSeeThrough();
   const net = raidHooks.net,
@@ -283,11 +268,6 @@ export function startRaid(end: (r: RaidResult) => void, entry: RaidEntry = {}) {
   resetCameraBeat();
   storyRaidStart(); // the Keeper camp, loose notes, the root cellar, the job tracker, the radio (story/raid.ts)
   startVisitors();
-  beginWorldClock(G.save.worldTime, !raidHooks.net && !G.tutorialRaid && !G.bot);
-  startFieldShelters();
-  startFinalMission(storyRun.dest);
-  startRandomEvent();
-  startRandomAttackers();
   (me.fx as KingpinFx).groundY = groundHeight; // casings land on the terrain
   // warm-up: every shader compiled and linked now, behind the curtain (render/stage.ts warm), with the see-through
   // variant of every actor, the fight's first-use effects and the bullets' surface lookup made up front too
@@ -346,10 +326,9 @@ function finishParticipant(
   // to sort itself on every pickup
   if (G.bot) sortPack(hero);
   const pouch = pouchFirst(hero);
-  rewardPetRaid(G.save, !["bonked", "quit", "reload"].includes(reason));
   hero.pack = pouch.pack;
   checkpointInventory(true);
-  const next = settleRaid(G.save, reason, pouch.kept, bonus + raidDifficulty.bonus);
+  const next = settleRaid(G.save, reason, pouch.kept, bonus);
   const record = next.settlements!.at(-1)!;
   G.save = commitSave(next, hero.profileId);
   hero.alive = false;
@@ -396,14 +375,6 @@ export function stepRaid(dt: number) {
   const me = localPlayer(); // this machine's player: its screen and its bonk-out
   const net = raidHooks.net; // a co-op raid (core/net); null solo
   G.raidT += dt;
-  stepWorldClock(G.save, dt);
-  stepBedSleep();
-  const travelled=Math.hypot(me.pp.x-petTravelPosition.x,me.pp.z-petTravelPosition.z);
-  petTravelPosition.copy(me.pp);
-  stepPetNeeds(G.save, dt, Object.values(me.log.kills).reduce((total, n) => total + n, 0), me.alive&&!me.zipping&&me.swim.state!=="swim"&&Number.isFinite(travelled)?travelled:0);
-  if (me.swim.state !== "swim") me.stamina = Math.min(PLAYER.stamina.max, me.stamina + petPower(G.save, "fox") * 2 * dt);
-  stepRandomEvent();
-  stepRandomAttackers();
   G.time += dt;
   if (!net?.guest) updateVisitors(dt);
   // a player another machine controls (co-op) is stepped by the network: the host moves a guest's body from its
@@ -415,21 +386,16 @@ export function stepRaid(dt: number) {
   updateBullets(me, dt);
   perf.aiBegin();
   if (net?.guest) net.world(dt);
-  else if (!isSleeping()) {
+  else {
     updateEnemies(dt);
     updateFauna(dt);
   }
   perf.aiEnd();
   updatePickups(dt);
-  const finalUse = claimFinalInteraction();
   // each player loots and extracts on its own machine (co-op loot is personal: research/coop/PROTO.md)
   for (const hero of G.players) if (hero.local) updateLoot(hero, dt);
   for (const hero of G.players) if (hero.local) updateInteractions(hero, dt);
   storyStep(dt);
-  if (finalUse) me.intent.interact = true;
-  stepFinalMission(dt, () => finish("evacuation", 0));
-  if (finalUse) me.intent.interact = false;
-  if (G.scene !== "raid") return;
   recordTrail();
   checkpointInventory();
   if (NAV_PROF) navProfStep(G.raidT);

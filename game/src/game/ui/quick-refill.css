@@ -1,2 +1,0 @@
-.quick-refill { position: absolute; left: 50%; bottom: 210px; transform: translateX(-50%); max-width: 400px; padding: 12px; border: 1px solid #c4d9ce; border-radius: 12px; background: #142d36f2; color: #e8f1d9; pointer-events: auto; font: 700 14px/1.4 var(--v6-font); }
-.quick-refill small { display: block; margin: 6px 0; color: #becfd6; }.quick-refill button { margin: 4px; gap: 8px; }

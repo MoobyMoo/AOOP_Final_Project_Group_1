@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { cosmeticRandom } from "../core/rngs";
 import { G } from "../core/state";
 import type { MonkeyLook, Gear } from "../contracts";
-import { DEFAULT_LOOK, LOOK_PRESETS, randomLook, decodeLook, type MonkeyLookX } from "../actors/look";
+import { DEFAULT_LOOK, LOOK_PRESETS, randomLook, encodeLook, decodeLook, type MonkeyLookX } from "../actors/look";
 import { sanitizeKit } from "../actors/kit";
 import { creatorHtml, type Tab } from "./creator-html";
 import "./creator6.css";
@@ -159,28 +159,14 @@ export function frontView() {
   goal = FRONT + Math.round((spin - FRONT) / (Math.PI * 2)) * Math.PI * 2;
   sfx("ui");
 }
-async function copyCode() {
-  const code = el?.querySelector<HTMLTextAreaElement>(".code");
-  const msg = el?.querySelector<HTMLElement>(".msg");
-  if (!code || !msg) return;
-  msg.textContent = "Copying…";
-  try {
-    await navigator.clipboard.writeText(code.value);
-    if (msg.isConnected) msg.textContent = "Copied!";
-  } catch {
-    if (!msg.isConnected) return;
-    code.focus();
-    code.select();
-    msg.textContent = "Copy the selected code with your keyboard.";
-  }
+function copyCode() {
+  navigator.clipboard?.writeText(encodeLook(look)).catch(() => {});
+  say("Copied!");
 }
 /** a pasted code, or the clipboard's when the box is empty (a pad has no keys to paste with) */
 async function pasteCode() {
   const box = el?.querySelector<HTMLInputElement>(".paste");
-  if (!box) return;
-  const text = box.value || (await navigator.clipboard?.readText().catch(() => "")) || "";
-  // A clipboard read may finish after changing tabs or leaving the mirror. The old request must not change the look.
-  if (!box.isConnected) return;
+  const text = box?.value || (await navigator.clipboard?.readText().catch(() => "")) || "";
   const l = decodeLook(text);
   if (!l) {
     say("That code didn't work. Nothing changed.");

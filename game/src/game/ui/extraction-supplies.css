@@ -1,3 +1,0 @@
-.extraction-supplies { position: absolute; right: 28px; bottom: 290px; width: 290px; color: #f6e5ad; background: #142634f2; border: 1px solid #d9bd73; border-radius: 10px; font: 700 15px/1.4 var(--v6-font); pointer-events: auto; }
-.extraction-supplies summary { cursor: pointer; padding: 12px; }.extraction-supplies details > div { padding: 0 12px 10px; max-height: 270px; overflow: auto; }
-.extraction-supply-row { display: flex; gap: 10px; padding: 8px 0; border-top: 1px solid #ffffff20; }.extraction-supply-row small { display: block; color: #d1dce2; }.extraction-supplies p { color: #becdd4; font-size: 13px; }

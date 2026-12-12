@@ -1,8 +1,7 @@
-import { sanitizeTrainingBests } from "../home/training-records";
 import type { MonkeyLook, SaveV1, Gear, GunSlots } from "../contracts";
 import { BOUND_KIT, SLOTS, equipDef, fmtInst, parseInst } from "../loot/equipment";
 import { DEFAULT_LOOK, sanitizeLook, type MonkeyLookX } from "../actors/look";
-import { KINGPIN, HEALS } from "../combat/weapons";
+import { KINGPIN } from "../combat/weapons";
 import { PRICES } from "../loot/tables";
 import { ITEMS, itemDef } from "../loot/items";
 import { EMPTY_GUN, isAttachment, sanitizeGun } from "../loot/attachments";
@@ -19,18 +18,6 @@ import { refreshMarket } from "../loot/market";
 import { freshSurvival, sanitizeSurvival } from "./survival";
 import { LOCAL_PROFILE, type ProfileId } from "./state";
 import { migrateActiveRaid, migrateQuestLedgerKeys, migrateSettlements } from "./participation";
-import { sanitizeAchievementClaims } from "./achievements";
-import { rememberItemDiscoveries, sanitizeDiscoveries } from "./item-codex";
-import { currentSaveSlot, slotSaveKey } from "./save-slots";
-import { sanitizeDailyClaims } from "./daily-challenges";
-import { isDifficulty } from "./difficulty";
-import { sanitizeAccessoryClaims } from "./accessories";
-import { sanitizeLoadouts } from "./loadouts";
-import { sanitizeWishlist } from "./wishlist";
-import { sanitizePets } from "./pets";
-import { sanitizeSupplyPending } from "./supplies";
-import { sanitizeShelters } from "./shelter-state";
-import { syncMainStory } from "./main-story";
 
 /** 3: the creator's cosmetic layer (actors/kit.ts: look.x.kit; v2's look.x.gear tints move onto it). 2: the
  *  per-participant settlement keys (core/participation.ts). 1 and older migrate on load */
@@ -41,9 +28,10 @@ export function retainKeys(save: SaveV1, kept: readonly string[]) {
     if (itemDef(id).kind === "key" && !save.keys.includes(itemType(id))) save.keys.push(itemType(id));
 }
 
-/** Local characters have three slots. Slot 1 keeps the original key; other co-op profiles retain their own keys. */
+/** where a profile's save is kept (co-op prep: a save per profile). The browser's one profile, "local", keeps the key
+ *  it always had, so existing saves load unchanged */
 export const profileKey = (profile: ProfileId = LOCAL_PROFILE) =>
-  profile === LOCAL_PROFILE ? slotSaveKey(currentSaveSlot) : `bv_g1:${profile}`;
+  profile === LOCAL_PROFILE ? "bv_g1" : `bv_g1:${profile}`;
 type RecordValue = Record<string, unknown>;
 const object = (value: unknown): RecordValue =>
   value !== null && typeof value === "object" && !Array.isArray(value) ? (value as RecordValue) : {};
@@ -259,30 +247,11 @@ export function migrate(value: unknown, profile: ProfileId = LOCAL_PROFILE): Sav
     }
     const money = integer(raw.money, defaults.money);
     const out: SaveV1 = {
-      ...(Array.isArray(raw.quickCleared) ? {quickCleared:[...new Set(raw.quickCleared.filter((id:unknown):id is string=>typeof id==="string"&&Object.hasOwn(HEALS,id)))].slice(0,64) as string[]} : {}),
       survival: sanitizeSurvival(raw.survival),
       ...(raw.activeRaid && typeof raw.activeRaid === "object"
         ? { activeRaid: migrateActiveRaid(raw.activeRaid, profile) }
         : {}),
       ...(Array.isArray(raw.settlements) ? { settlements: migrateSettlements(raw.settlements, profile) } : {}),
-      ...(Array.isArray(raw.achievementClaims)
-        ? { achievementClaims: sanitizeAchievementClaims(raw.achievementClaims) }
-        : {}),
-      ...(Array.isArray(raw.discoveredItems) ? { discoveredItems: sanitizeDiscoveries(raw.discoveredItems) } : {}),
-      ...(Array.isArray(raw.dailyClaims) ? { dailyClaims: sanitizeDailyClaims(raw.dailyClaims) } : {}),
-      ...(isDifficulty(raw.difficulty) ? { difficulty: raw.difficulty } : {}),
-      ...(Array.isArray(raw.accessoryClaims) ? { accessoryClaims: sanitizeAccessoryClaims(raw.accessoryClaims) } : {}),
-      ...(Array.isArray(raw.loadouts) ? { loadouts: sanitizeLoadouts(raw.loadouts) } : {}),
-      ...(Array.isArray(raw.wishlist) ? { wishlist: sanitizeWishlist(raw.wishlist) } : {}),
-      ...(raw.pets ? { pets: sanitizePets(raw.pets) } : {}),
-      ...(Array.isArray(raw.supplyPending) ? { supplyPending: sanitizeSupplyPending(raw.supplyPending) } : {}),
-      ...(Array.isArray(raw.supplyReceipts) ? { supplyReceipts: strings(raw.supplyReceipts).slice(-1000) } : {}),
-      ...(typeof raw.worldTime === "number" && Number.isFinite(raw.worldTime) && raw.worldTime >= 0 ? { worldTime: Math.min(1e12, raw.worldTime) } : {}),
-      ...(Array.isArray(raw.shelters) ? { shelters: sanitizeShelters(raw.shelters) } : {}),
-      ...(integer(object(raw.trainingCourse).seconds, -1) >= 0 && integer(object(raw.trainingCourse).accuracy, -1, 100) >= 0
-        ? { trainingCourse: { seconds: object(raw.trainingCourse).seconds as number, accuracy: object(raw.trainingCourse).accuracy as number } }
-        : {}),
-      ...(raw.trainingBests ? {trainingBests:sanitizeTrainingBests(raw.trainingBests)} : {}),
       ...(Array.isArray(raw.delivery) ? { delivery: loot(raw.delivery) } : {}),
       ...(Array.isArray(raw.pack) ? { pack: loot(raw.pack) } : {}),
       ...(Array.isArray(raw.quick)
@@ -355,7 +324,6 @@ export function migrate(value: unknown, profile: ProfileId = LOCAL_PROFILE): Sav
         : {}),
     };
     if (out.quests) migrateQuestLedgerKeys(out.quests.ledger, profile);
-    rememberItemDiscoveries(out, true);
     vaultProgress(out, raw);
     refreshMarket(out);
     return out;
@@ -417,18 +385,15 @@ export function load(profile: ProfileId = LOCAL_PROFILE): SaveV1 {
 
 export function commitSave(value: SaveV1, profile: ProfileId = LOCAL_PROFILE): SaveV1 {
   const next = identifySave(value);
-  syncMainStory(next);
   stashRounds(next); // a loose count at home (a gun's rounds, the ammo machine) becomes stash stacks
   claimDelivery(next);
   validateOwnership(next);
-  rememberItemDiscoveries(next);
   globalThis.localStorage.setItem(profileKey(profile), JSON.stringify(next));
   return next;
 }
 
 /** Persist a SaveV1 already identified, delivery-claimed and ownership-validated by the raid checkpoint path. */
 export function writeCommittedSave(value: SaveV1, profile: ProfileId = LOCAL_PROFILE): SaveV1 {
-  rememberItemDiscoveries(value);
   globalThis.localStorage.setItem(profileKey(profile), JSON.stringify(value));
   return value;
 }

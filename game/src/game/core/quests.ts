@@ -37,7 +37,6 @@ export const freshQuests = (): QuestSave => ({
   active: [],
   done: [],
   tracked: null,
-  tracking: "auto",
   progress: {},
   notes: [],
   unlocks: [],
@@ -92,7 +91,6 @@ export function sanitizeQuests(
   out.active = strs(raw.active).filter((id) => known(id) && !out.done.includes(id));
   out.tracked =
     typeof raw.tracked === "string" && out.active.includes(raw.tracked) ? raw.tracked : (out.active[0] ?? null);
-  out.tracking=raw.tracking==="auto"||raw.tracking==="manual"?raw.tracking:out.tracked?"manual":"auto";
   for (const [k, n] of Object.entries(obj(raw.progress))) {
     const [q, i] = k.split("/"),
       def = questOf(q),
@@ -242,12 +240,11 @@ export function accept(save: SaveV1, id: string): boolean {
 }
 export function track(save: SaveV1, id: string | null) {
   const s = qs(save);
-  if (id === null || s.active.includes(id)) { s.tracked = id;s.tracking=id===null?"auto":"manual"; }
+  if (id === null || s.active.includes(id)) s.tracked = id;
 }
 export const trackedQuest = (save: SaveV1) => {
   const s = qs(save),
-    id = s.tracked && s.active.includes(s.tracked) ? s.tracked
-      : s.active.find((id) => questOf(id)?.main) ?? s.active[0];
+    id = s.tracked && s.active.includes(s.tracked) ? s.tracked : s.active[0];
   return id ? (questOf(id) ?? null) : null;
 };
 /** the item types active fetch tasks still want (loot weighting, quest item spawns) */

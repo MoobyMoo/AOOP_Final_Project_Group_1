@@ -15,11 +15,6 @@ export type EconKind =
   | "gearSale"
   | "bonus"
   | "quest"
-  | "achievement"
-  | "challenge"
-  | "accessory"
-  | "pet"
-  | "supply"
   | "factory" // income: counts toward net worth
   | "refund"
   | "fare"
@@ -117,7 +112,6 @@ export type QuestSave = {
   active: string[];
   done: string[];
   tracked: string | null;
-  tracking?: "auto" | "manual";
   /** task counters: "<quest>/<task index>" -> count (Duckov saves per-task status) */
   progress: Record<string, number>;
   /** notes read (ever) */

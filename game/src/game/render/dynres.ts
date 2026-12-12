@@ -68,10 +68,7 @@ export class DynRes {
     if (med > D.targetMs * D.miss && jsMed < med * D.gpuShare) return this.set(this.scale - D.step, floor);
     if (med < D.targetMs * D.headroom) return this.set(this.scale + D.step, floor);
     const atCap = med <= D.targetMs * D.steady && this.scale < 1;
-    if (!atCap) {
-      this.steadyWindows = 0;
-      return false;
-    }
+    if (!atCap) return false;
     this.steadyWindows++;
     if (this.steadyWindows < this.backoff) return false;
     this.steadyWindows = 0;
@@ -80,7 +77,6 @@ export class DynRes {
   }
 
   private set(v: number, floor: number): boolean {
-    this.steadyWindows = 0;
     const next = Math.min(1, Math.max(floor, v));
     if (Math.abs(next - this.scale) < 1e-3) return false;
     this.scale = next;

@@ -50,7 +50,7 @@ export function keptLineHtml(sv: SaveV1) {
 export function marketPanelHtml() {
   const board = marketBoardHtml().replace(/<div class="mkt3">/, '<div class="mkt3 inpanel">');
   const none = `<p class="dim">Nothing moving today.</p>`;
-  return `${head("Market board", "today's prices, in the Fence's chalk")}<button class="v6-btn" data-a="petshop">Pet eggs and nursery</button>${board || none}`;
+  return `${head("Market board", "today's prices, in the Fence's chalk")}${board || none}`;
 }
 /** E at the supply shelves: what they hold and their next level */
 export function shelfPanelHtml(sv: SaveV1) {

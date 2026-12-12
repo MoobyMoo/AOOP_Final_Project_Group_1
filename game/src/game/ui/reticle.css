@@ -4,7 +4,7 @@
    is the gun's. Children: i:nth-child(3) right tick, (4) left, (5) lower, (6) upper; b the centre. "cross" is the
    hud6.css default and has no rules here. */
 .h3-cross {
-  --xc: var(--v6-text);
+  --xc: #fff;
 }
 .h3-cross.ads {
   --xc: var(--v6-acc);
@@ -14,18 +14,15 @@
 }
 
 /* dot: a toy's sight, short ticks and a fat round pip */
-.h3-cross[data-sight="dot"] i:nth-child(n + 3):nth-child(-n + 4) {
-  width: 6px;
-}
-.h3-cross[data-sight="dot"] i:nth-child(n + 5) {
-  height: 6px;
+.h3-cross[data-sight="dot"] {
+  --xl: 9px;
 }
 .h3-cross[data-sight="dot"] b,
 .h3-cross.ads[data-sight="dot"] b {
-  width: 7px;
-  height: 7px;
-  left: -3.5px;
-  top: -3.5px;
+  width: 10px;
+  height: 10px;
+  left: -5px;
+  top: -5px;
   border-radius: 50%;
 }
 
@@ -39,16 +36,16 @@
 /* chevron: an open caret under the aim point, no dot (match pistols and the burst rifle) */
 .h3-cross[data-sight="chevron"] b,
 .h3-cross.ads[data-sight="chevron"] b {
-  width: 9px;
-  height: 9px;
-  left: -4.5px;
+  width: 13px;
+  height: 13px;
+  left: -6.5px;
   top: -1px;
   background: transparent;
-  border-left: 2px solid var(--xc);
-  border-top: 2px solid var(--xc);
+  border-left: 3px solid var(--xc);
+  border-top: 3px solid var(--xc);
   box-shadow: none;
   transform: rotate(45deg);
-  filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.8));
+  filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 2px rgba(0, 0, 0, 0.7));
 }
 
 /* ring and holo: a small circle at the centre (holo: a bigger one with a dot, and shorter ticks) */
@@ -56,49 +53,45 @@
 .h3-cross.ads[data-sight="ring"] b,
 .h3-cross[data-sight="holo"] b,
 .h3-cross.ads[data-sight="holo"] b {
-  width: 10px;
-  height: 10px;
-  left: -5px;
-  top: -5px;
+  width: 15px;
+  height: 15px;
+  left: -7.5px;
+  top: -7.5px;
   border-radius: 50%;
   background: transparent;
-  border: 2px solid var(--xc);
+  border: 3px solid var(--xc);
   box-sizing: border-box;
   box-shadow:
-    0 0 0 1px rgba(0, 0, 0, 0.5),
-    inset 0 0 0 1px rgba(0, 0, 0, 0.5);
+    0 0 0 1.5px rgba(0, 0, 0, 0.85),
+    inset 0 0 0 1.5px rgba(0, 0, 0, 0.7),
+    0 0 6px 1px rgba(0, 0, 0, 0.4);
 }
 .h3-cross[data-sight="holo"] b,
 .h3-cross.ads[data-sight="holo"] b {
-  width: 18px;
-  height: 18px;
-  left: -9px;
-  top: -9px;
+  width: 24px;
+  height: 24px;
+  left: -12px;
+  top: -12px;
 }
 .h3-cross[data-sight="holo"] b::after {
   content: "";
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 3px;
-  height: 3px;
-  margin: -1.5px 0 0 -1.5px;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px 0 0 -2.5px;
   border-radius: 50%;
   background: var(--xc);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.8);
 }
-.h3-cross[data-sight="holo"] i:nth-child(n + 3):nth-child(-n + 4) {
-  width: 6px;
-}
-.h3-cross[data-sight="holo"] i:nth-child(n + 5) {
-  height: 6px;
+.h3-cross[data-sight="holo"] {
+  --xl: 9px;
 }
 
 /* open: long ticks, nothing in the middle (hip-fire hoses) */
-.h3-cross[data-sight="open"] i:nth-child(n + 3):nth-child(-n + 4) {
-  width: 16px;
-}
-.h3-cross[data-sight="open"] i:nth-child(n + 5) {
-  height: 16px;
+.h3-cross[data-sight="open"] {
+  --xl: 24px;
 }
 .h3-cross[data-sight="open"] b {
   display: none;
@@ -106,58 +99,53 @@
 
 /* post: no upper tick, a thick post from below (the plain bolt-rifle scope) */
 .h3-cross[data-sight="post"] i:nth-child(5) {
-  width: 4px;
-  height: 18px;
-  left: -2px;
+  width: 6px;
+  height: 26px;
+  left: -3px;
 }
 
 /* duplex: long hairline ticks and a pin-prick centre (the telescope) */
-.h3-cross[data-sight="duplex"] i:nth-child(n + 3):nth-child(-n + 4) {
-  width: 22px;
-  height: 1.5px;
-}
-.h3-cross[data-sight="duplex"] i:nth-child(n + 5) {
-  width: 1.5px;
-  height: 22px;
-  left: -0.75px;
+.h3-cross[data-sight="duplex"] {
+  --xl: 32px;
+  --xw: 2.5px;
 }
 .h3-cross[data-sight="duplex"] b,
 .h3-cross.ads[data-sight="duplex"] b {
-  width: 2px;
-  height: 2px;
-  left: -1px;
-  top: -1px;
+  width: 6px;
+  height: 6px;
+  left: -3px;
+  top: -3px;
 }
 
 /* brackets: four corners boxing the cone (shotgun patterns) */
 .h3-cross[data-sight="brackets"] i,
 .h3-cross.ads[data-sight="brackets"] i,
 .h3-cross.lock[data-sight="brackets"] i {
-  width: 9px;
-  height: 9px;
+  width: 13px;
+  height: 13px;
   background: transparent;
   box-shadow: none;
   border: 0 solid var(--xc);
-  filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.8));
+  filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 2px rgba(0, 0, 0, 0.7));
 }
 .h3-cross[data-sight="brackets"] i:nth-child(3) {
   left: calc(0.7 * var(--spread));
-  top: calc(-0.7 * var(--spread) - 9px);
-  border-width: 2px 2px 0 0;
+  top: calc(-0.7 * var(--spread) - 13px);
+  border-width: 3px 3px 0 0;
 }
 .h3-cross[data-sight="brackets"] i:nth-child(4) {
   right: calc(0.7 * var(--spread));
-  top: calc(-0.7 * var(--spread) - 9px);
-  border-width: 2px 0 0 2px;
+  top: calc(-0.7 * var(--spread) - 13px);
+  border-width: 3px 0 0 3px;
 }
 .h3-cross[data-sight="brackets"] i:nth-child(5) {
   left: calc(0.7 * var(--spread));
   top: calc(0.7 * var(--spread));
-  border-width: 0 2px 2px 0;
+  border-width: 0 3px 3px 0;
 }
 .h3-cross[data-sight="brackets"] i:nth-child(6) {
-  left: calc(-0.7 * var(--spread) - 9px);
+  left: calc(-0.7 * var(--spread) - 13px);
   top: calc(0.7 * var(--spread));
   bottom: auto;
-  border-width: 0 0 2px 2px;
+  border-width: 0 0 3px 3px;
 }

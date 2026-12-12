@@ -80,7 +80,6 @@
 .jrow .sub .tr {
   color: var(--v6-acc-text);
 }
-.jrow .sub .jready { color: #a8e6b0; }
 .jrow .c2 {
   grid-row: 1/3;
   grid-column: 2;
@@ -210,10 +209,3 @@
   font: 700 17px/1.5 var(--v6-font);
   color: #fff;
 }
-.clue-filters { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; }
-.clue-filters [aria-pressed="true"] { color: #ffe097; border-color: #d4b86d; background: #8d743533; }
-.jlog6 .clue-card { display: grid; grid-template-columns: 44px 1fr; gap: 6px 10px; align-items: center; }
-.clue-card > svg, .clue-card > img { grid-row: span 2; width: 40px; height: 40px; }
-.clue-card small { color: #b8c8d4; }
-.clue-art { display: flex; align-items: center; gap: 18px; padding: 18px; color: #d7bf80; background: #bca56912; }
-.j-search { display:flex;align-items:end;flex-wrap:wrap;gap:6px;padding:8px; }.j-search label { flex:1;min-width:100px; }.j-search input { box-sizing:border-box;width:100%; }

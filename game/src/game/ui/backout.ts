@@ -13,7 +13,6 @@ import { backCap, cap, refreshCaps } from "./glyphs";
 const BACK_ORDER = [
   "pause", // the pause menu (ui/settings.ts): a rebind listening is cancelled first
   "overlay", // a roll or lockbox result over the vault (home/econ-roll.ts)
-  "camp", // a camp panel, or wake from a shelter bed before opening the pause menu
   "intro", // the arrival cutscene: skipped (story/intro.ts)
   "loot", // the loot and Tab screen: a carried item is put back first (ui/lootview.ts)
   "map", // the big map (ui/mapview.ts)

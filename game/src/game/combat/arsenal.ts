@@ -50,7 +50,7 @@ export function mountActiveGun(hero: Player) {
   refreshGun(hero);
 }
 /** can the player switch now (Duckov CanEditInventory: only idle or reloading) */
-export const canSwitch = (hero: Player) => hero.alive && hero.meleeT < 0 && hero.rollT < 0 && !hero.useItem && !hero.equipping;
+const canSwitch = (hero: Player) => hero.alive && hero.meleeT < 0 && hero.rollT < 0 && !hero.useItem && !hero.equipping;
 /** draw the gun in slot k. Returns false if it is already in hand, empty, or switching is blocked */
 export function switchTo(hero: Player, k: 0 | 1): boolean {
   if (k === hero.slot || !G.save.guns[k] || !canSwitch(hero)) return false;

@@ -405,7 +405,6 @@
   height: calc(30px * var(--s, 1));
 }
 .mv3-zoom button {
-  flex-shrink: 0;
   width: calc(44px * var(--s, 1));
   height: calc(44px * var(--s, 1));
   border-radius: 50%;
@@ -428,8 +427,6 @@
   border-color: var(--tie);
   color: #ffb37a;
 }
-.mv3-zoom button:disabled { opacity: 0.4; cursor: default; }
-.mv3-zoom button:focus-visible { outline: var(--v6-ring); outline-offset: 3px; }
 .mv3-zoom button.flr.on {
   background: var(--tie);
   border-color: var(--tie);
@@ -592,7 +589,6 @@
   color: #fff;
 }
 .mv3-tip span {
-  white-space: pre-line;
   display: block;
   margin-top: 3px;
   font: 500 calc(15px * var(--s, 1))/1.2 var(--mfont);
@@ -742,16 +738,3 @@
   box-shadow: 0 0 2px rgba(0, 8, 16, 0.9);
   pointer-events: none;
 }
-.mv3-legend { position: absolute; right: 90px; top: 110px; width: min(280px, 38vw); padding: 12px; border: 1px solid #c9ae6e77; border-radius: 10px; color: #f4ead4; background: #152630ed; z-index: 4; font: 15px/1.4 sans-serif; }
-.mv3-legend summary { cursor: pointer; font-weight: bold; }
-.mv3-legend ul { padding: 0; list-style: none; }
-.mv3-legend li { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
-.mv3-legend svg { flex: 0 0 28px; }
-.mv3-legend p { font-size: 12px; opacity: .8; }
-[data-map-exits] button { display: block; width: 100%; text-align: left; padding: 8px; margin: 6px 0; background: #ffffff0c; color: inherit; border: 1px solid #ffffff25; border-radius: 6px; cursor: pointer; }
-[data-map-exits] small { display: block; margin-top: 4px; font-size: 12px; }
-.mv3-legend[open] { max-height: 60vh; overflow-y: auto; }
-.mv3-route-summary { position:absolute;left:24px;top:160px;max-width:300px;padding:12px;border:1px solid #d4ec95;border-radius:10px;background:#132a35ed;color:#e5f2c1;font:700 14px/1.4 var(--v6-font); }.mv3-route-summary[hidden] { display:none; }.mv3-route-summary p { margin:0 0 8px; }.mv3-route-summary button { padding:6px 10px;border-radius:6px;border:1px solid #789388;background:#284337;color:white;cursor:pointer; }
-.mv3-zoom-steps { display:flex;gap:4px; }.mv3-zoom .mv3-zoom-steps button { width:24px;min-width:24px;height:30px;font-size:22px; }
-.mv3-mk button[data-clear-floor-pins] { width:auto;height:auto;padding:6px 10px;font-size:12px; }.mv3-mk [data-pin-status] { display:block;max-width:260px;white-space:normal; }
-.mv3-pin-list { max-width:280px;font-size:13px; }.mv3-pin-list [data-saved-pins] { max-height:140px;overflow:auto; }.mv3-pin-list button { display:flex;align-items:center;gap:6px;width:100%;padding:6px;font:inherit; }.mv3-pin-list svg { width:18px;height:18px;flex-shrink:0; }
