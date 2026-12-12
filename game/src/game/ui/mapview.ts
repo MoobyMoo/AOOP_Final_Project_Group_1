@@ -205,7 +205,7 @@ function open(start?: Level) {
   <div class="mv3-zoom" role="group" aria-label="Zoom">
     <div class="rail" title="Zoom: drag, or use the wheel"><i class="thumb">${MAGNIFIER}</i></div>
     <div class="mv3-zoom-steps"><button type="button" data-map-zoom="in" aria-label="Zoom in">+</button><button type="button" data-map-zoom="out" aria-label="Zoom out">−</button></div>
-    <button class="ctr" title="Centre on you">${CENTRE}</button>
+    <button class="overview" aria-label="Show whole floor" title="Show whole floor">↔</button><button class="ctr" title="Centre on you">${CENTRE}</button>
     <button class="obj" aria-label="Focus tracked objective" title="Focus tracked objective" disabled>${ICON.job}</button>
     <button class="ext" aria-label="Focus nearest available extraction" title="Focus nearest available extraction" disabled>${ICON.exit}</button>
     <button class="shelter" aria-label="Focus nearest shelter" title="Focus nearest shelter" ${fieldShelters.some(s=>levelOf(s.x)===levelOf(me.pp.x))?"":"disabled"}>${ICON.shelter}</button>
@@ -287,6 +287,7 @@ function open(start?: Level) {
   );
   paint();
   // the zoom slider (drag the magnifier along the rail, or click the rail), centre on you; the floor button peeks
+  bigMap.el.querySelector<HTMLButtonElement>(".mv3-zoom .overview")!.onclick=()=>setLevel(bigMap.level);
   const zoomTo = (z: number) => {
     bigMap.zoom = THREE.MathUtils.clamp(z, bigMap.fit, bigMap.fit * ZMAX);
     clampFocus();
