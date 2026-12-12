@@ -230,10 +230,11 @@ export function themParts() {
     const previous = rewards.get(category);
     rewards.set(category, { item: previous?.item ?? entry.item, n: (previous?.n ?? 0) + quantity(entry.item) });
   }
+  const storageSummary=stash?`<div class="lv-storage-usage"><label>Stash capacity <progress max="${stashCapacity(G.save)}" value="${Math.min(stashCapacity(G.save),stashUsed(G.save))}"></progress></label><small>${Math.max(0,stashCapacity(G.save)-stashUsed(G.save))} free slots · ${G.save.delivery?.length??0} delivery stacks waiting${stashUsed(G.save)>stashCapacity(G.save)?" · Over capacity; make space before storing more":""}</small></div>`:"";
   const rewardSummary = rewards.size ? `<div class="loot-reward-summary" aria-label="Revealed combat rewards">` + [...rewards].map(([label, value]) => `<span>${iconHtml(value.item, 24)}${label}<b>${value.n}</b></span>`).join("") + `</div>` : "";
   return {
     title: `${esc(t.name)}${count ? ` <small class="num">(${count})</small>` : ""}`,
-    strip: `${state}${take}<button type="button" class="lv-pill" data-act="takevisible" ${list.some(e=>e.revealed&&targetMatches(e.item))?"":"disabled"}>Take matches</button>${sort}${extra}${rewardSummary}<button type="button" class="lv-pill" data-act="targetRare" aria-pressed="${L.targetRare}">✦ Rare or better</button><button type="button" class="lv-pill" data-act="targetStory" aria-pressed="${L.targetStory}">◆ Story supplies</button><form class="lv-pack-search" data-target-search-form><label>Find revealed item<input type="search" data-target-query maxlength="60" value="${esc(L.targetQuery)}"></label><button type="submit" class="lv-pill">Find</button><button type="button" class="lv-pill" data-act="targetSearchClear">Clear</button></form>`,
+    strip: `${state}${storageSummary}${take}<button type="button" class="lv-pill" data-act="takevisible" ${list.some(e=>e.revealed&&targetMatches(e.item))?"":"disabled"}>Take matches</button>${sort}${extra}${rewardSummary}<button type="button" class="lv-pill" data-act="targetRare" aria-pressed="${L.targetRare}">✦ Rare or better</button><button type="button" class="lv-pill" data-act="targetStory" aria-pressed="${L.targetStory}">◆ Story supplies</button><form class="lv-pack-search" data-target-search-form><label>Find revealed item<input type="search" data-target-query maxlength="60" value="${esc(L.targetQuery)}"></label><button type="submit" class="lv-pill">Find</button><button type="button" class="lv-pill" data-act="targetSearchClear">Clear</button></form>`,
     cells,
   };
 }

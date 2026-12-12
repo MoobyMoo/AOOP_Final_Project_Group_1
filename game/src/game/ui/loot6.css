@@ -972,3 +972,5 @@ button.lv-act.pri:active {
 .lv-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
 .lv-compare > div { display: grid; justify-items: center; gap: 6px; padding: 10px 6px; border: 1px solid #a8bbc73b; border-radius: 8px; background: #091d2c; text-align: center; }
 .lv-compare > div:last-child { border-color: #dfc47a; }.lv-compare small { color: #bfccd4; font-size: 12px; }.lv-compare b { font-size: 13px; }
+
+.lv-storage-usage { width:100%;padding:4px 8px;font-size:15px; }.lv-storage-usage label { display:flex;align-items:center;gap:8px; }.lv-storage-usage progress { flex:1;min-width:60px;accent-color:#e6c565; }.lv-storage-usage small { display:block; }

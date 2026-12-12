@@ -62,7 +62,7 @@ function sigs() {
       "|" + L.targetQuery + "|" + L.targetStory + "|" + L.targetRare + "|" +
       themCells().join(",") +
       "|" +
-      (L.target.kind === "stash" ? stashCapacity(G.save) : "")
+      (L.target.kind === "stash" ? `${stashCapacity(G.save)}:${G.save.delivery?.length??0}` : "")
     : "";
   return { left, them };
 }
