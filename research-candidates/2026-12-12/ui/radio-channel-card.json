@@ -1,0 +1,15 @@
+{
+  "asset": "radio-channel-card.svg",
+  "category": "ui",
+  "purpose": "Opaque static radio layout with fictional frequency and signal readings; no live scan control.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 400,
+  "height": 260,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "86fc7cf6a048c9230cb1387c65f396676176674b4d8418339c5013ba1bbb97be"
+}
