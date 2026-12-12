@@ -1,0 +1,15 @@
+{
+  "asset": "hooped-barrel.svg",
+  "category": "objects",
+  "purpose": "Transparent storage prop with curved staves, two metal hoops and a bung.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 256,
+  "height": 192,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "96d61ea87c0d0cfdd6b82c171330975ebe739b5d9f0c9a15f126e5b610b38bf0"
+}
