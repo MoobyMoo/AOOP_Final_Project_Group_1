@@ -1,0 +1,15 @@
+{
+  "asset": "fishing-float.svg",
+  "category": "icons",
+  "purpose": "Transparent angling icon with an oval float, long antenna and lower eyelet.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "4f4f1ed9f5d5cc96064e8fb5d3be0ec8ddf52d57a6bf138706b9c8185a365754"
+}
