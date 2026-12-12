@@ -262,11 +262,11 @@ export function sortMine(purpose: boolean | "stack" | "weight" | "efficiency" = 
   changed();
 }
 /** Sort on the stash: merged and by worth, from the top */
-export function sortStash() {
+export function sortStash(category = false) {
   if (L.target?.kind !== "stash") return;
   const byWorth = (a: string, b: string) => worth(b) - worth(a);
-  G.save.reserved = mergeStacks(G.save.reserved).sort(byWorth);
-  G.save.locker.sort(byWorth);
+  G.save.reserved = mergeStacks(G.save.reserved).sort(category?comparePackPurpose:byWorth);
+  G.save.locker.sort(category?comparePackPurpose:byWorth);
   clearThemCells();
   save(G.save);
   sfx("ui");

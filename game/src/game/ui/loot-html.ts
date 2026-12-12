@@ -208,7 +208,7 @@ export function themParts() {
   const take = stash
     ? `<button class="lv-pill" data-act="storeall">Store all</button>`
     : `<button class="lv-pill" data-act="takeall" ${shown ? "" : "disabled"}>` + `${padButton(3)}Take all</button>`;
-  const sort = stash ? `<button class="lv-pill" data-act="sortthem">Sort</button>` : "";
+  const sort = stash ? `<button class="lv-pill" data-act="sortthem">Sort by value</button><button class="lv-pill" data-act="sortThemPurpose">Sort by use</button>` : "";
   const extra = (t.actions ?? [])
     .map((a, i) => `<button class="lv-pill" data-act="x${i}">${esc(a.label)}</button>`)
     .join("");
