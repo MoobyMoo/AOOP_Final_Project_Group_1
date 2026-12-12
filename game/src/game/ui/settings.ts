@@ -10,7 +10,7 @@
 // tabs.
 // There is no mouse sensitivity setting: the cursor is the OS pointer itself (no virtual cursor to scale).
 import { G } from "../core/state";
-import { VOLUME, setVolume, sfx } from "../core/audio";
+import { VOLUME, setVolume, toggleMasterMute, sfx } from "../core/audio";
 import { qs, skipTutorial } from "../core/quests";
 import { save } from "../core/save";
 import { prefs, savePrefs, applyHudPreferences, resetInterfacePrefs } from "../core/prefs";
@@ -70,7 +70,7 @@ function audioHtml() {
       `data-bus="${k}" aria-label="${name} volume"><span class="num" data-v="${k}">${v}%</span></label>`
     );
   };
-  return `<div class="rows">${BUSES.map(row).join("")}</div>`;
+  return `<div class="rows">${BUSES.map(row).join("")}<button type="button" class="tgl" data-a="masterMute" aria-pressed="${VOLUME.master===0}">${VOLUME.master===0?"Unmute audio":"Mute audio"}</button></div>`;
 }
 function interfaceHtml() {
   const on = prefs.survivalNumbers;
@@ -182,11 +182,13 @@ function wireAudio(body: HTMLElement) {
       const k = r.dataset.bus as keyof typeof VOLUME;
       setVolume(k, Number(r.value) / 100);
       body.querySelector(`[data-v="${k}"]`)!.textContent = `${r.value}%`;
+      const mute=body.querySelector<HTMLButtonElement>("[data-a=masterMute]");if(mute){mute.textContent=VOLUME.master===0?"Unmute audio":"Mute audio";mute.setAttribute("aria-pressed",String(VOLUME.master===0));}
     };
     r.onchange = () => sfx(r.dataset.bus === "sfx" ? "shell" : "ui"); // a blip on the bus you just set
   });
 }
 function act(a: string, b: HTMLButtonElement) {
+  if(a==="masterMute"){toggleMasterMute();showTab("audio");return;}
   if(a === "reduceMotion") { prefs.reduceMotion = !prefs.reduceMotion;savePrefs();applyHudPreferences();showTab("interface");return; }
   if(a === "interfaceReset") { resetInterfacePrefs();showTab("interface");return; }
   if(a.startsWith("textScale:")) {
