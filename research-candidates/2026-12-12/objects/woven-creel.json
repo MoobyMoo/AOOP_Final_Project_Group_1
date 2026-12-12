@@ -1,0 +1,15 @@
+{
+  "asset": "woven-creel.svg",
+  "category": "objects",
+  "purpose": "Transparent fishing basket prop with a broad handle and crossed weave.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 256,
+  "height": 192,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "d4b6eaf7314d8c8224fb850c4b073fddf0378802e9c095aecedc5f758920a3d1"
+}
