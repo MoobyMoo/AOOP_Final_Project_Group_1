@@ -14,7 +14,7 @@ import { collectEquipment, equipFromPack } from "../loot/equipment-actions";
 import { HEALS } from "../combat/weapons";
 import { cancelReload, startReload } from "../combat/reload";
 import { sfx } from "../core/audio";
-import { save } from "../core/save";
+import { save, commitSave, writeCommittedSave } from "../core/save";
 import { SLOT_NAME } from "./equipui";
 import { attachmentDef, isAttachment } from "../loot/attachments";
 import { gunOf } from "../combat/guns";
@@ -265,10 +265,15 @@ export function sortMine(purpose: boolean | "stack" | "weight" | "efficiency" = 
 export function sortStash(category = false) {
   if (L.target?.kind !== "stash") return;
   const byWorth = (a: string, b: string) => worth(b) - worth(a);
-  G.save.reserved = mergeStacks(G.save.reserved).sort(category?comparePackPurpose:byWorth);
-  G.save.locker.sort(category?comparePackPurpose:byWorth);
+  try {
+    // Claim queued deliveries before ordering; the normal save path can append newly claimed stacks.
+    const next=commitSave({...G.save,reserved:mergeStacks(G.save.reserved),locker:[...G.save.locker]});
+    next.reserved.sort(category?comparePackPurpose:byWorth);
+    next.locker.sort(category?comparePackPurpose:byWorth);
+    writeCommittedSave(next);
+    Object.assign(G.save,next);
+  } catch { say("Could not save storage. Try again.",true);return; }
   clearThemCells();
-  save(G.save);
   sfx("ui");
   L.sel = null;
   changed();
