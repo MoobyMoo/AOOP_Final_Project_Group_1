@@ -1,0 +1,15 @@
+{
+  "asset": "locking-carabiner.svg",
+  "category": "icons",
+  "purpose": "Transparent rigging icon with a pear-shaped body and a contrasting gate sleeve.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "7a4d676aeb7c93e691aec1fe99680c82732db8de9df4157fc8b4506911094909"
+}
