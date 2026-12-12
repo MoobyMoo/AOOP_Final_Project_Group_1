@@ -1,0 +1,15 @@
+{
+  "asset": "candle-stub.svg",
+  "category": "icons",
+  "purpose": "Transparent light-source icon with a small flame and a shallow holder.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "392b83ec3dae64d481e7f17c710df691558f5c8632f038f5c8ccabc0dee8b2f9"
+}
