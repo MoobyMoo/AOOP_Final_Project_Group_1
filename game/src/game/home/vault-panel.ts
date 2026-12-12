@@ -333,7 +333,9 @@ function openWishlist(message = "") {
     if (!item || !Number.isSafeInteger(target) || target < 1 || target > 999) {
       if (status) status.textContent = "Choose an item and a quantity from 1 to 999."; return;
     }
-    const entries = sanitizeWishlist(G.save.wishlist).filter((e) => e.item !== item);
+    const entries = sanitizeWishlist(G.save.wishlist);
+    const existing=entries.find(e=>e.item===item);
+    if(existing){existing.target=target;persist(entries);return;}
     if (entries.length >= 12) { if (status) status.textContent = "Remove a goal before adding another."; return; }
     persist([...entries, { item, target }]);
   });
@@ -345,6 +347,14 @@ function openWishlist(message = "") {
   });
   room.panel?.querySelectorAll<HTMLButtonElement>("[data-wish-remove]").forEach((button) => {
     button.onclick = () => persist(sanitizeWishlist(G.save.wishlist).filter((e) => e.item !== button.dataset.wishRemove));
+  });
+  room.panel?.querySelectorAll<HTMLButtonElement>("[data-wish-save]").forEach(button=>{
+    button.onclick=()=>{
+      const input=button.closest("article")?.querySelector<HTMLInputElement>("[data-wish-edit]"),target=Number(input?.value);
+      if(!Number.isSafeInteger(target)||target<1||target>999){if(status)status.textContent="Choose a whole target quantity from 1 to 999.";input?.focus();return;}
+      const entries=sanitizeWishlist(G.save.wishlist),entry=entries.find(e=>e.item===button.dataset.wishSave);
+      if(entry){entry.target=target;persist(entries);}
+    };
   });
   room.panel?.querySelectorAll<HTMLButtonElement>("[data-wish-priority]").forEach(button => {
     button.onclick = () => {

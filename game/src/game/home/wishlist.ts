@@ -25,7 +25,7 @@ export function wishlistHtml(save: SaveV1) {
     `<button class="v6-btn" data-wish-add>Add or update</button></div><p data-wish-status role="status"></p>` +
     '<label><input type="checkbox" data-wish-missing> Only show missing supplies</label>' +
     entries.map((e,i) => `<article class="achievement-card" data-wish-complete="${e.have >= e.target}"><div><h3>${i+1}. ${esc(itemDef(e.item).name)}</h3><p>${e.have} / ${e.target} ${e.have >= e.target ? "· Ready" : "· Still needed"}</p></div>` +
-      `<button class="v6-btn" data-wish-priority="${e.item}" ${i === 0 ? "disabled" : ""}>↑ Track first</button>` +
+      `<label>Target<input type="number" min="1" max="999" value="${e.target}" data-wish-edit="${e.item}" aria-label="Target quantity for ${esc(itemDef(e.item).name)}"></label><button type="button" class="v6-btn" data-wish-save="${e.item}">Save target</button><button class="v6-btn" data-wish-priority="${e.item}" ${i === 0 ? "disabled" : ""}>↑ Track first</button>` +
       `<button class="v6-btn" data-wish-remove="${e.item}">Remove</button></article>`).join("") +
     `<p data-wish-empty hidden>No wishlist goals match this filter.</p><button class="v6-btn" data-close>Close</button>`;
 }
