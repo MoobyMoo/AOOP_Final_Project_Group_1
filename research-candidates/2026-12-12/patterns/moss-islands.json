@@ -1,0 +1,15 @@
+{
+  "asset": "moss-islands.svg",
+  "category": "patterns",
+  "purpose": "Opaque vegetation texture study using layered flattened clusters.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "6e04795ff0eec3ec3c994ab4d5b94e214d4971cb3418ee73b8da68ad0ccf9fb9"
+}
