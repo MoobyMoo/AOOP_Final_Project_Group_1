@@ -56,6 +56,15 @@ const savePick = () => localStorage.setItem("bv_pin_pick", JSON.stringify(pick))
 const savePins = () => localStorage.setItem("bv_pins", JSON.stringify(pins));
 export function focusNearestShelter(){const p=localPlayer().pp;const target=fieldShelters.filter(s=>levelOf(s.x)===levelOf(p.x)).sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))[0];if(target)focusMapArea({...target,r:12});return target??null;}
 
+export function markCurrentPosition(){
+  const p=localPlayer().pp,m=imgs[levelOf(p.x)];
+  if(!m || m.shape.at(p.x,p.z)<=0)return false;
+  const next=pins.filter(q=>Math.hypot(q.x-p.x,q.z-p.z)>=1);
+  next.push({x:p.x,z:p.z,i:pick.i,c:pick.c});
+  try{localStorage.setItem("bv_pins",JSON.stringify(next));}catch{return false;}
+  pins.splice(0,pins.length,...next);bigMap.lastMarks=0;update();return true;
+}
+
 // ---------------------------------------------------------------- the bake (once, at load: main.ts)
 export function buildMapShots(scene?: THREE.Scene) {
   crops.clear();
@@ -215,7 +224,7 @@ function open(start?: Level) {
     <h3>Map markers</h3><p>Right-click to place or remove · Click an existing pin to track it</p>
     <div class="mv3-mk-icons">${PIN_GLYPHS.map((g, i) => `<button data-i="${i}" title="${g[0]}">${glyphSvg(i)}</button>`).join("")}</div>
     <div class="mv3-mk-cols">${PIN_COLORS.map((c) => `<button data-c="${c}" style="--c:${c}" title="Marker colour"></button>`).join("")}</div>
-    <button type="button" data-clear-floor-pins>Clear markers on this floor</button><small data-pin-status role="status"></small>
+    <button type="button" data-mark-current>Mark my position</button><button type="button" data-clear-floor-pins>Clear markers on this floor</button><small data-pin-status role="status"></small>
   </section>
   <footer class="mv3-foot">
     <div class="mv3-scale"><i></i><span>25 m</span></div>
@@ -223,6 +232,7 @@ function open(start?: Level) {
   </footer>
   <div class="mv3-tip"><b></b><span></span></div>`;
   document.body.appendChild(bigMap.el);
+  bigMap.el.querySelector<HTMLButtonElement>("[data-mark-current]")!.onclick=()=>{const ok=markCurrentPosition();bigMap.el!.querySelector("[data-pin-status]")!.textContent=ok?"Current position marked on your floor.":"Could not save a marker here.";};
   bigMap.el.querySelector<HTMLButtonElement>(".mv3-zoom .shelter")!.onclick=()=>{focusNearestShelter();};
   bigMap.el.querySelector<HTMLButtonElement>("[data-clear-floor-pins]")!.onclick=event=>{
     const b=event.currentTarget as HTMLButtonElement,status=bigMap.el!.querySelector("[data-pin-status]")!;
