@@ -1,0 +1,15 @@
+{
+  "asset": "field-fuel-can.svg",
+  "category": "icons",
+  "purpose": "Transparent supply icon with a folded handle, slanted spout and reinforced side panel.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "7b5b27f3a3b4744965a64c4a995594a07ae20603242ca05d40301088d654c659"
+}
