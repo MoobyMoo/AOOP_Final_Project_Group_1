@@ -39,6 +39,7 @@ let pickJob: string | null = null,
   pickNote: string | null = null;
 let noteCategory = "all";
 let jobQuery = "";
+let readyOnly = false;
 const matchesJob=(q:QuestDef)=>`${q.title} ${q.brief} ${giverName(q)} ${q.tasks.map(t=>t.text).join(" ")}`.toLocaleLowerCase("en").includes(jobQuery.trim().toLocaleLowerCase("en"));
 /** redraw listeners registered by each page host (story/raid.ts: refreshPage; story/vault.ts: openQuestLog) */
 const refreshers: (() => void)[] = [];
@@ -72,7 +73,7 @@ export function jobLogHtml(save: SaveV1, o: LogOpts) {
     .filter(Boolean)
     .filter(matchesJob)
     .sort((a, b) => Number(b.id === tracked?.id) - Number(a.id === tracked?.id));
-  const done = s.done
+  const done = (readyOnly ? [] : s.done)
     .map((id) => questOf(id)!)
     .filter(Boolean)
     .filter(matchesJob)
@@ -97,10 +98,10 @@ export function jobLogHtml(save: SaveV1, o: LogOpts) {
   const givers = [...new Set(offered.map(giverName))];
   const none = on.length
     ? ""
-    : `<p class="jdim">${givers.length ? `Work on offer: ${esc(givers.join(", "))}` : "No work on offer"}</p>`;
+    : `<p class="jdim">${readyOnly ? "No accepted jobs are ready to deliver." : givers.length ? `Work on offer: ${esc(givers.join(", "))}` : "No work on offer"}</p>`;
   const list =
     `<div class="v6-panel jl"><div class="v6-strip">Jobs<small class="num">${on.length} active</small></div>` +
-    `<form class="j-search" data-job-search-form><label>Find a job<input type="search" data-job-query maxlength="80" value="${esc(jobQuery)}" placeholder="Title, giver or objective"></label><button class="jpill" type="submit">Find</button><button class="jpill" type="button" data-job-clear>Clear</button></form>` +
+    `<form class="j-search" data-job-search-form><label>Find a job<input type="search" data-job-query maxlength="80" value="${esc(jobQuery)}" placeholder="Title, giver or objective"></label><button class="jpill" type="submit">Find</button><button class="jpill" type="button" data-job-clear>Clear</button></form><button type="button" class="jpill" data-job-ready aria-pressed="${readyOnly}">✓ Ready to deliver only</button>` +
     `<div class="jscroll">${storyChaptersHtml(save)}` +
     (jobQuery&&!on.length&&!done.length?'<p class="jdim">No accepted or completed jobs match this search.</p>':"") +
     `<div class="v6-strip grp">Main Story</div>${on.filter((q) => q.main || q.tutorial).map((q) => row(q, false)).join("")}` +
@@ -229,6 +230,7 @@ export function notesLogHtml(save: SaveV1) {
 export function initJobLog() {
   document.addEventListener("submit",event=>{const form=(event.target as Element)?.closest("[data-job-search-form]");if(!form)return;event.preventDefault();jobQuery=form.querySelector<HTMLInputElement>("[data-job-query]")?.value.slice(0,80)??"";for(const fn of refreshers)fn();});
   document.addEventListener("click", (e) => {
+    if((e.target as Element)?.closest("[data-job-ready]")){readyOnly=!readyOnly;for(const fn of refreshers)fn();return;}
     if((e.target as Element)?.closest("[data-job-clear]")){jobQuery="";for(const fn of refreshers)fn();return;}
     const filter = (e.target as Element | null)?.closest<HTMLElement>(".jlog6 [data-note-category]");
     if (filter) { noteCategory = filter.dataset.noteCategory!; for (const fn of refreshers) fn(); return; }
