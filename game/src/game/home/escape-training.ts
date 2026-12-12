@@ -14,7 +14,7 @@ export function escapeTrainingHtml() {
     `<canvas data-escape-training width="800" height="420" tabindex="0" aria-label="Escape training: cover, armed patrols, mission supplies and extraction"></canvas>` +
     `<p data-escape-metrics></p><p data-training-guide role="status">Review the objective, then press Start simulation. No real equipment, health, ammunition or inventory will be used.</p>` +
     `<p data-escape-feedback></p><section class="training-performance" data-escape-performance hidden aria-live="polite"></section><div class="training-buttons"><button class="v6-btn pri" data-escape-start>Start simulation</button>` +
-    `<button class="v6-btn" data-training-reset>Restart scenario</button><button class="v6-btn" data-close>Close</button></div>`;
+    `<button type="button" class="v6-btn" data-training-pause disabled>Pause simulation</button><button class="v6-btn" data-training-reset>Restart scenario</button><button class="v6-btn" data-close>Close</button></div>`;
 }
 
 export function mountEscapeTraining(root: HTMLElement, onComplete?: (result: { seconds: number; accuracy: number }) => void) {
@@ -22,19 +22,24 @@ export function mountEscapeTraining(root: HTMLElement, onComplete?: (result: { s
   const guide = root.querySelector<HTMLElement>("[data-training-guide]")!, metrics = root.querySelector<HTMLElement>("[data-escape-metrics]")!;
   const feedback = root.querySelector<HTMLElement>("[data-escape-feedback]")!, start = root.querySelector<HTMLButtonElement>("[data-escape-start]")!;
   const performancePanel = root.querySelector<HTMLElement>("[data-escape-performance]")!;
+  const pause=root.querySelector<HTMLButtonElement>("[data-training-pause]")!;
+  let paused=false;
+  const setPaused=(value:boolean)=>{paused=value;keys.clear();held=false;last=performance.now();pause.textContent=value?"Resume simulation":"Pause simulation";pause.setAttribute("aria-pressed",String(value));};
   let renderedPerformance = "";
   let state = createEscapeTraining(), aimX = 650, aimY = 190, held = false, completed = false, saveError = "", last = performance.now();
   const keys = new Set<string>(), controller = new AbortController(), listen = { signal: controller.signal };
   const restart = () => {
-    state = createEscapeTraining(state.scenario); state.phase = "active"; held = completed = false; saveError = ""; keys.clear();
+    setPaused(false);state = createEscapeTraining(state.scenario); state.phase = "active"; held = completed = false; saveError = ""; keys.clear();
     start.hidden = true; last = performance.now(); canvas.focus();
   };
   start.addEventListener("click", restart, listen);
+  pause.addEventListener("click",()=>{if(state.phase!=="active")return;setPaused(!paused);if(!paused)canvas.focus();},listen);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden&&state.phase==="active")setPaused(true);},listen);
   root.querySelector("[data-training-reset]")?.addEventListener("click", restart, listen);
   root.querySelectorAll<HTMLButtonElement>("[data-escape-scenario]").forEach(button => button.addEventListener("click", () => {
     const scenario = button.dataset.escapeScenario as TrainingScenario;
     if (!Object.hasOwn(TRAINING_SCENARIOS, scenario)) return;
-    state = createEscapeTraining(scenario); held = completed = false; saveError = ""; keys.clear(); start.hidden = false;
+    setPaused(false);state = createEscapeTraining(scenario); held = completed = false; saveError = ""; keys.clear(); start.hidden = false;
     root.querySelector("[data-escape-brief]")!.textContent = TRAINING_SCENARIOS[scenario].description;
     root.querySelectorAll<HTMLButtonElement>("[data-escape-scenario]").forEach(tab => tab.setAttribute("aria-pressed", String(tab === button)));
   }, listen));
@@ -46,7 +51,7 @@ export function mountEscapeTraining(root: HTMLElement, onComplete?: (result: { s
     for (const action of actions) keys.add(action);
   }, { ...listen, capture: true });
   window.addEventListener("keyup", event => { for (const action of actionsOf(event.code)) keys.delete(action); }, listen);
-  window.addEventListener("blur", () => { keys.clear(); held = false; }, listen);
+  window.addEventListener("blur", () => { if(state.phase==="active")setPaused(true);else{keys.clear();held=false;} }, listen);
   canvas.addEventListener("pointermove", event => {
     const rect = canvas.getBoundingClientRect(); aimX = (event.clientX - rect.left) / rect.width * 800; aimY = (event.clientY - rect.top) / rect.height * 420;
   }, listen);
@@ -64,7 +69,8 @@ export function mountEscapeTraining(root: HTMLElement, onComplete?: (result: { s
   const frame = (now: number) => {
     if (!root.isConnected) { controller.abort(); return; }
     const dt = (now - last) / 1000; last = now;
-    stepEscapeTraining(state, { x: Number(keys.has("right")) - Number(keys.has("left")), y: Number(keys.has("down")) - Number(keys.has("up")),
+    pause.disabled=state.phase!=="active";
+    if(!paused)stepEscapeTraining(state, { x: Number(keys.has("right")) - Number(keys.has("left")), y: Number(keys.has("down")) - Number(keys.has("up")),
       sprint: keys.has("sprint"), fire: held || keys.has("fire"), reload: keys.has("reload"), use: keys.has("use"), heal: keys.has("heal"), aimX, aimY }, dt);
     if (state.phase === "escaped" && !completed) {
       completed = true;
@@ -104,13 +110,13 @@ export function mountEscapeTraining(root: HTMLElement, onComplete?: (result: { s
     ctx.strokeStyle = "#e0f7ff"; ctx.beginPath(); ctx.moveTo(state.x, state.y); ctx.lineTo(state.x + Math.cos(direction) * 25, state.y + Math.sin(direction) * 25); ctx.stroke();
     const progress = state.supply ? state.extract / 3 : state.search;
     if (progress > 0) { ctx.strokeStyle = "#f5d66e"; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(state.x, state.y, 19, -Math.PI / 2, -Math.PI / 2 + progress * Math.PI * 2); ctx.stroke(); ctx.lineWidth = 1; }
-    if (state.phase !== "active") {
+    if (state.phase !== "active" || paused) {
       ctx.fillStyle = "#08131bbd"; ctx.fillRect(0, 0, 800, 420);
-      text(state.phase === "briefing" ? "RECOVER SUPPLIES → ESCAPE" : state.phase === "escaped" ? "EXTRACTION SUCCESSFUL" : "TRAINING FAILED", 215, 195, "#fff1b7", 23);
-      text(state.phase === "briefing" ? "Press Start simulation below" : "Restart the scenario to practise another route", 240, 228, "#def1f7", 14);
+      text(paused?"SIMULATION PAUSED":state.phase === "briefing" ? "RECOVER SUPPLIES → ESCAPE" : state.phase === "escaped" ? "EXTRACTION SUCCESSFUL" : "TRAINING FAILED", 215, 195, "#fff1b7", 23);
+      text(paused?"Press Resume simulation below":state.phase === "briefing" ? "Press Start simulation below" : "Restart the scenario to practise another route", 240, 228, "#def1f7", 14);
     }
     metrics.textContent = `${TRAINING_SCENARIOS[state.scenario].name} · Practice health ${Math.max(0, state.hp)}/100 · Stamina ${Math.round(state.stamina)} · ${state.reload ? "Reloading…" : `Ammo ${state.rounds}/8`} · First aid ${state.medkits} · Time ${Math.max(0, Math.ceil(TRAINING_SCENARIOS[state.scenario].seconds - state.time))}s${state.scenario === "cargo" && state.supply ? " · Heavy cargo: sprint unavailable" : ""}`;
-    const instruction = state.phase === "briefing" ? "Press Start simulation. Everything used here is practice equipment."
+    const instruction = paused?"Simulation paused. Your practice health and timer are frozen. Resume when ready.":state.phase === "briefing" ? "Press Start simulation. Everything used here is practice equipment."
       : state.phase === "failed" ? `${state.reason}. Retry: use cover to break sight and watch your stamina before crossing open ground.`
       : state.phase === "escaped" ? saveError || `Escaped in ${Math.floor(state.time)}s · Damage taken ${state.damage} · Cover blocked ${state.coveredShots} enemy shots. No real supplies were consumed.`
       : state.supply ? `Supplies secured. Reach the blue ring and hold Interact for 3 seconds. ${state.extract > 0 ? `Extracting ${Math.min(3, state.extract).toFixed(1)}/3s` : "Taking damage resets extraction."}`
