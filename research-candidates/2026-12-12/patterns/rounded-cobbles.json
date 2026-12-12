@@ -1,0 +1,15 @@
+{
+  "asset": "rounded-cobbles.svg",
+  "category": "patterns",
+  "purpose": "Opaque outdoor paving patch with irregular rounded polygon stones.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "ed6ed24fa59d484d8104e071dea72470f546f5525c3cba1abfd18c1787ca5a1c"
+}
