@@ -224,7 +224,7 @@ function open(start?: Level) {
     <h3>Map markers</h3><p>Right-click to place or remove · Click an existing pin to track it</p>
     <div class="mv3-mk-icons">${PIN_GLYPHS.map((g, i) => `<button data-i="${i}" title="${g[0]}">${glyphSvg(i)}</button>`).join("")}</div>
     <div class="mv3-mk-cols">${PIN_COLORS.map((c) => `<button data-c="${c}" style="--c:${c}" title="Marker colour"></button>`).join("")}</div>
-    <button type="button" data-mark-current>Mark my position</button><button type="button" data-clear-floor-pins>Clear markers on this floor</button><small data-pin-status role="status"></small>
+    <button type="button" data-mark-current>Mark my position</button><button type="button" data-clear-floor-pins>Clear markers on this floor</button><small data-pin-status role="status"></small><details class="mv3-pin-list"><summary>Saved markers on this floor</summary><div data-saved-pins></div></details>
   </section>
   <footer class="mv3-foot">
     <div class="mv3-scale"><i></i><span>25 m</span></div>
@@ -241,6 +241,14 @@ function open(start?: Level) {
     try{localStorage.setItem("bv_pins",JSON.stringify(kept));}catch{status.textContent="Could not save markers. Nothing cleared.";return;}
     pins.splice(0,pins.length,...kept);delete b.dataset.confirmFloor;b.textContent="Clear markers on this floor";status.textContent="This floor's custom markers cleared.";bigMap.lastMarks=0;update();
   };
+  bigMap.el.querySelector("[data-saved-pins]")!.addEventListener("click",event=>{
+    const button=(event.target as Element).closest<HTMLButtonElement>("[data-focus-pin]");
+    const index=Number(button?.dataset.focusPin),selected=pins[index];
+    if(!button||!selected||levelOf(selected.x)!==bigMap.level)return;
+    const next=pins.filter((_,i)=>i!==index);next.push(selected);
+    try{localStorage.setItem("bv_pins",JSON.stringify(next));}catch{bigMap.el!.querySelector("[data-pin-status]")!.textContent="Could not save tracked marker.";return;}
+    pins.splice(0,pins.length,...next);focusMapArea({...selected,r:12});
+  });
   bigMap.el.querySelector("[data-map-exits]")!.addEventListener("click", event => {
     const button = (event.target as Element).closest<HTMLButtonElement>("[data-exit-x]");
     if (button) {
@@ -410,6 +418,10 @@ function open(start?: Level) {
     update();
     if (performance.now() - objectiveAt > 250) {
       objectiveAt = performance.now();
+      const pinList=bigMap.el.querySelector<HTMLElement>("[data-saved-pins]")!;
+      const pinHtml=pins.map((p,i)=>({p,i})).filter(({p})=>levelOf(p.x)===bigMap.level).map(({p,i})=>
+        `<button type="button" data-focus-pin="${i}">${glyphSvg(p.i??0)} ${PIN_GLYPHS[p.i??0]?.[0]??"Marker"} · ${levelOf(me.pp.x)===bigMap.level?Math.round(Math.hypot(p.x-me.pp.x,p.z-me.pp.z))+" m straight line":"Other floor"}${i===pins.length-1?" · Tracked":""}</button>`).join("")||"<p>No custom markers on this floor.</p>";
+      if(pinList.innerHTML!==pinHtml)pinList.innerHTML=pinHtml;
       const exitList = bigMap.el.querySelector<HTMLElement>("[data-map-exits]")!;
       const exitHtml = extractionRows(bigMap.level, me.pp.x, me.pp.z).map(exit => `<button data-exit-x="${exit.x}" data-exit-z="${exit.z}"><b>${exit.open ? "✓" : "🔒"} ${exit.label}</b><small>${exit.distance} m straight line · ${exit.open ? "Available" : exit.reason}</small><small>${exit.brief}</small></button>`).join("") || "<p>No extraction points on this floor.</p>";
       if (exitList.innerHTML !== exitHtml) exitList.innerHTML = exitHtml;
