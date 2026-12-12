@@ -45,7 +45,7 @@ export function itemCodexHtml(save: SaveV1) {
     `<label>Category<select data-codex-category><option value="">All categories</option>` +
     [...new Set([...Object.values(categories),"Pet supplies"])].map((name) => `<option>${name}</option>`).join("") +
     `</select></label><label>Show<select data-codex-show><option value="known">Discovered</option>` +
-    `<option value="owned">Currently owned</option><option value="unknown">Undiscovered</option></select></label></div>` +
+    `<option value="owned">Currently owned</option><option value="unknown">Undiscovered</option></select></label><label>Sort<select data-codex-sort><option value="name">Name</option><option value="value">Base value: highest first</option><option value="weight">Weight: lightest first</option></select></label></div>` +
     `<div data-codex-results aria-live="polite"></div><button type="button" class="v6-btn" data-close>Close</button>`;
 }
 
@@ -55,15 +55,18 @@ export function mountItemCodex(root: HTMLElement, save: SaveV1) {
   const search = root.querySelector<HTMLInputElement>("[data-codex-search]")!;
   const category = root.querySelector<HTMLSelectElement>("[data-codex-category]")!;
   const show = root.querySelector<HTMLSelectElement>("[data-codex-show]")!;
+  const sort=root.querySelector<HTMLSelectElement>("[data-codex-sort]")!;
+  const unitOf=(item:ItemDef)=>itemDef(item.kind==="ammo"?`${item.id}~1`:item.id);
   const results = root.querySelector<HTMLElement>("[data-codex-results]")!;
   let page = 0;
   function render() {
     const query = search.value.trim().toLocaleLowerCase("en");
     const unknown = show.value === "unknown";
+    sort.disabled=unknown;
     const matches = Object.values(ITEMS).filter((item) =>
       known.has(item.id) !== unknown && (show.value !== "owned" || countItems(owned,item.id) > 0) && (!category.value || categoryOf(item) === category.value) &&
       (!query || (!unknown && `${item.name} ${categoryOf(item)} ${useOf(item)} ${itemEffectSummary(item.id)}`.toLocaleLowerCase("en").includes(query))))
-      .sort((a, b) => a.name.localeCompare(b.name, "en"));
+      .sort((a, b) => unknown?0:(sort.value==="value"?unitOf(b).value-unitOf(a).value:sort.value==="weight"?(unitOf(a).weight??0)-(unitOf(b).weight??0):0)||a.name.localeCompare(b.name,"en"));
     const pages = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
     page = Math.min(page, pages - 1);
     const rows = matches.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map((item) => {
@@ -83,7 +86,7 @@ export function mountItemCodex(root: HTMLElement, save: SaveV1) {
       `<span>Page ${page + 1} of ${pages}</span>` +
       `<button type="button" class="v6-btn" data-codex-page="1" ${page + 1 === pages ? "disabled" : ""}>Next</button></nav>`;
   }
-  search.oninput = category.onchange = show.onchange = () => { page = 0; render(); };
+  search.oninput = category.onchange = show.onchange = sort.onchange = () => { page = 0; render(); };
   results.onclick = (event) => {
     const button = (event.target as Element).closest<HTMLButtonElement>("[data-codex-page]");
     if (!button || button.disabled) return;
