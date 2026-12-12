@@ -206,6 +206,7 @@ export function drawHud() {
   });
   ui.querySelector("[data-difficulty]")?.addEventListener("click", () => {
     showPanel(`<header><h2>Solo difficulty</h2></header><p>Applies to your next solo raid. Co-op uses Normal.</p>` +
+      `<table class="difficulty-comparison"><caption>Combat and successful extraction comparison</caption><thead><tr><th scope="col">Solo mode</th><th scope="col">Damage taken</th><th scope="col">Damage dealt</th><th scope="col">Haul bonus</th></tr></thead><tbody>${Object.values(DIFFICULTIES).map(d=>`<tr${(G.save.difficulty??"normal")===d.id?' class="up"':""}><th scope="row">${d.name}${(G.save.difficulty??"normal")===d.id?" ✓":""}</th><td>${Math.round(d.incoming*100)}%</td><td>${Math.round(d.outgoing*100)}%</td><td>+${Math.round(d.bonus*100)}%</td></tr>`).join("")}</tbody></table>` +
       Object.values(DIFFICULTIES).map((d) => `<article class="achievement-card"><div><h3>${d.name}</h3><p>${d.text}</p></div>` +
         `<button class="v6-btn" data-choose-difficulty="${d.id}">${(G.save.difficulty ?? "normal") === d.id ? "Selected" : "Choose"}</button></article>`).join("") +
       `<button class="v6-btn" data-close>Close</button>`, "achievements");
