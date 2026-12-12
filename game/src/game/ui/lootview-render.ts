@@ -59,7 +59,7 @@ function sigs() {
     ? entries()
         .map((e) => e.item + (e.revealed ? "+" : "?"))
         .join(",") +
-      "|" + L.targetQuery + "|" +
+      "|" + L.targetQuery + "|" + L.targetStory + "|" +
       themCells().join(",") +
       "|" +
       (L.target.kind === "stash" ? stashCapacity(G.save) : "")
@@ -95,7 +95,13 @@ export function render() {
     const title = them.querySelector<HTMLElement>(".lv-title")!;
     const strip = them.querySelector<HTMLElement>(".lv-box > .lv-sect")!;
     if (title.innerHTML !== p.title) title.innerHTML = p.title;
-    if (strip.innerHTML !== p.strip) strip.innerHTML = p.strip;
+    if (strip.innerHTML !== p.strip) {
+      const input=strip.querySelector<HTMLInputElement>("[data-target-query]");
+      const draft=input?.value, active=input===document.activeElement, start=input?.selectionStart, end=input?.selectionEnd;
+      strip.innerHTML = p.strip;
+      const replacement=strip.querySelector<HTMLInputElement>("[data-target-query]");
+      if(active && replacement && draft!==undefined){replacement.value=draft;replacement.focus({preventScroll:true});if(start!=null&&end!=null)replacement.setSelectionRange(start,end);}
+    }
     grid.innerHTML = p.cells;
     popped.clear();
   }

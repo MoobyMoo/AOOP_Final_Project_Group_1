@@ -233,7 +233,7 @@ export function themParts() {
   const rewardSummary = rewards.size ? `<div class="loot-reward-summary" aria-label="Revealed combat rewards">` + [...rewards].map(([label, value]) => `<span>${iconHtml(value.item, 24)}${label}<b>${value.n}</b></span>`).join("") + `</div>` : "";
   return {
     title: `${esc(t.name)}${count ? ` <small class="num">(${count})</small>` : ""}`,
-    strip: `${state}${take}${sort}${extra}${rewardSummary}<form class="lv-pack-search" data-target-search-form><label>Find revealed item<input type="search" data-target-query maxlength="60" value="${esc(L.targetQuery)}"></label><button type="submit" class="lv-pill">Find</button><button type="button" class="lv-pill" data-act="targetSearchClear">Clear</button></form>`,
+    strip: `${state}${take}${sort}${extra}${rewardSummary}<button type="button" class="lv-pill" data-act="targetStory" aria-pressed="${L.targetStory}">◆ Story supplies</button><form class="lv-pack-search" data-target-search-form><label>Find revealed item<input type="search" data-target-query maxlength="60" value="${esc(L.targetQuery)}"></label><button type="submit" class="lv-pill">Find</button><button type="button" class="lv-pill" data-act="targetSearchClear">Clear</button></form>`,
     cells,
   };
 }

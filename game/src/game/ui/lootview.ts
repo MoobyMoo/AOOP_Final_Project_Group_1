@@ -60,7 +60,7 @@ L.render = render;
 
 // ---------------------------------------------------------------- open / close
 export function openLoot(t: LootTarget | null) {
-  if(L.target!==t)L.targetQuery="";
+  if(L.target!==t){L.targetQuery="";L.targetStory=false;}
   const fresh = !L.root;
   if (L.root && L.target && L.target !== t) L.target.onClose?.();
   L.target = t;
@@ -313,6 +313,7 @@ function onClick(e: MouseEvent) {
   if (a === "sort") return sortMine();
   if(a === "packSearchClear"){L.packQuery="";L.render();return;}
   if(a === "targetSearchClear"){L.targetQuery="";L.render();return;}
+  if(a === "targetStory"){L.targetStory=!L.targetStory;L.sel=L.hover=L.moving=null;L.render();return;}
   if (a === "sortpurpose") return sortMine(true);
   if (a === "stack") return sortMine("stack");
   if (a === "sortweight") return sortMine("weight");
