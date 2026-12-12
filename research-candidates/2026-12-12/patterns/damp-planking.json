@@ -1,0 +1,15 @@
+{
+  "asset": "damp-planking.svg",
+  "category": "patterns",
+  "purpose": "Opaque weathered plank study with grain curves, horizontal joints and fixing marks.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "72f4f958b58eff4dedef9d8e01a0a9a3498ca477890c1a2ac434bf15dba984da"
+}
