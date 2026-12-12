@@ -1,0 +1,15 @@
+{
+  "asset": "stall-price-board.svg",
+  "category": "ui",
+  "purpose": "Opaque static merchant price placard with illustrative goods and token prices.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 400,
+  "height": 260,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "c4cf906d4e1ee94488ea9d023aeba031f0cd032e2aad8a62c97b784a7acf3de7"
+}
