@@ -1,0 +1,23 @@
+{
+  "asset": "ceramic-contact.wav",
+  "category": "audio",
+  "purpose": "A short inharmonic contact sound for a cup or pottery audition.",
+  "source": "AI-assisted original procedural synthesis; oscillators and seeded noise only",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "WAV PCM",
+  "seed": 121202,
+  "measurements": {
+    "channels": 1,
+    "sample_rate_hz": 22050,
+    "bits_per_sample": 16,
+    "frames": 6615,
+    "duration_seconds": 0.3,
+    "peak_dbfs": -13.556,
+    "rms_dbfs": -29.693,
+    "clipped_samples": 0,
+    "first_sample": 0,
+    "last_sample": 0
+  },
+  "sha256": "138a77a117399a26a174a81f0d65eca7c887d123d26866da3ac4334815026b28"
+}
