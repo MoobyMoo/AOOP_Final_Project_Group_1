@@ -74,6 +74,7 @@ export function jobLogHtml(save: SaveV1, o: LogOpts) {
     .map((id) => questOf(id)!)
     .filter(Boolean)
     .filter(matchesJob)
+    .filter(q=>!readyOnly || questStatus(save,q.id,q.turnIn==="raid"?o.ctx.pack:o.items)==="ready")
     .sort((a, b) => Number(b.id === tracked?.id) - Number(a.id === tracked?.id));
   const done = (readyOnly ? [] : s.done)
     .map((id) => questOf(id)!)
