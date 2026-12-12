@@ -1,0 +1,23 @@
+{
+  "asset": "pump-hinge.wav",
+  "category": "audio",
+  "purpose": "A rising mechanical squeak audition for a hand-operated prop.",
+  "source": "AI-assisted original procedural synthesis; oscillators and seeded noise only",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "WAV PCM",
+  "seed": 121204,
+  "measurements": {
+    "channels": 1,
+    "sample_rate_hz": 22050,
+    "bits_per_sample": 16,
+    "frames": 11025,
+    "duration_seconds": 0.5,
+    "peak_dbfs": -13.556,
+    "rms_dbfs": -22.126,
+    "clipped_samples": 0,
+    "first_sample": 0,
+    "last_sample": 0
+  },
+  "sha256": "f765765aacf2ce46615081d9ebd40691200da53619f1b4db6670c82230cb1a46"
+}
