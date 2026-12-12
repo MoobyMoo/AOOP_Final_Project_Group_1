@@ -72,11 +72,9 @@ export function audioCtx() {
   return ctx;
 }
 /** player volume settings, 0..1 per bus (persisted; the settings menu calls this) */
+export const DEFAULT_VOLUME = {master:1,sfx:1,ui:1,music:1};
 export const VOLUME = {
-  master: 1,
-  sfx: 1,
-  ui: 1,
-  music: 1,
+  ...DEFAULT_VOLUME,
   ...(JSON.parse(globalThis.localStorage?.getItem("bv_volume") ?? "{}") as Partial<
     Record<"master" | "sfx" | "ui" | "music", number>
   >),
@@ -88,6 +86,10 @@ export function setVolume(bus: keyof typeof VOLUME, v: number) {
   VOLUME[bus] = Math.min(1, Math.max(0, v));
   globalThis.localStorage?.setItem("bv_volume", JSON.stringify(VOLUME));
   applyVolume();
+}
+export function resetAudioVolume(){
+  for(const bus of Object.keys(DEFAULT_VOLUME) as (keyof typeof DEFAULT_VOLUME)[])setVolume(bus,DEFAULT_VOLUME[bus]);
+  globalThis.localStorage?.removeItem("bv_unmuted_master");
 }
 export function toggleMasterMute(){
   const remembered=Number(globalThis.localStorage?.getItem("bv_unmuted_master"));
