@@ -1,0 +1,15 @@
+{
+  "asset": "folding-water-bucket.svg",
+  "category": "objects",
+  "purpose": "Transparent soft bucket prop with a wire handle and three horizontal fold bands.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 256,
+  "height": 192,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "cca9a2932c9838bf9768158316e3b2d193c4123e9f31aacf156d928c2ebc5df5"
+}
