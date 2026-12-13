@@ -1,0 +1,23 @@
+{
+  "asset": "spring-release.wav",
+  "category": "audio",
+  "purpose": "A falling resonant spring audition with a softened onset.",
+  "source": "AI-assisted original procedural synthesis; oscillators and seeded noise only",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "WAV PCM",
+  "seed": 121304,
+  "measurements": {
+    "channels": 1,
+    "sample_rate_hz": 22050,
+    "bits_per_sample": 16,
+    "frames": 7497,
+    "duration_seconds": 0.34,
+    "peak_dbfs": -13.151,
+    "rms_dbfs": -28.349,
+    "clipped_samples": 0,
+    "first_sample": 0,
+    "last_sample": 0
+  },
+  "sha256": "3917c1263fcef5e8acbe66e9b901de075d09e534df29ce71239447e33ccfcefd"
+}
