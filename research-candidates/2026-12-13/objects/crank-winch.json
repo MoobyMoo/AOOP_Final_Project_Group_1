@@ -1,0 +1,15 @@
+{
+  "asset": "crank-winch.svg",
+  "category": "objects",
+  "purpose": "Transparent hauling prop with a rope-wrapped drum, supports and an offset crank.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 256,
+  "height": 192,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "bb7da191b896d114c699988c21f16db00b86eeb85278cba369b2e0a6bef6f256"
+}
