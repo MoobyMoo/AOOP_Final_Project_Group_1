@@ -1,0 +1,15 @@
+{
+  "asset": "enamel-camp-mug.svg",
+  "category": "icons",
+  "purpose": "Transparent drinkware icon with a broad handle and a contrasting upper rim.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "3d75d7ab03fb2fefaf8caa860c4fe275ed8786f44f6a8a29c5d3dc2bdd99031c"
+}
