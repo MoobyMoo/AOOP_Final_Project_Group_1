@@ -1,0 +1,47 @@
+{
+  "asset": "frost-signal.svg",
+  "category": "palettes",
+  "purpose": "Six original cool-weather colors with a ridge-and-flag SVG composition and a native GPL palette.",
+  "source": "AI-assisted original color selection and vector preview",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 400,
+  "height": 220,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "1eb5fde69123e33137545e8142c8feea0910b125f60197bcf18ff8e9d03ed6de",
+  "palette_file": "frost-signal.gpl",
+  "palette_sha256": "6abc1883b928a3a9d7a07f8a254bbc0a37c01afcf6e78eb807cb1155793a7291",
+  "palette_format": "GIMP Palette v2",
+  "format_specification": "https://developer.gimp.org/core/standards/gpl/",
+  "color_space": "sRGB",
+  "bits_per_channel": 8,
+  "swatches": [
+    {
+      "hex": "#213b4a",
+      "name": "Night"
+    },
+    {
+      "hex": "#d4e4e5",
+      "name": "Mist"
+    },
+    {
+      "hex": "#7ca6b4",
+      "name": "Ice"
+    },
+    {
+      "hex": "#d4824b",
+      "name": "Signal"
+    },
+    {
+      "hex": "#738c91",
+      "name": "Stone"
+    },
+    {
+      "hex": "#f5f2e7",
+      "name": "Snow"
+    }
+  ]
+}
