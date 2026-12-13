@@ -1,0 +1,15 @@
+{
+  "asset": "field-hand-lens.svg",
+  "category": "icons",
+  "purpose": "Transparent inspection icon with a pale lens and a short angled handle.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "7955e12d15b24935283f5bcfe34e82bcefaaf3c0bde78d227e7c47c6caad895d"
+}
