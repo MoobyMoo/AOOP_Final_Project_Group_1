@@ -1,0 +1,15 @@
+{
+  "asset": "camp-watch-card.svg",
+  "category": "ui",
+  "purpose": "Opaque static night-watch layout with fictional names and a sample handover time.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 400,
+  "height": 260,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "b9a1948d877a808a9e70601a52a5b5065a38d7d7db46b55205abdf42b92b19d7"
+}
