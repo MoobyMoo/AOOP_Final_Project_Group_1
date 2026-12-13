@@ -1,0 +1,15 @@
+{
+  "asset": "braced-footlocker.svg",
+  "category": "objects",
+  "purpose": "Transparent closed storage prop with a raised lid, central latch and reinforced corners.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 256,
+  "height": 192,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "c89f3b18bae02184e19dac224828d7b692a814249ef1b98865894067f6308243"
+}
