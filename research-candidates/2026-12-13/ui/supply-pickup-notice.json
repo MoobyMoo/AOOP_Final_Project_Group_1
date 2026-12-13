@@ -1,0 +1,15 @@
+{
+  "asset": "supply-pickup-notice.svg",
+  "category": "ui",
+  "purpose": "Opaque static acquisition notice with sample item and quantity values.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 400,
+  "height": 260,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "4403d865aef8a3beed8a882bc700819fd5dc951b7e3e4d6c76e9ddaff0f282f7"
+}
