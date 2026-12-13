@@ -1,0 +1,15 @@
+{
+  "asset": "dry-cell-battery.svg",
+  "category": "icons",
+  "purpose": "Transparent power supply icon with visible polarity marks and a short terminal.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "5835e23376afb8a6e92c4543029cc5dd77912d0ff7e9a24f29ed10929ee49abe"
+}
