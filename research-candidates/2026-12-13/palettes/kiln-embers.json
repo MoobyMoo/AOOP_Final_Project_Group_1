@@ -1,0 +1,47 @@
+{
+  "asset": "kiln-embers.svg",
+  "category": "palettes",
+  "purpose": "Six original pottery-workshop colors with a vessel composition and a native GPL palette.",
+  "source": "AI-assisted original color selection and vector preview",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 400,
+  "height": 220,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "0eb99eb7b1d71d5b55fa9a6fc4bfd932c023c9958846fd136f814c240e3b4634",
+  "palette_file": "kiln-embers.gpl",
+  "palette_sha256": "c5fc07532c73bfd65e93e430d8cbfdb0f1610879f58c0f8f5d0e843d9ee74a57",
+  "palette_format": "GIMP Palette v2",
+  "format_specification": "https://developer.gimp.org/core/standards/gpl/",
+  "color_space": "sRGB",
+  "bits_per_channel": 8,
+  "swatches": [
+    {
+      "hex": "#3b302d",
+      "name": "Charcoal"
+    },
+    {
+      "hex": "#c8ab86",
+      "name": "Sand"
+    },
+    {
+      "hex": "#a45c40",
+      "name": "Clay"
+    },
+    {
+      "hex": "#dfb05e",
+      "name": "Ember"
+    },
+    {
+      "hex": "#6f7965",
+      "name": "Ash"
+    },
+    {
+      "hex": "#f2e4c8",
+      "name": "Slip"
+    }
+  ]
+}
