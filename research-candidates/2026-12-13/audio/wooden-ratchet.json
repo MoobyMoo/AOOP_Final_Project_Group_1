@@ -1,0 +1,23 @@
+{
+  "asset": "wooden-ratchet.wav",
+  "category": "audio",
+  "purpose": "A regular six-click mechanical audition with short noisy transients.",
+  "source": "AI-assisted original procedural synthesis; oscillators and seeded noise only",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "WAV PCM",
+  "seed": 121303,
+  "measurements": {
+    "channels": 1,
+    "sample_rate_hz": 22050,
+    "bits_per_sample": 16,
+    "frames": 9261,
+    "duration_seconds": 0.42,
+    "peak_dbfs": -13.151,
+    "rms_dbfs": -32.3,
+    "clipped_samples": 0,
+    "first_sample": 0,
+    "last_sample": 0
+  },
+  "sha256": "477e8055403241fe90f1dd87b382077209208c225627a101c4b36540e6c64518"
+}
