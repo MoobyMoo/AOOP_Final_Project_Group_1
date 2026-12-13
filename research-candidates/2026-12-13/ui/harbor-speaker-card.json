@@ -1,0 +1,15 @@
+{
+  "asset": "harbor-speaker-card.svg",
+  "category": "ui",
+  "purpose": "Opaque static speaker layout with an original stylized portrait and fictional dialogue; visual-only button.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 400,
+  "height": 260,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "80de0d5e94acc7400115db7bf85592449b6e98512a4af09347aed6f71d1a32d8"
+}
