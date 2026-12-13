@@ -1,0 +1,15 @@
+{
+  "asset": "slung-hammock.svg",
+  "category": "objects",
+  "purpose": "Transparent rest prop with hanging cloth and two upright supports.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 256,
+  "height": 192,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "1aa2788ffd681a8dadf61345c5a7faf401667c0712e62e200a95b4f9cb4e2917"
+}
