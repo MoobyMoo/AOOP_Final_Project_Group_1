@@ -1,0 +1,15 @@
+{
+  "asset": "suspended-signal-gong.svg",
+  "category": "objects",
+  "purpose": "Transparent signaling prop with two hanging cords, a central boss and a separate mallet.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 256,
+  "height": 192,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "74f94174fe33cc448a7164c7379fbad734ebc2cbf762ba973276afa2c2bd7f1d"
+}
