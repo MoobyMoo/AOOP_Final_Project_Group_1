@@ -1,0 +1,15 @@
+{
+  "asset": "chalk-stick.svg",
+  "category": "icons",
+  "purpose": "Transparent marking-tool icon with a chipped end and two chalk strokes.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "b652d8e587cbb649067990b93db6880b800d1eaeba7c5c9448c56b8dec4ce390"
+}
