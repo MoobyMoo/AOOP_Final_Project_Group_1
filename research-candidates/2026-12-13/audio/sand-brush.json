@@ -1,0 +1,23 @@
+{
+  "asset": "sand-brush.wav",
+  "category": "audio",
+  "purpose": "A broad granular friction audition for sweeping or brushing sand.",
+  "source": "AI-assisted original procedural synthesis; oscillators and seeded noise only",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "WAV PCM",
+  "seed": 121302,
+  "measurements": {
+    "channels": 1,
+    "sample_rate_hz": 22050,
+    "bits_per_sample": 16,
+    "frames": 8379,
+    "duration_seconds": 0.38,
+    "peak_dbfs": -13.151,
+    "rms_dbfs": -23.912,
+    "clipped_samples": 0,
+    "first_sample": 0,
+    "last_sample": 0
+  },
+  "sha256": "17439ffcae43f2aab2a98cd2ee63370a915ed95a71899242a0d2fe57e6b95caf"
+}
