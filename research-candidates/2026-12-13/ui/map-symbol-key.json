@@ -1,0 +1,15 @@
+{
+  "asset": "map-symbol-key.svg",
+  "category": "ui",
+  "purpose": "Opaque static map legend with three distinct location symbols and a dashed trail sample.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 400,
+  "height": 260,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "7f08c759f075bab54fbeb8507dce1cd283699a83b052b403f7d5c40a42e66fad"
+}
