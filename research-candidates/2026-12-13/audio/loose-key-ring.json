@@ -1,0 +1,23 @@
+{
+  "asset": "loose-key-ring.wav",
+  "category": "audio",
+  "purpose": "A synthesized metallic cluster for handling a small key ring.",
+  "source": "AI-assisted original procedural synthesis; oscillators and seeded noise only",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "WAV PCM",
+  "seed": 121301,
+  "measurements": {
+    "channels": 1,
+    "sample_rate_hz": 22050,
+    "bits_per_sample": 16,
+    "frames": 10143,
+    "duration_seconds": 0.46,
+    "peak_dbfs": -13.151,
+    "rms_dbfs": -27.782,
+    "clipped_samples": 0,
+    "first_sample": 0,
+    "last_sample": 0
+  },
+  "sha256": "63742c92c208cdda6f5017a7588418b8df1e1c10c854d8f01baf9408c3621259"
+}
