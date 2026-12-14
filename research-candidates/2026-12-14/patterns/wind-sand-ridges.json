@@ -1,0 +1,15 @@
+{
+  "asset": "wind-sand-ridges.svg",
+  "category": "patterns",
+  "purpose": "Opaque dune surface study with alternating broad shadows and thin highlights.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "70f87b009fd60a4baa6b8c80e4be92e7e27da31de2b346fb35b9e50b03c5fab4"
+}
