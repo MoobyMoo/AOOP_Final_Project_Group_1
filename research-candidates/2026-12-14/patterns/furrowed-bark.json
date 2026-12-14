@@ -1,0 +1,15 @@
+{
+  "asset": "furrowed-bark.svg",
+  "category": "patterns",
+  "purpose": "Opaque tree-bark study with broad dark furrows and thin warm ridge highlights.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "444c8aeef8aac44055da6cfe503f9acc75b6c961ef6345ca569e37232825dac5"
+}
