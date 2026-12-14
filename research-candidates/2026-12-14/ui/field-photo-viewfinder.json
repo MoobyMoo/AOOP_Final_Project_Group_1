@@ -1,0 +1,15 @@
+{
+  "asset": "field-photo-viewfinder.svg",
+  "category": "ui",
+  "purpose": "Opaque static camera overlay with an original vector ridge scene; no captured photograph or live camera feed.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 400,
+  "height": 260,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "9011e8d4c106cc416d4b7aac6745cf634eabdb5f6d8ab20cb7332b42ee65e3c2"
+}
