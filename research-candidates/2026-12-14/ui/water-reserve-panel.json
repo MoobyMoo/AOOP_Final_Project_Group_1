@@ -1,0 +1,15 @@
+{
+  "asset": "water-reserve-panel.svg",
+  "category": "ui",
+  "purpose": "Opaque static water-supply panel with illustrative 12-of-20 liter values; no live resource reading.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 400,
+  "height": 260,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "9d50c2b955c9223bc6a72f2b654ade15cdf7c2ca24f078cbfaeca0de71aea9d2"
+}
