@@ -1,0 +1,23 @@
+{
+  "asset": "earthen-lid-seat.wav",
+  "category": "audio",
+  "purpose": "A lower resonant pottery contact audition with a short ringing tail.",
+  "source": "AI-assisted original procedural synthesis; oscillators and seeded noise only",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "WAV PCM",
+  "seed": 121404,
+  "measurements": {
+    "channels": 1,
+    "sample_rate_hz": 22050,
+    "bits_per_sample": 16,
+    "frames": 7276,
+    "duration_seconds": 0.32997732426303855,
+    "peak_dbfs": -13.556,
+    "rms_dbfs": -30.547,
+    "clipped_samples": 0,
+    "first_sample": 0,
+    "last_sample": 0
+  },
+  "sha256": "9a2615b6a0178bd8494892158340b5c8b45d5f9df6e7f1498449d68dd7f4e011"
+}
