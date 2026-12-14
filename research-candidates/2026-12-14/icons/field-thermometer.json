@@ -1,0 +1,15 @@
+{
+  "asset": "field-thermometer.svg",
+  "category": "icons",
+  "purpose": "Transparent measuring instrument icon with a rounded case, red bulb and tick marks.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "e8259c0c660822f7a8754bcc27096ff5fb791d3523f4d670bb8d886990611c2d"
+}
