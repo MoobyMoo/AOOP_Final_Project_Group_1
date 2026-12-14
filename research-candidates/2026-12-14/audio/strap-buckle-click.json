@@ -1,0 +1,23 @@
+{
+  "asset": "strap-buckle-click.wav",
+  "category": "audio",
+  "purpose": "A brief high-frequency fastening cue audition.",
+  "source": "AI-assisted original procedural synthesis; oscillators and seeded noise only",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "WAV PCM",
+  "seed": 121402,
+  "measurements": {
+    "channels": 1,
+    "sample_rate_hz": 22050,
+    "bits_per_sample": 16,
+    "frames": 3749,
+    "duration_seconds": 0.17002267573696145,
+    "peak_dbfs": -13.556,
+    "rms_dbfs": -31.581,
+    "clipped_samples": 0,
+    "first_sample": 0,
+    "last_sample": 0
+  },
+  "sha256": "d9c4f0062a924076295ba89ddf82cf7ddf4f453fc8b5cf42deafa6b7a939beac"
+}
