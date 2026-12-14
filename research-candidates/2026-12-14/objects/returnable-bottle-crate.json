@@ -1,0 +1,15 @@
+{
+  "asset": "returnable-bottle-crate.svg",
+  "category": "objects",
+  "purpose": "Transparent reusable supply prop with three bottles, a handhold and timber slats.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 256,
+  "height": 192,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "2eb40919949093266bed2e7e91f1887eebaffc9deaa786d1dc9335e64da86629"
+}
