@@ -1,0 +1,23 @@
+{
+  "asset": "cloth-tension-snap.wav",
+  "category": "audio",
+  "purpose": "A short fabric tension-release audition with a low body and noisy onset.",
+  "source": "AI-assisted original procedural synthesis; oscillators and seeded noise only",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "WAV PCM",
+  "seed": 121401,
+  "measurements": {
+    "channels": 1,
+    "sample_rate_hz": 22050,
+    "bits_per_sample": 16,
+    "frames": 4190,
+    "duration_seconds": 0.19002267573696144,
+    "peak_dbfs": -13.556,
+    "rms_dbfs": -32.73,
+    "clipped_samples": 0,
+    "first_sample": 0,
+    "last_sample": 0
+  },
+  "sha256": "7dbab7ff1b956fff1331dae310f2605aeb56da252015d7e635293ad0498bbc4d"
+}
