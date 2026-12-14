@@ -1,0 +1,15 @@
+{
+  "asset": "craft-material-key.svg",
+  "category": "ui",
+  "purpose": "Opaque static material legend with four independent sample marks and readable labels.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 400,
+  "height": 260,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "71490eadad82284711a3a418b7c02dfd10da01bda4f115dc688971eb8e600902"
+}
