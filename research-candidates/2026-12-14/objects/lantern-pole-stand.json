@@ -1,0 +1,15 @@
+{
+  "asset": "lantern-pole-stand.svg",
+  "category": "objects",
+  "purpose": "Transparent campsite lighting prop with a suspension hook and three support legs.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 256,
+  "height": 192,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "f4993f65aa2dddce297dde327b2a81e849ebdd109db9ed8a331c2ea7b6c6bf9b"
+}

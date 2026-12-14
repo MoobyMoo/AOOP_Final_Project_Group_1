@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="192" viewBox="0 0 256 192" role="img" aria-labelledby="title desc">
+<title id="title">Hang a small lantern over a tripod base</title><desc id="desc">Transparent campsite lighting prop with a suspension hook and three support legs.</desc>
+<g stroke="#2b4045" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M100 171 V34 Q100 13 125 14 H155 Q175 16 175 35 V48" fill="none" stroke="#947750" stroke-width="7"/><path d="M100 129 L63 174 M100 129 L137 174 M100 129 V176" fill="none" stroke-width="6"/><circle cx="175" cy="57" r="10" fill="none" stroke-width="3"/><path d="M175 67 V77" fill="none" stroke-width="3"/><path d="M157 77 H193 L200 123 H150 Z" fill="#b59455"/><path d="M164 84 H186 L190 116 H159 Z" fill="#f0e5cf" stroke-width="2"/><path d="M175 90 V110" fill="none" stroke="#b67258" stroke-width="4"/><path d="M150 124 H200 M157 77 H193" fill="none" stroke-width="5"/></g>
+</svg>
