@@ -1,0 +1,15 @@
+{
+  "asset": "sprouting-seed-tray.svg",
+  "category": "objects",
+  "purpose": "Transparent growing prop with three leafy sprouts and a shallow reinforced tray.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 256,
+  "height": 192,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "be2968e188174699b9d28c87dafbbdbef8467cbc0c4757e9a28b70b86f73a657"
+}
