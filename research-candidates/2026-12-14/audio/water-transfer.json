@@ -1,0 +1,23 @@
+{
+  "asset": "water-transfer.wav",
+  "category": "audio",
+  "purpose": "A synthesized flowing-water audition with four brief bubble accents.",
+  "source": "AI-assisted original procedural synthesis; oscillators and seeded noise only",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "WAV PCM",
+  "seed": 121403,
+  "measurements": {
+    "channels": 1,
+    "sample_rate_hz": 22050,
+    "bits_per_sample": 16,
+    "frames": 14332,
+    "duration_seconds": 0.6499773242630386,
+    "peak_dbfs": -13.556,
+    "rms_dbfs": -25.201,
+    "clipped_samples": 0,
+    "first_sample": 0,
+    "last_sample": 0
+  },
+  "sha256": "1c82ecc80f3c517bade20ee37e77b6a6b73a63623c0e6ac31f88100a5fd9692f"
+}
