@@ -1,0 +1,15 @@
+{
+  "asset": "diagonal-twill.svg",
+  "category": "patterns",
+  "purpose": "Opaque woven textile patch with a diagonal repeat structure; edges not certified seamless.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "b6c56d25ffae7265dfce3ac4beee7e6a730be3ad82f6d26a172cd7ee9c505f4c"
+}
