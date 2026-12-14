@@ -1,0 +1,15 @@
+{
+  "asset": "linked-ring-mesh.svg",
+  "category": "patterns",
+  "purpose": "Opaque linked-ring material study with staggered rows; not certified seamless.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "e9c610e0a9df14bd30e6f591cf58fc32aa8def30dbabac54b8fe8fc36e464e5c"
+}
