@@ -1,0 +1,15 @@
+{
+  "asset": "garden-watering-can.svg",
+  "category": "icons",
+  "purpose": "Transparent garden supply icon with a curved handle and a perforated rose.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 128,
+  "height": 128,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "8b21c3955ee9b1d03c45a4f56afaf0ac697644026edf48fd9a68c8233b0d3f7e"
+}
