@@ -1,0 +1,15 @@
+{
+  "asset": "camp-washstand.svg",
+  "category": "objects",
+  "purpose": "Transparent campsite washing prop with a basin, cross brace and hanging towel.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 256,
+  "height": 192,
+  "background": "transparent",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "f5cd504f956070edcc7bf319d50227a4873f67535f3ef1a88d1f8eda1ada9607"
+}
