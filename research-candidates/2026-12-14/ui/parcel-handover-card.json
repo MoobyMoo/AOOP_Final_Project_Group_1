@@ -1,0 +1,15 @@
+{
+  "asset": "parcel-handover-card.svg",
+  "category": "ui",
+  "purpose": "Opaque static delivery card with fictional sender, recipient and two status marks.",
+  "source": "AI-assisted original vector artwork",
+  "third_party_assets": false,
+  "status": "unintegrated",
+  "format": "SVG",
+  "width": 400,
+  "height": 260,
+  "background": "opaque",
+  "scripts": false,
+  "external_resources": false,
+  "sha256": "d3de1ecaa7a260208648a62294b5fd3528c1cd0e584332635320f60a43c316eb"
+}
